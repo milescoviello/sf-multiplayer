@@ -17,4 +17,4 @@
 ## Checklist
 - [ ] Matches surrounding code style
 - [ ] No secrets / credentials / personal data committed
-- [ ] Docs updated (README / WHATS_NEW / NEXT_STEPS / notes) if behavior changed
+- [ ] Docs updated (README / WHATS_NEW / docs) if behavior changed

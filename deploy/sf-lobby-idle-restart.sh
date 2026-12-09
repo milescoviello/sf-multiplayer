@@ -4,7 +4,7 @@
 #
 # Why: an idle lobby process grows ~30 MB/h (measured 2026-11-12: four idle
 # lobbies, +15 MB each per 30 min; the VM has 8 GB and no swap), and the
-# headless game has a native crash at ~24 h of uptime (notes/CRASH_INVESTIGATION.md).
+# headless game has a native crash at ~24 h of uptime (docs/CRASH_INVESTIGATION.md).
 # MAIN had a blind 23 h RuntimeMaxSec restart; COMP/CASUAL/REPLAY had none.
 # A restart here only happens with 0 router flows for that lobby, so it never
 # ends a match; one lobby per run, so the Proton boots don't pile up.

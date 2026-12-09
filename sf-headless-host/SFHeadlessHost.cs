@@ -49,7 +49,7 @@ namespace SFHeadlessHost
     // Architecture: see ../notes/ARCHITECTURE.md
     // Wire protocol: see ../notes/PROTOCOL.md
     // Object sync model: see ../notes/OBJECT_SYNC.md
-    // Current state and open work: see ../NEXT_STEPS.md
+    // Current state: see ../docs/DEVELOPMENT.md; open work is in the issue tracker
     //
     // Configuration via env vars (read once at Awake):
     //   SFHEADLESS_PORT       — v25 UDP bind port (default 1337).
@@ -538,7 +538,7 @@ namespace SFHeadlessHost
                 // Print full stack trace separately — `{e}` formatting via Mono sometimes
                 // elides frames. Capture first stack trace + log it on every rate-limited
                 // print so it survives in long-running log truncation. Resolves diagnostic
-                // half of Bug #45 in notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md.
+                // half of Bug #45 in https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md.
                 if (_updateErrorFirstStackTrace == null)
                     _updateErrorFirstStackTrace = e.StackTrace ?? "(no stack)";
                 if (_updateErrorTicks <= 5 || _updateErrorTicks % 300 == 0)
@@ -732,7 +732,7 @@ namespace SFHeadlessHost
         // Phase 6.16 v0.1 — basic damage validation (no rewind yet).
         // Body shape: byte attackerIdx, f32 damage, bool playParticles, ...
         // The full rewind-based authority is designed in
-        // notes/phase6/13-rewind-buffer.md. For now we just reject obvious
+        // https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/13-rewind-buffer.md. For now we just reject obvious
         // anomalies so a malicious client can't one-shot people with
         // arbitrary damage values.
         private uint _damagePacketsDropped;
@@ -785,8 +785,8 @@ namespace SFHeadlessHost
         private static string _adminPass;
         private static bool _adminEnvLoaded;
 
-        // Telemetry for the chat-command research effort (notes/phase6/14-
-        // chat-commands.md). The patched DLL sends '/start', '/code', etc.
+        // Telemetry for the chat-command research effort
+        // (https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/14-chat-commands.md). The patched DLL sends '/start', '/code', etc.
         // via PktPlayerTalked on channel (slot*2)+3 — body format is raw UTF-8
         // (confirmed from NetworkPlayer.OnTalked decompile). We log the first
         // 20 packets' hex+ASCII as a redundant capture so we can confirm

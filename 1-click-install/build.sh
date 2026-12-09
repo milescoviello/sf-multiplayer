@@ -83,7 +83,7 @@ cp "$files"/SFClientRecon.dll "$files"/SFServerBrowser.dll "$files"/SFOnlinePatc
    "$files"/launch.ps1 "$files"/launch.vbs \
    "$files"/launch.py "$files"/sf-wrap.sh "$files"/steam_options.py "$pkg/files/"
 cp "$here"/bepinex/BepInEx_win_x86_*.zip "$here"/bepinex/BepInEx_win_x64_*.zip "$pkg/bepinex/"
-# Landfall's game files must never ship (see notes/README.md, issue #11).
+# Landfall's game files must never ship (see https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/README.md, issue #11).
 if find "$pkg" -iname 'Assembly-CSharp*.dll' | grep -q .; then echo "refusing to package an Assembly-CSharp*.dll"; exit 1; fi
 rm -f "$root/sf-multiplayer-StickFight-Installer.zip"
 (cd "$stage" && zip -qr "$root/sf-multiplayer-StickFight-Installer.zip" StickFight-Online)

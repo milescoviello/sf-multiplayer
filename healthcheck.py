@@ -11,7 +11,7 @@ Usage:
     ./healthcheck.py --host 1.2.3.4
     ./healthcheck.py --host 1.2.3.4 --port 1338 --timeout 2
 
-Wire format reference: notes/PROTOCOL.md.
+Wire format reference: docs/PROTOCOL.md.
 """
 from __future__ import annotations
 

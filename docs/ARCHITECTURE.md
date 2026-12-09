@@ -1,6 +1,6 @@
 # Architecture: sf-multiplayer
 
-The whole system in one place. The first section is current (November 2026). Everything after it is the July 2026 write-up: parts of it (the authority model, prediction and reconciliation, line numbers) no longer match the code. Current status and open work: [`../NEXT_STEPS.md`](../NEXT_STEPS.md).
+The whole system in one place. The first section is current (November 2026). Everything after it is the July 2026 write-up: parts of it (the authority model, prediction and reconciliation, line numbers) no longer match the code. Current status: [`DEVELOPMENT.md`](DEVELOPMENT.md); open work is in the issue tracker.
 
 ## How it works now (November 2026)
 
@@ -310,15 +310,8 @@ sf-multiplayer/
 ├── deploy/                   Windows .bat wrappers (launch-lobby.bat, stop-all, list)
 ├── maps/                     123 Landfall scene JSON dumps (geometry, spawns, killboxes)
 ├── refs/                     Decompiled Assembly-CSharp.cs (~358 .cs files, not committed)
-├── notes/
-│   ├── README.md            Index + read-order for these docs
-│   ├── ARCHITECTURE.md       This file
-│   ├── PROTOCOL.md           Wire format spec
-│   ├── OBJECT_SYNC.md        NSO / MapInfoSyncableBase / DestructiblePiece reference
-│   ├── VPS.md / DEPLOY.md    Deployment guides
-│   ├── BUGS_BACKLOG.md       Incident log (every bug we hit + fix shipped)
-│   ├── recon/                Reverse-engineering notes from earlier phases
-│   └── phase6/               Phase-by-phase design + status docs
+├── docs/                     Reference: ARCHITECTURE (this file), PROTOCOL, OBJECT_SYNC, ROUTER,
+│                             DEPLOY, VPS, REPLAY, CRASH_INVESTIGATION, DEVELOPMENT
 └── legacy/                   Parked Go server + earlier client plugins
 ```
 
@@ -336,7 +329,7 @@ Each lobby is a separate `StickFight.exe -batchmode -nographics` process spawned
 
 ~500 MB RAM per oracle, ~1 vCPU. Hobby VPS (8 GB / 4 vCPU) hosts ~6-8 concurrent.
 
-In-process sharding (one SF.exe, multiple match scenes) is designed in [`phase6/12-PHASE6.13-sharding.md`](phase6/12-PHASE6.13-sharding.md) but not implemented — the singleton problem (`MultiplayerManager.Instance` etc.) makes it a much bigger lift than spinning up another process.
+In-process sharding (one SF.exe, multiple match scenes) is designed in [`phase6/12-PHASE6.13-sharding.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md) but not implemented — the singleton problem (`MultiplayerManager.Instance` etc.) makes it a much bigger lift than spinning up another process.
 
 ## Known tradeoffs (July 2026)
 
@@ -349,13 +342,13 @@ In-process sharding (one SF.exe, multiple match scenes) is designed in [`phase6/
 
 ## Deep-dive references
 
-- [`AUDIT_2026-05-23.md`](AUDIT_2026-05-23.md) — full end-of-session audit covering destruction race, MapInfoSyncableBase precision, channel-routing false alarms, and first-snapshot-gap.
+- [`AUDIT_2026-05-23.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/AUDIT_2026-05-23.md) — full end-of-session audit covering destruction race, MapInfoSyncableBase precision, channel-routing false alarms, and first-snapshot-gap.
 - [`OBJECT_SYNC.md`](OBJECT_SYNC.md) — definitive reference for the three world-object sync mechanisms (NSO, MapInfoSyncableBase, DestructiblePiece events). Reads as a debugging cheat sheet when you see boxes/platforms/ice misbehave.
-- [`BUGS_BACKLOG.md`](BUGS_BACKLOG.md) — every bug we've hit with root cause + fix or open status.
+- [`BUGS_BACKLOG.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/BUGS_BACKLOG.md) — every bug we've hit with root cause + fix or open status.
 
 ## Recent critical bug history (with fixes)
 
-See [`BUGS_BACKLOG.md`](BUGS_BACKLOG.md) for the full log with commit hashes.
+See [`BUGS_BACKLOG.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/BUGS_BACKLOG.md) for the full log with commit hashes.
 
 The high-impact ones from this session:
 - **PktClientJoined order** — sent AFTER PktClientSpawned, but stock SF's `OnPlayerSpawned` reads `mConnectedClients[b]` which is populated by `OnClientJoined`. Fixed by sending Join first, then Spawned.

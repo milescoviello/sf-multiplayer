@@ -362,7 +362,7 @@ namespace SFClientRecon
         // Emit a SELECT control datagram to the sf-router so it pins this client
         // (by source endpoint, with a per-IP fallback the game socket rides) to
         // SelectedLobbyCode's backend. Router-only framing — NOT a game msgType —
-        // see notes/PROTOCOL.md. Sent on the v26 socket; the router learns our IP
+        // see docs/PROTOCOL.md. Sent on the v26 socket; the router learns our IP
         // here BEFORE the game socket connects in BeginOracleLobbyConnect.
         // Built with explicit byte writes (Mono 2.0: no LINQ, no Array.Empty).
         internal void SendSelectLobbyPacket()

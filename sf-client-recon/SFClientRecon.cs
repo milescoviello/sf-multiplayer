@@ -103,7 +103,7 @@ namespace SFClientRecon
         // The lobby this client wants. Set from the in-game browser via
         // RequestJoinLobby (SfOracleLobbyConnect.cs); defaults to SF_LOBBY env or
         // "MAIN" so a no-browser Quick Match still routes somewhere. We emit a
-        // SELECT control datagram (router-only framing, see notes/PROTOCOL.md) on
+        // SELECT control datagram (router-only framing, see docs/PROTOCOL.md) on
         // the v26 socket so the router pins this client to the lobby's backend.
         // A SELECT is harmless to a direct (no-router) backend — it parses as an
         // out-of-range msgType and is ignored — so we can always send it.

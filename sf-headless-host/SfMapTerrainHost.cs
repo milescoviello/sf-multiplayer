@@ -70,7 +70,7 @@ namespace SFHeadlessHost
                     // SendMessage dispatch — the postfix on the base never fires for
                     // concrete subclass Awake calls. Symptom: every EnsureMapSyncObjects
                     // log entry reported `awake-hits=0`. See Bug D in
-                    // notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md.
+                    // https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md.
                     //
                     // Fix: patch each concrete subclass's Awake too. The FindObjectsOfType
                     // fallback in EnsureMapSyncObjectsRegistered already catches them, but
@@ -1084,7 +1084,7 @@ namespace SFHeadlessHost
         // property that does NOT exist on Mono 2.0.50727 (Unity 5.6.3). The call throws
         // MissingMethodException, the outer catch swallows it, and MapInfo broadcasts
         // silently fail for scripted maps (lava, factory belts, xmas animations).
-        // See: notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md (Bug A).
+        // See: https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md (Bug A).
         // IEnumerator (non-generic Unity coroutine) is SAFE — only IEnumerable<T> is
         // poisonous on Mono 2.0.
         private static List<MonoBehaviour> BuildMapInfoProviderList(GameObject root)

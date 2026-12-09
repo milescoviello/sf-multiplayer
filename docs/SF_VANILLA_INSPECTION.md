@@ -139,4 +139,4 @@ These let you snapshot the global match state in one go.
 - Cross-checking what Assembly-CSharp components exist that the oracle code never references.
 - Debugging visual symptoms by attaching to runtime state vs. inferring from code.
 
-Bug investigations that have used this setup: [`bug-investigations/2026-05-24_vanilla-ground-truth.md`](bug-investigations/2026-05-24_vanilla-ground-truth.md), [`bug-investigations/2026-05-24_missing-vanilla-mechanisms.md`](bug-investigations/2026-05-24_missing-vanilla-mechanisms.md).
+Bug investigations that have used this setup: [`bug-investigations/2026-05-24_vanilla-ground-truth.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-05-24_vanilla-ground-truth.md), [`bug-investigations/2026-05-24_missing-vanilla-mechanisms.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-05-24_missing-vanilla-mechanisms.md).

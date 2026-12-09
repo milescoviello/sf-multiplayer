@@ -405,7 +405,7 @@ namespace SFHeadlessHost
             // a permanent post-round-advance lockout where nsos=0 between
             // keyframes because no per-NSO entry could ever satisfy
             // `recentlyActive` again — see Bug B in
-            // notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md.
+            // https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-05-24_v0.3.4-session-bugs.md.
             _nsoSpawnPos.Clear();
             _nsoVoidResetCount.Clear();   // per-NSO-index void-rescue budget — reset with the map (ids get reassigned)
             _nsoByIndexCache.Clear();
