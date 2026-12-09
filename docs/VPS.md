@@ -130,10 +130,10 @@ A simple `journalctl -u 'sf-lobby@*' -f` works if you used systemd.
 
 ## Known limits (Path A v1)
 
-- One oracle per lobby (no in-process sharding yet — see [`phase6/12-PHASE6.13-sharding.md`](phase6/12-PHASE6.13-sharding.md)). Multi-process multi-lobby is shipped + live.
+- One oracle per lobby (no in-process sharding yet — see [`phase6/12-PHASE6.13-sharding.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md)). Multi-process multi-lobby is shipped + live.
 - No workshop-map support (only the 123 pre-dumped Landfall scenes).
 
-The lobby browser shipped: `serve-lobbies.py` exposes the registry over HTTP (TCP 8080) and the in-game `SFServerBrowser` plugin (F2) reads it, and `sf-router` (UDP 1337) fronts every lobby on one public port so players no longer need a per-lobby port out-of-band. See [`ROUTER.md`](ROUTER.md) + [`MULTI_LOBBY_LIVE.md`](MULTI_LOBBY_LIVE.md).
+The lobby browser shipped: `serve-lobbies.py` exposes the registry over HTTP (TCP 8080) and the in-game `SFServerBrowser` plugin (F2) reads it, and `sf-router` (UDP 1337) fronts every lobby on one public port so players no longer need a per-lobby port out-of-band. See [`ROUTER.md`](ROUTER.md) + [`MULTI_LOBBY_LIVE.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/MULTI_LOBBY_LIVE.md).
 
 ## When something breaks
 

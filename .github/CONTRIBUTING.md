@@ -9,7 +9,7 @@ Thanks for helping improve Stick Fight Online.
 
 ## Project layout
 The "For developers" section of the [README](../README.md#for-developers) maps
-the folders. Current state and open work: [`NEXT_STEPS.md`](../NEXT_STEPS.md).
+the folders. Current state and open work: [`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md).
 
 ## Building
 - **Plugins** (`sf-headless-host`, `sf-box-fix`, `sf-client-recon`,
@@ -36,7 +36,7 @@ build the plugins (the reference DLLs can't be on a public runner).
 2. Keep changes focused; match the surrounding code style.
 3. If you touch the installer or the player plugins, **test on Windows**
    (install, play, uninstall).
-4. Update the docs (`WHATS_NEW.md`, `NEXT_STEPS.md`, the README) when behavior changes.
+4. Update the docs (`WHATS_NEW.md`, `docs/DEVELOPMENT.md`, the README) when behavior changes.
 5. Open the PR, fill out the template, and wait for review.
 
 ## Reporting

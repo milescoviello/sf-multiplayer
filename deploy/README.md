@@ -1,6 +1,6 @@
 # `deploy/`: what the live server runs
 
-The systemd units and helper scripts on the server. They expect the repo copied to `~/sf-multiplayer/` and the game install under `~/sf-oracle/` (see [`notes/DEPLOY.md`](../notes/DEPLOY.md) for setting up a server from scratch).
+The systemd units and helper scripts on the server. They expect the repo copied to `~/sf-multiplayer/` and the game install under `~/sf-oracle/` (see [`docs/DEPLOY.md`](../notes/DEPLOY.md) for setting up a server from scratch).
 
 Players don't need anything here: they use the [1-click installer](../README.md).
 

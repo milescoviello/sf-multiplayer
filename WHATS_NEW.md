@@ -9,7 +9,7 @@
 
 # What's new — 2026-11-12: lobbies restart themselves while empty (server ops)
 
-- **Idle lobbies grew ~30 MB an hour** (measured: four lobbies with nobody in them, +15 MB each per 30 min; MAIN went from 466 MB fresh to 902 MB after 15.5 h). The server VM has 8 GB and no swap, so all four together would have run it out of memory about a day after a restart; the headless game also has a native crash at ~24 h of uptime (notes/CRASH_INVESTIGATION.md). Only MAIN had a restart (a blind 23 h one); COMP, CASUAL and REPLAY had none.
+- **Idle lobbies grew ~30 MB an hour** (measured: four lobbies with nobody in them, +15 MB each per 30 min; MAIN went from 466 MB fresh to 902 MB after 15.5 h). The server VM has 8 GB and no swap, so all four together would have run it out of memory about a day after a restart; the headless game also has a native crash at ~24 h of uptime (docs/CRASH_INVESTIGATION.md). Only MAIN had a restart (a blind 23 h one); COMP, CASUAL and REPLAY had none.
 - **`sf-lobby-idle-restart.timer`** (every 15 min) restarts an always-on lobby that has run 20 h, only while the router shows nobody in it, one lobby per run. A 23.5 h `RuntimeMaxSec` drop-in on `sf-lobby@` is the backstop. Tested on the server: MAIN, 15 h up and empty, restarted and came back serving.
 
 # What's new — 2026-11-11 (evening): kills show at once, Halloween platforms, map resets (client 0.7.15, server 0.5.6)
@@ -115,8 +115,8 @@ Tested on Windows 11 with a copy of the current Steam build: a broken install (3
 
 A pass over the whole repo for stale and broken things. Nothing players download changed.
 
-- **Docs brought up to date:** the README (a start-here guide for players), `NEXT_STEPS.md` (current state, what needs real players, open work), `notes/DEPLOY.md` (setting up a server today), `notes/PROTOCOL.md` (message types 44-52 and the router's LIST / CREATE / RESTART / BIND operations), `notes/ROUTER.md` (port 1338), `notes/ARCHITECTURE.md` (a current section on top), `deploy/README.md`, `dist/README.md`, `monitoring/MONITOR_ACCESS.md`, the contributing guide and the bug report template. The older docs in `notes/` say at the top that they're history, and `notes/README.md` says which is which.
-- **Old files moved to `legacy/`:** the June launcher (`dist/SFLauncher.exe` and friends, which couldn't connect), the early Windows / Spanish install scripts from `deploy/`, and old local-test scripts (`setup-all.sh`, `launch-sf-player.sh`, the ALKA-era `oracle-watchdog.sh`). The June bug-hunt loop (`BUGS_LOOP.md`, `loop-evidence/`) moved to `notes/archive/`. `stress-test-anticheat.py` moved to `tools/`.
+- **Docs brought up to date:** the README (a start-here guide for players), `docs/DEVELOPMENT.md` (current state, what needs real players, open work), `docs/DEPLOY.md` (setting up a server today), `docs/PROTOCOL.md` (message types 44-52 and the router's LIST / CREATE / RESTART / BIND operations), `docs/ROUTER.md` (port 1338), `docs/ARCHITECTURE.md` (a current section on top), `deploy/README.md`, `dist/README.md`, `monitoring/MONITOR_ACCESS.md`, the contributing guide and the bug report template. The older docs in `notes/` say at the top that they're history, and `https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/README.md` says which is which.
+- **Old files moved to `legacy/`:** the June launcher (`dist/SFLauncher.exe` and friends, which couldn't connect), the early Windows / Spanish install scripts from `deploy/`, and old local-test scripts (`setup-all.sh`, `launch-sf-player.sh`, the ALKA-era `oracle-watchdog.sh`). The June bug-hunt loop (`BUGS_LOOP.md`, `loop-evidence/`) moved to `https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/archive/`. `stress-test-anticheat.py` moved to `tools/`.
 - **`dist/`** now holds only the server files, matching what the server runs; the player plugins live in `1-click-install/files/`.
 - **Links:** the old `kitslayer` GitHub links (including the router's Go module path and `CODEOWNERS`, which named a user that no longer exists) now point to `milescoviello`. No broken relative links are left in the docs.
 - **Router defaults:** `sf-router` and `launch-router.sh` default to port 1338, as the server runs them.
@@ -589,7 +589,7 @@ Runs unconditionally; `SF_NANGUARD=0` disables it.
 host is untouched by this guard. But it fills a real gap our existing inbound NaN/Inf
 validators miss: those reject *bad packet data*, whereas this stops the game's own math
 manufacturing +Inf from two *valid* packets. It also sharpened the ~24h oracle-crash
-lead — see the 2026-07-01 update in [`notes/CRASH_INVESTIGATION.md`](notes/CRASH_INVESTIGATION.md).
+lead — see the 2026-07-01 update in [`docs/CRASH_INVESTIGATION.md`](docs/CRASH_INVESTIGATION.md).
 
 **Shipped:** bumped `SFClientRecon` 0.6.3 → **0.6.4**, rebuilt clean (net35, 0 warnings),
 and propagated the DLL into `dist/`, `1-click-install/files/`, and the installer zip's
@@ -647,7 +647,7 @@ fixes (now living in the post-split part files) plus the version bump.
 
 A structural cleanup pass to make the tree easier to work in — **zero runtime
 behavior change**. The plan and rationale are in
-[`notes/SIMPLIFICATION.md`](notes/SIMPLIFICATION.md).
+[`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/SIMPLIFICATION.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/SIMPLIFICATION.md).
 
 - **Split the two monolith source files into partial-class parts.**
   `SFHeadlessHost.cs` 7146 → 1174 lines (13 concern files: HarmonyPatches, Boot,
@@ -667,7 +667,7 @@ behavior change**. The plan and rationale are in
   both verified green locally. The C# plugins can't build in public CI (upstream
   copyrighted DLLs).
 - **Archived superseded docs** — `PROJECT_STATE.md` + `STATUS.md` (both
-  self-marked "Superseded") moved to `notes/archive/`.
+  self-marked "Superseded") moved to `https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/archive/`.
 
 ---
 
@@ -722,7 +722,7 @@ A follow-up skeptical sweep (four parallel reviewers) targeting **fresh surface*
 A skeptical bug-hunt across the live components (host, client, server-browser, box-fix, Go router, Python infra) run by four parallel reviewers, then triaged and fixed by hand. Three+ prior review passes had cleared the easy stuff, so these are the subtler residuals. All compile/test-verified (host + client `dotnet build` clean, Python `unittest` 15 green, `go build`/`go test` green); the C# changes touch the live gameplay path and need a 2-player live re-verify before deploy.
 
 **Shipped fixes**
-- **Non-finite snapshot hardening (`SFHeadlessHost.cs` + `SfNsoClientPush.cs`).** The 30 Hz world-state snapshot serialized rig/NSO/projectile/map-sync positions with no finiteness check, and the `p.y < -30f` void-skips are NaN-permeable (`NaN < -30f` is false) — one non-finite transform from a degenerate PhysX step would broadcast to every client and poison `rb.position`. Host now drops non-finite NSO entries at collect and coerces the pre-counted inline writes; the client skips non-finite poses before they reach a Rigidbody. Best in-repo match for the live +Infinity incident (`notes/REVIEW_2026-06-10` §0).
+- **Non-finite snapshot hardening (`SFHeadlessHost.cs` + `SfNsoClientPush.cs`).** The 30 Hz world-state snapshot serialized rig/NSO/projectile/map-sync positions with no finiteness check, and the `p.y < -30f` void-skips are NaN-permeable (`NaN < -30f` is false) — one non-finite transform from a degenerate PhysX step would broadcast to every client and poison `rb.position`. Host now drops non-finite NSO entries at collect and coerces the pre-counted inline writes; the client skips non-finite poses before they reach a Rigidbody. Best in-repo match for the live +Infinity incident ([section 0 of the 2026-06-10 review](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/REVIEW_2026-06-10.md)).
 - **SFBoxFix player-rig cache correctness (`SFBoxFix.cs`).** The "is this root a player?" cache (keyed by `GetInstanceID()`, which Unity recycles across rounds) was only pruned every 500 misses — a stale entry could misclassify a fresh crate as a player (boxes break each other) or vice-versa. Now cleared on every scene load; transient `GetComponent` errors are no longer cached as a permanent verdict.
 - **Host state-reset + misconfig hardening (`SFHeadlessHost.cs`).** `_nsoVoidResetCount` (per-NSO-index void-rescue budget) now resets with the map — it bled across maps and could freeze a legit crate on its first void event; reconnect slot-reuse now drops the prior occupant's lingering input (a one-frame phantom on the new rig); `AdvanceRound` guards an empty map pool (`SF_EXCLUDE_MAPS` could otherwise wedge round progression).
 - **sf-monitor input hardening (`monitoring/sf-monitor.py`).** `?n=abc` raised an uncaught `ValueError` (500 + stack-trace leak); now a safe clamp helper, pinned by a new `unittest`. `_load_today` streams the day's JSONL via `deque(maxlen=…)` instead of slurping it on every restart.
@@ -738,7 +738,7 @@ A skeptical bug-hunt across the live components (host, client, server-browser, b
 
 # What's new — 2026-06-22→23 autonomous polish loop (21 iters, consolidated to `main` + pushed to `origin`; not yet deployed)
 
-A 21-iteration autonomous "polish loop" against three areas flagged as broken — lobby browser/switching, server-authoritative boxes, anti-cheat — under a hunt-and-be-skeptical protocol (full log + evidence in [`BUGS_LOOP.md`](notes/archive/bugs-loop-2026-06/BUGS_LOOP.md), captures in `loop-evidence/`). Most of the seeded backlog turned out **code-correct or by-design**; the loop shipped a series of small, low-risk fixes (below) and stood up the project's first Python test harness. All compile-verified (host + client `dotnet build` clean, `go build`/`go test` + `unittest` green); the box/anti-cheat/death verdicts were checked at the highest feasible *autonomous* level (synthetic packets against a local headless oracle), so the 2-player confirmations remain on kit's punch list. **The 30-min driver cron is now stopped and the work is consolidated onto `main` + pushed to `origin`; a `.115` deploy + version bump still await kit's 2-player punch-list.**
+A 21-iteration autonomous "polish loop" against three areas flagged as broken — lobby browser/switching, server-authoritative boxes, anti-cheat — under a hunt-and-be-skeptical protocol (full log + evidence in [`BUGS_LOOP.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/archive/bugs-loop-2026-06/BUGS_LOOP.md), captures in `loop-evidence/`). Most of the seeded backlog turned out **code-correct or by-design**; the loop shipped a series of small, low-risk fixes (below) and stood up the project's first Python test harness. All compile-verified (host + client `dotnet build` clean, `go build`/`go test` + `unittest` green); the box/anti-cheat/death verdicts were checked at the highest feasible *autonomous* level (synthetic packets against a local headless oracle), so the 2-player confirmations remain on kit's punch list. **The 30-min driver cron is now stopped and the work is consolidated onto `main` + pushed to `origin`; a `.115` deploy + version bump still await kit's 2-player punch-list.**
 
 **Shipped fixes**
 - **Lobby browser `/favicon.ico` → 204 (`serve-lobbies.py`).** Killed the lone console 404 on the web lobby-browser page (Playwright-verified, console errors 1→0).
@@ -760,7 +760,7 @@ A 21-iteration autonomous "polish loop" against three areas flagged as broken �
 - **Anti-cheat (AC-1):** rate-guard fires at the documented thresholds and is **observe-only** unless `SF_ANTICHEAT_ENFORCE=1` — exactly as designed.
 - **Void/lava death (OPEN-1/2)** and **random chain/ice/box breaks (OPEN-4/5/6):** damage/destruction paths are code-correct; no server-side spurious destruction observed in oracle probes — but these need a real 2-player session to close.
 
-> Verification ceiling: autonomous (compile + local-oracle/web checks). **Not deployed to `.115` and component versions are unchanged** — a deploy + version bump + the 2-player punch-list (see [`BUGS_LOOP.md`](notes/archive/bugs-loop-2026-06/BUGS_LOOP.md) → "Punch list for kit") are kit's call.
+> Verification ceiling: autonomous (compile + local-oracle/web checks). **Not deployed to `.115` and component versions are unchanged** — a deploy + version bump + the 2-player punch-list (see [`BUGS_LOOP.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/archive/bugs-loop-2026-06/BUGS_LOOP.md) → "Punch list for kit") are kit's call.
 
 ---
 
@@ -805,7 +805,7 @@ Server-side quality pass, merged to `main` and **deployed live to `.115`** (host
 
 The box-divergence fix (PR #8, merged + **deployed live to `.115`**, installer refreshed to `SFClientRecon 0.6.0`). The oracle's sim is now the single authority for crates; clients run dynamic local physics for instant push feel and continuously reconcile toward the server. Verified live over many rounds and map transitions: mean error 0.06–0.10 units, snap counters flat, zero crates falling through the world.
 
-Root causes fixed along the way (full narrative with telemetry in [`notes/bug-investigations/2026-06-11_server-authoritative-boxes.md`](notes/bug-investigations/2026-06-11_server-authoritative-boxes.md)):
+Root causes fixed along the way (full narrative with telemetry in [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-06-11_server-authoritative-boxes.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-06-11_server-authoritative-boxes.md)):
 
 - **Slot discovery** — every client claimed slot 0, so one player per match silently received *zero* sync data (their snapshot stream went to a dead port; captured on the wire). Now derived from the rig the game actually marks locally-controlled.
 - **Oracle scene tracking** — rounds taking the settle-skip load path left every object cache filtered to the *previous* map; the authority broadcast last round's crate layout all round. Scene loads are now tracked directly, mirrored client-side.
@@ -822,11 +822,11 @@ Known residual: explosion→crate force parity (an occasional box pop right afte
 
 # What's new — 2026-06-11 security + crash-containment pass
 
-Full-repo review (`notes/REVIEW_2026-06-10.md`) plus the fixes that came out of it. Shipped + deployed live to `.115`.
+Full-repo review (`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/REVIEW_2026-06-10.md`) plus the fixes that came out of it. Shipped + deployed live to `.115`.
 
 - **Security (host `SFHeadlessHost` 0.3.11):** `PktPlayerInput`/`PktClientFireWeapon` (msgType 40/41) now require the sending **source address to match the slot's handshaken owner** — a stranger can no longer drive or redirect another player's rig/snapshot stream (this also closes the ~20× keyframe amplification reflector). The per-source rate-guard table is now swept by last-touch and hard-capped (was an unbounded-growth OOM vector under a spoofed flood). Destructive chat commands (`/kick`, `/anticheat`, `/tickrate <hz>`) are gated behind `/admin <pass>` (`SF_ADMIN_PASS`) or `SF_ADMIN_STEAMIDS`. Chat text is control-char-sanitized before logging. A 5th client is now rejected instead of crammed into slot 0; client-asserted projectile speed is clamped.
 - **Security (client `SFClientRecon` 0.5.3):** the v26 UDP socket now **drops datagrams from any source other than the server** (was: anyone could inject snapshots/banners/SELECT-ACKs to teleport objects, spoof "banned" banners, or stall joins), and every snapshot section count is clamped to the packet's real capacity before allocating (was a multi-MB-per-packet GC-storm vector on the 32-bit game). The RX thread no longer dies permanently on a transient Windows `SocketException`.
-- **Crash containment** (the deterministic ~24h native crash — see [`notes/CRASH_INVESTIGATION.md`](notes/CRASH_INVESTIGATION.md), now updated with the periodicity + float-`+Inf` clue): `RuntimeMaxSec=82800`+`Restart=always` drop-in turns the daily hard-crash into a clean restart; a new `sf-oracle-watchdog` timer UDP-Pings the oracle every 2 min and restarts it if it's `active` but deaf (the 2026-06-10 wedge); `/healthz` now probes the port for real and reports `lobbiesResponsive`/`degraded`.
+- **Crash containment** (the deterministic ~24h native crash — see [`docs/CRASH_INVESTIGATION.md`](docs/CRASH_INVESTIGATION.md), now updated with the periodicity + float-`+Inf` clue): `RuntimeMaxSec=82800`+`Restart=always` drop-in turns the daily hard-crash into a clean restart; a new `sf-oracle-watchdog` timer UDP-Pings the oracle every 2 min and restarts it if it's `active` but deaf (the 2026-06-10 wedge); `/healthz` now probes the port for real and reports `lobbiesResponsive`/`degraded`.
 - **Ops/packaging:** `deploy/start-oracle-server.sh` made executable (fresh `systemctl start` was failing `203/EXEC`); `deploy/stop-all-lobbies.bat` kills registered/`-batchmode` PIDs instead of `/IM StickFight.exe` (was killing a player's own game); installer `curl` calls now use `--fail`; the root installer zip's plugin payload refreshed to match `dist/` (was a version behind), and its scripts extracted to `1-click-install/zip-src/` so they're reviewable.
 
 > Removed the leftover sfdev-owned `SFOracleSocketHost.dll` (a benign rx-diagnostic, no source in repo) from the live oracle, and replaced the stale ALKA-built `SFBoxFix.dll` with the repo build (crate physics now matches what clients ship).
@@ -840,10 +840,10 @@ pick/create them **in-game**, while each lobby stays an isolated `SF.exe` (no
 fragile in-process "true sharding"). **Merged to `main` and deployed live**
 (systemd router + control plane); per-code routing + isolation verified across
 two IPs and capacity measured. Docs:
-[`notes/MULTI_LOBBY_LIVE.md`](notes/MULTI_LOBBY_LIVE.md) (deployed state +
-capacity + ops), [`notes/ROUTER.md`](notes/ROUTER.md),
-[`notes/ROUTER_LIVE_TEST.md`](notes/ROUTER_LIVE_TEST.md),
-[`notes/PROTOCOL.md`](notes/PROTOCOL.md) (router control framing).
+[`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/MULTI_LOBBY_LIVE.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/MULTI_LOBBY_LIVE.md) (deployed state +
+capacity + ops), [`docs/ROUTER.md`](docs/ROUTER.md),
+[`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/ROUTER_LIVE_TEST.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/ROUTER_LIVE_TEST.md),
+[`docs/PROTOCOL.md`](docs/PROTOCOL.md) (router control framing).
 
 - **`sf-router/`** (new Go module) — stateless per-client UDP relay on one public
   port (1337). Clients send a magic-framed SELECT naming their lobby code; the
@@ -871,14 +871,14 @@ capacity + ops), [`notes/ROUTER.md`](notes/ROUTER.md),
 
 **60+ commits** landed in one day. Running tally so visitors can scan the deltas without scrolling git log.
 
-**Session handoff: see [`notes/SESSION_2026-05-23.md`](notes/SESSION_2026-05-23.md)** for the complete pickup-point doc — what shipped, what got reverted, what's still open, and the test plan to verify the current build on next-session resume.
+**Session handoff: see [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/SESSION_2026-05-23.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/SESSION_2026-05-23.md)** for the complete pickup-point doc — what shipped, what got reverted, what's still open, and the test plan to verify the current build on next-session resume.
 
 Other key references:
-- [`notes/ARCHITECTURE.md`](notes/ARCHITECTURE.md) — system overview
-- [`notes/PROTOCOL.md`](notes/PROTOCOL.md) — wire-format spec (currently v26.6)
-- [`notes/OBJECT_SYNC.md`](notes/OBJECT_SYNC.md) — how SF's three world-object sync mechanisms interact
-- [`notes/BUGS_BACKLOG.md`](notes/BUGS_BACKLOG.md) — bug incident log with the new "Open — needs verification" section
-- [`notes/AUDIT_2026-05-23.md`](notes/AUDIT_2026-05-23.md) — deep audit with 8 findings
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system overview
+- [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — wire-format spec (currently v26.6)
+- [`docs/OBJECT_SYNC.md`](docs/OBJECT_SYNC.md) — how SF's three world-object sync mechanisms interact
+- [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/BUGS_BACKLOG.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/BUGS_BACKLOG.md) — bug incident log with the new "Open — needs verification" section
+- [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/AUDIT_2026-05-23.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/AUDIT_2026-05-23.md) — deep audit with 8 findings
 
 ## End-of-session state (commit `39f4c56`)
 
@@ -902,7 +902,7 @@ Plus a TOC added to the top of both `SFHeadlessHost.cs` and `SFClientRecon.cs` s
 
 ## End-of-session audit (2026-05-23 evening)
 
-Three open issues identified during a research-only pass — see [`notes/AUDIT_2026-05-23.md`](notes/AUDIT_2026-05-23.md) for full evidence:
+Three open issues identified during a research-only pass — see [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/AUDIT_2026-05-23.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/AUDIT_2026-05-23.md) for full evidence:
 
 - **P0-11** (destruction race) — the hybrid dynamic-NSO client patch in commit `6875908` interacts badly with the server-originated destruction filter; legitimate server-side breaks get dropped, producing "ghost boxes" on clients.
 - **P0-12** (`GhostPlatform` Vector2-key precision) — stock SF's `MapInfoSyncableBase` sync uses bit-exact float compare on world-space positions to look up platform objects. Float32 ULP mismatches between server and clients silently drop platform state updates.
@@ -926,11 +926,11 @@ Server's physics rate is now configurable live via `/tickrate N` chat command (r
 
 **Multi-process sharding (v1) is shipped** — `launch-lobby.sh CODE` spawns a fully isolated SF.exe oracle per lobby, each with its own UDP port + wineprefix + log. `serve-lobbies.py` exposes the running set as JSON for browsers. `list-lobbies.sh` tabulates. ~500MB RAM + 1 vCPU per lobby; a hobby VPS handles 6-8 concurrent.
 
-**In-process sharding (v2)** is design-only. One SF.exe running N additive scenes at Z-offset with per-shard state isolation. Documented in [`notes/phase6/12-PHASE6.13-sharding.md`](notes/phase6/12-PHASE6.13-sharding.md). The hard part is SF's singleton-heavy code: `MultiplayerManager.Instance`, `GameManager.Instance`, etc. all assume one global match. Would need either Harmony-dispatch on `Instance` getters by shard, or careful state save/restore around each call. ALKA's `WorldShardManager.cs` ships the scene-management piece but his `applyInput`/`damage`/etc. are also marked "next: scoped per shard" — not done. For comp scale, v1 is sufficient.
+**In-process sharding (v2)** is design-only. One SF.exe running N additive scenes at Z-offset with per-shard state isolation. Documented in [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md). The hard part is SF's singleton-heavy code: `MultiplayerManager.Instance`, `GameManager.Instance`, etc. all assume one global match. Would need either Harmony-dispatch on `Instance` getters by shard, or careful state save/restore around each call. ALKA's `WorldShardManager.cs` ships the scene-management piece but his `applyInput`/`damage`/etc. are also marked "next: scoped per shard" — not done. For comp scale, v1 is sufficient.
 
 ## P0 bugs found + fixed during live multi-client testing
 
-(Full details in `notes/BUGS_BACKLOG.md`.)
+(Full details in `https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/BUGS_BACKLOG.md`.)
 
 - **PlayerUpdate forwarded on channel 0** instead of `slot*2 + 2` — `NetworkPlayer.InitNetworkSpawnID` sets a per-slot receive channel; forwards on channel 0 never reach any NetworkPlayer's listener. Fixed by preserving the incoming channel through `HandlePlayerUpdate`.
 - **SteamID overwrite from envelope** — SF's `SendP2PPacketToUser` puts the *destination's* SteamID in envelope, not sender's. Our blind `cli.SteamID = envelope.steamID` corrupted records when `OnClientJoined.PingAllUsers()` fired. Fixed by setting SteamID exactly once from `ClientRequestingIndex` body.
@@ -1020,15 +1020,15 @@ Server's physics rate is now configurable live via `/tickrate N` chat command (r
 
 - **Heartbeat status line.** Every 30s the BepInEx log gets `clients=N spawned=M | rx=X/s snap=Y/s input=Z/s | rigs=K`. Gives a quick read on server health.
 
-- **PlayerTalked telemetry.** First 20 chat packets get a hex+ASCII dump so we can decode the patched DLL's chat format for the future `/start`/`/code` admin commands (designed in [`notes/phase6/14-chat-commands.md`](notes/phase6/14-chat-commands.md)).
+- **PlayerTalked telemetry.** First 20 chat packets get a hex+ASCII dump so we can decode the patched DLL's chat format for the future `/start`/`/code` admin commands (designed in [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/14-chat-commands.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/14-chat-commands.md)).
 
 ## Deploy & docs
 
 - [`setup-all.sh`](legacy/old-dev-scripts/setup-all.sh) — one-command build + drop into both plugins dirs.
-- [`notes/VPS.md`](notes/VPS.md) — Path A VPS deployment guide (Proton, BepInEx, Goldberg, systemd template, firewall, monitoring, troubleshooting).
-- [`notes/phase6/12-PHASE6.13-sharding.md`](notes/phase6/12-PHASE6.13-sharding.md) — in-process sharding design (v2, design-only; v1 multi-process is shipped).
-- [`notes/phase6/13-rewind-buffer.md`](notes/phase6/13-rewind-buffer.md) — CSGO-style lag-comp design (future Phase 6.14.5).
-- [`notes/phase6/14-chat-commands.md`](notes/phase6/14-chat-commands.md) — `/start`, `/code`, etc. admin interface design (future Phase 6.15).
+- [`docs/VPS.md`](docs/VPS.md) — Path A VPS deployment guide (Proton, BepInEx, Goldberg, systemd template, firewall, monitoring, troubleshooting).
+- [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md) — in-process sharding design (v2, design-only; v1 multi-process is shipped).
+- [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/13-rewind-buffer.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/13-rewind-buffer.md) — CSGO-style lag-comp design (future Phase 6.14.5).
+- [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/14-chat-commands.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/14-chat-commands.md) — `/start`, `/code`, etc. admin interface design (future Phase 6.15).
 
 ## Repo housekeeping
 
@@ -1065,7 +1065,7 @@ Server's physics rate is now configurable live via `/tickrate N` chat command (r
 
 ## Archived session changelogs (pre-2026-06)
 
-> Moved here verbatim from `NEXT_STEPS.md` (which is now Current state + End-state goal + Roadmap + How to test only). These are dated per-session deploy notes — kept for history; the deploy scripts and version tags they reference (`deploy-physics-fix.ps1`, `jugar-oracle.ps1`, `SFClientRecon 0.2.x`) are historical.
+> Moved here verbatim from `docs/DEVELOPMENT.md` (which is now Current state + End-state goal + Roadmap + How to test only). These are dated per-session deploy notes — kept for history; the deploy scripts and version tags they reference (`deploy-physics-fix.ps1`, `jugar-oracle.ps1`, `SFClientRecon 0.2.x`) are historical.
 
 ### v0.2.8 mega-fix (2026-05-24) — cajas, Halloween, conexión
 

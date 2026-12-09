@@ -18,7 +18,7 @@ Endpoints:
     POST /lobbies/stop   ->  {"code":"AAAA"} stop a lobby (token-gated)
 
 A background reaper stops dead-pid lobbies and lobbies empty (per the router's
-/router/stats) for SF_LOBBY_EMPTY_TTL. See notes/ROUTER.md.
+/router/stats) for SF_LOBBY_EMPTY_TTL. See docs/ROUTER.md.
 
 Each lobby entry:
     {"code": "AAAA", "port": "1337", "bridge": "11337", "pid": "12345",

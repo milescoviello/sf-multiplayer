@@ -3,7 +3,7 @@ name: CI
 # The C# BepInEx plugins build against copyrighted Stick Fight / Unity / BepInEx
 # DLLs that can't live in a public runner, so they aren't built here. This
 # workflow locks down the two subsystems that CAN build in the open: the Go
-# router and the Python tooling. See notes/SIMPLIFICATION.md item 6.
+# router and the Python tooling. See https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/SIMPLIFICATION.md item 6.
 
 on:
   push:

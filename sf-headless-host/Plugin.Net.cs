@@ -700,7 +700,8 @@ namespace SFHeadlessHost
         // position copied straight from a live transform would be serialized and
         // broadcast, then written to rb.position on every client — poisoning that
         // body's PhysX state and propagating through contacts (the best in-repo
-        // match for the live +Infinity incident, notes/REVIEW_2026-06-10 §0). The
+        // match for the live +Infinity incident, section 0 of
+        // https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/REVIEW_2026-06-10.md). The
         // `p.y < -30f` void skips do NOT catch this: NaN < -30f is false. net46
         // has no float.IsFinite, so use the IsNaN/IsInfinity pair like the inbound
         // validators (:2926/:4315). NSO entries are dropped at collect; the inline

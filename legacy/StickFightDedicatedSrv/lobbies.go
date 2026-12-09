@@ -1517,7 +1517,7 @@ func (lobby *Lobby) SpawnPlayer(index int, posX, posY, posZ, rotX, rotY, rotZ fl
 	//next round. The previous condition (`GetPlayerCount(true) > 1`) fired on
 	//EVERY round-start spawn in multiplayer matches, telling the patched DLL
 	//to instakill both players → 3-second-match-cycle bug. See
-	//notes/recon/BUG_3SEC_MATCH_CYCLE.md + notes/design/FIX_FLAG_LOGIC.md.
+	//notes/recon/BUG_3SEC_MATCH_CYCLE.md + https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/design/FIX_FLAG_LOGIC.md.
 	flag := 0
 	pl := lobby.Clients[clientIndex].Players[playerIndex]
 	if !lobby.CurrentLevel.IsLobby() && lobby.MatchInProgress() && pl.SpawnedThisRound {

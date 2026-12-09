@@ -192,7 +192,7 @@ namespace SFHeadlessHost
         // nearby dynamic rigidbodies + calls DestructiblePiece.Collide on
         // destructibles in radius.
         //
-        // Two bugs fixed 2026-05-24 (see notes/bug-investigations/2026-05-24_OPEN-3_chains_break_root_cause.md):
+        // Two bugs fixed 2026-05-24 (see https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/bug-investigations/2026-05-24_OPEN-3_chains_break_root_cause.md):
         //
         // 1. Chains/ice were being randomly destroyed by any nearby explosion.
         //    Vanilla SF chains have forceThreshold=0 (any non-zero force breaks
@@ -394,7 +394,7 @@ namespace SFHeadlessHost
         // which requires a patched-DLL extension (not yet shipped). Until
         // then the buffer feeds telemetry only — but having it built means
         // when we add `clientLastAckedServerTick` to the damage protocol,
-        // validation is a 30-line addition. See notes/phase6/13-rewind-buffer.md.
+        // validation is a 30-line addition. See https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/13-rewind-buffer.md.
         private class TickSample
         {
             public uint Tick;

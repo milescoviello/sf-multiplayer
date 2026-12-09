@@ -8,7 +8,7 @@
 set -u
 
 # Use the sf-mirror-local install (Goldberg-shimmed) — see
-# notes/recon/SERVER_ARCHITECTURE.md for why we don't use the real Steam install
+# https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/recon/SERVER_ARCHITECTURE.md for why we don't use the real Steam install
 # for headless. Override with SFHEADLESS_INSTALL=/path/to/StickFightTheGame.
 SF_DIR="${SFHEADLESS_INSTALL:-$HOME/sf-mirror-local}"
 PROTON="${SFHEADLESS_PROTON:-$HOME/.local/share/Steam/steamapps/common/Proton - Experimental/proton}"

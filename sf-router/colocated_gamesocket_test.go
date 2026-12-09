@@ -6,7 +6,7 @@ import (
 )
 
 // TestColocatedGameSocketHijackedByOtherSelect characterizes the DOCUMENTED
-// per-IP game-socket routing limit (notes/ROUTER.md, ROUTER_LIVE_TEST.md) — an
+// per-IP game-socket routing limit (docs/ROUTER.md, ROUTER_LIVE_TEST.md) — an
 // ACCEPTED trade-off, not a new bug. The polish loop (LOBBY-1) confirmed it
 // reproduces and pins it here as a pending regression for the eventual fix.
 //
