@@ -226,11 +226,10 @@ impl Scene {
 
     pub fn descendants(&self, node: NodeId) -> Vec<NodeId> {
         let mut found = vec![node];
-        for candidate in node + 1..self.nodes.len() {
-            if self.nodes[candidate].parent.is_some_and(|parent| found.contains(&parent)) {
+        for (candidate, other) in self.nodes.iter().enumerate().skip(node + 1) {
+            let Some(parent) = other.parent else { break };
+            if found.contains(&parent) {
                 found.push(candidate);
-            } else if self.nodes[candidate].parent.is_none() {
-                break;
             }
         }
         found
