@@ -3,6 +3,11 @@
 - The whole server (headless game, router, lobby tools) is being rewritten as one Rust program, part by part ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)). First step: the workspace, the packet formats, one check script (`./check.sh`) and the shared repository rules.
 - The router's rules are in Rust (`crates/router`): lobby choice by SELECT and BIND, the per-address fallback, the default lobby, the lobby list, limits and idle timeouts. Two answers got more honest: RESTART of a lobby that doesn't exist is refused, and CREATE answers after the lobby exists.
 - The server will read maps from an installed copy of the game (`crates/maps`): every crate, joint, platform, trigger and weapon on the 120 rotation maps, with the game's own masses, timers and physics settings. The repository still carries no game files.
+- The lobby server's rules are in Rust (`crates/lobby`): joining, seats and session tokens, rounds, COMP scoring and sides, the ping equalizer, weapon drops and ownership, chat commands, damage checks and replays (old recordings play). What changed on purpose:
+  - Someone who joins during a match loads the running map, as in the stock game, instead of waiting in the lobby.
+  - A hit is checked against the player it hurts. The old server took the sender for the victim, so its distance check rarely ran and its instant-kill check looked at the wrong player. A third player can no longer report someone else's hit.
+  - `/map` takes a map name (`/map Desert8`), `/weapons` takes weapon names, `/kick` takes a color.
+  - Someone who hasn't joined can't use chat commands.
 
 # What's new — 2026-11-12 (afternoon): the memory leak is fixed (client 0.7.16, server 0.5.7)
 

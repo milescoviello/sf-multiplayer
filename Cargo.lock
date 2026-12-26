@@ -24,6 +24,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "fastrand"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -33,6 +39,12 @@ dependencies = [
  "miniz_oxide",
  "zlib-rs",
 ]
+
+[[package]]
+name = "glam"
+version = "0.33.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4"
 
 [[package]]
 name = "itoa"
@@ -118,6 +130,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-lobby"
+version = "1.0.0"
+dependencies = [
+ "fastrand",
+ "flate2",
+ "serde",
+ "sf-maps",
+ "sf-protocol",
+ "sf-world",
+]
+
+[[package]]
 name = "sf-maps"
 version = "1.0.0"
 dependencies = [
@@ -134,6 +158,16 @@ version = "1.0.0"
 name = "sf-router"
 version = "1.0.0"
 dependencies = [
+ "sf-protocol",
+]
+
+[[package]]
+name = "sf-world"
+version = "1.0.0"
+dependencies = [
+ "fastrand",
+ "glam",
+ "sf-maps",
  "sf-protocol",
 ]
 

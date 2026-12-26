@@ -27,7 +27,7 @@ impl Default for Limits {
             flows_per_ip: 64,
             bindings: 8192,
             flow_idle: Duration::from_secs(45),
-            binding_idle: Duration::from_secs(5 * 60),
+            binding_idle: Duration::from_mins(5),
         }
     }
 }
