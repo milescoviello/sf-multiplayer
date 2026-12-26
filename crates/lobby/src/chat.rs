@@ -2,7 +2,8 @@ use std::net::SocketAddr;
 
 use sf_protocol::Packet;
 
-use crate::lobby::Lobby;
+use crate::clients::Client;
+use crate::lobby::{Lobby, Moment, OPERATOR};
 use crate::maps::plain;
 
 const LONGEST_CHAT: usize = 256;
@@ -15,19 +16,29 @@ impl Lobby {
         let text: String =
             text.chars().take(LONGEST_CHAT).map(|letter| if letter.is_control() { ' ' } else { letter }).collect();
         if text.starts_with('/') {
-            let (command, argument) = text.split_once(' ').unwrap_or((&text, ""));
-            self.command(from, &command.to_lowercase(), argument.trim());
+            self.typed(from, &text);
         }
         if self.clients.at(from).is_some_and(|client| !client.spectator && packet.channel == client.event_channel()) {
             self.broadcast_except(from, packet.from_user(0));
         }
     }
 
+    fn typed(&mut self, from: SocketAddr, text: &str) {
+        let (command, argument) = text.split_once(' ').unwrap_or((text, ""));
+        self.command(from, &command.to_lowercase(), argument.trim());
+    }
+
+    pub fn operate(&mut self, moment: Moment, text: &str) -> Vec<String> {
+        self.at(moment);
+        self.typed(OPERATOR, text);
+        std::mem::take(&mut self.operator_replies)
+    }
+
     fn command(&mut self, from: SocketAddr, command: &str, argument: &str) {
         if self.playback.is_on() {
             return self.playback_command(from, command, argument);
         }
-        if self.settings.comp.is_some() && LOCKED_IN_COMP.contains(&command) {
+        if self.settings.comp.is_some() && LOCKED_IN_COMP.contains(&command) && from != OPERATOR {
             return self.tell(from, &format!("{command} is off in COMP (fair play). /score and /discount work."));
         }
         let reply = match command {
@@ -54,8 +65,8 @@ impl Lobby {
             "/map" => return self.map_command(from, argument),
             "/listmaps" | "/maps" => self.map_list(),
             "/players" => {
-                let spawned = self.clients.players().filter(|(_, client)| client.spawned).count();
-                format!("Players: {} connected, {spawned} spawned", self.clients.joined().count())
+                let alive = self.clients.players().filter(|(_, client)| client.dead.is_none()).count();
+                format!("Players: {} connected, {alive} alive", self.clients.joined().count())
             }
             "/lobbies" if self.other_lobbies.is_empty() => "No other lobbies running.".to_owned(),
             "/lobbies" => format!("Other lobbies: {}", self.other_lobbies.join(", ")),
@@ -125,9 +136,8 @@ impl Lobby {
     }
 
     fn is_admin(&self, address: SocketAddr) -> bool {
-        self.clients
-            .at(address)
-            .is_some_and(|client| client.admin || self.settings.admin_steam_ids.contains(&client.steam_id))
+        let trusted = |client: &Client| client.admin || self.settings.admin_steam_ids.contains(&client.steam_id);
+        address == OPERATOR || self.clients.at(address).is_some_and(trusted)
     }
 
     fn admin_command(&mut self, from: SocketAddr, password: &str) -> String {

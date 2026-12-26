@@ -1,7 +1,7 @@
 use super::hierarchy::{Component, Hierarchy};
 use super::scripts;
-use super::tree::TreeReader;
-use crate::model::Weapon;
+use super::tree::{TreeReader, needs_the_server};
+use crate::model::{Tree, Weapon};
 use crate::unity::{Pointer, Reader, Result, fail};
 
 struct HeldWeapon {
@@ -9,6 +9,7 @@ struct HeldWeapon {
     key: String,
     rarity: u8,
     drop: Option<Pointer>,
+    projectile: Option<Pointer>,
 }
 
 pub fn weapons(reader: &mut TreeReader, main: &Hierarchy, character: &Pointer) -> Result<Vec<Weapon>> {
@@ -30,17 +31,23 @@ pub fn weapons(reader: &mut TreeReader, main: &Hierarchy, character: &Pointer) -
                 return fail(format!("the player holds no weapon named {name}"));
             };
             let Some(drop) = &weapon.drop else { return fail(format!("{name} has no drop")) };
+            let shot = weapon.projectile.as_ref().map(|shot| shot_tree(reader, &name, shot)).transpose()?;
             found.push(Weapon {
                 id: weapon.id,
                 category: category.clone(),
                 rarity: weapon.rarity,
                 selected: category_on && is_on(toggle)?,
                 drop: reader.tree(&name, &Hierarchy::prefab(reader.files, drop)?)?,
+                server_shot: shot.filter(needs_the_server),
                 name,
             });
         }
     }
     Ok(found)
+}
+
+fn shot_tree(reader: &mut TreeReader, name: &str, projectile: &Pointer) -> Result<Tree> {
+    reader.tree(name, &Hierarchy::prefab(reader.files, projectile)?)
 }
 
 fn normal(name: &str) -> String {
@@ -64,7 +71,13 @@ fn held_weapons(reader: &TreeReader, character: &Pointer) -> Result<Vec<HeldWeap
             data.list(Reader::pointer)?;
         }
         let drop = reader.files.follow(&weapon.at, data.pointer()?)?;
-        held.push(HeldWeapon { id, key: normal(name), rarity, drop });
+        data.f32()?;
+        for _ in 0..5 {
+            data.script_bool()?;
+        }
+        data.floats::<2>()?;
+        let projectile = reader.files.follow(&weapon.at, data.pointer()?)?;
+        held.push(HeldWeapon { id, key: normal(name), rarity, drop, projectile });
     }
     Ok(held)
 }

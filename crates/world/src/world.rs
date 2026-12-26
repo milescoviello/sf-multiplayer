@@ -13,6 +13,7 @@ use crate::pieces::Piece;
 use crate::place::Place;
 use crate::players::PlayerBody;
 use crate::scene::{HIDDEN_LAYER, NodeId, Scene};
+use crate::shots::{Flying, Sticker};
 use crate::weapons::{MapWeapon, WeaponCopy};
 
 const SETTLE_SECONDS: f32 = 2.5;
@@ -88,6 +89,8 @@ pub struct World {
     pub(crate) map_weapons: Vec<MapWeapon>,
     pub(crate) weapon_copies: HashMap<u16, WeaponCopy>,
     pub(crate) events: Vec<Event>,
+    pub(crate) shots: Vec<Flying>,
+    pub(crate) stickers: Vec<Sticker>,
     pub(crate) map: Option<usize>,
     owed: f64,
     released: bool,
@@ -142,6 +145,8 @@ impl World {
             map_weapons: vec![],
             weapon_copies: HashMap::new(),
             events: vec![],
+            shots: vec![],
+            stickers: vec![],
             map: None,
             owed: 0.0,
             released: false,
@@ -241,9 +246,13 @@ impl World {
         }
     }
 
+    /// Snakes on a map hatch when it loads in the game; by the start of the fight every client has loaded it as well.
     pub fn start_fight(&mut self) {
         if self.fight_at.is_none() {
-            self.hatch_snakes();
+            let pack = self.pack.clone();
+            if let Some(map) = self.map {
+                self.hatch_snakes(&pack.maps[map].tree, 0);
+            }
         }
         self.fight_at = Some(self.clock + COUNTDOWN_SECONDS);
     }
@@ -273,6 +282,7 @@ impl World {
         self.drive_players();
         self.tick_behaviours(seconds);
         self.tick_weapon_copies(seconds);
+        self.fly_shots(seconds);
         let touches = Touches::default();
         self.scene.physics.step_with_events(&(), &touches);
         self.tidy_bodies();
@@ -318,9 +328,15 @@ impl World {
                         Outcome::Nothing => {}
                         Outcome::Calls(first, calls) => self.later(first, &calls),
                         Outcome::Spawn { spawnable, at, rotation, sync } => self.spawn(spawnable, at, rotation, sync),
-                        Outcome::Explode { explosion, removes } => {
+                        Outcome::Explode(explosion) => {
                             let (center, _) = self.scene.pose(node);
                             self.explode(center, &explosion, Some(node));
+                        }
+                        Outcome::Beam { from, to, explosion } => self.fire_beam(node, from, to, &explosion),
+                        Outcome::Make { effect, removes } => {
+                            let place = self.scene.place(node);
+                            let (at, _) = self.scene.pose(node);
+                            self.make(effect, at, place.rotation);
                             if removes {
                                 self.scene.remove(node);
                             }
@@ -345,6 +361,7 @@ impl World {
         let node = first + call.node as usize;
         match call.action {
             CallAction::SetActive { on } => self.scene.set_active(node, on),
+            CallAction::Destroy => self.scene.remove(node),
             CallAction::SetKinematic { on } => self.scene.set_loose(node, !on),
             CallAction::EnableCollider { on } => self.scene.enable_colliders(node, on),
             CallAction::RockFall => {
@@ -459,7 +476,7 @@ impl World {
         }
     }
 
-    fn place_spawned(&mut self, tree: &Tree, at: Vec3, rotation: Quat, object: Option<u16>) {
+    pub(crate) fn place_spawned(&mut self, tree: &Tree, at: Vec3, rotation: Quat, object: Option<u16>) -> NodeId {
         let original = tree.nodes.first().map_or(Place::ORIGIN, Place::of);
         let turned = rotation * original.rotation.inverse();
         let root = Place { position: at - turned * original.position, rotation: turned, scale: Vec3::ONE };
@@ -477,6 +494,8 @@ impl World {
             self.weapon_copies.insert(object, WeaponCopy::plain(first));
         }
         self.launch(tree, first);
+        self.hatch_snakes(tree, first);
+        first
     }
 
     fn launch(&mut self, tree: &Tree, first: NodeId) {

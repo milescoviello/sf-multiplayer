@@ -124,6 +124,13 @@ fn lobbies_are_managed_over_http_with_the_token() {
     let (_, overview) = bench.http("GET", "/lobbies", "", "");
     assert_eq!(overview["lobbies"].as_array().map(Vec::len), Some(3));
 
+    let command = |text: &str| {
+        let body = format!(r#"{{"code":"COMP","command":"{text}"}}"#);
+        bench.http("POST", "/lobbies/command", TOKEN, &body).1["replies"][0].as_str().expect("a reply").to_owned()
+    };
+    assert_eq!(command("/code"), "Lobby code: COMP");
+    assert_eq!(command("/next"), "No match is running. /start begins one.", "COMP's locks are for its players");
+
     let stop = format!(r#"{{"code":"{code}"}}"#);
     assert_eq!(bench.http("POST", "/lobbies/stop", TOKEN, &stop).0, 200);
     assert_eq!(bench.http("POST", "/lobbies/stop", TOKEN, &stop).0, 409);

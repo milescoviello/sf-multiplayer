@@ -11,6 +11,7 @@ use crate::world::{Event, World};
 const HEAVY: f32 = 300.0;
 const VERY_HEAVY: f32 = 1000.0;
 const HUNDREDTHS: f32 = 100.0;
+const HELD_FAST: f32 = 999.0;
 
 pub struct Piece {
     node: NodeId,
@@ -168,7 +169,11 @@ impl World {
             })
             .collect();
         for (handle, collider, distance) in reached {
-            let Some(node) = self.scene.node_of(handle).filter(|node| Some(*node) != source) else { continue };
+            let own_root = source.map(|source| self.scene.root(source));
+            let Some(node) = self.scene.node_of(handle) else { continue };
+            if own_root == Some(self.scene.root(node)) {
+                continue;
+            }
             let below = center - Vec2::Y * LIFT;
             let position = *self.scene.physics.colliders[collider].position();
             let nearest = self.scene.physics.colliders[collider].shape().project_point(&position, below, true).point;
@@ -184,6 +189,12 @@ impl World {
                     true,
                 );
                 body.set_linvel(body.linvel() + toward * explosion.object_velocity, true);
+                if explosion.stops_motion {
+                    body.set_linvel(Vec2::ZERO, true);
+                    body.set_angvel(0.0, true);
+                    body.set_linear_damping(HELD_FAST);
+                    body.set_angular_damping(HELD_FAST);
+                }
             }
             if let Some(index) = self.pieces.values().find(|piece| piece.node == node).map(|piece| piece.makeup.index) {
                 self.strain(index, (middle - center).normalize_or_zero() * explosion.damage * 5.0, 1.0);

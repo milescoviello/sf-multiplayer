@@ -1,6 +1,7 @@
 use glam::{Quat, Vec2, Vec3};
 use sf_maps::{
-    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Direction, Explosion, Part, PathMover, Snake,
+    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Direction, EffectId, Explosion, Part,
+    PathMover, Snake,
 };
 
 use crate::curve::evaluate;
@@ -31,7 +32,9 @@ pub enum Behaviour {
     Touch { calls: Vec<Call>, ignore: f32, accepts: sf_maps::Accepts, done: bool, first: NodeId },
     Spawner { spawnable: u16, delay: f32, rate: f32, random: f32, counter: f32, left: i32, sync: bool },
     Area { spawner: AreaSpawner, age: f32, counter: f32 },
-    Fuse { left: f32, burning: bool, removes_self: bool, explosion: Option<Explosion> },
+    Fuse { left: f32, burning: bool, removes_self: bool, makes: Option<EffectId> },
+    Charge { explosion: Explosion, repeats_for: f32, due: bool },
+    Beam { left: f32, from: NodeId, to: NodeId, explosion: Option<Explosion> },
     Expiry { left: f32 },
     OffScreen { age: f32 },
     Snake(SnakeMind),
@@ -96,7 +99,9 @@ pub enum Outcome {
     Nothing,
     Calls(NodeId, Vec<Call>),
     Spawn { spawnable: u16, at: Vec3, rotation: Quat, sync: bool },
-    Explode { explosion: Explosion, removes: bool },
+    Make { effect: EffectId, removes: bool },
+    Explode(Explosion),
+    Beam { from: Vec2, to: Vec2, explosion: Explosion },
     Remove,
 }
 
@@ -191,12 +196,19 @@ impl Behaviour {
                 }
             }
             Part::AreaSpawner(spawner) => Self::Area { spawner: spawner.clone(), age: 0.0, counter: 0.0 },
-            Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, explosion }) => Self::Fuse {
+            Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, makes }) => Self::Fuse {
                 left: seconds * luck,
                 burning: !waits_for_start,
                 removes_self: *removes_self,
-                explosion: *explosion,
+                makes: *makes,
             },
+            Part::Explosion(explosion) => {
+                Self::Charge { explosion: *explosion, repeats_for: explosion.repeats_for, due: explosion.at_start }
+            }
+            Part::Beam { seconds, from, to, explosion } => {
+                let [from, to] = [from, to].map(|end| first + *end as usize);
+                Self::Beam { left: *seconds, from, to, explosion: scene.explosion_of(first + *explosion as usize) }
+            }
             Part::RemoveAfter { seconds } => Self::Expiry { left: *seconds },
             Part::RemovedOffScreen => Self::OffScreen { age: 0.0 },
             Part::Snake(snake) => Self::Snake(SnakeMind::new(snake, first, random)),
@@ -265,17 +277,24 @@ impl Behaviour {
                     return Outcome::Spawn { spawnable: spawner.spawnable, at, rotation, sync: spawner.sync_position };
                 }
             }
-            Self::Fuse { left, burning, removes_self, explosion } if *burning => {
+            Self::Fuse { left, burning, removes_self, makes } if *burning => {
                 *left -= seconds;
                 if *left < 0.0 {
                     *burning = false;
-                    return match explosion {
-                        Some(explosion) => Outcome::Explode { explosion: *explosion, removes: *removes_self },
+                    return match makes {
+                        Some(effect) => Outcome::Make { effect: *effect, removes: *removes_self },
                         None if *removes_self => Outcome::Remove,
                         None => Outcome::Nothing,
                     };
                 }
             }
+            Self::Charge { explosion, repeats_for, due } => {
+                *repeats_for -= seconds;
+                if std::mem::take(due) || *repeats_for > 0.0 {
+                    return Outcome::Explode(*explosion);
+                }
+            }
+            Self::Beam { .. } => return self.charge_beam(scene, seconds),
             Self::Expiry { left } => {
                 *left -= seconds;
                 if *left < 0.0 {
@@ -292,6 +311,16 @@ impl Behaviour {
             _ => {}
         }
         Outcome::Nothing
+    }
+
+    fn charge_beam(&mut self, scene: &Scene, seconds: f32) -> Outcome {
+        let Self::Beam { left, from, to, explosion: Some(explosion) } = self else { return Outcome::Nothing };
+        let was_charging = *left >= 0.0;
+        *left -= seconds;
+        if !was_charging || *left >= 0.0 {
+            return Outcome::Nothing;
+        }
+        Outcome::Beam { from: scene.pose(*from).0, to: scene.pose(*to).0, explosion: *explosion }
     }
 
     fn apply_force(&self, node: NodeId, scene: &mut Scene, seconds: f32) {
@@ -328,6 +357,7 @@ impl Behaviour {
             }
             (Self::Fuse { burning, .. }, CallAction::StartCounting) => *burning = true,
             (Self::Fuse { burning, left, .. }, CallAction::Spawn) => (*burning, *left) = (true, 0.0),
+            (Self::Charge { due, .. }, CallAction::Explode) => *due = true,
             (Self::Timer { left, on, .. }, CallAction::FireTimeEvent) => (*on, *left) = (true, 0.0),
             (Self::Timer { on, .. }, CallAction::StopTimeEvent) => *on = false,
             (Self::Path(path), CallAction::PlayMoves) => path.mover.can_play = true,
