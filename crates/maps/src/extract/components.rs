@@ -1,0 +1,249 @@
+use crate::model::{Body, Collider, Combine, Drive, Joint, Motion, Shape, Surface};
+use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
+
+pub const TRANSFORM: i32 = 4;
+pub const BODY: i32 = 54;
+pub const MESH_COLLIDER: i32 = 64;
+pub const BOX_COLLIDER: i32 = 65;
+pub const CONSTANT_FORCE: i32 = 75;
+pub const BEHAVIOUR: i32 = 114;
+pub const SPHERE_COLLIDER: i32 = 135;
+pub const CAPSULE_COLLIDER: i32 = 136;
+pub const CHARACTER_JOINT: i32 = 144;
+pub const CONFIGURABLE_JOINT: i32 = 153;
+pub const RECT_TRANSFORM: i32 = 224;
+
+pub struct GameObject {
+    pub components: Vec<LocalPointer>,
+    pub layer: u8,
+    pub name: String,
+    pub active: bool,
+}
+
+pub fn game_object(mut data: Reader) -> Result<GameObject> {
+    let components = data.list(Reader::pointer)?;
+    let layer = data.u32()? as u8;
+    let name = data.string()?;
+    data.u16()?;
+    Ok(GameObject { components, layer, name, active: data.flag()? })
+}
+
+pub struct Transform {
+    pub object: LocalPointer,
+    pub rotation: [f32; 4],
+    pub position: [f32; 3],
+    pub scale: [f32; 3],
+    pub children: Vec<LocalPointer>,
+    pub parent: LocalPointer,
+}
+
+pub fn transform(mut data: Reader) -> Result<Transform> {
+    Ok(Transform {
+        object: data.pointer()?,
+        rotation: data.floats()?,
+        position: data.floats()?,
+        scale: data.floats()?,
+        children: data.list(Reader::pointer)?,
+        parent: data.pointer()?,
+    })
+}
+
+pub fn body(mut data: Reader) -> Result<Body> {
+    data.pointer()?;
+    let [mass, drag, angular_drag] = data.floats()?;
+    let (gravity, kinematic) = (data.flag()?, data.flag()?);
+    data.u8()?;
+    data.align();
+    let constraints = data.i32()? as u8;
+    data.i32()?;
+    data.finish()?;
+    Ok(Body { mass, drag, angular_drag, gravity, kinematic, constraints })
+}
+
+pub fn collider(files: &GameFiles, at: &Pointer, class: i32) -> Result<Collider> {
+    let mut data = at.read()?;
+    data.pointer()?;
+    let material = data.pointer()?;
+    let (trigger, enabled) = (data.flag()?, data.flag()?);
+    data.align();
+    let shape = match class {
+        BOX_COLLIDER => {
+            let size = data.floats()?;
+            Shape::Box { center: data.floats()?, size }
+        }
+        SPHERE_COLLIDER => {
+            let radius = data.f32()?;
+            Shape::Sphere { center: data.floats()?, radius }
+        }
+        CAPSULE_COLLIDER => {
+            let [radius, height] = data.floats()?;
+            let axis = data.i32()? as u8;
+            Shape::Capsule { center: data.floats()?, radius, height, axis }
+        }
+        MESH_COLLIDER => {
+            let convex = data.flag()?;
+            data.flag()?;
+            data.align();
+            data.f32()?;
+            match files.follow(at, data.pointer()?)? {
+                Some(mesh) => {
+                    let (vertices, triangles) = super::mesh::geometry(&mesh)?;
+                    Shape::Mesh { vertices, triangles, convex }
+                }
+                None => Shape::Mesh { vertices: vec![], triangles: vec![], convex },
+            }
+        }
+        other => return fail(format!("class {other} is not a collider")),
+    };
+    data.finish()?;
+    let surface =
+        files.follow(at, material)?.map(|material| surface(material.read()?)).transpose()?.unwrap_or_default();
+    Ok(Collider { shape, trigger, enabled, surface })
+}
+
+fn surface(mut data: Reader) -> Result<Surface> {
+    data.string()?;
+    let [dynamic_friction, static_friction, bounciness] = data.floats()?;
+    let (friction_combine, bounce_combine) = (combine(data.i32()?)?, combine(data.i32()?)?);
+    data.finish()?;
+    Ok(Surface { dynamic_friction, static_friction, bounciness, friction_combine, bounce_combine })
+}
+
+fn combine(value: i32) -> Result<Combine> {
+    Ok(match value {
+        0 => Combine::Average,
+        1 => Combine::Multiply,
+        2 => Combine::Minimum,
+        3 => Combine::Maximum,
+        other => return fail(format!("combine mode {other}")),
+    })
+}
+
+pub fn constant_force(mut data: Reader) -> Result<([f32; 3], [f32; 3], bool)> {
+    data.pointer()?;
+    let enabled = data.flag()?;
+    data.align();
+    let (force, relative_force) = (data.floats()?, data.floats()?);
+    data.floats::<6>()?;
+    data.finish()?;
+    Ok((force, relative_force, enabled))
+}
+
+fn motion(value: i32) -> Result<Motion> {
+    Ok(match value {
+        0 => Motion::Locked,
+        1 => Motion::Limited,
+        2 => Motion::Free,
+        other => return fail(format!("joint motion {other}")),
+    })
+}
+
+fn motions(data: &mut Reader) -> Result<[Motion; 3]> {
+    Ok([motion(data.i32()?)?, motion(data.i32()?)?, motion(data.i32()?)?])
+}
+
+fn drive(data: &mut Reader) -> Result<Drive> {
+    let [spring, damper, max_force] = data.floats()?;
+    Ok(Drive { spring, damper, max_force })
+}
+
+fn limit(data: &mut Reader) -> Result<f32> {
+    Ok(data.floats::<3>()?[0])
+}
+
+fn break_force(force: f32) -> Option<f32> {
+    force.is_finite().then_some(force)
+}
+
+pub struct RawJoint {
+    pub connected: LocalPointer,
+    pub joint: Joint,
+}
+
+pub fn configurable_joint(mut data: Reader) -> Result<RawJoint> {
+    data.pointer()?;
+    let connected = data.pointer()?;
+    let (anchor, axis) = (data.floats()?, data.floats()?);
+    data.script_bool()?;
+    let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
+    let (linear, angular) = (motions(&mut data)?, motions(&mut data)?);
+    data.floats::<2>()?;
+    let linear_limit = limit(&mut data)?;
+    data.floats::<2>()?;
+    let twist_limits = [limit(&mut data)?, limit(&mut data)?];
+    data.floats::<2>()?;
+    let swing_limits = [limit(&mut data)?, limit(&mut data)?];
+    let target_position = data.floats()?;
+    data.floats::<3>()?;
+    let linear_drives = [drive(&mut data)?, drive(&mut data)?, drive(&mut data)?];
+    data.floats::<7>()?;
+    data.i32()?;
+    let (twist_drive, swing_drive) = (drive(&mut data)?, drive(&mut data)?);
+    drive(&mut data)?;
+    data.i32()?;
+    data.floats::<2>()?;
+    data.flag()?;
+    data.script_bool()?;
+    let break_at = data.f32()?;
+    data.f32()?;
+    let collide_connected = data.flag()?;
+    data.flag()?;
+    data.finish()?;
+    let joint = Joint {
+        connected: None,
+        anchor,
+        connected_anchor,
+        axis,
+        secondary_axis,
+        linear,
+        angular,
+        linear_limit,
+        twist_limits,
+        swing_limits,
+        linear_drives,
+        twist_drive,
+        swing_drive,
+        target_position,
+        collide_connected,
+        break_force: break_force(break_at),
+    };
+    Ok(RawJoint { connected, joint })
+}
+
+pub fn character_joint(mut data: Reader) -> Result<RawJoint> {
+    data.pointer()?;
+    let connected = data.pointer()?;
+    let (anchor, axis) = (data.floats()?, data.floats()?);
+    data.script_bool()?;
+    let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
+    data.floats::<2>()?;
+    let twist_limits = [limit(&mut data)?, limit(&mut data)?];
+    data.floats::<2>()?;
+    let swing_limits = [limit(&mut data)?, limit(&mut data)?];
+    data.script_bool()?;
+    data.floats::<2>()?;
+    let break_at = data.f32()?;
+    data.f32()?;
+    let collide_connected = data.flag()?;
+    data.flag()?;
+    data.finish()?;
+    let joint = Joint {
+        connected: None,
+        anchor,
+        connected_anchor,
+        axis,
+        secondary_axis,
+        linear: [Motion::Locked; 3],
+        angular: [Motion::Limited; 3],
+        linear_limit: 0.0,
+        twist_limits,
+        swing_limits,
+        linear_drives: [Drive::default(); 3],
+        twist_drive: Drive::default(),
+        swing_drive: Drive::default(),
+        target_position: [0.0; 3],
+        collide_connected,
+        break_force: break_force(break_at),
+    };
+    Ok(RawJoint { connected, joint })
+}

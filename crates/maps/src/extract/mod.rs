@@ -1,0 +1,107 @@
+mod components;
+mod hierarchy;
+mod mesh;
+mod scripts;
+mod settings;
+mod tree;
+mod weapons;
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use crate::model::{GameMap, MapPack};
+use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
+use hierarchy::Hierarchy;
+use tree::TreeReader;
+
+const MAIN_SCENE: &str = "level0";
+const WORLDS: [&str; 10] =
+    ["Woods", "Desert", "Factory", "Castle", "Winter", "Western", "Laser", "Lava", "Xmas", "Halloween"];
+
+pub struct Extracted {
+    pub pack: MapPack,
+    pub ignored: Vec<String>,
+}
+
+pub fn extract(game_data: &Path) -> Result<Extracted> {
+    let files = GameFiles::open(game_data)?;
+    let main = Hierarchy::scene(&files, MAIN_SCENE)?;
+    let prefabs = prefabs(&files, &main)?;
+    let names = prefabs.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect();
+    let mut reader = TreeReader { files: &files, spawnables: &names, ignored: BTreeSet::new() };
+    let mut pack = MapPack { physics: settings::physics(&files)?, ..MapPack::default() };
+    for (name, prefab) in &prefabs.spawnable {
+        pack.spawnables.push(reader.tree(name, &Hierarchy::prefab(&files, prefab)?)?);
+    }
+    pack.weapons = weapons::weapons(&mut reader, &main, &prefabs.character)?;
+    for (world, scenes) in worlds(&main)? {
+        for (index, scene) in scenes.into_iter().enumerate() {
+            let map = map(&mut reader, scene, world, index + 1)?;
+            pack.maps.push(map);
+        }
+    }
+    Ok(Extracted { pack, ignored: reader.ignored.into_iter().collect() })
+}
+
+struct Prefabs {
+    character: Pointer,
+    spawnable: Vec<(String, Pointer)>,
+}
+
+fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
+    let (_, resources) = main.find_script("ResourcesManager")?;
+    let (_, mut data) = scripts::open(resources.at.read()?)?;
+    let character = data.pointer()?;
+    data.list(Reader::pointer)?;
+    data.list(|data| {
+        data.string()?;
+        data.script_bool()?;
+        for _ in 0..3 {
+            data.pointer()?;
+        }
+        data.list(Reader::pointer)
+    })?;
+    let spawnable = data.list(Reader::pointer)?;
+    data.finish()?;
+    let resolve = |prefab: LocalPointer| -> Result<Pointer> {
+        files.follow(&resources.at, prefab)?.map_or_else(|| fail("empty prefab reference"), Ok)
+    };
+    let named = |prefab: LocalPointer| -> Result<(String, Pointer)> {
+        let prefab = resolve(prefab)?;
+        Ok((components::game_object(prefab.read()?)?.name, prefab))
+    };
+    Ok(Prefabs { character: resolve(character)?, spawnable: spawnable.into_iter().map(named).collect::<Result<_>>()? })
+}
+
+fn worlds(main: &Hierarchy) -> Result<Vec<(&'static str, Vec<u32>)>> {
+    let (_, selection) = main.find_script("LevelSelection")?;
+    let (_, mut data) = scripts::open(selection.at.read()?)?;
+    data.list(|data| Ok((data.i32()?, data.pointer()?)))?;
+    data.i32()?;
+    let lists = WORLDS.map(|world| data.list(Reader::u32).map(|scenes| (world, scenes)));
+    lists.into_iter().collect()
+}
+
+fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Result<GameMap> {
+    let level = format!("level{scene}");
+    let hierarchy = Hierarchy::scene(reader.files, &level)?;
+    let (_, info) = hierarchy.find_script("MapInfo")?;
+    let (_, mut data) = scripts::open(info.at.read()?)?;
+    let spawns = data.list(Reader::pointer)?;
+    data.script_bool()?;
+    let no_weapon_drops = data.script_bool()?;
+    data.script_bool()?;
+    let extra_weapon_delay = data.f32()?;
+    data.pointer()?;
+    data.list(Reader::string)?;
+    data.finish()?;
+    let mut spawn_points = Vec::new();
+    for spawn in spawns {
+        let Some(node) = hierarchy.owner(reader.files, &info.at, spawn)? else { return fail("missing spawn point") };
+        spawn_points.push(hierarchy.nodes[node].transform.position);
+    }
+    let tree = reader.tree(&level, &hierarchy)?;
+    reader.files.close(&level);
+    let name = format!("{world}{number}");
+    Ok(GameMap { scene, name, world: world.to_owned(), spawn_points, no_weapon_drops, extra_weapon_delay, tree })
+}

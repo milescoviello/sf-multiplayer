@@ -1,0 +1,104 @@
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use super::components::{self, GameObject, RECT_TRANSFORM, TRANSFORM, Transform};
+use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
+
+pub struct Component {
+    pub at: Pointer,
+    pub class: i32,
+    pub script: Option<Rc<str>>,
+}
+
+pub struct RawNode {
+    pub object: GameObject,
+    pub transform: Transform,
+    pub parent: Option<usize>,
+    pub children: Vec<usize>,
+    pub components: Vec<Component>,
+}
+
+#[derive(Default)]
+pub struct Hierarchy {
+    pub nodes: Vec<RawNode>,
+    owners: HashMap<(Rc<str>, i64), usize>,
+}
+
+impl Hierarchy {
+    pub fn scene(files: &GameFiles, name: &str) -> Result<Self> {
+        let file = files.file(name)?;
+        let at = Pointer { file: file.clone(), file_name: name.into(), path: 0 };
+        let mut hierarchy = Self::default();
+        for &path in &file.order {
+            if matches!(file.class(path), Some(TRANSFORM | RECT_TRANSFORM)) {
+                let transform = Pointer { path, ..at.clone() };
+                if components::transform(transform.read()?)?.parent.is_null() {
+                    hierarchy.add(files, &transform, None)?;
+                }
+            }
+        }
+        Ok(hierarchy)
+    }
+
+    pub fn prefab(files: &GameFiles, object: &Pointer) -> Result<Self> {
+        let first = components::game_object(object.read()?)?.components.first().copied().unwrap_or_default();
+        let Some(transform) = files.follow(object, first)? else { return fail("prefab without a transform") };
+        let mut hierarchy = Self::default();
+        hierarchy.add(files, &transform, None)?;
+        Ok(hierarchy)
+    }
+
+    fn add(&mut self, files: &GameFiles, at: &Pointer, parent: Option<usize>) -> Result<usize> {
+        let transform = components::transform(at.read()?)?;
+        let Some(object_at) = files.follow(at, transform.object)? else { return fail("transform without an object") };
+        let object = components::game_object(object_at.read()?)?;
+        let index = self.nodes.len();
+        self.owners.insert(object_at.key(), index);
+        let mut found = Vec::new();
+        for component in &object.components {
+            let Some(at) = files.follow(&object_at, *component)? else { continue };
+            self.owners.insert(at.key(), index);
+            let class = at.class().unwrap_or_default();
+            let script = (class == components::BEHAVIOUR).then(|| files.script_name(&at)).flatten();
+            found.push(Component { at, class, script });
+        }
+        let children = transform.children.clone();
+        self.nodes.push(RawNode { object, transform, parent, children: vec![], components: found });
+        for child in children {
+            if let Some(child) = files.follow(at, child)? {
+                let child = self.add(files, &child, Some(index))?;
+                self.nodes[index].children.push(child);
+            }
+        }
+        Ok(index)
+    }
+
+    pub fn owner(&self, files: &GameFiles, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
+        Ok(files.follow(from, target)?.and_then(|target| self.owners.get(&target.key()).copied()))
+    }
+
+    pub fn script(&self, node: usize, name: &str) -> Option<&Component> {
+        self.nodes[node].components.iter().find(|component| component.script.as_deref() == Some(name))
+    }
+
+    pub fn find_script(&self, name: &str) -> Result<(usize, &Component)> {
+        let found = (0..self.nodes.len()).find_map(|node| Some((node, self.script(node, name)?)));
+        found.map_or_else(|| fail(format!("no {name} in the scene")), Ok)
+    }
+
+    pub fn active_descendants(&self, root: usize) -> Vec<usize> {
+        let mut found = Vec::new();
+        let mut open = vec![root];
+        while let Some(node) = open.pop() {
+            if self.nodes[node].object.active {
+                found.push(node);
+                open.extend(self.nodes[node].children.iter().rev());
+            }
+        }
+        found
+    }
+
+    pub fn child(&self, node: usize, name: &str) -> Option<usize> {
+        self.nodes[node].children.iter().copied().find(|child| self.nodes[*child].object.name == name)
+    }
+}
