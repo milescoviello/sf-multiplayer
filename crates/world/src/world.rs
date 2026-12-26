@@ -1,12 +1,29 @@
-use std::collections::HashSet;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, PoisonError};
 
-use sf_maps::{GameMap, MapPack, Part};
-use sf_protocol::MsgType;
-use sf_protocol::wire::Writer;
+use glam::{EulerRot, Quat, Vec2, Vec3};
+use rapier2d::prelude::*;
+use sf_maps::{Accepts, Call, CallAction, MapPack, Part, Tree};
+use sf_protocol::wire::{Reader, Writer};
+use sf_protocol::{MsgType, channel};
 
+use crate::behaviour::{Attached, Behaviour, Outcome, Tick};
 use crate::ids::Ids;
-use crate::place::{Place, places};
+use crate::pieces::Piece;
+use crate::place::Place;
+use crate::players::PlayerBody;
+use crate::scene::{HIDDEN_LAYER, NodeId, Scene};
+use crate::weapons::{MapWeapon, WeaponCopy};
+
+const SETTLE_SECONDS: f32 = 2.5;
+const COUNTDOWN_SECONDS: f32 = 1.0;
+const MOST_STEPS_AT_ONCE: u32 = 6;
+const HIDDEN_BELOW: f32 = -11.0;
+const LOST_BELOW: f32 = -30.0;
+const GONE_BELOW: f32 = -60.0;
+const NOTICEABLE: f32 = 0.01;
+const KEPT_ALIVE: f32 = 3.0;
+const NO_INDEX: u16 = u16::MAX;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Event {
@@ -25,6 +42,10 @@ pub struct ObjectState {
 }
 
 impl ObjectState {
+    fn at(index: u16, (place, angle): (Vec2, f32)) -> Self {
+        Self { index, y: place.y, z: place.x, up_y: angle.cos(), up_z: -angle.sin() }
+    }
+
     /// The game reads a tilt past a quarter turn as a half turn about every axis.
     pub fn euler_z(&self) -> f32 {
         if self.up_y < 0.0 { 180.0 } else { 0.0 }
@@ -38,76 +59,97 @@ pub struct PlatformState {
     pub state: Vec<u8>,
 }
 
-pub struct World {
-    pack: Arc<MapPack>,
-    map: Option<usize>,
-    random: fastrand::Rng,
-    weapon_ids: Ids,
-    object_ids: Ids,
-    weapons_on_ground: HashSet<u16>,
-    map_weapons: Vec<MapWeapon>,
-    events: Vec<Event>,
+struct SyncedObject {
+    index: u16,
+    node: NodeId,
+    sent: Vec2,
+    moved_at: f32,
 }
 
-struct MapWeapon {
-    y: f32,
-    z: f32,
-    weapon: u16,
-    object: u16,
-    stays: bool,
+pub(crate) struct Touching {
+    pub colliders: [ColliderHandle; 2],
+    pub speed: Vec2,
+}
+
+#[derive(Default)]
+struct Touches(Mutex<Vec<Touching>>);
+
+pub struct World {
+    pub(crate) pack: Arc<MapPack>,
+    pub(crate) scene: Scene,
+    pub(crate) random: fastrand::Rng,
+    pub(crate) clock: f32,
+    pub(crate) behaviours: Vec<Attached>,
+    pub(crate) pieces: HashMap<u16, Piece>,
+    pub(crate) players: [Option<PlayerBody>; 4],
+    pub(crate) weapon_ids: Ids,
+    pub(crate) object_ids: Ids,
+    pub(crate) weapons_on_ground: HashSet<u16>,
+    pub(crate) map_weapons: Vec<MapWeapon>,
+    pub(crate) weapon_copies: HashMap<u16, WeaponCopy>,
+    pub(crate) events: Vec<Event>,
+    pub(crate) map: Option<usize>,
+    owed: f64,
+    released: bool,
+    fight_at: Option<f32>,
+    fighting: bool,
+    synced: Vec<SyncedObject>,
+    map_infos: Vec<Vec<u8>>,
+    pending: Vec<(NodeId, Call)>,
+}
+
+impl EventHandler for Touches {
+    fn handle_collision_event(
+        &self,
+        bodies: &RigidBodySet,
+        colliders: &ColliderSet,
+        event: CollisionEvent,
+        _: Option<&ContactPair>,
+    ) {
+        let CollisionEvent::Started(first, second, _) = event else { return };
+        let speed = |collider: ColliderHandle| {
+            let body = colliders.get(collider).and_then(|collider| bodies.get(collider.parent()?));
+            body.map_or(Vec2::ZERO, RigidBody::linvel)
+        };
+        let touching = Touching { colliders: [first, second], speed: speed(first) - speed(second) };
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).push(touching);
+    }
+
+    fn handle_contact_force_event(&self, _: f32, _: &RigidBodySet, _: &ColliderSet, _: &ContactPair, _: f32) {}
+
+    fn handle_soft_body_tear_event(&self, _: &SoftBodySet, _: &SoftBodyTearEvent) {}
+}
+
+/// Has to match the client's own rounding bit for bit: it looks platforms up by this key.
+fn rounded_key(place: &Place) -> [f32; 2] {
+    let quantum = 1.0 / 0.01_f32;
+    [place.position.y, place.position.z].map(|value| (value * quantum).round_ties_even() / quantum)
 }
 
 impl World {
     pub fn new(pack: Arc<MapPack>, random: fastrand::Rng) -> Self {
         Self {
+            scene: Scene::new(&pack.physics),
             pack,
-            map: None,
             random,
+            clock: 0.0,
+            behaviours: vec![],
+            pieces: HashMap::new(),
+            players: Default::default(),
             weapon_ids: Ids::default(),
             object_ids: Ids::default(),
             weapons_on_ground: HashSet::new(),
             map_weapons: vec![],
+            weapon_copies: HashMap::new(),
             events: vec![],
-        }
-    }
-
-    fn map(&self) -> Option<&GameMap> {
-        self.map.map(|index| &self.pack.maps[index])
-    }
-
-    pub fn load(&mut self, scene: u32) {
-        self.unload();
-        self.map = self.pack.maps.iter().position(|map| map.scene == scene);
-        self.register_map_objects();
-    }
-
-    /// The scene file keeps every map 40 units to the side; the game slides its root to the origin.
-    fn register_map_objects(&mut self) {
-        const NEVER: f32 = f32::MAX;
-        const NO_INDEX: u16 = u16::MAX;
-        let pack = self.pack.clone();
-        let Some(map) = self.map.map(|index| &pack.maps[index]) else { return };
-        let offset = map.tree.nodes.first().map_or(Place::ORIGIN, Place::of);
-        let places = places(&map.tree, Place { position: -offset.position, ..Place::ORIGIN });
-        let parts =
-            || map.tree.nodes.iter().zip(&places).flat_map(|(node, at)| node.parts.iter().map(move |part| (part, at)));
-        for (part, _) in parts() {
-            if let Part::Synced(sf_maps::Synced { index, .. }) | Part::Destructible(sf_maps::Destructible { index, .. }) =
-                part
-                && *index != NO_INDEX
-            {
-                self.object_ids.reserve(*index);
-            }
-        }
-        for (part, at) in parts() {
-            if let Part::WeaponPickup { fly_up_after, unending, .. } = part
-                && *fly_up_after >= NEVER
-            {
-                let (weapon, object) = (self.weapon_ids.next(), self.object_ids.next_from_the_end());
-                self.weapons_on_ground.insert(weapon);
-                let (y, z) = (at.position.y, at.position.z);
-                self.map_weapons.push(MapWeapon { y, z, weapon, object, stays: *unending });
-            }
+            map: None,
+            owed: 0.0,
+            released: false,
+            fight_at: None,
+            fighting: false,
+            synced: vec![],
+            map_infos: vec![],
+            pending: vec![],
         }
     }
 
@@ -115,133 +157,417 @@ impl World {
         *self = Self::new(self.pack.clone(), self.random.fork());
     }
 
-    pub fn start_fight(&mut self) {}
+    /// The scene file keeps every map 40 units to the side, where the game reads its platforms' keys, and then slides
+    /// the map's root to the origin.
+    pub fn load(&mut self, scene: u32) {
+        self.unload();
+        self.map = self.pack.maps.iter().position(|map| map.scene == scene);
+        let Some(map) = self.map else { return };
+        let pack = self.pack.clone();
+        let tree = &pack.maps[map].tree;
+        let offset = tree.nodes.first().map_or(Vec3::ZERO, |root| root.position.into());
+        self.add_tree(tree, Place { position: -offset, ..Place::ORIGIN }, offset);
+        self.register_map_weapons(tree);
+        self.choose_random_objects(tree);
+    }
 
-    pub fn advance(&mut self, _seconds: f64) {}
+    pub(crate) fn add_tree(&mut self, tree: &Tree, root: Place, key_offset: Vec3) -> NodeId {
+        let first = self.scene.add(tree, root);
+        for (offset, node) in tree.nodes.iter().enumerate() {
+            let id = first + offset;
+            let place = self.scene.place(id);
+            let key = rounded_key(&Place { position: place.position + key_offset, ..place });
+            let is_weapon = node.parts.iter().any(|part| matches!(part, Part::WeaponPickup { .. }));
+            let luck = node.parts.iter().find_map(|part| match part {
+                Part::RandomValue { min, max } => Some(min + self.random.f32() * (max - min)),
+                _ => None,
+            });
+            for part in &node.parts {
+                match part {
+                    Part::Synced(object) if object.index != NO_INDEX && !is_weapon => {
+                        self.object_ids.reserve(object.index);
+                        self.follow(object.index, id);
+                    }
+                    Part::Destructible(piece) if piece.index != NO_INDEX => {
+                        self.object_ids.reserve(piece.index);
+                        self.follow(piece.index, id);
+                        self.pieces.insert(piece.index, Piece::new(id, first, piece.clone()));
+                    }
+                    _ => {}
+                }
+                let luck = luck.unwrap_or(1.0);
+                let made = Behaviour::new(part, id, first, key, &self.scene, luck, &mut self.random);
+                if let Some(kind) = made {
+                    self.note_map_info(&kind, node.name.len() as u8);
+                    self.behaviours.push(Attached { node: id, kind });
+                }
+            }
+        }
+        first
+    }
+
+    fn follow(&mut self, index: u16, node: NodeId) {
+        let sent = self.scene.pose(node).0;
+        self.synced.push(SyncedObject { index, node, sent, moved_at: self.clock });
+    }
+
+    fn note_map_info(&mut self, kind: &Behaviour, name_length: u8) {
+        if let Behaviour::Animation(animation) = kind
+            && animation.motion.synced
+            && name_length > 0
+        {
+            let mut info = Writer::default();
+            info.u8(name_length).f32(animation.duration).bytes(&vec![0; name_length as usize - 1]);
+            self.map_infos.push(info.finish());
+        }
+    }
+
+    fn choose_random_objects(&mut self, tree: &Tree) {
+        const SHOWN: usize = 3;
+        for node in &tree.nodes {
+            for part in &node.parts {
+                let Part::RandomObjects { nodes } = part else { continue };
+                for object in nodes {
+                    self.scene.set_active(*object as usize, false);
+                }
+                let mut info = vec![node.name.len() as u8];
+                for _ in 0..SHOWN {
+                    let choice = self.random.usize(..nodes.len());
+                    self.scene.set_active(nodes[choice] as usize, true);
+                    info.push(choice as u8);
+                }
+                self.map_infos.push(info);
+            }
+        }
+    }
+
+    pub fn start_fight(&mut self) {
+        if self.fight_at.is_none() {
+            self.hatch_snakes();
+        }
+        self.fight_at = Some(self.clock + COUNTDOWN_SECONDS);
+    }
+
+    pub fn advance(&mut self, seconds: f64) {
+        if self.map.is_none() {
+            return;
+        }
+        let step = self.scene.physics.integration_parameters.dt;
+        self.owed = (self.owed + seconds).min(f64::from(step) * f64::from(MOST_STEPS_AT_ONCE));
+        while self.owed >= f64::from(step) {
+            self.owed -= f64::from(step);
+            self.step(step);
+        }
+    }
+
+    fn step(&mut self, seconds: f32) {
+        self.clock += seconds;
+        if !self.released && self.clock >= SETTLE_SECONDS {
+            self.released = true;
+            self.release(0);
+        }
+        if !self.fighting && self.fight_at.is_some_and(|at| self.clock >= at) {
+            self.fighting = true;
+            self.start_synced_animations();
+        }
+        self.drive_players();
+        self.tick_behaviours(seconds);
+        self.tick_weapon_copies(seconds);
+        let touches = Touches::default();
+        self.scene.physics.step_with_events(&(), &touches);
+        self.tidy_bodies();
+        if self.released {
+            self.touched(&touches.0.into_inner().unwrap_or_else(PoisonError::into_inner));
+        }
+    }
+
+    pub(crate) fn release(&mut self, first: NodeId) {
+        for node in first..self.scene.nodes.len() {
+            let own = &self.scene.nodes[node];
+            let has_weight = self.scene.body(node).is_some_and(|body| body.user_data != 0);
+            if own.own_body && own.loose_when_released && has_weight {
+                self.scene.set_loose(node, true);
+            }
+        }
+    }
+
+    fn start_synced_animations(&mut self) {
+        for attached in &mut self.behaviours {
+            if let Behaviour::Animation(animation) = &mut attached.kind
+                && animation.motion.synced
+            {
+                animation.play();
+            }
+        }
+    }
+
+    fn tick_behaviours(&mut self, seconds: f32) {
+        let mut behaviours = std::mem::take(&mut self.behaviours);
+        behaviours.retain(|attached| !self.scene.nodes[attached.node].gone);
+        for attached in &mut behaviours {
+            let node = attached.node;
+            if !self.scene.is_active(node) {
+                continue;
+            }
+            match &mut attached.kind {
+                Behaviour::Snake(snake) => self.guide_snake(node, snake, seconds),
+                Behaviour::BlackHole => self.pull_in(node, seconds),
+                kind => {
+                    let mut tick = Tick { seconds, fighting: self.fighting, random: &mut self.random };
+                    match kind.tick(node, &mut self.scene, &mut tick) {
+                        Outcome::Nothing => {}
+                        Outcome::Calls(first, calls) => self.later(first, &calls),
+                        Outcome::Spawn { spawnable, at, rotation, sync } => self.spawn(spawnable, at, rotation, sync),
+                        Outcome::Explode { explosion, removes } => {
+                            let (center, _) = self.scene.pose(node);
+                            self.explode(center, &explosion, Some(node));
+                            if removes {
+                                self.scene.remove(node);
+                            }
+                        }
+                        Outcome::Remove => self.scene.remove(node),
+                    }
+                }
+            }
+        }
+        behaviours.append(&mut self.behaviours);
+        self.behaviours = behaviours;
+        for (first, call) in std::mem::take(&mut self.pending) {
+            self.perform(first, &call);
+        }
+    }
+
+    fn later(&mut self, first: NodeId, calls: &[Call]) {
+        self.pending.extend(calls.iter().map(|call| (first, call.clone())));
+    }
+
+    pub(crate) fn perform(&mut self, first: NodeId, call: &Call) {
+        let node = first + call.node as usize;
+        match call.action {
+            CallAction::SetActive { on } => self.scene.set_active(node, on),
+            CallAction::SetKinematic { on } => self.scene.set_loose(node, !on),
+            CallAction::EnableCollider { on } => self.scene.enable_colliders(node, on),
+            CallAction::RockFall => {
+                self.scene.enable_colliders(node, false);
+                self.scene.set_loose(node, true);
+            }
+            action => {
+                for attached in self.behaviours.iter_mut().filter(|attached| attached.node == node) {
+                    attached.kind.call(action);
+                }
+            }
+        }
+    }
+
+    fn tidy_bodies(&mut self) {
+        for node in 0..self.scene.nodes.len() {
+            if !self.scene.nodes[node].own_body || self.scene.nodes[node].gone {
+                continue;
+            }
+            let (top_spin, layer) = (self.scene.nodes[node].top_spin, self.scene.nodes[node].layer);
+            let Some(body) = self.scene.body_mut(node).filter(|body| body.is_dynamic()) else { continue };
+            let (height, spin) = (body.translation().y, body.angvel());
+            if spin.abs() > top_spin {
+                body.set_angvel(spin.clamp(-top_spin, top_spin), false);
+            }
+            if height < GONE_BELOW {
+                self.scene.set_loose(node, false);
+            }
+            let hide = self.scene.nodes[node].hides_below && height < HIDDEN_BELOW;
+            if hide != self.scene.nodes[node].hidden {
+                self.scene.nodes[node].hidden = hide;
+                self.scene.set_layer(node, if hide { HIDDEN_LAYER } else { layer });
+            }
+        }
+    }
+
+    fn touched(&mut self, touches: &[Touching]) {
+        let mut calls = Vec::new();
+        for touching in touches {
+            let [first, second] = touching.colliders;
+            for (own, other) in [(first, second), (second, first)] {
+                let Some(node) = self.scene.node_of_collider(own) else { continue };
+                let Some(body) = self.scene.nodes[node].body.and_then(|body| self.scene.node_of(body)) else {
+                    continue;
+                };
+                let by_player = self.scene.is_player(other);
+                self.touch_events(body, by_player, &mut calls);
+                if !by_player {
+                    self.hit_piece(body, other, touching.speed);
+                }
+            }
+        }
+        for (first, call) in calls {
+            self.perform(first, &call);
+        }
+    }
+
+    fn touch_events(&mut self, node: NodeId, by_player: bool, found: &mut Vec<(NodeId, Call)>) {
+        for attached in self.behaviours.iter_mut().filter(|attached| attached.node == node) {
+            let Behaviour::Touch { calls, ignore, accepts, done, first } = &mut attached.kind else { continue };
+            let wanted = match accepts {
+                Accepts::Any => true,
+                Accepts::Player => by_player,
+                Accepts::NonPlayer => !by_player,
+            };
+            if !*done && *ignore <= 0.0 && wanted {
+                *done = true;
+                found.extend(calls.iter().map(|call| (*first, call.clone())));
+            }
+        }
+    }
+
+    pub(crate) fn spawn(&mut self, spawnable: u16, at: Vec3, rotation: Quat, sync: bool) {
+        const WEAPON: u8 = 1;
+        const SYNCED: u8 = 2;
+        let pack = self.pack.clone();
+        let Some(tree) = pack.spawnables.get(spawnable as usize) else { return };
+        let has = |wanted: fn(&Part) -> bool| tree.nodes.iter().flat_map(|node| &node.parts).any(wanted);
+        let is_weapon = has(|part| matches!(part, Part::WeaponPickup { .. }));
+        // Snakes and barrels need a shared id to chase and blow up for everyone; the game leaves it out on its maps.
+        let sync = sync || has(|part| matches!(part, Part::Snake(_) | Part::Destructible(_)));
+        let object = sync.then(|| self.object_ids.next());
+        let weapon = is_weapon.then(|| self.weapon_ids.next());
+        let (y, x, z) = rotation.to_euler(EulerRot::YXZ);
+        let mut body = Writer::with_capacity(27);
+        body.u16(spawnable).f32(at.y).f32(at.z);
+        for angle in [x, y, z] {
+            body.f32(angle.to_degrees().rem_euclid(360.0));
+        }
+        body.u8(if sync { SYNCED } else { 0 } | if is_weapon { WEAPON } else { 0 });
+        object.iter().chain(&weapon).for_each(|id| {
+            body.u16(*id);
+        });
+        self.weapons_on_ground.extend(weapon);
+        self.events.push(Event { kind: MsgType::OBJECT_SPAWNED, channel: channel::DEFAULT, body: body.finish() });
+        self.place_spawned(tree, Vec3::new(0.0, at.y, at.z), rotation, object);
+    }
+
+    pub fn spawn_object(&mut self, request: &[u8]) {
+        let mut reader = Reader::new(request);
+        let Some(spawnable) = reader.u16() else { return };
+        let mut numbers = [0.0; 5];
+        for number in &mut numbers {
+            let Some(value) = reader.f32().filter(|value: &f32| f32::is_finite(*value)) else { return };
+            *number = value;
+        }
+        let [height, across, x, y, z] = numbers;
+        let pack = self.pack.clone();
+        if let Some(tree) = pack.spawnables.get(spawnable as usize) {
+            let rotation = Quat::from_euler(EulerRot::YXZ, y.to_radians(), x.to_radians(), z.to_radians());
+            self.place_spawned(tree, Vec3::new(0.0, height, across), rotation, None);
+        }
+    }
+
+    fn place_spawned(&mut self, tree: &Tree, at: Vec3, rotation: Quat, object: Option<u16>) {
+        let original = tree.nodes.first().map_or(Place::ORIGIN, Place::of);
+        let turned = rotation * original.rotation.inverse();
+        let root = Place { position: at - turned * original.position, rotation: turned, scale: Vec3::ONE };
+        let followed = self.synced.len();
+        let first = self.add_tree(tree, root, Vec3::ZERO);
+        self.synced.truncate(followed);
+        self.release(first);
+        for attached in self.behaviours.iter_mut().filter(|attached| attached.node >= first) {
+            if let Behaviour::Snake(snake) = &mut attached.kind {
+                snake.object = object;
+            }
+        }
+        if let Some(object) = object {
+            self.rename_piece(first, object);
+            self.weapon_copies.insert(object, WeaponCopy::plain(first));
+        }
+        self.launch(tree, first);
+    }
+
+    fn launch(&mut self, tree: &Tree, first: NodeId) {
+        for (offset, node) in tree.nodes.iter().enumerate() {
+            for part in &node.parts {
+                let Part::LaunchForce { velocity, whole_tree, own_forward } = part else { continue };
+                let forward = |world: &Self, node| crate::outline::flat(world.scene.place(node).rotation * Vec3::Z);
+                let thrower = first + offset;
+                let toward = forward(self, thrower);
+                let pushed = if *whole_tree { self.scene.descendants(thrower) } else { vec![thrower] };
+                for node in pushed {
+                    if !self.scene.nodes[node].own_body {
+                        continue;
+                    }
+                    let toward = if *own_forward { forward(self, node) } else { toward };
+                    crate::behaviour::accelerate(&mut self.scene, node, toward * *velocity);
+                }
+            }
+        }
+    }
 
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)
     }
 
     pub fn has_no_weapon_drops(&self) -> bool {
-        self.map().is_some_and(|map| map.no_weapon_drops)
+        self.map.is_some_and(|map| self.pack.maps[map].no_weapon_drops)
     }
 
     pub fn extra_weapon_delay(&self) -> f64 {
-        self.map().map_or(0.0, |map| f64::from(map.extra_weapon_delay))
-    }
-
-    pub fn move_player(&mut self, _slot: u8, _position: [f32; 2]) {}
-
-    pub fn remove_player(&mut self, _slot: u8) {}
-
-    pub fn push(&mut self, _object: u16, _part: u8, _impulse: [f32; 2]) {}
-
-    pub fn destroy(&mut self, _kind: MsgType, _body: &[u8]) {}
-
-    pub fn spawn_object(&mut self, _body: &[u8]) {}
-
-    pub fn object_state(&self, _object: u16) -> Option<Vec<u8>> {
-        None
-    }
-
-    pub fn ground_weapons(&self) -> Option<Vec<u8>> {
-        let left: Vec<_> =
-            self.map_weapons.iter().filter(|weapon| self.weapons_on_ground.contains(&weapon.weapon)).collect();
-        if left.is_empty() {
-            return None;
-        }
-        let mut out = Writer::with_capacity(2 + left.len() * 12);
-        out.u16(left.len() as u16);
-        for weapon in left {
-            out.f32(weapon.y).f32(weapon.z).u16(weapon.weapon).u16(weapon.object);
-        }
-        Some(out.finish())
+        self.map.map_or(0.0, |map| f64::from(self.pack.maps[map].extra_weapon_delay))
     }
 
     pub fn map_infos(&self) -> Vec<Vec<u8>> {
-        vec![]
+        self.map_infos.clone()
     }
 
-    pub fn objects(&mut self, _full: bool) -> Vec<ObjectState> {
-        vec![]
+    pub fn object_state(&self, object: u16) -> Option<Vec<u8>> {
+        let node = self.synced.iter().find(|synced| synced.index == object)?.node;
+        let target = self.behaviours.iter().find_map(|attached| match &attached.kind {
+            Behaviour::Path(path) if attached.node == node => Some(path.target as u8),
+            _ => None,
+        })?;
+        Some([&object.to_le_bytes()[..], &[target]].concat())
+    }
+
+    pub fn push(&mut self, object: u16, part: u8, impulse: [f32; 2]) {
+        let Some(node) = self.synced.iter().find(|synced| synced.index == object).map(|synced| synced.node) else {
+            return;
+        };
+        let bodies = self.scene.descendants(node).into_iter().filter(|node| self.scene.nodes[*node].own_body);
+        if let Some(body) = bodies.into_iter().nth(part as usize) {
+            crate::behaviour::push(&mut self.scene, body, Vec2::new(impulse[1], impulse[0]));
+        }
+    }
+
+    pub fn objects(&mut self, full: bool) -> Vec<ObjectState> {
+        let mut found = Vec::new();
+        for object in &mut self.synced {
+            if self.scene.nodes[object.node].gone {
+                continue;
+            }
+            let pose = self.scene.pose(object.node);
+            if pose.0.y < LOST_BELOW {
+                continue;
+            }
+            let turning = self.scene.body(object.node).is_some_and(|body| body.is_dynamic() && body.is_moving());
+            if turning || pose.0.distance(object.sent) > NOTICEABLE {
+                object.moved_at = self.clock;
+            }
+            if full || self.clock - object.moved_at < KEPT_ALIVE {
+                object.sent = pose.0;
+                found.push(ObjectState::at(object.index, pose));
+            }
+        }
+        found
     }
 
     pub fn platforms(&self) -> Vec<PlatformState> {
-        vec![]
-    }
-
-    fn new_weapon(&mut self) -> (u16, u16) {
-        let (weapon, object) = (self.weapon_ids.next(), self.object_ids.next());
-        self.weapons_on_ground.insert(weapon);
-        (weapon, object)
-    }
-
-    pub fn spawn_weapon(&mut self, id: u8, [y, z]: [f32; 2], as_present: bool) -> Vec<u8> {
-        let (weapon, object) = self.new_weapon();
-        let mut out = Writer::with_capacity(8);
-        out.u8(id).i8(y as i8).i8(z as i8).u16(weapon).u16(object).u8(u8::from(as_present));
-        out.finish()
-    }
-
-    pub fn take_weapon(&mut self, weapon: u16) -> bool {
-        if self.map_weapons.iter().any(|on_map| on_map.weapon == weapon && on_map.stays) {
-            return true;
+        let mut found = Vec::new();
+        for attached in &self.behaviours {
+            let (key, state) = match &attached.kind {
+                Behaviour::Ghost(ghost) => (ghost.key, vec![u8::from(ghost.on)]),
+                Behaviour::Path(path) => (path.key, vec![path.target as u8]),
+                Behaviour::Pillar(pillar) => (pillar.key, pillar.value.to_le_bytes().to_vec()),
+                _ => continue,
+            };
+            let (place, _) = self.scene.pose(attached.node);
+            let position = [self.scene.place(attached.node).position.x, place.y, place.x];
+            found.push(PlatformState { key, position, state });
         }
-        self.weapons_on_ground.remove(&weapon)
-    }
-
-    pub fn drop_weapon(&mut self, _slot: u8, request: &[u8]) -> Vec<u8> {
-        let (weapon, object) = self.new_weapon();
-        let mut out = Writer::with_capacity(request.len() + 4);
-        out.bytes(request).u16(weapon).u16(object);
-        out.finish()
-    }
-
-    pub fn throw_weapon(&mut self, slot: u8, request: &[u8]) -> Vec<u8> {
-        self.drop_weapon(slot, request)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sf_maps::{Node, Synced, Tree};
-
-    fn node(parent: Option<u32>, position: [f32; 3], parts: Vec<Part>) -> Node {
-        let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 2.0]);
-        Node { name: "Node".into(), parent, active: true, layer: 0, position, rotation, scale, parts }
-    }
-
-    #[test]
-    fn map_weapons_are_announced_where_they_end_up_with_free_ids() {
-        let weapon = |unending| Part::WeaponPickup { id: 3, up_force: 0.0, fly_up_after: f32::MAX, unending };
-        let synced = Synced {
-            index: 1,
-            send_rate: 5.0,
-            sync_rotation: true,
-            only_initial_state: false,
-            stops_when_kinematic: false,
-        };
-        let nodes = vec![
-            node(None, [0.0, 0.0, -40.0], vec![Part::Synced(synced)]),
-            node(Some(0), [0.0, 1.5, 2.0], vec![weapon(false)]),
-            node(Some(0), [0.0, -1.0, 0.0], vec![weapon(true)]),
-        ];
-        let map = GameMap { scene: 9, tree: Tree { nodes, ..Tree::default() }, ..GameMap::default() };
-        let pack = Arc::new(MapPack { maps: vec![map], ..MapPack::default() });
-        let mut world = World::new(pack, fastrand::Rng::with_seed(1));
-        world.load(9);
-
-        let mut expected = Writer::default();
-        expected.u16(2).f32(3.0).f32(4.0).u16(0).u16(65_534).f32(-2.0).f32(0.0).u16(1).u16(65_533);
-        assert_eq!(world.ground_weapons(), Some(expected.finish()));
-        let drop = world.spawn_weapon(7, [11.0, -3.9], false);
-        assert_eq!(drop, [7, 11, 253, 2, 0, 3, 0, 0], "object ids go on after the three in use");
-        assert!(world.take_weapon(0) && !world.take_weapon(0));
-        assert!(world.take_weapon(1) && world.take_weapon(1), "an unending weapon can be taken again");
-        assert_eq!(world.ground_weapons().unwrap()[0], 1);
-        world.unload();
-        assert_eq!(world.ground_weapons(), None);
+        found
     }
 }

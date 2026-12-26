@@ -10,11 +10,18 @@ pub struct MapPack {
     pub weapons: Vec<Weapon>,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PhysicsSettings {
     pub gravity: f32,
     pub step_seconds: f32,
     pub layer_masks: Vec<u32>,
+    pub player_mass: f32,
+}
+
+impl Default for PhysicsSettings {
+    fn default() -> Self {
+        Self { gravity: -20.0, step_seconds: 1.0 / 60.0, layer_masks: vec![], player_mass: 162.0 }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

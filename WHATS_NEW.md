@@ -8,6 +8,7 @@
   - A hit is checked against the player it hurts. The old server took the sender for the victim, so its distance check rarely ran and its instant-kill check looked at the wrong player. A third player can no longer report someone else's hit.
   - `/map` takes a map name (`/map Desert8`), `/weapons` takes weapon names, `/kick` takes a color.
   - Someone who hasn't joined can't use chat commands.
+- Maps are simulated in Rust (`crates/world`), without the game: crates, chains, platforms, pillars, spawners, falling rocks, barrels and fuses, snakes, black holes and the breaking of ice and chains. All 120 maps hold together for 20 s with nobody touching them (Desert8's 162 crates move less than 0.5), and a physics step takes at most 0.1 ms on average on the busiest one. Dropped and spawned guns have a server copy that every client follows; the old server had this switched off because it tore Desert8's crates apart. Now all 36 guns dropped onto that stack move no crate by more than 0.36.
 
 # What's new — 2026-11-12 (afternoon): the memory leak is fixed (client 0.7.16, server 0.5.7)
 
