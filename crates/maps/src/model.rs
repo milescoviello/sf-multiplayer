@@ -1,0 +1,364 @@
+use serde::{Deserialize, Serialize};
+
+pub type NodeId = u32;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct MapPack {
+    pub physics: PhysicsSettings,
+    pub maps: Vec<GameMap>,
+    pub spawnables: Vec<Tree>,
+    pub weapons: Vec<Weapon>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PhysicsSettings {
+    pub gravity: f32,
+    pub step_seconds: f32,
+    pub layer_masks: Vec<u32>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct GameMap {
+    pub scene: u32,
+    pub name: String,
+    pub world: String,
+    pub spawn_points: Vec<[f32; 3]>,
+    pub no_weapon_drops: bool,
+    pub extra_weapon_delay: f32,
+    pub tree: Tree,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Weapon {
+    pub id: u8,
+    pub name: String,
+    pub category: String,
+    pub rarity: u8,
+    pub selected: bool,
+    pub drop: Tree,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Tree {
+    pub name: String,
+    pub nodes: Vec<Node>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Node {
+    pub name: String,
+    pub parent: Option<NodeId>,
+    pub active: bool,
+    pub layer: u8,
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Part>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "part", rename_all = "snake_case")]
+pub enum Part {
+    Body(Body),
+    Collider(Collider),
+    Joint(Joint),
+    ConstantForce { force: [f32; 3], relative_force: [f32; 3] },
+    Synced(Synced),
+    Destructible(Destructible),
+    StaysKinematic,
+    Prop,
+    MaxAngularVelocity { radians_per_second: f32 },
+    HiddenBelowScreen,
+    CollisionEvent { calls: Vec<Call>, ignore_seconds: f32, accepts: Accepts },
+    FallingRock,
+    TimeEvent { seconds: f32, calls: Vec<Call>, repeat: bool, disable_after: f32, once: bool, enabled: bool },
+    CodeAnimation(CodeAnimation),
+    StateAnimation(StateAnimation),
+    Spin { degrees_per_second: [f32; 3], start_seconds: f32, delay: f32, curve: Curve },
+    GhostPlatform { on_seconds: f32, off_seconds: f32, start_after: f32, start_on: bool, send_rate: f32 },
+    PathMover(PathMover),
+    Pillar { value: f32, value_cap: f32, multiplier: f32, send_rate: f32 },
+    RandomValue { min: f32, max: f32 },
+    ObjectSpawner { spawnable: u16, start_delay: f32, rate: f32, random: f32, limit: i32, sync_position: bool },
+    AreaSpawner(AreaSpawner),
+    SnakeSpawner { spawns: Vec<SnakeSpawn> },
+    DelayedSpawn(DelayedSpawn),
+    Explosion(Explosion),
+    BlackHole,
+    Snake(Snake),
+    LaunchForce { velocity: f32, whole_tree: bool, own_forward: bool },
+    SteadyMove { speed: f32 },
+    RemovedOffScreen,
+    RandomObjects { nodes: Vec<NodeId> },
+    WeaponPickup { id: i32, up_force: f32, fly_up_after: f32, unending: bool },
+    RegistersWeaponOnAwake,
+    RemoveAfter { seconds: f32 },
+    RandomVariation { scale: f32, position: f32, rotation: f32 },
+    KillingFloor,
+    Treadmill,
+    SteadyForce { direction: Direction, amount: f32 },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Body {
+    pub mass: f32,
+    pub drag: f32,
+    pub angular_drag: f32,
+    pub gravity: bool,
+    pub kinematic: bool,
+    pub constraints: u8,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Collider {
+    pub shape: Shape,
+    pub trigger: bool,
+    pub enabled: bool,
+    pub surface: Surface,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Surface {
+    pub dynamic_friction: f32,
+    pub static_friction: f32,
+    pub bounciness: f32,
+    pub friction_combine: Combine,
+    pub bounce_combine: Combine,
+}
+
+impl Default for Surface {
+    fn default() -> Self {
+        Self {
+            dynamic_friction: 0.6,
+            static_friction: 0.6,
+            bounciness: 0.0,
+            friction_combine: Combine::Average,
+            bounce_combine: Combine::Average,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Combine {
+    Average,
+    Multiply,
+    Minimum,
+    Maximum,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "shape", rename_all = "snake_case")]
+pub enum Shape {
+    Box { center: [f32; 3], size: [f32; 3] },
+    Sphere { center: [f32; 3], radius: f32 },
+    Capsule { center: [f32; 3], radius: f32, height: f32, axis: u8 },
+    Mesh { vertices: Vec<[f32; 3]>, triangles: Vec<[u32; 3]>, convex: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Motion {
+    Locked,
+    Limited,
+    Free,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Drive {
+    pub spring: f32,
+    pub damper: f32,
+    pub max_force: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Joint {
+    pub connected: Option<NodeId>,
+    pub anchor: [f32; 3],
+    pub connected_anchor: [f32; 3],
+    pub axis: [f32; 3],
+    pub secondary_axis: [f32; 3],
+    pub linear: [Motion; 3],
+    pub angular: [Motion; 3],
+    pub linear_limit: f32,
+    pub twist_limits: [f32; 2],
+    pub swing_limits: [f32; 2],
+    pub linear_drives: [Drive; 3],
+    pub twist_drive: Drive,
+    pub swing_drive: Drive,
+    pub target_position: [f32; 3],
+    pub collide_connected: bool,
+    pub break_force: Option<f32>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Synced {
+    pub index: u16,
+    pub send_rate: f32,
+    pub sync_rotation: bool,
+    pub only_initial_state: bool,
+    pub stops_when_kinematic: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Destructible {
+    pub index: u16,
+    pub threshold: f32,
+    pub simple: bool,
+    pub event: bool,
+    pub calls: Vec<Call>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Call {
+    pub node: NodeId,
+    #[serde(flatten)]
+    pub action: CallAction,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum CallAction {
+    SetActive { on: bool },
+    PlayAnimation,
+    RockGo,
+    RockFall,
+    SwitchState,
+    SetKinematic { on: bool },
+    StartCounting,
+    Spawn,
+    PlayMoves,
+    FireTimeEvent,
+    StopTimeEvent,
+    EnableCollider { on: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Accepts {
+    Any,
+    Player,
+    NonPlayer,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Animated {
+    Scale,
+    Position,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Curve {
+    pub keys: Vec<Key>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Key {
+    pub time: f32,
+    pub value: f32,
+    pub slope_in: f32,
+    pub slope_out: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CodeAnimation {
+    pub animates: Animated,
+    pub looping: bool,
+    pub play_on_awake: bool,
+    pub disables_object: bool,
+    pub axes: [bool; 3],
+    pub curve: Curve,
+    pub duration: f32,
+    pub random_duration: f32,
+    pub multiplier: f32,
+    pub first_delay: f32,
+    pub loops: i32,
+    pub on_end: Vec<Call>,
+    pub synced: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StateAnimation {
+    pub animates: Animated,
+    pub starts_in_first: bool,
+    pub axes: [bool; 3],
+    pub first: StateCurve,
+    pub second: StateCurve,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StateCurve {
+    pub curve: Curve,
+    pub duration: f32,
+    pub multiplier: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PathMover {
+    pub can_play: bool,
+    pub auto: bool,
+    pub force: f32,
+    pub change_delay: f32,
+    pub speed_up_seconds: f32,
+    pub targets: Vec<NodeId>,
+    pub positions: Vec<[f32; 3]>,
+    pub force_multipliers: Vec<f32>,
+    pub start_delay: f32,
+    pub send_rate: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DelayedSpawn {
+    pub seconds: f32,
+    pub removes_self: bool,
+    pub waits_for_start: bool,
+    pub explosion: Option<Explosion>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Explosion {
+    pub radius: f32,
+    pub force: f32,
+    pub object_force: f32,
+    pub object_velocity: f32,
+    pub damage: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Snake {
+    pub head: Option<NodeId>,
+    pub segments: Vec<NodeId>,
+    pub speed: f32,
+    pub gravity: f32,
+    pub reach: f32,
+    pub sight: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AreaSpawner {
+    pub spawnable: u16,
+    pub center: [f32; 3],
+    pub spread: [f32; 3],
+    pub cooldown: f32,
+    pub random_cooldown: f32,
+    pub at_node: bool,
+    pub always: bool,
+    pub sync_position: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SnakeSpawn {
+    pub spawnable: u16,
+    pub rotation: [f32; 3],
+    pub position: [f32; 3],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    Right,
+    Up,
+    Forward,
+}
