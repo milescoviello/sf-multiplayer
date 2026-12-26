@@ -1,18 +1,19 @@
 # AGENTS.md
 
-**Reread this file often and never drop a rule from it.** This repository is public: write everything (code,
-comments, docs, commits, issues, PRs) as neutral project text for any reader. No personal names, private hosts or
-IPs, tokens, local setup details, or "you" addressed to a maintainer. Player-facing text (README, installer) may
-address players.
+**Reread this file in full and often: work from the rules as written, never from memory of them, and never drop one.**
+This repository is public: write everything (code, comments, docs, commits, issues, PRs) as neutral project text for any
+reader. No personal names, home paths, private hosts or IPs, tokens, local setup details, or "you" addressed to a
+maintainer. Paths and machine settings come from the config file, environment variables or arguments. Player-facing text
+(README, installer) may address players.
 
 Stick Fight Online: dedicated servers for Stick Fight: The Game. See [README.md](README.md) and
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md); reference docs are in [docs/](docs/).
 
 ## Check before every push
 
-CI builds and tests the Go router and the Python tooling on every PR. The C# plugins build locally with
-`dotnet build -c Release` against a `refs/` folder (never committed). Server changes are checked with bots before a
-release, and anything bots cannot judge becomes a `needs-players` issue.
+`./check.sh` (`cargo fmt`, `cargo clippy` with warnings as errors, every test, and a scan for game files) must pass. CI
+runs the same. The player plugins (C#) build locally with `dotnet build -c Release` against a `refs/` folder that is
+never committed. Anything bots and tests cannot judge becomes a `needs-players` issue.
 
 ## Rules
 
@@ -20,21 +21,43 @@ release, and anything bots cannot judge becomes a `needs-players` issue.
   the online game code on each PC. `1-click-install/build.sh` refuses to package them.
 - Ship to players only through `1-click-install/build.sh` and a push to `main`; the shortcut auto-updates from the
   manifest.
-- Never overwrite a loaded server DLL in place: copy beside it and `mv` into place, then restart the units.
+- Clients that are already installed keep working: a message only grows at its end, and existing message and control
+  layouts never change.
+- Never overwrite a running server binary in place: copy beside it, `mv` into place, then restart the unit.
 - Starting the game from Steam stays the normal game.
-- Bugs and open work live in issues (milestone "Open beta"), not in docs. Investigations and logs go in the issue or
-  PR.
+- Bugs and open work live in issues, not in docs. Investigations and logs go in the issue or PR.
 
 ## Code
 
-- Every function does what it says or fails with a clear error. No fake success, no silent fallback.
-- Short functions and files, clear names, comments only where useful. No dead code. No TODOs: open an issue.
+- The server is Rust. The player plugins are C# because they load into the game's own Mono runtime.
+- The server moves to Rust part by part (#28). A part takes over once it gives the same results as the old code for
+  every recorded case; the old code is then deleted, not kept beside it, and the recordings stay as the reference. A
+  change in behaviour changes the code and the recorded case together.
+- Every function does what it says or fails with a clear error. No fake success, no silent fallback, no special-casing
+  one input.
+- rustfmt decides the format and warnings are errors. No `unsafe`.
+- Short functions, clear names without cryptic abbreviations. Split a file before it passes 1,000 lines.
+- Comments only for a why the code cannot show: a quirk of the game or its protocol, a measured choice, a non-obvious
+  invariant, the issue a workaround is for. Most code needs none. Not a why: what a field, parameter, return value or
+  file is, a unit (put it in the name), usage text, section banners. Never narrate a change or address a reader. In
+  every file a change touches, delete the old comments that break this.
+- No dead or commented-out code. No TODOs: open an issue.
+- Few dependencies.
+
+## Tests
+
+- Every part has a test against its reference: recorded traffic, the game's own values, or the old implementation.
+- Every fixed bug gets a regression test.
+- Tests are fast, and run without the game or the network beyond loopback.
+- Fixtures are invented or anonymised: no real Steam IDs, names or addresses.
 
 ## GitHub workflow
 
-- An issue for every task and bug. One branch per topic, one PR per branch with `Fixes #N`.
-- Label every issue and PR (type, area, priority p0-p2) and put it in a milestone.
-- Conventional Commits for commits and PR titles. PR body: What, Tested, checklist.
-- Merge your own PR once CI passes and the diff review is clean.
-- Docs change in the same commit as the code. Few, short markdown files.
+- An issue for every task and bug, one ask per issue. One branch per topic in its own worktree, one PR per branch with
+  `Fixes #N`.
+- Label every issue and PR (type, area, priority p0-p2), assign it and put it in a milestone; keep them current.
+- Conventional Commits for commits and PR titles. A commit states what changed and its measured result.
+- PR body: What, Tested (commands and numbers), checklist.
+- Merge your own PR once CI passes and the diff review is clean. A PR that only changes docs merges at once.
+- Docs change in the same commit as the code. Few, short markdown files; notes, reports and logs go in the PR or issue.
 - Author `milescoviello`. No emojis.

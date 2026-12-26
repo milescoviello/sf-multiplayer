@@ -25,15 +25,19 @@ the folders. Current state and open work: [`docs/DEVELOPMENT.md`](../docs/DEVELO
   (`1-click-install/files/SFOnline.donor`) is rebuilt by `tools/sf-online-donor`
   from the stock and the online game files, which stay in a local `private/`
   folder (git ignores it). Never commit an `Assembly-CSharp*.dll`: CI fails on it.
-- **Router** (`sf-router/`): `go build ./... && go test -race ./...`.
-- **Python tooling:** `python -m pytest test_serve_lobbies.py test_sf_monitor.py`.
+- **Server** (`crates/`, Rust): `./check.sh` runs the formatter, clippy with
+  warnings as errors, and every test. The Go router and the Python lobby tools
+  stay until their Rust versions take over.
 
-CI runs the router and Python tests on every push and pull request. It can't
-build the plugins (the reference DLLs can't be on a public runner).
+CI runs `./check.sh` on every push and pull request. It can't build the plugins
+(the reference DLLs can't be on a public runner).
+
+The rules for code, tests, issues and pull requests are in
+[`AGENTS.md`](../AGENTS.md).
 
 ## Pull requests
 1. Branch off `main`.
-2. Keep changes focused; match the surrounding code style.
+2. One topic per pull request, with an issue it fixes.
 3. If you touch the installer or the player plugins, **test on Windows**
    (install, play, uninstall).
 4. Update the docs (`WHATS_NEW.md`, `docs/DEVELOPMENT.md`, the README) when behavior changes.

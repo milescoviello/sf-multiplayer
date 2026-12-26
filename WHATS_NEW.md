@@ -1,3 +1,7 @@
+# What's new, 2026-12-26: the server starts moving to Rust
+
+- The whole server (headless game, router, lobby tools) is being rewritten as one Rust program, part by part ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)). First step: the workspace, the packet formats, one check script (`./check.sh`) and the shared repository rules.
+
 # What's new — 2026-11-12 (afternoon): the memory leak is fixed (client 0.7.16, server 0.5.7)
 
 - **Found the leak, and it's in the stock game.** XInputDotNet's `GamePad.GetState` allocates a 16-byte buffer on every call and never frees it, and InControl's XInput thread calls it for all four pad slots every 16 ms: 250 leaked allocations a second, controller or not. Measured on the server: 249 leaked heap blocks a second in every lobby (the same at 15 and 39 fps), 2.95 million blocks (94 MB) in a lobby up 3 h 17 min; the unmodified game with no mods leaked at the same rate, and 0 with its XInput DLL removed. On Windows (current Steam build) the fix took about 25 MB/h off the game's private memory. Both plugins now free the buffer (`shared/XInputLeakFix.cs`, a transpiler that skips the method if it already frees), so players' games stop leaking too. The fix is also published on its own for anyone playing the game: [stick-fight-xinput-leak-fix](https://github.com/milescoviello/stick-fight-xinput-leak-fix).
@@ -538,7 +542,7 @@ binding); `GET /lobbies` lists MAIN + COMP + CASUAL with live player counts.
 **Shipped:** client **0.6.5** + browser **0.5.6**, rebuilt clean (net35, 0 warnings),
 propagated into `dist/`, `1-click-install/files/`, and the installer zip (4 entries
 updated in place; all copies sha256-identical). Installer launch args are now
-`-address 69.53.117.43 -port 1338`.
+`-address SERVER -port 1338`.
 
 **Still owed:**
 - **Public LIST transport.** BROWSE fetches `http://<server>:8080/lobbies`, but the
@@ -621,7 +625,7 @@ fixes (now living in the post-split part files) plus the version bump.
   swapped in 0.4.5, restarted `sf-oracle.service`.
 - Verified: 0.4.5 boot banner, port 1337 bound, oracle heartbeating, MAIN lobby
   registered + `alive` in the browser, and a v25 Ping reply on both LAN
-  (`192.168.1.115`) and public (`69.53.117.43:1337`, ~15 ms). `sf-router` untouched
+  and the public address (~15 ms). `sf-router` untouched
   and still `active` (SELECT-gated, so a bare Ping to 1338 times out by design).
 - The two boot-log `NullReferenceException`s are pre-existing game-code headless
   noise (`WeaponPickUp`/`NetworkSyncableObject` `.Awake` under `MultiplayerManager:Awake`),
@@ -1025,7 +1029,6 @@ Server's physics rate is now configurable live via `/tickrate N` chat command (r
 ## Deploy & docs
 
 - [`setup-all.sh`](legacy/old-dev-scripts/setup-all.sh) — one-command build + drop into both plugins dirs.
-- [`docs/VPS.md`](docs/VPS.md) — Path A VPS deployment guide (Proton, BepInEx, Goldberg, systemd template, firewall, monitoring, troubleshooting).
 - [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/12-PHASE6.13-sharding.md) — in-process sharding design (v2, design-only; v1 multi-process is shipped).
 - [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/13-rewind-buffer.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/13-rewind-buffer.md) — CSGO-style lag-comp design (future Phase 6.14.5).
 - [`https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/14-chat-commands.md`](https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/phase6/14-chat-commands.md) — `/start`, `/code`, etc. admin interface design (future Phase 6.15).

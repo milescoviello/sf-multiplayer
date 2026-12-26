@@ -31,13 +31,13 @@ export WINEDEBUG=-all
 
 # Instance 1
 STEAM_COMPAT_DATA_PATH=$HOME/sf-vanilla-p1 \
-  "$PROTON" run /home/miles/sf-mirror-local/StickFight.exe \
+  "$PROTON" run ~/sf-mirror-local/StickFight.exe \
   -screen-width 1280 -screen-height 720 -screen-fullscreen 0 &
 
 # Instance 2 (after p1 init settles)
 sleep 2
 STEAM_COMPAT_DATA_PATH=$HOME/sf-vanilla-p2 \
-  "$PROTON" run /home/miles/sf-mirror-local-p2/StickFight.exe \
+  "$PROTON" run ~/sf-mirror-local-p2/StickFight.exe \
   -screen-width 1280 -screen-height 720 -screen-fullscreen 0 &
 ```
 
