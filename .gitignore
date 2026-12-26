@@ -19,6 +19,8 @@ obj/
 # Go test/build artifacts
 *.test
 *.out
+# Rust build output
+/target/
 
 # ---- Runtime ----
 *.log

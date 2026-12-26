@@ -1,18 +1,36 @@
 name: CI
 
-# The C# BepInEx plugins build against copyrighted Stick Fight / Unity / BepInEx
-# DLLs that can't live in a public runner, so they aren't built here. This
-# workflow locks down the two subsystems that CAN build in the open: the Go
-# router and the Python tooling. See https://github.com/milescoviello/sf-multiplayer/blob/635ca6a20876/notes/SIMPLIFICATION.md item 6.
-
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  check:
+    name: check.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: ./check.sh
+
+  oldest-rust:
+    name: oldest supported Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$version" --profile minimal && rustup default "$version"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --workspace --locked
+
   go-router:
-    name: sf-router (build + test)
+    name: sf-router (until its Rust version takes over)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -23,32 +41,14 @@ jobs:
         with:
           go-version: '1.21'
           cache-dependency-path: sf-router/go.sum
-      - run: go build ./...
-      - run: go vet ./...
-      - run: go test ./...
+      - run: go vet ./... && go test ./...
 
   python:
-    name: python tooling (tests)
+    name: lobby tools (until their Rust version takes over)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install pytest
-        run: pip install pytest
-      - name: Run tests
-        run: python -m pytest test_serve_lobbies.py test_sf_monitor.py -v
-
-  game-files:
-    name: no Landfall game files
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: No Assembly-CSharp in the tree or in the installer zip
-        run: |
-          # The online game code is built on each player's PC from their own
-          # copy (sf-online-patcher); the repo must never carry the game file.
-          if git ls-files | grep -iE '(^|/)Assembly-CSharp[^/]*\.dll$'; then echo "an Assembly-CSharp DLL is committed"; exit 1; fi
-          if unzip -l sf-multiplayer-StickFight-Installer.zip | grep -i 'Assembly-CSharp'; then echo "the installer zip contains Assembly-CSharp"; exit 1; fi
-          echo "no game files"
+      - run: pip install pytest && python -m pytest test_serve_lobbies.py test_sf_monitor.py

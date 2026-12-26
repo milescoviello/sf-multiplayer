@@ -1,20 +1,12 @@
-## Summary
-<!-- What does this change and why? -->
+## What
 
-## Related issue
-<!-- e.g. Closes #123 -->
-
-## Type of change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Refactor / cleanup
-- [ ] Docs
-
-## Testing
-- [ ] Built locally (`dotnet build -c Release` / `go test -race ./...` as applicable)
-- [ ] If the installer or client changed: tested on Windows (install -> play -> uninstall)
+## Tested
+<!-- commands and their results -->
 
 ## Checklist
-- [ ] Matches surrounding code style
-- [ ] No secrets / credentials / personal data committed
-- [ ] Docs updated (README / WHATS_NEW / docs) if behavior changed
+- [ ] `./check.sh` passes
+- [ ] Installer or player plugin changed: installed, played and uninstalled on Windows
+- [ ] Docs updated in the same commit
+- [ ] No game files, secrets or personal data
+
+Fixes #
