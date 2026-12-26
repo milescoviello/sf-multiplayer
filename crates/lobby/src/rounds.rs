@@ -1,0 +1,239 @@
+use std::net::SocketAddr;
+
+use sf_protocol::wire::Writer;
+use sf_protocol::{MsgType, Packet, channel};
+
+use crate::lobby::Lobby;
+
+pub const NOBODY: u8 = 255;
+const LONGEST_LOAD: f64 = 5.0;
+const LONGEST_COMP_LOAD: f64 = 12.0;
+const FIRST_MAP_DELAY: f64 = 5.0;
+
+#[derive(Default)]
+pub struct Round {
+    pub match_on: bool,
+    pub fighting: bool,
+    pub start_window: Option<(f64, f64)>,
+    pub advance_at: Option<f64>,
+    pub scene: u32,
+    pub fought_by: Vec<u8>,
+    pub placed: Vec<u8>,
+    pub void: bool,
+    pub same_map: bool,
+}
+
+struct Standing {
+    players: usize,
+    alive: Vec<u8>,
+}
+
+impl Lobby {
+    fn standing(&self) -> Standing {
+        let alive = self.clients.players().filter(|(_, client)| client.dead.is_none()).map(|(slot, _)| slot).collect();
+        Standing { players: self.clients.players().count(), alive }
+    }
+
+    pub(crate) fn full(&self) -> bool {
+        self.clients.players().count() >= self.settings.players as usize
+    }
+
+    pub(crate) fn tick_round(&mut self) {
+        if self.round.advance_at.is_some_and(|at| self.now >= at) {
+            self.round.advance_at = None;
+            self.next_round();
+        }
+        self.start_when_ready();
+    }
+
+    fn open_start_window(&mut self, earliest: f64) {
+        let longest = if self.settings.comp.is_some() { LONGEST_COMP_LOAD } else { LONGEST_LOAD };
+        self.round.fighting = false;
+        self.round.start_window = Some((self.now + earliest, self.now + earliest + longest));
+        for client in self.clients.iter_mut() {
+            client.ready = false;
+            client.spawned = false;
+        }
+    }
+
+    fn start_when_ready(&mut self) {
+        let Some((earliest, latest)) = self.round.start_window else { return };
+        if self.now < earliest || (self.settings.comp.is_some() && !self.full()) {
+            return;
+        }
+        let unready = self.clients.players().filter(|(_, client)| !client.ready).count();
+        if (unready > 0 || self.clients.players().next().is_none()) && self.now < latest {
+            return;
+        }
+        self.round.start_window = None;
+        if self.settings.comp.is_some() && self.round.match_on && self.round.advance_at.is_none() && self.has_unplaced()
+        {
+            self.void_round("Both players are here: restarting the round.", 0.0);
+            return;
+        }
+        self.start_fight();
+    }
+
+    fn start_fight(&mut self) {
+        self.broadcast(Packet::new(MsgType::START_MATCH, &[]));
+        self.round.fighting = true;
+        self.round.fought_by = self.clients.player_slots();
+        self.world.start_fight();
+        let extra = self.world.extra_weapon_delay();
+        let first = self.settings.weapon_drops.first_delay(&mut self.random);
+        let countdown = 1.0;
+        self.drops.next = Some(self.now + countdown + first + extra);
+        self.restart_for_late_player();
+    }
+
+    pub(crate) fn ready_up(&mut self, from: SocketAddr) {
+        if self.playback.is_on() {
+            return self.playback.viewer_ready(from);
+        }
+        let Some(client) = self.clients.at_mut(from).filter(|client| client.player_slot().is_some()) else { return };
+        if !std::mem::replace(&mut client.ready, true) {
+            self.send_map_state(from);
+        }
+        if self.round.match_on && self.round.fighting {
+            self.send(from, Packet::new(MsgType::START_MATCH, &[]));
+        }
+    }
+
+    /// A player may only report its own death: the report comes on that player's own channel. Before the round starts
+    /// it is a late packet from the one before.
+    pub(crate) fn reported_death(&mut self, from: SocketAddr, on_channel: u8) {
+        let waiting = self.round.match_on && !self.round.fighting;
+        let now = self.now;
+        let Some(client) = self.clients.at_mut(from) else { return };
+        let Some(slot) = client.player_slot() else { return };
+        if channel::slot_of(on_channel) != Some(slot) || waiting || client.dead.is_some() {
+            return;
+        }
+        client.dead = Some(now - client.one_way_seconds());
+        self.world.remove_player(slot);
+        if self.round.match_on {
+            self.end_round_if_decided();
+        } else {
+            let standing = self.standing();
+            if standing.players >= 2 && standing.alive.len() <= 1 {
+                self.start_match();
+            }
+        }
+    }
+
+    pub(crate) fn end_round_if_decided(&mut self) {
+        if !self.round.match_on || !self.round.fighting || self.round.advance_at.is_some() {
+            return;
+        }
+        let standing = self.standing();
+        let contested = self.round.fought_by.len().max(standing.players) >= 2;
+        let decided = if contested { standing.alive.len() <= 1 } else { standing.alive.is_empty() };
+        if decided {
+            self.round.advance_at = Some(self.now + self.settings.round_end_delay);
+        }
+    }
+
+    pub(crate) fn player_left_round(&mut self) {
+        if !self.round.match_on {
+            return;
+        }
+        if self.settings.comp.is_none() {
+            self.end_round_if_decided();
+        } else if self.round.fighting && self.round.advance_at.is_none() {
+            let text = "A player left: this round doesn't count and will be replayed on the same map.";
+            self.void_round(text, self.settings.round_end_delay);
+        }
+    }
+
+    fn has_unplaced(&self) -> bool {
+        self.clients.players().any(|(slot, _)| !self.round.placed.contains(&slot))
+    }
+
+    pub(crate) fn restart_for_late_player(&mut self) {
+        let in_fight = self.round.match_on && self.round.fighting && self.round.advance_at.is_none();
+        if self.settings.comp.is_none() || !in_fight || self.clients.players().count() < 2 {
+            return;
+        }
+        let late = self.has_unplaced() || self.clients.players().any(|(slot, _)| !self.round.fought_by.contains(&slot));
+        if late {
+            self.void_round("Both players are here: restarting the round.", self.settings.round_end_delay);
+        }
+    }
+
+    fn void_round(&mut self, why: &str, delay: f64) {
+        self.round.void = true;
+        self.round.same_map = true;
+        self.announce(why);
+        self.round.advance_at = Some(self.now + delay);
+    }
+
+    /// When everyone is dead the last to die wins, each death moved back by that player's own delay: without that, the
+    /// lower ping loses every trade because its report arrives first.
+    fn winner(&self) -> u8 {
+        let standing = self.standing();
+        if self.round.void || self.round.fought_by.len().max(standing.players) < 2 {
+            return NOBODY;
+        }
+        match standing.alive[..] {
+            [survivor] => survivor,
+            [] => {
+                let deaths = self.clients.players().filter_map(|(slot, client)| Some((slot, client.dead?)));
+                deaths.max_by(|a, b| a.1.total_cmp(&b.1)).map_or(NOBODY, |(slot, _)| slot)
+            }
+            _ => NOBODY,
+        }
+    }
+
+    fn next_round(&mut self) {
+        let winner = self.winner();
+        self.record_point(winner);
+        self.split_recording();
+        let same_map = std::mem::take(&mut self.round.same_map);
+        self.round.void = false;
+        self.kills.next_round();
+        if !same_map {
+            self.round.scene = self.rotation.next(&mut self.random);
+        }
+        self.change_map(winner, self.settings.next_match_delay);
+    }
+
+    pub(crate) fn switch_map(&mut self, scene: u32) {
+        self.round.scene = scene;
+        self.round.advance_at = None;
+        self.change_map(NOBODY, self.settings.next_match_delay);
+    }
+
+    pub(crate) fn start_match(&mut self) {
+        if self.round.match_on || self.playback.is_on() {
+            return;
+        }
+        self.round.scene = self.rotation.next(&mut self.random);
+        self.round.match_on = true;
+        self.start_recording();
+        self.change_map(NOBODY, FIRST_MAP_DELAY.max(self.settings.next_match_delay + 2.0));
+    }
+
+    fn change_map(&mut self, winner: u8, start_after: f64) {
+        for client in self.clients.iter_mut() {
+            client.dead = None;
+            client.pickups_since_release = 0;
+            client.released_at = None;
+        }
+        self.send_spawns();
+        let mut body = Writer::default();
+        body.u8(winner).u8(0).u32(self.round.scene);
+        self.broadcast(Packet::new(MsgType::MAP_CHANGE, &body.finish()));
+        self.world.load(self.round.scene);
+        self.drops.next = None;
+        self.snapshots.restart(self.now);
+        self.open_start_window(start_after);
+    }
+
+    pub(crate) fn reset_match(&mut self) {
+        self.recorder.stop();
+        self.round = Round::default();
+        self.score = crate::comp::Score::default();
+        self.drops.next = None;
+        self.world.unload();
+    }
+}
