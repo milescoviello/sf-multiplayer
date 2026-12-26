@@ -1,6 +1,7 @@
 # What's new, 2026-12-26: the server starts moving to Rust
 
 - The whole server (headless game, router, lobby tools) is being rewritten as one Rust program, part by part ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)). First step: the workspace, the packet formats, one check script (`./check.sh`) and the shared repository rules.
+- The router's rules are in Rust (`crates/router`): lobby choice by SELECT and BIND, the per-address fallback, the default lobby, the lobby list, limits and idle timeouts. Two answers got more honest: RESTART of a lobby that doesn't exist is refused, and CREATE answers after the lobby exists.
 
 # What's new — 2026-11-12 (afternoon): the memory leak is fixed (client 0.7.16, server 0.5.7)
 
