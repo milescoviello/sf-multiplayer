@@ -33,6 +33,7 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     for (name, prefab) in &prefabs.spawnable {
         pack.spawnables.push(reader.tree(name, &Hierarchy::prefab(&files, prefab)?)?);
     }
+    pack.physics.player_mass = player_mass(&Hierarchy::prefab(&files, &prefabs.character)?)?;
     pack.weapons = weapons::weapons(&mut reader, &main, &prefabs.character)?;
     for (world, scenes) in worlds(&main)? {
         for (index, scene) in scenes.into_iter().enumerate() {
@@ -41,6 +42,14 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
         }
     }
     Ok(Extracted { pack, ignored: reader.ignored.into_iter().collect() })
+}
+
+/// Weapons in hand are part of the character too, switched off until held.
+fn player_mass(character: &Hierarchy) -> Result<f32> {
+    let active = character.active_descendants(0).into_iter();
+    let bodies =
+        active.flat_map(|node| &character.nodes[node].components).filter(|part| part.class == components::BODY);
+    bodies.map(|body| Ok(components::body(body.at.read()?)?.mass)).sum()
 }
 
 struct Prefabs {

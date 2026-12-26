@@ -23,5 +23,5 @@ pub fn physics(files: &GameFiles) -> Result<PhysicsSettings> {
     let _tuning = data.bytes(matrix_at)?;
     let layer_masks = (0..LAYERS).map(|_| data.u32()).collect::<Result<_>>()?;
     data.finish()?;
-    Ok(PhysicsSettings { gravity, step_seconds, layer_masks })
+    Ok(PhysicsSettings { gravity, step_seconds, layer_masks, player_mass: 0.0 })
 }

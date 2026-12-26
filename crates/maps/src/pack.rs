@@ -17,5 +17,9 @@ pub fn save(pack: &MapPack, path: &Path) -> Result<(), PackError> {
 }
 
 pub fn load(path: &Path) -> Result<MapPack, PackError> {
-    Ok(serde_json::from_reader(BufReader::new(GzDecoder::new(BufReader::new(File::open(path)?))))?)
+    let pack: MapPack = serde_json::from_reader(BufReader::new(GzDecoder::new(BufReader::new(File::open(path)?))))?;
+    if pack.physics.step_seconds > 0.0 {
+        return Ok(pack);
+    }
+    Err(PackError::new(std::io::ErrorKind::InvalidData, "the map pack has no physics step"))
 }
