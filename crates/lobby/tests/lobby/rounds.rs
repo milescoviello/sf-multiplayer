@@ -34,6 +34,8 @@ fn the_last_one_standing_starts_the_match_and_wins_the_round() {
     bench.dies(player(0));
     let (winner, _) = map_change(&bench.wait(0.6));
     assert_eq!(winner, 1);
+    let log = bench.lobby.take_log();
+    assert!(log[0].starts_with("Yellow joined as a player") && log.last().unwrap().starts_with("Blue won, next map "));
 }
 
 #[test]

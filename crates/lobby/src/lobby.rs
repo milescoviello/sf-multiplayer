@@ -7,7 +7,7 @@ use sf_world::World;
 
 use crate::checks::RateGuards;
 use crate::clients::{Client, Clients};
-use crate::comp::Score;
+use crate::comp::{Score, color};
 use crate::damage::KillChecks;
 use crate::maps::Rotation;
 use crate::pings::PingClock;
@@ -56,6 +56,7 @@ pub struct Lobby {
     pub(crate) recorder: Recorder,
     pub(crate) playback: Playback,
     pub(crate) other_lobbies: Vec<String>,
+    pub(crate) log: Vec<String>,
     next_sweep: f64,
 }
 
@@ -83,6 +84,7 @@ impl Lobby {
             recorder: Recorder::new(&settings),
             playback: Playback::new(&settings),
             other_lobbies: vec![],
+            log: vec![],
             next_sweep: 0.0,
             settings,
             pack,
@@ -112,6 +114,10 @@ impl Lobby {
 
     pub fn take_outgoing(&mut self) -> Vec<Datagram> {
         std::mem::take(&mut self.outgoing)
+    }
+
+    pub fn take_log(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.log)
     }
 
     pub fn close(&mut self) {
@@ -248,6 +254,7 @@ impl Lobby {
         for client in gone {
             let Some(slot) = client.player_slot() else { continue };
             player_left = true;
+            self.log.push(format!("{} left", color(slot)));
             self.world.remove_player(slot);
             self.tell_player_left(slot, client.steam_id);
         }

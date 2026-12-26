@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
+use crate::comp::color;
 use crate::lobby::Lobby;
 
 const SLOTS: u8 = 4;
@@ -42,6 +43,8 @@ impl Lobby {
         client.slot = Some(slot);
         client.spectator = spectator;
         client.joined_at = Some(now);
+        let role = if spectator { "spectator" } else { "player" };
+        self.log.push(format!("{} joined as a {role}, Steam ID {steam_id}, from {from}", color(slot)));
         self.welcome_in(from, slot, steam_id);
     }
 

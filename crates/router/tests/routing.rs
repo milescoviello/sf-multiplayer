@@ -108,7 +108,7 @@ fn idle_flows_end_before_idle_choices() {
     bench.request(client(1), Op::Select, "AAAA");
     bench.lobby_of(client(1));
     bench.wait(40);
-    bench.router.note_reply(bench.now, client(1));
+    bench.lobby_of(client(1));
     bench.wait(40);
     bench.request(client(9), Op::List, "");
     assert_eq!(bench.router.stats().flows, 1);

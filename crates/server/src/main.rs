@@ -1,0 +1,71 @@
+use std::path::Path;
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use sf_server::{Config, Server, ping, read_maps, serve_status};
+use signal_hook::consts::{SIGINT, SIGTERM};
+use signal_hook::iterator::Signals;
+
+const USAGE: &str = "usage:
+  sf-server CONFIG.toml                     run the server
+  sf-server check CONFIG.toml               check a config file and its maps
+  sf-server extract-maps GAME_DATA OUT.gz   save the maps of an installed game
+  sf-server ping HOST:PORT                  ask a server whether it answers";
+
+fn main() -> ExitCode {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let done = match words.as_slice() {
+        ["check", config] => check(config),
+        ["extract-maps", game, out] => extract_maps(game, out),
+        ["ping", address] => ping(address).map(|took| println!("{address} answered in {took:.1?}")),
+        [config] if !config.starts_with('-') => run(config),
+        _ => Err(USAGE.to_owned()),
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn check(config: &str) -> Result<(), String> {
+    let config = Config::read(config.as_ref())?;
+    config.control_token()?;
+    Server::start(&Config { listen: ([127, 0, 0, 1], 0).into(), ..config.clone() }, read_maps(&config.maps)?)?;
+    println!("{} lobbies, the maps and the settings are fine", config.lobbies.len());
+    Ok(())
+}
+
+fn extract_maps(game: &str, out: &str) -> Result<(), String> {
+    let pack = read_maps(Path::new(game))?;
+    sf_maps::save(&pack, out.as_ref()).map_err(|error| format!("{out}: {error}"))?;
+    println!("{} maps and {} weapons saved to {out}", pack.maps.len(), pack.weapons.len());
+    Ok(())
+}
+
+fn run(config: &str) -> Result<(), String> {
+    let config = Config::read(config.as_ref())?;
+    let token = config.control_token()?;
+    let server = Server::start(&config, read_maps(&config.maps)?)?;
+    if let Some(address) = config.http {
+        println!("status page on http://{}", serve_status(&server, address, token)?);
+    }
+    stop_on_signal(&server)?;
+    println!("version {}: {} lobbies on {}", env!("CARGO_PKG_VERSION"), config.lobbies.len(), config.listen);
+    server.run()
+}
+
+fn stop_on_signal(server: &Arc<Server>) -> Result<(), String> {
+    let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(|error| format!("signals: {error}"))?;
+    let server = server.clone();
+    std::thread::spawn(move || {
+        if signals.forever().next().is_some() {
+            println!("stopping");
+            server.stop();
+        }
+    });
+    Ok(())
+}

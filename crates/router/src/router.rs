@@ -97,12 +97,6 @@ impl Router {
         self.forward(now, from, lobbies)
     }
 
-    pub fn note_reply(&mut self, now: Instant, to: SocketAddr) {
-        if let Some(flow) = self.flows.get_mut(&to) {
-            flow.last_seen = now;
-        }
-    }
-
     pub fn stats(&self) -> Stats {
         let mut by_code = BTreeMap::new();
         for flow in self.flows.values() {

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stick Fight server</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+  body { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .5rem .75rem; text-align: right; border-bottom: 1px solid #8884; }
+  th:first-child, td:first-child { text-align: left; }
+  td { font-variant-numeric: tabular-nums; }
+</style>
+<h1>Stick Fight server</h1>
+<p id="summary">Loading</p>
+<table>
+  <thead><tr><th>Lobby<th>Players<th>Connections<th>Slowest tick<th>Dropped<th>Crashes</thead>
+  <tbody id="lobbies"></tbody>
+</table>
+<script>
+  const row = (cells) => {
+    const line = document.createElement("tr");
+    for (const cell of cells) line.insertCell().textContent = cell;
+    return line;
+  };
+  async function refresh() {
+    try {
+      const server = await (await fetch("/lobbies")).json();
+      const hours = (server.uptime_seconds / 3600).toFixed(1);
+      summary.textContent = `Version ${server.version}, up ${hours} h, ${server.connections} connections`;
+      lobbies.replaceChildren(...server.lobbies.map((lobby) => row([
+        lobby.code + (lobby.created ? " (created)" : ""),
+        `${lobby.players} / ${lobby.capacity}`,
+        lobby.connections,
+        `${(lobby.slowest_tick_micros / 1000).toFixed(2)} ms`,
+        lobby.dropped_packets,
+        lobby.crashes,
+      ])));
+    } catch (error) {
+      summary.textContent = `The server doesn't answer: ${error.message}`;
+    }
+  }
+  refresh();
+  setInterval(refresh, 2000);
+</script>
+</html>
