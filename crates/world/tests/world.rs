@@ -163,7 +163,7 @@ fn a_spawned_gun_is_followed_and_picked_up_once() {
     let weapon = u16::from_le_bytes([spawned[3], spawned[4]]);
     assert!(world.take_weapon(weapon) && !world.take_weapon(weapon));
     run(&mut world, 1);
-    assert!(world.take_events().is_empty());
+    assert_eq!(world.take_events(), []);
 }
 
 #[test]
