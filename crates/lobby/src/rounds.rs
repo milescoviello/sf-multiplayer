@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, Packet, channel};
 
+use crate::comp::color;
 use crate::lobby::Lobby;
 
 pub const NOBODY: u8 = 255;
@@ -219,6 +220,7 @@ impl Lobby {
             client.pickups_since_release = 0;
             client.released_at = None;
         }
+        self.log_map_change(winner);
         self.send_spawns();
         let mut body = Writer::default();
         body.u8(winner).u8(0).u32(self.round.scene);
@@ -227,6 +229,12 @@ impl Lobby {
         self.drops.next = None;
         self.snapshots.restart(self.now);
         self.open_start_window(start_after);
+    }
+
+    fn log_map_change(&mut self, winner: u8) {
+        let map = self.pack.maps.iter().find(|map| map.scene == self.round.scene).map_or("?", |map| map.name.as_str());
+        let result = if winner == NOBODY { String::new() } else { format!("{} won, ", color(winner)) };
+        self.log.push(format!("{result}next map {map}"));
     }
 
     pub(crate) fn reset_match(&mut self) {

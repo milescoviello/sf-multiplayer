@@ -134,7 +134,7 @@ Here, the match runs on a server instead:
 | [`sf-online-patcher/`](sf-online-patcher) | **Player patcher** (BepInEx preloader). At an online launch, builds the online game code in memory from the player's own game file; a normal launch is untouched. |
 | [`sf-client-recon/`](sf-client-recon) | **Player plugin.** Connects to the server, smooths remote players, logs performance. |
 | [`sf-server-browser/`](sf-server-browser) | **Player plugin.** The in-game lobby list (F2), scoreboard, English / Spanish. |
-| [`crates/`](crates) | **The Rust server**, in progress ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)): it replaces the server plugins, the router and the lobby tools. `./check.sh` checks it. |
+| [`crates/`](crates) | **The Rust server**, in progress ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)): it replaces the server plugins, the router and the lobby tools. `sf-server CONFIG.toml` runs it ([example](server.example.toml)); `./check.sh` checks it. |
 | [`sf-router/`](sf-router) | **Router (Go).** One public UDP port (1338) in front of all lobbies; also answers the lobby list. `go test -race ./...` |
 | [`1-click-install/`](1-click-install) | Windows and Linux installers, the launcher / updater, and `build.sh`. |
 | [`deploy/`](deploy) | What the live server runs: systemd units (`sf-router`, `sf-oracle` = MAIN, `sf-lobby@` = the other lobbies) and `start-oracle-server.sh`. |

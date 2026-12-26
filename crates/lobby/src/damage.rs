@@ -5,6 +5,7 @@ use sf_protocol::wire::Reader;
 use sf_protocol::{Packet, channel};
 
 use crate::clients::Reported;
+use crate::comp::color;
 use crate::lobby::Lobby;
 use crate::rounds::NOBODY;
 
@@ -41,8 +42,11 @@ impl Lobby {
             return;
         }
         let distance = self.distance_between(attacker, victim);
-        if self.settings.enforce_checks && distance.is_some_and(|distance| distance > FARTHEST_HIT) {
-            return;
+        if let Some(distance) = distance.filter(|distance| *distance > FARTHEST_HIT) {
+            self.log.push(format!("{} hit {} from {distance:.0} away", color(attacker), color(victim)));
+            if self.settings.enforce_checks {
+                return;
+            }
         }
         let killed = (damage - KILLING_BLOW).abs() < 0.01;
         if killed && sender == attacker {
@@ -74,7 +78,9 @@ impl Lobby {
         }
         let rounds = self.kills.suspect_rounds.entry(attacker).or_default();
         rounds.insert(self.kills.round);
-        if rounds.len() < SUSPECT_ROUNDS || !self.settings.kick_impossible_kills {
+        let count = rounds.len();
+        self.log.push(format!("{} killed {} without a hit before it, round {count}", color(attacker), color(victim)));
+        if count < SUSPECT_ROUNDS || !self.settings.kick_impossible_kills {
             return;
         }
         self.kills.suspect_rounds.remove(&attacker);
