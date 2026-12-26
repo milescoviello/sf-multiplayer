@@ -14,6 +14,28 @@ fn every_map_script_is_read_to_its_last_byte() {
     let parts = desert8.tree.nodes.iter().flat_map(|node| &node.parts);
     assert_eq!(parts.filter(|part| matches!(part, Part::Synced(_))).count(), 162);
 
+    let acts = |weapon: &sf_maps::Weapon| weapon.server_shot.is_some();
+    let named: Vec<_> = pack.weapons.iter().filter(|weapon| acts(weapon)).map(|weapon| weapon.name.as_str()).collect();
+    assert_eq!(
+        named,
+        [
+            "GOD PISTOL",
+            "GRENADE LAUNCHER",
+            "THRUSTER",
+            "RPG",
+            "GUN",
+            "SHOTGUN",
+            "GRENADE",
+            "LAUNCHER",
+            "SNAKE MINIGUN",
+            "FLYING SNAKE",
+            "BEAM",
+            "SPRAY",
+            "TIME BUBBLE",
+            "FLAME THROWER",
+        ]
+    );
+
     let path = std::env::temp_dir().join(format!("sf-maps-{}.json.gz", std::process::id()));
     sf_maps::save(&pack, &path).expect("the pack is written");
     let loaded = sf_maps::load(&path).expect("the pack is read back");

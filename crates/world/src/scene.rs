@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use glam::Vec2;
 use rapier2d::prelude::*;
-use sf_maps::{Body, Collider, Combine, Joint, Motion, Part, PhysicsSettings, Tree};
+use sf_maps::{Body, Collider, Combine, Explosion, Joint, Motion, Part, PhysicsSettings, Tree};
 
 use crate::outline::{flat, flat_angle, flatten};
 use crate::place::Place;
@@ -28,6 +28,7 @@ pub struct Node {
     pub loose_when_released: bool,
     pub top_spin: f32,
     pub hides_below: bool,
+    pub explosion: Option<Explosion>,
     pub hidden: bool,
 }
 
@@ -93,6 +94,10 @@ impl Scene {
                 colliders: vec![],
                 loose_when_released: !shatters && !part(|part| matches!(part, Part::StaysKinematic)),
                 top_spin: top_spin.unwrap_or(UNITY_TOP_SPIN),
+                explosion: node.parts.iter().find_map(|part| match part {
+                    Part::Explosion(explosion) => Some(*explosion),
+                    _ => None,
+                }),
                 hides_below: part(|part| matches!(part, Part::HiddenBelowScreen)),
                 hidden: false,
             });
@@ -217,6 +222,14 @@ impl Scene {
     pub fn place(&self, node: NodeId) -> Place {
         let own = &self.nodes[node];
         own.parent.map_or(own.local, |parent| self.place(parent).child(&own.local))
+    }
+
+    pub fn explosion_of(&self, node: NodeId) -> Option<Explosion> {
+        self.nodes[node].explosion
+    }
+
+    pub fn root(&self, node: NodeId) -> NodeId {
+        self.nodes[node].parent.map_or(node, |parent| self.root(parent))
     }
 
     pub fn is_active(&self, node: NodeId) -> bool {

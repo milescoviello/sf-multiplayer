@@ -1,11 +1,12 @@
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 
 use super::components as unity_part;
 use super::hierarchy::{Component, Hierarchy};
 use super::scripts::{self, EventCall};
 use crate::model::{
-    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, Explosion, Node, NodeId, Part,
-    PathMover, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
+    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Impact,
+    Node, NodeId, Part, PathMover, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
@@ -13,9 +14,26 @@ pub struct TreeReader<'a> {
     pub files: &'a GameFiles,
     pub spawnables: &'a HashMap<String, u16>,
     pub ignored: BTreeSet<String>,
+    pub effects: Vec<Tree>,
+    pub effect_ids: HashMap<(Rc<str>, i64), Option<EffectId>>,
 }
 
-impl TreeReader<'_> {
+/// The shooter's own game settles what a plain bullet hits and reports it, so only these have to happen on the server.
+pub fn needs_the_server(tree: &Tree) -> bool {
+    tree.nodes.iter().flat_map(|node| &node.parts).any(|part| match part {
+        Part::Snake(_) | Part::SnakeSpawner { .. } | Part::Explosion(_) | Part::Sticks { .. } | Part::Beam { .. } => {
+            true
+        }
+        Part::Impact(Impact { makes, .. }) | Part::DelayedSpawn(DelayedSpawn { makes, .. }) => makes.is_some(),
+        _ => false,
+    })
+}
+
+impl<'a> TreeReader<'a> {
+    pub fn new(files: &'a GameFiles, spawnables: &'a HashMap<String, u16>) -> Self {
+        Self { files, spawnables, ignored: BTreeSet::new(), effects: vec![], effect_ids: HashMap::new() }
+    }
+
     pub fn tree(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<Tree> {
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
         for raw in &hierarchy.nodes {
@@ -125,6 +143,38 @@ impl TreeReader<'_> {
             "CodeAnimation" => self.code_animation(hierarchy, at, data)?,
             "MoveAlongPathUsingForce" => self.path_mover(hierarchy, at, data)?,
             "SnakeAI" => self.snake(hierarchy, at, data)?,
+            "ProjectileCollision" => self.impact(hierarchy, at, data)?,
+            "SpawnStickyObject" => {
+                let object = data.pointer()?;
+                let Some(makes) = self.effect(at, object)? else { return Ok(None) };
+                Part::Sticks { makes }
+            }
+            "SpawnObject" => {
+                let object = data.pointer()?;
+                skip_flags(data, 3)?;
+                let makes = self.effect(at, object)?;
+                Part::DelayedSpawn(DelayedSpawn {
+                    seconds: f32::MAX,
+                    removes_self: false,
+                    waits_for_start: true,
+                    makes,
+                })
+            }
+            "LaserRaycast" => {
+                data.u32()?;
+                let seconds = data.f32()?;
+                data.list(Reader::pointer)?;
+                data.list(Reader::i32)?;
+                let explosion = data.pointer()?;
+                data.floats::<3>()?;
+                data.pointer()?;
+                let node = |target| -> Result<NodeId> {
+                    let found = hierarchy.owner(self.files, at, target)?;
+                    found.map_or_else(|| fail("a beam misses one of its ends"), |node| Ok(node as NodeId))
+                };
+                let explosion = node(explosion)?;
+                Part::Beam { seconds, from: node(data.pointer()?)?, to: node(data.pointer()?)?, explosion }
+            }
             "EnableObjectsPerPlayer" => {
                 let mut nodes = Vec::new();
                 for object in data.list(Reader::pointer)? {
@@ -188,8 +238,8 @@ impl TreeReader<'_> {
                 data.script_bool()?;
                 data.pointer()?;
                 let waits_for_start = data.script_bool()?;
-                let explosion = self.explosion_in(at, object)?;
-                Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, explosion })
+                let makes = self.effect(at, object)?;
+                Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, makes })
             }
             other => return fail(format!("{other} spawns nothing")),
         }))
@@ -264,14 +314,40 @@ impl TreeReader<'_> {
         }))
     }
 
-    fn explosion_in(&self, at: &Pointer, object: LocalPointer) -> Result<Option<Explosion>> {
+    fn impact(&mut self, hierarchy: &Hierarchy, at: &Pointer, data: &mut Reader) -> Result<Part> {
+        data.floats::<4>()?;
+        data.script_bool()?;
+        data.list(Reader::pointer)?;
+        data.list(Reader::pointer)?;
+        data.string()?;
+        let seconds = data.f32()?;
+        let removed_after = seconds.is_finite().then_some(seconds);
+        data.pointer()?;
+        data.script_bool()?;
+        let spawns = data.pointer()?;
+        let calls = scripts::event(data)?;
+        let never_stops = data.script_bool()?;
+        skip_flags(data, 3)?;
+        let calls = self.calls(hierarchy, at, calls)?;
+        Ok(Part::Impact(Impact { never_stops, removed_after, makes: self.effect(at, spawns)?, calls }))
+    }
+
+    fn effect(&mut self, at: &Pointer, object: LocalPointer) -> Result<Option<EffectId>> {
         let Some(object) = self.files.follow(at, object)? else { return Ok(None) };
-        let prefab = Hierarchy::prefab(self.files, &object)?;
-        let Ok((_, component)) = prefab.find_script("Explosion") else { return Ok(None) };
-        let (_, mut data) = scripts::open(component.at.read()?)?;
-        let found = explosion(&mut data)?;
-        data.finish()?;
-        Ok(Some(found))
+        let key = object.key();
+        if let Some(known) = self.effect_ids.get(&key) {
+            return Ok(*known);
+        }
+        self.effect_ids.insert(key.clone(), None);
+        let hierarchy = Hierarchy::prefab(self.files, &object)?;
+        let tree = self.tree(&hierarchy.nodes[0].object.name, &hierarchy)?;
+        if !needs_the_server(&tree) {
+            return Ok(None);
+        }
+        let id = self.effects.len() as EffectId;
+        self.effects.push(tree);
+        self.effect_ids.insert(key, Some(id));
+        Ok(Some(id))
     }
 
     fn spawnable(&mut self, at: &Pointer, object: LocalPointer) -> Result<Option<u16>> {
@@ -300,7 +376,9 @@ impl TreeReader<'_> {
                 (Some("FallingRock"), "Fall") => CallAction::RockFall,
                 (Some("CodeStateAnimation"), "Switch") => CallAction::SwitchState,
                 (Some("SpawnObjectAfterDelay"), "StartCounting") => CallAction::StartCounting,
-                (Some("SpawnObjectAfterDelay"), "Spawn") => CallAction::Spawn,
+                (Some("SpawnObjectAfterDelay"), "Spawn") | (Some("SpawnObject"), "GO") => CallAction::Spawn,
+                (Some("Explosion"), "Explode") => CallAction::Explode,
+                (Some("DestroyObject"), "GO") => CallAction::Destroy,
                 (Some("PlayMoveAnimations"), "GO") => CallAction::PlayMoves,
                 (Some("TimeEvent"), "Go") => CallAction::FireTimeEvent,
                 (Some("TimeEvent"), "Stop") => CallAction::StopTimeEvent,
@@ -360,6 +438,26 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             data.pointer()?;
             Part::BlackHole
         }
+        "RayCastForward" => {
+            let [speed, friction] = data.floats()?;
+            let hard_friction = data.script_bool()?;
+            data.u32()?;
+            data.script_bool()?;
+            data.f32()?;
+            skip_flags(data, 3)?;
+            Part::Flight { speed, friction, hard_friction }
+        }
+        "Gravity" => {
+            let [acceleration, speed] = data.floats()?;
+            Part::Falls { acceleration, speed }
+        }
+        "ProjectileBounce" => {
+            let times = data.i32()?;
+            data.script_bool()?;
+            scripts::event(data)?;
+            Part::Bounces { times }
+        }
+        "AddForceToSticky" => Part::PushesWhatItSticksTo { force: data.f32()? },
         "AddForce" => Part::LaunchForce { velocity: data.f32()?, whole_tree: false, own_forward: false },
         "AddForceToAllRigidbodyChildren" => {
             let velocity = data.f32()?;
@@ -391,11 +489,12 @@ fn skip_flags(data: &mut Reader, count: usize) -> Result<()> {
 fn explosion(data: &mut Reader) -> Result<Explosion> {
     let [radius, force, object_force, object_velocity, damage, _, _] = data.floats()?;
     data.pointer()?;
-    data.script_bool()?;
+    let at_start = data.script_bool()?;
     data.i32()?;
-    skip_flags(data, 2)?;
-    data.f32()?;
-    Ok(Explosion { radius, force, object_force, object_velocity, damage })
+    let (repeats, stops_motion) = (data.script_bool()?, data.script_bool()?);
+    let repeats_for = data.f32()? * f32::from(u8::from(repeats));
+    let push = Explosion { radius, force, object_force, object_velocity, damage, at_start, repeats_for, stops_motion };
+    Ok(push)
 }
 
 fn synced(data: &mut Reader) -> Result<Synced> {
@@ -446,6 +545,11 @@ fn prune(nodes: Vec<Node>) -> Vec<Node> {
         if let Part::PathMover(mover) = part {
             mover.targets.iter().for_each(|target| keep[*target as usize] = true);
         }
+        if let Part::Beam { from, to, explosion, .. } = part {
+            for node in [from, to, explosion] {
+                keep[*node as usize] = true;
+            }
+        }
     }
     let mut next = 0;
     let new_ids: Vec<Option<NodeId>> = keep
@@ -483,8 +587,15 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
             snake.head = snake.head.and_then(new_id);
             return renumber_nodes(&mut snake.segments);
         }
+        Part::Beam { from, to, explosion, .. } => {
+            for node in [from, to, explosion] {
+                *node = new_id(*node).unwrap_or_default();
+            }
+            return;
+        }
         Part::Destructible(piece) => &mut piece.calls,
         Part::CodeAnimation(animation) => &mut animation.on_end,
+        Part::Impact(impact) => &mut impact.calls,
         Part::CollisionEvent { calls, .. } | Part::TimeEvent { calls, .. } => calls,
         _ => return,
     };

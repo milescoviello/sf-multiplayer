@@ -6,7 +6,6 @@ mod settings;
 mod tree;
 mod weapons;
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::model::{GameMap, MapPack};
@@ -28,7 +27,7 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     let main = Hierarchy::scene(&files, MAIN_SCENE)?;
     let prefabs = prefabs(&files, &main)?;
     let names = prefabs.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect();
-    let mut reader = TreeReader { files: &files, spawnables: &names, ignored: BTreeSet::new() };
+    let mut reader = TreeReader::new(&files, &names);
     let mut pack = MapPack { physics: settings::physics(&files)?, ..MapPack::default() };
     for (name, prefab) in &prefabs.spawnable {
         pack.spawnables.push(reader.tree(name, &Hierarchy::prefab(&files, prefab)?)?);
@@ -41,6 +40,7 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
             pack.maps.push(map);
         }
     }
+    pack.effects = std::mem::take(&mut reader.effects);
     Ok(Extracted { pack, ignored: reader.ignored.into_iter().collect() })
 }
 

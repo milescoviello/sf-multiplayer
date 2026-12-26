@@ -1,5 +1,5 @@
 use glam::{EulerRot, Quat, Vec2};
-use sf_maps::Part;
+use sf_maps::{Part, Tree};
 use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, channel};
 
@@ -13,14 +13,11 @@ const BORED_AFTER: f32 = 1.0;
 const TELLS_EVERY: f32 = 0.5;
 
 impl World {
-    /// The game hatches them when the map loads; by the start of the fight every client has loaded the map as well.
-    pub(crate) fn hatch_snakes(&mut self) {
-        let Some(map) = self.map else { return };
-        let pack = self.pack.clone();
-        for (node, parts) in pack.maps[map].tree.nodes.iter().map(|node| &node.parts).enumerate() {
+    pub(crate) fn hatch_snakes(&mut self, tree: &Tree, first: NodeId) {
+        for (offset, parts) in tree.nodes.iter().map(|node| &node.parts).enumerate() {
             for part in parts {
                 let Part::SnakeSpawner { spawns } = part else { continue };
-                let nest = self.scene.place(node);
+                let nest = self.scene.place(first + offset);
                 for spawn in spawns {
                     let [x, y, z] = spawn.rotation.map(f32::to_radians);
                     let rotation = nest.rotation * Quat::from_euler(EulerRot::YXZ, y, x, z);

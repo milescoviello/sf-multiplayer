@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 
 use sf_protocol::{MsgType, Packet};
 
-use crate::lobby::{Datagram, Lobby};
+use crate::lobby::{Datagram, Lobby, OPERATOR};
 
 const LONGEST_BANNER: usize = 200;
 
@@ -46,6 +46,9 @@ impl Lobby {
 
     /// A spectator has no body to hang a chat bubble on, so its messages go to the plugin's banner.
     pub(crate) fn tell(&mut self, to: SocketAddr, text: &str) {
+        if to == OPERATOR {
+            return self.operator_replies.push(text.to_owned());
+        }
         let Some(client) = self.clients.at(to) else { return };
         if client.spectator {
             return self.banner(to, text);

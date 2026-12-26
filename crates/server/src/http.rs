@@ -103,7 +103,7 @@ fn route(server: &Arc<Server>, token: Option<&str>, from: IpAddr, request: &Requ
             None => Reply::json("200 OK", &json!({ "ok": true })),
             Some(code) => Reply::refused("503 Service Unavailable", &format!("lobby {code} stopped")),
         },
-        ("POST", path @ ("/lobbies" | "/lobbies/stop" | "/lobbies/restart")) => {
+        ("POST", path @ ("/lobbies" | "/lobbies/stop" | "/lobbies/restart" | "/lobbies/command")) => {
             if !token.is_some_and(|token| same(token, &request.token)) {
                 return Reply::refused("403 Forbidden", "missing or wrong X-SF-Token");
             }
@@ -111,7 +111,7 @@ fn route(server: &Arc<Server>, token: Option<&str>, from: IpAddr, request: &Requ
                 return Reply::refused("400 Bad Request", "the body is not a JSON object");
             };
             match change(server, path, from, &wishes) {
-                Ok(code) => Reply::json("200 OK", &json!({ "code": code })),
+                Ok(done) => Reply::json("200 OK", &done),
                 Err(error) => Reply::refused("409 Conflict", &error),
             }
         }
@@ -123,14 +123,23 @@ fn wishes(body: &[u8]) -> Option<Wishes> {
     if body.is_empty() { Some(Wishes::new()) } else { serde_json::from_slice(body).ok() }
 }
 
-fn change(server: &Arc<Server>, path: &str, from: IpAddr, wishes: &Wishes) -> Result<String, String> {
+fn change(server: &Arc<Server>, path: &str, from: IpAddr, wishes: &Wishes) -> Result<Value, String> {
     if path == "/lobbies" {
-        return server.create(from, wishes);
+        return server.create(from, wishes).map(|code| json!({ "code": code }));
     }
-    let code = wishes.get("code").and_then(Value::as_str).ok_or("which lobby? The body needs a code")?;
+    let text =
+        |field: &str| wishes.get(field).and_then(Value::as_str).ok_or_else(|| format!("the body needs a {field}"));
+    let code = text("code")?;
     let code = code.to_ascii_uppercase();
-    if path.ends_with("stop") { server.close(&code) } else { server.restart(&code) }?;
-    Ok(code)
+    match path {
+        "/lobbies/stop" => server.close(&code)?,
+        "/lobbies/restart" => server.restart(&code)?,
+        _ => {
+            let replies = server.command(&code, text("command")?)?;
+            return Ok(json!({ "code": code, "replies": replies }));
+        }
+    }
+    Ok(json!({ "code": code }))
 }
 
 fn same(expected: &str, given: &str) -> bool {

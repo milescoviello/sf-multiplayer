@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,7 @@ const CODE_LENGTH: usize = 4;
 const RESTART_COOLDOWN: Duration = Duration::from_secs(20);
 const LISTENS_FOR: Duration = Duration::from_millis(250);
 const REPORTS_EVERY: Duration = Duration::from_mins(5);
+const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 const STALLED_AFTER: Duration = Duration::from_secs(20);
 const LARGEST_DATAGRAM: usize = 65_536;
 
@@ -237,6 +239,13 @@ impl Server {
         }
         restarts.insert(code.to_owned(), Instant::now());
         if room.tell(Order::Restart) { Ok(()) } else { Err(format!("lobby {code} is closed")) }
+    }
+
+    pub fn command(&self, code: &str, text: &str) -> Result<Vec<String>, String> {
+        let room = self.rooms().get(code).cloned().ok_or_else(|| format!("there is no lobby {code}"))?;
+        let (answer, answered) = channel();
+        room.tell(Order::Command(text.to_owned(), answer));
+        answered.recv_timeout(ANSWERS_WITHIN).map_err(|_| format!("lobby {code} doesn't answer"))
     }
 
     pub fn close(&self, code: &str) -> Result<(), String> {

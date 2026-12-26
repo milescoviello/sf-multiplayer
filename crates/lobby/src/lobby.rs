@@ -19,6 +19,7 @@ use crate::settings::Settings;
 use crate::snapshot::SnapshotClock;
 use crate::weapons::{DropTimer, WeaponBag};
 
+pub const OPERATOR: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED), 0);
 const CLIENT_TIMEOUT: f64 = 30.0;
 const SWEEP_EVERY: f64 = 5.0;
 
@@ -57,6 +58,7 @@ pub struct Lobby {
     pub(crate) playback: Playback,
     pub(crate) other_lobbies: Vec<String>,
     pub(crate) log: Vec<String>,
+    pub(crate) operator_replies: Vec<String>,
     next_sweep: f64,
 }
 
@@ -85,6 +87,7 @@ impl Lobby {
             playback: Playback::new(&settings),
             other_lobbies: vec![],
             log: vec![],
+            operator_replies: vec![],
             next_sweep: 0.0,
             settings,
             pack,
@@ -124,7 +127,7 @@ impl Lobby {
         self.recorder.stop();
     }
 
-    fn at(&mut self, moment: Moment) {
+    pub(crate) fn at(&mut self, moment: Moment) {
         self.now = moment.seconds;
         self.unix = moment.unix;
     }
@@ -279,6 +282,19 @@ impl Lobby {
                 self.world.move_player(slot, [y, z]);
             }
         }
+        self.fired(from, slot, packet.body);
         self.broadcast_except(from, packet.from_user(steam_id));
+    }
+
+    /// An update names the weapon held after its shots, so an emptied gun reads as bare hands: the shots belong to the
+    /// weapon from the update before.
+    fn fired(&mut self, from: SocketAddr, slot: u8, update: &[u8]) {
+        let Some(fight) = crate::snapshot::reported_fight(update) else { return };
+        let Some(client) = self.clients.at_mut(from) else { return };
+        let weapon = client.weapon.or(fight.weapon_after);
+        client.weapon = fight.weapon_after;
+        if let Some(weapon) = weapon.filter(|_| client.dead.is_none() && !fight.shots.is_empty()) {
+            self.world.shoot(slot, weapon, &fight.shots);
+        }
     }
 }

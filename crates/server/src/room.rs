@@ -1,7 +1,7 @@
 use std::net::{SocketAddr, UdpSocket};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -16,6 +16,7 @@ const BREATHER_AFTER_CRASH: Duration = Duration::from_secs(1);
 pub enum Order {
     Packet(SocketAddr, Box<[u8]>),
     OtherLobbies(Vec<String>),
+    Command(String, Sender<Vec<String>>),
     Restart,
     Close,
 }
@@ -158,6 +159,10 @@ impl Host {
                 Ok(Order::OtherLobbies(others)) => {
                     lobby.set_other_lobbies(others.clone());
                     self.others = others;
+                }
+                Ok(Order::Command(text, reply)) => {
+                    let _ = reply.send(lobby.operate(self.moment(), &text));
+                    self.send(lobby);
                 }
                 Ok(Order::Restart) => {
                     lobby.close();

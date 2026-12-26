@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub type NodeId = u32;
+pub type EffectId = u16;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct MapPack {
@@ -8,6 +9,7 @@ pub struct MapPack {
     pub maps: Vec<GameMap>,
     pub spawnables: Vec<Tree>,
     pub weapons: Vec<Weapon>,
+    pub effects: Vec<Tree>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,6 +45,8 @@ pub struct Weapon {
     pub rarity: u8,
     pub selected: bool,
     pub drop: Tree,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_shot: Option<Tree>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -103,6 +107,13 @@ pub enum Part {
     RemoveAfter { seconds: f32 },
     RandomVariation { scale: f32, position: f32, rotation: f32 },
     KillingFloor,
+    Flight { speed: f32, friction: f32, hard_friction: bool },
+    Falls { acceleration: f32, speed: f32 },
+    Bounces { times: i32 },
+    Impact(Impact),
+    Sticks { makes: EffectId },
+    PushesWhatItSticksTo { force: f32 },
+    Beam { seconds: f32, from: NodeId, to: NodeId, explosion: NodeId },
     Treadmill,
     SteadyForce { direction: Direction, amount: f32 },
 }
@@ -235,6 +246,8 @@ pub enum CallAction {
     SetKinematic { on: bool },
     StartCounting,
     Spawn,
+    Explode,
+    Destroy,
     PlayMoves,
     FireTimeEvent,
     StopTimeEvent,
@@ -321,7 +334,15 @@ pub struct DelayedSpawn {
     pub seconds: f32,
     pub removes_self: bool,
     pub waits_for_start: bool,
-    pub explosion: Option<Explosion>,
+    pub makes: Option<EffectId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Impact {
+    pub never_stops: bool,
+    pub removed_after: Option<f32>,
+    pub makes: Option<EffectId>,
+    pub calls: Vec<Call>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -331,6 +352,9 @@ pub struct Explosion {
     pub object_force: f32,
     pub object_velocity: f32,
     pub damage: f32,
+    pub at_start: bool,
+    pub repeats_for: f32,
+    pub stops_motion: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

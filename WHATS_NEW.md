@@ -10,6 +10,8 @@
   - Someone who hasn't joined can't use chat commands.
 - Maps are simulated in Rust (`crates/world`), without the game: crates, chains, platforms, pillars, spawners, falling rocks, barrels and fuses, snakes, black holes and the breaking of ice and chains. All 120 maps hold together for 20 s with nobody touching them (Desert8's 162 crates move less than 0.5), and a physics step takes at most 0.1 ms on average on the busiest one. Dropped and spawned guns have a server copy that every client follows; the old server had this switched off because it tore Desert8's crates apart. Now all 36 guns dropped onto that stack move no crate by more than 0.36.
 - The server runs as one program (`crates/server`, `sf-server CONFIG.toml`, example in [`server.example.toml`](server.example.toml)): the public port, every lobby, created lobbies, restarts, the status page and lobby control over HTTP, and a health check (`sf-server ping HOST:PORT`). It reads the maps straight from the installed game. Four lobbies take 21 MB of memory and 1 % of a CPU core while empty; before, each lobby was a whole game.
+- Shots act on the server's world: grenades, the RPG, thruster rockets, the lava beam and spray, the god pistol and the time bubble push crates and break ice there with the game's own forces, and snakes from every snake gun chase players. Projectiles, fuses and explosions are read from the installed game like the maps.
+- `POST /lobbies/command` runs a chat command as the server's operator (`{"code":"MAIN","command":"/map Desert8"}`) and returns the answer.
 
 # What's new — 2026-11-12 (afternoon): the memory leak is fixed (client 0.7.16, server 0.5.7)
 

@@ -1,13 +1,17 @@
 use std::sync::Arc;
 
-use sf_maps::{Accepts, Body, Call, CallAction, Collider, DelayedSpawn, Destructible, Explosion, GameMap, MapPack};
+use sf_maps::{
+    Accepts, Body, Call, CallAction, Collider, DelayedSpawn, Destructible, EffectId, Explosion, GameMap, Impact,
+    MapPack,
+};
 use sf_maps::{Node, Part, Shape, Surface, Synced, Tree, Weapon};
 use sf_protocol::{MsgType, channel};
-use sf_world::{ObjectState, World};
+use sf_world::{Event, ObjectState, Shot, World};
 
 const SCENE: u32 = 6;
 const CRATE: u16 = 5;
 const BARREL: u16 = 9;
+const BLAST: EffectId = 0;
 
 fn node(name: &str, [y, z]: [f32; 2], scale: [f32; 3], parts: Vec<Part>) -> Node {
     let position = [0.0, y, z];
@@ -43,11 +47,32 @@ fn synced(index: u16) -> Part {
 }
 
 fn barrel() -> Vec<Part> {
-    let explosion = Explosion { radius: 3.0, force: 800.0, object_force: 10_000.0, object_velocity: 1.0, damage: 5.0 };
-    let fuse = DelayedSpawn { seconds: 1.0, removes_self: true, waits_for_start: true, explosion: Some(explosion) };
+    let fuse = DelayedSpawn { seconds: 1.0, removes_self: true, waits_for_start: true, makes: Some(BLAST) };
     let calls = vec![Call { node: 3, action: CallAction::StartCounting }];
     let piece = Destructible { index: BARREL, threshold: 8.0, simple: false, event: true, calls };
     vec![solid(), body(700.0), Part::DelayedSpawn(fuse), Part::Destructible(piece), Part::StaysKinematic]
+}
+
+fn blast() -> Tree {
+    let explosion = Explosion {
+        radius: 3.0,
+        force: 800.0,
+        object_force: 10_000.0,
+        object_velocity: 1.0,
+        damage: 5.0,
+        at_start: true,
+        repeats_for: 0.0,
+        stops_motion: false,
+    };
+    let burst = Node { parent: None, ..node("Blast", [0.0; 2], [1.0; 3], vec![Part::Explosion(explosion)]) };
+    Tree { name: "Blast".into(), nodes: vec![burst] }
+}
+
+fn rocket() -> Tree {
+    let impact = Impact { never_stops: false, removed_after: None, makes: Some(BLAST), calls: vec![] };
+    let flight = Part::Flight { speed: 30.0, friction: 0.0, hard_friction: false };
+    let nose = Node { parent: None, ..node("Rocket", [0.0; 2], [1.0; 3], vec![flight, Part::Impact(impact)]) };
+    Tree { name: "Rocket".into(), nodes: vec![nose] }
 }
 
 fn world() -> World {
@@ -81,8 +106,9 @@ fn world() -> World {
     let gun = Node { parent: None, ..node("Gun", [0.0; 2], [0.5; 3], vec![solid(), body(20.0), pickup]) };
     let drop = Tree { name: "Gun".into(), nodes: vec![gun] };
     let map = GameMap { scene: SCENE, tree: Tree { name: "Map".into(), nodes }, ..GameMap::default() };
-    let weapons = vec![Weapon { id: 0, name: "PISTOL".into(), drop, ..Weapon::default() }];
-    let pack = MapPack { maps: vec![map], weapons, ..MapPack::default() };
+    let launcher = Weapon { id: 22, name: "RPG".into(), server_shot: Some(rocket()), ..Weapon::default() };
+    let weapons = vec![Weapon { id: 0, name: "PISTOL".into(), drop, ..Weapon::default() }, launcher];
+    let pack = MapPack { maps: vec![map], weapons, effects: vec![blast()], ..MapPack::default() };
     let mut world = World::new(Arc::new(pack), fastrand::Rng::with_seed(7));
     world.load(SCENE);
     world
@@ -149,6 +175,23 @@ fn a_barrel_breaks_once_and_blows_the_crate_away() {
 }
 
 #[test]
+fn a_rocket_flies_past_its_shooter_and_throws_the_crate() {
+    let mut world = world();
+    run(&mut world, 5);
+    world.move_player(0, [1.5, -2.0]);
+    world.move_player(1, [1.5, -5.0]);
+    let before = crate_z(&mut world);
+    let shot = |toward| Shot { from: [0.6, -2.5], toward, object: u16::MAX };
+    world.shoot(0, 0, &[shot([0.0, 1.0])]);
+    world.shoot(0, 22, &[shot([0.0, -1.0])]);
+    run(&mut world, 1);
+    assert!((crate_z(&mut world) - before).abs() < 0.01, "a pistol shot and a rocket the other way leave it alone");
+    world.shoot(0, 22, &[shot([0.0, 1.0])]);
+    run(&mut world, 1);
+    assert!(crate_z(&mut world) > before + 0.3);
+}
+
+#[test]
 fn a_spawned_gun_is_followed_and_picked_up_once() {
     let mut world = world();
     run(&mut world, 3);
@@ -191,9 +234,16 @@ fn every_map_of_the_game_settles() {
                 run(&mut world, 1);
             }
         }
+        for weapon in pack.weapons.iter().filter(|weapon| weapon.server_shot.is_some() && map.name == "Winter7") {
+            let shot = Shot { from: [6.0, 0.0], toward: [-1.0, 0.3], object: 900 + u16::from(weapon.id) };
+            world.shoot(0, weapon.id, &[shot; 3]);
+            run(&mut world, 1);
+        }
         run(&mut world, 20);
         let after = world.objects(true);
         assert!(after.iter().all(|object| object.y.is_finite() && object.z.is_finite()), "{}", map.name);
+        let broken = |event: &Event| event.kind == MsgType::OBJECT_DESTRUCTION_COLLISION;
+        assert!(map.name != "Winter7" || world.take_events().iter().any(broken), "explosions break ice");
         if map.name == "Desert8" {
             let moved = |(before, after): (&ObjectState, &ObjectState)| (after.y - before.y).hypot(after.z - before.z);
             let most = before.iter().zip(&after).map(moved).fold(0.0, f32::max);
