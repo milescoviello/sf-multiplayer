@@ -10,10 +10,17 @@ const SLOTS: u8 = 4;
 const PLAYER_STATS: usize = 13;
 const SPAWNS_DEAD: u8 = 1;
 const SPAWNS_ALIVE: u8 = 0;
+const WATCH_ONLY: u8 = 1;
+const NO_SEAT_TO_WATCH: &str = "This lobby has no free seat for spectators.";
+
+type Seat = (Option<u8>, bool);
 
 impl Lobby {
     pub(crate) fn requesting_index(&mut self, from: SocketAddr, body: &[u8]) {
-        let Some(steam_id) = Reader::new(body).u64() else { return };
+        let mut request = Reader::new(body);
+        let Some(steam_id) = request.u64() else { return };
+        let _players_at_that_pc = request.u8();
+        let watch_only = request.u8() == Some(WATCH_ONLY);
         let earlier = self.clients.take_where(|client| {
             client.address != from && steam_id != 0 && client.steam_id == steam_id && client.slot.is_some()
         });
@@ -28,12 +35,12 @@ impl Lobby {
         let seat = if self.playback.is_on() {
             self.seat_viewer(from, steam_id).map(|slot| (Some(slot), true))
         } else {
-            kept_seat.or(own_seat).or_else(|| {
-                let slot = self.clients.free_slot(self.settings.seats())?;
-                Some((Some(slot), slot >= self.settings.players))
-            })
+            self.seat_for(kept_seat.or(own_seat), watch_only)
         };
         let Some((Some(slot), spectator)) = seat else {
+            if watch_only {
+                self.send(from, Packet::new(MsgType::ANNOUNCE, NO_SEAT_TO_WATCH.as_bytes()));
+            }
             self.clients.remove(from);
             return;
         };
@@ -48,6 +55,15 @@ impl Lobby {
             self.log.push(format!("{} joined as a {role}, Steam ID {steam_id}, from {from}", color(slot)));
         }
         self.welcome_in(from, slot, steam_id);
+    }
+
+    fn seat_for(&self, held: Option<Seat>, watch_only: bool) -> Option<Seat> {
+        let players = self.settings.players;
+        let first = if watch_only { players } else { 0 };
+        held.filter(|(_, spectator)| *spectator || !watch_only).or_else(|| {
+            let slot = self.clients.free_slot(first..self.settings.seats())?;
+            Some((Some(slot), slot >= players))
+        })
     }
 
     fn welcome_in(&mut self, to: SocketAddr, slot: u8, steam_id: u64) {

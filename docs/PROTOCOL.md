@@ -31,7 +31,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 3  | ClientRequestingAccepting | client → server | empty | First handshake step |
 | 4  | ClientAccepted | server → client | empty | Server says "you may proceed" |
 | 5  | ClientInit | server → client | 50 bytes | Slot assignment + lobby state |
-| 6  | ClientRequestingIndex | client → server | `byte protoVer, u64 steamID, …` | Asks for slot |
+| 6  | ClientRequestingIndex | client → server | `u64 steamID, byte playersAtThatPc, byte watchOnly?` | Asks for a slot. The stock game sends the first 9 bytes. `watchOnly` = 1 asks for a spectator seat; if none is free the answer is an `Announce` (42) with the reason. |
 | 7  | ClientRequestingToSpawn | client → server | `byte slot, 6×f32 pos+euler` | Asks for spawn |
 | 8  | ClientSpawned | server → all | `byte slot, 6×f32 pos+euler, bool flag, i32 colorCount` | flag=0 revive, flag=1 forced die |
 | 9  | ClientReadyUp | client → server | `byte count, byte[count] slots` | Ready handshake |

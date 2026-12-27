@@ -10,7 +10,8 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
 - `crates/client` opens every map of an installed copy of the game and draws it with the game's shaders, bloom and
   colour grading rebuilt. All 124 levels load and draw in 6 s.
 - It joins a lobby of a server, loads the maps that are played there and shows a coloured block where each player is.
-  It still takes a player's seat to do that, and crates don't move yet.
+  It takes a spectator seat for that, so the lobby needs one (`spectators` in the server's config). Crates don't move
+  yet.
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
 - The README's map now also shows the client and the base for training bots.
 

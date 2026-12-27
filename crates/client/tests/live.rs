@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use sf_client::net::{Connection, Event, PlayerState};
+use sf_client::net::{Connection, Event, PlayerState, Role};
 use sf_maps::{GameMap, MapPack};
 use sf_server::{Config, Server};
 
@@ -16,7 +16,7 @@ struct Running {
 
 impl Running {
     fn new() -> Self {
-        let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', record = false }]";
+        let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', players = 2, spectators = 1, record = false }]";
         let config: Config = toml::from_str(config).expect("a valid config");
         let map = GameMap { scene: SCENE, name: "Woods1".into(), world: "Woods".into(), ..GameMap::default() };
         let server = Server::start(&config, MapPack { maps: vec![map], ..MapPack::default() }).expect("a server");
@@ -24,8 +24,8 @@ impl Running {
         Self { server, thread: Some(std::thread::spawn(move || listening.run())) }
     }
 
-    fn join(&self, lobby: &str, steam_id: u64) -> Connection {
-        Connection::open(self.server.address().expect("a bound port"), lobby, steam_id).expect("a socket")
+    fn join(&self, lobby: &str, steam_id: u64, role: Role) -> Connection {
+        Connection::open(self.server.address().expect("a bound port"), lobby, steam_id, role).expect("a socket")
     }
 }
 
@@ -49,20 +49,25 @@ fn wait_for(connection: &mut Connection, wanted: impl Fn(&Event) -> bool) -> Eve
 }
 
 #[test]
-fn two_clients_join_see_each_other_and_follow_the_map() {
+fn players_and_a_spectator_see_the_same_match() {
     let running = Running::new();
-    let mut first = running.join("MAIN", 1001);
+    let mut watcher = running.join("MAIN", 1003, Role::OnlyWatches);
+    assert_eq!(wait_for(&mut watcher, |_| true), Event::Joined { slot: 2 });
+    assert_eq!(wait_for(&mut running.join("MAIN", 1004, Role::OnlyWatches), |_| true), Event::NoSeat);
+    let mut first = running.join("MAIN", 1001, Role::Plays);
     assert_eq!(wait_for(&mut first, |_| true), Event::Joined { slot: 0 });
-    let mut second = running.join("MAIN", 1002);
+    let mut second = running.join("MAIN", 1002, Role::Plays);
     assert_eq!(wait_for(&mut second, |_| true), Event::Joined { slot: 1 });
 
     let state = PlayerState { position: [2.5, -4.0], weapon: 3, ..PlayerState::default() };
     first.report(&state).expect("sent");
-    let moved = wait_for(&mut second, |event| matches!(event, Event::PlayerMoved { .. }));
-    assert_eq!(moved, Event::PlayerMoved { slot: 0, state });
+    for client in [&mut second, &mut watcher] {
+        let moved = wait_for(client, |event| matches!(event, Event::PlayerMoved { .. }));
+        assert_eq!(moved, Event::PlayerMoved { slot: 0, state });
+    }
 
     second.say("/start").expect("sent");
-    for client in [&mut first, &mut second] {
+    for client in [&mut first, &mut second, &mut watcher] {
         let change = wait_for(client, |event| matches!(event, Event::MapChanged { .. }));
         assert_eq!(change, Event::MapChanged { scene: SCENE });
     }
@@ -71,5 +76,5 @@ fn two_clients_join_see_each_other_and_follow_the_map() {
 #[test]
 fn an_unknown_lobby_refuses() {
     let running = Running::new();
-    assert_eq!(wait_for(&mut running.join("NONE", 1001), |_| true), Event::Refused);
+    assert_eq!(wait_for(&mut running.join("NONE", 1001, Role::Plays), |_| true), Event::Refused);
 }
