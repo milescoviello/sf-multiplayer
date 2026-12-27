@@ -1,4 +1,5 @@
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
+use crate::sleep::Sleep;
 
 pub const UNITY_TOP_SPIN: f32 = 7.0;
 const TOP_SPEED: f32 = 1e16;
@@ -17,6 +18,7 @@ pub struct Body {
     pub top_spin: f32,
     pub locks: Locks,
     pub gravity: bool,
+    pub sleep: Sleep,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,10 +47,8 @@ impl Body {
         self.spin = limited(self.spin, self.top_spin);
     }
 
-    pub fn world_inverse_inertia_root(&self) -> Mat33 {
-        let rotation = Mat33::from_quat(self.center_to_world.rotation);
-        let root = self.inverse_inertia.map(f32::sqrt);
-        scaled_by_rotation(&rotation, root)
+    pub fn world_inverse_inertia(&self) -> Mat33 {
+        scaled_by_rotation(&Mat33::from_quat(self.center_to_world.rotation), self.inverse_inertia)
     }
 
     pub fn advance(&mut self, velocity: Vec3, spin: Vec3, seconds: f32) {

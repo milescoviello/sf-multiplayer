@@ -1,0 +1,22 @@
+steps 30
+material smooth 0 0 0 average average
+body a0 dynamic 0 5 0 0 0 0 1 144 0 0 0
+box a0 smooth 0 0 0 1 1 1
+body b0 dynamic 0 6.02 0 0 0 0 1 144 0 0 0
+box b0 smooth 0 0 0 1 1 1
+velocity b0 0 -3 0 0 0 0
+body a1 dynamic 5 5 0 0 0 0 1 144 0 0 0
+box a1 smooth 0 0 0 1 1 1
+body b1 dynamic 5 6.02 0 0 0 0 1 144 0 0 0
+box b1 smooth 0 0 0 1 1 1
+velocity b1 0 -3 0 0 0 0
+body a2 dynamic 10 5 0 0 0 0 1 144 0 0 0
+box a2 smooth 0 0 0 1 1 1
+body b2 dynamic 10 6.02 0 0 0 0 1 144 0 0 0
+box b2 smooth 0 0 0 1 1 1
+velocity b2 0 -3 0 0 0 0
+body a3 dynamic 15 5 0 0 0 0 1 144 0 0 0
+box a3 smooth 0 0 0 1 1 1
+body b3 dynamic 15 6.02 0 0 0 0 1 144 0 0 0
+box b3 smooth 0 0 0 1 1 1
+velocity b3 0 -3 0 0 0 0

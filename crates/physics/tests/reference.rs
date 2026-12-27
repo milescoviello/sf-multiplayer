@@ -1,11 +1,16 @@
+mod build;
+
 use std::collections::HashMap;
 use std::path::Path;
 
-use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::{Body, BodyId, Locks, Scene, Settings};
+use sf_physics::Body;
+use sf_physics::math::{Transform, vec3};
+use sf_physics::unity::{Local, in_world, unit};
+
+use build::{Facts, Line, build};
 
 struct Recording {
-    facts: HashMap<String, Vec<f32>>,
+    facts: Facts,
     steps: Vec<HashMap<String, [u32; 13]>>,
 }
 
@@ -24,6 +29,9 @@ fn recording(path: &Path) -> Recording {
     for line in text.lines() {
         let words: Vec<&str> = line.split(' ').collect();
         match words[..] {
+            ["joint", name, _, ref rest @ ..] => {
+                found.facts.insert(format!("joint {name}"), floats(rest));
+            }
             [] | ["engine" | "contact", ..] => {}
             ["settings", ref rest @ ..] => {
                 found.facts.insert("settings".into(), floats(rest));
@@ -48,55 +56,10 @@ fn state(body: &Body) -> [u32; 13] {
     [p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, w.x, w.y, w.z].map(f32::to_bits)
 }
 
-fn build(scene_file: &Path, recorded: &Recording) -> (Scene, HashMap<String, BodyId>) {
-    let settings = &recorded.facts["settings"];
-    let gravity = vec3(settings[1], settings[2], settings[3]);
-    let mut scene = Scene::new(Settings { step_seconds: settings[0], gravity, ..Settings::default() });
-    let mut names = HashMap::new();
-    for line in std::fs::read_to_string(scene_file).expect("a scene").lines() {
-        let words: Vec<&str> = line.split_whitespace().collect();
-        let number = |index: usize| words[index].parse::<f32>().expect("a number");
-        match words[0] {
-            "body" if words[2] != "static" => {
-                let facts = &recorded.facts[words[1]];
-                let center = Transform {
-                    position: vec3(facts[1], facts[2], facts[3]),
-                    rotation: Quat { x: facts[7], y: facts[8], z: facts[9], w: facts[10] },
-                };
-                let mut body = Body {
-                    center_to_world: Transform::IDENTITY,
-                    center_in_body: center,
-                    velocity: Vec3::ZERO,
-                    spin: Vec3::ZERO,
-                    inverse_mass: 1.0 / number(10),
-                    inverse_inertia: vec3(facts[4], facts[5], facts[6]).map(|inertia| 1.0 / inertia),
-                    drag: number(11),
-                    spin_drag: number(12),
-                    top_spin: facts[11],
-                    locks: Locks::default(),
-                    gravity: true,
-                };
-                body.set_pose(&Transform {
-                    position: vec3(number(3), number(4), number(5)),
-                    rotation: Quat { x: number(6), y: number(7), z: number(8), w: number(9) },
-                });
-                names.insert(words[1].to_owned(), scene.add(body));
-            }
-            "velocity" => {
-                let body = &mut scene.bodies[names[words[1]]];
-                body.velocity = vec3(number(2), number(3), number(4));
-                body.spin = vec3(number(5), number(6), number(7));
-            }
-            _ => {}
-        }
-    }
-    (scene, names)
-}
-
-fn compare(name: &str) -> Result<usize, String> {
+fn compare(name: &str) -> Result<(), String> {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let recorded = recording(&folder.join("recordings").join(format!("{name}.steps")));
-    let (mut scene, names) = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded);
+    let (mut scene, names) = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded.facts);
     let fields = "px py pz qx qy qz qw vx vy vz wx wy wz".split(' ').collect::<Vec<_>>();
     for (step, wanted) in recorded.steps.iter().enumerate() {
         for (body, wanted) in wanted {
@@ -112,12 +75,101 @@ fn compare(name: &str) -> Result<usize, String> {
         }
         scene.step();
     }
-    Ok(recorded.steps.len() - 1)
+    Ok(())
+}
+
+fn all_exact(scenes: &[&str]) {
+    let wrong: Vec<String> = scenes.iter().filter_map(|scene| compare(scene).err()).collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]
 fn bodies_fly_as_in_the_game() {
-    for name in ["fall-free", "fall-damped-spin"] {
-        assert_eq!(compare(name), Ok(60));
+    all_exact(&["fall-free", "fall-damped-spin"]);
+}
+
+#[test]
+fn crates_land_slide_and_sleep_as_in_the_game() {
+    all_exact(&[
+        "box-drop-flat",
+        "box-drop-tilted",
+        "box-slope",
+        "drop-bouncy",
+        "drop-smooth",
+        "drop-smooth-tilted",
+        "floor-five-tilted",
+        "floor-four-rough",
+        "floor-four-smooth",
+    ]);
+}
+
+#[test]
+fn crates_push_each_other_as_in_the_game() {
+    all_exact(&[
+        "air-touch-four-pairs",
+        "air-touch-offset",
+        "air-touch-rough",
+        "air-touch-smooth",
+        "batch-offset",
+        "batch-offset-rough",
+        "batch-rough",
+        "box-stack-ten",
+        "box-stack-two",
+        "stack-five",
+    ]);
+}
+
+#[test]
+fn a_ball_bounces_and_rolls_as_in_the_game() {
+    all_exact(&["sphere-bounce"]);
+}
+
+#[test]
+fn joints_hold_as_in_the_game() {
+    all_exact(&[
+        "joint-ball",
+        "joint-chain",
+        "joint-drive",
+        "joint-drive-hinge",
+        "joint-fixed",
+        "joint-hinge",
+        "joint-limited",
+        "joint-loose",
+    ]);
+}
+
+#[test]
+fn nested_objects_start_where_unity_puts_them() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let recorded = recording(&folder.join("recordings/nested.steps"));
+    let scene = std::fs::read_to_string(folder.join("scenes/nested.scene")).expect("a scene");
+    let (mut places, mut parents) = (HashMap::new(), HashMap::new());
+    for line in scene.lines().map(Line::new) {
+        let name = line.word(1);
+        match line.word(0) {
+            "parent" => {
+                let place = Local { position: line.vector(2), rotation: unit(line.rotation(5)), scale: line.vector(9) };
+                places.insert(name, place);
+            }
+            "body" => {
+                let scale = vec3(1.0, 1.0, 1.0);
+                places.insert(name, Local { position: line.vector(3), rotation: unit(line.rotation(6)), scale });
+            }
+            "inside" => {
+                parents.insert(name, line.word(2));
+            }
+            _ => {}
+        }
+    }
+    for (body, wanted) in &recorded.steps[0] {
+        let above = std::iter::successors(parents.get(body.as_str()), |parent| parents.get(*parent));
+        let Transform { position: p, rotation: q } =
+            in_world(&places[body.as_str()], above.map(|parent| places[parent]));
+        let got = [p.x, p.y, p.z, q.x, q.y, q.z, q.w].map(f32::to_bits);
+        assert_eq!(
+            got.map(f32::from_bits),
+            wanted[..7].iter().map(|bits| f32::from_bits(*bits)).collect::<Vec<_>>()[..],
+            "{body}"
+        );
     }
 }

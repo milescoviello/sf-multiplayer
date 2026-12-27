@@ -1,0 +1,7 @@
+steps 12
+material smooth 0 0 0 average average
+body a dynamic 0 5 0 0 0 0 1 144 0 0 0
+box a smooth 0 0 0 1 1 1
+body b dynamic 0 6.02 0 0 0 0 1 144 0 0 0
+box b smooth 0 0 0 1 1 1
+velocity b 0 -3 0 0 0 0
