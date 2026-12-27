@@ -171,4 +171,6 @@ This project is led and maintained by kit — the dedicated server, backend, pro
 
 Code original to this repo is MIT-licensed (see [`LICENSE`](LICENSE)). The upstream code this repo was forked from carried no clear license; it is no longer part of the tree, only of the history.
 
+[`crates/physics`](crates/physics) is ported from NVIDIA PhysX and keeps its 3-clause BSD licence ([`LICENSE`](crates/physics/LICENSE)).
+
 Reference DLLs and decompiled Assembly-CSharp source are **not** included; they remain copyright Landfall and you must obtain them from your own purchased copy of the game.

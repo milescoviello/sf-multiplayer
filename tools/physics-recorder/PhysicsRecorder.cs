@@ -1,0 +1,285 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using BepInEx;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace PhysicsRecorder
+{
+    [BepInPlugin("sf-multiplayer.physics-recorder", "PhysicsRecorder", "1.0.0")]
+    public class Recorder : BaseUnityPlugin
+    {
+        private void Start()
+        {
+            string scenes = Environment.GetEnvironmentVariable("SF_PHYSICS_SCENES");
+            string output = Environment.GetEnvironmentVariable("SF_PHYSICS_OUT");
+            if (string.IsNullOrEmpty(scenes) || string.IsNullOrEmpty(output)) return;
+            DontDestroyOnLoad(gameObject);
+            StartCoroutine(RecordAll(Directory.GetFiles(scenes, "*.scene"), output));
+        }
+
+        private IEnumerator RecordAll(string[] files, string output)
+        {
+            Application.targetFrameRate = -1;
+            QualitySettings.vSyncCount = 0;
+            for (int i = 0; i < 30; i++) yield return null;
+            Array.Sort(files);
+            foreach (string file in files)
+            {
+                yield return Empty(Path.GetFileNameWithoutExtension(file));
+                int map = MapOf(file);
+                if (map >= 0) yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Single);
+                yield return new WaitForFixedUpdate();
+                using (var recording = new Recording(file, Path.Combine(output, Path.GetFileNameWithoutExtension(file) + ".steps")))
+                {
+                    while (recording.Wants)
+                    {
+                        yield return new WaitForFixedUpdate();
+                        recording.Step();
+                    }
+                }
+                Logger.LogInfo("recorded " + file);
+            }
+            File.WriteAllText(Path.Combine(output, "done"), "");
+            Application.Quit();
+        }
+
+        private static int MapOf(string file)
+        {
+            foreach (string line in File.ReadAllLines(file))
+            {
+                if (line.StartsWith("map ")) return int.Parse(line.Substring(4), CultureInfo.InvariantCulture);
+            }
+            return -1;
+        }
+
+        private IEnumerator Empty(string name)
+        {
+            Scene fresh = SceneManager.CreateScene("physics " + name);
+            SceneManager.SetActiveScene(fresh);
+            foreach (GameObject thing in Resources.FindObjectsOfTypeAll<GameObject>())
+            {
+                bool placed = thing.scene.IsValid() && thing.transform.parent == null;
+                if (placed && thing != gameObject && thing.hideFlags == HideFlags.None) Destroy(thing);
+            }
+            yield return null;
+            for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
+            {
+                Scene scene = SceneManager.GetSceneAt(i);
+                if (scene != fresh) SceneManager.UnloadSceneAsync(scene);
+            }
+            yield return null;
+            Time.timeScale = 1f;
+        }
+    }
+
+    public class Touches : MonoBehaviour
+    {
+        public readonly List<string> Seen = new List<string>();
+
+        private void OnCollisionEnter(Collision collision) { Note(collision); }
+
+        private void OnCollisionStay(Collision collision) { Note(collision); }
+
+        private void Note(Collision collision)
+        {
+            foreach (ContactPoint contact in collision.contacts)
+            {
+                Seen.Add("contact " + name + " " + contact.otherCollider.name + " " + Bits.Of(contact.point) + " "
+                    + Bits.Of(contact.normal) + " " + Bits.Of(contact.separation));
+            }
+        }
+    }
+
+    public static class Bits
+    {
+        public static string Of(float value)
+        {
+            return BitConverter.ToUInt32(BitConverter.GetBytes(value), 0).ToString("x8");
+        }
+
+        public static string Of(Vector3 value) { return Of(value.x) + " " + Of(value.y) + " " + Of(value.z); }
+
+        public static string Of(Quaternion value)
+        {
+            return Of(value.x) + " " + Of(value.y) + " " + Of(value.z) + " " + Of(value.w);
+        }
+    }
+
+    public class Recording : IDisposable
+    {
+        private readonly StreamWriter _out;
+        private readonly Dictionary<string, GameObject> _bodies = new Dictionary<string, GameObject>();
+        private readonly Dictionary<string, PhysicMaterial> _materials = new Dictionary<string, PhysicMaterial>();
+        private readonly List<Rigidbody> _moving = new List<Rigidbody>();
+        private int _steps;
+        private int _done;
+
+        public bool Wants { get { return _done < _steps; } }
+
+        public Recording(string scene, string output)
+        {
+            _out = new StreamWriter(output);
+            _out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, " + SystemInfo.processorType);
+            _out.WriteLine("settings step " + Bits.Of(Time.fixedDeltaTime) + " gravity " + Bits.Of(Physics.gravity)
+                + " bounce " + Bits.Of(Physics.bounceThreshold) + " sleep " + Bits.Of(Physics.sleepThreshold)
+                + " offset " + Bits.Of(Physics.defaultContactOffset) + " iterations " + Physics.defaultSolverIterations
+                + " " + Physics.defaultSolverVelocityIterations + " hit-triggers " + Physics.queriesHitTriggers);
+            foreach (string line in File.ReadAllLines(scene))
+            {
+                string[] words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length > 0 && !words[0].StartsWith("#")) Build(new Words(words));
+            }
+            foreach (Rigidbody body in _moving) Describe(body);
+            Write();
+        }
+
+        private void Describe(Rigidbody body)
+        {
+            _out.WriteLine("body " + body.name + " mass " + Bits.Of(body.mass) + " center " + Bits.Of(body.centerOfMass)
+                + " inertia " + Bits.Of(body.inertiaTensor) + " " + Bits.Of(body.inertiaTensorRotation)
+                + " limits " + Bits.Of(body.maxAngularVelocity) + " " + Bits.Of(body.maxDepenetrationVelocity)
+                + (body.isKinematic ? " kinematic" : " dynamic"));
+        }
+
+        public void Step()
+        {
+            _done++;
+            Write();
+        }
+
+        private void Write()
+        {
+            _out.WriteLine("step " + _done);
+            foreach (Rigidbody body in _moving)
+            {
+                if (body == null) continue;
+                _out.WriteLine(body.name + " " + Bits.Of(body.position) + " " + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity)
+                    + " " + Bits.Of(body.angularVelocity) + (body.IsSleeping() ? " asleep" : " awake"));
+                Touches touches = body.GetComponent<Touches>();
+                foreach (string contact in touches.Seen) _out.WriteLine(contact);
+                touches.Seen.Clear();
+            }
+        }
+
+        private void Build(Words words)
+        {
+            string kind = words.Text();
+            if (kind == "steps") _steps = (int)words.Number();
+            else if (kind == "material") AddMaterial(words);
+            else if (kind == "body") AddBody(words);
+            else if (kind == "velocity") SetVelocity(words);
+            else if (kind == "map") AddMap();
+            else AddShape(kind, words);
+        }
+
+        private void AddMaterial(Words words)
+        {
+            _materials[words.Text()] = new PhysicMaterial
+            {
+                dynamicFriction = words.Number(),
+                staticFriction = words.Number(),
+                bounciness = words.Number(),
+                frictionCombine = Rule(words.Text()),
+                bounceCombine = Rule(words.Text()),
+            };
+        }
+
+        private static PhysicMaterialCombine Rule(string name)
+        {
+            return (PhysicMaterialCombine)Enum.Parse(typeof(PhysicMaterialCombine), name, true);
+        }
+
+        private void AddBody(Words words)
+        {
+            var thing = new GameObject(words.Text());
+            _bodies[thing.name] = thing;
+            string kind = words.Text();
+            thing.transform.position = words.Vector();
+            thing.transform.rotation = words.Rotation();
+            if (kind == "static") return;
+            var body = thing.AddComponent<Rigidbody>();
+            body.isKinematic = kind == "kinematic";
+            body.mass = words.Number();
+            body.drag = words.Number();
+            body.angularDrag = words.Number();
+            body.constraints = (RigidbodyConstraints)(int)words.Number();
+            thing.AddComponent<Touches>();
+            _moving.Add(body);
+        }
+
+        private void AddMap()
+        {
+            foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (Rigidbody body in root.GetComponentsInChildren<Rigidbody>())
+                {
+                    body.name = "b" + _moving.Count + "-" + body.name.Replace(' ', '_');
+                    body.gameObject.AddComponent<Touches>();
+                    _moving.Add(body);
+                }
+            }
+        }
+
+        private void SetVelocity(Words words)
+        {
+            var body = _bodies[words.Text()].GetComponent<Rigidbody>();
+            body.velocity = words.Vector();
+            body.angularVelocity = words.Vector();
+        }
+
+        private void AddShape(string kind, Words words)
+        {
+            GameObject owner = _bodies[words.Text()];
+            PhysicMaterial material = _materials[words.Text()];
+            Vector3 center = words.Vector();
+            Collider made;
+            if (kind == "box")
+            {
+                var box = owner.AddComponent<BoxCollider>();
+                box.center = center;
+                box.size = words.Vector();
+                made = box;
+            }
+            else if (kind == "sphere")
+            {
+                var sphere = owner.AddComponent<SphereCollider>();
+                sphere.center = center;
+                sphere.radius = words.Number();
+                made = sphere;
+            }
+            else if (kind == "capsule")
+            {
+                var capsule = owner.AddComponent<CapsuleCollider>();
+                capsule.center = center;
+                capsule.radius = words.Number();
+                capsule.height = words.Number();
+                capsule.direction = (int)words.Number();
+                made = capsule;
+            }
+            else throw new FormatException("unknown line: " + kind);
+            made.sharedMaterial = material;
+        }
+
+        public void Dispose() { _out.Dispose(); }
+    }
+
+    public class Words
+    {
+        private readonly string[] _words;
+        private int _next;
+
+        public Words(string[] words) { _words = words; }
+
+        public string Text() { return _words[_next++]; }
+
+        public float Number() { return float.Parse(Text(), CultureInfo.InvariantCulture); }
+
+        public Vector3 Vector() { return new Vector3(Number(), Number(), Number()); }
+
+        public Quaternion Rotation() { return new Quaternion(Number(), Number(), Number(), Number()); }
+    }
+}

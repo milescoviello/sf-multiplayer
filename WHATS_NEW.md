@@ -1,3 +1,8 @@
+# What's new, 2026-12-26 (night): towards the game's exact physics
+
+- The server is to move crates exactly as the game does, not nearly ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)). The game's engine is PhysX 3.3.3; `crates/physics` is its port to Rust. First result: free fall, drag, spin and off-centre bodies give the same bits as the real game over 60 steps. The server doesn't use it yet.
+- `tools/physics-recorder` runs small scenes and whole maps in the real game and writes every body's exact state and every contact after each physics step. The game's engine turned out to be fully repeatable: two runs of nine scenes gave identical files.
+
 # What's new, 2026-12-26: the server is one Rust program
 
 - The whole server (headless game, router, lobby tools) is being rewritten as one Rust program, part by part ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)). First step: the workspace, the packet formats, one check script (`./check.sh`) and the shared repository rules.

@@ -33,6 +33,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **With real game clients:** `tools/client-test.sh TEST_DIR LOBBY SECONDS [MAP...]` runs a server and two hidden bot
   clients, plays, switches to the named maps, and prints the server's log and how smoothly one bot sees the other move
   (`shake` and `accel` are wobble compared with the original movement, `lag` is the delay).
+- **Physics:** `crates/physics` has to give the same bits as the game's own engine (PhysX 3.3.3). The scenes in
+  `crates/physics/tests/scenes` are recorded from the real game with
+  `tools/physics-recorder/record.sh GAME_DIR SCENES_DIR OUT_DIR`, and the tests name the first step, body and number that
+  differ. A scene file with `map 12` records that level of the game; such recordings hold game data and stay local.
 - **Player plugins:** `dotnet build -c Release` in the plugin's folder. It needs a `refs/` folder first; see the
   [README](../README.md#for-developers).
 - **Ship to players:** run `1-click-install/build.sh`, commit, push to `main`.

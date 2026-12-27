@@ -1,0 +1,24 @@
+steps 400
+material plain 0.6 0.6 0 average average
+body floor static 0 0 0 0 0 0 1
+box floor plain 0 -0.5 0 60 1 60
+body crate0 dynamic 0 0.75 0 0 0 0 1 144 0 0 0
+box crate0 plain 0 0 0 1.5 1.5 1.5
+body crate1 dynamic 0 2.25 0 0 0 0 1 144 0 0 0
+box crate1 plain 0 0 0 1.5 1.5 1.5
+body crate2 dynamic 0 3.75 0 0 0 0 1 144 0 0 0
+box crate2 plain 0 0 0 1.5 1.5 1.5
+body crate3 dynamic 0 5.25 0 0 0 0 1 144 0 0 0
+box crate3 plain 0 0 0 1.5 1.5 1.5
+body crate4 dynamic 0 6.75 0 0 0 0 1 144 0 0 0
+box crate4 plain 0 0 0 1.5 1.5 1.5
+body crate5 dynamic 0 8.25 0 0 0 0 1 144 0 0 0
+box crate5 plain 0 0 0 1.5 1.5 1.5
+body crate6 dynamic 0 9.75 0 0 0 0 1 144 0 0 0
+box crate6 plain 0 0 0 1.5 1.5 1.5
+body crate7 dynamic 0 11.25 0 0 0 0 1 144 0 0 0
+box crate7 plain 0 0 0 1.5 1.5 1.5
+body crate8 dynamic 0 12.75 0 0 0 0 1 144 0 0 0
+box crate8 plain 0 0 0 1.5 1.5 1.5
+body crate9 dynamic 0 14.25 0 0 0 0 1 144 0 0 0
+box crate9 plain 0 0 0 1.5 1.5 1.5

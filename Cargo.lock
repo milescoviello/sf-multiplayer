@@ -514,6 +514,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-physics"
+version = "1.0.0"
+
+[[package]]
 name = "sf-protocol"
 version = "1.0.0"
 
