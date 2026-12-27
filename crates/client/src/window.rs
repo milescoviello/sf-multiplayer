@@ -15,6 +15,7 @@ use winit::window::{Fullscreen, Window, WindowId};
 use crate::net::{Connection, Event, Role};
 use crate::painter::Painter;
 use crate::render::{Gpu, Player, view_of};
+use crate::speaker::Speaker;
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -39,6 +40,7 @@ struct Viewer {
     art: Art,
     level: u32,
     watching: Option<Watching>,
+    speaker: Option<Speaker>,
     open: Option<Open>,
     dragging: bool,
     cursor: Vec2,
@@ -46,21 +48,27 @@ struct Viewer {
 }
 
 impl Viewer {
-    fn new(art: Art, level: u32, watching: Option<Watching>) -> Self {
-        Self { art, level, watching, open: None, dragging: false, cursor: Vec2::ZERO, error: None }
+    fn new(art: Art, level: u32, watching: Option<Watching>, speaker: Option<Speaker>) -> Self {
+        Self { art, level, watching, speaker, open: None, dragging: false, cursor: Vec2::ZERO, error: None }
     }
 }
 
-pub fn run(art: Art, level: u32) -> Result<(), Box<dyn Error>> {
-    let mut viewer = Viewer::new(art, level, None);
+pub fn run(art: Art, level: u32, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
+    let mut viewer = Viewer::new(art, level, None, speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
 
-pub fn watch(mut art: Art, server: SocketAddr, lobby: &str, steam_id: u64) -> Result<(), Box<dyn Error>> {
+pub fn watch(
+    mut art: Art,
+    server: SocketAddr,
+    lobby: &str,
+    steam_id: u64,
+    speaker: Option<Speaker>,
+) -> Result<(), Box<dyn Error>> {
     let connection = Connection::open(server, lobby, steam_id, Role::OnlyWatches)?;
     let watching = Watching { connection, players: HashMap::new(), colors: art.player_colors()? };
-    let mut viewer = Viewer::new(art, 1, Some(watching));
+    let mut viewer = Viewer::new(art, 1, Some(watching), speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -116,6 +124,9 @@ impl Viewer {
         let Some(open) = &mut self.open else { return Ok(()) };
         let scene = self.art.scene(self.level)?;
         open.painter.show(&self.art, &scene, self.art.gravity()?);
+        if let Some(speaker) = &self.speaker {
+            speaker.enter_level(self.level);
+        }
         open.window.set_title(&format!("Stick Fight, level {}", self.level));
         open.window.request_redraw();
         Ok(())

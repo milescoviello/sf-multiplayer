@@ -1,5 +1,7 @@
 pub mod figure;
 pub mod grading;
+pub mod mixer;
+pub mod music;
 pub mod net;
 pub mod noise;
 pub mod painter;
@@ -7,5 +9,6 @@ pub mod particles;
 pub mod picture;
 pub mod place;
 pub mod render;
+pub mod speaker;
 pub mod view;
 pub mod window;
