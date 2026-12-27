@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::ops::Range;
 
 use sf_protocol::channel;
 
@@ -171,7 +172,7 @@ impl Clients {
         self.list.extract_if(.., |client| matches(client)).collect()
     }
 
-    pub fn free_slot(&self, seats: u8) -> Option<u8> {
-        (0..seats).find(|slot| self.list.iter().all(|client| client.slot != Some(*slot)))
+    pub fn free_slot(&self, mut seats: Range<u8>) -> Option<u8> {
+        seats.find(|slot| self.list.iter().all(|client| client.slot != Some(*slot)))
     }
 }

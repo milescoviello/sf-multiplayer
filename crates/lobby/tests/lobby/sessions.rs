@@ -39,6 +39,27 @@ fn a_full_lobby_and_strangers_get_nothing() {
 }
 
 #[test]
+fn a_client_that_only_watches_leaves_the_player_seats_free() {
+    let watch = |bench: &mut Bench, number: u8| {
+        let watcher = player(number);
+        bench.send(watcher.game, Packet::new(MsgType::CLIENT_REQUESTING_ACCEPTING, &[]));
+        let request = [&watcher.steam_id.to_le_bytes()[..], &[1, 1]].concat();
+        bench.send(watcher.game, Packet::new(MsgType::CLIENT_REQUESTING_INDEX, &request))
+    };
+    let mut bench = Bench::new(Settings { players: 2, spectators: 1, ..settings() });
+    let heard = watch(&mut bench, 0);
+    assert_eq!(find(&heard, MsgType::CLIENT_INIT).expect("a seat").body[1], 2);
+    assert_eq!(bench.lobby.player_count(), 0);
+
+    let refused = watch(&mut bench, 1);
+    assert_eq!(find(&refused, MsgType::CLIENT_INIT), None);
+    assert!(find(&refused, MsgType::ANNOUNCE).expect("a reason").text().contains("no free seat"));
+
+    let heard = bench.join(player(1));
+    assert_eq!(find(&heard, MsgType::CLIENT_INIT).expect("a seat").body[1], 0, "the refused one can still play");
+}
+
+#[test]
 fn a_session_follows_its_token_to_a_new_address() {
     let mut bench = Bench::new(settings());
     let (first, second) = (player(0), player(1));
