@@ -3,38 +3,35 @@ use crate::math::{Quat, Vec3, vec3};
 use crate::rows::Row;
 
 const CLOSE: f32 = 1e-6;
-const TURNING_PAD: f32 = 0.1;
+const TURNING_PAD: f32 = 0.2;
 const MOVING_PAD: f32 = 0.01;
-const PAD_SHARE: f32 = 0.49;
 
 pub fn turning(joint: &Joint, frames: &Frames, rows: &mut Vec<Row>) {
     let (swing, twist) = swing_and_twist(frames.b_in_a.rotation);
     let (y_is_limited, z_is_limited) = (joint.swing[0] == Freedom::Limited, joint.swing[1] == Freedom::Limited);
     let [y, z] = joint.swing_limits;
-    let pad = TURNING_PAD.min(y.min(z) * PAD_SHARE);
     if y_is_limited && z_is_limited {
-        let cone = Cone { most: [(z / 4.0).tan(), (y / 4.0).tan()], pad: (pad / 4.0).tan() };
+        let cone = Cone { most: [(z / 4.0).tan(), (y / 4.0).tan()], pad: (TURNING_PAD / 4.0).tan() };
         rows.extend(cone.limit(swing).map(|(axis, error)| Row::turning(frames.a.rotation.rotate(axis), error).limit()));
     } else if y_is_limited || z_is_limited {
         let (side, most, sine) = if y_is_limited { (0, y, swing.y) } else { (1, z, swing.z) };
         let axis = frames.axes_a[side + 1];
         if joint.swing[1 - side] == Freedom::Locked {
             let most = (most / 4.0).tan();
-            pair(tangent_of_half(sine, swing.w), [-most, most], (pad / 4.0).tan(), 4.0, axis, rows);
+            pair(tangent_of_half(sine, swing.w), [-most, most], (TURNING_PAD / 4.0).tan(), 4.0, axis, rows);
         } else {
             let (free, twist_axis) = (frames.axes_a[2 - side], frames.axes_b[0]);
             let toward = free.dot(twist_axis);
             let (sine, axis) =
                 if side == 0 { (-toward, free.cross(twist_axis)) } else { (toward, -free.cross(twist_axis)) };
             let most = (most / 2.0).tan();
-            pair(tangent_from_sine(sine), [-most, most], (pad / 2.0).tan(), 2.0, axis, rows);
+            pair(tangent_from_sine(sine), [-most, most], (TURNING_PAD / 2.0).tan(), 2.0, axis, rows);
         }
     }
     if joint.twist == Freedom::Limited {
         let [low, high] = joint.twist_limits;
-        let pad = TURNING_PAD.min(PAD_SHARE * (high - low));
         let limits = [(low / 4.0).tan(), (high / 4.0).tan()];
-        pair(tangent_of_half(twist.x, twist.w), limits, (pad / 4.0).tan(), 4.0, frames.axes_b[0], rows);
+        pair(tangent_of_half(twist.x, twist.w), limits, (TURNING_PAD / 4.0).tan(), 4.0, frames.axes_b[0], rows);
     }
 }
 
@@ -78,7 +75,8 @@ struct Cone {
 
 impl Cone {
     fn limit(&self, swing: Quat) -> Option<(Vec3, f32)> {
-        let place = [tangent_of_half(swing.z, swing.w), -tangent_of_half(swing.y, swing.w)];
+        // The game divides one tangent and multiplies the other by the reciprocal, which is off by a bit now and then.
+        let place = [tangent_of_half(swing.z, swing.w), -swing.y * (1.0 / (1.0 + swing.w))];
         let padded = place.map(|part| (part.abs() + self.pad) / (1.0 - part.abs() * self.pad));
         let square = |value: f32| value * value;
         if square(padded[0] / self.most[0]) + square(padded[1] / self.most[1]) <= 1.0 {
@@ -98,7 +96,9 @@ impl Cone {
         let second_rate = vec3(-2.0 * along, 2.0 * d.z, -2.0 * d.y);
         let normal = second_rate * first + second * first_rate;
         let axis = line.cross(normal) * (1.0 / normal.magnitude());
-        let twist_axis = swing.rotate(vec3(1.0, 0.0, 0.0));
+        let (x2, w2) = (swing.x * 2.0, swing.w * 2.0);
+        let twist_axis =
+            vec3((swing.w * w2) - 1.0 + swing.x * x2, (swing.z * w2) + swing.y * x2, (-swing.y * w2) + swing.z * x2);
         Some((axis, line.cross(axis).dot(twist_axis)))
     }
 }

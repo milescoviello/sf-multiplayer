@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use sf_physics::Body;
-use sf_physics::math::{Transform, vec3};
-use sf_physics::unity::{Local, in_world, unit};
+use sf_physics::math::{Transform, Vec3, vec3};
+use sf_physics::unity::{Local, in_world, joint_frames, stored_rotation};
 
 use build::{Facts, Line, build};
 
@@ -101,12 +101,19 @@ fn nested_objects_start_where_unity_puts_them() {
         let name = line.word(1);
         match line.word(0) {
             "parent" => {
-                let place = Local { position: line.vector(2), rotation: unit(line.rotation(5)), scale: line.vector(9) };
+                let place = Local {
+                    position: line.vector(2),
+                    rotation: stored_rotation(line.rotation(5)),
+                    scale: line.vector(9),
+                };
                 places.insert(name, place);
             }
             "body" => {
                 let scale = vec3(1.0, 1.0, 1.0);
-                places.insert(name, Local { position: line.vector(3), rotation: unit(line.rotation(6)), scale });
+                places.insert(
+                    name,
+                    Local { position: line.vector(3), rotation: stored_rotation(line.rotation(6)), scale },
+                );
             }
             "inside" => {
                 parents.insert(name, line.word(2));
@@ -125,4 +132,13 @@ fn nested_objects_start_where_unity_puts_them() {
             "{body}"
         );
     }
+}
+
+#[test]
+fn a_joint_with_swapped_axes_is_held_as_in_the_game() {
+    let (axis, secondary) = (vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0));
+    let [own, there] = joint_frames(&Transform::IDENTITY, None, Vec3::ZERO, axis, secondary);
+    let q = own.rotation;
+    assert_eq!([q.x, q.y, q.z, q.w], [-0.5, -0.5, -0.5, 0.5]);
+    assert_eq!(own, there);
 }

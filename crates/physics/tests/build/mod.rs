@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::unity::{capsule_along, joint_frame, measured_scale, place_in_body, pose_rotation, unit};
+use sf_physics::unity::{
+    allowed_swing, capsule_along, joint_frames, measured_scale, place_in_body, pose_rotation, radians, stored_rotation,
+};
 use sf_physics::{
     Body, BodyId, Capsule, Combine, Drive, Form, Freedom, Joint, Locks, Scene, Settings, Shape, Sleep, Surface,
 };
@@ -98,7 +100,7 @@ impl Builder<'_> {
                 let body = &mut self.scene.bodies[self.names[line.word(1)]];
                 (body.velocity, body.spin) = (line.vector(2), line.vector(5));
             }
-            "steps" | "" => {}
+            "steps" | "gravity" | "" => {}
             other => panic!("unknown line {other}"),
         }
     }
@@ -116,7 +118,7 @@ impl Builder<'_> {
 
     fn body(&mut self, line: &Line) {
         let name = line.word(1).to_owned();
-        let start = Transform { position: line.vector(3), rotation: unit(line.rotation(6)) };
+        let start = Transform { position: line.vector(3), rotation: stored_rotation(line.rotation(6)) };
         self.starts.insert(name.clone(), start);
         if line.word(2) == "static" {
             return;
@@ -139,7 +141,7 @@ impl Builder<'_> {
             gravity: true,
             sleep: Sleep::default(),
         };
-        body.set_pose(&Transform { rotation: pose_rotation(line.rotation(6)), ..start });
+        body.set_pose(&Transform { rotation: pose_rotation(start.rotation), ..start });
         self.names.insert(name, self.scene.add(body));
     }
 
@@ -162,23 +164,18 @@ impl Builder<'_> {
     fn joint(&mut self, line: &Line) {
         let name = line.word(1);
         let (body, other) = (self.names[name], self.names.get(line.word(2)).copied());
-        let start = &self.starts[name];
-        let mut own = joint_frame(line.vector(3), line.vector(6), line.vector(9));
-        own.position = place_in_body(start, start, line.vector(3), start.rotation).position;
-        let world = self.scene.bodies[body].pose().child(&own);
-        let mut there = other.map_or(world, |other| self.scene.bodies[other].pose().inverse().child(&world));
-        let anchor = &self.facts[&format!("joint {name}")];
-        there.position = vec3(anchor[0], anchor[1], anchor[2]);
+        let there = self.starts.get(line.word(2));
+        let [own, there] = joint_frames(&self.starts[name], there, line.vector(3), line.vector(6), line.vector(9));
         let in_center = |body: Option<BodyId>, frame: Transform| {
             body.map_or(frame, |body| self.scene.bodies[body].center_in_body.inverse().child(&frame))
         };
-        let angle = |at: usize| line.number(at).to_radians();
+        let angle = |at: usize| radians(line.number(at));
         let made = Joint {
             bodies: [Some(body), other],
             frames_in_center: [in_center(Some(body), own), in_center(other, there)],
             linear: [12, 13, 14].map(|at| line.freedom(at)),
             twist: line.freedom(15),
-            swing: [line.freedom(16), line.freedom(17)],
+            swing: [allowed_swing(line.freedom(16), line.number(21)), allowed_swing(line.freedom(17), line.number(22))],
             linear_limit: line.number(18),
             twist_limits: [angle(19), angle(20)],
             swing_limits: [angle(21), angle(22)],
@@ -193,7 +190,7 @@ impl Builder<'_> {
         let drive = Drive { spring: line.number(5), damper: line.number(6), most_force: line.number(7) };
         let joint = self.scene.joints.last_mut().expect("a joint first");
         (joint.twist_drive, joint.swing_drive) = (drive, drive);
-        joint.target = unit(line.rotation(1));
+        joint.target = stored_rotation(line.rotation(1));
     }
 }
 

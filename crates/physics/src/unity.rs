@@ -1,5 +1,6 @@
 //! Unity's own order of evaluation, measured on every body of the game's 120 maps: another order gives other last bits.
 
+use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,9 +19,9 @@ pub fn in_world(own: &Local, parents: impl IntoIterator<Item = Local>) -> Transf
     Transform { rotation: pose_rotation(found.rotation), ..found }
 }
 
-/// Unity makes a rotation unit length when it hands it over, and the engine does it once more, in another way.
+/// Unity makes a rotation unit length when it hands it over, and the engine does it once more.
 pub fn pose_rotation(q: Quat) -> Quat {
-    unit(q).normalized()
+    q.normalized().normalized()
 }
 
 fn product(a: Quat, b: Quat) -> Quat {
@@ -61,9 +62,12 @@ fn matrix(q: Quat) -> Mat33 {
     Mat33 { columns }
 }
 
-pub fn unit(q: Quat) -> Quat {
-    let length = ((q.x * q.x + q.y * q.y) + (q.z * q.z + q.w * q.w)).sqrt();
-    Quat { x: q.x / length, y: q.y / length, z: q.z / length, w: q.w / length }
+/// Unity's lanes add the squares in two ways, so x and z can be divided by another length than y and w.
+pub fn stored_rotation(q: Quat) -> Quat {
+    let (xx, yy, zz, ww) = (q.x * q.x, q.y * q.y, q.z * q.z, q.w * q.w);
+    let even = ((xx + yy) + (zz + ww)).sqrt();
+    let odd = ((yy + zz) + (ww + xx)).sqrt();
+    Quat { x: q.x / even, y: q.y / odd, z: q.z / even, w: q.w / odd }
 }
 
 pub fn place_in_body(body: &Transform, object: &Transform, center: Vec3, turned: Quat) -> Transform {
@@ -87,35 +91,70 @@ pub fn measured_scale(rotation: Quat) -> Vec3 {
     vec3(x, y, z)
 }
 
-pub fn joint_frame(anchor: Vec3, axis: Vec3, secondary: Vec3) -> Transform {
+pub fn radians(degrees: f32) -> f32 {
+    degrees / 180.0 * std::f32::consts::PI
+}
+
+pub fn allowed_swing(freedom: Freedom, most_degrees: f32) -> Freedom {
+    if freedom == Freedom::Limited && most_degrees == 0.0 { Freedom::Locked } else { freedom }
+}
+
+/// Unity goes through the world for both bodies, which costs some last bits.
+pub fn joint_frames(
+    body: &Transform,
+    other: Option<&Transform>,
+    anchor: Vec3,
+    axis: Vec3,
+    secondary: Vec3,
+) -> [Transform; 2] {
     let x = direction(axis);
-    let z = direction(x.cross(secondary));
-    let y = z.cross(x);
-    Transform { rotation: from_axes([x, y, z]), position: anchor }
+    let y = direction(secondary - x * x.dot(secondary));
+    let world = [turned(body.rotation, x), turned(body.rotation, y)];
+    let place = turned(body.rotation, anchor) + body.position;
+    let own = held(body, place, world);
+    let there = other.map_or(Transform { rotation: frame_rotation(world), position: place }, |other| {
+        let kept = inverse_point(other, place);
+        held(other, turned(other.rotation, kept) + other.position, world)
+    });
+    [own, there]
 }
 
 fn direction(v: Vec3) -> Vec3 {
-    v * (1.0 / v.magnitude())
+    let length = v.magnitude();
+    v.map(|part| part / length)
+}
+
+fn held(body: &Transform, place: Vec3, world: [Vec3; 2]) -> Transform {
+    let back = body.rotation.conjugate();
+    Transform { rotation: frame_rotation(world.map(|axis| turned(back, axis))), position: inverse_point(body, place) }
+}
+
+fn inverse_point(body: &Transform, place: Vec3) -> Vec3 {
+    turned(body.rotation.conjugate(), place - body.position)
+}
+
+fn frame_rotation([x, y]: [Vec3; 2]) -> Quat {
+    from_axes([x, y, x.cross(y)]).normalized().normalized()
 }
 
 fn from_axes([x, y, z]: [Vec3; 3]) -> Quat {
     let trace = x.x + y.y + z.z;
-    if trace > 0.0 {
+    if trace >= 0.0 {
         let root = (trace + 1.0).sqrt();
         let share = 0.5 / root;
         return Quat { x: (y.z - z.y) * share, y: (z.x - x.z) * share, z: (x.y - y.x) * share, w: 0.5 * root };
     }
     if x.x >= y.y && x.x >= z.z {
-        let root = (((x.x - y.y) - z.z) + 1.0).sqrt();
+        let root = ((x.x - (y.y + z.z)) + 1.0).sqrt();
         let share = 0.5 / root;
         return Quat { x: 0.5 * root, y: (x.y + y.x) * share, z: (x.z + z.x) * share, w: (y.z - z.y) * share };
     }
-    if y.y > z.z {
-        let root = (((y.y - x.x) - z.z) + 1.0).sqrt();
+    if y.y >= z.z {
+        let root = ((y.y - (z.z + x.x)) + 1.0).sqrt();
         let share = 0.5 / root;
         return Quat { x: (y.x + x.y) * share, y: 0.5 * root, z: (z.y + y.z) * share, w: (z.x - x.z) * share };
     }
-    let root = (((z.z - x.x) - y.y) + 1.0).sqrt();
+    let root = ((z.z - (x.x + y.y)) + 1.0).sqrt();
     let share = 0.5 / root;
     Quat { x: (z.x + x.z) * share, y: (z.y + y.z) * share, z: 0.5 * root, w: (x.y - y.x) * share }
 }
