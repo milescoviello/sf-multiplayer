@@ -148,6 +148,7 @@ fn weapon(is_gun: bool) -> Weapon {
         shoot_delay: 0.0,
         shoots_where_aimed: false,
         spins_when_thrown: true,
+        shake: 0.2,
     }
 }
 
@@ -205,6 +206,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         endures_damage: 1.0,
         blinks: false,
         zone: None,
+        parts: vec![],
         spin: None,
         shot: is_gun.then(shot),
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(lies), bar(1)] }),

@@ -76,6 +76,10 @@ pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
     Ok(Made { makes, effects: reader.effect_prefabs, spawnables })
 }
 
+pub(crate) fn shaking_camera(files: &GameFiles, base: &Hierarchy) -> Result<Tree> {
+    TreeReader::new(files, &HashMap::new()).tree("camera", base)
+}
+
 fn spawnable_names(prefabs: &Prefabs) -> HashMap<String, u16> {
     prefabs.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect()
 }

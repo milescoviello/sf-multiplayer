@@ -30,6 +30,7 @@ pub struct Weapon {
     pub shoot_delay: f32,
     pub shoots_where_aimed: bool,
     pub spins_when_thrown: bool,
+    pub shake: f32,
 }
 
 impl FromScript for Weapon {
@@ -62,6 +63,7 @@ impl FromScript for Weapon {
             shoot_delay: values.number("shoodDelay")?,
             shoots_where_aimed: values.flag("fixAim")?,
             spins_when_thrown: values.flag("spinWhenThrown")?,
+            shake: values.number("screenShakeAmount")?,
         })
     }
 }

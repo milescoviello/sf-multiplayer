@@ -6,7 +6,7 @@ use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
 use super::punch::Piece;
-use super::rig::{accelerate, accelerate_spin, angle_degrees, axes, change_velocity, length, position};
+use super::rig::{accelerate, accelerate_spin, angle_degrees, axes, change_velocity, direction, length, position};
 use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
@@ -14,6 +14,7 @@ use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 use crate::loose::Toss;
 use crate::zones::Reach;
 
+const SHAKE_OF_A_THROW: f32 = 0.3;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 #[derive(Clone, Debug)]
@@ -34,11 +35,32 @@ pub struct Held {
     since_shot: f32,
     pub(super) shoots_in: Option<f32>,
     pub reach: Option<Reach>,
+    pub shots_fired: u32,
 }
 
 impl Held {
+    pub fn place_of(&self, node: usize) -> Local {
+        let node = &self.tree.nodes[node];
+        let [x, y, z, w] = node.rotation;
+        Local {
+            position: Vec3::from_array(node.position),
+            rotation: Quat { x, y, z, w },
+            scale: Vec3::from_array(node.scale),
+        }
+    }
+
     pub fn body(&self) -> BodyId {
         self.bodies[0]
+    }
+}
+
+pub(crate) fn in_a_ball(random: &mut fastrand::Rng) -> Vec3 {
+    let mut side = || random.f32() * 2.0 - 1.0;
+    loop {
+        let found = vec3(side(), side(), side());
+        if found.magnitude_squared() <= 1.0 {
+            return found;
+        }
     }
 }
 
@@ -169,6 +191,7 @@ impl Fighter {
             at: vec3(0.0, at.y, at.z),
             degrees: [turn.y, turn.z],
         });
+        self.shakes.push(self.aim.forward * SHAKE_OF_A_THROW);
         self.let_go(stage);
     }
 
@@ -189,6 +212,7 @@ impl Fighter {
         self.let_go(stage);
         self.start_a_swing(Piece::Limb(Limb::RightHand), None, 1.0);
         self.fists.since_attack = 0.0;
+        self.shakes.push(self.aim.forward * SHAKE_OF_A_THROW);
     }
 
     pub(super) fn pass_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
@@ -199,6 +223,8 @@ impl Fighter {
         held.since_shot += seconds;
         if held.is_active {
             held.seconds_left -= seconds;
+            let forward = axes(&stage.scene, held.body())[2];
+            self.shakes.push((forward + in_a_ball(&mut self.random)) * (seconds * settings.shake));
         }
         let is_used_up = held.seconds_left < 0.0;
         let goes_on = held.empties_itself && self.fists.since_attack > settings.cooldown;
@@ -283,6 +309,7 @@ impl Fighter {
             since_shot: 0.0,
             shoots_in: None,
             reach: None,
+            shots_fired: 0,
         });
     }
 
@@ -368,8 +395,10 @@ impl Fighter {
 
     pub fn recoil(&mut self, anatomy: &Anatomy, scene: &mut Scene, toward: Vec3) {
         const LIFTS: f32 = 0.003;
-        let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_ref()) else { return };
+        let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_mut()) else { return };
+        held.shots_fired += 1;
         let settings = &armament.settings;
+        self.shakes.push(direction(toward) * settings.shake);
         change_velocity(scene, held.body(), -toward * settings.recoil);
         change_velocity(scene, self.body(Limb::Torso), -toward * settings.torso_recoil);
         let lift = (-toward.y * LIFTS * settings.torso_recoil).clamp(0.0, 100.0);

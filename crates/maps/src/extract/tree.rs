@@ -175,14 +175,21 @@ impl<'a> TreeReader<'a> {
                 data.list(Reader::pointer)?;
                 data.list(Reader::i32)?;
                 let explosion = data.pointer()?;
-                let [damage, ..] = data.floats::<3>()?;
+                let [damage, _, shake] = data.floats()?;
                 data.pointer()?;
                 let node = |target| -> Result<NodeId> {
                     let found = hierarchy.owner(self.files, at, target)?;
                     found.map_or_else(|| fail("a beam misses one of its ends"), |node| Ok(node as NodeId))
                 };
                 let explosion = node(explosion)?;
-                Part::Beam { seconds, from: node(data.pointer()?)?, to: node(data.pointer()?)?, explosion, damage }
+                Part::Beam {
+                    seconds,
+                    from: node(data.pointer()?)?,
+                    to: node(data.pointer()?)?,
+                    explosion,
+                    damage,
+                    shake,
+                }
             }
             "EnableAfterFrame" => {
                 let object = data.pointer()?;

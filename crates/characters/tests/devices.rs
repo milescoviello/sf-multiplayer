@@ -136,7 +136,7 @@ fn a_rocket_flies_ahead_and_blows_up_where_it_hits() {
 
 #[test]
 fn a_beam_burns_what_is_on_its_way_from_both_sides_but_not_its_owner() {
-    let beam = Part::Beam { seconds: 0.1, from: 0, to: 1, explosion: 0, damage: 10.0 };
+    let beam = Part::Beam { seconds: 0.1, from: 0, to: 1, explosion: 0, damage: 10.0, shake: 0.0 };
     let makes = Makes {
         effects: vec![tree(vec![node(None, [0.0; 3], vec![beam]), node(Some(0), [0.0, 0.0, 30.0], vec![])])],
         ..Makes::default()

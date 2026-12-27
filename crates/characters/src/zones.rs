@@ -238,6 +238,7 @@ impl Brawl {
                     None if self.snake_with(body).is_some() => self.hurt_the_snake(body, |softness| damage * softness),
                     _ => return,
                 }
+                self.shakes.push(toward * seconds);
                 let body = &mut scene.bodies[body];
                 body.push += toward * (seconds * push_per_second);
                 body.velocity = Vec3::ZERO;

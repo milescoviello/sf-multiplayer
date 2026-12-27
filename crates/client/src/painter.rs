@@ -3,8 +3,9 @@ use std::collections::BTreeSet;
 use glam::Affine3A;
 use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
 
-use crate::devices::{self, sources};
-use crate::figure::{Outline, held_weapons};
+use crate::devices::{self, things};
+use crate::figure::{Outline, in_hand};
+use crate::gestures::effects;
 use crate::grading::{Grading, Neutral};
 use crate::net::MovedObject;
 use crate::particles::Emitter;
@@ -111,11 +112,12 @@ impl Painter {
     }
 
     pub fn meet_weapons(&mut self, art: &Art, character: &Scene, weaponry: Weaponry) {
-        let held =
-            (0..).zip(held_weapons(character)).map(|(weapon, node)| (Model::Held(weapon), character.copy_of(node)));
+        let in_hand = in_hand(character);
+        let held = (0..).zip(&in_hand).map(|(weapon, scene)| (Model::Held(weapon), scene.copy_of(0)));
         let dropped = weaponry.dropped.into_iter();
         let dropped = (0..).zip(dropped).filter_map(|(weapon, drop)| Some((Model::Dropped(weapon), drop?.scene)));
         let mut models: Vec<(Model, Scene)> = held.chain(dropped).chain([(Model::Present, weaponry.present)]).collect();
+        let effects = effects(character);
         let mut looks = Vec::new();
         let mut materials = Vec::new();
         for (source, shot) in volleys(&weaponry.shots, &weaponry.pictures) {
@@ -126,12 +128,13 @@ impl Painter {
             looks.extend(shot.scene.particles.iter().map(|particles| &particles.look));
             materials.extend(shot.scene.trails.iter().filter_map(|(_, trail)| trail.material));
         }
-        for (source, scene) in sources(&weaponry.shots, &weaponry.pictures) {
-            models.extend(devices::models(source, scene));
+        for (thing, scene) in things(&weaponry.shots, &weaponry.pictures, &in_hand) {
+            models.extend(devices::models(thing, scene));
             looks.extend(scene.particles.iter().map(|particles| &particles.look));
             materials.extend(scene.trails.iter().filter_map(|(_, trail)| trail.material));
             materials.extend(scene.lines.iter().flat_map(|(_, line)| [line.material, line.hurt_material]).flatten());
         }
+        looks.extend(effects.iter().flat_map(|scene| &scene.particles).map(|particles| &particles.look));
         let props = Props::new(&self.gpu, &mut self.surfaces, art, &models);
         report(&props.not_drawn);
         self.props = Some(props);
@@ -161,11 +164,9 @@ impl Painter {
         let (sparks, props) = (&self.sparks, &self.props);
         let (emitters, shot_sparks, ribbons) = (&self.swarm.emitters, &self.shot_sparks, &self.ribbons);
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
-        let held = players.iter().filter_map(|player| player.held.as_ref());
-        let weapons = held.map(|held| (Model::Held(held.weapon), held.place)).chain(loose.models);
         stage.draw(gpu, surfaces, frame, &mut encoder, |pass| {
             if let Some(props) = props {
-                props.draw(gpu, surfaces, pass, weapons);
+                props.draw(gpu, surfaces, pass, loose.models);
             }
             if let Some(ribbons) = ribbons {
                 ribbons.draw(gpu, surfaces, pass, loose.ribbons);

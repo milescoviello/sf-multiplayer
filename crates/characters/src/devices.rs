@@ -58,6 +58,7 @@ struct Beam {
     ends: [Vec3; 2],
     explosion: usize,
     damage: f32,
+    shake: f32,
     is_spent: bool,
 }
 
@@ -282,10 +283,18 @@ impl Brawl {
             if let Part::Snake(snake) = part {
                 device.snake = Some(Mind::new(snake, tree, &device.bodies, &mut self.random));
             }
-            if let Part::Beam { seconds, from, to, explosion, damage } = part {
+            if let Part::Beam { seconds, from, to, explosion, damage, shake } = part {
                 let end = |node: &u32| device.place(tree, *node as usize, &stage.scene).position;
                 let (ends, explosion) = ([end(from), end(to)], *explosion as usize);
-                device.beams.push(Beam { seconds: *seconds, node, ends, explosion, damage: *damage, is_spent: false });
+                device.beams.push(Beam {
+                    seconds: *seconds,
+                    node,
+                    ends,
+                    explosion,
+                    damage: *damage,
+                    shake: *shake,
+                    is_spent: false,
+                });
             }
         }
         self.device_bodies.extend(device.bodies.iter().flatten().map(|body| (*body, device.id)));
@@ -589,6 +598,7 @@ impl Brawl {
             beam.seconds -= seconds;
             if beam.seconds < 0.0 {
                 beam.is_spent = true;
+                self.shakes.push(device.root.rotation.rotate(FORWARD) * beam.shake);
                 let [from, to] = beam.ends;
                 lit.extend([(index, *beam), (index, Beam { ends: [to, from], ..*beam })]);
             }

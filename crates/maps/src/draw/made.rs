@@ -1,7 +1,9 @@
 use super::{Art, Scene, Shot};
-use crate::extract::{Made, everything_made};
-use crate::model::Makes;
-use crate::unity::Result;
+use crate::extract::hierarchy::Hierarchy;
+use crate::extract::{MAIN_SCENE, Made, everything_made, shaking_camera};
+use crate::managed::Value;
+use crate::model::{Makes, Tree};
+use crate::unity::{Result, fail};
 
 #[derive(Default)]
 pub struct Pictures {
@@ -9,7 +11,34 @@ pub struct Pictures {
     pub spawnables: Vec<Scene>,
 }
 
+pub struct ShakingCamera {
+    pub base: Tree,
+    pub camera: [f32; 3],
+    pub multiplier: f32,
+}
+
 impl Art {
+    pub fn shaking_camera(&self) -> Result<ShakingCamera> {
+        const BASE: &str = "ScreenShakeBase";
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let Some(base) = main.nodes.iter().position(|node| node.object.name == BASE) else {
+            return fail("the game has no shaking camera");
+        };
+        let Some(place) = main.child(base, "cameraPosition") else { return fail("the shaking camera has no place") };
+        let camera = main.nodes[place].transform.position;
+        for node in &main.nodes {
+            for script in node.components.iter().filter(|part| part.script.as_deref() == Some("FollowTransform")) {
+                let settings = self.settings.read(&self.files, &script.at)?.values;
+                let Value::Reference(target) = settings.get("target")? else { continue };
+                if main.owner(&self.files, &script.at, *target)? == Some(place) {
+                    let base = shaking_camera(&self.files, &main.branch(&self.files, BASE)?)?;
+                    return Ok(ShakingCamera { base, camera, multiplier: settings.number("multiplier")? });
+                }
+            }
+        }
+        fail("no camera follows the shaking one")
+    }
+
     pub fn makes(&mut self) -> Result<(Makes, Pictures)> {
         let Made { makes, effects, spawnables } = everything_made(&self.files)?;
         let effects = effects.iter().map(|prefab| self.shot_of(prefab)).collect::<Result<_>>()?;

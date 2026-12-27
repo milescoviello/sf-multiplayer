@@ -55,6 +55,10 @@ impl Limb {
         NAMES.iter().position(|own| *own == name).map(|index| Self::ALL[index])
     }
 
+    pub fn is_a_knee(self) -> bool {
+        matches!(self, Self::LeftKnee | Self::RightKnee)
+    }
+
     pub fn can_hit(self) -> bool {
         !matches!(self, Self::Head | Self::Neck | Self::Torso | Self::Hip)
     }

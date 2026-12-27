@@ -8,11 +8,12 @@ const NARROWEST_ASPECT: f32 = 1.78;
 pub struct View {
     pub center: Vec2,
     pub zoom: f32,
+    pub shaken_by: Vec2,
 }
 
 impl Default for View {
     fn default() -> Self {
-        Self { center: Vec2::ZERO, zoom: 1.0 }
+        Self { center: Vec2::ZERO, zoom: 1.0, shaken_by: Vec2::ZERO }
     }
 }
 
@@ -23,6 +24,7 @@ impl View {
 
     pub fn clip_from_world(&self, aspect: f32) -> Mat4 {
         let half_height = self.half_height(aspect);
+        let center = self.center + self.shaken_by;
         let across = 1.0 / (half_height * aspect);
         let up = 1.0 / half_height;
         let into = 1.0 / (FAR - NEAR);
@@ -30,7 +32,7 @@ impl View {
             Vec4::new(0.0, 0.0, -into, 0.0),
             Vec4::new(0.0, up, 0.0, 0.0),
             Vec4::new(-across, 0.0, 0.0, 0.0),
-            Vec4::new(self.center.x * across, -self.center.y * up, 1.0 - (DEPTH - NEAR) * into, 1.0),
+            Vec4::new(center.x * across, -center.y * up, 1.0 - (DEPTH - NEAR) * into, 1.0),
         )
     }
 }

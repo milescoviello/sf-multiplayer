@@ -241,6 +241,8 @@ pub enum Part {
         explosion: NodeId,
         #[serde(default)]
         damage: f32,
+        #[serde(default)]
+        shake: f32,
     },
     Treadmill,
     SteadyForce {

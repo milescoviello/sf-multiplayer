@@ -39,6 +39,7 @@ impl Fighter {
     fn leap(&mut self, anatomy: &Anatomy, scene: &mut Scene, share: f32, wall: Option<Vec3>) {
         let force = anatomy.movement.jump_force_multiplier;
         self.events.push(Event::Jumped { off_a_wall: wall.is_some() });
+        self.shakes.push(UP * 0.01);
         for body in &self.bodies {
             scene.bodies[*body].velocity.y = 0.0;
             if let Some(wall) = wall {

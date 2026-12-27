@@ -130,6 +130,7 @@ impl Own {
             | Event::Jumped { .. }
             | Event::Landed(_)
             | Event::Stepped
+            | Event::Stamped(_)
             | Event::Swung(_)
             | Event::Reached { .. }
             | Event::Deflected { .. }

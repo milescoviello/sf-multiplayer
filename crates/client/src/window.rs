@@ -161,6 +161,7 @@ impl Viewer {
         for noise in online.take_noises() {
             self.speaker.iter().for_each(|speaker| speaker.make(noise));
         }
+        open.painter.view.shaken_by = online.shaken_by;
         open.paint(&online.players_shown(), online.loose());
         Ok(())
     }

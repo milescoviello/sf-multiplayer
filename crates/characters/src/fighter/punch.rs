@@ -12,6 +12,7 @@ pub enum Piece {
     Weapon,
 }
 
+const SHAKE_PER_FORCE: f32 = 1e-5 * 0.0166;
 const PIECES: usize = Limb::ALL.len() + 1;
 
 #[derive(Clone, Debug)]
@@ -160,6 +161,7 @@ impl Fighter {
             } else {
                 self.aim.forward
             };
+            self.shakes.push(toward * fighting.punch_force * SHAKE_PER_FORCE);
             let push = toward * seconds * swing.multiplier * fighting.punch_force;
             let body = match swing.piece {
                 Piece::Limb(limb) => Some(self.body(limb)),

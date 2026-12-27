@@ -10,7 +10,8 @@ use sf_maps::draw::{Art, Scene};
 
 use crate::arena::Arena;
 use crate::devices::Devices;
-use crate::figure::Held;
+use crate::figure::in_hand;
+use crate::gestures::{Gesture, Gestures};
 use crate::keys::Key;
 use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
 use crate::noises::Noise;
@@ -19,6 +20,7 @@ use crate::painter::Loose;
 use crate::place::Placed;
 use crate::render::Player;
 use crate::round::{Cue, Round};
+use crate::shake::Shake;
 use crate::shots::Shots;
 use crate::walls::{Thing, Walls};
 use crate::weapons::{Appears, Ids, NewWeapon, Weapons};
@@ -32,6 +34,8 @@ pub struct Props {
     pub weapons: Weapons,
     pub shots: Shots,
     pub devices: Devices,
+    pub gestures: Gestures,
+    pub shake: Option<Shake>,
     pub edges: Walls,
 }
 
@@ -50,6 +54,7 @@ pub struct Online {
     pub own: Option<Own>,
     moved: HashMap<u16, MovedObject>,
     noises: Vec<Noise>,
+    pub shaken_by: Vec2,
 }
 
 fn held(state: &PlayerState) -> Option<u8> {
@@ -69,10 +74,15 @@ impl Online {
         let shots = art.shots()?;
         let (makes, pictures) = art.makes()?;
         let drawn = Shots::new(&shots, &pictures, gravity);
+        let character = art.character()?;
+        let devices = Devices::new(&shots, &pictures, &in_hand(&character), drawn.sparks, gravity);
+        let settings = sf_maps::physics_settings(game_data)?;
         let props = Props {
             colors: art.player_colors()?,
             weapons: Weapons::new(&art.dropped_weapons()?, gravity),
-            devices: Devices::new(&shots, &pictures, drawn.sparks, gravity),
+            shake: Shake::new(&art.shaking_camera()?, &settings),
+            gestures: Gestures::new(&character, devices.sparks, gravity),
+            devices,
             shots: drawn,
             edges: Walls::of(&edges, &Placed::of(&edges)),
         };
@@ -81,7 +91,7 @@ impl Online {
             .with_shots(&shots)
             .with_makes(makes)
             .with_bursts(&pictures.effects);
-        let arena = Arena::new(anatomy, sf_maps::physics_settings(game_data)?);
+        let arena = Arena::new(anatomy, settings);
         Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
     }
 
@@ -101,6 +111,7 @@ impl Online {
             own: None,
             moved: HashMap::new(),
             noises: Vec::new(),
+            shaken_by: Vec2::ZERO,
         }
     }
 
@@ -185,7 +196,14 @@ impl Online {
                 }
             }
             News::PlayerPushed { slot, push } => self.arena.push(slot, &push),
-            News::PlayerHurt { slot, attacker, damage, is_deadly } => self.hurt(slot, attacker, damage, is_deadly),
+            News::PlayerHurt { slot, attacker, damage, is_deadly, toward } => {
+                if let Some((toward, hip)) = toward.zip(self.arena.hip(slot)).filter(|_| !self.is_own(attacker)) {
+                    self.gesture(slot, Gesture::IsPunchedFar { hip, toward });
+                }
+                self.hurt(slot, attacker, damage, is_deadly);
+            }
+            News::PlayerBlocked { slot } => self.show_a_block(slot),
+            News::PlayerFellOut { slot, at, turn } => self.gesture(slot, Gesture::FallsOut { at, turn }),
             News::PlayerLeft { slot } => {
                 self.players.remove(&slot);
                 self.arena.leave(slot);
@@ -229,6 +247,32 @@ impl Online {
         if !was_seen {
             let by = by.and_then(|slot| self.arena.fighter_of(slot));
             self.props.weapons.add(weapon, by, &mut self.arena);
+        }
+    }
+
+    fn gesture(&mut self, slot: u8, gesture: Gesture) {
+        let color = self.props.colors[usize::from(slot) % self.props.colors.len()];
+        self.props.gestures.show(slot, color, gesture);
+    }
+
+    fn show_a_block(&mut self, slot: u8) {
+        if let Some((hip, toward)) = self.arena.hip(slot).zip(self.arena.aim(slot)) {
+            self.gesture(slot, Gesture::Blocks { hip, toward });
+        }
+    }
+
+    fn show_what_they_do(&mut self, events: &[(u8, Event)]) {
+        for (slot, event) in events {
+            match event {
+                Event::Blocked { target, .. } | Event::Deflected { target } => {
+                    self.arena.slot_of(*target).into_iter().for_each(|slot| self.show_a_block(slot));
+                }
+                _ => {
+                    if let Some((slot, gesture)) = self.arena.gesture(*slot, event) {
+                        self.gesture(slot, gesture);
+                    }
+                }
+            }
         }
     }
 
@@ -285,6 +329,7 @@ impl Online {
             self.arena.step(seconds, pace);
         }
         let events = self.arena.take_events();
+        self.show_what_they_do(&events);
         if let Some(own) = &mut self.own {
             for (slot, event) in &events {
                 if *slot != own.slot {
@@ -315,6 +360,15 @@ impl Online {
         }
         self.props.weapons.step(seconds * pace, &mut self.arena);
         self.show_the_shots(seconds * pace)?;
+        for slot in self.players.keys() {
+            let color = self.props.colors[usize::from(*slot) % self.props.colors.len()];
+            self.props.gestures.melt(*slot, color, self.arena.beam_end(*slot));
+        }
+        self.props.gestures.step(seconds * pace);
+        let kicks = self.arena.take_shakes();
+        if let Some(shake) = &mut self.props.shake {
+            self.shaken_by = shake.step(&kicks, seconds * pace, pace < 1.0);
+        }
         self.noises.extend(self.props.shots.take_noises());
         Ok((cue == Some(Cue::EnterMap)).then_some(self.next_level))
     }
@@ -342,7 +396,8 @@ impl Online {
         }
         self.props.shots.follow(volleys, &bursts, seconds);
         let lit = self.arena.take_lit();
-        self.props.devices.follow(&self.arena.made(), &lit, seconds);
+        let things: Vec<_> = self.arena.made().into_iter().chain(self.arena.in_hands()).collect();
+        self.props.devices.follow(&things, &lit, seconds);
         Ok(())
     }
 
@@ -360,10 +415,10 @@ impl Online {
     }
 
     pub fn loose(&self) -> Loose<'_> {
-        let Props { shots, devices, .. } = &self.props;
+        let Props { shots, devices, gestures, .. } = &self.props;
         Loose {
             models: self.props.weapons.shown().chain(shots.models()).chain(devices.models()).collect(),
-            emitters: shots.emitters().chain(devices.emitters()).collect(),
+            emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
         }
     }
@@ -372,7 +427,6 @@ impl Online {
         let shown = self.players.keys().filter_map(|slot| {
             Some(Player {
                 limbs: self.arena.limbs(*slot)?,
-                held: self.arena.held(*slot).map(|(weapon, place)| Held { weapon, place }),
                 color: self.props.colors[usize::from(*slot) % self.props.colors.len()],
             })
         });

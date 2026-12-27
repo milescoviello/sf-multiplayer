@@ -5,6 +5,7 @@ use glam::Vec2;
 use sf_characters::puppet::puppet;
 use sf_client::arena::Arena;
 use sf_client::devices::Devices;
+use sf_client::gestures::Gestures;
 use sf_client::keys::Key;
 use sf_client::net::{Connection, Role};
 use sf_client::online::{Online, Props};
@@ -50,7 +51,9 @@ fn player(server: &Server, steam_id: u64) -> Online {
         colors: vec![[1.0; 4]],
         weapons: Weapons::new(&[], GRAVITY),
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
-        devices: Devices::new(&[], &Pictures::default(), 0, GRAVITY),
+        devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
+        gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
+        shake: None,
         edges: Walls::default(),
     };
     let mut player = Online::new(connection, Role::Plays, Arena::new(puppet(), PhysicsSettings::default()), props);

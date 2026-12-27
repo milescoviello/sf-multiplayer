@@ -6,7 +6,7 @@ use sf_physics::math::Vec3;
 use sf_stage::Stage;
 
 use crate::blast::{Center, Push, push_away};
-use crate::fighter::Brawl;
+use crate::fighter::{Brawl, in_a_ball};
 
 #[derive(Clone, Debug, Default)]
 pub struct Hole {
@@ -48,6 +48,7 @@ impl Brawl {
             if hole.known.is_empty() {
                 hole.known = self.loose.keys().chain(self.device_bodies.keys()).copied().collect();
             }
+            self.shakes.push(in_a_ball(&mut self.random) * (hole.size * stage.scene.settings.step_seconds * 4.0));
             self.swallow_the_players(stage, &hole, at);
             self.swallow_the_rest(stage, &hole, at);
             if let Some(device) = self.devices.get_mut(&id) {

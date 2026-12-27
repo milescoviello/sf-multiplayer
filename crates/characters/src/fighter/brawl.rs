@@ -8,7 +8,7 @@ use sf_stage::Stage;
 
 use super::ground::Footing;
 use super::punch::Piece;
-use super::rig::{change_velocity, length};
+use super::rig::{UP, angle_degrees, change_velocity, length};
 use super::{Event, Fighter, Means, Moment, PushKind};
 use crate::PunchForce;
 use crate::anatomy::{Anatomy, Limb};
@@ -27,6 +27,7 @@ const BETWEEN_HITS: f32 = 0.2;
 const PARRY_FOR: f32 = 0.3;
 const STUNNED_FOR: f32 = 1.5;
 const SOONER_AFTER_A_HIT: f32 = 0.1;
+const FLAT_ENOUGH: f32 = 70.0;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 #[derive(Clone, Debug)]
@@ -46,6 +47,7 @@ pub struct Brawl {
     pub devices: BTreeMap<u64, Device>,
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
+    pub shakes: Vec<Vec3>,
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) devices_made: u64,
@@ -80,6 +82,7 @@ impl Brawl {
             devices: BTreeMap::new(),
             blasts: vec![],
             scorches: vec![],
+            shakes: vec![],
             makes_shared_things: true,
             device_bodies: BTreeMap::new(),
             devices_made: 0,
@@ -174,6 +177,9 @@ impl Brawl {
                 self.fire(stage, index, weapon, from, toward);
             }
         }
+        for fighter in present(&mut self.fighters) {
+            self.shakes.append(&mut fighter.shakes);
+        }
         self.note_the_weapons();
         self.aim_the_zones(&stage.scene);
     }
@@ -224,6 +230,10 @@ impl Brawl {
                 let (index, Piece::Limb(limb)) = own else { continue };
                 if let Some(hazard) = self.hazards.get(&shape) {
                     dangers.push((index, limb, *hazard, [normal, contact.point]));
+                }
+                let is_new = !self.touching.contains(&pair);
+                if is_new && owner_of_other.is_none() && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
+                    self.fighters[index].events.push(Event::Stamped(contact.point));
                 }
                 if owner_of_other.is_none() && Footing::can_stand_on(scene.shapes[shape].layer) {
                     self.fighters[index].footing.touch(limb as usize, normal, contact.point);
@@ -282,6 +292,7 @@ impl Brawl {
             pushes.push((target, struck, toward * force * blow.force_multiplier * 100.0));
         }
         if *me.fists.since_hit(piece) > BETWEEN_HITS {
+            me.shakes.push(toward * force * 0.01);
             if is_guarded && other.block.since_start < PARRY_FOR {
                 me.fists.since_attack = -STUNNED_FOR;
                 if acts {
@@ -295,6 +306,9 @@ impl Brawl {
             } else {
                 *me.fists.since_hit(piece) = 0.0;
                 me.fists.since_attack = SOONER_AFTER_A_HIT;
+                if acts {
+                    me.shakes.push(toward * force * 0.02);
+                }
                 (me.footing.since_grounded, me.gravity, other.gravity) = (0.0, 0.0, 0.0);
                 let torso = Piece::Limb(Limb::Torso);
                 pushes.push((target, torso, toward * force * blow.force_multiplier * other.weakness * 200.0));

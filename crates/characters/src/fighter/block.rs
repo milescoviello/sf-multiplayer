@@ -68,6 +68,7 @@ impl Fighter {
         if !self.block.is_up && self.fists.since_attack >= 0.0 && self.block.since_last >= BETWEEN_BLOCKS {
             (self.block.since_last, self.block.since_start, self.block.is_up) = (0.0, 0.0, true);
             self.events.push(Event::BlockStarted);
+            self.shakes.push(self.aim.forward * 0.02);
         }
     }
 

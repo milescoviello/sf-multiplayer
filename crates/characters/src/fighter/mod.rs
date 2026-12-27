@@ -19,6 +19,7 @@ use sf_stage::Stage;
 
 pub use aim::Aim;
 pub use arms::Held;
+pub(crate) use arms::in_a_ball;
 pub use block::Block;
 pub use brawl::Brawl;
 pub use ground::Footing;
@@ -59,6 +60,7 @@ pub enum Event {
     Jumped { off_a_wall: bool },
     Landed(Vec3),
     Stepped,
+    Stamped(Vec3),
     Swung(Piece),
     Shot { weapon: usize, from: Vec3, toward: Vec3 },
     Dropped { weapon: usize, at: Vec3 },
@@ -117,6 +119,7 @@ pub struct Fighter {
     since_lava: f32,
     pub weakness: f32,
     pub events: Vec<Event>,
+    pub(crate) shakes: Vec<Vec3>,
     holder: Object,
     has_fallen: bool,
     knees_push: bool,
@@ -176,6 +179,7 @@ impl Fighter {
             since_lava: 1.0,
             weakness: 1.0,
             events: vec![],
+            shakes: vec![],
             has_fallen: false,
             knees_push: true,
             bodies,
@@ -211,7 +215,10 @@ impl Fighter {
         }
         let head = self.body(Limb::Head);
         let head = position(scene, head) - std::mem::replace(&mut self.just_blinked_by, Vec3::ZERO);
-        self.events.extend(self.footing.fixed_step(head, seconds).map(Event::Landed));
+        if let Some(at) = self.footing.fixed_step(head, seconds) {
+            self.events.push(Event::Landed(at));
+            self.shakes.push(DOWN * 0.01);
+        }
         self.since_fallen += seconds;
         self.stand(anatomy, scene, seconds);
         self.keep_the_weapon_upright(anatomy, scene);

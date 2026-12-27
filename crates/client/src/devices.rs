@@ -10,18 +10,22 @@ use crate::figure::Outline;
 use crate::particles::Emitter;
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
-use crate::weapons::Model;
+use crate::weapons::{Model, Thing};
 
 #[derive(Clone, Debug)]
 pub struct Made {
     pub id: u64,
-    pub source: Source,
+    pub thing: Thing,
     pub root: Affine3A,
     pub bodies: Vec<Option<Affine3A>>,
     pub is_hurting: bool,
     pub size: f32,
     pub hole: Option<f32>,
     pub beams: Vec<f32>,
+    pub on_the_root: Vec<(usize, Affine3A)>,
+    pub switched_on: Vec<usize>,
+    pub flashes: u32,
+    pub glows: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,45 +48,55 @@ struct Kind {
     beams: Vec<usize>,
     beam_ends: Vec<(usize, usize)>,
     hole: Option<usize>,
+    flash: Option<usize>,
+    glows: Vec<usize>,
 }
 
 struct Shown {
-    source: Source,
+    thing: Thing,
     world: Vec<Affine3A>,
     seen: Seen,
     is_hurting: bool,
     age: f32,
+    switched_on: Vec<usize>,
+    flashes: u32,
 }
 
 pub struct Devices {
-    kinds: HashMap<Source, Kind>,
+    kinds: HashMap<Thing, Kind>,
     gravity: f32,
     shown: BTreeMap<u64, Shown>,
     random: Rng,
+    pub sparks: usize,
 }
 
-pub fn sources<'a>(shots: &'a [Option<Shot>], pictures: &'a Pictures) -> impl Iterator<Item = (Source, &'a Scene)> {
+pub fn things<'a>(
+    shots: &'a [Option<Shot>],
+    pictures: &'a Pictures,
+    held: &'a [Scene],
+) -> impl Iterator<Item = (Thing, &'a Scene)> {
     let shots = shots.iter().enumerate().filter_map(|(weapon, shot)| Some((weapon, shot.as_ref()?)));
     let shots = shots.filter(|(_, shot)| shot.flights.is_empty());
     let shots = shots.map(|(weapon, shot)| (Source::Shot(weapon), &shot.scene));
     let effects = pictures.effects.iter().enumerate().filter(|(_, effect)| effect.flights.is_empty());
     let effects = effects.map(|(effect, shot)| (Source::Effect(effect), &shot.scene));
     let spawned = pictures.spawnables.iter().enumerate().map(|(object, scene)| (Source::Spawned(object), scene));
-    shots.chain(effects).chain(spawned)
+    let made = shots.chain(effects).chain(spawned).map(|(source, scene)| (Thing::Made(source), scene));
+    made.chain((0..).zip(held).map(|(weapon, scene)| (Thing::InHand(weapon), scene)))
 }
 
 fn is_drawn(scene: &Scene, node: usize) -> bool {
     scene.drawables.iter().any(|drawable| drawable.node == node && drawable.enabled)
 }
 
-pub fn models(source: Source, scene: &Scene) -> impl Iterator<Item = (Model, Scene)> {
+pub fn models(of: Thing, scene: &Scene) -> impl Iterator<Item = (Model, Scene)> {
     let drawn = (0..scene.nodes.len()).filter(|node| is_drawn(scene, *node));
     drawn.map(move |node| {
         let mut own = scene.copy_of(node);
         own.drawables.retain(|drawable| drawable.node == 0);
         own.nodes.truncate(1);
         own.nodes[0] = Node { scale: [1.0; 3], ..own.nodes[0].clone() };
-        (Model::Made { source, node: node as u16 }, own)
+        (Model::Part { of, node: node as u16 }, own)
     })
 }
 
@@ -100,15 +114,18 @@ impl Kind {
             beams: nodes().filter(|node| runs(node, "SetScaleByRayCast")).collect(),
             beam_ends: scene.beam_ends.clone(),
             hole: nodes().find(|node| runs(node, "BlackHole")),
+            flash: scene.particles.iter().map(|own| own.node).find(|node| sight.placed.shown[*node]),
+            glows: scene.glows.clone(),
             follows: scene.follows.clone(),
             sprays: scene.sprays.clone(),
             sight,
         }
     }
 
-    fn is_shown(&self, node: usize, age: f32) -> bool {
+    fn is_shown(&self, node: usize, shown: &Shown) -> bool {
         let is_on = |node: &usize| {
-            self.active[*node] || self.enabled_after.iter().any(|(own, after)| own == node && age >= *after)
+            let is_late = || self.enabled_after.iter().any(|(own, after)| own == node && shown.age >= *after);
+            self.active[*node] || shown.switched_on.contains(node) || is_late()
         };
         std::iter::successors(Some(node), |node| self.sight.parents[*node]).all(|node| is_on(&node))
     }
@@ -127,6 +144,9 @@ impl Kind {
         let mut world = self.sight.placed.changed(|node, placed| {
             let body = self.bodies.iter().position(|body| *body == node);
             let moved = body.and_then(|body| made.bodies.get(body).copied().flatten());
+            if let Some((_, local)) = made.on_the_root.iter().find(|(own, _)| *own == node) {
+                return made.root * *local;
+            }
             let placed = match moved.or((node == 0).then_some(made.root)) {
                 Some(place) => place * Affine3A::from_scale(placed.to_scale_rotation_translation().0),
                 None => placed,
@@ -144,29 +164,43 @@ impl Kind {
 }
 
 impl Devices {
-    pub fn new(shots: &[Option<Shot>], pictures: &Pictures, first_spark: usize, gravity: f32) -> Self {
+    pub fn new(shots: &[Option<Shot>], pictures: &Pictures, held: &[Scene], first_spark: usize, gravity: f32) -> Self {
         let mut sparks = first_spark;
-        let kinds = sources(shots, pictures).map(|(source, scene)| {
+        let kinds = things(shots, pictures, held).map(|(thing, scene)| {
             let kind = Kind::new(scene, sparks);
             sparks += scene.particles.len();
-            (source, kind)
+            (thing, kind)
         });
-        Self { kinds: kinds.collect(), gravity, shown: BTreeMap::new(), random: Rng::new() }
+        let kinds = kinds.collect();
+        Self { kinds, gravity, shown: BTreeMap::new(), random: Rng::new(), sparks }
     }
 
     pub fn follow(&mut self, made: &[Made], lit: &[Lit], seconds: f32) {
         self.shown.retain(|id, _| made.iter().any(|made| made.id == *id));
         for made in made {
-            let Some(kind) = self.kinds.get(&made.source) else { continue };
+            let Some(kind) = self.kinds.get(&made.thing) else { continue };
             let world = kind.world(made);
             let shown = self.shown.entry(made.id).or_insert_with(|| Shown {
-                source: made.source,
+                thing: made.thing,
                 seen: kind.sight.begin(&world, self.gravity, &mut self.random),
                 world: vec![],
                 is_hurting: false,
                 age: 0.0,
+                switched_on: vec![],
+                flashes: 0,
             });
             shown.age += seconds;
+            shown.switched_on.clone_from(&made.switched_on);
+            if made.flashes > shown.flashes {
+                let is_flash = |node: usize| kind.flash.is_some_and(|flash| kind.sight.is_under(node, flash));
+                shown.seen.play(&kind.sight, is_flash);
+            }
+            shown.flashes = made.flashes;
+            for node in &kind.glows {
+                if let Some(emitter) = shown.seen.emitter(&kind.sight, *node) {
+                    emitter.let_emit(made.glows);
+                }
+            }
             shown.seen.step(&kind.sight, &world, seconds);
             (shown.world, shown.is_hurting) = (world, made.is_hurting);
             for lit in lit.iter().filter(|lit| lit.device == made.id) {
@@ -179,23 +213,23 @@ impl Devices {
     }
 
     fn each(&self) -> impl Iterator<Item = (&Kind, &Shown)> {
-        self.shown.values().filter_map(|shown| Some((self.kinds.get(&shown.source)?, shown)))
+        self.shown.values().filter_map(|shown| Some((self.kinds.get(&shown.thing)?, shown)))
     }
 
     pub fn models(&self) -> impl Iterator<Item = (Model, Affine3A)> {
         self.each().flat_map(|(kind, shown)| {
-            let drawn = kind.drawn.iter().filter(|node| kind.is_shown(**node, shown.age));
-            drawn.map(|node| (Model::Made { source: shown.source, node: *node as u16 }, shown.world[*node]))
+            let drawn = kind.drawn.iter().filter(|node| kind.is_shown(**node, shown));
+            drawn.map(|node| (Model::Part { of: shown.thing, node: *node as u16 }, shown.world[*node]))
         })
     }
 
     pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {
-        self.each().flat_map(|(kind, shown)| kind.sight.emitters(&shown.seen, |node| kind.is_shown(node, shown.age)))
+        self.each().flat_map(|(kind, shown)| kind.sight.emitters(&shown.seen, |node| kind.is_shown(node, shown)))
     }
 
     pub fn ribbons(&self) -> impl Iterator<Item = (usize, Outline)> {
         self.each().flat_map(|(kind, shown)| {
-            let lines = kind.lines.iter().filter(|(node, _)| kind.is_shown(*node, shown.age));
+            let lines = kind.lines.iter().filter(|(node, _)| kind.is_shown(*node, shown));
             let lines = lines.filter_map(|(_, look)| {
                 let hurt = look.hurt_material.filter(|_| shown.is_hurting);
                 let at = |node: &usize| shown.world[*node].translation;

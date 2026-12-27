@@ -22,12 +22,6 @@ struct Head {
     sprite: usize,
 }
 
-#[derive(Clone, Copy)]
-pub struct Held {
-    pub weapon: u8,
-    pub place: Affine3A,
-}
-
 pub struct Figure {
     placed: Placed,
     limbs: Vec<Limb>,
@@ -136,6 +130,10 @@ impl Figure {
         placed.translation = pose[head.follows].translation;
         Some(placed)
     }
+}
+
+pub fn in_hand(character: &Scene) -> Vec<Scene> {
+    held_weapons(character).map(|node| character.copy_of(node)).collect()
 }
 
 pub fn held_weapons(scene: &Scene) -> impl Iterator<Item = usize> {

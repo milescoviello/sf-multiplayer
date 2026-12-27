@@ -34,6 +34,10 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
 - Glue ties players to walls and to each other until it is pulled too hard, needles fly back out of the wall, planted
   lasers light up after a second, and black holes grow, pull everything in and kill. The glue and the planted laser are
   alike with recordings in all 300 steps. Only the boss's weapons are still missing.
+- Muzzle flashes, laser sights, spinning barrels, shells, whips, the stream gun's beam with its molten end and the golden
+  sword's glitter are drawn on the weapon in the hand, and jumps, landings, steps, punches, blocks and wounds raise the
+  game's own dust, sparks and drops. The screen shakes as in the game: its camera hangs on the same springs, and a
+  recording of it is followed to 0.00004 units.
 - Weapons can be heard: shots, hits, drawing, putting away and throwing, each with the game's own choice of sounds, volume
   and pitch.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.

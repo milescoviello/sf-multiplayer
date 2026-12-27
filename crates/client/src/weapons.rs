@@ -23,7 +23,13 @@ pub enum Model {
     Dropped(u8),
     Present,
     Shot { source: Source, flight: u8 },
-    Made { source: Source, node: u16 },
+    Part { of: Thing, node: u16 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Thing {
+    Made(Source),
+    InHand(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
