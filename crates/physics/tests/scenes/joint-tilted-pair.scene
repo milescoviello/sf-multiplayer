@@ -1,0 +1,10 @@
+steps 4
+gravity 0 0 0
+material rough 0.6 0.6 0 average average
+body a dynamic 0.77929634 7.343815 -0.40587655 -0.47053057 0.4952565 0.4773485 0.5526847 20 0 0.05 0
+box a rough 0 0 0 0.6 0.9 0.4
+velocity a 0.0 0.0 0.0 0.0 0.0 0.0
+body b dynamic 1.4792963 6.9438148 -0.30587655 0.1376402 -0.4079394 -0.5776552 0.6935093 12 0 0.05 0
+box b rough 0 0 0 0.5 0.5 0.8
+velocity b 0.0 0.0 0.0 0.0 0.0 0.0
+joint b a 0.25 -0.5 0.125 1 0 0 0 1 0 locked locked locked locked locked locked 0 0 0 0 0

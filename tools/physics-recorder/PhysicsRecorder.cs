@@ -156,6 +156,8 @@ namespace PhysicsRecorder
         public Recording(string scene, string output, int fillers)
         {
             _out = new StreamWriter(output);
+            string gravity = Array.Find(File.ReadAllLines(scene), line => line.StartsWith("gravity "));
+            if (gravity != null) Physics.gravity = new Words(gravity.Substring(8).Split(' ')).Vector();
             _out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, "
                 + (SystemInfo.processorType.Contains("Intel") ? "Intel" : "AMD"));
             _out.WriteLine("settings step " + Bits.Of(Time.fixedDeltaTime) + " gravity " + Bits.Of(Physics.gravity)
@@ -207,6 +209,7 @@ namespace PhysicsRecorder
         {
             string kind = words.Text();
             if (kind == "steps") _steps = (int)words.Number();
+            else if (kind == "gravity") return;
             else if (kind == "quiet") _quiet = true;
             else if (kind == "material") AddMaterial(words);
             else if (kind == "body") AddBody(words);

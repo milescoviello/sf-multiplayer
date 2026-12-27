@@ -13,9 +13,10 @@ open = ["groups that touch from the first step", "a hit on a crate that stands",
 
 [[section.group]]
 name = "Joints"
-exact = ["joint-ball", "joint-chain", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
-  "joint-limited", "joint-loose"]
-open = ["cone limit", "tilted hinge"]
+exact = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
+  "joint-hinge-tilted", "joint-limited", "joint-loose", "joint-skewed-axes", "joint-tilted-anchor",
+  "joint-tilted-pair", "limit-arm", "limit-chain", "limit-hand", "limit-knee", "limit-knee-other",
+  "limit-swing-zero", "limit-tilted"]
 
 [[section.group]]
 name = "Motion"

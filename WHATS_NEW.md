@@ -16,9 +16,9 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
 
 Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)).
 
-- `crates/physics` is a port of the game's engine, PhysX 3.3.3. It gives the same bits as the real game in 48 recorded
+- `crates/physics` is a port of the game's engine, PhysX 3.3.3. It gives the same bits as the real game in 60 recorded
   scenes: crates that fall, slide, land by the dozen, hit each other in the air and pile up, balls and capsules, and
-  every kind of joint the game uses.
+  joints: hinges, chains, drives, and the elbow, knee and wrist limits of the characters, at any angle.
 - Unity's arithmetic for nested, scaled and mirrored objects is rebuilt: 2,985 bodies in the 120 maps start exactly where
   the game puts them. The falling platforms of two Christmas maps stand turned the wrong way on the server today; that
   ends when the maps move to the new engine.

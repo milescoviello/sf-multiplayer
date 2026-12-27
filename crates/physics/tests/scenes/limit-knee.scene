@@ -1,0 +1,9 @@
+steps 90
+material rough 0.6 0.6 0 average average
+body a dynamic 0.0 8.0 0.0 0.0 0.0 0.0 1.0 30 0 0.05 0
+box a rough 0 0 0 0.3 0.35 0.25
+velocity a 0.0 0.0 0.0 0.0 0.0 0.0
+body b dynamic 0.0 8.36 0.0 0.0 0.0 0.0 1.0 8 0 0.05 0
+box b rough 0 0 0 0.26 0.27 0.3
+velocity b 0.0 0.0 0.0 4.0 0.0 0.0
+joint b a 0 -0.5 0 1 0 0 0 1 0 locked locked locked limited limited limited 0 -90 0 0 0
