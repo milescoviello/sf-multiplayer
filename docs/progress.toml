@@ -18,7 +18,8 @@ name = "Joints"
 exact = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
   "joint-hinge-tilted", "joint-limited", "joint-loose", "joint-skewed-axes", "joint-tilted-anchor",
   "joint-tilted-pair", "projected-chain", "projected-from-the-world", "projected-frozen", "limit-arm", "limit-chain",
-  "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted", "chains-in-two-tasks"]
+  "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted", "chains-in-two-tasks",
+  "chains-that-meet"]
 
 [[section.group]]
 name = "Motion"

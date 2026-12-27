@@ -406,7 +406,11 @@ impl Scene {
     fn regroup(&mut self, mut met: Vec<Met>, parted: &[Parted]) {
         met.sort_unstable();
         let joined = self.joints[self.grouped_joints..].iter().map(|joint| self.movable_of(joint));
-        let connected: Vec<Bodies> = joined.chain(met.into_iter().map(|(_, bodies)| bodies)).collect();
+        let older_first = |(_, mut bodies): Met| {
+            bodies.sort_unstable();
+            bodies
+        };
+        let connected: Vec<Bodies> = joined.chain(met.into_iter().map(older_first)).collect();
         self.grouped_joints = self.joints.len();
         self.groups.connect(&connected);
         if parted.is_empty() {
