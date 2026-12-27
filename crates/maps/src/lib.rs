@@ -10,7 +10,7 @@ pub use character::{CharacterPart, PartJoint, character};
 pub use extract::{Extracted, extract};
 pub use model::*;
 pub use pack::{PackError, load, save};
-pub use unity::{FormatError, Result};
+pub use unity::{FormatError, LocalPointer, Result};
 
 pub fn script_execution_orders(game_data: &std::path::Path) -> Result<Vec<(String, i32)>> {
     use crate::unity::GameFiles;

@@ -68,7 +68,12 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                         part.joints
                             .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
                     }
-                    components::BEHAVIOUR => part.scripts.push(settings.read(&files, &component.at)?),
+                    components::BEHAVIOUR => {
+                        let mut script = settings.read(&files, &component.at)?;
+                        let resolve = |target| prefab.owner(&files, &component.at, target).ok().flatten();
+                        script.values = script.values.resolved(&resolve);
+                        part.scripts.push(script);
+                    }
                     _ => {}
                 }
             }

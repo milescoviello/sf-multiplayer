@@ -13,6 +13,7 @@ pub enum Value {
     LongNumber(f64),
     Text(String),
     Reference(LocalPointer),
+    Part(Option<usize>),
     Floats(Vec<f32>),
     Integers(Vec<i32>),
     Curve(Curve),
@@ -63,9 +64,52 @@ impl Record {
             other => fail(format!("{name} is {other:?}, not an integer")),
         }
     }
+
+    pub fn part(&self, name: &str) -> Result<Option<usize>> {
+        match self.get(name)? {
+            Value::Part(value) => Ok(*value),
+            other => fail(format!("{name} is {other:?}, not a part")),
+        }
+    }
+
+    pub fn parts(&self, name: &str) -> Result<Vec<Option<usize>>> {
+        match self.get(name)? {
+            Value::List(values) => values
+                .iter()
+                .map(|value| match value {
+                    Value::Part(value) => Ok(*value),
+                    other => fail(format!("{name} holds {other:?}, not a part")),
+                })
+                .collect(),
+            other => fail(format!("{name} is {other:?}, not a list")),
+        }
+    }
+
+    pub(crate) fn resolved(mut self, resolve: &impl Fn(LocalPointer) -> Option<usize>) -> Self {
+        for (_, value) in &mut self.fields {
+            *value = std::mem::replace(value, Value::Flag(false)).resolved(resolve);
+        }
+        self
+    }
+
+    pub fn curve(&self, name: &str) -> Result<&Curve> {
+        match self.get(name)? {
+            Value::Curve(value) => Ok(value),
+            other => fail(format!("{name} is {other:?}, not a curve")),
+        }
+    }
 }
 
 impl Value {
+    fn resolved(self, resolve: &impl Fn(LocalPointer) -> Option<usize>) -> Self {
+        match self {
+            Self::Reference(target) => Self::Part(resolve(target)),
+            Self::List(values) => Self::List(values.into_iter().map(|value| value.resolved(resolve)).collect()),
+            Self::Record(record) => Self::Record(record.resolved(resolve)),
+            other => other,
+        }
+    }
+
     fn read(data: &mut Reader, kind: &Kind, alone: bool) -> Result<Self> {
         let value = match kind {
             Kind::Flag => Self::Flag(data.flag()?),
