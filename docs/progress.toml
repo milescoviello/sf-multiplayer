@@ -134,9 +134,8 @@ title = "Modes and rules"
 [[section.group]]
 name = "Match"
 runs = ["online versus", "rounds and points", "map order", "weapon spawns and which weapons are on",
-  "joining during a match", "chat commands"]
-open = ["crown and win screen", "health, regeneration and speed options", "boss and enemy maps",
-  "workshop maps"]
+  "joining during a match", "chat commands", "crown and win screen"]
+open = ["health, regeneration and speed options", "boss and enemy maps", "workshop maps"]
 
 [[section.group]]
 name = "Lobbies"
@@ -154,27 +153,27 @@ title = "Characters"
 [[section.group]]
 name = "Body"
 runs = ["CharacterInformation", "RigidbodySettings", "Hip", "HealthHandler", "Head", "Torso", "LeftArm", "LeftElbow",
-  "LeftHand", "LeftKnee", "LeftLeg", "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg"]
-open = ["BodyPart", "CharacterStats", "FallOutPart", "RemovePart", "AddJoints", "JointDummy", "SetRigidbodySettings"]
+  "LeftHand", "LeftKnee", "LeftLeg", "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg", "BodyPart",
+  "FallOutPart", "SetRigidbodySettings"]
+open = ["CharacterStats", "RemovePart", "AddJoints", "JointDummy"]
 
 [[section.group]]
 name = "Movement"
 runs = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "Rotation", "RigidbodyMovement",
-  "CheckForGroundCollision", "StayInDimension", "Controller"]
-open = ["Gravity", "KeepUpUsingDot", "HelpUp", "SetMovementAbility", "MovementAbility", "CheckDynamicCollision",
-  "Walkable", "NoRotation", "KeepLocalPositionButStayInDimention", "ControllerHandler", "CharacterActions",
-  "PlayerActions"]
+  "CheckForGroundCollision", "StayInDimension", "Controller", "Gravity", "KeepUpUsingDot"]
+open = ["HelpUp", "SetMovementAbility", "MovementAbility", "CheckDynamicCollision", "Walkable", "NoRotation",
+  "KeepLocalPositionButStayInDimention", "ControllerHandler", "CharacterActions", "PlayerActions"]
 
 [[section.group]]
 name = "Fighting"
-runs = ["BlockHandler", "AimTarget", "Fighting", "PunchForce"]
-open = ["GrabHandler", "Grabber", "AimTargetHelper", "AimTargetPunch", "Armor", "Blink", "ReachForPlayer",
-  "TargetHolder", "TeamHolder", "EnableIfAttacking"]
+runs = ["BlockHandler", "AimTarget", "Fighting", "PunchForce", "Blink"]
+open = ["GrabHandler", "Grabber", "AimTargetHelper", "AimTargetPunch", "Armor", "ReachForPlayer", "TargetHolder",
+  "TeamHolder", "EnableIfAttacking"]
 
 [[section.group]]
 name = "Weapons in hand"
-open = ["Weapon", "Weapons", "WeaponPickUp", "ThrownWeapon", "IsBeingThrown", "BowHandler", "ArrowHandler",
-  "StickyObject", "Glue", "IceEffect"]
+runs = ["Weapon", "Weapons", "WeaponPickUp", "StickyObject", "Glue", "IceEffect"]
+open = ["ThrownWeapon", "IsBeingThrown", "BowHandler", "ArrowHandler"]
 
 [[section.group]]
 name = "Posing"
@@ -187,27 +186,28 @@ open = ["AI", "RemoveAI", "SpawnEnemy", "RayCast", "RaycastEvent"]
 
 [[section.group]]
 name = "Forces"
-open = ["ForceRotation", "ForceEvent", "AttachObject", "AddForceWhenLookingDown", "AddForceByRay",
-  "AddForceByTrigger", "AddForceByWobble", "AddCircularForce", "AddForceOverTime"]
+runs = ["ForceEvent", "AddForceByTrigger", "AddForceOverTime"]
+open = ["ForceRotation", "AttachObject", "AddForceWhenLookingDown", "AddForceByRay", "AddForceByWobble",
+  "AddCircularForce"]
 
 [[section]]
 title = "Hazards and moving parts"
 
 [[section.group]]
 name = "Damage"
-runs = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionEvent"]
-open = ["TriggerDamage", "TriggerDamageOnce", "CollisionDamage", "LavaFlow", "KillIfFast", "KIllAllOutOfRange",
-  "DamageEvent", "BluntCollision", "DamagerHolder", "ExplosionSource", "IgnoreBullets", "ParticleTrigger",
-  "LaserSpecialBehaviour"]
+runs = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionEvent", "TriggerDamage",
+  "CollisionDamage", "DamageEvent", "DamagerHolder"]
+open = ["TriggerDamageOnce", "LavaFlow", "KillIfFast", "KIllAllOutOfRange", "BluntCollision", "ExplosionSource",
+  "IgnoreBullets", "ParticleTrigger", "LaserSpecialBehaviour"]
 
 [[section.group]]
 name = "Moving parts"
-runs = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "PlayMoveAnimations",
-  "Spin", "TreadMill", "CodeAnimation", "CodeStateAnimation", "Gravity", "AddForce", "AddForceOverTime",
-  "AddForceToAllRigidbodyChildren", "AddForceToSticky", "SetRigidbodySettings"]
-open = ["Wobble", "WobbleTrigger", "WobbleRotation", "MovePlayers", "MoveTransform", "Translate",
-  "TreadmillPerson", "FollowTransform", "FollowRotation", "SetPositionByRayCast", "SetScaleByRayCast",
-  "AddRandomTorqueAndForce", "LookAtVelocity", "ShrinkOverTime", "RandomScale", "ScaleRandomGameObjects",
+runs = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "PlayMoveAnimations", "Spin",
+  "TreadMill", "CodeAnimation", "CodeStateAnimation", "Gravity", "AddForce", "AddForceOverTime",
+  "AddForceToAllRigidbodyChildren", "AddForceToSticky", "SetRigidbodySettings", "FollowTransform",
+  "SetPositionByRayCast", "SetScaleByRayCast", "ShrinkOverTime"]
+open = ["Wobble", "WobbleTrigger", "WobbleRotation", "MovePlayers", "MoveTransform", "Translate", "TreadmillPerson",
+  "FollowRotation", "AddRandomTorqueAndForce", "LookAtVelocity", "RandomScale", "ScaleRandomGameObjects",
   "SetWorldPosition", "ValueAnimation"]
 
 [[section.group]]
@@ -230,10 +230,10 @@ open = ["BossBehaviour", "BossHealth", "BossTimer", "HoardHandler", "God"]
 [[section.group]]
 name = "Timers and switches"
 runs = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "EnableObjectsPerPlayer",
-  "IgnorePlayerWhenOffScreen"]
-open = ["TimeHandler", "CountDown", "BlinkObject", "EnableAfterFrame", "EnableObject", "EnableObjectEvent",
-  "EnableObjectIfActive", "EnableScriptIfActive", "EnableComponent", "EnableAll", "EnableOnAwake",
-  "EnableObjectsOnAwake", "AnyInputEvent", "OutOfBoundsEvent", "RemoveOnLevelChange", "SelectMe", "OrigoMeBro"]
+  "IgnorePlayerWhenOffScreen", "TimeHandler", "CountDown", "EnableAfterFrame", "EnableObject", "EnableObjectIfActive",
+  "RemoveOnLevelChange"]
+open = ["BlinkObject", "EnableObjectEvent", "EnableScriptIfActive", "EnableComponent", "EnableAll", "EnableOnAwake",
+  "EnableObjectsOnAwake", "AnyInputEvent", "OutOfBoundsEvent", "SelectMe", "OrigoMeBro"]
 
 [[section.group]]
 name = "Weapons"
@@ -242,10 +242,10 @@ runs = ["Weapon", "Weapons", "WeaponCategoryTAG", "WeaponPickUp", "WeaponSelecti
 [[section.group]]
 name = "Match and network"
 runs = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "MultiplayerManager",
-  "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData"]
+  "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData", "Crown"]
 open = ["DisableIfNetwork", "DisableIfPlayed", "TestChamberSyncHandler", "TestChamberSyncObjectReciever",
   "TestChamberSyncObjectSender", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder",
-  "HostLeverHandler", "GoOnlineWhenTouched", "OnlineBox", "OnlineRoom", "Crown"]
+  "HostLeverHandler", "GoOnlineWhenTouched", "OnlineBox", "OnlineRoom"]
 
 [[section]]
 title = "Client: maps drawn"
