@@ -7,6 +7,8 @@ use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
 use sf_maps::evaluate;
 
 use crate::figure::Outline;
+use crate::mixer::Tone;
+use crate::noises::Hum;
 use crate::particles::Emitter;
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
@@ -50,6 +52,7 @@ struct Kind {
     hole: Option<usize>,
     flash: Option<usize>,
     glows: Vec<usize>,
+    is_fire: bool,
 }
 
 struct Shown {
@@ -60,6 +63,7 @@ struct Shown {
     age: f32,
     switched_on: Vec<usize>,
     flashes: u32,
+    hole: Option<f32>,
 }
 
 pub struct Devices {
@@ -67,6 +71,7 @@ pub struct Devices {
     gravity: f32,
     shown: BTreeMap<u64, Shown>,
     random: Rng,
+    fire_began: bool,
     pub sparks: usize,
 }
 
@@ -116,6 +121,7 @@ impl Kind {
             hole: nodes().find(|node| runs(node, "BlackHole")),
             flash: scene.particles.iter().map(|own| own.node).find(|node| sight.placed.shown[*node]),
             glows: scene.glows.clone(),
+            is_fire: nodes().any(|node| runs(&node, "AddFire")),
             follows: scene.follows.clone(),
             sprays: scene.sprays.clone(),
             sight,
@@ -128,6 +134,10 @@ impl Kind {
             self.active[*node] || shown.switched_on.contains(node) || is_late()
         };
         std::iter::successors(Some(node), |node| self.sight.parents[*node]).all(|node| is_on(&node))
+    }
+
+    fn holds_the_hole(&self, node: usize) -> bool {
+        self.hole.is_some_and(|hole| self.sight.is_under(hole, node))
     }
 
     fn stretched(&self, node: usize, made: &Made) -> Vec3 {
@@ -172,7 +182,7 @@ impl Devices {
             (thing, kind)
         });
         let kinds = kinds.collect();
-        Self { kinds, gravity, shown: BTreeMap::new(), random: Rng::new(), sparks }
+        Self { kinds, gravity, shown: BTreeMap::new(), random: Rng::new(), fire_began: false, sparks }
     }
 
     pub fn follow(&mut self, made: &[Made], lit: &[Lit], seconds: f32) {
@@ -180,6 +190,7 @@ impl Devices {
         for made in made {
             let Some(kind) = self.kinds.get(&made.thing) else { continue };
             let world = kind.world(made);
+            self.fire_began |= kind.is_fire && !self.shown.contains_key(&made.id);
             let shown = self.shown.entry(made.id).or_insert_with(|| Shown {
                 thing: made.thing,
                 seen: kind.sight.begin(&world, self.gravity, &mut self.random),
@@ -188,6 +199,7 @@ impl Devices {
                 age: 0.0,
                 switched_on: vec![],
                 flashes: 0,
+                hole: None,
             });
             shown.age += seconds;
             shown.switched_on.clone_from(&made.switched_on);
@@ -195,7 +207,7 @@ impl Devices {
                 let is_flash = |node: usize| kind.flash.is_some_and(|flash| kind.sight.is_under(node, flash));
                 shown.seen.play(&kind.sight, is_flash);
             }
-            shown.flashes = made.flashes;
+            (shown.flashes, shown.hole) = (made.flashes, made.hole);
             for node in &kind.glows {
                 if let Some(emitter) = shown.seen.emitter(&kind.sight, *node) {
                     emitter.let_emit(made.glows);
@@ -229,6 +241,23 @@ impl Devices {
             let drawn = kind.drawn.iter().filter(|node| kind.is_shown(**node, shown));
             let root = shown.world[0].translation.into();
             drawn.map(move |node| (Model::Part { of: shown.thing, node: *node as u16 }, shown.world[*node], root))
+        })
+    }
+
+    pub fn take_new_fire(&mut self) -> bool {
+        std::mem::take(&mut self.fire_began)
+    }
+
+    pub fn hums(&self) -> impl Iterator<Item = Hum> {
+        self.shown.iter().flat_map(|(id, shown)| {
+            let kind = self.kinds.get(&shown.thing);
+            kind.into_iter().flat_map(move |kind| {
+                let hums = kind.sight.hums(&shown.seen, *id, |node| kind.is_shown(node, shown));
+                hums.map(move |(node, hum)| match shown.hole.filter(|_| kind.holds_the_hole(node)) {
+                    Some(size) => Hum { tone: Tone { volume: size / 2.0, ..hum.tone }, ..hum },
+                    None => hum,
+                })
+            })
         })
     }
 

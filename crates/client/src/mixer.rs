@@ -1,26 +1,90 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use sf_maps::sound::Sound;
+use sf_maps::evaluate;
+use sf_maps::sound::{Bus, Buses, Duck, Sound};
+
+const SIDES: usize = 2;
+
+pub type Frame = [f32; SIDES];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Origin {
+    Game,
+    Player(u8),
+    Thing(u64, u16),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone {
+    pub volume: f32,
+    pub pitch: f32,
+    pub pan: f32,
+}
 
 #[derive(Clone)]
 pub struct Voice {
     sound: Arc<Sound>,
     at: f64,
+    waits: f32,
     pub volume: f32,
     pub pitch: f32,
     repeats: bool,
+    pub origin: Origin,
+    bus: Bus,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Volumes {
+    pub master: f32,
+    pub music: f32,
+    pub effects: f32,
+}
+
+#[derive(Default)]
+struct Ducking {
+    level: f32,
 }
 
 #[derive(Default)]
 pub struct Mixer {
     pub song: Option<Voice>,
     pub special: Option<Voice>,
-    pub effects: Vec<Voice>,
+    pub voices: Vec<Voice>,
+    pub tones: HashMap<Origin, Tone>,
+    pub buses: Buses,
+    pub volumes: Volumes,
+    music_ducking: Ducking,
+    effects_ducking: Ducking,
+    mixed: [Vec<Frame>; 4],
+}
+
+impl Default for Tone {
+    fn default() -> Self {
+        Self { volume: 1.0, pitch: 1.0, pan: 0.0 }
+    }
+}
+
+impl Default for Volumes {
+    fn default() -> Self {
+        Self { master: 100.0, music: 100.0, effects: 100.0 }
+    }
+}
+
+fn factor(decibels: f32) -> f32 {
+    10.0_f32.powf(decibels / 20.0)
+}
+
+impl Tone {
+    fn sides(&self) -> Frame {
+        [1.0 - self.pan, 1.0 + self.pan].map(|side| side.clamp(0.0, 1.0) * self.volume)
+    }
 }
 
 impl Voice {
     pub fn new(sound: Arc<Sound>, volume: f32) -> Self {
-        Self { sound, at: 0.0, volume, pitch: 1.0, repeats: false }
+        let (origin, bus) = (Origin::Game, Bus::Effects);
+        Self { sound, at: 0.0, waits: 0.0, volume, pitch: 1.0, repeats: false, origin, bus }
     }
 
     #[must_use]
@@ -31,6 +95,21 @@ impl Voice {
     #[must_use]
     pub fn repeating(self) -> Self {
         Self { repeats: true, ..self }
+    }
+
+    #[must_use]
+    pub fn after(self, seconds: f32) -> Self {
+        Self { waits: seconds, ..self }
+    }
+
+    #[must_use]
+    pub fn from(self, origin: Origin) -> Self {
+        Self { origin, ..self }
+    }
+
+    #[must_use]
+    pub fn on(self, bus: Bus) -> Self {
+        Self { bus, ..self }
     }
 
     fn frames(&self) -> usize {
@@ -49,16 +128,19 @@ impl Voice {
         sample.map_or(0.0, |sample| f32::from(*sample) / 32_768.0)
     }
 
-    fn add_to(&mut self, out: &mut [[f32; 2]], rate: u32) {
-        let step = f64::from(self.pitch) * f64::from(self.sound.rate) / f64::from(rate);
-        for frame in out {
+    fn add_to(&mut self, out: &mut [Frame], rate: u32, tone: Tone) {
+        let late = ((self.waits * rate as f32) as usize).min(out.len());
+        self.waits -= late as f32 / rate as f32;
+        let step = f64::from(self.pitch * tone.pitch) * f64::from(self.sound.rate) / f64::from(rate);
+        let sides = tone.sides();
+        for frame in &mut out[late..] {
             if self.is_over() {
                 return;
             }
             let (whole, part) = (self.at as usize, self.at.fract() as f32);
             for (side, value) in frame.iter_mut().enumerate() {
                 let (now, next) = (self.sample(whole, side), self.sample(whole + 1, side));
-                *value += (now + (next - now) * part) * self.volume;
+                *value += (now + (next - now) * part) * self.volume * sides[side];
             }
             self.at += step;
         }
@@ -68,14 +150,78 @@ impl Voice {
     }
 }
 
+impl Ducking {
+    fn quieter(&mut self, duck: &Duck, other: Frame, rate: f32) -> f32 {
+        const QUIETEST: f32 = 1e-5;
+        let loud = other.iter().fold(0.0_f32, |most, side| most.max(side.abs())) * duck.share_of_the_other;
+        let seconds = if loud > self.level { duck.attack_seconds } else { duck.release_seconds };
+        self.level += (loud - self.level) * (1.0 - (-1.0 / (seconds.max(QUIETEST) * rate)).exp());
+        let over = 20.0 * self.level.max(QUIETEST).log10() - duck.threshold;
+        let half = duck.knee / 2.0;
+        let above = if over <= -half {
+            0.0
+        } else if over < half {
+            (over + half).powi(2) / (2.0 * duck.knee)
+        } else {
+            over
+        };
+        factor(duck.gain - above * (1.0 - 1.0 / duck.ratio.max(1.0)))
+    }
+}
+
 impl Mixer {
-    pub fn fill(&mut self, out: &mut [[f32; 2]], rate: u32) {
-        out.fill([0.0; 2]);
-        for voice in self.song.iter_mut().chain(&mut self.special).chain(&mut self.effects) {
-            voice.add_to(out, rate);
+    fn mixed_on(&mut self, bus: Bus) -> &mut Vec<Frame> {
+        &mut self.mixed[bus as usize]
+    }
+
+    fn decibels(&self, option: f32) -> f32 {
+        if self.buses.decibels_of_an_option.keys.is_empty() {
+            0.0
+        } else {
+            evaluate(&self.buses.decibels_of_an_option, option)
         }
-        self.effects.retain(|voice| !voice.is_over());
-        out.iter_mut().flatten().for_each(|value| *value = value.clamp(-1.0, 1.0));
+    }
+
+    fn mix_the_voices(&mut self, length: usize, rate: u32) {
+        for bus in &mut self.mixed {
+            bus.clear();
+            bus.resize(length, [0.0; SIDES]);
+        }
+        let mut songs = [self.song.take(), self.special.take()];
+        for song in songs.iter_mut().flatten() {
+            song.add_to(self.mixed_on(Bus::Music), rate, Tone::default());
+        }
+        [self.song, self.special] = songs;
+        let mut voices = std::mem::take(&mut self.voices);
+        for voice in &mut voices {
+            let tone = self.tones.get(&voice.origin).copied().unwrap_or_default();
+            voice.add_to(self.mixed_on(voice.bus), rate, tone);
+        }
+        voices.retain(|voice| !voice.is_over());
+        self.voices = voices;
+    }
+
+    pub fn fill(&mut self, out: &mut [Frame], rate: u32) {
+        self.mix_the_voices(out.len(), rate);
+        let master = factor(self.decibels(self.volumes.master));
+        let effects = factor(self.decibels(self.volumes.effects));
+        let music = factor(self.decibels(self.volumes.music));
+        let rate = rate as f32;
+        for (index, out) in out.iter_mut().enumerate() {
+            let on = |bus: Bus| self.mixed[bus as usize][index];
+            let hole = on(Bus::BlackHole).map(|side| side * effects);
+            let quiet_music = self.music_ducking.quieter(&self.buses.music_ducks, hole, rate) * music;
+            let quiet_effects = self.effects_ducking.quieter(&self.buses.effects_duck, hole, rate) * effects;
+            for (side, value) in out.iter_mut().enumerate() {
+                let mixed = on(Bus::Music)[side] * quiet_music + on(Bus::Effects)[side] * quiet_effects + hole[side];
+                *value = (mixed * master + on(Bus::Unmixed)[side]).clamp(-1.0, 1.0);
+            }
+        }
+    }
+
+    pub fn silence(&mut self, is_gone: impl Fn(&Origin) -> bool) {
+        self.voices.retain(|voice| !is_gone(&voice.origin));
+        self.tones.retain(|origin, _| !is_gone(origin));
     }
 }
 
@@ -83,18 +229,22 @@ impl Mixer {
 mod tests {
     use std::sync::Arc;
 
-    use sf_maps::sound::Sound;
+    use sf_maps::sound::{Bus, Buses, Duck, Sound};
 
-    use super::{Mixer, Voice};
+    use super::{Mixer, Origin, Tone, Voice};
 
     fn ramp(rate: u32) -> Arc<Sound> {
         let samples = (0..100).map(|step| step * 100).collect();
         Arc::new(Sound { name: "ramp".into(), channels: 1, rate, samples })
     }
 
+    fn steady(value: i16) -> Arc<Sound> {
+        Arc::new(Sound { name: "steady".into(), channels: 1, rate: 1000, samples: vec![value; 4000] })
+    }
+
     #[test]
     fn a_sound_keeps_its_speed_on_a_faster_device() {
-        let mut mixer = Mixer { effects: vec![Voice::new(ramp(24_000), 0.5)], ..Mixer::default() };
+        let mut mixer = Mixer { voices: vec![Voice::new(ramp(24_000), 0.5)], ..Mixer::default() };
         let mut out = [[0.0; 2]; 64];
         mixer.fill(&mut out, 48_000);
         let expected = 20.0 * 100.0 / 32_768.0 * 0.5;
@@ -104,10 +254,47 @@ mod tests {
     #[test]
     fn an_effect_ends_and_a_repeating_song_does_not() {
         let song = Voice::new(ramp(48_000), 1.0).repeating();
-        let mut mixer = Mixer { special: Some(song), effects: vec![Voice::new(ramp(48_000), 1.0)], song: None };
+        let mut mixer = Mixer { special: Some(song), voices: vec![Voice::new(ramp(48_000), 1.0)], ..Mixer::default() };
         let mut out = [[0.0; 2]; 250];
         mixer.fill(&mut out, 48_000);
-        assert!(mixer.effects.is_empty());
+        assert!(mixer.voices.is_empty());
         assert!((out[210][0] - 10.0 * 100.0 / 32_768.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_source_changes_what_it_already_plays_and_a_sound_can_wait() {
+        let voice = Voice::new(steady(16_384), 1.0).from(Origin::Player(1)).after(0.01);
+        let mut mixer = Mixer { voices: vec![voice], ..Mixer::default() };
+        let mut out = [[0.0; 2]; 20];
+        mixer.fill(&mut out, 1000);
+        assert_eq!((out[9], out[10]), ([0.0; 2], [0.5; 2]));
+        mixer.tones.insert(Origin::Player(1), Tone { volume: 0.5, pitch: 1.0, pan: 1.0 });
+        mixer.fill(&mut out, 1000);
+        assert_eq!(out[0], [0.0, 0.25]);
+        mixer.silence(|origin| *origin == Origin::Player(1));
+        mixer.fill(&mut out, 1000);
+        assert_eq!(out[0], [0.0; 2]);
+    }
+
+    #[test]
+    fn the_black_hole_drowns_everything_else() {
+        let duck = Duck {
+            threshold: -30.0,
+            ratio: 10.0,
+            attack_seconds: 0.01,
+            release_seconds: 0.1,
+            knee: 10.0,
+            share_of_the_other: 1.0,
+            ..Duck::default()
+        };
+        let buses = Buses { effects_duck: duck, music_ducks: duck, ..Buses::default() };
+        let mut mixer = Mixer { voices: vec![Voice::new(steady(16_384), 1.0)], buses, ..Mixer::default() };
+        let mut out = [[0.0; 2]; 500];
+        mixer.fill(&mut out, 1000);
+        assert_eq!(out[499], [0.5; 2]);
+        mixer.voices.push(Voice::new(steady(8_192), 1.0).on(Bus::BlackHole));
+        mixer.fill(&mut out, 1000);
+        let left = out[499][0] - 0.25;
+        assert!((0.05..0.1).contains(&left), "{left} is left of 0.5");
     }
 }

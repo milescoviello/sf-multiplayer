@@ -301,13 +301,14 @@ impl Brawl {
                     me.events.push(Event::Blocked { target, force });
                 }
             } else if !blow.unblockable && other.clashes_with(me) {
-                me.events.push(Event::Clashed { target, at: touch.at });
+                me.events.push(Event::Clashed { target, at: touch.at, with: piece });
                 knock(scene, me.body(Limb::Torso), toward * -force * blow.force_multiplier * 200.0);
             } else {
                 *me.fists.since_hit(piece) = 0.0;
                 me.fists.since_attack = SOONER_AFTER_A_HIT;
                 if acts {
                     me.shakes.push(toward * force * 0.02);
+                    me.events.push(Event::Struck { with: piece });
                 }
                 (me.footing.since_grounded, me.gravity, other.gravity) = (0.0, 0.0, 0.0);
                 let torso = Piece::Limb(Limb::Torso);

@@ -1,10 +1,9 @@
 use super::{SoundId, Sounds};
+use crate::draw::AudioSource;
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::extract::{MAIN_SCENE, prefabs};
 use crate::managed::{Record, Value};
-use crate::unity::{Pointer, Reader, Result, fail};
-
-const AUDIO_SOURCE: i32 = 82;
+use crate::unity::{Pointer, Result, fail};
 
 #[derive(Default)]
 pub struct WeaponSounds {
@@ -16,25 +15,24 @@ pub struct WeaponSounds {
     pub hit_volume: f32,
     pub drawn: Vec<SoundId>,
     pub put_away: Vec<SoundId>,
+    pub cuts: Vec<SoundId>,
 }
 
 pub struct FighterSounds {
     pub weapons: Vec<WeaponSounds>,
     pub throws: Vec<SoundId>,
+    pub jumps: Vec<SoundId>,
+    pub lands: Vec<SoundId>,
+    pub steps: Vec<SoundId>,
+    pub swings: Vec<SoundId>,
+    pub hits: Vec<SoundId>,
+    pub parries: Vec<SoundId>,
+    pub block_starts: Vec<SoundId>,
+    pub blocks: Vec<SoundId>,
+    pub deaths: Vec<SoundId>,
+    pub deaths_outside: Vec<SoundId>,
     pub wins: Vec<SoundId>,
     pub win_volume: f32,
-}
-
-fn volume(raw: &RawNode) -> Result<Option<f32>> {
-    let Some(source) = raw.components.iter().find(|part| part.class == AUDIO_SOURCE) else { return Ok(None) };
-    let mut data = source.at.read()?;
-    data.pointer()?;
-    data.script_bool()?;
-    for _ in 0..2 {
-        data.pointer()?;
-    }
-    data.script_bool()?;
-    Reader::f32(&mut data).map(Some)
 }
 
 impl Sounds {
@@ -43,17 +41,37 @@ impl Sounds {
         let character = Hierarchy::prefab(&self.files, &prefabs(&self.files, &main)?.character)?;
         let Some(rack) = character.child(0, "Weapons") else { return fail("the character has no weapons") };
         let weapons = character.nodes[rack].children.iter().map(|held| self.weapon(&character, *held));
-        let Some(fighting) = character.script(0, "Fighting") else { return fail("the character does not fight") };
-        let settings = self.settings.read(&self.files, &fighting.at)?.values;
+        let of = |node: usize, script: &str, name: &str| {
+            let Some(own) = character.script(node, script) else { return fail(format!("nobody has a {script}")) };
+            self.choices(&own.at, &self.settings.read(&self.files, &own.at)?.values, name)
+        };
+        let Some(hand) = (0..character.nodes.len()).find(|node| character.script(*node, "PunchForce").is_some()) else {
+            return fail("the character has no fists");
+        };
+        let (deaths, falls) = (of(0, "HealthHandler", "deathClips")?, of(0, "HealthHandler", "fallOutClips")?);
         let (game, manager) = main.find_script("GameManager")?;
         let game_settings = self.settings.read(&self.files, &manager.at)?.values;
-        let mut volumes = main.active_descendants(game).into_iter().map(|node| volume(&main.nodes[node]));
+        let mut speakers = main.active_descendants(game).into_iter().map(|node| self.volume(&main.nodes[node]));
         Ok(FighterSounds {
             weapons: weapons.collect::<Result<_>>()?,
-            throws: self.choices(&fighting.at, &settings, "throws")?,
+            throws: of(0, "Fighting", "throws")?,
+            jumps: of(0, "Movement", "jumpClips")?,
+            lands: of(0, "CharacterInformation", "landClips")?,
+            steps: of(0, "StepController", "steps")?,
+            swings: of(0, "Fighting", "swings")?,
+            hits: of(hand, "PunchForce", "clips")?,
+            parries: of(hand, "PunchForce", "clipsBlock")?,
+            block_starts: of(0, "BlockHandler", "clips")?,
+            blocks: of(0, "BlockHandler", "blockConnectClips")?,
+            deaths_outside: deaths[..falls.len().min(deaths.len())].to_vec(),
+            deaths,
             wins: self.choices(&manager.at, &game_settings, "winClips")?,
-            win_volume: volumes.find_map(Result::transpose).transpose()?.unwrap_or(1.0),
+            win_volume: speakers.find_map(Result::transpose).transpose()?.unwrap_or(1.0),
         })
+    }
+
+    fn volume(&self, raw: &RawNode) -> Result<Option<f32>> {
+        Ok(AudioSource::of(&self.files, raw)?.map(|source| source.volume))
     }
 
     fn choices(&self, from: &Pointer, settings: &Record, name: &str) -> Result<Vec<SoundId>> {
@@ -68,6 +86,10 @@ impl Sounds {
         let choices = |name: &str| self.choices(&weapon.at, &settings, name);
         let Value::Reference(shot) = settings.get("projectile")? else { return fail("a weapon that shoots no object") };
         let shot = self.files.follow(&weapon.at, *shot)?;
+        let cuts = match character.script(held, "PunchForce") {
+            Some(blade) => self.choices(&blade.at, &self.settings.read(&self.files, &blade.at)?.values, "clips")?,
+            None => vec![],
+        };
         let (hits, hit_volume) = shot.map_or(Ok((vec![], 0.0)), |shot| self.hits(&shot))?;
         Ok(WeaponSounds {
             shots: choices("clips")?,
@@ -78,6 +100,7 @@ impl Sounds {
             hit_volume,
             drawn: choices("drawSounds")?,
             put_away: choices("dropSound")?,
+            cuts,
         })
     }
 
@@ -90,7 +113,7 @@ impl Sounds {
         let hits = hits.into_iter().collect::<Result<Vec<_>>>()?;
         Ok((
             hits.into_iter().filter(|choices| !choices.is_empty()).collect(),
-            volume(&shot.nodes[node])?.unwrap_or(1.0),
+            self.volume(&shot.nodes[node])?.unwrap_or(1.0),
         ))
     }
 }

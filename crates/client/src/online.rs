@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Event, Limb};
+use sf_characters::{Anatomy, Event, Limb, Piece};
 use sf_maps::draw::{Art, Scene};
 
 use crate::announcer::Announcer;
@@ -13,10 +13,11 @@ use crate::arena::Arena;
 use crate::devices::Devices;
 use crate::figure::in_hand;
 use crate::gestures::{Gesture, Gestures};
+use crate::hums::{Fire, MapHums};
 use crate::journey::{Journey, Underway};
 use crate::keys::Key;
 use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
-use crate::noises::Noise;
+use crate::noises::{Hum, Noise, Sounding};
 use crate::own::Own;
 use crate::painter::Loose;
 use crate::place::Placed;
@@ -42,6 +43,7 @@ pub struct Props {
     pub announcer: Option<Announcer>,
     pub journey: Option<Journey>,
     pub crown: Affine3A,
+    pub fire: Option<Fire>,
 }
 
 pub struct Online {
@@ -58,8 +60,9 @@ pub struct Online {
     pub arena: Arena,
     pub own: Option<Own>,
     moved: HashMap<u16, MovedObject>,
-    noises: Vec<Noise>,
+    noises: Vec<Sounding>,
     pub shaken_by: Vec2,
+    map_hums: MapHums,
     king: Option<u8>,
     counts_down: bool,
     left_behind: Vec<(Model, Affine3A, Vec3)>,
@@ -103,6 +106,7 @@ impl Online {
             edges: Walls::of(&edges, &Placed::of(&edges)),
             announcer: Some(Announcer::new(art)?),
             journey: Some(Journey::new(art.travel()?)),
+            fire: Some(Fire::new(art.fire()?)),
             crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
         };
         let anatomy = anatomy
@@ -131,6 +135,7 @@ impl Online {
             moved: HashMap::new(),
             noises: Vec::new(),
             shaken_by: Vec2::ZERO,
+            map_hums: MapHums::default(),
             king: None,
             counts_down: false,
             left_behind: Vec::new(),
@@ -169,6 +174,7 @@ impl Online {
         self.props.weapons.lie_on(scene, &mut self.arena);
         self.props.shots.clear();
         self.walls = Walls::of(scene, &Placed::of(scene));
+        self.map_hums.enter(scene);
         self.arena.numbers_taken = scene.nodes.iter().filter_map(|node| node.network_index).max().unwrap_or_default();
         self.spawn_points = scene.spawn_points.iter().map(|[_, up, along]| Vec2::new(*up, *along)).collect();
         let nothing = Walls::default();
@@ -214,7 +220,7 @@ impl Online {
                 for (weapon, shot) in weapon.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
                 {
                     self.arena.fire(slot, weapon, *shot);
-                    self.noises.push(Noise::Shot { weapon });
+                    self.sound(slot, Noise::Shot { weapon });
                 }
             }
             News::PlayerMoved { slot, state, sent } => {
@@ -227,11 +233,16 @@ impl Online {
             News::PlayerHurt { slot, attacker, damage, is_deadly, toward } => {
                 if let Some((toward, hip)) = toward.zip(self.arena.hip(slot)).filter(|_| !self.is_own(attacker)) {
                     self.gesture(slot, Gesture::IsPunchedFar { hip, toward });
+                    self.sound(slot, Noise::Struck { weapon: None });
+                    self.arena.shake_from(slot);
                 }
                 self.hurt(slot, attacker, damage, is_deadly);
             }
             News::PlayerBlocked { slot } => self.show_a_block(slot),
-            News::PlayerFellOut { slot, at, turn } => self.gesture(slot, Gesture::FallsOut { at, turn }),
+            News::PlayerFellOut { slot, at, turn } => {
+                self.sound(slot, Noise::FellOut);
+                self.gesture(slot, Gesture::FallsOut { at, turn });
+            }
             News::PlayerLeft { slot } => {
                 self.players.remove(&slot);
                 self.arena.leave(slot);
@@ -261,7 +272,7 @@ impl Online {
     }
 
     fn praise(&mut self, winner: Option<u8>) {
-        self.noises.push(Noise::Won);
+        self.noises.push(Sounding { by: None, noise: Noise::Won });
         let Some(winner) = winner else { return };
         let color = self.color(winner);
         self.king = Some(winner);
@@ -286,7 +297,7 @@ impl Online {
 
     fn show_a_weapon(&mut self, weapon: &NewWeapon, by: Option<u8>) {
         if let (Appears::Thrown { .. }, Some(slot)) = (weapon.appears, by) {
-            self.noises.push(Noise::Thrown);
+            self.sound(slot, Noise::Thrown);
             self.arena.throw(slot);
         }
         let was_seen = matches!(weapon.appears, Appears::PutAway { .. }) && by.is_some_and(|slot| self.is_own(slot));
@@ -301,7 +312,28 @@ impl Online {
         self.props.gestures.show(slot, color, gesture);
     }
 
+    fn sound(&mut self, slot: u8, noise: Noise) {
+        self.noises.push(Sounding { by: Some(slot), noise });
+    }
+
+    fn sound_of(&self, slot: u8, event: &Event) -> Option<Noise> {
+        Some(match event {
+            Event::Jumped { .. } => Noise::Jumped,
+            Event::Landed(_) => Noise::Landed,
+            Event::Stepped => Noise::Stepped { strength: self.arena.fighter(slot)?.input.movement[0].abs() },
+            Event::Swung(_) => Noise::Swung,
+            Event::Struck { with: Piece::Limb(_) } => Noise::Struck { weapon: None },
+            Event::Struck { with: Piece::Weapon } => Noise::Struck { weapon: Some(self.arena.held(slot)?.0) },
+            Event::Clashed { with: Piece::Limb(_), .. } => Noise::Parried,
+            Event::BlockStarted => Noise::BlockStarted,
+            Event::FellOut { .. } => Noise::FellOut,
+            Event::Died => Noise::Died,
+            _ => return None,
+        })
+    }
+
     fn show_a_block(&mut self, slot: u8) {
+        self.sound(slot, Noise::Blocked);
         if let Some((hip, toward)) = self.arena.hip(slot).zip(self.arena.aim(slot)) {
             self.gesture(slot, Gesture::Blocks { hip, toward });
         }
@@ -309,6 +341,9 @@ impl Online {
 
     fn show_what_they_do(&mut self, events: &[(u8, Event)]) {
         for (slot, event) in events {
+            if let Some(noise) = self.sound_of(*slot, event) {
+                self.sound(*slot, noise);
+            }
             match event {
                 Event::Blocked { target, .. } | Event::Deflected { target } => {
                     self.arena.slot_of(*target).into_iter().for_each(|slot| self.show_a_block(slot));
@@ -333,8 +368,8 @@ impl Online {
     fn note(&mut self, slot: u8, state: PlayerState) {
         let (before, now) = (self.players.insert(slot, state).as_ref().and_then(held), held(&state));
         if before != now {
-            self.noises.extend(before.map(|weapon| Noise::PutAway { weapon }));
-            self.noises.extend(now.map(|weapon| Noise::Drawn { weapon }));
+            let noises = [before.map(|weapon| Noise::PutAway { weapon }), now.map(|weapon| Noise::Drawn { weapon })];
+            noises.into_iter().flatten().for_each(|noise| self.sound(slot, noise));
         }
     }
 
@@ -393,7 +428,10 @@ impl Online {
                             self.connection.pick_up(number)?;
                         }
                     }
-                    Event::Shot { weapon, .. } => self.noises.push(Noise::Shot { weapon: *weapon as u8 }),
+                    Event::Shot { weapon, .. } => {
+                        let noise = Noise::Shot { weapon: *weapon as u8 };
+                        self.noises.push(Sounding { by: Some(*slot), noise });
+                    }
                     Event::ThrewAway { weapon, at, degrees } => {
                         let appears = Appears::PutAway { degrees: Vec2::from(*degrees) };
                         let at = Vec2::new(at.y, at.z);
@@ -451,6 +489,9 @@ impl Online {
         let journey = self.props.journey.as_ref().zip(since);
         self.underway = journey.map(|(journey, since)| journey.after(since, self.leaves_a_level));
         self.arena.let_them_fly(self.underway.map_or(1.0, |underway| underway.players));
+        if cue == Some(Cue::MapComes) {
+            self.map_hums.arrive();
+        }
         if self.round.has_everyone_in_place() {
             self.left_behind.clear();
         }
@@ -485,10 +526,23 @@ impl Online {
         let lit = self.arena.take_lit();
         let things: Vec<_> = self.arena.made().into_iter().chain(self.arena.in_hands()).collect();
         self.props.devices.follow(&things, &lit, seconds);
+        self.map_hums.step(seconds);
+        let is_new = self.props.devices.take_new_fire();
+        if let Some(fire) = &mut self.props.fire {
+            if is_new {
+                fire.feed();
+            }
+            fire.step(seconds);
+        }
         Ok(())
     }
 
-    pub fn take_noises(&mut self) -> Vec<Noise> {
+    pub fn hums(&self) -> Vec<Hum> {
+        let Props { shots, devices, fire, .. } = &self.props;
+        shots.hums().chain(devices.hums()).chain(self.map_hums.hums()).chain(fire.iter().map(Fire::hum)).collect()
+    }
+
+    pub fn take_noises(&mut self) -> Vec<Sounding> {
         std::mem::take(&mut self.noises)
     }
 
@@ -497,6 +551,7 @@ impl Online {
     }
 
     pub fn follow(&mut self, world: &[Affine3A]) {
+        self.map_hums.follow(world);
         self.walls.follow(world);
         self.arena.follow(&self.walls);
     }

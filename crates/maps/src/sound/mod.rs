@@ -1,13 +1,15 @@
-mod weapons;
+mod buses;
+mod fighter;
 
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use lewton::audio::{PreviousWindowRight, read_audio_packet_generic};
 use lewton::header::{read_header_comment, read_header_ident, read_header_setup};
 use lewton::samples::InterleavedSamples;
 
-pub use weapons::{FighterSounds, WeaponSounds};
+pub use buses::{Bus, Buses, Duck};
+pub use fighter::{FighterSounds, WeaponSounds};
 
 use crate::extract::MAIN_SCENE;
 use crate::extract::hierarchy::Hierarchy;
@@ -137,10 +139,16 @@ pub fn clip(files: &GameFiles, mut data: Reader) -> Result<Sound> {
     sound.map_err(|error| crate::FormatError(format!("sound {name}: {error}")))
 }
 
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SoundId {
-    file: Rc<str>,
+    file: Arc<str>,
     path: i64,
+}
+
+impl SoundId {
+    pub(crate) fn of(at: &Pointer) -> Self {
+        Self { file: Arc::from(&*at.file_name), path: at.path }
+    }
 }
 
 pub struct Song {
@@ -161,7 +169,7 @@ impl Sounds {
 
     fn sound_of(&self, from: &Pointer, value: &Value) -> Result<Option<SoundId>> {
         let Value::Reference(target) = value else { return fail("a sound that is not a reference") };
-        Ok(self.files.follow(from, *target)?.map(|at| SoundId { file: at.file_name, path: at.path }))
+        Ok(self.files.follow(from, *target)?.map(|at| SoundId::of(&at)))
     }
 
     pub fn songs(&self) -> Result<Vec<Song>> {

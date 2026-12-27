@@ -41,8 +41,9 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
 - Rounds change as in the game: the winner is praised in their colour and wears the crown until someone kills them, the
   old map slides out and the next one in while everyone floats frozen to their next place, and "3 2 1 FIGHT" starts it.
   The texts use the game's own fonts and its rules for placing letters.
-- Weapons can be heard: shots, hits, drawing, putting away and throwing, each with the game's own choice of sounds, volume
-  and pitch.
+- Everything in a fight can be heard, each with the game's own choice of sounds, volume and pitch: jumps, landings, steps,
+  punches, parries, blocks, deaths, shots and their hits, throwing, explosions, fire, snakes and moving chains. The sound
+  groups are read from the game's mixer, and a black hole drowns out music and fight as it does there.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
 - The README's map now also shows the client and the base for training bots.
