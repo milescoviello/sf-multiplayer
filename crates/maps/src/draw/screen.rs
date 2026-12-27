@@ -1,8 +1,8 @@
-use super::Art;
+use super::{Art, Drawable, Look};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::RECT_TRANSFORM;
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
-use crate::managed::{Record, Value};
+use crate::managed::{Record, Value, lists_of_a_new};
 use crate::model::{Animated, Curve, StateCurve};
 use crate::unity::{LocalPointer, Pointer, Reader, Result, fail};
 
@@ -33,6 +33,8 @@ pub struct Label {
     pub text: String,
     pub font: usize,
     pub size: f32,
+    pub units_per_point: f32,
+    pub line_spacing: f32,
     pub fits_between: Option<[f32; 2]>,
     pub color: [f32; 4],
     pub is_bold: bool,
@@ -46,6 +48,7 @@ pub struct Label {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Filling {
+    Solid,
     Whole,
     Sliced { has_middle: bool },
     Tiled,
@@ -103,6 +106,20 @@ pub struct Element {
 #[derive(Clone, Debug, Default)]
 pub struct Screen {
     pub elements: Vec<Element>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ChatRules {
+    pub rude: Vec<Vec<String>>,
+    pub instead: Vec<String>,
+}
+
+impl ChatRules {
+    pub fn polite<'a>(&'a self, text: &'a str) -> &'a str {
+        let lower = text.to_lowercase();
+        let is_rude = |words: &Vec<String>| words.iter().any(|word| lower.contains(&word.to_lowercase()));
+        self.rude.iter().position(is_rude).map_or(text, |kind| &self.instead[kind])
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -195,8 +212,28 @@ fn alignment(settings: &Record) -> Result<(Along, Upward)> {
     Ok((along, upward))
 }
 
+fn lying_down(element: Element, picture: Picture) -> Element {
+    const SIDE_OF_A_PLANE: f32 = 10.0;
+    const DOWN: [f32; 4] = [std::f32::consts::FRAC_1_SQRT_2, 0.0, 0.0, std::f32::consts::FRAC_1_SQRT_2];
+    let ([x, y, z, w], [across, _, _, along]) = (element.rotation, DOWN);
+    let [width, thickness, length] = element.scale;
+    let [right, up, _] = element.position;
+    Element {
+        frame: Some(Frame {
+            anchors: [[0.5; 2]; 2],
+            position: [right, up],
+            size: [SIDE_OF_A_PLANE; 2],
+            pivot: [0.5; 2],
+        }),
+        rotation: [w * across + x * along, y * along + z * across, z * along - y * across, w * along - x * across],
+        scale: [width, length, thickness],
+        picture: Some(picture),
+        ..element
+    }
+}
+
 impl Art {
-    fn label(&mut self, at: &Pointer) -> Result<Option<Label>> {
+    fn label(&mut self, at: &Pointer, units_per_point: f32) -> Result<Option<Label>> {
         const TRUNCATES: i64 = 3;
         let settings = self.settings.read(&self.files, at)?.values;
         let font = self.font(at, reference(&settings, "m_fontAsset")?, reference(&settings, "m_sharedMaterial")?)?;
@@ -208,6 +245,8 @@ impl Art {
             text: text(&settings, "m_text")?,
             font,
             size: settings.number("m_fontSize")?,
+            units_per_point,
+            line_spacing: settings.number("m_lineSpacing")?,
             fits_between: settings.flag("m_enableAutoSizing")?.then_some(sizes),
             color: settings.vector("m_fontColor")?,
             is_bold: style & 1 != 0,
@@ -241,13 +280,34 @@ impl Art {
         })
     }
 
+    fn plane(&mut self, raw: &RawNode) -> Result<Option<Picture>> {
+        let Some(Drawable { look: Look::Mesh(Some(mesh)), materials, .. }) = self.drawable(0, raw)? else {
+            return Ok(None);
+        };
+        let material = materials.first().copied().flatten().map(|material| &self.materials()[material]);
+        let color = material.and_then(|material| material.color("_Color"));
+        let is_plane = self.meshes()[mesh].name == "Plane";
+        Ok(color.filter(|_| is_plane).map(|color| Picture {
+            sprite: None,
+            color,
+            filling: Filling::Solid,
+            keeps_its_shape: false,
+        }))
+    }
+
     fn element(&mut self, raw: &RawNode) -> Result<Element> {
+        const POINTS_PER_UNIT_IN_THE_WORLD: f32 = 10.0;
         let script = |name: &str| raw.components.iter().find(|part| part.script.as_deref() == Some(name));
         let settings = |part: &Component| -> Result<Record> { Ok(self.settings.read(&self.files, &part.at)?.values) };
         let motion = script("CodeAnimation").map(|part| motion(&settings(part)?)).transpose()?;
         let switch = script("CodeStateAnimation").map(|part| switch(&settings(part)?)).transpose()?;
         let frame = raw.components.iter().find(|part| part.class == RECT_TRANSFORM);
-        Ok(Element {
+        let label = match (script("TextMeshProUGUI"), script("TextMeshPro")) {
+            (Some(part), _) => self.label(&part.at, 1.0)?,
+            (None, Some(part)) => self.label(&part.at, 1.0 / POINTS_PER_UNIT_IN_THE_WORLD)?,
+            (None, None) => None,
+        };
+        let element = Element {
             name: raw.object.name.clone(),
             parent: raw.parent,
             is_active: raw.object.active,
@@ -255,10 +315,14 @@ impl Art {
             position: raw.transform.position,
             rotation: raw.transform.rotation,
             scale: raw.transform.scale,
-            label: script("TextMeshProUGUI").map(|part| self.label(&part.at)).transpose()?.flatten(),
+            label,
             picture: script("Image").map(|part| self.picture(&part.at)).transpose()?,
             motion,
             switch,
+        };
+        Ok(match self.plane(raw)? {
+            Some(picture) if element.picture.is_none() => lying_down(element, picture),
+            _ => element,
         })
     }
 
@@ -295,6 +359,26 @@ impl Art {
             _ => fail("a word for winners is no text"),
         };
         words.iter().map(word).collect()
+    }
+
+    pub fn chat_rules(&self) -> Result<ChatRules> {
+        let mut lists = lists_of_a_new(&self.files, "DontBeRude")?;
+        let Some(instead) = lists.pop().filter(|instead| instead.len() == lists.len()) else {
+            return fail("the rules for the chat are not as expected");
+        };
+        Ok(ChatRules { rude: lists, instead })
+    }
+
+    pub fn colors_of_the_names(&self) -> Result<Vec<[f32; 4]>> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let (_, names) = main.find_script("OnlinePlayerUI")?;
+        let settings = self.settings.read(&self.files, &names.at)?.values;
+        let Value::List(colors) = settings.get("mPlayerColors")? else { return fail("no colours for the names") };
+        let color = |color: &Value| match color {
+            Value::Floats(color) => color[..].try_into().or_else(|_| fail("a colour of a name has other parts")),
+            _ => fail("a colour of a name is no colour"),
+        };
+        colors.iter().map(color).collect()
     }
 
     pub fn crown(&mut self) -> Result<super::Scene> {

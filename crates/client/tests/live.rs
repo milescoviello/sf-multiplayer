@@ -117,6 +117,10 @@ fn players_and_a_spectator_see_the_same_match() {
         assert_eq!(seen, state);
     }
 
+    first.say("hello").expect("sent");
+    let talked = wait_for(&mut second, |event| matches!(event, Event::PlayerTalked { .. }));
+    assert_eq!(talked, Event::PlayerTalked { slot: 0, text: "hello".into() });
+
     second.say("/start").expect("sent");
     for client in [&mut first, &mut second, &mut watcher] {
         let change = wait_for(client, |event| matches!(event, Event::MapChanged { .. }));

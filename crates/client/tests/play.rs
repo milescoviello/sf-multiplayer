@@ -55,6 +55,7 @@ fn player(server: &Server, steam_id: u64) -> Online {
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
         shake: None,
         announcer: None,
+        talk: None,
         journey: None,
         crown: Affine3A::IDENTITY,
         fire: None,

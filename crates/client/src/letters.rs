@@ -90,7 +90,7 @@ impl Writing<'_> {
     }
 
     fn step(&self) -> f32 {
-        self.font.line_height * self.scale
+        (self.font.line_height + self.label.line_spacing) * self.scale
     }
 
     fn height(&self, lines: usize) -> f32 {
@@ -121,15 +121,39 @@ impl Writing<'_> {
     }
 }
 
-pub fn lay(font: &Font, label: &Label, [low, high]: [Vec2; 2]) -> Vec<[Corner; 4]> {
+fn in_the_margins(label: &Label, [low, high]: [Vec2; 2]) -> [Vec2; 2] {
     let [left, top, right, bottom] = label.margins;
-    let (low, high) = (low + Vec2::new(left, bottom), high - Vec2::new(right, top));
-    let writing = |size: f32| Writing {
-        font,
-        label,
-        scale: size / font.point_size * font.scale,
-        width: (high.x - low.x).max(0.0),
-    };
+    [low + Vec2::new(left, bottom), high - Vec2::new(right, top)]
+}
+
+impl<'a> Writing<'a> {
+    fn new(font: &'a Font, label: &'a Label, size: f32, [low, high]: [Vec2; 2]) -> Self {
+        let scale = size * label.units_per_point / font.point_size * font.scale;
+        Self { font, label, scale, width: (high.x - low.x).max(0.0) }
+    }
+
+    fn end(&self, text: &str) -> f32 {
+        self.line(text).0.letters.last().map_or(0.0, |letter| letter.to)
+    }
+}
+
+pub fn tail<'a>(font: &Font, label: &'a Label, rect: [Vec2; 2]) -> &'a str {
+    let writing = Writing::new(font, label, label.size, in_the_margins(label, rect));
+    let mut starts = label.text.char_indices().map(|(start, _)| &label.text[start..]);
+    starts.find(|text| writing.end(text) <= writing.width).unwrap_or_default()
+}
+
+pub fn end_of(font: &Font, label: &Label, rect: [Vec2; 2]) -> [Vec2; 2] {
+    let [low, high] = in_the_margins(label, rect);
+    let writing = Writing::new(font, label, label.size, [low, high]);
+    let (middle, half) = (low.midpoint(high).y, writing.height(1) / 2.0);
+    let along = low.x + writing.end(&label.text);
+    [Vec2::new(along, middle - half), Vec2::new(along, middle + half)]
+}
+
+pub fn lay(font: &Font, label: &Label, rect: [Vec2; 2]) -> Vec<[Corner; 4]> {
+    let [low, high] = in_the_margins(label, rect);
+    let writing = |size: f32| Writing::new(font, label, size, [low, high]);
     let fits = |size: f32| {
         let writing = writing(size);
         let (lines, fits) = writing.lines(&label.text);
@@ -178,7 +202,7 @@ mod tests {
     use glam::Vec2;
     use sf_maps::draw::{Along, Font, Glyph, Label, Upward};
 
-    use super::{Corner, lay};
+    use super::{Corner, end_of, lay, tail};
 
     fn font() -> Font {
         let glyph = |advance: f32| Glyph {
@@ -206,6 +230,8 @@ mod tests {
             text: text.into(),
             font: 0,
             size: 20.0,
+            units_per_point: 1.0,
+            line_spacing: 0.0,
             fits_between: None,
             color: [1.0; 4],
             is_bold: false,
@@ -252,5 +278,11 @@ mod tests {
         label.fits_between = Some([4.0, 40.0]);
         let laid = lay(&font(), &label, ROOM);
         assert_eq!((laid.len(), laid[9][1].at.x), (10, 49.0));
+    }
+
+    #[test]
+    fn typed_text_keeps_its_end_in_sight() {
+        assert_eq!(end_of(&font(), &label("AB A"), ROOM), [Vec2::new(16.0, -12.0), Vec2::new(16.0, 12.0)]);
+        assert_eq!(tail(&font(), &label("AAABAAAA"), ROOM), "BAAAA");
     }
 }

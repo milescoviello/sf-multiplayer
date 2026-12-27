@@ -31,6 +31,10 @@ pub struct FighterSounds {
     pub blocks: Vec<SoundId>,
     pub deaths: Vec<SoundId>,
     pub deaths_outside: Vec<SoundId>,
+    pub typing_starts: Vec<SoundId>,
+    pub typing_ends: Vec<SoundId>,
+    pub talks: Vec<SoundId>,
+    pub talks_on: Vec<SoundId>,
     pub wins: Vec<SoundId>,
     pub win_volume: f32,
 }
@@ -49,6 +53,15 @@ impl Sounds {
             return fail("the character has no fists");
         };
         let (deaths, falls) = (of(0, "HealthHandler", "deathClips")?, of(0, "HealthHandler", "fallOutClips")?);
+        let Some((_, chat)) =
+            (0..character.nodes.len()).find_map(|node| Some((node, character.script(node, "ChatManager")?)))
+        else {
+            return fail("the character does not chat");
+        };
+        let chat_settings = self.settings.read(&self.files, &chat.at)?.values;
+        let chats = |name: &str| -> Result<Vec<SoundId>> {
+            Ok(self.sound_of(&chat.at, chat_settings.get(name)?)?.into_iter().collect())
+        };
         let (game, manager) = main.find_script("GameManager")?;
         let game_settings = self.settings.read(&self.files, &manager.at)?.values;
         let mut speakers = main.active_descendants(game).into_iter().map(|node| self.volume(&main.nodes[node]));
@@ -65,6 +78,10 @@ impl Sounds {
             blocks: of(0, "BlockHandler", "blockConnectClips")?,
             deaths_outside: deaths[..falls.len().min(deaths.len())].to_vec(),
             deaths,
+            typing_starts: chats("StartTypeClip")?,
+            typing_ends: chats("endTypeClip")?,
+            talks: chats("startBubbleClip")?,
+            talks_on: chats("updateBubbleClip")?,
             wins: self.choices(&manager.at, &game_settings, "winClips")?,
             win_volume: speakers.find_map(Result::transpose).transpose()?.unwrap_or(1.0),
         })

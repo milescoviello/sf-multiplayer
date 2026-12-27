@@ -39,6 +39,10 @@ fn a_shot_varies_and_a_hit_right_after_it_is_quieter() {
         (Noise::Blocked, 1.0),
         (Noise::Died, 1.0),
         (Noise::FellOut, 1.0),
+        (Noise::StartsTyping, 1.0),
+        (Noise::StopsTyping, 1.0),
+        (Noise::Talks, 1.0),
+        (Noise::TalksOn, 1.0),
     ];
     for (noise, volume) in lists {
         assert_eq!(heard(noise), (vec![volume], None), "{noise:?}");

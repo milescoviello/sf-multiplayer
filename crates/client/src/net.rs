@@ -81,6 +81,7 @@ pub enum Event {
     FightStarts,
     PlayerFired { slot: u8, shots: Vec<Fired> },
     PlayerLeft { slot: u8 },
+    PlayerTalked { slot: u8, text: String },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
     ObjectUpdated(MovedObject),
     ObjectSpawned(SpawnedObject),
@@ -366,6 +367,11 @@ impl Connection {
                 }
             }
             MsgType::PLAYER_FALL_OUT => events.extend(fall_out(packet.body)),
+            MsgType::PLAYER_TALKED => {
+                let slot = channel::slot_of(packet.channel);
+                let text = String::from_utf8_lossy(packet.body).into_owned();
+                events.extend(slot.map(|slot| Event::PlayerTalked { slot, text }));
+            }
             MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
             MsgType::OBJECT_UPDATE => {

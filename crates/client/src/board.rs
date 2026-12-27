@@ -1,10 +1,11 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_maps::draw::{Art, Element, Filling, Font, Frame, Label, Motion, Picture, Screen, Sprite, Switch};
 use sf_maps::{Animated, StateCurve, evaluate};
 
-use crate::letters::{Corner, lay};
+use crate::letters::{Corner, end_of, lay, tail};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ink {
@@ -21,7 +22,7 @@ pub struct Sheet {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Cutout {
+pub(crate) struct Cutout {
     image: Option<usize>,
     size: Vec2,
     uv: [Vec2; 2],
@@ -41,12 +42,16 @@ struct State {
     since_switched: Option<f32>,
     switched_to: Option<f32>,
     never_switched: bool,
+    held_at: Option<Vec3>,
 }
 
+#[derive(Clone)]
 pub struct Board {
     screen: Screen,
     states: Vec<State>,
-    fonts: Vec<Font>,
+    fonts: Arc<[Font]>,
+    typed: Option<usize>,
+    caret: Option<(usize, [f32; 4])>,
     cutouts: HashMap<usize, Cutout>,
 }
 
@@ -212,11 +217,36 @@ impl Board {
     pub fn new(art: &Art, screen: Screen) -> Self {
         let sprites = screen.elements.iter().filter_map(|element| element.picture?.sprite);
         let cutouts = sprites.map(|sprite| (sprite, Cutout::of(&art.sprites()[sprite], art))).collect();
-        Self::with(screen, art.fonts().to_vec(), cutouts)
+        Self::with(screen, art.fonts(), cutouts)
     }
 
-    fn with(screen: Screen, fonts: Vec<Font>, cutouts: HashMap<usize, Cutout>) -> Self {
-        Self { states: screen.elements.iter().map(State::of).collect(), screen, fonts, cutouts }
+    pub(crate) fn with(screen: Screen, fonts: &[Font], cutouts: HashMap<usize, Cutout>) -> Self {
+        let states = screen.elements.iter().map(State::of).collect();
+        Self { states, screen, fonts: fonts.into(), cutouts, typed: None, caret: None }
+    }
+
+    pub fn place(&mut self, element: usize, at: Vec3) {
+        self.screen.elements[element].position = at.to_array();
+    }
+
+    pub fn hold_at(&mut self, element: usize, at: Vec3) {
+        self.states[element].held_at = Some(at);
+    }
+
+    pub fn play(&mut self, element: usize) {
+        self.states[element].since_played = Some(0.0);
+    }
+
+    pub fn write_text(&mut self, element: usize, text: &str) {
+        if let Some(label) = &mut self.screen.elements[element].label {
+            label.text = text.into();
+        }
+    }
+
+    pub fn type_text(&mut self, element: usize, text: &str, caret: Option<[f32; 4]>) {
+        self.write_text(element, text);
+        self.typed = Some(element);
+        self.caret = caret.map(|color| (element, color));
     }
 
     pub fn find(&self, name: &str) -> Option<usize> {
@@ -282,12 +312,19 @@ impl Board {
             }
             let turn = Quat::from_array(element.rotation);
             let local = Affine3A::from_scale_rotation_translation(scale.into(), turn, position.into());
-            laid.push(Laid {
-                world: above.map_or(local, |above| above.world * local),
-                rect: [-pivot * size, (Vec2::ONE - pivot) * size],
-            });
+            let mut world = above.map_or(local, |above| above.world * local);
+            if let Some(at) = state.held_at {
+                world.translation = at.into();
+            }
+            laid.push(Laid { world, rect: [-pivot * size, (Vec2::ONE - pivot) * size] });
         }
         laid
+    }
+
+    fn what_fits(&self, index: usize, label: &Label, rect: [Vec2; 2]) -> Label {
+        let is_typed = self.typed == Some(index);
+        let text = if is_typed { tail(&self.fonts[label.font], label, rect) } else { &label.text };
+        Label { text: text.into(), ..label.clone() }
     }
 
     fn letters(&self, label: &Label, rect: [Vec2; 2]) -> (Option<usize>, Ink, Vec<[Corner; 4]>) {
@@ -295,6 +332,13 @@ impl Board {
         let weight = if label.is_bold { font.bold_weight } else { font.weight };
         let ink = Ink::Letters { spread: font.spread, weight: weight * font.weight_ratio * 0.5 };
         (Some(font.image), ink, lay(font, label, rect))
+    }
+
+    fn caret(&self, index: usize, label: &Label, rect: [Vec2; 2]) -> Option<([f32; 4], [Corner; 4])> {
+        const WIDTH: Vec2 = Vec2::X;
+        let (_, color) = self.caret.filter(|(own, _)| *own == index)?;
+        let [low, high] = end_of(&self.fonts[label.font], label, rect);
+        Some((color, quad([low, high + WIDTH], [Vec2::ZERO, Vec2::ONE])))
     }
 
     fn image(&self, picture: &Picture, rect: [Vec2; 2], pivot: Vec2) -> (Option<usize>, Ink, Vec<[Corner; 4]>) {
@@ -311,23 +355,29 @@ impl Board {
 
     pub fn sheets(&self) -> Vec<Sheet> {
         let (laid, seen) = (self.lay_out(), self.are_seen());
-        let mut sheets = Vec::new();
-        for ((element, Laid { world, rect }), is_seen) in self.screen.elements.iter().zip(&laid).zip(seen) {
-            if !is_seen {
+        let (mut solid, mut sheets) = (Vec::new(), Vec::new());
+        for (index, (element, Laid { world, rect })) in self.screen.elements.iter().zip(&laid).enumerate() {
+            if !seen[index] {
                 continue;
             }
             let pivot = element.frame.map_or(Vec2::ZERO, |frame| frame.pivot.into());
             let picture = element.picture.iter().map(|own| (own.color, self.image(own, *rect, pivot)));
-            let label = element.label.iter().map(|own| (own.color, self.letters(own, *rect)));
-            for (color, (image, ink, quads)) in picture.chain(label) {
+            let shown = element.label.as_ref().map(|own| self.what_fits(index, own, *rect));
+            let label = shown.iter().map(|own| (own.color, self.letters(own, *rect)));
+            let caret = shown.iter().filter_map(|own| self.caret(index, own, *rect));
+            let caret = caret.map(|(color, quad)| (color, (None, Ink::Image, vec![quad])));
+            let is_solid = element.picture.is_some_and(|own| own.filling == Filling::Solid);
+            for (color, (image, ink, quads)) in picture.chain(label).chain(caret) {
                 let place = |corner: Corner| (world.transform_point3(corner.at.extend(0.0)), corner.uv);
                 let quads: Vec<_> = quads.into_iter().map(|quad| quad.map(place)).collect();
                 if !quads.is_empty() {
-                    sheets.push(Sheet { image, ink, color, quads });
+                    let sheet = Sheet { image, ink, color, quads };
+                    if is_solid { solid.push(sheet) } else { sheets.push(sheet) }
                 }
             }
         }
-        sheets
+        solid.append(&mut sheets);
+        solid
     }
 
     pub fn images(&self) -> impl Iterator<Item = usize> {
@@ -390,7 +440,7 @@ mod tests {
         };
         let child = Element { motion: Some(motion), ..element(Some(0), [10.0, 0.0], [-20.0, 0.0]) };
         let screen = Screen { elements: vec![element(None, [0.0; 2], [100.0, 50.0]), child] };
-        let mut board = Board::with(screen, vec![], HashMap::new());
+        let mut board = Board::with(screen, &[], HashMap::new());
         assert_eq!(corners(&board), Some([Vec3::new(-30.0, -25.0, 0.0), Vec3::new(50.0, 25.0, 0.0)]));
         board.step(0.5, 0.0);
         assert_eq!(corners(&board), Some([Vec3::new(-10.0, -12.5, 0.0), Vec3::new(30.0, 12.5, 0.0)]));
@@ -416,7 +466,7 @@ mod tests {
         };
         let child = Element { switch: Some(switch), ..element(Some(0), [10.0, 0.0], [0.0, 0.0]) };
         let screen = Screen { elements: vec![element(None, [0.0; 2], [2.0, 2.0]), child] };
-        let mut board = Board::with(screen, vec![], HashMap::new());
+        let mut board = Board::with(screen, &[], HashMap::new());
         let low = |board: &Board| corners(board).expect("a picture")[0] + Vec3::Y;
         assert_eq!(low(&board), Vec3::X * 99.0);
         board.switch(1, true);

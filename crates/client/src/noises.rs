@@ -29,6 +29,10 @@ pub enum Noise {
     Blocked,
     Died,
     FellOut,
+    StartsTyping,
+    StopsTyping,
+    Talks,
+    TalksOn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,6 +88,10 @@ fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
         Noise::Blocked => (&sounds.blocks, 1.0),
         Noise::Died => (&sounds.deaths, 1.0),
         Noise::FellOut => (&sounds.deaths_outside, 1.0),
+        Noise::StartsTyping => (&sounds.typing_starts, 1.0),
+        Noise::StopsTyping => (&sounds.typing_ends, 1.0),
+        Noise::Talks => (&sounds.talks, 1.0),
+        Noise::TalksOn => (&sounds.talks_on, 1.0),
     };
     vec![Cue { choices, volume }]
 }
@@ -129,12 +137,14 @@ impl Noises {
 
     fn missing(&self) -> Option<SoundId> {
         let FighterSounds { throws, wins, jumps, lands, steps, swings, hits, parries, .. } = &self.sounds;
-        let FighterSounds { block_starts, blocks, deaths, .. } = &self.sounds;
-        let own = [jumps, lands, steps, swings, hits, parries, block_starts, blocks, deaths, throws, wins];
+        let FighterSounds { block_starts, blocks, deaths, typing_starts, typing_ends, talks, talks_on, .. } =
+            &self.sounds;
+        let fights = [jumps, lands, steps, swings, hits, parries, block_starts, blocks, deaths, throws, wins];
+        let chats = [typing_starts, typing_ends, talks, talks_on];
         let weapons = self.sounds.weapons.iter().flat_map(|weapon| {
             [&weapon.shots, &weapon.drawn, &weapon.put_away, &weapon.cuts].into_iter().chain(&weapon.hits)
         });
-        let mut all = own.into_iter().chain(weapons).flatten();
+        let mut all = fights.into_iter().chain(chats).chain(weapons).flatten();
         all.find(|sound| !self.loaded.contains_key(*sound)).cloned()
     }
 
