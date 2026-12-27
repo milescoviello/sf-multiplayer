@@ -13,6 +13,7 @@ use super::{Event, Fighter, Means, Moment, PushKind};
 use crate::PunchForce;
 use crate::anatomy::{Anatomy, Limb};
 use crate::loose::Loose;
+use crate::shots::{Burst, Facet, Volley};
 
 pub(super) const FIRST_LAYER: u8 = 8;
 const FORCE: f32 = 15.0;
@@ -35,6 +36,11 @@ pub struct Brawl {
     pub hazards: BTreeMap<ShapeId, Hazard>,
     pub loose: BTreeMap<BodyId, Loose>,
     pub(crate) taken: Vec<BodyId>,
+    pub volleys: Vec<Volley>,
+    pub bursts: Vec<Burst>,
+    pub facets: Vec<Facet>,
+    pub(crate) volleys_fired: u64,
+    pub random: fastrand::Rng,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
     touching: BTreeSet<(usize, usize)>,
 }
@@ -56,6 +62,11 @@ impl Brawl {
             hazards: BTreeMap::new(),
             loose: BTreeMap::new(),
             taken: vec![],
+            volleys: vec![],
+            bursts: vec![],
+            facets: vec![],
+            volleys_fired: 0,
+            random: fastrand::Rng::with_seed(0),
             owners: BTreeMap::new(),
             touching: BTreeSet::new(),
         }
@@ -102,6 +113,7 @@ impl Brawl {
         for fighter in present(&mut self.fighters) {
             fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds);
         }
+        self.fly(stage);
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         stage.scene.step();
         self.collide(&mut stage.scene, &before);
@@ -121,6 +133,12 @@ impl Brawl {
         }
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
+        self.pass_the_shots(moment.seconds);
+        for index in 0..self.fighters.len() {
+            for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {
+                self.fire(index, weapon, from, toward);
+            }
+        }
         self.note_the_weapons();
     }
 

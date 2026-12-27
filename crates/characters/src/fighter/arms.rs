@@ -331,7 +331,6 @@ impl Fighter {
     }
 
     pub(super) fn shoot(&mut self, anatomy: &Anatomy, scene: &mut Scene) {
-        const LIFTS: f32 = 0.003;
         let Some(armament) = self.armament(anatomy) else { return };
         let settings = &armament.settings;
         let Some(held) = &mut self.held else { return };
@@ -353,10 +352,19 @@ impl Fighter {
             vec3(0.0, forward.y + off(), forward.z + off())
         };
         let from = muzzle(armament, scene, body);
-        change_velocity(scene, body, -toward * settings.recoil);
+        self.recoil(anatomy, scene, toward);
+        let from = vec3(0.0, from.y, from.z);
+        self.fired.push((weapon, [from, toward]));
+        self.events.push(Event::Shot { weapon, from, toward });
+    }
+
+    pub fn recoil(&mut self, anatomy: &Anatomy, scene: &mut Scene, toward: Vec3) {
+        const LIFTS: f32 = 0.003;
+        let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_ref()) else { return };
+        let settings = &armament.settings;
+        change_velocity(scene, held.body(), -toward * settings.recoil);
         change_velocity(scene, self.body(Limb::Torso), -toward * settings.torso_recoil);
         let lift = (-toward.y * LIFTS * settings.torso_recoil).clamp(0.0, 100.0);
         self.gravity = (self.gravity - lift).clamp(0.0, 1000.0);
-        self.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
     }
 }

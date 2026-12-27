@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::error::Error;
+use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 
@@ -17,8 +18,8 @@ use crate::painter::Loose;
 use crate::place::Placed;
 use crate::render::Player;
 use crate::round::{Cue, Round};
-use crate::shots::{Fired, Shots};
-use crate::walls::Walls;
+use crate::shots::Shots;
+use crate::walls::{Thing, Walls};
 use crate::weapons::{Appears, NewWeapon, Weapons};
 
 const WAITING_ROOM: u32 = 0;
@@ -63,13 +64,14 @@ impl Online {
     ) -> Result<Self, Box<dyn Error>> {
         let anatomy = Anatomy::read(&sf_maps::character(game_data)?)?;
         let (gravity, edges) = (art.gravity()?, art.edges()?);
+        let shots = art.shots()?;
         let props = Props {
             colors: art.player_colors()?,
             weapons: Weapons::new(&art.dropped_weapons()?, gravity),
-            shots: Shots::new(&art.shots()?, gravity),
+            shots: Shots::new(&shots, gravity),
             edges: Walls::of(&edges, &Placed::of(&edges)),
         };
-        let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(game_data)?);
+        let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(game_data)?).with_shots(&shots);
         let arena = Arena::new(anatomy, sf_maps::physics_settings(game_data)?);
         Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
     }
@@ -162,7 +164,7 @@ impl Online {
                 let weapon = self.players.get(&slot).and_then(held);
                 for (weapon, shot) in weapon.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
                 {
-                    self.props.shots.fire(weapon, slot, *shot);
+                    self.arena.fire(slot, weapon, *shot);
                     self.noises.push(Noise::Shot { weapon });
                 }
             }
@@ -273,12 +275,7 @@ impl Online {
                             self.connection.pick_up(number)?;
                         }
                     }
-                    Event::Shot { weapon, from, toward } => {
-                        let weapon = *weapon as u8;
-                        let fired = Fired { from: Vec2::new(from.y, from.z), toward: Vec2::new(toward.y, toward.z) };
-                        self.props.shots.fire(weapon, own.slot, fired);
-                        self.noises.push(Noise::Shot { weapon });
-                    }
+                    Event::Shot { weapon, .. } => self.noises.push(Noise::Shot { weapon: *weapon as u8 }),
                     Event::ThrewAway { weapon, at, degrees } => {
                         let appears = Appears::PutAway { degrees: Vec2::from(*degrees) };
                         let at = Vec2::new(at.y, at.z);
@@ -295,7 +292,7 @@ impl Online {
             }
         }
         self.props.weapons.step(seconds * pace, &mut self.arena);
-        self.props.shots.step(seconds * pace, &self.walls);
+        self.show_the_shots(seconds * pace)?;
         self.noises.extend(self.props.shots.take_noises());
         Ok((cue == Some(Cue::EnterMap)).then_some(self.next_level))
     }
@@ -306,6 +303,22 @@ impl Online {
 
     pub fn pace(&self) -> f32 {
         self.round.pace()
+    }
+
+    fn show_the_shots(&mut self, seconds: f32) -> io::Result<()> {
+        let bursts = self.arena.take_bursts();
+        let own = self.own.as_ref().and_then(|own| self.arena.fighter_of(own.slot));
+        let volleys = self.arena.volleys();
+        let is_own = |id: u64| volleys.iter().any(|volley| volley.id == id && Some(volley.shooter) == own);
+        for burst in bursts.iter().filter(|burst| is_own(burst.volley)) {
+            let thing = burst.struck.and_then(|shape| self.walls.thing(self.arena.solid_of(shape)?));
+            if let Some(Thing { index, mass }) = thing {
+                let share = mass.map_or(1.0, |mass| (mass / 100.0).clamp(0.01, 1.0));
+                self.connection.push_a_thing(index, Vec2::new(burst.impulse.y, burst.impulse.z) * share)?;
+            }
+        }
+        self.props.shots.follow(volleys, &bursts, seconds);
+        Ok(())
     }
 
     pub fn take_noises(&mut self) -> Vec<Noise> {

@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Brawl, Event, Fighter, Input, Limb, Moment, Report, Stance, Toss};
+use sf_characters::{Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Moment, Report, Stance, Toss, Volley};
 use sf_maps::PhysicsSettings;
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
 
 use crate::net::{PlayerState, Push};
+use crate::shots::Fired;
 use crate::track::Track;
 use crate::walls::{Block, Walls};
 
@@ -73,6 +74,8 @@ impl Arena {
         self.brawl.hazards.clear();
         self.blocks = walls.blocks().map(|(solid, block)| (solid, self.build(&block))).collect();
         self.edges = edges.blocks().map(|(_, block)| self.build(&block)).collect();
+        self.brawl.facets = walls.facets();
+        self.brawl.volleys.clear();
     }
 
     fn build(&mut self, Block { form, place, layer, hazard }: &Block) -> ShapeId {
@@ -112,6 +115,7 @@ impl Arena {
         for ((_, id), (_, block)) in self.blocks.iter().zip(walls.blocks()) {
             self.stage.scene.shapes[*id].place = block.place;
         }
+        self.brawl.facets = walls.facets();
     }
 
     pub fn hear(&mut self, slot: u8, state: &PlayerState, sent: Option<u16>) {
@@ -181,6 +185,25 @@ impl Arena {
         let force = vec3(0.0, push.force.x, push.force.y);
         self.brawl.fighters[own.fighter].push(&mut self.stage.scene, push.limb, force, push.kind);
         own.waits = 1;
+    }
+
+    pub fn fire(&mut self, slot: u8, weapon: u8, fired: Fired) {
+        let Some(own) = self.seats.get(&slot) else { return };
+        let (from, toward) = (vec3(0.0, fired.from.x, fired.from.y), vec3(0.0, fired.toward.x, fired.toward.y));
+        self.brawl.fighters[own.fighter].recoil(&self.brawl.anatomy, &mut self.stage.scene, toward);
+        self.brawl.fire(own.fighter, usize::from(weapon), from, toward);
+    }
+
+    pub fn volleys(&self) -> &[Volley] {
+        &self.brawl.volleys
+    }
+
+    pub fn take_bursts(&mut self) -> Vec<Burst> {
+        std::mem::take(&mut self.brawl.bursts)
+    }
+
+    pub fn solid_of(&self, shape: ShapeId) -> Option<usize> {
+        self.blocks.iter().find(|(_, block)| *block == shape).map(|(solid, _)| *solid)
     }
 
     pub fn lay(&mut self, weapon: u8, at: Vec2, rotation: Quat, toss: Toss) -> Option<BodyId> {

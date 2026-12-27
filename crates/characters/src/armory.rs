@@ -2,6 +2,7 @@ use sf_maps::{CharacterPart, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
 
+use crate::shots::Shot;
 use crate::{KeepUpUsingDot, PunchForce, Spin, Weapon, read};
 
 const RACK: &str = "Weapons";
@@ -20,6 +21,7 @@ pub struct Armament {
     pub blinks: bool,
     pub spin: Option<(usize, Spin)>,
     pub drop: Option<Tree>,
+    pub shot: Option<Shot>,
 }
 
 fn vector([x, y, z]: [f32; 3]) -> Vec3 {
@@ -77,6 +79,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         blinks: carries(part, "Blink"),
         spin: spins.collect::<Result<Vec<_>>>()?.first().copied(),
         drop: None,
+        shot: None,
         endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,
     })
 }

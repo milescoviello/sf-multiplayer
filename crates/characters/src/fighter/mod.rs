@@ -50,7 +50,8 @@ pub struct Moment {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Means {
     Punch,
-    Other,
+    Throw,
+    Shot,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +72,7 @@ pub enum Event {
     FellOut { normal: Vec3, at: Vec3 },
     Clashed { target: usize, at: Vec3 },
     Blocked { target: usize, force: Vec3 },
+    Deflected { target: usize },
     Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind },
     Died,
 }
@@ -93,6 +95,7 @@ pub struct Fighter {
     takes: Option<usize>,
     just_blinked_by: Vec3,
     pub(crate) tossed: Option<(usize, Transform, Toss)>,
+    pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
     random: fastrand::Rng,
@@ -151,6 +154,7 @@ impl Fighter {
             takes: None,
             just_blinked_by: Vec3::ZERO,
             tossed: None,
+            fired: vec![],
             asks_before_throwing: false,
             held: None,
             random: fastrand::Rng::with_seed(u64::from(layer)),

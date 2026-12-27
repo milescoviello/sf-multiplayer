@@ -25,8 +25,9 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   out of the hand, and thrown ones bounce off walls. The server now also tells spectators which of a map's own weapons
   are left.
 - Bullets fly with their glowing trails, shells and splashes, at the game's speed, spread and friction, bounce as often
-  as in the game and stop at walls and crates. 51 of the 65 weapons shoot such bullets; grenades, rockets, snakes and
-  beams are not drawn yet, and bullets still pass through players.
+  as in the game and stop at walls, crates and players. They hurt by body part, push, knock weapons out of hands, tip
+  crates on the server, and a fresh block sends them back. 51 of the 65 weapons shoot such bullets; grenades, rockets,
+  snakes and beams are not drawn yet.
 - Weapons can be heard: shots, hits, drawing, putting away and throwing, each with the game's own choice of sounds, volume
   and pitch.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.

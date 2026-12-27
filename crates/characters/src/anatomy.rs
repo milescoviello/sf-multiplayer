@@ -5,6 +5,7 @@ use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::reciprocal;
 
 use crate::armory::{Armament, armory};
+use crate::shots::Shot;
 use crate::{
     Balance, CharacterInformation, Fighting, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
     RigidbodySettings, Rotation, Standing, StepController, read,
@@ -167,6 +168,14 @@ impl Anatomy {
     pub fn with_drops(mut self, drops: Vec<Option<Tree>>) -> Self {
         for (armament, drop) in Arc::make_mut(&mut self.armory).iter_mut().zip(drops) {
             armament.drop = drop;
+        }
+        self
+    }
+
+    #[must_use]
+    pub fn with_shots(mut self, shots: &[Option<sf_maps::draw::Shot>]) -> Self {
+        for (armament, shot) in Arc::make_mut(&mut self.armory).iter_mut().zip(shots) {
+            armament.shot = shot.as_ref().map(Shot::of);
         }
         self
     }

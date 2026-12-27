@@ -36,6 +36,7 @@ fn floor() -> Scene {
         network_index: None,
         weapon: None,
         layer: 0,
+        mass: None,
         colliders: vec![collider],
     };
     Scene { nodes: vec![node], spawn_points: vec![[0.0, 0.0, 6.0], [0.0, 0.0, -6.0]], ..Scene::default() }

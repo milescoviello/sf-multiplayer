@@ -206,7 +206,7 @@ impl Connection {
         }
         body.u8(match blow.means {
             Means::Punch => 0,
-            Means::Other => 2,
+            Means::Throw | Means::Shot => 2,
         });
         self.tell_of(blow.target, MsgType::PLAYER_TOOK_DAMAGE, &body.finish())
     }
@@ -216,6 +216,18 @@ impl Connection {
         let mut body = Writer::default();
         body.u8(push.limb as u8).i8(up).i8(across).u8(push.kind.to_unity());
         self.tell_of(target, MsgType::PLAYER_FORCE_ADDED, &body.finish())
+    }
+
+    pub fn push_a_thing(&self, index: u16, impulse: Vec2) -> io::Result<()> {
+        const WHOLE_THING: u8 = 0;
+        let [up, across] = (impulse / HUNDREDTHS).to_array().map(|part| part as i8);
+        let mut body = Writer::default();
+        body.u16(index).u8(WHOLE_THING).i8(up).i8(across).u8(PushKind::Impulse.to_unity());
+        self.send(
+            &Packet::new(MsgType::PLAYER_FORCE_ADDED, &body.finish())
+                .from_user(self.steam_id)
+                .on(channel::OBJECT_EVENT),
+        )
     }
 
     pub fn was_blocked(&self, attacker: u8, blocker: u8, impulse: Vec2) -> io::Result<()> {
