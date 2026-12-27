@@ -112,32 +112,40 @@ impl Groups {
         turns
     }
 
+    /// Even a group that stays whole takes a new id. Which one is only right for most piles (#147).
     pub fn part(&mut self, parted: &[[usize; 2]], links: &[[usize; 2]]) {
         let hit: BTreeSet<usize> = parted.iter().map(|bodies| self.of_body[bodies[0]]).collect();
         for group in hit {
             self.members.entry(group).or_default().reverse();
         }
-        for [a, b] in parted {
-            self.split(*a.min(b), *a.max(b), links);
+        for (index, [a, b]) in parted.iter().enumerate() {
+            let still_linked = [links, &parted[index + 1..]].concat();
+            self.split(*a.min(b), *a.max(b), &still_linked);
         }
     }
 
     fn split(&mut self, older: usize, newer: usize, links: &[[usize; 2]]) {
-        if self.of_body[older] != self.of_body[newer] {
+        let old = self.of_body[older];
+        if old != self.of_body[newer] {
             return;
         }
         let leaving = self.linked_to(newer, links);
-        if leaving[older] {
+        let first = self.members[&old].iter().find(|body| [older, newer].contains(body));
+        if leaving[older] && first == Some(&newer) {
             return;
         }
-        let (id, old) = (self.ids.take(), self.of_body[older]);
+        let id = self.ids.take();
         let members = self.members.remove(&old).unwrap_or_default();
         let (moved, kept): (Vec<usize>, Vec<usize>) = members.into_iter().partition(|body| leaving[*body]);
         for body in &moved {
             self.of_body[*body] = id;
         }
         self.members.insert(id, moved);
-        self.members.insert(old, kept);
+        if kept.is_empty() {
+            self.ids.give_back(old);
+        } else {
+            self.members.insert(old, kept);
+        }
     }
 
     fn linked_to(&self, start: usize, links: &[[usize; 2]]) -> Vec<bool> {
@@ -185,9 +193,19 @@ mod tests {
     fn a_chain_only_splits_where_nothing_else_holds_it() {
         let mut groups = groups(3, &[[0, 1], [1, 2]]);
         groups.part(&[[0, 2]], &[[0, 1], [1, 2]]);
-        assert_eq!(groups.of_body, [0, 0, 0]);
+        assert_eq!(groups.of_body, [2, 2, 2]);
         groups.part(&[[0, 1]], &[[1, 2]]);
-        assert_eq!(groups.of_body, [0, 2, 2]);
+        assert_eq!(groups.of_body, [2, 0, 0]);
+    }
+
+    #[test]
+    fn a_group_that_stays_whole_keeps_its_id_when_the_newer_body_stands_first() {
+        let ring = [[0, 1], [1, 2], [0, 2]];
+        let mut groups = groups(3, &ring);
+        groups.part(&ring[..1], &ring[1..]);
+        assert_eq!((&groups.of_body, &groups.members[&2]), (&vec![2, 2, 2], &vec![0, 1, 2]));
+        groups.part(&ring[1..2], &[ring[0], ring[2]]);
+        assert_eq!((&groups.of_body, &groups.members[&2]), (&vec![2, 2, 2], &vec![2, 1, 0]));
     }
 
     #[test]
@@ -195,6 +213,6 @@ mod tests {
         let mut groups = groups(4, &[[0, 1], [2, 3], [1, 2]]);
         assert_eq!(groups.members[&0], [3, 2, 1, 0]);
         groups.part(&[[1, 2]], &[[0, 1], [2, 3], [0, 2]]);
-        assert_eq!(groups.members[&0], [0, 1, 2, 3]);
+        assert_eq!(groups.members[&2], [0, 1, 2, 3]);
     }
 }

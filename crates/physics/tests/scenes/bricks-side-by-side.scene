@@ -1,0 +1,25 @@
+steps 10
+gravity 0 0 0
+material m 0.4 0.4 0 average average
+body a1 dynamic 0 1.0400 0 0 0 0 1 100 0 0.05 0
+box a1 m 0 0 0 1 1 1
+body a2 dynamic 0 2.0800 0 0 0 0 1 100 0 0.05 0
+box a2 m 0 0 0 1 1 1
+body b1 dynamic 0 1.5600 1.05 0 0 0 1 150 0 0.05 0
+box b1 m 0 0 0 1 1 1
+velocity b1 0 0 -2 0 0 0
+body a4 dynamic 0 4.1600 0 0 0 0 1 150 0 0.05 0
+box a4 m 0 0 0 1 1 1
+body b0 dynamic 0 0.5200 1.05 0 0 0 1 150 0 0.05 0
+box b0 m 0 0 0 1 1 1
+velocity b0 0 0 -2 0 0 0
+body b3 dynamic 0 3.6400 1.05 0 0 0 1 150 0 0.05 0
+box b3 m 0 0 0 1 1 1
+velocity b3 0 0 -2 0 0 0
+body b2 dynamic 0 2.6000 1.05 0 0 0 1 150 0 0.05 0
+box b2 m 0 0 0 1 1 1
+velocity b2 0 0 -2 0 0 0
+body a0 dynamic 0 0.0000 0 0 0 0 1 100 0 0.05 0
+box a0 m 0 0 0 1 1 1
+body a3 dynamic 0 3.1200 0 0 0 0 1 150 0 0.05 0
+box a3 m 0 0 0 1 1 1

@@ -114,15 +114,16 @@ impl Constraint {
             return;
         }
         let (holds, slides) = (self.surface.static_friction * total, self.surface.dynamic_friction * total);
+        // Version 3.3.3 never lets a batch of four hold at more than the dynamic limit.
+        let four = self.how != Arithmetic::Alone;
+        let most = if four { slides } else { holds };
         for row in &mut self.friction {
             let speed = relative_speed(a, b, row.axis, [row.arm_a, row.arm_b], is_static);
             let wanted = (row.impulse - row.bias * row.velocity_scale) - speed * row.velocity_scale;
-            let slips = wanted.abs() > holds;
-            self.broken |= slips;
-            let impulse = if slips { slides.min((-slides).max(wanted)) } else { wanted };
+            self.broken |= wanted.abs() > holds;
+            let impulse = if wanted.abs() > most { slides.min((-slides).max(wanted)) } else { wanted };
             let change = impulse - row.impulse;
             row.impulse = impulse;
-            let four = self.how != Arithmetic::Alone;
             a.velocity = if four { row.axis * (change * mass_a) } else { (row.axis * mass_a) * change } + a.velocity;
             a.spin = row.turn_a * change + a.spin;
             if !is_static {
