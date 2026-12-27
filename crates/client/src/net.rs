@@ -8,6 +8,7 @@ use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
+use crate::place::facing;
 use crate::shots::Fired;
 use crate::weapons::{MapWeapon, NewWeapon, drop_request, throw_request};
 
@@ -17,6 +18,8 @@ const HUNDREDTHS: f32 = 100.0;
 const ATTACKING: u8 = 1;
 const PLAYERS_AT_THIS_PC: u8 = 1;
 const SEND_TIME_FOLLOWS: u8 = 0x5f;
+const KILLING_BLOW: f32 = 666.666;
+const PLACE_BYTES: usize = 24;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerState {
@@ -36,6 +39,15 @@ pub struct MovedObject {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blow {
+    pub attacker: u8,
+    pub target: u8,
+    pub damage: f32,
+    pub kills: bool,
+    pub toward: Option<Vec2>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Push {
     pub limb: Limb,
     pub force: Vec2,
@@ -44,13 +56,16 @@ pub struct Push {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
-    Joined { slot: u8 },
+    Joined { slot: u8, scene: u32 },
     Refused,
     NoSeat,
     MapChanged { scene: u32 },
     PlayerMoved { slot: u8, state: PlayerState, sent: Option<u16> },
     PlayerPushed { slot: u8, push: Push },
-    PlayerDied { slot: u8 },
+    PlayerHurt { slot: u8, attacker: u8, damage: f32, is_deadly: bool },
+    PlayerSpawned { slot: u8, waits: bool },
+    PlacesGiven(Vec<(u8, u8)>),
+    FightStarts,
     PlayerFired { slot: u8, shots: Vec<Fired> },
     PlayerLeft { slot: u8 },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
@@ -174,6 +189,46 @@ impl Connection {
         self.send(&packet.from_user(self.steam_id).on(channel::player_event(slot)))
     }
 
+    pub fn hurt(&self, blow: &Blow) -> io::Result<()> {
+        const PUNCH: u8 = 0;
+        const OTHER: u8 = 2;
+        let mut body = Writer::default();
+        body.u8(blow.attacker).f32(if blow.kills { KILLING_BLOW } else { blow.damage });
+        body.u8(u8::from(blow.toward.is_some()));
+        if let Some(toward) = blow.toward {
+            body.f32(toward.x).f32(toward.y);
+        }
+        body.u8(if blow.toward.is_some() { PUNCH } else { OTHER });
+        self.tell_of(blow.target, MsgType::PLAYER_TOOK_DAMAGE, &body.finish())
+    }
+
+    pub fn push(&self, target: u8, push: &Push) -> io::Result<()> {
+        let [up, across] = (push.force / HUNDREDTHS).to_array().map(|part| part as i8);
+        let mut body = Writer::default();
+        body.u8(push.limb as u8).i8(up).i8(across).u8(push.kind.to_unity());
+        self.tell_of(target, MsgType::PLAYER_FORCE_ADDED, &body.finish())
+    }
+
+    pub fn was_blocked(&self, attacker: u8, blocker: u8, impulse: Vec2) -> io::Result<()> {
+        let mut body = Writer::default();
+        body.u8(Limb::Torso as u8).f32(0.0).f32(impulse.x).f32(impulse.y);
+        body.u8(PushKind::Impulse.to_unity()).u8(blocker);
+        self.tell_of(attacker, MsgType::PLAYER_FORCE_ADDED_AND_BLOCK, &body.finish())
+    }
+
+    pub fn fell_out(&self, slot: u8, normal: Vec2, at: Vec2) -> io::Result<()> {
+        let mut body = Writer::default();
+        body.u8(slot);
+        for part in facing(normal).to_array().into_iter().chain([0.0, at.x, at.y]) {
+            body.f32(part);
+        }
+        self.tell_of(slot, MsgType::PLAYER_FALL_OUT, &body.finish())
+    }
+
+    fn tell_of(&self, player: u8, kind: MsgType, body: &[u8]) -> io::Result<()> {
+        self.send(&Packet::new(kind, body).from_user(self.steam_id).on(channel::player_event(player)))
+    }
+
     fn send(&self, packet: &Packet) -> io::Result<()> {
         self.socket.send(&packet.encode(unix_seconds())).map(|_| ())
     }
@@ -189,7 +244,7 @@ impl Connection {
             }
             Phase::Joined { slot } if !self.spawned && self.role == Role::Plays => {
                 let mut body = Writer::default();
-                body.u8(*slot).bytes(&[0; 24]);
+                body.u8(*slot).bytes(&[0; PLACE_BYTES]);
                 self.send(&Packet::new(MsgType::CLIENT_REQUESTING_TO_SPAWN, &body.finish()).from_user(self.steam_id))
             }
             Phase::Joined { .. } if self.role == Role::OnlyWatches => {
@@ -216,14 +271,18 @@ impl Connection {
         match packet.kind {
             MsgType::CLIENT_ACCEPTED if matches!(self.phase, Phase::Accepting) => self.phase = Phase::Indexing,
             MsgType::CLIENT_INIT if matches!(self.phase, Phase::Indexing) => {
-                if let Some(slot) = client_init_slot(packet.body) {
+                if let Some((slot, scene)) = welcome(packet.body) {
                     self.phase = Phase::Joined { slot };
-                    events.push(Event::Joined { slot });
+                    events.push(Event::Joined { slot, scene });
                 }
             }
             MsgType::ANNOUNCE if matches!(self.phase, Phase::Indexing) => events.push(Event::NoSeat),
             MsgType::CLIENT_SPAWNED => {
-                self.spawned |= matches!(self.phase, Phase::Joined { slot } if body.u8() == Some(slot));
+                let spawned = body.u8().zip(body.bytes(PLACE_BYTES).and_then(|_place| body.u8()));
+                if let Some((slot, waits)) = spawned {
+                    self.spawned |= matches!(self.phase, Phase::Joined { slot: own } if own == slot);
+                    events.push(Event::PlayerSpawned { slot, waits: waits != 0 });
+                }
             }
             MsgType::MAP_CHANGE => {
                 events.extend(map_change_scene(packet.body).map(|scene| Event::MapChanged { scene }));
@@ -239,9 +298,20 @@ impl Connection {
                 }
                 events.push(Event::PlayerMoved { slot, state, sent });
             }
-            MsgType::PLAYER_TOOK_DAMAGE if is_deadly(packet.body) => {
-                events.extend(channel::slot_of(packet.channel).map(|slot| Event::PlayerDied { slot }));
+            MsgType::PLAYER_TOOK_DAMAGE => {
+                let hurt = channel::slot_of(packet.channel).zip(body.u8().zip(body.f32()));
+                events.extend(hurt.map(|(slot, (attacker, damage))| Event::PlayerHurt {
+                    slot,
+                    attacker,
+                    damage,
+                    is_deadly: damage.to_bits() == KILLING_BLOW.to_bits(),
+                }));
             }
+            MsgType::ROUND_SPAWNS => {
+                let places = body.u8().and_then(|count| (0..count).map(|_| body.u8().zip(body.u8())).collect());
+                events.extend(places.map(Event::PlacesGiven));
+            }
+            MsgType::START_MATCH => events.push(Event::FightStarts),
             MsgType::PLAYER_FORCE_ADDED | MsgType::PLAYER_LAVA_FORCE_ADDED | MsgType::PLAYER_FORCE_ADDED_AND_BLOCK => {
                 let pushed = channel::slot_of(packet.channel).zip(push(packet.kind, packet.body));
                 events.extend(pushed.map(|(slot, push)| Event::PlayerPushed { slot, push }));
@@ -301,10 +371,13 @@ fn moved_objects(body: &[u8]) -> Option<Event> {
     Some(Event::ObjectsMoved { tick, objects })
 }
 
-fn client_init_slot(body: &[u8]) -> Option<u8> {
+fn welcome(body: &[u8]) -> Option<(u8, u32)> {
+    const AFTER_THE_SLOT: usize = 6;
     let mut data = Reader::new(body);
     data.u8()?;
-    data.u8()
+    let slot = data.u8()?;
+    data.bytes(AFTER_THE_SLOT)?;
+    Some((slot, data.u32()?))
 }
 
 fn map_change_scene(body: &[u8]) -> Option<u32> {
@@ -312,12 +385,6 @@ fn map_change_scene(body: &[u8]) -> Option<u32> {
     data.u8()?;
     data.u8()?;
     data.u32()
-}
-
-fn is_deadly(body: &[u8]) -> bool {
-    const KILLING_BLOW: f32 = 666.666;
-    let mut data = Reader::new(body);
-    data.u8().and_then(|_attacker| data.f32()).is_some_and(|damage| damage.to_bits() == KILLING_BLOW.to_bits())
 }
 
 fn push(kind: MsgType, body: &[u8]) -> Option<Push> {

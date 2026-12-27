@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::error::Error;
 use std::net::SocketAddr;
 use std::path::Path;
@@ -6,7 +5,6 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use glam::Vec2;
-use sf_characters::Anatomy;
 use sf_maps::draw::Art;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -14,16 +12,12 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
-use crate::arena::Arena;
-use crate::net::{Connection, Event, PlayerState, Role};
-use crate::noises::Noise;
+use crate::keys::Key;
+use crate::net::Role;
+use crate::online::Online;
 use crate::painter::{Loose, Painter, Weaponry};
-use crate::place::Placed;
 use crate::render::{Gpu, Player, view_of};
-use crate::shots::Shots;
 use crate::speaker::Speaker;
-use crate::walls::Walls;
-use crate::weapons::{Appears, Weapons};
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -38,20 +32,10 @@ struct Open {
     last_frame: Instant,
 }
 
-struct Watching {
-    connection: Connection,
-    players: HashMap<u8, PlayerState>,
-    colors: Vec<[f32; 4]>,
-    weapons: Weapons,
-    shots: Shots,
-    walls: Walls,
-    arena: Arena,
-}
-
 struct Viewer {
     art: Art,
     level: u32,
-    watching: Option<Watching>,
+    online: Option<Online>,
     speaker: Option<Speaker>,
     open: Option<Open>,
     dragging: bool,
@@ -60,8 +44,8 @@ struct Viewer {
 }
 
 impl Viewer {
-    fn new(art: Art, level: u32, watching: Option<Watching>, speaker: Option<Speaker>) -> Self {
-        Self { art, level, watching, speaker, open: None, dragging: false, cursor: Vec2::ZERO, error: None }
+    fn new(art: Art, level: u32, online: Option<Online>, speaker: Option<Speaker>) -> Self {
+        Self { art, level, online, speaker, open: None, dragging: false, cursor: Vec2::ZERO, error: None }
     }
 }
 
@@ -71,22 +55,16 @@ pub fn run(art: Art, level: u32, speaker: Option<Speaker>) -> Result<(), Box<dyn
     viewer.error.map_or(Ok(()), Err)
 }
 
-pub fn watch(
+pub fn go_online(
     game_data: &Path,
-    server: SocketAddr,
-    lobby: &str,
+    lobby: (SocketAddr, &str),
     steam_id: u64,
+    role: Role,
     speaker: Option<Speaker>,
 ) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
-    let connection = Connection::open(server, lobby, steam_id, Role::OnlyWatches)?;
-    let anatomy = Anatomy::read(&sf_maps::character(game_data)?)?;
-    let arena = Arena::new(anatomy, sf_maps::physics_settings(game_data)?);
-    let gravity = art.gravity()?;
-    let (weapons, shots) = (Weapons::new(&art.dropped_weapons()?, gravity), Shots::new(&art.shots()?, gravity));
-    let (players, colors, walls) = (HashMap::new(), art.player_colors()?, Walls::default());
-    let watching = Watching { connection, players, colors, weapons, shots, walls, arena };
-    let mut viewer = Viewer::new(art, 1, Some(watching), speaker);
+    let online = Online::open(&mut art, game_data, lobby, steam_id, role)?;
+    let mut viewer = Viewer::new(art, 0, Some(online), speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -129,6 +107,13 @@ impl Open {
         }
     }
 
+    fn place_under(&self, cursor: Vec2) -> Vec2 {
+        let middle = Vec2::new(self.config.width as f32, self.config.height as f32) / 2.0;
+        let away = (cursor - middle) * self.units_per_pixel();
+        let center = self.painter.view.center;
+        Vec2::new(center.y - away.y, center.x - away.x)
+    }
+
     fn units_per_pixel(&self) -> f32 {
         let height = self.config.height as f32;
         2.0 * self.painter.view.half_height(self.config.width as f32 / height) / height
@@ -138,12 +123,12 @@ impl Open {
 impl Viewer {
     fn load(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(open) = &mut self.open else { return Ok(()) };
-        let mut scene = self.art.scene(self.level)?;
-        if let Some(watching) = &mut self.watching {
-            watching.weapons.lie_on(&mut scene);
-            watching.shots.clear();
-            watching.walls = Walls::of(&scene, &Placed::of(&scene));
-            watching.arena.enter(&watching.walls);
+        let mut scene = match self.level {
+            0 => self.art.waiting_room()?,
+            level => self.art.scene(level)?,
+        };
+        if let Some(online) = &mut self.online {
+            online.enter(self.level, &mut scene);
         }
         open.painter.show(&self.art, &scene, self.art.gravity()?);
         if let Some(speaker) = &self.speaker {
@@ -154,131 +139,62 @@ impl Viewer {
         Ok(())
     }
 
-    fn receive(&mut self) -> Result<(), Box<dyn Error>> {
-        let Some(watching) = &mut self.watching else { return Ok(()) };
-        let mut moved = Vec::new();
-        let mut noises = Vec::new();
-        let events = watching.connection.poll()?;
-        for event in events {
-            let Some(watching) = &mut self.watching else { return Ok(()) };
-            match event {
-                Event::Joined { slot } => println!("joined as slot {slot}"),
-                Event::Refused => return Err("the server has no such lobby".into()),
-                Event::NoSeat => return Err("the lobby has no free seat for spectators".into()),
-                Event::MapChanged { scene } => {
-                    moved.clear();
-                    self.level = scene;
-                    self.load()?;
-                    if let Some(watching) = &self.watching {
-                        watching.connection.map_is_loaded()?;
-                    }
-                }
-                Event::ObjectsMoved { objects, .. } => moved.extend(objects),
-                Event::PlayerFired { slot, shots } => {
-                    let held = watching.players.get(&slot).and_then(|state| state.weapon.checked_sub(1));
-                    for (weapon, shot) in
-                        held.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
-                    {
-                        watching.shots.fire(weapon, slot, *shot);
-                        noises.push(Noise::Shot { weapon });
-                    }
-                }
-                Event::PlayerPushed { slot, push } => watching.arena.push(slot, &push),
-                Event::PlayerDied { slot } => watching.arena.kill(slot),
-                Event::PlayerMoved { slot, state, sent } => {
-                    watching.arena.hear(slot, &state, sent);
-                    let held = |state: PlayerState| state.weapon.checked_sub(1);
-                    let (before, now) = (watching.players.insert(slot, state).and_then(held), held(state));
-                    if before != now {
-                        noises.extend(before.map(|weapon| Noise::PutAway { weapon }));
-                        noises.extend(now.map(|weapon| Noise::Drawn { weapon }));
-                    }
-                }
-                Event::ObjectUpdated(object) => {
-                    if !watching.weapons.follow(&object) {
-                        moved.push(object);
-                    }
-                }
-                Event::WeaponAppeared(weapon) => {
-                    noises.extend(matches!(weapon.appears, Appears::Thrown { .. }).then_some(Noise::Thrown));
-                    watching.weapons.add(&weapon);
-                }
-                Event::WeaponTaken { weapon } => watching.weapons.take(weapon),
-                Event::MapWeapons(weapons) => watching.weapons.number(&weapons),
-                Event::PlayerLeft { slot } => {
-                    watching.players.remove(&slot);
-                    watching.arena.leave(slot);
-                }
-            }
-        }
-        if let Some(speaker) = &self.speaker {
-            for noise in noises {
-                speaker.make(noise);
-            }
-        }
-        if let Some(open) = self.open.as_mut().filter(|_| !moved.is_empty())
-            && let Some((world, watching)) = open.painter.move_objects(&moved).zip(self.watching.as_mut())
+    fn draw(&mut self) -> Result<(), Box<dyn Error>> {
+        let Some(open) = &mut self.open else { return Ok(()) };
+        let seconds = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
+        open.last_frame = Instant::now();
+        open.painter.step(seconds * self.online.as_ref().map_or(1.0, Online::pace));
+        if let Some(online) = &mut self.online
+            && let Some(level) = online.step(seconds)?
         {
-            watching.walls.follow(&world);
-            watching.arena.follow(&watching.walls);
+            self.level = level;
+            self.load()?;
         }
+        let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
+            self.open.iter_mut().for_each(|open| open.paint(&[], Loose::default()));
+            return Ok(());
+        };
+        let moved = online.take_moved();
+        if let Some(world) = open.painter.move_objects(&moved).filter(|_| !moved.is_empty()) {
+            online.follow(&world);
+        }
+        for noise in online.take_noises() {
+            self.speaker.iter().for_each(|speaker| speaker.make(noise));
+        }
+        open.paint(&online.players_shown(), online.loose());
         Ok(())
     }
 
-    fn draw(&mut self) {
-        let Some(open) = &mut self.open else { return };
-        let seconds = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
-        open.last_frame = Instant::now();
-        if let Some(watching) = &mut self.watching {
-            watching.arena.step(seconds);
+    fn change_key(&mut self, key: Key, is_down: bool, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
+        if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
+            online.change_key(key, is_down);
         }
-        let players = self.players_shown();
-        let Some(open) = &mut self.open else { return };
-        open.painter.step(seconds);
-        let mut loose = Loose::default();
-        if let Some(watching) = &mut self.watching {
-            watching.weapons.step(seconds);
-            watching.shots.step(seconds, &watching.walls);
-            let noises = watching.shots.take_noises();
-            if let Some(speaker) = &self.speaker {
-                for noise in noises {
-                    speaker.make(noise);
-                }
+        match key {
+            Key::Board(key) if is_down => self.press(key, events),
+            Key::Mouse(MouseButton::Left) => {
+                self.dragging = is_down && !self.plays();
+                Ok(())
             }
-            loose.models.extend(watching.weapons.shown().chain(watching.shots.models()));
-            loose.emitters.extend(watching.shots.emitters());
-            loose.ribbons.extend(watching.shots.ribbons());
+            _ => Ok(()),
         }
-        open.paint(&players, loose);
     }
 
-    fn players_shown(&self) -> Vec<Player> {
-        let Some(watching) = &self.watching else { return Vec::new() };
-        watching
-            .players
-            .iter()
-            .filter_map(|(slot, state)| {
-                Some(Player {
-                    limbs: watching.arena.limbs(*slot)?,
-                    aim: state.aim,
-                    weapon: state.weapon.checked_sub(1),
-                    color: watching.colors[usize::from(*slot) % watching.colors.len()],
-                })
-            })
-            .collect()
+    fn plays(&self) -> bool {
+        self.online.as_ref().is_some_and(Online::plays)
     }
 
     fn press(&mut self, key: KeyCode, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
+        let (plays, is_online) = (self.plays(), self.online.is_some());
         let Some(open) = &mut self.open else { return Ok(()) };
         match key {
             KeyCode::Escape => events.exit(),
-            KeyCode::ArrowRight | KeyCode::ArrowLeft => {
+            KeyCode::ArrowRight | KeyCode::ArrowLeft if !is_online => {
                 let step = if key == KeyCode::ArrowRight { 0 } else { LEVELS - 2 };
                 self.level = (self.level + step) % LEVELS + 1;
                 self.load()?;
             }
-            KeyCode::KeyE => open.painter.with_effects = !open.painter.with_effects,
-            KeyCode::KeyR => open.painter.view = crate::view::View::default(),
+            KeyCode::KeyE if !plays => open.painter.with_effects = !open.painter.with_effects,
+            KeyCode::KeyR if !plays => open.painter.view = crate::view::View::default(),
             KeyCode::F11 => {
                 let full = open.window.fullscreen().is_none().then_some(Fullscreen::Borderless(None));
                 open.window.set_fullscreen(full);
@@ -316,7 +232,7 @@ impl ApplicationHandler for Viewer {
     }
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
-        let result = self.receive();
+        let result = self.online.as_mut().map_or(Ok(()), Online::receive);
         self.stop_on(result, events);
         if let Some(open) = &self.open {
             open.window.request_redraw();
@@ -325,15 +241,19 @@ impl ApplicationHandler for Viewer {
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         if matches!(event, WindowEvent::RedrawRequested) {
-            self.draw();
+            let result = self.draw();
+            self.stop_on(result, events);
             return;
         }
+        let plays = self.plays();
         let Some(open) = &mut self.open else { return };
         match event {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Resized(size) => open.resize(size.width, size.height),
-            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
-                self.dragging = state == ElementState::Pressed;
+            WindowEvent::Focused(false) => self.online.iter_mut().for_each(Online::let_go_of_all_keys),
+            WindowEvent::MouseInput { state, button, .. } => {
+                let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed, events);
+                self.stop_on(result, events);
             }
             WindowEvent::CursorMoved { position, .. } => {
                 let cursor = Vec2::new(position.x as f32, position.y as f32);
@@ -342,8 +262,10 @@ impl ApplicationHandler for Viewer {
                     open.window.request_redraw();
                 }
                 self.cursor = cursor;
+                let place = open.place_under(cursor);
+                self.online.iter_mut().for_each(|online| online.look_at(place));
             }
-            WindowEvent::MouseWheel { delta, .. } => {
+            WindowEvent::MouseWheel { delta, .. } if !plays => {
                 let lines = match delta {
                     MouseScrollDelta::LineDelta(_, lines) => lines,
                     MouseScrollDelta::PixelDelta(moved) => (moved.y / PIXELS_PER_LINE) as f32,
@@ -351,9 +273,9 @@ impl ApplicationHandler for Viewer {
                 open.painter.view.zoom *= ZOOM_PER_LINE.powf(lines);
                 open.window.request_redraw();
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+            WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
-                    let result = self.press(key, events);
+                    let result = self.change_key(Key::Board(key), event.state == ElementState::Pressed, events);
                     self.stop_on(result, events);
                 }
             }

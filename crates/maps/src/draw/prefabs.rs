@@ -25,6 +25,20 @@ impl Art {
         self.read(&hierarchy)
     }
 
+    /// The game keeps these walls switched off until the first fight.
+    pub fn edges(&mut self) -> Result<Scene> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let mut edges = main.branch(&self.files, "Death")?;
+        edges.nodes[0].object.active = true;
+        self.read(&edges)
+    }
+
+    pub fn waiting_room(&mut self) -> Result<Scene> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let room = main.branch(&self.files, "Map")?;
+        self.read(&room)
+    }
+
     pub fn player_colors(&mut self) -> Result<Vec<[f32; 4]>> {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
         let (_, handler) = main.find_script("ControllerHandler")?;

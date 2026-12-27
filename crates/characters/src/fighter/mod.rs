@@ -3,6 +3,7 @@ mod balance;
 mod block;
 mod brawl;
 mod ground;
+mod hazard;
 mod health;
 mod jump;
 mod punch;
@@ -47,9 +48,13 @@ pub enum Event {
     Stepped,
     Swung(Limb),
     BlockStarted,
-    Hit { target: usize, damage: f32, at: Vec3, toward: Vec3 },
+    Hit { target: usize, damage: f32, kills: bool, at: Vec3, toward: Vec3 },
+    Hurt { damage: f32, kills: bool },
+    Burned { force: Vec3 },
+    FellOut { normal: Vec3, at: Vec3 },
     Clashed { target: usize, at: Vec3 },
-    Blocked { target: usize },
+    Blocked { target: usize, force: Vec3 },
+    Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind },
     Died,
 }
 
@@ -78,6 +83,7 @@ pub struct Fighter {
     pub health: f32,
     pub since_spawn: f32,
     pub since_damage: f32,
+    since_lava: f32,
     pub weakness: f32,
     pub events: Vec<Event>,
     holder: Object,
@@ -126,6 +132,7 @@ impl Fighter {
             health: anatomy.health,
             since_spawn: 0.0,
             since_damage: 5.0,
+            since_lava: 1.0,
             weakness: 1.0,
             events: vec![],
             has_fallen: false,
@@ -212,7 +219,7 @@ impl Fighter {
         }
     }
 
-    pub(super) fn every_frame(&mut self, anatomy: &Anatomy, scene: &mut Scene, moment: Moment) {
+    pub(super) fn every_frame(&mut self, anatomy: &Anatomy, scene: &mut Scene, moment: Moment, acts: bool) {
         let Moment { seconds, real_seconds } = moment;
         if self.since_fallen >= 0.0 {
             self.fists.pass(seconds);
@@ -220,7 +227,7 @@ impl Fighter {
         }
         self.turn(anatomy, scene, seconds);
         self.has_fallen = if self.has_fallen { self.since_fallen <= 0.0 } else { self.since_fallen < 0.0 };
-        if !self.is_dead {
+        if acts && !self.is_dead {
             self.act(anatomy, scene, seconds);
         }
         self.pace_the_legs(anatomy, scene, seconds);

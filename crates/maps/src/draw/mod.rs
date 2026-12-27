@@ -24,9 +24,9 @@ pub use weapons::{DroppedWeapon, LyingWeapon};
 
 use crate::extract::components::{BOX_COLLIDER, CAPSULE_COLLIDER, MESH_COLLIDER, SPHERE_COLLIDER, collider};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
-use crate::managed::Settings;
+use crate::managed::{Settings, Value};
 use crate::model::Collider;
-use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result};
+use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result, fail};
 
 #[derive(Clone)]
 pub struct Node {
@@ -50,6 +50,7 @@ pub struct Scene {
     pub particles: Vec<Particles>,
     pub lines: Vec<(usize, LineLook)>,
     pub trails: Vec<(usize, TrailLook)>,
+    pub spawn_points: Vec<[f32; 3]>,
 }
 
 #[derive(Clone)]
@@ -163,9 +164,26 @@ impl Art {
     pub fn scene(&mut self, number: u32) -> Result<Scene> {
         let level = format!("level{number}");
         let hierarchy = Hierarchy::scene(&self.files, &level)?;
-        let scene = self.read(&hierarchy);
+        let scene = self.read(&hierarchy).and_then(|scene| {
+            let spawn_points = self.spawn_points(&hierarchy)?;
+            Ok(Scene { spawn_points, ..scene })
+        });
         self.files.close(&level);
         scene
+    }
+
+    fn spawn_points(&self, hierarchy: &Hierarchy) -> Result<Vec<[f32; 3]>> {
+        let Ok((_, info)) = hierarchy.find_script("MapInfo") else { return Ok(vec![]) };
+        let settings = self.settings.read(&self.files, &info.at)?.values;
+        let Value::List(points) = settings.get("spawnPoints")? else { return fail("no list of spawn points") };
+        let place = |point: &Value| {
+            let Value::Reference(point) = point else { return fail("a spawn point that is not an object") };
+            let Some(node) = hierarchy.owner(&self.files, &info.at, *point)? else {
+                return fail("missing spawn point");
+            };
+            Ok(hierarchy.nodes[node].transform.position)
+        };
+        points.iter().map(place).collect()
     }
 
     fn read(&mut self, hierarchy: &Hierarchy) -> Result<Scene> {
@@ -196,7 +214,7 @@ impl Art {
                 particles.push(Particles { node: index, system: particles::particle_system(system.at.read()?)?, look });
             }
         }
-        Ok(Scene { nodes, drawables, particles, lines, trails })
+        Ok(Scene { nodes, drawables, particles, lines, trails, spawn_points: vec![] })
     }
 
     fn network_index(&self, raw: &RawNode) -> Result<Option<u16>> {

@@ -2,7 +2,7 @@
 
 use sf_characters::puppet::{ground, puppet};
 use sf_characters::{Brawl, Event, Input, Limb, Moment};
-use sf_maps::PhysicsSettings;
+use sf_maps::{Hazard, PhysicsSettings};
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::Stage;
 
@@ -91,7 +91,15 @@ fn a_punch_hurts() {
     arena.play(30);
     assert_eq!(arena.brawl.fighters[1].health, 77.5);
     let events = arena.events(0);
-    assert!(matches!(events[..], [Event::Swung(Limb::RightHand), Event::Hit { target: 1, .. }]), "{events:?}");
+    let [Event::Swung(Limb::RightHand), Event::Hit { target: 1, kills: false, .. }, ref pushes @ ..] = events[..]
+    else {
+        panic!("{events:?}");
+    };
+    let targets = pushes.iter().map(|push| match push {
+        Event::Pushed { fighter, limb, force, .. } => (*fighter, *limb == Limb::Torso, force.z),
+        other => panic!("{other:?}"),
+    });
+    assert_eq!(targets.collect::<Vec<_>>(), [(1, false, -1500.0), (1, true, -3000.0), (0, true, -1500.0)]);
 }
 
 #[test]
@@ -111,7 +119,7 @@ fn a_block_in_time_stuns_the_attacker() {
     arena.inputs[0].punch_pressed = true;
     arena.play(20);
     assert_eq!(arena.brawl.fighters[1].health, 100.0);
-    assert!(arena.events(0).contains(&Event::Blocked { target: 1 }));
+    assert!(arena.events(0).iter().any(|event| matches!(event, Event::Blocked { target: 1, .. })));
     arena.inputs[1].block_held = false;
     arena.inputs[0].punch_pressed = true;
     arena.play(20);
@@ -127,4 +135,33 @@ fn the_dead_fall_over() {
     arena.play(120);
     assert_eq!(arena.events(0), [Event::Died]);
     assert!(arena.place(0, Limb::Head).y < 1.3);
+}
+
+#[test]
+fn lava_burns_edges_kill_and_nothing_does_between_fights() {
+    let floor = 0;
+    let mut arena = Arena::new(&[0.0]);
+    arena.brawl.hazards.insert(floor, Hazard::Lava);
+    arena.brawl.is_fight_on = false;
+    arena.play(1);
+    assert!(matches!(arena.events(0)[..], [Event::Burned { .. }]), "it still throws them up");
+    arena.brawl.is_fight_on = true;
+    arena.play(120);
+    let hurt = arena.events(0).into_iter().filter(|event| matches!(event, Event::Hurt { damage: 35.0, .. })).count();
+    assert!((1..=3).contains(&hurt), "burned {hurt} times");
+    assert_eq!(arena.brawl.fighters[0].health, 100.0 - 35.0 * hurt as f32);
+
+    let mut arena = Arena::new(&[0.0]);
+    arena.brawl.hazards.insert(floor, Hazard::Edge);
+    arena.play(1);
+    let events = arena.events(0);
+    let [Event::Died, Event::Hurt { kills: true, .. }, Event::FellOut { normal, .. }] = events[..] else {
+        panic!("{events:?}");
+    };
+    assert_eq!(normal, vec3(0.0, 1.0, 0.0));
+    let Arena { brawl, .. } = &mut arena;
+    brawl.fighters[0].revive(&brawl.anatomy);
+    brawl.hazards.clear();
+    arena.play(120);
+    assert!(!arena.brawl.fighters[0].is_dead && arena.place(0, Limb::Head).y > 1.6);
 }

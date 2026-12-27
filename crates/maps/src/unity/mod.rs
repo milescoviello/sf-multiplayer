@@ -13,6 +13,8 @@ use std::rc::Rc;
 
 const MONO_SCRIPT: i32 = 115;
 const RESOURCE_MANAGER: i32 = 147;
+const TAG_MANAGER: i32 = 78;
+const GLOBALS: &str = "globalgamemanagers";
 
 #[derive(Clone)]
 pub struct Pointer {
@@ -57,17 +59,33 @@ pub struct GameFiles {
     pub directory: PathBuf,
     open: RefCell<HashMap<String, Rc<AssetFile>>>,
     scripts: HashMap<(String, i64), Rc<Script>>,
+    tags: Vec<String>,
 }
 
 impl GameFiles {
     pub fn open(directory: &Path) -> Result<Self> {
-        let mut files = Self { directory: directory.to_owned(), open: RefCell::default(), scripts: HashMap::new() };
+        let mut files =
+            Self { directory: directory.to_owned(), open: RefCell::default(), scripts: HashMap::new(), tags: vec![] };
         let globals = "globalgamemanagers.assets";
         let scripts = files.file(globals)?;
         for &path in scripts.order.iter().filter(|path| scripts.class(**path) == Some(MONO_SCRIPT)) {
             files.scripts.insert((globals.to_owned(), path), Rc::new(Script::read(scripts.object(path)?)?));
         }
+        files.tags = files.manager(TAG_MANAGER)?.read()?.list(Reader::string)?;
         Ok(files)
+    }
+
+    pub fn manager(&self, class: i32) -> Result<Pointer> {
+        let file = self.file(GLOBALS)?;
+        let Some(path) = file.order.iter().copied().find(|path| file.class(*path) == Some(class)) else {
+            return fail(format!("no settings of the class {class}"));
+        };
+        Ok(Pointer { file, file_name: GLOBALS.into(), path })
+    }
+
+    pub fn tag(&self, number: u16) -> Option<&str> {
+        const FIRST_OF_THE_GAME: u16 = 20_000;
+        self.tags.get(usize::from(number.checked_sub(FIRST_OF_THE_GAME)?)).map(String::as_str)
     }
 
     pub fn file(&self, name: &str) -> Result<Rc<AssetFile>> {
@@ -110,12 +128,7 @@ impl GameFiles {
     }
 
     pub fn resource(&self, name: &str) -> Result<Pointer> {
-        let globals = "globalgamemanagers";
-        let file = self.file(globals)?;
-        let Some(path) = file.order.iter().copied().find(|path| file.class(*path) == Some(RESOURCE_MANAGER)) else {
-            return fail("no list of resources");
-        };
-        let at = Pointer { file, file_name: globals.into(), path };
+        let at = self.manager(RESOURCE_MANAGER)?;
         let listed = at.read()?.list(|data| Ok((data.string()?, data.pointer()?)))?;
         let Some((_, target)) = listed.into_iter().find(|(listed, _)| listed == name) else {
             return fail(format!("no resource named {name}"));

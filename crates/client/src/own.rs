@@ -1,0 +1,116 @@
+use std::collections::HashMap;
+use std::io;
+
+use glam::Vec2;
+use sf_characters::{Event, Limb, PushKind};
+use sf_physics::math::Vec3;
+
+use crate::arena::Arena;
+use crate::keys::Keys;
+use crate::net::{Blow, Connection, PlayerState, Push};
+
+const BETWEEN_UPDATES: f32 = 0.02;
+const BETWEEN_DEATH_NOTES: f32 = 2.0;
+const BETWEEN_DAMAGE_NOTES: f32 = 0.2;
+
+#[derive(Debug)]
+pub struct Own {
+    pub slot: u8,
+    pub keys: Keys,
+    pub looks_at: Vec2,
+    pub has_spawned: bool,
+    pub killer: Option<u8>,
+    now: f32,
+    updated: f32,
+    noted_death: f32,
+    noted_damage: HashMap<u8, f32>,
+}
+
+fn flat(v: Vec3) -> Vec2 {
+    Vec2::new(v.y, v.z)
+}
+
+impl Own {
+    pub fn new(slot: u8) -> Self {
+        Self {
+            slot,
+            keys: Keys::default(),
+            looks_at: Vec2::ZERO,
+            has_spawned: false,
+            killer: None,
+            now: 0.0,
+            updated: 0.0,
+            noted_death: 0.0,
+            noted_damage: HashMap::new(),
+        }
+    }
+
+    pub fn act(&mut self, arena: &mut Arena) {
+        let toward = arena.neck(self.slot).map_or(Vec2::ZERO, |neck| self.looks_at - neck);
+        arena.press(self.slot, self.keys.input(Vec2::new(-toward.y, toward.x)));
+    }
+
+    pub fn tell(&mut self, seconds: f32, arena: &mut Arena, to: &Connection) -> io::Result<Option<PlayerState>> {
+        self.now += seconds;
+        if arena.fighter(self.slot).is_some_and(|own| own.is_dead) {
+            if self.now - self.noted_death >= BETWEEN_DEATH_NOTES {
+                self.note_the_death(to)?;
+            }
+            return Ok(None);
+        }
+        if self.now - self.updated < BETWEEN_UPDATES {
+            return Ok(None);
+        }
+        self.updated = self.now;
+        let state = arena.tell(self.slot);
+        state.map_or(Ok(()), |state| to.report(&state, &[]))?;
+        Ok(state)
+    }
+
+    fn note_the_death(&mut self, to: &Connection) -> io::Result<()> {
+        self.noted_death = self.now;
+        let attacker = self.killer.unwrap_or(self.slot);
+        to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None })
+    }
+
+    pub fn pass_on(&mut self, event: &Event, arena: &Arena, to: &Connection) -> io::Result<()> {
+        let slot = self.slot;
+        match event {
+            Event::Hit { target, damage, kills, toward, .. } => {
+                let Some(target) = arena.slot_of(*target) else { return Ok(()) };
+                let blow = Blow { attacker: slot, target, damage: *damage, kills: *kills, toward: Some(flat(*toward)) };
+                self.note_damage(&blow, to)
+            }
+            Event::Hurt { damage, kills: false } => self
+                .note_damage(&Blow { attacker: slot, target: slot, damage: *damage, kills: false, toward: None }, to),
+            Event::Burned { force } => {
+                to.push(slot, &Push { limb: Limb::Hip, force: flat(*force), kind: PushKind::VelocityChange })
+            }
+            Event::FellOut { normal, at } => to.fell_out(slot, flat(*normal), flat(*at)),
+            Event::Blocked { target, force } => {
+                arena.slot_of(*target).map_or(Ok(()), |blocker| to.was_blocked(slot, blocker, flat(*force)))
+            }
+            Event::Pushed { fighter, limb, force, kind } => {
+                let push = Push { limb: *limb, force: flat(*force), kind: *kind };
+                arena.slot_of(*fighter).map_or(Ok(()), |target| to.push(target, &push))
+            }
+            Event::Died => self.note_the_death(to),
+            Event::Hurt { kills: true, .. }
+            | Event::Clashed { .. }
+            | Event::Jumped { .. }
+            | Event::Landed(_)
+            | Event::Stepped
+            | Event::Swung(_)
+            | Event::BlockStarted => Ok(()),
+        }
+    }
+
+    fn note_damage(&mut self, blow: &Blow, to: &Connection) -> io::Result<()> {
+        let noted = self.noted_damage.get(&blow.target);
+        if !blow.kills && noted.is_some_and(|noted| self.now - noted <= BETWEEN_DAMAGE_NOTES) {
+            return Ok(());
+        }
+        self.noted_damage.insert(blow.target, self.now);
+        to.hurt(blow)
+    }
+}

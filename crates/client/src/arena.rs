@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Brawl, Fighter, Input, Limb, Moment, Report, Stance};
+use sf_characters::{Anatomy, Brawl, Event, Fighter, Input, Limb, Moment, Report, Stance};
 use sf_maps::PhysicsSettings;
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::{ShapeId, Surface};
@@ -19,6 +19,14 @@ struct Seated {
     fighter: usize,
     track: Track,
     waits: u32,
+    pressed: Input,
+    before: Vec<Transform>,
+}
+
+impl Seated {
+    fn new(fighter: usize) -> Self {
+        Self { fighter, track: Track::default(), waits: 0, pressed: Input::default(), before: vec![] }
+    }
 }
 
 pub struct Arena {
@@ -26,36 +34,62 @@ pub struct Arena {
     stage: Stage,
     brawl: Brawl,
     blocks: Vec<(usize, ShapeId)>,
+    edges: Vec<ShapeId>,
     seats: BTreeMap<u8, Seated>,
     now: f64,
     ahead: f32,
+    events: Vec<(u8, Event)>,
+    is_slow: bool,
 }
 
 fn flat(place: math::Vec3) -> Vec2 {
     Vec2::new(place.y, place.z)
 }
 
-fn limb(fighter: &Fighter, stage: &Stage, limb: Limb) -> Affine3A {
-    let Transform { position: p, rotation: q } = stage.scene.bodies[fighter.bodies[limb as usize]].pose();
-    Affine3A::from_rotation_translation(Quat::from_xyzw(q.x, q.y, q.z, q.w), Vec3::new(p.x, p.y, p.z))
+fn turn_and_place(Transform { position: p, rotation: q }: Transform) -> (Quat, Vec3) {
+    (Quat::from_xyzw(q.x, q.y, q.z, q.w), Vec3::new(p.x, p.y, p.z))
+}
+
+fn poses(fighter: &Fighter, stage: &Stage) -> Vec<Transform> {
+    fighter.bodies.iter().map(|body| stage.scene.bodies[*body].pose()).collect()
 }
 
 impl Arena {
     pub fn new(anatomy: Anatomy, settings: PhysicsSettings) -> Self {
         let stage = Stage::new(&settings);
-        let (blocks, seats) = (Vec::new(), BTreeMap::new());
-        Self { settings, stage, brawl: Brawl::new(anatomy), blocks, seats, now: 0.0, ahead: 0.0 }
+        let (blocks, edges, seats) = (Vec::new(), Vec::new(), BTreeMap::new());
+        Self {
+            settings,
+            stage,
+            brawl: Brawl::new(anatomy),
+            blocks,
+            edges,
+            seats,
+            now: 0.0,
+            ahead: 0.0,
+            events: vec![],
+            is_slow: false,
+        }
     }
 
-    pub fn enter(&mut self, walls: &Walls) {
-        self.stage = Stage::new(&self.settings);
-        self.brawl = Brawl::new(self.brawl.anatomy.clone());
-        self.seats.clear();
-        let shape = |Block { form, place, layer }: Block| sf_physics::Shape {
+    pub fn enter(&mut self, walls: &Walls, edges: &Walls) {
+        for (_, shape) in self.blocks.drain(..) {
+            self.stage.scene.remove_shape(shape);
+        }
+        for shape in std::mem::take(&mut self.edges) {
+            self.stage.scene.remove_shape(shape);
+        }
+        self.brawl.hazards.clear();
+        self.blocks = walls.blocks().map(|(solid, block)| (solid, self.build(&block))).collect();
+        self.edges = edges.blocks().map(|(_, block)| self.build(&block)).collect();
+    }
+
+    fn build(&mut self, Block { form, place, layer, hazard }: &Block) -> ShapeId {
+        let shape = self.stage.scene.add_shape(sf_physics::Shape {
             body: None,
-            layer,
-            place,
-            form,
+            layer: *layer,
+            place: *place,
+            form: *form,
             surface: Surface {
                 static_friction: 0.6,
                 dynamic_friction: 0.6,
@@ -63,8 +97,23 @@ impl Arena {
                 friction_combine: sf_physics::Combine::Average,
                 bounce_combine: sf_physics::Combine::Average,
             },
-        };
-        self.blocks = walls.blocks().map(|(solid, block)| (solid, self.stage.scene.add_shape(shape(block)))).collect();
+        });
+        self.brawl.hazards.extend(hazard.map(|hazard| (shape, hazard)));
+        shape
+    }
+
+    pub fn begin_at(&mut self, place_of: impl Fn(u8) -> Vec2) {
+        for (slot, own) in &mut self.seats {
+            let (place, fighter) = (place_of(*slot), &mut self.brawl.fighters[own.fighter]);
+            fighter.carry_to(&mut self.stage.scene, vec3(0.0, place.x, place.y));
+            fighter.revive(&self.brawl.anatomy);
+            fighter.stop_acting();
+            *own = Seated::new(own.fighter);
+        }
+    }
+
+    pub fn let_them_fight(&mut self, is_fight_on: bool) {
+        self.brawl.is_fight_on = is_fight_on;
     }
 
     pub fn follow(&mut self, walls: &Walls) {
@@ -77,7 +126,7 @@ impl Arena {
         let place = Vec2::from(state.position);
         if !self.seats.contains_key(&slot) {
             let Some(fighter) = self.brawl.join(&mut self.stage, vec3(0.0, place.x, place.y)) else { return };
-            self.seats.insert(slot, Seated { fighter, track: Track::default(), waits: 0 });
+            self.seats.insert(slot, Seated::new(fighter));
             self.put(slot, place);
         }
         let Some(own) = self.seats.get_mut(&slot) else { return };
@@ -101,12 +150,12 @@ impl Arena {
     pub fn play(&mut self, slot: u8, at: Vec2) {
         self.leave(slot);
         let Some(fighter) = self.brawl.join(&mut self.stage, vec3(0.0, at.x, at.y)) else { return };
-        self.seats.insert(slot, Seated { fighter, track: Track::default(), waits: 0 });
+        self.seats.insert(slot, Seated::new(fighter));
     }
 
     pub fn press(&mut self, slot: u8, input: Input) {
-        if let Some(own) = self.seats.get(&slot) {
-            self.brawl.fighters[own.fighter].input = input;
+        if let Some(own) = self.seats.get_mut(&slot) {
+            own.pressed = input;
         }
     }
 
@@ -135,6 +184,30 @@ impl Arena {
         own.waits = 1;
     }
 
+    pub fn hurt(&mut self, slot: u8, damage: f32) {
+        if let Some(own) = self.seats.get(&slot) {
+            self.brawl.fighters[own.fighter].hurt_from_afar(damage);
+        }
+    }
+
+    pub fn start_dead(&mut self, slot: u8) {
+        if let Some(own) = self.seats.get(&slot) {
+            self.brawl.fighters[own.fighter].start_dead();
+        }
+    }
+
+    pub fn fighter(&self, slot: u8) -> Option<&Fighter> {
+        self.seats.get(&slot).map(|own| &self.brawl.fighters[own.fighter])
+    }
+
+    pub fn slot_of(&self, fighter: usize) -> Option<u8> {
+        self.seats.iter().find(|(_, own)| own.fighter == fighter).map(|(slot, _)| *slot)
+    }
+
+    pub fn take_events(&mut self) -> Vec<(u8, Event)> {
+        std::mem::take(&mut self.events)
+    }
+
     pub fn kill(&mut self, slot: u8) {
         if let Some(own) = self.seats.get(&slot) {
             self.brawl.fighters[own.fighter].kill();
@@ -147,19 +220,27 @@ impl Arena {
         }
     }
 
-    pub fn step(&mut self, seconds: f32) {
-        let step = self.settings.step_seconds;
+    /// The game's fixed steps still see the keys of the frame before.
+    pub fn step(&mut self, real_seconds: f32, pace: f32) {
+        let (seconds, step) = (real_seconds * pace, self.settings.step_seconds);
         self.ahead += seconds;
         while self.ahead >= step {
             self.ahead -= step;
             self.now += f64::from(step);
             self.correct();
+            for own in self.seats.values_mut() {
+                own.before = poses(&self.brawl.fighters[own.fighter], &self.stage);
+            }
             self.brawl.step(&mut self.stage);
         }
-        self.brawl.every_frame(&mut self.stage, Moment { seconds, real_seconds: seconds });
-        for fighter in &mut self.brawl.fighters {
-            fighter.events.clear();
+        for own in self.seats.values() {
+            self.brawl.fighters[own.fighter].input = own.pressed;
         }
+        self.brawl.every_frame(&mut self.stage, Moment { seconds, real_seconds });
+        for (slot, own) in &self.seats {
+            self.events.extend(self.brawl.fighters[own.fighter].events.drain(..).map(|event| (*slot, event)));
+        }
+        self.is_slow = pace < 1.0;
     }
 
     fn correct(&mut self) {
@@ -179,8 +260,20 @@ impl Arena {
         }
     }
 
+    /// The game smooths what moves between two steps only while time runs slower.
     pub fn limbs(&self, slot: u8) -> Option<Limbs> {
-        let fighter = &self.brawl.fighters[self.seats.get(&slot)?.fighter];
-        Some(Limb::ALL.map(|which| limb(fighter, &self.stage, which)))
+        let own = self.seats.get(&slot)?;
+        let now = poses(&self.brawl.fighters[own.fighter], &self.stage);
+        let share = if self.is_slow { self.ahead / self.settings.step_seconds } else { 1.0 };
+        Some(Limb::ALL.map(|limb| {
+            let (turn, place) = turn_and_place(now[limb as usize]);
+            let (from_turn, from) = own.before.get(limb as usize).copied().map_or((turn, place), turn_and_place);
+            Affine3A::from_rotation_translation(from_turn.slerp(turn, share), from.lerp(place, share))
+        }))
+    }
+
+    pub fn neck(&self, slot: u8) -> Option<Vec2> {
+        let neck = self.fighter(slot)?.bodies[Limb::Neck as usize];
+        Some(flat(self.stage.scene.bodies[neck].pose().position))
     }
 }

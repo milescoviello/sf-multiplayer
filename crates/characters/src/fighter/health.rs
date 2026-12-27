@@ -11,7 +11,7 @@ impl Fighter {
             return false;
         }
         self.health -= damage;
-        if self.health <= 0.0 {
+        if self.health <= 0.0 && !self.is_moved_elsewhere() {
             self.die();
         }
         if self.since_damage > NEW_DAMAGE_AFTER {
@@ -20,16 +20,34 @@ impl Fighter {
         true
     }
 
+    /// Only a reported killing blow kills: the game leaves this much after any smaller one.
+    pub fn hurt_from_afar(&mut self, damage: f32) {
+        const LEAST: f32 = 1.0;
+        if self.can_die() {
+            self.health = (self.health - damage).max(LEAST);
+        }
+    }
+
     fn can_die(&self) -> bool {
         const SAFE_AFTER_SPAWNING: f32 = 0.5;
         !self.is_dead && self.since_spawn >= SAFE_AFTER_SPAWNING
     }
 
     pub fn kill(&mut self) {
-        if !self.is_dead {
+        if self.can_die() {
             self.health = 0.0;
             self.die();
         }
+    }
+
+    pub fn start_dead(&mut self) {
+        self.health = 0.0;
+        self.die();
+    }
+
+    pub fn revive(&mut self, anatomy: &Anatomy) {
+        const UP_ALREADY: f32 = 2.0;
+        (self.health, self.is_dead, self.since_spawn, self.since_fallen) = (anatomy.health, false, 0.0, UP_ALREADY);
     }
 
     fn die(&mut self) {
@@ -42,8 +60,9 @@ impl Fighter {
         const WEAKNESS_OF_THE_DEAD: f32 = 0.5;
         self.since_spawn += seconds;
         self.since_damage += seconds;
-        if position(scene, self.body(Limb::Head)).y < DEEPEST && self.can_die() {
-            self.die();
+        self.since_lava += seconds;
+        if position(scene, self.body(Limb::Head)).y < DEEPEST && !self.is_moved_elsewhere() {
+            self.kill();
         }
         let lost = (anatomy.health - self.health) / 100.0;
         self.weakness = if self.health > 0.0 { 1.0 + lost } else { WEAKNESS_OF_THE_DEAD };

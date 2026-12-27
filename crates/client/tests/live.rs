@@ -32,7 +32,8 @@ fn level_with_a_crate_and_a_weapon() -> MapPack {
         constraints: 0,
     };
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
-    let collider = Collider { file_order: 0, shape, trigger: false, enabled: true, surface: Surface::default() };
+    let collider =
+        Collider { file_order: 0, shape, trigger: false, enabled: true, surface: Surface::default(), hazard: None };
     let synced = Synced {
         index: CRATE,
         send_rate: 0.2,
@@ -94,12 +95,12 @@ fn wait_for(connection: &mut Connection, wanted: impl Fn(&Event) -> bool) -> Eve
 fn players_and_a_spectator_see_the_same_match() {
     let running = Running::new();
     let mut watcher = running.join("MAIN", 1003, Role::OnlyWatches);
-    assert_eq!(wait_for(&mut watcher, |_| true), Event::Joined { slot: 2 });
+    assert_eq!(wait_for(&mut watcher, |_| true), Event::Joined { slot: 2, scene: 0 });
     assert_eq!(wait_for(&mut running.join("MAIN", 1004, Role::OnlyWatches), |_| true), Event::NoSeat);
     let mut first = running.join("MAIN", 1001, Role::Plays);
-    assert_eq!(wait_for(&mut first, |_| true), Event::Joined { slot: 0 });
+    assert_eq!(wait_for(&mut first, |_| true), Event::Joined { slot: 0, scene: 0 });
     let mut second = running.join("MAIN", 1002, Role::Plays);
-    assert_eq!(wait_for(&mut second, |_| true), Event::Joined { slot: 1 });
+    assert_eq!(wait_for(&mut second, |_| true), Event::Joined { slot: 1, scene: 0 });
 
     let state = PlayerState { position: [2.5, -4.0], weapon: 3, ..PlayerState::default() };
     let state = PlayerState { fighting: 1, ..state };
