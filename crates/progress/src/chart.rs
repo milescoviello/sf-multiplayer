@@ -36,7 +36,7 @@ pub fn draw(sections: &[Section]) -> String {
 
 fn head(svg: &mut String, count: Count) {
     let Count { exact, runs, all } = count;
-    text(svg, GAP, 26.0, 18, &format!("The whole game on the server: {all} parts"));
+    text(svg, GAP, 26.0, 18, &format!("The whole game in Rust, server and client: {all} parts"));
     let bar = Area { x: GAP, y: 40.0, width: WIDTH - 2.0 * GAP, height: 16.0 };
     let share = |part: usize| bar.width * part as f64 / all as f64;
     rectangle(svg, bar, OPEN);
@@ -45,7 +45,7 @@ fn head(svg: &mut String, count: Count) {
     let open = all - exact - runs;
     let legend = [
         (EXACT, format!("{exact} same as a recording of the real game, bit for bit")),
-        (RUNS, format!("{runs} on the server today, not compared yet")),
+        (RUNS, format!("{runs} run today, not compared yet")),
         (OPEN, format!("{open} not yet")),
     ];
     let mut x = GAP;
@@ -58,7 +58,7 @@ fn head(svg: &mut String, count: Count) {
 
 fn draw_section(svg: &mut String, section: &Section, area: Area) {
     let Count { exact, runs, all } = Count::of(&section.group);
-    let state = if runs == 0 { String::new() } else { format!(", {runs} on the server today") };
+    let state = if runs == 0 { String::new() } else { format!(", {runs} run today") };
     text(svg, area.x, area.y + 20.0, 15, &format!("{}: {exact} of {all} exact{state}", section.title));
     let mut groups: Vec<&Group> = section.group.iter().collect();
     groups.sort_by_key(|group| std::cmp::Reverse(group.size()));

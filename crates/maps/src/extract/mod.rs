@@ -1,5 +1,5 @@
-mod components;
-mod hierarchy;
+pub(crate) mod components;
+pub(crate) mod hierarchy;
 mod mesh;
 mod scripts;
 mod settings;
@@ -13,7 +13,7 @@ use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 use hierarchy::Hierarchy;
 use tree::TreeReader;
 
-const MAIN_SCENE: &str = "level0";
+pub(crate) const MAIN_SCENE: &str = "level0";
 const WORLDS: [&str; 10] =
     ["Woods", "Desert", "Factory", "Castle", "Winter", "Western", "Laser", "Lava", "Xmas", "Halloween"];
 
@@ -52,12 +52,12 @@ fn player_mass(character: &Hierarchy) -> Result<f32> {
     bodies.map(|body| Ok(components::body(body.at.read()?)?.mass)).sum()
 }
 
-struct Prefabs {
-    character: Pointer,
-    spawnable: Vec<(String, Pointer)>,
+pub(crate) struct Prefabs {
+    pub(crate) character: Pointer,
+    pub(crate) spawnable: Vec<(String, Pointer)>,
 }
 
-fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
+pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
     let (_, resources) = main.find_script("ResourcesManager")?;
     let (_, mut data) = scripts::open(resources.at.read()?)?;
     let character = data.pointer()?;

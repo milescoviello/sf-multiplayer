@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-27: the first piece of a client without Unity
+
+Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)).
+
+- `crates/client` opens every map of an installed copy of the game and draws it with the game's shaders, bloom and
+  colour grading rebuilt. All 124 levels load and draw in 6 s.
+- `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
+- The README's map now also shows the client and the base for training bots.
+
 ## 2026-12-26: towards the game's exact physics
 
 Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)).

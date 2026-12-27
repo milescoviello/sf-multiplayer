@@ -232,3 +232,89 @@ runs = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "Mu
 open = ["DisableIfNetwork", "DisableIfPlayed", "TestChamberSyncHandler", "TestChamberSyncObjectReciever",
   "TestChamberSyncObjectSender", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder",
   "HostLeverHandler", "GoOnlineWhenTouched", "OnlineBox", "OnlineRoom", "Crown"]
+
+[[section]]
+title = "Client: maps drawn"
+
+[[section.group]]
+name = "Castle"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
+
+[[section.group]]
+name = "Xmas"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
+  "19", "20"]
+
+[[section.group]]
+name = "Winter"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
+
+[[section.group]]
+name = "Factory"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+
+[[section.group]]
+name = "Halloween"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+
+[[section.group]]
+name = "Desert"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Western"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Lava"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Laser"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+[[section.group]]
+name = "Woods"
+runs = ["1", "2", "3", "4"]
+
+[[section]]
+title = "Client: the rest"
+
+[[section.group]]
+name = "Drawing"
+runs = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "camera"]
+open = ["particles", "trails and lines", "text", "dithering", "screen shake", "map changes", "sliced sprites"]
+
+[[section.group]]
+name = "Playing"
+open = ["keyboard and mouse", "controllers", "characters", "weapons in hand", "projectiles", "hits",
+  "local matches"]
+
+[[section.group]]
+name = "Online"
+open = ["join and watch", "join and play", "weapons and crates from the server", "chat",
+  "smooth on slow connections", "replays"]
+
+[[section.group]]
+name = "Sound"
+open = ["effects", "music", "volume and mixer"]
+
+[[section.group]]
+name = "Menus"
+open = ["main menu", "lobby list", "options", "score", "win screen", "level editor maps", "workshop maps"]
+
+[[section]]
+title = "Bot training"
+
+[[section.group]]
+name = "Base"
+open = ["a match as one value", "clone and reset", "many matches at once", "same bits on every run",
+  "speed benchmark"]
+
+[[section.group]]
+name = "For the bots"
+open = ["what a bot sees", "what a bot can do", "rewards", "reaction time and aim limits"]
+
+[[section.group]]
+name = "Bots"
+open = ["self-play training", "a trained bot in a lobby"]
