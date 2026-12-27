@@ -31,8 +31,13 @@ const ACES_FROM_SRGB: Mat3 = rows([
     [0.089_792_3, 0.813_423_0, 0.096_761_6],
     [0.017_544_0, 0.111_544_0, 0.870_704_0],
 ]);
-const SRGB_FROM_ACES: Mat3 =
-    rows([[2.52169, -1.13413, -0.38756], [-0.27648, 1.37272, -0.09624], [-0.01538, -0.15298, 1.16835]]);
+const WIDE_FROM_ACES: Mat3 = rows([
+    [1.451_439_3, -0.236_510_75, -0.214_928_57],
+    [-0.076_553_77, 1.176_229_7, -0.099_675_93],
+    [0.008_316_148, -0.006_032_45, 0.997_716_3],
+]);
+const SRGB_FROM_WIDE: Mat3 =
+    rows([[1.70505, -0.62179, -0.08326], [-0.13026, 1.14080, -0.01055], [-0.02400, -0.12897, 1.15297]]);
 
 fn each(value: Vec3, change: impl Fn(f32) -> f32) -> Vec3 {
     Vec3::from_array(value.to_array().map(change))
@@ -87,8 +92,8 @@ impl Grading {
         let gray = Vec3::splat(log.dot(LUMINANCE));
         let saturated = gray + self.saturation * (log - gray);
         let contrasted = (saturated - MIDDLE_GRAY) * self.contrast + MIDDLE_GRAY;
-        let toned = SRGB_FROM_ACES * self.tonemapping.map(each(contrasted, aces_from_log));
-        each(toned, through_identity_curve)
+        let color = SRGB_FROM_WIDE * (WIDE_FROM_ACES * each(contrasted, aces_from_log));
+        each(self.tonemapping.map(color), through_identity_curve)
     }
 
     pub fn table(&self) -> Vec<Vec4> {
@@ -103,5 +108,26 @@ impl Grading {
             }
         }
         table
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SLICES;
+    use crate::painter::GAME_LOOK;
+
+    #[test]
+    fn the_table_is_the_one_the_game_computes() {
+        let table = GAME_LOOK.grading.table();
+        let recorded = [
+            ([8, 8, 9], [0.039_367_68, 0.039_672_85, 0.063_293_46]),
+            ([12, 20, 4], [0.0, 0.992_187_5, 0.0]),
+            ([16, 16, 10], [0.626_953_1, 0.641_601_56, 0.030_761_72]),
+            ([31, 31, 31], [0.992_187_5; 3]),
+        ];
+        for ([red, green, blue], expected) in recorded {
+            let found = table[green * SLICES * SLICES + blue * SLICES + red].truncate();
+            assert!((found - glam::Vec3::from(expected)).abs().max_element() < 0.001, "{found} for {expected:?}");
+        }
     }
 }

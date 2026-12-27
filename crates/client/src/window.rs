@@ -49,7 +49,8 @@ impl Open {
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("this graphics card cannot draw to the window")?;
         let formats = surface.get_capabilities(&adapter).formats;
-        config.format = formats.into_iter().find(|format| format.remove_srgb_suffix() == *format).unwrap_or(config.format);
+        config.format =
+            formats.into_iter().find(|format| format.remove_srgb_suffix() == *format).unwrap_or(config.format);
         surface.configure(&gpu.device, &config);
         Ok(Self { window, surface, painter: Painter::new(gpu, config.format), config })
     }

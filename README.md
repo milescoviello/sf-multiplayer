@@ -15,11 +15,11 @@ Windows · Linux / Steam Deck (beta) · needs Stick Fight: The Game on Steam
 
 ---
 
-## How much of the real game is on the server
+## How much of the real game is rebuilt
 
-One square is one map, weapon, script or physics scene. The goal is all of it in green. The parts by name: [#63](https://github.com/milescoviello/sf-multiplayer/issues/63).
+One square is one map, weapon, script or physics scene. The goal is all of it in green: the server ([#63](https://github.com/milescoviello/sf-multiplayer/issues/63)), a client of its own that needs no Unity ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)), and the base for training bots ([#84](https://github.com/milescoviello/sf-multiplayer/issues/84)).
 
-[![Progress map: every part of the game, and whether the server matches the real game exactly, runs it, or does not have it yet](docs/progress.svg)](https://github.com/milescoviello/sf-multiplayer/issues/63)
+[![Progress map: every part of the game, and whether the server and the client match the real game exactly, run it, or do not have it yet](docs/progress.svg)](https://github.com/milescoviello/sf-multiplayer/issues/63)
 
 ---
 

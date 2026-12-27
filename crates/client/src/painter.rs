@@ -6,7 +6,7 @@ use crate::view::View;
 
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
 
-const GAME_LOOK: Look = Look {
+pub const GAME_LOOK: Look = Look {
     bloom_intensity: 0.1,
     bloom_threshold: 1.233_286_4,
     bloom_radius: 6.0,
