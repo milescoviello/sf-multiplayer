@@ -1,0 +1,73 @@
+use std::path::Path;
+
+use crate::extract::components::{self, RawJoint};
+use crate::extract::hierarchy::Hierarchy;
+use crate::extract::{MAIN_SCENE, prefabs};
+use crate::model::{Body, Collider, Joint};
+use crate::unity::{GameFiles, Result};
+
+pub struct CharacterPart {
+    pub name: String,
+    pub parent: Option<usize>,
+    pub active: bool,
+    pub layer: u8,
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+    pub body: Option<Body>,
+    pub colliders: Vec<Collider>,
+    pub joints: Vec<PartJoint>,
+}
+
+pub struct PartJoint {
+    pub connected: Option<usize>,
+    pub joint: Joint,
+}
+
+pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
+    let files = GameFiles::open(game_data)?;
+    let main = Hierarchy::scene(&files, MAIN_SCENE)?;
+    let prefab = Hierarchy::prefab(&files, &prefabs(&files, &main)?.character)?;
+    prefab
+        .nodes
+        .iter()
+        .map(|node| {
+            let mut part = CharacterPart {
+                name: node.object.name.clone(),
+                parent: node.parent,
+                active: node.object.active,
+                layer: node.object.layer,
+                position: node.transform.position,
+                rotation: node.transform.rotation,
+                scale: node.transform.scale,
+                body: None,
+                colliders: Vec::new(),
+                joints: Vec::new(),
+            };
+            for component in &node.components {
+                let data = || component.at.read();
+                match component.class {
+                    components::BODY => part.body = Some(components::body(data()?)?),
+                    class @ (components::BOX_COLLIDER
+                    | components::SPHERE_COLLIDER
+                    | components::CAPSULE_COLLIDER
+                    | components::MESH_COLLIDER) => {
+                        part.colliders.push(components::collider(&files, &component.at, class)?)
+                    }
+                    components::CONFIGURABLE_JOINT => {
+                        let RawJoint { connected, joint } = components::configurable_joint(data()?)?;
+                        part.joints
+                            .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
+                    }
+                    components::CHARACTER_JOINT => {
+                        let RawJoint { connected, joint } = components::character_joint(data()?)?;
+                        part.joints
+                            .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
+                    }
+                    _ => {}
+                }
+            }
+            Ok(part)
+        })
+        .collect()
+}

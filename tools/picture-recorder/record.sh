@@ -1,11 +1,15 @@
 #!/bin/bash
-# usage: record.sh GAME_DIR OUT_DIR MAP...
-# Loads each level number in the real game, hidden, and saves two pictures of its first moment: N-plain.png without the
-# post effects and N-final.png with them. GAME_DIR is a copy of the game with BepInEx, its prefix is GAME_DIR-prefix.
-# SF_PROTON names Proton's `proton` script. The plugin's refs/ needs BepInEx.dll and the game's Assembly-CSharp.dll and
-# UnityEngine.dll. The pictures hold game art and stay local.
 set -euo pipefail
-if [ $# -lt 3 ]; then sed -n '2,6s/^# \?//p' "$0"; exit 1; fi
+if [ $# -lt 3 ]; then
+    cat >&2 <<'USAGE'
+usage: record.sh GAME_DIR OUT_DIR LEVEL...
+Loads each level number in the real game, hidden, and saves two pictures of its first moment: N-plain.png without the
+post effects and N-final.png with them. GAME_DIR is a copy of the game with BepInEx, its prefix is GAME_DIR-prefix.
+SF_PROTON names Proton's `proton` script. The plugin's refs/ needs BepInEx.dll and the game's Assembly-CSharp.dll and
+UnityEngine.dll. The pictures hold game art and stay local.
+USAGE
+    exit 1
+fi
 here=$(cd "$(dirname "$0")" && pwd)
 game=$(realpath "$1")
 mkdir -p "$2" "$game-prefix"

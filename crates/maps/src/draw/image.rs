@@ -36,8 +36,7 @@ const RGB24: i32 = 3;
 
 pub fn image(files: &GameFiles, mut data: Reader) -> Result<Image> {
     let name = data.string()?;
-    let [width, height, _, stored, level_count] =
-        [data.i32()?, data.i32()?, data.i32()?, data.i32()?, data.i32()?];
+    let [width, height, _, stored, level_count] = [data.i32()?, data.i32()?, data.i32()?, data.i32()?, data.i32()?];
     data.script_bool()?;
     let [_, _, filter, _] = [data.i32()?, data.i32()?, data.i32()?, data.i32()?];
     data.f32()?;
