@@ -3,14 +3,14 @@ use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use glam::Vec2;
-use sf_characters::{Limb, PushKind};
+use sf_characters::{Limb, Means, PushKind};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
 use crate::place::facing;
 use crate::shots::Fired;
-use crate::weapons::{MapWeapon, NewWeapon, drop_request, throw_request};
+use crate::weapons::{MapWeapon, NewWeapon, drop_request, put_away_request, throw_request};
 
 const RESEND: Duration = Duration::from_millis(250);
 const LARGEST_DATAGRAM: usize = 65_536;
@@ -45,6 +45,7 @@ pub struct Blow {
     pub damage: f32,
     pub kills: bool,
     pub toward: Option<Vec2>,
+    pub means: Means,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -70,8 +71,8 @@ pub enum Event {
     PlayerLeft { slot: u8 },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
     ObjectUpdated(MovedObject),
-    WeaponAppeared(NewWeapon),
-    WeaponTaken { weapon: u16 },
+    WeaponAppeared { weapon: NewWeapon, by: Option<u8> },
+    WeaponTaken { slot: u8, weapon: u16 },
     MapWeapons(Vec<MapWeapon>),
 }
 
@@ -183,22 +184,30 @@ impl Connection {
     }
 
     pub fn throw_weapon(&self, weapon: u8, at: Vec2, toward: Vec2, aim: Vec2) -> io::Result<()> {
+        self.let_go(&throw_request(weapon, at, toward, aim))
+    }
+
+    pub fn put_weapon_away(&self, weapon: u8, at: Vec2, degrees: Vec2) -> io::Result<()> {
+        self.let_go(&put_away_request(weapon, at, degrees))
+    }
+
+    fn let_go(&self, request: &[u8]) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
-        let body = throw_request(weapon, at, toward, aim);
-        let packet = Packet::new(MsgType::REQUESTING_WEAPON_THROW, &body);
+        let packet = Packet::new(MsgType::REQUESTING_WEAPON_THROW, request);
         self.send(&packet.from_user(self.steam_id).on(channel::player_event(slot)))
     }
 
     pub fn hurt(&self, blow: &Blow) -> io::Result<()> {
-        const PUNCH: u8 = 0;
-        const OTHER: u8 = 2;
         let mut body = Writer::default();
         body.u8(blow.attacker).f32(if blow.kills { KILLING_BLOW } else { blow.damage });
         body.u8(u8::from(blow.toward.is_some()));
         if let Some(toward) = blow.toward {
             body.f32(toward.x).f32(toward.y);
         }
-        body.u8(if blow.toward.is_some() { PUNCH } else { OTHER });
+        body.u8(match blow.means {
+            Means::Punch => 0,
+            Means::Other => 2,
+        });
         self.tell_of(blow.target, MsgType::PLAYER_TOOK_DAMAGE, &body.finish())
     }
 
@@ -319,13 +328,18 @@ impl Connection {
             MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
             MsgType::OBJECT_UPDATE => events.extend(updated_object(packet.body).map(Event::ObjectUpdated)),
-            MsgType::WEAPON_SPAWNED => events.extend(NewWeapon::spawned(packet.body).map(Event::WeaponAppeared)),
-            MsgType::WEAPON_DROPPED => events.extend(NewWeapon::dropped(packet.body).map(Event::WeaponAppeared)),
-            MsgType::WEAPON_THROWN => events.extend(NewWeapon::thrown(packet.body).map(Event::WeaponAppeared)),
+            MsgType::WEAPON_SPAWNED | MsgType::WEAPON_DROPPED | MsgType::WEAPON_THROWN => {
+                let (weapon, by) = match packet.kind {
+                    MsgType::WEAPON_SPAWNED => (NewWeapon::spawned(packet.body), None),
+                    MsgType::WEAPON_DROPPED => (NewWeapon::dropped(packet.body), None),
+                    _ => (NewWeapon::thrown(packet.body), channel::slot_of(packet.channel)),
+                };
+                events.extend(weapon.map(|weapon| Event::WeaponAppeared { weapon, by }));
+            }
             MsgType::GROUND_WEAPONS_INIT => events.extend(MapWeapon::all(packet.body).map(Event::MapWeapons)),
             MsgType::WEAPON_WAS_PICKED_UP => {
-                let taken = body.u8().and_then(|_| body.u16());
-                events.extend(taken.map(|weapon| Event::WeaponTaken { weapon }));
+                let taken = body.u8().zip(body.u16());
+                events.extend(taken.map(|(slot, weapon)| Event::WeaponTaken { slot, weapon }));
             }
             _ => {}
         }

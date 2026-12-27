@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Brawl, Event, Fighter, Input, Limb, Moment, Report, Stance};
+use sf_characters::{Anatomy, Brawl, Event, Fighter, Input, Limb, Moment, Report, Stance, Toss};
 use sf_maps::PhysicsSettings;
 use sf_physics::math::{self, Transform, vec3};
-use sf_physics::{ShapeId, Surface};
+use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
 
 use crate::net::{PlayerState, Push};
@@ -57,19 +57,10 @@ fn poses(fighter: &Fighter, stage: &Stage) -> Vec<Transform> {
 impl Arena {
     pub fn new(anatomy: Anatomy, settings: PhysicsSettings) -> Self {
         let stage = Stage::new(&settings);
+        let mut brawl = Brawl::new(anatomy);
+        brawl.hands_weapons_over = false;
         let (blocks, edges, seats) = (Vec::new(), Vec::new(), BTreeMap::new());
-        Self {
-            settings,
-            stage,
-            brawl: Brawl::new(anatomy),
-            blocks,
-            edges,
-            seats,
-            now: 0.0,
-            ahead: 0.0,
-            events: vec![],
-            is_slow: false,
-        }
+        Self { settings, stage, brawl, blocks, edges, seats, now: 0.0, ahead: 0.0, events: vec![], is_slow: false }
     }
 
     pub fn enter(&mut self, walls: &Walls, edges: &Walls) {
@@ -108,6 +99,7 @@ impl Arena {
             fighter.carry_to(&mut self.stage.scene, vec3(0.0, place.x, place.y));
             fighter.revive(&self.brawl.anatomy);
             fighter.stop_acting();
+            fighter.let_go(&mut self.stage);
             *own = Seated::new(own.fighter);
         }
     }
@@ -137,7 +129,13 @@ impl Arena {
             _ => Stance::Idle,
         };
         let stick_up = f32::from(state.stick_up) / 100.0;
-        self.brawl.fighters[own.fighter].hear(Report { aim: state.aim, stick_up, movement: state.movement, stance });
+        self.brawl.fighters[own.fighter].hear(Report {
+            aim: state.aim,
+            stick_up,
+            movement: state.movement,
+            stance,
+            weapon: state.weapon.checked_sub(1),
+        });
     }
 
     fn put(&mut self, slot: u8, place: Vec2) {
@@ -150,6 +148,7 @@ impl Arena {
     pub fn play(&mut self, slot: u8, at: Vec2) {
         self.leave(slot);
         let Some(fighter) = self.brawl.join(&mut self.stage, vec3(0.0, at.x, at.y)) else { return };
+        self.brawl.fighters[fighter].asks_before_throwing = true;
         self.seats.insert(slot, Seated::new(fighter));
     }
 
@@ -173,7 +172,7 @@ impl Arena {
             stick_up: (report.stick_up * 100.0) as i8,
             movement: report.movement,
             fighting,
-            weapon: 0,
+            weapon: report.weapon.map_or(0, |weapon| weapon + 1),
         })
     }
 
@@ -182,6 +181,52 @@ impl Arena {
         let force = vec3(0.0, push.force.x, push.force.y);
         self.brawl.fighters[own.fighter].push(&mut self.stage.scene, push.limb, force, push.kind);
         own.waits = 1;
+    }
+
+    pub fn lay(&mut self, weapon: u8, at: Vec2, rotation: Quat, toss: Toss) -> Option<BodyId> {
+        let turn = math::Quat { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w };
+        self.brawl.lay(&mut self.stage, usize::from(weapon), vec3(0.0, at.x, at.y), turn, toss)
+    }
+
+    pub fn place_of(&self, body: BodyId) -> Option<Affine3A> {
+        let (turn, place) =
+            turn_and_place(self.brawl.loose.contains_key(&body).then(|| self.stage.scene.bodies[body].pose())?);
+        Some(Affine3A::from_rotation_translation(turn, place))
+    }
+
+    pub fn carry(&mut self, body: BodyId, at: Vec2, turn: Quat) {
+        if self.brawl.loose.contains_key(&body) {
+            let rotation = math::Quat { x: turn.x, y: turn.y, z: turn.z, w: turn.w };
+            self.stage.scene.place(body, &Transform { position: vec3(0.0, at.x, at.y), rotation });
+            let body = &mut self.stage.scene.bodies[body];
+            (body.velocity, body.spin) = (math::Vec3::ZERO, math::Vec3::ZERO);
+        }
+    }
+
+    pub fn take_away(&mut self, body: BodyId) {
+        self.brawl.take_away(&mut self.stage, body);
+    }
+
+    pub fn arm(&mut self, slot: u8, weapon: u8) {
+        if let Some(own) = self.seats.get(&slot) {
+            self.brawl.fighters[own.fighter].take(usize::from(weapon));
+        }
+    }
+
+    pub fn throw(&mut self, slot: u8) {
+        if let Some(own) = self.seats.get(&slot) {
+            self.brawl.fighters[own.fighter].throw_as_told(&mut self.stage);
+        }
+    }
+
+    pub fn fighter_of(&self, slot: u8) -> Option<usize> {
+        self.seats.get(&slot).map(|own| own.fighter)
+    }
+
+    pub fn held(&self, slot: u8) -> Option<(u8, Affine3A)> {
+        let held = self.fighter(slot)?.held.as_ref()?;
+        let (turn, place) = turn_and_place(self.stage.scene.bodies[held.body()].pose());
+        Some((held.weapon as u8, Affine3A::from_rotation_translation(turn, place)))
     }
 
     pub fn hurt(&mut self, slot: u8, damage: f32) {

@@ -1,4 +1,5 @@
 mod aim;
+mod arms;
 mod balance;
 mod block;
 mod brawl;
@@ -14,17 +15,20 @@ mod walk;
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::{Object, pose_rotation, stored_rotation, turned_back};
 use sf_physics::{Balance, BodyId, Scene};
+use sf_stage::Stage;
 
 pub use aim::Aim;
+pub use arms::Held;
 pub use block::Block;
 pub use brawl::Brawl;
 pub use ground::Footing;
-pub use punch::Fists;
+pub use punch::{Fists, Piece};
 pub use remote::{PushKind, Report, Stance};
-use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
+use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length, position};
 pub use walk::Pace;
 
 use crate::anatomy::{Anatomy, Limb};
+use crate::loose::Toss;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Input {
@@ -32,6 +36,8 @@ pub struct Input {
     pub aim: [f32; 2],
     pub jump_pressed: bool,
     pub punch_pressed: bool,
+    pub punch_held: bool,
+    pub throw_pressed: bool,
     pub block_held: bool,
 }
 
@@ -41,14 +47,25 @@ pub struct Moment {
     pub real_seconds: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Means {
+    Punch,
+    Other,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Jumped { off_a_wall: bool },
     Landed(Vec3),
     Stepped,
-    Swung(Limb),
+    Swung(Piece),
+    Shot { weapon: usize, from: Vec3, toward: Vec3 },
+    Dropped { weapon: usize, at: Vec3 },
+    Threw { weapon: usize, at: Vec3, toward: Vec3 },
+    ThrewAway { weapon: usize, at: Vec3, degrees: [f32; 2] },
     BlockStarted,
-    Hit { target: usize, damage: f32, kills: bool, at: Vec3, toward: Vec3 },
+    Hit { target: usize, damage: f32, kills: bool, means: Means, spatter: Option<(Vec3, Vec3)> },
+    Reached { loose: BodyId, weapon: usize },
     Hurt { damage: f32, kills: bool },
     Burned { force: Vec3 },
     FellOut { normal: Vec3, at: Vec3 },
@@ -71,6 +88,15 @@ pub struct Fighter {
     report: Option<Report>,
     moved: u8,
     has_attacked: bool,
+    is_told_to_attack: bool,
+    is_disarmed: bool,
+    takes: Option<usize>,
+    just_blinked_by: Vec3,
+    pub(crate) tossed: Option<(usize, Transform, Toss)>,
+    pub asks_before_throwing: bool,
+    pub held: Option<Held>,
+    random: fastrand::Rng,
+    pub(crate) layer: u8,
     pub footing: Footing,
     pub since_fallen: f32,
     pub is_dead: bool,
@@ -102,7 +128,7 @@ fn weigh_again(scene: &mut Scene, body: BodyId, multiplier: f32) {
 }
 
 impl Fighter {
-    pub(super) fn new(anatomy: &Anatomy, bodies: Vec<BodyId>, holder: Object, scene: &mut Scene) -> Self {
+    pub(super) fn new(anatomy: &Anatomy, bodies: Vec<BodyId>, holder: Object, layer: u8, scene: &mut Scene) -> Self {
         let settings = &anatomy.body_settings;
         let mut drags = Vec::with_capacity(bodies.len());
         for body in &bodies {
@@ -120,6 +146,15 @@ impl Fighter {
             report: None,
             moved: 0,
             has_attacked: false,
+            is_told_to_attack: false,
+            is_disarmed: false,
+            takes: None,
+            just_blinked_by: Vec3::ZERO,
+            tossed: None,
+            asks_before_throwing: false,
+            held: None,
+            random: fastrand::Rng::with_seed(u64::from(layer)),
+            layer,
             footing: Footing::new(bodies.len(), anatomy.information.since_wall),
             since_fallen: anatomy.information.since_fallen,
             is_dead: false,
@@ -169,9 +204,11 @@ impl Fighter {
             self.since_fallen = FOR_GOOD;
         }
         let head = self.body(Limb::Head);
-        self.events.extend(self.footing.fixed_step(scene, head, seconds).map(Event::Landed));
+        let head = position(scene, head) - std::mem::replace(&mut self.just_blinked_by, Vec3::ZERO);
+        self.events.extend(self.footing.fixed_step(head, seconds).map(Event::Landed));
         self.since_fallen += seconds;
         self.stand(anatomy, scene, seconds);
+        self.keep_the_weapon_upright(anatomy, scene);
         self.slow_down_behind_the_block(scene);
         self.footing.forget_old_touches();
     }
@@ -219,41 +256,64 @@ impl Fighter {
         }
     }
 
-    pub(super) fn every_frame(&mut self, anatomy: &Anatomy, scene: &mut Scene, moment: Moment, acts: bool) {
+    pub(super) fn every_frame(&mut self, anatomy: &Anatomy, stage: &mut Stage, moment: Moment, acts: bool) {
         let Moment { seconds, real_seconds } = moment;
+        if self.is_disarmed {
+            self.drop_the_weapon(stage);
+        }
         if self.since_fallen >= 0.0 {
             self.fists.pass(seconds);
-            self.hold_the_hands_up(scene, seconds);
+            self.hold_the_hands_up(&mut stage.scene, seconds);
+            self.hold_the_weapon(anatomy, &mut stage.scene, seconds);
         }
-        self.turn(anatomy, scene, seconds);
+        self.pass_the_weapon(anatomy, stage, seconds);
+
+        self.turn(anatomy, &mut stage.scene, seconds);
         self.has_fallen = if self.has_fallen { self.since_fallen <= 0.0 } else { self.since_fallen < 0.0 };
         if acts && !self.is_dead {
-            self.act(anatomy, scene, seconds);
+            self.act(anatomy, stage, seconds);
         }
+        self.spin_the_barrel(anatomy, stage, seconds);
+        let scene = &mut stage.scene;
         self.pace_the_legs(anatomy, scene, seconds);
         self.balance(anatomy, scene, seconds);
         self.pass_the_health(anatomy, scene, seconds);
         self.block.pass(seconds);
         self.settle_drags(scene, real_seconds);
-        self.keep_the_hip_in_line(scene);
-        self.carry_the_aim(anatomy, scene);
+        self.take_what_it_wants(anatomy, stage);
+        self.grasp_the_weapon(anatomy, stage, seconds);
+        self.keep_the_hip_in_line(&mut stage.scene);
+        self.carry_the_aim(&stage.scene);
     }
 
-    fn act(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+    fn act(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         if let Some(report) = self.report {
-            self.act_as_told(anatomy, &report, scene, seconds);
+            self.act_as_told(anatomy, &report, stage, seconds);
             return;
         }
         let input = &std::mem::take(&mut self.input);
-        self.input = Input { jump_pressed: false, punch_pressed: false, ..*input };
+        self.input = Input { jump_pressed: false, punch_pressed: false, throw_pressed: false, ..*input };
         self.pace.is_walking = false;
-        self.take_aim(input);
-        if input.punch_pressed {
-            self.attack();
+        self.take_aim(anatomy, input, seconds);
+        self.use_hands(anatomy, input, stage);
+        self.jump(anatomy, input, &mut stage.scene);
+        self.walk(anatomy, input, &mut stage.scene, seconds);
+        if input.throw_pressed {
+            self.throw(stage);
+        }
+    }
+
+    fn use_hands(&mut self, anatomy: &Anatomy, input: &Input, stage: &mut Stage) {
+        let settings = self.armament(anatomy).map(|armament| &armament.settings);
+        if let Some(held) = self.held.as_mut().filter(|_| settings.is_some_and(|settings| settings.is_energy_based)) {
+            held.is_active = input.punch_held;
+            self.has_attacked = input.punch_held;
+            return;
+        }
+        if input.punch_pressed || (input.punch_held && settings.is_some_and(|settings| settings.full_auto)) {
+            self.attack(anatomy, stage);
         }
         self.guard(input);
-        self.jump(anatomy, input, scene);
-        self.walk(anatomy, input, scene, seconds);
     }
 
     fn turn(&self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
@@ -261,7 +321,8 @@ impl Fighter {
         let hip = self.body(Limb::Hip);
         let ahead = if self.looking_right { FORWARD * FAR_AHEAD } else { -(FORWARD * FAR_AHEAD) };
         let at = scene.bodies[hip].pose();
-        let across = turned_back(stored_rotation(at.rotation), (at.position + ahead) - at.position).x;
+        let stands_at = at.position - self.just_blinked_by;
+        let across = turned_back(stored_rotation(at.rotation), (at.position + ahead) - stands_at).x;
         let across = across * anatomy.inverse_hip_width;
         accelerate_spin(scene, hip, UP * seconds * anatomy.rotation.rotation_force * -across);
     }

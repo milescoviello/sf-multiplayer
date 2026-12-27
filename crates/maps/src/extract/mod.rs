@@ -6,9 +6,10 @@ pub(crate) mod settings;
 mod tree;
 mod weapons;
 
+use std::collections::HashMap;
 use std::path::Path;
 
-use crate::model::{GameMap, MapPack, PhysicsSettings};
+use crate::model::{GameMap, MapPack, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 use hierarchy::Hierarchy;
 use tree::TreeReader;
@@ -46,6 +47,14 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     }
     pack.effects = std::mem::take(&mut reader.effects);
     Ok(Extracted { pack, ignored: reader.ignored.into_iter().collect() })
+}
+
+pub fn dropped_weapons(game_data: &Path) -> Result<Vec<Option<Tree>>> {
+    let files = GameFiles::open(game_data)?;
+    let main = Hierarchy::scene(&files, MAIN_SCENE)?;
+    let prefabs = prefabs(&files, &main)?;
+    let nothing_spawns = HashMap::new();
+    weapons::drops(&mut TreeReader::new(&files, &nothing_spawns), &prefabs.character)
 }
 
 /// Weapons in hand are part of the character too, switched off until held.

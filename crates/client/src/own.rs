@@ -2,12 +2,13 @@ use std::collections::HashMap;
 use std::io;
 
 use glam::Vec2;
-use sf_characters::{Event, Limb, PushKind};
+use sf_characters::{Event, Limb, Means, PushKind};
 use sf_physics::math::Vec3;
 
 use crate::arena::Arena;
 use crate::keys::Keys;
 use crate::net::{Blow, Connection, PlayerState, Push};
+use crate::shots::Fired;
 
 const BETWEEN_UPDATES: f32 = 0.02;
 const BETWEEN_DEATH_NOTES: f32 = 2.0;
@@ -24,6 +25,7 @@ pub struct Own {
     updated: f32,
     noted_death: f32,
     noted_damage: HashMap<u8, f32>,
+    shots: Vec<Fired>,
 }
 
 fn flat(v: Vec3) -> Vec2 {
@@ -42,6 +44,7 @@ impl Own {
             updated: 0.0,
             noted_death: 0.0,
             noted_damage: HashMap::new(),
+            shots: Vec::new(),
         }
     }
 
@@ -63,26 +66,38 @@ impl Own {
         }
         self.updated = self.now;
         let state = arena.tell(self.slot);
-        state.map_or(Ok(()), |state| to.report(&state, &[]))?;
+        state.map_or(Ok(()), |state| to.report(&state, &std::mem::take(&mut self.shots)))?;
         Ok(state)
     }
 
     fn note_the_death(&mut self, to: &Connection) -> io::Result<()> {
         self.noted_death = self.now;
         let attacker = self.killer.unwrap_or(self.slot);
-        to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None })
+        to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None, means: Means::Other })
     }
 
     pub fn pass_on(&mut self, event: &Event, arena: &Arena, to: &Connection) -> io::Result<()> {
         let slot = self.slot;
         match event {
-            Event::Hit { target, damage, kills, toward, .. } => {
+            Event::Hit { target, damage, kills, means, spatter } => {
                 let Some(target) = arena.slot_of(*target) else { return Ok(()) };
-                let blow = Blow { attacker: slot, target, damage: *damage, kills: *kills, toward: Some(flat(*toward)) };
-                self.note_damage(&blow, to)
+                let toward = spatter.map(|(_, toward)| flat(toward));
+                self.note_damage(
+                    &Blow { attacker: slot, target, damage: *damage, kills: *kills, toward, means: *means },
+                    to,
+                )
             }
-            Event::Hurt { damage, kills: false } => self
-                .note_damage(&Blow { attacker: slot, target: slot, damage: *damage, kills: false, toward: None }, to),
+            Event::Hurt { damage, kills: false } => self.note_damage(
+                &Blow {
+                    attacker: slot,
+                    target: slot,
+                    damage: *damage,
+                    kills: false,
+                    toward: None,
+                    means: Means::Other,
+                },
+                to,
+            ),
             Event::Burned { force } => {
                 to.push(slot, &Push { limb: Limb::Hip, force: flat(*force), kind: PushKind::VelocityChange })
             }
@@ -94,6 +109,17 @@ impl Own {
                 let push = Push { limb: *limb, force: flat(*force), kind: *kind };
                 arena.slot_of(*fighter).map_or(Ok(()), |target| to.push(target, &push))
             }
+            Event::Shot { from, toward, .. } => {
+                self.shots.push(Fired { from: flat(*from), toward: flat(*toward) });
+                Ok(())
+            }
+            Event::Dropped { weapon, at } => to.drop_weapon(*weapon as u8, flat(*at), Vec2::Y),
+            Event::Threw { weapon, at, toward } => {
+                to.throw_weapon(*weapon as u8, flat(*at), flat(*toward), flat(*toward))
+            }
+            Event::ThrewAway { weapon, at, degrees } => {
+                to.put_weapon_away(*weapon as u8, flat(*at), Vec2::from(*degrees))
+            }
             Event::Died => self.note_the_death(to),
             Event::Hurt { kills: true, .. }
             | Event::Clashed { .. }
@@ -101,6 +127,7 @@ impl Own {
             | Event::Landed(_)
             | Event::Stepped
             | Event::Swung(_)
+            | Event::Reached { .. }
             | Event::BlockStarted => Ok(()),
         }
     }

@@ -1,0 +1,124 @@
+use sf_maps::{CharacterPart, Node, Part, Result, Tree, fail};
+use sf_physics::math::{Quat, Vec3, vec3};
+use sf_physics::unity::{Local, Object};
+
+use crate::{KeepUpUsingDot, PunchForce, Spin, Weapon, read};
+
+const RACK: &str = "Weapons";
+
+#[derive(Clone, Debug)]
+pub struct Armament {
+    pub name: String,
+    pub tree: Tree,
+    pub node: usize,
+    pub grip: Local,
+    pub muzzle: Vec<Local>,
+    pub settings: Weapon,
+    pub upright: Option<KeepUpUsingDot>,
+    pub blade: Option<PunchForce>,
+    pub endures_damage: f32,
+    pub blinks: bool,
+    pub spin: Option<(usize, Spin)>,
+    pub drop: Option<Tree>,
+}
+
+fn vector([x, y, z]: [f32; 3]) -> Vec3 {
+    vec3(x, y, z)
+}
+
+fn local(part: &CharacterPart) -> Local {
+    let [x, y, z, w] = part.rotation;
+    Local { position: vector(part.position), rotation: Quat { x, y, z, w }, scale: vector(part.scale) }
+}
+
+fn object(parts: &[CharacterPart], part: usize) -> Object {
+    let mut chain = std::iter::successors(Some(part), |part| parts[*part].parent).map(|part| local(&parts[part]));
+    let own = chain.next().unwrap_or_else(|| local(&parts[part]));
+    Object::new(own, chain)
+}
+
+fn carries(part: &CharacterPart, script: &str) -> bool {
+    part.scripts.iter().any(|own| own.script.name.as_ref() == script)
+}
+
+pub fn armory(parts: &[CharacterPart]) -> Result<Vec<Armament>> {
+    let Some(rack) = parts.iter().position(|part| part.name == RACK && part.parent == Some(0)) else {
+        return fail("a character without a place for its weapons");
+    };
+    let weapons = (0..parts.len()).filter(|part| parts[*part].parent == Some(rack));
+    weapons.map(|weapon| armament(parts, weapon)).collect()
+}
+
+fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
+    let part = &parts[weapon];
+    let Some(settings) = read::<Weapon>(part)? else { return fail(format!("{} is no weapon", part.name)) };
+    let Some(grip) = parts.iter().find(|child| child.parent == Some(weapon)) else {
+        return fail(format!("{} has no place for the hand", part.name));
+    };
+    let above = |start: usize| std::iter::successors(Some(start), |part| parts[*part].parent);
+    let within = |part: usize| above(part).any(|above| above == weapon);
+    let muzzle = (weapon..parts.len()).find(|part| within(*part) && carries(&parts[*part], "Shoot"));
+    let muzzle = muzzle.map(|muzzle| above(muzzle).take_while(|part| *part != weapon).map(|part| local(&parts[part])));
+    let body_part = part.scripts.iter().find(|own| own.script.name.as_ref() == "BodyPart");
+    let (tree, kept) = tree(parts, weapon);
+    let node = kept.iter().position(|part| *part == weapon).unwrap_or_default();
+    let spins = kept.iter().enumerate().skip(node).filter(|(_, part)| parts[**part].parent == Some(weapon));
+    let spins =
+        spins.filter_map(|(node, part)| Some(read::<Spin>(&parts[*part]).transpose()?.map(|spin| (node, spin))));
+    Ok(Armament {
+        name: part.name.clone(),
+        tree,
+        node,
+        grip: local(grip),
+        muzzle: muzzle.map(Iterator::collect).unwrap_or_default(),
+        settings,
+        upright: read(part)?,
+        blade: read(part)?,
+        blinks: carries(part, "Blink"),
+        spin: spins.collect::<Result<Vec<_>>>()?.first().copied(),
+        drop: None,
+        endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,
+    })
+}
+
+fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
+    let mut kept: Vec<usize> = std::iter::successors(Some(weapon), |part| parts[*part].parent).collect();
+    kept.reverse();
+    let root = kept.len() - 1;
+    for (index, part) in parts.iter().enumerate().skip(weapon + 1) {
+        let is_inside = part.parent.is_some_and(|parent| kept[root..].contains(&parent));
+        if is_inside && !carries(part, "WeaponPickUp") {
+            kept.push(index);
+        }
+    }
+    let place = |part: usize| kept.iter().position(|kept| *kept == part).map(|place| place as u32);
+    let node = |(index, part): (usize, &usize)| {
+        let part = &parts[*part];
+        let mut held = Vec::new();
+        if index >= root {
+            held.extend(part.body.iter().cloned().map(Part::Body));
+            held.extend(part.colliders.iter().cloned().map(Part::Collider));
+            held.extend(part.constant_force.map(Part::ConstantForce));
+            held.extend(part.joints.iter().filter_map(|own| {
+                let connected = place(own.connected?)?;
+                let mut joint = sf_maps::Joint { connected: Some(connected), ..own.joint.clone() };
+                if own.finds_connected_anchor {
+                    let at = object(parts, kept[index]).point(vector(joint.anchor));
+                    joint.connected_anchor = object(parts, own.connected?).inverse_point(at).to_array();
+                }
+                Some(Part::Joint(joint))
+            }));
+        }
+        Node {
+            name: part.name.clone(),
+            parent: part.parent.and_then(place),
+            active: part.active || index <= root,
+            layer: part.layer,
+            position: part.position,
+            rotation: part.rotation,
+            scale: part.scale,
+            parts: held,
+        }
+    };
+    (Tree { name: parts[weapon].name.clone(), nodes: kept.iter().enumerate().map(node).collect() }, kept)
+}

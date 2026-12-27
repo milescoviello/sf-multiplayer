@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use sf_characters::{Anatomy, Brawl, Input, Limb, Moment};
+use sf_characters::{Anatomy, Brawl, Fighter, Input, Limb, Moment};
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
@@ -95,7 +96,7 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
                 let seconds = bits(seconds);
                 step.frame = Some(Moment { seconds, real_seconds: real.first().map_or(seconds, |real| bits(real)) });
             }
-            ["fight" | "weapon", ..] | [] => {}
+            ["fight", ..] | [] => {}
             [name, ref numbers @ ..] => {
                 let state: Vec<f32> = numbers.iter().take(NUMBERS).map(|word| bits(word)).collect();
                 if let Ok(state) = state.try_into() {
@@ -113,10 +114,16 @@ fn act(input: &mut Input, words: &[String]) {
         ["move", x, y] => input.movement = [number(x), number(y)],
         ["aim", x, y] => input.aim = [number(x), number(y)],
         ["press", "jump"] => input.jump_pressed = true,
-        ["press", "punch"] => input.punch_pressed = true,
+        ["press", "punch"] => (input.punch_pressed, input.punch_held) = (true, true),
+        ["release", "punch"] => input.punch_held = false,
+        ["press", "throw"] => input.throw_pressed = true,
         [way, "block"] => input.block_held = way == "press",
         _ => {}
     }
+}
+
+fn held_body(fighter: &Fighter, index: usize) -> Option<usize> {
+    fighter.held.as_ref()?.bodies.get(index).copied()
 }
 
 fn hurt(brawl: &mut Brawl, player: usize, words: &[String]) {
@@ -124,6 +131,18 @@ fn hurt(brawl: &mut Brawl, player: usize, words: &[String]) {
         && what == "hurt"
     {
         brawl.fighters[player].hurt(number(damage));
+    }
+}
+
+/// Whatever else the recorder does counts from the next frame.
+fn take(brawl: &mut Brawl, play: &Play, frame: u32) {
+    for (at, player, words) in &play.acts {
+        if let [what, weapon] = &words[..]
+            && *at == frame
+            && what == "take"
+        {
+            brawl.fighters[*player].take(number(weapon) as usize);
+        }
     }
 }
 
@@ -158,8 +177,12 @@ fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[
         brawl.move_bodies(&mut stage);
         let mut furthest = (0.0, String::new());
         for ((player, name), recorded) in &step.bodies {
-            let Some(limb) = Limb::named(name) else { continue };
-            let body = brawl.fighters[*player].bodies[limb as usize];
+            let fighter = &brawl.fighters[*player];
+            let body = match Limb::named(name) {
+                Some(limb) => Some(fighter.bodies[limb as usize]),
+                None => name.strip_prefix("weapon").and_then(|index| held_body(fighter, index.parse().ok()?)),
+            };
+            let Some(body) = body else { continue };
             let now = state(&stage, body);
             for (part, (now, recorded)) in now.iter().zip(recorded).enumerate() {
                 let off = (now - recorded).abs();
@@ -181,10 +204,11 @@ fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[
             for (fighter, input) in brawl.fighters.iter_mut().zip(&inputs) {
                 fighter.input = *input;
             }
-            brawl.every_frame(&mut stage, moment);
             frame += 1;
+            take(&mut brawl, play, frame);
+            brawl.every_frame(&mut stage, moment);
             for input in &mut inputs {
-                (input.jump_pressed, input.punch_pressed) = (false, false);
+                (input.jump_pressed, input.punch_pressed, input.throw_pressed) = (false, false, false);
             }
             for (at, player, words) in &play.acts {
                 if *at == frame {
@@ -202,7 +226,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let [data, plays, recordings] = &paths[..] else {
         return Err("usage: compare_plays GAME_DATA PLAYS_DIR RECORDINGS_DIR".into());
     };
-    let anatomy = Anatomy::read(&sf_maps::character(data)?)?;
+    let mut anatomy = Anatomy::read(&sf_maps::character(data)?)?;
+    for armament in Arc::make_mut(&mut anatomy.armory) {
+        armament.settings.spread = 0.0;
+    }
     let settings = sf_maps::physics_settings(data)?;
     let mut files: Vec<PathBuf> =
         std::fs::read_dir(plays)?.map(|entry| entry.map(|entry| entry.path())).collect::<Result<_, _>>()?;

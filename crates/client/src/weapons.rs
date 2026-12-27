@@ -1,15 +1,16 @@
 use glam::{Affine3A, EulerRot, Quat, Vec2, Vec3};
+use sf_characters::Toss;
 use sf_maps::draw::{DroppedWeapon, LyingWeapon, Scene};
+use sf_physics::BodyId;
+use sf_physics::math::vec3;
 use sf_protocol::wire::{Reader, Writer};
 
+use crate::arena::Arena;
 use crate::net::MovedObject;
 use crate::place::{Placed, facing, turned};
 
 const HUNDREDTHS: f32 = 100.0;
 const DROP_LEAP: f32 = 25.0;
-const THROW_SPEED: f32 = 35.0;
-const THROW_DRAG: f32 = 0.3;
-const TUMBLE: f32 = 50.0;
 const EMPTY_TUMBLE: f32 = 20.0;
 const UPDATES_WAIT_AFTER_A_DROP: f32 = 0.3;
 const LONGEST_GLIDE: f32 = 0.4;
@@ -112,6 +113,14 @@ pub fn drop_request(weapon: u8, at: Vec2, toward: Vec2) -> Vec<u8> {
     body.finish()
 }
 
+pub fn put_away_request(weapon: u8, at: Vec2, degrees: Vec2) -> Vec<u8> {
+    const EMPTY: u8 = 1;
+    let mut body = Writer::default();
+    body.u8(EMPTY).u8(weapon + 1);
+    put_place(&mut body, at, degrees);
+    body.finish()
+}
+
 pub fn throw_request(weapon: u8, at: Vec2, toward: Vec2, aim: Vec2) -> Vec<u8> {
     const STILL_LOADED: u8 = 0;
     let mut body = Writer::default();
@@ -146,14 +155,16 @@ impl Glide {
 
 #[derive(Clone, Copy)]
 enum Motion {
-    Waits,
-    Flies { velocity: Vec2, spin: f32, drag: f32 },
+    Lies,
+    Tumbles { fall: f32 },
     Glides(Glide),
 }
 
 struct Loose {
     ids: Option<Ids>,
     model: Model,
+    weapon: u8,
+    body: Option<BodyId>,
     at: Vec2,
     rotation: Quat,
     motion: Motion,
@@ -163,44 +174,36 @@ struct Loose {
     stays_when_taken: bool,
 }
 
-#[derive(Clone, Copy)]
-struct Kind {
-    lying: LyingWeapon,
-    spins_when_thrown: bool,
-}
-
 pub struct Weapons {
-    kinds: Vec<Option<Kind>>,
+    kinds: Vec<Option<LyingWeapon>>,
     gravity: f32,
     loose: Vec<Loose>,
 }
 
 impl Weapons {
     pub fn new(dropped: &[Option<DroppedWeapon>], gravity: f32) -> Self {
-        let kind = |weapon: &DroppedWeapon| Kind { lying: weapon.lying, spins_when_thrown: weapon.spins_when_thrown };
-        Self { kinds: dropped.iter().map(|weapon| weapon.as_ref().map(kind)).collect(), gravity, loose: Vec::new() }
+        let kinds = dropped.iter().map(|weapon| weapon.as_ref().map(|weapon| weapon.lying)).collect();
+        Self { kinds, gravity, loose: Vec::new() }
     }
 
-    pub fn add(&mut self, new: &NewWeapon) {
+    pub fn add(&mut self, new: &NewWeapon, by: Option<usize>, arena: &mut Arena) {
         let Some(kind) = self.kinds.get(usize::from(new.weapon)).copied().flatten() else { return };
-        let (rotation, motion) = match new.appears {
-            Appears::Falling { .. } => (Quat::IDENTITY, Motion::Waits),
+        let (rotation, toss) = match new.appears {
+            Appears::Falling { .. } => (Quat::IDENTITY, Some(Toss::Falls)),
             Appears::Dropped { toward } => {
-                let velocity = Vec2::X * DROP_LEAP;
-                (facing(toward), Motion::Flies { velocity, spin: TUMBLE, drag: kind.lying.drag })
+                (facing(toward), Some(Toss::Drops { by: None, leaps: DROP_LEAP, spins: true }))
             }
             Appears::Thrown { toward, aim } => {
-                let spin = if kind.spins_when_thrown { TUMBLE.copysign(aim.y) } else { 0.0 };
-                (facing(toward), Motion::Flies { velocity: aim * THROW_SPEED, spin, drag: THROW_DRAG })
+                let flies = by.map(|by| Toss::Flies { by, aim: vec3(0.0, aim.x, aim.y) });
+                (facing(toward), flies.or(Some(Toss::Falls)))
             }
             Appears::PutAway { degrees } => {
-                let turn = Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians());
-                (turn, Motion::Flies { velocity: Vec2::ZERO, spin: EMPTY_TUMBLE, drag: 0.0 })
+                (Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians()), None)
             }
         };
         if let Some(ids) = new.ids {
             let reuses = |old: Ids| old.object == ids.object || old.weapon == ids.weapon;
-            self.loose.retain(|loose| !loose.ids.is_some_and(reuses));
+            self.remove(arena, |loose| loose.ids.is_some_and(reuses));
         }
         self.loose.push(Loose {
             ids: new.ids,
@@ -209,29 +212,44 @@ impl Weapons {
                 Appears::PutAway { .. } => Model::Held(new.weapon),
                 _ => Model::Dropped(new.weapon),
             },
+            weapon: new.weapon,
+            body: toss.and_then(|toss| arena.lay(new.weapon, new.at, rotation, toss)),
             at: new.at,
             rotation,
-            motion,
+            motion: if toss.is_some() { Motion::Lies } else { Motion::Tumbles { fall: 0.0 } },
             deaf_for: if matches!(new.appears, Appears::Falling { .. }) { 0.0 } else { UPDATES_WAIT_AFTER_A_DROP },
             since_update: 0.0,
-            left: kind.lying.vanishes_after_seconds.unwrap_or(f32::INFINITY),
-            stays_when_taken: kind.lying.stays_when_taken,
+            left: kind.vanishes_after_seconds.unwrap_or(f32::INFINITY),
+            stays_when_taken: kind.stays_when_taken,
         });
     }
 
-    pub fn lie_on(&mut self, scene: &mut Scene) {
-        self.loose.clear();
+    fn remove(&mut self, arena: &mut Arena, is_gone: impl Fn(&Loose) -> bool) {
+        self.loose.retain(|loose| {
+            let is_gone = is_gone(loose);
+            if let Some(body) = loose.body.filter(|_| is_gone) {
+                arena.take_away(body);
+            }
+            !is_gone
+        });
+    }
+
+    pub fn lie_on(&mut self, scene: &mut Scene, arena: &mut Arena) {
+        self.remove(arena, |_| true);
         let placed = Placed::of(scene);
         for (node, data) in scene.nodes.iter_mut().enumerate().filter(|(node, _)| placed.shown[*node]) {
             let Some(lying) = data.weapon else { continue };
             data.active = false;
             let (_, rotation, at) = placed.world[node].to_scale_rotation_translation();
+            let at = Vec2::new(at.y, at.z);
             self.loose.push(Loose {
                 ids: None,
                 model: Model::Dropped(lying.weapon),
-                at: Vec2::new(at.y, at.z),
+                weapon: lying.weapon,
+                body: arena.lay(lying.weapon, at, rotation, Toss::Falls),
+                at,
                 rotation,
-                motion: Motion::Waits,
+                motion: Motion::Lies,
                 deaf_for: 0.0,
                 since_update: 0.0,
                 left: lying.vanishes_after_seconds.unwrap_or(f32::INFINITY),
@@ -240,19 +258,23 @@ impl Weapons {
         }
     }
 
-    pub fn number(&mut self, on_map: &[MapWeapon]) {
-        self.loose.retain_mut(|loose| {
-            if loose.ids.is_some() || !matches!(loose.motion, Motion::Waits) {
-                return true;
-            }
+    pub fn number(&mut self, on_map: &[MapWeapon], arena: &mut Arena) {
+        for loose in self.loose.iter_mut().filter(|loose| loose.ids.is_none() && loose.body.is_some()) {
             let same_place = |weapon: &&MapWeapon| weapon.at.distance(loose.at) < SAME_PLACE;
             loose.ids = on_map.iter().find(same_place).map(|weapon| weapon.ids);
-            loose.ids.is_some()
-        });
+        }
+        self.remove(arena, |loose| loose.ids.is_none() && loose.body.is_some());
     }
 
-    pub fn take(&mut self, weapon: u16) {
-        self.loose.retain(|loose| loose.stays_when_taken || loose.ids.is_none_or(|ids| ids.weapon != weapon));
+    pub fn take(&mut self, weapon: u16, arena: &mut Arena) -> Option<u8> {
+        let is_it = |loose: &Loose| loose.ids.is_some_and(|ids| ids.weapon == weapon);
+        let taken = self.loose.iter().find(|loose| is_it(loose)).map(|loose| loose.weapon);
+        self.remove(arena, |loose| is_it(loose) && !loose.stays_when_taken);
+        taken
+    }
+
+    pub fn number_of(&self, body: BodyId) -> Option<u16> {
+        self.loose.iter().find(|loose| loose.body == Some(body))?.ids.map(|ids| ids.weapon)
     }
 
     pub fn follow(&mut self, update: &MovedObject) -> bool {
@@ -271,28 +293,35 @@ impl Weapons {
         true
     }
 
-    pub fn step(&mut self, seconds: f32) {
+    pub fn step(&mut self, seconds: f32, arena: &mut Arena) {
         for loose in &mut self.loose {
             loose.deaf_for -= seconds;
             loose.since_update += seconds;
             loose.left -= seconds;
             match &mut loose.motion {
-                Motion::Waits => {}
-                Motion::Flies { velocity, spin, drag } => {
-                    velocity.x += self.gravity * seconds;
-                    *velocity *= (1.0 - *drag * seconds).max(0.0);
-                    loose.at += *velocity * seconds;
-                    loose.rotation = Quat::from_rotation_x(*spin * seconds) * loose.rotation;
+                Motion::Lies => {
+                    if let Some(place) = loose.body.and_then(|body| arena.place_of(body)) {
+                        let (_, rotation, at) = place.to_scale_rotation_translation();
+                        (loose.at, loose.rotation) = (Vec2::new(at.y, at.z), rotation);
+                    }
+                }
+                Motion::Tumbles { fall } => {
+                    *fall += self.gravity * seconds;
+                    loose.at.x += *fall * seconds;
+                    loose.rotation = Quat::from_rotation_x(EMPTY_TUMBLE * seconds) * loose.rotation;
                 }
                 Motion::Glides(glide) => {
                     glide.gone += seconds;
                     let (at, angle) = glide.now();
                     loose.at = at;
                     loose.rotation = Quat::from_mat3a(&turned([angle.cos(), angle.sin()]));
+                    if let Some(body) = loose.body {
+                        arena.carry(body, loose.at, loose.rotation);
+                    }
                 }
             }
         }
-        self.loose.retain(|loose| loose.left > 0.0 && loose.at.x > OUT_OF_SIGHT);
+        self.remove(arena, |loose| loose.left <= 0.0 || loose.at.x <= OUT_OF_SIGHT);
     }
 
     pub fn shown(&self) -> impl Iterator<Item = (Model, Affine3A)> {
@@ -306,9 +335,12 @@ impl Weapons {
 #[cfg(test)]
 mod tests {
     use glam::{Vec2, Vec3};
+    use sf_characters::puppet::puppet;
+    use sf_maps::PhysicsSettings;
     use sf_maps::draw::{DroppedWeapon, LyingWeapon, Node, Scene};
 
     use super::{Appears, Ids, MapWeapon, Model, NewWeapon, Weapons, Writer, drop_request, throw_request};
+    use crate::arena::Arena;
     use crate::net::MovedObject;
 
     const IDS: Ids = Ids { weapon: 7, object: 900 };
@@ -317,6 +349,17 @@ mod tests {
         let lying = LyingWeapon { weapon: 0, vanishes_after_seconds: Some(60.0), stays_when_taken: false, drag: 3.0 };
         let scene = Scene::default();
         Weapons::new(&[Some(DroppedWeapon { scene, lying, spins_when_thrown: true })], -20.0)
+    }
+
+    fn arena() -> Arena {
+        Arena::new(puppet(), PhysicsSettings::default())
+    }
+
+    fn pass(weapons: &mut Weapons, arena: &mut Arena, frames: u32) {
+        for _ in 0..frames {
+            arena.step(1.0 / 60.0, 1.0);
+            weapons.step(1.0 / 60.0, arena);
+        }
     }
 
     fn only(weapons: &Weapons) -> (Model, Vec3, Vec3) {
@@ -357,20 +400,20 @@ mod tests {
 
     #[test]
     fn a_dropped_weapon_leaps_and_then_follows_the_server_until_it_is_taken() {
-        let mut weapons = weapons();
+        let (mut weapons, mut arena) = (weapons(), arena());
         let appears = Appears::Dropped { toward: Vec2::Y };
-        weapons.add(&NewWeapon { ids: Some(IDS), weapon: 0, at: Vec2::ZERO, appears });
+        weapons.add(&NewWeapon { ids: Some(IDS), weapon: 0, at: Vec2::ZERO, appears }, None, &mut arena);
         let update = MovedObject { index: IDS.object, position: [4.0, 2.0], up: [0.0, 1.0] };
-        weapons.step(0.1);
+        pass(&mut weapons, &mut arena, 6);
         assert!(weapons.follow(&update), "the update is for this weapon");
         assert!(only(&weapons).1.y > 1.0, "it leaps");
-        weapons.step(0.25);
+        pass(&mut weapons, &mut arena, 15);
         assert!(weapons.follow(&update));
-        weapons.step(1.0);
+        pass(&mut weapons, &mut arena, 60);
         let (model, at, up) = only(&weapons);
         assert_eq!(model, Model::Dropped(0));
         assert!(at.abs_diff_eq(Vec3::new(0.0, 4.0, 2.0), 1e-5) && up.abs_diff_eq(Vec3::Z, 1e-5), "{at} {up}");
-        weapons.take(IDS.weapon);
+        assert_eq!(weapons.take(IDS.weapon, &mut arena), Some(0));
         assert_eq!(weapons.shown().count(), 0);
         assert!(!weapons.follow(&update), "a crate can have the number now");
     }
@@ -393,26 +436,28 @@ mod tests {
         };
         let nodes = vec![node(-4.0), node(6.0)];
         let mut scene = Scene { nodes, ..Scene::default() };
-        let mut weapons = weapons();
-        weapons.lie_on(&mut scene);
+        let (mut weapons, mut arena) = (weapons(), arena());
+        weapons.lie_on(&mut scene, &mut arena);
         assert!(scene.nodes.iter().all(|node| !node.active), "the map does not draw them a second time");
         assert_eq!(weapons.shown().count(), 2);
-        weapons.number(&[MapWeapon { ids: IDS, at: Vec2::new(6.0, 1.0) }]);
+        weapons.number(&[MapWeapon { ids: IDS, at: Vec2::new(6.0, 1.0) }], &mut arena);
         assert_eq!(only(&weapons).1, Vec3::new(0.0, 6.0, 1.0));
-        weapons.take(IDS.weapon);
+        assert_eq!(weapons.take(IDS.weapon, &mut arena), Some(0));
         assert_eq!(weapons.shown().count(), 0);
     }
 
     #[test]
     fn a_thrown_weapon_flies_as_fast_as_in_the_game_and_vanishes_after_its_time() {
-        let mut weapons = weapons();
+        let (mut weapons, mut arena) = (weapons(), arena());
+        arena.play(3, Vec2::new(-50.0, 0.0));
         let appears = Appears::Thrown { toward: Vec2::NEG_Y, aim: Vec2::NEG_Y };
-        weapons.add(&NewWeapon { ids: Some(IDS), weapon: 0, at: Vec2::new(200.0, 0.0), appears });
-        weapons.step(0.01);
+        let new = NewWeapon { ids: Some(IDS), weapon: 0, at: Vec2::new(200.0, 0.0), appears };
+        weapons.add(&new, arena.fighter_of(3), &mut arena);
+        pass(&mut weapons, &mut arena, 6);
         let (_, at, up) = only(&weapons);
-        assert!((at.z + 0.35 * (1.0 - 0.003)).abs() < 1e-4, "{at}");
-        assert!(up.z < 0.0, "it turns against the throw, {up}");
-        weapons.step(60.0);
+        assert!((2.8..4.2).contains(&-at.z), "{at}");
+        assert!(up.z.abs() > 0.1, "it turns, {up}");
+        weapons.step(60.0, &mut arena);
         assert_eq!(weapons.shown().count(), 0);
     }
 }

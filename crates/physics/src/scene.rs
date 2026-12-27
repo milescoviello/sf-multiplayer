@@ -295,9 +295,12 @@ impl Scene {
         held
     }
 
-    /// The engine forgets the contacts of a body that was moved from outside.
+    /// The engine forgets the contacts of a body that was moved from outside, and the spin if it holds its rotation.
     pub fn place(&mut self, body: BodyId, pose: &Transform) {
         self.bodies[body].set_pose(pose);
+        if self.bodies[body].locks.rotation.contains(&true) {
+            self.bodies[body].spin = Vec3::ZERO;
+        }
         self.bodies[body].sleep.disturb();
         for (key, pair) in &mut self.pairs {
             if [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body)) {

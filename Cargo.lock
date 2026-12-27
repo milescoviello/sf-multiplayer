@@ -1932,6 +1932,7 @@ dependencies = [
 name = "sf-characters"
 version = "1.0.0"
 dependencies = [
+ "fastrand",
  "sf-characters",
  "sf-maps",
  "sf-physics",

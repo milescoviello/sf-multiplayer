@@ -2,6 +2,7 @@ use sf_maps::managed::{Record, ScriptSettings};
 use sf_maps::{CharacterPart, Curve, Result, fail};
 
 mod anatomy;
+mod armory;
 mod fighter;
 #[cfg(feature = "puppet")]
 pub mod puppet;
@@ -20,16 +21,24 @@ mod grab_handler;
 mod health_handler;
 mod joint_animation;
 mod keep_up_using_dot;
+mod loose;
 mod movement;
+mod punch_force;
 mod reach_for_player;
 mod rigidbody_movement;
 mod rigidbody_settings;
 mod rotation;
+mod spin;
 mod standing;
 mod step_controller;
+mod weapon;
 
 pub use anatomy::{Anatomy, Limb};
-pub use fighter::{Aim, Block, Brawl, Event, Fighter, Fists, Footing, Input, Moment, Pace, PushKind, Report, Stance};
+pub use armory::Armament;
+pub use fighter::{
+    Aim, Block, Brawl, Event, Fighter, Fists, Footing, Held, Input, Means, Moment, Pace, Piece, PushKind, Report,
+    Stance,
+};
 
 pub use add_circular_force::AddCircularForce;
 pub use add_force_by_wobble::AddForceByWobble;
@@ -45,13 +54,17 @@ pub use grab_handler::GrabHandler;
 pub use health_handler::HealthHandler;
 pub use joint_animation::JointAnimation;
 pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
+pub use loose::{Loose, Toss};
 pub use movement::Movement;
+pub use punch_force::PunchForce;
 pub use reach_for_player::ReachForPlayer;
 pub use rigidbody_movement::RigidbodyMovement;
 pub use rigidbody_settings::RigidbodySettings;
 pub use rotation::Rotation;
+pub use spin::Spin;
 pub use standing::Standing;
 pub use step_controller::StepController;
+pub use weapon::Weapon;
 
 pub trait FromScript: Sized {
     const SCRIPT: &'static str;

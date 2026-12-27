@@ -16,6 +16,7 @@ const RIGHT: [Key; 2] = [Key::Board(KeyCode::KeyD), Key::Board(KeyCode::ArrowRig
 const UP: [Key; 2] = [Key::Board(KeyCode::KeyW), Key::Board(KeyCode::ArrowUp)];
 const DOWN: [Key; 2] = [Key::Board(KeyCode::KeyS), Key::Board(KeyCode::ArrowDown)];
 const PUNCH: [Key; 2] = [Key::Mouse(MouseButton::Left), Key::Board(KeyCode::KeyC)];
+const THROW: [Key; 2] = [Key::Board(KeyCode::KeyF), Key::Board(KeyCode::KeyB)];
 const BLOCK: [Key; 2] = [Key::Mouse(MouseButton::Right), Key::Board(KeyCode::KeyV)];
 
 #[derive(Debug, Default)]
@@ -49,6 +50,8 @@ impl Keys {
             aim: aim.to_array(),
             jump_pressed: was_pressed(UP),
             punch_pressed: was_pressed(PUNCH),
+            punch_held: is_held(PUNCH),
+            throw_pressed: was_pressed(THROW),
             block_held: is_held(BLOCK),
         }
     }

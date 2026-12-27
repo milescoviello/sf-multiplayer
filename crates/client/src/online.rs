@@ -4,21 +4,22 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use glam::{Affine3A, Vec2};
-use sf_characters::Anatomy;
+use sf_characters::{Anatomy, Event};
 use sf_maps::draw::{Art, Scene};
 
 use crate::arena::Arena;
+use crate::figure::Held;
 use crate::keys::Key;
-use crate::net::{Connection, Event, MovedObject, PlayerState, Role};
+use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role};
 use crate::noises::Noise;
 use crate::own::Own;
 use crate::painter::Loose;
 use crate::place::Placed;
 use crate::render::Player;
 use crate::round::{Cue, Round};
-use crate::shots::Shots;
+use crate::shots::{Fired, Shots};
 use crate::walls::Walls;
-use crate::weapons::{Appears, Weapons};
+use crate::weapons::{Appears, NewWeapon, Weapons};
 
 const WAITING_ROOM: u32 = 0;
 const LATE_COMERS_WAIT_AT: Vec2 = Vec2::new(12.0, 0.0);
@@ -40,10 +41,10 @@ pub struct Online {
     spawn_points: Vec<Vec2>,
     places: HashMap<u8, u8>,
     players: HashMap<u8, PlayerState>,
-    props: Props,
+    pub props: Props,
     walls: Walls,
     pub arena: Arena,
-    own: Option<Own>,
+    pub own: Option<Own>,
     moved: HashMap<u16, MovedObject>,
     noises: Vec<Noise>,
 }
@@ -68,6 +69,7 @@ impl Online {
             shots: Shots::new(&art.shots()?, gravity),
             edges: Walls::of(&edges, &Placed::of(&edges)),
         };
+        let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(game_data)?);
         let arena = Arena::new(anatomy, sf_maps::physics_settings(game_data)?);
         Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
     }
@@ -115,7 +117,7 @@ impl Online {
 
     pub fn enter(&mut self, level: u32, scene: &mut Scene) {
         self.level = level;
-        self.props.weapons.lie_on(scene);
+        self.props.weapons.lie_on(scene, &mut self.arena);
         self.props.shots.clear();
         self.walls = Walls::of(scene, &Placed::of(scene));
         self.spawn_points = scene.spawn_points.iter().map(|[_, up, along]| Vec2::new(*up, *along)).collect();
@@ -136,11 +138,11 @@ impl Online {
         Ok(())
     }
 
-    fn handle(&mut self, event: Event) -> Result<(), Box<dyn Error>> {
+    fn handle(&mut self, event: News) -> Result<(), Box<dyn Error>> {
         match event {
-            Event::Refused => return Err("the server has no such lobby".into()),
-            Event::NoSeat => return Err("the lobby has no free seat".into()),
-            Event::Joined { slot, scene } => {
+            News::Refused => return Err("the server has no such lobby".into()),
+            News::NoSeat => return Err("the lobby has no free seat".into()),
+            News::Joined { slot, scene } => {
                 println!("joined as slot {slot}");
                 self.own = self.plays().then(|| Own::new(slot));
                 if scene != WAITING_ROOM {
@@ -148,15 +150,15 @@ impl Online {
                     self.round.arrive();
                 }
             }
-            Event::PlacesGiven(places) => self.places = places.into_iter().collect(),
-            Event::MapChanged { scene } => {
+            News::PlacesGiven(places) => self.places = places.into_iter().collect(),
+            News::MapChanged { scene } => {
                 self.next_level = scene;
                 self.moved.clear();
                 self.round.leave_the_map();
             }
-            Event::FightStarts => self.round.call_to_fight(),
-            Event::PlayerSpawned { slot, waits } => self.spawn(slot, waits),
-            Event::PlayerFired { slot, shots } => {
+            News::FightStarts => self.round.call_to_fight(),
+            News::PlayerSpawned { slot, waits } => self.spawn(slot, waits),
+            News::PlayerFired { slot, shots } => {
                 let weapon = self.players.get(&slot).and_then(held);
                 for (weapon, shot) in weapon.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
                 {
@@ -164,32 +166,46 @@ impl Online {
                     self.noises.push(Noise::Shot { weapon });
                 }
             }
-            Event::PlayerMoved { slot, state, sent } => {
+            News::PlayerMoved { slot, state, sent } => {
                 if self.round.has_everyone_in_place() && !self.is_own(slot) {
                     self.arena.hear(slot, &state, sent);
                     self.note(slot, state);
                 }
             }
-            Event::PlayerPushed { slot, push } => self.arena.push(slot, &push),
-            Event::PlayerHurt { slot, attacker, damage, is_deadly } => self.hurt(slot, attacker, damage, is_deadly),
-            Event::PlayerLeft { slot } => {
+            News::PlayerPushed { slot, push } => self.arena.push(slot, &push),
+            News::PlayerHurt { slot, attacker, damage, is_deadly } => self.hurt(slot, attacker, damage, is_deadly),
+            News::PlayerLeft { slot } => {
                 self.players.remove(&slot);
                 self.arena.leave(slot);
             }
-            Event::ObjectsMoved { objects, .. } => self.moved.extend(objects.into_iter().map(|one| (one.index, one))),
-            Event::ObjectUpdated(object) => {
+            News::ObjectsMoved { objects, .. } => self.moved.extend(objects.into_iter().map(|one| (one.index, one))),
+            News::ObjectUpdated(object) => {
                 if !self.props.weapons.follow(&object) {
                     self.moved.insert(object.index, object);
                 }
             }
-            Event::WeaponAppeared(weapon) => {
-                self.noises.extend(matches!(weapon.appears, Appears::Thrown { .. }).then_some(Noise::Thrown));
-                self.props.weapons.add(&weapon);
+            News::WeaponAppeared { weapon, by } => self.show_a_weapon(&weapon, by),
+            News::WeaponTaken { slot, weapon } => {
+                let taken = self.props.weapons.take(weapon, &mut self.arena);
+                if let Some(weapon) = taken.filter(|_| self.is_own(slot)) {
+                    self.arena.arm(slot, weapon);
+                }
             }
-            Event::WeaponTaken { weapon } => self.props.weapons.take(weapon),
-            Event::MapWeapons(weapons) => self.props.weapons.number(&weapons),
+            News::MapWeapons(weapons) => self.props.weapons.number(&weapons, &mut self.arena),
         }
         Ok(())
+    }
+
+    fn show_a_weapon(&mut self, weapon: &NewWeapon, by: Option<u8>) {
+        if let (Appears::Thrown { .. }, Some(slot)) = (weapon.appears, by) {
+            self.noises.push(Noise::Thrown);
+            self.arena.throw(slot);
+        }
+        let was_seen = matches!(weapon.appears, Appears::PutAway { .. }) && by.is_some_and(|slot| self.is_own(slot));
+        if !was_seen {
+            let by = by.and_then(|slot| self.arena.fighter_of(slot));
+            self.props.weapons.add(weapon, by, &mut self.arena);
+        }
     }
 
     fn is_own(&self, slot: u8) -> bool {
@@ -247,8 +263,29 @@ impl Online {
         let events = self.arena.take_events();
         if let Some(own) = &mut self.own {
             for (slot, event) in &events {
-                if *slot == own.slot {
-                    own.pass_on(event, &self.arena, &self.connection)?;
+                if *slot != own.slot {
+                    continue;
+                }
+                own.pass_on(event, &self.arena, &self.connection)?;
+                match event {
+                    Event::Reached { loose, .. } => {
+                        if let Some(number) = self.props.weapons.number_of(*loose) {
+                            self.connection.pick_up(number)?;
+                        }
+                    }
+                    Event::Shot { weapon, from, toward } => {
+                        let weapon = *weapon as u8;
+                        let fired = Fired { from: Vec2::new(from.y, from.z), toward: Vec2::new(toward.y, toward.z) };
+                        self.props.shots.fire(weapon, own.slot, fired);
+                        self.noises.push(Noise::Shot { weapon });
+                    }
+                    Event::ThrewAway { weapon, at, degrees } => {
+                        let appears = Appears::PutAway { degrees: Vec2::from(*degrees) };
+                        let at = Vec2::new(at.y, at.z);
+                        let away = NewWeapon { ids: None, weapon: *weapon as u8, at, appears };
+                        self.props.weapons.add(&away, None, &mut self.arena);
+                    }
+                    _ => {}
                 }
             }
             if self.round.has_everyone_in_place()
@@ -257,7 +294,7 @@ impl Online {
                 self.players.insert(own.slot, state);
             }
         }
-        self.props.weapons.step(seconds * pace);
+        self.props.weapons.step(seconds * pace, &mut self.arena);
         self.props.shots.step(seconds * pace, &self.walls);
         self.noises.extend(self.props.shots.take_noises());
         Ok((cue == Some(Cue::EnterMap)).then_some(self.next_level))
@@ -293,11 +330,10 @@ impl Online {
     }
 
     pub fn players_shown(&self) -> Vec<Player> {
-        let shown = self.players.iter().filter_map(|(slot, state)| {
+        let shown = self.players.keys().filter_map(|slot| {
             Some(Player {
                 limbs: self.arena.limbs(*slot)?,
-                aim: state.aim,
-                weapon: held(state),
+                held: self.arena.held(*slot).map(|(weapon, place)| Held { weapon, place }),
                 color: self.props.colors[usize::from(*slot) % self.props.colors.len()],
             })
         });

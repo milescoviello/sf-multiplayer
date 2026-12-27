@@ -151,20 +151,22 @@ fn a_dropped_weapon_is_there_until_somebody_takes_it() {
     wait_for(&mut watcher, |event| matches!(event, Event::Joined { .. }));
     wait_for(&mut player, |event| matches!(event, Event::Joined { .. }));
     let (at, left, aim) = (Vec2::new(2.0, -3.5), Vec2::new(0.0, -1.0), Vec2::new(0.5, -0.5));
-    let appearing = |event: &Event| matches!(event, Event::WeaponAppeared(_));
+    let appearing = |event: &Event| matches!(event, Event::WeaponAppeared { .. });
 
     player.drop_weapon(5, at, left).expect("sent");
-    let Event::WeaponAppeared(dropped) = wait_for(&mut watcher, appearing) else { unreachable!() };
+    let Event::WeaponAppeared { weapon: dropped, by: None } = wait_for(&mut watcher, appearing) else { unreachable!() };
     assert_eq!((dropped.weapon, dropped.at, dropped.appears), (5, at, Appears::Dropped { toward: left }));
     let weapon = dropped.ids.expect("the server numbers it").weapon;
     player.pick_up(weapon).expect("sent");
     assert_eq!(
         wait_for(&mut watcher, |event| matches!(event, Event::WeaponTaken { .. })),
-        Event::WeaponTaken { weapon }
+        Event::WeaponTaken { slot: 0, weapon }
     );
 
     player.throw_weapon(5, at, left, aim).expect("sent");
-    let Event::WeaponAppeared(thrown) = wait_for(&mut watcher, appearing) else { unreachable!() };
+    let Event::WeaponAppeared { weapon: thrown, by: Some(_) } = wait_for(&mut watcher, appearing) else {
+        unreachable!()
+    };
     assert_eq!((thrown.weapon, thrown.at, thrown.appears), (5, at, Appears::Thrown { toward: left, aim }));
 }
 
