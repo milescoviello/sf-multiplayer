@@ -46,5 +46,6 @@ pub fn two_spheres([a, b]: [Vec3; 2], [radius_a, radius_b]: [f32; 2], reach: f32
     }
     let distance = squared.sqrt();
     let normal = if SAME_PLACE >= distance { vec3(1.0, 0.0, 0.0) } else { away.map(|part| part / distance) };
-    Some(Contact { point: normal * radius_b + b, normal, separation: distance - radii })
+    let reached = ((radius_a + distance) - radius_b) * 0.5;
+    Some(Contact { point: a - normal * reached, normal, separation: distance - radii })
 }

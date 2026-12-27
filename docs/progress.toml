@@ -23,8 +23,14 @@ exact = ["fall-free", "fall-damped-spin", "nested"]
 
 [[section.group]]
 name = "Balls"
-exact = ["sphere-bounce"]
-open = ["balls against each other", "capsules"]
+exact = ["sphere-bounce", "balls-collide", "balls-pile"]
+open = ["ball that rests on a crate"]
+
+[[section.group]]
+name = "Capsules"
+exact = ["capsule-drop", "capsule-upright", "capsule-lying", "capsule-slanted", "capsule-sideways", "capsule-bounce",
+  "capsules-parallel", "ball-on-capsule"]
+open = ["capsules lying flat on a crate"]
 
 [[section.group]]
 name = "Shapes"

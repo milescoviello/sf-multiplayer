@@ -1,75 +1,86 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 726" width="1000" height="726" font-family="sans-serif" fill="#fff">
 <rect x="0.0" y="0.0" width="1000.0" height="726.0" fill="#0d1117"/>
-<text x="10.0" y="26.0" font-size="18" stroke="#0d1117" stroke-width="3" paint-order="stroke">The whole game on the server: 446 parts</text>
+<text x="10.0" y="26.0" font-size="18" stroke="#0d1117" stroke-width="3" paint-order="stroke">The whole game on the server: 456 parts</text>
 <rect x="10.0" y="40.0" width="980.0" height="16.0" fill="#6e7681"/>
-<rect x="10.0" y="40.0" width="577.9" height="16.0" fill="#d29922"/>
-<rect x="10.0" y="40.0" width="85.7" height="16.0" fill="#2ea043"/>
+<rect x="10.0" y="40.0" width="586.7" height="16.0" fill="#d29922"/>
+<rect x="10.0" y="40.0" width="105.3" height="16.0" fill="#2ea043"/>
 <rect x="10.0" y="67.0" width="12.0" height="12.0" fill="#2ea043"/>
-<text x="28.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">39 same as a recording of the real game, bit for bit</text>
+<text x="28.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">49 same as a recording of the real game, bit for bit</text>
 <rect x="424.0" y="67.0" width="12.0" height="12.0" fill="#d29922"/>
 <text x="442.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">224 on the server today, not compared yet</text>
 <rect x="761.0" y="67.0" width="12.0" height="12.0" fill="#6e7681"/>
 <text x="779.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">183 not yet</text>
-<text x="10.0" y="116.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Physics: 39 of 53 exact</text>
-<rect x="11.0" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-drop-flat</title></rect>
-<rect x="45.1" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-drop-tilted</title></rect>
-<rect x="79.1" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-slope</title></rect>
-<rect x="113.2" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates drop-bouncy</title></rect>
-<rect x="147.3" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates drop-smooth</title></rect>
-<rect x="181.3" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates drop-smooth-tilted</title></rect>
-<rect x="215.4" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates floor-five-tilted</title></rect>
-<rect x="249.5" y="127.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates floor-four-rough</title></rect>
-<rect x="11.0" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates floor-four-smooth</title></rect>
-<rect x="45.1" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-four-pairs</title></rect>
-<rect x="79.1" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-offset</title></rect>
-<rect x="113.2" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-rough</title></rect>
-<rect x="147.3" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-smooth</title></rect>
-<rect x="181.3" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates batch-offset</title></rect>
-<rect x="215.4" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates batch-offset-rough</title></rect>
-<rect x="249.5" y="169.0" width="34.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates batch-rough</title></rect>
-<rect x="11.0" y="211.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-stack-ten</title></rect>
-<rect x="49.9" y="211.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-stack-two</title></rect>
-<rect x="88.9" y="211.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates stack-five</title></rect>
-<rect x="127.8" y="211.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates landing-eight-heights</title></rect>
-<rect x="166.7" y="211.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates landing-bouncy-seven</title></rect>
-<rect x="205.7" y="211.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates landing-thirteen</title></rect>
-<rect x="244.6" y="211.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates landing-off-centre</title></rect>
-<rect x="11.0" y="253.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-hit-and-land</title></rect>
-<rect x="49.9" y="253.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-hit-and-land-again</title></rect>
-<rect x="88.9" y="253.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-among-singles</title></rect>
-<rect x="127.8" y="253.0" width="38.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-one-after-another</title></rect>
-<rect x="166.7" y="253.0" width="38.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Crates groups that touch from the first step</title></rect>
-<rect x="205.7" y="253.0" width="38.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Crates a hit on a crate that stands</title></rect>
-<rect x="244.6" y="253.0" width="38.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Crates a crate with an off-centre weight</title></rect>
+<text x="10.0" y="116.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Physics: 49 of 63 exact</text>
+<rect x="11.0" y="127.0" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates box-drop-flat</title></rect>
+<rect x="49.2" y="127.0" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates box-drop-tilted</title></rect>
+<rect x="87.3" y="127.0" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates box-slope</title></rect>
+<rect x="125.5" y="127.0" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates drop-bouncy</title></rect>
+<rect x="163.6" y="127.0" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates drop-smooth</title></rect>
+<rect x="201.8" y="127.0" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates drop-smooth-tilted</title></rect>
+<rect x="11.0" y="160.6" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates floor-five-tilted</title></rect>
+<rect x="49.2" y="160.6" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates floor-four-rough</title></rect>
+<rect x="87.3" y="160.6" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates floor-four-smooth</title></rect>
+<rect x="125.5" y="160.6" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-four-pairs</title></rect>
+<rect x="163.6" y="160.6" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-offset</title></rect>
+<rect x="201.8" y="160.6" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-rough</title></rect>
+<rect x="11.0" y="194.2" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-smooth</title></rect>
+<rect x="49.2" y="194.2" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates batch-offset</title></rect>
+<rect x="87.3" y="194.2" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates batch-offset-rough</title></rect>
+<rect x="125.5" y="194.2" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates batch-rough</title></rect>
+<rect x="163.6" y="194.2" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates box-stack-ten</title></rect>
+<rect x="201.8" y="194.2" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates box-stack-two</title></rect>
+<rect x="11.0" y="227.8" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates stack-five</title></rect>
+<rect x="49.2" y="227.8" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates landing-eight-heights</title></rect>
+<rect x="87.3" y="227.8" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates landing-bouncy-seven</title></rect>
+<rect x="125.5" y="227.8" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates landing-thirteen</title></rect>
+<rect x="163.6" y="227.8" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates landing-off-centre</title></rect>
+<rect x="201.8" y="227.8" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-hit-and-land</title></rect>
+<rect x="11.0" y="261.4" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-hit-and-land-again</title></rect>
+<rect x="49.2" y="261.4" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-among-singles</title></rect>
+<rect x="87.3" y="261.4" width="38.2" height="33.6" fill="#2ea043" stroke="#0d1117"><title>Crates pairs-one-after-another</title></rect>
+<rect x="125.5" y="261.4" width="38.2" height="33.6" fill="#6e7681" stroke="#0d1117"><title>Crates groups that touch from the first step</title></rect>
+<rect x="163.6" y="261.4" width="38.2" height="33.6" fill="#6e7681" stroke="#0d1117"><title>Crates a hit on a crate that stands</title></rect>
+<rect x="201.8" y="261.4" width="38.2" height="33.6" fill="#6e7681" stroke="#0d1117"><title>Crates a crate with an off-centre weight</title></rect>
 <text x="15.0" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Crates</text>
-<rect x="285.5" y="127.0" width="29.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-ball</title></rect>
-<rect x="315.4" y="127.0" width="29.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-chain</title></rect>
-<rect x="345.2" y="127.0" width="29.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-drive</title></rect>
-<rect x="285.5" y="169.0" width="29.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-drive-hinge</title></rect>
-<rect x="315.4" y="169.0" width="29.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-fixed</title></rect>
-<rect x="345.2" y="169.0" width="29.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-hinge</title></rect>
-<rect x="285.5" y="211.0" width="44.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-limited</title></rect>
-<rect x="330.3" y="211.0" width="44.8" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-loose</title></rect>
-<rect x="285.5" y="253.0" width="44.8" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Joints cone limit</title></rect>
-<rect x="330.3" y="253.0" width="44.8" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Joints tilted hinge</title></rect>
-<text x="289.5" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Joints</text>
-<rect x="377.0" y="127.0" width="33.0" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies mass and inertia as Unity computes them</title></rect>
-<rect x="410.0" y="127.0" width="33.0" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies forces</title></rect>
-<rect x="377.0" y="171.8" width="33.0" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies moving platforms (kinematic)</title></rect>
-<rect x="410.0" y="171.8" width="33.0" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies continuous collision</title></rect>
-<text x="381.0" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Bodies</text>
-<rect x="445.0" y="127.0" width="24.5" height="44.8" fill="#2ea043" stroke="#0d1117"><title>Motion fall-free</title></rect>
-<rect x="469.5" y="127.0" width="24.5" height="44.8" fill="#2ea043" stroke="#0d1117"><title>Motion fall-damped-spin</title></rect>
-<rect x="445.0" y="171.8" width="49.0" height="44.8" fill="#2ea043" stroke="#0d1117"><title>Motion nested</title></rect>
-<text x="449.0" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Motion</text>
-<rect x="377.0" y="218.5" width="28.7" height="38.2" fill="#2ea043" stroke="#0d1117"><title>Balls sphere-bounce</title></rect>
-<rect x="405.8" y="218.5" width="28.7" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Balls balls against each other</title></rect>
-<rect x="377.0" y="256.8" width="57.5" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Balls capsules</title></rect>
-<text x="381.0" y="233.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Balls</text>
-<rect x="436.5" y="218.5" width="28.7" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Shapes ice pieces (convex)</title></rect>
-<rect x="465.3" y="218.5" width="28.7" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Shapes triggers</title></rect>
-<rect x="436.5" y="256.8" width="57.5" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Shapes rays and overlaps</title></rect>
-<text x="440.5" y="233.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Shapes</text>
+<rect x="242.0" y="127.0" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-ball</title></rect>
+<rect x="270.8" y="127.0" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-chain</title></rect>
+<rect x="299.7" y="127.0" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-drive</title></rect>
+<rect x="328.5" y="127.0" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-drive-hinge</title></rect>
+<rect x="357.4" y="127.0" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-fixed</title></rect>
+<rect x="242.0" y="170.7" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-hinge</title></rect>
+<rect x="270.8" y="170.7" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-limited</title></rect>
+<rect x="299.7" y="170.7" width="28.9" height="43.7" fill="#2ea043" stroke="#0d1117"><title>Joints joint-loose</title></rect>
+<rect x="328.5" y="170.7" width="28.9" height="43.7" fill="#6e7681" stroke="#0d1117"><title>Joints cone limit</title></rect>
+<rect x="357.4" y="170.7" width="28.9" height="43.7" fill="#6e7681" stroke="#0d1117"><title>Joints tilted hinge</title></rect>
+<text x="246.0" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Joints</text>
+<rect x="242.0" y="216.5" width="28.9" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules capsule-drop</title></rect>
+<rect x="270.8" y="216.5" width="28.9" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules capsule-upright</title></rect>
+<rect x="299.7" y="216.5" width="28.9" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules capsule-lying</title></rect>
+<rect x="328.5" y="216.5" width="28.9" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules capsule-slanted</title></rect>
+<rect x="357.4" y="216.5" width="28.9" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules capsule-sideways</title></rect>
+<rect x="242.0" y="255.7" width="36.1" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules capsule-bounce</title></rect>
+<rect x="278.0" y="255.7" width="36.1" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules capsules-parallel</title></rect>
+<rect x="314.1" y="255.7" width="36.1" height="39.3" fill="#2ea043" stroke="#0d1117"><title>Capsules ball-on-capsule</title></rect>
+<rect x="350.2" y="255.7" width="36.1" height="39.3" fill="#6e7681" stroke="#0d1117"><title>Capsules capsules lying flat on a crate</title></rect>
+<text x="246.0" y="231.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Capsules</text>
+<rect x="388.2" y="127.0" width="25.9" height="31.7" fill="#2ea043" stroke="#0d1117"><title>Balls sphere-bounce</title></rect>
+<rect x="414.2" y="127.0" width="25.9" height="31.7" fill="#2ea043" stroke="#0d1117"><title>Balls balls-collide</title></rect>
+<rect x="388.2" y="158.7" width="51.9" height="31.7" fill="#2ea043" stroke="#0d1117"><title>Balls balls-pile</title></rect>
+<rect x="388.2" y="190.4" width="51.9" height="31.7" fill="#6e7681" stroke="#0d1117"><title>Balls ball that rests on a crate</title></rect>
+<text x="392.2" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Balls</text>
+<rect x="442.1" y="127.0" width="25.9" height="31.7" fill="#6e7681" stroke="#0d1117"><title>Bodies mass and inertia as Unity computes them</title></rect>
+<rect x="468.1" y="127.0" width="25.9" height="31.7" fill="#6e7681" stroke="#0d1117"><title>Bodies forces</title></rect>
+<rect x="442.1" y="158.7" width="51.9" height="31.7" fill="#6e7681" stroke="#0d1117"><title>Bodies moving platforms (kinematic)</title></rect>
+<rect x="442.1" y="190.4" width="51.9" height="31.7" fill="#6e7681" stroke="#0d1117"><title>Bodies continuous collision</title></rect>
+<text x="446.1" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Bodies</text>
+<rect x="388.2" y="224.1" width="25.9" height="35.4" fill="#2ea043" stroke="#0d1117"><title>Motion fall-free</title></rect>
+<rect x="414.2" y="224.1" width="25.9" height="35.4" fill="#2ea043" stroke="#0d1117"><title>Motion fall-damped-spin</title></rect>
+<rect x="388.2" y="259.6" width="51.9" height="35.4" fill="#2ea043" stroke="#0d1117"><title>Motion nested</title></rect>
+<text x="392.2" y="239.1" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Motion</text>
+<rect x="442.1" y="224.1" width="25.9" height="35.4" fill="#6e7681" stroke="#0d1117"><title>Shapes ice pieces (convex)</title></rect>
+<rect x="468.1" y="224.1" width="25.9" height="35.4" fill="#6e7681" stroke="#0d1117"><title>Shapes triggers</title></rect>
+<rect x="442.1" y="259.6" width="51.9" height="35.4" fill="#6e7681" stroke="#0d1117"><title>Shapes rays and overlaps</title></rect>
+<text x="446.1" y="239.1" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Shapes</text>
 <text x="505.0" y="116.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Maps: 0 of 120 exact, 120 on the server today</text>
 <rect x="506.0" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 1</title></rect>
 <rect x="527.7" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 2</title></rect>

@@ -118,6 +118,10 @@ impl Frame {
         transpose_times(&self.rotation, v)
     }
 
+    pub fn point_inverse(&self, v: Vec3) -> Vec3 {
+        self.rotate_inverse(v - self.position)
+    }
+
     pub fn relative(&self, of: &Self) -> Self {
         let turned = transposed(&self.rotation);
         Self {
