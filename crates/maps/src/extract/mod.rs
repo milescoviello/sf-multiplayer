@@ -8,7 +8,7 @@ mod weapons;
 
 use std::path::Path;
 
-use crate::model::{GameMap, MapPack};
+use crate::model::{GameMap, MapPack, PhysicsSettings};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 use hierarchy::Hierarchy;
 use tree::TreeReader;
@@ -20,6 +20,10 @@ const WORLDS: [&str; 10] =
 pub struct Extracted {
     pub pack: MapPack,
     pub ignored: Vec<String>,
+}
+
+pub fn physics_settings(game_data: &Path) -> Result<PhysicsSettings> {
+    settings::physics(&GameFiles::open(game_data)?)
 }
 
 pub fn extract(game_data: &Path) -> Result<Extracted> {

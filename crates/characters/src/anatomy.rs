@@ -1,0 +1,176 @@
+use sf_maps::{CharacterPart, Node, Part, Result, Tree, fail};
+use sf_physics::math::{Vec3, vec3};
+
+use crate::{
+    Balance, CharacterInformation, Fighting, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
+    RigidbodySettings, Rotation, Standing, StepController, read,
+};
+
+const BODIES: &str = "Rigidbodies";
+const AIM: &str = "AimTarget";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub enum Limb {
+    Head,
+    Neck,
+    LeftArm,
+    LeftElbow,
+    LeftHand,
+    RightArm,
+    RightElbow,
+    RightHand,
+    Torso,
+    Hip,
+    LeftLeg,
+    LeftKnee,
+    RightLeg,
+    RightKnee,
+}
+
+impl Limb {
+    pub const ALL: [Self; 14] = [
+        Self::Head,
+        Self::Neck,
+        Self::LeftArm,
+        Self::LeftElbow,
+        Self::LeftHand,
+        Self::RightArm,
+        Self::RightElbow,
+        Self::RightHand,
+        Self::Torso,
+        Self::Hip,
+        Self::LeftLeg,
+        Self::LeftKnee,
+        Self::RightLeg,
+        Self::RightKnee,
+    ];
+
+    pub fn named(name: &str) -> Option<Self> {
+        NAMES.iter().position(|own| *own == name).map(|index| Self::ALL[index])
+    }
+
+    pub fn can_hit(self) -> bool {
+        !matches!(self, Self::Head | Self::Neck | Self::Torso | Self::Hip)
+    }
+}
+
+const NAMES: [&str; 14] = [
+    "Head",
+    "Neck",
+    "Arm_Left",
+    "Elbow_Left",
+    "Hand_Left",
+    "Arm_Right",
+    "Elbow_Right",
+    "Hand_Right",
+    "Torso",
+    "Hip",
+    "Leg_Left",
+    "Knee_Left",
+    "Leg_Right",
+    "Knee_Right",
+];
+
+#[derive(Clone, Debug)]
+pub struct Anatomy {
+    pub tree: Tree,
+    pub nodes: Vec<usize>,
+    pub inverse_hip_width: f32,
+    pub information: CharacterInformation,
+    pub standing: Standing,
+    pub movement: Movement,
+    pub rotation: Rotation,
+    pub body_settings: RigidbodySettings,
+    pub steps: StepController,
+    pub balance: Balance,
+    pub fighting: Fighting,
+    pub health: f32,
+    pub aim_distance: f32,
+    pub duck_limb: Option<usize>,
+    pub lifted: Vec<(usize, f32)>,
+    pub moved: Vec<(usize, f32)>,
+    pub swings: Vec<(usize, JointAnimation)>,
+    pub knee_forces: Vec<(usize, Vec3)>,
+}
+
+fn needed<S: crate::FromScript>(root: &CharacterPart) -> Result<S> {
+    read::<S>(root)?.map_or_else(|| fail(format!("the character has no {}", S::SCRIPT)), Ok)
+}
+
+impl Anatomy {
+    pub fn read(parts: &[CharacterPart]) -> Result<Self> {
+        let Some(root) = parts.first() else { return fail("an empty character") };
+        let Some(holder) = parts.iter().position(|part| part.name == BODIES && part.parent == Some(0)) else {
+            return fail("a character without bodies");
+        };
+        let nodes = NAMES.map(|name| parts.iter().position(|part| part.name == name && part.parent == Some(holder)));
+        let Some(nodes) = nodes.into_iter().collect::<Option<Vec<usize>>>() else {
+            return fail("a character without all of its limbs");
+        };
+        let carries = |part: &&CharacterPart| part.scripts.iter().any(|script| script.script.name.as_ref() == AIM);
+        let Some(target) = parts.iter().find(carries) else { return fail("a character without an aim") };
+        let limb = |part: Option<usize>| part.and_then(|part| nodes.iter().position(|node| *node == part));
+        let limbs = |bodies: &[RigidbodyMovement]| {
+            bodies.iter().filter_map(|body| Some((limb(body.body)?, body.force_multiplier))).collect()
+        };
+        let (standing, movement) = (needed::<Standing>(root)?, needed::<Movement>(root)?);
+        let mut swings = Vec::new();
+        let mut knee_forces = Vec::new();
+        for (index, node) in nodes.iter().enumerate() {
+            swings.extend(read::<JointAnimation>(&parts[*node])?.map(|animation| (index, animation)));
+            let force = parts[*node].constant_force.map(|force| force.force);
+            knee_forces.extend(force.map(|[x, y, z]| (index, vec3(x, y, z))));
+        }
+        let [hip_width, ..] = parts[nodes[Limb::Hip as usize]].scale;
+        Ok(Self {
+            tree: tree(parts, holder),
+            // The game's fast reciprocal ends one last digit above the right one for this scale.
+            inverse_hip_width: (1.0 / hip_width).next_up(),
+            information: needed(root)?,
+            rotation: needed(root)?,
+            body_settings: needed(root)?,
+            steps: needed(root)?,
+            balance: needed(root)?,
+            fighting: needed(root)?,
+            health: needed::<HealthHandler>(root)?.health,
+            aim_distance: target.position[2],
+            duck_limb: limb(standing.duck_rig),
+            lifted: limbs(&standing.rigs_to_lift),
+            moved: limbs(&movement.rigs_to_move),
+            standing,
+            movement,
+            swings,
+            knee_forces,
+            nodes,
+        })
+    }
+}
+
+fn tree(parts: &[CharacterPart], holder: usize) -> Tree {
+    let node = |(index, part): (usize, &CharacterPart)| {
+        let mut held = Vec::new();
+        let belongs = part.parent == Some(holder);
+        if let Some(body) = part.body.as_ref().filter(|_| belongs) {
+            held.push(Part::Body(body.clone()));
+        }
+        for collider in part.colliders.iter().filter(|_| belongs) {
+            held.push(Part::Collider(collider.clone()));
+        }
+        for joint in part.joints.iter().filter(|_| belongs) {
+            let connected = joint.connected.map(|other| other as u32);
+            held.push(Part::Joint(sf_maps::Joint { connected, ..joint.joint.clone() }));
+        }
+        Node {
+            name: part.name.clone(),
+            parent: part.parent.map(|parent| parent as u32),
+            active: part.active && index < parts.len(),
+            layer: part.layer,
+            position: part.position,
+            rotation: part.rotation,
+            scale: part.scale,
+            parts: held,
+        }
+    };
+    Tree { name: "Character".into(), nodes: parts.iter().enumerate().map(node).collect() }
+}

@@ -149,22 +149,23 @@ title = "Characters"
 
 [[section.group]]
 name = "Body"
-open = ["BodyPart", "Head", "Hip", "Torso", "LeftArm", "LeftElbow", "LeftHand", "LeftKnee", "LeftLeg",
-  "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg", "CharacterInformation", "CharacterStats",
-  "HealthHandler", "FallOutPart", "RemovePart", "AddJoints", "JointDummy", "RigidbodySettings",
-  "SetRigidbodySettings"]
+runs = ["CharacterInformation", "RigidbodySettings", "Hip", "HealthHandler", "Head", "Torso", "LeftArm", "LeftElbow",
+  "LeftHand", "LeftKnee", "LeftLeg", "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg"]
+open = ["BodyPart", "CharacterStats", "FallOutPart", "RemovePart", "AddJoints", "JointDummy", "SetRigidbodySettings"]
 
 [[section.group]]
 name = "Movement"
-open = ["Controller", "Movement", "Standing", "Balance", "Gravity", "DragHandler", "StepController",
-  "KeepUpUsingDot", "HelpUp", "Rotation", "RigidbodyMovement", "SetMovementAbility", "MovementAbility",
-  "CheckForGroundCollision", "CheckDynamicCollision", "Walkable", "NoRotation", "StayInDimension",
-  "KeepLocalPositionButStayInDimention", "ControllerHandler", "CharacterActions", "PlayerActions"]
+runs = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "Rotation", "RigidbodyMovement",
+  "CheckForGroundCollision", "StayInDimension", "Controller"]
+open = ["Gravity", "KeepUpUsingDot", "HelpUp", "SetMovementAbility", "MovementAbility", "CheckDynamicCollision",
+  "Walkable", "NoRotation", "KeepLocalPositionButStayInDimention", "ControllerHandler", "CharacterActions",
+  "PlayerActions"]
 
 [[section.group]]
 name = "Fighting"
-open = ["Fighting", "BlockHandler", "PunchForce", "GrabHandler", "Grabber", "AimTarget", "AimTargetHelper",
-  "AimTargetPunch", "Armor", "Blink", "ReachForPlayer", "TargetHolder", "TeamHolder", "EnableIfAttacking"]
+runs = ["BlockHandler", "AimTarget", "Fighting", "PunchForce"]
+open = ["GrabHandler", "Grabber", "AimTargetHelper", "AimTargetPunch", "Armor", "Blink", "ReachForPlayer",
+  "TargetHolder", "TeamHolder", "EnableIfAttacking"]
 
 [[section.group]]
 name = "Weapons in hand"
@@ -173,7 +174,8 @@ open = ["Weapon", "Weapons", "WeaponPickUp", "ThrownWeapon", "IsBeingThrown", "B
 
 [[section.group]]
 name = "Posing"
-open = ["PhysicsAnimation", "JointAnimation", "Animations", "PhysicsPath", "RigidWobble", "StatLevel"]
+runs = ["JointAnimation", "Animations"]
+open = ["PhysicsAnimation", "PhysicsPath", "RigidWobble", "StatLevel"]
 
 [[section.group]]
 name = "Enemies"

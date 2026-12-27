@@ -1,37 +1,55 @@
 use sf_maps::managed::{Record, ScriptSettings};
 use sf_maps::{CharacterPart, Curve, Result, fail};
 
+mod anatomy;
+mod fighter;
+
 mod add_circular_force;
 mod add_force_by_wobble;
 mod add_force_over_time;
 mod add_force_when_looking_down;
+mod balance;
 mod bow_handler;
 mod character_information;
 mod check_for_ground_collision;
 mod fighting;
 mod force_rotation;
 mod grab_handler;
+mod health_handler;
+mod joint_animation;
 mod keep_up_using_dot;
 mod movement;
 mod reach_for_player;
 mod rigidbody_movement;
+mod rigidbody_settings;
+mod rotation;
 mod standing;
+mod step_controller;
+
+pub use anatomy::{Anatomy, Limb};
+pub use fighter::{Aim, Block, Brawl, Event, Fighter, Fists, Footing, Input, Moment, Pace};
 
 pub use add_circular_force::AddCircularForce;
 pub use add_force_by_wobble::AddForceByWobble;
 pub use add_force_over_time::{AddForceOverTime, Direction};
 pub use add_force_when_looking_down::AddForceWhenLookingDown;
+pub use balance::Balance;
 pub use bow_handler::BowHandler;
 pub use character_information::CharacterInformation;
 pub use check_for_ground_collision::CheckForGroundCollision;
 pub use fighting::{Fighting, MoveTheseAsWell};
 pub use force_rotation::ForceRotation;
 pub use grab_handler::GrabHandler;
+pub use health_handler::HealthHandler;
+pub use joint_animation::JointAnimation;
 pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 pub use movement::Movement;
 pub use reach_for_player::ReachForPlayer;
 pub use rigidbody_movement::RigidbodyMovement;
+pub use rigidbody_settings::RigidbodySettings;
+pub use rotation::Rotation;
 pub use standing::Standing;
+pub use step_controller::StepController;
 
 pub trait FromScript: Sized {
     const SCRIPT: &'static str;

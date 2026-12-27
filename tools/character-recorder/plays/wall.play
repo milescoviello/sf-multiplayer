@@ -1,0 +1,13 @@
+steps 300
+ground 0 0 0 10 1 60
+ground 0 8 -6 10 16 1
+player 0
+at 90 0 move 1 0
+at 130 0 press jump
+at 140 0 release jump
+at 165 0 press jump
+at 175 0 release jump
+at 180 0 move -1 0
+at 200 0 press jump
+at 205 0 release jump
+at 240 0 move 0 0

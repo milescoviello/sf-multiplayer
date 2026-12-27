@@ -1,0 +1,9 @@
+steps 260
+ground 0 0 0 10 1 60
+player 0 8 6
+player 1 8 0
+player 2 8 -6
+at 90 0 move 0.7 0
+at 90 1 move 0.7 0
+at 110 1 hurt 150
+at 130 0 move 0 0

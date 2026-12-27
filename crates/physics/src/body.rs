@@ -24,6 +24,7 @@ pub struct Body {
     pub is_kinematic: bool,
     pub push: Vec3,
     pub spin_push: Vec3,
+    pub kick: Vec3,
     pub sleep: Sleep,
 }
 
@@ -101,9 +102,10 @@ impl Body {
 
     pub fn apply_forces(&mut self, gravity: Vec3, seconds: f32) {
         let gravity = if self.gravity { gravity } else { Vec3::ZERO };
+        self.velocity += self.kick;
         self.velocity += (gravity + self.push) * seconds;
         self.spin += self.spin_push * seconds;
-        (self.push, self.spin_push) = (Vec3::ZERO, Vec3::ZERO);
+        (self.push, self.spin_push, self.kick) = (Vec3::ZERO, Vec3::ZERO, Vec3::ZERO);
         let kept = |drag: f32| (1.0 - drag * seconds).max(0.0);
         self.velocity *= kept(self.drag);
         self.spin *= kept(self.spin_drag);

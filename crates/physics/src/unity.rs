@@ -148,6 +148,10 @@ fn turned(q: Quat, v: Vec3) -> Vec3 {
     (v + by_x) + (by_y + by_z)
 }
 
+pub fn turned_back(q: Quat, v: Vec3) -> Vec3 {
+    turned(q.conjugate(), v)
+}
+
 fn mirrored(q: Quat, scale: Vec3) -> Quat {
     let sign = scale.map(|part| if part < 0.0 { -1.0 } else { 1.0 });
     Quat { x: q.x * (sign.y * sign.z), y: q.y * (sign.x * sign.z), z: q.z * (sign.x * sign.y), w: q.w }

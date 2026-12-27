@@ -172,6 +172,13 @@ impl Scene {
         self.pairs.iter().flat_map(|(shapes, pair)| pair.contacts.iter().map(|contact| (*shapes, contact)))
     }
 
+    /// Unity reports collisions in the order of the engine's pair numbers, and only the first hit of a fist counts.
+    pub fn touches(&self) -> Vec<((usize, usize), &[Contact])> {
+        let mut found: Vec<_> = self.pairs.iter().filter(|(_, pair)| !pair.contacts.is_empty()).collect();
+        found.sort_by_key(|(_, pair)| pair.id);
+        found.into_iter().map(|(shapes, pair)| (*shapes, &pair.contacts[..])).collect()
+    }
+
     pub fn step(&mut self) {
         self.place_held_bodies_again();
         self.find_contacts();

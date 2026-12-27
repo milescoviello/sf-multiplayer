@@ -41,6 +41,12 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   (`sf-server extract-maps`). The game's scripts run in them, so record them with `frames 60`, which fixes the frame
   rate. `events` also writes which contacts the engine found first; the order changes the last digits.
   `ray` and `thick-ray` lines ask the game for casts after the last step; those scenes are in `tests/casts`.
+- **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
+  characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
+  `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,
+  `take WEAPON` or `hurt DAMAGE`. The recordings stay local.
+  `cargo run --release -p sf-characters --example compare_plays -- "<game folder>/StickFight_Data" PLAYS RECORDINGS`
+  compares them, once from start to end and once with every step started from the recorded one.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data" 12` opens level 12; without arguments
   it prints its usage. `--watch HOST:PORT LOBBY` joins a lobby and follows it. `--pictures FOLDER LEVEL...` saves
   pictures without opening a window. The pictures to compare them

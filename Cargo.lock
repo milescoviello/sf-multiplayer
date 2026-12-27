@@ -1933,6 +1933,8 @@ name = "sf-characters"
 version = "1.0.0"
 dependencies = [
  "sf-maps",
+ "sf-physics",
+ "sf-stage",
 ]
 
 [[package]]
