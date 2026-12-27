@@ -3,6 +3,7 @@ use glam::{Affine3A, EulerRot, Mat3A, Quat, Vec2, Vec3};
 use sf_maps::draw::{Flight, ParticleSystem, Shot, TrailLook};
 
 use crate::figure::Outline;
+use crate::noises::Noise;
 use crate::particles::Emitter;
 use crate::place::{Placed, facing};
 use crate::trail::Trail;
@@ -62,7 +63,7 @@ struct Bullet {
 struct Flying {
     kind: usize,
     root: Affine3A,
-    left: f32,
+    age: f32,
     bullets: Vec<Bullet>,
     emitters: Vec<Emitter>,
     trails: Vec<Trail>,
@@ -74,6 +75,7 @@ pub struct Shots {
     flying: Vec<Flying>,
     owed: f32,
     random: Rng,
+    noises: Vec<Noise>,
 }
 
 fn in_the_plane(toward: Vec3) -> Vec3 {
@@ -200,7 +202,7 @@ impl Shots {
             Kind::new(shot, first)
         };
         let kinds = shots.iter().map(|shot| shot.as_ref().map(&mut kind)).collect();
-        Self { kinds, gravity, flying: Vec::new(), owed: 0.0, random: Rng::new() }
+        Self { kinds, gravity, flying: Vec::new(), owed: 0.0, random: Rng::new(), noises: Vec::new() }
     }
 
     pub fn clear(&mut self) {
@@ -223,7 +225,7 @@ impl Shots {
         });
         let trails = kind.trails.iter().map(|(node, look)| Trail::new(look.clone(), world[*node].translation.into()));
         let (emitters, trails) = (emitters.collect(), trails.collect());
-        self.flying.push(Flying { kind: index, root, left: kind.seconds, bullets, emitters, trails });
+        self.flying.push(Flying { kind: index, root, age: 0.0, bullets, emitters, trails });
     }
 
     pub fn step(&mut self, seconds: f32, walls: &Walls) {
@@ -232,15 +234,24 @@ impl Shots {
             self.owed -= STEP;
             for flying in &mut self.flying {
                 let Some(kind) = &self.kinds[flying.kind] else { continue };
-                flying.fixed_step(kind, walls);
+                let hits = flying.fixed_step(kind, walls);
+                let hit = Noise::Hit { weapon: flying.kind as u8, after_seconds: flying.age };
+                self.noises.extend(std::iter::repeat_n(hit, hits));
             }
         }
         for flying in &mut self.flying {
             let Some(kind) = &self.kinds[flying.kind] else { continue };
             flying.step(kind, seconds);
         }
-        self.flying
-            .retain(|flying| flying.left > 0.0 && flying.bullets.iter().any(|bullet| bullet.state != State::Gone));
+        let kinds = &self.kinds;
+        self.flying.retain(|flying| {
+            let seconds = kinds[flying.kind].as_ref().map_or(0.0, |kind| kind.seconds);
+            flying.age < seconds && flying.bullets.iter().any(|bullet| bullet.state != State::Gone)
+        });
+    }
+
+    pub fn take_noises(&mut self) -> Vec<Noise> {
+        std::mem::take(&mut self.noises)
     }
 
     fn each(&self) -> impl Iterator<Item = (&Kind, &Flying)> {
@@ -277,12 +288,14 @@ impl Shots {
 }
 
 impl Flying {
-    fn fixed_step(&mut self, kind: &Kind, walls: &Walls) {
+    fn fixed_step(&mut self, kind: &Kind, walls: &Walls) -> usize {
+        let mut hits = 0;
         for (index, flight) in kind.flights.iter().enumerate() {
             let bullet = &mut self.bullets[index];
             if bullet.state != State::Flies || bullet.fly(flight, walls).is_none() {
                 continue;
             }
+            hits += 1;
             let Some(burst) = kind.bursts[index] else { continue };
             for (spark, emitter) in kind.sparks.iter().zip(&mut self.emitters) {
                 if kind.is_under(spark.node, burst) {
@@ -290,10 +303,11 @@ impl Flying {
                 }
             }
         }
+        hits
     }
 
     fn step(&mut self, kind: &Kind, seconds: f32) {
-        self.left -= seconds;
+        self.age += seconds;
         for bullet in &mut self.bullets {
             if let State::Sits { seconds_left } = &mut bullet.state {
                 *seconds_left -= seconds;

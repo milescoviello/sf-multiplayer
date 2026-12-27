@@ -27,3 +27,19 @@ fn six_songs_play_everywhere_and_four_levels_have_their_own() {
     let own = |level: &u32| sounds.song_of_level(*level).expect("a level").is_some();
     assert_eq!((1..=124).filter(own).collect::<Vec<_>>(), [92, 95, 98, 101]);
 }
+
+#[test]
+#[ignore = "needs the game's files in SF_GAME_DATA"]
+fn every_gun_can_be_heard_when_it_shoots_and_when_it_hits() {
+    let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
+    let sounds = Sounds::open(&data).expect("the game's files");
+    let fighter = sounds.fighter().expect("the fighter's sounds");
+    assert_eq!((fighter.weapons.len(), fighter.throws.len()), (65, 2));
+    let pistol = &fighter.weapons[0];
+    let counts = (pistol.shots.len(), pistol.drawn.len(), pistol.put_away.len(), pistol.hits[0].len());
+    assert_eq!((counts, pistol.shot_volume, pistol.hit_volume), ((6, 2, 3, 4), 1.0, 1.0));
+    assert!((fighter.weapons[14].shot_volume - 0.5).abs() < 1e-6, "the laser is half as loud");
+    for sound in fighter.weapons.iter().flat_map(|weapon| weapon.shots.iter().chain(weapon.hits.iter().flatten())) {
+        sounds.load(sound).expect("a sound that decodes");
+    }
+}

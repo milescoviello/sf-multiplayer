@@ -4,6 +4,7 @@ pub mod mixer;
 pub mod music;
 pub mod net;
 pub mod noise;
+pub mod noises;
 pub mod painter;
 pub mod particles;
 pub mod picture;
