@@ -7,7 +7,7 @@ use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
 const RESEND: Duration = Duration::from_millis(250);
-const BUFFER: usize = 4096;
+const LARGEST_DATAGRAM: usize = 65_536;
 const HUNDREDTHS: f32 = 100.0;
 const SHOT_BYTES: usize = 8;
 const PLAYERS_AT_THIS_PC: u8 = 1;
@@ -61,6 +61,7 @@ pub struct Connection {
     phase: Phase,
     next_send: Instant,
     spawned: bool,
+    buffer: Vec<u8>,
 }
 
 fn unix_seconds() -> u32 {
@@ -80,6 +81,7 @@ impl Connection {
             phase: Phase::Selecting,
             next_send: Instant::now(),
             spawned: false,
+            buffer: vec![0; LARGEST_DATAGRAM],
         })
     }
 
@@ -93,15 +95,20 @@ impl Connection {
             self.resend()?;
             self.next_send = Instant::now() + RESEND;
         }
-        let mut buffer = [0; BUFFER];
+        let mut buffer = std::mem::take(&mut self.buffer);
+        let received = self.receive(&mut buffer, &mut events);
+        self.buffer = buffer;
+        received.map(|()| events)
+    }
+
+    fn receive(&mut self, buffer: &mut [u8], events: &mut Vec<Event>) -> io::Result<()> {
         loop {
-            match self.socket.recv(&mut buffer) {
-                Ok(count) => self.handle(&buffer[..count], &mut events),
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+            match self.socket.recv(buffer) {
+                Ok(count) => self.handle(&buffer[..count], events),
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(()),
                 Err(error) => return Err(error),
             }
         }
-        Ok(events)
     }
 
     pub fn say(&self, text: &str) -> io::Result<()> {
@@ -251,7 +258,12 @@ impl PlayerState {
 
 #[cfg(test)]
 mod tests {
-    use super::{PlayerState, Writer};
+    use std::net::UdpSocket;
+    use std::time::Duration;
+
+    use sf_protocol::{MsgType, Packet};
+
+    use super::{Connection, Event, MovedObject, PlayerState, Role, Writer};
 
     #[test]
     fn the_weapon_follows_the_shots_in_an_update() {
@@ -267,5 +279,35 @@ mod tests {
             weapon: 7,
         };
         assert_eq!(PlayerState::parse(&body.finish()), Some(expected));
+    }
+
+    fn snapshot(objects: u16) -> Vec<u8> {
+        let mut body = Writer::default();
+        body.u32(5).u8(1).bytes(&[0; 17]).u16(objects);
+        for index in 0..objects {
+            body.u16(index).f32(0.0).f32(f32::from(index)).f32(-2.0).f32(0.0);
+        }
+        body.u16(0).u16(1).bytes(&[0; 20]).u16(1).bytes(&[0; 8]).u8(1).u8(1).u16(objects);
+        for index in 0..objects {
+            body.u16(index).f32(0.0).f32(1.0);
+        }
+        body.finish()
+    }
+
+    #[test]
+    fn a_map_full_of_crates_fits_into_one_update() {
+        const CRATES_ON_THE_FULLEST_MAP: u16 = 162;
+        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
+        let address = server.local_addr().expect("an address");
+        let mut client = Connection::open(address, "MAIN", 1001, Role::OnlyWatches).expect("a client");
+        client.poll().expect("asks for the lobby");
+        let (_, from) = server.recv_from(&mut [0; 64]).expect("the question");
+        let body = snapshot(CRATES_ON_THE_FULLEST_MAP);
+        server.send_to(&Packet::new(MsgType::WORLD_STATE_SNAPSHOT, &body).encode(0), from).expect("sent");
+        std::thread::sleep(Duration::from_millis(50));
+        let events = client.poll().expect("a working socket");
+        let [Event::ObjectsMoved { tick: 5, objects }] = &events[..] else { panic!("got {events:?}") };
+        assert_eq!(objects.len(), usize::from(CRATES_ON_THE_FULLEST_MAP));
+        assert_eq!(objects[161], MovedObject { index: 161, position: [161.0, -2.0], up: [0.0, 1.0] });
     }
 }
