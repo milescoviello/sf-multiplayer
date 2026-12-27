@@ -1,3 +1,4 @@
+use crate::mass::Balance;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::sleep::Sleep;
 
@@ -34,6 +35,13 @@ impl Body {
 
     pub fn set_pose(&mut self, pose: &Transform) {
         self.center_to_world = pose.child(&self.center_in_body);
+    }
+
+    pub fn set_balance(&mut self, balance: &Balance) {
+        let pose = self.pose();
+        self.center_in_body = balance.center;
+        self.inverse_inertia = balance.inertia.map(|inertia| 1.0 / inertia);
+        self.set_pose(&pose);
     }
 
     pub fn apply_forces(&mut self, gravity: Vec3, seconds: f32) {

@@ -149,6 +149,7 @@ namespace PhysicsRecorder
         private readonly List<ConfigurableJoint> _joints = new List<ConfigurableJoint>();
         private int _steps;
         private bool _quiet;
+        private bool _loaded;
         private int _done;
 
         public bool Wants { get { return _done < _steps; } }
@@ -169,6 +170,7 @@ namespace PhysicsRecorder
                 string[] words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 if (words.Length > 0 && !words[0].StartsWith("#")) Build(new Words(words));
             }
+            foreach (GameObject thing in _made) thing.SetActive(true);
             foreach (Rigidbody body in _moving) Describe(body);
             foreach (ConfigurableJoint joint in _joints)
             {
@@ -211,6 +213,7 @@ namespace PhysicsRecorder
             if (kind == "steps") _steps = (int)words.Number();
             else if (kind == "gravity") return;
             else if (kind == "quiet") _quiet = true;
+            else if (kind == "loaded") _loaded = true;
             else if (kind == "material") AddMaterial(words);
             else if (kind == "body") AddBody(words);
             else if (kind == "velocity") SetVelocity(words);
@@ -242,6 +245,7 @@ namespace PhysicsRecorder
         private void AddBody(Words words)
         {
             var thing = new GameObject(words.Text());
+            thing.SetActive(!_loaded);
             _bodies[thing.name] = thing;
             _made.Add(thing);
             string kind = words.Text();

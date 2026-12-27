@@ -5,9 +5,9 @@ use std::path::Path;
 
 use sf_physics::Body;
 use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::unity::{Local, in_world, joint_frames, stored_rotation};
+use sf_physics::unity::joint_frames;
 
-use build::{Facts, Line, build};
+use build::{Facts, build};
 
 struct Recording {
     facts: Facts,
@@ -61,6 +61,15 @@ fn compare(name: &str) -> Result<(), String> {
     let recorded = recording(&folder.join("recordings").join(format!("{name}.steps")));
     let (mut scene, names) = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded.facts);
     let fields = "px py pz qx qy qz qw vx vy vz wx wy wz".split(' ').collect::<Vec<_>>();
+    for (body, id) in &names {
+        let Transform { position: p, rotation: q } = scene.bodies[*id].center_in_body;
+        let i = scene.bodies[*id].inverse_inertia.map(|part| 1.0 / part);
+        let got = [p.x, p.y, p.z, i.x, i.y, i.z, q.x, q.y, q.z, q.w];
+        let wanted = &recorded.facts[body][1..11];
+        if !got.iter().zip(wanted).all(|(got, wanted)| (got + 0.0).to_bits() == (wanted + 0.0).to_bits()) {
+            return Err(format!("{name}: the weight of {body} is {got:?}, the game has {wanted:?}"));
+        }
+    }
     for (step, wanted) in recorded.steps.iter().enumerate() {
         for (body, wanted) in wanted {
             let got = state(&scene.bodies[names[body]]);
@@ -85,53 +94,9 @@ fn every_recorded_scene_moves_as_in_the_game() {
         let path = entry.expect("a recording").path();
         path.file_stem().and_then(|name| name.to_str()).expect("a name").to_owned()
     });
-    let mut wrong: Vec<String> =
-        names.filter(|name| name != "nested").filter_map(|name| compare(&name).err()).collect();
+    let mut wrong: Vec<String> = names.filter_map(|name| compare(&name).err()).collect();
     wrong.sort();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-}
-
-#[test]
-fn nested_objects_start_where_unity_puts_them() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let recorded = recording(&folder.join("recordings/nested.steps"));
-    let scene = std::fs::read_to_string(folder.join("scenes/nested.scene")).expect("a scene");
-    let (mut places, mut parents) = (HashMap::new(), HashMap::new());
-    for line in scene.lines().map(Line::new) {
-        let name = line.word(1);
-        match line.word(0) {
-            "parent" => {
-                let place = Local {
-                    position: line.vector(2),
-                    rotation: stored_rotation(line.rotation(5)),
-                    scale: line.vector(9),
-                };
-                places.insert(name, place);
-            }
-            "body" => {
-                let scale = vec3(1.0, 1.0, 1.0);
-                places.insert(
-                    name,
-                    Local { position: line.vector(3), rotation: stored_rotation(line.rotation(6)), scale },
-                );
-            }
-            "inside" => {
-                parents.insert(name, line.word(2));
-            }
-            _ => {}
-        }
-    }
-    for (body, wanted) in &recorded.steps[0] {
-        let above = std::iter::successors(parents.get(body.as_str()), |parent| parents.get(*parent));
-        let Transform { position: p, rotation: q } =
-            in_world(&places[body.as_str()], above.map(|parent| places[parent]));
-        let got = [p.x, p.y, p.z, q.x, q.y, q.z, q.w].map(f32::to_bits);
-        assert_eq!(
-            got.map(f32::from_bits),
-            wanted[..7].iter().map(|bits| f32::from_bits(*bits)).collect::<Vec<_>>()[..],
-            "{body}"
-        );
-    }
 }
 
 #[test]
