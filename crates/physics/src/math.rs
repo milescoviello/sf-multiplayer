@@ -61,6 +61,15 @@ impl Vec3 {
         self.magnitude_squared().sqrt()
     }
 
+    pub fn to_array(self) -> [f32; 3] {
+        [self.x, self.y, self.z]
+    }
+
+    #[must_use]
+    pub fn from_array([x, y, z]: [f32; 3]) -> Self {
+        vec3(x, y, z)
+    }
+
     #[must_use]
     pub fn map(self, change: impl Fn(f32) -> f32) -> Self {
         vec3(change(self.x), change(self.y), change(self.z))

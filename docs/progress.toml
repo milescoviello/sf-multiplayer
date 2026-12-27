@@ -34,8 +34,12 @@ exact = ["capsule-drop", "capsule-upright", "capsule-lying", "capsule-slanted", 
 open = ["capsules lying flat on a crate"]
 
 [[section.group]]
+name = "Rays"
+exact = ["boxes-in-the-plane", "boxes-turned", "boxes-of-bodies", "balls", "capsules", "capsules-off-the-plane"]
+
+[[section.group]]
 name = "Shapes"
-open = ["ice pieces (convex)", "triggers", "rays and overlaps"]
+open = ["ice pieces (convex)", "triggers", "overlaps"]
 
 [[section.group]]
 name = "Bodies"

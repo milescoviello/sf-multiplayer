@@ -116,7 +116,7 @@ impl Builder {
                 body.velocity = body.locks.moving(line.vector(2));
                 body.spin = body.locks.turning(line.vector(5));
             }
-            "steps" | "gravity" | "quiet" | "" => {}
+            "steps" | "gravity" | "quiet" | "ray" | "thick-ray" | "" => {}
             other => panic!("unknown line {other}"),
         }
     }
@@ -154,7 +154,9 @@ impl Builder {
             sleep: Sleep::default(),
         };
         body.set_pose(&self.found(&name).pose());
-        self.masses.insert(name.clone(), line.number(10));
+        if line.word(2) != "kinematic" {
+            self.masses.insert(name.clone(), line.number(10));
+        }
         self.names.insert(name, self.scene.add(body));
     }
 
@@ -185,12 +187,12 @@ impl Builder {
             let place = if body.is_some() {
                 place_in_body(&object, &object, center, outline)
             } else {
-                object.pose().child(&Transform { position: center, rotation: Quat::IDENTITY })
+                object.still_pose().child(&Transform { position: center, rotation: Quat::IDENTITY })
             };
             self.scene.shapes.truncate(index);
             self.scene.shapes.push(Shape { body, place, form: form(&object, outline), surface });
-            if let Some(body) = body {
-                self.weigh(body, self.masses[name]);
+            if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
+                self.weigh(body, mass);
             }
         }
     }

@@ -147,6 +147,7 @@ namespace PhysicsRecorder
         private readonly List<GameObject> _made = new List<GameObject>();
         private readonly List<Rigidbody> _moving = new List<Rigidbody>();
         private readonly List<ConfigurableJoint> _joints = new List<ConfigurableJoint>();
+        private readonly List<Aim> _aims = new List<Aim>();
         private int _steps;
         private bool _quiet;
         private bool _loaded;
@@ -191,6 +192,7 @@ namespace PhysicsRecorder
         {
             _done++;
             Write();
+            if (!Wants) foreach (Aim aim in _aims) _out.WriteLine(aim.Shoot());
         }
 
         private void Write()
@@ -222,6 +224,7 @@ namespace PhysicsRecorder
             else if (kind == "parent") AddParent(words);
             else if (kind == "inside") _bodies[words.Text()].transform.SetParent(_bodies[words.Text()].transform, false);
             else if (kind == "drive") AddDrive(words);
+            else if (kind == "ray" || kind == "thick-ray") _aims.Add(new Aim(kind, words));
             else AddShape(kind, words);
         }
 
@@ -365,6 +368,31 @@ namespace PhysicsRecorder
         {
             for (int i = _made.Count - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(_made[i]);
             _out.Dispose();
+        }
+    }
+
+    public class Aim
+    {
+        private readonly string _kind;
+        private readonly Ray _ray;
+        private readonly float _reach;
+        private readonly float _radius;
+
+        public Aim(string kind, Words words)
+        {
+            _kind = kind;
+            _ray = new Ray(words.Vector(), words.Vector());
+            _reach = words.Number();
+            if (kind == "thick-ray") _radius = words.Number();
+        }
+
+        public string Shoot()
+        {
+            RaycastHit hit;
+            bool found = _kind == "ray" ? Physics.Raycast(_ray, out hit, _reach) : Physics.SphereCast(_ray, _radius, out hit, _reach);
+            string line = _kind + " along " + Bits.Of(_ray.direction);
+            if (!found) return line + " miss";
+            return line + " " + hit.collider.name + " " + Bits.Of(hit.distance) + " " + Bits.Of(hit.point) + " " + Bits.Of(hit.normal);
         }
     }
 
