@@ -235,6 +235,8 @@ pub struct Joint {
     pub swing_drive: Drive,
     pub target_position: [f32; 3],
     pub collide_connected: bool,
+    #[serde(default)]
+    pub projection_distance: Option<f32>,
     pub break_force: Option<f32>,
 }
 

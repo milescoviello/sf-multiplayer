@@ -10,6 +10,7 @@ use crate::groups::{Groups, Ids};
 use crate::joint::Joint;
 use crate::manifold::{Contact, Manifold};
 use crate::math::{Mat33, Transform, Vec3, vec3};
+use crate::projection::{self, Link};
 use crate::round;
 use crate::rounds::{Bodies, in_rounds};
 use crate::rows::Rows;
@@ -200,11 +201,11 @@ impl Scene {
             task.drop_bias();
         }
         let neighbours = self.neighbours();
+        let held: Vec<Vec3> = self.bodies.iter().map(|body| body.center_to_world.position).collect();
         for ((body, motion), neighbours) in self.bodies.iter_mut().zip(&motions).zip(neighbours) {
             if body.sleep.asleep || body.is_kinematic {
                 continue;
             }
-            let held = body.center_to_world.position;
             body.advance(motion.velocity, motion.spin, step_seconds);
             let moving = Moving {
                 velocity: motion.velocity,
@@ -214,7 +215,12 @@ impl Scene {
                 neighbours,
             };
             body.sleep.count_down(&moving, &body.center_to_world, self.settings.sleep_threshold, step_seconds);
-            body.hold_at(held);
+        }
+        self.project_joints();
+        for (body, held) in self.bodies.iter_mut().zip(held) {
+            if !body.sleep.asleep && !body.is_kinematic {
+                body.hold_at(held);
+            }
         }
         for _ in 0..velocity_iterations {
             solve_all(&mut constraints, &mut motions, true);
@@ -229,6 +235,18 @@ impl Scene {
             if !body.sleep.asleep && !body.is_kinematic {
                 (body.velocity, body.spin) = (body.locks.moving(motion.velocity), motion.spin);
             }
+        }
+    }
+
+    fn project_joints(&mut self) {
+        if self.joints.iter().all(|joint| joint.projection_distance.is_none()) {
+            return;
+        }
+        let links: Vec<Link> = self.joints.iter().map(|joint| Link { joint, sides: self.movable_of(joint) }).collect();
+        let mut places: Vec<Transform> = self.bodies.iter().map(|body| body.center_to_world).collect();
+        projection::project(&links, &mut places);
+        for (body, place) in self.bodies.iter_mut().zip(places) {
+            body.center_to_world = place;
         }
     }
 

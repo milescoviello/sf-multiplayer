@@ -116,6 +116,10 @@ impl Builder {
             }
             "joint" => self.joint(line),
             "drive" => self.drive(line),
+            "project" => {
+                let joint = self.scene.joints.last_mut().expect("a joint first");
+                joint.projection_distance = Some(line.number(1));
+            }
             "velocity" => {
                 let body = &mut self.scene.bodies[self.names[line.word(1)]];
                 body.velocity = body.locks.moving(line.vector(2));
@@ -239,6 +243,7 @@ impl Builder {
             twist_drive: Drive::default(),
             swing_drive: Drive::default(),
             target: Quat::IDENTITY,
+            projection_distance: None,
         };
         self.scene.joints.push(made);
     }

@@ -228,6 +228,7 @@ impl Builder<'_> {
             twist_drive: drive(&joint.twist_drive),
             swing_drive: drive(&joint.swing_drive),
             target: Quat::IDENTITY,
+            projection_distance: joint.projection_distance,
         };
         self.stage.scene.joints.push(made);
     }
