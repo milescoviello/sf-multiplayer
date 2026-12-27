@@ -63,7 +63,7 @@ impl Arena {
     pub fn new(anatomy: Anatomy, settings: PhysicsSettings) -> Self {
         let stage = Stage::new(&settings);
         let mut brawl = Brawl::new(anatomy);
-        (brawl.hands_weapons_over, brawl.hatches_snakes) = (false, false);
+        (brawl.hands_weapons_over, brawl.makes_shared_things) = (false, false);
         let (blocks, edges, seats) = (Vec::new(), Vec::new(), BTreeMap::new());
         Self {
             settings,
@@ -243,6 +243,9 @@ impl Arena {
                 root: place(device.root),
                 bodies: bodies.map(|(_, body)| Some(place(self.stage.scene.bodies[(*body)?].pose()))).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
+                size: device.size(),
+                hole: device.hole.as_ref().map(|hole| hole.size),
+                beams: device.sight_lengths().collect(),
             }
         });
         made.collect()

@@ -73,6 +73,7 @@ pub enum Event {
     Clashed { target: usize, at: Vec3 },
     Blocked { target: usize, force: Vec3 },
     Deflected { target: usize },
+    Opened { spawnable: usize, at: Vec3, degrees: Vec3 },
     Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind },
     Died,
 }

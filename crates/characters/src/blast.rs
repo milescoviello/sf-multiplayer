@@ -63,33 +63,49 @@ fn nearest_in_bounds(scene: &Scene, body: BodyId, from: Vec3) -> Vec3 {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Push {
+pub(crate) enum Push {
     Impulse,
     Velocity,
+    Force,
+    Acceleration,
 }
 
-/// The engine takes the strength from where the blast is, and pushes as if it came from one unit below.
-fn push_away(scene: &mut Scene, body: BodyId, at: Vec3, radius: f32, force: f32, push: Push) {
-    const FROM_BELOW: f32 = 1.0;
+#[derive(Clone, Copy)]
+pub(crate) struct Center {
+    pub at: Vec3,
+    pub radius: f32,
+    pub from_below: f32,
+}
+
+/// The engine takes the strength from where the blast is, and pushes as if it came from a little below.
+pub(crate) fn push_away(scene: &mut Scene, body: BodyId, center: &Center, force: f32, push: Push) {
+    let Center { at, radius, from_below } = *center;
     if force == 0.0 || scene.bodies[body].is_kinematic {
         return;
     }
     let nearest = nearest_in_bounds(scene, body, at);
     let share = 1.0 - ((nearest - at).magnitude() / radius).clamp(0.0, 1.0);
-    let below = at - UP * FROM_BELOW;
+    let below = at - UP * from_below;
     let nearest = nearest_in_bounds(scene, body, below);
     let away = nearest - below;
     let length = away.magnitude();
     let toward = if length > 0.0 { away * (1.0 / length) } else { UP };
     let force = toward * (force * share);
     let own = &mut scene.bodies[body];
-    let arm = nearest - own.center_to_world.position;
-    let (velocity, spin) = match push {
-        Push::Impulse => (force * own.inverse_mass, own.world_inverse_inertia().transform(arm.cross(force))),
-        Push::Velocity => (force, arm.cross(force)),
+    let torque = (nearest - own.center_to_world.position).cross(force);
+    let by_weight = matches!(push, Push::Impulse | Push::Force);
+    let (velocity, spin) = if by_weight {
+        (force * own.inverse_mass, own.world_inverse_inertia().transform(torque))
+    } else {
+        (force, torque)
     };
-    own.kick += velocity;
-    own.spin_kick += spin;
+    if matches!(push, Push::Impulse | Push::Velocity) {
+        own.kick += velocity;
+        own.spin_kick += spin;
+    } else {
+        own.push += velocity;
+        own.spin_push += spin;
+    }
     own.sleep.disturb();
 }
 
@@ -107,6 +123,7 @@ impl Brawl {
         const STOPPING_DRAG: f32 = 999.0;
         let Explosion { radius, damage, shake, .. } = *explosion;
         self.blasts.push(Blast { at, radius, damage, shake });
+        let center = Center { at, radius, from_below: 1.0 };
         let near = scene.shapes.iter().filter_map(|shape| Some((shape.body?, distance(scene, shape, at))));
         let near: Vec<BodyId> = near.filter(|(_, distance)| *distance <= radius).map(|(body, _)| body).collect();
         let mut knocked = vec![false; self.fighters.len()];
@@ -129,10 +146,10 @@ impl Brawl {
             } else if damage > 0.0 && self.snake_with(body).is_some() {
                 self.hurt_the_snake(body, |softness| damage * softness);
             } else {
-                push_away(scene, body, at, radius, explosion.object_force * weight, Push::Impulse);
-                push_away(scene, body, at, radius, explosion.object_velocity, Push::Velocity);
+                push_away(scene, body, &center, explosion.object_force * weight, Push::Impulse);
+                push_away(scene, body, &center, explosion.object_velocity, Push::Velocity);
             }
-            push_away(scene, body, at, radius, explosion.force * weight, Push::Impulse);
+            push_away(scene, body, &center, explosion.force * weight, Push::Impulse);
             let is_weapon = matches!(self.owners.get(&body), Some((_, Piece::Weapon)));
             if explosion.stops_motion && !is_weapon {
                 let body = &mut scene.bodies[body];

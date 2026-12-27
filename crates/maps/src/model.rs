@@ -219,6 +219,21 @@ pub enum Part {
         softness: f32,
     },
     Torso,
+    Glue,
+    Shrinks {
+        seconds: f32,
+    },
+    Enables {
+        node: NodeId,
+        seconds: f32,
+    },
+    ReachesAsFarAsItSees {
+        layers: u32,
+    },
+    BurnsInside {
+        damage_per_second: f32,
+        push_per_second: f32,
+    },
     Beam {
         seconds: f32,
         from: NodeId,

@@ -59,6 +59,8 @@ pub struct Scene {
     pub lines: Vec<(usize, LineLook)>,
     pub trails: Vec<(usize, TrailLook)>,
     pub follows: Vec<(usize, usize)>,
+    pub enabled_after: Vec<(usize, f32)>,
+    pub beam_ends: Vec<(usize, usize)>,
     pub sprays: Vec<Vec<Spray>>,
     pub spawn_points: Vec<[f32; 3]>,
 }
@@ -116,6 +118,9 @@ impl Scene {
             })
             .collect();
         copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
+        copy.beam_ends = self.beam_ends.iter().filter_map(|(beam, end)| Some((new(*beam)?, new(*end)?))).collect();
+        let enabled = self.enabled_after.iter();
+        copy.enabled_after = enabled.filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
         let sprays = |sprays: &Vec<Spray>| {
             sprays.iter().filter_map(|spray| Some(Spray { node: new(spray.node)?, ..*spray })).collect()
         };
@@ -223,6 +228,7 @@ impl Art {
         let mut lines = Vec::new();
         let mut trails = Vec::new();
         let (mut follows, mut sprays) = (Vec::new(), Vec::new());
+        let (mut enabled_after, mut beam_ends) = (Vec::new(), Vec::new());
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             nodes.push(Node {
                 name: raw.object.name.clone(),
@@ -249,6 +255,8 @@ impl Art {
             trails.extend(self.trail_look(raw)?.map(|look| (index, look)));
             follows.extend(self.followed(hierarchy, raw)?.map(|other| (index, other)));
             sprays.extend(self.sprays(hierarchy, raw)?);
+            enabled_after.extend(self.enabled_later(hierarchy, raw)?);
+            beam_ends.extend(self.beam_end(hierarchy, raw)?.map(|end| (index, end)));
             let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
                 let owner = |pointer| hierarchy.owner(&self.files, &system.at, pointer);
@@ -256,7 +264,18 @@ impl Art {
                 particles.push(Particles { node: index, system, look });
             }
         }
-        Ok(Scene { nodes, drawables, particles, lines, trails, follows, sprays, spawn_points: vec![] })
+        Ok(Scene {
+            nodes,
+            drawables,
+            particles,
+            lines,
+            trails,
+            follows,
+            sprays,
+            enabled_after,
+            beam_ends,
+            spawn_points: vec![],
+        })
     }
 
     fn network_index(&self, raw: &RawNode) -> Result<Option<u16>> {

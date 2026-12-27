@@ -68,7 +68,7 @@ impl Online {
         let (gravity, edges) = (art.gravity()?, art.edges()?);
         let shots = art.shots()?;
         let (makes, pictures) = art.makes()?;
-        let drawn = Shots::new(&shots, gravity);
+        let drawn = Shots::new(&shots, &pictures, gravity);
         let props = Props {
             colors: art.player_colors()?,
             weapons: Weapons::new(&art.dropped_weapons()?, gravity),
@@ -76,7 +76,11 @@ impl Online {
             shots: drawn,
             edges: Walls::of(&edges, &Placed::of(&edges)),
         };
-        let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(game_data)?).with_shots(&shots).with_makes(makes);
+        let anatomy = anatomy
+            .with_drops(sf_maps::dropped_weapons(game_data)?)
+            .with_shots(&shots)
+            .with_makes(makes)
+            .with_bursts(&pictures.effects);
         let arena = Arena::new(anatomy, sf_maps::physics_settings(game_data)?);
         Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
     }
@@ -327,7 +331,8 @@ impl Online {
         let bursts = self.arena.take_bursts();
         let own = self.own.as_ref().and_then(|own| self.arena.fighter_of(own.slot));
         let volleys = self.arena.volleys();
-        let is_own = |id: u64| volleys.iter().any(|volley| volley.id == id && Some(volley.shooter) == own);
+        let is_own =
+            |id: u64| volleys.iter().any(|volley| volley.id == id && volley.shooter.is_some() && volley.shooter == own);
         for burst in bursts.iter().filter(|burst| is_own(burst.volley)) {
             let thing = burst.struck.and_then(|shape| self.walls.thing(self.arena.solid_of(shape)?));
             if let Some(Thing { index, mass }) = thing {

@@ -1,11 +1,13 @@
 use super::{Art, Scene};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Record, Value};
-use crate::unity::{Result, fail};
+use crate::unity::{Pointer, Result, fail};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Flight {
     pub node: usize,
+    pub meets_layers: u32,
+    pub starts_ahead: f32,
     pub speed: f32,
     pub friction: f32,
     pub hard_friction: bool,
@@ -43,14 +45,18 @@ impl Art {
         let settings = self.settings.read(&self.files, &weapon.at)?.values;
         let Value::Reference(shot) = settings.get("projectile")? else { return fail("a weapon that shoots no object") };
         let Some(shot) = self.files.follow(&weapon.at, *shot)? else { return Ok(None) };
-        let hierarchy = Hierarchy::prefab(&self.files, &shot)?;
+        self.shot_of(&shot).map(Some)
+    }
+
+    pub(super) fn shot_of(&mut self, prefab: &Pointer) -> Result<Shot> {
+        let hierarchy = Hierarchy::prefab(&self.files, prefab)?;
         let mut flights = Vec::new();
         for (node, raw) in hierarchy.nodes.iter().enumerate() {
             flights.extend(self.flight(node, raw)?);
         }
         let seconds = self.enabled_script(&hierarchy.nodes[0], "RemoveAfterSeconds")?;
         let seconds = seconds.map_or(Ok(f32::INFINITY), |script| script.number("time"))?;
-        Ok(Some(Shot { scene: self.read(&hierarchy)?.copy_of(0), flights, seconds }))
+        Ok(Shot { scene: self.read(&hierarchy)?.copy_of(0), flights, seconds })
     }
 
     fn enabled_script(&self, raw: &RawNode, name: &str) -> Result<Option<Record>> {
@@ -68,6 +74,7 @@ impl Art {
         };
         let gravity = self.enabled_script(raw, "Gravity")?;
         let bounce = self.enabled_script(raw, "ProjectileBounce")?;
+        let ahead = self.enabled_script(raw, "MoveTransform")?;
         let fall = |name: &str| gravity.as_ref().map_or(Ok(0.0), |gravity| gravity.number(name));
         // The game takes one bounce more than the setting: it lets go of the script when the count falls below zero.
         let bounces = bounce.map_or(Ok(0), |bounce| bounce.integer("bounces").map(|times| times + 1))?;
@@ -75,6 +82,8 @@ impl Art {
         let is_icy = self.enabled_script(raw, "IceEffect")?.is_some();
         Ok(Some(Flight {
             node,
+            meets_layers: forward.integer("mask")? as u32,
+            starts_ahead: ahead.map_or(Ok(0.0), |ahead| ahead.number("amount"))?,
             speed: forward.number("speed")?,
             friction: forward.number("friction")?,
             hard_friction: forward.flag("hardFriction")?,

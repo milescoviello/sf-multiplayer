@@ -121,6 +121,9 @@ impl Own {
             Event::ThrewAway { weapon, at, degrees } => {
                 to.put_weapon_away(*weapon as u8, flat(*at), Vec2::from(*degrees))
             }
+            Event::Opened { spawnable, at, degrees } => {
+                to.spawn(*spawnable as u16, flat(*at), glam::Vec3::from_array(degrees.to_array()))
+            }
             Event::Died => self.note_the_death(to),
             Event::Hurt { kills: true, .. }
             | Event::Clashed { .. }

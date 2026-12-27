@@ -93,6 +93,7 @@ pub struct Anatomy {
     pub health: f32,
     pub armory: Arc<[Armament]>,
     pub makes: Arc<Makes>,
+    pub bursts: Arc<Vec<Shot>>,
     pub hand_scale: Vec3,
     pub softness: Vec<f32>,
     pub aim_distance: f32,
@@ -150,6 +151,7 @@ impl Anatomy {
             health: needed::<HealthHandler>(root)?.health,
             armory: armory(parts)?.into(),
             makes: Arc::default(),
+            bursts: Arc::default(),
             hand_scale: vec3(x, y, z),
             softness: nodes.iter().map(|node| softness(&parts[*node])).collect::<Result<_>>()?,
             aim_distance: target.position[2],
@@ -181,6 +183,12 @@ impl Anatomy {
             armament.shot.iter_mut().flat_map(|shot| &mut shot.flights).for_each(|flight| flight.on_hit = on_hit);
         }
         self.makes = Arc::new(makes);
+        self
+    }
+
+    #[must_use]
+    pub fn with_bursts(mut self, effects: &[sf_maps::draw::Shot]) -> Self {
+        self.bursts = Arc::new(effects.iter().map(Shot::of).collect());
         self
     }
 

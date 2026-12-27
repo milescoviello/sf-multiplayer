@@ -12,6 +12,7 @@ use crate::place::{Moved, Placed};
 use crate::render::{
     DEPTH_FORMAT, Effects, Figures, Frame, Gpu, Look, Player, Props, Ribbons, SCENE_FORMAT, Sparks, Stage, Surfaces,
 };
+use crate::shots::volleys;
 use crate::swarm::Swarm;
 use crate::view::View;
 use crate::weapons::Model;
@@ -117,10 +118,10 @@ impl Painter {
         let mut models: Vec<(Model, Scene)> = held.chain(dropped).chain([(Model::Present, weaponry.present)]).collect();
         let mut looks = Vec::new();
         let mut materials = Vec::new();
-        for (weapon, shot) in (0..).zip(&weaponry.shots).filter_map(|(weapon, shot)| Some((weapon, shot.as_ref()?))) {
+        for (source, shot) in volleys(&weaponry.shots, &weaponry.pictures) {
             let bullets = (0..).zip(&shot.flights);
             models.extend(
-                bullets.map(|(flight, bullet)| (Model::Shot { weapon, flight }, shot.scene.copy_of(bullet.node))),
+                bullets.map(|(flight, bullet)| (Model::Shot { source, flight }, shot.scene.copy_of(bullet.node))),
             );
             looks.extend(shot.scene.particles.iter().map(|particles| &particles.look));
             materials.extend(shot.scene.trails.iter().filter_map(|(_, trail)| trail.material));

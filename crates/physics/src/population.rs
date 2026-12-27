@@ -39,6 +39,10 @@ impl Scene {
         JointId(self.joints_made)
     }
 
+    pub fn pull_on(&self, id: JointId) -> f32 {
+        self.pulls.get(&id).copied().unwrap_or_default()
+    }
+
     pub fn joint(&self, id: JointId) -> Option<&Joint> {
         self.joint_ids.iter().position(|known| *known == id).map(|index| &self.joints[index])
     }

@@ -272,8 +272,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let [data, plays, recordings] = &paths[..] else {
         return Err("usage: compare_plays GAME_DATA PLAYS_DIR RECORDINGS_DIR".into());
     };
-    let shots = Art::open(data)?.shots()?;
-    let mut anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(sf_maps::makes(data)?);
+    let mut art = Art::open(data)?;
+    let (shots, (makes, pictures)) = (art.shots()?, art.makes()?);
+    let anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(makes);
+    let mut anatomy = anatomy.with_bursts(&pictures.effects);
     for armament in Arc::make_mut(&mut anatomy.armory) {
         armament.settings.spread = 0.0;
         for flight in armament.shot.iter_mut().flat_map(|shot| &mut shot.flights) {

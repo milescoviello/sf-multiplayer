@@ -154,6 +154,10 @@ impl Rows {
         }
     }
 
+    pub fn pull(&self) -> Vec3 {
+        self.solved.iter().fold(Vec3::ZERO, |sum, row| sum + row.linear[0] * row.impulse)
+    }
+
     pub fn solve(&mut self, a: &mut Motion, b: &mut Motion) {
         let [mass_a, mass_b] = self.inverse_masses;
         let is_batched = self.is_batched;

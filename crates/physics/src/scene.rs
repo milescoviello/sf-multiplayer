@@ -99,6 +99,7 @@ pub struct Scene {
     pub joints: Vec<Joint>,
     pub(crate) joint_ids: Vec<JointId>,
     pub(crate) joints_made: usize,
+    pub(crate) pulls: BTreeMap<JointId, f32>,
     pub(crate) pairs: BTreeMap<(usize, usize), Pair>,
     pub(crate) pair_ids: Ids,
     pub(crate) body_ids: Ids,
@@ -131,28 +132,28 @@ struct Touching<'a> {
 
 enum Task {
     Contact((usize, usize), Constraint, Patch),
-    Joint(Rows),
+    Joint(Rows, usize),
 }
 
 impl Task {
     fn bodies(&self) -> Bodies {
         match self {
             Self::Contact(_, constraint, _) => constraint.bodies,
-            Self::Joint(rows) => rows.bodies,
+            Self::Joint(rows, _) => rows.bodies,
         }
     }
 
     fn solve(&mut self, a: &mut Motion, b: &mut Motion, with_friction: bool) {
         match self {
             Self::Contact(_, constraint, _) => constraint.solve(a, b, with_friction),
-            Self::Joint(rows) => rows.solve(a, b),
+            Self::Joint(rows, _) => rows.solve(a, b),
         }
     }
 
     fn drop_bias(&mut self) {
         match self {
             Self::Contact(_, constraint, _) => constraint.drop_bias(),
-            Self::Joint(rows) => rows.drop_bias(),
+            Self::Joint(rows, _) => rows.drop_bias(),
         }
     }
 }
@@ -173,6 +174,7 @@ impl Scene {
             joints: vec![],
             joint_ids: vec![],
             joints_made: 0,
+            pulls: BTreeMap::new(),
             pairs: BTreeMap::new(),
             pair_ids: Ids::default(),
             body_ids: Ids::default(),
@@ -256,10 +258,17 @@ impl Scene {
         for _ in 0..velocity_iterations {
             solve_all(&mut constraints, &mut motions, true);
         }
+        self.pulls.clear();
         for task in constraints {
-            let Task::Contact(key, constraint, patch) = task else { continue };
-            if let Some(pair) = self.pairs.get_mut(&key) {
-                pair.patch = Some(Patch { broken: constraint.broken, ..patch });
+            match task {
+                Task::Contact(key, constraint, patch) => {
+                    if let Some(pair) = self.pairs.get_mut(&key) {
+                        pair.patch = Some(Patch { broken: constraint.broken, ..patch });
+                    }
+                }
+                Task::Joint(rows, joint) => {
+                    self.pulls.insert(self.joint_ids[joint], rows.pull().magnitude() / step_seconds);
+                }
             }
         }
         for (body, motion) in self.bodies.iter_mut().zip(motions) {
@@ -482,9 +491,10 @@ impl Scene {
                     for batch in alike.chunks(BATCH) {
                         if batch[0] < joints.len() {
                             ordered.extend(batch.iter().map(|index| {
-                                let (bodies, joint) = (held[joints[*index]], &self.joints[joints[*index]]);
+                                let own = joints[*index];
+                                let (bodies, joint) = (held[own], &self.joints[own]);
                                 let sides = joint.bodies.map(|body| body.map_or(&ground, |body| &movers[body]));
-                                Task::Joint(joint.rows(bodies, sides, step_seconds).batched(batch.len() == BATCH))
+                                Task::Joint(joint.rows(bodies, sides, step_seconds).batched(batch.len() == BATCH), own)
                             }));
                         } else {
                             let touching: Vec<&Touching> =

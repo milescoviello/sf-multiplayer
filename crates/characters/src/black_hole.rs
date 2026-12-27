@@ -1,0 +1,102 @@
+use std::collections::BTreeSet;
+
+use sf_maps::{Animated, Part, Tree, evaluate};
+use sf_physics::BodyId;
+use sf_physics::math::Vec3;
+use sf_stage::Stage;
+
+use crate::blast::{Center, Push, push_away};
+use crate::fighter::Brawl;
+
+#[derive(Clone, Debug, Default)]
+pub struct Hole {
+    pub size: f32,
+    age: f32,
+    known: BTreeSet<BodyId>,
+}
+
+impl Hole {
+    pub(crate) fn of(tree: &Tree) -> Option<Self> {
+        const FIRST_FRAME: f32 = 1.0 / 60.0;
+        let mut parts = tree.nodes.iter().flat_map(|node| &node.parts);
+        let mut hole = parts.any(|part| matches!(part, Part::BlackHole)).then(Self::default)?;
+        hole.grow(tree, FIRST_FRAME);
+        Some(hole)
+    }
+
+    pub(crate) fn grow(&mut self, tree: &Tree, seconds: f32) {
+        const NOTHING: f32 = 0.001;
+        self.age += seconds;
+        for part in tree.nodes.iter().flat_map(|node| &node.parts) {
+            if let Part::CodeAnimation(grows) = part
+                && grows.animates == Animated::Scale
+            {
+                let size = evaluate(&grows.curve, (self.age / grows.duration).min(1.0)) * grows.multiplier;
+                self.size = if size == 0.0 { NOTHING } else { size };
+            }
+        }
+    }
+}
+
+impl Brawl {
+    pub(crate) fn pull_into_the_holes(&mut self, stage: &mut Stage) {
+        let is_old = |id: &&u64| !self.yet_to_begin.contains(id);
+        for id in self.devices.keys().filter(is_old).copied().collect::<Vec<_>>() {
+            let Some(device) = self.devices.get_mut(&id) else { continue };
+            let Some(mut hole) = device.hole.take() else { continue };
+            let at = device.root.position;
+            if hole.known.is_empty() {
+                hole.known = self.loose.keys().chain(self.device_bodies.keys()).copied().collect();
+            }
+            self.swallow_the_players(stage, &hole, at);
+            self.swallow_the_rest(stage, &hole, at);
+            if let Some(device) = self.devices.get_mut(&id) {
+                device.hole = Some(hole);
+            }
+        }
+    }
+
+    fn swallow_the_players(&mut self, stage: &mut Stage, hole: &Hole, at: Vec3) {
+        const DEADLY: f32 = 500.0;
+        const STANDS_FAST: f32 = 1.0;
+        const KEPT_BY_THE_LOOSE: f32 = 0.8;
+        let (size, seconds) = (hole.size, stage.scene.settings.step_seconds);
+        let everywhere = Center { at, radius: 500.0, from_below: 0.0 };
+        let near = Center { at, radius: size * 30.0, from_below: 0.0 };
+        for index in 0..self.fighters.len() {
+            let held = self.fighters[index].held.iter().flat_map(|held| &held.bodies);
+            let bodies: Vec<BodyId> = self.fighters[index].bodies.iter().chain(held).copied().collect();
+            let mut is_inside = false;
+            for body in bodies {
+                let away = (stage.scene.bodies[body].pose().position - at).magnitude();
+                if away < size * 3.2 {
+                    push_away(&mut stage.scene, body, &everywhere, -1_000_000.0 * seconds, Push::Force);
+                }
+                is_inside |= away < size * 2.5;
+                let pull = -10_000.0 * seconds + size * -10_000.0 * seconds;
+                push_away(&mut stage.scene, body, &near, pull, Push::Force);
+                let body = &mut stage.scene.bodies[body];
+                if body.drag < STANDS_FAST {
+                    body.velocity *= KEPT_BY_THE_LOOSE;
+                }
+            }
+            if is_inside {
+                self.hurt_by_nobody(index, DEADLY);
+            }
+        }
+    }
+
+    /// The game keeps two lists, and a weapon that already lay there when the hole opened is in both.
+    fn swallow_the_rest(&mut self, stage: &mut Stage, hole: &Hole, at: Vec3) {
+        const KEPT: f32 = 0.9;
+        let (size, seconds) = (hole.size, stage.scene.settings.step_seconds);
+        let near = Center { at, radius: size * 30.0, from_below: 0.0 };
+        let known = hole.known.iter().filter(|body| stage.scene.is_here(**body)).copied();
+        let bodies: Vec<BodyId> = known.chain(self.loose.keys().copied()).collect();
+        for body in bodies {
+            let pull = -500.0 * seconds + size * -500.0 * seconds;
+            push_away(&mut stage.scene, body, &near, pull, Push::Acceleration);
+            stage.scene.bodies[body].velocity *= KEPT;
+        }
+    }
+}

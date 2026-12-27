@@ -1,7 +1,9 @@
+use std::collections::HashMap;
+
 use fastrand::Rng;
 use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
-use sf_characters::{Bullet, BulletState, Burst, Volley};
-use sf_maps::draw::{Flight, Shot};
+use sf_characters::{Bullet, BulletState, Burst, Source, Volley};
+use sf_maps::draw::{Flight, Pictures, Shot};
 use sf_physics::math;
 
 use crate::figure::Outline;
@@ -29,14 +31,14 @@ struct Kind {
 
 struct Flying {
     volley: u64,
-    kind: usize,
+    source: Source,
     root: Affine3A,
     bullets: Vec<Bullet>,
     seen: Seen,
 }
 
 pub struct Shots {
-    kinds: Vec<Option<Kind>>,
+    kinds: HashMap<Source, Kind>,
     gravity: f32,
     flying: Vec<Flying>,
     random: Rng,
@@ -51,6 +53,12 @@ fn flat(v: math::Vec3) -> Vec2 {
 
 fn place(bullet: &Bullet) -> Affine3A {
     Affine3A::from_rotation_translation(facing(flat(bullet.toward)), Vec3::from_array(bullet.at.to_array()))
+}
+
+pub fn volleys<'a>(shots: &'a [Option<Shot>], pictures: &'a Pictures) -> impl Iterator<Item = (Source, &'a Shot)> {
+    let shots = shots.iter().enumerate().filter_map(|(weapon, shot)| Some((Source::Shot(weapon), shot.as_ref()?)));
+    let effects = pictures.effects.iter().enumerate().map(|(effect, shot)| (Source::Effect(effect), shot));
+    shots.chain(effects).filter(|(_, shot)| !shot.flights.is_empty())
 }
 
 impl Kind {
@@ -94,14 +102,14 @@ impl Kind {
 }
 
 impl Shots {
-    pub fn new(shots: &[Option<Shot>], gravity: f32) -> Self {
+    pub fn new(shots: &[Option<Shot>], pictures: &Pictures, gravity: f32) -> Self {
         let mut sparks = 0;
-        let mut kind = |shot: &Shot| {
+        let kinds = volleys(shots, pictures).map(|(source, shot)| {
             let first = sparks;
             sparks += shot.scene.particles.len();
-            Kind::new(shot, first)
-        };
-        let kinds = shots.iter().map(|shot| shot.as_ref().map(&mut kind)).collect();
+            (source, Kind::new(shot, first))
+        });
+        let kinds = kinds.collect();
         Self { kinds, gravity, flying: Vec::new(), random: Rng::new(), noises: Vec::new(), last_seen: 0, sparks }
     }
 
@@ -110,14 +118,14 @@ impl Shots {
     }
 
     fn begin(&mut self, volley: &Volley) {
-        let Some(kind) = self.kinds.get(volley.weapon).and_then(Option::as_ref) else { return };
+        let Some(kind) = self.kinds.get(&volley.source) else { return };
         let (position, q) = (volley.root.position, volley.root.rotation);
         let turn = Quat::from_xyzw(q.x, q.y, q.z, q.w);
         let root = Affine3A::from_rotation_translation(turn, Vec3::from_array(position.to_array()));
         let world = kind.world(root, &volley.bullets);
         let seen = kind.sight.begin(&world, self.gravity, &mut self.random);
-        let (id, kind, bullets) = (volley.id, volley.weapon, volley.bullets.clone());
-        self.flying.push(Flying { volley: id, kind, root, bullets, seen });
+        let (id, source, bullets) = (volley.id, volley.source, volley.bullets.clone());
+        self.flying.push(Flying { volley: id, source, root, bullets, seen });
     }
 
     pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], seconds: f32) {
@@ -134,14 +142,16 @@ impl Shots {
             self.last_seen = volley.id;
         }
         for burst in bursts {
-            self.noises.push(Noise::Hit { weapon: burst.weapon as u8, after_seconds: burst.after_seconds });
+            if let Source::Shot(weapon) = burst.source {
+                self.noises.push(Noise::Hit { weapon: weapon as u8, after_seconds: burst.after_seconds });
+            }
             let flying = self.flying.iter_mut().find(|flying| flying.volley == burst.volley);
-            if let Some((flying, kind)) = flying.zip(self.kinds[burst.weapon].as_ref()) {
+            if let Some((flying, kind)) = flying.zip(self.kinds.get(&burst.source)) {
                 flying.burst(kind, burst.bullet);
             }
         }
         for flying in &mut self.flying {
-            let Some(kind) = &self.kinds[flying.kind] else { continue };
+            let Some(kind) = self.kinds.get(&flying.source) else { continue };
             flying.step(kind, seconds);
         }
     }
@@ -151,21 +161,21 @@ impl Shots {
     }
 
     fn each(&self) -> impl Iterator<Item = (&Kind, &Flying)> {
-        self.flying.iter().filter_map(|flying| Some((self.kinds[flying.kind].as_ref()?, flying)))
+        self.flying.iter().filter_map(|flying| Some((self.kinds.get(&flying.source)?, flying)))
     }
 
     pub fn models(&self) -> impl Iterator<Item = (Model, Affine3A)> {
         self.each().flat_map(|(_, flying)| {
             let bullets = flying.bullets.iter().enumerate().filter(|(_, bullet)| bullet.state != BulletState::Gone);
-            bullets.map(|(flight, bullet)| {
-                (Model::Shot { weapon: flying.kind as u8, flight: flight as u8 }, place(bullet))
-            })
+            bullets.map(|(flight, bullet)| (Model::Shot { source: flying.source, flight: flight as u8 }, place(bullet)))
         })
     }
 
     pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {
-        self.each()
-            .flat_map(|(kind, flying)| kind.sight.emitters(&flying.seen, |node| !kind.is_gone(node, &flying.bullets)))
+        self.each().flat_map(|(kind, flying)| {
+            kind.sight
+                .emitters(&flying.seen, |node| kind.sight.placed.shown[node] && !kind.is_gone(node, &flying.bullets))
+        })
     }
 
     pub fn ribbons(&self) -> impl Iterator<Item = (usize, Outline)> {

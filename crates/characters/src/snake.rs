@@ -120,7 +120,7 @@ impl Brawl {
 
     /// Online nothing tells the others that a snake was hurt, so there it never dies.
     pub(crate) fn hurt_the_snake(&mut self, body: BodyId, damage: impl Fn(f32) -> f32) {
-        let (can_be_hurt, can_die) = (self.is_fight_on, self.hatches_snakes);
+        let (can_be_hurt, can_die) = (self.is_fight_on, self.makes_shared_things);
         let Some((mind, softness)) = self.snake_with(body).filter(|_| can_be_hurt) else { return };
         if mind.hurt(damage(softness)) {
             mind.is_dead = can_die && mind.health <= 0.0;
@@ -148,7 +148,7 @@ impl Brawl {
                 mind.wander(&mut stage.scene, head, seconds);
                 let at = stage.scene.bodies[head].pose().position;
                 let sight = mind.settings.sight.min(FARTHEST_SIGHT);
-                mind.target = self.nearest_fighter(&stage.scene, at, sight).filter(|_| self.hatches_snakes);
+                mind.target = self.nearest_fighter(&stage.scene, at, sight).filter(|_| self.makes_shared_things);
             }
         }
         if let Some(device) = self.devices.get_mut(&id) {
