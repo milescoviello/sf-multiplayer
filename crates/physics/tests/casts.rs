@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod build;
 
 use std::path::Path;
@@ -40,7 +41,7 @@ fn compare(name: &str) -> Vec<String> {
         }
     }
     let scene_file = folder.join(format!("{name}.scene"));
-    let (scene, ..) = build(&scene_file, &facts);
+    let scene = build(&scene_file, &facts).scene;
     let text = std::fs::read_to_string(&scene_file).expect("a scene");
     let casts: Vec<Line> = text.lines().filter(|line| line.contains("ray ")).map(Line::new).collect();
     assert_eq!((casts.len(), answers.len()), (CASTS_PER_SCENE, CASTS_PER_SCENE), "{name}");

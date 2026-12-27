@@ -10,6 +10,7 @@ use crate::groups::{Groups, Ids};
 use crate::joint::Joint;
 use crate::manifold::{Contact, Manifold};
 use crate::math::{Mat33, Transform, Vec3, vec3};
+use crate::population::{JointId, ShapeId};
 use crate::projection::{self, Link};
 use crate::round;
 use crate::rounds::{Bodies, in_rounds};
@@ -80,11 +81,12 @@ pub struct Shape {
 }
 
 #[derive(Clone, Default)]
-struct Pair {
-    id: usize,
+pub(crate) struct Pair {
+    pub(crate) id: usize,
+    pub(crate) born: u64,
     manifold: Manifold,
     patch: Option<Patch>,
-    contacts: Vec<Contact>,
+    pub(crate) contacts: Vec<Contact>,
 }
 
 #[derive(Clone)]
@@ -95,15 +97,27 @@ pub struct Scene {
     pub parents: BTreeMap<BodyId, Object>,
     pub shapes: Vec<Shape>,
     pub joints: Vec<Joint>,
-    pairs: BTreeMap<(usize, usize), Pair>,
-    pair_ids: Ids,
-    sweep: Sweep,
-    groups: Groups,
-    grouped_joints: usize,
+    pub(crate) joint_ids: Vec<JointId>,
+    pub(crate) joints_made: usize,
+    pub(crate) pairs: BTreeMap<(usize, usize), Pair>,
+    pub(crate) pair_ids: Ids,
+    pub(crate) body_ids: Ids,
+    pub(crate) shape_ids: Ids,
+    pub(crate) sweep: Sweep,
+    pub(crate) groups: Groups,
+    pub(crate) grouped_joints: usize,
+    pub(crate) new_shapes: Vec<ShapeId>,
+    pub(crate) gone_bodies: BTreeSet<BodyId>,
+    pub(crate) gone_shapes: BTreeSet<ShapeId>,
+    pub(crate) leaving_bodies: Vec<BodyId>,
+    pub(crate) leaving_shapes: Vec<ShapeId>,
+    pub(crate) parted_early: Vec<Parted>,
+    pub(crate) met_early: Vec<(ShapeId, ShapeId)>,
+    pairs_made: u64,
 }
 
 type Met = (usize, Bodies);
-type Parted = [usize; 2];
+pub(crate) type Parted = [usize; 2];
 
 struct Touching<'a> {
     id: usize,
@@ -157,18 +171,24 @@ impl Scene {
             parents: BTreeMap::new(),
             shapes: vec![],
             joints: vec![],
+            joint_ids: vec![],
+            joints_made: 0,
             pairs: BTreeMap::new(),
             pair_ids: Ids::default(),
+            body_ids: Ids::default(),
+            shape_ids: Ids::default(),
             sweep: Sweep::default(),
             groups: Groups::default(),
             grouped_joints: 0,
+            new_shapes: vec![],
+            gone_bodies: BTreeSet::new(),
+            gone_shapes: BTreeSet::new(),
+            leaving_bodies: vec![],
+            leaving_shapes: vec![],
+            parted_early: vec![],
+            met_early: vec![],
+            pairs_made: 0,
         }
-    }
-
-    pub fn add(&mut self, body: Body) -> BodyId {
-        self.bodies.push(body);
-        self.groups.add_body();
-        self.bodies.len() - 1
     }
 
     pub fn contacts(&self) -> impl Iterator<Item = ((usize, usize), &Contact)> {
@@ -188,9 +208,10 @@ impl Scene {
         let Settings { gravity, step_seconds, .. } = self.settings;
         let awake: BTreeSet<usize> = (0..self.bodies.len())
             .filter(|body| !self.bodies[*body].sleep.is_due())
-            .map(|body| self.groups.of(body))
+            .filter_map(|body| self.groups.of(body))
             .collect();
-        let resting: Vec<bool> = (0..self.bodies.len()).map(|body| !awake.contains(&self.groups.of(body))).collect();
+        let rests = |body: BodyId| self.groups.of(body).is_none_or(|group| !awake.contains(&group));
+        let resting: Vec<bool> = (0..self.bodies.len()).map(rests).collect();
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
             if resting {
@@ -287,11 +308,11 @@ impl Scene {
         count
     }
 
-    fn movable(&self, shape: usize) -> Option<BodyId> {
+    pub(crate) fn movable(&self, shape: usize) -> Option<BodyId> {
         self.shapes[shape].body.filter(|body| !self.bodies[*body].is_kinematic)
     }
 
-    fn movable_of(&self, joint: &Joint) -> Bodies {
+    pub(crate) fn movable_of(&self, joint: &Joint) -> Bodies {
         joint.bodies.map(|body| body.filter(|body| !self.bodies[*body].is_kinematic))
     }
 
@@ -305,11 +326,15 @@ impl Scene {
         let bounds: Vec<Bounds> =
             self.shapes.iter().zip(&poses).map(|(shape, pose)| shape.form.bounds(pose, offset)).collect();
         let bodies: Vec<Option<BodyId>> = (0..self.shapes.len()).map(|shape| self.movable(shape)).collect();
-        let Changes { met: near, lost } = self.sweep.update(&bounds, &bodies);
-        for key in self.minded(&near) {
-            self.pairs.insert(key, Pair { id: self.pair_ids.take(), ..Pair::default() });
+        let created = std::mem::take(&mut self.new_shapes);
+        let Changes { met: near, lost } = self.sweep.update(&bounds, &bodies, &created);
+        let early = std::mem::take(&mut self.met_early);
+        for key in self.minded(&[early, near].concat()) {
+            self.pairs_made += 1;
+            self.pairs.insert(key, Pair { id: self.pair_ids.take(), born: self.pairs_made, ..Pair::default() });
         }
-        let mut parted = self.leave(&lost);
+        let mut parted = std::mem::take(&mut self.parted_early);
+        parted.extend(self.leave(&lost));
         let mut met = Vec::new();
         for (key, pair) in &mut self.pairs {
             let (one, other) = (&self.shapes[key.0], &self.shapes[key.1]);
@@ -325,6 +350,7 @@ impl Scene {
             }
         }
         self.regroup(met, &parted);
+        self.free_what_left();
     }
 
     fn minded(&self, near: &[(usize, usize)]) -> Vec<(usize, usize)> {
@@ -420,11 +446,12 @@ impl Scene {
         let asleep = |joint: usize| held[joint].iter().flatten().all(|body| self.bodies[*body].sleep.asleep);
         let mut joints: Vec<usize> = (0..self.joints.len()).rev().filter(|joint| !asleep(*joint)).collect();
         joints.sort_by_key(|joint| turn(&held[*joint]).map(|((group, _), _)| group));
-        let group_of = |bodies: &Bodies| bodies.iter().flatten().next().map(|body| self.groups.of(*body));
+        let group_of = |bodies: &Bodies| bodies.iter().flatten().next().and_then(|body| self.groups.of(*body));
         let constrained = joints.iter().map(|joint| &held[*joint]).chain(found.iter().map(|touching| &touching.bodies));
         let constrained: BTreeSet<usize> = constrained.filter_map(group_of).collect();
         let is_awake = |body: &usize| !self.bodies[*body].sleep.asleep;
-        let awake: BTreeSet<usize> = (0..self.bodies.len()).filter(is_awake).map(|body| self.groups.of(body)).collect();
+        let awake: BTreeSet<usize> =
+            (0..self.bodies.len()).filter(is_awake).filter_map(|body| self.groups.of(body)).collect();
         let packs = self.groups.packed(&awake.into_iter().collect::<Vec<_>>(), &constrained);
         let mut ordered = Vec::with_capacity(joints.len() + found.len());
         for groups in packs {

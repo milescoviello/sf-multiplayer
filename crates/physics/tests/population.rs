@@ -1,0 +1,119 @@
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::{
+    Balance, Body, BodyId, Combine, Form, Freedom, Give, Joint, JointId, Locks, Scene, Settings, Shape, Sleep, Surface,
+};
+
+const SURFACE: Surface = Surface {
+    static_friction: 0.6,
+    dynamic_friction: 0.6,
+    bounce: 0.0,
+    friction_combine: Combine::Average,
+    bounce_combine: Combine::Average,
+};
+const HALF: Vec3 = vec3(0.5, 0.5, 0.5);
+
+fn at(x: f32, y: f32) -> Transform {
+    Transform { rotation: Quat::IDENTITY, position: vec3(x, y, 0.0) }
+}
+
+fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
+    let form = Form::Box { half: HALF };
+    let mut body = Body {
+        center_to_world: at(x, y),
+        center_in_body: Transform::IDENTITY,
+        velocity: Vec3::ZERO,
+        spin: Vec3::ZERO,
+        inverse_mass: 0.05,
+        inverse_inertia: vec3(1.0, 1.0, 1.0),
+        drag: 0.0,
+        spin_drag: 0.05,
+        top_spin: 7.0,
+        locks: Locks::default(),
+        gravity: true,
+        is_kinematic: false,
+        push: Vec3::ZERO,
+        spin_push: Vec3::ZERO,
+        kick: Vec3::ZERO,
+        sleep: Sleep::default(),
+    };
+    body.set_balance(&Balance::of(20.0, [(form, Transform::IDENTITY)]));
+    let body = scene.add(body);
+    scene.add_shape(Shape { body: Some(body), layer: 0, place: Transform::IDENTITY, form, surface: SURFACE });
+    body
+}
+
+fn floor() -> Scene {
+    let mut scene = Scene::new(Settings::default());
+    let form = Form::Box { half: vec3(20.0, 0.5, 20.0) };
+    scene.add_shape(Shape { body: None, layer: 0, place: at(0.0, -0.5), form, surface: SURFACE });
+    scene
+}
+
+fn run(scene: &mut Scene, steps: usize) {
+    (0..steps).for_each(|_| scene.step());
+}
+
+fn height(scene: &Scene, body: BodyId) -> f32 {
+    scene.bodies[body].pose().position.y
+}
+
+fn hold(scene: &mut Scene, bodies: [BodyId; 2]) -> JointId {
+    scene.add_joint(Joint {
+        bodies: bodies.map(Some),
+        bodies_collide: false,
+        frames_in_center: [at(-0.5, 0.0), at(0.5, 0.0)],
+        linear: [Freedom::Locked; 3],
+        twist: Freedom::Locked,
+        swing: [Freedom::Locked; 2],
+        linear_limit: 0.0,
+        twist_limits: [0.0; 2],
+        swing_limits: [0.0; 2],
+        linear_give: Give::default(),
+        twist_give: Give::default(),
+        swing_give: Give::default(),
+        twist_drive: sf_physics::Drive::default(),
+        swing_drive: sf_physics::Drive::default(),
+        target: Quat::IDENTITY,
+        projection_distance: None,
+    })
+}
+
+#[test]
+fn what_rested_on_a_removed_crate_wakes_and_falls() {
+    let mut scene = floor();
+    let [low, high] = [0.5, 1.5].map(|y| crate_at(&mut scene, 0.0, y));
+    run(&mut scene, 120);
+    assert!(scene.bodies[high].sleep.asleep);
+    scene.remove(low);
+    run(&mut scene, 60);
+    assert!(!scene.is_here(low));
+    assert!((height(&scene, high) - 0.5).abs() < 0.02, "it hangs at {}", height(&scene, high));
+}
+
+#[test]
+fn a_new_crate_takes_the_number_of_a_removed_one_and_lands() {
+    let mut scene = floor();
+    let [first, second] = [0.0, 3.0].map(|x| crate_at(&mut scene, x, 0.5));
+    run(&mut scene, 10);
+    scene.remove(first);
+    run(&mut scene, 1);
+    let new = crate_at(&mut scene, 6.0, 2.0);
+    assert_eq!(new, first);
+    run(&mut scene, 90);
+    assert!([second, new].iter().all(|body| (height(&scene, *body) - 0.5).abs() < 0.02));
+    assert_eq!(scene.touches().len(), 2);
+}
+
+#[test]
+fn a_joint_holds_until_it_is_removed() {
+    let mut scene = floor();
+    let bodies = [1.0, 0.0].map(|x| crate_at(&mut scene, x, 5.0));
+    scene.bodies[bodies[1]].is_kinematic = true;
+    let joint = hold(&mut scene, bodies);
+    run(&mut scene, 30);
+    assert!((height(&scene, bodies[0]) - 5.0).abs() < 0.05);
+    scene.remove_joint(joint);
+    assert!(scene.joint(joint).is_none());
+    run(&mut scene, 60);
+    assert!((height(&scene, bodies[0]) - 0.5).abs() < 0.1);
+}

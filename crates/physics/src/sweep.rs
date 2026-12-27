@@ -11,7 +11,7 @@ const AXES: usize = 3;
 pub struct Sweep {
     axes: [Axis; AXES],
     pairs: BTreeMap<(usize, usize), State>,
-    shapes: usize,
+    leaving: Vec<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -49,12 +49,30 @@ impl Default for Sweep {
     fn default() -> Self {
         let end = |shape: usize| End { shape, is_high: shape == HIGHEST };
         let axis = || Axis { values: vec![0, u32::MAX], ends: vec![end(LOWEST), end(HIGHEST)], places: vec![] };
-        Self { axes: std::array::from_fn(|_| axis()), pairs: BTreeMap::new(), shapes: 0 }
+        Self { axes: std::array::from_fn(|_| axis()), pairs: BTreeMap::new(), leaving: vec![] }
     }
 }
 
 impl Sweep {
-    pub fn update(&mut self, bounds: &[Bounds], bodies: &[Option<usize>]) -> Changes {
+    pub fn pairs_of(&self, body_of: impl Fn(usize) -> Option<usize>, bodies: [usize; 2]) -> Vec<(usize, usize)> {
+        let [a, b] = bodies.map(Some);
+        let are_theirs = |(one, other): &&(usize, usize)| {
+            let owners = [body_of(*one), body_of(*other)];
+            owners == [a, b] || owners == [b, a]
+        };
+        self.pairs.keys().filter(are_theirs).copied().collect()
+    }
+
+    pub fn remove(&mut self, shape: usize) {
+        self.leaving.push(shape);
+        self.pairs.retain(|(a, b), _| *a != shape && *b != shape);
+    }
+
+    pub fn update(&mut self, bounds: &[Bounds], bodies: &[Option<usize>], created: &[usize]) -> Changes {
+        for line in &mut self.axes {
+            line.remove(&self.leaving);
+        }
+        self.leaving.clear();
         let can_meet = |a: usize, b: usize| (bodies[a].is_some() || bodies[b].is_some()) && bodies[a] != bodies[b];
         let mut listed = Vec::new();
         for axis in 0..AXES {
@@ -65,7 +83,7 @@ impl Sweep {
                 }
             }
         }
-        self.create(bounds, &can_meet, &mut listed);
+        self.create(created, bounds, &can_meet, &mut listed);
         self.changes(&listed)
     }
 
@@ -101,17 +119,16 @@ impl Sweep {
 
     fn create(
         &mut self,
+        created: &[usize],
         bounds: &[Bounds],
         can_meet: &impl Fn(usize, usize) -> bool,
         listed: &mut Vec<(usize, usize)>,
     ) {
-        let created = self.shapes..bounds.len();
         if created.is_empty() {
             return;
         }
-        self.shapes = bounds.len();
         for (axis, line) in self.axes.iter_mut().enumerate() {
-            line.insert(created.clone(), bounds, axis);
+            line.insert(created, bounds, axis);
         }
         let lows = self.axes[0].ends.iter().filter(|end| !end.is_high && end.shape < bounds.len());
         let (new, old): (Vec<usize>, Vec<usize>) = lows.map(|end| end.shape).partition(|shape| created.contains(shape));
@@ -205,8 +222,18 @@ impl Axis {
         }
     }
 
-    fn insert(&mut self, created: std::ops::Range<usize>, bounds: &[Bounds], axis: usize) {
-        let ends = created.flat_map(|shape| {
+    fn remove(&mut self, shapes: &[usize]) {
+        if shapes.is_empty() {
+            return;
+        }
+        let kept = |(_, end): &(u32, End)| !shapes.contains(&end.shape);
+        (self.values, self.ends) = self.values.drain(..).zip(self.ends.drain(..)).filter(kept).unzip();
+        self.find_places();
+    }
+
+    fn insert(&mut self, created: &[usize], bounds: &[Bounds], axis: usize) {
+        let ends = created.iter().flat_map(|shape| {
+            let shape = *shape;
             let ends = [false, true].map(|is_high| End { shape, is_high });
             [(bounds[shape].low[axis], ends[0]), (bounds[shape].high[axis], ends[1])]
         });

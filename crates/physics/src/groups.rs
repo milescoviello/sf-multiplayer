@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 const UNPLACED: usize = usize::MAX;
+const GONE: usize = usize::MAX - 1;
 
 #[derive(Clone, Debug, Default)]
 pub struct Ids {
@@ -32,8 +33,21 @@ pub struct Groups {
 }
 
 impl Groups {
-    pub fn add_body(&mut self) {
-        self.of_body.push(UNPLACED);
+    pub fn add_body(&mut self, body: usize) {
+        if self.of_body.len() <= body {
+            self.of_body.resize(body + 1, GONE);
+        }
+        self.of_body[body] = UNPLACED;
+    }
+
+    pub fn remove_body(&mut self, body: usize) {
+        let group = std::mem::replace(&mut self.of_body[body], GONE);
+        let Some(members) = self.members.get_mut(&group) else { return };
+        members.retain(|member| *member != body);
+        if members.is_empty() {
+            self.members.remove(&group);
+            self.ids.give_back(group);
+        }
     }
 
     pub fn connect(&mut self, met: &[[Option<usize>; 2]]) {
@@ -67,8 +81,8 @@ impl Groups {
         self.ids.give_back(gone);
     }
 
-    pub fn of(&self, body: usize) -> usize {
-        self.of_body[body]
+    pub fn of(&self, body: usize) -> Option<usize> {
+        Some(self.of_body[body]).filter(|group| *group != GONE && *group != UNPLACED)
     }
 
     /// The engine hands groups to its threads in packs, and four constraints solved at once always share a pack.
@@ -152,7 +166,7 @@ mod tests {
 
     fn groups(bodies: usize, met: &[[usize; 2]]) -> Groups {
         let mut groups = Groups::default();
-        (0..bodies).for_each(|_| groups.add_body());
+        (0..bodies).for_each(|body| groups.add_body(body));
         groups.connect(&met.iter().map(|bodies| bodies.map(Some)).collect::<Vec<_>>());
         groups
     }

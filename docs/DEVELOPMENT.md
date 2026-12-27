@@ -40,6 +40,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `cargo run --release -p sf-stage --example compare_maps -- PACK RECORDINGS [MAP...]` compares them with a map pack
   (`sf-server extract-maps`). The game's scripts run in them, so record them with `frames 60`, which fixes the frame
   rate. `events` also writes which contacts the engine found first; the order changes the last digits.
+  `at 40 remove NAME`, `at 40 part NAME` and `at 40` before any other line change the scene after that step.
   `ray` and `thick-ray` lines ask the game for casts after the last step; those scenes are in `tests/casts`.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then

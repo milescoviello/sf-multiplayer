@@ -7,8 +7,8 @@ use sf_physics::unity::{
     stored_rotation,
 };
 use sf_physics::{
-    Balance, Body, BodyId, Combine, Drive, Freedom, Give, Joint, Locks, Scene, Settings, Shape, Sleep, Surface,
-    UNITY_TOP_SPIN,
+    Balance, Body, BodyId, Combine, Drive, Freedom, Give, Joint, JointId, Locks, Scene, Settings, Shape, Sleep,
+    Surface, UNITY_TOP_SPIN,
 };
 
 pub type Facts = HashMap<String, Vec<f32>>;
@@ -56,19 +56,21 @@ impl<'a> Line<'a> {
     }
 }
 
-struct Builder {
-    scene: Scene,
-    names: HashMap<String, BodyId>,
+pub struct Builder {
+    pub scene: Scene,
+    pub names: HashMap<String, BodyId>,
     locals: HashMap<String, Local>,
     parents: HashMap<String, String>,
     surfaces: HashMap<String, Surface>,
     masses: HashMap<String, f32>,
-    forces: Vec<Force>,
+    pub forces: Vec<Force>,
+    joints: HashMap<String, JointId>,
+    later: Vec<(usize, String)>,
 }
 
 pub type Force = (BodyId, [Vec3; 2]);
 
-pub fn build(scene_file: &Path, facts: &Facts) -> (Scene, HashMap<String, BodyId>, Vec<Force>) {
+pub fn build(scene_file: &Path, facts: &Facts) -> Builder {
     let settings = &facts["settings"];
     let gravity = vec3(settings[1], settings[2], settings[3]);
     let scene = Scene::new(Settings { step_seconds: settings[0], gravity, ..Settings::default() });
@@ -80,16 +82,38 @@ pub fn build(scene_file: &Path, facts: &Facts) -> (Scene, HashMap<String, BodyId
         surfaces: HashMap::new(),
         masses: HashMap::new(),
         forces: vec![],
+        joints: HashMap::new(),
+        later: vec![],
     };
     for text in std::fs::read_to_string(scene_file).expect("a scene").lines() {
         builder.read(&Line::new(text));
     }
-    (builder.scene, builder.names, builder.forces)
+    builder
 }
 
 impl Builder {
+    pub fn after(&mut self, step: usize) {
+        let lines: Vec<String> =
+            self.later.iter().filter(|(at, _)| *at == step).map(|(_, line)| line.clone()).collect();
+        for (name, body) in &self.names {
+            let Transform { position, rotation } = self.scene.bodies[*body].pose();
+            if let Some(local) = self.locals.get_mut(name).filter(|_| !self.parents.contains_key(name)) {
+                (local.position, local.rotation) = (position, rotation);
+            }
+        }
+        for line in lines {
+            self.read(&Line::new(&line));
+        }
+    }
+
     fn read(&mut self, line: &Line) {
         match line.word(0) {
+            "at" => self.later.push((line.number(1) as usize, line.0[2..].join(" "))),
+            "remove" => {
+                let body = self.names.remove(line.word(1)).expect("a body first");
+                self.scene.remove(body);
+            }
+            "part" => self.scene.remove_joint(self.joints[line.word(1)]),
             "material" => self.material(line),
             "body" => self.body(line),
             "parent" => {
@@ -195,7 +219,7 @@ impl Builder {
 
     fn collider(&mut self, line: &Line, fresh: Outline, changes: &[Outline]) {
         let (name, center, surface) = (line.word(1), line.vector(3), self.surfaces[line.word(2)]);
-        let (object, body, index) = (self.found(name), self.names.get(name).copied(), self.scene.shapes.len());
+        let (object, body, mut index) = (self.found(name), self.names.get(name).copied(), None);
         let moved = std::iter::once(&fresh).chain(changes).map(|outline| (center, *outline));
         let mut stages: Vec<(Vec3, Outline)> = std::iter::once((Vec3::ZERO, fresh)).chain(moved).collect();
         stages.dedup();
@@ -206,8 +230,11 @@ impl Builder {
             } else {
                 place_in_world(&object, center, outline)
             };
-            self.scene.shapes.truncate(index);
-            self.scene.shapes.push(Shape { body, layer: 0, place, form: form(&object, outline), surface });
+            let shape = Shape { body, layer: 0, place, form: form(&object, outline), surface };
+            match index {
+                Some(index) => self.scene.shapes[index] = shape,
+                None => index = Some(self.scene.add_shape(shape)),
+            }
             if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
                 self.weigh(body, mass);
             }
@@ -249,7 +276,7 @@ impl Builder {
             target: Quat::IDENTITY,
             projection_distance: None,
         };
-        self.scene.joints.push(made);
+        self.joints.insert(name.to_owned(), self.scene.add_joint(made));
     }
 
     fn drive(&mut self, line: &Line) {

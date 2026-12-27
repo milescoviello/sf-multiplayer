@@ -59,11 +59,11 @@ fn state(body: &Body) -> [u32; 13] {
 fn compare(name: &str) -> Result<(), String> {
     let folder = std::env::var("OPEN").map_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests"), Into::into);
     let recorded = recording(&folder.join("recordings").join(format!("{name}.steps")));
-    let (mut scene, names, forces) = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded.facts);
+    let mut built = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded.facts);
     let fields = "px py pz qx qy qz qw vx vy vz wx wy wz".split(' ').collect::<Vec<_>>();
-    for (body, id) in &names {
-        let Transform { position: p, rotation: q } = scene.bodies[*id].center_in_body;
-        let i = scene.bodies[*id].inverse_inertia.map(|part| if part == 0.0 { 0.0 } else { 1.0 / part });
+    for (body, id) in &built.names {
+        let Transform { position: p, rotation: q } = built.scene.bodies[*id].center_in_body;
+        let i = built.scene.bodies[*id].inverse_inertia.map(|part| if part == 0.0 { 0.0 } else { 1.0 / part });
         let got = [p.x, p.y, p.z, i.x, i.y, i.z, q.x, q.y, q.z, q.w];
         let wanted = &recorded.facts[body][1..11];
         if !got.iter().zip(wanted).all(|(got, wanted)| (got + 0.0).to_bits() == (wanted + 0.0).to_bits()) {
@@ -72,7 +72,7 @@ fn compare(name: &str) -> Result<(), String> {
     }
     for (step, wanted) in recorded.steps.iter().enumerate() {
         for (body, wanted) in wanted {
-            let got = state(&scene.bodies[names[body]]);
+            let got = state(&built.scene.bodies[built.names[body]]);
             if let Some(at) = (0..13).find(|at| got[*at] != wanted[*at]) {
                 let (got_value, wanted_value) = (f32::from_bits(got[at]), f32::from_bits(wanted[at]));
                 let apart = i64::from(got[at].cast_signed()) - i64::from(wanted[at].cast_signed());
@@ -82,7 +82,9 @@ fn compare(name: &str) -> Result<(), String> {
                 ));
             }
         }
-        for (body, forces) in &forces {
+        built.after(step);
+        let scene = &mut built.scene;
+        for (body, forces) in &built.forces {
             let turned = scene.bodies[*body].pose().rotation.rotate(forces[1]);
             for force in [forces[0], turned].into_iter().filter(|force| *force != Vec3::ZERO) {
                 scene.bodies[*body].add_force(force);
