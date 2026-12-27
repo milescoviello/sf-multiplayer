@@ -54,7 +54,7 @@ impl Groups {
         met.iter().flatten().flatten().for_each(|body| self.place(*body));
         for bodies in met {
             if let [Some(a), Some(b)] = *bodies {
-                self.join(a.min(b), a.max(b));
+                self.join(a, b);
             }
         }
         (0..self.of_body.len()).for_each(|body| self.place(body));
@@ -67,8 +67,8 @@ impl Groups {
         }
     }
 
-    fn join(&mut self, older: usize, newer: usize) {
-        let (kept, gone) = (self.of_body[older], self.of_body[newer]);
+    fn join(&mut self, first: usize, second: usize) {
+        let (kept, gone) = (self.of_body[first], self.of_body[second]);
         if kept == gone {
             return;
         }

@@ -69,6 +69,7 @@ fn a_copy_holds_what_its_original_holds_until_it_lets_go() {
     original.arm(US, SWORD as u8);
     let tell = |original: &mut Arena, copy: &mut Arena, frames: u32| {
         for _ in 0..frames {
+            original.press(US, Input { aim: [1.0, 0.0], ..Input::default() });
             original.step(FRAME, 1.0);
             copy.hear(US, &original.tell(US).expect("our fighter"), None);
             copy.step(FRAME, 1.0);

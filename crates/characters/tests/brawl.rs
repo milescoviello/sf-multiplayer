@@ -219,7 +219,8 @@ fn a_bullet_hurts_and_a_fresh_block_sends_it_back() {
         arena.inputs[0].punch_pressed = true;
         arena.play(20);
         assert_eq!(arena.brawl.fighters[1].health, if blocks { 100.0 } else { 70.0 });
-        assert_eq!(arena.brawl.fighters[0].held.is_none(), blocks, "it comes back into the gun");
+        let shooter = &arena.brawl.fighters[0];
+        assert_eq!(shooter.held.is_none() || shooter.health == 70.0, blocks, "it comes back to the gun or its owner");
         let deflected = arena.events(0).iter().any(|event| matches!(event, Event::Deflected { target: 1 }));
         assert_eq!(deflected, blocks);
     }

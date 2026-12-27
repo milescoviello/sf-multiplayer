@@ -1,0 +1,22 @@
+steps 12
+gravity 0 0 0
+material m 0.4 0.4 0 average average
+body a0 dynamic 0 0.0000 0 0 0 0 1 10 0 0.05 0
+box a0 m 0 0 0 1 1 1
+body a2 dynamic 0 2.1200 0 0 0 0 1 10 0 0.05 0
+box a2 m 0 0 0 1 1 1
+body a1 dynamic 0 1.0600 0 0 0 0 1 10 0 0.05 0
+box a1 m 0 0 0 1 1 1
+body b1 dynamic 0 1.6600 1.04 0 0 0 1 15 0 0.05 0
+box b1 m 0 0 0 1 1 1
+body b2 dynamic 0 2.5200 1.04 0 0 0 1 15 0 0.05 0
+box b2 m 0 0 0 1 1 1
+body b0 dynamic 0 0.4000 1.04 0 0 0 1 10 0 0.05 0
+box b0 m 0 0 0 1 1 1
+joint b0 b1 0 0.53 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+joint a1 a0 0 -0.53 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+joint a2 a1 0 -0.53 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+joint b2 b1 0 -0.53 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity b1 0 0 -2 0 0 0
+velocity b2 0 0 -2 0 0 0
+velocity b0 0 0 -2 0 0 0
