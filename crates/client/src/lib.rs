@@ -1,3 +1,4 @@
+pub mod figure;
 pub mod grading;
 pub mod net;
 pub mod noise;

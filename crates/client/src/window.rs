@@ -14,10 +14,7 @@ use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::net::{Connection, Event, Role};
 use crate::painter::Painter;
-use crate::render::{Gpu, Marker, view_of};
-
-const COLORS: [[f32; 4]; 4] =
-    [[1.0, 0.843, 0.0, 1.0], [0.255, 0.533, 1.0, 1.0], [1.0, 0.255, 0.255, 1.0], [0.259, 0.820, 0.329, 1.0]];
+use crate::render::{Gpu, Player, view_of};
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -35,6 +32,7 @@ struct Open {
 struct Watching {
     connection: Connection,
     players: HashMap<u8, [f32; 2]>,
+    colors: Vec<[f32; 4]>,
 }
 
 struct Viewer {
@@ -59,9 +57,9 @@ pub fn run(art: Art, level: u32) -> Result<(), Box<dyn Error>> {
     viewer.error.map_or(Ok(()), Err)
 }
 
-pub fn watch(art: Art, server: SocketAddr, lobby: &str, steam_id: u64) -> Result<(), Box<dyn Error>> {
+pub fn watch(mut art: Art, server: SocketAddr, lobby: &str, steam_id: u64) -> Result<(), Box<dyn Error>> {
     let connection = Connection::open(server, lobby, steam_id, Role::OnlyWatches)?;
-    let watching = Watching { connection, players: HashMap::new() };
+    let watching = Watching { connection, players: HashMap::new(), colors: art.player_colors()? };
     let mut viewer = Viewer::new(art, 1, Some(watching));
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
@@ -91,12 +89,12 @@ impl Open {
         self.window.request_redraw();
     }
 
-    fn paint(&mut self, markers: &[Marker]) {
+    fn paint(&mut self, players_shown: &[Player]) {
         self.painter.step(self.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME));
         self.last_frame = Instant::now();
         match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height], markers);
+                self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height], players_shown);
                 self.painter.gpu.queue.present(frame);
             }
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
@@ -155,12 +153,15 @@ impl Viewer {
         Ok(())
     }
 
-    fn markers(&self) -> Vec<Marker> {
+    fn players_shown(&self) -> Vec<Player> {
         let Some(watching) = &self.watching else { return Vec::new() };
         watching
             .players
             .iter()
-            .map(|(slot, position)| Marker { position: *position, color: COLORS[*slot as usize % COLORS.len()] })
+            .map(|(slot, position)| Player {
+                position: *position,
+                color: watching.colors[usize::from(*slot) % watching.colors.len()],
+            })
             .collect()
     }
 
@@ -201,7 +202,8 @@ impl ApplicationHandler for Viewer {
             return;
         }
         let opened = Open::new(events).and_then(|open| {
-            self.open = Some(open);
+            let character = self.art.character()?;
+            self.open.insert(open).painter.meet_players(&self.art, &character);
             self.load()
         });
         self.stop_on(opened, events);
@@ -216,12 +218,13 @@ impl ApplicationHandler for Viewer {
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
-        let markers = matches!(event, WindowEvent::RedrawRequested).then(|| self.markers()).unwrap_or_default();
+        let players_shown =
+            matches!(event, WindowEvent::RedrawRequested).then(|| self.players_shown()).unwrap_or_default();
         let Some(open) = &mut self.open else { return };
         match event {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Resized(size) => open.resize(size.width, size.height),
-            WindowEvent::RedrawRequested => open.paint(&markers),
+            WindowEvent::RedrawRequested => open.paint(&players_shown),
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
                 self.dragging = state == ElementState::Pressed;
             }

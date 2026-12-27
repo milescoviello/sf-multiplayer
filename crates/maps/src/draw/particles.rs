@@ -134,7 +134,7 @@ fn amount(data: &mut Reader) -> Result<Amount> {
     })
 }
 
-fn gradient(data: &mut Reader) -> Result<Gradient> {
+pub(super) fn gradient(data: &mut Reader) -> Result<Gradient> {
     let colors: Vec<[f32; 4]> = (0..COLOR_KEYS).map(|_| data.floats()).collect::<Result<_>>()?;
     let mut times = || (0..COLOR_KEYS).map(|_| data.u16()).collect::<Result<Vec<u16>>>();
     let (color_times, alpha_times) = (times()?, times()?);

@@ -10,7 +10,8 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
 - `crates/client` opens every map of an installed copy of the game and draws it with the game's shaders, bloom and
   colour grading rebuilt. All 124 levels load and draw in 6 s.
 - Lava bubbles, embers rise and snow falls: the game's particle systems run, with their own settings.
-- It joins a lobby of a server, loads the maps that are played there and shows a coloured block where each player is.
+- It joins a lobby of a server, loads the maps that are played there and shows every player as a stick
+  figure in their colour, drawn from the game's own lines. They stand still in one pose until characters run here.
   Crates and breakable pieces move with the server. It takes a spectator seat for that, so the lobby needs one
   (`spectators` in the server's config).
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.

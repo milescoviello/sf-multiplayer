@@ -46,19 +46,25 @@ impl Placed {
     }
 
     pub fn with(&self, moved: &HashMap<usize, Moved>) -> Vec<Affine3A> {
-        let mut world: Vec<Affine3A> = Vec::with_capacity(self.steps.len());
-        for (index, step) in self.steps.iter().enumerate() {
-            let mut placed = step.parent.map_or(step.local, |parent| world[parent] * step.local);
-            if step.is_background {
-                placed.translation = BACKGROUND_AT.into();
-            }
+        self.changed(|index, mut placed| {
             if let Some(moved) = moved.get(&index) {
                 let scale = placed.to_scale_rotation_translation().0;
                 placed.matrix3 = turned(moved.up) * Mat3A::from_diagonal(scale);
                 placed.translation.y = moved.position[0];
                 placed.translation.z = moved.position[1];
             }
-            world.push(placed);
+            placed
+        })
+    }
+
+    pub fn changed(&self, change: impl Fn(usize, Affine3A) -> Affine3A) -> Vec<Affine3A> {
+        let mut world: Vec<Affine3A> = Vec::with_capacity(self.steps.len());
+        for (index, step) in self.steps.iter().enumerate() {
+            let mut placed = step.parent.map_or(step.local, |parent| world[parent] * step.local);
+            if step.is_background {
+                placed.translation = BACKGROUND_AT.into();
+            }
+            world.push(change(index, placed));
         }
         world
     }
