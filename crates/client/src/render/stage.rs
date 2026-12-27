@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 
 use glam::{Affine3A, Mat4, Vec3};
@@ -6,7 +6,7 @@ use sf_maps::draw::{Art, Drawable, Look, Material, Mesh, Scene};
 
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use super::{Gpu, view_of};
-use crate::place::Placed;
+use crate::place::{Moved, Placed};
 
 const LAST_OPAQUE_QUEUE: u32 = 2500;
 
@@ -17,6 +17,7 @@ struct Part {
 }
 
 struct Shape {
+    flip: Vec3,
     part: Part,
     center: Vec3,
     tint: [f32; 4],
@@ -24,6 +25,8 @@ struct Shape {
 }
 
 struct Item {
+    node: usize,
+    flip: Vec3,
     surface: Surface,
     image: Option<usize>,
     part: Part,
@@ -50,6 +53,10 @@ pub struct Stage {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     instances: wgpu::Buffer,
+    kept: Vec<(usize, Vec3, Instance)>,
+    placed: Placed,
+    by_network_index: HashMap<u16, usize>,
+    moved: HashMap<usize, Moved>,
     camera: wgpu::Buffer,
     camera_group: wgpu::BindGroup,
     batches: Vec<Batch>,
@@ -133,6 +140,11 @@ pub(super) fn paint(material: &Material) -> Result<Paint, String> {
     })
 }
 
+fn rows(world: Affine3A) -> [[f32; 4]; 3] {
+    let rows = Mat4::from(world).transpose();
+    [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()]
+}
+
 fn center(mesh: &Mesh) -> Vec3 {
     let points = || mesh.vertices.iter().map(|vertex| Vec3::from(vertex.position));
     let low = points().fold(Vec3::INFINITY, Vec3::min);
@@ -171,7 +183,12 @@ impl<'a> Builder<'a> {
                 let center = center(geometry);
                 for (index, material) in drawable.materials.iter().enumerate() {
                     if let Some(part) = parts.get(index).or(parts.last()).cloned() {
-                        self.push(drawable, *material, world, Shape { part, center, tint: WHITE, image: None });
+                        self.push(
+                            drawable,
+                            *material,
+                            world,
+                            Shape { flip: Vec3::ONE, part, center, tint: WHITE, image: None },
+                        );
                     }
                 }
             }
@@ -184,11 +201,11 @@ impl<'a> Builder<'a> {
                 let shapes = &mut self.shapes;
                 let parts = self.sprites[sprite].get_or_insert_with(|| shapes.add(&sprite_data.mesh)).clone();
                 let side = |flipped: bool| if flipped { -1.0 } else { 1.0 };
-                let world = world * Affine3A::from_scale(Vec3::new(side(look.flip[0]), side(look.flip[1]), 1.0));
+                let flip = Vec3::new(side(look.flip[0]), side(look.flip[1]), 1.0);
                 let material = drawable.materials.first().copied().flatten();
                 let center = center(&sprite_data.mesh);
                 for part in parts {
-                    let shape = Shape { part, center, tint: look.color, image: sprite_data.image };
+                    let shape = Shape { flip, part, center, tint: look.color, image: sprite_data.image };
                     self.push(drawable, material, world, shape);
                 }
             }
@@ -208,15 +225,17 @@ impl<'a> Builder<'a> {
                 return;
             }
         };
-        let rows = Mat4::from(world).transpose();
+        let world = world * Affine3A::from_scale(shape.flip);
         let tinted = paint.shading == Shading::Sprite;
         let color = std::array::from_fn(|part| paint.color[part] * if tinted { shape.tint[part] } else { 1.0 });
         self.items.push(Item {
+            node: drawable.node,
+            flip: shape.flip,
             surface: Surface { shading: paint.shading, mirrored: world.matrix3.determinant() < 0.0 },
             image: shape.image.or(paint.image),
             part: shape.part,
             instance: Instance {
-                rows: [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()],
+                rows: rows(world),
                 color,
                 emission: paint.emission,
                 uv_scale_offset: paint.uv_scale_offset,
@@ -246,16 +265,32 @@ impl Stage {
             )
         });
         let instances: Vec<Instance> = items.iter().map(|item| item.instance).collect();
+        let numbered = scene.nodes.iter().enumerate().filter_map(|(node, data)| Some((data.network_index?, node)));
         let camera = gpu.buffer(wgpu::BufferUsages::UNIFORM, bytemuck::bytes_of(&Mat4::IDENTITY.to_cols_array()));
         Self {
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)),
             instances: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&instances)),
+            kept: items.iter().map(|item| (item.node, item.flip, item.instance)).collect(),
+            by_network_index: numbered.collect(),
+            moved: HashMap::new(),
+            placed,
             camera_group: surfaces.camera(gpu, &camera),
             camera,
             batches: batches(gpu, surfaces, art, items),
             not_drawn,
         }
+    }
+
+    pub fn move_objects(&mut self, gpu: &Gpu, objects: impl IntoIterator<Item = (u16, Moved)>) {
+        let known = objects.into_iter().filter_map(|(index, moved)| Some((*self.by_network_index.get(&index)?, moved)));
+        self.moved.extend(known);
+        let world = self.placed.with(&self.moved);
+        for (node, flip, instance) in &mut self.kept {
+            instance.rows = rows(world[*node] * Affine3A::from_scale(*flip));
+        }
+        let instances: Vec<Instance> = self.kept.iter().map(|kept| kept.2).collect();
+        gpu.queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));
     }
 
     pub fn draw(

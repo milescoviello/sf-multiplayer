@@ -23,6 +23,13 @@ pub struct PlayerState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MovedObject {
+    pub index: u16,
+    pub position: [f32; 2],
+    pub up: [f32; 2],
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Joined { slot: u8 },
     Refused,
@@ -30,6 +37,7 @@ pub enum Event {
     MapChanged { scene: u32 },
     PlayerMoved { slot: u8, state: PlayerState },
     PlayerLeft { slot: u8 },
+    ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,6 +135,12 @@ impl Connection {
                 body.u8(*slot).bytes(&[0; 24]);
                 self.send(&Packet::new(MsgType::CLIENT_REQUESTING_TO_SPAWN, &body.finish()).from_user(self.steam_id))
             }
+            Phase::Joined { .. } if self.role == Role::OnlyWatches => {
+                const NO_KEY_PRESSED: [u8; 2] = [0; 2];
+                let mut body = Writer::default();
+                body.u64(self.steam_id).bytes(&NO_KEY_PRESSED);
+                self.send(&Packet::new(MsgType::VIEWER_HELLO, &body.finish()))
+            }
             Phase::Joined { .. } => Ok(()),
         }
     }
@@ -161,10 +175,43 @@ impl Connection {
                 let moved = channel::slot_of(packet.channel).zip(PlayerState::parse(packet.body));
                 events.extend(moved.map(|(slot, state)| Event::PlayerMoved { slot, state }));
             }
+            MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
             _ => {}
         }
     }
+}
+
+fn moved_objects(body: &[u8]) -> Option<Event> {
+    const PLAYER_BYTES: usize = 17;
+    const PLATFORM_BYTES: usize = 20;
+    let mut data = Reader::new(body);
+    let tick = data.u32()?;
+    let players = usize::from(data.u8()?);
+    data.bytes(players * PLAYER_BYTES)?;
+    let count = usize::from(data.u16()?);
+    let mut objects = Vec::with_capacity(count);
+    for _ in 0..count {
+        let index = data.u16()?;
+        data.f32()?;
+        let position = [data.f32()?, data.f32()?];
+        data.f32()?;
+        objects.push(MovedObject { index, position, up: [1.0, 0.0] });
+    }
+    data.u16()?;
+    let platforms = usize::from(data.u16()?);
+    data.bytes(platforms * PLATFORM_BYTES)?;
+    for _ in 0..data.u16()? {
+        data.bytes(8)?;
+        let state = usize::from(data.u8()?);
+        data.bytes(state)?;
+    }
+    for _ in 0..data.u16()? {
+        let index = data.u16()?;
+        let up = [data.f32()?, data.f32()?];
+        objects.iter_mut().filter(|object| object.index == index).for_each(|object| object.up = up);
+    }
+    Some(Event::ObjectsMoved { tick, objects })
 }
 
 fn client_init_slot(body: &[u8]) -> Option<u8> {
