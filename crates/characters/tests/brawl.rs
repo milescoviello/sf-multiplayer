@@ -93,8 +93,12 @@ fn a_punch_hurts() {
     arena.play(30);
     assert_eq!(arena.brawl.fighters[1].health, 77.5);
     let events = arena.events(0);
-    let [Event::Swung(Piece::Limb(Limb::RightHand)), Event::Hit { target: 1, kills: false, .. }, ref pushes @ ..] =
-        events[..]
+    let [
+        Event::Swung(Piece::Limb(Limb::RightHand)),
+        Event::Struck { with: Piece::Limb(_) },
+        Event::Hit { target: 1, kills: false, .. },
+        ref pushes @ ..,
+    ] = events[..]
     else {
         panic!("{events:?}");
     };

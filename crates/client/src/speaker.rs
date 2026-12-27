@@ -7,15 +7,16 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use sf_maps::sound::Sounds;
 
-use crate::mixer::Mixer;
+use crate::mixer::{Mixer, Origin};
 use crate::music::Music;
-use crate::noises::{Noise, Noises};
+use crate::noises::{Hum, Noises, Sounding};
 
 const TICK: Duration = Duration::from_millis(20);
 
 enum Order {
     EnterLevel(u32),
-    Make(Noise),
+    Make(Sounding),
+    Hum(Vec<Hum>),
 }
 
 pub struct Speaker {
@@ -51,12 +52,26 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
     let mut music = Music::new(songs.iter().map(|song| song.volume).collect(), fastrand::u64(..));
     let mut noises = Noises::new(sounds.fighter()?);
     let mut last = Instant::now();
+    mixer.lock().unwrap_or_else(PoisonError::into_inner).buses = sounds.buses()?;
     let held = || mixer.lock().unwrap_or_else(PoisonError::into_inner);
     loop {
         match orders.recv_timeout(TICK) {
-            Ok(Order::Make(noise)) => {
-                let voices = noises.voices(noise, &sounds)?;
-                held().effects.extend(voices);
+            Ok(Order::Make(sounding)) => {
+                let (voices, tone) = (noises.voices(sounding, &sounds)?, noises.tone(sounding.noise));
+                let mut mixer = held();
+                mixer.voices.extend(voices);
+                mixer.tones.extend(sounding.by.map(Origin::Player).zip(tone));
+            }
+            Ok(Order::Hum(hums)) => {
+                let is_known = |hum: &&Hum| !held().tones.contains_key(&hum.origin);
+                let new: Vec<&Hum> = hums.iter().filter(is_known).collect();
+                let new = new.into_iter().map(|hum| noises.hums(hum, &sounds)).collect::<Result<Vec<_>, _>>()?;
+                let mut mixer = held();
+                mixer.voices.extend(new);
+                mixer.silence(|origin| {
+                    matches!(origin, Origin::Thing(..)) && !hums.iter().any(|hum| hum.origin == *origin)
+                });
+                mixer.tones.extend(hums.iter().map(|hum| (hum.origin, hum.tone)));
             }
             Ok(Order::EnterLevel(level)) => {
                 let song = sounds.song_of_level(level)?.map(|song| sounds.load(&song)).transpose()?;
@@ -99,7 +114,11 @@ impl Speaker {
         self.order(Order::EnterLevel(level));
     }
 
-    pub fn make(&self, noise: Noise) {
-        self.order(Order::Make(noise));
+    pub fn make(&self, sounding: Sounding) {
+        self.order(Order::Make(sounding));
+    }
+
+    pub fn hum(&self, hums: Vec<Hum>) {
+        self.order(Order::Hum(hums));
     }
 }

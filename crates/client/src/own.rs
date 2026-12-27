@@ -126,6 +126,7 @@ impl Own {
             }
             Event::Died => self.note_the_death(to),
             Event::Hurt { kills: true, .. }
+            | Event::Struck { .. }
             | Event::Clashed { .. }
             | Event::Jumped { .. }
             | Event::Landed(_)

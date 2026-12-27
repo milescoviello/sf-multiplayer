@@ -316,8 +316,8 @@ open = ["chat", "smooth on slow connections", "replays"]
 
 [[section.group]]
 name = "Sound"
-runs = ["reading every sound", "music", "weapons"]
-open = ["characters", "maps", "volume and mixer"]
+runs = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer"]
+open = ["lava", "lasers", "ghost platforms", "volume options"]
 
 [[section.group]]
 name = "Menus"

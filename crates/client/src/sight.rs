@@ -1,8 +1,11 @@
 use fastrand::Rng;
 use glam::Affine3A;
-use sf_maps::draw::{Particles, Scene, TrailLook};
+use sf_maps::draw::{Particles, Scene, TrailLook, Voice};
+use sf_maps::sound::SoundId;
 
 use crate::figure::Outline;
+use crate::mixer::{Origin, Tone};
+use crate::noises::Hum;
 use crate::particles::Emitter;
 use crate::place::Placed;
 use crate::swarm::Swarm;
@@ -14,11 +17,13 @@ pub struct Sight {
     scene: Scene,
     first_spark: usize,
     trails: Vec<(usize, TrailLook)>,
+    voices: Vec<Voice>,
 }
 
 pub struct Seen {
     swarm: Swarm,
     trails: Vec<Trail>,
+    says: Vec<(SoundId, f32)>,
 }
 
 impl Sight {
@@ -28,6 +33,7 @@ impl Sight {
             parents: scene.nodes.iter().map(|node| node.parent).collect(),
             trails: scene.trails.iter().filter(|(node, _)| placed.shown[*node]).cloned().collect(),
             scene: Scene { nodes: scene.nodes.clone(), particles: scene.particles.clone(), ..Scene::default() },
+            voices: scene.voices.clone(),
             first_spark,
             placed,
         }
@@ -52,7 +58,27 @@ impl Sight {
     pub fn begin(&self, world: &[Affine3A], gravity: f32, random: &mut Rng) -> Seen {
         let particles: Vec<&Particles> = self.scene.particles.iter().collect();
         let trails = self.trails.iter().map(|(node, look)| Trail::new(look.clone(), world[*node].translation.into()));
-        Seen { trails: trails.collect(), swarm: Swarm::new(&self.scene, &particles, world, gravity, || random.u64(..)) }
+        let trails = trails.collect();
+        let says = self.voices.iter().map(|voice| {
+            let [low, high] = voice.pitch_varies;
+            (voice.sounds[random.usize(..voice.sounds.len())].clone(), low + (high - low) * random.f32())
+        });
+        let says = says.collect();
+        Seen { trails, says, swarm: Swarm::new(&self.scene, &particles, world, gravity, || random.u64(..)) }
+    }
+
+    pub fn hums<'a>(
+        &'a self,
+        seen: &'a Seen,
+        thing: u64,
+        is_heard: impl Fn(usize) -> bool + 'a,
+    ) -> impl Iterator<Item = (usize, Hum)> + 'a {
+        let voices = self.voices.iter().zip(&seen.says).enumerate();
+        voices.filter(move |(_, (voice, _))| is_heard(voice.node)).map(move |(index, (voice, (sound, pitch)))| {
+            let tone = Tone { volume: voice.volume, pitch: voice.pitch * pitch, pan: voice.pan };
+            let origin = Origin::Thing(thing, index as u16);
+            (voice.node, Hum { origin, sound: sound.clone(), loops: voice.loops, bus: voice.bus, tone })
+        })
     }
 
     fn all<'a>(&'a self, seen: &'a Seen) -> impl Iterator<Item = (usize, &'a Emitter)> {

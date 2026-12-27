@@ -7,7 +7,7 @@ use sf_maps::draw::{Flight, Pictures, Shot};
 use sf_physics::math;
 
 use crate::figure::Outline;
-use crate::noises::Noise;
+use crate::noises::{Hum, Noise, Sounding};
 use crate::particles::Emitter;
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
@@ -42,7 +42,7 @@ pub struct Shots {
     gravity: f32,
     flying: Vec<Flying>,
     random: Rng,
-    noises: Vec<Noise>,
+    noises: Vec<Sounding>,
     last_seen: u64,
     pub sparks: usize,
 }
@@ -143,7 +143,8 @@ impl Shots {
         }
         for burst in bursts {
             if let Source::Shot(weapon) = burst.source {
-                self.noises.push(Noise::Hit { weapon: weapon as u8, after_seconds: burst.after_seconds });
+                let noise = Noise::Hit { weapon: weapon as u8, after_seconds: burst.after_seconds };
+                self.noises.push(Sounding { by: None, noise });
             }
             let flying = self.flying.iter_mut().find(|flying| flying.volley == burst.volley);
             if let Some((flying, kind)) = flying.zip(self.kinds.get(&burst.source)) {
@@ -156,12 +157,21 @@ impl Shots {
         }
     }
 
-    pub fn take_noises(&mut self) -> Vec<Noise> {
+    pub fn take_noises(&mut self) -> Vec<Sounding> {
         std::mem::take(&mut self.noises)
     }
 
     fn each(&self) -> impl Iterator<Item = (&Kind, &Flying)> {
         self.flying.iter().filter_map(|flying| Some((self.kinds.get(&flying.source)?, flying)))
+    }
+
+    pub fn hums(&self) -> impl Iterator<Item = Hum> {
+        const NOT_A_DEVICE: u64 = 1 << 62;
+        self.each().flat_map(|(kind, flying)| {
+            let hums =
+                kind.sight.hums(&flying.seen, NOT_A_DEVICE | flying.volley, |node| kind.sight.placed.shown[node]);
+            hums.map(|(_, hum)| hum)
+        })
     }
 
     pub fn models(&self) -> impl Iterator<Item = (Model, Affine3A)> {

@@ -326,6 +326,12 @@ impl Arena {
         std::mem::take(&mut self.brawl.shakes)
     }
 
+    pub fn shake_from(&mut self, slot: u8) {
+        const STRENGTH: f32 = 15.0 * 0.02;
+        let toward = self.fighter(slot).map(|own| own.aim.forward * STRENGTH);
+        self.brawl.shakes.extend(toward);
+    }
+
     fn limb(&self, slot: u8, limb: Limb) -> Option<Vec3> {
         let body = *self.fighter(slot)?.bodies.get(limb as usize)?;
         Some(Vec3::from_array(self.stage.scene.bodies[body].pose().position.to_array()))
@@ -354,7 +360,7 @@ impl Arena {
                 };
                 own(Gesture::Swings { at, toward: self.aim(slot)? })
             }
-            Event::Clashed { target, at } => (self.slot_of(*target)?, Gesture::Parries { at: place(at) }),
+            Event::Clashed { target, at, .. } => (self.slot_of(*target)?, Gesture::Parries { at: place(at) }),
             Event::Hit { target, damage, spatter: Some((at, toward)), .. } => {
                 (self.slot_of(*target)?, Gesture::Bleeds { at: place(at), toward: flat(*toward), damage: *damage })
             }

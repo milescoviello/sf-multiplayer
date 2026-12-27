@@ -57,6 +57,7 @@ fn player(server: &Server, steam_id: u64) -> Online {
         announcer: None,
         journey: None,
         crown: Affine3A::IDENTITY,
+        fire: None,
         edges: Walls::default(),
     };
     let mut player = Online::new(connection, Role::Plays, Arena::new(puppet(), PhysicsSettings::default()), props);

@@ -2,13 +2,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use fastrand::Rng;
-use sf_maps::sound::{FighterSounds, Sound, SoundId, Sounds};
+use sf_maps::sound::{Bus, FighterSounds, Sound, SoundId, Sounds};
 
-use crate::mixer::Voice;
+use crate::mixer::{Origin, Tone, Voice};
 
 const RIGHT_AFTER_THE_SHOT: f32 = 0.1;
 const NEAR_HIT_VOLUME: f32 = 0.2;
 const VARIATION: f32 = 0.05;
+const STEP_SOUNDS_AFTER: f32 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Noise {
@@ -16,14 +17,38 @@ pub enum Noise {
     Hit { weapon: u8, after_seconds: f32 },
     Drawn { weapon: u8 },
     PutAway { weapon: u8 },
+    Struck { weapon: Option<u8> },
+    Stepped { strength: f32 },
     Thrown,
     Won,
+    Jumped,
+    Landed,
+    Swung,
+    Parried,
+    BlockStarted,
+    Blocked,
+    Died,
+    FellOut,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sounding {
+    pub by: Option<u8>,
+    pub noise: Noise,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hum {
+    pub origin: Origin,
+    pub sound: SoundId,
+    pub loops: bool,
+    pub bus: Bus,
+    pub tone: Tone,
 }
 
 struct Cue<'a> {
     choices: &'a [SoundId],
     volume: f32,
-    pitch: f32,
 }
 
 pub struct Noises {
@@ -32,47 +57,65 @@ pub struct Noises {
     random: Rng,
 }
 
+fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
+    let weapon = |weapon: u8| sounds.weapons.get(usize::from(weapon));
+    let (choices, volume) = match noise {
+        Noise::Hit { weapon: held, after_seconds } => {
+            let Some(sounds) = weapon(held) else { return vec![] };
+            let near = if after_seconds < RIGHT_AFTER_THE_SHOT { NEAR_HIT_VOLUME } else { 1.0 };
+            let volume = sounds.hit_volume * near;
+            return sounds.hits.iter().map(|choices| Cue { choices, volume }).collect();
+        }
+        Noise::Shot { weapon: held } => {
+            let Some(sounds) = weapon(held) else { return vec![] };
+            (&sounds.shots, sounds.shot_volume)
+        }
+        Noise::Drawn { weapon: held } => (weapon(held).map_or(&sounds.throws, |own| &own.drawn), 1.0),
+        Noise::PutAway { weapon: held } => (weapon(held).map_or(&sounds.throws, |own| &own.put_away), 1.0),
+        Noise::Struck { weapon: held } => (held.and_then(weapon).map_or(&sounds.hits, |own| &own.cuts), 1.0),
+        Noise::Stepped { strength } => (&sounds.steps, 0.2 * strength),
+        Noise::Thrown => (&sounds.throws, 1.0),
+        Noise::Won => (&sounds.wins, sounds.win_volume),
+        Noise::Jumped => (&sounds.jumps, 1.0),
+        Noise::Landed => (&sounds.lands, 0.4),
+        Noise::Swung => (&sounds.swings, 0.5),
+        Noise::Parried => (&sounds.parries, 1.0),
+        Noise::BlockStarted => (&sounds.block_starts, 1.0),
+        Noise::Blocked => (&sounds.blocks, 1.0),
+        Noise::Died => (&sounds.deaths, 1.0),
+        Noise::FellOut => (&sounds.deaths_outside, 1.0),
+    };
+    vec![Cue { choices, volume }]
+}
+
 impl Noises {
     pub fn new(sounds: FighterSounds) -> Self {
         Self { sounds, loaded: HashMap::new(), random: Rng::new() }
     }
 
-    fn cues(&mut self, noise: Noise) -> Vec<Cue<'_>> {
-        let one = |choices| vec![Cue { choices, volume: 1.0, pitch: 1.0 }];
-        let mut varied = || 1.0 + (self.random.f32() * 2.0 - 1.0) * VARIATION;
-        let variation = [varied(), varied()];
-        let weapon = |weapon: u8| self.sounds.weapons.get(usize::from(weapon));
-        match noise {
-            Noise::Thrown => one(&self.sounds.throws),
-            Noise::Won => vec![Cue { choices: &self.sounds.wins, volume: self.sounds.win_volume, pitch: 1.0 }],
-            Noise::Drawn { weapon: held } => weapon(held).map_or(vec![], |sounds| one(&sounds.drawn)),
-            Noise::PutAway { weapon: held } => weapon(held).map_or(vec![], |sounds| one(&sounds.put_away)),
-            Noise::Shot { weapon: held } => weapon(held).map_or(vec![], |sounds| {
-                // The game scales the volume by the pitch setting too.
-                let [pitch, volume] = variation.map(|part| if sounds.varies { part * sounds.shot_pitch } else { 1.0 });
-                vec![Cue { choices: &sounds.shots, volume: volume * sounds.shot_volume, pitch }]
-            }),
-            Noise::Hit { weapon: held, after_seconds } => weapon(held).map_or(vec![], |sounds| {
-                let near = if after_seconds < RIGHT_AFTER_THE_SHOT { NEAR_HIT_VOLUME } else { 1.0 };
-                let cue = |choices| Cue { choices, volume: sounds.hit_volume * near, pitch: 1.0 };
-                sounds.hits.iter().map(|choices| cue(choices.as_slice())).collect()
-            }),
-        }
+    /// The game multiplies the volume by the pitch setting too.
+    pub fn tone(&mut self, noise: Noise) -> Option<Tone> {
+        let Noise::Shot { weapon } = noise else { return None };
+        let sounds = self.sounds.weapons.get(usize::from(weapon))?;
+        let mut varied = || (1.0 + (self.random.f32() * 2.0 - 1.0) * VARIATION) * sounds.shot_pitch;
+        Some(if sounds.varies { Tone { pitch: varied(), volume: varied(), pan: 0.0 } } else { Tone::default() })
     }
 
-    pub fn voices(&mut self, noise: Noise, files: &Sounds) -> sf_maps::Result<Vec<Voice>> {
-        let picked: Vec<(SoundId, f32, f32)> = {
-            let mut random = self.random.fork();
-            let cues = self.cues(noise);
-            let picked =
-                cues.into_iter().filter_map(|cue| Some((random.choice(cue.choices)?.clone(), cue.volume, cue.pitch)));
-            picked.collect()
+    pub fn voices(&mut self, Sounding { by, noise }: Sounding, files: &Sounds) -> sf_maps::Result<Vec<Voice>> {
+        let cues = cues(&self.sounds, noise);
+        let picked = cues.into_iter().filter_map(|cue| Some((self.random.choice(cue.choices)?.clone(), cue.volume)));
+        let picked: Vec<(SoundId, f32)> = picked.collect();
+        let waits = if matches!(noise, Noise::Stepped { .. }) { STEP_SOUNDS_AFTER } else { 0.0 };
+        let origin = by.map_or(Origin::Game, Origin::Player);
+        let voice = |(sound, volume): (SoundId, f32)| {
+            Ok(Voice::new(self.load(&sound, files)?, volume).after(waits).from(origin))
         };
-        let mut voices = Vec::with_capacity(picked.len());
-        for (sound, volume, pitch) in picked {
-            voices.push(Voice::new(self.load(&sound, files)?, volume).at_pitch(pitch));
-        }
-        Ok(voices)
+        picked.into_iter().map(voice).collect()
+    }
+
+    pub fn hums(&mut self, hum: &Hum, files: &Sounds) -> sf_maps::Result<Voice> {
+        let voice = Voice::new(self.load(&hum.sound, files)?, 1.0).from(hum.origin).on(hum.bus);
+        Ok(if hum.loops { voice.repeating() } else { voice })
     }
 
     fn load(&mut self, sound: &SoundId, files: &Sounds) -> sf_maps::Result<Arc<Sound>> {
@@ -84,16 +127,18 @@ impl Noises {
         Ok(loaded)
     }
 
-    pub fn load_next(&mut self, files: &Sounds) -> sf_maps::Result<bool> {
-        let weapons = self.sounds.weapons.iter();
-        let choices = weapons.flat_map(|weapon| {
-            [&weapon.shots, &weapon.drawn, &weapon.put_away].into_iter().chain(&weapon.hits).flatten()
+    fn missing(&self) -> Option<SoundId> {
+        let FighterSounds { throws, wins, jumps, lands, steps, swings, hits, parries, .. } = &self.sounds;
+        let FighterSounds { block_starts, blocks, deaths, .. } = &self.sounds;
+        let own = [jumps, lands, steps, swings, hits, parries, block_starts, blocks, deaths, throws, wins];
+        let weapons = self.sounds.weapons.iter().flat_map(|weapon| {
+            [&weapon.shots, &weapon.drawn, &weapon.put_away, &weapon.cuts].into_iter().chain(&weapon.hits)
         });
-        let missing = choices
-            .chain(&self.sounds.throws)
-            .chain(&self.sounds.wins)
-            .find(|sound| !self.loaded.contains_key(*sound))
-            .cloned();
-        missing.map_or(Ok(false), |sound| self.load(&sound, files).map(|_| true))
+        let mut all = own.into_iter().chain(weapons).flatten();
+        all.find(|sound| !self.loaded.contains_key(*sound)).cloned()
+    }
+
+    pub fn load_next(&mut self, files: &Sounds) -> sf_maps::Result<bool> {
+        self.missing().map_or(Ok(false), |sound| self.load(&sound, files).map(|_| true))
     }
 }

@@ -5,6 +5,7 @@ pub mod devices;
 pub mod figure;
 pub mod gestures;
 pub mod grading;
+pub mod hums;
 pub mod journey;
 pub mod keys;
 pub mod letters;
