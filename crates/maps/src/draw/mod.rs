@@ -14,7 +14,7 @@ pub use image::{Image, PixelFormat};
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
 pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, Tint};
-pub use renderer::{Drawable, Look, SpriteLook};
+pub use renderer::{Drawable, Look, ParticleLook, ParticleShape, SpriteLook};
 pub use sprite::Sprite;
 
 use crate::extract::hierarchy::Hierarchy;
@@ -33,7 +33,13 @@ pub struct Node {
 pub struct Scene {
     pub nodes: Vec<Node>,
     pub drawables: Vec<Drawable>,
-    pub particles: Vec<(usize, ParticleSystem)>,
+    pub particles: Vec<Particles>,
+}
+
+pub struct Particles {
+    pub node: usize,
+    pub system: ParticleSystem,
+    pub look: ParticleLook,
 }
 
 struct Shelf<T> {
@@ -119,8 +125,9 @@ impl Art {
                 scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
             });
             drawables.extend(self.drawable(index, raw)?);
-            for component in raw.components.iter().filter(|part| part.class == particles::PARTICLE_SYSTEM) {
-                particles.push((index, particles::particle_system(component.at.read()?)?));
+            let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
+            if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
+                particles.push(Particles { node: index, system: particles::particle_system(system.at.read()?)?, look });
             }
         }
         Ok(Scene { nodes, drawables, particles })

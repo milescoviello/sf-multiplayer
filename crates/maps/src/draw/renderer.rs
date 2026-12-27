@@ -1,10 +1,11 @@
 use super::Art;
 use crate::extract::hierarchy::RawNode;
-use crate::unity::{LocalPointer, Pointer, Reader, Result};
+use crate::unity::{LocalPointer, Pointer, Reader, Result, fail};
 
 const MESH_RENDERER: i32 = 23;
 const MESH_FILTER: i32 = 33;
 const SPRITE_RENDERER: i32 = 212;
+const PARTICLE_RENDERER: i32 = 199;
 
 pub struct SpriteLook {
     pub sprite: Option<usize>,
@@ -13,6 +14,26 @@ pub struct SpriteLook {
     pub sliced: bool,
     pub tiled: bool,
     pub size: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParticleShape {
+    Billboard,
+    Stretched,
+    Mesh,
+}
+
+pub struct ParticleLook {
+    pub enabled: bool,
+    pub shape: ParticleShape,
+    pub material: Option<usize>,
+    pub mesh: Option<usize>,
+    pub largest_share_of_screen: f32,
+    pub stretch_by_speed: f32,
+    pub stretch: f32,
+    pub pivot: [f32; 3],
+    pub layer: i16,
+    pub order: i16,
 }
 
 pub enum Look {
@@ -87,6 +108,43 @@ impl Art {
             return Ok(Some(Drawable { node, enabled, look, materials, layer, order }));
         }
         Ok(None)
+    }
+
+    pub(super) fn particle_look(&mut self, raw: &RawNode) -> Result<Option<ParticleLook>> {
+        let Some(component) = raw.components.iter().find(|component| component.class == PARTICLE_RENDERER) else {
+            return Ok(None);
+        };
+        let mut data = component.at.read()?;
+        let renderer = renderer(&mut data)?;
+        let shape = match data.i32()? {
+            0 => ParticleShape::Billboard,
+            1 => ParticleShape::Stretched,
+            4 => ParticleShape::Mesh,
+            other => return fail(format!("particle render mode {other}")),
+        };
+        let [_, largest_share_of_screen, _, stretch_by_speed, stretch, _, _] = data.floats()?;
+        data.i32()?;
+        let pivot = data.floats()?;
+        data.i32()?;
+        data.list(Reader::u8)?;
+        let mesh = data.pointer()?;
+        for _ in 0..3 {
+            data.pointer()?;
+        }
+        data.finish()?;
+        let material = renderer.materials.first().copied().unwrap_or_default();
+        Ok(Some(ParticleLook {
+            enabled: renderer.enabled,
+            shape,
+            material: self.material(&component.at, material)?,
+            mesh: self.mesh(&component.at, mesh)?,
+            largest_share_of_screen,
+            stretch_by_speed,
+            stretch,
+            pivot,
+            layer: renderer.layer,
+            order: renderer.order,
+        }))
     }
 
     fn filtered_mesh(&mut self, raw: &RawNode) -> Result<Option<usize>> {
