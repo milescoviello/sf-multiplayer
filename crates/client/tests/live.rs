@@ -112,7 +112,8 @@ fn players_and_a_spectator_see_the_same_match() {
     first.report(&state, &[]).expect("sent");
     for client in [&mut second, &mut watcher] {
         let moved = wait_for(client, |event| matches!(event, Event::PlayerMoved { .. }));
-        assert_eq!(moved, Event::PlayerMoved { slot: 0, state });
+        let Event::PlayerMoved { slot: 0, state: seen, sent: Some(_) } = moved else { panic!("got {moved:?}") };
+        assert_eq!(seen, state);
     }
 
     second.say("/start").expect("sent");

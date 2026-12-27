@@ -3,6 +3,7 @@ use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use glam::Vec2;
+use sf_characters::{Limb, PushKind};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
@@ -15,6 +16,7 @@ const LARGEST_DATAGRAM: usize = 65_536;
 const HUNDREDTHS: f32 = 100.0;
 const ATTACKING: u8 = 1;
 const PLAYERS_AT_THIS_PC: u8 = 1;
+const SEND_TIME_FOLLOWS: u8 = 0x5f;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerState {
@@ -33,13 +35,22 @@ pub struct MovedObject {
     pub up: [f32; 2],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Push {
+    pub limb: Limb,
+    pub force: Vec2,
+    pub kind: PushKind,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Joined { slot: u8 },
     Refused,
     NoSeat,
     MapChanged { scene: u32 },
-    PlayerMoved { slot: u8, state: PlayerState },
+    PlayerMoved { slot: u8, state: PlayerState, sent: Option<u16> },
+    PlayerPushed { slot: u8, push: Push },
+    PlayerDied { slot: u8 },
     PlayerFired { slot: u8, shots: Vec<Fired> },
     PlayerLeft { slot: u8 },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
@@ -68,6 +79,7 @@ pub struct Connection {
     steam_id: u64,
     role: Role,
     phase: Phase,
+    opened: Instant,
     next_send: Instant,
     spawned: bool,
     buffer: Vec<u8>,
@@ -88,6 +100,7 @@ impl Connection {
             steam_id,
             role,
             phase: Phase::Selecting,
+            opened: Instant::now(),
             next_send: Instant::now(),
             spawned: false,
             buffer: vec![0; LARGEST_DATAGRAM],
@@ -128,7 +141,9 @@ impl Connection {
 
     pub fn report(&self, state: &PlayerState, shots: &[Fired]) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
-        let body = state.encode(shots);
+        let mut body = state.encode(shots);
+        let sent = self.opened.elapsed().as_millis() as u16;
+        body.extend(sent.to_le_bytes().into_iter().chain([SEND_TIME_FOLLOWS]));
         let update = Packet::new(MsgType::PLAYER_UPDATE, &body);
         self.send(&update.from_user(self.steam_id).on(channel::player_update(slot)))
     }
@@ -214,14 +229,22 @@ impl Connection {
                 events.extend(map_change_scene(packet.body).map(|scene| Event::MapChanged { scene }));
             }
             MsgType::PLAYER_UPDATE => {
-                let Some((slot, (shots, state))) = channel::slot_of(packet.channel).zip(player_update(packet.body))
+                let Some((slot, (shots, state, sent))) =
+                    channel::slot_of(packet.channel).zip(player_update(packet.body))
                 else {
                     return;
                 };
                 if !shots.is_empty() {
                     events.push(Event::PlayerFired { slot, shots });
                 }
-                events.push(Event::PlayerMoved { slot, state });
+                events.push(Event::PlayerMoved { slot, state, sent });
+            }
+            MsgType::PLAYER_TOOK_DAMAGE if is_deadly(packet.body) => {
+                events.extend(channel::slot_of(packet.channel).map(|slot| Event::PlayerDied { slot }));
+            }
+            MsgType::PLAYER_FORCE_ADDED | MsgType::PLAYER_LAVA_FORCE_ADDED | MsgType::PLAYER_FORCE_ADDED_AND_BLOCK => {
+                let pushed = channel::slot_of(packet.channel).zip(push(packet.kind, packet.body));
+                events.extend(pushed.map(|(slot, push)| Event::PlayerPushed { slot, push }));
             }
             MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
@@ -291,8 +314,27 @@ fn map_change_scene(body: &[u8]) -> Option<u32> {
     data.u32()
 }
 
+fn is_deadly(body: &[u8]) -> bool {
+    const KILLING_BLOW: f32 = 666.666;
+    let mut data = Reader::new(body);
+    data.u8().and_then(|_attacker| data.f32()).is_some_and(|damage| damage.to_bits() == KILLING_BLOW.to_bits())
+}
+
+fn push(kind: MsgType, body: &[u8]) -> Option<Push> {
+    let mut data = Reader::new(body);
+    let limb = *Limb::ALL.get(usize::from(data.u8()?))?;
+    let force = if kind == MsgType::PLAYER_FORCE_ADDED_AND_BLOCK {
+        let _across = data.f32()?;
+        Vec2::new(data.f32()?, data.f32()?)
+    } else {
+        let unit = if kind == MsgType::PLAYER_LAVA_FORCE_ADDED { 1.0 / HUNDREDTHS } else { HUNDREDTHS };
+        Vec2::new(data.i8()?.into(), data.i8()?.into()) * unit
+    };
+    Some(Push { limb, force, kind: PushKind::of_unity(data.u8()?)? })
+}
+
 /// The shots come from the weapon the player held before the update: it names the one they hold after it.
-fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState)> {
+fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Option<u16>)> {
     let mut data = Reader::new(body);
     let position = [data.i16()?, data.i16()?].map(|part| f32::from(part) / HUNDREDTHS);
     let aim = [data.i8()?, data.i8()?].map(|part| f32::from(part) / HUNDREDTHS);
@@ -307,7 +349,9 @@ fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState)> {
     if fighting != ATTACKING {
         shots.clear();
     }
-    Some((shots, PlayerState { position, aim, stick_up, movement, fighting, weapon: data.u8()? }))
+    let state = PlayerState { position, aim, stick_up, movement, fighting, weapon: data.u8()? };
+    let sent = data.u16().filter(|_| data.u8() == Some(SEND_TIME_FOLLOWS));
+    Some((shots, state, sent))
 }
 
 impl PlayerState {
@@ -348,9 +392,9 @@ mod tests {
             weapon: 7,
         };
         let shots = vec![Fired { from: Vec2::new(1.5, -2.5), toward: Vec2::new(0.5, -0.25) }; 2];
-        assert_eq!(player_update(&state.encode(&shots)), Some((shots.clone(), state)));
+        assert_eq!(player_update(&state.encode(&shots)), Some((shots.clone(), state, None)));
         let waits = PlayerState { fighting: 0, ..state };
-        assert_eq!(player_update(&waits.encode(&shots)), Some((vec![], waits)), "only an attack fires");
+        assert_eq!(player_update(&waits.encode(&shots)), Some((vec![], waits, None)), "only an attack fires");
     }
 
     fn snapshot(objects: u16) -> Vec<u8> {

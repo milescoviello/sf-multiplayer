@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 use std::error::Error;
 use std::net::SocketAddr;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
 use glam::Vec2;
+use sf_characters::Anatomy;
 use sf_maps::draw::Art;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -12,6 +14,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
+use crate::arena::Arena;
 use crate::net::{Connection, Event, PlayerState, Role};
 use crate::noises::Noise;
 use crate::painter::{Loose, Painter, Weaponry};
@@ -42,6 +45,7 @@ struct Watching {
     weapons: Weapons,
     shots: Shots,
     walls: Walls,
+    arena: Arena,
 }
 
 struct Viewer {
@@ -68,17 +72,20 @@ pub fn run(art: Art, level: u32, speaker: Option<Speaker>) -> Result<(), Box<dyn
 }
 
 pub fn watch(
-    mut art: Art,
+    game_data: &Path,
     server: SocketAddr,
     lobby: &str,
     steam_id: u64,
     speaker: Option<Speaker>,
 ) -> Result<(), Box<dyn Error>> {
+    let mut art = Art::open(game_data)?;
     let connection = Connection::open(server, lobby, steam_id, Role::OnlyWatches)?;
+    let anatomy = Anatomy::read(&sf_maps::character(game_data)?)?;
+    let arena = Arena::new(anatomy, sf_maps::physics_settings(game_data)?);
     let gravity = art.gravity()?;
     let (weapons, shots) = (Weapons::new(&art.dropped_weapons()?, gravity), Shots::new(&art.shots()?, gravity));
     let (players, colors, walls) = (HashMap::new(), art.player_colors()?, Walls::default());
-    let watching = Watching { connection, players, colors, weapons, shots, walls };
+    let watching = Watching { connection, players, colors, weapons, shots, walls, arena };
     let mut viewer = Viewer::new(art, 1, Some(watching), speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
@@ -136,6 +143,7 @@ impl Viewer {
             watching.weapons.lie_on(&mut scene);
             watching.shots.clear();
             watching.walls = Walls::of(&scene, &Placed::of(&scene));
+            watching.arena.enter(&watching.walls);
         }
         open.painter.show(&self.art, &scene, self.art.gravity()?);
         if let Some(speaker) = &self.speaker {
@@ -175,7 +183,10 @@ impl Viewer {
                         noises.push(Noise::Shot { weapon });
                     }
                 }
-                Event::PlayerMoved { slot, state } => {
+                Event::PlayerPushed { slot, push } => watching.arena.push(slot, &push),
+                Event::PlayerDied { slot } => watching.arena.kill(slot),
+                Event::PlayerMoved { slot, state, sent } => {
+                    watching.arena.hear(slot, &state, sent);
                     let held = |state: PlayerState| state.weapon.checked_sub(1);
                     let (before, now) = (watching.players.insert(slot, state).and_then(held), held(state));
                     if before != now {
@@ -196,6 +207,7 @@ impl Viewer {
                 Event::MapWeapons(weapons) => watching.weapons.number(&weapons),
                 Event::PlayerLeft { slot } => {
                     watching.players.remove(&slot);
+                    watching.arena.leave(slot);
                 }
             }
         }
@@ -208,15 +220,20 @@ impl Viewer {
             && let Some((world, watching)) = open.painter.move_objects(&moved).zip(self.watching.as_mut())
         {
             watching.walls.follow(&world);
+            watching.arena.follow(&watching.walls);
         }
         Ok(())
     }
 
     fn draw(&mut self) {
-        let players = self.players_shown();
         let Some(open) = &mut self.open else { return };
         let seconds = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
         open.last_frame = Instant::now();
+        if let Some(watching) = &mut self.watching {
+            watching.arena.step(seconds);
+        }
+        let players = self.players_shown();
+        let Some(open) = &mut self.open else { return };
         open.painter.step(seconds);
         let mut loose = Loose::default();
         if let Some(watching) = &mut self.watching {
@@ -240,11 +257,13 @@ impl Viewer {
         watching
             .players
             .iter()
-            .map(|(slot, state)| Player {
-                position: state.position,
-                aim: state.aim,
-                weapon: state.weapon.checked_sub(1),
-                color: watching.colors[usize::from(*slot) % watching.colors.len()],
+            .filter_map(|(slot, state)| {
+                Some(Player {
+                    limbs: watching.arena.limbs(*slot)?,
+                    aim: state.aim,
+                    weapon: state.weapon.checked_sub(1),
+                    color: watching.colors[usize::from(*slot) % watching.colors.len()],
+                })
             })
             .collect()
     }

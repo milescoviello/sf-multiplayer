@@ -1932,6 +1932,7 @@ dependencies = [
 name = "sf-characters"
 version = "1.0.0"
 dependencies = [
+ "sf-characters",
  "sf-maps",
  "sf-physics",
  "sf-stage",
@@ -1947,10 +1948,12 @@ dependencies = [
  "glam 0.33.12",
  "png",
  "pollster",
+ "sf-characters",
  "sf-maps",
  "sf-physics",
  "sf-protocol",
  "sf-server",
+ "sf-stage",
  "toml",
  "wgpu",
  "winit",

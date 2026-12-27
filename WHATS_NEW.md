@@ -11,7 +11,9 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
   colour grading rebuilt. All 124 levels load and draw in 6 s.
 - Lava bubbles, embers rise and snow falls: the game's particle systems run, with their own settings.
 - It joins a lobby of a server, loads the maps that are played there and shows every player as a stick
-  figure in their colour, drawn from the game's own lines. They stand still in one pose until characters run here.
+  figure in their colour, drawn from the game's own lines. Each one is a real character: it walks, jumps, falls,
+  punches, blocks and dies by the game's scripts, from what its player's own client reports. With 150 ms of delay and
+  up to 70 ms of jitter it is about half a body height behind its original.
   Crates and breakable pieces move with the server. It takes a spectator seat for that, so the lobby needs one
   (`spectators` in the server's config).
 - Players hold their weapon and aim it, and weapons fall, get dropped, thrown and taken as on the server: all 65 of them

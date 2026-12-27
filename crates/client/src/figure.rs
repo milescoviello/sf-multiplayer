@@ -1,15 +1,14 @@
 use std::f32::consts::TAU;
 
-use glam::{Affine3A, Quat, Vec2, Vec3, Vec3A};
+use glam::{Affine3A, Vec2, Vec3, Vec3A};
 use sf_maps::Curve;
 use sf_maps::draw::{Look, Scene};
 use sf_maps::evaluate;
 
+use crate::arena::Limbs;
 use crate::place::{Placed, facing};
 
 const ROUNDING: usize = 20;
-const LEG_SPREAD: f32 = 0.2;
-const ARM_SPREAD: f32 = 0.35;
 
 struct Limb {
     through: Vec<usize>,
@@ -21,12 +20,6 @@ struct Head {
     node: usize,
     follows: usize,
     sprite: usize,
-}
-
-struct Swing {
-    nodes: Vec<usize>,
-    around: Vec3,
-    turn: Quat,
 }
 
 struct Arm {
@@ -54,7 +47,6 @@ pub struct Figure {
     limbs: Vec<Limb>,
     head: Option<Head>,
     bodies: Vec<usize>,
-    swings: Vec<Swing>,
 }
 
 #[derive(Default)]
@@ -127,9 +119,8 @@ impl Figure {
             target: placed.world[base].inverse() * placed.world[target],
         });
         let limbs = limbs.collect();
-        let swings = standing(scene, &placed);
         let (right_arm, grips) = (right_arm(scene, &placed), grips(scene));
-        Self { placed, aim, right_arm, grips, limbs, head, bodies, swings }
+        Self { placed, aim, right_arm, grips, limbs, head, bodies }
     }
 
     pub fn hold(&self, pose: &mut [Affine3A], aim: [f32; 2], weapon: u8) -> Option<Held> {
@@ -143,16 +134,14 @@ impl Figure {
         Some(Held { weapon, place })
     }
 
-    pub fn standing_at(&self, middle: [f32; 2]) -> Vec<Affine3A> {
-        let pose = self.placed.changed(|index, placed| {
-            let Some(swing) = self.swings.iter().find(|swing| swing.nodes.contains(&index)) else { return placed };
-            let around = Affine3A::from_translation(swing.around);
-            around * Affine3A::from_quat(swing.turn) * around.inverse() * placed
-        });
-        let sum: Vec3 = self.bodies.iter().map(|body| Vec3::from(pose[*body].translation)).sum();
-        let now = sum / self.bodies.len().max(1) as f32;
-        let shift = Affine3A::from_translation(Vec3::new(0.0, middle[0] - now.y, middle[1] - now.z));
-        pose.into_iter().map(|placed| shift * placed).collect()
+    pub fn posed(&self, limbs: &Limbs) -> Vec<Affine3A> {
+        self.placed.changed(|index, placed| {
+            let Some(limb) = self.bodies.iter().position(|body| *body == index).and_then(|limb| limbs.get(limb)) else {
+                return placed;
+            };
+            let (scale, ..) = placed.to_scale_rotation_translation();
+            *limb * Affine3A::from_scale(scale)
+        })
     }
 
     pub fn outline(&self, pose: &[Affine3A]) -> Outline {
@@ -226,26 +215,6 @@ pub fn held_weapons(scene: &Scene) -> impl Iterator<Item = usize> {
 fn grips(scene: &Scene) -> Vec<Vec3> {
     let first_part = |weapon: usize| scene.nodes.iter().find(|node| node.parent == Some(weapon));
     held_weapons(scene).map(|weapon| first_part(weapon).map_or(Vec3::ZERO, |part| part.position.into())).collect()
-}
-
-/// Stands in for the game's walking and balancing until the characters run here (#77). The file holds a T-pose along
-/// the camera's direction, which would hide both arms.
-fn standing(scene: &Scene, placed: &Placed) -> Vec<Swing> {
-    let limb = |names: [&str; 3], top: &str, sideways: Option<Vec3>, spread: f32| {
-        let nodes: Vec<usize> = names.iter().filter_map(|name| named(scene, name)).collect();
-        let around = Vec3::from(placed.world[named(scene, top)?].translation);
-        let down = Vec3::new(0.0, -spread.cos(), spread.sin());
-        Some(Swing { nodes, around, turn: Quat::from_rotation_arc(sideways.unwrap_or(Vec3::NEG_Y), down) })
-    };
-    [
-        limb(["Arm_Left", "Elbow_Left", "Hand_Left"], "Neck", Some(Vec3::NEG_X), -ARM_SPREAD),
-        limb(["Arm_Right", "Elbow_Right", "Hand_Right"], "Neck", Some(Vec3::X), ARM_SPREAD),
-        limb(["Leg_Left", "Knee_Left", ""], "Hip", None, -LEG_SPREAD),
-        limb(["Leg_Right", "Knee_Right", ""], "Hip", None, LEG_SPREAD),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+pub mod arena;
 pub mod figure;
 pub mod grading;
 pub mod mixer;
@@ -12,6 +13,7 @@ pub mod place;
 pub mod render;
 pub mod shots;
 pub mod speaker;
+pub mod track;
 pub mod trail;
 pub mod view;
 pub mod walls;

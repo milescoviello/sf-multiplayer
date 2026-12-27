@@ -1,8 +1,6 @@
 #![allow(clippy::float_cmp)]
 
-mod puppet;
-
-use puppet::{ground, puppet};
+use sf_characters::puppet::{ground, puppet};
 use sf_characters::{Brawl, Event, Input, Limb, Moment};
 use sf_maps::PhysicsSettings;
 use sf_physics::math::{Vec3, vec3};
@@ -35,10 +33,11 @@ impl Arena {
     fn play(&mut self, frames: usize) {
         for _ in 0..frames {
             self.brawl.step(&mut self.stage);
-            self.brawl.every_frame(&mut self.stage, &self.inputs, FRAME);
-            for input in &mut self.inputs {
+            for (fighter, input) in self.brawl.fighters.iter_mut().zip(&mut self.inputs) {
+                fighter.input = *input;
                 (input.jump_pressed, input.punch_pressed) = (false, false);
             }
+            self.brawl.every_frame(&mut self.stage, FRAME);
         }
     }
 

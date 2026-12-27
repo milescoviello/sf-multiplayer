@@ -63,6 +63,7 @@ impl Fighter {
             return;
         }
         self.punch();
+        self.has_attacked = true;
         (self.fists.since_attack, self.fists.since_ready) = (0.0, 0.0);
     }
 

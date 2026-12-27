@@ -23,6 +23,10 @@ impl Default for Block {
 }
 
 impl Block {
+    pub(super) fn lower(&mut self) {
+        self.is_up = false;
+    }
+
     pub(super) fn pass(&mut self, seconds: f32) {
         const LOST_PER_SECOND: f32 = 0.5;
         const WON_PER_SECOND: f32 = 0.3;
@@ -51,17 +55,19 @@ impl Fighter {
 
     pub(super) fn guard(&mut self, input: &Input) {
         if !input.block_held {
-            self.block.is_up = false;
-        } else if self.since_fallen > 0.0
-            && !self.block.is_up
-            && self.fists.since_attack >= 0.0
-            && self.block.since_last >= BETWEEN_BLOCKS
-        {
-            (self.block.since_last, self.block.since_start, self.block.is_up) = (0.0, 0.0, true);
-            self.events.push(Event::BlockStarted);
+            self.block.lower();
+        } else if self.since_fallen > 0.0 {
+            self.raise_the_block();
         }
         if self.since_fallen < 0.0 {
-            self.block.is_up = false;
+            self.block.lower();
+        }
+    }
+
+    pub(super) fn raise_the_block(&mut self) {
+        if !self.block.is_up && self.fists.since_attack >= 0.0 && self.block.since_last >= BETWEEN_BLOCKS {
+            (self.block.since_last, self.block.since_start, self.block.is_up) = (0.0, 0.0, true);
+            self.events.push(Event::BlockStarted);
         }
     }
 

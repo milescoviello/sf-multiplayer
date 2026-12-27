@@ -299,8 +299,8 @@ open = ["lines", "text", "dithering", "screen shake", "map changes", "sliced spr
 
 [[section.group]]
 name = "Playing"
-runs = ["bullets"]
-open = ["keyboard and mouse", "controllers", "characters", "shooting", "hits", "grenades and rockets", "snakes",
+runs = ["bullets", "characters"]
+open = ["keyboard and mouse", "controllers", "shooting", "hits", "grenades and rockets", "snakes",
   "beams", "local matches"]
 
 [[section.group]]

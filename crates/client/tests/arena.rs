@@ -1,0 +1,90 @@
+use std::collections::VecDeque;
+
+use glam::{Affine3A, Quat, Vec2, Vec3};
+use sf_characters::puppet::puppet;
+use sf_characters::{Input, Limb, PushKind};
+use sf_client::arena::{Arena, Limbs};
+use sf_client::net::Push;
+use sf_client::walls::Walls;
+use sf_maps::{PhysicsSettings, Shape};
+
+const FRAME: f32 = 1.0 / 60.0;
+const US: u8 = 0;
+
+fn arena() -> Arena {
+    let mut arena = Arena::new(puppet(), PhysicsSettings::default());
+    let cube = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
+    let floor = Affine3A::from_scale_rotation_translation(Vec3::new(10.0, 1.0, 80.0), Quat::IDENTITY, Vec3::ZERO);
+    arena.enter(&Walls::of_one(cube, &floor));
+    arena
+}
+
+fn middle(limbs: &Limbs) -> Vec3 {
+    limbs.iter().map(|limb| Vec3::from(limb.translation)).sum::<Vec3>() / limbs.len() as f32
+}
+
+fn is_upright(limbs: &Limbs) -> bool {
+    limbs[Limb::Head as usize].translation.y > limbs[Limb::Hip as usize].translation.y + 0.4
+}
+
+fn runs_to_and_fro(frame: u32) -> Input {
+    let way = if (frame / 90).is_multiple_of(2) { 1.0 } else { -1.0 };
+    Input { movement: [way, 0.0], aim: [way, 0.0], jump_pressed: frame % 200 == 20, ..Input::default() }
+}
+
+fn farthest_behind(delay: u32, jitter: u32) -> f32 {
+    let (mut original, mut copy) = (arena(), arena());
+    original.play(US, Vec2::new(1.0, 0.0));
+    let (mut on_the_way, mut behind, mut upright) = (VecDeque::new(), 0.0, 0);
+    for frame in 0..900 {
+        original.press(US, runs_to_and_fro(frame));
+        original.step(FRAME);
+        let arrives = frame + delay + frame * 7 % jitter.max(1);
+        on_the_way.push_back((arrives, original.tell(US).expect("our fighter"), (frame * 1000 / 60) as u16));
+        while let Some((_, state, sent)) = on_the_way.pop_front_if(|(arrives, ..)| *arrives <= frame) {
+            copy.hear(US, &state, Some(sent));
+        }
+        copy.step(FRAME);
+        if let (120.., Some(one), Some(other)) = (frame, original.limbs(US), copy.limbs(US)) {
+            behind = middle(&one).distance(middle(&other)).max(behind);
+            upright += u32::from(is_upright(&other));
+        }
+    }
+    assert!(upright > 600, "the copy stood in {upright} of 780 frames");
+    behind
+}
+
+#[test]
+fn a_copy_follows_its_original_at_every_ping() {
+    for (delay, jitter, most) in [(1, 0, 1.0), (3, 2, 1.5), (9, 5, 3.0)] {
+        let behind = farthest_behind(delay, jitter);
+        assert!(behind < most, "{delay} frames late, up to {jitter} more: {behind} behind");
+    }
+}
+
+#[test]
+fn a_push_moves_a_copy_and_the_dead_fall() {
+    let mut arena = arena();
+    let state = |arena: &mut Arena| arena.tell(US).expect("a fighter");
+    arena.play(1, Vec2::new(1.0, 5.0));
+    let stands = arena.tell(1).expect("a fighter");
+    arena.hear(US, &stands, None);
+    for _ in 0..60 {
+        arena.step(FRAME);
+    }
+    let before = state(&mut arena).position[1];
+    arena.push(US, &Push { limb: Limb::Torso, force: Vec2::new(0.0, 3000.0), kind: PushKind::Impulse });
+    for _ in 0..10 {
+        arena.step(FRAME);
+    }
+    assert!(state(&mut arena).position[1] > before + 1.0);
+    assert!(is_upright(&arena.limbs(1).expect("limbs")));
+    arena.kill(1);
+    for _ in 0..90 {
+        arena.step(FRAME);
+    }
+    assert!(!is_upright(&arena.limbs(1).expect("limbs")));
+    arena.leave(1);
+    arena.step(FRAME);
+    assert!(arena.limbs(1).is_none() && arena.limbs(US).is_some());
+}

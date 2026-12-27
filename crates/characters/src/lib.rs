@@ -3,6 +3,8 @@ use sf_maps::{CharacterPart, Curve, Result, fail};
 
 mod anatomy;
 mod fighter;
+#[cfg(feature = "puppet")]
+pub mod puppet;
 
 mod add_circular_force;
 mod add_force_by_wobble;
@@ -27,7 +29,7 @@ mod standing;
 mod step_controller;
 
 pub use anatomy::{Anatomy, Limb};
-pub use fighter::{Aim, Block, Brawl, Event, Fighter, Fists, Footing, Input, Moment, Pace};
+pub use fighter::{Aim, Block, Brawl, Event, Fighter, Fists, Footing, Input, Moment, Pace, PushKind, Report, Stance};
 
 pub use add_circular_force::AddCircularForce;
 pub use add_force_by_wobble::AddForceByWobble;

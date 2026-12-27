@@ -295,6 +295,17 @@ impl Scene {
         held
     }
 
+    /// The engine forgets the contacts of a body that was moved from outside.
+    pub fn place(&mut self, body: BodyId, pose: &Transform) {
+        self.bodies[body].set_pose(pose);
+        self.bodies[body].sleep.disturb();
+        for (key, pair) in &mut self.pairs {
+            if [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body)) {
+                (pair.manifold, pair.patch) = (Manifold::default(), None);
+            }
+        }
+    }
+
     fn neighbours(&self) -> Vec<u32> {
         let mut count = vec![0; self.bodies.len()];
         for (first, second) in self.pairs.keys() {

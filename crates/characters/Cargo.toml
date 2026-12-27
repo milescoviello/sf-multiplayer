@@ -11,5 +11,11 @@ sf-maps.workspace = true
 sf-physics.workspace = true
 sf-stage.workspace = true
 
+[features]
+puppet = []
+
+[dev-dependencies]
+sf-characters = { path = ".", features = ["puppet"] }
+
 [lints]
 workspace = true
