@@ -1,5 +1,5 @@
 use crate::constraint::{Motion, Mover};
-use crate::joint::Drive;
+use crate::joint::{Drive, Give};
 use crate::math::{Mat33, Vec3};
 use crate::sse;
 
@@ -34,6 +34,7 @@ pub struct Rows {
     pub bodies: [Option<usize>; 2],
     inverse_masses: [f32; 2],
     solved: Vec<SolverRow>,
+    is_batched: bool,
 }
 
 impl Row {
@@ -55,8 +56,14 @@ impl Row {
     }
 
     #[must_use]
-    pub fn limit(self) -> Self {
-        Self { least: 0.0, is_inside_limit: self.error > 0.0, ..self }
+    pub fn limit(self, give: Give) -> Self {
+        let Give { spring, damper } = give;
+        let drive = give.is_soft().then_some(Drive { spring, damper, most_force: f32::MAX });
+        Self { least: 0.0, is_inside_limit: self.error > 0.0, drive, ..self }
+    }
+
+    pub fn is_soft(&self) -> bool {
+        self.drive.is_some()
     }
 
     #[must_use]
@@ -133,7 +140,12 @@ impl Rows {
         independent(&mut firm, equalities, &masses);
         let rows = drives.iter().chain(&firm).zip(bias_left);
         let solved = rows.map(|(row, bias)| solver_row(row, bias, &masses, seconds)).collect();
-        Self { bodies, inverse_masses: masses.inverse, solved }
+        Self { bodies, inverse_masses: masses.inverse, solved, is_batched: false }
+    }
+
+    #[must_use]
+    pub fn batched(self, is_batched: bool) -> Self {
+        Self { is_batched, ..self }
     }
 
     pub fn drop_bias(&mut self) {
@@ -144,6 +156,10 @@ impl Rows {
 
     pub fn solve(&mut self, a: &mut Motion, b: &mut Motion) {
         let [mass_a, mass_b] = self.inverse_masses;
+        let is_batched = self.is_batched;
+        let weighed = |axis: Vec3, mass: f32, change: f32| {
+            if is_batched { axis * (change * mass) } else { (axis * mass) * change }
+        };
         for row in &mut self.solved {
             let speed = (sse::dot(a.velocity, row.linear[0]) + sse::dot(a.spin, row.turning[0]))
                 - (sse::dot(b.velocity, row.linear[1]) + sse::dot(b.spin, row.turning[1]));
@@ -151,8 +167,8 @@ impl Rows {
             let impulse = row.most.min(row.least.max(wanted));
             let change = impulse - row.impulse;
             row.impulse = impulse;
-            a.velocity = (row.linear[0] * mass_a) * change + a.velocity;
-            b.velocity -= (row.linear[1] * mass_b) * change;
+            a.velocity = weighed(row.linear[0], mass_a, change) + a.velocity;
+            b.velocity -= weighed(row.linear[1], mass_b, change);
             a.spin = row.turns[0] * change + a.spin;
             b.spin -= row.turns[1] * change;
         }

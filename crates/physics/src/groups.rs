@@ -1,3 +1,8 @@
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
+
+const UNPLACED: usize = usize::MAX;
+
 #[derive(Clone, Debug, Default)]
 pub struct Ids {
     freed: Vec<usize>,
@@ -17,34 +22,75 @@ impl Ids {
     }
 }
 
-/// Which contacts share a batch changes the last bits, and the batches follow these ids, so they are kept and reused
-/// exactly as the engine does it.
+/// Which contacts share a batch changes the last bits, and the batches follow the groups' ids and the order of their
+/// members, so both are kept exactly as the engine does it.
 #[derive(Clone, Debug, Default)]
 pub struct Groups {
     ids: Ids,
     of_body: Vec<usize>,
+    members: BTreeMap<usize, Vec<usize>>,
 }
 
 impl Groups {
     pub fn add_body(&mut self) {
-        let id = self.ids.take();
-        self.of_body.push(id);
+        self.of_body.push(UNPLACED);
+    }
+
+    pub fn connect(&mut self, met: impl Iterator<Item = [Option<usize>; 2]>) {
+        let met: Vec<[Option<usize>; 2]> = met.collect();
+        met.iter().flatten().flatten().for_each(|body| self.place(*body));
+        for bodies in met {
+            if let [Some(a), Some(b)] = bodies {
+                self.join(a.min(b), a.max(b));
+            }
+        }
+        (0..self.of_body.len()).for_each(|body| self.place(body));
+    }
+
+    fn place(&mut self, body: usize) {
+        if self.of_body[body] == UNPLACED {
+            self.of_body[body] = self.ids.take();
+            self.members.insert(self.of_body[body], vec![body]);
+        }
+    }
+
+    fn join(&mut self, older: usize, newer: usize) {
+        let (kept, gone) = (self.of_body[older], self.of_body[newer]);
+        if kept == gone {
+            return;
+        }
+        let mut members = self.members.remove(&gone).unwrap_or_default();
+        members.append(&mut self.members.remove(&kept).unwrap_or_default());
+        for body in &members {
+            self.of_body[*body] = kept;
+        }
+        self.members.insert(kept, members);
+        self.ids.give_back(gone);
     }
 
     pub fn of(&self, body: usize) -> usize {
         self.of_body[body]
     }
 
-    pub fn join(&mut self, [a, b]: [usize; 2]) {
-        let (kept, gone) = (self.of_body[a.min(b)], self.of_body[a.max(b)]);
-        if kept != gone {
-            self.of_body.iter_mut().filter(|group| **group == gone).for_each(|group| *group = kept);
-            self.ids.give_back(gone);
+    pub fn turns(&self) -> Vec<(Reverse<usize>, usize)> {
+        let mut turns = vec![(Reverse(0), 0); self.of_body.len()];
+        for (group, members) in &self.members {
+            members.iter().enumerate().for_each(|(place, body)| turns[*body] = (Reverse(*group), place));
+        }
+        turns
+    }
+
+    pub fn part(&mut self, parted: &[[usize; 2]], links: &[[usize; 2]]) {
+        let hit: BTreeSet<usize> = parted.iter().map(|bodies| self.of_body[bodies[0]]).collect();
+        for group in hit {
+            self.members.entry(group).or_default().reverse();
+        }
+        for [a, b] in parted {
+            self.split(*a.min(b), *a.max(b), links);
         }
     }
 
-    pub fn split(&mut self, [a, b]: [usize; 2], links: &[[usize; 2]]) {
-        let (older, newer) = (a.min(b), a.max(b));
+    fn split(&mut self, older: usize, newer: usize, links: &[[usize; 2]]) {
         if self.of_body[older] != self.of_body[newer] {
             return;
         }
@@ -52,8 +98,14 @@ impl Groups {
         if leaving[older] {
             return;
         }
-        let id = self.ids.take();
-        self.of_body.iter_mut().zip(leaving).filter(|(_, leaves)| *leaves).for_each(|(group, _)| *group = id);
+        let (id, old) = (self.ids.take(), self.of_body[older]);
+        let members = self.members.remove(&old).unwrap_or_default();
+        let (moved, kept): (Vec<usize>, Vec<usize>) = members.into_iter().partition(|body| leaving[*body]);
+        for body in &moved {
+            self.of_body[*body] = id;
+        }
+        self.members.insert(id, moved);
+        self.members.insert(old, kept);
     }
 
     fn linked_to(&self, start: usize, links: &[[usize; 2]]) -> Vec<bool> {
@@ -80,28 +132,37 @@ impl Groups {
 mod tests {
     use super::Groups;
 
+    fn groups(bodies: usize, met: &[[usize; 2]]) -> Groups {
+        let mut groups = Groups::default();
+        (0..bodies).for_each(|_| groups.add_body());
+        groups.connect(met.iter().map(|bodies| bodies.map(Some)));
+        groups
+    }
+
     #[test]
     fn a_group_keeps_the_older_bodys_id_and_the_last_freed_id_comes_back_first() {
-        let mut groups = Groups::default();
-        (0..4).for_each(|_| groups.add_body());
-        groups.join([1, 0]);
-        groups.join([2, 3]);
+        let mut groups = groups(4, &[[0, 1], [2, 3]]);
         assert_eq!(groups.of_body, [0, 0, 2, 2]);
-        groups.split([0, 1], &[[2, 3]]);
+        groups.part(&[[0, 1]], &[[2, 3]]);
         assert_eq!(groups.of_body, [0, 3, 2, 2]);
-        groups.split([2, 3], &[]);
+        groups.part(&[[2, 3]], &[]);
         assert_eq!(groups.of_body, [0, 3, 2, 1]);
     }
 
     #[test]
     fn a_chain_only_splits_where_nothing_else_holds_it() {
-        let mut groups = Groups::default();
-        (0..3).for_each(|_| groups.add_body());
-        groups.join([0, 1]);
-        groups.join([1, 2]);
-        groups.split([0, 2], &[[0, 1], [1, 2]]);
+        let mut groups = groups(3, &[[0, 1], [1, 2]]);
+        groups.part(&[[0, 2]], &[[0, 1], [1, 2]]);
         assert_eq!(groups.of_body, [0, 0, 0]);
-        groups.split([0, 1], &[[1, 2]]);
+        groups.part(&[[0, 1]], &[[1, 2]]);
         assert_eq!(groups.of_body, [0, 2, 2]);
+    }
+
+    #[test]
+    fn the_newer_group_goes_first_and_a_lost_contact_turns_the_order_around() {
+        let mut groups = groups(4, &[[0, 1], [2, 3], [1, 2]]);
+        assert_eq!(groups.members[&0], [3, 2, 1, 0]);
+        groups.part(&[[1, 2]], &[[0, 1], [2, 3], [0, 2]]);
+        assert_eq!(groups.members[&0], [0, 1, 2, 3]);
     }
 }

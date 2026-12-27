@@ -1,7 +1,7 @@
 use glam::{Quat, Vec2, Vec3};
 use sf_maps::{
-    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Direction, EffectId, Explosion, Part,
-    PathMover, Snake, evaluate,
+    Animated, AreaSpawner, Call, CallAction, CodeAnimation, ConstantForce, DelayedSpawn, Direction, EffectId,
+    Explosion, Part, PathMover, Snake, evaluate,
 };
 
 use crate::outline::flat;
@@ -165,7 +165,7 @@ impl Behaviour {
                 velocity: 0.0,
                 since_stood_on: 1.0,
             }),
-            Part::ConstantForce { force, relative_force } => {
+            Part::ConstantForce(ConstantForce { force, relative_force, .. }) => {
                 Self::ConstantForce { force: (*force).into(), relative: (*relative_force).into() }
             }
             Part::SteadyForce { direction, amount } => Self::SteadyForce { direction: *direction, amount: *amount },

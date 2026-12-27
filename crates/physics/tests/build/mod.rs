@@ -3,10 +3,11 @@ use std::path::Path;
 
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{
-    Local, Object, Outline, allowed_swing, form, joint_frames, place_in_body, radians, stored_rotation,
+    Anchors, Local, Object, Outline, allowed_swing, form, joint_frames, place_in_body, place_in_world, radians,
+    stored_rotation,
 };
 use sf_physics::{
-    Balance, Body, BodyId, Combine, Drive, Freedom, Joint, Locks, Scene, Settings, Shape, Sleep, Surface,
+    Balance, Body, BodyId, Combine, Drive, Freedom, Give, Joint, Locks, Scene, Settings, Shape, Sleep, Surface,
     UNITY_TOP_SPIN,
 };
 
@@ -62,9 +63,12 @@ struct Builder {
     parents: HashMap<String, String>,
     surfaces: HashMap<String, Surface>,
     masses: HashMap<String, f32>,
+    forces: Vec<Force>,
 }
 
-pub fn build(scene_file: &Path, facts: &Facts) -> (Scene, HashMap<String, BodyId>) {
+pub type Force = (BodyId, [Vec3; 2]);
+
+pub fn build(scene_file: &Path, facts: &Facts) -> (Scene, HashMap<String, BodyId>, Vec<Force>) {
     let settings = &facts["settings"];
     let gravity = vec3(settings[1], settings[2], settings[3]);
     let scene = Scene::new(Settings { step_seconds: settings[0], gravity, ..Settings::default() });
@@ -75,11 +79,12 @@ pub fn build(scene_file: &Path, facts: &Facts) -> (Scene, HashMap<String, BodyId
         parents: HashMap::new(),
         surfaces: HashMap::new(),
         masses: HashMap::new(),
+        forces: vec![],
     };
     for text in std::fs::read_to_string(scene_file).expect("a scene").lines() {
         builder.read(&Line::new(text));
     }
-    (builder.scene, builder.names)
+    (builder.scene, builder.names, builder.forces)
 }
 
 impl Builder {
@@ -117,6 +122,7 @@ impl Builder {
                 body.spin = body.locks.turning(line.vector(5));
             }
             "steps" | "gravity" | "quiet" | "ray" | "thick-ray" | "" => {}
+            "force" => self.forces.push((self.names[line.word(1)], [line.vector(2), line.vector(5)])),
             other => panic!("unknown line {other}"),
         }
     }
@@ -151,6 +157,9 @@ impl Builder {
             top_spin: UNITY_TOP_SPIN,
             locks: Locks::from_flags(line.number(13) as u8),
             gravity: true,
+            is_kinematic: line.word(2) == "kinematic",
+            push: Vec3::ZERO,
+            spin_push: Vec3::ZERO,
             sleep: Sleep::default(),
         };
         body.set_pose(&self.found(&name).pose());
@@ -187,10 +196,10 @@ impl Builder {
             let place = if body.is_some() {
                 place_in_body(&object, &object, center, outline)
             } else {
-                object.still_pose().child(&Transform { position: center, rotation: Quat::IDENTITY })
+                place_in_world(&object, center, outline)
             };
             self.scene.shapes.truncate(index);
-            self.scene.shapes.push(Shape { body, place, form: form(&object, outline), surface });
+            self.scene.shapes.push(Shape { body, layer: 0, place, form: form(&object, outline), surface });
             if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
                 self.weigh(body, mass);
             }
@@ -207,15 +216,16 @@ impl Builder {
     fn joint(&mut self, line: &Line) {
         let name = line.word(1);
         let (body, other) = (self.names[name], self.names.get(line.word(2)).copied());
-        let there = other.map(|_| self.found(line.word(2)).place());
-        let place = self.found(name).place();
-        let [own, there] = joint_frames(&place, there.as_ref(), line.vector(3), line.vector(6), line.vector(9));
+        let there = other.map(|_| self.found(line.word(2)));
+        let anchors = Anchors { own: line.vector(3), connected: None, axis: line.vector(6), secondary: line.vector(9) };
+        let [own, there] = joint_frames(&self.found(name), there.as_ref(), &anchors);
         let in_center = |body: Option<BodyId>, frame: Transform| {
             body.map_or(frame, |body| self.scene.bodies[body].center_in_body.inverse().child(&frame))
         };
         let angle = |at: usize| radians(line.number(at));
         let made = Joint {
             bodies: [Some(body), other],
+            bodies_collide: false,
             frames_in_center: [in_center(Some(body), own), in_center(other, there)],
             linear: [12, 13, 14].map(|at| line.freedom(at)),
             twist: line.freedom(15),
@@ -223,6 +233,9 @@ impl Builder {
             linear_limit: line.number(18),
             twist_limits: [angle(19), angle(20)],
             swing_limits: [angle(21), angle(22)],
+            linear_give: Give::default(),
+            twist_give: Give::default(),
+            swing_give: Give::default(),
             twist_drive: Drive::default(),
             swing_drive: Drive::default(),
             target: Quat::IDENTITY,

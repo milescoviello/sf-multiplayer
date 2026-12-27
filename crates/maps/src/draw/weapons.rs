@@ -36,7 +36,7 @@ impl Art {
         let Some(held) = raw.components.iter().find(|part| part.class == BODY) else {
             return fail("a weapon on the ground without a body");
         };
-        let drag = body(held.at.read()?)?.drag;
+        let drag = body(&held.at)?.drag;
         Ok(Some(LyingWeapon { weapon, vanishes_after_seconds, stays_when_taken, drag }))
     }
 

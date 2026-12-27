@@ -22,9 +22,17 @@ fn node(name: &str, parent: Option<u32>, height: f32, parts: Vec<Part>) -> Node 
 }
 
 fn level_with_a_crate_and_a_weapon() -> MapPack {
-    let body = Body { mass: 10.0, drag: 0.0, angular_drag: 0.05, gravity: true, kinematic: false, constraints: 0 };
+    let body = Body {
+        file_order: 0,
+        mass: 10.0,
+        drag: 0.0,
+        angular_drag: 0.05,
+        gravity: true,
+        kinematic: false,
+        constraints: 0,
+    };
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
-    let collider = Collider { shape, trigger: false, enabled: true, surface: Surface::default() };
+    let collider = Collider { file_order: 0, shape, trigger: false, enabled: true, surface: Surface::default() };
     let synced = Synced {
         index: CRATE,
         send_rate: 0.2,

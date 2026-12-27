@@ -1,6 +1,6 @@
 use crate::boxes::{self, contains};
 use crate::epa;
-use crate::gjk::{self, Convex, Nearest, Outcome, Support};
+use crate::gjk::{self, Block, Convex, Nearest, Outcome, Support};
 use crate::hull::{Hull, flattened};
 use crate::manifold::{Contact, Manifold, Point};
 use crate::math::{Mat33, Transform, Vec3, vec3};
@@ -22,11 +22,6 @@ pub struct Capsule {
 struct Segment {
     ends: [Vec3; 2],
     radius: f32,
-}
-
-struct Block {
-    half: Vec3,
-    least_margin: f32,
 }
 
 impl Convex for Segment {
@@ -52,31 +47,6 @@ impl Convex for Segment {
     }
 }
 
-impl Convex for Block {
-    fn support(&self, direction: Vec3) -> Support {
-        let bit = |part: f32, bit: usize| if part > 0.0 { bit } else { 0 };
-        let id = bit(direction.x, 1) | bit(direction.y, 2) | bit(direction.z, 4);
-        Support { point: self.corner(id), id }
-    }
-
-    fn corner(&self, id: usize) -> Vec3 {
-        let side = |bit: usize, half: f32| if id & bit == 0 { -half } else { half };
-        vec3(side(1, self.half.x), side(2, self.half.y), side(4, self.half.z))
-    }
-
-    fn margin(&self) -> f32 {
-        0.0
-    }
-
-    fn least_margin(&self) -> f32 {
-        self.least_margin
-    }
-
-    fn is_round(&self) -> bool {
-        false
-    }
-}
-
 pub fn capsule_and_box(
     manifold: &mut Manifold,
     capsule: Capsule,
@@ -97,7 +67,7 @@ pub fn capsule_and_box(
     let to_b = Frame::of(&relative);
     let tip = to_b.rotate(vec3(capsule.half_height, 0.0, 0.0));
     let segment = Segment { ends: [to_b.position + tip, to_b.position - tip], radius: capsule.radius };
-    let block = Block { half, least_margin: sse::smallest(half) * 0.05 };
+    let block = Block { core: half, margin: 0.0, least_margin: sse::smallest(half) * 0.05 };
     let toward = to_b.position - b.position;
     let mut found = Vec::new();
     let point = |nearest: &Nearest| Point {

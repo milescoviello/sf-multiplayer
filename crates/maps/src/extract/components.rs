@@ -1,4 +1,4 @@
-use crate::model::{Body, Collider, Combine, Drive, Joint, Motion, Shape, Surface};
+use crate::model::{Body, Collider, Combine, ConstantForce, Drive, Give, Joint, Motion, Shape, Surface};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
 pub const TRANSFORM: i32 = 4;
@@ -48,7 +48,8 @@ pub fn transform(mut data: Reader) -> Result<Transform> {
     })
 }
 
-pub fn body(mut data: Reader) -> Result<Body> {
+pub fn body(at: &Pointer) -> Result<Body> {
+    let mut data = at.read()?;
     data.pointer()?;
     let [mass, drag, angular_drag] = data.floats()?;
     let (gravity, kinematic) = (data.flag()?, data.flag()?);
@@ -57,7 +58,7 @@ pub fn body(mut data: Reader) -> Result<Body> {
     let constraints = data.i32()? as u8;
     data.i32()?;
     data.finish()?;
-    Ok(Body { mass, drag, angular_drag, gravity, kinematic, constraints })
+    Ok(Body { file_order: at.path, mass, drag, angular_drag, gravity, kinematic, constraints })
 }
 
 pub fn collider(files: &GameFiles, at: &Pointer, class: i32) -> Result<Collider> {
@@ -98,7 +99,7 @@ pub fn collider(files: &GameFiles, at: &Pointer, class: i32) -> Result<Collider>
     data.finish()?;
     let surface =
         files.follow(at, material)?.map(|material| surface(material.read()?)).transpose()?.unwrap_or_default();
-    Ok(Collider { shape, trigger, enabled, surface })
+    Ok(Collider { file_order: at.path, shape, trigger, enabled, surface })
 }
 
 fn surface(mut data: Reader) -> Result<Surface> {
@@ -119,14 +120,18 @@ fn combine(value: i32) -> Result<Combine> {
     })
 }
 
-pub fn constant_force(mut data: Reader) -> Result<([f32; 3], [f32; 3], bool)> {
+pub fn constant_force(mut data: Reader) -> Result<Option<ConstantForce>> {
     data.pointer()?;
     let enabled = data.flag()?;
     data.align();
-    let (force, relative_force) = (data.floats()?, data.floats()?);
-    data.floats::<6>()?;
+    let force = ConstantForce {
+        force: data.floats()?,
+        relative_force: data.floats()?,
+        torque: data.floats()?,
+        relative_torque: data.floats()?,
+    };
     data.finish()?;
-    Ok((force, relative_force, enabled))
+    Ok(enabled.then_some(force))
 }
 
 fn motion(value: i32) -> Result<Motion> {
@@ -148,7 +153,16 @@ fn drive(data: &mut Reader) -> Result<Drive> {
 }
 
 fn limit(data: &mut Reader) -> Result<f32> {
-    Ok(data.floats::<3>()?[0])
+    let [limit, bounce, contact_distance] = data.floats()?;
+    if bounce != 0.0 || contact_distance != 0.0 {
+        return fail(format!("a joint limit with bounce {bounce} and contact distance {contact_distance}"));
+    }
+    Ok(limit)
+}
+
+fn give(data: &mut Reader) -> Result<Give> {
+    let [spring, damper] = data.floats()?;
+    Ok(Give { spring, damper })
 }
 
 fn break_force(force: f32) -> Option<f32> {
@@ -160,18 +174,20 @@ pub struct RawJoint {
     pub joint: Joint,
 }
 
-pub fn configurable_joint(mut data: Reader) -> Result<RawJoint> {
+pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
+    let mut data = at.read()?;
     data.pointer()?;
     let connected = data.pointer()?;
     let (anchor, axis) = (data.floats()?, data.floats()?);
-    data.script_bool()?;
+    let is_measured = data.script_bool()?;
     let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
+    let connected_anchor = (!is_measured).then_some(connected_anchor);
     let (linear, angular) = (motions(&mut data)?, motions(&mut data)?);
-    data.floats::<2>()?;
+    let linear_give = give(&mut data)?;
     let linear_limit = limit(&mut data)?;
-    data.floats::<2>()?;
+    let twist_give = give(&mut data)?;
     let twist_limits = [limit(&mut data)?, limit(&mut data)?];
-    data.floats::<2>()?;
+    let swing_give = give(&mut data)?;
     let swing_limits = [limit(&mut data)?, limit(&mut data)?];
     let target_position = data.floats()?;
     data.floats::<3>()?;
@@ -190,6 +206,7 @@ pub fn configurable_joint(mut data: Reader) -> Result<RawJoint> {
     data.flag()?;
     data.finish()?;
     let joint = Joint {
+        file_order: at.path,
         connected: None,
         anchor,
         connected_anchor,
@@ -198,8 +215,11 @@ pub fn configurable_joint(mut data: Reader) -> Result<RawJoint> {
         linear,
         angular,
         linear_limit,
+        linear_give,
         twist_limits,
         swing_limits,
+        twist_give,
+        swing_give,
         linear_drives,
         twist_drive,
         swing_drive,
@@ -210,15 +230,17 @@ pub fn configurable_joint(mut data: Reader) -> Result<RawJoint> {
     Ok(RawJoint { connected, joint })
 }
 
-pub fn character_joint(mut data: Reader) -> Result<RawJoint> {
+pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
+    let mut data = at.read()?;
     data.pointer()?;
     let connected = data.pointer()?;
     let (anchor, axis) = (data.floats()?, data.floats()?);
-    data.script_bool()?;
+    let is_measured = data.script_bool()?;
     let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
-    data.floats::<2>()?;
+    let connected_anchor = (!is_measured).then_some(connected_anchor);
+    let twist_give = give(&mut data)?;
     let twist_limits = [limit(&mut data)?, limit(&mut data)?];
-    data.floats::<2>()?;
+    let swing_give = give(&mut data)?;
     let swing_limits = [limit(&mut data)?, limit(&mut data)?];
     data.script_bool()?;
     data.floats::<2>()?;
@@ -228,6 +250,7 @@ pub fn character_joint(mut data: Reader) -> Result<RawJoint> {
     data.flag()?;
     data.finish()?;
     let joint = Joint {
+        file_order: at.path,
         connected: None,
         anchor,
         connected_anchor,
@@ -236,8 +259,11 @@ pub fn character_joint(mut data: Reader) -> Result<RawJoint> {
         linear: [Motion::Locked; 3],
         angular: [Motion::Limited; 3],
         linear_limit: 0.0,
+        linear_give: Give::default(),
         twist_limits,
         swing_limits,
+        twist_give,
+        swing_give,
         linear_drives: [Drive::default(); 3],
         twist_drive: Drive::default(),
         swing_drive: Drive::default(),

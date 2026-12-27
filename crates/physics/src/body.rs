@@ -6,6 +6,7 @@ use crate::unity::stored_rotation;
 pub const UNITY_TOP_SPIN: f32 = 7.0;
 const TOP_SPEED: f32 = 1e16;
 const TOP_MOTION: f32 = 1e7;
+const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
@@ -20,6 +21,9 @@ pub struct Body {
     pub top_spin: f32,
     pub locks: Locks,
     pub gravity: bool,
+    pub is_kinematic: bool,
+    pub push: Vec3,
+    pub spin_push: Vec3,
     pub sleep: Sleep,
 }
 
@@ -71,6 +75,16 @@ impl Body {
         self.hold_at(held);
     }
 
+    pub fn add_force(&mut self, force: Vec3) {
+        self.push += force * self.inverse_mass;
+        self.sleep.disturb();
+    }
+
+    pub fn add_torque(&mut self, torque: Vec3) {
+        self.spin_push += self.world_inverse_inertia().transform(torque);
+        self.sleep.disturb();
+    }
+
     pub fn hold_at(&mut self, held: Vec3) {
         let ([x, y, z], now) = (self.locks.movement, self.center_to_world.position);
         let kept = |locked: bool, held: f32, now: f32| if locked { held } else { now };
@@ -80,14 +94,16 @@ impl Body {
     pub fn set_balance(&mut self, balance: &Balance) {
         let pose = self.pose();
         self.center_in_body = balance.center;
-        self.inverse_inertia = self.locks.turning(balance.inertia.map(|inertia| 1.0 / inertia));
+        let inertia = if self.is_kinematic { UNIT } else { balance.inertia };
+        self.inverse_inertia = self.locks.turning(inertia.map(|inertia| 1.0 / inertia));
         self.set_pose(&pose);
     }
 
     pub fn apply_forces(&mut self, gravity: Vec3, seconds: f32) {
-        if self.gravity {
-            self.velocity += gravity * seconds;
-        }
+        let gravity = if self.gravity { gravity } else { Vec3::ZERO };
+        self.velocity += (gravity + self.push) * seconds;
+        self.spin += self.spin_push * seconds;
+        (self.push, self.spin_push) = (Vec3::ZERO, Vec3::ZERO);
         let kept = |drag: f32| (1.0 - drag * seconds).max(0.0);
         self.velocity *= kept(self.drag);
         self.spin *= kept(self.spin_drag);

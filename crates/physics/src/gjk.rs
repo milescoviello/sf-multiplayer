@@ -1,6 +1,6 @@
 use crate::math::{Vec3, vec3};
 use crate::simplex::{self, Corner};
-use crate::sse;
+use crate::sse::{self, Frame};
 
 const CLOSE_ENOUGH: f32 = 1.0 - 0.000_225;
 const OVERLAP_SHARE: f32 = 0.1;
@@ -17,6 +17,65 @@ pub trait Convex {
     fn margin(&self) -> f32;
     fn least_margin(&self) -> f32;
     fn is_round(&self) -> bool;
+}
+
+pub struct Block {
+    pub core: Vec3,
+    pub margin: f32,
+    pub least_margin: f32,
+}
+
+pub struct Moved<'a> {
+    pub shape: &'a Block,
+    pub frame: &'a Frame,
+}
+
+impl Convex for Block {
+    fn support(&self, direction: Vec3) -> Support {
+        let bit = |part: f32, bit: usize| if part > 0.0 { bit } else { 0 };
+        let id = bit(direction.x, 1) | bit(direction.y, 2) | bit(direction.z, 4);
+        Support { point: self.corner(id), id }
+    }
+
+    fn corner(&self, id: usize) -> Vec3 {
+        let side = |bit: usize, half: f32| if id & bit == 0 { -half } else { half };
+        vec3(side(1, self.core.x), side(2, self.core.y), side(4, self.core.z))
+    }
+
+    fn margin(&self) -> f32 {
+        self.margin
+    }
+
+    fn least_margin(&self) -> f32 {
+        self.least_margin
+    }
+
+    fn is_round(&self) -> bool {
+        false
+    }
+}
+
+impl Convex for Moved<'_> {
+    fn support(&self, direction: Vec3) -> Support {
+        let found = self.shape.support(self.frame.rotate_inverse(direction));
+        Support { point: self.frame.point(found.point), id: found.id }
+    }
+
+    fn corner(&self, id: usize) -> Vec3 {
+        self.frame.point(self.shape.corner(id))
+    }
+
+    fn margin(&self) -> f32 {
+        self.shape.margin
+    }
+
+    fn least_margin(&self) -> f32 {
+        self.shape.least_margin
+    }
+
+    fn is_round(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

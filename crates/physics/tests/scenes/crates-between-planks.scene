@@ -1,0 +1,27 @@
+steps 3
+material rough 0.6 0.6 0 average average
+material m 0.4 0.4 0 average average
+body b0 dynamic -0.143 5.940 0.000 0 0 0 1 144 0 0.05 0
+box b0 rough 0 0 0 1.0 1 1
+velocity b0 0 0 0 0.279 0.987 0.760
+body q dynamic -0.086 4.960 2.600 0 0 0 1 144 0 0.05 0
+box q rough 0 0 0 1.0 1 8
+velocity q 0 0 0 0.456 -0.223 0.470
+body r dynamic -0.029 6.920 2.600 0 0 0 1 144 0 0.05 0
+box r rough 0 0 0 1.0 1 8
+velocity r 0 0 0 0.162 -0.119 0.677
+body b2 dynamic 0.086 5.940 2.600 0 0 0 1 144 0 0.05 0
+box b2 rough 0 0 0 1.0 1 1
+velocity b2 0 0 0 -0.832 0.500 -0.940
+body a1 dynamic 0.2 3.980 1.300 0 0 0 1 144 0 0.05 0
+box a1 rough 0 0 0 1.0 1 1
+velocity a1 0 0 0 0.203 -0.038 -0.540
+body a0 dynamic -0.2 3.980 0.000 0 0 0 1 144 0 0.05 0
+box a0 rough 0 0 0 1.0 1 1
+velocity a0 0 0 0 0.397 -0.005 0.229
+body b1 dynamic 0.029 5.940 1.300 0 0 0 1 144 0 0.05 0
+box b1 rough 0 0 0 1.0 1 1
+velocity b1 0 0 0 0.841 -0.488 -0.977
+body p dynamic 0.143 3.000 2.600 0 0 0 1 144 0 0.05 0
+box p rough 0 0 0 1.0 1 8
+velocity p 0 0 0 -0.398 0.356 -0.595

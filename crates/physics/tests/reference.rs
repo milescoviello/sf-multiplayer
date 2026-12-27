@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use sf_physics::Body;
-use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::unity::joint_frames;
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::unity::{Anchors, Local, Object, joint_frames};
 
 use build::{Facts, build};
 
@@ -57,9 +57,9 @@ fn state(body: &Body) -> [u32; 13] {
 }
 
 fn compare(name: &str) -> Result<(), String> {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let folder = std::env::var("OPEN").map_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests"), Into::into);
     let recorded = recording(&folder.join("recordings").join(format!("{name}.steps")));
-    let (mut scene, names) = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded.facts);
+    let (mut scene, names, forces) = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded.facts);
     let fields = "px py pz qx qy qz qw vx vy vz wx wy wz".split(' ').collect::<Vec<_>>();
     for (body, id) in &names {
         let Transform { position: p, rotation: q } = scene.bodies[*id].center_in_body;
@@ -82,6 +82,12 @@ fn compare(name: &str) -> Result<(), String> {
                 ));
             }
         }
+        for (body, forces) in &forces {
+            let turned = scene.bodies[*body].pose().rotation.rotate(forces[1]);
+            for force in [forces[0], turned].into_iter().filter(|force| *force != Vec3::ZERO) {
+                scene.bodies[*body].add_force(force);
+            }
+        }
         scene.step();
     }
     Ok(())
@@ -102,8 +108,35 @@ fn every_recorded_scene_moves_as_in_the_game() {
 #[test]
 fn a_joint_with_swapped_axes_is_held_as_in_the_game() {
     let (axis, secondary) = (vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0));
-    let [own, there] = joint_frames(&Transform::IDENTITY, None, Vec3::ZERO, axis, secondary);
+    let upright = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
+    let anchors = Anchors { own: Vec3::ZERO, connected: None, axis, secondary };
+    let [own, there] = joint_frames(&Object::new(upright, []), None, &anchors);
     let q = own.rotation;
     assert_eq!([q.x, q.y, q.z, q.w], [-0.5, -0.5, -0.5, 0.5]);
     assert_eq!(own, there);
+}
+
+#[test]
+fn dbg_open() {
+    let Ok(folder) = std::env::var("OPEN") else { return };
+    let mut names: Vec<String> = std::fs::read_dir(Path::new(&folder).join("recordings"))
+        .unwrap()
+        .map(|e| e.unwrap().path().file_stem().unwrap().to_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    let mut good = vec![];
+    for name in names {
+        match std::panic::catch_unwind(|| compare(&name)) {
+            Ok(Ok(())) => good.push(name),
+            Ok(Err(why)) => println!("OPEN {why}"),
+            Err(_) => println!("OPEN {name}: panics"),
+        }
+    }
+    println!("GOOD {} {good:?}", good.len());
+}
+
+#[test]
+fn dbg_one() {
+    let Ok(name) = std::env::var("ONE") else { return };
+    println!("RESULT {:?}", compare(&name));
 }

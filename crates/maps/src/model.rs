@@ -74,7 +74,7 @@ pub enum Part {
     Body(Body),
     Collider(Collider),
     Joint(Joint),
-    ConstantForce { force: [f32; 3], relative_force: [f32; 3] },
+    ConstantForce(ConstantForce),
     Synced(Synced),
     Destructible(Destructible),
     StaysKinematic,
@@ -120,6 +120,8 @@ pub enum Part {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Body {
+    #[serde(default)]
+    pub file_order: i64,
     pub mass: f32,
     pub drag: f32,
     pub angular_drag: f32,
@@ -130,6 +132,8 @@ pub struct Body {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Collider {
+    #[serde(default)]
+    pub file_order: i64,
     pub shape: Shape,
     pub trigger: bool,
     pub enabled: bool,
@@ -190,11 +194,29 @@ pub struct Drive {
     pub max_force: f32,
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct ConstantForce {
+    pub force: [f32; 3],
+    pub relative_force: [f32; 3],
+    #[serde(default)]
+    pub torque: [f32; 3],
+    #[serde(default)]
+    pub relative_torque: [f32; 3],
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Give {
+    pub spring: f32,
+    pub damper: f32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Joint {
+    #[serde(default)]
+    pub file_order: i64,
     pub connected: Option<NodeId>,
     pub anchor: [f32; 3],
-    pub connected_anchor: [f32; 3],
+    pub connected_anchor: Option<[f32; 3]>,
     pub axis: [f32; 3],
     pub secondary_axis: [f32; 3],
     pub linear: [Motion; 3],
@@ -202,6 +224,12 @@ pub struct Joint {
     pub linear_limit: f32,
     pub twist_limits: [f32; 2],
     pub swing_limits: [f32; 2],
+    #[serde(default)]
+    pub linear_give: Give,
+    #[serde(default)]
+    pub twist_give: Give,
+    #[serde(default)]
+    pub swing_give: Give,
     pub linear_drives: [Drive; 3],
     pub twist_drive: Drive,
     pub swing_drive: Drive,
