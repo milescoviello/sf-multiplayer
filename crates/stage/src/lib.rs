@@ -67,6 +67,11 @@ impl Stage {
         builder.bodies
     }
 
+    pub fn remove(&mut self, body: BodyId) {
+        self.constant_forces.retain(|(pushed, _)| *pushed != body);
+        self.scene.remove(body);
+    }
+
     pub fn step(&mut self) {
         self.push();
         self.scene.step();
@@ -170,7 +175,7 @@ impl Builder<'_> {
             (Some(holder), Some(_)) => unity::place_in_body(&self.object(holder), &object, center, outline),
             _ => unity::place_in_world(&object, center, outline),
         };
-        self.stage.scene.shapes.push(Solid {
+        self.stage.scene.add_shape(Solid {
             body,
             layer: self.nodes[node].layer,
             place,
@@ -235,7 +240,7 @@ impl Builder<'_> {
             target: Quat::IDENTITY,
             projection_distance: joint.projection_distance,
         };
-        self.stage.scene.joints.push(made);
+        self.stage.scene.add_joint(made);
     }
 
     fn add_constant_forces(&mut self) {

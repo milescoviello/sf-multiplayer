@@ -21,7 +21,8 @@ exact = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-
 [[section.group]]
 name = "Motion"
 exact = ["fall-free", "fall-damped-spin", "nested", "pushed-and-turned", "push-keeps-awake",
-  "lands-on-a-kinematic", "held-under-a-parent"]
+  "lands-on-a-kinematic", "held-under-a-parent", "part-a-chain", "remove-from-a-stack"]
+open = ["numbers of removed bodies used again"]
 
 [[section.group]]
 name = "Balls"

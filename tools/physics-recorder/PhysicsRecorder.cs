@@ -169,6 +169,7 @@ namespace PhysicsRecorder
         private readonly List<Rigidbody> _moving = new List<Rigidbody>();
         private readonly List<ConfigurableJoint> _joints = new List<ConfigurableJoint>();
         private readonly List<Aim> _aims = new List<Aim>();
+        private readonly List<KeyValuePair<int, Words>> _later = new List<KeyValuePair<int, Words>>();
         private int _steps;
         private bool _quiet;
         private bool _loaded;
@@ -214,6 +215,12 @@ namespace PhysicsRecorder
             _done++;
             Write();
             if (!Wants) foreach (Aim aim in _aims) _out.WriteLine(aim.Shoot());
+            int known = _moving.Count;
+            foreach (KeyValuePair<int, Words> line in _later)
+            {
+                if (line.Key == _done) Build(line.Value);
+            }
+            for (int i = known; i < _moving.Count; i++) Describe(_moving[i]);
         }
 
         private void Write()
@@ -221,7 +228,7 @@ namespace PhysicsRecorder
             _out.WriteLine("step " + _done);
             foreach (Rigidbody body in _moving)
             {
-                if (body == null) continue;
+                if (body == null || !body.gameObject.activeInHierarchy) continue;
                 _out.WriteLine(body.name + " " + Bits.Of(body.position) + " " + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity)
                     + " " + Bits.Of(body.angularVelocity) + (body.IsSleeping() ? " asleep" : " awake"));
                 Touches touches = body.GetComponent<Touches>();
@@ -241,6 +248,9 @@ namespace PhysicsRecorder
             else if (kind == "loaded") _loaded = true;
             else if (kind == "events") Touches.Listening = true;
             else if (kind == "frames") Time.captureFramerate = (int)words.Number();
+            else if (kind == "at") _later.Add(new KeyValuePair<int, Words>((int)words.Number(), words));
+            else if (kind == "remove") _bodies[words.Text()].SetActive(false);
+            else if (kind == "part") UnityEngine.Object.DestroyImmediate(_bodies[words.Text()].GetComponent<ConfigurableJoint>());
             else if (kind == "material") AddMaterial(words);
             else if (kind == "body") AddBody(words);
             else if (kind == "velocity") SetVelocity(words);

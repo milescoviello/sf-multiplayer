@@ -1,0 +1,24 @@
+steps 120
+material rough 0.6 0.6 0 average average
+body floor static 0 0 0 0 0 0 1
+box floor rough 0 -0.5 0 40 1 40
+body c0 dynamic 0 8.0 0.0 0 0 0 1 5 0 0.05 0
+box c0 rough 0 0 0 0.2 0.5 0.2
+body c1 dynamic 0 7.4 0.02 0 0 0 1 5 0 0.05 0
+box c1 rough 0 0 0 0.2 0.5 0.2
+body c2 dynamic 0 6.8 0.04 0 0 0 1 5 0 0.05 0
+box c2 rough 0 0 0 0.2 0.5 0.2
+body c3 dynamic 0 6.2 0.06 0 0 0 1 5 0 0.05 0
+box c3 rough 0 0 0 0.2 0.5 0.2
+body c4 dynamic 0 5.6 0.08 0 0 0 1 5 0 0.05 0
+box c4 rough 0 0 0 0.2 0.5 0.2
+body c5 dynamic 0 5.0 0.1 0 0 0 1 5 0 0.05 0
+box c5 rough 0 0 0 0.2 0.5 0.2
+joint c0 world 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+joint c1 c0 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+joint c2 c1 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+joint c3 c2 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+joint c4 c3 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+joint c5 c4 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+velocity c5 0 0 4 0 0 0
+at 40 part c3
