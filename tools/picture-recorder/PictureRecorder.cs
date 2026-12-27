@@ -48,6 +48,11 @@ namespace PictureRecorder
             foreach (int map in maps)
             {
                 yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Additive);
+                foreach (MapInfo info in FindObjectsOfType<MapInfo>())
+                {
+                    info.enabled = false;
+                    info.transform.position = Vector3.zero;
+                }
                 foreach (BackGround background in FindObjectsOfType<BackGround>())
                 {
                     background.enabled = false;

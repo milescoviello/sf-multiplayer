@@ -1,0 +1,75 @@
+use sf_maps::draw::{Art, Scene};
+
+use crate::grading::{Grading, Neutral};
+use crate::render::{DEPTH_FORMAT, Effects, Gpu, Look, SCENE_FORMAT, Stage, Surfaces};
+use crate::view::View;
+
+const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
+
+const GAME_LOOK: Look = Look {
+    bloom_intensity: 0.1,
+    bloom_threshold: 1.233_286_4,
+    bloom_radius: 6.0,
+    exposure_stops: 0.5,
+    grading: Grading {
+        tonemapping: Neutral {
+            black_in: 0.02,
+            white_in: 10.0,
+            black_out: 0.03,
+            white_out: 10.0,
+            white_level: 5.3,
+            white_clip: 10.0,
+        },
+        saturation: 1.0,
+        contrast: 1.45,
+    },
+};
+
+pub struct Painter {
+    pub gpu: Gpu,
+    surfaces: Surfaces,
+    effects: Effects,
+    stage: Option<Stage>,
+    targets: Option<[wgpu::Texture; 2]>,
+    pub view: View,
+    pub with_effects: bool,
+}
+
+impl Painter {
+    pub fn new(gpu: Gpu, output: wgpu::TextureFormat) -> Self {
+        Self {
+            surfaces: Surfaces::new(&gpu),
+            effects: Effects::new(&gpu, output, GAME_LOOK, None),
+            stage: None,
+            targets: None,
+            view: View::new(),
+            with_effects: true,
+            gpu,
+        }
+    }
+
+    pub fn show(&mut self, art: &Art, scene: &Scene) {
+        let stage = Stage::new(&self.gpu, &mut self.surfaces, art, scene);
+        for missing in &stage.not_drawn {
+            eprintln!("not drawn yet: {missing}");
+        }
+        self.stage = Some(stage);
+    }
+
+    pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2]) {
+        let Some(stage) = &self.stage else { return };
+        if self.targets.as_ref().is_none_or(|[color, _]| [color.width(), color.height()] != size) {
+            self.targets = Some([self.gpu.target(size, SCENE_FORMAT), self.gpu.target(size, DEPTH_FORMAT)]);
+        }
+        let Some([color, depth]) = &self.targets else { return };
+        let clip_from_world = self.view.clip_from_world(size[0] as f32 / size[1] as f32);
+        let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        stage.draw(&self.gpu, &self.surfaces, clip_from_world, BACKGROUND, [color, depth], &mut encoder);
+        if self.with_effects {
+            self.effects.apply(&self.gpu, &mut encoder, color, [0.0; 2], target);
+        } else {
+            self.effects.copy(&self.gpu, &mut encoder, color, target);
+        }
+        self.gpu.queue.submit([encoder.finish()]);
+    }
+}

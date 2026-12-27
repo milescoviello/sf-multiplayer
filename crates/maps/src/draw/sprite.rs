@@ -27,8 +27,12 @@ pub fn sprite(mut data: Reader) -> Result<(Sprite, LocalPointer)> {
     data.floats::<2>()?;
     data.floats::<2>()?;
     data.u32()?;
-    data.floats::<4>()?;
+    let [x_scale, x_offset, y_scale, y_offset] = data.floats()?;
     data.finish()?;
+    for vertex in &mut mesh.vertices {
+        let [x, y, _] = vertex.position;
+        vertex.uv = [x * x_scale + x_offset, y * y_scale + y_offset];
+    }
     mesh.name.clone_from(&name);
     Ok((Sprite { name, image: None, mesh, pixels, border, pivot, pixels_per_unit }, texture))
 }

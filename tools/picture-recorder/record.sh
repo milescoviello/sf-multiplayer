@@ -22,9 +22,11 @@ trap 'rm -f "$game/BepInEx/plugins/PictureRecorder.dll"' EXIT
 windows_path() { echo "Z:${1//\//\\}"; }
 export STEAM_COMPAT_CLIENT_INSTALL_PATH=${SF_STEAM_ROOT:-$HOME/.local/share/Steam} STEAM_COMPAT_DATA_PATH=$game-prefix
 export WINEDLLOVERRIDES="winhttp=n,b" WINEDEBUG=-all PROTON_USE_XALIA=0
+# DXVK crashes on Xvfb, whose screen reports 0 Hz.
+export PROTON_USE_WINED3D=1
 SF_PICTURE_MAPS=$(IFS=,; echo "$*") SF_PICTURE_OUT=$(windows_path "$out")
 export SF_PICTURE_MAPS SF_PICTURE_OUT
 cd "$game"
-timeout -k 5 "${SF_PICTURE_SECONDS:-600}" xvfb-run -a -s "-screen 0 1920x1080x24" "$SF_PROTON" run "$game/StickFight.exe" \
+timeout -k 5 "${SF_PICTURE_SECONDS:-300}" xvfb-run -a -s "-screen 0 1920x1080x24" "$SF_PROTON" run "$game/StickFight.exe" \
     -screen-fullscreen 0 -logFile "$out/unity.log" > "$out/run.log" 2>&1 < /dev/null || true
 [ -e "$out/done" ] || { echo "the game stopped early: see $out/unity.log and $game/BepInEx/LogOutput.log" >&2; exit 1; }

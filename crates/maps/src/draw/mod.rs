@@ -133,6 +133,11 @@ impl Art {
         let Some(at) = self.files.follow(from, target)? else { return Ok(None) };
         let (mut sprite, texture) = sprite::sprite(at.read()?)?;
         sprite.image = self.image(&at, texture)?;
+        if let Some(image) = sprite.image.map(|image| &self.images.items[image]) {
+            for vertex in &mut sprite.mesh.vertices {
+                vertex.uv = [vertex.uv[0] / image.width as f32, vertex.uv[1] / image.height as f32];
+            }
+        }
         self.sprites.place(&at, || Ok(sprite)).map(Some)
     }
 
