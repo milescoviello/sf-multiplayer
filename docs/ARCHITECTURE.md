@@ -20,7 +20,7 @@ settings from an installed copy when it starts (0.6 s), so no game data is in th
 |---|---|
 | [`protocol`](../crates/protocol) | Packets: envelope, message types, channels, router requests. Layouts: [PROTOCOL.md](PROTOCOL.md). |
 | [`router`](../crates/router) | Which lobby a packet belongs to. Pure logic, no sockets. |
-| [`maps`](../crates/maps) | Reads Unity's level and asset files into a map pack: objects, colliders, joints, scripts, weapons, projectiles. Also the character, and for the client meshes, sprites, textures and materials. |
+| [`maps`](../crates/maps) | Reads Unity's level and asset files into a map pack: objects, colliders, joints, scripts, weapons, projectiles. Also the character, and for the client meshes, sprites, textures, materials, particle systems and sounds. |
 | [`world`](../crates/world) | Simulates the loaded map in 2D: crates, chains, platforms, snakes, explosions, dropped guns. |
 | [`physics`](../crates/physics) | The game's own engine, PhysX 3.3.3, bit for bit. `world` moves to it once it covers every shape ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)). |
 | [`lobby`](../crates/lobby) | One lobby's rules: joining, rounds, COMP, weapons, chat, checks, recording and playback. No sockets, no clock of its own. |
