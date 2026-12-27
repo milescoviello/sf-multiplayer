@@ -166,8 +166,12 @@ fn turned(q: Quat, v: Vec3) -> Vec3 {
     (v + by_x) + (by_y + by_z)
 }
 
+pub fn turned_back(q: Quat, v: Vec3) -> Vec3 {
+    turned(q.conjugate(), v)
+}
+
 /// Measured on two maps with scaled parents, where the last bit of a held position creeps with every step.
-fn reciprocal(value: f32) -> f32 {
+pub fn reciprocal(value: f32) -> f32 {
     let refined = |estimate: f32| estimate * (2.0 - f64::from(value) * f64::from(estimate)) as f32;
     if value.to_bits() == 1.0_f32.to_bits() { 1.0 } else { refined(refined(reciprocal_estimate(value))) }
 }

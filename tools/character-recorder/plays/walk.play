@@ -1,0 +1,6 @@
+steps 300
+ground 0 0 0 10 1 60
+player 0
+at 100 0 move 1 0
+at 200 0 move -1 0
+at 260 0 move 0 0

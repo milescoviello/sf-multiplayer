@@ -45,7 +45,7 @@ fn head(svg: &mut String, count: Count) {
     let open = all - exact - runs;
     let legend = [
         (EXACT, format!("{exact} same as a recording of the real game, bit for bit")),
-        (RUNS, format!("{runs} run today, not compared yet")),
+        (RUNS, format!("{runs} run today, not bit for bit yet")),
         (OPEN, format!("{open} not yet")),
     ];
     let mut x = GAP;

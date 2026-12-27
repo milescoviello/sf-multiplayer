@@ -1,0 +1,216 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use sf_characters::{Anatomy, Brawl, Input, Limb, Moment};
+use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_stage::Stage;
+
+const NUMBERS: usize = 13;
+
+#[derive(Default)]
+struct Play {
+    grounds: Tree,
+    players: Vec<Vec3>,
+    acts: Vec<(u32, usize, Vec<String>)>,
+}
+
+#[derive(Default)]
+struct Step {
+    bodies: HashMap<(usize, String), [f32; NUMBERS]>,
+    frame: Option<Moment>,
+}
+
+struct Outcome {
+    steps: usize,
+    alike: usize,
+    furthest: f32,
+    first: String,
+}
+
+fn number(word: &str) -> f32 {
+    word.parse().unwrap_or(f32::NAN)
+}
+
+fn bits(word: &str) -> f32 {
+    u32::from_str_radix(word, 16).map_or(f32::NAN, f32::from_bits)
+}
+
+fn play(path: &Path) -> std::io::Result<Play> {
+    let mut found = Play { grounds: Tree { name: "Grounds".into(), nodes: vec![] }, ..Play::default() };
+    for line in std::fs::read_to_string(path)?.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        match words[..] {
+            ["ground", ref place @ ..] => {
+                let place: Vec<f32> = place.iter().map(|word| number(word)).collect();
+                found.grounds.nodes.push(ground(&place));
+            }
+            ["player", _] => found.players.push(vec3(0.0, 8.0, 0.0)),
+            ["player", _, y, z] => found.players.push(vec3(0.0, number(y), number(z))),
+            ["at", frame, player, ref act @ ..] => {
+                let act = act.iter().map(ToString::to_string).collect();
+                found.acts.push((frame.parse().unwrap_or(0), player.parse().unwrap_or(0), act));
+            }
+            _ => {}
+        }
+    }
+    Ok(found)
+}
+
+fn ground(place: &[f32]) -> Node {
+    let collider = Collider {
+        file_order: 0,
+        shape: Shape::Box { center: [0.0; 3], size: [1.0; 3] },
+        trigger: false,
+        enabled: true,
+        surface: Surface::default(),
+    };
+    Node {
+        name: "ground".into(),
+        parent: None,
+        active: true,
+        layer: 0,
+        position: [place[0], place[1], place[2]],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [place[3], place[4], place[5]],
+        parts: vec![Part::Collider(collider)],
+    }
+}
+
+fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
+    let mut steps: Vec<Step> = Vec::new();
+    let mut player = 0;
+    for line in std::fs::read_to_string(path)?.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let Some(step) = steps.last_mut().filter(|_| words[0] != "step") else {
+            if words[0] == "step" {
+                steps.push(Step::default());
+            }
+            continue;
+        };
+        match words[..] {
+            ["info", index, ..] => player = index.parse().unwrap_or(0),
+            ["frame", _, seconds, ref real @ ..] => {
+                let seconds = bits(seconds);
+                step.frame = Some(Moment { seconds, real_seconds: real.first().map_or(seconds, |real| bits(real)) });
+            }
+            ["fight" | "weapon", ..] | [] => {}
+            [name, ref numbers @ ..] => {
+                let state: Vec<f32> = numbers.iter().take(NUMBERS).map(|word| bits(word)).collect();
+                if let Ok(state) = state.try_into() {
+                    step.bodies.insert((player, name.into()), state);
+                }
+            }
+        }
+    }
+    Ok(steps)
+}
+
+fn act(input: &mut Input, words: &[String]) {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    match words[..] {
+        ["move", x, y] => input.movement = [number(x), number(y)],
+        ["aim", x, y] => input.aim = [number(x), number(y)],
+        ["press", "jump"] => input.jump_pressed = true,
+        ["press", "punch"] => input.punch_pressed = true,
+        [way, "block"] => input.block_held = way == "press",
+        _ => {}
+    }
+}
+
+fn hurt(brawl: &mut Brawl, player: usize, words: &[String]) {
+    if let [what, damage] = words
+        && what == "hurt"
+    {
+        brawl.fighters[player].hurt(number(damage));
+    }
+}
+
+fn state(stage: &Stage, body: usize) -> [f32; NUMBERS] {
+    let body = &stage.scene.bodies[body];
+    let Transform { position: p, rotation: q } = body.pose();
+    let (v, s) = (body.velocity, body.spin);
+    [p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, s.x, s.y, s.z]
+}
+
+fn put(stage: &mut Stage, body: usize, now: &[f32; NUMBERS], recorded: &[f32; NUMBERS]) {
+    let [x, y, z, qx, qy, qz, qw, vx, vy, vz, sx, sy, sz] = *recorded;
+    let body = &mut stage.scene.bodies[body];
+    if now[..7] != recorded[..7] {
+        body.set_pose(&Transform { position: vec3(x, y, z), rotation: Quat { x: qx, y: qy, z: qz, w: qw } });
+    }
+    (body.velocity, body.spin) = (vec3(vx, vy, vz), vec3(sx, sy, sz));
+}
+
+fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[Step], is_followed: bool) -> Outcome {
+    const CLOSE: f32 = 1e-3;
+    let mut stage = Stage::new(settings);
+    stage.add(&play.grounds, None);
+    let mut brawl = Brawl::new(anatomy.clone());
+    for place in &play.players {
+        brawl.join(&mut stage, *place);
+    }
+    let mut inputs = vec![Input::default(); play.players.len()];
+    let mut outcome = Outcome { steps: steps.len(), alike: steps.len(), furthest: 0.0, first: String::new() };
+    let mut frame = 0;
+    for (index, step) in steps.iter().enumerate() {
+        brawl.move_bodies(&mut stage);
+        let mut furthest = (0.0, String::new());
+        for ((player, name), recorded) in &step.bodies {
+            let Some(limb) = Limb::named(name) else { continue };
+            let body = brawl.fighters[*player].bodies[limb as usize];
+            let now = state(&stage, body);
+            for (part, (now, recorded)) in now.iter().zip(recorded).enumerate() {
+                let off = (now - recorded).abs();
+                if off > furthest.0 {
+                    let what = format!("step {}: {name} of {player}, number {part}: {now} for {recorded}", index + 1);
+                    furthest = (off, what);
+                }
+            }
+            if is_followed {
+                put(&mut stage, body, &now, recorded);
+            }
+        }
+        if furthest.0 > CLOSE && outcome.first.is_empty() {
+            (outcome.alike, outcome.first) = (index, furthest.1);
+        }
+        outcome.furthest = outcome.furthest.max(furthest.0);
+        brawl.swing(&mut stage);
+        if let Some(moment) = step.frame {
+            brawl.every_frame(&mut stage, &inputs, moment);
+            frame += 1;
+            for input in &mut inputs {
+                (input.jump_pressed, input.punch_pressed) = (false, false);
+            }
+            for (at, player, words) in &play.acts {
+                if *at == frame {
+                    act(&mut inputs[*player], words);
+                    hurt(&mut brawl, *player, words);
+                }
+            }
+        }
+    }
+    outcome
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let paths: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let [data, plays, recordings] = &paths[..] else {
+        return Err("usage: compare_plays GAME_DATA PLAYS_DIR RECORDINGS_DIR".into());
+    };
+    let anatomy = Anatomy::read(&sf_maps::character(data)?)?;
+    let settings = sf_maps::physics_settings(data)?;
+    let mut files: Vec<PathBuf> =
+        std::fs::read_dir(plays)?.map(|entry| entry.map(|entry| entry.path())).collect::<Result<_, _>>()?;
+    files.sort();
+    for file in files {
+        let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let steps = recording(&recordings.join(format!("{name}.steps")))?;
+        let play = play(&file)?;
+        for (how, is_followed) in [("alone", false), ("step by step", true)] {
+            let Outcome { steps, alike, furthest, first } = compare(&anatomy, &settings, &play, &steps, is_followed);
+            println!("{name} {how}: {alike} of {steps} steps alike, at most {furthest:e} off; {first}");
+        }
+    }
+    Ok(())
+}

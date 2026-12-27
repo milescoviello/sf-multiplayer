@@ -1,0 +1,167 @@
+use sf_characters::{
+    Anatomy, Balance, CharacterInformation, Fighting, Limb, Movement, RigidbodySettings, Rotation, Standing,
+    StepController,
+};
+use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
+use sf_physics::math::vec3;
+
+const FROZEN_ACROSS: u8 = 2;
+
+struct Piece {
+    limb: Limb,
+    on: Option<Limb>,
+    at: [f32; 3],
+    size: [f32; 3],
+    mass: f32,
+}
+
+const fn piece(limb: Limb, on: Option<Limb>, at: [f32; 3], size: [f32; 3], mass: f32) -> Piece {
+    Piece { limb, on, at, size, mass }
+}
+
+const PIECES: [Piece; 14] = [
+    piece(Limb::Head, Some(Limb::Neck), [0.0, 1.8, 0.0], [0.3, 0.3, 0.3], 5.0),
+    piece(Limb::Neck, Some(Limb::Torso), [0.0, 1.55, 0.0], [0.2, 0.2, 0.2], 5.0),
+    piece(Limb::LeftArm, Some(Limb::Torso), [-0.3, 1.4, 0.0], [0.3, 0.2, 0.2], 5.0),
+    piece(Limb::LeftElbow, Some(Limb::LeftArm), [-0.6, 1.4, 0.0], [0.3, 0.2, 0.2], 5.0),
+    piece(Limb::LeftHand, Some(Limb::LeftElbow), [-0.85, 1.4, 0.0], [0.2, 0.2, 0.2], 5.0),
+    piece(Limb::RightArm, Some(Limb::Torso), [0.3, 1.4, 0.0], [0.3, 0.2, 0.2], 5.0),
+    piece(Limb::RightElbow, Some(Limb::RightArm), [0.6, 1.4, 0.0], [0.3, 0.2, 0.2], 5.0),
+    piece(Limb::RightHand, Some(Limb::RightElbow), [0.85, 1.4, 0.0], [0.2, 0.2, 0.2], 5.0),
+    piece(Limb::Torso, Some(Limb::Hip), [0.0, 1.3, 0.0], [0.3, 0.3, 0.3], 20.0),
+    piece(Limb::Hip, None, [0.0, 1.0, 0.0], [0.3, 0.3, 0.3], 20.0),
+    piece(Limb::LeftLeg, Some(Limb::Hip), [-0.1, 0.65, 0.0], [0.15, 0.4, 0.2], 10.0),
+    piece(Limb::LeftKnee, Some(Limb::LeftLeg), [-0.1, 0.22, 0.0], [0.15, 0.4, 0.2], 5.0),
+    piece(Limb::RightLeg, Some(Limb::Hip), [0.1, 0.65, 0.0], [0.15, 0.4, 0.2], 10.0),
+    piece(Limb::RightKnee, Some(Limb::RightLeg), [0.1, 0.22, 0.0], [0.15, 0.4, 0.2], 5.0),
+];
+
+fn node(name: &str, parent: Option<u32>, position: [f32; 3], scale: [f32; 3], parts: Vec<Part>) -> Node {
+    Node { name: name.into(), parent, active: true, layer: 0, position, rotation: [0.0, 0.0, 0.0, 1.0], scale, parts }
+}
+
+fn cube(file_order: i64) -> Part {
+    let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
+    Part::Collider(Collider { file_order, shape, trigger: false, enabled: true, surface: Surface::default() })
+}
+
+fn joint(file_order: i64, own: &Piece) -> Option<Part> {
+    let on = PIECES.iter().find(|other| Some(other.limb) == own.on)?;
+    let toward = |from: &Piece, to: &Piece| [0, 1, 2].map(|axis| (to.at[axis] - from.at[axis]) * 0.5 / from.size[axis]);
+    Some(Part::Joint(Joint {
+        file_order,
+        connected: Some(on.limb as u32 + 1),
+        anchor: toward(own, on),
+        connected_anchor: toward(on, own),
+        axis: [1.0, 0.0, 0.0],
+        secondary_axis: [0.0, 1.0, 0.0],
+        linear: [Motion::Locked; 3],
+        angular: [Motion::Limited; 3],
+        linear_limit: 0.0,
+        twist_limits: [-40.0, 40.0],
+        swing_limits: [20.0, 20.0],
+        linear_give: Give::default(),
+        twist_give: Give::default(),
+        swing_give: Give::default(),
+        linear_drives: [Drive::default(); 3],
+        twist_drive: Drive::default(),
+        swing_drive: Drive::default(),
+        target_position: [0.0; 3],
+        collide_connected: false,
+        projection_distance: Some(0.1),
+        break_force: None,
+    }))
+}
+
+fn tree() -> Tree {
+    let mut nodes = vec![node("Puppet", None, [0.0; 3], [1.0; 3], vec![])];
+    for (own, order) in PIECES.iter().zip(1..) {
+        let body = Body {
+            file_order: order,
+            mass: own.mass,
+            drag: 0.0,
+            angular_drag: 0.05,
+            gravity: true,
+            kinematic: false,
+            constraints: if own.limb == Limb::Hip { FROZEN_ACROSS } else { 0 },
+        };
+        let parts = [Some(Part::Body(body)), Some(cube(order)), joint(order, own)].into_iter().flatten().collect();
+        nodes.push(node("limb", Some(0), own.at, own.size, parts));
+    }
+    Tree { name: "Puppet".into(), nodes }
+}
+
+fn curve(points: &[(f32, f32)]) -> Curve {
+    let slope = |index: usize| match (points.get(index), points.get(index + 1)) {
+        (Some(from), Some(to)) => (to.1 - from.1) / (to.0 - from.0),
+        _ => 0.0,
+    };
+    let key = |(index, (time, value)): (usize, &(f32, f32))| Key {
+        time: *time,
+        value: *value,
+        slope_in: index.checked_sub(1).map_or(0.0, slope),
+        slope_out: slope(index),
+    };
+    Curve { keys: points.iter().enumerate().map(key).collect() }
+}
+
+pub fn ground(position: [f32; 3], scale: [f32; 3]) -> Tree {
+    Tree { name: "Ground".into(), nodes: vec![node("ground", None, position, scale, vec![cube(0)])] }
+}
+
+pub fn puppet() -> Anatomy {
+    let stand_force_curve = curve(&[(1.0, 1.0), (1.7, 0.4), (2.0, 0.0)]);
+    Anatomy {
+        tree: tree(),
+        nodes: (1..=PIECES.len()).collect(),
+        inverse_hip_width: 1.0 / 0.3,
+        information: CharacterInformation {
+            since_wall: 1.0,
+            since_fallen: 2.0,
+            since_thrown: 1.0,
+            pace_state: 0,
+            always_stand: false,
+        },
+        standing: Standing {
+            rigs_to_lift: vec![],
+            stand_force_curve,
+            get_up_curve: curve(&[(0.0, 0.0), (1.0, 1.0)]),
+            stand_force_multiplier: 6000.0,
+            gravity_force_multiplier: 3000.0,
+            gravity: 0.0,
+            duck_rig: None,
+        },
+        movement: Movement {
+            rigs_to_move: vec![],
+            force_multiplier: 3000.0,
+            jump_force_multiplier: 20.0,
+            jump_time: 0.0,
+            fly_velocity: [0.0; 3],
+        },
+        rotation: Rotation { looking_right: true, rotation_force: 5000.0 },
+        body_settings: RigidbodySettings { drag: 5.0, max_angular_velocity: 1000.0, weight_multiplier: 1.0 },
+        steps: StepController { leg_angle: 40.0, switch_time: 0.2 },
+        balance: Balance { balance_force: 1.0 },
+        fighting: Fighting {
+            use_this_rig: None,
+            move_these_as_well: vec![],
+            punch_force: 100_000.0,
+            up_force_when_winding: 0.0,
+            punch_curve: curve(&[(0.0, 0.0), (0.2, 1.0), (1.0, 0.0)]),
+            punch_time: 0.15,
+            full_auto: false,
+            extra_hit_cooldown: 0.0,
+            movement_multiplier: 1.0,
+        },
+        health: 100.0,
+        aim_distance: 0.7,
+        duck_limb: Some(Limb::Torso as usize),
+        lifted: vec![(Limb::Head as usize, 1.0), (Limb::Torso as usize, 1.0), (Limb::Hip as usize, 1.0)],
+        moved: vec![(Limb::Torso as usize, 700.0)],
+        swings: vec![],
+        knee_forces: vec![
+            (Limb::LeftKnee as usize, vec3(0.0, -600.0, 0.0)),
+            (Limb::RightKnee as usize, vec3(0.0, -600.0, 0.0)),
+        ],
+    }
+}

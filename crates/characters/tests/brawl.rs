@@ -1,0 +1,131 @@
+#![allow(clippy::float_cmp)]
+
+mod puppet;
+
+use puppet::{ground, puppet};
+use sf_characters::{Brawl, Event, Input, Limb, Moment};
+use sf_maps::PhysicsSettings;
+use sf_physics::math::{Vec3, vec3};
+use sf_stage::Stage;
+
+const FRAME: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
+const RIGHT: [f32; 2] = [1.0, 0.0];
+const LEFT: [f32; 2] = [-1.0, 0.0];
+
+struct Arena {
+    stage: Stage,
+    brawl: Brawl,
+    inputs: Vec<Input>,
+}
+
+impl Arena {
+    fn new(places: &[f32]) -> Self {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        stage.add(&ground([0.0, 0.0, 0.0], [10.0, 1.0, 60.0]), None);
+        let mut brawl = Brawl::new(puppet());
+        for along in places {
+            brawl.join(&mut stage, vec3(0.0, 1.0, *along));
+        }
+        let mut arena = Self { stage, brawl, inputs: vec![Input::default(); places.len()] };
+        arena.play(60);
+        arena.events(0);
+        arena
+    }
+
+    fn play(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.brawl.step(&mut self.stage);
+            self.brawl.every_frame(&mut self.stage, &self.inputs, FRAME);
+            for input in &mut self.inputs {
+                (input.jump_pressed, input.punch_pressed) = (false, false);
+            }
+        }
+    }
+
+    fn place(&self, fighter: usize, limb: Limb) -> Vec3 {
+        self.stage.scene.bodies[self.brawl.fighters[fighter].bodies[limb as usize]].pose().position
+    }
+
+    fn events(&mut self, fighter: usize) -> Vec<Event> {
+        std::mem::take(&mut self.brawl.fighters[fighter].events)
+    }
+}
+
+#[test]
+fn a_fighter_stands_and_walks_to_both_sides() {
+    let mut arena = Arena::new(&[0.0]);
+    assert!(arena.brawl.fighters[0].footing.is_grounded);
+    assert!(arena.place(0, Limb::Head).y > 1.6, "it lies down: {:?}", arena.place(0, Limb::Head));
+    for (way, toward) in [(RIGHT, -1.0), (LEFT, 1.0)] {
+        let from = arena.place(0, Limb::Hip).z;
+        arena.inputs[0].movement = way;
+        arena.play(60);
+        assert!((arena.place(0, Limb::Hip).z - from) * toward > 2.0, "{way:?} went to {:?}", arena.place(0, Limb::Hip));
+    }
+    assert_eq!(arena.place(0, Limb::Hip).x, 0.0);
+}
+
+#[test]
+fn a_jump_leaves_the_ground_once() {
+    let mut arena = Arena::new(&[0.0]);
+    let from = arena.place(0, Limb::Hip).y;
+    arena.inputs[0].jump_pressed = true;
+    arena.play(10);
+    assert!(arena.place(0, Limb::Hip).y > from + 1.0);
+    arena.inputs[0].jump_pressed = true;
+    arena.play(1);
+    assert_eq!(arena.events(0), [Event::Jumped { off_a_wall: false }]);
+    arena.play(120);
+    assert!(matches!(arena.events(0)[..], [Event::Landed(_)]));
+}
+
+fn face_to_face() -> Arena {
+    let mut arena = Arena::new(&[0.55, -0.55]);
+    (arena.inputs[0].aim, arena.inputs[1].aim) = (RIGHT, LEFT);
+    arena
+}
+
+#[test]
+fn a_punch_hurts() {
+    let mut arena = face_to_face();
+    arena.inputs[0].punch_pressed = true;
+    arena.play(30);
+    assert_eq!(arena.brawl.fighters[1].health, 77.5);
+    let events = arena.events(0);
+    assert!(matches!(events[..], [Event::Swung(Limb::RightHand), Event::Hit { target: 1, .. }]), "{events:?}");
+}
+
+#[test]
+fn a_block_that_is_up_for_long_halves_the_damage() {
+    let mut arena = face_to_face();
+    arena.inputs[1].block_held = true;
+    arena.play(30);
+    arena.inputs[0].punch_pressed = true;
+    arena.play(30);
+    assert_eq!(arena.brawl.fighters[1].health, 88.75);
+}
+
+#[test]
+fn a_block_in_time_stuns_the_attacker() {
+    let mut arena = face_to_face();
+    arena.inputs[1].block_held = true;
+    arena.inputs[0].punch_pressed = true;
+    arena.play(20);
+    assert_eq!(arena.brawl.fighters[1].health, 100.0);
+    assert!(arena.events(0).contains(&Event::Blocked { target: 1 }));
+    arena.inputs[1].block_held = false;
+    arena.inputs[0].punch_pressed = true;
+    arena.play(20);
+    assert_eq!(arena.events(0), []);
+}
+
+#[test]
+fn the_dead_fall_over() {
+    let mut arena = Arena::new(&[0.0]);
+    assert!(arena.brawl.fighters[0].hurt(150.0));
+    assert!(!arena.brawl.fighters[0].hurt(1.0));
+    arena.inputs[0] = Input { movement: RIGHT, jump_pressed: true, ..Input::default() };
+    arena.play(120);
+    assert_eq!(arena.events(0), [Event::Died]);
+    assert!(arena.place(0, Limb::Head).y < 1.3);
+}

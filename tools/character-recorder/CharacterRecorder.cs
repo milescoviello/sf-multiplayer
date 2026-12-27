@@ -1,0 +1,315 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using BepInEx;
+using InControl;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace CharacterRecorder
+{
+    [BepInPlugin("sf-multiplayer.character-recorder", "CharacterRecorder", "1.0.0")]
+    public class Recorder : BaseUnityPlugin
+    {
+        private const int FramesPerSecond = 60;
+        private const int SpareIds = 400;
+
+        private void Start()
+        {
+            string plays = Environment.GetEnvironmentVariable("SF_CHARACTER_PLAYS");
+            string output = Environment.GetEnvironmentVariable("SF_CHARACTER_OUT");
+            if (string.IsNullOrEmpty(plays) || string.IsNullOrEmpty(output)) return;
+            DontDestroyOnLoad(gameObject);
+            StartCoroutine(RecordAll(Directory.GetFiles(plays, "*.play"), output));
+        }
+
+        private IEnumerator RecordAll(string[] files, string output)
+        {
+            Application.targetFrameRate = -1;
+            QualitySettings.vSyncCount = 0;
+            for (int i = 0; i < 120; i++) yield return null;
+            Array.Sort(files);
+            foreach (string file in files)
+            {
+                ClearTheMenu();
+                for (int i = 0; i < 5; i++) yield return new WaitForFixedUpdate();
+                UseUpFreeIds();
+                Time.captureFramerate = FramesPerSecond;
+                for (int i = 0; i < 60; i++) yield return null;
+                string name = Path.GetFileNameWithoutExtension(file);
+                using (var play = new Play(file, Path.Combine(output, name + ".steps")))
+                {
+                    play.Begin();
+                    StartCoroutine(play.NoteFrames());
+                    while (play.Wants)
+                    {
+                        yield return new WaitForFixedUpdate();
+                        play.Step();
+                    }
+                }
+                Logger.LogInfo("recorded " + file);
+            }
+            File.WriteAllText(Path.Combine(output, "done"), "");
+            Application.Quit();
+        }
+
+        private static void ClearTheMenu()
+        {
+            foreach (Collider part in Resources.FindObjectsOfTypeAll<Collider>())
+            {
+                if (part.gameObject.scene.IsValid()) part.enabled = false;
+            }
+            foreach (Rigidbody part in Resources.FindObjectsOfTypeAll<Rigidbody>())
+            {
+                if (part.gameObject.scene.IsValid() && part.GetComponent<ScreenshakeHandler>() == null) part.isKinematic = true;
+            }
+        }
+
+        // PhysX hands out the last freed id first and solves contacts in id order, so what the menu left behind would
+        // decide the order in every play.
+        private void UseUpFreeIds()
+        {
+            for (int i = 0; i < SpareIds; i++)
+            {
+                var filler = new GameObject("filler " + i);
+                filler.transform.parent = transform;
+                filler.transform.position = new Vector3(10000 + 4 * i, -10000, 0);
+                filler.AddComponent<BoxCollider>();
+                filler.AddComponent<Rigidbody>().useGravity = false;
+            }
+        }
+    }
+
+    public class ScriptedPad : InputDevice
+    {
+        private static readonly InputControlType[] Used =
+        {
+            InputControlType.LeftStickLeft, InputControlType.LeftStickRight, InputControlType.LeftStickUp, InputControlType.LeftStickDown,
+            InputControlType.RightStickLeft, InputControlType.RightStickRight, InputControlType.RightStickUp, InputControlType.RightStickDown,
+            InputControlType.Action1, InputControlType.Action3, InputControlType.Action4, InputControlType.LeftTrigger,
+        };
+
+        public readonly Dictionary<InputControlType, float> Held = new Dictionary<InputControlType, float>();
+
+        public ScriptedPad() : base("Scripted", true)
+        {
+            foreach (InputControlType control in Used) AddControl(control, control.ToString());
+        }
+
+        public override void Update(ulong tick, float seconds)
+        {
+            foreach (InputControlType control in Used)
+            {
+                float value;
+                Held.TryGetValue(control, out value);
+                UpdateWithValue(control, value, tick, seconds);
+            }
+        }
+
+        public void Stick(bool left, float across, float up)
+        {
+            Held[left ? InputControlType.LeftStickLeft : InputControlType.RightStickLeft] = Mathf.Max(0f, -across);
+            Held[left ? InputControlType.LeftStickRight : InputControlType.RightStickRight] = Mathf.Max(0f, across);
+            Held[left ? InputControlType.LeftStickDown : InputControlType.RightStickDown] = Mathf.Max(0f, -up);
+            Held[left ? InputControlType.LeftStickUp : InputControlType.RightStickUp] = Mathf.Max(0f, up);
+        }
+
+        public void Button(string name, bool down)
+        {
+            Held[ButtonOf(name)] = down ? 1f : 0f;
+        }
+
+        private static InputControlType ButtonOf(string name)
+        {
+            switch (name)
+            {
+                case "jump": return InputControlType.Action1;
+                case "punch": return InputControlType.Action3;
+                case "throw": return InputControlType.Action4;
+                case "block": return InputControlType.LeftTrigger;
+                default: throw new FormatException("unknown button " + name);
+            }
+        }
+    }
+
+    public class Play : IDisposable
+    {
+        private readonly StreamWriter _out;
+        private readonly List<string[]> _lines = new List<string[]>();
+        private readonly List<GameObject> _made = new List<GameObject>();
+        private readonly List<ScriptedPad> _pads = new List<ScriptedPad>();
+        private readonly List<Controller> _players = new List<Controller>();
+        private int _steps;
+        private int _done;
+        private int _frame;
+        private string[] _only;
+
+        public bool Wants { get { return _done < _steps; } }
+
+        public Play(string file, string output)
+        {
+            _out = new StreamWriter(output);
+            foreach (string line in File.ReadAllLines(file))
+            {
+                string[] words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length > 0 && !words[0].StartsWith("#")) _lines.Add(words);
+            }
+        }
+
+        public void Begin()
+        {
+            _out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, "
+                + (SystemInfo.processorType.Contains("Intel") ? "Intel" : "AMD"));
+            _out.WriteLine("settings step " + Bits.Of(Time.fixedDeltaTime) + " gravity " + Bits.Of(Physics.gravity));
+            foreach (string[] words in _lines)
+            {
+                if (words[0] == "steps") _steps = int.Parse(words[1], CultureInfo.InvariantCulture);
+                else if (words[0] == "only") _only = words;
+                else if (words[0] == "ground") AddGround(words);
+                else if (words[0] == "player") AddPlayer(words);
+            }
+            Act();
+        }
+
+        private void AddGround(string[] words)
+        {
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.transform.position = Vector(words, 1);
+            ground.transform.localScale = Vector(words, 4);
+            _made.Add(ground);
+        }
+
+        private void AddPlayer(string[] words)
+        {
+            var pad = new ScriptedPad();
+            InputManager.AttachDevice(pad);
+            _pads.Add(pad);
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo create = typeof(ControllerHandler).GetMethod("CreatePlayer", hidden);
+            var player = (Controller)create.Invoke(ControllerHandler.Instance, new object[] { pad, false });
+            if (_only != null)
+            {
+                foreach (Behaviour part in player.GetComponentsInChildren<Behaviour>(true))
+                {
+                    bool counts = part is MonoBehaviour || part is ConstantForce;
+                    if (counts && Array.IndexOf(_only, part.GetType().Name) < 1) part.enabled = false;
+                }
+            }
+            if (words.Length > 3) player.transform.position = new Vector3(0f, Number(words[2]), Number(words[3]));
+            _players.Add(player);
+            _made.Add(player.gameObject);
+            foreach (Rigidbody body in Bodies(player)) Describe(body);
+        }
+
+        private static Rigidbody[] Bodies(Controller player)
+        {
+            return player.transform.GetChild(0).GetComponentsInChildren<Rigidbody>();
+        }
+
+        private void Describe(Rigidbody body)
+        {
+            _out.WriteLine("body " + body.name + " mass " + Bits.Of(body.mass) + " center " + Bits.Of(body.centerOfMass)
+                + " inertia " + Bits.Of(body.inertiaTensor) + " " + Bits.Of(body.inertiaTensorRotation) + " limits "
+                + Bits.Of(body.maxAngularVelocity) + " " + Bits.Of(body.maxDepenetrationVelocity) + " place "
+                + Bits.Of(body.position) + " " + Bits.Of(body.rotation));
+        }
+
+        private void Act()
+        {
+            foreach (string[] words in _lines)
+            {
+                if (words[0] != "at" || int.Parse(words[1], CultureInfo.InvariantCulture) != _frame) continue;
+                int player = int.Parse(words[2], CultureInfo.InvariantCulture);
+                ScriptedPad pad = _pads[player];
+                if (words[3] == "take") _players[player].GetComponent<Fighting>().PickUpWeapon(int.Parse(words[4], CultureInfo.InvariantCulture), null);
+                else if (words[3] == "hurt") Hurt(_players[player], Number(words[4]));
+                else if (words[3] == "press" || words[3] == "release") pad.Button(words[4], words[3] == "press");
+                else pad.Stick(words[3] == "move", Number(words[4]), Number(words[5]));
+            }
+        }
+
+        private static void Hurt(Controller player, float damage)
+        {
+            // The game counts the players left in its own menu, which the recorder has cleared, after the player has died.
+            try { player.GetComponent<HealthHandler>().TakeDamage(damage, null); }
+            catch (NullReferenceException) { if (!player.GetComponent<CharacterInformation>().isDead) throw; }
+        }
+
+        public IEnumerator NoteFrames()
+        {
+            while (Wants)
+            {
+                yield return null;
+                _frame++;
+                Act();
+                _out.WriteLine("frame " + _frame + " " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime));
+            }
+        }
+
+        public void Step()
+        {
+            _done++;
+            _out.WriteLine("step " + _done);
+            for (int i = 0; i < _players.Count; i++)
+            {
+                var info = _players[i].GetComponent<CharacterInformation>();
+                _out.WriteLine("info " + i + " " + (info.isGrounded ? 1 : 0) + " " + (info.leftSideForward ? 1 : 0) + " " + info.paceState
+                    + " " + Bits.Of(info.sinceGrounded) + " " + Bits.Of(info.sinceFallen) + " " + Bits.Of(info.sinceJumped) + " "
+                    + Bits.Of(info.shortestDistanceFromHeadToGround) + " " + Bits.Of(_players[i].GetComponent<Standing>().gravity));
+                NoteFight(i);
+                foreach (Rigidbody body in Bodies(_players[i]))
+                {
+                    _out.WriteLine(body.name + " " + Bits.Of(body.position) + " " + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity)
+                        + " " + Bits.Of(body.angularVelocity) + " " + Bits.Of(body.drag) + " " + Bits.Of(body.angularDrag));
+                }
+            }
+        }
+
+        private void NoteFight(int player)
+        {
+            var health = _players[player].GetComponent<HealthHandler>();
+            var fighting = _players[player].GetComponent<Fighting>();
+            var block = _players[player].GetComponent<BlockHandler>();
+            Transform aim = _players[player].GetComponentInChildren<AimTarget>().transform;
+            _out.WriteLine("fight " + player + " " + Bits.Of(health.health) + " " + (block.isBlocking ? 1 : 0) + " " + Bits.Of(block.sinceBlockStart)
+                + " " + Bits.Of(block.blockForce) + " " + fighting.CurrentWeaponIndex + " " + Bits.Of(fighting.counter) + " " + Bits.Of(fighting.sincePunch)
+                + " " + Bits.Of(aim.position) + " " + Bits.Of(aim.forward));
+            if (!fighting.weapon) return;
+            var held = fighting.weapon.GetComponent<Rigidbody>();
+            _out.WriteLine("weapon " + Bits.Of(held.position) + " " + Bits.Of(held.rotation) + " " + Bits.Of(held.velocity) + " "
+                + Bits.Of(held.angularVelocity) + " " + Bits.Of(held.drag) + " " + Bits.Of(held.angularDrag));
+        }
+
+        private static float Number(string word) { return float.Parse(word, CultureInfo.InvariantCulture); }
+
+        private static Vector3 Vector(string[] words, int at)
+        {
+            return new Vector3(Number(words[at]), Number(words[at + 1]), Number(words[at + 2]));
+        }
+
+        public void Dispose()
+        {
+            foreach (ScriptedPad pad in _pads) InputManager.DetachDevice(pad);
+            foreach (GameObject thing in _made)
+            {
+                if (thing != null) UnityEngine.Object.DestroyImmediate(thing);
+            }
+            _out.Dispose();
+        }
+    }
+
+    public static class Bits
+    {
+        public static string Of(float value) { return BitConverter.ToUInt32(BitConverter.GetBytes(value), 0).ToString("x8"); }
+
+        public static string Of(Vector3 value) { return Of(value.x) + " " + Of(value.y) + " " + Of(value.z); }
+
+        public static string Of(Quaternion value)
+        {
+            return Of(value.x) + " " + Of(value.y) + " " + Of(value.z) + " " + Of(value.w);
+        }
+    }
+}

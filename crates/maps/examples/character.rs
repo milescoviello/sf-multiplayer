@@ -9,8 +9,8 @@ fn main() -> Result<(), sf_maps::FormatError> {
         }
         let parent = part.parent.map(|parent| parts[parent].name.as_str());
         println!(
-            "{index} {} in {parent:?} active {} layer {} scale {:?}",
-            part.name, part.active, part.layer, part.scale
+            "{index} {} in {parent:?} active {} layer {} at {:?} turned {:?} scale {:?}",
+            part.name, part.active, part.layer, part.position, part.rotation, part.scale
         );
         if let Some(body) = &part.body {
             println!("    {body:?}");

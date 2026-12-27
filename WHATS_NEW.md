@@ -46,6 +46,12 @@ Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplaye
   Christmas maps stand turned the wrong way on the server today; that ends when the maps move to the new engine.
 - Bullets will hit as in the game: its thin and thick ray casts against boxes, balls and capsules give the same hit in
   all 2,880 recorded casts.
+- Characters run in it with the game's scripts: they stand, walk, duck, jump off the ground and off walls, punch, kick,
+  block, get hurt and die. With every step started from the recorded one, each limb is within 0.0004 of the real game over
+  2,340 steps of standing, walking, ducking, jumping, punching, blocking and dying. Where two fighters touch in several
+  places at once, the order of solving is still off. They hold no weapons yet
+  ([#57](https://github.com/milescoviello/sf-multiplayer/issues/57)).
+- `tools/character-recorder` plays scripted moves with real characters in the game and records every limb.
 - `tools/physics-recorder` records scenes and maps in the real game, every body and contact after each step.
 - The README opens with a map of the whole game: what matches it exactly, what runs, what is open.
 

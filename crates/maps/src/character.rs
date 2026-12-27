@@ -4,7 +4,7 @@ use crate::extract::components::{self, RawJoint};
 use crate::extract::hierarchy::Hierarchy;
 use crate::extract::{MAIN_SCENE, prefabs};
 use crate::managed::{ScriptSettings, Settings};
-use crate::model::{Body, Collider, Joint};
+use crate::model::{Body, Collider, ConstantForce, Joint};
 use crate::unity::{GameFiles, Result};
 
 pub struct CharacterPart {
@@ -18,6 +18,7 @@ pub struct CharacterPart {
     pub body: Option<Body>,
     pub colliders: Vec<Collider>,
     pub joints: Vec<PartJoint>,
+    pub constant_force: Option<ConstantForce>,
     pub scripts: Vec<ScriptSettings>,
 }
 
@@ -46,6 +47,7 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                 body: None,
                 colliders: Vec::new(),
                 joints: Vec::new(),
+                constant_force: None,
                 scripts: Vec::new(),
             };
             for component in &node.components {
@@ -66,6 +68,9 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                         let RawJoint { connected, joint } = components::character_joint(&component.at)?;
                         part.joints
                             .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
+                    }
+                    components::CONSTANT_FORCE => {
+                        part.constant_force = components::constant_force(component.at.read()?)?;
                     }
                     components::BEHAVIOUR => {
                         let mut script = settings.read(&files, &component.at)?;

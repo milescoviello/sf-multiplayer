@@ -138,6 +138,7 @@ impl Builder<'_> {
             is_kinematic: body.kinematic,
             push: Vec3::ZERO,
             spin_push: Vec3::ZERO,
+            kick: Vec3::ZERO,
             sleep: Sleep::default(),
         };
         made.set_pose(&self.object(node).pose());
