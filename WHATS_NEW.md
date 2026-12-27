@@ -38,6 +38,9 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   sword's glitter are drawn on the weapon in the hand, and jumps, landings, steps, punches, blocks and wounds raise the
   game's own dust, sparks and drops. The screen shakes as in the game: its camera hangs on the same springs, and a
   recording of it is followed to 0.00004 units.
+- Rounds change as in the game: the winner is praised in their colour and wears the crown until someone kills them, the
+  old map slides out and the next one in while everyone floats frozen to their next place, and "3 2 1 FIGHT" starts it.
+  The texts use the game's own fonts and its rules for placing letters.
 - Weapons can be heard: shots, hits, drawing, putting away and throwing, each with the game's own choice of sounds, volume
   and pitch.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.

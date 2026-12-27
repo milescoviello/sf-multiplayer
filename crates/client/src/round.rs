@@ -1,5 +1,7 @@
 use Step::{CountsDown, Fights, Slows, Travels, Waits};
 
+use crate::journey::NEW_MAP_COMES_AFTER;
+
 const SLOWS_PER_SECOND: f32 = 3.0;
 const SLOWEST: f32 = 0.01;
 const TRAVEL_SECONDS: f32 = 2.1;
@@ -18,6 +20,7 @@ enum Step {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
     EnterMap,
+    MapComes,
     BeReady,
     Fight,
 }
@@ -28,11 +31,12 @@ pub struct Round {
     pace: f32,
     since: f32,
     is_called: bool,
+    has_the_map: bool,
 }
 
 impl Default for Round {
     fn default() -> Self {
-        Self { step: Fights, pace: 1.0, since: 0.0, is_called: false }
+        Self { step: Fights, pace: 1.0, since: 0.0, is_called: false, has_the_map: false }
     }
 }
 
@@ -61,6 +65,18 @@ impl Round {
         self.step == Travels
     }
 
+    pub fn travels_since(&self) -> Option<f32> {
+        (self.step == Travels).then_some(self.since)
+    }
+
+    pub fn counts_down(&self) -> bool {
+        self.step == CountsDown
+    }
+
+    pub fn waits_since(&self) -> Option<f32> {
+        (self.step == Waits).then_some(self.since)
+    }
+
     pub fn has_everyone_in_place(&self) -> bool {
         matches!(self.step, Waits | CountsDown | Fights)
     }
@@ -81,8 +97,12 @@ impl Round {
                     return None;
                 }
                 self.go_on(Travels);
-                self.pace = 1.0;
+                (self.pace, self.has_the_map) = (1.0, false);
                 Some(Cue::EnterMap)
+            }
+            Travels if !self.has_the_map && self.since >= NEW_MAP_COMES_AFTER => {
+                self.has_the_map = true;
+                Some(Cue::MapComes)
             }
             Travels if self.since >= TRAVEL_SECONDS => {
                 self.go_on(if self.is_called { CountsDown } else { Waits });

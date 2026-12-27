@@ -1,14 +1,14 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use glam::Vec2;
+use glam::{Affine3A, Vec2};
 use sf_characters::puppet::puppet;
 use sf_client::arena::Arena;
 use sf_client::devices::Devices;
 use sf_client::gestures::Gestures;
 use sf_client::keys::Key;
 use sf_client::net::{Connection, Role};
-use sf_client::online::{Online, Props};
+use sf_client::online::{MapTurn, Online, Props};
 use sf_client::shots::Shots;
 use sf_client::walls::Walls;
 use sf_client::weapons::Weapons;
@@ -54,6 +54,9 @@ fn player(server: &Server, steam_id: u64) -> Online {
         devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
         shake: None,
+        announcer: None,
+        journey: None,
+        crown: Affine3A::IDENTITY,
         edges: Walls::default(),
     };
     let mut player = Online::new(connection, Role::Plays, Arena::new(puppet(), PhysicsSettings::default()), props);
@@ -91,7 +94,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
             if !entered[index] {
                 attack(player, index as u8, frame);
             }
-            if let Some(level) = player.step(FRAME).expect("a working socket") {
+            if let Some(MapTurn::Load(level)) = player.step(FRAME).expect("a working socket") {
                 assert_eq!((level, died), (LEVEL, [true; 2]), "both saw the death before the map changed");
                 player.enter(level, &mut floor());
                 entered[index] = true;

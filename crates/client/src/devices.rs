@@ -223,6 +223,15 @@ impl Devices {
         })
     }
 
+    pub fn models_and_roots(&self) -> impl Iterator<Item = (Model, Affine3A, Vec3)> {
+        let loose = self.each().filter(|(_, shown)| matches!(shown.thing, Thing::Made(_)));
+        loose.flat_map(|(kind, shown)| {
+            let drawn = kind.drawn.iter().filter(|node| kind.is_shown(**node, shown));
+            let root = shown.world[0].translation.into();
+            drawn.map(move |node| (Model::Part { of: shown.thing, node: *node as u16 }, shown.world[*node], root))
+        })
+    }
+
     pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {
         self.each().flat_map(|(kind, shown)| kind.sight.emitters(&shown.seen, |node| kind.is_shown(node, shown)))
     }

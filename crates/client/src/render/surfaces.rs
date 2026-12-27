@@ -41,6 +41,7 @@ pub enum Shading {
     ParticleAdditive,
     ParticleSoftAdditive,
     ParticlePremultiplied,
+    Letters,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -73,6 +74,7 @@ impl Shading {
             Self::ParticleBlended | Self::ParticleAdditive => "particle",
             Self::ParticleSoftAdditive => "particle_soft",
             Self::ParticlePremultiplied => "particle_premultiplied",
+            Self::Letters => "letters",
         }
     }
 
@@ -83,7 +85,7 @@ impl Shading {
     fn blend(self) -> Option<wgpu::BlendState> {
         match self {
             Self::Unlit | Self::Standard => None,
-            Self::Sprite | Self::StandardTransparent | Self::ParticlePremultiplied => {
+            Self::Sprite | Self::StandardTransparent | Self::ParticlePremultiplied | Self::Letters => {
                 Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING)
             }
             Self::StandardFade | Self::ParticleBlended => Some(wgpu::BlendState::ALPHA_BLENDING),

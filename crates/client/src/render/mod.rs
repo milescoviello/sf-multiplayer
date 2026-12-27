@@ -4,6 +4,7 @@ mod images;
 mod pieces;
 mod props;
 mod ribbons;
+mod sheets;
 mod sparks;
 mod stage;
 mod surfaces;
@@ -14,8 +15,9 @@ pub use effects::{Effects, Look};
 pub use figures::{Figures, Player};
 pub use props::Props;
 pub use ribbons::Ribbons;
+pub use sheets::Sheets;
 pub use sparks::Sparks;
-pub use stage::{Frame, Stage};
+pub use stage::{Camera, Frame, Stage};
 pub use surfaces::Surfaces;
 
 pub const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

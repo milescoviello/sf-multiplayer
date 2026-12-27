@@ -51,6 +51,10 @@ impl Placed {
         placed
     }
 
+    pub fn is_background(&self, node: usize) -> bool {
+        std::iter::successors(Some(node), |node| self.steps[*node].parent).any(|node| self.steps[node].is_background)
+    }
+
     pub fn with(&self, moved: &HashMap<usize, Moved>) -> Vec<Affine3A> {
         self.changed(|index, mut placed| {
             if let Some(moved) = moved.get(&index) {

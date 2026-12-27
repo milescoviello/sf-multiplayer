@@ -1,3 +1,4 @@
+mod font;
 mod image;
 mod made;
 mod material;
@@ -5,6 +6,7 @@ mod mesh;
 mod particles;
 mod prefabs;
 mod renderer;
+mod screen;
 mod scripts;
 mod shader;
 mod shots;
@@ -15,6 +17,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
+pub use font::{Font, Glyph};
 pub use image::{Image, PixelFormat};
 pub use made::{Pictures, ShakingCamera};
 pub use material::{Material, Texturing};
@@ -23,6 +26,7 @@ pub use particles::{
     Amount, Burst, Gradient, Limit, Moment, Noise, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Tint,
 };
 pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook, TrailLook};
+pub use screen::{Along, Element, Filling, Frame, Label, Motion, Picture, Screen, Switch, Travel, Upward};
 pub use shots::{Flight, Shot};
 pub use sprite::Sprite;
 pub use weapons::{DroppedWeapon, LyingWeapon};
@@ -162,6 +166,7 @@ pub struct Art {
     materials: Shelf<Material>,
     images: Shelf<Image>,
     sprites: Shelf<Sprite>,
+    fonts: Shelf<Font>,
 }
 
 impl Art {
@@ -175,6 +180,7 @@ impl Art {
             materials: Shelf::default(),
             images: Shelf::default(),
             sprites: Shelf::default(),
+            fonts: Shelf::default(),
         })
     }
 

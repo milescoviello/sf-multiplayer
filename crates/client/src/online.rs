@@ -4,14 +4,16 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
 
-use glam::{Affine3A, Vec2};
-use sf_characters::{Anatomy, Event};
+use glam::{Affine3A, Quat, Vec2, Vec3};
+use sf_characters::{Anatomy, Event, Limb};
 use sf_maps::draw::{Art, Scene};
 
+use crate::announcer::Announcer;
 use crate::arena::Arena;
 use crate::devices::Devices;
 use crate::figure::in_hand;
 use crate::gestures::{Gesture, Gestures};
+use crate::journey::{Journey, Underway};
 use crate::keys::Key;
 use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
 use crate::noises::Noise;
@@ -23,7 +25,7 @@ use crate::round::{Cue, Round};
 use crate::shake::Shake;
 use crate::shots::Shots;
 use crate::walls::{Thing, Walls};
-use crate::weapons::{Appears, Ids, NewWeapon, Weapons};
+use crate::weapons::{Appears, Ids, Model, NewWeapon, Weapons};
 
 const WAITING_ROOM: u32 = 0;
 const LATE_COMERS_WAIT_AT: Vec2 = Vec2::new(12.0, 0.0);
@@ -37,6 +39,9 @@ pub struct Props {
     pub gestures: Gestures,
     pub shake: Option<Shake>,
     pub edges: Walls,
+    pub announcer: Option<Announcer>,
+    pub journey: Option<Journey>,
+    pub crown: Affine3A,
 }
 
 pub struct Online {
@@ -55,6 +60,17 @@ pub struct Online {
     moved: HashMap<u16, MovedObject>,
     noises: Vec<Noise>,
     pub shaken_by: Vec2,
+    king: Option<u8>,
+    counts_down: bool,
+    left_behind: Vec<(Model, Affine3A, Vec3)>,
+    leaves_a_level: bool,
+    underway: Option<Underway>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapTurn {
+    Load(u32),
+    Show,
 }
 
 fn held(state: &PlayerState) -> Option<u8> {
@@ -85,6 +101,9 @@ impl Online {
             devices,
             shots: drawn,
             edges: Walls::of(&edges, &Placed::of(&edges)),
+            announcer: Some(Announcer::new(art)?),
+            journey: Some(Journey::new(art.travel()?)),
+            crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
         };
         let anatomy = anatomy
             .with_drops(sf_maps::dropped_weapons(game_data)?)
@@ -112,6 +131,11 @@ impl Online {
             moved: HashMap::new(),
             noises: Vec::new(),
             shaken_by: Vec2::ZERO,
+            king: None,
+            counts_down: false,
+            left_behind: Vec::new(),
+            leaves_a_level: false,
+            underway: None,
         }
     }
 
@@ -138,6 +162,9 @@ impl Online {
     }
 
     pub fn enter(&mut self, level: u32, scene: &mut Scene) {
+        let weapons = self.props.weapons.shown().map(|(model, place)| (model, place, place.translation.into()));
+        self.left_behind = weapons.chain(self.props.devices.models_and_roots()).collect();
+        self.leaves_a_level = self.level != WAITING_ROOM;
         self.level = level;
         self.props.weapons.lie_on(scene, &mut self.arena);
         self.props.shots.clear();
@@ -174,7 +201,8 @@ impl Online {
                 }
             }
             News::PlacesGiven(places) => self.places = places.into_iter().collect(),
-            News::MapChanged { scene } => {
+            News::MapChanged { scene, winner } => {
+                self.praise(winner);
                 self.next_level = scene;
                 self.moved.clear();
                 self.round.leave_the_map();
@@ -228,6 +256,24 @@ impl Online {
         Ok(())
     }
 
+    fn color(&self, slot: u8) -> [f32; 4] {
+        self.props.colors[usize::from(slot) % self.props.colors.len()]
+    }
+
+    fn praise(&mut self, winner: Option<u8>) {
+        self.noises.push(Noise::Won);
+        let Some(winner) = winner else { return };
+        let color = self.color(winner);
+        self.king = Some(winner);
+        self.props.announcer.iter_mut().for_each(|announcer| announcer.praise(color));
+    }
+
+    fn pass_the_crown(&mut self, dead: u8, killer: Option<u8>) {
+        if let Some(killer) = killer.filter(|killer| self.king == Some(dead) && *killer != dead) {
+            self.king = Some(killer);
+        }
+    }
+
     fn spawn_an_object(&mut self, spawned: &SpawnedObject) {
         let ids = spawned.weapon.zip(spawned.object).map(|(weapon, object)| Ids { weapon, object });
         if let Some(weapon) = self.arena.weapon_in(spawned.spawnable) {
@@ -251,7 +297,7 @@ impl Online {
     }
 
     fn gesture(&mut self, slot: u8, gesture: Gesture) {
-        let color = self.props.colors[usize::from(slot) % self.props.colors.len()];
+        let color = self.color(slot);
         self.props.gestures.show(slot, color, gesture);
     }
 
@@ -266,6 +312,10 @@ impl Online {
             match event {
                 Event::Blocked { target, .. } | Event::Deflected { target } => {
                     self.arena.slot_of(*target).into_iter().for_each(|slot| self.show_a_block(slot));
+                }
+                Event::Died => {
+                    let killer = self.own.as_ref().filter(|own| own.slot == *slot).and_then(|own| own.killer);
+                    self.pass_the_crown(*slot, killer);
                 }
                 _ => {
                     if let Some((slot, gesture)) = self.arena.gesture(*slot, event) {
@@ -309,13 +359,14 @@ impl Online {
             if let Some(own) = self.own.as_mut().filter(|own| own.slot == slot) {
                 own.killer = Some(attacker);
             }
+            self.pass_the_crown(slot, Some(attacker));
             self.arena.kill(slot);
         } else if !self.is_own(attacker) {
             self.arena.hurt(slot, damage);
         }
     }
 
-    pub fn step(&mut self, seconds: f32) -> Result<Option<u32>, Box<dyn Error>> {
+    pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
         let cue = self.round.pass(seconds);
         if cue == Some(Cue::BeReady) {
             self.connection.map_is_loaded()?;
@@ -370,7 +421,43 @@ impl Online {
             self.shaken_by = shake.step(&kicks, seconds * pace, pace < 1.0);
         }
         self.noises.extend(self.props.shots.take_noises());
-        Ok((cue == Some(Cue::EnterMap)).then_some(self.next_level))
+        self.announce(seconds);
+        self.travel(cue);
+        Ok(match cue {
+            Some(Cue::EnterMap) => Some(MapTurn::Load(self.next_level)),
+            Some(Cue::MapComes) => Some(MapTurn::Show),
+            _ => None,
+        })
+    }
+
+    fn announce(&mut self, seconds: f32) {
+        const PATIENCE: f32 = 1.5;
+        let starts_to_count = self.round.counts_down() && !self.counts_down;
+        self.counts_down = self.round.counts_down();
+        let pace = self.round.pace();
+        let Some(announcer) = &mut self.props.announcer else { return };
+        if starts_to_count {
+            announcer.count_down();
+        }
+        announcer.tell_someone_loads(self.round.waits_since().is_some_and(|since| since > PATIENCE));
+        announcer.step(seconds, seconds * pace);
+    }
+
+    fn travel(&mut self, cue: Option<Cue>) {
+        if cue == Some(Cue::EnterMap) {
+            self.props.announcer.iter_mut().for_each(Announcer::stop_praising);
+        }
+        let since = self.round.travels_since().filter(|_| cue != Some(Cue::EnterMap));
+        let journey = self.props.journey.as_ref().zip(since);
+        self.underway = journey.map(|(journey, since)| journey.after(since, self.leaves_a_level));
+        self.arena.let_them_fly(self.underway.map_or(1.0, |underway| underway.players));
+        if self.round.has_everyone_in_place() {
+            self.left_behind.clear();
+        }
+    }
+
+    pub fn map_slid_to(&self) -> Option<Vec3> {
+        self.underway.map_or(Some(Vec3::ZERO), |underway| underway.map)
     }
 
     pub fn is_fight_on(&self) -> bool {
@@ -414,22 +501,36 @@ impl Online {
         self.arena.follow(&self.walls);
     }
 
+    fn shrinking(&self) -> impl Iterator<Item = (Model, Affine3A)> {
+        let size = self.underway.map_or(0.0, |underway| underway.size_of_things);
+        let left = self.left_behind.iter().filter(move |_| size > 0.0);
+        left.map(move |(model, place, root)| {
+            let shrunk = Affine3A::from_translation(*root) * Affine3A::from_scale(Vec3::splat(size));
+            (*model, shrunk * Affine3A::from_translation(-*root) * *place)
+        })
+    }
+
+    fn crown(&self) -> Option<(Model, Affine3A)> {
+        let head = self.arena.limbs(self.king?)?[Limb::Head as usize].translation;
+        Some((Model::Crown, Affine3A { translation: head, ..self.props.crown }))
+    }
+
     pub fn loose(&self) -> Loose<'_> {
-        let Props { shots, devices, gestures, .. } = &self.props;
+        let Props { shots, devices, gestures, announcer, .. } = &self.props;
+        let things = self.props.weapons.shown().chain(shots.models()).chain(devices.models());
         Loose {
-            models: self.props.weapons.shown().chain(shots.models()).chain(devices.models()).collect(),
+            models: things.chain(self.shrinking()).chain(self.crown()).collect(),
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
+            sheets: announcer.as_ref().map(Announcer::sheets).unwrap_or_default(),
         }
     }
 
     pub fn players_shown(&self) -> Vec<Player> {
-        let shown = self.players.keys().filter_map(|slot| {
-            Some(Player {
-                limbs: self.arena.limbs(*slot)?,
-                color: self.props.colors[usize::from(*slot) % self.props.colors.len()],
-            })
-        });
+        let shown = self
+            .players
+            .keys()
+            .filter_map(|slot| Some(Player { limbs: self.arena.limbs(*slot)?, color: self.color(*slot) }));
         shown.collect()
     }
 }

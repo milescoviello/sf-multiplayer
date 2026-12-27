@@ -21,6 +21,8 @@ pub struct WeaponSounds {
 pub struct FighterSounds {
     pub weapons: Vec<WeaponSounds>,
     pub throws: Vec<SoundId>,
+    pub wins: Vec<SoundId>,
+    pub win_volume: f32,
 }
 
 fn volume(raw: &RawNode) -> Result<Option<f32>> {
@@ -43,9 +45,14 @@ impl Sounds {
         let weapons = character.nodes[rack].children.iter().map(|held| self.weapon(&character, *held));
         let Some(fighting) = character.script(0, "Fighting") else { return fail("the character does not fight") };
         let settings = self.settings.read(&self.files, &fighting.at)?.values;
+        let (game, manager) = main.find_script("GameManager")?;
+        let game_settings = self.settings.read(&self.files, &manager.at)?.values;
+        let mut volumes = main.active_descendants(game).into_iter().map(|node| volume(&main.nodes[node]));
         Ok(FighterSounds {
             weapons: weapons.collect::<Result<_>>()?,
             throws: self.choices(&fighting.at, &settings, "throws")?,
+            wins: self.choices(&manager.at, &game_settings, "winClips")?,
+            win_volume: volumes.find_map(Result::transpose).transpose()?.unwrap_or(1.0),
         })
     }
 
