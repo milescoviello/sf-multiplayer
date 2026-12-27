@@ -14,6 +14,7 @@ use crate::weapons::{MapWeapon, NewWeapon, drop_request, put_away_request, throw
 
 const RESEND: Duration = Duration::from_millis(250);
 const LARGEST_DATAGRAM: usize = 65_536;
+const NO_SNAKE: u16 = u16::MAX;
 const HUNDREDTHS: f32 = 100.0;
 const ATTACKING: u8 = 1;
 const PLAYERS_AT_THIS_PC: u8 = 1;
@@ -36,6 +37,15 @@ pub struct MovedObject {
     pub index: u16,
     pub position: [f32; 2],
     pub up: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpawnedObject {
+    pub spawnable: u16,
+    pub at: Vec2,
+    pub degrees: [f32; 3],
+    pub object: Option<u16>,
+    pub weapon: Option<u16>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -71,6 +81,8 @@ pub enum Event {
     PlayerLeft { slot: u8 },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
     ObjectUpdated(MovedObject),
+    ObjectSpawned(SpawnedObject),
+    SnakeChases { object: u16, slot: Option<u8> },
     WeaponAppeared { weapon: NewWeapon, by: Option<u8> },
     WeaponTaken { slot: u8, weapon: u16 },
     MapWeapons(Vec<MapWeapon>),
@@ -339,7 +351,11 @@ impl Connection {
             }
             MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
-            MsgType::OBJECT_UPDATE => events.extend(updated_object(packet.body).map(Event::ObjectUpdated)),
+            MsgType::OBJECT_UPDATE => {
+                let object = updated_object(packet.body).map(Event::ObjectUpdated);
+                events.extend(object.or_else(|| snake_target(packet.body)));
+            }
+            MsgType::OBJECT_SPAWNED => events.extend(spawned_object(packet.body).map(Event::ObjectSpawned)),
             MsgType::WEAPON_SPAWNED | MsgType::WEAPON_DROPPED | MsgType::WEAPON_THROWN => {
                 let (weapon, by) = match packet.kind {
                     MsgType::WEAPON_SPAWNED => (NewWeapon::spawned(packet.body), None),
@@ -363,6 +379,25 @@ fn updated_object(body: &[u8]) -> Option<MovedObject> {
     let index = data.u16()?;
     let mut pair = || Some([data.i16()?, data.i16()?].map(|part| f32::from(part) / HUNDREDTHS));
     Some(MovedObject { index, position: pair()?, up: pair()? })
+}
+
+fn snake_target(body: &[u8]) -> Option<Event> {
+    const NOBODY: u8 = u8::MAX;
+    let mut data = Reader::new(body);
+    let (object, slot) = (data.u16()?, data.u8()?);
+    Some(Event::SnakeChases { object, slot: Some(slot).filter(|slot| *slot != NOBODY) })
+}
+
+fn spawned_object(body: &[u8]) -> Option<SpawnedObject> {
+    const WEAPON: u8 = 1;
+    const SYNCED: u8 = 2;
+    let mut data = Reader::new(body);
+    let spawnable = data.u16()?;
+    let at = Vec2::new(data.f32()?, data.f32()?);
+    let degrees = [data.f32()?, data.f32()?, data.f32()?];
+    let flags = data.u8()?;
+    let mut number = |flag: u8| if flags & flag == 0 { Some(None) } else { data.u16().map(Some) };
+    Some(SpawnedObject { spawnable, at, degrees, object: number(SYNCED)?, weapon: number(WEAPON)? })
 }
 
 fn moved_objects(body: &[u8]) -> Option<Event> {
@@ -436,8 +471,8 @@ fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Option<u16>)> 
     for _ in 0..data.u16()? {
         let from = Vec2::new(data.i16()?.into(), data.i16()?.into()) / HUNDREDTHS;
         let toward = Vec2::new(data.i8()?.into(), data.i8()?.into()) / HUNDREDTHS;
-        let _snake = data.u16()?;
-        shots.push(Fired { from, toward });
+        let snake = data.u16().map(|snake| Some(snake).filter(|snake| *snake != NO_SNAKE))?;
+        shots.push(Fired { from, toward, snake });
     }
     if fighting != ATTACKING {
         shots.clear();
@@ -449,7 +484,6 @@ fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Option<u16>)> 
 
 impl PlayerState {
     fn encode(&self, shots: &[Fired]) -> Vec<u8> {
-        const NO_SNAKE: u16 = u16::MAX;
         let [up, across] = self.position.map(|part| (part * HUNDREDTHS) as i16);
         let [aim_up, aim_across] = self.aim.map(|part| (part * HUNDREDTHS) as i8);
         let mut body = Writer::default();
@@ -458,7 +492,7 @@ impl PlayerState {
         for shot in shots {
             let [up, across] = (shot.from * HUNDREDTHS).to_array().map(|part| part as i16);
             let [toward_up, toward_across] = (shot.toward * HUNDREDTHS).to_array().map(|part| part as i8);
-            body.i16(up).i16(across).i8(toward_up).i8(toward_across).u16(NO_SNAKE);
+            body.i16(up).i16(across).i8(toward_up).i8(toward_across).u16(shot.snake.unwrap_or(NO_SNAKE));
         }
         body.u8(self.weapon);
         body.finish()
@@ -472,7 +506,10 @@ mod tests {
 
     use sf_protocol::{MsgType, Packet};
 
-    use super::{Connection, Event, Fired, MovedObject, PlayerState, Role, Vec2, Writer, player_update};
+    use super::{
+        Connection, Event, Fired, MovedObject, PlayerState, Role, SpawnedObject, Vec2, Writer, player_update,
+        snake_target, spawned_object,
+    };
 
     #[test]
     fn an_update_carries_the_shots_and_then_the_weapon() {
@@ -484,10 +521,29 @@ mod tests {
             fighting: 1,
             weapon: 7,
         };
-        let shots = vec![Fired { from: Vec2::new(1.5, -2.5), toward: Vec2::new(0.5, -0.25) }; 2];
+        let shots = vec![Fired { from: Vec2::new(1.5, -2.5), toward: Vec2::new(0.5, -0.25), snake: Some(7) }; 2];
         assert_eq!(player_update(&state.encode(&shots)), Some((shots.clone(), state, None)));
         let waits = PlayerState { fighting: 0, ..state };
         assert_eq!(player_update(&waits.encode(&shots)), Some((vec![], waits, None)), "only an attack fires");
+    }
+
+    #[test]
+    fn a_spawned_snake_has_a_number_and_the_server_says_whom_it_chases() {
+        let mut spawned = Writer::default();
+        spawned.u16(3).f32(5.0).f32(-2.0).f32(0.0).f32(90.0).f32(0.0).u8(3).u16(41).u16(6);
+        let expected = SpawnedObject {
+            spawnable: 3,
+            at: Vec2::new(5.0, -2.0),
+            degrees: [0.0, 90.0, 0.0],
+            object: Some(41),
+            weapon: Some(6),
+        };
+        assert_eq!(spawned_object(&spawned.finish()), Some(expected));
+        for (slot, wanted) in [(1, Some(1)), (u8::MAX, None)] {
+            let mut told = Writer::default();
+            told.u16(41).u8(slot);
+            assert_eq!(snake_target(&told.finish()), Some(Event::SnakeChases { object: 41, slot: wanted }));
+        }
     }
 
     fn snapshot(objects: u16) -> Vec<u8> {

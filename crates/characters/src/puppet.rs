@@ -3,8 +3,8 @@ use sf_physics::math::{Quat, Transform, vec3};
 use sf_physics::unity::Local;
 
 use crate::{
-    Anatomy, Armament, Balance, CharacterInformation, Fighting, Flight, Limb, Movement, PunchForce, RigidbodySettings,
-    Rotation, Shot, Standing, StepController, Weapon,
+    Anatomy, Armament, Balance, CharacterInformation, Fighting, Flight, Limb, Movement, OnHit, PunchForce,
+    RigidbodySettings, Rotation, Shot, Standing, StepController, Weapon,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -175,8 +175,10 @@ fn shot() -> Shot {
         torso_force: 0.0,
         full_damage_after: 0.0,
         grows_at_once: false,
+        freezes: false,
+        counts_for_its_victim: false,
     };
-    Shot { flights: vec![Flight { starts_at: Transform::IDENTITY, settings }], seconds: 5.0 }
+    Shot { flights: vec![Flight { starts_at: Transform::IDENTITY, settings, on_hit: OnHit::default() }], seconds: 5.0 }
 }
 
 fn armament(number: usize, is_gun: bool) -> Armament {
@@ -200,6 +202,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         blade: (!is_gun).then_some(blade),
         endures_damage: 1.0,
         blinks: false,
+        zone: None,
         spin: None,
         shot: is_gun.then(shot),
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(lies), bar(1)] }),
@@ -251,6 +254,7 @@ pub fn puppet() -> Anatomy {
             movement_multiplier: 1.0,
         },
         health: 100.0,
+        makes: std::sync::Arc::default(),
         armory: [armament(GUN, true), armament(SWORD, false)].into(),
         hand_scale: vec3(0.2, 0.2, 0.2),
         softness: vec![1.0; PIECES.len()],

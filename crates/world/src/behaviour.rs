@@ -204,7 +204,7 @@ impl Behaviour {
             Part::Explosion(explosion) => {
                 Self::Charge { explosion: *explosion, repeats_for: explosion.repeats_for, due: explosion.at_start }
             }
-            Part::Beam { seconds, from, to, explosion } => {
+            Part::Beam { seconds, from, to, explosion, .. } => {
                 let [from, to] = [from, to].map(|end| first + *end as usize);
                 Self::Beam { left: *seconds, from, to, explosion: scene.explosion_of(first + *explosion as usize) }
             }

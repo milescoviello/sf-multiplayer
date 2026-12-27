@@ -1,9 +1,11 @@
 mod image;
+mod made;
 mod material;
 mod mesh;
 mod particles;
 mod prefabs;
 mod renderer;
+mod scripts;
 mod shader;
 mod shots;
 mod sprite;
@@ -14,9 +16,12 @@ use std::path::Path;
 use std::rc::Rc;
 
 pub use image::{Image, PixelFormat};
+pub use made::Pictures;
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
-pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
+pub use particles::{
+    Amount, Burst, Gradient, Limit, Moment, Noise, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Tint,
+};
 pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook, TrailLook};
 pub use shots::{Flight, Shot};
 pub use sprite::Sprite;
@@ -53,6 +58,8 @@ pub struct Scene {
     pub particles: Vec<Particles>,
     pub lines: Vec<(usize, LineLook)>,
     pub trails: Vec<(usize, TrailLook)>,
+    pub follows: Vec<(usize, usize)>,
+    pub sprays: Vec<Vec<Spray>>,
     pub spawn_points: Vec<[f32; 3]>,
 }
 
@@ -61,6 +68,12 @@ pub struct Particles {
     pub node: usize,
     pub system: ParticleSystem,
     pub look: ParticleLook,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spray {
+    pub node: usize,
+    pub particles: u32,
 }
 
 impl Scene {
@@ -82,8 +95,17 @@ impl Scene {
         let new = |node: usize| new_places[node];
         copy.drawables =
             self.drawables.iter().filter_map(|old| Some(Drawable { node: new(old.node)?, ..old.clone() })).collect();
-        copy.particles =
-            self.particles.iter().filter_map(|old| Some(Particles { node: new(old.node)?, ..old.clone() })).collect();
+        copy.particles = self
+            .particles
+            .iter()
+            .filter_map(|old| {
+                let mut copy = Particles { node: new(old.node)?, ..old.clone() };
+                let others = &mut copy.system.others;
+                *others =
+                    others.iter().filter_map(|other| Some(Offspring { node: new(other.node)?, ..*other })).collect();
+                Some(copy)
+            })
+            .collect();
         copy.trails = self.trails.iter().filter_map(|(node, trail)| Some((new(*node)?, trail.clone()))).collect();
         copy.lines = self
             .lines
@@ -93,6 +115,11 @@ impl Scene {
                 Some((new(*node)?, LineLook { through, ..line.clone() }))
             })
             .collect();
+        copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
+        let sprays = |sprays: &Vec<Spray>| {
+            sprays.iter().filter_map(|spray| Some(Spray { node: new(spray.node)?, ..*spray })).collect()
+        };
+        copy.sprays = self.sprays.iter().map(sprays).collect();
         copy
     }
 }
@@ -195,6 +222,7 @@ impl Art {
         let mut particles = Vec::new();
         let mut lines = Vec::new();
         let mut trails = Vec::new();
+        let (mut follows, mut sprays) = (Vec::new(), Vec::new());
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             nodes.push(Node {
                 name: raw.object.name.clone(),
@@ -219,12 +247,16 @@ impl Art {
             drawables.extend(self.drawable(index, raw)?);
             lines.extend(self.line_look(hierarchy, raw)?.map(|look| (index, look)));
             trails.extend(self.trail_look(raw)?.map(|look| (index, look)));
+            follows.extend(self.followed(hierarchy, raw)?.map(|other| (index, other)));
+            sprays.extend(self.sprays(hierarchy, raw)?);
             let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
-                particles.push(Particles { node: index, system: particles::particle_system(system.at.read()?)?, look });
+                let owner = |pointer| hierarchy.owner(&self.files, &system.at, pointer);
+                let system = particles::particle_system(system.at.read()?, owner)?;
+                particles.push(Particles { node: index, system, look });
             }
         }
-        Ok(Scene { nodes, drawables, particles, lines, trails, spawn_points: vec![] })
+        Ok(Scene { nodes, drawables, particles, lines, trails, follows, sprays, spawn_points: vec![] })
     }
 
     fn network_index(&self, raw: &RawNode) -> Result<Option<u16>> {

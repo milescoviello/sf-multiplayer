@@ -21,6 +21,8 @@ pub struct Flight {
     pub torso_force: f32,
     pub full_damage_after: f32,
     pub grows_at_once: bool,
+    pub freezes: bool,
+    pub counts_for_its_victim: bool,
 }
 
 pub struct Shot {
@@ -69,6 +71,8 @@ impl Art {
         let fall = |name: &str| gravity.as_ref().map_or(Ok(0.0), |gravity| gravity.number(name));
         // The game takes one bounce more than the setting: it lets go of the script when the count falls below zero.
         let bounces = bounce.map_or(Ok(0), |bounce| bounce.integer("bounces").map(|times| times + 1))?;
+        // The spray names the ice effect as well, but has nothing that answers to it.
+        let is_icy = self.enabled_script(raw, "IceEffect")?.is_some();
         Ok(Some(Flight {
             node,
             speed: forward.number("speed")?,
@@ -86,6 +90,8 @@ impl Art {
             torso_force: collision.number("torsoForce")?,
             full_damage_after: collision.number("secondsToReachFullDamage")?,
             grows_at_once: collision.flag("hardDamageScale")?,
+            freezes: is_icy && matches!(collision.get("SpecialEffect")?, Value::Text(effect) if effect == "IceSpecial"),
+            counts_for_its_victim: collision.flag("m_GiveLocalDamageOnly")?,
         }))
     }
 }

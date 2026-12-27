@@ -303,9 +303,9 @@ open = ["lines", "text", "dithering", "screen shake", "map changes", "sliced spr
 [[section.group]]
 name = "Playing"
 runs = ["bullets", "characters", "keyboard and mouse", "punches", "lava and falling out", "picking up weapons",
-  "shooting", "swords and throwing", "bullet hits", "ricochets"]
-open = ["controllers", "grenades and rockets", "snakes",
-  "beams", "local matches"]
+  "shooting", "swords and throwing", "bullet hits", "ricochets", "explosions", "grenades and rockets", "snakes",
+  "beams", "planted blades", "time bubbles"]
+open = ["controllers", "glue", "needles", "black holes", "boss weapons", "local matches"]
 
 [[section.group]]
 name = "Online"

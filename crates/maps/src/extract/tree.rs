@@ -5,8 +5,8 @@ use super::components as unity_part;
 use super::hierarchy::{Component, Hierarchy};
 use super::scripts::{self, EventCall};
 use crate::model::{
-    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Impact,
-    Node, NodeId, Part, PathMover, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
+    Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
+    Impact, Node, NodeId, Part, PathMover, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
@@ -14,7 +14,9 @@ pub struct TreeReader<'a> {
     pub files: &'a GameFiles,
     pub spawnables: &'a HashMap<String, u16>,
     pub ignored: BTreeSet<String>,
+    pub keeps_mere_looks: bool,
     pub effects: Vec<Tree>,
+    pub effect_prefabs: Vec<Pointer>,
     pub effect_ids: HashMap<(Rc<str>, i64), Option<EffectId>>,
 }
 
@@ -31,7 +33,15 @@ pub fn needs_the_server(tree: &Tree) -> bool {
 
 impl<'a> TreeReader<'a> {
     pub fn new(files: &'a GameFiles, spawnables: &'a HashMap<String, u16>) -> Self {
-        Self { files, spawnables, ignored: BTreeSet::new(), effects: vec![], effect_ids: HashMap::new() }
+        Self {
+            files,
+            spawnables,
+            ignored: BTreeSet::new(),
+            effects: vec![],
+            effect_prefabs: vec![],
+            effect_ids: HashMap::new(),
+            keeps_mere_looks: false,
+        }
     }
 
     pub fn tree(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<Tree> {
@@ -165,14 +175,14 @@ impl<'a> TreeReader<'a> {
                 data.list(Reader::pointer)?;
                 data.list(Reader::i32)?;
                 let explosion = data.pointer()?;
-                data.floats::<3>()?;
+                let [damage, ..] = data.floats::<3>()?;
                 data.pointer()?;
                 let node = |target| -> Result<NodeId> {
                     let found = hierarchy.owner(self.files, at, target)?;
                     found.map_or_else(|| fail("a beam misses one of its ends"), |node| Ok(node as NodeId))
                 };
                 let explosion = node(explosion)?;
-                Part::Beam { seconds, from: node(data.pointer()?)?, to: node(data.pointer()?)?, explosion }
+                Part::Beam { seconds, from: node(data.pointer()?)?, to: node(data.pointer()?)?, explosion, damage }
             }
             "EnableObjectsPerPlayer" => {
                 let mut nodes = Vec::new();
@@ -302,7 +312,7 @@ impl<'a> TreeReader<'a> {
         let owner = |target| hierarchy.owner(self.files, at, target).map(|node| node.map(|node| node as NodeId));
         let head = owner(data.pointer()?)?;
         let segments = data.list(Reader::pointer)?.into_iter().map(owner).collect::<Result<Vec<_>>>()?;
-        let [speed, gravity, _, _, reach, _, sight] = data.floats()?;
+        let [speed, gravity, pull, pull_down, reach, bite, sight] = data.floats()?;
         Ok(Part::Snake(Snake {
             head,
             segments: segments.into_iter().flatten().collect(),
@@ -310,6 +320,9 @@ impl<'a> TreeReader<'a> {
             gravity,
             reach,
             sight,
+            pull,
+            pull_down,
+            bite,
         }))
     }
 
@@ -322,13 +335,18 @@ impl<'a> TreeReader<'a> {
         let seconds = data.f32()?;
         let removed_after = seconds.is_finite().then_some(seconds);
         data.pointer()?;
-        data.script_bool()?;
+        let along_the_normal = data.script_bool()?;
         let spawns = data.pointer()?;
         let calls = scripts::event(data)?;
         let never_stops = data.script_bool()?;
-        skip_flags(data, 3)?;
+        let faces = match (data.script_bool()?, along_the_normal) {
+            (true, _) => Faces::Nowhere,
+            (false, true) => Faces::AwayFromTheWall,
+            (false, false) => Faces::AsItFlew,
+        };
+        skip_flags(data, 2)?;
         let calls = self.calls(hierarchy, at, calls)?;
-        Ok(Part::Impact(Impact { never_stops, removed_after, makes: self.effect(at, spawns)?, calls }))
+        Ok(Part::Impact(Impact { never_stops, removed_after, makes: self.effect(at, spawns)?, calls, faces }))
     }
 
     fn effect(&mut self, at: &Pointer, object: LocalPointer) -> Result<Option<EffectId>> {
@@ -340,11 +358,12 @@ impl<'a> TreeReader<'a> {
         self.effect_ids.insert(key.clone(), None);
         let hierarchy = Hierarchy::prefab(self.files, &object)?;
         let tree = self.tree(&hierarchy.nodes[0].object.name, &hierarchy)?;
-        if !needs_the_server(&tree) {
+        if !self.keeps_mere_looks && !needs_the_server(&tree) {
             return Ok(None);
         }
         let id = self.effects.len() as EffectId;
         self.effects.push(tree);
+        self.effect_prefabs.push(object);
         self.effect_ids.insert(key, Some(id));
         Ok(Some(id))
     }
@@ -379,6 +398,8 @@ impl<'a> TreeReader<'a> {
                 (Some("Explosion"), "Explode") => CallAction::Explode,
                 (Some("DestroyObject"), "GO") => CallAction::Destroy,
                 (Some("PlayMoveAnimations"), "GO") => CallAction::PlayMoves,
+                (Some("DamageEvent"), "GO") => CallAction::Wound,
+                (Some("ForceEvent"), "GO") => CallAction::Shove,
                 (Some("TimeEvent"), "Go") => CallAction::FireTimeEvent,
                 (Some("TimeEvent"), "Stop") => CallAction::StopTimeEvent,
                 (script, method) => {
@@ -456,7 +477,6 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             scripts::event(data)?;
             Part::Bounces { times }
         }
-        "AddForceToSticky" => Part::PushesWhatItSticksTo { force: data.f32()? },
         "AddForce" => Part::LaunchForce { velocity: data.f32()?, whole_tree: false, own_forward: false },
         "AddForceToAllRigidbodyChildren" => {
             let velocity = data.f32()?;
@@ -474,6 +494,43 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             let direction = scripts::direction(data.i32()?)?;
             Part::SteadyForce { direction, amount: data.f32()? }
         }
+        other => return flesh_or_planted_part(data, other),
+    }))
+}
+
+fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
+    Ok(Some(match script {
+        "DamageEvent" => Part::WoundsWhatItSticksTo { damage: data.f32()?, from_behind: data.script_bool()? },
+        "ForceEvent" => Part::ShovesWhatItSticksTo { force: data.f32()?, torso_force: data.f32()? },
+        "AddForceToSticky" => Part::PushesWhatItSticksTo { force: data.f32()? },
+        "StickyObject" => {
+            data.pointer()?;
+            data.pointer()?;
+            let keeps_rotation = data.script_bool()?;
+            let [turns_per_second, aside] = data.floats()?;
+            data.pointer()?;
+            Part::StaysStuck { keeps_rotation, turns_per_second, aside }
+        }
+        "CollisionDamage" => {
+            let [damage, push, recoil] = data.floats()?;
+            Part::HurtsWhatItTouches { damage, push, recoil }
+        }
+        "HealthHandler" => {
+            let health = data.f32()?;
+            data.bytes(data.remaining())?;
+            Part::Lives { health }
+        }
+        "BodyPart" => {
+            data.pointer()?;
+            let softness = data.f32()?;
+            data.bytes(data.remaining())?;
+            Part::Flesh { softness }
+        }
+        "Torso" => Part::Torso,
+        "DamagerHolder" => {
+            data.pointer()?;
+            Part::SparesItsMaker
+        }
         _ => return Ok(None),
     }))
 }
@@ -486,14 +543,24 @@ fn skip_flags(data: &mut Reader, count: usize) -> Result<()> {
 }
 
 fn explosion(data: &mut Reader) -> Result<Explosion> {
-    let [radius, force, object_force, object_velocity, damage, _, _] = data.floats()?;
+    let [radius, force, object_force, object_velocity, damage, shake, knocks_down_for] = data.floats()?;
     data.pointer()?;
     let at_start = data.script_bool()?;
     data.i32()?;
     let (repeats, stops_motion) = (data.script_bool()?, data.script_bool()?);
     let repeats_for = data.f32()? * f32::from(u8::from(repeats));
-    let push = Explosion { radius, force, object_force, object_velocity, damage, at_start, repeats_for, stops_motion };
-    Ok(push)
+    Ok(Explosion {
+        radius,
+        force,
+        object_force,
+        object_velocity,
+        damage,
+        at_start,
+        repeats_for,
+        stops_motion,
+        knocks_down_for,
+        shake,
+    })
 }
 
 fn synced(data: &mut Reader) -> Result<Synced> {

@@ -223,9 +223,10 @@ impl ApplicationHandler for Viewer {
         let opened = Open::new(events).and_then(|open| {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
+            let (_, pictures) = self.art.makes()?;
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
-            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, shots });
+            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, shots, pictures });
             self.load()
         });
         self.stop_on(opened, events);

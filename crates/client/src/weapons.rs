@@ -1,5 +1,5 @@
 use glam::{Affine3A, EulerRot, Quat, Vec2, Vec3};
-use sf_characters::Toss;
+use sf_characters::{Source, Toss};
 use sf_maps::draw::{DroppedWeapon, LyingWeapon, Scene};
 use sf_physics::BodyId;
 use sf_physics::math::vec3;
@@ -23,6 +23,7 @@ pub enum Model {
     Dropped(u8),
     Present,
     Shot { weapon: u8, flight: u8 },
+    Made { source: Source, node: u16 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

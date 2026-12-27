@@ -21,11 +21,13 @@ struct Play {
 struct Step {
     bodies: HashMap<(usize, String), [f32; NUMBERS]>,
     frame: Option<Moment>,
+    things: Vec<(String, [f32; NUMBERS])>,
 }
 
 struct Outcome {
     steps: usize,
     alike: usize,
+    off: Vec<usize>,
     furthest: f32,
     first: String,
 }
@@ -97,7 +99,13 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
                 let seconds = bits(seconds);
                 step.frame = Some(Moment { seconds, real_seconds: real.first().map_or(seconds, |real| bits(real)) });
             }
-            ["fight", ..] | [] => {}
+            ["fight" | "shot" | "blast", ..] | [] => {}
+            ["thing", name, root, ref numbers @ ..] => {
+                let state: Vec<f32> = numbers.iter().map(|word| bits(word)).collect();
+                if let Ok(state) = state.try_into() {
+                    step.things.push((format!("{root}/{name}"), state));
+                }
+            }
             [name, ref numbers @ ..] => {
                 let state: Vec<f32> = numbers.iter().take(NUMBERS).map(|word| bits(word)).collect();
                 if let Ok(state) = state.try_into() {
@@ -154,6 +162,14 @@ fn state(stage: &Stage, body: usize) -> [f32; NUMBERS] {
     [p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, s.x, s.y, s.z]
 }
 
+fn turned_like(mut now: [f32; NUMBERS], recorded: &[f32; NUMBERS]) -> [f32; NUMBERS] {
+    let is_opposite = (3..7).map(|part| now[part] * recorded[part]).sum::<f32>() < 0.0;
+    if is_opposite {
+        now[3..7].iter_mut().for_each(|part| *part = -*part);
+    }
+    now
+}
+
 fn put(stage: &mut Stage, body: usize, now: &[f32; NUMBERS], recorded: &[f32; NUMBERS]) {
     let [x, y, z, qx, qy, qz, qw, vx, vy, vz, sx, sy, sz] = *recorded;
     let body = &mut stage.scene.bodies[body];
@@ -161,6 +177,23 @@ fn put(stage: &mut Stage, body: usize, now: &[f32; NUMBERS], recorded: &[f32; NU
         body.set_pose(&Transform { position: vec3(x, y, z), rotation: Quat { x: qx, y: qy, z: qz, w: qw } });
     }
     (body.velocity, body.spin) = (vec3(vx, vy, vz), vec3(sx, sy, sz));
+}
+
+fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]) -> Option<usize> {
+    let mut found = Vec::new();
+    for device in brawl.devices.values() {
+        let nodes = &brawl.device_tree(device.source)?.nodes;
+        let root = format!("{}(Clone)", nodes[0].name.replace(' ', "_"));
+        for (node, body) in nodes.iter().zip(&device.bodies) {
+            let own = if node.parent.is_none() { root.clone() } else { node.name.replace(' ', "_") };
+            found.extend(body.filter(|_| format!("{root}/{own}") == name));
+        }
+    }
+    let away = |body: &usize| {
+        let at = stage.scene.bodies[*body].pose().position;
+        (at - vec3(recorded[0], recorded[1], recorded[2])).magnitude()
+    };
+    found.into_iter().min_by(|one, other| away(one).total_cmp(&away(other)))
 }
 
 fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[Step], is_followed: bool) -> Outcome {
@@ -172,29 +205,40 @@ fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[
         brawl.join(&mut stage, *place);
     }
     let mut inputs = vec![Input::default(); play.players.len()];
-    let mut outcome = Outcome { steps: steps.len(), alike: steps.len(), furthest: 0.0, first: String::new() };
+    let mut outcome =
+        Outcome { steps: steps.len(), alike: steps.len(), off: vec![], furthest: 0.0, first: String::new() };
     let mut frame = 0;
     for (index, step) in steps.iter().enumerate() {
         brawl.move_bodies(&mut stage);
         let mut furthest = (0.0, String::new());
-        for ((player, name), recorded) in &step.bodies {
+        let players = step.bodies.iter().map(|((player, name), recorded)| {
             let fighter = &brawl.fighters[*player];
             let body = match Limb::named(name) {
                 Some(limb) => Some(fighter.bodies[limb as usize]),
                 None => name.strip_prefix("weapon").and_then(|index| held_body(fighter, index.parse().ok()?)),
             };
+            (format!("{name} of {player}"), body, recorded)
+        });
+        let things = step
+            .things
+            .iter()
+            .map(|(name, recorded)| (name.clone(), made_body(&brawl, &stage, name, recorded), recorded));
+        for (name, body, recorded) in players.chain(things).collect::<Vec<_>>() {
             let Some(body) = body else { continue };
-            let now = state(&stage, body);
+            let now = turned_like(state(&stage, body), recorded);
             for (part, (now, recorded)) in now.iter().zip(recorded).enumerate() {
                 let off = (now - recorded).abs();
                 if off > furthest.0 {
-                    let what = format!("step {}: {name} of {player}, number {part}: {now} for {recorded}", index + 1);
+                    let what = format!("step {}: {name}, number {part}: {now} for {recorded}", index + 1);
                     furthest = (off, what);
                 }
             }
             if is_followed {
                 put(&mut stage, body, &now, recorded);
             }
+        }
+        if furthest.0 > CLOSE {
+            outcome.off.push(index + 1);
         }
         if furthest.0 > CLOSE && outcome.first.is_empty() {
             (outcome.alike, outcome.first) = (index, furthest.1);
@@ -208,6 +252,7 @@ fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[
             frame += 1;
             take(&mut brawl, play, frame);
             brawl.every_frame(&mut stage, moment);
+            brawl.devices.values_mut().filter_map(|device| device.snake.as_mut()).for_each(sf_characters::Mind::calm);
             for input in &mut inputs {
                 (input.jump_pressed, input.punch_pressed, input.throw_pressed) = (false, false, false);
             }
@@ -228,9 +273,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("usage: compare_plays GAME_DATA PLAYS_DIR RECORDINGS_DIR".into());
     };
     let shots = Art::open(data)?.shots()?;
-    let mut anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots);
+    let mut anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(sf_maps::makes(data)?);
     for armament in Arc::make_mut(&mut anatomy.armory) {
         armament.settings.spread = 0.0;
+        for flight in armament.shot.iter_mut().flat_map(|shot| &mut shot.flights) {
+            flight.settings.spread_degrees = 0.0;
+        }
     }
     let settings = sf_maps::physics_settings(data)?;
     let mut files: Vec<PathBuf> =
@@ -241,8 +289,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let steps = recording(&recordings.join(format!("{name}.steps")))?;
         let play = play(&file)?;
         for (how, is_followed) in [("alone", false), ("step by step", true)] {
-            let Outcome { steps, alike, furthest, first } = compare(&anatomy, &settings, &play, &steps, is_followed);
+            let Outcome { steps, alike, off, furthest, first } =
+                compare(&anatomy, &settings, &play, &steps, is_followed);
             println!("{name} {how}: {alike} of {steps} steps alike, at most {furthest:e} off; {first}");
+            if is_followed && !off.is_empty() {
+                println!("    {} steps are off: {off:?}", off.len());
+            }
         }
     }
     Ok(())

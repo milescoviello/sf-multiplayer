@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, BulletState, Facet, Shot};
+use sf_characters::{Brawl, BulletState, Facet, Moment, Shot};
 use sf_maps::PhysicsSettings;
 use sf_maps::draw::Flight;
 use sf_physics::math::{Vec3, vec3};
@@ -30,9 +30,10 @@ impl Range {
     }
 
     fn fire(&mut self, from: Vec3, steps: usize) -> (Vec3, BulletState) {
-        self.brawl.fire(0, GUN, from, ALONG);
+        self.brawl.fire(&mut self.stage, 0, GUN, from, ALONG);
         for _ in 0..steps {
             self.brawl.move_bodies(&mut self.stage);
+            self.brawl.every_frame(&mut self.stage, Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 });
         }
         let bullet = &self.brawl.volleys[0].bullets[0];
         (bullet.at, bullet.state)

@@ -1,14 +1,16 @@
 use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Moment, Report, Stance, Toss, Volley};
-use sf_maps::PhysicsSettings;
+use sf_characters::{Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Mind, Moment, Report, Stance, Toss, Volley};
+use sf_maps::{Node, Part, PhysicsSettings};
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
 
+use crate::devices::{Lit, Made};
 use crate::net::{PlayerState, Push};
 use crate::shots::Fired;
+use crate::spawned::Numbered;
 use crate::track::Track;
 use crate::walls::{Block, Walls};
 
@@ -32,12 +34,14 @@ impl Seated {
 
 pub struct Arena {
     settings: PhysicsSettings,
-    stage: Stage,
-    brawl: Brawl,
+    pub(crate) stage: Stage,
+    pub(crate) brawl: Brawl,
+    pub(crate) numbered: Numbered,
+    pub numbers_taken: u16,
     blocks: Vec<(usize, ShapeId)>,
     edges: Vec<ShapeId>,
     seats: BTreeMap<u8, Seated>,
-    now: f64,
+    pub(crate) now: f64,
     ahead: f32,
     events: Vec<(u8, Event)>,
     is_slow: bool,
@@ -59,9 +63,22 @@ impl Arena {
     pub fn new(anatomy: Anatomy, settings: PhysicsSettings) -> Self {
         let stage = Stage::new(&settings);
         let mut brawl = Brawl::new(anatomy);
-        brawl.hands_weapons_over = false;
+        (brawl.hands_weapons_over, brawl.hatches_snakes) = (false, false);
         let (blocks, edges, seats) = (Vec::new(), Vec::new(), BTreeMap::new());
-        Self { settings, stage, brawl, blocks, edges, seats, now: 0.0, ahead: 0.0, events: vec![], is_slow: false }
+        Self {
+            settings,
+            stage,
+            brawl,
+            numbered: Numbered::default(),
+            numbers_taken: 0,
+            blocks,
+            edges,
+            seats,
+            now: 0.0,
+            ahead: 0.0,
+            events: vec![],
+            is_slow: false,
+        }
     }
 
     pub fn enter(&mut self, walls: &Walls, edges: &Walls) {
@@ -76,6 +93,11 @@ impl Arena {
         self.edges = edges.blocks().map(|(_, block)| self.build(&block)).collect();
         self.brawl.facets = walls.facets();
         self.brawl.volleys.clear();
+        self.numbered.clear();
+        for device in self.brawl.devices.keys().copied().collect::<Vec<_>>() {
+            self.brawl.unmake(&mut self.stage, device);
+        }
+        self.brawl.fighters.iter_mut().for_each(Fighter::thaw);
     }
 
     fn build(&mut self, Block { form, place, layer, hazard }: &Block) -> ShapeId {
@@ -191,7 +213,11 @@ impl Arena {
         let Some(own) = self.seats.get(&slot) else { return };
         let (from, toward) = (vec3(0.0, fired.from.x, fired.from.y), vec3(0.0, fired.toward.x, fired.toward.y));
         self.brawl.fighters[own.fighter].recoil(&self.brawl.anatomy, &mut self.stage.scene, toward);
-        self.brawl.fire(own.fighter, usize::from(weapon), from, toward);
+        let made = self.brawl.fire(&mut self.stage, own.fighter, usize::from(weapon), from, toward);
+        if let Some((snake, device)) = fired.snake.zip(made) {
+            self.numbered.note(snake, device);
+            self.numbers_taken = self.numbers_taken.max(snake);
+        }
     }
 
     pub fn volleys(&self) -> &[Volley] {
@@ -200,6 +226,37 @@ impl Arena {
 
     pub fn take_bursts(&mut self) -> Vec<Burst> {
         std::mem::take(&mut self.brawl.bursts)
+    }
+
+    pub fn made(&self) -> Vec<Made> {
+        let place = |place: Transform| {
+            let (turn, at) = turn_and_place(place);
+            Affine3A::from_rotation_translation(turn, at)
+        };
+        let made = self.brawl.devices.values().map(|device| {
+            let nodes = self.brawl.device_tree(device.source).map_or(&[][..], |tree| &tree.nodes);
+            let has_body = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::Body(_)));
+            let bodies = nodes.iter().zip(&device.bodies).filter(|(node, _)| has_body(node));
+            Made {
+                id: device.id,
+                source: device.source,
+                root: place(device.root),
+                bodies: bodies.map(|(_, body)| Some(place(self.stage.scene.bodies[(*body)?].pose()))).collect(),
+                is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
+            }
+        });
+        made.collect()
+    }
+
+    pub fn take_lit(&mut self) -> Vec<Lit> {
+        let scorches = std::mem::take(&mut self.brawl.scorches).into_iter();
+        let lit = scorches.map(|scorch| Lit {
+            device: scorch.device,
+            beam: scorch.beam,
+            at: Vec3::from_array(scorch.at.to_array()),
+            toward: flat(scorch.toward),
+        });
+        lit.collect()
     }
 
     pub fn solid_of(&self, shape: ShapeId) -> Option<usize> {
@@ -305,6 +362,7 @@ impl Arena {
             self.brawl.fighters[own.fighter].input = own.pressed;
         }
         self.brawl.every_frame(&mut self.stage, Moment { seconds, real_seconds });
+        self.follow_the_courses(seconds);
         for (slot, own) in &self.seats {
             self.events.extend(self.brawl.fighters[own.fighter].events.drain(..).map(|event| (*slot, event)));
         }

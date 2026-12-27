@@ -1,14 +1,14 @@
 use fastrand::Rng;
 use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
 use sf_characters::{Bullet, BulletState, Burst, Volley};
-use sf_maps::draw::{Flight, ParticleSystem, Shot, TrailLook};
+use sf_maps::draw::{Flight, Shot};
 use sf_physics::math;
 
 use crate::figure::Outline;
 use crate::noises::Noise;
 use crate::particles::Emitter;
-use crate::place::{Placed, facing};
-use crate::trail::Trail;
+use crate::place::facing;
+use crate::sight::{Seen, Sight};
 use crate::weapons::Model;
 
 const LEFT_BEHIND_BY_A_HIT: &str = "RemoveParticles";
@@ -17,23 +17,14 @@ const LEFT_BEHIND_BY_A_HIT: &str = "RemoveParticles";
 pub struct Fired {
     pub from: Vec2,
     pub toward: Vec2,
-}
-
-struct Spark {
-    node: usize,
-    system: ParticleSystem,
-    own_scale: Vec3,
+    pub snake: Option<u16>,
 }
 
 struct Kind {
-    placed: Placed,
+    sight: Sight,
     flights: Vec<Flight>,
     bursts: Vec<Option<usize>>,
-    parents: Vec<Option<usize>>,
     ends_with_a_hit: Vec<usize>,
-    first_spark: usize,
-    sparks: Vec<Spark>,
-    trails: Vec<(usize, TrailLook)>,
 }
 
 struct Flying {
@@ -41,8 +32,7 @@ struct Flying {
     kind: usize,
     root: Affine3A,
     bullets: Vec<Bullet>,
-    emitters: Vec<Emitter>,
-    trails: Vec<Trail>,
+    seen: Seen,
 }
 
 pub struct Shots {
@@ -52,6 +42,7 @@ pub struct Shots {
     random: Rng,
     noises: Vec<Noise>,
     last_seen: u64,
+    pub sparks: usize,
 }
 
 fn flat(v: math::Vec3) -> Vec2 {
@@ -65,43 +56,28 @@ fn place(bullet: &Bullet) -> Affine3A {
 impl Kind {
     fn new(shot: &Shot, first_spark: usize) -> Self {
         let nodes = &shot.scene.nodes;
-        let placed = Placed::of(&shot.scene);
         let first_child = |node: usize| nodes.iter().position(|data| data.parent == Some(node));
-        let spark = |particles: &sf_maps::draw::Particles| Spark {
-            node: particles.node,
-            system: particles.system.clone(),
-            own_scale: nodes[particles.node].scale.into(),
-        };
         let is_left = |node: &usize| nodes[*node].scripts.iter().any(|name| &**name == LEFT_BEHIND_BY_A_HIT);
-        let shown = |node: usize| placed.shown[node];
         Self {
             bursts: shot.flights.iter().map(|flight| first_child(flight.node)).collect(),
             flights: shot.flights.clone(),
-            parents: nodes.iter().map(|node| node.parent).collect(),
             ends_with_a_hit: (0..nodes.len()).filter(is_left).collect(),
-            first_spark,
-            sparks: shot.scene.particles.iter().map(spark).collect(),
-            trails: shot.scene.trails.iter().filter(|(node, _)| shown(*node)).cloned().collect(),
-            placed,
+            sight: Sight::new(&shot.scene, first_spark),
         }
     }
 
-    fn is_under(&self, node: usize, above: usize) -> bool {
-        std::iter::successors(Some(node), |node| self.parents[*node]).any(|node| node == above)
-    }
-
     fn bullet_of(&self, node: usize) -> Option<usize> {
-        self.flights.iter().position(|flight| self.is_under(node, flight.node))
+        self.flights.iter().position(|flight| self.sight.is_under(node, flight.node))
     }
 
     fn is_gone(&self, node: usize, bullets: &[Bullet]) -> bool {
         let Some(bullet) = self.bullet_of(node).map(|index| &bullets[index]) else { return false };
-        let ended = || self.ends_with_a_hit.iter().any(|above| self.is_under(node, *above));
+        let ended = || self.ends_with_a_hit.iter().any(|above| self.sight.is_under(node, *above));
         bullet.state == BulletState::Gone || (bullet.burst_toward.is_some() && ended())
     }
 
     fn world(&self, root: Affine3A, bullets: &[Bullet]) -> Vec<Affine3A> {
-        self.placed.changed(|node, mut placed| {
+        self.sight.placed.changed(|node, mut placed| {
             if node == 0 {
                 placed = root * placed;
             }
@@ -126,7 +102,7 @@ impl Shots {
             Kind::new(shot, first)
         };
         let kinds = shots.iter().map(|shot| shot.as_ref().map(&mut kind)).collect();
-        Self { kinds, gravity, flying: Vec::new(), random: Rng::new(), noises: Vec::new(), last_seen: 0 }
+        Self { kinds, gravity, flying: Vec::new(), random: Rng::new(), noises: Vec::new(), last_seen: 0, sparks }
     }
 
     pub fn clear(&mut self) {
@@ -139,13 +115,9 @@ impl Shots {
         let turn = Quat::from_xyzw(q.x, q.y, q.z, q.w);
         let root = Affine3A::from_rotation_translation(turn, Vec3::from_array(position.to_array()));
         let world = kind.world(root, &volley.bullets);
-        let emitters = kind.sparks.iter().map(|spark| {
-            Emitter::new(spark.system.clone(), world[spark.node], spark.own_scale, self.gravity, self.random.u64(..))
-        });
-        let trails = kind.trails.iter().map(|(node, look)| Trail::new(look.clone(), world[*node].translation.into()));
-        let (emitters, trails) = (emitters.collect(), trails.collect());
+        let seen = kind.sight.begin(&world, self.gravity, &mut self.random);
         let (id, kind, bullets) = (volley.id, volley.weapon, volley.bullets.clone());
-        self.flying.push(Flying { volley: id, kind, root, bullets, emitters, trails });
+        self.flying.push(Flying { volley: id, kind, root, bullets, seen });
     }
 
     pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], seconds: f32) {
@@ -192,43 +164,24 @@ impl Shots {
     }
 
     pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {
-        self.each().flat_map(|(kind, flying)| {
-            let shown =
-                move |spark: &Spark| kind.placed.shown[spark.node] && !kind.is_gone(spark.node, &flying.bullets);
-            let sparks = kind.sparks.iter().zip(&flying.emitters).enumerate();
-            sparks
-                .filter(move |(_, (spark, _))| shown(spark))
-                .map(|(index, (_, emitter))| (kind.first_spark + index, emitter))
-        })
+        self.each()
+            .flat_map(|(kind, flying)| kind.sight.emitters(&flying.seen, |node| !kind.is_gone(node, &flying.bullets)))
     }
 
     pub fn ribbons(&self) -> impl Iterator<Item = (usize, Outline)> {
-        self.each().flat_map(|(kind, flying)| {
-            let trails = kind.trails.iter().zip(&flying.trails);
-            let shown = trails.filter(|((node, _), _)| !kind.is_gone(*node, &flying.bullets));
-            shown.filter_map(|(_, trail)| Some((trail.material()?, trail.outline())))
-        })
+        self.each()
+            .flat_map(|(kind, flying)| kind.sight.ribbons(&flying.seen, |node| !kind.is_gone(node, &flying.bullets)))
     }
 }
 
 impl Flying {
     fn burst(&mut self, kind: &Kind, bullet: usize) {
         let Some(burst) = kind.bursts[bullet] else { return };
-        for (spark, emitter) in kind.sparks.iter().zip(&mut self.emitters) {
-            if kind.is_under(spark.node, burst) {
-                emitter.play();
-            }
-        }
+        self.seen.play(&kind.sight, |node| kind.sight.is_under(node, burst));
     }
 
     fn step(&mut self, kind: &Kind, seconds: f32) {
         let world = kind.world(self.root, &self.bullets);
-        for (spark, emitter) in kind.sparks.iter().zip(&mut self.emitters) {
-            emitter.follow(world[spark.node]);
-            emitter.step(seconds);
-        }
-        for ((node, _), trail) in kind.trails.iter().zip(&mut self.trails) {
-            trail.step(seconds, world[*node].translation.into());
-        }
+        self.seen.step(&kind.sight, &world, seconds);
     }
 }

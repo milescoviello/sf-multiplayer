@@ -4,7 +4,7 @@ use sf_maps::{
     Accepts, Body, Call, CallAction, Collider, DelayedSpawn, Destructible, EffectId, Explosion, GameMap, Impact,
     MapPack,
 };
-use sf_maps::{Node, Part, Shape, Surface, Synced, Tree, Weapon};
+use sf_maps::{Faces, Node, Part, Shape, Surface, Synced, Tree, Weapon};
 use sf_protocol::{MsgType, channel};
 use sf_world::{ObjectState, Shot, World};
 
@@ -78,13 +78,16 @@ fn blast() -> Tree {
         at_start: true,
         repeats_for: 0.0,
         stops_motion: false,
+        knocks_down_for: 0.0,
+        shake: 0.0,
     };
     let burst = Node { parent: None, ..node("Blast", [0.0; 2], [1.0; 3], vec![Part::Explosion(explosion)]) };
     Tree { name: "Blast".into(), nodes: vec![burst] }
 }
 
 fn rocket() -> Tree {
-    let impact = Impact { never_stops: false, removed_after: None, makes: Some(BLAST), calls: vec![] };
+    let impact =
+        Impact { never_stops: false, removed_after: None, makes: Some(BLAST), calls: vec![], faces: Faces::default() };
     let flight = Part::Flight { speed: 30.0, friction: 0.0, hard_friction: false };
     let nose = Node { parent: None, ..node("Rocket", [0.0; 2], [1.0; 3], vec![flight, Part::Impact(impact)]) };
     Tree { name: "Rocket".into(), nodes: vec![nose] }

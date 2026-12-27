@@ -192,6 +192,7 @@ impl Builder {
             push: Vec3::ZERO,
             spin_push: Vec3::ZERO,
             kick: Vec3::ZERO,
+            spin_kick: Vec3::ZERO,
             sleep: Sleep::default(),
         };
         body.set_pose(&self.found(&name).pose());

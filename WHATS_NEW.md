@@ -26,8 +26,12 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   are left.
 - Bullets fly with their glowing trails, shells and splashes, at the game's speed, spread and friction, bounce as often
   as in the game and stop at walls, crates and players. They hurt by body part, push, knock weapons out of hands, tip
-  crates on the server, and a fresh block sends them back. 51 of the 65 weapons shoot such bullets; grenades, rockets,
-  snakes and beams are not drawn yet.
+  crates on the server, and a fresh block sends them back.
+- Grenades, rockets, lava, flames, the time bubble, beams, planted swords and snakes work and are drawn with the game's
+  own fire, smoke and rings. Explosions hurt every limb in reach and throw it as the game's engine does: grenades, the
+  god pistol, the golden sword, the ice gun and the lava spray are alike with recordings of the game in all 300 steps.
+  Snakes chase, pull and bite; online every client moves them itself and the server says whom they chase. Glue,
+  needles, black holes and the boss's weapons are still missing.
 - Weapons can be heard: shots, hits, drawing, putting away and throwing, each with the game's own choice of sounds, volume
   and pitch.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.

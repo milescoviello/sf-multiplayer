@@ -104,7 +104,7 @@ fn players_and_a_spectator_see_the_same_match() {
 
     let state = PlayerState { position: [2.5, -4.0], weapon: 3, ..PlayerState::default() };
     let state = PlayerState { fighting: 1, ..state };
-    let shots = vec![Fired { from: Vec2::new(2.5, -4.5), toward: Vec2::new(0.0, -1.0) }];
+    let shots = vec![Fired { from: Vec2::new(2.5, -4.5), toward: Vec2::new(0.0, -1.0), snake: None }];
     first.report(&state, &shots).expect("sent");
     for client in [&mut second, &mut watcher] {
         let fired = wait_for(client, |event| matches!(event, Event::PlayerFired { .. }));

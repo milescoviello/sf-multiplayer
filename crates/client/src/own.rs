@@ -76,7 +76,7 @@ impl Own {
         to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None, means: Means::Throw })
     }
 
-    pub fn pass_on(&mut self, event: &Event, arena: &Arena, to: &Connection) -> io::Result<()> {
+    pub fn pass_on(&mut self, event: &Event, arena: &mut Arena, to: &Connection) -> io::Result<()> {
         let slot = self.slot;
         match event {
             Event::Hit { target, damage, kills, means, spatter } => {
@@ -87,7 +87,7 @@ impl Own {
                     to,
                 )
             }
-            Event::Hurt { damage, kills: false } => self.note_damage(
+            Event::Hurt { damage, kills: false, .. } => self.note_damage(
                 &Blow {
                     attacker: slot,
                     target: slot,
@@ -110,7 +110,8 @@ impl Own {
                 arena.slot_of(*fighter).map_or(Ok(()), |target| to.push(target, &push))
             }
             Event::Shot { from, toward, .. } => {
-                self.shots.push(Fired { from: flat(*from), toward: flat(*toward) });
+                let snake = arena.number_a_new_snake(slot);
+                self.shots.push(Fired { from: flat(*from), toward: flat(*toward), snake });
                 Ok(())
             }
             Event::Dropped { weapon, at } => to.drop_weapon(*weapon as u8, flat(*at), Vec2::Y),

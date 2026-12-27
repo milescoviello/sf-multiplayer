@@ -1,6 +1,6 @@
 use crate::extract::scripts;
 use crate::model::Curve;
-use crate::unity::{Reader, Result, fail};
+use crate::unity::{LocalPointer, Reader, Result, fail};
 
 pub const PARTICLE_SYSTEM: i32 = 198;
 const COLOR_KEYS: usize = 8;
@@ -119,6 +119,24 @@ pub struct ParticleSystem {
     pub limit: Option<Limit>,
     pub noise: Option<Noise>,
     pub collides: bool,
+    pub others: Vec<Offspring>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Moment {
+    Birth,
+    Collision,
+    Death,
+    Trigger,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Offspring {
+    pub node: usize,
+    pub at: Moment,
+    pub inherits_color: bool,
+    pub inherits_size: bool,
+    pub inherits_rotation: bool,
 }
 
 fn amount(data: &mut Reader) -> Result<Amount> {
@@ -242,7 +260,50 @@ fn skip_sprite_sheet(data: &mut Reader) -> Result<()> {
     data.script_bool().map(|_| ())
 }
 
-pub fn particle_system(mut data: Reader) -> Result<ParticleSystem> {
+fn collision(data: &mut Reader) -> Result<bool> {
+    let on = data.script_bool()?;
+    data.bytes(2 * 4)?;
+    for _ in 0..6 {
+        data.pointer()?;
+    }
+    for _ in 0..3 {
+        amount(data)?;
+    }
+    data.bytes(7 * 4)?;
+    for _ in 0..3 {
+        data.flag()?;
+    }
+    data.align();
+    Ok(on)
+}
+
+fn offspring(data: &mut Reader, owner: impl Fn(LocalPointer) -> Result<Option<usize>>) -> Result<Vec<Offspring>> {
+    let _notices_triggers = data.script_bool()?;
+    for _ in 0..6 {
+        data.pointer()?;
+    }
+    data.bytes(5 * 4)?;
+    let on = data.script_bool()?;
+    let others = data.list(|data| {
+        let node = owner(data.pointer()?)?;
+        let at = match data.i32()? {
+            0 => Moment::Birth,
+            1 => Moment::Collision,
+            2 => Moment::Death,
+            3 => Moment::Trigger,
+            other => return fail(format!("particles made at moment {other}")),
+        };
+        let inherits = data.i32()?;
+        let [inherits_color, inherits_size, inherits_rotation] = [1, 2, 4].map(|bit| inherits & bit != 0);
+        Ok(node.map(|node| Offspring { node, at, inherits_color, inherits_size, inherits_rotation }))
+    })?;
+    Ok(if on { others.into_iter().flatten().collect() } else { vec![] })
+}
+
+pub fn particle_system(
+    mut data: Reader,
+    owner: impl Fn(LocalPointer) -> Result<Option<usize>>,
+) -> Result<ParticleSystem> {
     let data = &mut data;
     data.pointer()?;
     let [seconds, speed] = data.floats()?;
@@ -326,6 +387,7 @@ pub fn particle_system(mut data: Reader) -> Result<ParticleSystem> {
         external_forces,
         limit,
         noise,
-        collides: data.script_bool()?,
+        collides: collision(data)?,
+        others: offspring(data, owner)?,
     })
 }

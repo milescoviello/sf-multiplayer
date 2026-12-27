@@ -1,8 +1,9 @@
-use sf_maps::{CharacterPart, Node, Part, Result, Tree, fail};
+use sf_maps::{CharacterPart, Node, Part, Result, Shape, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
 
 use crate::shots::Shot;
+use crate::zones::{Effect, Trigger, Zone};
 use crate::{KeepUpUsingDot, PunchForce, Spin, Weapon, read};
 
 const RACK: &str = "Weapons";
@@ -19,6 +20,7 @@ pub struct Armament {
     pub blade: Option<PunchForce>,
     pub endures_damage: f32,
     pub blinks: bool,
+    pub zone: Option<Zone>,
     pub spin: Option<(usize, Spin)>,
     pub drop: Option<Tree>,
     pub shot: Option<Shot>,
@@ -77,11 +79,48 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         upright: read(part)?,
         blade: read(part)?,
         blinks: carries(part, "Blink"),
+        zone: zone(parts, weapon)?,
         spin: spins.collect::<Result<Vec<_>>>()?.first().copied(),
         drop: None,
         shot: None,
         endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,
     })
+}
+
+fn effect(part: &CharacterPart) -> Result<Option<Effect>> {
+    let values = |script: &str| part.scripts.iter().find(|own| own.script.name.as_ref() == script);
+    if let Some(burns) = values("TriggerDamage") {
+        return Ok(Some(Effect::Burns {
+            damage_per_second: burns.values.number("damagePerSecond")?,
+            push_per_second: burns.values.number("forcePerSecond")?,
+        }));
+    }
+    let Some(blows) = values("AddForceByTrigger") else { return Ok(None) };
+    Ok(Some(Effect::Blows { force: blows.values.number("force")?, range: blows.values.number("range")? }))
+}
+
+fn zone(parts: &[CharacterPart], weapon: usize) -> Result<Option<Zone>> {
+    let children = || (weapon..parts.len()).filter(|part| parts[*part].parent == Some(weapon));
+    for child in children() {
+        let part = &parts[child];
+        let below = (child + 1..parts.len()).filter(|part| parts[*part].parent == Some(child));
+        let mut trigger = None;
+        for holder in std::iter::once(child).chain(below) {
+            let shape = parts[holder].colliders.iter().find(|collider| collider.trigger).map(|own| &own.shape);
+            if let (Some(effect), Some(Shape::Box { center, size })) = (effect(&parts[holder])?, shape) {
+                let within = (holder != child).then(|| local(&parts[holder]));
+                trigger = Some(Trigger { effect, within, center: vector(*center), half: vector(*size) * 0.5 });
+            }
+        }
+        let sight = part.scripts.iter().find(|own| own.script.name.as_ref() == "RayCast");
+        let layers = sight.map(|sight| sight.values.integer("mask")).transpose()?;
+        if trigger.is_some() || layers.is_some() {
+            let is_always_on = !carries(&parts[weapon], "EnableObjectIfActive");
+            let stops_at_layers = layers.map(|layers| layers as u32);
+            return Ok(Some(Zone { part: child, at: local(part), is_always_on, stops_at_layers, trigger }));
+        }
+    }
+    Ok(None)
 }
 
 fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {

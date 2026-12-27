@@ -34,6 +34,7 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
         push: Vec3::ZERO,
         spin_push: Vec3::ZERO,
         kick: Vec3::ZERO,
+        spin_kick: Vec3::ZERO,
         sleep: Sleep::default(),
     };
     body.set_balance(&Balance::of(20.0, [(form, Transform::IDENTITY)]));

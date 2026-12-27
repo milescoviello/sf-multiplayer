@@ -1,0 +1,54 @@
+use glam::Affine3A;
+use sf_maps::draw::{Moment, Offspring, Particles, Scene};
+
+use crate::particles::Emitter;
+
+struct Link {
+    from: usize,
+    to: usize,
+    how: Offspring,
+}
+
+#[derive(Default)]
+pub struct Swarm {
+    pub emitters: Vec<Emitter>,
+    links: Vec<Link>,
+}
+
+impl Swarm {
+    pub fn new(
+        scene: &Scene,
+        particles: &[&Particles],
+        world: &[Affine3A],
+        gravity: f32,
+        mut seed: impl FnMut() -> u64,
+    ) -> Self {
+        let emitter = |own: &&Particles| {
+            let scale = scene.nodes[own.node].scale.into();
+            Emitter::new(own.system.clone(), world[own.node], scale, gravity, seed())
+        };
+        let mut emitters: Vec<Emitter> = particles.iter().map(emitter).collect();
+        let place = |node: usize| particles.iter().position(|own| own.node == node);
+        let mut links = Vec::new();
+        for (from, own) in particles.iter().enumerate() {
+            for how in &own.system.others {
+                links.extend(place(how.node).map(|to| Link { from, to, how: *how }));
+            }
+        }
+        for link in &links {
+            emitters[link.to].stop();
+        }
+        Self { emitters, links }
+    }
+
+    pub fn step(&mut self, seconds: f32) {
+        for emitter in &mut self.emitters {
+            emitter.step(seconds);
+        }
+        for Link { from, to, how } in self.links.iter().filter(|link| link.how.at == Moment::Birth) {
+            if let Ok([parent, child]) = self.emitters.get_disjoint_mut([*from, *to]) {
+                parent.give_birth(child, how);
+            }
+        }
+    }
+}

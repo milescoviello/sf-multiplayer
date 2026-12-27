@@ -1,4 +1,5 @@
 pub mod arena;
+pub mod devices;
 pub mod figure;
 pub mod grading;
 pub mod keys;
@@ -16,7 +17,10 @@ pub mod place;
 pub mod render;
 pub mod round;
 pub mod shots;
+pub mod sight;
+pub mod spawned;
 pub mod speaker;
+pub mod swarm;
 pub mod track;
 pub mod trail;
 pub mod view;

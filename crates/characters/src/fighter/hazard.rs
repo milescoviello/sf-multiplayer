@@ -48,7 +48,7 @@ impl Fighter {
     fn suffer(&mut self, damage: f32, is_fight_on: bool) -> bool {
         let is_hurt = is_fight_on && self.hurt(damage);
         if is_hurt {
-            self.events.push(Event::Hurt { damage, kills: self.is_dead });
+            self.events.push(Event::Hurt { damage, kills: self.is_dead, by: None });
         }
         is_hurt
     }

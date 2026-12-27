@@ -49,6 +49,13 @@ pub struct Weapon {
     pub server_shot: Option<Tree>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Makes {
+    pub shots: Vec<Option<Tree>>,
+    pub effects: Vec<Tree>,
+    pub spawnables: Vec<Tree>,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Tree {
     pub name: String,
@@ -79,43 +86,152 @@ pub enum Part {
     Destructible(Destructible),
     StaysKinematic,
     Prop,
-    MaxAngularVelocity { radians_per_second: f32 },
+    MaxAngularVelocity {
+        radians_per_second: f32,
+    },
     HiddenBelowScreen,
-    CollisionEvent { calls: Vec<Call>, ignore_seconds: f32, accepts: Accepts },
+    CollisionEvent {
+        calls: Vec<Call>,
+        ignore_seconds: f32,
+        accepts: Accepts,
+    },
     FallingRock,
-    TimeEvent { seconds: f32, calls: Vec<Call>, repeat: bool, disable_after: f32, once: bool, enabled: bool },
+    TimeEvent {
+        seconds: f32,
+        calls: Vec<Call>,
+        repeat: bool,
+        disable_after: f32,
+        once: bool,
+        enabled: bool,
+    },
     CodeAnimation(CodeAnimation),
     StateAnimation(StateAnimation),
-    Spin { degrees_per_second: [f32; 3], start_seconds: f32, delay: f32, curve: Curve },
-    GhostPlatform { on_seconds: f32, off_seconds: f32, start_after: f32, start_on: bool, send_rate: f32 },
+    Spin {
+        degrees_per_second: [f32; 3],
+        start_seconds: f32,
+        delay: f32,
+        curve: Curve,
+    },
+    GhostPlatform {
+        on_seconds: f32,
+        off_seconds: f32,
+        start_after: f32,
+        start_on: bool,
+        send_rate: f32,
+    },
     PathMover(PathMover),
-    Pillar { value: f32, value_cap: f32, multiplier: f32, send_rate: f32 },
-    RandomValue { min: f32, max: f32 },
-    ObjectSpawner { spawnable: u16, start_delay: f32, rate: f32, random: f32, limit: i32, sync_position: bool },
+    Pillar {
+        value: f32,
+        value_cap: f32,
+        multiplier: f32,
+        send_rate: f32,
+    },
+    RandomValue {
+        min: f32,
+        max: f32,
+    },
+    ObjectSpawner {
+        spawnable: u16,
+        start_delay: f32,
+        rate: f32,
+        random: f32,
+        limit: i32,
+        sync_position: bool,
+    },
     AreaSpawner(AreaSpawner),
-    SnakeSpawner { spawns: Vec<SnakeSpawn> },
+    SnakeSpawner {
+        spawns: Vec<SnakeSpawn>,
+    },
     DelayedSpawn(DelayedSpawn),
     Explosion(Explosion),
     BlackHole,
     Snake(Snake),
-    LaunchForce { velocity: f32, whole_tree: bool, own_forward: bool },
-    SteadyMove { speed: f32 },
+    LaunchForce {
+        velocity: f32,
+        whole_tree: bool,
+        own_forward: bool,
+    },
+    SteadyMove {
+        speed: f32,
+    },
     RemovedOffScreen,
-    RandomObjects { nodes: Vec<NodeId> },
-    WeaponPickup { id: i32, up_force: f32, fly_up_after: f32, unending: bool },
+    RandomObjects {
+        nodes: Vec<NodeId>,
+    },
+    WeaponPickup {
+        id: i32,
+        up_force: f32,
+        fly_up_after: f32,
+        unending: bool,
+    },
     RegistersWeaponOnAwake,
-    RemoveAfter { seconds: f32 },
-    RandomVariation { scale: f32, position: f32, rotation: f32 },
+    RemoveAfter {
+        seconds: f32,
+    },
+    RandomVariation {
+        scale: f32,
+        position: f32,
+        rotation: f32,
+    },
     KillingFloor,
-    Flight { speed: f32, friction: f32, hard_friction: bool },
-    Falls { acceleration: f32, speed: f32 },
-    Bounces { times: i32 },
+    Flight {
+        speed: f32,
+        friction: f32,
+        hard_friction: bool,
+    },
+    Falls {
+        acceleration: f32,
+        speed: f32,
+    },
+    Bounces {
+        times: i32,
+    },
     Impact(Impact),
-    Sticks { makes: EffectId },
-    PushesWhatItSticksTo { force: f32 },
-    Beam { seconds: f32, from: NodeId, to: NodeId, explosion: NodeId },
+    Sticks {
+        makes: EffectId,
+    },
+    WoundsWhatItSticksTo {
+        damage: f32,
+        from_behind: bool,
+    },
+    ShovesWhatItSticksTo {
+        force: f32,
+        torso_force: f32,
+    },
+    PushesWhatItSticksTo {
+        force: f32,
+    },
+    StaysStuck {
+        keeps_rotation: bool,
+        turns_per_second: f32,
+        aside: f32,
+    },
+    HurtsWhatItTouches {
+        damage: f32,
+        push: f32,
+        recoil: f32,
+    },
+    SparesItsMaker,
+    Lives {
+        health: f32,
+    },
+    Flesh {
+        softness: f32,
+    },
+    Torso,
+    Beam {
+        seconds: f32,
+        from: NodeId,
+        to: NodeId,
+        explosion: NodeId,
+        #[serde(default)]
+        damage: f32,
+    },
     Treadmill,
-    SteadyForce { direction: Direction, amount: f32 },
+    SteadyForce {
+        direction: Direction,
+        amount: f32,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -292,6 +408,8 @@ pub enum CallAction {
     FireTimeEvent,
     StopTimeEvent,
     EnableCollider { on: bool },
+    Wound,
+    Shove,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -383,6 +501,17 @@ pub struct Impact {
     pub removed_after: Option<f32>,
     pub makes: Option<EffectId>,
     pub calls: Vec<Call>,
+    #[serde(default)]
+    pub faces: Faces,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Faces {
+    #[default]
+    AsItFlew,
+    AwayFromTheWall,
+    Nowhere,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -395,6 +524,10 @@ pub struct Explosion {
     pub at_start: bool,
     pub repeats_for: f32,
     pub stops_motion: bool,
+    #[serde(default)]
+    pub knocks_down_for: f32,
+    #[serde(default)]
+    pub shake: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -405,6 +538,12 @@ pub struct Snake {
     pub gravity: f32,
     pub reach: f32,
     pub sight: f32,
+    #[serde(default)]
+    pub pull: f32,
+    #[serde(default)]
+    pub pull_down: f32,
+    #[serde(default)]
+    pub bite: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

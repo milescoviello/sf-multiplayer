@@ -1,6 +1,6 @@
 use fastrand::Rng;
 use glam::{Affine3A, Quat, Vec3};
-use sf_maps::draw::{Amount, Gradient, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
+use sf_maps::draw::{Amount, Gradient, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
 use sf_maps::evaluate;
 
 const LONGEST_STEP: f32 = 0.05;
@@ -31,6 +31,14 @@ pub struct Particle {
     pub rotation: Vec3,
     noise_offset: Vec3,
     shares: Shares,
+    way: f32,
+    before: Reached,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Reached {
+    age: f32,
+    way: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -42,7 +50,10 @@ pub struct Emitter {
     gravity: f32,
     random: Rng,
     time: f32,
+    waits: f32,
     owed: f32,
+    owed_for_the_way: f32,
+    came_from: Vec3,
     playing: bool,
     pub particles: Vec<Particle>,
 }
@@ -145,12 +156,17 @@ impl Emitter {
             gravity,
             random: Rng::with_seed(seed),
             time: 0.0,
+            waits: 0.0,
             owed: 0.0,
+            owed_for_the_way: 0.0,
+            came_from: node.translation.into(),
             playing,
             particles: Vec::new(),
         };
         emitter.follow(node);
+        emitter.waits = amount(&emitter.system.delay, 0.0, emitter.random.f32());
         if playing && emitter.system.prewarmed && emitter.system.loops {
+            emitter.waits = 0.0;
             let mut left = emitter.system.seconds;
             while left > 0.0 {
                 emitter.step(left.min(1.0 / FRAMES_PER_SECOND) / emitter.system.speed.max(f32::EPSILON));
@@ -173,16 +189,36 @@ impl Emitter {
 
     pub fn play(&mut self) {
         (self.time, self.owed, self.playing) = (0.0, 0.0, true);
+        self.waits = amount(&self.system.delay, 0.0, self.random.f32());
+    }
+
+    pub fn stop(&mut self) {
+        self.playing = false;
+        self.particles.clear();
+    }
+
+    pub fn spray(&mut self, particles: u32) {
+        for _ in 0..particles {
+            let particle = self.born();
+            self.particles.push(particle);
+        }
     }
 
     pub fn step(&mut self, seconds: f32) {
+        for particle in &mut self.particles {
+            particle.before = Reached { age: particle.age, way: particle.way };
+        }
         let mut left = seconds * self.system.speed;
         while left > 0.0 {
             let step = left.min(LONGEST_STEP);
             self.advance(step);
-            self.emit(step);
+            self.waits -= step;
+            if self.waits <= 0.0 {
+                self.emit(step);
+            }
             left -= step;
         }
+        self.emit_along_the_way();
     }
 
     pub fn size(&self, particle: &Particle) -> Vec3 {
@@ -208,6 +244,61 @@ impl Emitter {
 
     pub fn placed(&self) -> Affine3A {
         if self.system.in_world { Affine3A::IDENTITY } else { self.world }
+    }
+
+    pub fn give_birth(&self, child: &mut Self, how: &Offspring) {
+        for parent in &self.particles {
+            let share = parent.age / child.system.seconds;
+            if share > 1.0 && !child.system.loops {
+                continue;
+            }
+            let due = |rate: &Amount, from: f32, to: f32| {
+                let rate = amount(rate, share.fract(), 0.5);
+                ((rate * to).floor() - (rate * from).floor()).max(0.0) as u32
+            };
+            let by_age = due(&child.system.per_second, parent.before.age, parent.age);
+            let births = by_age + due(&child.system.per_distance, parent.before.way, parent.way);
+            let from = self.placed();
+            for _ in 0..births {
+                let mut born = child.born();
+                let own = child.placed().inverse();
+                born.position += own.transform_point3(from.transform_point3(parent.position))
+                    - own.transform_point3(child.world.translation.into());
+                if let Some((_, inherited)) = &child.system.inherited_velocity {
+                    let velocity = own.transform_vector3(from.transform_vector3(parent.moving));
+                    born.velocity += velocity * amount(inherited, share.fract(), 0.5);
+                }
+                if how.inherits_size {
+                    born.start_size *= self.size(parent);
+                }
+                if how.inherits_color {
+                    let color = self.color(parent);
+                    born.start_color = std::array::from_fn(|part| born.start_color[part] * color[part]);
+                }
+                if child.particles.len() < child.system.most as usize {
+                    child.particles.push(born);
+                }
+            }
+        }
+    }
+
+    fn emit_along_the_way(&mut self) {
+        let now = Vec3::from(self.world.translation);
+        let way = now - std::mem::replace(&mut self.came_from, now);
+        if !self.playing || !self.system.in_world || self.waits > 0.0 {
+            return;
+        }
+        let time = (self.time / self.system.seconds).fract();
+        self.owed_for_the_way += amount(&self.system.per_distance, time, 0.5) * way.length();
+        let births = self.owed_for_the_way.floor();
+        self.owed_for_the_way -= births;
+        for birth in 0..births as usize {
+            if self.particles.len() < self.system.most as usize {
+                let mut particle = self.born();
+                particle.position -= way * (birth as f32 / births);
+                self.particles.push(particle);
+            }
+        }
     }
 
     fn emit(&mut self, step: f32) {
@@ -264,6 +355,8 @@ impl Emitter {
                 force: random.f32(),
                 limit: random.f32(),
             },
+            way: 0.0,
+            before: Reached::default(),
         }
     }
 
@@ -298,6 +391,7 @@ impl Emitter {
             });
             particle.moving = particle.velocity + drift.unwrap_or_default() + noise.unwrap_or_default();
             particle.position += particle.moving * step;
+            particle.way += particle.moving.length() * step;
             if let Some(turning) = &system.rotation_over_life {
                 particle.rotation += per_axis(turning, life, shares.rotation) * step;
             }
@@ -348,6 +442,7 @@ mod tests {
             limit: None,
             noise: None,
             collides: false,
+            others: vec![],
         }
     }
 
@@ -370,6 +465,26 @@ mod tests {
         let oldest = emitter.particles.iter().max_by(|a, b| a.age.total_cmp(&b.age)).expect("a particle");
         let fallen = 0.5 * -GRAVITY * oldest.age * oldest.age;
         assert!((-oldest.position.y / fallen - 1.0).abs() < 0.02, "{} for {fallen}", oldest.position.y);
+    }
+
+    #[test]
+    fn a_moving_one_leaves_as_many_behind_as_its_way_is_long() {
+        let system = ParticleSystem {
+            per_second: Amount::Constant(0.0),
+            per_distance: Amount::Constant(3.0),
+            delay: Amount::Constant(0.1),
+            gravity: Amount::Constant(0.0),
+            ..rain()
+        };
+        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, GRAVITY, 1);
+        for step in 1..=20_u8 {
+            emitter.follow(Affine3A::from_translation(Vec3::Z * f32::from(step)));
+            emitter.step(0.02);
+        }
+        assert_eq!(emitter.particles.len(), 16 * 3, "none before the delay is over");
+        let mut places: Vec<f32> = emitter.particles.iter().map(|particle| particle.position.z).collect();
+        places.sort_by(f32::total_cmp);
+        assert!(places.windows(2).all(|pair| (pair[1] - pair[0] - 1.0 / 3.0).abs() < 1e-3), "{places:?}");
     }
 
     #[test]

@@ -4,13 +4,14 @@ use std::time::{Duration, Instant};
 use glam::Vec2;
 use sf_characters::puppet::puppet;
 use sf_client::arena::Arena;
+use sf_client::devices::Devices;
 use sf_client::keys::Key;
 use sf_client::net::{Connection, Role};
 use sf_client::online::{Online, Props};
 use sf_client::shots::Shots;
 use sf_client::walls::Walls;
 use sf_client::weapons::Weapons;
-use sf_maps::draw::{Node, Scene};
+use sf_maps::draw::{Node, Pictures, Scene};
 use sf_maps::{Collider, GameMap, MapPack, PhysicsSettings, Shape, Surface, Tree};
 use sf_server::{Config, Server};
 use winit::event::MouseButton;
@@ -49,6 +50,7 @@ fn player(server: &Server, steam_id: u64) -> Online {
         colors: vec![[1.0; 4]],
         weapons: Weapons::new(&[], GRAVITY),
         shots: Shots::new(&[], GRAVITY),
+        devices: Devices::new(&[], &Pictures::default(), 0, GRAVITY),
         edges: Walls::default(),
     };
     let mut player = Online::new(connection, Role::Plays, Arena::new(puppet(), PhysicsSettings::default()), props);

@@ -10,7 +10,7 @@ mod unity;
 
 pub use character::{CharacterPart, PartJoint, character};
 pub use curve::evaluate;
-pub use extract::{Extracted, dropped_weapons, extract, physics_settings};
+pub use extract::{Extracted, dropped_weapons, extract, makes, physics_settings};
 pub use model::*;
 pub use pack::{PackError, load, save};
 pub use unity::{FormatError, LocalPointer, Result, fail};
