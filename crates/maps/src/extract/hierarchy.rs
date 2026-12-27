@@ -49,7 +49,11 @@ impl Hierarchy {
     }
 
     pub fn branch(&self, files: &GameFiles, name: &str) -> Result<Self> {
-        let Some(node) = self.nodes.iter().find(|node| node.object.name == name) else {
+        let is_it = |node: &&RawNode| {
+            let above = std::iter::successors(Some(*node), |node| node.parent.map(|parent| &self.nodes[parent]));
+            name.rsplit('/').zip(above).all(|(name, node)| node.object.name == name)
+        };
+        let Some(node) = self.nodes.iter().find(is_it) else {
             return fail(format!("no {name} in the scene"));
         };
         let mut branch = Self::default();

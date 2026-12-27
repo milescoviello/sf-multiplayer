@@ -189,6 +189,23 @@ impl Viewer {
         Ok(())
     }
 
+    fn type_or_press(
+        &mut self,
+        key: KeyCode,
+        is_down: bool,
+        letters: Option<&str>,
+        is_repeated: bool,
+        events: &ActiveEventLoop,
+    ) -> Result<(), Box<dyn Error>> {
+        if let Some(online) = self.online.as_mut().filter(|online| online.plays() && is_down)
+            && !(key == KeyCode::Enter && is_repeated)
+            && online.press(key, letters)?
+        {
+            return Ok(());
+        }
+        self.change_key(Key::Board(key), is_down, events)
+    }
+
     fn change_key(&mut self, key: Key, is_down: bool, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
             online.change_key(key, is_down);
@@ -252,7 +269,9 @@ impl ApplicationHandler for Viewer {
             painter.meet_players(&self.art, &character);
             painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures });
             if let Some(announcer) = self.online.as_ref().and_then(|online| online.props.announcer.as_ref()) {
-                painter.meet_screens(&self.art, &[&announcer.board]);
+                let talk = self.online.as_ref().and_then(|online| online.props.talk.as_ref());
+                let boards: Vec<_> = talk.iter().flat_map(|talk| talk.boards()).chain([&announcer.board]).collect();
+                painter.meet_screens(&self.art, &boards);
             }
             self.load()
         });
@@ -303,7 +322,8 @@ impl ApplicationHandler for Viewer {
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
-                    let result = self.change_key(Key::Board(key), event.state == ElementState::Pressed, events);
+                    let is_down = event.state == ElementState::Pressed;
+                    let result = self.type_or_press(key, is_down, event.text.as_deref(), event.repeat, events);
                     self.stop_on(result, events);
                 }
             }

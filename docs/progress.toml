@@ -311,8 +311,8 @@ open = ["controllers", "boss weapons", "local matches"]
 [[section.group]]
 name = "Online"
 runs = ["join and follow the map", "watch without a player seat", "crates from the server",
-  "weapons from the server", "join and play", "rounds and countdown", "winner and crown"]
-open = ["chat", "smooth on slow connections", "replays"]
+  "weapons from the server", "join and play", "rounds and countdown", "winner and crown", "chat"]
+open = ["smooth on slow connections", "replays"]
 
 [[section.group]]
 name = "Sound"

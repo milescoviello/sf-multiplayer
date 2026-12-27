@@ -8,6 +8,7 @@ const SERIALIZE_FIELD: &str = "SerializeField";
 pub const TYPE_REF: usize = 1;
 pub const TYPE_DEF: usize = 2;
 pub const FIELD: usize = 4;
+pub const METHOD_DEF: usize = 6;
 const MEMBER_REF: usize = 10;
 const CUSTOM_ATTRIBUTE: usize = 12;
 pub const TYPE_SPEC: usize = 27;
@@ -46,7 +47,7 @@ fn columns(table: usize) -> &'static [Column] {
         3 => &[Row(FIELD)],
         FIELD => &[U16, Text, Blob],
         5 => &[Row(6)],
-        6 => &[U32, U16, U16, Text, Blob, Row(8)],
+        METHOD_DEF => &[U32, U16, U16, Text, Blob, Row(8)],
         7 => &[Row(8)],
         8 => &[U16, U16, Text],
         9 => &[Row(TYPE_DEF), Coded(TYPE_DEF_OR_REF)],
@@ -118,14 +119,14 @@ pub struct Assembly {
     pub assemblies: Vec<String>,
 }
 
-struct Heaps<'a> {
+pub struct Heaps<'a> {
     strings: &'a [u8],
     blobs: &'a [u8],
 }
 
-struct Tables<'a> {
-    heaps: Heaps<'a>,
-    rows: [usize; TABLES],
+pub struct Tables<'a> {
+    pub heaps: Heaps<'a>,
+    pub rows: [usize; TABLES],
     starts: [usize; TABLES],
     data: &'a [u8],
     wide_heaps: [bool; 3],
@@ -143,29 +144,49 @@ fn part(bytes: &[u8], start: usize, size: usize) -> Result<&[u8]> {
     bytes.get(start..start + size).map_or_else(|| fail("the assembly is cut off"), Ok)
 }
 
-fn metadata(file: &[u8]) -> Result<&[u8]> {
-    const CLI_DIRECTORY: usize = 14;
+fn header(file: &[u8]) -> Result<usize> {
     let header = u32_at(file, 0x3c)?;
     if file.get(header..header + 4) != Some(b"PE\0\0") {
         return fail("not a Windows library");
     }
-    let sections = u16_at(file, header + 6)?;
-    let optional = header + 24;
-    let directories = optional + if u16_at(file, optional)? == 0x20b { 112 } else { 96 };
-    let table = optional + u16_at(file, header + 20)?;
-    let offset_of = |address: usize| -> Result<usize> {
-        for section in 0..sections {
-            let at = table + section * 40;
-            let (size, start, raw) = (u32_at(file, at + 16)?, u32_at(file, at + 12)?, u32_at(file, at + 20)?);
-            if (start..start + size).contains(&address) {
-                return Ok(raw + address - start);
-            }
+    Ok(header)
+}
+
+pub fn address_to_offset(file: &[u8], address: usize) -> Result<usize> {
+    let header = header(file)?;
+    let table = header + 24 + u16_at(file, header + 20)?;
+    for section in 0..u16_at(file, header + 6)? {
+        let at = table + section * 40;
+        let (size, start, raw) = (u32_at(file, at + 16)?, u32_at(file, at + 12)?, u32_at(file, at + 20)?);
+        if (start..start + size).contains(&address) {
+            return Ok(raw + address - start);
         }
-        fail("an address outside every section")
-    };
-    let cli = offset_of(u32_at(file, directories + CLI_DIRECTORY * 8)?)?;
-    let start = offset_of(u32_at(file, cli + 8)?)?;
+    }
+    fail("an address outside every section")
+}
+
+pub fn metadata(file: &[u8]) -> Result<&[u8]> {
+    const CLI_DIRECTORY: usize = 14;
+    let optional = header(file)? + 24;
+    let directories = optional + if u16_at(file, optional)? == 0x20b { 112 } else { 96 };
+    let cli = address_to_offset(file, u32_at(file, directories + CLI_DIRECTORY * 8)?)?;
+    let start = address_to_offset(file, u32_at(file, cli + 8)?)?;
     part(file, start, u32_at(file, cli + 12)?)
+}
+
+pub fn stream<'a>(metadata: &'a [u8], wanted: &str) -> Result<&'a [u8]> {
+    let version = u32_at(metadata, 12)?;
+    let mut data = Reader::new(metadata);
+    data.bytes(16 + version + 2)?;
+    for _ in 0..data.u16()? {
+        let (start, size) = (data.u32()? as usize, data.u32()? as usize);
+        let name = data.c_string()?;
+        data.align();
+        if name == wanted {
+            return part(metadata, start, size);
+        }
+    }
+    fail(format!("the assembly has no {wanted}"))
 }
 
 pub fn compressed(data: &mut Reader) -> Result<usize> {
@@ -181,7 +202,7 @@ pub fn compressed(data: &mut Reader) -> Result<usize> {
 }
 
 impl Heaps<'_> {
-    fn text(&self, at: usize) -> Result<String> {
+    pub fn text(&self, at: usize) -> Result<String> {
         Reader::new(self.strings.get(at..).unwrap_or_default()).c_string()
     }
 
@@ -197,24 +218,9 @@ fn tag_bits(tables: &[usize]) -> u32 {
 }
 
 impl<'a> Tables<'a> {
-    fn open(metadata: &'a [u8]) -> Result<Self> {
-        let version = u32_at(metadata, 12)?;
-        let mut data = Reader::new(metadata);
-        data.bytes(16 + version + 2)?;
-        let streams = data.u16()?;
-        let (mut tables, mut strings, mut blobs) = (&metadata[..0], &metadata[..0], &metadata[..0]);
-        for _ in 0..streams {
-            let (start, size) = (data.u32()? as usize, data.u32()? as usize);
-            let name = data.c_string()?;
-            data.align();
-            let stream = part(metadata, start, size)?;
-            match name.as_str() {
-                "#~" => tables = stream,
-                "#Strings" => strings = stream,
-                "#Blob" => blobs = stream,
-                _ => {}
-            }
-        }
+    pub fn open(metadata: &'a [u8]) -> Result<Self> {
+        let of = |name: &str| stream(metadata, name);
+        let (tables, strings, blobs) = (of("#~")?, of("#Strings")?, of("#Blob")?);
         let mut data = Reader::new(tables);
         data.bytes(6)?;
         let heap_sizes = data.u8()?;
@@ -259,7 +265,7 @@ impl<'a> Tables<'a> {
         if wide { 4 } else { 2 }
     }
 
-    fn row<const N: usize>(&self, table: usize, row: usize) -> Result<[usize; N]> {
+    pub fn row<const N: usize>(&self, table: usize, row: usize) -> Result<[usize; N]> {
         let columns = columns(table);
         let size: usize = columns.iter().map(|column| self.width(*column)).sum();
         let mut at = self.starts[table] + row * size;

@@ -326,6 +326,24 @@ impl Arena {
         std::mem::take(&mut self.brawl.shakes)
     }
 
+    pub fn shake(&mut self, toward: Vec2) {
+        self.brawl.shakes.push(vec3(0.0, toward.x, toward.y));
+    }
+
+    pub fn shake_a_little(&mut self) {
+        const STRENGTH: f32 = 0.01;
+        let toward = Vec2::from_angle(fastrand::f32() * std::f32::consts::TAU) * fastrand::f32().sqrt();
+        self.shake(toward * STRENGTH);
+    }
+
+    pub fn torso(&self, slot: u8) -> Option<Vec3> {
+        Some(self.limbs(slot)?[Limb::Torso as usize].translation.into())
+    }
+
+    pub fn head(&self, slot: u8) -> Option<Vec3> {
+        Some(self.limbs(slot)?[Limb::Head as usize].translation.into())
+    }
+
     pub fn shake_from(&mut self, slot: u8) {
         const STRENGTH: f32 = 15.0 * 0.02;
         let toward = self.fighter(slot).map(|own| own.aim.forward * STRENGTH);

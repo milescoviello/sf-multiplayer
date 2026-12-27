@@ -5,8 +5,9 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Event, Limb, Piece};
+use sf_characters::{Anatomy, Event, Piece};
 use sf_maps::draw::{Art, Scene};
+use winit::keyboard::KeyCode;
 
 use crate::announcer::Announcer;
 use crate::arena::Arena;
@@ -25,6 +26,7 @@ use crate::render::Player;
 use crate::round::{Cue, Round};
 use crate::shake::Shake;
 use crate::shots::Shots;
+use crate::talk::{Talk, Typing};
 use crate::walls::{Thing, Walls};
 use crate::weapons::{Appears, Ids, Model, NewWeapon, Weapons};
 
@@ -41,6 +43,7 @@ pub struct Props {
     pub shake: Option<Shake>,
     pub edges: Walls,
     pub announcer: Option<Announcer>,
+    pub talk: Option<Talk>,
     pub journey: Option<Journey>,
     pub crown: Affine3A,
     pub fire: Option<Fire>,
@@ -105,6 +108,7 @@ impl Online {
             shots: drawn,
             edges: Walls::of(&edges, &Placed::of(&edges)),
             announcer: Some(Announcer::new(art)?),
+            talk: Some(Talk::new(art)?),
             journey: Some(Journey::new(art.travel()?)),
             fire: Some(Fire::new(art.fire()?)),
             crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
@@ -149,7 +153,8 @@ impl Online {
     }
 
     pub fn change_key(&mut self, key: Key, is_down: bool) {
-        if let Some(own) = &mut self.own {
+        let is_heard = !is_down || !self.is_typing();
+        if let Some(own) = self.own.as_mut().filter(|_| is_heard) {
             own.keys.change(key, is_down);
         }
     }
@@ -243,6 +248,7 @@ impl Online {
                 self.sound(slot, Noise::FellOut);
                 self.gesture(slot, Gesture::FallsOut { at, turn });
             }
+            News::PlayerTalked { slot, text } => self.talk(slot, &text),
             News::PlayerLeft { slot } => {
                 self.players.remove(&slot);
                 self.arena.leave(slot);
@@ -265,6 +271,36 @@ impl Online {
             News::MapWeapons(weapons) => self.props.weapons.number(&weapons, &mut self.arena),
         }
         Ok(())
+    }
+
+    fn talk(&mut self, slot: u8, text: &str) {
+        const SHAKE: Vec2 = Vec2::new(0.3, 0.0);
+        let Some(talk) = &mut self.props.talk else { return };
+        let noise = if talk.say(slot, text) { Noise::TalksOn } else { Noise::Talks };
+        self.sound(slot, noise);
+        self.arena.shake(SHAKE);
+    }
+
+    pub fn press(&mut self, key: KeyCode, letters: Option<&str>) -> io::Result<bool> {
+        let Some(slot) = self.own.as_ref().map(|own| own.slot) else { return Ok(false) };
+        let Some(typing) = self.props.talk.as_mut().and_then(|talk| talk.press(key, letters)) else { return Ok(false) };
+        match typing {
+            Typing::Began => {
+                self.let_go_of_all_keys();
+                self.sound(slot, Noise::StartsTyping);
+            }
+            Typing::Changed => self.arena.shake_a_little(),
+            Typing::GaveUp => self.sound(slot, Noise::StopsTyping),
+            Typing::Said(text) => {
+                self.connection.say(&text)?;
+                self.talk(slot, &text);
+            }
+        }
+        Ok(true)
+    }
+
+    pub fn is_typing(&self) -> bool {
+        self.props.talk.as_ref().is_some_and(|talk| talk.typed().is_some())
     }
 
     fn color(&self, slot: u8) -> [f32; 4] {
@@ -478,12 +514,20 @@ impl Online {
             announcer.count_down();
         }
         announcer.tell_someone_loads(self.round.waits_since().is_some_and(|since| since > PATIENCE));
+        announcer.follow_the_names(seconds, |slot| self.arena.torso(slot));
+        announcer.show_what_is_typed(self.props.talk.as_ref().and_then(Talk::typed), seconds);
         announcer.step(seconds, seconds * pace);
+        if let Some(talk) = &mut self.props.talk {
+            talk.step(seconds, seconds * pace, |slot| self.arena.head(slot));
+        }
     }
 
     fn travel(&mut self, cue: Option<Cue>) {
-        if cue == Some(Cue::EnterMap) {
-            self.props.announcer.iter_mut().for_each(Announcer::stop_praising);
+        if cue == Some(Cue::EnterMap)
+            && let Some(announcer) = &mut self.props.announcer
+        {
+            announcer.stop_praising();
+            announcer.show_the_names();
         }
         let since = self.round.travels_since().filter(|_| cue != Some(Cue::EnterMap));
         let journey = self.props.journey.as_ref().zip(since);
@@ -566,18 +610,19 @@ impl Online {
     }
 
     fn crown(&self) -> Option<(Model, Affine3A)> {
-        let head = self.arena.limbs(self.king?)?[Limb::Head as usize].translation;
-        Some((Model::Crown, Affine3A { translation: head, ..self.props.crown }))
+        let head = self.arena.head(self.king?)?;
+        Some((Model::Crown, Affine3A { translation: head.into(), ..self.props.crown }))
     }
 
     pub fn loose(&self) -> Loose<'_> {
-        let Props { shots, devices, gestures, announcer, .. } = &self.props;
+        let Props { shots, devices, gestures, announcer, talk, .. } = &self.props;
+        let texts = announcer.iter().flat_map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
         let things = self.props.weapons.shown().chain(shots.models()).chain(devices.models());
         Loose {
             models: things.chain(self.shrinking()).chain(self.crown()).collect(),
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
-            sheets: announcer.as_ref().map(Announcer::sheets).unwrap_or_default(),
+            sheets: texts.collect(),
         }
     }
 

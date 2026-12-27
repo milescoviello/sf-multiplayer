@@ -1,6 +1,7 @@
 mod layout;
 mod metadata;
 mod value;
+mod words;
 
 use std::path::Path;
 use std::rc::Rc;
@@ -42,6 +43,11 @@ impl Settings {
         data.finish()?;
         Ok(ScriptSettings { script, enabled, values })
     }
+}
+
+pub(crate) fn lists_of_a_new(files: &GameFiles, class: &str) -> Result<Vec<Vec<String>>> {
+    const GAME: &str = "Assembly-CSharp.dll";
+    words::lists_of_a_new(&std::fs::read(files.directory.join(LIBRARIES).join(GAME))?, class)
 }
 
 pub fn count_scripts_and_errors(game_data: &Path) -> Result<(usize, Vec<(String, String)>)> {
