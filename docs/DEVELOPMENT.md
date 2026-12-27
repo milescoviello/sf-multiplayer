@@ -42,9 +42,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   pictures without opening a window. The pictures to compare them
   with come from the real game: `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay
   local.
-- **Progress map:** a part that is done moves to `exact` or `runs` in `docs/progress.toml` in the same pull request.
-  `cargo run -p sf-progress` then redraws `docs/progress.svg`, the picture in the README. A part is `exact` only when it
-  was compared with the real game.
+- **Progress map:** a part that is done moves to `exact` or `runs` in `docs/progress.toml` in the same pull request. A
+  part is `exact` only when it was compared with the real game. Feature pull requests leave `docs/progress.svg`, the
+  picture in the README, alone: two of them would always conflict in it. `cargo run -p sf-progress` redraws it, in a
+  docs pull request when no other one is open.
 - **Player plugins:** `dotnet build -c Release` in the plugin's folder. It needs a `refs/` folder first; see the
   [README](../README.md#for-developers).
 - **Ship to players:** run `1-click-install/build.sh`, commit, push to `main`.
