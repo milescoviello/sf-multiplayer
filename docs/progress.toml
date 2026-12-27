@@ -39,8 +39,9 @@ open = ["ice pieces (convex)", "triggers", "rays and overlaps"]
 
 [[section.group]]
 name = "Bodies"
-exact = ["weights", "weights-scaled"]
-open = ["bodies held on one axis", "forces", "moving platforms (kinematic)",
+exact = ["weights", "weights-scaled", "off-free", "off-held", "lock-all-turning", "lock-fall", "lock-fall-offcentre",
+  "lock-hit", "lock-land", "lock-land-tilted", "lock-rope", "lock-stack", "lock-turning"]
+open = ["forces", "moving platforms (kinematic)",
   "continuous collision"]
 
 [[section]]

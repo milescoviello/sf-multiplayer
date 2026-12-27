@@ -1,6 +1,7 @@
 use crate::mass::Balance;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::sleep::Sleep;
+use crate::unity::stored_rotation;
 
 pub const UNITY_TOP_SPIN: f32 = 7.0;
 const TOP_SPEED: f32 = 1e16;
@@ -28,6 +29,30 @@ pub struct Locks {
     pub rotation: [bool; 3],
 }
 
+impl Locks {
+    pub fn from_flags(flags: u8) -> Self {
+        let on = |bit: usize| flags >> bit & 1 == 1;
+        Self { movement: [on(1), on(2), on(3)], rotation: [on(4), on(5), on(6)] }
+    }
+
+    pub fn hold_a_place(&self) -> bool {
+        self.movement.contains(&true)
+    }
+
+    pub fn moving(&self, v: Vec3) -> Vec3 {
+        free_parts(self.movement, v)
+    }
+
+    pub fn turning(&self, v: Vec3) -> Vec3 {
+        free_parts(self.rotation, v)
+    }
+}
+
+fn free_parts([x, y, z]: [bool; 3], v: Vec3) -> Vec3 {
+    let free = |locked: bool, part: f32| if locked { 0.0 } else { part };
+    vec3(free(x, v.x), free(y, v.y), free(z, v.z))
+}
+
 impl Body {
     pub fn pose(&self) -> Transform {
         self.center_to_world.child(&self.center_in_body.inverse())
@@ -37,10 +62,25 @@ impl Body {
         self.center_to_world = pose.child(&self.center_in_body);
     }
 
+    /// Unity does this before every step, and rounds the held part in another way than the rest.
+    pub fn place_again(&mut self) {
+        let pose = self.pose();
+        let center = self.center_in_body.position;
+        let held = Transform { rotation: stored_rotation(pose.rotation), ..pose }.point(center);
+        self.center_to_world.position = pose.point(center);
+        self.hold_at(held);
+    }
+
+    pub fn hold_at(&mut self, held: Vec3) {
+        let ([x, y, z], now) = (self.locks.movement, self.center_to_world.position);
+        let kept = |locked: bool, held: f32, now: f32| if locked { held } else { now };
+        self.center_to_world.position = vec3(kept(x, held.x, now.x), kept(y, held.y, now.y), kept(z, held.z, now.z));
+    }
+
     pub fn set_balance(&mut self, balance: &Balance) {
         let pose = self.pose();
         self.center_in_body = balance.center;
-        self.inverse_inertia = balance.inertia.map(|inertia| 1.0 / inertia);
+        self.inverse_inertia = self.locks.turning(balance.inertia.map(|inertia| 1.0 / inertia));
         self.set_pose(&pose);
     }
 

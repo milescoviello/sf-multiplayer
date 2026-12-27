@@ -168,6 +168,7 @@ impl Scene {
 
     pub fn step(&mut self) {
         self.steps += 1;
+        self.place_held_bodies_again();
         self.find_contacts();
         let Settings { gravity, step_seconds, .. } = self.settings;
         let awake: BTreeSet<usize> = (0..self.bodies.len())
@@ -199,6 +200,7 @@ impl Scene {
             if body.sleep.asleep {
                 continue;
             }
+            let held = body.center_to_world.position;
             body.advance(motion.velocity, motion.spin, step_seconds);
             let moving = Moving {
                 velocity: motion.velocity,
@@ -208,6 +210,7 @@ impl Scene {
                 neighbours,
             };
             body.sleep.count_down(&moving, &body.center_to_world, self.settings.sleep_threshold, step_seconds);
+            body.hold_at(held);
         }
         for _ in 0..velocity_iterations {
             solve_all(&mut constraints, &mut motions, true);
@@ -220,7 +223,21 @@ impl Scene {
         }
         for (body, motion) in self.bodies.iter_mut().zip(motions) {
             if !body.sleep.asleep {
-                (body.velocity, body.spin) = (motion.velocity, motion.spin);
+                (body.velocity, body.spin) = (body.locks.moving(motion.velocity), motion.spin);
+            }
+        }
+    }
+
+    /// The engine forgets the contacts of a body that was moved from outside, even by nothing.
+    fn place_held_bodies_again(&mut self) {
+        let is_held = |body: &Body| body.locks.hold_a_place() && !body.sleep.asleep;
+        for body in self.bodies.iter_mut().filter(|body| is_held(body)) {
+            body.place_again();
+        }
+        for (key, pair) in &mut self.pairs {
+            let bodies = [key.0, key.1].into_iter().filter_map(|shape| self.shapes[shape].body);
+            if bodies.map(|body| &self.bodies[body]).any(is_held) {
+                (pair.manifold, pair.patch) = (Manifold::default(), None);
             }
         }
     }

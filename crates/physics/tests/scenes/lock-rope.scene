@@ -1,0 +1,11 @@
+steps 90
+material rough 0.6 0.6 0 average average
+material ice 0 0 0 average average
+body a dynamic 0 5 0 0 0 0 1 10 0 0.05 2
+box a rough 0 0 0 0.5 0.5 0.5
+joint a world 0 0.5 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+velocity a 0 0 0 0 0 0
+body b dynamic 0.2 4 0.3 0 0 0 1 5 0 0.05 2
+box b rough 0 0 0 0.5 0.5 0.5
+joint b a 0 0.5 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+velocity b 1 0 2 0 0 0
