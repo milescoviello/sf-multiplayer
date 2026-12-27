@@ -1,9 +1,13 @@
+pub mod announcer;
 pub mod arena;
+pub mod board;
 pub mod devices;
 pub mod figure;
 pub mod gestures;
 pub mod grading;
+pub mod journey;
 pub mod keys;
+pub mod letters;
 pub mod mixer;
 pub mod music;
 pub mod net;

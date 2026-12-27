@@ -30,11 +30,19 @@ struct Seated {
     waits: u32,
     pressed: Input,
     before: Vec<Transform>,
+    flies_from: Vec3,
 }
 
 impl Seated {
     fn new(fighter: usize) -> Self {
-        Self { fighter, track: Track::default(), waits: 0, pressed: Input::default(), before: vec![] }
+        Self {
+            fighter,
+            track: Track::default(),
+            waits: 0,
+            pressed: Input::default(),
+            before: vec![],
+            flies_from: Vec3::ZERO,
+        }
     }
 }
 
@@ -51,6 +59,7 @@ pub struct Arena {
     ahead: f32,
     events: Vec<(u8, Event)>,
     is_slow: bool,
+    way_to_go: f32,
 }
 
 fn flat(place: math::Vec3) -> Vec2 {
@@ -93,6 +102,7 @@ impl Arena {
             ahead: 0.0,
             events: vec![],
             is_slow: false,
+            way_to_go: 0.0,
         }
     }
 
@@ -136,12 +146,19 @@ impl Arena {
     pub fn begin_at(&mut self, place_of: impl Fn(u8) -> Vec2) {
         for (slot, own) in &mut self.seats {
             let (place, fighter) = (place_of(*slot), &mut self.brawl.fighters[own.fighter]);
+            let hip = fighter.bodies[Limb::Hip as usize];
+            let from = self.stage.scene.bodies[hip].pose().position;
             fighter.carry_to(&mut self.stage.scene, vec3(0.0, place.x, place.y));
             fighter.revive(&self.brawl.anatomy);
             fighter.stop_acting();
             fighter.let_go(&mut self.stage);
-            *own = Seated::new(own.fighter);
+            let flown = from - self.stage.scene.bodies[hip].pose().position;
+            *own = Seated { flies_from: Vec3::from_array(flown.to_array()), ..Seated::new(own.fighter) };
         }
+    }
+
+    pub fn let_them_fly(&mut self, share: f32) {
+        self.way_to_go = 1.0 - share;
     }
 
     pub fn let_them_fight(&mut self, is_fight_on: bool) {
@@ -488,11 +505,12 @@ impl Arena {
     pub fn limbs(&self, slot: u8) -> Option<Limbs> {
         let own = self.seats.get(&slot)?;
         let now = poses(&self.brawl.fighters[own.fighter], &self.stage);
+        let away = own.flies_from * self.way_to_go;
         let share = if self.is_slow { self.ahead / self.settings.step_seconds } else { 1.0 };
         Some(Limb::ALL.map(|limb| {
             let (turn, place) = turn_and_place(now[limb as usize]);
             let (from_turn, from) = own.before.get(limb as usize).copied().map_or((turn, place), turn_and_place);
-            Affine3A::from_rotation_translation(from_turn.slerp(turn, share), from.lerp(place, share))
+            Affine3A::from_rotation_translation(from_turn.slerp(turn, share), from.lerp(place, share) + away)
         }))
     }
 

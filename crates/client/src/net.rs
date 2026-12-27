@@ -70,7 +70,7 @@ pub enum Event {
     Joined { slot: u8, scene: u32 },
     Refused,
     NoSeat,
-    MapChanged { scene: u32 },
+    MapChanged { scene: u32, winner: Option<u8> },
     PlayerMoved { slot: u8, state: PlayerState, sent: Option<u16> },
     PlayerPushed { slot: u8, push: Push },
     PlayerHurt { slot: u8, attacker: u8, damage: f32, is_deadly: bool, toward: Option<Vec2> },
@@ -327,7 +327,7 @@ impl Connection {
                 }
             }
             MsgType::MAP_CHANGE => {
-                events.extend(map_change_scene(packet.body).map(|scene| Event::MapChanged { scene }));
+                events.extend(map_change(packet.body));
             }
             MsgType::PLAYER_UPDATE => {
                 let Some((slot, (shots, state, sent))) =
@@ -465,11 +465,12 @@ fn welcome(body: &[u8]) -> Option<(u8, u32)> {
     Some((slot, data.u32()?))
 }
 
-fn map_change_scene(body: &[u8]) -> Option<u32> {
+fn map_change(body: &[u8]) -> Option<Event> {
+    const NOBODY: u8 = u8::MAX;
     let mut data = Reader::new(body);
+    let winner = Some(data.u8()?).filter(|winner| *winner != NOBODY);
     data.u8()?;
-    data.u8()?;
-    data.u32()
+    Some(Event::MapChanged { scene: data.u32()?, winner })
 }
 
 fn push(kind: MsgType, body: &[u8]) -> Option<Push> {

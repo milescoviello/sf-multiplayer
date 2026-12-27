@@ -1,4 +1,4 @@
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 use sf_maps::draw::{Moment, Offspring, Particles, Scene};
 
 use crate::particles::Emitter;
@@ -13,6 +13,7 @@ struct Link {
 pub struct Swarm {
     pub emitters: Vec<Emitter>,
     links: Vec<Link>,
+    places: Vec<Affine3A>,
 }
 
 impl Swarm {
@@ -38,7 +39,13 @@ impl Swarm {
         for link in &links {
             emitters[link.to].stop();
         }
-        Self { emitters, links }
+        Self { emitters, links, places: particles.iter().map(|own| world[own.node]).collect() }
+    }
+
+    pub fn slide(&mut self, by: Vec3) {
+        for (emitter, place) in self.emitters.iter_mut().zip(&self.places) {
+            emitter.follow(Affine3A::from_translation(by) * *place);
+        }
     }
 
     pub fn step(&mut self, seconds: f32) {

@@ -22,6 +22,7 @@ pub enum Model {
     Held(u8),
     Dropped(u8),
     Present,
+    Crown,
     Shot { source: Source, flight: u8 },
     Part { of: Thing, node: u16 },
 }

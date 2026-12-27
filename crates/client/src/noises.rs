@@ -17,6 +17,7 @@ pub enum Noise {
     Drawn { weapon: u8 },
     PutAway { weapon: u8 },
     Thrown,
+    Won,
 }
 
 struct Cue<'a> {
@@ -43,6 +44,7 @@ impl Noises {
         let weapon = |weapon: u8| self.sounds.weapons.get(usize::from(weapon));
         match noise {
             Noise::Thrown => one(&self.sounds.throws),
+            Noise::Won => vec![Cue { choices: &self.sounds.wins, volume: self.sounds.win_volume, pitch: 1.0 }],
             Noise::Drawn { weapon: held } => weapon(held).map_or(vec![], |sounds| one(&sounds.drawn)),
             Noise::PutAway { weapon: held } => weapon(held).map_or(vec![], |sounds| one(&sounds.put_away)),
             Noise::Shot { weapon: held } => weapon(held).map_or(vec![], |sounds| {
@@ -87,7 +89,11 @@ impl Noises {
         let choices = weapons.flat_map(|weapon| {
             [&weapon.shots, &weapon.drawn, &weapon.put_away].into_iter().chain(&weapon.hits).flatten()
         });
-        let missing = choices.chain(&self.sounds.throws).find(|sound| !self.loaded.contains_key(*sound)).cloned();
+        let missing = choices
+            .chain(&self.sounds.throws)
+            .chain(&self.sounds.wins)
+            .find(|sound| !self.loaded.contains_key(*sound))
+            .cloned();
         missing.map_or(Ok(false), |sound| self.load(&sound, files).map(|_| true))
     }
 }

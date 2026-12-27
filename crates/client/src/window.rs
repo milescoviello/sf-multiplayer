@@ -14,7 +14,7 @@ use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::keys::Key;
 use crate::net::Role;
-use crate::online::Online;
+use crate::online::{MapTurn, Online};
 use crate::painter::{Loose, Painter, Weaponry};
 use crate::render::{Gpu, Player, view_of};
 use crate::speaker::Speaker;
@@ -122,6 +122,12 @@ impl Open {
 
 impl Viewer {
     fn load(&mut self) -> Result<(), Box<dyn Error>> {
+        self.read_level(false)?;
+        self.show_level();
+        Ok(())
+    }
+
+    fn read_level(&mut self, comes_later: bool) -> Result<(), Box<dyn Error>> {
         let Some(open) = &mut self.open else { return Ok(()) };
         let mut scene = match self.level {
             0 => self.art.waiting_room()?,
@@ -130,13 +136,22 @@ impl Viewer {
         if let Some(online) = &mut self.online {
             online.enter(self.level, &mut scene);
         }
-        open.painter.show(&self.art, &scene, self.art.gravity()?);
+        let gravity = self.art.gravity()?;
+        if comes_later {
+            open.painter.prepare(&self.art, &scene, gravity);
+        } else {
+            open.painter.show(&self.art, &scene, gravity);
+        }
+        Ok(())
+    }
+
+    fn show_level(&mut self) {
+        let Some(open) = &mut self.open else { return };
         if let Some(speaker) = &self.speaker {
             speaker.enter_level(self.level);
         }
         open.window.set_title(&format!("Stick Fight, level {}", self.level));
         open.window.request_redraw();
-        Ok(())
     }
 
     fn draw(&mut self) -> Result<(), Box<dyn Error>> {
@@ -144,11 +159,17 @@ impl Viewer {
         let seconds = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
         open.last_frame = Instant::now();
         open.painter.step(seconds * self.online.as_ref().map_or(1.0, Online::pace));
-        if let Some(online) = &mut self.online
-            && let Some(level) = online.step(seconds)?
-        {
-            self.level = level;
-            self.load()?;
+        let turn = self.online.as_mut().map(|online| online.step(seconds)).transpose()?.flatten();
+        match turn {
+            Some(MapTurn::Load(level)) => {
+                self.level = level;
+                self.read_level(true)?;
+            }
+            Some(MapTurn::Show) => {
+                self.open.iter_mut().for_each(|open| open.painter.change_maps());
+                self.show_level();
+            }
+            None => {}
         }
         let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
             self.open.iter_mut().for_each(|open| open.paint(&[], Loose::default()));
@@ -161,6 +182,7 @@ impl Viewer {
         for noise in online.take_noises() {
             self.speaker.iter().for_each(|speaker| speaker.make(noise));
         }
+        open.painter.slide(online.map_slid_to());
         open.painter.view.shaken_by = online.shaken_by;
         open.paint(&online.players_shown(), online.loose());
         Ok(())
@@ -224,10 +246,13 @@ impl ApplicationHandler for Viewer {
         let opened = Open::new(events).and_then(|open| {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
-            let (_, pictures) = self.art.makes()?;
+            let (crown, (_, pictures)) = (self.art.crown()?, self.art.makes()?);
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
-            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, shots, pictures });
+            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures });
+            if let Some(announcer) = self.online.as_ref().and_then(|online| online.props.announcer.as_ref()) {
+                painter.meet_screens(&self.art, &[&announcer.board]);
+            }
             self.load()
         });
         self.stop_on(opened, events);

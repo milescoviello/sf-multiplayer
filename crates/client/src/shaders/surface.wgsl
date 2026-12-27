@@ -99,3 +99,16 @@ fn particle_soft(in: Fragment) -> @location(0) vec4f {
 fn particle_premultiplied(in: Fragment) -> @location(0) vec4f {
     return in.color * textureSample(image, image_sampler, in.uv) * in.color.a;
 }
+
+// The scale of TextMeshPro's mobile distance field shader in a view without perspective.
+const SHARPNESS = 1.5 * sqrt(2.0);
+
+@fragment
+fn letters(in: Fragment) -> @location(0) vec4f {
+    let distance = textureSample(image, image_sampler, in.uv).a;
+    let texels_per_pixel = length(dpdx(in.uv) * vec2f(textureDimensions(image)));
+    let scale = SHARPNESS * in.metallic_cutoff.x / texels_per_pixel;
+    let edge = (0.5 - in.metallic_cutoff.y) * scale - 0.5;
+    let alpha = saturate(distance * scale - edge) * in.color.a;
+    return vec4f(in.color.rgb * alpha, alpha);
+}

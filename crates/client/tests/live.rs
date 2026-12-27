@@ -120,7 +120,7 @@ fn players_and_a_spectator_see_the_same_match() {
     second.say("/start").expect("sent");
     for client in [&mut first, &mut second, &mut watcher] {
         let change = wait_for(client, |event| matches!(event, Event::MapChanged { .. }));
-        assert_eq!(change, Event::MapChanged { scene: SCENE });
+        assert_eq!(change, Event::MapChanged { scene: SCENE, winner: None });
         client.map_is_loaded().expect("sent");
         let on_map = wait_for(client, |event| matches!(event, Event::MapWeapons(_)));
         let Event::MapWeapons(on_map) = on_map else { unreachable!() };
