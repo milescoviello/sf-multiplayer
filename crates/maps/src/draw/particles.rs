@@ -106,6 +106,7 @@ pub struct ParticleSystem {
     pub most: i32,
     pub gravity: Amount,
     pub shape: Option<Shape>,
+    pub emits: bool,
     pub per_second: Amount,
     pub per_distance: Amount,
     pub bursts: Vec<Burst>,
@@ -326,9 +327,6 @@ pub fn particle_system(
     let (per_second, per_distance) = (amount(data)?, amount(data)?);
     data.i32()?;
     let bursts = data.list(burst)?;
-    let nothing = Amount::Constant(0.0);
-    let (per_second, per_distance, bursts) =
-        if emits { (per_second, per_distance, bursts) } else { (nothing.clone(), nothing, Vec::new()) };
     let on = data.script_bool()?;
     let size_over_life = on.then_some(per_axis(data)?);
     let on = data.script_bool()?;
@@ -375,6 +373,7 @@ pub fn particle_system(
         most,
         gravity,
         shape,
+        emits,
         per_second,
         per_distance,
         bursts,

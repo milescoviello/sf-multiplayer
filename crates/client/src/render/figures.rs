@@ -4,20 +4,18 @@ use sf_maps::draw::{Art, Mesh, Scene};
 use super::Gpu;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use crate::arena::Limbs;
-use crate::figure::{Figure, Held};
+use crate::figure::Figure;
 
 const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
 
 pub struct Player {
     pub limbs: Limbs,
-    pub held: Option<Held>,
     pub color: [f32; 4],
 }
 
 pub struct Posed {
     pose: Vec<Affine3A>,
     color: [f32; 4],
-    pub held: Option<Held>,
 }
 
 struct HeadShape {
@@ -68,11 +66,11 @@ impl Figures {
     }
 
     pub fn pose(&self, player: &Player) -> Posed {
-        Posed { pose: self.figure.posed(&player.limbs), color: player.color, held: player.held }
+        Posed { pose: self.figure.posed(&player.limbs), color: player.color }
     }
 
     pub fn draw(&self, gpu: &Gpu, surfaces: &Surfaces, pass: &mut wgpu::RenderPass<'_>, players: &[Posed]) {
-        for Posed { pose, color, .. } in players {
+        for Posed { pose, color } in players {
             let outline = self.figure.outline(pose);
             let vertices: Vec<Vertex> = outline
                 .corners

@@ -15,6 +15,15 @@ impl Art {
         self.node(hierarchy, &script.at, self.settings.read(&self.files, &script.at)?.values.get("target")?)
     }
 
+    pub(super) fn glows(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Vec<usize>> {
+        let script = raw.components.iter().find(|part| part.script.as_deref() == Some("EnableParticleIfActive"));
+        let Some(script) = script else { return Ok(vec![]) };
+        let settings = self.settings.read(&self.files, &script.at)?.values;
+        let Value::List(systems) = settings.get("parts")? else { return fail("no list of particles") };
+        let nodes: Result<Vec<_>> = systems.iter().map(|system| self.node(hierarchy, &script.at, system)).collect();
+        Ok(nodes?.into_iter().flatten().collect())
+    }
+
     pub(super) fn beam_end(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<usize>> {
         let script = raw.components.iter().find(|part| part.script.as_deref() == Some("SetPositionByRayCast"));
         let Some(script) = script else { return Ok(None) };

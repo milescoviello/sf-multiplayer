@@ -4,6 +4,7 @@ use sf_physics::{BodyId, Form, Scene, Shape};
 
 use crate::fighter::{Brawl, Event, Means, Piece};
 
+const CAMERA: Vec3 = Vec3 { x: 6.0, y: 0.0, z: 0.0 };
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,6 +124,8 @@ impl Brawl {
         const STOPPING_DRAG: f32 = 999.0;
         let Explosion { radius, damage, shake, .. } = *explosion;
         self.blasts.push(Blast { at, radius, damage, shake });
+        let away = CAMERA - at;
+        self.shakes.push(away * (shake / away.magnitude()));
         let center = Center { at, radius, from_below: 1.0 };
         let near = scene.shapes.iter().filter_map(|shape| Some((shape.body?, distance(scene, shape, at))));
         let near: Vec<BodyId> = near.filter(|(_, distance)| *distance <= radius).map(|(body, _)| body).collect();

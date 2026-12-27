@@ -2,7 +2,7 @@ use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use sf_characters::{Limb, Means, PushKind};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
@@ -73,7 +73,9 @@ pub enum Event {
     MapChanged { scene: u32 },
     PlayerMoved { slot: u8, state: PlayerState, sent: Option<u16> },
     PlayerPushed { slot: u8, push: Push },
-    PlayerHurt { slot: u8, attacker: u8, damage: f32, is_deadly: bool },
+    PlayerHurt { slot: u8, attacker: u8, damage: f32, is_deadly: bool, toward: Option<Vec2> },
+    PlayerBlocked { slot: u8 },
+    PlayerFellOut { slot: u8, at: Vec3, turn: Quat },
     PlayerSpawned { slot: u8, waits: bool },
     PlacesGiven(Vec<(u8, u8)>),
     FightStarts,
@@ -340,11 +342,13 @@ impl Connection {
             }
             MsgType::PLAYER_TOOK_DAMAGE => {
                 let hurt = channel::slot_of(packet.channel).zip(body.u8().zip(body.f32()));
+                let toward = body.u8().filter(|has| *has != 0).and_then(|_| Some(Vec2::new(body.f32()?, body.f32()?)));
                 events.extend(hurt.map(|(slot, (attacker, damage))| Event::PlayerHurt {
                     slot,
                     attacker,
                     damage,
                     is_deadly: damage.to_bits() == KILLING_BLOW.to_bits(),
+                    toward,
                 }));
             }
             MsgType::ROUND_SPAWNS => {
@@ -355,7 +359,13 @@ impl Connection {
             MsgType::PLAYER_FORCE_ADDED | MsgType::PLAYER_LAVA_FORCE_ADDED | MsgType::PLAYER_FORCE_ADDED_AND_BLOCK => {
                 let pushed = channel::slot_of(packet.channel).zip(push(packet.kind, packet.body));
                 events.extend(pushed.map(|(slot, push)| Event::PlayerPushed { slot, push }));
+                if packet.kind == MsgType::PLAYER_FORCE_ADDED_AND_BLOCK {
+                    const BEFORE_THE_BLOCKER: usize = 14;
+                    let blocker = packet.body.get(BEFORE_THE_BLOCKER).copied();
+                    events.extend(blocker.map(|slot| Event::PlayerBlocked { slot }));
+                }
             }
+            MsgType::PLAYER_FALL_OUT => events.extend(fall_out(packet.body)),
             MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
             MsgType::OBJECT_UPDATE => {
@@ -386,6 +396,13 @@ fn updated_object(body: &[u8]) -> Option<MovedObject> {
     let index = data.u16()?;
     let mut pair = || Some([data.i16()?, data.i16()?].map(|part| f32::from(part) / HUNDREDTHS));
     Some(MovedObject { index, position: pair()?, up: pair()? })
+}
+
+fn fall_out(body: &[u8]) -> Option<Event> {
+    let mut data = Reader::new(body);
+    let slot = data.u8()?;
+    let turn = Quat::from_xyzw(data.f32()?, data.f32()?, data.f32()?, data.f32()?);
+    Some(Event::PlayerFellOut { slot, turn, at: Vec3::new(data.f32()?, data.f32()?, data.f32()?) })
 }
 
 fn snake_target(body: &[u8]) -> Option<Event> {

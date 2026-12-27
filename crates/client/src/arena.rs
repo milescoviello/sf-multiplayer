@@ -1,18 +1,24 @@
 use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Mind, Moment, Report, Stance, Toss, Volley};
+use sf_characters::{
+    Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Mind, Moment, Piece, Report, Stance, Toss, Volley,
+};
 use sf_maps::{Node, Part, PhysicsSettings};
 use sf_physics::math::{self, Transform, vec3};
+use sf_physics::unity::Local;
 use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
 
 use crate::devices::{Lit, Made};
+use crate::gestures::Gesture;
 use crate::net::{PlayerState, Push};
+use crate::place::facing;
 use crate::shots::Fired;
 use crate::spawned::Numbered;
 use crate::track::Track;
 use crate::walls::{Block, Walls};
+use crate::weapons::Thing;
 
 const LIMBS: usize = Limb::ALL.len();
 
@@ -53,6 +59,15 @@ fn flat(place: math::Vec3) -> Vec2 {
 
 fn turn_and_place(Transform { position: p, rotation: q }: Transform) -> (Quat, Vec3) {
     (Quat::from_xyzw(q.x, q.y, q.z, q.w), Vec3::new(p.x, p.y, p.z))
+}
+
+fn placed(place: Transform) -> Affine3A {
+    let (turn, at) = turn_and_place(place);
+    Affine3A::from_rotation_translation(turn, at)
+}
+
+fn scaled(Local { position, rotation, scale }: Local) -> Affine3A {
+    placed(Transform { position, rotation }) * Affine3A::from_scale(Vec3::from_array(scale.to_array()))
 }
 
 fn poses(fighter: &Fighter, stage: &Stage) -> Vec<Transform> {
@@ -228,27 +243,107 @@ impl Arena {
         std::mem::take(&mut self.brawl.bursts)
     }
 
+    pub fn in_hands(&self) -> Vec<Made> {
+        const NOT_A_DEVICE: u64 = 1 << 63;
+        let shown = self.seats.iter().filter_map(|(slot, own)| {
+            let held = self.brawl.fighters[own.fighter].held.as_ref()?;
+            let armament = &self.brawl.anatomy.armory[held.weapon];
+            let below = |part: usize| part - armament.parts[armament.node];
+            let spun = armament.spin.map(|(node, _)| (below(armament.parts[node]), scaled(held.place_of(node))));
+            let zone = armament.zone.as_ref().zip(held.reach);
+            let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), scaled(reach.now)));
+            let body = |body: &BodyId| placed(self.stage.scene.bodies[*body].pose());
+            Some(Made {
+                id: NOT_A_DEVICE | u64::from(*slot) << 32 | held.weapon as u64,
+                thing: Thing::InHand(held.weapon as u8),
+                root: body(&held.body()),
+                bodies: held.bodies.iter().map(|own| Some(body(own))).collect(),
+                is_hurting: false,
+                size: 1.0,
+                hole: None,
+                beams: vec![],
+                on_the_root: spun.into_iter().chain(reached).collect(),
+                switched_on: zone
+                    .filter(|(_, reach)| reach.is_on)
+                    .map(|(zone, _)| below(zone.part))
+                    .into_iter()
+                    .collect(),
+                flashes: held.shots_fired,
+                glows: held.is_active,
+            })
+        });
+        shown.collect()
+    }
+
+    pub fn beam_end(&self, slot: u8) -> Option<Vec3> {
+        let held = self.fighter(slot)?.held.as_ref().filter(|held| held.is_active)?;
+        self.brawl.anatomy.armory[held.weapon].zone.as_ref()?.stops_at_layers?;
+        let beam = placed(self.stage.scene.bodies[held.body()].pose()) * scaled(held.reach?.now);
+        Some(beam.transform_point3(Vec3::Z))
+    }
+
     pub fn made(&self) -> Vec<Made> {
-        let place = |place: Transform| {
-            let (turn, at) = turn_and_place(place);
-            Affine3A::from_rotation_translation(turn, at)
-        };
         let made = self.brawl.devices.values().map(|device| {
             let nodes = self.brawl.device_tree(device.source).map_or(&[][..], |tree| &tree.nodes);
             let has_body = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::Body(_)));
             let bodies = nodes.iter().zip(&device.bodies).filter(|(node, _)| has_body(node));
             Made {
                 id: device.id,
-                source: device.source,
-                root: place(device.root),
-                bodies: bodies.map(|(_, body)| Some(place(self.stage.scene.bodies[(*body)?].pose()))).collect(),
+                thing: Thing::Made(device.source),
+                root: placed(device.root),
+                bodies: bodies.map(|(_, body)| Some(placed(self.stage.scene.bodies[(*body)?].pose()))).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),
                 hole: device.hole.as_ref().map(|hole| hole.size),
                 beams: device.sight_lengths().collect(),
+                on_the_root: vec![],
+                switched_on: vec![],
+                flashes: 0,
+                glows: false,
             }
         });
         made.collect()
+    }
+
+    pub fn take_shakes(&mut self) -> Vec<math::Vec3> {
+        std::mem::take(&mut self.brawl.shakes)
+    }
+
+    fn limb(&self, slot: u8, limb: Limb) -> Option<Vec3> {
+        let body = *self.fighter(slot)?.bodies.get(limb as usize)?;
+        Some(Vec3::from_array(self.stage.scene.bodies[body].pose().position.to_array()))
+    }
+
+    pub fn hip(&self, slot: u8) -> Option<Vec3> {
+        self.limb(slot, Limb::Hip)
+    }
+
+    pub fn aim(&self, slot: u8) -> Option<Vec2> {
+        self.fighter(slot).map(|own| flat(own.aim.forward))
+    }
+
+    pub fn gesture(&self, slot: u8, event: &Event) -> Option<(u8, Gesture)> {
+        let place = |at: &math::Vec3| Vec3::from_array(at.to_array());
+        let own = |gesture: Gesture| (slot, gesture);
+        Some(match event {
+            Event::Jumped { .. } => own(Gesture::Jumps { at: self.limb(slot, Limb::Torso)? }),
+            Event::Landed(at) => own(Gesture::Lands { at: place(at) }),
+            Event::Stamped(at) => own(Gesture::Stamps { at: place(at) }),
+            Event::Swung(piece) => {
+                let at = match piece {
+                    Piece::Limb(Limb::Torso) => return None,
+                    Piece::Limb(limb) => self.limb(slot, *limb)?,
+                    Piece::Weapon => self.held(slot)?.1.translation.into(),
+                };
+                own(Gesture::Swings { at, toward: self.aim(slot)? })
+            }
+            Event::Clashed { target, at } => (self.slot_of(*target)?, Gesture::Parries { at: place(at) }),
+            Event::Hit { target, damage, spatter: Some((at, toward)), .. } => {
+                (self.slot_of(*target)?, Gesture::Bleeds { at: place(at), toward: flat(*toward), damage: *damage })
+            }
+            Event::FellOut { normal, at } => own(Gesture::FallsOut { at: place(at), turn: facing(flat(*normal)) }),
+            _ => return None,
+        })
     }
 
     pub fn take_lit(&mut self) -> Vec<Lit> {

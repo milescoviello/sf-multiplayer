@@ -2,7 +2,7 @@ use sf_maps::Hazard;
 use sf_physics::Scene;
 use sf_physics::math::Vec3;
 
-use super::rig::change_velocity;
+use super::rig::{change_velocity, direction};
 use super::{Event, Fighter};
 use crate::anatomy::Limb;
 
@@ -48,6 +48,9 @@ impl Fighter {
     fn suffer(&mut self, damage: f32, is_fight_on: bool) -> bool {
         let is_hurt = is_fight_on && self.hurt(damage);
         if is_hurt {
+            if self.is_dead {
+                self.shakes.push(direction(-self.aim.at()));
+            }
             self.events.push(Event::Hurt { damage, kills: self.is_dead, by: None });
         }
         is_hurt

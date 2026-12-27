@@ -16,7 +16,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 pub use image::{Image, PixelFormat};
-pub use made::Pictures;
+pub use made::{Pictures, ShakingCamera};
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
 pub use particles::{
@@ -61,6 +61,7 @@ pub struct Scene {
     pub follows: Vec<(usize, usize)>,
     pub enabled_after: Vec<(usize, f32)>,
     pub beam_ends: Vec<(usize, usize)>,
+    pub glows: Vec<usize>,
     pub sprays: Vec<Vec<Spray>>,
     pub spawn_points: Vec<[f32; 3]>,
 }
@@ -119,6 +120,7 @@ impl Scene {
             .collect();
         copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
         copy.beam_ends = self.beam_ends.iter().filter_map(|(beam, end)| Some((new(*beam)?, new(*end)?))).collect();
+        copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
         let enabled = self.enabled_after.iter();
         copy.enabled_after = enabled.filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
         let sprays = |sprays: &Vec<Spray>| {
@@ -229,6 +231,7 @@ impl Art {
         let mut trails = Vec::new();
         let (mut follows, mut sprays) = (Vec::new(), Vec::new());
         let (mut enabled_after, mut beam_ends) = (Vec::new(), Vec::new());
+        let mut glows = Vec::new();
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             nodes.push(Node {
                 name: raw.object.name.clone(),
@@ -256,6 +259,7 @@ impl Art {
             follows.extend(self.followed(hierarchy, raw)?.map(|other| (index, other)));
             sprays.extend(self.sprays(hierarchy, raw)?);
             enabled_after.extend(self.enabled_later(hierarchy, raw)?);
+            glows.extend(self.glows(hierarchy, raw)?);
             beam_ends.extend(self.beam_end(hierarchy, raw)?.map(|end| (index, end)));
             let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
@@ -274,6 +278,7 @@ impl Art {
             sprays,
             enabled_after,
             beam_ends,
+            glows,
             spawn_points: vec![],
         })
     }

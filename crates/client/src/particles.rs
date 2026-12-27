@@ -197,6 +197,22 @@ impl Emitter {
         self.particles.clear();
     }
 
+    pub fn set_color(&mut self, color: [f32; 4]) {
+        self.system.start_color = Tint::Color(color);
+    }
+
+    pub fn set_top_speed(&mut self, speed: f32) {
+        match &mut self.system.start_speed {
+            Amount::Constant(top) | Amount::Between { high: top, .. } => *top = speed,
+            Amount::Curve { scale, .. } => *scale = speed,
+            Amount::BetweenCurves { high_scale, .. } => *high_scale = speed,
+        }
+    }
+
+    pub fn let_emit(&mut self, emits: bool) {
+        self.system.emits = emits;
+    }
+
     pub fn spray(&mut self, particles: u32) {
         for _ in 0..particles {
             let particle = self.born();
@@ -247,6 +263,9 @@ impl Emitter {
     }
 
     pub fn give_birth(&self, child: &mut Self, how: &Offspring) {
+        if !child.system.emits {
+            return;
+        }
         for parent in &self.particles {
             let share = parent.age / child.system.seconds;
             if share > 1.0 && !child.system.loops {
@@ -285,7 +304,7 @@ impl Emitter {
     fn emit_along_the_way(&mut self) {
         let now = Vec3::from(self.world.translation);
         let way = now - std::mem::replace(&mut self.came_from, now);
-        if !self.playing || !self.system.in_world || self.waits > 0.0 {
+        if !self.playing || !self.system.emits || !self.system.in_world || self.waits > 0.0 {
             return;
         }
         let time = (self.time / self.system.seconds).fract();
@@ -307,6 +326,10 @@ impl Emitter {
         }
         let (before, length) = (self.time, self.system.seconds);
         self.time += step;
+        if !self.system.emits {
+            self.playing = self.system.loops || self.time < length;
+            return;
+        }
         self.owed += amount(&self.system.per_second, (before / length).fract(), self.random.f32()) * step;
         for burst in self.system.bursts.clone() {
             let due = |time: f32| before % length <= time && time < before % length + step;
@@ -429,6 +452,7 @@ mod tests {
             most: 1000,
             gravity: Amount::Constant(1.0),
             shape: None,
+            emits: true,
             per_second: Amount::Constant(50.0),
             per_distance: Amount::Constant(0.0),
             bursts: Vec::new(),

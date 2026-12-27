@@ -46,7 +46,9 @@ impl Arena {
     }
 
     fn events(&mut self, fighter: usize) -> Vec<Event> {
-        std::mem::take(&mut self.brawl.fighters[fighter].events)
+        let mut events = std::mem::take(&mut self.brawl.fighters[fighter].events);
+        events.retain(|event| !matches!(event, Event::Stamped(_)));
+        events
     }
 }
 

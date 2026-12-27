@@ -1,6 +1,7 @@
 pub mod arena;
 pub mod devices;
 pub mod figure;
+pub mod gestures;
 pub mod grading;
 pub mod keys;
 pub mod mixer;
@@ -16,6 +17,7 @@ pub mod picture;
 pub mod place;
 pub mod render;
 pub mod round;
+pub mod shake;
 pub mod shots;
 pub mod sight;
 pub mod spawned;
