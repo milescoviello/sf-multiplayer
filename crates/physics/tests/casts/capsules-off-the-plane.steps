@@ -1,0 +1,482 @@
+engine 5.6.7f1 64-bit, Intel
+settings step 3c887a8d gravity 00000000 c1a00000 00000000 bounce 40000000 sleep 3ba3d70a offset 3c23d70a iterations 6 1 hit-triggers False fillers 896
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along beddc665 3ee587a7 3f482c1f miss
+thick-ray along beddc665 3ee587a7 3f482c1f miss
+ray along bd10ab38 3f6e78a8 3eb9515d s0 3fc52b57 bae36f80 c1a4d594 c19e6e19 3f2e3582 be3d12c8 bf358787
+thick-ray along bd10ab38 3f6e78a8 3eb9515d s0 3f21c5ac bdeff3c8 c1aaab33 c19d77ad 3e9b16d1 be75ea62 bf6c1997
+ray along 3dd28643 bf10740f bf51b4ce s0 400f9ae9 bda11fec c1a422ab c19a7a33 3edb8de5 3e691b32 3f5fce28
+thick-ray along 3dd28643 bf10740f bf51b4ce s0 3ff322ab be25575d c1a32da0 c19a83a1 3e21c742 3e7ecc40 3f74a0a3
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along be34451d bf748b6c be736786 miss
+thick-ray along be34451d bf748b6c be736786 miss
+ray along be17cfc6 bf0c51d4 bf52ba2e miss
+thick-ray along be17cfc6 bf0c51d4 bf52ba2e miss
+ray along be31e945 bf656dc0 bed0ffdb miss
+thick-ray along be31e945 bf656dc0 bed0ffdb miss
+ray along 00000000 00000000 3f800000 s1 3fddb2f7 3f22f2e9 c146096c c1ada362 3ea74b99 3e210f69 bf6e9313
+thick-ray along 00000000 00000000 3f800000 s1 3fd58062 3f1e422c c1462d8c c1adb2fc 3e9c681c 3e1693d0 bf70d6a2
+ray along be432938 3f5328b8 3f084319 s1 3fc34a47 3e1e545e c150b11a c1ac6771 be6e3290 bf1d9e65 bf40bbc9
+thick-ray along be432938 3f5328b8 3f084319 s1 3f98a866 3e81c5b9 c151c293 c1ac1da5 bdf16cec bf317560 bf3606dd
+ray along be8b8715 bf4eceda bf05c9f0 s1 3f916cbc 3e225f34 c13acfbc c1a7a598 be698168 3f78bd30 bd8046a6
+thick-ray along be8b8715 bf4eceda bf05c9f0 s1 3e6468f8 3ec3ee35 c13ae658 c1a56d5f 3d037ddc 3f771960 3e84d2a6
+ray along 3d63da54 3f7e11e3 3ddfabb0 s1 3ee81d2e 3f263d4d c1543add c1a99fec 3eaeef3b bf5f542e beb2fe7b
+thick-ray along 3d63da54 3f7e11e3 3ddfabb0 s1 3e00bdf7 3f0f50ed c154fb99 c1a936f6 3e736fb1 bf6d4f97 be948920
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 s1 3fd116ea 3eee13a8 c13fbcec c1ac9510 3e02b719 3f1d3f27 bf475a57
+ray along 3f09fe3a bf5647f7 3dc04061 miss
+thick-ray along 3f09fe3a bf5647f7 3dc04061 s1 3ed14f58 3f06fd70 c13d9419 c1ab6219 3e4cc737 3f455990 bf1ad109
+ray along bdf5d4e3 3eac2080 3f6f2229 s1 3e2f2b59 3ec68d3e c14a3bc3 c1ae06fa 3d1bd51f be16b2de bf7d0674
+thick-ray along bdf5d4e3 3eac2080 3f6f2229 miss
+ray along 3b43c792 bf7359a3 be9ef2b4 s1 3ff6bf64 3e1c3d59 c13b127a c1a5e33a be709f94 3f73e59f 3e453e24
+thick-ray along 3b43c792 bf7359a3 be9ef2b4 s1 3fcf5ca9 3e511576 c13afe30 c1a5a9e7 be3348f0 3f755e85 3e66834c
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3cca2cda 3f51d4ea bf1283ee s2 402efa66 bcf0f7e4 c0b080be c198cd88 3d12eae9 bf769fd3 3e880f88
+thick-ray along 3cca2cda 3f51d4ea bf1283ee s2 401ae032 bd325670 c0afbb7d c1983135 3cae034a bf703da1 3eb087fb
+ray along be0a5584 3f55a930 bf08b52e miss
+thick-ray along be0a5584 3f55a930 bf08b52e miss
+ray along 3dfb994e 3f6003f3 3eefb320 s2 3fbdb6c0 3e5af1e9 c0a45c10 c1941349 3e9353a7 bf4d35ab 3f0628c7
+thick-ray along 3dfb994e 3f6003f3 3eefb320 s2 3f527b13 3db0515f c0ae4801 c197917f 3e1f374a bf643807 3ed9e0fb
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along be8af6c5 bf543c4d befa507e miss
+thick-ray along be8af6c5 bf543c4d befa507e miss
+ray along bcf72dc6 3dc5c6ca bf7eafb7 miss
+thick-ray along bcf72dc6 3dc5c6ca bf7eafb7 s2 401ee355 be9e171e c0a7b502 c195381b be81c087 bf4f4704 3f0782c5
+ray along 3e415280 3ee50556 bf5fcd6b s2 3faa681e 3e89eac2 c099bc56 c190f7ef 3eb0c873 bf14fd9f 3f3c7ae0
+thick-ray along 3e415280 3ee50556 bf5fcd6b s2 3f7d7080 3e109067 c0993344 c1907ed5 3e59a09e bf108e0a 3f4c2804
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along beb6f528 be831164 3f65f0ee s3 3fb750c6 bdd907f0 40880d07 c1a589e5 bdc5f7c4 bd912c4f bf7e2776
+thick-ray along beb6f528 be831164 3f65f0ee s3 3f8ca214 3c58052e 4089dd0f c1a58bb8 b348014c 3dc40b35 bf7ed30d
+ray along bc92261f beac3877 3f710a2d miss
+thick-ray along bc92261f beac3877 3f710a2d s3 3eb74ec2 3e3258c3 40866235 c1a57d32 b2908be5 be658399 bf797ca5
+ray along 3e671fdb bd4b6f52 bf7911d4 miss
+thick-ray along 3e671fdb bd4b6f52 bf7911d4 miss
+ray along 00000000 bf800000 00000000 s3 3fb67c84 3e5316e3 409330b4 c1a3a993 b33c3ea4 3f73f80f be9b1d56
+thick-ray along 00000000 bf800000 00000000 s3 3f970cc4 3e5316e4 40938725 c1a35288 b2dd21b2 3f7bea1a be3636ae
+ray along 3e927c30 3e41a693 3f707958 s3 3f709627 3ee56e61 4084d549 c1a55e6d 00000000 bebbb948 bf6e2c0f
+thick-ray along 3e927c30 3e41a693 3f707958 s3 3f1fc4c4 3eb72fc2 4085b027 c1a57166 00000000 be937d33 bf7525fe
+ray along 3e80f037 bf770136 bd998c56 s3 3fbd5953 3f2fa6e2 4091fec6 c1a2226c 3ef14a74 3f57d95f 3e848307
+thick-ray along 3e80f037 bf770136 bd998c56 s3 3f917bdc 3f10d06b 409372bd c1a25963 3def884d 3f7a09d6 3e382fcb
+ray along be397bab beaeccc4 3f6c1ba9 s3 40000f8e be921d83 4090456b c1a3dc6d bf1fd648 3f2f47ea bec081c7
+thick-ray along be397bab beaeccc4 3f6c1ba9 s3 3fcc2424 be16525a 408f22de c1a4f932 be5df311 3f14932d bf48f451
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along bd10091a beac686d 3f70e1a2 s4 3f0382a6 be959e13 414ea2ad c1a6707d b313313b 3f2eed89 bf3ae993
+thick-ray along bd10091a beac686d 3f70e1a2 s4 3e46c88d be8fdd0c 414d7a1e c1a6ecdb 32dae050 3f199d35 bf4cca17
+ray along be1327e4 beffe9e5 3f5aa775 miss
+thick-ray along be1327e4 beffe9e5 3f5aa775 s4 3f21f122 be82d275 41518c8c c1a47eb6 32a10760 3f6488c3 bee6b8b5
+ray along be10e99c bf4f1e0e 3f1208ae miss
+thick-ray along be10e99c bf4f1e0e 3f1208ae miss
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along bdaf30a7 bf77b498 3e734289 s4 3fb92463 be74b984 41529266 c1a32718 b3133144 3f775ab9 be83efc7
+thick-ray along bdaf30a7 bf77b498 3e734289 s4 3f92985f be5a5879 41529709 c1a31e50 32dae05b 3f77b000 be8169a2
+ray along bc5f3870 bf3b7e6f 3f2e4502 s4 3fbe47b2 bdafc46e 4152ce9f c1a2a1de 3293313e 3f7baeb9 be3b4596
+thick-ray along bc5f3870 bf3b7e6f 3f2e4502 s4 3f85e783 bda37a61 4152179c c1a3e2cf 00000000 3f6e8777 beb9e6c4
+ray along be2b0be4 bf6af40c 3eb8703f miss
+thick-ray along be2b0be4 bf6af40c 3eb8703f miss
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along bd6378fe 3ed61a00 3f681b95 miss
+thick-ray along bd6378fe 3ed61a00 3f681b95 miss
+ray along 3dd931b3 bed810e9 3f667ea2 miss
+thick-ray along 3dd931b3 bed810e9 3f667ea2 s5 3fdebe6b 3ea15cbf 41ac1c76 c19f76ca 3f225579 3f0b924a bf0c5e86
+ray along 3c728a4c bf59a998 3f06b3c4 miss
+thick-ray along 3c728a4c bf59a998 3f06b3c4 s5 4011af56 3e82d8dd 41a076ab c1ab629a 3e7bf572 3f2ef433 bf2ff3f1
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along 3e8dca1e 3f70c427 be49a7c9 miss
+thick-ray along 3e8dca1e 3f70c427 be49a7c9 s5 3f8b4682 3e9215f1 419c55d2 c1ac412e 3ee13375 bf221ae7 3f2307e8
+ray along 3d0f60c4 bf420b59 bf26bda6 s5 4014bec0 3e6148c8 41ad323e c19b8652 3c6e1479 be8ee092 3f75cd58
+thick-ray along 3d0f60c4 bf420b59 bf26bda6 s5 3fededd1 3e5af51c 41ae3c30 c19bb143 bcd2847d 3f1103a8 3f52dd28
+ray along 3e2a1e24 bef26960 3f5d710f miss
+thick-ray along 3e2a1e24 bef26960 3f5d710f s5 4025e08f 3e97684f 41a755d4 c1a45db1 3f01ece3 3f1b875a bf1c6ab6
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3dd600e2 bf1bdacd bf4951ea s6 3ff28a75 bd91bd40 c1a06e2e c11c2cb2 3ef7fa12 3eff2a48 3f38148e
+thick-ray along 3dd600e2 bf1bdacd bf4951ea s6 3fc8ce23 be1b92e9 c1a040ff c11be1a3 3e1f6258 3f1690f4 3f4b2b8e
+ray along 3dbe7338 bed5ec60 bf675cb8 miss
+thick-ray along 3dbe7338 bed5ec60 bf675cb8 miss
+ray along bc8041a7 3e8e3510 3f75e50c miss
+thick-ray along bc8041a7 3e8e3510 3f75e50c s6 3c8315d0 be0dbd33 c1a20781 c14565e3 3e57af70 3e13d3e5 bf778354
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along be9274c7 3f5b326a bedc3d51 miss
+thick-ray along be9274c7 3f5b326a bedc3d51 miss
+ray along 3e8fd10f be4660da 3f70a2c2 miss
+thick-ray along 3e8fd10f be4660da 3f70a2c2 s6 3f9be2a5 bdc31b4c c1a2f75e c144fad6 3ec5c00a beaa1d53 bf5c48aa
+ray along bd57b4c1 bf6bba2e 3ec5db85 miss
+thick-ray along bd57b4c1 bf6bba2e 3ec5db85 miss
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along bdd2e696 3f56f6d4 bf087f3a s7 400f68e9 3d64498c c1489ceb c1298ae9 bcb7b89c bf7fe87c 3c70065b
+thick-ray along bdd2e696 3f56f6d4 bf087f3a s7 3ff35782 3db3780b c1486ef7 c1276161 3c284ded bf7cf68b 3e1ce8b7
+ray along 3f5c3e5c 3df476e8 befdbb58 miss
+thick-ray along 3f5c3e5c 3df476e8 befdbb58 s7 3dcc0850 bd8694ab c13ec7e4 c11b7487 be167ed0 bebd2c3c 3f6ae423
+ray along 3d22d580 bf7cda7f be1acab5 s7 3faaeea0 bd2bde3f c12a7cf1 c1246989 bdfb1ad0 3f6e5e5a 3eafdacf
+thick-ray along 3d22d580 bf7cda7f be1acab5 s7 3f83d488 bcbd61f0 c12a36ce c1251ba6 bdd38885 3f72dd1c 3e990606
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along 3e9df22d 3e35527e bf6f420e miss
+thick-ray along 3e9df22d 3e35527e bf6f420e s7 3e5562d8 3e218c3d c146a62b c1224ad4 3da852cf bf5faf99 3ef56bdb
+ray along 3e86afed bf6db0fb 3e863806 miss
+thick-ray along 3e86afed bf6db0fb 3e863806 s7 3fe9dcc6 3ef4b751 c1328a7f c136707a 3ed232fd 3ed47a73 bf4fdaa4
+ray along 3e033418 3f722cee 3e987623 miss
+thick-ray along 3e033418 3f722cee 3e987623 s7 3fdfda34 3e681fd4 c146aa39 c122990a 3e1c893f bf5ff21c 3eeb6569
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along be842507 3e412972 bf729102 miss
+thick-ray along be842507 3e412972 bf729102 miss
+ray along bc5f57f9 bec9807d 3f6b5098 miss
+thick-ray along bc5f57f9 bec9807d 3f6b5098 s8 3f64393e bdbcb021 c0958c1b c1299ca6 3f24ce14 bec314bd bf29e2bf
+ray along be3712d1 3eb6bd97 bf6ab7e9 miss
+thick-ray along be3712d1 3eb6bd97 bf6ab7e9 s8 3fde2470 be620de0 c0a7f275 c11fd619 be89bb3d 3ef58972 3f55d35f
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along be70ab8c 3e7a4907 bf70d556 miss
+thick-ray along be70ab8c 3e7a4907 bf70d556 miss
+ray along bdab5887 beaf9f6f bf6f834c s8 400d7eb2 be919b9b c05b845c c1317aee bf3878cc 3f192594 3eb377da
+thick-ray along bdab5887 beaf9f6f bf6f834c s8 3fc6e9f6 be446d87 c05fe07a c12fd316 bd8271bb 3efe6abd 3f5d8ef5
+ray along bdd7005f bf795b12 3e4d5898 miss
+thick-ray along bdd7005f bf795b12 3e4d5898 miss
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along 3e822522 3edc23a3 bf5dc79d miss
+thick-ray along 3e822522 3edc23a3 bf5dc79d s9 3f53dd39 3f1c7b23 4062f6fd c133cc83 3f003e37 bf26c0a8 3f11e352
+ray along 3dc7fa87 bf04cc12 3f596e39 miss
+thick-ray along 3dc7fa87 bf04cc12 3f596e39 s9 3d917ec8 3f097bf5 407b9376 c13e60fd 3eaaff1c 3e5b0c0f bf6b0132
+ray along 3d4b6b0f 3f533cb1 bf100f57 miss
+thick-ray along 3d4b6b0f 3f533cb1 bf100f57 s9 3fb7a77c 3e8229fd 405b47f9 c1399586 be9ad408 bf6be7be be79893f
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along be524f7a bf783d63 be07903f miss
+thick-ray along be524f7a bf783d63 be07903f miss
+ray along bf5d8db4 beed41f8 3e430709 miss
+thick-ray along bf5d8db4 beed41f8 3e430709 miss
+ray along 3e854f68 3f4c6b9f 3f0af1a2 s9 3f40e81c 3ea0415f 4079c4f4 c13ec6b9 be2e3d43 3e1a0109 bf794fbe
+thick-ray along 3e854f68 3f4c6b9f 3f0af1a2 s9 3ea62e56 3e8db7e4 406af526 c13e359e be80d476 bebd9f14 bf64e7c4
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3d05a556 3f6833c5 3ed6ed37 miss
+thick-ray along 3d05a556 3f6833c5 3ed6ed37 miss
+ray along be129748 bf76ada5 be674434 miss
+thick-ray along be129748 bf76ada5 be674434 miss
+ray along 3de6da32 3f7b01ae be24e033 s10 3e351037 bf01f48c 413e08e4 c12991b2 b408f69e bf476f5d bf208123
+thick-ray along 3de6da32 3f7b01ae be24e033 miss
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along 3e8ad6cb 3f664a11 beaf506c s10 3f30d65f beb48f04 413c6455 c125406b 3408f6a4 bf7fafaf bd4ab84e
+thick-ray along 3e8ad6cb 3f664a11 beaf506c s10 3eb9915a bee224ed 413c6eff c12402f1 33a6d2d0 bf7e42a6 3dee5a4c
+ray along bd1f3f03 3f0b0364 bf56bcd7 miss
+thick-ray along bd1f3f03 3f0b0364 bf56bcd7 s10 4006b048 bf188fbb 4142b483 c11d7ea8 33876a6a be1e10f5 3f7cee84
+ray along 3de67c67 3f63307c 3ee4d4c2 miss
+thick-ray along 3de67c67 3f63307c 3ee4d4c2 miss
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along 3f1afe3b bf3cb0fa be99bc8f s11 3e3fa474 3db10a12 41a26e80 c11d4610 bc2979d7 3ef0babf 3f61ec5a
+thick-ray along 3f1afe3b bf3cb0fa be99bc8f miss
+ray along 3e2b4a48 3f73f131 be818781 s11 3f6aa663 3e3683ea 4198190b c12789fc 3dbe3df9 bf7b8a79 3e24cfaf
+thick-ray along 3e2b4a48 3f73f131 be818781 s11 3f33f128 3e08d96b 419818b8 c1274515 3d2f0c95 bf7b9648 3e382f78
+ray along bdcccfeb bee1fbfb 3f644891 s11 3fdc92f6 3e3cfef1 419ff941 c137df61 3dccd1ad 3dff35de bf7cb601
+thick-ray along bdcccfeb bee1fbfb 3f644891 s11 3fb48b7f 3e3df83c 41a0935f c137aa78 3dcf0269 3e56459a bf78fde4
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along bed68910 bf444a04 bef8fff1 s11 3fc5d234 bea95646 41a4a57a c12426b4 bef5852d 3f4811c8 3ecc55af
+thick-ray along bed68910 bf444a04 bef8fff1 s11 3f8fbf73 bdb9fcf5 41a52e77 c123202b be56bbd4 3f5b53e0 3ef13e0c
+ray along bcd9da54 3db8382b 3f7edf0e miss
+thick-ray along bcd9da54 3db8382b 3f7edf0e miss
+ray along bdcba526 bf784fa2 3e6351b8 miss
+thick-ray along bdcba526 bf784fa2 3e6351b8 s11 3f99016e bc661ec1 41a4f07f c121ef40 bdfca516 3f529dc4 3f0e0dec
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along 3e6ce0dc be2c43f6 3f754df7 miss
+thick-ray along 3e6ce0dc be2c43f6 3f754df7 s12 3fc39c16 3e1347e6 c19d5a8b c02e5076 3e387d23 3eb2e664 bf6b634b
+ray along be12f42f bea5458c bf6f7e95 s12 3f8eb4a8 3d530ed0 c19b2dd7 bf89d916 3daeb456 3f20f797 3f45dc39
+thick-ray along be12f42f bea5458c bf6f7e95 s12 3f422b26 3d8b1b0f c19bc3de bf8329b5 3dd13640 3f0db1a2 3f5399d6
+ray along beaf5a55 bd5d27ba bf701ed1 miss
+thick-ray along beaf5a55 bd5d27ba bf701ed1 miss
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along be907db6 bf738ba0 bdfd4356 s12 3e8a2e06 bc81141e c19ae4aa bf8d2b53 3c8457af 3f2a5e1a 3f3f0891
+thick-ray along be907db6 bf738ba0 bdfd4356 miss
+ray along 3e8d0217 3bab33b9 bf7618a6 miss
+thick-ray along 3e8d0217 3bab33b9 bf7618a6 miss
+ray along 3e919a3c 3f4ee2d1 bf0409da s12 3f523a2a be031cfc c1a6e29b bfadd3c1 bb7c2f44 bf60037a 3ef7d061
+thick-ray along 3e919a3c 3f4ee2d1 bf0409da s12 3f02e26e be4731c5 c1a6cfc1 bfac64c7 bd93d161 bf5d9773 3efdb4e8
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along be885e3d 3d12b2f6 3f769516 miss
+thick-ray along be885e3d 3d12b2f6 3f769516 s13 3f666276 3cd3d435 c14be72f c037465b be686c31 3d975b4c bf789983
+ray along 3e835fda bf099fc3 3f4d9f7c miss
+thick-ray along 3e835fda bf099fc3 3f4d9f7c s13 3f079b8c 3e16914e c14a8b00 c03594ff 3e8d3ab1 3eda6c8d bf5c8132
+ray along 3e4441f9 bebf6550 3f6850d4 s13 3fd04202 3dfa4e0e c145bc76 c0282022 3e3100c3 3f15c67e bf4ad7c3
+thick-ray along 3e4441f9 bebf6550 3f6850d4 s13 3fa77c08 3d934b9c c146ae29 c02b30b8 bd12d1db 3f17f766 bf4dcf85
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along 3ea4bc3e bf22ffb6 3f336562 miss
+thick-ray along 3ea4bc3e bf22ffb6 3f336562 s13 3f06cd94 3e216fda c14a2a29 c03476e8 3ea3c77b 3f0653bc bf49f4cc
+ray along 3d5124f1 3cf5ac86 3f7f8cff miss
+thick-ray along 3d5124f1 3cf5ac86 3f7f8cff s13 3fb693e3 3e3257fe c14b3be3 c035fce5 3ec6dad6 3e7d5d1c bf633d7e
+ray along bea343a5 3f40df1f bf13377c miss
+thick-ray along bea343a5 3f40df1f bf13377c s13 3fb93b64 bd540433 c14d8c76 c01c4a3f bf0c8e19 befe303d 3f2c203d
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along be14c5db 3f14fbcc bf4cd53f miss
+thick-ray along be14c5db 3f14fbcc bf4cd53f miss
+ray along 3e598933 3f79a132 bd81d6db s14 3f322167 3e577a32 c097e273 c01a46d8 bd428b22 bf4cca9b 3f192124
+thick-ray along 3e598933 3f79a132 bd81d6db s14 3eaca730 3e295b23 c09a331c c0220c3c bdcb0a66 bf62072a 3eeaf961
+ray along bde37447 3ea2b2e5 bf710f5a s14 4015918e bd99d23e c08873b9 c009c9f7 bebff301 be7ce8ae 3f64c05a
+thick-ray along bde37447 3ea2b2e5 bf710f5a s14 40007b76 3d12a53a c0892e41 c007c7ce be7dac45 be8bd278 3f6df6a1
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along be8a1e06 3ed6ebc5 3f5dda98 s14 3dba4e50 3ee7e8cd c0928273 c068008f 3bfcd442 bf1b7c6b bf4b5cbd
+thick-ray along be8a1e06 3ed6ebc5 3f5dda98 miss
+ray along 3c92139c bf7c3f58 be2dbb10 s14 3f83d2da 3e0e9199 c05877b4 c0186391 be043c4f 3f439f1c 3f21c9b7
+thick-ray along 3c92139c bf7c3f58 be2dbb10 s14 3f0fd6f8 3e2ea327 c0529d96 c0208a02 bdbeedd8 3f5e764a 3ef8d044
+ray along bda7055f bf790cfd 3e5dc4ff s14 3eedb092 3ecfeef4 c04b4dad c03b93b0 00000000 3f7fffec 3acb06cc
+thick-ray along bda7055f bf790cfd 3e5dc4ff s14 3e2181c5 3edcbb69 c04b63ac c03ec299 00000000 3f7f9b0e bd6341be
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along 3dcb7dda bf5ebd18 3ef73238 s15 3fbafe32 bee785d8 4096b30b c0064327 34b85703 3f7b0da2 3e485479
+thick-ray along 3dcb7dda bf5ebd18 3ef73238 s15 3f8ef8ef bef904bf 4096c91f c00dfa61 b445c79e 3f7d0a6c be1b3fe1
+ray along bddebddc 3f7e6eff bc9de05f miss
+thick-ray along bddebddc 3f7e6eff bc9de05f miss
+ray along 3eb73775 bf4faeeb 3eecbdb3 miss
+thick-ray along 3eb73775 bf4faeeb 3eecbdb3 miss
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along 3c913bf7 3f0a8a33 3f5739c9 s15 40194709 be99e3b0 4082ac25 c01743d6 00000000 bf526ae9 bf11cf3f
+thick-ray along 3c913bf7 3f0a8a33 3f5739c9 s15 400543ac be9cba59 40840017 c01a6cb4 349455ae bf33d189 bf363656
+ray along 3e31c88a bf6bee26 3eb1bc49 miss
+thick-ray along 3e31c88a bf6bee26 3eb1bc49 miss
+ray along 3c5d52db 3f7fd1ca 3d0f7ef3 miss
+thick-ray along 3c5d52db 3f7fd1ca 3d0f7ef3 miss
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along be4ca524 bf4b62ec bf12cec2 s16 3e441f22 3e146886 414b3d2f bfcd0007 be1ec59e 3f441082 3f1fbf4c
+thick-ray along be4ca524 bf4b62ec bf12cec2 miss
+ray along 3e469210 bd9a439b bf7a6634 miss
+thick-ray along 3e469210 bd9a439b bf7a6634 miss
+ray along be8d76c9 bf2d4818 bf2ea937 miss
+thick-ray along be8d76c9 bf2d4818 bf2ea937 miss
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along 3d1b8dbb bef9b8e9 3f5f4616 s16 3f85e25f 3ec94226 4136e8d1 c0773cc0 3de4f4f2 be7312a9 bf7707d7
+thick-ray along 3d1b8dbb bef9b8e9 3f5f4616 s16 3f2b456c 3eb6bbc0 4139feb9 c079232b 3d954664 bcf5c149 bf7f341a
+ray along bd120add bf57abc3 3f099e3b s16 3fa98023 3db59574 41401263 c07361d6 be5cba90 3ec1bf12 bf6672d2
+thick-ray along bd120add bf57abc3 3f099e3b s16 3f0d6ed2 3e41f4d2 4143af77 c06c0110 bddb95f3 3f1f0bcc bf46b694
+ray along 3dafa822 bf6a2b64 beca2c6a miss
+thick-ray along 3dafa822 bf6a2b64 beca2c6a miss
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along be5dba9f 3f5afb18 bef0eba1 s17 3e949a2f 3ea8d172 419c18b7 c00626da 3eb3ba77 be94f64a 3f63d822
+thick-ray along be5dba9f 3f5afb18 bef0eba1 miss
+ray along 3e30427f bf7c080c bd0a0a01 s17 3f948603 3ed3017e 41a64106 c028faea 3f036218 3e88890e bf50d6f0
+thick-ray along 3e30427f bf7c080c bd0a0a01 s17 3eec8b28 3e7bd96c 41aa4254 c01d9154 3e3e9a25 3f41b55f bf2071cd
+ray along be2b8a08 3f7c4fe5 3cbeb0e9 miss
+thick-ray along be2b8a08 3f7c4fe5 3cbeb0e9 miss
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along 3d084bfa 3ef4b698 3f60b474 s17 401e7689 3ead2e4c 418fcb63 c0488965 3ebc50ae bf5caabe beb29f32
+thick-ray along 3d084bfa 3ef4b698 3f60b474 s17 40071cec 3e85c09a 419037d3 c0513627 3e5d6ad4 bf41fcb7 bf1d9c22
+ray along 3ca9237f 3f7d59a1 be116cd5 miss
+thick-ray along 3ca9237f 3f7d59a1 be116cd5 s17 401a607a 3ea22e99 41978102 c011d92b 3ea6aab3 be966b7d 3f66137b
+ray along 3d57bb35 bf6a92e8 becb4434 miss
+thick-ray along 3d57bb35 bf6a92e8 becb4434 miss
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along 3e7d162c bf74d5ef be1f6896 s18 3f445086 be55e9f9 c1a6a0fe 40d3ce74 3ef79f1f 3eddec6f 3f42aa2f
+thick-ray along 3e7d162c bf74d5ef be1f6896 s18 3e6b64b4 bebab68f c1a402fd 40cefef2 3d9d6739 3f1f11a3 3f479d52
+ray along 3ecbe0a1 3f2aee65 bf2104c7 miss
+thick-ray along 3ecbe0a1 3f2aee65 bf2104c7 s18 3e968d14 bed72bd3 c1a94067 40d59003 bd8bda4e bed865c0 3f6759ef
+ray along be8e49ab 3f75a0d5 3d3e335f miss
+thick-ray along be8e49ab 3f75a0d5 3d3e335f s18 3e9be6bd bee229b3 c1a84ff0 40bd12a4 bdfeaa4a bf058e0b bf5811a0
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3e37ddea beeedc82 bf5db81a s18 3f0c5160 bf0e45ee c1a35ac0 40c9bd93 bed8202f 3f55fc35 3eb3a710
+thick-ray along 3e37ddea beeedc82 bf5db81a s18 3e52186c bf04ef36 c1a3c2fd 40cd2e66 bea75a31 3f33f5af 3f21b4b6
+ray along be1a007c bf387be4 3f2d42d5 miss
+thick-ray along be1a007c bf387be4 3f2d42d5 s18 3e324150 befa5f68 c1a4f611 40ba32eb be7dc5cc 3e9f7356 bf6ad9c6
+ray along 3d9e27fc 3f68ab09 bed1dd2b miss
+thick-ray along 3d9e27fc 3f68ab09 bed1dd2b s18 3fa658ef bece3213 c1aadba6 40c68fe9 bcb86592 bf726fdb bea409c2
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along 3dced909 3e1f8851 bf7b8c7e s19 3fcb2f26 3e61436c c13d7038 410bd998 bd6a46b0 3efebf34 3f5d946e
+thick-ray along 3dced909 3e1f8851 bf7b8c7e s19 3f9e7098 3e5504b1 c13f9617 410cbbd7 bd9f6390 3e882a93 3f75f99e
+ray along be2f72e1 bf24aec7 bf3f072c miss
+thick-ray along be2f72e1 bf24aec7 bf3f072c miss
+ray along 3e360d46 bf2c7274 3f37a5e1 miss
+thick-ray along 3e360d46 bf2c7274 3f37a5e1 miss
+ray along 00000000 3f800000 00000000 s19 3f888425 3ecb0553 c14a9b1a 410693f3 3e7d5039 bf6c18a9 3e981b1d
+thick-ray along 00000000 3f800000 00000000 s19 3ea3d3a8 3ea25342 c14b3030 41050cf8 3de1ca82 bf7c2bf2 3e079468
+ray along 3e869f88 3de5230e bf75536b miss
+thick-ray along 3e869f88 3de5230e bf75536b miss
+ray along be047671 3ea9bb67 bf6f3e28 miss
+thick-ray along be047671 3ea9bb67 bf6f3e28 miss
+ray along bd5ffb2b bf56b9f2 3f0aae87 s19 400660d4 3e3672dc c1388722 41048b82 be046f11 3f6e8044 3eaddcee
+thick-ray along bd5ffb2b bf56b9f2 3f0aae87 s19 3fcc439f 3e63384a c13644ef 40fd12a8 bd5cc69c 3f702bdf 3eaf14a9
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 s20 3f0f9481 3d5399d8 c0777928 40f4d5f3 3d5776bf bdc35a22 3f7e7a06
+ray along 3eea08d3 3f637edf bd16b4fc s20 3f1e333f 3e59393a c083f52d 40f1b454 3e833f5c bed7d753 3f5eabf4
+thick-ray along 3eea08d3 3f637edf bd16b4fc s20 3d7e04c0 bce2081c c08c79d2 40ec21a7 bd44a032 bf427074 3f26113a
+ray along 3db39f34 3eed8b23 bf61aa80 miss
+thick-ray along 3db39f34 3eed8b23 bf61aa80 miss
+ray along bd411179 bf6b5073 bec82d06 s20 3fc4fc18 bea0692a c0627d07 40f14a7b bed24dc3 3ea44e30 3f5a78d4
+thick-ray along bd411179 bf6b5073 bec82d06 s20 3f906f42 be5717ff c05575ce 40ef13de be8f2fbb 3f145105 3f43fdce
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3e16cd74 bf50ecbb 3f0f0e6c s20 3e655646 3e3d6928 c04bd685 40ccb622 3e632ee3 3f452ed3 bf1910d6
+thick-ray along 3e16cd74 bf50ecbb 3f0f0e6c miss
+ray along 3ed13fa9 bf2dd836 3f1c1a1a s20 3faeaa4e 3f0e1319 c05fe77e 40cc2e34 3f310e9f 3ebe8d6b bf1e757a
+thick-ray along 3ed13fa9 bf2dd836 3f1c1a1a s20 3f7ae140 3ea33866 c0566c3b 40c96312 3ec89473 3f0f6d91 bf3ad519
+ray along 3e0fb18c bdde5eb3 3f7bf030 miss
+thick-ray along 3e0fb18c bdde5eb3 3f7bf030 miss
+ray along 00000000 3f800000 00000000 miss
+thick-ray along 00000000 3f800000 00000000 miss
+ray along bf16d91c bf440a8f be83e39b miss
+thick-ray along bf16d91c bf440a8f be83e39b s21 3f1846b9 3e8cd759 40a14f17 40d45a7f be31bec0 3f247b98 3f3f114d
+ray along 3e8c11aa 3f7344ad 3e1867f2 s21 3e8c5a20 3ec5cdd6 408444e9 40c2cccb 3cc86390 bf790d60 be6b9e6c
+thick-ray along 3e8c11aa 3f7344ad 3e1867f2 miss
+ray along 3e90dd30 3e1ee2d9 bf724e20 s21 3fbd019f 3f06a001 409ee372 40d59ffc 3e8bb3aa 3f020474 3f512bab
+thick-ray along 3e90dd30 3e1ee2d9 bf724e20 s21 3f8ab362 3eccd0b6 409a7022 40d8457b 3d48097b 3e854863 3f76db85
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along bdf3c0e2 3ee1bbda bf63bf3c miss
+thick-ray along bdf3c0e2 3ee1bbda bf63bf3c s21 3f999b65 3ea0d6eb 4092cb56 40d89186 bdd5190f be28d5ce 3f7b165f
+ray along bc808c23 3f39172e 3f30cf0e s21 3f6dfbe7 3efa8fb0 4088b310 40bb2913 3e54deba bf39f696 bf27b1e2
+thick-ray along bc808c23 3f39172e 3f30cf0e s21 3f5d39be 3ef4e385 4088aeb7 40bb128b 3e40acd5 bf3a3482 bf28f2b1
+ray along 3e2884bb bf4eeada bf10ba72 s21 3f747ea4 3f22504b 40a5a23d 40c5dc64 3eee46c9 3f6211e3 bd7502dd
+thick-ray along 3e2884bb bf4eeada bf10ba72 s21 3f0ece60 3f001af2 40a6ce05 40caeb77 3e68fb52 3f72bee7 3e62e8b1
+ray along 00000000 00000000 3f800000 s22 3f21fb86 bf1acf53 41227e28 40cd8014 bef8e181 bf2dafba bf0d025d
+thick-ray along 00000000 00000000 3f800000 s22 3e96efaa bf05d22a 412452e1 40c8bb0e beb2300d bef8b41f bf4d4496
+ray along bdeeca6d 3e0638a7 bf7c07aa s22 3ece9bdf be93f698 412d802e 40e95fe3 3d3addf0 3e5fbdd5 3f798a8f
+thick-ray along bdeeca6d 3e0638a7 bf7c07aa s22 3daaf1d2 be8becc4 412bc845 40ea1d55 3d93950f 3e5f6485 3f7926e2
+ray along 3cc810ff bf545569 bf0ede46 miss
+thick-ray along 3cc810ff bf545569 bf0ede46 miss
+ray along bd960fef bf7f0f69 bd3554b6 miss
+thick-ray along bd960fef bf7f0f69 bd3554b6 miss
+ray along 00000000 00000000 bf800000 s22 403818d3 bf1d28bf 4139d220 40e13eca bf006599 3e41c46a 3f581c38
+thick-ray along 00000000 00000000 bf800000 s22 4011508b bef0f377 4137f5cc 40e408eb be853d22 3e584211 3f7131d9
+ray along bc03c758 3f7943aa 3e6934b1 miss
+thick-ray along bc03c758 3f7943aa 3e6934b1 miss
+ray along be40c6de bf7a9a8c bda23509 miss
+thick-ray along be40c6de bf7a9a8c bda23509 s22 3feb76c4 beef8477 413f8022 40e0add0 be82d315 3e588a73 3f718250
+ray along bdc15947 3c79fb33 3f7ed39f s22 3fbed33f be269be4 41245491 40c8176b 3e843f68 bef85910 bf55e12a
+thick-ray along bdc15947 3c79fb33 3f7ed39f s22 3f94a94d be462b11 4125d2df 40c672f8 3e535901 bea7decc bf6c01b7
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along be3cbadc bd23627f 3f7b6839 miss
+thick-ray along be3cbadc bd23627f 3f7b6839 miss
+ray along bdd2743c bf12db87 bf5007e4 miss
+thick-ray along bdd2743c bf12db87 bf5007e4 miss
+ray along 3dbbdcb0 bf76c884 3e7f9482 miss
+thick-ray along 3dbbdcb0 bf76c884 3e7f9482 miss
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3cafa498 3f6ebb13 beb88989 miss
+thick-ray along 3cafa498 3f6ebb13 beb88989 miss
+ray along bd43c785 bf59309b 3f06f65b miss
+thick-ray along bd43c785 bf59309b 3f06f65b miss
+ray along 3df49840 bcbbb45d bf7e1999 s23 400c6d52 3ee547c7 41a2c12d 40ca804f b4ad6c50 bf03c74f 3f5b7a42
+thick-ray along 3df49840 bcbbb45d bf7e1999 s23 3fef2426 3ed15a68 41a36048 40cb84cb 00000000 be6fb095 3f78e35d
+ray along 00000000 00000000 bf800000 s24 3fe2857c bd879cac c1a44d6a 41819100 3cfa8870 bf2e2304 3f3b7c79
+thick-ray along 00000000 00000000 bf800000 s24 3faf978e bd95d6b5 c1a310fa 418273e1 3cae801d bef29414 3f6160bd
+ray along 3f52e166 3e6089f0 3f05d82c miss
+thick-ray along 3f52e166 3e6089f0 3f05d82c miss
+ray along 3d7abb5f beee54ec bf6207e3 s24 3fa3dfff 3e7bd707 c19d87e6 4181ce3e 3ee5321b 3ee6c216 3f45b6e6
+thick-ray along 3d7abb5f beee54ec bf6207e3 s24 3f594dd2 3de7b7f7 c19d6883 41823569 3e8a5ac8 3ef13e6b 3f56f1a1
+ray along bf110c0c 3eb6d1ef bf3e1bfe miss
+thick-ray along bf110c0c 3eb6d1ef bf3e1bfe miss
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along bcaea47e bf7de228 be019435 miss
+thick-ray along bcaea47e bf7de228 be019435 miss
+ray along 3f2a8b10 3f13dead bef18a83 miss
+thick-ray along 3f2a8b10 3f13dead bef18a83 miss
+ray along bddde960 3f64622c bee0910a miss
+thick-ray along bddde960 3f64622c bee0910a s24 3ed837a8 3cbcde6a c1a1d3ec 4182e1a6 3e19744a be88ac20 3f73b5ad
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along bdcf0022 bf6cc753 3ebba456 s25 3f89b872 3e846ba6 c133dfde 41636afc 3d8c61ee 3f33d270 bf355ca3
+thick-ray along bdcf0022 bf6cc753 3ebba456 s25 3f3fa36c 3e8959a5 c132663c 4164e581 3da02553 3f33b1af bf353b96
+ray along 3e1c4c09 3f355b2b 3f3067ff s25 3ea6ff79 3eafac68 c141ab5b 415b0c87 3e1ce480 3db62410 bf7bf365
+thick-ray along 3e1c4c09 3f355b2b 3f3067ff miss
+ray along 3e3e6191 bf700128 3e969444 s25 3eb0d532 3eae015b c1262afe 4176ce56 3e198c79 3f7c957a bd81eeef
+thick-ray along 3e3e6191 bf700128 3e969444 s25 3ccb05c0 3e84d5a9 c1261c9e 4175e15c 3d8e0afc 3f7d7c08 bdf8b0f4
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along 3ec8907d 3f635ac8 be763b18 miss
+thick-ray along 3ec8907d 3f635ac8 be763b18 s25 3e9c53d2 3e88db95 c15094ae 416250f6 3d9e2bed bf585a90 bf076938
+ray along bcd0ee9f 3f635388 3eeb1586 s25 3f365c12 3eca0d39 c15011cc 41620fdb 3e51c49b bf5027bb bf0b7d42
+thick-ray along bcd0ee9f 3f635388 3eeb1586 miss
+ray along 3dd46e19 bec1257d 3f6b980e s25 4012db91 3ee37547 c12b8f69 416c5977 3e82590a 3f2e4e90 bf2fccad
+thick-ray along 3dd46e19 bec1257d 3f6b980e s25 3ff9f057 3eb76de2 c12cd3c9 416aac6a 3e2c7074 3f31ac0a bf333176
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along 3e70c836 bf73aaf0 3e49891c s26 401eceff bd722520 c07fea84 418c67f9 3f346f93 3eee31bc 3f091814
+thick-ray along 3e70c836 bf73aaf0 3e49891c s26 3fcce1f4 be9caaf0 c056bea8 4189393f 3e07c6ec 3f26683f 3f3f8d7d
+ray along 3ce3d3c0 3f24bdf2 bf43d1dd s26 3f835e5c bf1c343f c09e1468 418e1810 bf128d18 bf4a3c84 3e60d3be
+thick-ray along 3ce3d3c0 3f24bdf2 bf43d1dd s26 3eec77d2 bef9310f c09dc451 418f510e be9292eb bf446fd2 3f12e4a8
+ray along bf7048b2 3dc9fc3e 3ea94247 miss
+thick-ray along bf7048b2 3dc9fc3e 3ea94247 miss
+ray along 00000000 bf800000 00000000 miss
+thick-ray along 00000000 bf800000 00000000 miss
+ray along be982828 bee13521 bf58f3e3 s26 3f1cb244 bf04fea0 c055639e 4188ce5e beb98281 3f1c7b5b 3f3420ac
+thick-ray along be982828 bee13521 bf58f3e3 s26 3e84bfaf bec97f7d c0580476 4189640f bd9018cc 3f277940 3f40c7b1
+ray along 3d21bfb7 3f5930a9 bf072352 miss
+thick-ray along 3d21bfb7 3f5930a9 bf072352 miss
+ray along bb5d7d9b be440d32 bf7b4346 s26 3f2cbe1c be9d2771 c01c5e0c 4182e2bd 3e0585a1 3f2674c4 3f3f9bf7
+thick-ray along bb5d7d9b be440d32 bf7b4346 s26 3ea76153 bea89ccf c024a865 4183cf95 3da0ce38 3f275f0b 3f40a997
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3e7b357b 3f491af1 3f116ceb miss
+thick-ray along 3e7b357b 3f491af1 3f116ceb s27 3f4fe0e5 bdbe2c7b 40661d25 417c438a 3e649f60 bc48e400 bf7984af
+ray along bf2aca69 bea67af4 3f2b92f0 miss
+thick-ray along bf2aca69 bea67af4 3f2b92f0 miss
+ray along bda02a15 bf7e7c02 3d9a7ab4 miss
+thick-ray along bda02a15 bf7e7c02 3d9a7ab4 miss
+ray along 00000000 00000000 bf800000 miss
+thick-ray along 00000000 00000000 bf800000 miss
+ray along 3d6af8a1 bf1f10f5 3f480bb0 miss
+thick-ray along 3d6af8a1 bf1f10f5 3f480bb0 s27 3ff90c6c bc96dc4f 40a25690 41834508 3f42b7bc 3e8565db bf183972
+ray along be0aa0ab bf7620d3 be752368 miss
+thick-ray along be0aa0ab bf7620d3 be752368 s27 3fb2b0d6 bdcf59c5 40a30421 4184ebe8 3e269fe0 3ed3b3c3 3f6556c0
+ray along 3e139977 3f44c3b9 bf1f8e55 s27 3f66fca6 be5d0610 409629b8 4183b209 bf2a1c6e be90fe0c 3f3109c9
+thick-ray along 3e139977 3f44c3b9 bf1f8e55 s27 3f0b532b be2d3b8c 4090cb27 418361e0 bea7bb9f beb750d1 3f5fd546
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 s28 4007ddf1 be0123f4 41333b02 417e4791 be4dfdbd bf1efe25 bf41ebb9
+ray along bd3b8768 3f6f7499 beb38d43 s28 3f8045cd bdfc8112 413be955 418c93cb be4ada66 3da12fe1 3f7a1dcb
+thick-ray along bd3b8768 3f6f7499 beb38d43 s28 3ecf5fe6 bd6cf981 4134e314 418c1280 be020cc5 becbec5a 3f688e98
+ray along 3eb7a62a bf526748 3ee29487 miss
+thick-ray along 3eb7a62a bf526748 3ee29487 miss
+ray along bddd0c6f 3f3b28fc bf2c76a0 s28 3fb0015c 3e4da855 41322cfe 418b42ac 3e1dc262 bf1517f7 3f4c5504
+thick-ray along bddd0c6f 3f3b28fc bf2c76a0 s28 3f8905b0 3e4359a4 413198e7 418b0dba 3e128f79 bf1f2645 3f452456
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 s28 3fd15af1 3e3f95eb 41338113 417dd9e1 3e0e7864 bf20bb64 bf440ad7
+ray along 3dd5b102 3f4d7b3e bf165525 miss
+thick-ray along 3dd5b102 3f4d7b3e bf165525 s28 3f6b2594 bd63c2af 413e6022 418c7606 bdff1825 3e7bee88 3f7612ee
+ray along 3b498b7f bf7f5b6f bd90e859 s28 4003fd2f 3e7677ca 415a037c 4177f0c2 3e4a192e 3f6eb81a be9adf8c
+thick-ray along 3b498b7f bf7f5b6f bd90e859 s28 3fb056fa 3e285620 415ac02f 417a3c6d 3dea6bc5 3f7b8869 be161fd5
+ray along 3e7216de bf789af6 bd045dc5 s28 3e7164f4 3d26ba78 415a81bb 4178991e bca32c26 3f774ace be840234
+thick-ray along 3e7216de bf789af6 bd045dc5 miss
+ray along 00000000 bf800000 00000000 s29 3f018439 bde20ee9 419b0a65 41807dbf 3e9c1916 3e0395ed 3f719529
+thick-ray along 00000000 bf800000 00000000 miss
+ray along be0447f6 3f7a4556 be2a0743 miss
+thick-ray along be0447f6 3f7a4556 be2a0743 miss
+ray along bd1504c0 be813311 3f778a48 miss
+thick-ray along bd1504c0 be813311 3f778a48 s29 3f509e6a be5baab6 419e9726 41653cd4 3de45473 3f640b24 bee18b56
+ray along bebe183e 3f37c5ef bf16c346 miss
+thick-ray along bebe183e 3f37c5ef bf16c346 s29 3fa09d34 bf122242 41972071 416aa336 bf0cda71 bf55a576 bce5dbee
+ray along 00000000 00000000 3f800000 miss
+thick-ray along 00000000 00000000 3f800000 miss
+ray along 3dccc82e 3f7415e5 3e91a4cb miss
+thick-ray along 3dccc82e 3f7415e5 3e91a4cb s29 400bb881 be6ffaf3 4196684c 416bd7bb 3d98e249 bf7f243b bd09410e
+ray along bc342dec bf6adeec 3ecb9af9 miss
+thick-ray along bc342dec bf6adeec 3ecb9af9 miss
+ray along bdab2e70 bf0933c9 3f571111 s29 3fba9e4a bf04b5b7 419bd121 4161a6d9 bee7d930 3e7ce721 bf5b513c
+thick-ray along bdab2e70 bf0933c9 3f571111 s29 3f8f270c bed36afc 419c5f0b 41615c7e be83909a 3ec05697 bf63f29e

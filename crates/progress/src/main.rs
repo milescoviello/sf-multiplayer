@@ -87,11 +87,13 @@ mod tests {
 
     #[test]
     fn every_exact_physics_scene_has_its_recording() {
-        let recordings = Path::new(env!("CARGO_MANIFEST_DIR")).join("../physics/tests/recordings");
+        let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../physics/tests");
         let progress = progress();
         let physics = progress.section.iter().find(|section| section.title == "Physics").expect("the physics section");
         for scene in physics.group.iter().flat_map(|group| &group.exact) {
-            assert!(recordings.join(format!("{scene}.steps")).exists(), "{scene} has no recording");
+            let recorded =
+                ["recordings", "casts"].map(|folder| tests.join(folder).join(format!("{scene}.steps")).exists());
+            assert!(recorded.contains(&true), "{scene} has no recording");
         }
     }
 

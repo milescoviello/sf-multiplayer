@@ -30,6 +30,8 @@ Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplaye
   the game puts them, and mass, centre and inertia come out the same for boxes, balls and capsules of any size. A capsule
   takes its height from the object's y scale whichever way it points, as in the game. The falling platforms of two Christmas maps stand turned the wrong way on the server today; that
   ends when the maps move to the new engine.
+- Bullets will hit as in the game: its thin and thick ray casts against boxes, balls and capsules give the same hit in
+  all 2,880 recorded casts.
 - `tools/physics-recorder` records scenes and maps in the real game, every body and contact after each step.
 - The README opens with a map of the whole game: what matches it exactly, what runs, what is open.
 

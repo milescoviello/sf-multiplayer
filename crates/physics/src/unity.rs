@@ -40,6 +40,11 @@ impl Object {
         Transform { rotation: pose_rotation(place.rotation), ..place }
     }
 
+    pub fn still_pose(&self) -> Transform {
+        let place = self.place();
+        Transform { rotation: place.rotation.normalized(), ..place }
+    }
+
     pub fn point(&self, local: Vec3) -> Vec3 {
         self.own_and_parents
             .iter()
@@ -97,11 +102,12 @@ pub fn place_in_body(body: &Object, object: &Object, center: Vec3, outline: Outl
     let local = |axis: Vec3| vec3(sum(x.multiply(axis)), sum(y.multiply(axis)), sum(z.multiply(axis)));
     Transform {
         position: vec3(inverse(x), inverse(y), inverse(z)),
-        rotation: from_axes(matrix(turn).columns.map(local)).normalized(),
+        rotation: pose_rotation(from_axes(matrix(turn).columns.map(local))),
     }
 }
 
-/// Unity makes a rotation unit length when it hands it over, and the engine does it once more.
+/// Unity makes a body's rotation unit length when it hands it over, and the engine does it once more. An object
+/// without a body gets only the first.
 pub fn pose_rotation(q: Quat) -> Quat {
     q.normalized().normalized()
 }

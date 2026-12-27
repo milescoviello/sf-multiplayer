@@ -5,6 +5,7 @@ mod body;
 mod bounds;
 mod boxes;
 mod capsule;
+pub mod casts;
 mod constraint;
 mod epa;
 mod friction;
