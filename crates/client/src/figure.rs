@@ -1,11 +1,11 @@
 use std::f32::consts::TAU;
 
-use glam::{Affine3A, Quat, Vec2, Vec3};
+use glam::{Affine3A, Quat, Vec2, Vec3, Vec3A};
 use sf_maps::Curve;
 use sf_maps::draw::{Look, Scene};
 use sf_maps::evaluate;
 
-use crate::place::Placed;
+use crate::place::{Placed, facing};
 
 const ROUNDING: usize = 20;
 const LEG_SPREAD: f32 = 0.2;
@@ -29,8 +29,28 @@ struct Swing {
     turn: Quat,
 }
 
+struct Arm {
+    shoulder: usize,
+    elbow: Vec<usize>,
+    hand: Vec<usize>,
+    lengths: [f32; 2],
+}
+
+struct Aim {
+    follows: usize,
+    target: Affine3A,
+}
+
+pub struct Held {
+    pub weapon: u8,
+    pub place: Affine3A,
+}
+
 pub struct Figure {
     placed: Placed,
+    aim: Option<Aim>,
+    right_arm: Option<Arm>,
+    grips: Vec<Vec3>,
     limbs: Vec<Limb>,
     head: Option<Head>,
     bodies: Vec<usize>,
@@ -98,9 +118,26 @@ impl Figure {
         let bodies = named(scene, "Rigidbodies").map_or_else(Vec::new, |parent| {
             (0..scene.nodes.len()).filter(|node| scene.nodes[*node].parent == Some(parent)).collect()
         });
+        let aim = named(scene, "AimBase").zip(named(scene, "AimTarget")).zip(named(scene, "Neck"));
+        let aim = aim.map(|((base, target), follows)| Aim {
+            follows,
+            target: placed.world[base].inverse() * placed.world[target],
+        });
         let limbs = limbs.collect();
         let swings = standing(scene, &placed);
-        Self { placed, limbs, head, bodies, swings }
+        let (right_arm, grips) = (right_arm(scene, &placed), grips(scene));
+        Self { placed, aim, right_arm, grips, limbs, head, bodies, swings }
+    }
+
+    pub fn hold(&self, pose: &mut [Affine3A], aim: [f32; 2], weapon: u8) -> Option<Held> {
+        const BEFORE_THE_AIM: f32 = 0.05;
+        let (hold, grip) = (self.aim.as_ref()?, self.grips.get(usize::from(weapon))?);
+        let around = Affine3A::from_rotation_translation(facing(aim.into()), pose[hold.follows].translation.into());
+        let place = around * hold.target * Affine3A::from_translation(Vec3::Z * BEFORE_THE_AIM);
+        if let Some(arm) = &self.right_arm {
+            arm.reach(pose, place.transform_point3(*grip));
+        }
+        Some(Held { weapon, place })
     }
 
     pub fn standing_at(&self, middle: [f32; 2]) -> Vec<Affine3A> {
@@ -138,6 +175,54 @@ impl Figure {
         placed.translation = pose[head.follows].translation;
         Some(placed)
     }
+}
+
+impl Arm {
+    fn reach(&self, pose: &mut [Affine3A], hand: Vec3) {
+        let shoulder = Vec3::from(pose[self.shoulder].translation);
+        let [upper, lower] = self.lengths;
+        let away = hand - shoulder;
+        let distance = away.length().clamp((upper - lower).abs().max(f32::EPSILON), upper + lower);
+        let along = (upper * upper - lower * lower + distance * distance) / (2.0 * distance);
+        let bend = (upper * upper - along * along).max(0.0).sqrt();
+        let forward = away.normalize_or(Vec3::NEG_Y);
+        let side = Vec3::X.cross(forward);
+        let down = if side.y > 0.0 { -side } else { side };
+        let elbow = shoulder + forward * along + down * bend;
+        for (nodes, place) in [(&self.elbow, elbow), (&self.hand, hand)] {
+            let shift = place - Vec3::from(pose[nodes[0]].translation);
+            for node in nodes {
+                pose[*node].translation += Vec3A::from(shift);
+            }
+        }
+    }
+}
+
+fn right_arm(scene: &Scene, placed: &Placed) -> Option<Arm> {
+    let [shoulder, elbow, hand] = ["Arm_Right", "Elbow_Right", "Hand_Right"].map(|name| named(scene, name));
+    let (shoulder, elbow, hand) = (shoulder?, elbow?, hand?);
+    let length = |from: usize, to: usize| placed.world[from].translation.distance(placed.world[to].translation);
+    let whole = |top: usize| {
+        let mut within = vec![top];
+        for (node, data) in scene.nodes.iter().enumerate().skip(top + 1) {
+            if data.parent.is_some_and(|parent| within.contains(&parent)) {
+                within.push(node);
+            }
+        }
+        within
+    };
+    let lengths = [length(shoulder, elbow), length(elbow, hand)];
+    Some(Arm { shoulder, elbow: whole(elbow), hand: whole(hand), lengths })
+}
+
+pub fn held_weapons(scene: &Scene) -> impl Iterator<Item = usize> {
+    let rack = named(scene, "Weapons");
+    (0..scene.nodes.len()).filter(move |node| rack.is_some() && scene.nodes[*node].parent == rack)
+}
+
+fn grips(scene: &Scene) -> Vec<Vec3> {
+    let first_part = |weapon: usize| scene.nodes.iter().find(|node| node.parent == Some(weapon));
+    held_weapons(scene).map(|weapon| first_part(weapon).map_or(Vec3::ZERO, |part| part.position.into())).collect()
 }
 
 /// Stands in for the game's walking and balancing until the characters run here (#77). The file holds a T-pose along

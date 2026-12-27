@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const MONO_SCRIPT: i32 = 115;
+const RESOURCE_MANAGER: i32 = 147;
 
 #[derive(Clone)]
 pub struct Pointer {
@@ -106,6 +107,20 @@ impl GameFiles {
         };
         let file = self.file(name)?;
         Ok(Some(Pointer { file, file_name: name.as_str().into(), path: target.path }))
+    }
+
+    pub fn resource(&self, name: &str) -> Result<Pointer> {
+        let globals = "globalgamemanagers";
+        let file = self.file(globals)?;
+        let Some(path) = file.order.iter().copied().find(|path| file.class(*path) == Some(RESOURCE_MANAGER)) else {
+            return fail("no list of resources");
+        };
+        let at = Pointer { file, file_name: globals.into(), path };
+        let listed = at.read()?.list(|data| Ok((data.string()?, data.pointer()?)))?;
+        let Some((_, target)) = listed.into_iter().find(|(listed, _)| listed == name) else {
+            return fail(format!("no resource named {name}"));
+        };
+        self.follow(&at, target)?.map_or_else(|| fail(format!("the resource {name} is empty")), Ok)
     }
 
     pub fn script_names(&self) -> Vec<(String, i32)> {

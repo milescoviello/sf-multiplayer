@@ -11,6 +11,7 @@ const SPRITE_RENDERER: i32 = 212;
 const PARTICLE_RENDERER: i32 = 199;
 const LINE_RENDERER: i32 = 120;
 
+#[derive(Clone)]
 pub struct SpriteLook {
     pub sprite: Option<usize>,
     pub color: [f32; 4],
@@ -27,6 +28,7 @@ pub enum ParticleShape {
     Mesh,
 }
 
+#[derive(Clone)]
 pub struct ParticleLook {
     pub enabled: bool,
     pub shape: ParticleShape,
@@ -40,6 +42,7 @@ pub struct ParticleLook {
     pub order: i16,
 }
 
+#[derive(Clone)]
 pub struct LineLook {
     pub material: Option<usize>,
     pub points: Vec<[f32; 3]>,
@@ -50,11 +53,13 @@ pub struct LineLook {
     pub order: i16,
 }
 
+#[derive(Clone)]
 pub enum Look {
     Mesh(Option<usize>),
     Sprite(SpriteLook),
 }
 
+#[derive(Clone)]
 pub struct Drawable {
     pub node: usize,
     pub enabled: bool,

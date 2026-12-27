@@ -4,7 +4,7 @@ use glam::{Affine3A, Mat3A, Mat4, Quat, Vec3};
 use sf_maps::draw::{Art, ParticleShape, Scene};
 
 use super::Gpu;
-use super::stage::{Paint, paint};
+use super::pieces::{Paint, paint};
 use super::surfaces::{Instance, Surface, Surfaces, Vertex};
 use crate::particles::{Emitter, Particle};
 use crate::place::Placed;

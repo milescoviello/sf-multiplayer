@@ -2,9 +2,12 @@ use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use glam::Vec2;
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
+
+use crate::weapons::{MapWeapon, NewWeapon, drop_request, throw_request};
 
 const RESEND: Duration = Duration::from_millis(250);
 const LARGEST_DATAGRAM: usize = 65_536;
@@ -38,6 +41,10 @@ pub enum Event {
     PlayerMoved { slot: u8, state: PlayerState },
     PlayerLeft { slot: u8 },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
+    ObjectUpdated(MovedObject),
+    WeaponAppeared(NewWeapon),
+    WeaponTaken { weapon: u16 },
+    MapWeapons(Vec<MapWeapon>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,6 +131,32 @@ impl Connection {
         self.send(&update.from_user(self.steam_id).on(channel::player_update(slot)))
     }
 
+    pub fn map_is_loaded(&self) -> io::Result<()> {
+        const PLAYERS_READY: u8 = 1;
+        let Phase::Joined { slot } = self.phase else { return Ok(()) };
+        self.send(&Packet::new(MsgType::CLIENT_READY_UP, &[PLAYERS_READY, slot]).from_user(self.steam_id))
+    }
+
+    pub fn pick_up(&self, weapon: u16) -> io::Result<()> {
+        let Phase::Joined { slot } = self.phase else { return Ok(()) };
+        let mut body = Writer::default();
+        body.u8(slot).u16(weapon);
+        let body = body.finish();
+        self.send(&Packet::new(MsgType::CLIENT_REQUESTING_WEAPON_PICK_UP, &body).from_user(self.steam_id))
+    }
+
+    pub fn drop_weapon(&self, weapon: u8, at: Vec2, toward: Vec2) -> io::Result<()> {
+        let body = drop_request(weapon, at, toward);
+        self.send(&Packet::new(MsgType::CLIENT_REQUEST_WEAPON_DROP, &body).from_user(self.steam_id))
+    }
+
+    pub fn throw_weapon(&self, weapon: u8, at: Vec2, toward: Vec2, aim: Vec2) -> io::Result<()> {
+        let Phase::Joined { slot } = self.phase else { return Ok(()) };
+        let body = throw_request(weapon, at, toward, aim);
+        let packet = Packet::new(MsgType::REQUESTING_WEAPON_THROW, &body);
+        self.send(&packet.from_user(self.steam_id).on(channel::player_event(slot)))
+    }
+
     fn send(&self, packet: &Packet) -> io::Result<()> {
         self.socket.send(&packet.encode(unix_seconds())).map(|_| ())
     }
@@ -184,9 +217,25 @@ impl Connection {
             }
             MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
+            MsgType::OBJECT_UPDATE => events.extend(updated_object(packet.body).map(Event::ObjectUpdated)),
+            MsgType::WEAPON_SPAWNED => events.extend(NewWeapon::spawned(packet.body).map(Event::WeaponAppeared)),
+            MsgType::WEAPON_DROPPED => events.extend(NewWeapon::dropped(packet.body).map(Event::WeaponAppeared)),
+            MsgType::WEAPON_THROWN => events.extend(NewWeapon::thrown(packet.body).map(Event::WeaponAppeared)),
+            MsgType::GROUND_WEAPONS_INIT => events.extend(MapWeapon::all(packet.body).map(Event::MapWeapons)),
+            MsgType::WEAPON_WAS_PICKED_UP => {
+                let taken = body.u8().and_then(|_| body.u16());
+                events.extend(taken.map(|weapon| Event::WeaponTaken { weapon }));
+            }
             _ => {}
         }
     }
+}
+
+fn updated_object(body: &[u8]) -> Option<MovedObject> {
+    let mut data = Reader::new(body);
+    let index = data.u16()?;
+    let mut pair = || Some([data.i16()?, data.i16()?].map(|part| f32::from(part) / HUNDREDTHS));
+    Some(MovedObject { index, position: pair()?, up: pair()? })
 }
 
 fn moved_objects(body: &[u8]) -> Option<Event> {

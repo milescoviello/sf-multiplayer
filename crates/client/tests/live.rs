@@ -2,7 +2,9 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use glam::Vec2;
 use sf_client::net::{Connection, Event, PlayerState, Role};
+use sf_client::weapons::Appears;
 use sf_maps::{Body, Collider, GameMap, MapPack, Node, Part, Shape, Surface, Synced, Tree};
 use sf_server::{Config, Server};
 
@@ -11,13 +13,14 @@ const PATIENCE: Duration = Duration::from_secs(5);
 
 const CRATE: u16 = 3;
 const CRATE_STARTS_AT: f32 = 5.0;
+const WEAPON_AT: f32 = -6.5;
 
 fn node(name: &str, parent: Option<u32>, height: f32, parts: Vec<Part>) -> Node {
     let (position, rotation, scale) = ([0.0, height, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
     Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts }
 }
 
-fn level_with_a_crate_in_the_air() -> MapPack {
+fn level_with_a_crate_and_a_weapon() -> MapPack {
     let body = Body { mass: 10.0, drag: 0.0, angular_drag: 0.05, gravity: true, kinematic: false, constraints: 0 };
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
     let collider = Collider { shape, trigger: false, enabled: true, surface: Surface::default() };
@@ -29,7 +32,12 @@ fn level_with_a_crate_in_the_air() -> MapPack {
         stops_when_kinematic: false,
     };
     let parts = vec![Part::Body(body), Part::Collider(collider), Part::Synced(synced)];
-    let nodes = vec![node("Map", None, 0.0, vec![]), node("Crate", Some(0), CRATE_STARTS_AT, parts)];
+    let weapon = Part::WeaponPickup { id: 6, up_force: 0.0, fly_up_after: f32::MAX, unending: false };
+    let nodes = vec![
+        node("Map", None, 0.0, vec![]),
+        node("Crate", Some(0), CRATE_STARTS_AT, parts),
+        node("Gun6", Some(0), WEAPON_AT, vec![weapon]),
+    ];
     let tree = Tree { name: "level6".into(), nodes };
     let map = GameMap { scene: SCENE, name: "Woods1".into(), world: "Woods".into(), tree, ..GameMap::default() };
     MapPack { maps: vec![map], ..MapPack::default() }
@@ -44,7 +52,7 @@ impl Running {
     fn new() -> Self {
         let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', players = 2, spectators = 1, record = false }]";
         let config: Config = toml::from_str(config).expect("a valid config");
-        let server = Server::start(&config, level_with_a_crate_in_the_air()).expect("a server");
+        let server = Server::start(&config, level_with_a_crate_and_a_weapon()).expect("a server");
         let listening = server.clone();
         Self { server, thread: Some(std::thread::spawn(move || listening.run())) }
     }
@@ -95,6 +103,10 @@ fn players_and_a_spectator_see_the_same_match() {
     for client in [&mut first, &mut second, &mut watcher] {
         let change = wait_for(client, |event| matches!(event, Event::MapChanged { .. }));
         assert_eq!(change, Event::MapChanged { scene: SCENE });
+        client.map_is_loaded().expect("sent");
+        let on_map = wait_for(client, |event| matches!(event, Event::MapWeapons(_)));
+        let Event::MapWeapons(on_map) = on_map else { unreachable!() };
+        assert_eq!(on_map.iter().map(|weapon| weapon.at).collect::<Vec<_>>(), [Vec2::new(WEAPON_AT, 0.0)]);
     }
 }
 
@@ -111,6 +123,31 @@ fn a_spectator_sees_a_crate_fall() {
         objects.iter().any(|object| object.index == CRATE && object.position[0] < CRATE_STARTS_AT - 1.0)
     };
     wait_for(&mut watcher, lower);
+}
+
+#[test]
+fn a_dropped_weapon_is_there_until_somebody_takes_it() {
+    let running = Running::new();
+    let mut watcher = running.join("MAIN", 1003, Role::OnlyWatches);
+    let mut player = running.join("MAIN", 1001, Role::Plays);
+    wait_for(&mut watcher, |event| matches!(event, Event::Joined { .. }));
+    wait_for(&mut player, |event| matches!(event, Event::Joined { .. }));
+    let (at, left, aim) = (Vec2::new(2.0, -3.5), Vec2::new(0.0, -1.0), Vec2::new(0.5, -0.5));
+    let appearing = |event: &Event| matches!(event, Event::WeaponAppeared(_));
+
+    player.drop_weapon(5, at, left).expect("sent");
+    let Event::WeaponAppeared(dropped) = wait_for(&mut watcher, appearing) else { unreachable!() };
+    assert_eq!((dropped.weapon, dropped.at, dropped.appears), (5, at, Appears::Dropped { toward: left }));
+    let weapon = dropped.ids.expect("the server numbers it").weapon;
+    player.pick_up(weapon).expect("sent");
+    assert_eq!(
+        wait_for(&mut watcher, |event| matches!(event, Event::WeaponTaken { .. })),
+        Event::WeaponTaken { weapon }
+    );
+
+    player.throw_weapon(5, at, left, aim).expect("sent");
+    let Event::WeaponAppeared(thrown) = wait_for(&mut watcher, appearing) else { unreachable!() };
+    assert_eq!((thrown.weapon, thrown.at, thrown.appears), (5, at, Appears::Thrown { toward: left, aim }));
 }
 
 #[test]

@@ -1,6 +1,8 @@
 mod effects;
 mod figures;
 mod images;
+mod pieces;
+mod props;
 mod sparks;
 mod stage;
 mod surfaces;
@@ -9,6 +11,7 @@ use std::error::Error;
 
 pub use effects::{Effects, Look};
 pub use figures::{Figures, Player};
+pub use props::Props;
 pub use sparks::Sparks;
 pub use stage::{Frame, Stage};
 pub use surfaces::Surfaces;

@@ -1,0 +1,43 @@
+use super::{Art, Scene};
+use crate::extract::hierarchy::Hierarchy;
+use crate::extract::{MAIN_SCENE, prefabs};
+use crate::managed::Value;
+use crate::unity::{Pointer, Result, fail};
+
+impl Art {
+    pub fn character(&mut self) -> Result<Scene> {
+        let character = self.character_prefab()?;
+        self.read(&character)
+    }
+
+    pub(super) fn character_prefab(&self) -> Result<Hierarchy> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        Hierarchy::prefab(&self.files, &prefabs(&self.files, &main)?.character)
+    }
+
+    pub fn present(&mut self) -> Result<Scene> {
+        let present = self.files.resource("packetgfx")?;
+        Ok(self.prefab(&present)?.copy_of(0))
+    }
+
+    pub(super) fn prefab(&mut self, object: &Pointer) -> Result<Scene> {
+        let hierarchy = Hierarchy::prefab(&self.files, object)?;
+        self.read(&hierarchy)
+    }
+
+    pub fn player_colors(&mut self) -> Result<Vec<[f32; 4]>> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let (_, handler) = main.find_script("ControllerHandler")?;
+        let settings = self.settings.read(&self.files, &handler.at)?.values;
+        let Value::List(materials) = settings.get("colors")? else { return fail("no list of player colours") };
+        let mut colors = Vec::new();
+        for material in materials {
+            let Value::Reference(material) = material else { return fail("a player colour that is not a material") };
+            let Some(material) = self.material(&handler.at, *material)? else {
+                return fail("a player without a colour");
+            };
+            colors.push(self.materials.items[material].color("_Color").unwrap_or([1.0; 4]));
+        }
+        Ok(colors)
+    }
+}
