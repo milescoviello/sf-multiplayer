@@ -3,11 +3,37 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use sf_client::net::{Connection, Event, PlayerState, Role};
-use sf_maps::{GameMap, MapPack};
+use sf_maps::{Body, Collider, GameMap, MapPack, Node, Part, Shape, Surface, Synced, Tree};
 use sf_server::{Config, Server};
 
 const SCENE: u32 = 6;
 const PATIENCE: Duration = Duration::from_secs(5);
+
+const CRATE: u16 = 3;
+const CRATE_STARTS_AT: f32 = 5.0;
+
+fn node(name: &str, parent: Option<u32>, height: f32, parts: Vec<Part>) -> Node {
+    let (position, rotation, scale) = ([0.0, height, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+    Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+}
+
+fn level_with_a_crate_in_the_air() -> MapPack {
+    let body = Body { mass: 10.0, drag: 0.0, angular_drag: 0.05, gravity: true, kinematic: false, constraints: 0 };
+    let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
+    let collider = Collider { shape, trigger: false, enabled: true, surface: Surface::default() };
+    let synced = Synced {
+        index: CRATE,
+        send_rate: 0.2,
+        sync_rotation: true,
+        only_initial_state: false,
+        stops_when_kinematic: false,
+    };
+    let parts = vec![Part::Body(body), Part::Collider(collider), Part::Synced(synced)];
+    let nodes = vec![node("Map", None, 0.0, vec![]), node("Crate", Some(0), CRATE_STARTS_AT, parts)];
+    let tree = Tree { name: "level6".into(), nodes };
+    let map = GameMap { scene: SCENE, name: "Woods1".into(), world: "Woods".into(), tree, ..GameMap::default() };
+    MapPack { maps: vec![map], ..MapPack::default() }
+}
 
 struct Running {
     server: Arc<Server>,
@@ -18,8 +44,7 @@ impl Running {
     fn new() -> Self {
         let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', players = 2, spectators = 1, record = false }]";
         let config: Config = toml::from_str(config).expect("a valid config");
-        let map = GameMap { scene: SCENE, name: "Woods1".into(), world: "Woods".into(), ..GameMap::default() };
-        let server = Server::start(&config, MapPack { maps: vec![map], ..MapPack::default() }).expect("a server");
+        let server = Server::start(&config, level_with_a_crate_in_the_air()).expect("a server");
         let listening = server.clone();
         Self { server, thread: Some(std::thread::spawn(move || listening.run())) }
     }
@@ -71,6 +96,21 @@ fn players_and_a_spectator_see_the_same_match() {
         let change = wait_for(client, |event| matches!(event, Event::MapChanged { .. }));
         assert_eq!(change, Event::MapChanged { scene: SCENE });
     }
+}
+
+#[test]
+fn a_spectator_sees_a_crate_fall() {
+    let running = Running::new();
+    let mut watcher = running.join("MAIN", 1003, Role::OnlyWatches);
+    let mut player = running.join("MAIN", 1001, Role::Plays);
+    wait_for(&mut watcher, |event| matches!(event, Event::Joined { .. }));
+    wait_for(&mut player, |event| matches!(event, Event::Joined { .. }));
+    player.say("/start").expect("sent");
+    let lower = |event: &Event| {
+        let Event::ObjectsMoved { objects, .. } = event else { return false };
+        objects.iter().any(|object| object.index == CRATE && object.position[0] < CRATE_STARTS_AT - 1.0)
+    };
+    wait_for(&mut watcher, lower);
 }
 
 #[test]

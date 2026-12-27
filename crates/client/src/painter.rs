@@ -56,13 +56,13 @@ impl Painter {
         }
     }
 
-    pub fn show(&mut self, art: &Art, scene: &Scene) {
+    pub fn show(&mut self, art: &Art, scene: &Scene, gravity: f32) {
         let stage = Stage::new(&self.gpu, &mut self.surfaces, art, scene);
         for missing in &stage.not_drawn {
             eprintln!("not drawn yet: {missing}");
         }
         self.stage = Some(stage);
-        self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, scene));
+        self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, scene, gravity));
     }
 
     pub fn move_objects(&mut self, objects: &[MovedObject]) {

@@ -89,7 +89,7 @@ impl Source {
 }
 
 impl Sparks {
-    pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, scene: &Scene) -> Self {
+    pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, scene: &Scene, gravity: f32) -> Self {
         let placed = Placed::of(scene);
         let (corners, order) = square();
         let (mut vertices, mut indices) = (corners.to_vec(), order.to_vec());
@@ -120,7 +120,7 @@ impl Sparks {
             let own_scale = scene.nodes[particles.node].scale.into();
             let node = placed.world[particles.node];
             sources.push(Source {
-                emitter: Emitter::new(particles.system.clone(), node, own_scale, index as u64),
+                emitter: Emitter::new(particles.system.clone(), node, own_scale, gravity, index as u64),
                 shape: look.shape,
                 largest: look.largest_share_of_screen * SCREEN_HEIGHT,
                 stretch: look.stretch,

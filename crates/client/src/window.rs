@@ -117,7 +117,7 @@ impl Viewer {
     fn load(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(open) = &mut self.open else { return Ok(()) };
         let scene = self.art.scene(self.level)?;
-        open.painter.show(&self.art, &scene);
+        open.painter.show(&self.art, &scene, self.art.gravity()?);
         open.window.set_title(&format!("Stick Fight, level {}", self.level));
         open.window.request_redraw();
         Ok(())

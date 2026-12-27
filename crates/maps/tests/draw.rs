@@ -20,6 +20,7 @@ fn everything_the_game_draws_with_can_be_read() {
         numbered += scene.nodes.iter().filter(|node| node.network_index.is_some()).count();
     }
     let shaders: BTreeSet<&str> = art.materials().iter().map(|material| material.shader.as_str()).collect();
+    assert!((art.gravity().expect("the physics settings") + 20.0).abs() < f32::EPSILON);
     assert_eq!(drawables, 8951 + 6752);
     assert!(particles > 1500, "{particles} particle systems");
     assert!(numbered >= 684 + 2835, "{numbered} objects with a network number");

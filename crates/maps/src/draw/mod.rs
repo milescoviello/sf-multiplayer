@@ -107,6 +107,10 @@ impl Art {
         &self.sprites.items
     }
 
+    pub fn gravity(&self) -> Result<f32> {
+        Ok(crate::extract::settings::physics(&self.files)?.gravity)
+    }
+
     pub fn scene(&mut self, number: u32) -> Result<Scene> {
         let level = format!("level{number}");
         let hierarchy = Hierarchy::scene(&self.files, &level)?;

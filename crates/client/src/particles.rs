@@ -3,7 +3,6 @@ use glam::{Affine3A, Quat, Vec3};
 use sf_maps::draw::{Amount, Gradient, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
 use sf_maps::evaluate;
 
-const GRAVITY: Vec3 = Vec3::new(0.0, -9.81, 0.0);
 const LONGEST_STEP: f32 = 0.05;
 const FRAMES_PER_SECOND: f32 = 30.0;
 const HIERARCHY: i32 = 0;
@@ -39,6 +38,7 @@ pub struct Emitter {
     system: ParticleSystem,
     world: Affine3A,
     shape_scale: Vec3,
+    gravity: f32,
     random: Rng,
     time: f32,
     owed: f32,
@@ -134,7 +134,7 @@ fn birth(shape: Option<&Shape>, random: &mut Rng) -> (Vec3, Vec3) {
 }
 
 impl Emitter {
-    pub fn new(system: ParticleSystem, node: Affine3A, own_scale: Vec3, seed: u64) -> Self {
+    pub fn new(system: ParticleSystem, node: Affine3A, own_scale: Vec3, gravity: f32, seed: u64) -> Self {
         let (whole_scale, turn, place) = node.to_scale_rotation_translation();
         let (scale, shape_scale) = match system.scaling {
             HIERARCHY => (whole_scale, Vec3::ONE),
@@ -147,6 +147,7 @@ impl Emitter {
             system,
             world,
             shape_scale,
+            gravity,
             random: Rng::with_seed(seed),
             time: 0.0,
             owed: 0.0,
@@ -261,7 +262,7 @@ impl Emitter {
 
     fn advance(&mut self, step: f32) {
         let system = &self.system;
-        let gravity = GRAVITY * amount(&system.gravity, (self.time / system.seconds).fract(), 0.5);
+        let gravity = Vec3::Y * self.gravity * amount(&system.gravity, (self.time / system.seconds).fract(), 0.5);
         let gravity = if system.in_world { gravity } else { self.world.matrix3.inverse() * gravity };
         self.particles.retain_mut(|particle| {
             particle.age += step;
@@ -305,6 +306,8 @@ mod tests {
 
     use super::Emitter;
 
+    const GRAVITY: f32 = -20.0;
+
     fn rain() -> ParticleSystem {
         let same = |value| PerAxis { axes: [0; 3].map(|_| Amount::Constant(value)), separate: false };
         ParticleSystem {
@@ -342,7 +345,7 @@ mod tests {
     }
 
     fn run(seed: u64, seconds: f32) -> Emitter {
-        let mut emitter = Emitter::new(rain(), Affine3A::IDENTITY, Vec3::ONE, seed);
+        let mut emitter = Emitter::new(rain(), Affine3A::IDENTITY, Vec3::ONE, GRAVITY, seed);
         for _ in 0..(seconds * 60.0) as usize {
             emitter.step(1.0 / 60.0);
         }
@@ -358,7 +361,7 @@ mod tests {
     fn they_fall_as_far_as_gravity_takes_them() {
         let emitter = run(1, 5.0);
         let oldest = emitter.particles.iter().max_by(|a, b| a.age.total_cmp(&b.age)).expect("a particle");
-        let fallen = 0.5 * 9.81 * oldest.age * oldest.age;
+        let fallen = 0.5 * -GRAVITY * oldest.age * oldest.age;
         assert!((-oldest.position.y / fallen - 1.0).abs() < 0.02, "{} for {fallen}", oldest.position.y);
     }
 
