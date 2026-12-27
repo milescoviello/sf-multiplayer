@@ -1946,6 +1946,7 @@ dependencies = [
  "png",
  "pollster",
  "sf-maps",
+ "sf-physics",
  "sf-protocol",
  "sf-server",
  "toml",

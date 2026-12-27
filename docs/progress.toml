@@ -290,13 +290,14 @@ title = "Client: the rest"
 [[section.group]]
 name = "Drawing"
 runs = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "camera", "particles",
-  "stick figures", "weapons in hand"]
-open = ["trails and lines", "text", "dithering", "screen shake", "map changes", "sliced sprites"]
+  "stick figures", "weapons in hand", "trails"]
+open = ["lines", "text", "dithering", "screen shake", "map changes", "sliced sprites"]
 
 [[section.group]]
 name = "Playing"
-open = ["keyboard and mouse", "controllers", "characters", "shooting", "projectiles", "hits",
-  "local matches"]
+runs = ["bullets"]
+open = ["keyboard and mouse", "controllers", "characters", "shooting", "hits", "grenades and rockets", "snakes",
+  "beams", "local matches"]
 
 [[section.group]]
 name = "Online"

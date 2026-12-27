@@ -36,6 +36,7 @@ pub struct Particle {
 #[derive(Clone, Debug)]
 pub struct Emitter {
     system: ParticleSystem,
+    own_scale: Vec3,
     world: Affine3A,
     shape_scale: Vec3,
     gravity: f32,
@@ -135,18 +136,12 @@ fn birth(shape: Option<&Shape>, random: &mut Rng) -> (Vec3, Vec3) {
 
 impl Emitter {
     pub fn new(system: ParticleSystem, node: Affine3A, own_scale: Vec3, gravity: f32, seed: u64) -> Self {
-        let (whole_scale, turn, place) = node.to_scale_rotation_translation();
-        let (scale, shape_scale) = match system.scaling {
-            HIERARCHY => (whole_scale, Vec3::ONE),
-            LOCAL => (own_scale, Vec3::ONE),
-            _ => (Vec3::ONE, whole_scale),
-        };
-        let world = Affine3A::from_scale_rotation_translation(scale, turn, place);
         let playing = system.plays_on_awake;
         let mut emitter = Self {
             system,
-            world,
-            shape_scale,
+            own_scale,
+            world: Affine3A::IDENTITY,
+            shape_scale: Vec3::ONE,
             gravity,
             random: Rng::with_seed(seed),
             time: 0.0,
@@ -154,6 +149,7 @@ impl Emitter {
             playing,
             particles: Vec::new(),
         };
+        emitter.follow(node);
         if playing && emitter.system.prewarmed && emitter.system.loops {
             let mut left = emitter.system.seconds;
             while left > 0.0 {
@@ -162,6 +158,17 @@ impl Emitter {
             }
         }
         emitter
+    }
+
+    pub fn follow(&mut self, node: Affine3A) {
+        let (whole_scale, turn, place) = node.to_scale_rotation_translation();
+        let (scale, shape_scale) = match self.system.scaling {
+            HIERARCHY => (whole_scale, Vec3::ONE),
+            LOCAL => (self.own_scale, Vec3::ONE),
+            _ => (Vec3::ONE, whole_scale),
+        };
+        self.world = Affine3A::from_scale_rotation_translation(scale, turn, place);
+        self.shape_scale = shape_scale;
     }
 
     pub fn play(&mut self) {

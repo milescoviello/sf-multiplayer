@@ -17,6 +17,9 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
 - Players hold their weapon and aim it, and weapons fall, get dropped, thrown and taken as on the server: all 65 of them
   and the holiday present. A thrown weapon still flies through walls. The server now also tells spectators which of a
   map's own weapons are left.
+- Bullets fly with their glowing trails, shells and splashes, at the game's speed, spread and friction, bounce as often
+  as in the game and stop at walls and crates. 51 of the 65 weapons shoot such bullets; grenades, rockets, snakes and
+  beams are not drawn yet, and bullets still pass through players.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
 - The README's map now also shows the client and the base for training bots.

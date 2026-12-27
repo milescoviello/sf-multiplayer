@@ -14,6 +14,7 @@ glam.workspace = true
 png = "0.18"
 pollster = "0.4"
 sf-maps.workspace = true
+sf-physics.workspace = true
 sf-protocol.workspace = true
 wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "metal", "dx12", "wgsl"] }
 winit = "0.30"

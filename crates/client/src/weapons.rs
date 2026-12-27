@@ -21,6 +21,7 @@ pub enum Model {
     Held(u8),
     Dropped(u8),
     Present,
+    Shot { weapon: u8, flight: u8 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -314,7 +315,7 @@ mod tests {
 
     fn weapons() -> Weapons {
         let lying = LyingWeapon { weapon: 0, vanishes_after_seconds: Some(60.0), stays_when_taken: false, drag: 3.0 };
-        let scene = Scene { nodes: vec![], drawables: vec![], particles: vec![], lines: vec![] };
+        let scene = Scene::default();
         Weapons::new(&[Some(DroppedWeapon { scene, lying, spins_when_thrown: true })], -20.0)
     }
 
@@ -387,9 +388,11 @@ mod tests {
             scripts: vec![],
             network_index: None,
             weapon: Some(lying),
+            layer: 0,
+            colliders: vec![],
         };
         let nodes = vec![node(-4.0), node(6.0)];
-        let mut scene = Scene { nodes, drawables: vec![], particles: vec![], lines: vec![] };
+        let mut scene = Scene { nodes, ..Scene::default() };
         let mut weapons = weapons();
         weapons.lie_on(&mut scene);
         assert!(scene.nodes.iter().all(|node| !node.active), "the map does not draw them a second time");
