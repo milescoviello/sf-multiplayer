@@ -57,6 +57,14 @@ fn a_session_follows_its_token_to_a_new_address() {
 }
 
 #[test]
+fn asking_for_the_seat_again_is_not_another_join() {
+    let mut bench = Bench::new(settings());
+    bench.join(player(0));
+    bench.join(player(0));
+    assert_eq!(bench.lobby.take_log().iter().filter(|line| line.contains("joined")).count(), 1);
+}
+
+#[test]
 fn coming_back_takes_the_same_seat() {
     let mut bench = Bench::new(settings());
     bench.join(player(0));
