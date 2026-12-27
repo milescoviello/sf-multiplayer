@@ -44,3 +44,25 @@ fn the_stick_figure_is_five_lines_through_its_bodies() {
     assert!(lines.contains(&vec!["Hip", "Leg_Left", "Knee_Left"]), "{lines:?}");
     assert_eq!(art.player_colors().expect("the players' colours").len(), 4);
 }
+
+#[test]
+#[ignore = "needs the game's files in SF_GAME_DATA"]
+fn weapons_can_be_drawn_in_a_hand_and_on_the_ground() {
+    let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
+    let mut art = Art::open(&data).expect("the game's files");
+    let dropped = art.dropped_weapons().expect("the weapons");
+    assert_eq!(dropped.len(), 65);
+    for (index, weapon) in dropped.iter().enumerate() {
+        let weapon = weapon.as_ref().unwrap_or_else(|| panic!("weapon {index} drops nothing"));
+        assert!(usize::from(weapon.lying.weapon) < dropped.len(), "weapon {index} gives nothing when taken");
+        assert_eq!(weapon.lying.vanishes_after_seconds, Some(60.0), "weapon {index}");
+        assert!(weapon.scene.drawables.iter().any(|drawable| drawable.enabled), "weapon {index} cannot be seen");
+    }
+    let straight: Vec<usize> = (0..65).filter(|index| !dropped[*index].as_ref().unwrap().spins_when_thrown).collect();
+    assert_eq!(straight, [63], "only the spear flies without turning");
+    let character = art.character().expect("the character");
+    let sword = character.nodes.iter().position(|node| node.name == "2 Sword").expect("the sword");
+    let sword = character.copy_of(sword);
+    assert!(sword.nodes[0].active && sword.drawables.len() >= 2 && sword.nodes[1].parent == Some(0));
+    assert_eq!(art.present().expect("the present").drawables.len(), 1);
+}

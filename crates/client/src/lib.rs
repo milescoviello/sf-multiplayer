@@ -11,4 +11,5 @@ pub mod place;
 pub mod render;
 pub mod speaker;
 pub mod view;
+pub mod weapons;
 pub mod window;

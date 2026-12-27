@@ -91,7 +91,7 @@ impl Lobby {
         if self.playback.is_on() {
             return self.playback.viewer_ready(from);
         }
-        let Some(client) = self.clients.at_mut(from).filter(|client| client.player_slot().is_some()) else { return };
+        let Some(client) = self.clients.at_mut(from) else { return };
         if !std::mem::replace(&mut client.ready, true) {
             self.send_map_state(from);
         }

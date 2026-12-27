@@ -44,13 +44,13 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 16 | PlayerFallOut | client → server | fall data | Relay to others |
 | 17 | PlayerWonWithRicochet | client → server | win data | Relay to all |
 | 18 | MapChange | server → all | `byte winnerIdx, byte mapType, …` | Triggers scene load |
-| 19 | WeaponSpawned | server → all | weapon spawn data | Spawned by GameManager weapon-spawn timer |
-| 20 | WeaponThrown | server → all | weapon throw data | Channel = `slot*2+3` |
-| 21 | RequestingWeaponThrow | client → server | throw request | Server appends IDs + broadcasts as WeaponThrown |
-| 22 | ClientRequestWeaponDrop | client → server | drop request | Server appends IDs + broadcasts as WeaponDropped |
-| 23 | WeaponDropped | server → all | drop data | |
-| 24 | WeaponWasPickedUp | server → all | pickup data | |
-| 25 | ClientRequestingWeaponPickUp | client → server | pickup request | Server broadcasts WeaponWasPickedUp |
+| 19 | WeaponSpawned | server → all | `u8 weapon, i8 posY, i8 posZ, u16 weaponId, u16 object, u8 asPresent` | A weapon falls from the sky. `asPresent` = 1 draws it as a holiday present |
+| 20 | WeaponThrown | server → all | the request of 21, then `u16 weaponId, u16 object` | Channel = `slot*2+3` |
+| 21 | RequestingWeaponThrow | client → server | `u8 isEmpty, u8 weapon+1, i16 posY/100, i16 posZ/100, i8 facingY/100, i8 facingZ/100`, and unless empty `i8 aimY/100, i8 aimZ/100` | Server appends IDs + broadcasts as WeaponThrown. An empty weapon falls through the map and nobody can take it; its facing is in degrees |
+| 22 | ClientRequestWeaponDrop | client → server | `u8 weapon+1, i16 posY/100, i16 posZ/100, i8 facingY/100, i8 facingZ/100` | Server appends IDs + broadcasts as WeaponDropped |
+| 23 | WeaponDropped | server → all | the request of 22, then `u16 weaponId, u16 object` | |
+| 24 | WeaponWasPickedUp | server → all | `u8 slot, u16 weaponId` | |
+| 25 | ClientRequestingWeaponPickUp | client → server | `u8 slot, u16 weaponId` | Server broadcasts WeaponWasPickedUp |
 | 26 | ObjectUpdate | client → server | `u16 idx, position bytes` | NSO position sync, 5Hz from owner, channel 10. Relay to others. |
 | 27 | ObjectSpawned | server → all | object spawn data | |
 | 28 | ObjectSimpleDestruction | client → server | `u16 idx` | Relay to **all** (the sender applies it from the echo) |

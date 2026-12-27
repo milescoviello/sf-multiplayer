@@ -2,9 +2,11 @@ mod image;
 mod material;
 mod mesh;
 mod particles;
+mod prefabs;
 mod renderer;
 mod shader;
 mod sprite;
+mod weapons;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -16,12 +18,13 @@ pub use mesh::{Mesh, Vertex};
 pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
 pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook};
 pub use sprite::Sprite;
+pub use weapons::{DroppedWeapon, LyingWeapon};
 
 use crate::extract::hierarchy::{Hierarchy, RawNode};
-use crate::extract::{MAIN_SCENE, prefabs};
-use crate::managed::{Settings, Value};
-use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result, fail};
+use crate::managed::Settings;
+use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result};
 
+#[derive(Clone)]
 pub struct Node {
     pub name: String,
     pub parent: Option<usize>,
@@ -31,6 +34,7 @@ pub struct Node {
     pub scale: [f32; 3],
     pub scripts: Vec<Rc<str>>,
     pub network_index: Option<u16>,
+    pub weapon: Option<LyingWeapon>,
 }
 
 pub struct Scene {
@@ -40,10 +44,44 @@ pub struct Scene {
     pub lines: Vec<(usize, LineLook)>,
 }
 
+#[derive(Clone)]
 pub struct Particles {
     pub node: usize,
     pub system: ParticleSystem,
     pub look: ParticleLook,
+}
+
+impl Scene {
+    #[must_use]
+    pub fn copy_of(&self, part: usize) -> Self {
+        let mut new_places = vec![None; self.nodes.len()];
+        let mut copy = Self { nodes: Vec::new(), drawables: Vec::new(), particles: Vec::new(), lines: Vec::new() };
+        for (old, node) in self.nodes.iter().enumerate().skip(part) {
+            let mut node = node.clone();
+            node.parent = node.parent.and_then(|parent| new_places[parent]);
+            if old == part {
+                (node.position, node.rotation, node.active) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], true);
+            } else if node.parent.is_none() {
+                continue;
+            }
+            new_places[old] = Some(copy.nodes.len());
+            copy.nodes.push(node);
+        }
+        let new = |node: usize| new_places[node];
+        copy.drawables =
+            self.drawables.iter().filter_map(|old| Some(Drawable { node: new(old.node)?, ..old.clone() })).collect();
+        copy.particles =
+            self.particles.iter().filter_map(|old| Some(Particles { node: new(old.node)?, ..old.clone() })).collect();
+        copy.lines = self
+            .lines
+            .iter()
+            .filter_map(|(node, line)| {
+                let through = line.through.iter().map(|node| new(*node)).collect::<Option<_>>()?;
+                Some((new(*node)?, LineLook { through, ..line.clone() }))
+            })
+            .collect();
+        copy
+    }
 }
 
 struct Shelf<T> {
@@ -121,28 +159,6 @@ impl Art {
         scene
     }
 
-    pub fn character(&mut self) -> Result<Scene> {
-        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let prefab = Hierarchy::prefab(&self.files, &prefabs(&self.files, &main)?.character)?;
-        self.read(&prefab)
-    }
-
-    pub fn player_colors(&mut self) -> Result<Vec<[f32; 4]>> {
-        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let (_, handler) = main.find_script("ControllerHandler")?;
-        let settings = self.settings.read(&self.files, &handler.at)?.values;
-        let Value::List(materials) = settings.get("colors")? else { return fail("no list of player colours") };
-        let mut colors = Vec::new();
-        for material in materials {
-            let Value::Reference(material) = material else { return fail("a player colour that is not a material") };
-            let Some(material) = self.material(&handler.at, *material)? else {
-                return fail("a player without a colour");
-            };
-            colors.push(self.materials.items[material].color("_Color").unwrap_or([1.0; 4]));
-        }
-        Ok(colors)
-    }
-
     fn read(&mut self, hierarchy: &Hierarchy) -> Result<Scene> {
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
         let mut drawables = Vec::new();
@@ -158,6 +174,7 @@ impl Art {
                 scale: raw.transform.scale,
                 scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
                 network_index: self.network_index(raw)?,
+                weapon: self.lying_weapon(raw)?,
             });
             drawables.extend(self.drawable(index, raw)?);
             lines.extend(self.line_look(hierarchy, raw)?.map(|look| (index, look)));

@@ -3,13 +3,21 @@ use sf_maps::draw::{Art, Mesh, Scene};
 
 use super::Gpu;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
-use crate::figure::Figure;
+use crate::figure::{Figure, Held};
 
 const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
 
 pub struct Player {
     pub position: [f32; 2],
+    pub aim: [f32; 2],
+    pub weapon: Option<u8>,
     pub color: [f32; 4],
+}
+
+pub struct Posed {
+    pose: Vec<Affine3A>,
+    color: [f32; 4],
+    pub held: Option<Held>,
 }
 
 struct HeadShape {
@@ -59,10 +67,15 @@ impl Figures {
         Self { figure, head, plain: surfaces.images.group(gpu, None) }
     }
 
-    pub fn draw(&self, gpu: &Gpu, surfaces: &Surfaces, pass: &mut wgpu::RenderPass<'_>, players: &[Player]) {
-        for player in players {
-            let pose = self.figure.standing_at(player.position);
-            let outline = self.figure.outline(&pose);
+    pub fn pose(&self, player: &Player) -> Posed {
+        let mut pose = self.figure.standing_at(player.position);
+        let held = player.weapon.and_then(|weapon| self.figure.hold(&mut pose, player.aim, weapon));
+        Posed { pose, color: player.color, held }
+    }
+
+    pub fn draw(&self, gpu: &Gpu, surfaces: &Surfaces, pass: &mut wgpu::RenderPass<'_>, players: &[Posed]) {
+        for Posed { pose, color, .. } in players {
+            let outline = self.figure.outline(pose);
             let vertices: Vec<Vertex> = outline
                 .corners
                 .iter()
@@ -75,7 +88,7 @@ impl Figures {
                 .collect();
             let vertices = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices));
             let indices = gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&outline.triangles));
-            let place = instance(Affine3A::IDENTITY, player.color);
+            let place = instance(Affine3A::IDENTITY, *color);
             let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
             pass.set_pipeline(surfaces.of(FLAT));
             pass.set_bind_group(1, &self.plain, &[]);
@@ -83,8 +96,8 @@ impl Figures {
             pass.set_vertex_buffer(1, place.slice(..));
             pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..outline.triangles.len() as u32 * 3, 0, 0..1);
-            if let Some((shape, world)) = self.head.as_ref().zip(self.figure.head(&pose)) {
-                let place = instance(world, player.color);
+            if let Some((shape, world)) = self.head.as_ref().zip(self.figure.head(pose)) {
+                let place = instance(world, *color);
                 let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
                 pass.set_bind_group(1, &shape.image, &[]);
                 pass.set_vertex_buffer(0, shape.vertices.slice(..));

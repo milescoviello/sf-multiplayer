@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use glam::{Affine3A, Mat3A, Quat, Vec3};
+use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
 use sf_maps::draw::Scene;
 
 const BACKGROUND_AT: Vec3 = Vec3::new(15.0, 0.0, 0.0);
@@ -23,9 +23,15 @@ pub struct Moved {
     pub up: [f32; 2],
 }
 
-fn turned(up: [f32; 2]) -> Mat3A {
+pub fn turned(up: [f32; 2]) -> Mat3A {
     let up = Vec3::new(0.0, up[0], up[1]).normalize_or(Vec3::Y);
     Mat3A::from_cols(Vec3::X.into(), up.into(), Vec3::X.cross(up).into())
+}
+
+pub fn facing(toward: Vec2) -> Quat {
+    let forward = Vec3::new(0.0, toward.x, toward.y).normalize_or(Vec3::Z);
+    let right = Vec3::Y.cross(forward).normalize_or(Vec3::X);
+    Quat::from_mat3a(&Mat3A::from_cols(right.into(), forward.cross(right).into(), forward.into()))
 }
 
 impl Placed {
