@@ -26,8 +26,6 @@ Two Steam builds of Stick Fight are supported, and the donor has a transplant li
 
 The update changed about 25 methods, all in the level editor, workshop maps and map selection. Where it changed a method the online build also changed, the online build's change there was only recompile noise (renamed locals, removed debug logs), so the 64-bit list keeps the update's version. The log line says which build it made the online code from (`game build DA53F5CD`). BepInEx needs the loader (`winhttp.dll`) that matches the exe: the installer and the launcher pick it.
 
-A server uses the same patcher with `SF_ONLINE_FORCE=1` (`deploy/start-oracle-server.sh` sets it), since a server isn't started with `-address`.
-
 ## Building
 
 - `refs/` needs `BepInEx.dll` and `Mono.Cecil.dll` from BepInEx 5.4's `core/` folder (the installer's bundled `BepInEx_win_x86_5.4.23.5.zip` has them). Then `dotnet build -c Release`.

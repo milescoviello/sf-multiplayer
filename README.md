@@ -143,7 +143,7 @@ Here, the match runs on a server instead:
 | [`sf-server-browser/`](sf-server-browser) | **Player plugin.** The in-game lobby list (F2), scoreboard, English / Spanish. |
 | [`1-click-install/`](1-click-install) | Windows and Linux installers, the launcher / updater, and `build.sh`. |
 | [`deploy/`](deploy), [`server.example.toml`](server.example.toml) | The systemd unit and an example config. |
-| [`tools/`](tools) | Tests with real game clients (`client-test.sh`), a check for C# the game's old Mono can't run, and [`tools/sf-online-donor/`](tools/sf-online-donor) (builds and verifies the patcher's donor file). |
+| [`tools/`](tools) | Tests with real game clients (`client-test.sh`), a recorder for the game's physics ([`physics-recorder/`](tools/physics-recorder)), a check for C# the game's old Mono can't run, and [`sf-online-donor/`](tools/sf-online-donor) (builds and verifies the patcher's donor file). |
 | [`docs/`](docs) | How it works, wire protocol, object sync, running a server, replays, development. |
 
 **Build a plugin:** each plugin folder needs a `refs/` folder with `Assembly-CSharp.dll` and `UnityEngine.dll` (from your own `StickFight_Data/Managed/`) and `BepInEx.dll` + `0Harmony.dll` (from BepInEx 5.4). They aren't in this repo because the game files are Landfall's. Then run `dotnet build -c Release` in the plugin folder. The game is Unity 5.6 on Mono 2.0, so `tools/check-mono2-landmines.sh` flags C# that compiles but breaks at runtime.
@@ -152,33 +152,20 @@ Here, the match runs on a server instead:
 
 **Run your own server:** a Linux machine and your own copy of Stick Fight. Step by step: [`docs/DEPLOY.md`](docs/DEPLOY.md). Players only need UDP 1338 to reach it.
 
-**Wire format:** Stick Fight's own messages, sent as plain UDP instead of Steam P2P: `[u32 timestamp][u8 msgType][body][u64 steamID][u8 channel]`. The last 9 bytes carry what Steam P2P used to supply. The server adds message types 39+ for world snapshots, input and its own control messages. Details: [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+**Wire format:** Stick Fight's own messages, sent as plain UDP instead of Steam P2P: `[u32 timestamp][u8 msgType][body][u64 steamID][u8 channel]`. The last 9 bytes carry what Steam P2P used to supply. Message types from 39 up are this project's own: world snapshots, input and control. Details: [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
-**Where things stand:** [`WHATS_NEW.md`](WHATS_NEW.md) is the change log (newest first) and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) the current state and open work. Both are kept current.
+**Where things stand:** [`WHATS_NEW.md`](WHATS_NEW.md) is the change log, and open work is in the [issues](https://github.com/milescoviello/sf-multiplayer/issues). Contributing: [`CONTRIBUTING.md`](.github/CONTRIBUTING.md).
 
 Issues and PRs welcome.
 
 ## Credits
 
-### Team
-
-| Name | Role | Contact |
-|------|------|---------|
-| **milescoviello** | **Lead & maintainer.** Dedicated server & VPS oracle, headless host, v26 protocol, single-port relay/router, multi-lobby, monitoring, anti-cheat, hosting & deploy. | GitHub: [@milescoviello](https://github.com/milescoviello) |
-| **ALKA** | **Major early contributor — client side (now departed).** Client mod, in-game lobby/GUI, crate & box physics, FPS uncap, the Windows installer, and live testing & QA. Has since moved on to a separate edition for the Spanish-speaking community. | GitHub: [@AlkaPrime12](https://github.com/AlkaPrime12) |
-
-This project is led and maintained by kit — the dedicated server, backend, protocol, router, and hosting. ALKA contributed a great deal on the client side early on (the client mod, in-game lobby/GUI, and crate/box physics) before stepping away from this project, and that work is still part of what ships here. The split of work is visible in each author's commits — see the [commit history](https://github.com/milescoviello/sf-multiplayer/commits/main).
-
-### Other
-
-- **JoshuaDoes** ([@JoshuaDoes](https://github.com/JoshuaDoes)) — original [StickFightDev/StickFightDedicatedSrv](https://github.com/StickFightDev/StickFightDedicatedSrv) (dormant since July 2022). This repo started as a fork; its relay, lobby and matchmaking core is in this repo's history.
-- **Landfall Games** — for making Stick Fight in the first place. This is an unofficial community project not affiliated with or endorsed by Landfall.
-- **The SF competitive Discord** ([DSF](https://discord.gg/nrzMBA6XVc)) — for the ask + the testing.
+- Made and maintained by [@milescoviello](https://github.com/milescoviello).
+- Early client mod and Windows installer: [@AlkaPrime12](https://github.com/AlkaPrime12).
+- Began as a fork of [StickFightDedicatedSrv](https://github.com/StickFightDev/StickFightDedicatedSrv) by [@JoshuaDoes](https://github.com/JoshuaDoes).
+- Testing: the [DSF Discord](https://discord.gg/nrzMBA6XVc).
+- Unofficial, not affiliated with Landfall Games, who made Stick Fight.
 
 ## License
 
-Code original to this repo is MIT-licensed (see [`LICENSE`](LICENSE)). The upstream code this repo was forked from carried no clear license; it is no longer part of the tree, only of the history.
-
-[`crates/physics`](crates/physics) is ported from NVIDIA PhysX and keeps its 3-clause BSD licence ([`LICENSE`](crates/physics/LICENSE)).
-
-Reference DLLs and decompiled Assembly-CSharp source are **not** included; they remain copyright Landfall and you must obtain them from your own purchased copy of the game.
+MIT ([`LICENSE`](LICENSE)). [`crates/physics`](crates/physics) is ported from NVIDIA PhysX and keeps its 3-clause BSD license ([`LICENSE`](crates/physics/LICENSE)). The game's files are not included: they are Landfall's, and come from your own copy of the game.

@@ -1,69 +1,21 @@
-# ---- Decompiled / copyrighted-by-Landfall artifacts ----
-# refs/decompiled/ contains decompiled Assembly-CSharp source from Stick Fight:
-# The Game (© Landfall). Used locally as a read-only reference; redistribution
-# would be a copyright/DMCA risk. Each plugin's refs/ directory holds the
-# Unity + BepInEx + Assembly-CSharp DLLs the plugin builds against — those are
-# also copyrighted upstream. See README.md for how to obtain them locally.
+# The game's DLLs and decompiled code belong to Landfall: they stay local.
 refs
+private/
+*.dll
 
-# ---- Build output ----
+/target/
 bin/
 obj/
-*.dll
+__pycache__/
 *.pdb
 *.exe
-# Rust build output
-/target/
-
-# ---- Runtime ----
 *.log
-LogOutput.log
-output_log.txt
-*.sfreplay
-/tmp-*
+*.env
 
-# ---- IDE / local agent ----
 .claude/
+.idea/
 .vs/
 .vscode/
-.idea/
 *.user
-# Playwright MCP scratch (console/page dumps from autonomous web-UI checks)
-.playwright-mcp/
-
-# ---- macOS / Windows cruft ----
 .DS_Store
 Thumbs.db
-
-# ---- Plugin assets we redistribute via README instructions ----
-**/disabled-mods/
-disabled-mods/
-
-# ---- Goldberg / Steam shim secrets ----
-# (none currently, but pre-emptively guard against accidental commits)
-steam_appid.txt
-steam_settings/
-account_name.txt
-user_steam_id.txt
-
-# ---- Control-plane / runtime secrets ----
-*.env
-sf-control.env
-smoke-test
-__pycache__/
-
-
-# Third-party reference mod clones (have their own git history; reference only)
-EditorExtension/
-SFTGCNText/
-TabInfo/
-tools/external-mods/
-# Large decompiled reference source
-decompiled-working/
-
-# Release staging (BepInEx binaries) — only the zipped artifact is tracked
-release-build/
-
-# ---- Local-only game files (Landfall code: never commit) ----
-# private/ holds the stock and patched Assembly-CSharp the patch is made from.
-private/

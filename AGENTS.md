@@ -58,5 +58,7 @@ never committed. Anything bots and tests cannot judge becomes a `needs-players` 
 - Conventional Commits for commits and PR titles. A commit states what changed and its measured result.
 - PR body: What, Tested (commands and numbers), checklist.
 - Merge your own PR once CI passes and the diff review is clean. A PR that only changes docs merges at once.
-- Docs change in the same commit as the code. Few, short markdown files; notes, reports and logs go in the PR or issue.
+- Docs change in the same commit as the code: whoever changes something also fixes every line about it that went stale.
+  Few, short markdown files; notes, reports and logs go in the PR or issue. WHATS_NEW gets a few lines per change, for
+  players and server owners.
 - Author `milescoviello`. No emojis.

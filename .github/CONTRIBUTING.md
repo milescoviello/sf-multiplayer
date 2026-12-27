@@ -1,46 +1,29 @@
-# Contributing to sf-multiplayer
+# Contributing to Stick Fight Online
 
-Thanks for helping improve Stick Fight Online.
+Thanks for helping. Be respectful: see the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Ground rules
-- Be respectful: see the [Code of Conduct](CODE_OF_CONDUCT.md).
-- `main` is protected: changes land through a pull request reviewed by the
-  maintainer (@milescoviello).
-
-## Project layout
-The "For developers" section of the [README](../README.md#for-developers) maps
-the folders. Current state and open work: [`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md).
-
-## Building
-- **Player plugins** (`sf-client-recon`, `sf-server-browser`): BepInEx 5 assemblies for the game's Unity 5.6 / Mono 2.0.
-  Each plugin folder needs a `refs/` folder with `Assembly-CSharp.dll` and
-  `UnityEngine.dll` (from your own `StickFight_Data/Managed/`) and `BepInEx.dll` +
-  `0Harmony.dll` (from BepInEx 5.4). They aren't in the repo because the game
-  files are Landfall's. Then `dotnet build -c Release` in the plugin folder.
-  Run `tools/check-mono2-landmines.sh` before you ship: some C# compiles but
-  breaks under Mono 2.0.
-- **The online patcher** (`sf-online-patcher/`): its `refs/` needs `BepInEx.dll`
-  and `Mono.Cecil.dll` from BepInEx 5.4's `core/` folder. Its donor file
-  (`1-click-install/files/SFOnline.donor`) is rebuilt by `tools/sf-online-donor`
-  from the stock and the online game files, which stay in a local `private/`
-  folder (git ignores it). Never commit an `Assembly-CSharp*.dll`: CI fails on it.
-- **Server** (`crates/`, Rust): `./check.sh` runs the formatter, clippy with
-  warnings as errors, and every test.
-
-CI runs `./check.sh` on every push and pull request. It can't build the plugins
-(the reference DLLs can't be on a public runner).
-
-The rules for code, tests, issues and pull requests are in
-[`AGENTS.md`](../AGENTS.md).
+- **Where things are:** "For developers" in the [README](../README.md#for-developers) lists the folders and how to build a
+  player plugin. [`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md) has the tests and tools,
+  [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) how it all works.
+- **What to work on:** the [issues](https://github.com/milescoviello/sf-multiplayer/issues). `needs-players` marks what
+  only people can test.
+- **Rules** for code, tests, issues and pull requests: [`AGENTS.md`](../AGENTS.md).
 
 ## Pull requests
-1. Branch off `main`.
-2. One topic per pull request, with an issue it fixes.
-3. If you touch the installer or the player plugins, **test on Windows**
-   (install, play, uninstall).
-4. Update the docs (`WHATS_NEW.md`, `docs/DEVELOPMENT.md`, the README) when behavior changes.
-5. Open the PR, fill out the template, and wait for review.
+
+1. One topic per pull request, on a branch off `main`, with the issue it fixes.
+2. Run `./check.sh`. CI runs the same; it can't build the C# plugins, because the game files they need can't be on a
+   public runner. For those, run `tools/check-mono2-landmines.sh` too.
+3. If you touch the installer or a player plugin, test it on Windows: install, play, uninstall.
+4. Fix the docs your change makes wrong, in the same commit.
+5. `main` is protected: the maintainer reviews and merges.
+
+## Building the online patcher
+
+`sf-online-patcher/` has its own [README](../sf-online-patcher/README.md). Never commit an `Assembly-CSharp*.dll`: CI
+fails on it.
 
 ## Reporting
-Use the issue templates for bugs and feature requests. For security problems,
-don't open a public issue: see [SECURITY.md](SECURITY.md).
+
+Use the issue templates for bugs and ideas. For security problems don't open a public issue: see
+[SECURITY.md](SECURITY.md).

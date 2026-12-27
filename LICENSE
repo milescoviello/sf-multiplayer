@@ -24,16 +24,17 @@ SOFTWARE.
 
 This repository:
 
-1. Reuses code originally published in the public StickFightDev/StickFightDedicatedSrv
-   repository on GitHub by JoshuaDoes. That upstream repo carried no explicit
-   license at the time of forking ("For now, there is nothing. Feel free to
-   browse the code and use it locally for testing, but TBD."). Use is in good
-   faith; this notice is here to flag the unresolved status. If the upstream
-   author requests a different license, this project will relicense or remove
-   the affected portions.
+1. Started from the public StickFightDev/StickFightDedicatedSrv repository on
+   GitHub by JoshuaDoes, which carried no explicit license at the time of
+   forking ("For now, there is nothing. Feel free to browse the code and use it
+   locally for testing, but TBD."). None of that code is in the current tree;
+   it remains in the history of this repository.
 
 2. Excludes — does NOT include or redistribute — any reference assemblies,
    decompiled Assembly-CSharp source, or other artifacts derived from Stick
    Fight: The Game's shipped binaries. Those remain copyright Landfall Games.
    You must obtain them from your own legitimately purchased copy of the game
    to build the client plugins in this repo.
+
+3. Contains a port of NVIDIA PhysX in crates/physics, under the 3-clause BSD
+   license in crates/physics/LICENSE.

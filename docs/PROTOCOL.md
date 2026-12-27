@@ -1,6 +1,6 @@
 # Wire protocol reference
 
-What every packet looks like on UDP. Stock SF v25 plus our v26 extensions. Numbers are bytes unless noted. All multi-byte ints / floats are **little-endian**.
+What every packet looks like on UDP. The stock game's messages (v25) plus this project's (v26). Numbers are bytes unless noted. All multi-byte ints / floats are **little-endian**.
 
 ## Envelope (universal)
 
@@ -15,7 +15,7 @@ Every packet, in either direction:
 
 Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 bytes (zero-body).
 
-- `u32 timestamp` — seconds since Unix epoch. Cosmetic in current impl, not used for ordering.
+- `u32 timestamp` — seconds since Unix epoch. Not used for ordering.
 - `u8 msgType` — packet type ID. Stock SF defines 0..38 (`P2PPackageHandler.MsgType`). The online game code adds 56/57, and the player plugin and server add 39 to 52.
 - `body` — type-specific payload.
 - `u64 steamID` — sender's SteamID. The server knows players by their address and token, not by this field. Its own packets use `0`.
@@ -72,7 +72,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 56 | LerpPlayer | client → server | empty | Triggers remote-lerp on NetworkPlayer. Blind-relay to others. |
 | 57 | ColorChanged | client → server | HTML color string (4-64 bytes) | Player color change. Blind-relay to others. |
 
-## v26 extensions (this repo)
+## This project's messages
 
 ### msgType 39 — `WorldStateSnapshot` (server → all clients, `snapshots_per_second`, 60 by default)
 
@@ -97,7 +97,7 @@ for each NSO (18 bytes):
 u16 projCount (LE)        -- always 0: projectiles are drawn by each client
 u16 mapSyncCount (LE)                                                 (v26.5 +: MapInfoSyncableBase positions)
 for each mapSync entry (20 bytes):
-  f32 startX (LE)           -- m_StartPos.x; the cross-process key (quantized 0.01 by P0-12)
+  f32 startX (LE)           -- m_StartPos.x; the key, rounded to 0.01
   f32 startY (LE)           -- m_StartPos.y
   f32 posX (LE)             -- current transform.position
   f32 posY (LE)
@@ -106,7 +106,7 @@ u16 mapStateCount (LE)                                                (v26.6 + �
 for each mapState entry (9 + dataLen bytes):
   f32 startX (LE)           -- same Vector2 key as mapSync
   f32 startY (LE)
-  u8  dataLen               -- length of the GetData() payload (capped at MapStateMaxPayload)
+  u8  dataLen               -- length of the GetData() payload
   dataLen bytes             -- type-specific state (e.g. GhostPlatform isOn = 1 byte)
 u16 nsoUpCount (LE)                                                   (v26.7 + — NSO rotation as stock SF's up-vector)
 for each nsoUp entry (10 bytes):
@@ -165,7 +165,7 @@ N bytes  UTF-8 banner text (raw, no length prefix — body length comes from the
 
 ## Channel encoding
 
-The `u8 channel` byte at the end of the envelope has gameplay meaning for some msgTypes. **Ground truth is `P2PPackageHandler.GetChannelForMsgType` (`refs/decompiled/Assembly-CSharp/P2PPackageHandler.cs:310-344`)** — copy of stock SF's per-msgType routing, reproduced here verbatim:
+The `u8 channel` byte at the end of the envelope has gameplay meaning for some msgTypes. The stock game routes them in `P2PPackageHandler.GetChannelForMsgType`:
 
 | Channel | msgTypes routed here by stock SF |
 |---------|---------|
@@ -176,7 +176,7 @@ The `u8 channel` byte at the end of the envelope has gameplay meaning for some m
 | `slot*2 + 2` | `PlayerUpdate` (per-slot owner update; `NetworkPlayer.InitNetworkSpawnID` sets `mUpdateChannel = slot*2 + 2`) |
 | `slot*2 + 3` | Per-slot event channel: `PlayerTalked`, `WeaponThrown`, `RequestingWeaponThrow` (and chat commands ride on this). `mEventChannel = mUpdateChannel + 1` |
 
-**Important polling caveat**: stock SF's `P2PPackageHandler.CheckForPackagesOnChannel` polls BOTH channels 0 and 1 for the lobby/setup msgType set (`P2PPackageHandler.cs:110-116`):
+**Important polling caveat**: stock SF's `P2PPackageHandler.CheckForPackagesOnChannel` polls BOTH channels 0 and 1 for the lobby/setup msgType set:
 
 ```csharp
 CheckForPackagesOnChannelInMainMenu();   // channel 0
@@ -187,7 +187,7 @@ CheckForPackagesOnChannel();             // channel 0
 
 So any of the channel-0 or channel-1 msgTypes will be dispatched regardless of which of the two they arrive on. Only the slot-routed channels (`slot*2+2`, `slot*2+3`, `10`, `11`) have tight routing — wrong channel = silent drop. (`PlayerUpdate` on channel 0 instead of `slot*2+2` freezes remote players without an error.)
 
-## Messages added since July 2026
+## Sessions, spawns and spectators
 
 | ID | Name | Direction | Body | Purpose |
 |----|------|-----------|------|---------|
@@ -200,7 +200,7 @@ So any of the channel-0 or channel-1 msgTypes will be dispatched regardless of w
 | 51 | `GameHello` | client → server, game socket | `[u64 steamId][u32 token]` | "This is still me": when the router restarts or a home router changes the player's port, the server moves the session to the new address instead of dropping it. |
 | 52 | `SessionUnknown` | server → client, game socket | empty | The server doesn't know this session (it restarted or timed the player out): rejoin. Sent at most once a second per address. |
 
-ID 43 is unused. All message types are listed in [`crates/protocol/src/msg.rs`](../crates/protocol/src/msg.rs).
+IDs 43 and 49 are unused. All message types are listed in [`crates/protocol/src/msg.rs`](../crates/protocol/src/msg.rs).
 
 ## Router control framing (SELECT) — NOT a msgType
 
