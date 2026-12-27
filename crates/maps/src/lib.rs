@@ -5,6 +5,7 @@ mod extract;
 pub mod managed;
 mod model;
 mod pack;
+pub mod sound;
 mod unity;
 
 pub use character::{CharacterPart, PartJoint, character};
