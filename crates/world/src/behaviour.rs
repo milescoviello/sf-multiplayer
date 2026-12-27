@@ -1,10 +1,9 @@
 use glam::{Quat, Vec2, Vec3};
 use sf_maps::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Direction, EffectId, Explosion, Part,
-    PathMover, Snake,
+    PathMover, Snake, evaluate,
 };
 
-use crate::curve::evaluate;
 use crate::outline::flat;
 use crate::scene::{NodeId, Scene};
 

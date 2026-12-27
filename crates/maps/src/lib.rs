@@ -1,4 +1,5 @@
 mod character;
+mod curve;
 pub mod draw;
 mod extract;
 pub mod managed;
@@ -7,6 +8,7 @@ mod pack;
 mod unity;
 
 pub use character::{CharacterPart, PartJoint, character};
+pub use curve::evaluate;
 pub use extract::{Extracted, extract};
 pub use model::*;
 pub use pack::{PackError, load, save};
