@@ -1,8 +1,26 @@
 //! The parts of NVIDIA PhysX that Stick Fight uses, ported to Rust. Licence: LICENSE in this folder.
+#![allow(clippy::many_single_char_names, clippy::similar_names)]
 
 mod body;
+mod bounds;
+mod boxes;
+mod constraint;
+mod friction;
+mod joint;
+mod limits;
+mod manifold;
 pub mod math;
+mod round;
+mod rounds;
+mod rows;
 mod scene;
+mod sleep;
+mod sse;
+pub mod unity;
 
 pub use body::{Body, Locks, UNITY_TOP_SPIN};
-pub use scene::{BodyId, Scene, Settings};
+pub use friction::{Combine, Surface};
+pub use joint::{Drive, Freedom, Joint};
+pub use manifold::Contact;
+pub use scene::{BodyId, Form, Scene, Settings, Shape};
+pub use sleep::Sleep;

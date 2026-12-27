@@ -27,14 +27,27 @@ namespace PhysicsRecorder
             QualitySettings.vSyncCount = 0;
             for (int i = 0; i < 30; i++) yield return null;
             Array.Sort(files);
+            int leftOver = 0;
+            foreach (Component part in Resources.FindObjectsOfTypeAll<Component>())
+            {
+                if ((part is Collider || part is Rigidbody) && part.gameObject.scene.IsValid()) leftOver++;
+            }
+            yield return Empty("start");
+            int fillers = UseUpFreeIds(leftOver + 32);
             foreach (string file in files)
             {
                 yield return Empty(Path.GetFileNameWithoutExtension(file));
                 int map = MapOf(file);
-                if (map >= 0) yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Single);
-                yield return new WaitForFixedUpdate();
-                using (var recording = new Recording(file, Path.Combine(output, Path.GetFileNameWithoutExtension(file) + ".steps")))
+                if (map >= 0)
                 {
+                    Time.timeScale = 0f;
+                    yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Single);
+                    yield return null;
+                }
+                else yield return new WaitForFixedUpdate();
+                using (var recording = new Recording(file, Path.Combine(output, Path.GetFileNameWithoutExtension(file) + ".steps"), fillers))
+                {
+                    Time.timeScale = 1f;
                     while (recording.Wants)
                     {
                         yield return new WaitForFixedUpdate();
@@ -45,6 +58,20 @@ namespace PhysicsRecorder
             }
             File.WriteAllText(Path.Combine(output, "done"), "");
             Application.Quit();
+        }
+
+        // PhysX hands out the last freed id first and solves contacts in id order, so what the menu left behind would
+        // decide the order in every scene.
+        private int UseUpFreeIds(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var filler = new GameObject("filler " + i);
+                filler.transform.parent = transform;
+                filler.transform.position = new Vector3(10000 + 4 * i, -10000, 0);
+                filler.AddComponent<BoxCollider>();
+            }
+            return count;
         }
 
         private static int MapOf(string file)
@@ -114,26 +141,33 @@ namespace PhysicsRecorder
         private readonly StreamWriter _out;
         private readonly Dictionary<string, GameObject> _bodies = new Dictionary<string, GameObject>();
         private readonly Dictionary<string, PhysicMaterial> _materials = new Dictionary<string, PhysicMaterial>();
+        private readonly List<GameObject> _made = new List<GameObject>();
         private readonly List<Rigidbody> _moving = new List<Rigidbody>();
+        private readonly List<ConfigurableJoint> _joints = new List<ConfigurableJoint>();
         private int _steps;
+        private bool _quiet;
         private int _done;
 
         public bool Wants { get { return _done < _steps; } }
 
-        public Recording(string scene, string output)
+        public Recording(string scene, string output, int fillers)
         {
             _out = new StreamWriter(output);
             _out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, " + SystemInfo.processorType);
             _out.WriteLine("settings step " + Bits.Of(Time.fixedDeltaTime) + " gravity " + Bits.Of(Physics.gravity)
                 + " bounce " + Bits.Of(Physics.bounceThreshold) + " sleep " + Bits.Of(Physics.sleepThreshold)
                 + " offset " + Bits.Of(Physics.defaultContactOffset) + " iterations " + Physics.defaultSolverIterations
-                + " " + Physics.defaultSolverVelocityIterations + " hit-triggers " + Physics.queriesHitTriggers);
+                + " " + Physics.defaultSolverVelocityIterations + " hit-triggers " + Physics.queriesHitTriggers + " fillers " + fillers);
             foreach (string line in File.ReadAllLines(scene))
             {
                 string[] words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 if (words.Length > 0 && !words[0].StartsWith("#")) Build(new Words(words));
             }
             foreach (Rigidbody body in _moving) Describe(body);
+            foreach (ConfigurableJoint joint in _joints)
+            {
+                _out.WriteLine("joint " + joint.name + " connected-anchor " + Bits.Of(joint.connectedAnchor));
+            }
             Write();
         }
 
@@ -160,7 +194,7 @@ namespace PhysicsRecorder
                 _out.WriteLine(body.name + " " + Bits.Of(body.position) + " " + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity)
                     + " " + Bits.Of(body.angularVelocity) + (body.IsSleeping() ? " asleep" : " awake"));
                 Touches touches = body.GetComponent<Touches>();
-                foreach (string contact in touches.Seen) _out.WriteLine(contact);
+                if (!_quiet) foreach (string contact in touches.Seen) _out.WriteLine(contact);
                 touches.Seen.Clear();
             }
         }
@@ -169,10 +203,15 @@ namespace PhysicsRecorder
         {
             string kind = words.Text();
             if (kind == "steps") _steps = (int)words.Number();
+            else if (kind == "quiet") _quiet = true;
             else if (kind == "material") AddMaterial(words);
             else if (kind == "body") AddBody(words);
             else if (kind == "velocity") SetVelocity(words);
             else if (kind == "map") AddMap();
+            else if (kind == "joint") AddJoint(words);
+            else if (kind == "parent") AddParent(words);
+            else if (kind == "inside") _bodies[words.Text()].transform.SetParent(_bodies[words.Text()].transform, false);
+            else if (kind == "drive") AddDrive(words);
             else AddShape(kind, words);
         }
 
@@ -197,6 +236,7 @@ namespace PhysicsRecorder
         {
             var thing = new GameObject(words.Text());
             _bodies[thing.name] = thing;
+            _made.Add(thing);
             string kind = words.Text();
             thing.transform.position = words.Vector();
             thing.transform.rotation = words.Rotation();
@@ -222,6 +262,52 @@ namespace PhysicsRecorder
                     _moving.Add(body);
                 }
             }
+        }
+
+        private void AddParent(Words words)
+        {
+            var thing = new GameObject(words.Text());
+            _bodies[thing.name] = thing;
+            _made.Add(thing);
+            thing.transform.localPosition = words.Vector();
+            thing.transform.localRotation = words.Rotation();
+            thing.transform.localScale = words.Vector();
+        }
+
+        private void AddJoint(Words words)
+        {
+            var joint = _bodies[words.Text()].AddComponent<ConfigurableJoint>();
+            string other = words.Text();
+            if (other != "world") joint.connectedBody = _bodies[other].GetComponent<Rigidbody>();
+            joint.anchor = words.Vector();
+            joint.axis = words.Vector();
+            joint.secondaryAxis = words.Vector();
+            joint.xMotion = Freedom(words.Text());
+            joint.yMotion = Freedom(words.Text());
+            joint.zMotion = Freedom(words.Text());
+            joint.angularXMotion = Freedom(words.Text());
+            joint.angularYMotion = Freedom(words.Text());
+            joint.angularZMotion = Freedom(words.Text());
+            joint.linearLimit = new SoftJointLimit { limit = words.Number() };
+            joint.lowAngularXLimit = new SoftJointLimit { limit = words.Number() };
+            joint.highAngularXLimit = new SoftJointLimit { limit = words.Number() };
+            joint.angularYLimit = new SoftJointLimit { limit = words.Number() };
+            joint.angularZLimit = new SoftJointLimit { limit = words.Number() };
+            _joints.Add(joint);
+        }
+
+        private void AddDrive(Words words)
+        {
+            ConfigurableJoint joint = _joints[_joints.Count - 1];
+            joint.targetRotation = words.Rotation();
+            var drive = new JointDrive { positionSpring = words.Number(), positionDamper = words.Number(), maximumForce = words.Number() };
+            joint.angularXDrive = drive;
+            joint.angularYZDrive = drive;
+        }
+
+        private static ConfigurableJointMotion Freedom(string name)
+        {
+            return (ConfigurableJointMotion)Enum.Parse(typeof(ConfigurableJointMotion), name, true);
         }
 
         private void SetVelocity(Words words)
@@ -264,7 +350,11 @@ namespace PhysicsRecorder
             made.sharedMaterial = material;
         }
 
-        public void Dispose() { _out.Dispose(); }
+        public void Dispose()
+        {
+            for (int i = _made.Count - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(_made[i]);
+            _out.Dispose();
+        }
     }
 
     public class Words

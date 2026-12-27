@@ -1,7 +1,8 @@
 # What's new, 2026-12-26 (night): towards the game's exact physics
 
-- The server is to move crates exactly as the game does, not nearly ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)). The game's engine is PhysX 3.3.3; `crates/physics` is its port to Rust. First result: free fall, drag, spin and off-centre bodies give the same bits as the real game over 60 steps. The server doesn't use it yet.
-- `tools/physics-recorder` runs small scenes and whole maps in the real game and writes every body's exact state and every contact after each physics step. The game's engine turned out to be fully repeatable: two runs of nine scenes gave identical files.
+- The server is to move crates exactly as the game does, not nearly ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)). The game's engine is PhysX 3.3.3; `crates/physics` is its port to Rust, and it now gives the same bits as the real game in 30 recorded scenes of up to 160 steps: crates that fall, land tilted, slide down a slope, push each other, pile up ten high and fall asleep, a ball that bounces and rolls, and every kind of joint the game uses (hinge, ball, fixed, limited and driven, and a chain of five). The server doesn't use it yet.
+- Unity's own arithmetic for nested, scaled and mirrored objects is rebuilt too: all 2,985 bodies with an exact centre of mass in the 120 maps start on the game's exact position and rotation. It showed that the falling platforms of two Christmas maps stand turned the wrong way on the server today, because their parent is mirrored; that goes away when the maps move to the new engine.
+- `tools/physics-recorder` runs small scenes and whole maps in the real game and writes every body's exact state and every contact after each physics step. The game's engine turned out to be fully repeatable: two runs of nine scenes gave identical files. Each scene gets a freshly started game, because what was loaded before changes the order in which contacts are solved.
 
 # What's new, 2026-12-26: the server is one Rust program
 

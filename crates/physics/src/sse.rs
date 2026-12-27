@@ -1,0 +1,151 @@
+use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
+
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    pub rotation: Mat33,
+    pub position: Vec3,
+}
+
+pub fn dot(a: Vec3, b: Vec3) -> f32 {
+    (a.x * b.x + a.y * b.y) + a.z * b.z
+}
+
+pub fn dot4(a: Quat, b: Quat) -> f32 {
+    ((a.x * b.x + a.y * b.y) + a.z * b.z) + a.w * b.w
+}
+
+pub fn sum(v: Vec3) -> f32 {
+    (v.x + v.y) + v.z
+}
+
+pub fn length(v: Vec3) -> f32 {
+    dot(v, v).sqrt()
+}
+
+pub fn normalized(v: Vec3) -> Vec3 {
+    let length = length(v);
+    v.map(|part| part / length)
+}
+
+pub fn largest(v: Vec3) -> f32 {
+    v.x.max(v.y).max(v.z)
+}
+
+pub fn smallest(v: Vec3) -> f32 {
+    v.x.min(v.y).min(v.z)
+}
+
+pub fn min(a: Vec3, b: Vec3) -> Vec3 {
+    vec3(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z))
+}
+
+pub fn max(a: Vec3, b: Vec3) -> Vec3 {
+    vec3(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z))
+}
+
+pub fn times(m: &Mat33, v: Vec3) -> Vec3 {
+    m.transform(v)
+}
+
+pub fn transpose_times(m: &Mat33, v: Vec3) -> Vec3 {
+    let [a, b, c] = m.columns.map(|column| column.multiply(v));
+    vec3(sum(a), sum(b), sum(c))
+}
+
+pub fn transposed(m: &Mat33) -> Mat33 {
+    let [a, b, c] = m.columns;
+    Mat33 { columns: [vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)] }
+}
+
+pub fn rotate(q: Quat, v: Vec3) -> Vec3 {
+    turned_half(q, v, q.w) * 2.0
+}
+
+fn turned_half(q: Quat, v: Vec3, w: f32) -> Vec3 {
+    let u = vec3(q.x, q.y, q.z);
+    let kept = v * (q.w * q.w + -0.5);
+    let crossed = u.cross(v) * w + kept;
+    u * dot(u, v) + crossed
+}
+
+pub fn multiply(a: Quat, b: Quat) -> Quat {
+    let (u, v) = (vec3(a.x, a.y, a.z), vec3(b.x, b.y, b.z));
+    let real = a.w * b.w - dot(u, v);
+    let imaginary = (u * b.w + v * a.w) + u.cross(v);
+    Quat { x: imaginary.x, y: imaginary.y, z: imaginary.z, w: real }
+}
+
+pub fn relative(to: &Transform, of: &Transform) -> Transform {
+    let inverse = to.rotation.conjugate();
+    Transform { position: rotate(inverse, of.position - to.position), rotation: multiply(inverse, of.rotation) }
+}
+
+pub fn point(of: &Transform, v: Vec3) -> Vec3 {
+    turned_half(of.rotation, v, of.rotation.w) * 2.0 + of.position
+}
+
+/// Intel's `rcpps`, which the game uses instead of a division. AMD's gives other bits, so it is computed here: measured
+/// over every mantissa, it is the reciprocal of the middle of one of 2048 steps, rounded to 12 bits.
+pub fn reciprocal_estimate(value: f32) -> f32 {
+    const MANTISSA: u32 = 0x007f_ffff;
+    let bits = value.to_bits();
+    let sign = f32::from_bits(bits & 0x8000_0000 | 1.0_f32.to_bits());
+    if !value.is_normal() {
+        return if value.is_infinite() { 0.0 * sign } else { sign / 0.0 };
+    }
+    let step = f64::from((bits & MANTISSA) >> 12);
+    let middle = 1.0 + (step + 0.5) / 2048.0;
+    let rounded = (8192.0 / middle + 0.5).floor() / 8192.0;
+    let exponent = (bits >> 23 & 0xff).cast_signed() - 127;
+    let result = rounded * f64::from(-exponent).exp2();
+    if result < f64::from(f32::MIN_POSITIVE) { 0.0 * sign } else { result as f32 * sign }
+}
+
+impl Frame {
+    pub fn of(transform: &Transform) -> Self {
+        Self { rotation: Mat33::from_quat(transform.rotation), position: transform.position }
+    }
+
+    pub fn point(&self, v: Vec3) -> Vec3 {
+        self.position + times(&self.rotation, v)
+    }
+
+    pub fn rotate(&self, v: Vec3) -> Vec3 {
+        times(&self.rotation, v)
+    }
+
+    pub fn rotate_inverse(&self, v: Vec3) -> Vec3 {
+        transpose_times(&self.rotation, v)
+    }
+
+    pub fn relative(&self, of: &Self) -> Self {
+        let turned = transposed(&self.rotation);
+        Self {
+            rotation: Mat33 { columns: of.rotation.columns.map(|column| times(&turned, column)) },
+            position: transpose_times(&self.rotation, of.position - self.position),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reciprocal_estimate;
+
+    #[test]
+    fn the_estimate_has_the_processors_bits() {
+        let measured = [
+            (3.0, 0x3eaa_a000),
+            (-7.5, 0xbe08_8000),
+            (1e-30, 0x7149_e800),
+            (1e30, 0x0da2_4000),
+            (0.0, 0x7f80_0000),
+            (f32::INFINITY, 0),
+            (1e-39, 0x7f80_0000),
+            (3e38, 0),
+            (1.0, 0x3f7f_f000),
+        ];
+        for (value, bits) in measured {
+            assert_eq!(reciprocal_estimate(value).to_bits(), bits, "of {value:e}");
+        }
+    }
+}
