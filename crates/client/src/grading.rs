@@ -27,9 +27,9 @@ const fn rows(rows: [[f32; 3]; 3]) -> Mat3 {
 }
 
 const ACES_FROM_SRGB: Mat3 = rows([
-    [0.439_701_0, 0.382_978_0, 0.177_335_0],
-    [0.089_792_3, 0.813_423_0, 0.096_761_6],
-    [0.017_544_0, 0.111_544_0, 0.870_704_0],
+    [0.439_701, 0.382_978, 0.177_335],
+    [0.089_792_3, 0.813_423, 0.096_761_6],
+    [0.017_544_0, 0.111_544, 0.870_704],
 ]);
 const WIDE_FROM_ACES: Mat3 = rows([
     [1.451_439_3, -0.236_510_75, -0.214_928_57],
@@ -66,12 +66,15 @@ impl Neutral {
     fn curve(&self) -> impl Fn(f32) -> f32 {
         let black = (self.black_in * 20.0 + 1.0) / (self.black_out * 10.0 + 1.0);
         let white = (self.white_in / 20.0) / (1.0 - self.white_out / 20.0);
-        let a = 0.2;
-        let b = mix(0.57, 0.37, black).max(0.0);
-        let c = mix(0.01, 0.24, white);
-        let d = mix(0.02, 0.2, black).max(0.0);
-        let (e, f) = (0.02, 0.3);
-        move |x| ((x * (a * x + c * b) + d * e) / (x * (a * x + b) + d * f)) - e / f
+        let shoulder = 0.2;
+        let linear = mix(0.57, 0.37, black).max(0.0);
+        let angle = mix(0.01, 0.24, white);
+        let toe = mix(0.02, 0.2, black).max(0.0);
+        let (toe_rise, toe_run) = (0.02, 0.3);
+        move |x| {
+            let above = x * (shoulder * x + angle * linear) + toe * toe_rise;
+            above / (x * (shoulder * x + linear) + toe * toe_run) - toe_rise / toe_run
+        }
     }
 
     fn map(&self, color: Vec3) -> Vec3 {

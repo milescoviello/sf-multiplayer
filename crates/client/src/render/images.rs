@@ -9,8 +9,7 @@ pub struct Images {
 
 fn format_of(format: PixelFormat) -> (wgpu::TextureFormat, u32, u32) {
     match format {
-        PixelFormat::Alpha8 => (wgpu::TextureFormat::Rgba8Unorm, 1, 4),
-        PixelFormat::Rgba8 => (wgpu::TextureFormat::Rgba8Unorm, 1, 4),
+        PixelFormat::Alpha8 | PixelFormat::Rgba8 => (wgpu::TextureFormat::Rgba8Unorm, 1, 4),
         PixelFormat::Bc1 => (wgpu::TextureFormat::Bc1RgbaUnorm, 4, 8),
         PixelFormat::Bc3 => (wgpu::TextureFormat::Bc3RgbaUnorm, 4, 16),
         PixelFormat::Bc7 => (wgpu::TextureFormat::Bc7RgbaUnorm, 4, 16),

@@ -10,11 +10,23 @@ use crate::place::Placed;
 
 const LAST_OPAQUE_QUEUE: u32 = 2500;
 
+#[derive(Clone, PartialEq)]
+struct Part {
+    indices: Range<u32>,
+    base_vertex: i32,
+}
+
+struct Shape {
+    part: Part,
+    center: Vec3,
+    tint: [f32; 4],
+    image: Option<usize>,
+}
+
 struct Item {
     surface: Surface,
     image: Option<usize>,
-    indices: Range<u32>,
-    base_vertex: i32,
+    part: Part,
     instance: Instance,
     queue: u32,
     layer: (i16, i16),
@@ -24,8 +36,7 @@ struct Item {
 struct Batch {
     surface: Surface,
     image: wgpu::BindGroup,
-    indices: Range<u32>,
-    base_vertex: i32,
+    part: Part,
     instances: Range<u32>,
 }
 
@@ -58,7 +69,7 @@ struct Paint {
 const WHITE: [f32; 4] = [1.0; 4];
 
 impl Shapes {
-    fn add(&mut self, mesh: &Mesh) -> Vec<(Range<u32>, i32)> {
+    fn add(&mut self, mesh: &Mesh) -> Vec<Part> {
         let base = self.vertices.len() as i32;
         self.vertices.extend(mesh.vertices.iter().map(|vertex| Vertex {
             position: vertex.position,
@@ -70,7 +81,7 @@ impl Shapes {
         for part in &mesh.parts {
             let first = self.indices.len() as u32;
             self.indices.extend(part.iter().flatten());
-            parts.push((first..self.indices.len() as u32, base));
+            parts.push(Part { indices: first..self.indices.len() as u32, base_vertex: base });
         }
         parts
     }
@@ -118,8 +129,8 @@ fn center(mesh: &Mesh) -> Vec3 {
 struct Builder<'a> {
     art: &'a Art,
     shapes: Shapes,
-    meshes: Vec<Option<Vec<(Range<u32>, i32)>>>,
-    sprites: Vec<Option<Vec<(Range<u32>, i32)>>>,
+    meshes: Vec<Option<Vec<Part>>>,
+    sprites: Vec<Option<Vec<Part>>>,
     items: Vec<Item>,
     not_drawn: BTreeSet<String>,
 }
@@ -140,12 +151,13 @@ impl<'a> Builder<'a> {
         let art = self.art;
         match &drawable.look {
             Look::Mesh(Some(mesh)) => {
-                let shape = &art.meshes()[*mesh];
+                let geometry = &art.meshes()[*mesh];
                 let shapes = &mut self.shapes;
-                let parts = self.meshes[*mesh].get_or_insert_with(|| shapes.add(shape)).clone();
+                let parts = self.meshes[*mesh].get_or_insert_with(|| shapes.add(geometry)).clone();
+                let center = center(geometry);
                 for (index, material) in drawable.materials.iter().enumerate() {
-                    if let Some(part) = parts.get(index).or(parts.last()) {
-                        self.push(drawable, *material, part.clone(), world, center(shape), WHITE, None);
+                    if let Some(part) = parts.get(index).or(parts.last()).cloned() {
+                        self.push(drawable, *material, world, Shape { part, center, tint: WHITE, image: None });
                     }
                 }
             }
@@ -154,31 +166,23 @@ impl<'a> Builder<'a> {
                 if look.sliced || look.tiled {
                     self.not_drawn.insert("a sliced or tiled sprite".to_owned());
                 }
-                let shape = &art.sprites()[sprite];
+                let sprite_data = &art.sprites()[sprite];
                 let shapes = &mut self.shapes;
-                let parts = self.sprites[sprite].get_or_insert_with(|| shapes.add(&shape.mesh)).clone();
+                let parts = self.sprites[sprite].get_or_insert_with(|| shapes.add(&sprite_data.mesh)).clone();
                 let side = |flipped: bool| if flipped { -1.0 } else { 1.0 };
                 let world = world * Affine3A::from_scale(Vec3::new(side(look.flip[0]), side(look.flip[1]), 1.0));
                 let material = drawable.materials.first().copied().flatten();
+                let center = center(&sprite_data.mesh);
                 for part in parts {
-                    self.push(drawable, material, part, world, center(&shape.mesh), look.color, shape.image);
+                    let shape = Shape { part, center, tint: look.color, image: sprite_data.image };
+                    self.push(drawable, material, world, shape);
                 }
             }
             Look::Mesh(None) => {}
         }
     }
 
-    #[expect(clippy::too_many_arguments, reason = "one call per kind of drawable, all of it needed")]
-    fn push(
-        &mut self,
-        drawable: &Drawable,
-        material: Option<usize>,
-        (indices, base_vertex): (Range<u32>, i32),
-        world: Affine3A,
-        center: Vec3,
-        tint: [f32; 4],
-        image: Option<usize>,
-    ) {
+    fn push(&mut self, drawable: &Drawable, material: Option<usize>, world: Affine3A, shape: Shape) {
         let Some(material) = material else {
             self.not_drawn.insert("a renderer without a material".to_owned());
             return;
@@ -192,12 +196,11 @@ impl<'a> Builder<'a> {
         };
         let rows = Mat4::from(world).transpose();
         let tinted = paint.shading == Shading::Sprite;
-        let color = std::array::from_fn(|part| paint.color[part] * if tinted { tint[part] } else { 1.0 });
+        let color = std::array::from_fn(|part| paint.color[part] * if tinted { shape.tint[part] } else { 1.0 });
         self.items.push(Item {
             surface: Surface { shading: paint.shading, mirrored: world.matrix3.determinant() < 0.0 },
-            image: image.or(paint.image),
-            indices,
-            base_vertex,
+            image: shape.image.or(paint.image),
+            part: shape.part,
             instance: Instance {
                 rows: [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()],
                 color,
@@ -207,7 +210,7 @@ impl<'a> Builder<'a> {
             },
             queue: paint.queue,
             layer: (drawable.layer, drawable.order),
-            distance: world.transform_point3(center).x,
+            distance: world.transform_point3(shape.center).x,
         });
     }
 }
@@ -273,7 +276,7 @@ impl Stage {
         for batch in &self.batches {
             pass.set_pipeline(surfaces.of(batch.surface));
             pass.set_bind_group(1, &batch.image, &[]);
-            pass.draw_indexed(batch.indices.clone(), batch.base_vertex, batch.instances.clone());
+            pass.draw_indexed(batch.part.indices.clone(), batch.part.base_vertex, batch.instances.clone());
         }
     }
 }
@@ -285,8 +288,7 @@ fn batches(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, items: Vec<Item>) -> V
     for (index, item) in items.into_iter().enumerate() {
         let index = index as u32;
         if let Some(batch) = batches.last_mut()
-            && (batch.surface, last_image, &batch.indices, batch.base_vertex)
-                == (item.surface, Some(item.image), &item.indices, item.base_vertex)
+            && (batch.surface, last_image, &batch.part) == (item.surface, Some(item.image), &item.part)
         {
             batch.instances.end = index + 1;
             continue;
@@ -297,8 +299,7 @@ fn batches(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, items: Vec<Item>) -> V
             .get_or_insert_with(|| surfaces.images.group(gpu, item.image.map(|image| &art.images()[image])))
             .clone();
         last_image = Some(item.image);
-        let Item { surface, indices, base_vertex, .. } = item;
-        batches.push(Batch { surface, image, indices, base_vertex, instances: index..index + 1 });
+        batches.push(Batch { surface: item.surface, image, part: item.part, instances: index..index + 1 });
     }
     batches
 }

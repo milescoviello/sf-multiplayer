@@ -94,7 +94,7 @@ fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 }
 
 fn half(value: f32) -> u16 {
-    let bits = value.max(0.0).min(65504.0).to_bits();
+    let bits = value.clamp(0.0, 65504.0).to_bits();
     let exponent = ((bits >> 23) & 0xff) as i32 - 112;
     let fraction = (bits & 0x007f_ffff) | 0x0080_0000;
     let shift = if exponent > 0 { 13 } else { 14 - exponent };

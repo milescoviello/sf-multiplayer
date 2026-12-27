@@ -52,7 +52,7 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                     | components::SPHERE_COLLIDER
                     | components::CAPSULE_COLLIDER
                     | components::MESH_COLLIDER) => {
-                        part.colliders.push(components::collider(&files, &component.at, class)?)
+                        part.colliders.push(components::collider(&files, &component.at, class)?);
                     }
                     components::CONFIGURABLE_JOINT => {
                         let RawJoint { connected, joint } = components::configurable_joint(data()?)?;

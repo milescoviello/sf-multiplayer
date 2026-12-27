@@ -44,21 +44,10 @@ namespace PictureRecorder
             }
             var effects = shown.GetComponent<PostProcessingBehaviour>();
             WriteFacts(shown, effects);
-            Time.timeScale = 0f;
+            SceneManager.sceneLoaded += Freeze;
             foreach (int map in maps)
             {
                 yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Additive);
-                foreach (MapInfo info in FindObjectsOfType<MapInfo>())
-                {
-                    info.enabled = false;
-                    info.transform.position = Vector3.zero;
-                }
-                foreach (BackGround background in FindObjectsOfType<BackGround>())
-                {
-                    background.enabled = false;
-                    background.transform.position = Vector3.right * BackgroundDepth;
-                }
-                yield return null;
                 effects.enabled = false;
                 Shoot(shown, map + "-plain.png");
                 effects.enabled = true;
@@ -68,6 +57,25 @@ namespace PictureRecorder
             }
             File.WriteAllText(Path.Combine(folder, "done"), "");
             Application.Quit();
+        }
+
+        // Runs before any script of the level starts, so the picture shows the level as it is stored.
+        private static void Freeze(Scene level, LoadSceneMode mode)
+        {
+            foreach (GameObject root in level.GetRootGameObjects())
+            {
+                foreach (Rigidbody body in root.GetComponentsInChildren<Rigidbody>(true)) body.isKinematic = true;
+                foreach (MonoBehaviour script in root.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (script == null) continue;
+                    script.enabled = false;
+                    if (script is MapInfo) script.transform.position = Vector3.zero;
+                }
+                foreach (BackGround background in root.GetComponentsInChildren<BackGround>(true))
+                {
+                    background.transform.position = Vector3.right * BackgroundDepth;
+                }
+            }
         }
 
         private void Shoot(Camera view, string name)
