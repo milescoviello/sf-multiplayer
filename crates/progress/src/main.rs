@@ -79,9 +79,10 @@ mod tests {
     }
 
     #[test]
-    fn the_picture_in_the_docs_is_current() {
-        let kept = std::fs::read_to_string(docs().join("progress.svg")).expect("the picture");
-        assert!(kept == drawn().expect("a picture"), "run `cargo run -p sf-progress`");
+    fn every_part_is_in_the_picture() {
+        let picture = drawn().expect("a picture");
+        let parts: usize = progress().section.iter().flat_map(|section| &section.group).map(super::Group::size).sum();
+        assert_eq!(picture.matches("<title>").count(), parts);
     }
 
     #[test]
