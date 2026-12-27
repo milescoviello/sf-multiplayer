@@ -37,6 +37,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `crates/physics/tests/scenes` are recorded from the real game with
   `tools/physics-recorder/record.sh GAME_DIR SCENES_DIR OUT_DIR`, and the tests name the first step, body and number that
   differ. A scene file with `map 12` records that level of the game; such recordings hold game data and stay local.
+- **Progress map:** a part that is done moves to `exact` or `runs` in `docs/progress.toml` in the same pull request.
+  `cargo run -p sf-progress` then redraws `docs/progress.svg`, the picture in the README. A part is `exact` only when it
+  was compared with the real game.
 - **Player plugins:** `dotnet build -c Release` in the plugin's folder. It needs a `refs/` folder first; see the
   [README](../README.md#for-developers).
 - **Ship to players:** run `1-click-install/build.sh`, commit, push to `main`.

@@ -1,0 +1,226 @@
+[[section]]
+title = "Physics"
+
+[[section.group]]
+name = "Crates"
+exact = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-smooth", "drop-smooth-tilted",
+  "floor-five-tilted", "floor-four-rough", "floor-four-smooth", "air-touch-four-pairs", "air-touch-offset",
+  "air-touch-rough", "air-touch-smooth", "batch-offset", "batch-offset-rough", "batch-rough", "box-stack-ten",
+  "box-stack-two", "stack-five"]
+open = ["separate groups on one floor", "a crate with an off-centre weight"]
+
+[[section.group]]
+name = "Joints"
+exact = ["joint-ball", "joint-chain", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
+  "joint-limited", "joint-loose"]
+open = ["cone limit", "tilted hinge"]
+
+[[section.group]]
+name = "Motion"
+exact = ["fall-free", "fall-damped-spin", "nested"]
+
+[[section.group]]
+name = "Balls"
+exact = ["sphere-bounce"]
+open = ["balls against each other", "capsules"]
+
+[[section.group]]
+name = "Shapes"
+open = ["ice pieces (convex)", "triggers", "rays and overlaps"]
+
+[[section.group]]
+name = "Bodies"
+open = ["mass and inertia as Unity computes them", "forces", "moving platforms (kinematic)",
+  "continuous collision"]
+
+[[section]]
+title = "Maps"
+
+[[section.group]]
+name = "Castle"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
+
+[[section.group]]
+name = "Xmas"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
+  "19", "20"]
+
+[[section.group]]
+name = "Winter"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
+
+[[section.group]]
+name = "Factory"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+
+[[section.group]]
+name = "Halloween"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+
+[[section.group]]
+name = "Desert"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Western"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Lava"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Laser"
+runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+[[section.group]]
+name = "Woods"
+runs = ["1", "2", "3", "4"]
+
+[[section]]
+title = "Weapons"
+
+[[section.group]]
+name = "Pistols"
+runs = ["Pistol", "Revolver", "Deagle", "Uzi", "God pistol"]
+
+[[section.group]]
+name = "Rifles"
+runs = ["Ak 47", "M16", "M1", "Sniper", "Sawed off", "Military shotgun", "Bouncer"]
+
+[[section.group]]
+name = "Explosives"
+runs = ["Grenade launcher", "Thruster", "Rpg"]
+
+[[section.group]]
+name = "Snake"
+runs = ["Gun", "Shotgun", "Grenade", "Launcher", "Snake minigun", "Flying snake"]
+
+[[section.group]]
+name = "Lava"
+runs = ["Spike ball", "Beam", "Stream", "Spray", "Spike gun"]
+
+[[section.group]]
+name = "Melee"
+runs = ["Sword", "Blink dagger", "Spear"]
+
+[[section.group]]
+name = "Other"
+runs = ["Time bubble", "Laser", "Ice gun", "Black hole", "Glue gun", "Minigun", "Flame thrower"]
+
+[[section]]
+title = "Modes and rules"
+
+[[section.group]]
+name = "Match"
+runs = ["online versus", "rounds and points", "map order", "weapon spawns and which weapons are on",
+  "joining during a match", "chat commands"]
+open = ["crown and win screen", "health, regeneration and speed options", "boss and enemy maps",
+  "workshop maps"]
+
+[[section.group]]
+name = "Lobbies"
+runs = ["public lobbies", "created lobbies"]
+open = ["invites"]
+
+[[section.group]]
+name = "Connection"
+runs = ["leaving and reconnecting", "watching a match"]
+open = ["two players in sync on fast and slow connections"]
+
+[[section]]
+title = "Characters"
+
+[[section.group]]
+name = "Body"
+open = ["BodyPart", "Head", "Hip", "Torso", "LeftArm", "LeftElbow", "LeftHand", "LeftKnee", "LeftLeg",
+  "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg", "CharacterInformation", "CharacterStats",
+  "HealthHandler", "FallOutPart", "RemovePart", "AddJoints", "JointDummy", "RigidbodySettings",
+  "SetRigidbodySettings"]
+
+[[section.group]]
+name = "Movement"
+open = ["Controller", "Movement", "Standing", "Balance", "Gravity", "DragHandler", "StepController",
+  "KeepUpUsingDot", "HelpUp", "Rotation", "RigidbodyMovement", "SetMovementAbility", "MovementAbility",
+  "CheckForGroundCollision", "CheckDynamicCollision", "Walkable", "NoRotation", "StayInDimension",
+  "KeepLocalPositionButStayInDimention", "ControllerHandler", "CharacterActions", "PlayerActions"]
+
+[[section.group]]
+name = "Fighting"
+open = ["Fighting", "BlockHandler", "PunchForce", "GrabHandler", "Grabber", "AimTarget", "AimTargetHelper",
+  "AimTargetPunch", "Armor", "Blink", "ReachForPlayer", "TargetHolder", "TeamHolder", "EnableIfAttacking"]
+
+[[section.group]]
+name = "Weapons in hand"
+open = ["Weapon", "Weapons", "WeaponPickUp", "ThrownWeapon", "IsBeingThrown", "BowHandler", "ArrowHandler",
+  "StickyObject", "Glue", "IceEffect"]
+
+[[section.group]]
+name = "Posing"
+open = ["PhysicsAnimation", "JointAnimation", "Animations", "PhysicsPath", "RigidWobble", "StatLevel"]
+
+[[section.group]]
+name = "Enemies"
+open = ["AI", "RemoveAI", "SpawnEnemy", "RayCast", "RaycastEvent"]
+
+[[section.group]]
+name = "Forces"
+open = ["ForceRotation", "ForceEvent", "AttachObject", "AddForceWhenLookingDown", "AddForceByRay",
+  "AddForceByTrigger", "AddForceByWobble", "AddCircularForce", "AddForceOverTime"]
+
+[[section]]
+title = "Hazards and moving parts"
+
+[[section.group]]
+name = "Damage"
+runs = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionEvent"]
+open = ["TriggerDamage", "TriggerDamageOnce", "CollisionDamage", "LavaFlow", "KillIfFast", "KIllAllOutOfRange",
+  "DamageEvent", "BluntCollision", "DamagerHolder", "ExplosionSource", "IgnoreBullets", "ParticleTrigger",
+  "LaserSpecialBehaviour"]
+
+[[section.group]]
+name = "Moving parts"
+runs = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "PlayMoveAnimations",
+  "Spin", "TreadMill", "CodeAnimation", "CodeStateAnimation", "Gravity", "AddForce", "AddForceOverTime",
+  "AddForceToAllRigidbodyChildren", "AddForceToSticky", "SetRigidbodySettings"]
+open = ["Wobble", "WobbleTrigger", "WobbleRotation", "MovePlayers", "MoveTransform", "Translate",
+  "TreadmillPerson", "FollowTransform", "FollowRotation", "SetPositionByRayCast", "SetScaleByRayCast",
+  "AddRandomTorqueAndForce", "LookAtVelocity", "ShrinkOverTime", "RandomScale", "ScaleRandomGameObjects",
+  "SetWorldPosition", "ValueAnimation"]
+
+[[section.group]]
+name = "Spawning"
+runs = ["FallingRock", "ObjectSpawner", "SnakeAI", "SnakeSpawner", "SpawnObject", "SpawnObjectAfterDelay",
+  "SpawnObjectInRandomRange", "SpawnStickyObject", "RemoveAfterSeconds", "RemoveOffScreen", "DestroyObject",
+  "ProjectileBounce", "ProjectileCollision", "RayCastForward", "InitWeaponPickUpOnAwake"]
+open = ["BombSpawn", "SetRandomEnabledObjects"]
+
+[[section.group]]
+name = "Breaking"
+runs = ["DestructiblePiece", "Prop"]
+open = ["DestructibleObject", "DestructionGroup", "UpdateDestructibles", "FracturedObject", "FracturedChunk",
+  "SetChildrenFree"]
+
+[[section.group]]
+name = "Bosses"
+open = ["BossBehaviour", "BossHealth", "BossTimer", "HoardHandler", "God"]
+
+[[section.group]]
+name = "Timers and switches"
+runs = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "EnableObjectsPerPlayer",
+  "IgnorePlayerWhenOffScreen"]
+open = ["TimeHandler", "CountDown", "BlinkObject", "EnableAfterFrame", "EnableObject", "EnableObjectEvent",
+  "EnableObjectIfActive", "EnableScriptIfActive", "EnableComponent", "EnableAll", "EnableOnAwake",
+  "EnableObjectsOnAwake", "AnyInputEvent", "OutOfBoundsEvent", "RemoveOnLevelChange", "SelectMe", "OrigoMeBro"]
+
+[[section.group]]
+name = "Weapons"
+runs = ["Weapon", "Weapons", "WeaponCategoryTAG", "WeaponPickUp", "WeaponSelectionHandler"]
+
+[[section.group]]
+name = "Match and network"
+runs = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "MultiplayerManager",
+  "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData"]
+open = ["DisableIfNetwork", "DisableIfPlayed", "TestChamberSyncHandler", "TestChamberSyncObjectReciever",
+  "TestChamberSyncObjectSender", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder",
+  "HostLeverHandler", "GoOnlineWhenTouched", "OnlineBox", "OnlineRoom", "Crown"]
