@@ -293,8 +293,8 @@ open = ["keyboard and mouse", "controllers", "characters", "weapons in hand", "p
 
 [[section.group]]
 name = "Online"
-runs = ["join and follow the map"]
-open = ["watch without a player seat", "join and play", "weapons and crates from the server", "chat",
+runs = ["join and follow the map", "watch without a player seat"]
+open = ["join and play", "weapons and crates from the server", "chat",
   "smooth on slow connections", "replays"]
 
 [[section.group]]

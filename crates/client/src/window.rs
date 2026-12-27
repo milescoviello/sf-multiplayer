@@ -11,7 +11,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
-use crate::net::{Connection, Event};
+use crate::net::{Connection, Event, Role};
 use crate::painter::Painter;
 use crate::render::{Gpu, Marker, view_of};
 
@@ -57,7 +57,7 @@ pub fn run(art: Art, level: u32) -> Result<(), Box<dyn Error>> {
 }
 
 pub fn watch(art: Art, server: SocketAddr, lobby: &str, steam_id: u64) -> Result<(), Box<dyn Error>> {
-    let connection = Connection::open(server, lobby, steam_id)?;
+    let connection = Connection::open(server, lobby, steam_id, Role::OnlyWatches)?;
     let watching = Watching { connection, players: HashMap::new() };
     let mut viewer = Viewer::new(art, 1, Some(watching));
     EventLoop::new()?.run_app(&mut viewer)?;
@@ -124,7 +124,8 @@ impl Viewer {
         for event in watching.connection.poll()? {
             match event {
                 Event::Joined { slot } => println!("joined as slot {slot}"),
-                Event::Refused => return Err("the lobby refused this connection".into()),
+                Event::Refused => return Err("the server has no such lobby".into()),
+                Event::NoSeat => return Err("the lobby has no free seat for spectators".into()),
                 Event::MapChanged { scene } => next_level = Some(scene),
                 Event::PlayerMoved { slot, state } => {
                     watching.players.insert(slot, state.position);

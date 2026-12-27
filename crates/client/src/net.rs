@@ -10,6 +10,7 @@ const RESEND: Duration = Duration::from_millis(250);
 const BUFFER: usize = 4096;
 const HUNDREDTHS: f32 = 100.0;
 const SHOT_BYTES: usize = 8;
+const PLAYERS_AT_THIS_PC: u8 = 1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerState {
@@ -25,9 +26,16 @@ pub struct PlayerState {
 pub enum Event {
     Joined { slot: u8 },
     Refused,
+    NoSeat,
     MapChanged { scene: u32 },
     PlayerMoved { slot: u8, state: PlayerState },
     PlayerLeft { slot: u8 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Plays,
+    OnlyWatches,
 }
 
 enum Phase {
@@ -41,6 +49,7 @@ pub struct Connection {
     socket: UdpSocket,
     lobby: String,
     steam_id: u64,
+    role: Role,
     phase: Phase,
     next_send: Instant,
     spawned: bool,
@@ -51,7 +60,7 @@ fn unix_seconds() -> u32 {
 }
 
 impl Connection {
-    pub fn open(server: SocketAddr, lobby: &str, steam_id: u64) -> io::Result<Self> {
+    pub fn open(server: SocketAddr, lobby: &str, steam_id: u64, role: Role) -> io::Result<Self> {
         let socket = UdpSocket::bind(("0.0.0.0", 0))?;
         socket.connect(server)?;
         socket.set_nonblocking(true)?;
@@ -59,6 +68,7 @@ impl Connection {
             socket,
             lobby: lobby.to_owned(),
             steam_id,
+            role,
             phase: Phase::Selecting,
             next_send: Instant::now(),
             spawned: false,
@@ -109,10 +119,10 @@ impl Connection {
             Phase::Accepting => self.send(&Packet::new(MsgType::CLIENT_REQUESTING_ACCEPTING, &[])),
             Phase::Indexing => {
                 let mut body = Writer::default();
-                body.u64(self.steam_id);
+                body.u64(self.steam_id).u8(PLAYERS_AT_THIS_PC).u8(u8::from(self.role == Role::OnlyWatches));
                 self.send(&Packet::new(MsgType::CLIENT_REQUESTING_INDEX, &body.finish()).from_user(self.steam_id))
             }
-            Phase::Joined { slot, .. } if !self.spawned => {
+            Phase::Joined { slot } if !self.spawned && self.role == Role::Plays => {
                 let mut body = Writer::default();
                 body.u8(*slot).bytes(&[0; 24]);
                 self.send(&Packet::new(MsgType::CLIENT_REQUESTING_TO_SPAWN, &body.finish()).from_user(self.steam_id))
@@ -140,6 +150,7 @@ impl Connection {
                     events.push(Event::Joined { slot });
                 }
             }
+            MsgType::ANNOUNCE if matches!(self.phase, Phase::Indexing) => events.push(Event::NoSeat),
             MsgType::CLIENT_SPAWNED => {
                 self.spawned |= matches!(self.phase, Phase::Joined { slot } if body.u8() == Some(slot));
             }
