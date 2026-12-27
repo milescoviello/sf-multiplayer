@@ -1,4 +1,4 @@
-# What's new, 2026-12-26: the server starts moving to Rust
+# What's new, 2026-12-26: the server is one Rust program
 
 - The whole server (headless game, router, lobby tools) is being rewritten as one Rust program, part by part ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)). First step: the workspace, the packet formats, one check script (`./check.sh`) and the shared repository rules.
 - The router's rules are in Rust (`crates/router`): lobby choice by SELECT and BIND, the per-address fallback, the default lobby, the lobby list, limits and idle timeouts. Two answers got more honest: RESTART of a lobby that doesn't exist is refused, and CREATE answers after the lobby exists.
@@ -12,6 +12,8 @@
 - The server runs as one program (`crates/server`, `sf-server CONFIG.toml`, example in [`server.example.toml`](server.example.toml)): the public port, every lobby, created lobbies, restarts, the status page and lobby control over HTTP, and a health check (`sf-server ping HOST:PORT`). It reads the maps straight from the installed game. Four lobbies take 21 MB of memory and 1 % of a CPU core while empty; before, each lobby was a whole game.
 - Shots act on the server's world: grenades, the RPG, thruster rockets, the lava beam and spray, the god pistol and the time bubble push crates and break ice there with the game's own forces, and snakes from every snake gun chase players. Projectiles, fuses and explosions are read from the installed game like the maps.
 - `POST /lobbies/command` runs a chat command as the server's operator (`{"code":"MAIN","command":"/map Desert8"}`) and returns the answer.
+- The old server is gone: the headless game with its plugins, the Go router, the Python lobby tools, eight systemd units, `maps/` and `legacy/` (all still in the history). Setting up a server is now one program, one config file and one unit: [`docs/DEPLOY.md`](docs/DEPLOY.md). Players keep the mod they have.
+- Checked with two real game clients on the current mod: MAIN over nine maps, a whole COMP match (two sets, the right score, a new match after it), and the recording of it in REPLAY. `tools/client-test.sh` repeats such a run.
 
 # What's new — 2026-11-12 (afternoon): the memory leak is fixed (client 0.7.16, server 0.5.7)
 

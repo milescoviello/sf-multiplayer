@@ -24,7 +24,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 2
 
 # Source roots that run under the game's Mono 2.0 (exclude build output + refs).
-ROOTS=(sf-headless-host sf-client-recon sf-server-browser sf-box-fix sf-leveldumper sf-online-patcher)
+ROOTS=(sf-client-recon sf-server-browser sf-online-patcher shared)
 GREP_OPTS=(--include='*.cs' --exclude-dir=bin --exclude-dir=obj --exclude-dir=refs)
 
 # Each pattern is prefixed with ^(?:(?!//).)*  so the keyword only matches when
@@ -58,7 +58,7 @@ scan WARN "reflection result compared to null without (object) cast (Mono 2.0 la
   '\b(?:MethodInfo|FieldInfo|PropertyInfo|MemberInfo|ConstructorInfo|Type)\s+\w+\s*(?:==|!=)\s*null'
 
 if [ "$fail" -ne 0 ]; then
-  printf '\033[31mFAIL\033[0m: Mono-2.0 landmine(s) above. Fix before building the oracle.\n'
+  printf '\033[31mFAIL\033[0m: Mono-2.0 landmine(s) above. Fix before building the plugins.\n'
   exit 1
 fi
 printf '\033[32mOK\033[0m no Mono-2.0 hard-fail landmines in plugin source.\n'
