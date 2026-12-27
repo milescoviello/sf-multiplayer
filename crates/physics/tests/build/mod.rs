@@ -113,7 +113,8 @@ impl Builder {
             "drive" => self.drive(line),
             "velocity" => {
                 let body = &mut self.scene.bodies[self.names[line.word(1)]];
-                (body.velocity, body.spin) = (line.vector(2), line.vector(5));
+                body.velocity = body.locks.moving(line.vector(2));
+                body.spin = body.locks.turning(line.vector(5));
             }
             "steps" | "gravity" | "quiet" | "" => {}
             other => panic!("unknown line {other}"),
@@ -148,7 +149,7 @@ impl Builder {
             drag: line.number(11),
             spin_drag: line.number(12),
             top_spin: UNITY_TOP_SPIN,
-            locks: Locks::default(),
+            locks: Locks::from_flags(line.number(13) as u8),
             gravity: true,
             sleep: Sleep::default(),
         };

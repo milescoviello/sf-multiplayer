@@ -63,7 +63,7 @@ fn compare(name: &str) -> Result<(), String> {
     let fields = "px py pz qx qy qz qw vx vy vz wx wy wz".split(' ').collect::<Vec<_>>();
     for (body, id) in &names {
         let Transform { position: p, rotation: q } = scene.bodies[*id].center_in_body;
-        let i = scene.bodies[*id].inverse_inertia.map(|part| 1.0 / part);
+        let i = scene.bodies[*id].inverse_inertia.map(|part| if part == 0.0 { 0.0 } else { 1.0 / part });
         let got = [p.x, p.y, p.z, i.x, i.y, i.z, q.x, q.y, q.z, q.w];
         let wanted = &recorded.facts[body][1..11];
         if !got.iter().zip(wanted).all(|(got, wanted)| (got + 0.0).to_bits() == (wanted + 0.0).to_bits()) {
