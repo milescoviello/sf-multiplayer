@@ -1,7 +1,7 @@
 pub(crate) mod components;
 pub(crate) mod hierarchy;
 mod mesh;
-mod scripts;
+pub(crate) mod scripts;
 mod settings;
 mod tree;
 mod weapons;

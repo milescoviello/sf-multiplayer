@@ -28,5 +28,14 @@ SF_PICTURE_MAPS=$(IFS=,; echo "$*") SF_PICTURE_OUT=$(windows_path "$out")
 export SF_PICTURE_MAPS SF_PICTURE_OUT
 cd "$game"
 timeout -k 5 "${SF_PICTURE_SECONDS:-300}" xvfb-run -a -s "-screen 0 1920x1080x24" "$SF_PROTON" run "$game/StickFight.exe" \
-    -screen-fullscreen 0 -logFile "$out/unity.log" > "$out/run.log" 2>&1 < /dev/null || true
+    -screen-fullscreen 0 -logFile "$out/unity.log" > "$out/run.log" 2>&1 < /dev/null &
+runner=$!
+while [ ! -e "$out/done" ] && kill -0 "$runner" 2>/dev/null; do sleep 1; done
+# The game often hangs while it quits, and its processes outlive the runner.
+for process in /proc/[0-9]*; do
+    if { tr '\0' '\n' < "$process/environ"; } 2>/dev/null | grep -qxF "SF_PICTURE_OUT=$SF_PICTURE_OUT" \
+        && [ "$(readlink "$process/exe")" != "$(readlink "/proc/$$/exe")" ]; then
+        kill -9 "${process#/proc/}" 2>/dev/null || true
+    fi
+done
 [ -e "$out/done" ] || { echo "the game stopped early: see $out/unity.log and $game/BepInEx/LogOutput.log" >&2; exit 1; }

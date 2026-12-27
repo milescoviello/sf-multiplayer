@@ -34,20 +34,37 @@ impl Pointer {
     }
 }
 
+pub struct Script {
+    pub name: Rc<str>,
+    pub execution_order: i32,
+    pub class: String,
+    pub assembly: String,
+}
+
+impl Script {
+    fn read(mut data: Reader) -> Result<Self> {
+        let name = data.string()?.into();
+        let execution_order = data.i32()?;
+        data.bytes(16)?;
+        let (class, namespace) = (data.string()?, data.string()?);
+        let class = if namespace.is_empty() { class } else { format!("{namespace}.{class}") };
+        Ok(Self { name, execution_order, class, assembly: data.string()? })
+    }
+}
+
 pub struct GameFiles {
-    directory: PathBuf,
+    pub directory: PathBuf,
     open: RefCell<HashMap<String, Rc<AssetFile>>>,
-    script_names: HashMap<(String, i64), Rc<str>>,
+    scripts: HashMap<(String, i64), Rc<Script>>,
 }
 
 impl GameFiles {
     pub fn open(directory: &Path) -> Result<Self> {
-        let mut files =
-            Self { directory: directory.to_owned(), open: RefCell::default(), script_names: HashMap::new() };
+        let mut files = Self { directory: directory.to_owned(), open: RefCell::default(), scripts: HashMap::new() };
         let globals = "globalgamemanagers.assets";
         let scripts = files.file(globals)?;
         for &path in scripts.order.iter().filter(|path| scripts.class(**path) == Some(MONO_SCRIPT)) {
-            files.script_names.insert((globals.to_owned(), path), scripts.object(path)?.string()?.into());
+            files.scripts.insert((globals.to_owned(), path), Rc::new(Script::read(scripts.object(path)?)?));
         }
         Ok(files)
     }
@@ -91,12 +108,20 @@ impl GameFiles {
         Ok(Some(Pointer { file, file_name: name.as_str().into(), path: target.path }))
     }
 
-    pub fn script_name(&self, behaviour: &Pointer) -> Option<Rc<str>> {
+    pub fn script_names(&self) -> Vec<(String, i32)> {
+        self.scripts.values().map(|script| (script.name.to_string(), script.execution_order)).collect()
+    }
+
+    pub fn script(&self, behaviour: &Pointer) -> Option<Rc<Script>> {
         let script = behaviour.file.script(behaviour.path)?;
         let file = match script.file {
             0 => behaviour.file_name.to_string(),
             index => behaviour.file.externals.get(index as usize - 1)?.clone(),
         };
-        self.script_names.get(&(file, script.path)).cloned()
+        self.scripts.get(&(file, script.path)).cloned()
+    }
+
+    pub fn script_name(&self, behaviour: &Pointer) -> Option<Rc<str>> {
+        self.script(behaviour).map(|script| script.name.clone())
     }
 }
