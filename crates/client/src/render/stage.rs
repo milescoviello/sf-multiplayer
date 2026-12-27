@@ -62,14 +62,14 @@ struct Shapes {
     indices: Vec<u32>,
 }
 
-struct Paint {
-    shading: Shading,
-    queue: u32,
-    image: Option<usize>,
-    color: [f32; 4],
-    emission: [f32; 4],
-    uv_scale_offset: [f32; 4],
-    metallic_cutoff: [f32; 2],
+pub(super) struct Paint {
+    pub shading: Shading,
+    pub queue: u32,
+    pub image: Option<usize>,
+    pub color: [f32; 4],
+    pub emission: [f32; 4],
+    pub uv_scale_offset: [f32; 4],
+    pub metallic_cutoff: [f32; 2],
 }
 
 const WHITE: [f32; 4] = [1.0; 4];
@@ -93,13 +93,17 @@ impl Shapes {
     }
 }
 
-fn paint(material: &Material) -> Result<Paint, String> {
+pub(super) fn paint(material: &Material) -> Result<Paint, String> {
     let shading = match (material.shader.as_str(), material.number("_Mode").unwrap_or_default() as u32) {
         ("Unlit/Color", _) => Shading::Unlit,
         ("Sprites/Default", _) => Shading::Sprite,
         ("Standard", 0 | 1) => Shading::Standard,
         ("Standard", 2) => Shading::StandardFade,
         ("Standard", 3) => Shading::StandardTransparent,
+        ("Particles/Alpha Blended", _) => Shading::ParticleBlended,
+        ("Particles/Additive", _) => Shading::ParticleAdditive,
+        ("Particles/Additive (Soft)", _) => Shading::ParticleSoftAdditive,
+        ("Particles/Alpha Blended Premultiply", _) => Shading::ParticlePremultiplied,
         (other, _) => return Err(other.to_owned()),
     };
     let standard = material.shader == "Standard";
@@ -116,7 +120,11 @@ fn paint(material: &Material) -> Result<Paint, String> {
         queue: material.queue.unwrap_or(usual_queue),
         image: image.map(|image| image.image),
         color: material.color("_Color").unwrap_or(WHITE),
-        emission: if glows { material.color("_EmissionColor").unwrap_or_default() } else { [0.0; 4] },
+        emission: match material.shader.as_str() {
+            "Particles/Alpha Blended" | "Particles/Additive" => material.color("_TintColor").unwrap_or([0.5; 4]),
+            _ if glows => material.color("_EmissionColor").unwrap_or_default(),
+            _ => [0.0; 4],
+        },
         uv_scale_offset: [scale[0], scale[1], offset[0], offset[1]],
         metallic_cutoff: [
             material.number("_Metallic").unwrap_or_default(),

@@ -30,9 +30,18 @@ pub enum Tint {
     RandomColor(Gradient),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShapeKind {
+    Sphere,
+    HalfSphere,
+    Cone,
+    Box,
+}
+
 #[derive(Clone, Debug)]
 pub struct Shape {
-    pub kind: i32,
+    pub kind: ShapeKind,
+    pub only_surface: bool,
     pub angle: f32,
     pub length: f32,
     pub sides: [f32; 3],
@@ -164,7 +173,16 @@ fn per_axis(data: &mut Reader) -> Result<PerAxis> {
 }
 
 fn shape(data: &mut Reader) -> Result<Shape> {
-    let kind = data.i32()?;
+    let (kind, only_surface) = match data.i32()? {
+        0 => (ShapeKind::Sphere, false),
+        1 => (ShapeKind::Sphere, true),
+        2 => (ShapeKind::HalfSphere, false),
+        3 => (ShapeKind::HalfSphere, true),
+        4 => (ShapeKind::Cone, false),
+        5 => (ShapeKind::Box, false),
+        7 => (ShapeKind::Cone, true),
+        other => return fail(format!("particle emitter shape {other}")),
+    };
     let [angle, length] = data.floats()?;
     let sides = data.floats()?;
     let mut round = || -> Result<f32> {
@@ -182,7 +200,7 @@ fn shape(data: &mut Reader) -> Result<Shape> {
     data.floats::<3>()?;
     data.bytes(4)?;
     let [random_direction, outward_direction] = data.floats()?;
-    Ok(Shape { kind, angle, length, sides, radius, arc, random_direction, outward_direction })
+    Ok(Shape { kind, only_surface, angle, length, sides, radius, arc, random_direction, outward_direction })
 }
 
 fn burst(data: &mut Reader) -> Result<Burst> {

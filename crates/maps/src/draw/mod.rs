@@ -13,7 +13,7 @@ use std::rc::Rc;
 pub use image::{Image, PixelFormat};
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
-pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, Tint};
+pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
 pub use renderer::{Drawable, Look, ParticleLook, ParticleShape, SpriteLook};
 pub use sprite::Sprite;
 

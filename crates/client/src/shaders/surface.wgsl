@@ -83,3 +83,19 @@ fn standard_transparent(in: Fragment) -> @location(0) vec4f {
     let not_reflected = NOT_REFLECTED * (1.0 - in.metallic_cutoff.x);
     return vec4f(lit(in, color.rgb * color.a), 1.0 - not_reflected + color.a * not_reflected);
 }
+
+@fragment
+fn particle(in: Fragment) -> @location(0) vec4f {
+    return 2.0 * in.color * in.emission * textureSample(image, image_sampler, in.uv);
+}
+
+@fragment
+fn particle_soft(in: Fragment) -> @location(0) vec4f {
+    let color = in.color * textureSample(image, image_sampler, in.uv);
+    return vec4f(color.rgb * color.a, color.a);
+}
+
+@fragment
+fn particle_premultiplied(in: Fragment) -> @location(0) vec4f {
+    return in.color * textureSample(image, image_sampler, in.uv) * in.color.a;
+}

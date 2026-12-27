@@ -1,6 +1,8 @@
 pub mod grading;
 pub mod net;
+pub mod noise;
 pub mod painter;
+pub mod particles;
 pub mod picture;
 pub mod place;
 pub mod render;

@@ -1,6 +1,7 @@
 mod effects;
 mod images;
 mod markers;
+mod sparks;
 mod stage;
 mod surfaces;
 
@@ -8,6 +9,7 @@ use std::error::Error;
 
 pub use effects::{Effects, Look};
 pub use markers::{Marker, Markers};
+pub use sparks::Sparks;
 pub use stage::{Frame, Stage};
 pub use surfaces::Surfaces;
 

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Instant;
 
 use glam::Vec2;
 use sf_maps::draw::Art;
@@ -21,12 +22,14 @@ const COLORS: [[f32; 4]; 4] =
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
 const PIXELS_PER_LINE: f64 = 40.0;
+const LONGEST_FRAME: f32 = 0.1;
 
 struct Open {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     painter: Painter,
+    last_frame: Instant,
 }
 
 struct Watching {
@@ -78,7 +81,7 @@ impl Open {
         config.format =
             formats.into_iter().find(|format| format.remove_srgb_suffix() == *format).unwrap_or(config.format);
         surface.configure(&gpu.device, &config);
-        Ok(Self { window, surface, painter: Painter::new(gpu, config.format), config })
+        Ok(Self { window, surface, painter: Painter::new(gpu, config.format), config, last_frame: Instant::now() })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -89,6 +92,8 @@ impl Open {
     }
 
     fn paint(&mut self, markers: &[Marker]) {
+        self.painter.step(self.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME));
+        self.last_frame = Instant::now();
         match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
                 self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height], markers);
@@ -138,9 +143,6 @@ impl Viewer {
         if let Some(scene) = next_level {
             self.level = scene;
             self.load()?;
-        }
-        if let Some(open) = &self.open {
-            open.window.request_redraw();
         }
         Ok(())
     }
@@ -198,9 +200,10 @@ impl ApplicationHandler for Viewer {
     }
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
-        if self.watching.is_some() {
-            let result = self.receive();
-            self.stop_on(result, events);
+        let result = self.receive();
+        self.stop_on(result, events);
+        if let Some(open) = &self.open {
+            open.window.request_redraw();
         }
     }
 
