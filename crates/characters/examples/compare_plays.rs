@@ -177,7 +177,10 @@ fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[
         outcome.furthest = outcome.furthest.max(furthest.0);
         brawl.swing(&mut stage);
         if let Some(moment) = step.frame {
-            brawl.every_frame(&mut stage, &inputs, moment);
+            for (fighter, input) in brawl.fighters.iter_mut().zip(&inputs) {
+                fighter.input = *input;
+            }
+            brawl.every_frame(&mut stage, moment);
             frame += 1;
             for input in &mut inputs {
                 (input.jump_pressed, input.punch_pressed) = (false, false);

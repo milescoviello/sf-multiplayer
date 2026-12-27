@@ -25,6 +25,13 @@ impl Fighter {
         !self.is_dead && self.since_spawn >= SAFE_AFTER_SPAWNING
     }
 
+    pub fn kill(&mut self) {
+        if !self.is_dead {
+            self.health = 0.0;
+            self.die();
+        }
+    }
+
     fn die(&mut self) {
         self.is_dead = true;
         self.events.push(Event::Died);

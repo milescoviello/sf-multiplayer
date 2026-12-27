@@ -30,6 +30,12 @@ pub struct Struck {
     pub normal: Vec3,
 }
 
+pub struct Block {
+    pub form: Form,
+    pub place: Transform,
+    pub layer: u8,
+}
+
 #[derive(Default)]
 pub struct Walls {
     solids: Vec<Solid>,
@@ -101,6 +107,17 @@ impl Walls {
             }
         }
         Self { solids }
+    }
+
+    pub fn of_one(shape: Shape, world: &Affine3A) -> Self {
+        Self { solids: vec![Solid { node: 0, layer: 0, body: body(&shape, world), shape }] }
+    }
+
+    pub fn blocks(&self) -> impl Iterator<Item = (usize, Block)> {
+        self.solids.iter().enumerate().filter_map(|(index, solid)| match solid.body {
+            Body::Plain { form, place } => Some((index, Block { form, place, layer: solid.layer })),
+            Body::Mesh(_) => None,
+        })
     }
 
     pub fn follow(&mut self, world: &[Affine3A]) {

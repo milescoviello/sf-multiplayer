@@ -18,14 +18,24 @@ pub struct Pace {
 impl Fighter {
     pub(super) fn walk(&mut self, anatomy: &Anatomy, input: &Input, scene: &mut Scene, seconds: f32) {
         let [across, _] = input.movement;
-        for right in [false, true] {
-            if if right { across > STICK_MOVED } else { across < -STICK_MOVED } {
-                self.looking_right = right;
-                self.push_sideways(anatomy, scene, if right { -FORWARD } else { FORWARD }, across.abs(), seconds);
-                self.swing_limbs(anatomy, scene, across.abs(), seconds);
-                self.pace.is_walking = true;
-            }
+        if across.abs() > STICK_MOVED {
+            self.go(anatomy, scene, across > 0.0, [across.abs(); 2], seconds);
+            self.note_a_walk(across > 0.0);
         }
+    }
+
+    pub(super) fn go(
+        &mut self,
+        anatomy: &Anatomy,
+        scene: &mut Scene,
+        to_the_right: bool,
+        [push, swing]: [f32; 2],
+        seconds: f32,
+    ) {
+        self.looking_right = to_the_right;
+        self.push_sideways(anatomy, scene, if to_the_right { -FORWARD } else { FORWARD }, push, seconds);
+        self.swing_limbs(anatomy, scene, swing, seconds);
+        self.pace.is_walking = true;
     }
 
     fn push_sideways(&self, anatomy: &Anatomy, scene: &mut Scene, toward: Vec3, strength: f32, seconds: f32) {

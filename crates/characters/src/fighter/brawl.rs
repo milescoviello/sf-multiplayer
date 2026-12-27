@@ -7,7 +7,7 @@ use sf_stage::Stage;
 
 use super::ground::Footing;
 use super::rig::{change_velocity, length};
-use super::{Event, Fighter, Input, Moment};
+use super::{Event, Fighter, Moment};
 use crate::anatomy::{Anatomy, Limb};
 
 const FIRST_LAYER: usize = 8;
@@ -44,7 +44,8 @@ impl Brawl {
         let place = Transform { position: at, rotation: Quat::IDENTITY };
         let found = stage.add(&self.anatomy.tree, Some(place));
         let bodies: Vec<BodyId> = self.anatomy.nodes.iter().map(|node| found[*node]).collect::<Option<_>>()?;
-        let index = self.fighters.len();
+        let free = self.fighters.iter().position(|fighter| fighter.bodies.is_empty());
+        let index = free.unwrap_or(self.fighters.len());
         self.owners.extend(bodies.iter().zip(Limb::ALL).map(|(body, limb)| (*body, (index, limb))));
         for shape in stage.scene.shapes.iter_mut().filter(|shape| shape.body.is_some_and(|body| bodies.contains(&body)))
         {
@@ -52,8 +53,19 @@ impl Brawl {
         }
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
-        self.fighters.push(Fighter::new(&self.anatomy, bodies, holder, &mut stage.scene));
+        let fighter = Fighter::new(&self.anatomy, bodies, holder, &mut stage.scene);
+        match self.fighters.get_mut(index) {
+            Some(place) => *place = fighter,
+            None => self.fighters.push(fighter),
+        }
         Some(index)
+    }
+
+    pub fn leave(&mut self, stage: &mut Stage, index: usize) {
+        for body in std::mem::take(&mut self.fighters[index].bodies) {
+            self.owners.remove(&body);
+            stage.remove(body);
+        }
     }
 
     pub fn step(&mut self, stage: &mut Stage) {
@@ -64,7 +76,7 @@ impl Brawl {
     pub fn move_bodies(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         stage.push();
-        for fighter in &mut self.fighters {
+        for fighter in present(&mut self.fighters) {
             fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds);
         }
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
@@ -74,14 +86,13 @@ impl Brawl {
 
     pub fn swing(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
-        for fighter in &mut self.fighters {
+        for fighter in present(&mut self.fighters) {
             fighter.swing(&self.anatomy, &mut stage.scene, seconds);
         }
     }
 
-    pub fn every_frame(&mut self, stage: &mut Stage, inputs: &[Input], moment: Moment) {
-        for (fighter, input) in self.fighters.iter_mut().zip(inputs) {
-            fighter.input = *input;
+    pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
+        for fighter in present(&mut self.fighters) {
             fighter.every_frame(&self.anatomy, &mut stage.scene, moment);
         }
     }
@@ -167,7 +178,11 @@ impl Brawl {
     }
 }
 
-fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
+fn present(fighters: &mut [Fighter]) -> impl Iterator<Item = &mut Fighter> {
+    fighters.iter_mut().filter(|fighter| !fighter.bodies.is_empty())
+}
+
+pub(super) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
     let share = scene.bodies[body].inverse_mass;
     change_velocity(scene, body, impulse * share);
 }

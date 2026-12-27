@@ -3,12 +3,13 @@ use sf_maps::draw::{Art, Mesh, Scene};
 
 use super::Gpu;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use crate::arena::Limbs;
 use crate::figure::{Figure, Held};
 
 const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
 
 pub struct Player {
-    pub position: [f32; 2],
+    pub limbs: Limbs,
     pub aim: [f32; 2],
     pub weapon: Option<u8>,
     pub color: [f32; 4],
@@ -68,7 +69,7 @@ impl Figures {
     }
 
     pub fn pose(&self, player: &Player) -> Posed {
-        let mut pose = self.figure.standing_at(player.position);
+        let mut pose = self.figure.posed(&player.limbs);
         let held = player.weapon.and_then(|weapon| self.figure.hold(&mut pose, player.aim, weapon));
         Posed { pose, color: player.color, held }
     }

@@ -1,9 +1,10 @@
-use sf_characters::{
+use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
+use sf_physics::math::vec3;
+
+use crate::{
     Anatomy, Balance, CharacterInformation, Fighting, Limb, Movement, RigidbodySettings, Rotation, Standing,
     StepController,
 };
-use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
-use sf_physics::math::vec3;
 
 const FROZEN_ACROSS: u8 = 2;
 

@@ -58,7 +58,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         [data, "--watch", server, ref lobby @ ..] if lobby.len() < 2 => {
             let no_steam_account = u64::from(fastrand::u32(1..));
             let lobby = lobby.first().unwrap_or(&"MAIN");
-            window::watch(open(data)?, server.parse()?, lobby, no_steam_account, speaker(data, silent))
+            window::watch(Path::new(data), server.parse()?, lobby, no_steam_account, speaker(data, silent))
         }
         [data, "--pictures", folder, ref levels @ ..] if !levels.is_empty() => {
             let levels = levels.iter().map(|level| level.parse()).collect::<Result<Vec<u32>, _>>()?;

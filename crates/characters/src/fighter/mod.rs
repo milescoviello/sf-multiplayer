@@ -4,7 +4,9 @@ mod block;
 mod brawl;
 mod ground;
 mod health;
+mod jump;
 mod punch;
+mod remote;
 mod rig;
 mod walk;
 
@@ -17,7 +19,8 @@ pub use block::Block;
 pub use brawl::Brawl;
 pub use ground::Footing;
 pub use punch::Fists;
-use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, change_velocity, length};
+pub use remote::{PushKind, Report, Stance};
+use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
 pub use walk::Pace;
 
 use crate::anatomy::{Anatomy, Limb};
@@ -60,6 +63,9 @@ struct Drag {
 pub struct Fighter {
     pub bodies: Vec<BodyId>,
     pub input: Input,
+    report: Option<Report>,
+    moved: u8,
+    has_attacked: bool,
     pub footing: Footing,
     pub since_fallen: f32,
     pub is_dead: bool,
@@ -105,6 +111,9 @@ impl Fighter {
         let fighter = Self {
             holder,
             input: Input::default(),
+            report: None,
+            moved: 0,
+            has_attacked: false,
             footing: Footing::new(bodies.len(), anatomy.information.since_wall),
             since_fallen: anatomy.information.since_fallen,
             is_dead: false,
@@ -164,8 +173,9 @@ impl Fighter {
         const DUCK_FORCE: f32 = 2000.0;
         const KNEES_PUSH_FOR: f32 = 0.3;
         let standing = &anatomy.standing;
-        let duck = (self.input.movement[1] + 0.5).clamp(-1.0, 0.0);
-        if let Some(body) = anatomy.duck_limb.filter(|_| !self.is_dead) {
+        let stick_up = self.report.map_or(self.input.movement[1], |report| report.stick_up);
+        let duck = (stick_up + 0.5).clamp(-1.0, 0.0);
+        if let Some(body) = anatomy.duck_limb.filter(|_| !self.is_dead && self.report.is_none()) {
             accelerate(scene, self.bodies[body], UP * 60.0 * seconds * duck * DUCK_FORCE);
         }
         self.knees_push = self.footing.since_grounded < KNEES_PUSH_FOR && self.since_fallen > 0.0;
@@ -223,7 +233,12 @@ impl Fighter {
     }
 
     fn act(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
-        let input = &self.input.clone();
+        if let Some(report) = self.report {
+            self.act_as_told(anatomy, &report, scene, seconds);
+            return;
+        }
+        let input = &std::mem::take(&mut self.input);
+        self.input = Input { jump_pressed: false, punch_pressed: false, ..*input };
         self.pace.is_walking = false;
         self.take_aim(input);
         if input.punch_pressed {
@@ -242,33 +257,6 @@ impl Fighter {
         let across = turned_back(stored_rotation(at.rotation), (at.position + ahead) - at.position).x;
         let across = across * anatomy.inverse_hip_width;
         accelerate_spin(scene, hip, UP * seconds * anatomy.rotation.rotation_force * -across);
-    }
-
-    fn jump(&mut self, anatomy: &Anatomy, input: &Input, scene: &mut Scene) {
-        const STILL_GROUNDED: f32 = 0.2;
-        const BETWEEN_JUMPS: f32 = 0.3;
-        const FROM_A_WALL: [f32; 2] = [0.75, 0.85];
-        let near = self.footing.since_grounded < STILL_GROUNDED || self.footing.since_wall < STILL_GROUNDED;
-        if !input.jump_pressed || !near || self.since_fallen <= 0.0 || self.footing.since_jumped <= BETWEEN_JUMPS {
-            return;
-        }
-        if self.footing.since_wall > self.footing.since_grounded {
-            self.footing.wall_normal = Vec3::ZERO;
-        }
-        (self.footing.since_grounded, self.footing.since_wall, self.footing.since_jumped) = (1.0, 1.0, 0.0);
-        let movement = &anatomy.movement;
-        self.gravity = movement.jump_time * 0.5;
-        let wall = self.footing.wall_normal;
-        self.events.push(Event::Jumped { off_a_wall: wall != Vec3::ZERO });
-        for body in &self.bodies {
-            scene.bodies[*body].velocity.y = 0.0;
-            if wall == Vec3::ZERO {
-                change_velocity(scene, *body, UP * movement.jump_force_multiplier);
-            } else {
-                change_velocity(scene, *body, wall * movement.jump_force_multiplier * FROM_A_WALL[0]);
-                change_velocity(scene, *body, UP * movement.jump_force_multiplier * FROM_A_WALL[1]);
-            }
-        }
     }
 
     fn settle_drags(&self, scene: &mut Scene, real_seconds: f32) {
