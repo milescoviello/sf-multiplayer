@@ -1,10 +1,14 @@
 use std::path::Path;
+use std::rc::Rc;
 
 use lewton::audio::{PreviousWindowRight, read_audio_packet_generic};
 use lewton::header::{read_header_comment, read_header_ident, read_header_setup};
 use lewton::samples::InterleavedSamples;
 
-use crate::unity::{GameFiles, Reader, Result, fail};
+use crate::extract::MAIN_SCENE;
+use crate::extract::hierarchy::Hierarchy;
+use crate::managed::{Settings, Value};
+use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
 /// FMOD leaves a stream's setup data out and names it by checksum. These are the ten the game's sounds use, taken from
 /// the table of the fsbex project.
@@ -127,6 +131,66 @@ pub fn clip(files: &GameFiles, mut data: Reader) -> Result<Sound> {
     data.finish()?;
     let sound = decode(&name, &files.streamed(&file, start as usize, size as usize)?);
     sound.map_err(|error| crate::FormatError(format!("sound {name}: {error}")))
+}
+
+#[derive(Clone, PartialEq)]
+pub struct SoundId {
+    file: Rc<str>,
+    path: i64,
+}
+
+pub struct Song {
+    pub sound: SoundId,
+    pub volume: f32,
+}
+
+pub struct Sounds {
+    files: GameFiles,
+    settings: Settings,
+}
+
+impl Sounds {
+    pub fn open(game_data: &Path) -> Result<Self> {
+        let files = GameFiles::open(game_data)?;
+        Ok(Self { settings: Settings::new(&files), files })
+    }
+
+    fn sound_of(&self, from: &Pointer, value: &Value) -> Result<Option<SoundId>> {
+        let Value::Reference(target) = value else { return fail("a sound that is not a reference") };
+        Ok(self.files.follow(from, *target)?.map(|at| SoundId { file: at.file_name, path: at.path }))
+    }
+
+    pub fn songs(&self) -> Result<Vec<Song>> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let (_, handler) = main.find_script("MusicHandler")?;
+        let settings = self.settings.read(&self.files, &handler.at)?.values;
+        let Value::List(songs) = settings.get("myMusic")? else { return fail("no list of songs") };
+        let mut found = Vec::new();
+        for song in songs {
+            let Value::Record(song) = song else { return fail("a song without settings") };
+            let Some(sound) = self.sound_of(&handler.at, song.get("clip")?)? else {
+                return fail("a song without a clip");
+            };
+            found.push(Song { sound, volume: song.number("volume")? });
+        }
+        Ok(found)
+    }
+
+    pub fn song_of_level(&self, number: u32) -> Result<Option<SoundId>> {
+        let level = format!("level{number}");
+        let scene = Hierarchy::scene(&self.files, &level)?;
+        let Some(info) = (0..scene.nodes.len()).find_map(|node| scene.script(node, "MapInfo")) else {
+            return Ok(None);
+        };
+        let settings = self.settings.read(&self.files, &info.at)?.values;
+        let song = self.sound_of(&info.at, settings.get("mapMusic")?);
+        self.files.close(&level);
+        song
+    }
+
+    pub fn load(&self, sound: &SoundId) -> Result<Sound> {
+        clip(&self.files, self.files.file(&sound.file)?.object(sound.path)?)
+    }
 }
 
 pub fn every_sound(game_data: &Path) -> Result<Vec<Sound>> {

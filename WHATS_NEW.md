@@ -14,6 +14,7 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
   figure in their colour, drawn from the game's own lines. They stand still in one pose until characters run here.
   Crates and breakable pieces move with the server. It takes a spectator seat for that, so the lobby needs one
   (`spectators` in the server's config).
+- The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
 - The README's map now also shows the client and the base for training bots.
 
