@@ -1,4 +1,4 @@
-use sf_maps::Curve;
+use crate::model::Curve;
 
 pub fn evaluate(curve: &Curve, time: f32) -> f32 {
     let keys = &curve.keys;
@@ -27,7 +27,7 @@ pub fn evaluate(curve: &Curve, time: f32) -> f32 {
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::*;
-    use sf_maps::Key;
+    use crate::model::Key;
 
     #[test]
     fn curves_ease_between_keys_and_hold_past_the_ends() {

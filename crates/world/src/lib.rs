@@ -1,6 +1,5 @@
 mod behaviour;
 mod creatures;
-mod curve;
 mod ids;
 mod outline;
 mod pieces;
