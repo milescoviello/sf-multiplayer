@@ -15,7 +15,7 @@ fn arena() -> Arena {
     let mut arena = Arena::new(puppet(), PhysicsSettings::default());
     let cube = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
     let floor = Affine3A::from_scale_rotation_translation(Vec3::new(10.0, 1.0, 80.0), Quat::IDENTITY, Vec3::ZERO);
-    arena.enter(&Walls::of_one(cube, &floor));
+    arena.enter(&Walls::of_one(cube, &floor), &Walls::default());
     arena
 }
 
@@ -38,13 +38,13 @@ fn farthest_behind(delay: u32, jitter: u32) -> f32 {
     let (mut on_the_way, mut behind, mut upright) = (VecDeque::new(), 0.0, 0);
     for frame in 0..900 {
         original.press(US, runs_to_and_fro(frame));
-        original.step(FRAME);
+        original.step(FRAME, 1.0);
         let arrives = frame + delay + frame * 7 % jitter.max(1);
         on_the_way.push_back((arrives, original.tell(US).expect("our fighter"), (frame * 1000 / 60) as u16));
         while let Some((_, state, sent)) = on_the_way.pop_front_if(|(arrives, ..)| *arrives <= frame) {
             copy.hear(US, &state, Some(sent));
         }
-        copy.step(FRAME);
+        copy.step(FRAME, 1.0);
         if let (120.., Some(one), Some(other)) = (frame, original.limbs(US), copy.limbs(US)) {
             behind = middle(&one).distance(middle(&other)).max(behind);
             upright += u32::from(is_upright(&other));
@@ -70,21 +70,21 @@ fn a_push_moves_a_copy_and_the_dead_fall() {
     let stands = arena.tell(1).expect("a fighter");
     arena.hear(US, &stands, None);
     for _ in 0..60 {
-        arena.step(FRAME);
+        arena.step(FRAME, 1.0);
     }
     let before = state(&mut arena).position[1];
     arena.push(US, &Push { limb: Limb::Torso, force: Vec2::new(0.0, 3000.0), kind: PushKind::Impulse });
     for _ in 0..10 {
-        arena.step(FRAME);
+        arena.step(FRAME, 1.0);
     }
     assert!(state(&mut arena).position[1] > before + 1.0);
     assert!(is_upright(&arena.limbs(1).expect("limbs")));
     arena.kill(1);
     for _ in 0..90 {
-        arena.step(FRAME);
+        arena.step(FRAME, 1.0);
     }
     assert!(!is_upright(&arena.limbs(1).expect("limbs")));
     arena.leave(1);
-    arena.step(FRAME);
+    arena.step(FRAME, 1.0);
     assert!(arena.limbs(1).is_none() && arena.limbs(US).is_some());
 }

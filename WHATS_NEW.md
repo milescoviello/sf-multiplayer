@@ -5,7 +5,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 ## 2026-12-27: the first piece of a client without Unity
 
-Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)).
+Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)).
 
 - `crates/client` opens every map of an installed copy of the game and draws it with the game's shaders, bloom and
   colour grading rebuilt. All 124 levels load and draw in 6 s.
@@ -16,6 +16,10 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
   up to 70 ms of jitter it is about half a body height behind its original.
   Crates and breakable pieces move with the server. It takes a spectator seat for that, so the lobby needs one
   (`spectators` in the server's config).
+- `--play HOST:PORT LOBBY` plays in it, with keyboard and mouse: run, jump, duck, punch, block. The own character is
+  calculated on this PC, and everyone gets its hits, pushes and death as from the game. Lava burns, spikes and the edge of
+  the screen kill. A lobby starts in the game's waiting room, and rounds slow down, change the map and count down for as
+  long as in the game. Picking up weapons comes next.
 - Players hold their weapon and aim it, and weapons fall, get dropped, thrown and taken as on the server: all 65 of them
   and the holiday present. A thrown weapon still flies through walls. The server now also tells spectators which of a
   map's own weapons are left.

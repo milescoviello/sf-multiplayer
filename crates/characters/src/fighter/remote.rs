@@ -36,6 +36,15 @@ pub enum PushKind {
 }
 
 impl PushKind {
+    pub fn to_unity(self) -> u8 {
+        match self {
+            Self::Force => 0,
+            Self::Impulse => 1,
+            Self::VelocityChange => 2,
+            Self::Acceleration => 5,
+        }
+    }
+
     pub fn of_unity(mode: u8) -> Option<Self> {
         Some(match mode {
             0 => Self::Force,
@@ -123,6 +132,22 @@ impl Fighter {
             scene.place(*body, &Transform { position: pose.position + by, ..pose });
         }
         self.aim.at += by;
+    }
+
+    pub fn stop_acting(&mut self) {
+        self.block.lower();
+        if let Some(report) = &mut self.report {
+            (report.movement, report.stance) = (0, Stance::Idle);
+        }
+    }
+
+    pub fn carry_to(&mut self, scene: &mut Scene, place: Vec3) {
+        const ABOVE_THE_PLACE: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
+        let hip = scene.bodies[self.body(Limb::Hip)].pose().position;
+        self.shift(scene, place + ABOVE_THE_PLACE - hip);
+        for body in &self.bodies {
+            (scene.bodies[*body].velocity, scene.bodies[*body].spin) = (Vec3::ZERO, Vec3::ZERO);
+        }
     }
 
     pub fn push(&self, scene: &mut Scene, limb: Limb, force: Vec3, kind: PushKind) {

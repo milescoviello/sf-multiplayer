@@ -64,6 +64,7 @@ fn ground(place: &[f32]) -> Node {
         trigger: false,
         enabled: true,
         surface: Surface::default(),
+        hazard: None,
     };
     Node {
         name: "ground".into(),

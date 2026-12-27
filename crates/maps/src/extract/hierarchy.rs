@@ -48,6 +48,15 @@ impl Hierarchy {
         Ok(hierarchy)
     }
 
+    pub fn branch(&self, files: &GameFiles, name: &str) -> Result<Self> {
+        let Some(node) = self.nodes.iter().find(|node| node.object.name == name) else {
+            return fail(format!("no {name} in the scene"));
+        };
+        let mut branch = Self::default();
+        branch.add(files, &node.components[0].at, None)?;
+        Ok(branch)
+    }
+
     fn add(&mut self, files: &GameFiles, at: &Pointer, parent: Option<usize>) -> Result<usize> {
         let transform = components::transform(at.read()?)?;
         let Some(object_at) = files.follow(at, transform.object)? else { return fail("transform without an object") };

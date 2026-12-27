@@ -299,16 +299,15 @@ open = ["lines", "text", "dithering", "screen shake", "map changes", "sliced spr
 
 [[section.group]]
 name = "Playing"
-runs = ["bullets", "characters"]
-open = ["keyboard and mouse", "controllers", "shooting", "hits", "grenades and rockets", "snakes",
+runs = ["bullets", "characters", "keyboard and mouse", "punches", "lava and falling out"]
+open = ["controllers", "shooting", "bullet hits", "grenades and rockets", "snakes",
   "beams", "local matches"]
 
 [[section.group]]
 name = "Online"
 runs = ["join and follow the map", "watch without a player seat", "crates from the server",
-  "weapons from the server"]
-open = ["join and play", "chat",
-  "smooth on slow connections", "replays"]
+  "weapons from the server", "join and play", "rounds and countdown"]
+open = ["chat", "smooth on slow connections", "replays"]
 
 [[section.group]]
 name = "Sound"

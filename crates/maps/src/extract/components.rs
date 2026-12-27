@@ -1,4 +1,4 @@
-use crate::model::{Body, Collider, Combine, ConstantForce, Drive, Give, Joint, Motion, Shape, Surface};
+use crate::model::{Body, Collider, Combine, ConstantForce, Drive, Give, Hazard, Joint, Motion, Shape, Surface};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
 pub const TRANSFORM: i32 = 4;
@@ -17,6 +17,7 @@ pub struct GameObject {
     pub components: Vec<LocalPointer>,
     pub layer: u8,
     pub name: String,
+    pub tag: u16,
     pub active: bool,
 }
 
@@ -24,8 +25,8 @@ pub fn game_object(mut data: Reader) -> Result<GameObject> {
     let components = data.list(Reader::pointer)?;
     let layer = data.u32()? as u8;
     let name = data.string()?;
-    data.u16()?;
-    Ok(GameObject { components, layer, name, active: data.flag()? })
+    let tag = data.u16()?;
+    Ok(GameObject { components, layer, name, tag, active: data.flag()? })
 }
 
 pub struct Transform {
@@ -61,9 +62,18 @@ pub fn body(at: &Pointer) -> Result<Body> {
     Ok(Body { file_order: at.path, mass, drag, angular_drag, gravity, kinematic, constraints })
 }
 
+fn hazard(tag: &str, name: &str) -> Option<Hazard> {
+    match (tag, name) {
+        ("Lava", _) => Some(Hazard::Lava),
+        ("Kill", "Death") => Some(Hazard::Edge),
+        ("Kill", _) => Some(Hazard::Kill),
+        _ => None,
+    }
+}
+
 pub fn collider(files: &GameFiles, at: &Pointer, class: i32) -> Result<Collider> {
     let mut data = at.read()?;
-    data.pointer()?;
+    let object = data.pointer()?;
     let material = data.pointer()?;
     let (trigger, enabled) = (data.flag()?, data.flag()?);
     data.align();
@@ -99,7 +109,9 @@ pub fn collider(files: &GameFiles, at: &Pointer, class: i32) -> Result<Collider>
     data.finish()?;
     let surface =
         files.follow(at, material)?.map(|material| surface(material.read()?)).transpose()?.unwrap_or_default();
-    Ok(Collider { file_order: at.path, shape, trigger, enabled, surface })
+    let object = files.follow(at, object)?.map(|object| game_object(object.read()?)).transpose()?;
+    let hazard = object.and_then(|object| hazard(files.tag(object.tag)?, &object.name));
+    Ok(Collider { file_order: at.path, shape, trigger, enabled, surface, hazard })
 }
 
 fn surface(mut data: Reader) -> Result<Surface> {

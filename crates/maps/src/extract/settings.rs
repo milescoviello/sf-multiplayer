@@ -1,21 +1,13 @@
 use crate::model::PhysicsSettings;
-use crate::unity::{GameFiles, Pointer, Result, fail};
+use crate::unity::{GameFiles, Result};
 
 const TIME_MANAGER: i32 = 5;
 const PHYSICS_MANAGER: i32 = 55;
 const LAYERS: usize = 32;
 
 pub fn physics(files: &GameFiles) -> Result<PhysicsSettings> {
-    let name = "globalgamemanagers";
-    let file = files.file(name)?;
-    let find = |class: i32| {
-        let path = file.order.iter().copied().find(|path| file.class(*path) == Some(class));
-        path.map(|path| Pointer { file: file.clone(), file_name: name.into(), path })
-    };
-    let (Some(time), Some(physics)) = (find(TIME_MANAGER), find(PHYSICS_MANAGER)) else {
-        return fail("no physics or time settings");
-    };
-    let step_seconds = time.read()?.f32()?;
+    let step_seconds = files.manager(TIME_MANAGER)?.read()?.f32()?;
+    let physics = files.manager(PHYSICS_MANAGER)?;
     let mut data = physics.read()?;
     let [_, gravity, _] = data.floats()?;
     data.pointer()?;

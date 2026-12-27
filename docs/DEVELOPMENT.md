@@ -49,10 +49,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `cargo run --release -p sf-characters --example compare_plays -- "<game folder>/StickFight_Data" PLAYS RECORDINGS`
   compares them, once from start to end and once with every step started from the recorded one.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data" 12` opens level 12; without arguments
-  it prints its usage. `--watch HOST:PORT LOBBY` joins a lobby and follows it. `--pictures FOLDER LEVEL...` saves
-  pictures without opening a window. The pictures to compare them
-  with come from the real game: `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay
-  local.
+  it prints its usage. `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it.
+  `--pictures FOLDER LEVEL...` saves pictures without opening a window. The pictures to compare them with come from the
+  real game: `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local.
   On Linux the client needs the ALSA headers to build (`libasound2-dev`, `alsa-lib-devel`); `--silent` starts it without
   sound.
 - **Progress map:** a part that is done moves to `exact` or `runs` in `docs/progress.toml` in the same pull request. A

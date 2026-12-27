@@ -29,7 +29,14 @@ fn node(name: &str, [y, z]: [f32; 2], scale: [f32; 3], parts: Vec<Part>) -> Node
 
 fn solid() -> Part {
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
-    Part::Collider(Collider { file_order: 0, shape, trigger: false, enabled: true, surface: Surface::default() })
+    Part::Collider(Collider {
+        file_order: 0,
+        shape,
+        trigger: false,
+        enabled: true,
+        surface: Surface::default(),
+        hazard: None,
+    })
 }
 
 fn body(mass: f32) -> Part {

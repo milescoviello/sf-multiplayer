@@ -1,6 +1,7 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
+use sf_client::net::Role;
 use sf_client::painter::{Loose, Painter};
 use sf_client::render::{Gpu, view_of};
 use sf_client::speaker::Speaker;
@@ -14,12 +15,15 @@ const USAGE: &str = "\
 usage: sf-client GAME_DATA [LEVEL] [--silent]
        sf-client GAME_DATA --pictures FOLDER LEVEL...
        sf-client GAME_DATA --watch HOST:PORT [LOBBY] [--silent]
+       sf-client GAME_DATA --play HOST:PORT [LOBBY] [--silent]
 
 GAME_DATA is the StickFight_Data folder of the installed game.
-Without --pictures or --watch a window opens: arrow keys change the level, drag and scroll to look around, R resets
-the view, E switches the effects, F11 fills the screen, Escape closes it.
+Without --pictures, --watch or --play a window opens: arrow keys change the level, drag and scroll to look around,
+R resets the view, E switches the effects, F11 fills the screen, Escape closes it.
 --pictures saves LEVEL-plain.png and LEVEL-final.png per level, without and with the effects, and opens no window.
 --watch joins a lobby on a server (default MAIN) and follows it, with a stick figure per player.
+--play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
+button blocks.
 --silent plays no music.";
 
 fn pictures(mut art: Art, folder: &Path, levels: &[u32]) -> Result<(), Box<dyn Error>> {
@@ -55,10 +59,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let words: Vec<&str> = arguments.iter().map(String::as_str).filter(|word| *word != "--silent").collect();
     let open = |data: &str| Art::open(Path::new(data));
     match words[..] {
-        [data, "--watch", server, ref lobby @ ..] if lobby.len() < 2 => {
+        [data, how @ ("--watch" | "--play"), server, ref lobby @ ..] if lobby.len() < 2 => {
             let no_steam_account = u64::from(fastrand::u32(1..));
-            let lobby = lobby.first().unwrap_or(&"MAIN");
-            window::watch(Path::new(data), server.parse()?, lobby, no_steam_account, speaker(data, silent))
+            let lobby = (server.parse()?, *lobby.first().unwrap_or(&"MAIN"));
+            let role = if how == "--play" { Role::Plays } else { Role::OnlyWatches };
+            window::go_online(Path::new(data), lobby, no_steam_account, role, speaker(data, silent))
         }
         [data, "--pictures", folder, ref levels @ ..] if !levels.is_empty() => {
             let levels = levels.iter().map(|level| level.parse()).collect::<Result<Vec<u32>, _>>()?;

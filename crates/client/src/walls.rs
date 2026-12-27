@@ -1,6 +1,6 @@
 use glam::{Affine3A, Quat, Vec3};
-use sf_maps::Shape;
 use sf_maps::draw::Scene;
+use sf_maps::{Hazard, Shape};
 use sf_physics::Form;
 use sf_physics::casts::{Hit, direction, ray, thick_ray};
 use sf_physics::math::{self, Transform};
@@ -19,6 +19,7 @@ enum Body {
 struct Solid {
     node: usize,
     layer: u8,
+    hazard: Option<Hazard>,
     shape: Shape,
     body: Body,
 }
@@ -34,6 +35,7 @@ pub struct Block {
     pub form: Form,
     pub place: Transform,
     pub layer: u8,
+    pub hazard: Option<Hazard>,
 }
 
 #[derive(Default)]
@@ -103,19 +105,22 @@ impl Walls {
         for (node, data) in scene.nodes.iter().enumerate().filter(|(node, _)| placed.shown[*node]) {
             for collider in data.colliders.iter().filter(|collider| collider.enabled && !collider.trigger) {
                 let body = body(&collider.shape, &placed.world[node]);
-                solids.push(Solid { node, layer: data.layer, shape: collider.shape.clone(), body });
+                let (layer, hazard) = (data.layer, collider.hazard);
+                solids.push(Solid { node, layer, hazard, shape: collider.shape.clone(), body });
             }
         }
         Self { solids }
     }
 
     pub fn of_one(shape: Shape, world: &Affine3A) -> Self {
-        Self { solids: vec![Solid { node: 0, layer: 0, body: body(&shape, world), shape }] }
+        Self { solids: vec![Solid { node: 0, layer: 0, hazard: None, body: body(&shape, world), shape }] }
     }
 
     pub fn blocks(&self) -> impl Iterator<Item = (usize, Block)> {
         self.solids.iter().enumerate().filter_map(|(index, solid)| match solid.body {
-            Body::Plain { form, place } => Some((index, Block { form, place, layer: solid.layer })),
+            Body::Plain { form, place } => {
+                Some((index, Block { form, place, layer: solid.layer, hazard: solid.hazard }))
+            }
             Body::Mesh(_) => None,
         })
     }
@@ -161,7 +166,7 @@ mod tests {
     use super::{Solid, Struck, Walls, body};
 
     fn solid(node: usize, layer: u8, shape: Shape, world: Affine3A) -> Solid {
-        Solid { node, layer, body: body(&shape, &world), shape }
+        Solid { node, layer, hazard: None, body: body(&shape, &world), shape }
     }
 
     fn cube() -> Shape {
