@@ -27,6 +27,13 @@ struct End {
     is_high: bool,
 }
 
+impl End {
+    fn value(self, bounds: &[Bounds], axis: usize) -> u32 {
+        let own = &bounds[self.shape];
+        if self.is_high { own.high[axis] } else { own.low[axis] }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct State {
     is_new: bool,
@@ -96,7 +103,7 @@ impl Sweep {
         let mut changes = Vec::new();
         for end in &line.ends[1..last] {
             let own = &bounds[end.shape];
-            let value = if end.is_high { own.high[axis] } else { own.low[axis] };
+            let value = end.value(bounds, axis);
             let place = sorted.partition_point(|(other, _)| *other <= value);
             for (_, passed) in sorted[place..].iter().rev().filter(|(_, passed)| passed.is_high != end.is_high) {
                 if passed.shape == end.shape || !crosses(end.shape, passed.shape) {
@@ -127,8 +134,12 @@ impl Sweep {
         if created.is_empty() {
             return;
         }
+        let ends_of = |shape: &usize| [false, true].map(|is_high| End { shape: *shape, is_high });
+        // The engine sorts all three axes with one sorter, so ties keep the order of the axis before.
+        let mut ends: Vec<End> = created.iter().flat_map(ends_of).collect();
         for (axis, line) in self.axes.iter_mut().enumerate() {
-            line.insert(created, bounds, axis);
+            ends.sort_by_key(|end| end.value(bounds, axis));
+            line.insert(&ends, bounds, axis);
         }
         let lows = self.axes[0].ends.iter().filter(|end| !end.is_high && end.shape < bounds.len());
         let (new, old): (Vec<usize>, Vec<usize>) = lows.map(|end| end.shape).partition(|shape| created.contains(shape));
@@ -231,14 +242,8 @@ impl Axis {
         self.find_places();
     }
 
-    fn insert(&mut self, created: &[usize], bounds: &[Bounds], axis: usize) {
-        let ends = created.iter().flat_map(|shape| {
-            let shape = *shape;
-            let ends = [false, true].map(|is_high| End { shape, is_high });
-            [(bounds[shape].low[axis], ends[0]), (bounds[shape].high[axis], ends[1])]
-        });
-        let mut new: Vec<(u32, End)> = ends.collect();
-        new.sort_by_key(|(value, _)| *value);
+    fn insert(&mut self, sorted: &[End], bounds: &[Bounds], axis: usize) {
+        let mut new: Vec<(u32, End)> = sorted.iter().map(|end| (end.value(bounds, axis), *end)).collect();
         let mut old: Vec<(u32, End)> = self.values.drain(..).zip(self.ends.drain(..)).collect();
         let mut merged = Vec::with_capacity(old.len() + new.len());
         merged.extend(old.pop());

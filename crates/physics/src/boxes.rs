@@ -279,10 +279,6 @@ pub fn contains(corners: &[Vec3], point: Vec3, low: Vec3, top: Vec3) -> bool {
     for start in 0..corners.len() {
         let (from, to) = (corners[end], corners[start]);
         end = start;
-        let is_point = |corner: Vec3| (corner.x, corner.y) == (point.x, point.y);
-        if is_point(from) || is_point(to) {
-            return true;
-        }
         if (from.y > point.y) == (to.y > point.y) {
             continue;
         }

@@ -34,14 +34,16 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   clients, plays, switches to the named maps, and prints the server's log and how smoothly one bot sees the other move
   (`shake` and `accel` are wobble compared with the original movement, `lag` is the delay).
 - **Physics:** `crates/physics` has to give the same bits as the game's own engine (PhysX 3.3.3). The scenes in
-  `crates/physics/tests/scenes` are recorded from the real game with
-  `tools/physics-recorder/record.sh GAME_DIR SCENES_DIR OUT_DIR`, and the tests name the first step, body and number that
-  differ. A scene file with `map 12` records that level of the game; such recordings hold game data and stay local.
-  `cargo run --release -p sf-stage --example compare_maps -- PACK RECORDINGS [MAP...]` compares them with a map pack
-  (`sf-server extract-maps`). The game's scripts run in them, so record them with `frames 60`, which fixes the frame
-  rate. `events` also writes which contacts the engine found first; the order changes the last digits.
-  `at 40 remove NAME`, `at 40 part NAME` and `at 40` before any other line change the scene after that step.
-  `ray` and `thick-ray` lines ask the game for casts after the last step; those scenes are in `tests/casts`.
+  `crates/physics/tests/scenes` are recorded from the real game with `tools/physics-recorder/record.sh GAME_DIR
+  SCENES_DIR OUT_DIR`, and the tests name the first step, body and number that differ. To compare a folder of new
+  scenes, put them in its `scenes/`, the recordings in its `recordings/`, and run `SF_RECORDINGS=FOLDER cargo test
+  --release -p sf-physics --test reference -- --ignored`. A scene file with `map 12` records that level of the game;
+  such recordings hold game data and stay local. `cargo run --release -p sf-stage --example compare_maps -- PACK
+  RECORDINGS [MAP...]` compares them with a map pack (`sf-server extract-maps`). The game's scripts run in them, so
+  record them with `frames 60`, which fixes the frame rate. `events` also writes which contacts the engine found first;
+  the order changes the last digits. `at 40 remove NAME`, `at 40 part NAME` and `at 40` before any other line change the
+  scene after that step. `ray` and `thick-ray` lines ask the game for casts after the last step; those scenes are in
+  `tests/casts`.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,

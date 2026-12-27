@@ -1,0 +1,41 @@
+steps 4
+material m 0.6 0.6 0 average average
+body floor static 0 0 0 0 0 0 1
+box floor m 0 -0.5 0 60 1 60
+body c0r2 dynamic 0 2.5 0.0000 0 0 0 1 100 0 0.05 0
+box c0r2 m 0 0 0 1 1 1
+body c2r2 dynamic 0 2.5 2.0200 0 0 0 1 100 0 0.05 0
+box c2r2 m 0 0 0 1 1 1
+body c0r0 dynamic 0 0.5 0.0000 0 0 0 1 100 0 0.05 0
+box c0r0 m 0 0 0 1 1 1
+body c3r2 dynamic 0 2.5 3.0300 0 0 0 1 100 0 0.05 0
+box c3r2 m 0 0 0 1 1 1
+body c1r2 dynamic 0 2.5 1.0100 0 0 0 1 100 0 0.05 0
+box c1r2 m 0 0 0 1 1 1
+body c1r1 dynamic 0 1.5 1.0100 0 0 0 1 100 0 0.05 0
+box c1r1 m 0 0 0 1 1 1
+body c0r3 dynamic 0 3.5 0.0000 0 0 0 1 100 0 0.05 0
+box c0r3 m 0 0 0 1 1 1
+velocity c0r3 -1.433 0 0.449 -0.982 0.762 0.373
+body c2r0 dynamic 0 0.5 2.0200 0 0 0 1 100 0 0.05 0
+box c2r0 m 0 0 0 1 1 1
+body c1r3 dynamic 0 3.5 1.0100 0 0 0 1 200 0 0.05 0
+box c1r3 m 0 0 0 1 1 1
+velocity c1r3 -0.835 0 -0.186 -0.008 -0.534 -0.538
+body c2r3 dynamic 0 3.5 2.0200 0 0 0 1 100 0 0.05 0
+box c2r3 m 0 0 0 1 1 1
+velocity c2r3 0.783 0 1.357 0.853 -0.168 0.833
+body c3r3 dynamic 0 3.5 3.0300 0 0 0 1 200 0 0.05 0
+box c3r3 m 0 0 0 1 1 1
+velocity c3r3 -1.200 0 0.388 0.447 -0.407 0.486
+body c0r1 dynamic 0 1.5 0.0000 0 0 0 1 200 0 0.05 0
+box c0r1 m 0 0 0 1 1 1
+body c3r0 dynamic 0 0.5 3.0300 0 0 0 1 200 0 0.05 0
+box c3r0 m 0 0 0 1 1 1
+body c3r1 dynamic 0 1.5 3.0300 0 0 0 1 100 0 0.05 0
+box c3r1 m 0 0 0 1 1 1
+body c2r1 dynamic 0 1.5 2.0200 0 0 0 1 200 0 0.05 0
+box c2r1 m 0 0 0 1 1 1
+velocity c2r1 -0.648 0 1.420 -0.001 0.882 -0.213
+body c1r0 dynamic 0 0.5 1.0100 0 0 0 1 100 0 0.05 0
+box c1r0 m 0 0 0 1 1 1

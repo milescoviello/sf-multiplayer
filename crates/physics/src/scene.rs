@@ -5,7 +5,7 @@ use crate::bounds::Bounds;
 use crate::boxes;
 use crate::capsule::{self, Capsule};
 use crate::constraint::{Arithmetic, Constraint, Motion, Mover, Rates};
-use crate::friction::{self, Patch, Surface};
+use crate::friction::{self, Matched, Patch, Surface};
 use crate::groups::{Groups, Ids};
 use crate::joint::Joint;
 use crate::manifold::{Contact, Manifold};
@@ -125,33 +125,33 @@ struct Touching<'a> {
     bodies: Bodies,
     sides: [&'a Mover; 2],
     contacts: &'a [Contact],
-    patch: &'a Patch,
+    patch: Matched,
     surface: Surface,
 }
 
 enum Task {
-    Contact((usize, usize), Constraint),
+    Contact((usize, usize), Constraint, Patch),
     Joint(Rows),
 }
 
 impl Task {
     fn bodies(&self) -> Bodies {
         match self {
-            Self::Contact(_, constraint) => constraint.bodies,
+            Self::Contact(_, constraint, _) => constraint.bodies,
             Self::Joint(rows) => rows.bodies,
         }
     }
 
     fn solve(&mut self, a: &mut Motion, b: &mut Motion, with_friction: bool) {
         match self {
-            Self::Contact(_, constraint) => constraint.solve(a, b, with_friction),
+            Self::Contact(_, constraint, _) => constraint.solve(a, b, with_friction),
             Self::Joint(rows) => rows.solve(a, b),
         }
     }
 
     fn drop_bias(&mut self) {
         match self {
-            Self::Contact(_, constraint) => constraint.drop_bias(),
+            Self::Contact(_, constraint, _) => constraint.drop_bias(),
             Self::Joint(rows) => rows.drop_bias(),
         }
     }
@@ -257,9 +257,9 @@ impl Scene {
             solve_all(&mut constraints, &mut motions, true);
         }
         for task in constraints {
-            let Task::Contact(key, constraint) = task else { continue };
-            if let Some(patch) = self.pairs.get_mut(&key).and_then(|pair| pair.patch.as_mut()) {
-                patch.broken = constraint.broken;
+            let Task::Contact(key, constraint, patch) = task else { continue };
+            if let Some(pair) = self.pairs.get_mut(&key) {
+                pair.patch = Some(Patch { broken: constraint.broken, ..patch });
             }
         }
         for (body, motion) in self.bodies.iter_mut().zip(motions) {
@@ -443,7 +443,6 @@ impl Scene {
             let centers = [&sides[0].center, &sides[1].center];
             let patch = friction::matched(pair.patch.as_ref(), &pair.contacts, centers);
             let surface = shapes[0].surface.with(shapes[1].surface);
-            let patch = pair.patch.insert(patch);
             found.push(Touching { id: pair.id, key: *key, bodies, sides, contacts: &pair.contacts, patch, surface });
         }
 
@@ -497,7 +496,8 @@ fn in_a_batch<'a>(batch: &'a [&Touching], rates: &'a Rates) -> impl Iterator<Ite
     let most_points = batch.iter().map(|touching| touching.contacts.len()).max().unwrap_or_default();
     let how = if batch.len() == BATCH { Arithmetic::FourAtOnce { most_points } } else { Arithmetic::Alone };
     batch.iter().map(move |Touching { key, bodies, sides, contacts, patch, surface, .. }| {
-        Task::Contact(*key, Constraint::new(*bodies, *sides, contacts, patch, *surface, rates, how))
+        let patch = patch.patch(how != Arithmetic::Alone);
+        Task::Contact(*key, Constraint::new(*bodies, *sides, contacts, patch, *surface, rates, how), patch.clone())
     })
 }
 

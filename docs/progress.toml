@@ -8,8 +8,10 @@ exact = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-s
   "air-touch-rough", "air-touch-smooth", "batch-offset", "batch-offset-rough", "batch-rough", "box-stack-ten",
   "box-stack-two", "stack-five", "landing-eight-heights", "landing-bouncy-seven", "landing-thirteen",
   "landing-off-centre", "pairs-hit-and-land", "pairs-hit-and-land-again", "pairs-among-singles",
-  "pairs-one-after-another", "lopsided", "crates-in-a-loop", "crates-between-planks", "four-columns"]
-open = ["towers of more than ninety crates"]
+  "pairs-one-after-another", "lopsided", "crates-in-a-loop", "crates-between-planks", "four-columns",
+  "bricks-side-by-side", "turned-in-a-batch", "slide-in-a-batch", "corner-on-corner", "loosened-but-whole",
+  "hardly-turned"]
+open = ["several piles that break up at once"]
 
 [[section.group]]
 name = "Joints"

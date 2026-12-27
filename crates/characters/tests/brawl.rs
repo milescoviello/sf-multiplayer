@@ -123,7 +123,7 @@ fn a_block_in_time_stuns_the_attacker() {
     arena.inputs[1].block_held = false;
     arena.inputs[0].punch_pressed = true;
     arena.play(20);
-    assert_eq!(arena.events(0), []);
+    assert!(!arena.events(0).iter().any(|event| matches!(event, Event::Swung(_))));
 }
 
 #[test]

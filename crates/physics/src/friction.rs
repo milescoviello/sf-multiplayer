@@ -62,14 +62,29 @@ pub struct Patch {
     pub broken: bool,
 }
 
-pub fn matched(old: Option<&Patch>, contacts: &[Contact], [a, b]: [&Transform; 2]) -> Patch {
+/// A bug of the engine: four contacts solved at once hold on to the anchors of an old patch even when their normal has
+/// turned away from it.
+#[derive(Clone, Debug)]
+pub struct Matched {
+    alone: Patch,
+    turned_away: Option<Patch>,
+}
+
+impl Matched {
+    pub fn patch(&self, four_at_once: bool) -> &Patch {
+        self.turned_away.as_ref().filter(|_| four_at_once).unwrap_or(&self.alone)
+    }
+}
+
+pub fn matched(old: Option<&Patch>, contacts: &[Contact], [a, b]: [&Transform; 2]) -> Matched {
     let normal = contacts[0].normal;
-    let kept = old.filter(|patch| !patch.broken && !patch.anchors.is_empty() && still_fits(patch, a, b));
-    let kept = kept.filter(|patch| normal.dot(a.rotation.rotate(patch.normals[0])) >= SAME_NORMAL);
+    let old = old.filter(|patch| !patch.broken && !patch.anchors.is_empty() && still_fits(patch, a, b));
+    let is_same = |patch: &&Patch| normal.dot(a.rotation.rotate(patch.normals[0])) >= SAME_NORMAL;
+    let (kept, turned_away) = (old.filter(is_same), old.filter(|patch| !is_same(patch)));
     let normals = [a.rotation.rotate_inverse(normal), b.rotation.rotate_inverse(normal)];
     let mut patch = kept.cloned().unwrap_or(Patch { normals, anchors: vec![], broken: false });
     grow(&mut patch, contacts, a, b);
-    patch
+    Matched { alone: patch, turned_away: turned_away.cloned() }
 }
 
 fn still_fits(patch: &Patch, a: &Transform, b: &Transform) -> bool {

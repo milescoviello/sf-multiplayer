@@ -56,8 +56,7 @@ fn state(body: &Body) -> [u32; 13] {
     [p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, w.x, w.y, w.z].map(f32::to_bits)
 }
 
-fn compare(name: &str) -> Result<(), String> {
-    let folder = std::env::var("OPEN").map_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests"), Into::into);
+fn compare(folder: &Path, name: &str) -> Result<(), String> {
     let recorded = recording(&folder.join("recordings").join(format!("{name}.steps")));
     let mut built = build(&folder.join("scenes").join(format!("{name}.scene")), &recorded.facts);
     let fields = "px py pz qx qy qz qw vx vy vz wx wy wz".split(' ').collect::<Vec<_>>();
@@ -95,16 +94,28 @@ fn compare(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn every_recorded_scene_moves_as_in_the_game() {
-    let recordings = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recordings");
-    let names = std::fs::read_dir(recordings).expect("recordings").map(|entry| {
+fn wrong_in(folder: &Path) -> String {
+    let names = std::fs::read_dir(folder.join("recordings")).expect("recordings").map(|entry| {
         let path = entry.expect("a recording").path();
         path.file_stem().and_then(|name| name.to_str()).expect("a name").to_owned()
     });
-    let mut wrong: Vec<String> = names.filter_map(|name| compare(&name).err()).collect();
+    let mut wrong: Vec<String> = names.filter_map(|name| compare(folder, &name).err()).collect();
     wrong.sort();
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    wrong.join("\n")
+}
+
+#[test]
+fn every_recorded_scene_moves_as_in_the_game() {
+    let wrong = wrong_in(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests"));
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+#[test]
+#[ignore = "needs a folder with scenes and recordings in SF_RECORDINGS"]
+fn own_recordings_move_as_in_the_game() {
+    let folder = std::env::var("SF_RECORDINGS").expect("SF_RECORDINGS");
+    let wrong = wrong_in(Path::new(&folder));
+    assert!(wrong.is_empty(), "{wrong}");
 }
 
 #[test]
@@ -116,29 +127,4 @@ fn a_joint_with_swapped_axes_is_held_as_in_the_game() {
     let q = own.rotation;
     assert_eq!([q.x, q.y, q.z, q.w], [-0.5, -0.5, -0.5, 0.5]);
     assert_eq!(own, there);
-}
-
-#[test]
-fn dbg_open() {
-    let Ok(folder) = std::env::var("OPEN") else { return };
-    let mut names: Vec<String> = std::fs::read_dir(Path::new(&folder).join("recordings"))
-        .unwrap()
-        .map(|e| e.unwrap().path().file_stem().unwrap().to_str().unwrap().to_owned())
-        .collect();
-    names.sort();
-    let mut good = vec![];
-    for name in names {
-        match std::panic::catch_unwind(|| compare(&name)) {
-            Ok(Ok(())) => good.push(name),
-            Ok(Err(why)) => println!("OPEN {why}"),
-            Err(_) => println!("OPEN {name}: panics"),
-        }
-    }
-    println!("GOOD {} {good:?}", good.len());
-}
-
-#[test]
-fn dbg_one() {
-    let Ok(name) = std::env::var("ONE") else { return };
-    println!("RESULT {:?}", compare(&name));
 }
