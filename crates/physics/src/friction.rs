@@ -1,5 +1,5 @@
 use crate::manifold::Contact;
-use crate::math::{Transform, Vec3, vec3};
+use crate::math::{Transform, Vec3};
 
 const SAME_NORMAL: f32 = 0.999;
 const ANCHOR_SLIP: f32 = 0.025;
@@ -86,12 +86,8 @@ fn still_fits(patch: &Patch, a: &Transform, b: &Transform) -> bool {
 }
 
 fn grow(patch: &mut Patch, contacts: &[Contact], a: &Transform, b: &Transform) {
-    if let [one, other] = patch.anchors[..] {
-        let (low, high) = bounds(contacts);
-        if (one.on_a - other.on_a).magnitude_squared() * 4.0 >= (high - low).magnitude_squared() {
-            return;
-        }
-        patch.anchors.clear();
+    if patch.anchors.len() == 2 {
+        return;
     }
     let mut places: Vec<Vec3> = patch.anchors.iter().map(|anchor| a.point(anchor.on_a)).collect();
     let mut apart = 0.0;
@@ -124,12 +120,4 @@ fn grow(patch: &mut Patch, contacts: &[Contact], a: &Transform, b: &Transform) {
 
 fn into(frame: &Transform, place: Vec3) -> Vec3 {
     frame.rotation.rotate_inverse(place - frame.position)
-}
-
-fn bounds(contacts: &[Contact]) -> (Vec3, Vec3) {
-    let first = contacts[0].point;
-    contacts.iter().fold((first, first), |(low, high), contact| {
-        let p = contact.point;
-        (vec3(low.x.min(p.x), low.y.min(p.y), low.z.min(p.z)), vec3(high.x.max(p.x), high.y.max(p.y), high.z.max(p.z)))
-    })
 }

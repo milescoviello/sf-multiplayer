@@ -103,7 +103,7 @@ impl Builder<'_> {
 
     fn body(&mut self, line: &Line) {
         let name = line.word(1).to_owned();
-        let start = Transform { position: line.vector(3), rotation: pose_rotation(line.rotation(6)) };
+        let start = Transform { position: line.vector(3), rotation: unit(line.rotation(6)) };
         self.starts.insert(name.clone(), start);
         if line.word(2) == "static" {
             return;
@@ -126,7 +126,7 @@ impl Builder<'_> {
             gravity: true,
             sleep: Sleep::default(),
         };
-        body.set_pose(&start);
+        body.set_pose(&Transform { rotation: pose_rotation(line.rotation(6)), ..start });
         self.names.insert(name, self.scene.add(body));
     }
 

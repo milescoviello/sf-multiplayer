@@ -1,0 +1,18 @@
+steps 60
+material rough 0.6 0.6 0 average average
+body floor static 0 0 0 0 0 0 1
+box floor rough 0 -0.5 0 60 1 60
+body c0 dynamic 0 0.8 0 0 0 0 1 144 0 0 0
+box c0 rough 0.0000010 0 0 1 1 1
+body c1 dynamic 3 0.8 0 0 0 0 1 144 0 0 0
+box c1 rough 0.0000030 0 0 1 1 1
+body c2 dynamic 6 0.8 0 0 0 0 1 144 0 0 0
+box c2 rough 0.0000100 0 0 1 1 1
+body c3 dynamic 9 0.8 0 0 0 0 1 144 0 0 0
+box c3 rough 0.0000300 0 0 1 1 1
+body c4 dynamic 12 0.8 0 0 0 0 1 144 0 0 0
+box c4 rough 0.0001000 0 0 1 1 1
+body c5 dynamic 15 0.8 0 0 0 0 1 144 0 0 0
+box c5 rough 0.0010000 0 0 1 1 1
+body c6 dynamic 18 0.8 0 0 0 0 1 144 0 0 0
+box c6 rough 0.0100000 0 0 1 1 1

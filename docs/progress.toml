@@ -6,8 +6,10 @@ name = "Crates"
 exact = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-smooth", "drop-smooth-tilted",
   "floor-five-tilted", "floor-four-rough", "floor-four-smooth", "air-touch-four-pairs", "air-touch-offset",
   "air-touch-rough", "air-touch-smooth", "batch-offset", "batch-offset-rough", "batch-rough", "box-stack-ten",
-  "box-stack-two", "stack-five"]
-open = ["separate groups on one floor", "a crate with an off-centre weight"]
+  "box-stack-two", "stack-five", "landing-eight-heights", "landing-bouncy-seven", "landing-thirteen",
+  "landing-off-centre", "pairs-hit-and-land", "pairs-hit-and-land-again", "pairs-among-singles",
+  "pairs-one-after-another"]
+open = ["groups that touch from the first step", "a hit on a crate that stands", "a crate with an off-centre weight"]
 
 [[section.group]]
 name = "Joints"

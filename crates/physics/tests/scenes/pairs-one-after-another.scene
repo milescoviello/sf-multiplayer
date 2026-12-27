@@ -1,0 +1,29 @@
+steps 60
+material rough 0.6 0.6 0 average average
+material bouncy 0.3 0.3 0.4 average average
+body floor static 0 0 0 0 0 0 1
+box floor rough 0 -0.5 0 400 1 60
+body b0 dynamic 1.18 2.65 0 -0.0037099225 -0.030396579 0.0052487683 0.99951726 144 0 0 0
+box b0 bouncy 0 0 0 1 1 1
+velocity b0 -2.0 0 0.0 0 0 0
+body b1 dynamic 9.38 2.49 0 0.055821892 0.047109056 -0.024073819 0.9970382 144 0 0 0
+box b1 bouncy 0 0 0 1 1 1
+velocity b1 -2.0 0 0.0 0 0 0
+body b2 dynamic 17.58 2.33 0 -0.016626544 -0.040011484 -0.042437505 0.99815917 144 0 0 0
+box b2 bouncy 0 0 0 1 1 1
+velocity b2 -2.0 0 0.0 0 0 0
+body b3 dynamic 25.28 2.17 0 -0.022092713 -0.0022525585 0.024546837 0.999452 144 0 0 0
+box b3 bouncy 0 0 0 1 1 1
+velocity b3 -2.0 0 0.0 0 0 0
+body a0 dynamic 0.0 2.58 0 0.054478727 -0.03632215 0.030608105 0.99738455 144 0 0 0
+box a0 bouncy 0 0 0 1 1 1
+velocity a0 2.0 0 0.0 0 0 0
+body a1 dynamic 8.0 2.42 0 -0.04693116 0.029742807 0.03558947 0.99782073 144 0 0 0
+box a1 bouncy 0 0 0 1 1 1
+velocity a1 2.0 0 0.0 0 0 0
+body a2 dynamic 16.0 2.26 0 0.05003363 -0.01915248 0.05076488 0.9972727 144 0 0 0
+box a2 bouncy 0 0 0 1 1 1
+velocity a2 2.0 0 0.0 0 0 0
+body a3 dynamic 24.0 2.1 0 0.022636324 0.05943753 -0.040500835 0.99715316 144 0 0 0
+box a3 bouncy 0 0 0 1 1 1
+velocity a3 2.0 0 0.0 0 0 0

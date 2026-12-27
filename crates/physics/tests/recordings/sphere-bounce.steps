@@ -1,4 +1,4 @@
-engine 5.6.7f1 64-bit, 13th Gen Intel(R) Core(TM) i7-13700K
+engine 5.6.7f1 64-bit, Intel
 settings step 3c887a8d gravity 00000000 c1a00000 00000000 bounce 40000000 sleep 3ba3d70a offset 3c23d70a iterations 6 1 hit-triggers False fillers 896
 body ball mass 41200000 center 00000000 00000000 00000000 inertia 3f800000 3f800000 3f800000 00000000 00000000 00000000 3f800000 limits 40e00000 749dc5ae dynamic
 step 0

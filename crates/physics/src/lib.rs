@@ -6,6 +6,7 @@ mod bounds;
 mod boxes;
 mod constraint;
 mod friction;
+mod groups;
 mod joint;
 mod limits;
 mod manifold;
