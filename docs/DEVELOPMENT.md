@@ -48,18 +48,29 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,
   `take WEAPON` or `hurt DAMAGE`. The recordings stay local.
-  `cargo run --release -p sf-characters --example compare_plays -- "<game folder>/StickFight_Data" PLAYS RECORDINGS`
-  compares them, once from start to end and once with every step started from the recorded one.
+  `cargo run --release -p sf-characters --example compare_plays -- "<game folder>/StickFight_Data" FOLDER...` plays
+  every `.play` of the folders and prints how many steps are the same bits as in the `.steps` beside it; `--details`
+  shows the first difference, once from start to end and once with every step started from the recorded one. With
+  `| cargo run -p sf-progress -- note plays` the result goes to `docs/compared/plays.toml`. Run it before a merge that
+  touches `characters`, `physics` or `stage`.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data" 12` opens level 12; without arguments
   it prints its usage. `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it.
   `--pictures FOLDER LEVEL...` saves pictures without opening a window. The pictures to compare them with come from the
   real game: `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local.
   On Linux the client needs the ALSA headers to build (`libasound2-dev`, `alsa-lib-devel`); `--silent` starts it without
   sound.
-- **Progress map:** a part that is done moves to `exact` or `runs` in `docs/progress.toml` in the same pull request. A
-  part is `exact` only when it was compared with the real game. Feature pull requests leave `docs/progress.svg`, the
-  picture in the README, alone: two of them would always conflict in it. `cargo run -p sf-progress` redraws it, in a
-  docs pull request when no other one is open.
+- **Progress map:** counted from the code by `sf-progress` and published after every push to `main`; every pull request
+  gets a comment with what it changes. `docs/progress.toml` lists the parts and never says how far they are:
+  - a physics scene is green when its recording is in `crates/physics/tests`, new ones appear by themselves;
+  - a script runs when code uses it, anything else names its proof, `file#words` or `test:name`, and `check.sh` fails
+    when a proof is gone;
+  - game parts turn green through `docs/compared/plays.toml` and what can be seen through `docs/compared/pictures.toml`.
+    Only the comparing tools write those files, and their results count for the code they were made with: after a change
+    to it the parts are orange until the comparison ran again;
+  - the rest is green when its test passes.
+
+  `cargo run -p sf-progress -- site OUT_DIR` makes the pages locally. Parts of the game that are missing from the list
+  belong into it.
 - **Player plugins:** `dotnet build -c Release` in the plugin's folder. It needs a `refs/` folder first; see the
   [README](../README.md#for-developers).
 - **Ship to players:** run `1-click-install/build.sh`, commit, push to `main`.

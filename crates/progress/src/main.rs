@@ -1,70 +1,70 @@
 mod chart;
+mod code;
+mod compare;
+mod history;
+mod list;
+mod page;
+mod report;
 mod treemap;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use crate::list::List;
+use crate::report::Report;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Progress {
-    section: Vec<Section>,
-}
+const USAGE: &str = "usage:
+  sf-progress site OUT_DIR [ROOT]    writes the picture, the page, the history and progress.json
+  sf-progress json [ROOT]            prints progress.json
+  sf-progress note plays|pictures    reads `NAME ALIKE ALL` lines and writes them to docs/compared
+  sf-progress compare BASE HEAD      prints what differs between two progress.json files, as Markdown";
+const SOURCE: &str = "https://github.com/milescoviello/sf-multiplayer/blob/main";
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Section {
-    title: String,
-    group: Vec<Group>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Group {
-    name: String,
-    #[serde(default)]
-    exact: Vec<String>,
-    #[serde(default)]
-    runs: Vec<String>,
-    #[serde(default)]
-    open: Vec<String>,
-}
-
-#[derive(Clone, Copy, Default)]
-struct Count {
-    exact: usize,
-    runs: usize,
-    all: usize,
-}
-
-impl Count {
-    fn of<'a>(groups: impl IntoIterator<Item = &'a Group>) -> Self {
-        groups.into_iter().fold(Self::default(), |sum, group| Self {
-            exact: sum.exact + group.exact.len(),
-            runs: sum.runs + group.runs.len(),
-            all: sum.all + group.size(),
-        })
+fn list(root: &Path) -> Result<List, Box<dyn Error>> {
+    let list = List::parse(&std::fs::read_to_string(root.join("docs/progress.toml"))?)?;
+    let missing = list.missing_proofs(root)?;
+    if !missing.is_empty() {
+        return Err(format!("docs/progress.toml names proofs that do not exist: {missing:?}").into());
     }
+    Ok(list)
 }
 
-impl Group {
-    fn size(&self) -> usize {
-        self.exact.len() + self.runs.len() + self.open.len()
+fn read(path: &str) -> Result<Report, Box<dyn Error>> {
+    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+}
+
+fn site(out: &Path, root: &Path) -> Result<(), Box<dyn Error>> {
+    std::fs::create_dir_all(out)?;
+    let list = list(root)?;
+    let report = list.report(root)?;
+    let days = history::days(root, &out.join("trees"))?;
+    let files = [
+        ("progress.json", serde_json::to_string_pretty(&report)?),
+        ("history.json", serde_json::to_string_pretty(&days)?),
+        ("progress.svg", chart::draw(&report)),
+        ("history.svg", history::draw(&days)),
+        ("index.html", page::write(&report, &list.left_out, &days, SOURCE)),
+    ];
+    for (name, text) in files {
+        std::fs::write(out.join(name), text)?;
     }
-}
-
-fn docs() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs")
-}
-
-fn drawn() -> Result<String, Box<dyn Error>> {
-    let progress: Progress = toml::from_str(&std::fs::read_to_string(docs().join("progress.toml"))?)?;
-    Ok(chart::draw(&progress.section))
+    Ok(())
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    std::fs::write(docs().join("progress.svg"), drawn()?)?;
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let here = |root: Option<&&str>| PathBuf::from(root.copied().unwrap_or("."));
+    match &words[..] {
+        ["site", out, rest @ ..] if rest.len() < 2 => site(Path::new(out), &here(rest.first()))?,
+        ["json", rest @ ..] if rest.len() < 2 => {
+            let root = here(rest.first());
+            println!("{}", serde_json::to_string_pretty(&list(&root)?.report(&root)?)?);
+        }
+        ["note", of] => list::note_results(Path::new("."), of, &std::io::read_to_string(std::io::stdin())?)?,
+        ["compare", base, head] => print!("{}", compare::compare(&read(base)?, &read(head)?).unwrap_or_default()),
+        _ => return Err(USAGE.into()),
+    }
     Ok(())
 }
 
@@ -72,37 +72,25 @@ fn main() -> Result<(), Box<dyn Error>> {
 mod tests {
     use std::path::Path;
 
-    use super::{Progress, docs, drawn};
+    use super::{chart, list};
 
-    fn progress() -> Progress {
-        toml::from_str(&std::fs::read_to_string(docs().join("progress.toml")).expect("the data")).expect("valid data")
+    fn root() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
     #[test]
-    fn every_part_is_in_the_picture() {
-        let picture = drawn().expect("a picture");
-        let parts: usize = progress().section.iter().flat_map(|section| &section.group).map(super::Group::size).sum();
-        assert_eq!(picture.matches("<title>").count(), parts);
-    }
-
-    #[test]
-    fn every_exact_physics_scene_has_its_recording() {
-        let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../physics/tests");
-        let progress = progress();
-        let physics = progress.section.iter().find(|section| section.title == "Physics").expect("the physics section");
-        for scene in physics.group.iter().flat_map(|group| &group.exact) {
-            let recorded =
-                ["recordings", "casts"].map(|folder| tests.join(folder).join(format!("{scene}.steps")).exists());
-            assert!(recorded.contains(&true), "{scene} has no recording");
+    fn the_list_fits_the_code_and_every_part_is_drawn_once() {
+        let report = list(&root()).expect("a valid list").report(&root()).expect("a report");
+        let mut names: Vec<[&String; 3]> = Vec::new();
+        for section in &report.sections {
+            for group in &section.groups {
+                names.extend(group.parts.iter().map(|part| [&section.title, &group.name, &part.name]));
+            }
         }
-    }
-
-    #[test]
-    fn nothing_is_listed_twice_in_a_group() {
-        for group in progress().section.iter().flat_map(|section| &section.group) {
-            let mut names: Vec<&String> = group.exact.iter().chain(&group.runs).chain(&group.open).collect();
-            names.sort();
-            assert!(names.windows(2).all(|pair| pair[0] != pair[1]), "{} lists something twice", group.name);
-        }
+        let parts = report.count(true).all + report.count(false).all;
+        assert_eq!(chart::draw(&report).matches("<title>").count(), parts);
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), parts);
     }
 }

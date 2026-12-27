@@ -1,9 +1,18 @@
+[left_out]
+AnalytcisTrigger = "usage tracking"
+AnalyticsTracker = "usage tracking"
+P2PStatistics = "usage tracking"
+SteamManager = "this client works without Steam"
+SteamStatsAndAchievements = "this client works without Steam"
+
 [[section]]
 title = "Physics"
+kind = "game"
+recordings = ["crates/physics/tests/recordings", "crates/physics/tests/casts"]
 
 [[section.group]]
 name = "Crates"
-exact = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-smooth", "drop-smooth-tilted",
+scenes = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-smooth", "drop-smooth-tilted",
   "floor-five-tilted", "floor-four-rough", "floor-four-smooth", "air-touch-four-pairs", "air-touch-offset",
   "air-touch-rough", "air-touch-smooth", "batch-offset", "batch-offset-rough", "batch-rough", "box-stack-ten",
   "box-stack-two", "stack-five", "landing-eight-heights", "landing-bouncy-seven", "landing-thirteen",
@@ -15,7 +24,7 @@ open = ["several piles that break up at once"]
 
 [[section.group]]
 name = "Joints"
-exact = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
+scenes = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
   "joint-hinge-tilted", "joint-limited", "joint-loose", "joint-skewed-axes", "joint-tilted-anchor",
   "joint-tilted-pair", "projected-chain", "projected-from-the-world", "projected-frozen", "limit-arm", "limit-chain",
   "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted", "chains-in-two-tasks",
@@ -23,24 +32,24 @@ exact = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-
 
 [[section.group]]
 name = "Motion"
-exact = ["fall-free", "fall-damped-spin", "nested", "pushed-and-turned", "push-keeps-awake",
-  "lands-on-a-kinematic", "held-under-a-parent", "part-a-chain", "remove-from-a-stack"]
+scenes = ["fall-free", "fall-damped-spin", "nested", "pushed-and-turned", "push-keeps-awake", "lands-on-a-kinematic",
+  "held-under-a-parent", "part-a-chain", "remove-from-a-stack"]
 open = ["numbers of removed bodies used again"]
 
 [[section.group]]
 name = "Balls"
-exact = ["sphere-bounce", "balls-collide", "balls-pile"]
+scenes = ["sphere-bounce", "balls-collide", "balls-pile"]
 open = ["ball that rests on a crate"]
 
 [[section.group]]
 name = "Capsules"
-exact = ["capsule-drop", "capsule-upright", "capsule-lying", "capsule-slanted", "capsule-sideways", "capsule-bounce",
+scenes = ["capsule-drop", "capsule-upright", "capsule-lying", "capsule-slanted", "capsule-sideways", "capsule-bounce",
   "capsules-parallel", "ball-on-capsule"]
 open = ["capsules lying flat on a crate"]
 
 [[section.group]]
 name = "Rays"
-exact = ["boxes-in-the-plane", "boxes-turned", "boxes-of-bodies", "balls", "capsules", "capsules-off-the-plane"]
+scenes = ["boxes-in-the-plane", "boxes-turned", "boxes-of-bodies", "balls", "capsules", "capsules-off-the-plane"]
 
 [[section.group]]
 name = "Shapes"
@@ -48,283 +57,518 @@ open = ["ice pieces (convex)", "triggers", "overlaps"]
 
 [[section.group]]
 name = "Bodies"
-exact = ["weights", "weights-scaled", "off-free", "off-held", "lock-all-turning", "lock-fall", "lock-fall-offcentre",
+scenes = ["weights", "weights-scaled", "off-free", "off-held", "lock-all-turning", "lock-fall", "lock-fall-offcentre",
   "lock-hit", "lock-land", "lock-land-tilted", "lock-rope", "lock-stack", "lock-turning"]
-open = ["forces", "moving platforms (kinematic)",
-  "continuous collision"]
+open = ["forces", "moving platforms (kinematic)", "continuous collision"]
 
 [[section]]
 title = "Maps"
+kind = "game"
 
 [[section.group]]
 name = "Castle"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
 
 [[section.group]]
 name = "Xmas"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
-  "19", "20"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
+  "20"]
 
 [[section.group]]
 name = "Winter"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
 
 [[section.group]]
 name = "Factory"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
 
 [[section.group]]
 name = "Halloween"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
 
 [[section.group]]
 name = "Desert"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Western"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Lava"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Laser"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 [[section.group]]
 name = "Woods"
-runs = ["1", "2", "3", "4"]
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4"]
 
 [[section]]
 title = "Weapons"
+kind = "game"
 
 [[section.group]]
 name = "Pistols"
-runs = ["Pistol", "Revolver", "Deagle", "Uzi", "God pistol"]
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Pistol", "Revolver", "Deagle", "Uzi", "God pistol"]
+[section.group.compared_in]
+"Pistol" = ["arms/w00", "hits/pistol"]
+"Revolver" = ["arms/w06", "hits/revolver", "bl3/revolver"]
+"Deagle" = ["arms/w61", "hits/deagle"]
+"Uzi" = ["arms/w16"]
+"God pistol" = ["arms/w31", "blasts/god"]
 
 [[section.group]]
 name = "Rifles"
-runs = ["Ak 47", "M16", "M1", "Sniper", "Sawed off", "Military shotgun", "Bouncer"]
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Ak 47", "M16", "M1", "Sniper", "Sawed off", "Military shotgun", "Bouncer"]
+[section.group.compared_in]
+"Ak 47" = ["arms/w01", "hits/ak"]
+"M16" = ["arms/w60"]
+"M1" = ["arms/w32", "hits/m1"]
+"Sniper" = ["arms/w05", "hits/sniper", "bl3/sniper"]
+"Sawed off" = ["arms/w62"]
+"Military shotgun" = ["arms/w10", "hits/shotgun", "bl3/shotgun"]
+"Bouncer" = ["arms/w20", "hits/bouncer"]
 
 [[section.group]]
 name = "Explosives"
-runs = ["Grenade launcher", "Thruster", "Rpg"]
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Grenade launcher", "Thruster", "Rpg"]
+[section.group.compared_in]
+"Grenade launcher" = ["arms/w03", "blasts/grenade"]
+"Thruster" = ["arms/w12", "bl3/thruster"]
+"Rpg" = ["arms/w22", "bl3/rpg"]
 
 [[section.group]]
 name = "Snake"
-runs = ["Gun", "Shotgun", "Grenade", "Launcher", "Snake minigun", "Flying snake"]
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Gun", "Shotgun", "Grenade", "Launcher", "Snake minigun", "Flying snake"]
+[section.group.compared_in]
+"Gun" = ["arms/w24", "snk/s24"]
+"Shotgun" = ["arms/w37", "snk/s37"]
+"Grenade" = ["arms/w25", "blasts/snakegrenade", "snk/s25"]
+"Launcher" = ["arms/w26", "snk/s26"]
+"Snake minigun" = ["arms/w33", "snk/s33"]
+"Flying snake" = ["arms/w64", "snk/s64"]
 
 [[section.group]]
 name = "Lava"
-runs = ["Spike ball", "Beam", "Stream", "Spray", "Spike gun"]
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Spike ball", "Beam", "Stream", "Spray", "Spike gun"]
+[section.group.compared_in]
+"Spike ball" = ["arms/w38", "hits/spikes", "bl3/spikes"]
+"Beam" = ["arms/w39", "bl3/beam"]
+"Stream" = ["arms/w35", "bl3/stream"]
+"Spray" = ["arms/w36", "bl3/spray"]
+"Spike gun" = ["arms/w40", "snk/w40"]
 
 [[section.group]]
 name = "Melee"
-runs = ["Sword", "Blink dagger", "Spear"]
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Sword", "Blink dagger", "Spear"]
+[section.group.compared_in]
+"Sword" = ["arms/w02"]
+"Blink dagger" = ["arms/w04"]
+"Spear" = ["arms/w63"]
 
 [[section.group]]
 name = "Other"
-runs = ["Time bubble", "Laser", "Ice gun", "Black hole", "Glue gun", "Minigun", "Flame thrower"]
-
-[[section]]
-title = "Modes and rules"
-
-[[section.group]]
-name = "Match"
-runs = ["online versus", "rounds and points", "map order", "weapon spawns and which weapons are on",
-  "joining during a match", "chat commands", "crown and win screen"]
-open = ["health, regeneration and speed options", "boss and enemy maps", "workshop maps"]
-
-[[section.group]]
-name = "Lobbies"
-runs = ["public lobbies", "created lobbies"]
-open = ["invites"]
-
-[[section.group]]
-name = "Connection"
-runs = ["leaving and reconnecting", "watching a match"]
-open = ["two players in sync on fast and slow connections"]
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Time bubble", "Laser", "Ice gun", "Black hole", "Glue gun", "Minigun", "Flame thrower"]
+[section.group.compared_in]
+"Time bubble" = ["arms/w21", "bl3/bubble"]
+"Laser" = ["arms/w14", "hits/laser"]
+"Ice gun" = ["arms/w07", "hits/ice", "bl3/ice"]
+"Black hole" = ["arms/w41", "snk/w41"]
+"Glue gun" = ["arms/w27", "snk/w27"]
+"Minigun" = ["arms/w19"]
+"Flame thrower" = ["arms/w23", "blasts/flame"]
 
 [[section]]
 title = "Characters"
+kind = "game"
 
 [[section.group]]
 name = "Body"
-runs = ["CharacterInformation", "RigidbodySettings", "Hip", "HealthHandler", "Head", "Torso", "LeftArm", "LeftElbow",
-  "LeftHand", "LeftKnee", "LeftLeg", "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg", "BodyPart",
-  "FallOutPart", "SetRigidbodySettings"]
-open = ["CharacterStats", "RemovePart", "AddJoints", "JointDummy"]
+scripts = ["CharacterInformation", "RigidbodySettings", "Hip", "HealthHandler", "Head", "Torso", "LeftArm",
+  "LeftElbow", "LeftHand", "LeftKnee", "LeftLeg", "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg",
+  "BodyPart", "FallOutPart", "SetRigidbodySettings", "CharacterStats", "RemovePart", "AddJoints", "JointDummy"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+[section.group.proofs]
+"LeftArm" = "crates/characters/src/anatomy.rs#LeftArm"
+"LeftElbow" = "crates/characters/src/anatomy.rs#LeftElbow"
+"LeftHand" = "crates/characters/src/anatomy.rs#LeftHand"
+"LeftKnee" = "crates/characters/src/anatomy.rs#LeftKnee"
+"LeftLeg" = "crates/characters/src/anatomy.rs#LeftLeg"
+"RightArm" = "crates/characters/src/anatomy.rs#RightArm"
+"RightElbow" = "crates/characters/src/anatomy.rs#RightElbow"
+"RightHand" = "crates/characters/src/anatomy.rs#RightHand"
+"RightKnee" = "crates/characters/src/anatomy.rs#RightKnee"
+"RightLeg" = "crates/characters/src/anatomy.rs#RightLeg"
 
 [[section.group]]
 name = "Movement"
-runs = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "Rotation", "RigidbodyMovement",
-  "CheckForGroundCollision", "StayInDimension", "Controller", "Gravity", "KeepUpUsingDot"]
-open = ["HelpUp", "SetMovementAbility", "MovementAbility", "CheckDynamicCollision", "Walkable", "NoRotation",
-  "KeepLocalPositionButStayInDimention", "ControllerHandler", "CharacterActions", "PlayerActions"]
+scripts = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "Rotation", "RigidbodyMovement",
+  "CheckForGroundCollision", "StayInDimension", "Controller", "Gravity", "KeepUpUsingDot", "HelpUp",
+  "SetMovementAbility", "MovementAbility", "CheckDynamicCollision", "Walkable", "NoRotation",
+  "KeepLocalPositionButStayInDimention", "CharacterActions", "PlayerActions"]
+open = ["ControllerHandler"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+[section.group.proofs]
+"DragHandler" = "crates/characters/src/fighter/mod.rs#fn settle_drags"
+"RigidbodyMovement" = "crates/characters/src/anatomy.rs#rigs_to_move"
+"CheckForGroundCollision" = "crates/characters/src/fighter/ground.rs#struct GroundCheck"
+"StayInDimension" = "crates/stage/src/lib.rs#Locks::from_flags"
+"Controller" = "crates/characters/src/fighter/mod.rs#pub struct Input"
 
 [[section.group]]
 name = "Fighting"
-runs = ["BlockHandler", "AimTarget", "Fighting", "PunchForce", "Blink"]
-open = ["GrabHandler", "Grabber", "AimTargetHelper", "AimTargetPunch", "Armor", "ReachForPlayer", "TargetHolder",
-  "TeamHolder", "EnableIfAttacking"]
+scripts = ["BlockHandler", "AimTarget", "Fighting", "PunchForce", "Blink", "GrabHandler", "Grabber",
+  "AimTargetHelper", "AimTargetPunch", "Armor", "ReachForPlayer", "TargetHolder", "TeamHolder", "EnableIfAttacking"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
 
 [[section.group]]
 name = "Weapons in hand"
-runs = ["Weapon", "Weapons", "WeaponPickUp", "StickyObject", "Glue", "IceEffect"]
-open = ["ThrownWeapon", "IsBeingThrown", "BowHandler", "ArrowHandler"]
+scripts = ["Weapon", "Weapons", "WeaponPickUp", "StickyObject", "Glue", "IceEffect", "ThrownWeapon", "IsBeingThrown",
+  "BowHandler", "ArrowHandler", "Shoot"]
+all_compared_in = ["arms/*"]
 
 [[section.group]]
 name = "Posing"
-runs = ["JointAnimation", "Animations"]
-open = ["PhysicsAnimation", "PhysicsPath", "RigidWobble", "StatLevel"]
+scripts = ["JointAnimation", "Animations", "PhysicsAnimation", "PhysicsPath", "RigidWobble", "StatLevel"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+[section.group.proofs]
+"Animations" = "crates/characters/src/fighter/walk.rs#anatomy.swings"
 
 [[section.group]]
 name = "Enemies"
-open = ["AI", "RemoveAI", "SpawnEnemy", "RayCast", "RaycastEvent"]
+scripts = ["AI", "RemoveAI", "SpawnEnemy", "RayCast", "RaycastEvent"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
 
 [[section.group]]
 name = "Forces"
-runs = ["ForceEvent", "AddForceByTrigger", "AddForceOverTime"]
-open = ["ForceRotation", "AttachObject", "AddForceWhenLookingDown", "AddForceByRay", "AddForceByWobble",
-  "AddCircularForce"]
+scripts = ["ForceEvent", "AddForceByTrigger", "AddForceOverTime", "ForceRotation", "AttachObject",
+  "AddForceWhenLookingDown", "AddForceByRay", "AddForceByWobble", "AddCircularForce"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
 
 [[section]]
 title = "Hazards and moving parts"
+kind = "game"
 
 [[section.group]]
 name = "Damage"
-runs = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionEvent", "TriggerDamage",
-  "CollisionDamage", "DamageEvent", "DamagerHolder"]
-open = ["TriggerDamageOnce", "LavaFlow", "KillIfFast", "KIllAllOutOfRange", "BluntCollision", "ExplosionSource",
-  "IgnoreBullets", "ParticleTrigger", "LaserSpecialBehaviour"]
+scripts = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionEvent", "TriggerDamage",
+  "CollisionDamage", "DamageEvent", "DamagerHolder", "TriggerDamageOnce", "LavaFlow", "KillIfFast",
+  "KIllAllOutOfRange", "BluntCollision", "ExplosionSource", "IgnoreBullets", "ParticleTrigger",
+  "LaserSpecialBehaviour"]
 
 [[section.group]]
 name = "Moving parts"
-runs = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "PlayMoveAnimations", "Spin",
+scripts = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "PlayMoveAnimations", "Spin",
   "TreadMill", "CodeAnimation", "CodeStateAnimation", "Gravity", "AddForce", "AddForceOverTime",
   "AddForceToAllRigidbodyChildren", "AddForceToSticky", "SetRigidbodySettings", "FollowTransform",
-  "SetPositionByRayCast", "SetScaleByRayCast", "ShrinkOverTime"]
-open = ["Wobble", "WobbleTrigger", "WobbleRotation", "MovePlayers", "MoveTransform", "Translate", "TreadmillPerson",
-  "FollowRotation", "AddRandomTorqueAndForce", "LookAtVelocity", "RandomScale", "ScaleRandomGameObjects",
-  "SetWorldPosition", "ValueAnimation"]
+  "SetPositionByRayCast", "SetScaleByRayCast", "ShrinkOverTime", "Wobble", "WobbleTrigger", "WobbleRotation",
+  "MovePlayers", "MoveTransform", "Translate", "TreadmillPerson", "FollowRotation", "AddRandomTorqueAndForce",
+  "LookAtVelocity", "RandomScale", "ScaleRandomGameObjects", "SetWorldPosition", "ValueAnimation"]
 
 [[section.group]]
 name = "Spawning"
-runs = ["FallingRock", "ObjectSpawner", "SnakeAI", "SnakeSpawner", "SpawnObject", "SpawnObjectAfterDelay",
+scripts = ["FallingRock", "ObjectSpawner", "SnakeAI", "SnakeSpawner", "SpawnObject", "SpawnObjectAfterDelay",
   "SpawnObjectInRandomRange", "SpawnStickyObject", "RemoveAfterSeconds", "RemoveOffScreen", "DestroyObject",
-  "ProjectileBounce", "ProjectileCollision", "RayCastForward", "InitWeaponPickUpOnAwake"]
-open = ["BombSpawn", "SetRandomEnabledObjects"]
+  "ProjectileBounce", "ProjectileCollision", "RayCastForward", "InitWeaponPickUpOnAwake", "BombSpawn",
+  "SetRandomEnabledObjects"]
 
 [[section.group]]
 name = "Breaking"
-runs = ["DestructiblePiece", "Prop"]
-open = ["DestructibleObject", "DestructionGroup", "UpdateDestructibles", "FracturedObject", "FracturedChunk",
-  "SetChildrenFree"]
+scripts = ["DestructiblePiece", "Prop", "DestructibleObject", "DestructionGroup", "UpdateDestructibles",
+  "FracturedObject", "FracturedChunk", "SetChildrenFree"]
 
 [[section.group]]
 name = "Bosses"
-open = ["BossBehaviour", "BossHealth", "BossTimer", "HoardHandler", "God"]
+scripts = ["BossBehaviour", "BossHealth", "BossTimer", "HoardHandler", "God"]
 
 [[section.group]]
 name = "Timers and switches"
-runs = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "EnableObjectsPerPlayer",
+scripts = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "EnableObjectsPerPlayer",
   "IgnorePlayerWhenOffScreen", "TimeHandler", "CountDown", "EnableAfterFrame", "EnableObject", "EnableObjectIfActive",
-  "RemoveOnLevelChange"]
-open = ["BlinkObject", "EnableObjectEvent", "EnableScriptIfActive", "EnableComponent", "EnableAll", "EnableOnAwake",
-  "EnableObjectsOnAwake", "AnyInputEvent", "OutOfBoundsEvent", "SelectMe", "OrigoMeBro"]
+  "RemoveOnLevelChange", "BlinkObject", "EnableObjectEvent", "EnableScriptIfActive", "EnableComponent", "EnableAll",
+  "EnableOnAwake", "EnableObjectsOnAwake", "AnyInputEvent", "OutOfBoundsEvent", "SelectMe", "OrigoMeBro"]
+[section.group.proofs]
+"TimeHandler" = "crates/client/src/round.rs#SLOWS_PER_SECOND"
+"CountDown" = "crates/client/src/announcer.rs#fn count_down"
+"RemoveOnLevelChange" = "crates/client/src/online.rs#fn shrinking"
 
 [[section.group]]
 name = "Weapons"
-runs = ["Weapon", "Weapons", "WeaponCategoryTAG", "WeaponPickUp", "WeaponSelectionHandler"]
+scripts = ["Weapon", "Weapons", "WeaponCategoryTAG", "WeaponPickUp", "WeaponSelectionHandler"]
 
 [[section.group]]
 name = "Match and network"
-runs = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "MultiplayerManager",
-  "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData", "Crown"]
-open = ["DisableIfNetwork", "DisableIfPlayed", "TestChamberSyncHandler", "TestChamberSyncObjectReciever",
+scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "MultiplayerManager",
+  "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData", "Crown",
+  "DisableIfNetwork", "DisableIfPlayed", "TestChamberSyncHandler", "TestChamberSyncObjectReciever",
   "TestChamberSyncObjectSender", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder",
   "HostLeverHandler", "GoOnlineWhenTouched", "OnlineBox", "OnlineRoom"]
+[section.group.proofs]
+"MultiplayerManager" = "crates/lobby/src/lobby.rs#impl Lobby"
+"P2PPackageHandler" = "crates/protocol/src/msg.rs#PLAYER_UPDATE"
+"SyncableObjectManager" = "crates/lobby/src/snapshot.rs#fn "
+"NetworkPlayer" = "crates/client/src/own.rs#fn pass_on"
+"ConnectedClientData" = "crates/lobby/src/clients.rs#pub struct Client"
+
+[[section]]
+title = "Modes and rules"
+kind = "extra"
+
+[[section.group]]
+name = "Match"
+parts = ["online versus", "rounds and points", "map order", "weapon spawns and which weapons are on",
+  "joining during a match", "chat commands", "crown and win screen"]
+open = ["health, regeneration and speed options", "boss and enemy maps", "workshop maps"]
+[section.group.proofs]
+"online versus" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
+"rounds and points" = "test:the_last_one_standing_starts_the_match_and_wins_the_round"
+"map order" = "test:chat_commands_find_maps_by_name"
+"weapon spawns and which weapons are on" = "test:the_pool_follows_the_settings_and_the_chat"
+"joining during a match" = "test:a_newcomer_loads_the_running_map_and_waits_when_two_are_fighting"
+"chat commands" = "test:chat_commands_find_maps_by_name"
+"crown and win screen" = "crates/client/src/online.rs#fn pass_the_crown"
+
+[[section.group]]
+name = "Lobbies"
+parts = ["public lobbies", "created lobbies"]
+open = ["invites"]
+[section.group.proofs]
+"public lobbies" = "test:the_list_is_sorted_and_reports_players"
+"created lobbies" = "test:players_find_create_and_restart_lobbies_through_one_port"
+
+[[section.group]]
+name = "Connection"
+parts = ["leaving and reconnecting", "watching a match"]
+open = ["two players in sync on fast and slow connections"]
+[section.group.proofs]
+"leaving and reconnecting" = "test:coming_back_takes_the_same_seat"
+"watching a match" = "test:a_client_that_only_watches_leaves_the_player_seats_free"
 
 [[section]]
 title = "Client: maps drawn"
+kind = "look"
 
 [[section.group]]
 name = "Castle"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
 
 [[section.group]]
 name = "Xmas"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18",
-  "19", "20"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
+  "20"]
 
 [[section.group]]
 name = "Winter"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
 
 [[section.group]]
 name = "Factory"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
 
 [[section.group]]
 name = "Halloween"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
 
 [[section.group]]
 name = "Desert"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Western"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Lava"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Laser"
-runs = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 [[section.group]]
 name = "Woods"
-runs = ["1", "2", "3", "4"]
+by = "crates/client/src/render/stage.rs#pub fn draw"
+parts = ["1", "2", "3", "4"]
 
 [[section]]
-title = "Client: the rest"
+title = "Client: drawing"
+kind = "look"
 
 [[section.group]]
-name = "Drawing"
-runs = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "camera", "particles",
+name = "What it draws with"
+parts = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "camera", "particles",
   "stick figures", "weapons in hand", "trails", "muzzle flashes", "laser sights", "dust and wounds", "screen shake",
-  "map changes", "text"]
+  "map changes", "text", "winner and crown", "chat bubbles"]
 open = ["lines", "dithering", "sliced sprites"]
+[section.group.proofs]
+"Unlit/Color" = "crates/client/src/render/surfaces.rs#Unlit"
+"Standard" = "crates/client/src/render/surfaces.rs#Standard"
+"Sprites/Default" = "crates/client/src/render/surfaces.rs#Sprite"
+"bloom" = "crates/client/src/render/effects.rs#bloom"
+"colour grading" = "crates/client/src/grading.rs#Neutral"
+"camera" = "crates/client/src/view.rs#fn clip_from_world"
+"particles" = "crates/client/src/particles.rs#fn step"
+"stick figures" = "crates/client/src/figure.rs#pub struct Figure"
+"weapons in hand" = "crates/client/src/arena.rs#fn in_hands"
+"trails" = "crates/client/src/trail.rs#pub struct Trail"
+"muzzle flashes" = "crates/client/src/devices.rs#flash"
+"laser sights" = "crates/client/src/arena.rs#on_the_root"
+"dust and wounds" = "crates/client/src/gestures.rs#fn bleed"
+"screen shake" = "crates/client/src/shake.rs#fn settle"
+"map changes" = "crates/client/src/journey.rs#fn slid"
+"text" = "crates/client/src/letters.rs#pub fn lay"
+"winner and crown" = "crates/client/src/online.rs#fn crown"
+"chat bubbles" = "crates/client/src/talk.rs#fn say"
+
+[[section.group]]
+name = "Effects"
+scripts = ["AddFire", "AddShake", "BackGround", "Billboard", "BlockAnimation", "BlockParticle", "CameraColor",
+  "DamageParticle", "DynamicCam", "EnableParticleIfActive", "FadeSprite", "FootDust", "FootParticle", "HeadRenderer",
+  "JumpParticle", "LandParticle", "MimicRotationParticle", "MutlipleRaycastParticles", "ParryParticle",
+  "PlayParticles", "PostProcessingBehaviour", "PunchParticle", "RemoveParticles", "Renderers", "ScreenshakeHandler",
+  "SetColorWhenDamaged", "SetLinePositions", "SetPArticlesFree", "SetParticleColor", "SetValueAnimationByValocity",
+  "ShakeOnImpact", "SpikeRotateFromNormal"]
+[section.group.proofs]
+"AddShake" = "crates/client/src/arena.rs#fn take_shakes"
+"DamageParticle" = "crates/client/src/gestures.rs#DamageParticle"
+"FootDust" = "crates/characters/src/fighter/brawl.rs#Event::Stamped"
+"HeadRenderer" = "crates/client/src/figure.rs#head"
+"Renderers" = "crates/client/src/figure.rs#pub struct Figure"
+"ScreenshakeHandler" = "crates/client/src/shake.rs#fn kick"
+"PostProcessingBehaviour" = "crates/client/src/render/effects.rs#pub fn apply"
+"SetLinePositions" = "crates/client/src/figure.rs#fn line"
+
+[[section]]
+title = "Client: screens and menus"
+kind = "look"
+
+[[section.group]]
+name = "Screens"
+parts = ["win text", "countdown"]
+open = ["main menu", "lobby list", "options", "score", "level editor maps", "workshop maps"]
+[section.group.proofs]
+"win text" = "crates/client/src/announcer.rs#fn praise"
+"countdown" = "crates/client/src/announcer.rs#fn count_down"
+
+[[section.group]]
+name = "What they are made of"
+scripts = ["AnimationSequence", "AspectFix", "BarsHandler", "Button", "CanvasScaler", "ContentSizeFitter",
+  "CustomMapInfoSubscriberHandler", "EventSystem", "GraphicRaycaster", "GridLayoutGroup", "HorizontalLayoutGroup",
+  "Image", "KeybindingButtonHandler", "KeybindingText", "LoadingScreenManager", "MapCategoryTAG",
+  "MapSelectionHandler", "MapSelectionPreviewUI", "Maps", "Mask", "MatchmakingHandler", "OnlinePlayerUI",
+  "OptionsButton", "OptionsHolder", "PauseManager", "RectMask2D", "ResolutionSetting", "ScrollRect", "Scrollbar",
+  "ServerLobbyTextUI", "SetImageColor", "SetImageColorByID", "SetTextColorOnSelected", "SingleWeaponCellUI",
+  "TMP_InputField", "TextMeshPro", "TextMeshProUGUI", "Toggle", "VerticalLayoutGroup", "Vicotory", "WhiteTextOnHover",
+  "WinCounterUI", "WinText"]
+[section.group.proofs]
+"Maps" = "crates/client/src/journey.rs#fn after"
+"WinText" = "crates/client/src/announcer.rs#Wintext"
+"TMP_InputField" = "crates/client/src/announcer.rs#fn show_what_is_typed"
+
+[[section.group]]
+name = "Level editor"
+scripts = ["DialougePanelUI", "EditorCameraHandler", "EditorLoadSaveUI", "EditorSystemUI", "EditorToolsUI",
+  "EditorWeaponUI", "ExtendedInputModule", "GhostGun", "InterfaceManager", "LevelButtonUI", "LevelCreator",
+  "LevelManager", "MapSizeHandler", "PlayingInEditorManager", "PlaytestingUI", "PopulateToolButtons",
+  "StickFightDirectoryPaths", "ThemeButtonsUI", "ThemeHandler", "ToolButtonUI", "WelcomeHandler",
+  "WorkshopMapsLoader"]
+open = ["ResourcesManager"]
+
+[[section]]
+title = "Client: playing and sound"
+kind = "extra"
 
 [[section.group]]
 name = "Playing"
-runs = ["bullets", "characters", "keyboard and mouse", "punches", "lava and falling out", "picking up weapons",
+parts = ["bullets", "characters", "keyboard and mouse", "punches", "lava and falling out", "picking up weapons",
   "shooting", "swords and throwing", "bullet hits", "ricochets", "explosions", "grenades and rockets", "snakes",
-  "beams", "planted blades", "time bubbles", "glue", "needles", "black holes"]
+  "beams", "glue", "needles", "black holes", "planted blades", "time bubbles"]
 open = ["controllers", "boss weapons", "local matches"]
+[section.group.proofs]
+"bullets" = "test:a_bullet_flies_as_fast_as_in_the_game_and_stays_at_the_nearest_wall"
+"characters" = "test:a_fighter_stands_and_walks_to_both_sides"
+"keyboard and mouse" = "test:a_held_key_jumps_and_punches_once"
+"punches" = "test:a_punch_hurts"
+"lava and falling out" = "test:lava_burns_edges_kill_and_nothing_does_between_fights"
+"picking up weapons" = "test:a_dropped_weapon_is_there_until_somebody_takes_it"
+"shooting" = "test:a_gun_is_picked_up_held_emptied_and_thrown_away"
+"swords and throwing" = "test:a_thrown_sword_hurts_and_a_swung_one_hurts_more"
+"bullet hits" = "test:a_bullet_hurts_and_a_fresh_block_sends_it_back"
+"ricochets" = "test:a_bouncing_bullet_comes_back_and_a_heavy_one_falls_and_slows_down"
+"explosions" = "test:a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near"
+"grenades and rockets" = "test:a_rocket_flies_ahead_and_blows_up_where_it_hits"
+"snakes" = "test:a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast"
+"beams" = "test:a_beam_burns_what_is_on_its_way_from_both_sides_but_not_its_owner"
+"glue" = "test:glue_holds_what_touches_it_until_it_is_pulled_too_hard"
+"needles" = "test:needles_fly_out_of_the_place_a_shot_hit_and_belong_to_nobody"
+"black holes" = "test:a_black_hole_grows_pulls_and_kills_whom_it_reaches"
+"planted blades" = "crates/characters/src/devices.rs#Stuck"
+"time bubbles" = "crates/characters/src/devices.rs#pub fn size"
 
 [[section.group]]
 name = "Online"
-runs = ["join and follow the map", "watch without a player seat", "crates from the server",
-  "weapons from the server", "join and play", "rounds and countdown", "winner and crown", "chat"]
-open = ["smooth on slow connections", "replays"]
+parts = ["join and follow the map", "watch without a player seat", "crates from the server",
+  "weapons from the server", "join and play", "rounds and countdown", "chat", "moves at every ping"]
+open = ["two players in sync on fast and slow connections", "replays"]
+[section.group.proofs]
+"join and follow the map" = "test:players_and_a_spectator_see_the_same_match"
+"watch without a player seat" = "test:a_client_that_only_watches_leaves_the_player_seats_free"
+"crates from the server" = "test:a_spectator_sees_a_crate_fall"
+"weapons from the server" = "test:a_dropped_weapon_leaps_and_then_follows_the_server_until_it_is_taken"
+"join and play" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
+"rounds and countdown" = "test:a_round_slows_travels_waits_for_the_call_and_counts_down"
+"chat" = "test:what_is_typed_is_said_politely"
+"moves at every ping" = "test:a_copy_follows_its_original_at_every_ping"
 
 [[section.group]]
 name = "Sound"
-runs = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer"]
+scripts = ["AudioManager", "ChainSounds", "FlameAudioHandler", "GhostPlatformSound", "IceDestructionAudio",
+  "LaserAudioHandler", "LevelEditorSoundHandler", "MusicHandler", "PlayRandomClip", "RandomPitch", "SoundPan"]
+parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer"]
 open = ["lava", "lasers", "ghost platforms", "volume options"]
-
-[[section.group]]
-name = "Menus"
-open = ["main menu", "lobby list", "options", "score", "win screen", "level editor maps", "workshop maps"]
+[section.group.proofs]
+"reading every sound" = "crates/maps/src/sound/mod.rs#pub fn decode"
+"music" = "test:every_song_plays_once_before_one_comes_again_and_the_first_opens"
+"weapons" = "crates/client/src/noises.rs#Noise::Shot"
+"characters" = "crates/client/src/noises.rs#Noise::Jumped"
+"explosions and devices" = "crates/client/src/devices.rs#fn hums"
+"moving chains" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
+"mixer" = "test:the_black_hole_drowns_everything_else"
+"ChainSounds" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
+"FlameAudioHandler" = "test:a_fire_is_heard_for_three_seconds"
 
 [[section]]
 title = "Bot training"
+kind = "extra"
 
 [[section.group]]
 name = "Base"

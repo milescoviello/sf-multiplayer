@@ -1991,6 +1991,7 @@ name = "sf-progress"
 version = "1.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "toml",
 ]
 
