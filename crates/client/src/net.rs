@@ -7,7 +7,7 @@ use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
 const RESEND: Duration = Duration::from_millis(250);
-const BUFFER: usize = 4096;
+const LARGEST_DATAGRAM: usize = 65_536;
 const HUNDREDTHS: f32 = 100.0;
 const SHOT_BYTES: usize = 8;
 const PLAYERS_AT_THIS_PC: u8 = 1;
@@ -23,6 +23,13 @@ pub struct PlayerState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MovedObject {
+    pub index: u16,
+    pub position: [f32; 2],
+    pub up: [f32; 2],
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Joined { slot: u8 },
     Refused,
@@ -30,6 +37,7 @@ pub enum Event {
     MapChanged { scene: u32 },
     PlayerMoved { slot: u8, state: PlayerState },
     PlayerLeft { slot: u8 },
+    ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +61,7 @@ pub struct Connection {
     phase: Phase,
     next_send: Instant,
     spawned: bool,
+    buffer: Vec<u8>,
 }
 
 fn unix_seconds() -> u32 {
@@ -72,6 +81,7 @@ impl Connection {
             phase: Phase::Selecting,
             next_send: Instant::now(),
             spawned: false,
+            buffer: vec![0; LARGEST_DATAGRAM],
         })
     }
 
@@ -85,15 +95,20 @@ impl Connection {
             self.resend()?;
             self.next_send = Instant::now() + RESEND;
         }
-        let mut buffer = [0; BUFFER];
+        let mut buffer = std::mem::take(&mut self.buffer);
+        let received = self.receive(&mut buffer, &mut events);
+        self.buffer = buffer;
+        received.map(|()| events)
+    }
+
+    fn receive(&mut self, buffer: &mut [u8], events: &mut Vec<Event>) -> io::Result<()> {
         loop {
-            match self.socket.recv(&mut buffer) {
-                Ok(count) => self.handle(&buffer[..count], &mut events),
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+            match self.socket.recv(buffer) {
+                Ok(count) => self.handle(&buffer[..count], events),
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(()),
                 Err(error) => return Err(error),
             }
         }
-        Ok(events)
     }
 
     pub fn say(&self, text: &str) -> io::Result<()> {
@@ -126,6 +141,12 @@ impl Connection {
                 let mut body = Writer::default();
                 body.u8(*slot).bytes(&[0; 24]);
                 self.send(&Packet::new(MsgType::CLIENT_REQUESTING_TO_SPAWN, &body.finish()).from_user(self.steam_id))
+            }
+            Phase::Joined { .. } if self.role == Role::OnlyWatches => {
+                const NO_KEY_PRESSED: [u8; 2] = [0; 2];
+                let mut body = Writer::default();
+                body.u64(self.steam_id).bytes(&NO_KEY_PRESSED);
+                self.send(&Packet::new(MsgType::VIEWER_HELLO, &body.finish()))
             }
             Phase::Joined { .. } => Ok(()),
         }
@@ -161,10 +182,43 @@ impl Connection {
                 let moved = channel::slot_of(packet.channel).zip(PlayerState::parse(packet.body));
                 events.extend(moved.map(|(slot, state)| Event::PlayerMoved { slot, state }));
             }
+            MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
             _ => {}
         }
     }
+}
+
+fn moved_objects(body: &[u8]) -> Option<Event> {
+    const PLAYER_BYTES: usize = 17;
+    const PLATFORM_BYTES: usize = 20;
+    let mut data = Reader::new(body);
+    let tick = data.u32()?;
+    let players = usize::from(data.u8()?);
+    data.bytes(players * PLAYER_BYTES)?;
+    let count = usize::from(data.u16()?);
+    let mut objects = Vec::with_capacity(count);
+    for _ in 0..count {
+        let index = data.u16()?;
+        data.f32()?;
+        let position = [data.f32()?, data.f32()?];
+        data.f32()?;
+        objects.push(MovedObject { index, position, up: [1.0, 0.0] });
+    }
+    data.u16()?;
+    let platforms = usize::from(data.u16()?);
+    data.bytes(platforms * PLATFORM_BYTES)?;
+    for _ in 0..data.u16()? {
+        data.bytes(8)?;
+        let state = usize::from(data.u8()?);
+        data.bytes(state)?;
+    }
+    for _ in 0..data.u16()? {
+        let index = data.u16()?;
+        let up = [data.f32()?, data.f32()?];
+        objects.iter_mut().filter(|object| object.index == index).for_each(|object| object.up = up);
+    }
+    Some(Event::ObjectsMoved { tick, objects })
 }
 
 fn client_init_slot(body: &[u8]) -> Option<u8> {
@@ -204,7 +258,12 @@ impl PlayerState {
 
 #[cfg(test)]
 mod tests {
-    use super::{PlayerState, Writer};
+    use std::net::UdpSocket;
+    use std::time::Duration;
+
+    use sf_protocol::{MsgType, Packet};
+
+    use super::{Connection, Event, MovedObject, PlayerState, Role, Writer};
 
     #[test]
     fn the_weapon_follows_the_shots_in_an_update() {
@@ -220,5 +279,35 @@ mod tests {
             weapon: 7,
         };
         assert_eq!(PlayerState::parse(&body.finish()), Some(expected));
+    }
+
+    fn snapshot(objects: u16) -> Vec<u8> {
+        let mut body = Writer::default();
+        body.u32(5).u8(1).bytes(&[0; 17]).u16(objects);
+        for index in 0..objects {
+            body.u16(index).f32(0.0).f32(f32::from(index)).f32(-2.0).f32(0.0);
+        }
+        body.u16(0).u16(1).bytes(&[0; 20]).u16(1).bytes(&[0; 8]).u8(1).u8(1).u16(objects);
+        for index in 0..objects {
+            body.u16(index).f32(0.0).f32(1.0);
+        }
+        body.finish()
+    }
+
+    #[test]
+    fn a_map_full_of_crates_fits_into_one_update() {
+        const CRATES_ON_THE_FULLEST_MAP: u16 = 162;
+        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
+        let address = server.local_addr().expect("an address");
+        let mut client = Connection::open(address, "MAIN", 1001, Role::OnlyWatches).expect("a client");
+        client.poll().expect("asks for the lobby");
+        let (_, from) = server.recv_from(&mut [0; 64]).expect("the question");
+        let body = snapshot(CRATES_ON_THE_FULLEST_MAP);
+        server.send_to(&Packet::new(MsgType::WORLD_STATE_SNAPSHOT, &body).encode(0), from).expect("sent");
+        std::thread::sleep(Duration::from_millis(50));
+        let events = client.poll().expect("a working socket");
+        let [Event::ObjectsMoved { tick: 5, objects }] = &events[..] else { panic!("got {events:?}") };
+        assert_eq!(objects.len(), usize::from(CRATES_ON_THE_FULLEST_MAP));
+        assert_eq!(objects[161], MovedObject { index: 161, position: [161.0, -2.0], up: [0.0, 1.0] });
     }
 }

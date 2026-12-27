@@ -12,13 +12,17 @@ fn everything_the_game_draws_with_can_be_read() {
     let mut art = Art::open(&data).expect("the game's files");
     let mut drawables = 0;
     let mut particles = 0;
+    let mut numbered = 0;
     for number in 0..SCENES {
         let scene = art.scene(number).unwrap_or_else(|error| panic!("level{number}: {error}"));
         drawables += scene.drawables.len();
         particles += scene.particles.len();
+        numbered += scene.nodes.iter().filter(|node| node.network_index.is_some()).count();
     }
     let shaders: BTreeSet<&str> = art.materials().iter().map(|material| material.shader.as_str()).collect();
+    assert!((art.gravity().expect("the physics settings") + 20.0).abs() < f32::EPSILON);
     assert_eq!(drawables, 8951 + 6752);
     assert!(particles > 1500, "{particles} particle systems");
+    assert!(numbered >= 684 + 2835, "{numbered} objects with a network number");
     assert!(shaders.contains("Unlit/Color") && shaders.contains("Standard") && shaders.contains("Sprites/Default"));
 }

@@ -17,7 +17,8 @@ pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAx
 pub use renderer::{Drawable, Look, ParticleLook, ParticleShape, SpriteLook};
 pub use sprite::Sprite;
 
-use crate::extract::hierarchy::Hierarchy;
+use crate::extract::hierarchy::{Hierarchy, RawNode};
+use crate::managed::Settings;
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result};
 
 pub struct Node {
@@ -28,6 +29,7 @@ pub struct Node {
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
     pub scripts: Vec<Rc<str>>,
+    pub network_index: Option<u16>,
 }
 
 pub struct Scene {
@@ -67,6 +69,7 @@ impl<T> Shelf<T> {
 
 pub struct Art {
     files: GameFiles,
+    settings: Settings,
     meshes: Shelf<Mesh>,
     shaders: Shelf<String>,
     materials: Shelf<Material>,
@@ -76,8 +79,10 @@ pub struct Art {
 
 impl Art {
     pub fn open(game_data: &Path) -> Result<Self> {
+        let files = GameFiles::open(game_data)?;
         Ok(Self {
-            files: GameFiles::open(game_data)?,
+            settings: Settings::new(&files),
+            files,
             meshes: Shelf::default(),
             shaders: Shelf::default(),
             materials: Shelf::default(),
@@ -102,6 +107,10 @@ impl Art {
         &self.sprites.items
     }
 
+    pub fn gravity(&self) -> Result<f32> {
+        Ok(crate::extract::settings::physics(&self.files)?.gravity)
+    }
+
     pub fn scene(&mut self, number: u32) -> Result<Scene> {
         let level = format!("level{number}");
         let hierarchy = Hierarchy::scene(&self.files, &level)?;
@@ -123,6 +132,7 @@ impl Art {
                 rotation: raw.transform.rotation,
                 scale: raw.transform.scale,
                 scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
+                network_index: self.network_index(raw)?,
             });
             drawables.extend(self.drawable(index, raw)?);
             let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
@@ -131,6 +141,20 @@ impl Art {
             }
         }
         Ok(Scene { nodes, drawables, particles })
+    }
+
+    fn network_index(&self, raw: &RawNode) -> Result<Option<u16>> {
+        const NOT_NUMBERED: i64 = u16::MAX as i64;
+        for component in &raw.components {
+            if !matches!(component.script.as_deref(), Some("NetworkSyncableObject" | "DestructiblePiece")) {
+                continue;
+            }
+            let index = self.settings.read(&self.files, &component.at)?.values.integer("m_Index")?;
+            if index != NOT_NUMBERED {
+                return Ok(Some(index as u16));
+            }
+        }
+        Ok(None)
     }
 
     fn mesh(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {

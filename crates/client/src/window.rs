@@ -117,7 +117,7 @@ impl Viewer {
     fn load(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(open) = &mut self.open else { return Ok(()) };
         let scene = self.art.scene(self.level)?;
-        open.painter.show(&self.art, &scene);
+        open.painter.show(&self.art, &scene, self.art.gravity()?);
         open.window.set_title(&format!("Stick Fight, level {}", self.level));
         open.window.request_redraw();
         Ok(())
@@ -126,12 +126,17 @@ impl Viewer {
     fn receive(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(watching) = &mut self.watching else { return Ok(()) };
         let mut next_level = None;
+        let mut moved = Vec::new();
         for event in watching.connection.poll()? {
             match event {
                 Event::Joined { slot } => println!("joined as slot {slot}"),
                 Event::Refused => return Err("the server has no such lobby".into()),
                 Event::NoSeat => return Err("the lobby has no free seat for spectators".into()),
-                Event::MapChanged { scene } => next_level = Some(scene),
+                Event::MapChanged { scene } => {
+                    next_level = Some(scene);
+                    moved.clear();
+                }
+                Event::ObjectsMoved { objects, .. } => moved.extend(objects),
                 Event::PlayerMoved { slot, state } => {
                     watching.players.insert(slot, state.position);
                 }
@@ -143,6 +148,9 @@ impl Viewer {
         if let Some(scene) = next_level {
             self.level = scene;
             self.load()?;
+        }
+        if let Some(open) = self.open.as_mut().filter(|_| !moved.is_empty()) {
+            open.painter.move_objects(&moved);
         }
         Ok(())
     }

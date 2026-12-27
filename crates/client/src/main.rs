@@ -27,7 +27,7 @@ fn pictures(mut art: Art, folder: &std::path::Path, levels: &[u32]) -> Result<()
     let target = painter.gpu.target(PICTURE_SIZE, PICTURE_FORMAT);
     for level in levels {
         let scene = art.scene(*level)?;
-        painter.show(&art, &scene);
+        painter.show(&art, &scene, art.gravity()?);
         painter.step(SECONDS_BEFORE_A_PICTURE);
         for (name, with_effects) in [("plain", false), ("final", true)] {
             painter.with_effects = with_effects;

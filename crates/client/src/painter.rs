@@ -1,6 +1,8 @@
 use sf_maps::draw::{Art, Scene};
 
 use crate::grading::{Grading, Neutral};
+use crate::net::MovedObject;
+use crate::place::Moved;
 use crate::render::{DEPTH_FORMAT, Effects, Frame, Gpu, Look, Marker, Markers, SCENE_FORMAT, Sparks, Stage, Surfaces};
 use crate::view::View;
 
@@ -54,13 +56,20 @@ impl Painter {
         }
     }
 
-    pub fn show(&mut self, art: &Art, scene: &Scene) {
+    pub fn show(&mut self, art: &Art, scene: &Scene, gravity: f32) {
         let stage = Stage::new(&self.gpu, &mut self.surfaces, art, scene);
         for missing in &stage.not_drawn {
             eprintln!("not drawn yet: {missing}");
         }
         self.stage = Some(stage);
-        self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, scene));
+        self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, scene, gravity));
+    }
+
+    pub fn move_objects(&mut self, objects: &[MovedObject]) {
+        if let Some(stage) = &mut self.stage {
+            let moved = objects.iter().map(|object| (object.index, Moved { position: object.position, up: object.up }));
+            stage.move_objects(&self.gpu, moved);
+        }
     }
 
     pub fn step(&mut self, seconds: f32) {
