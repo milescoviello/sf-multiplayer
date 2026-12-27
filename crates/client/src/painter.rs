@@ -3,7 +3,7 @@ use sf_maps::draw::{Art, Scene};
 use crate::grading::{Grading, Neutral};
 use crate::net::MovedObject;
 use crate::place::Moved;
-use crate::render::{DEPTH_FORMAT, Effects, Frame, Gpu, Look, Marker, Markers, SCENE_FORMAT, Sparks, Stage, Surfaces};
+use crate::render::{DEPTH_FORMAT, Effects, Figures, Frame, Gpu, Look, Player, SCENE_FORMAT, Sparks, Stage, Surfaces};
 use crate::view::View;
 
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
@@ -33,7 +33,7 @@ pub struct Painter {
     effects: Effects,
     stage: Option<Stage>,
     sparks: Option<Sparks>,
-    markers: Markers,
+    figures: Option<Figures>,
     targets: Option<[wgpu::Texture; 2]>,
     pub view: View,
     pub with_effects: bool,
@@ -41,14 +41,13 @@ pub struct Painter {
 
 impl Painter {
     pub fn new(gpu: Gpu, output: wgpu::TextureFormat) -> Self {
-        let mut surfaces = Surfaces::new(&gpu);
-        let markers = Markers::new(&gpu, &mut surfaces);
+        let surfaces = Surfaces::new(&gpu);
         Self {
             surfaces,
             effects: Effects::new(&gpu, output, GAME_LOOK, None),
             stage: None,
             sparks: None,
-            markers,
+            figures: None,
             targets: None,
             view: View::default(),
             with_effects: true,
@@ -65,6 +64,10 @@ impl Painter {
         self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, scene, gravity));
     }
 
+    pub fn meet_players(&mut self, art: &Art, character: &Scene) {
+        self.figures = Some(Figures::new(&self.gpu, &mut self.surfaces, art, character));
+    }
+
     pub fn move_objects(&mut self, objects: &[MovedObject]) {
         if let Some(stage) = &mut self.stage {
             let moved = objects.iter().map(|object| (object.index, Moved { position: object.position, up: object.up }));
@@ -78,7 +81,7 @@ impl Painter {
         }
     }
 
-    pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], markers: &[Marker]) {
+    pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], players: &[Player]) {
         let Some(stage) = &self.stage else { return };
         if self.targets.as_ref().is_none_or(|[color, _]| [color.width(), color.height()] != size) {
             self.targets = Some([self.gpu.target(size, SCENE_FORMAT), self.gpu.target(size, DEPTH_FORMAT)]);
@@ -86,14 +89,16 @@ impl Painter {
         let Some([color, depth]) = &self.targets else { return };
         let clip_from_world = self.view.clip_from_world(size[0] as f32 / size[1] as f32);
         let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        let (gpu, surfaces, drawer) = (&self.gpu, &self.surfaces, &mut self.markers);
+        let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
         let frame = Frame { clip_from_world, background: BACKGROUND, targets: [color, depth] };
         let sparks = &self.sparks;
         stage.draw(gpu, surfaces, frame, &mut encoder, |pass| {
             if let Some(sparks) = sparks {
                 sparks.draw(gpu, surfaces, pass);
             }
-            drawer.draw(gpu, surfaces, pass, markers);
+            if let Some(figures) = figures {
+                figures.draw(gpu, surfaces, pass, players);
+            }
         });
         if self.with_effects {
             self.effects.apply(&self.gpu, &mut encoder, color, [0.0; 2], target);

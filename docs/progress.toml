@@ -285,7 +285,8 @@ title = "Client: the rest"
 
 [[section.group]]
 name = "Drawing"
-runs = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "camera", "particles"]
+runs = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "camera", "particles",
+  "stick figures"]
 open = ["trails and lines", "text", "dithering", "screen shake", "map changes", "sliced sprites"]
 
 [[section.group]]
