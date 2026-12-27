@@ -6,7 +6,7 @@ use sf_maps::{
 };
 use sf_maps::{Node, Part, Shape, Surface, Synced, Tree, Weapon};
 use sf_protocol::{MsgType, channel};
-use sf_world::{Event, ObjectState, Shot, World};
+use sf_world::{ObjectState, Shot, World};
 
 const SCENE: u32 = 6;
 const CRATE: u16 = 5;
@@ -242,8 +242,15 @@ fn every_map_of_the_game_settles() {
         run(&mut world, 20);
         let after = world.objects(true);
         assert!(after.iter().all(|object| object.y.is_finite() && object.z.is_finite()), "{}", map.name);
-        let broken = |event: &Event| event.kind == MsgType::OBJECT_DESTRUCTION_COLLISION;
-        assert!(map.name != "Winter7" || world.take_events().iter().any(broken), "explosions break ice");
+        let breaks =
+            world.take_events().iter().filter(|event| event.kind == MsgType::OBJECT_DESTRUCTION_COLLISION).count();
+        let name = map.name.as_str();
+        let (fuses, wrecking_ball, shot_at) = ("Western2", "Xmas8", "Winter7");
+        let barrels_rain = "Western4";
+        assert_eq!(breaks > 0, [fuses, barrels_rain, shot_at].contains(&name), "{breaks} pieces broke on {name}");
+        if ![fuses, wrecking_ball, shot_at].contains(&name) {
+            assert_eq!(after.len(), before.len(), "objects vanished from {name}");
+        }
         if map.name == "Desert8" {
             let moved = |(before, after): (&ObjectState, &ObjectState)| (after.y - before.y).hypot(after.z - before.z);
             let most = before.iter().zip(&after).map(moved).fold(0.0, f32::max);
