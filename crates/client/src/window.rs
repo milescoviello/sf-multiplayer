@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use std::error::Error;
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 use glam::Vec2;
@@ -9,8 +11,12 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
+use crate::net::{Connection, Event};
 use crate::painter::Painter;
-use crate::render::{Gpu, view_of};
+use crate::render::{Gpu, Marker, view_of};
+
+const COLORS: [[f32; 4]; 4] =
+    [[1.0, 0.843, 0.0, 1.0], [0.255, 0.533, 1.0, 1.0], [1.0, 0.255, 0.255, 1.0], [0.259, 0.820, 0.329, 1.0]];
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -23,17 +29,37 @@ struct Open {
     painter: Painter,
 }
 
+struct Watching {
+    connection: Connection,
+    players: HashMap<u8, [f32; 2]>,
+}
+
 struct Viewer {
     art: Art,
     level: u32,
+    watching: Option<Watching>,
     open: Option<Open>,
     dragging: bool,
     cursor: Vec2,
     error: Option<Box<dyn Error>>,
 }
 
+impl Viewer {
+    fn new(art: Art, level: u32, watching: Option<Watching>) -> Self {
+        Self { art, level, watching, open: None, dragging: false, cursor: Vec2::ZERO, error: None }
+    }
+}
+
 pub fn run(art: Art, level: u32) -> Result<(), Box<dyn Error>> {
-    let mut viewer = Viewer { art, level, open: None, dragging: false, cursor: Vec2::ZERO, error: None };
+    let mut viewer = Viewer::new(art, level, None);
+    EventLoop::new()?.run_app(&mut viewer)?;
+    viewer.error.map_or(Ok(()), Err)
+}
+
+pub fn watch(art: Art, server: SocketAddr, lobby: &str, steam_id: u64) -> Result<(), Box<dyn Error>> {
+    let connection = Connection::open(server, lobby, steam_id)?;
+    let watching = Watching { connection, players: HashMap::new() };
+    let mut viewer = Viewer::new(art, 1, Some(watching));
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -62,10 +88,10 @@ impl Open {
         self.window.request_redraw();
     }
 
-    fn paint(&mut self) {
+    fn paint(&mut self, markers: &[Marker]) {
         match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height]);
+                self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height], markers);
                 self.painter.gpu.queue.present(frame);
             }
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
@@ -92,6 +118,41 @@ impl Viewer {
         Ok(())
     }
 
+    fn receive(&mut self) -> Result<(), Box<dyn Error>> {
+        let Some(watching) = &mut self.watching else { return Ok(()) };
+        let mut next_level = None;
+        for event in watching.connection.poll()? {
+            match event {
+                Event::Joined { slot } => println!("joined as slot {slot}"),
+                Event::Refused => return Err("the lobby refused this connection".into()),
+                Event::MapChanged { scene } => next_level = Some(scene),
+                Event::PlayerMoved { slot, state } => {
+                    watching.players.insert(slot, state.position);
+                }
+                Event::PlayerLeft { slot } => {
+                    watching.players.remove(&slot);
+                }
+            }
+        }
+        if let Some(scene) = next_level {
+            self.level = scene;
+            self.load()?;
+        }
+        if let Some(open) = &self.open {
+            open.window.request_redraw();
+        }
+        Ok(())
+    }
+
+    fn markers(&self) -> Vec<Marker> {
+        let Some(watching) = &self.watching else { return Vec::new() };
+        watching
+            .players
+            .iter()
+            .map(|(slot, position)| Marker { position: *position, color: COLORS[*slot as usize % COLORS.len()] })
+            .collect()
+    }
+
     fn press(&mut self, key: KeyCode, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         let Some(open) = &mut self.open else { return Ok(()) };
         match key {
@@ -102,7 +163,7 @@ impl Viewer {
                 self.load()?;
             }
             KeyCode::KeyE => open.painter.with_effects = !open.painter.with_effects,
-            KeyCode::KeyR => open.painter.view = crate::view::View::new(),
+            KeyCode::KeyR => open.painter.view = crate::view::View::default(),
             KeyCode::F11 => {
                 let full = open.window.fullscreen().is_none().then_some(Fullscreen::Borderless(None));
                 open.window.set_fullscreen(full);
@@ -135,12 +196,20 @@ impl ApplicationHandler for Viewer {
         self.stop_on(opened, events);
     }
 
+    fn about_to_wait(&mut self, events: &ActiveEventLoop) {
+        if self.watching.is_some() {
+            let result = self.receive();
+            self.stop_on(result, events);
+        }
+    }
+
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        let markers = matches!(event, WindowEvent::RedrawRequested).then(|| self.markers()).unwrap_or_default();
         let Some(open) = &mut self.open else { return };
         match event {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Resized(size) => open.resize(size.width, size.height),
-            WindowEvent::RedrawRequested => open.paint(),
+            WindowEvent::RedrawRequested => open.paint(&markers),
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
                 self.dragging = state == ElementState::Pressed;
             }

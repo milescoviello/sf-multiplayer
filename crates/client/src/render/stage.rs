@@ -40,6 +40,12 @@ struct Batch {
     instances: Range<u32>,
 }
 
+pub struct Frame<'a> {
+    pub clip_from_world: Mat4,
+    pub background: wgpu::Color,
+    pub targets: [&'a wgpu::Texture; 2],
+}
+
 pub struct Stage {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -248,10 +254,9 @@ impl Stage {
         &self,
         gpu: &Gpu,
         surfaces: &Surfaces,
-        clip_from_world: Mat4,
-        background: wgpu::Color,
-        [color, depth]: [&wgpu::Texture; 2],
+        Frame { clip_from_world, background, targets: [color, depth] }: Frame<'_>,
         encoder: &mut wgpu::CommandEncoder,
+        extra: impl FnOnce(&mut wgpu::RenderPass<'_>),
     ) {
         gpu.queue.write_buffer(&self.camera, 0, bytemuck::bytes_of(&clip_from_world.to_cols_array()));
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -278,6 +283,7 @@ impl Stage {
             pass.set_bind_group(1, &batch.image, &[]);
             pass.draw_indexed(batch.part.indices.clone(), batch.part.base_vertex, batch.instances.clone());
         }
+        extra(&mut pass);
     }
 }
 

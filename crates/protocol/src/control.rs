@@ -113,6 +113,17 @@ fn reply(op: u8, status: u8, nonce: u32) -> Vec<u8> {
     out.finish()
 }
 
+pub fn accepted_select_ack(datagram: &[u8]) -> Option<bool> {
+    if !is_control(datagram) {
+        return None;
+    }
+    let mut reader = Reader::new(&datagram[MAGIC.len()..]);
+    if reader.u8()? != OP_ACK {
+        return None;
+    }
+    Some(reader.u8()? == 0)
+}
+
 pub fn select_ack(nonce: u32, found: bool) -> Vec<u8> {
     reply(OP_ACK, u8::from(!found), nonce)
 }
