@@ -80,14 +80,14 @@ pub struct Bullet {
     speed: f32,
     fall: f32,
     bounces: u32,
-    spares_layer: Option<u8>,
+    meets_layers: u32,
 }
 
 #[derive(Clone, Debug)]
 pub struct Volley {
     pub id: u64,
-    pub weapon: usize,
-    pub shooter: usize,
+    pub source: Source,
+    pub shooter: Option<usize>,
     pub root: Transform,
     pub age: f32,
     pub bullets: Vec<Bullet>,
@@ -96,7 +96,7 @@ pub struct Volley {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Burst {
     pub volley: u64,
-    pub weapon: usize,
+    pub source: Source,
     pub bullet: usize,
     pub after_seconds: f32,
     pub struck: Option<ShapeId>,
@@ -170,10 +170,12 @@ struct Way {
 }
 
 impl Bullet {
-    fn new(flight: &Flight, root: &Transform, shooter_layer: u8, random: &mut fastrand::Rng) -> Self {
+    fn new(flight: &Flight, root: &Transform, meets_layers: u32, random: &mut fastrand::Rng) -> Self {
         let Transform { position, rotation } = root.child(&flight.starts_at);
+        let settings = &flight.settings;
+        let position = position + rotation.rotate(FORWARD) * settings.starts_ahead;
         let at = vec3(0.0, position.y, position.z);
-        let (toward, settings) = (in_the_plane(rotation.rotate(FORWARD)), &flight.settings);
+        let toward = in_the_plane(rotation.rotate(FORWARD));
         let spreads = settings.spread_degrees > 0.0;
         Self {
             at,
@@ -182,7 +184,7 @@ impl Bullet {
             speed: settings.speed,
             fall: settings.fall_speed,
             bounces: settings.bounces,
-            spares_layer: Some(shooter_layer),
+            meets_layers,
             state: BulletState::Flies,
             burst_toward: None,
         }
@@ -213,7 +215,7 @@ impl Bullet {
     fn bounce(&mut self, hit: &Hit) {
         self.bounces -= 1;
         self.toward = in_the_plane(self.toward - hit.normal * (2.0 * self.toward.dot(hit.normal)));
-        self.spares_layer = None;
+        self.meets_layers = u32::MAX;
         self.at = hit.point;
         self.burst_toward = Some(hit.normal);
     }
@@ -252,22 +254,36 @@ struct Impact<'a> {
 
 impl Brawl {
     pub fn fire(&mut self, stage: &mut Stage, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
-        if self.fire_bullets(shooter, weapon, from, toward).is_some() {
+        let rotation = look_along(toward);
+        let shot = self.anatomy.armory.get(weapon)?.shot.as_ref();
+        if shot.is_some_and(|shot| !shot.flights.is_empty()) {
+            self.fire_bullets(Source::Shot(weapon), Transform { position: from, rotation }, Some(shooter));
             return None;
         }
-        let root = Transform { position: vec3(0.0, from.y, from.z), rotation: look_along(toward) };
+        let root = Transform { position: vec3(0.0, from.y, from.z), rotation };
         self.make(stage, Source::Shot(weapon), root, Some(shooter))
     }
 
-    fn fire_bullets(&mut self, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
-        let shot = self.anatomy.armory.get(weapon)?.shot.as_ref().filter(|shot| !shot.flights.is_empty())?;
-        let root = Transform { position: from, rotation: look_along(toward) };
-        let layer = self.fighters[shooter].layer;
-        let bullets = shot.flights.iter().map(|flight| Bullet::new(flight, &root, layer, &mut self.random)).collect();
+    fn shot_of(&self, source: Source) -> Option<&Shot> {
+        match source {
+            Source::Shot(weapon) => self.anatomy.armory.get(weapon)?.shot.as_ref(),
+            Source::Effect(effect) => self.anatomy.bursts.get(effect),
+            Source::Spawned(_) => None,
+        }
+    }
+
+    pub(crate) fn fire_bullets(&mut self, source: Source, root: Transform, shooter: Option<usize>) -> bool {
+        let spared = shooter.map(|shooter| self.fighters[shooter].layer);
+        let mut random = self.random.clone();
+        let bullets = self.shot_of(source).map(|shot| {
+            let meets = |flight: &Flight| spared.map_or(flight.settings.meets_layers, all_but);
+            shot.flights.iter().map(|flight| Bullet::new(flight, &root, meets(flight), &mut random)).collect()
+        });
+        self.random = random;
+        let Some(bullets) = bullets.filter(|bullets: &Vec<_>| !bullets.is_empty()) else { return false };
         self.volleys_fired += 1;
-        let id = self.volleys_fired;
-        self.volleys.push(Volley { id, weapon, shooter, root, age: 0.0, bullets });
-        Some(id)
+        self.volleys.push(Volley { id: self.volleys_fired, source, shooter, root, age: 0.0, bullets });
+        true
     }
 
     fn first_hit(
@@ -278,7 +294,7 @@ impl Brawl {
         passes_players: bool,
     ) -> Option<(Option<ShapeId>, Hit)> {
         let Way { from, along, reach } = *way;
-        let is_met = |layer: u8| Some(layer) != bullet.spares_layer;
+        let is_met = |layer: u8| bullet.meets_layers >> (layer % 32) & 1 == 1;
         let is_player = |found: &(Option<ShapeId>, Hit)| {
             let body = found.0.and_then(|shape| scene.shapes[shape].body);
             passes_players && body.is_some_and(|body| self.owners.contains_key(&body))
@@ -299,10 +315,9 @@ impl Brawl {
     }
 
     pub(crate) fn fly(&mut self, stage: &mut Stage) {
-        let armory = self.anatomy.armory.clone();
         for mut volley in std::mem::take(&mut self.volleys) {
-            let flights = armory[volley.weapon].shot.iter().flat_map(|shot| &shot.flights);
-            for (index, flight) in flights.enumerate() {
+            let flights = self.shot_of(volley.source).map_or_else(Vec::new, |shot| shot.flights.clone());
+            for (index, flight) in flights.iter().enumerate() {
                 let mut bullet = volley.bullets[index];
                 if bullet.state == BulletState::Flies {
                     self.fly_on(stage, &volley, index, &mut bullet, flight);
@@ -331,15 +346,16 @@ impl Brawl {
         if let Some((target, piece)) = struck {
             if self.turns_it_back(target, travels) {
                 let blocker = &self.fighters[target];
-                (bullet.toward, bullet.spares_layer, bullet.fall) = (blocker.aim.forward, Some(blocker.layer), 0.0);
-                self.fighters[volley.shooter].events.push(Event::Deflected { target });
+                (bullet.toward, bullet.meets_layers, bullet.fall) = (blocker.aim.forward, all_but(blocker.layer), 0.0);
+                let noted_by = volley.shooter.unwrap_or(target);
+                self.fighters[noted_by].events.push(Event::Deflected { target });
                 return;
             }
             self.bullet_hits(&mut stage.scene, volley.shooter, (target, piece), &impact);
             bullet.end(flight, &hit);
         } else if let Some(body) = body.filter(|body| self.snake_with(*body).is_some()) {
             let damage = flight.damage * strength;
-            if !self.fighters[volley.shooter].is_moved_elsewhere() {
+            if volley.shooter.is_none_or(|shooter| !self.fighters[shooter].is_moved_elsewhere()) {
                 self.hurt_the_snake(body, |softness| damage.min(MOST_DAMAGE) * softness);
                 let push_back = impulse * weight(&stage.scene, body) * strength;
                 push(&mut stage.scene, body, push_back);
@@ -358,15 +374,15 @@ impl Brawl {
         if bullet.state != BulletState::Flies {
             self.come_down(stage, body, (volley.shooter, bullet), on_hit);
         }
-        let (volley, weapon, after_seconds) = (volley.id, volley.weapon, volley.age);
-        self.bursts.push(Burst { volley, weapon, bullet: index, after_seconds, struck: shape, impulse });
+        let (volley, source, after_seconds) = (volley.id, volley.source, volley.age);
+        self.bursts.push(Burst { volley, source, bullet: index, after_seconds, struck: shape, impulse });
     }
 
     fn come_down(
         &mut self,
         stage: &mut Stage,
         body: Option<BodyId>,
-        (shooter, bullet): (usize, &Bullet),
+        (shooter, bullet): (Option<usize>, &Bullet),
         on_hit: &OnHit,
     ) {
         let normal = bullet.burst_toward.unwrap_or(FORWARD);
@@ -377,12 +393,36 @@ impl Brawl {
         }
         if let Some(effect) = on_hit.makes {
             let turn = if on_hit.faces == Faces::Nowhere { Quat::IDENTITY } else { place.rotation };
-            self.make(stage, Source::Effect(effect), Transform { rotation: turn, ..place }, None);
+            let place = Transform { rotation: turn, ..place };
+            match self.shared_twin(effect).filter(|_| !self.makes_shared_things) {
+                Some(spawnable) => self.ask_for(spawnable, &place, shooter),
+                None => {
+                    self.make(stage, Source::Effect(effect), place, None);
+                }
+            }
         }
         if let Some(effect) = on_hit.sticks {
             let within = body.map_or(place, |body| stage.scene.bodies[body].pose().inverse().child(&place));
             let stuck = Stuck { body, place: within, by: shooter };
             self.make_stuck(stage, Source::Effect(effect), place, None, Some(stuck));
+        }
+    }
+
+    /// Online a black hole comes from the server, for everyone at once.
+    fn shared_twin(&self, effect: usize) -> Option<usize> {
+        let makes = &self.anatomy.makes;
+        let own = makes.effects.get(effect)?;
+        let mut parts = own.nodes.iter().flat_map(|node| &node.parts);
+        parts.find(|part| matches!(part, Part::BlackHole))?;
+        makes.spawnables.iter().position(|spawnable| spawnable.name == own.name)
+    }
+
+    fn ask_for(&mut self, spawnable: usize, place: &Transform, shooter: Option<usize>) {
+        if let Some(shooter) =
+            shooter.map(|shooter| &mut self.fighters[shooter]).filter(|own| !own.is_moved_elsewhere())
+        {
+            let degrees = euler_degrees(place.rotation);
+            shooter.events.push(Event::Opened { spawnable, at: place.position, degrees });
         }
     }
 
@@ -392,27 +432,30 @@ impl Brawl {
         block.is_up && block.since_start < FRESH && self.fighters[target].guards_against(travels)
     }
 
-    fn bullet_hits(&mut self, scene: &mut Scene, by: usize, (target, piece): (usize, Piece), impact: &Impact) {
-        let counts = if impact.flight.counts_for_its_victim { target } else { by };
+    fn bullet_hits(&mut self, scene: &mut Scene, by: Option<usize>, (target, piece): (usize, Piece), impact: &Impact) {
+        let is_copy = |fighter: usize| self.fighters[fighter].is_moved_elsewhere();
+        let acts = !is_copy(by.unwrap_or(target));
+        let counts = if impact.flight.counts_for_its_victim { !is_copy(target) } else { acts };
+        let is_disarmed_here = acts && !is_copy(target);
         let Impact { flight, travels, toward, strength, hit } = *impact;
         let damage = (flight.damage * strength).clamp(0.0, MOST_DAMAGE);
         let force = travels * flight.force;
         let body = match piece {
             Piece::Limb(limb) => {
                 let softness = self.anatomy.softness[limb as usize];
-                if !self.fighters[counts].is_moved_elsewhere() {
+                if counts {
                     self.shoot_a_limb(by, target, limb, damage * softness, flight, [hit.point, toward]);
                 }
                 Some(self.fighters[target].bodies[limb as usize])
             }
             Piece::Weapon => {
-                if !self.fighters[target].is_moved_elsewhere() && !self.fighters[by].is_moved_elsewhere() {
+                if is_disarmed_here {
                     self.fighters[target].hurt_the_weapon(damage);
                 }
                 self.fighters[target].held.as_ref().map(crate::Held::body)
             }
         };
-        if self.fighters[by].is_moved_elsewhere() {
+        if !acts {
             return;
         }
         if let Some(body) = body {
@@ -426,13 +469,15 @@ impl Brawl {
         };
         let kind = PushKind::Impulse;
         for limb in told.into_iter().chain((flight.torso_force != 0.0).then_some(Limb::Torso)) {
-            self.fighters[by].events.push(Event::Pushed { fighter: target, limb, force, kind });
+            if let Some(by) = by {
+                self.fighters[by].events.push(Event::Pushed { fighter: target, limb, force, kind });
+            }
         }
     }
 
     fn shoot_a_limb(
         &mut self,
-        by: usize,
+        by: Option<usize>,
         target: usize,
         limb: Limb,
         damage: f32,
@@ -442,19 +487,19 @@ impl Brawl {
         if flight.freezes {
             self.fighters[target].freeze(limb);
         }
-        if !flight.counts_for_its_victim {
-            self.wound(by, target, damage, Means::Shot, Some((at, toward)));
-        } else if self.is_fight_on && self.fighters[target].hurt(damage) {
-            let kills = self.fighters[target].health <= 0.0;
-            self.fighters[target].events.push(Event::Hurt { damage, kills, by: Some(by) });
+        match by {
+            Some(by) if !flight.counts_for_its_victim => {
+                self.wound(by, target, damage, Means::Shot, Some((at, toward)));
+            }
+            _ => self.hurt_by_nobody(target, damage),
         }
     }
 
     pub(crate) fn pass_the_shots(&mut self, seconds: f32) {
-        let armory = &self.anatomy.armory;
-        for volley in &mut self.volleys {
+        for mut volley in std::mem::take(&mut self.volleys) {
             volley.age += seconds;
-            let flights = armory[volley.weapon].shot.iter().flat_map(|shot| &shot.flights);
+            let shot = self.shot_of(volley.source);
+            let flights = shot.iter().flat_map(|shot| &shot.flights);
             for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
                 if bullet.state == BulletState::Flies {
                     bullet.fall(&flight.settings, seconds);
@@ -468,12 +513,16 @@ impl Brawl {
                     }
                 }
             }
+            let lasts = shot.map_or(0.0, |shot| shot.seconds);
+            if volley.age < lasts && volley.bullets.iter().any(|bullet| bullet.state != BulletState::Gone) {
+                self.volleys.push(volley);
+            }
         }
-        self.volleys.retain(|volley| {
-            let seconds = armory[volley.weapon].shot.as_ref().map_or(0.0, |shot| shot.seconds);
-            volley.age < seconds && volley.bullets.iter().any(|bullet| bullet.state != BulletState::Gone)
-        });
     }
+}
+
+fn all_but(layer: u8) -> u32 {
+    !(1 << (layer % 32))
 }
 
 fn weight(scene: &Scene, body: BodyId) -> f32 {

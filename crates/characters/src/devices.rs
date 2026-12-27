@@ -8,13 +8,16 @@ use sf_physics::{BodyId, Scene};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
+use crate::black_hole::Hole;
 use crate::fighter::{Brawl, Means, Piece};
+use crate::glue::Blob;
 use crate::shots::MOST_DAMAGE;
 use crate::snake::Mind;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const RIGHT: Vec3 = Vec3 { x: 1.0, y: 0.0, z: 0.0 };
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
+const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Source {
@@ -27,7 +30,7 @@ pub enum Source {
 pub struct Stuck {
     pub body: Option<BodyId>,
     pub place: Transform,
-    pub by: usize,
+    pub by: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -68,10 +71,15 @@ pub struct Device {
     pub snake: Option<Mind>,
     pub(crate) age: f32,
     left: f32,
+    shrinks_in: Option<f32>,
     stuck: Option<Stuck>,
     fuses: Vec<Fuse>,
     timers: Vec<Timer>,
     beams: Vec<Beam>,
+    waiting: Vec<(usize, f32)>,
+    pub(crate) sights: Vec<(usize, f32)>,
+    pub(crate) blob: Option<Blob>,
+    pub hole: Option<Hole>,
     has_bumped: bool,
     is_gone: bool,
 }
@@ -129,10 +137,15 @@ impl Device {
             snake: None,
             age: 0.0,
             left: f32::INFINITY,
+            shrinks_in: None,
             stuck: None,
             fuses: vec![],
             timers: vec![],
             beams: vec![],
+            waiting: vec![],
+            sights: vec![],
+            blob: None,
+            hole: Hole::of(tree),
             has_bumped: false,
             is_gone: false,
         };
@@ -146,6 +159,10 @@ impl Device {
                     removes_self: spawn.removes_self,
                     makes: spawn.makes.map(usize::from),
                 }),
+                Part::Shrinks { seconds } if node == 0 => {
+                    (made.left, made.shrinks_in) = (*seconds, Some(*seconds));
+                }
+                Part::Enables { node, seconds } => made.waiting.push((*node as usize, *seconds)),
                 Part::TimeEvent { disable_after, enabled, .. } => {
                     made.timers.push(Timer { node, part: index, passed: 0.0, left: *disable_after, is_on: *enabled });
                 }
@@ -155,13 +172,28 @@ impl Device {
         made
     }
 
+    pub fn size(&self) -> f32 {
+        self.shrinks_in.map_or(1.0, |seconds| (1.0 - self.age / seconds).max(0.0))
+    }
+
+    pub fn sight_lengths(&self) -> impl Iterator<Item = f32> {
+        self.sights.iter().map(|(_, length)| *length)
+    }
+
     pub fn place(&self, tree: &Tree, node: usize, scene: &Scene) -> Transform {
+        self.object(tree, node, scene).place()
+    }
+
+    pub(crate) fn object(&self, tree: &Tree, node: usize, scene: &Scene) -> Object {
         let mut chain = Vec::new();
         let mut next = Some(node);
         while let Some(node) = next {
             let own = &tree.nodes[node];
-            let local =
-                |at: &Transform| Local { position: at.position, rotation: at.rotation, scale: vector(own.scale) };
+            let mut scale = vector(own.scale);
+            if let Some((_, length)) = self.sights.iter().find(|(sight, _)| *sight == node) {
+                scale.z = *length;
+            }
+            let local = |at: &Transform| Local { position: at.position, rotation: at.rotation, scale };
             if let Some(body) = self.bodies[node] {
                 chain.push(local(&scene.bodies[body].pose()));
                 break;
@@ -171,7 +203,9 @@ impl Device {
             chain.push(local(if next.is_none() { &self.root } else { &place }));
         }
         let mut chain = chain.into_iter();
-        chain.next().map_or(self.root, |own| Object::new(own, chain).place())
+        let root = Local { position: self.root.position, rotation: self.root.rotation, scale: UNIT };
+        let own = chain.next().unwrap_or(root);
+        Object::new(own, chain)
     }
 
     fn follow(&mut self, tree: &Tree, scene: &Scene, seconds: f32) {
@@ -228,6 +262,9 @@ impl Brawl {
         by: Option<usize>,
         stuck: Option<Stuck>,
     ) -> Option<u64> {
+        if matches!(source, Source::Effect(_)) && self.fire_bullets(source, root, None) {
+            return None;
+        }
         let makes = self.anatomy.makes.clone();
         let tree = tree(&makes, source)?;
         self.devices_made += 1;
@@ -330,6 +367,9 @@ impl Brawl {
             let Some(tree) = tree(&makes, device.source) else { continue };
             device.age += seconds;
             device.left -= seconds;
+            if let Some(hole) = &mut device.hole {
+                hole.grow(tree, seconds);
+            }
             device.follow(tree, &stage.scene, seconds);
             let mut calls = Vec::new();
             for fuse in device.fuses.iter_mut().filter(|fuse| fuse.is_burning) {
@@ -351,6 +391,17 @@ impl Brawl {
                     (timer.passed, timer.is_on) = (0.0, *repeat);
                 }
             }
+            let mut awakes = Vec::new();
+            device.waiting.retain_mut(|(node, left)| {
+                *left -= seconds;
+                if *left <= 0.0 {
+                    awakes.push(*node);
+                }
+                *left > 0.0
+            });
+            for node in awakes {
+                self.awaken(stage, id, tree, node);
+            }
             self.call(stage, id, &calls);
             self.charge_the_beams(stage, id, seconds);
             self.guide_the_snake(stage, id, seconds);
@@ -358,6 +409,38 @@ impl Brawl {
                 self.unmake(stage, id);
             }
         }
+    }
+
+    fn awaken(&mut self, stage: &mut Stage, id: u64, tree: &Tree, awake: usize) {
+        let Some(device) = self.devices.get_mut(&id) else { return };
+        let is_under = |node: usize| {
+            std::iter::successors(Some(node), |node| tree.nodes[*node].parent.map(|parent| parent as usize))
+                .any(|node| node == awake)
+        };
+        let mut part = tree.clone();
+        for (node, own) in part.nodes.iter_mut().enumerate() {
+            if !is_under(node) {
+                own.parts.clear();
+                continue;
+            }
+            own.active |= node == awake;
+            let place = device.object(tree, node, &stage.scene);
+            for part in &mut own.parts {
+                match part {
+                    Part::Joint(joint) if joint.connected.is_none() => {
+                        joint.connected_anchor = place.point(vector(joint.anchor)).to_array();
+                    }
+                    Part::ReachesAsFarAsItSees { .. } => device.sights.push((node, own.scale[2])),
+                    _ => {}
+                }
+            }
+        }
+        let made = stage.add(&part, Some(device.root));
+        for (node, body) in made.into_iter().enumerate().filter_map(|(node, body)| Some((node, body?))) {
+            device.bodies[node] = Some(body);
+            self.device_bodies.insert(body, id);
+        }
+        device.blob = Blob::of(&tree.nodes[awake].parts, device.bodies[awake], &stage.scene).or(device.blob.take());
     }
 
     pub(crate) fn begin(&mut self, stage: &mut Stage, id: u64) {
@@ -376,7 +459,7 @@ impl Brawl {
                     position: root.position + vector(spawn.position),
                     rotation: root.rotation * from_euler_degrees(spawn.rotation),
                 };
-                if self.hatches_snakes {
+                if self.makes_shared_things {
                     self.make(stage, Source::Spawned(usize::from(spawn.spawnable)), place, by);
                 }
             }
@@ -404,7 +487,7 @@ impl Brawl {
                 }
                 CallAction::Wound | CallAction::Shove => {
                     let turn = device.place(tree, node, &stage.scene);
-                    if let Some(Stuck { body: Some(body), by, .. }) = device.stuck {
+                    if let Some(Stuck { body: Some(body), by: Some(by), .. }) = device.stuck {
                         let is_wound = |part: &&Part| matches!(part, Part::WoundsWhatItSticksTo { .. });
                         let wounds = call.action == CallAction::Wound;
                         for part in tree.nodes[node].parts.iter().filter(|part| is_wound(part) == wounds) {
@@ -462,6 +545,7 @@ impl Brawl {
         let Some(node) = device.bodies.iter().position(|own| *own == Some(body)) else { return };
         let mut called = Vec::new();
         let mut hurts = Vec::new();
+        let sticks_to = other.filter(|_| device.blob.is_some());
         for part in &tree.nodes[node].parts {
             match part {
                 Part::CollisionEvent { calls, ignore_seconds, accepts } => {
@@ -489,6 +573,9 @@ impl Brawl {
         }
         for (target, damage) in hurts {
             self.hurt_by_nobody(target, damage);
+        }
+        if let Some(other) = sticks_to {
+            self.glue_to(stage, id, other);
         }
         self.call(stage, id, &called);
     }

@@ -184,6 +184,16 @@ impl<'a> TreeReader<'a> {
                 let explosion = node(explosion)?;
                 Part::Beam { seconds, from: node(data.pointer()?)?, to: node(data.pointer()?)?, explosion, damage }
             }
+            "EnableAfterFrame" => {
+                let object = data.pointer()?;
+                let Some(node) = hierarchy.owner(self.files, at, object)? else { return Ok(None) };
+                Part::Enables { node: node as NodeId, seconds: 0.0 }
+            }
+            "EnableObject" => {
+                let (seconds, object) = (data.f32()?, data.pointer()?);
+                let Some(node) = hierarchy.owner(self.files, at, object)? else { return Ok(None) };
+                Part::Enables { node: node as NodeId, seconds }
+            }
             "EnableObjectsPerPlayer" => {
                 let mut nodes = Vec::new();
                 for object in data.list(Reader::pointer)? {
@@ -527,6 +537,15 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
             Part::Flesh { softness }
         }
         "Torso" => Part::Torso,
+        "Glue" => Part::Glue,
+        "ShrinkOverTime" => Part::Shrinks { seconds: data.f32()? },
+        "RayCast" => {
+            data.f32()?;
+            let layers = data.u32()?;
+            data.script_bool()?;
+            Part::ReachesAsFarAsItSees { layers }
+        }
+        "TriggerDamage" => Part::BurnsInside { damage_per_second: data.f32()?, push_per_second: data.f32()? },
         "DamagerHolder" => {
             data.pointer()?;
             Part::SparesItsMaker
@@ -616,6 +635,9 @@ fn prune(nodes: Vec<Node>) -> Vec<Node> {
                 keep[*node as usize] = true;
             }
         }
+        if let Part::Enables { node, .. } = part {
+            keep[*node as usize] = true;
+        }
     }
     let mut next = 0;
     let new_ids: Vec<Option<NodeId>> = keep
@@ -645,6 +667,10 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
     let calls = match part {
         Part::Joint(joint) => {
             joint.connected = joint.connected.and_then(new_id);
+            return;
+        }
+        Part::Enables { node, .. } => {
+            *node = new_id(*node).unwrap_or_default();
             return;
         }
         Part::RandomObjects { nodes } => return renumber_nodes(nodes),

@@ -4,6 +4,7 @@ use sf_maps::{CharacterPart, Curve, Result, fail};
 mod anatomy;
 mod armory;
 mod fighter;
+mod glue;
 #[cfg(feature = "puppet")]
 pub mod puppet;
 
@@ -12,6 +13,7 @@ mod add_force_by_wobble;
 mod add_force_over_time;
 mod add_force_when_looking_down;
 mod balance;
+mod black_hole;
 mod blast;
 mod bow_handler;
 mod character_information;
@@ -50,6 +52,7 @@ pub use add_force_by_wobble::AddForceByWobble;
 pub use add_force_over_time::{AddForceOverTime, Direction};
 pub use add_force_when_looking_down::AddForceWhenLookingDown;
 pub use balance::Balance;
+pub use black_hole::Hole;
 pub use blast::Blast;
 pub use bow_handler::BowHandler;
 pub use character_information::CharacterInformation;

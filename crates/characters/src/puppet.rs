@@ -175,6 +175,8 @@ fn shot() -> Shot {
         torso_force: 0.0,
         full_damage_after: 0.0,
         grows_at_once: false,
+        meets_layers: u32::MAX,
+        starts_ahead: 0.0,
         freezes: false,
         counts_for_its_victim: false,
     };
@@ -255,6 +257,7 @@ pub fn puppet() -> Anatomy {
         },
         health: 100.0,
         makes: std::sync::Arc::default(),
+        bursts: std::sync::Arc::default(),
         armory: [armament(GUN, true), armament(SWORD, false)].into(),
         hand_scale: vec3(0.2, 0.2, 0.2),
         softness: vec![1.0; PIECES.len()],

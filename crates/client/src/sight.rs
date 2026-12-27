@@ -53,7 +53,7 @@ impl Sight {
         is_seen: impl Fn(usize) -> bool + 'a,
     ) -> impl Iterator<Item = (usize, &'a Emitter)> {
         let sparks = self.sparks(seen).enumerate();
-        let shown = sparks.filter(move |(_, (node, _))| self.placed.shown[*node] && is_seen(*node));
+        let shown = sparks.filter(move |(_, (node, _))| is_seen(*node));
         shown.map(|(index, (_, emitter))| (self.first_spark + index, emitter))
     }
 

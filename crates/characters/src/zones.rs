@@ -1,3 +1,4 @@
+use sf_maps::Part;
 use sf_physics::casts::ray;
 use sf_physics::math::{Mat33, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, look_along};
@@ -39,7 +40,7 @@ pub struct Reach {
 }
 
 pub(crate) struct Reached {
-    by: usize,
+    by: Option<usize>,
     body: BodyId,
     effect: Effect,
     toward: Vec3,
@@ -60,6 +61,19 @@ struct Boxed {
 }
 
 impl Boxed {
+    fn of(object: &Object, center: Vec3, half: Vec3) -> Self {
+        let middle = object.point(center);
+        let reach = |side: Vec3| (object.point(center + side) - middle).magnitude();
+        let half = vec3(reach(vec3(half.x, 0.0, 0.0)), reach(vec3(0.0, half.y, 0.0)), reach(vec3(0.0, 0.0, half.z)));
+        Self { place: Transform { position: middle, rotation: object.place().rotation }, half }
+    }
+
+    fn all_inside(&self, scene: &Scene, by: Option<usize>, effect: Effect) -> Vec<Reached> {
+        let toward = self.place.rotation.rotate(FORWARD);
+        let met = scene.shapes.iter().filter(|shape| self.overlaps(&shape.form, &place_of(scene, shape)));
+        met.filter_map(|shape| Some(Reached { by, body: shape.body?, effect, toward })).collect()
+    }
+
     fn distance(&self, point: Vec3) -> f32 {
         let local = self.place.rotation.rotate_inverse(point - self.place.position);
         let [x, y, z] = local.to_array();
@@ -136,6 +150,53 @@ impl Brawl {
                 held.reach = Some(reach);
             }
         }
+        self.aim_the_planted_beams(scene);
+    }
+
+    fn aim_the_planted_beams(&mut self, scene: &Scene) {
+        let mut seen = Vec::new();
+        for device in self.devices.values().filter(|device| !device.sights.is_empty()) {
+            let Some(tree) = self.device_tree(device.source) else { continue };
+            for (index, (node, _)) in device.sights.iter().enumerate() {
+                let layers = tree.nodes[*node].parts.iter().find_map(|part| match part {
+                    Part::ReachesAsFarAsItSees { layers } => Some(*layers),
+                    _ => None,
+                });
+                let own = device.place(tree, *node, scene);
+                let along = own.rotation.rotate(FORWARD);
+                let length = self.sees_as_far_as(scene, own.position, along, layers.unwrap_or(u32::MAX));
+                seen.push((device.id, index, length));
+            }
+        }
+        for (id, index, length) in seen {
+            if let Some(device) = self.devices.get_mut(&id) {
+                device.sights[index].1 = length;
+            }
+        }
+    }
+
+    fn what_the_planted_beams_reach(&self, scene: &Scene) -> Vec<Reached> {
+        let mut found = Vec::new();
+        for device in self.devices.values().filter(|device| !device.sights.is_empty()) {
+            let Some(tree) = self.device_tree(device.source) else { continue };
+            for (node, own) in tree.nodes.iter().enumerate().filter(|(_, own)| own.active) {
+                let burns = own.parts.iter().find_map(|part| match *part {
+                    Part::BurnsInside { damage_per_second, push_per_second } => {
+                        Some(Effect::Burns { damage_per_second, push_per_second })
+                    }
+                    _ => None,
+                });
+                let shape = own.parts.iter().find_map(|part| match part {
+                    Part::Collider(collider) if collider.trigger => Some(&collider.shape),
+                    _ => None,
+                });
+                let (Some(effect), Some(sf_maps::Shape::Box { center, size })) = (burns, shape) else { continue };
+                let (center, size) = (Vec3::from_array(*center), Vec3::from_array(*size));
+                let boxed = Boxed::of(&device.object(tree, node, scene), center, size * 0.5);
+                found.extend(boxed.all_inside(scene, None, effect));
+            }
+        }
+        found
     }
 
     pub(crate) fn what_the_zones_reach(&self, scene: &Scene) -> Vec<Reached> {
@@ -147,20 +208,11 @@ impl Brawl {
             let (Some(trigger), Some(reach)) = (trigger, reach) else { continue };
             let weapon = held.body();
             let chain: Vec<Local> = trigger.within.into_iter().chain([reach.now]).collect();
-            let object = world(scene, weapon, &chain);
-            let scale = chain.iter().fold(UNIT, |scale, local| scale.multiply(local.scale));
-            let place = object.place();
-            let boxed = Boxed {
-                place: Transform { position: object.point(trigger.center), rotation: place.rotation },
-                half: trigger.half.multiply(scale),
-            };
-            let met = scene.shapes.iter().filter(|shape| shape.body.is_some_and(|body| body != weapon));
-            let met = met.filter(|shape| boxed.overlaps(&shape.form, &place_of(scene, shape)));
-            let toward = place.rotation.rotate(FORWARD);
-            let reached =
-                |shape: &Shape| Some(Reached { by: index, body: shape.body?, effect: trigger.effect, toward });
-            found.extend(met.filter_map(reached));
+            let boxed = Boxed::of(&world(scene, weapon, &chain), trigger.center, trigger.half);
+            let reached = boxed.all_inside(scene, Some(index), trigger.effect);
+            found.extend(reached.into_iter().filter(|reached| reached.body != weapon));
         }
+        found.extend(self.what_the_planted_beams_reach(scene));
         found
     }
 
@@ -168,7 +220,9 @@ impl Brawl {
         let struck = self.owners.get(&body).copied();
         match effect {
             Effect::Burns { damage_per_second, push_per_second } => {
-                if self.fighters[by].is_moved_elsewhere() || struck.is_some_and(|(target, _)| target == by) {
+                let decides = by.or(struck.map(|(target, _)| target));
+                let is_own = by.is_some() && struck.map(|(target, _)| target) == by;
+                if is_own || decides.is_some_and(|fighter| self.fighters[fighter].is_moved_elsewhere()) {
                     return;
                 }
                 let seconds = scene.settings.step_seconds;
@@ -176,7 +230,10 @@ impl Brawl {
                 match struck {
                     Some((target, Piece::Limb(limb))) => {
                         let damage = damage * self.anatomy.softness[limb as usize];
-                        self.wound(by, target, damage, Means::Throw, None);
+                        match by {
+                            Some(by) => self.wound(by, target, damage, Means::Throw, None),
+                            None => self.hurt_by_nobody(target, damage),
+                        }
                     }
                     None if self.snake_with(body).is_some() => self.hurt_the_snake(body, |softness| damage * softness),
                     _ => return,
@@ -187,7 +244,8 @@ impl Brawl {
                 body.sleep.disturb();
             }
             Effect::Blows { force, range } => {
-                let Some(weapon) = self.fighters[by].held.as_ref().map(crate::Held::body) else { return };
+                let held = by.and_then(|by| self.fighters[by].held.as_ref());
+                let Some(weapon) = held.map(crate::Held::body) else { return };
                 let away = scene.bodies[weapon].pose().position - scene.bodies[body].pose().position;
                 let share = ((range - away.magnitude()) / range).clamp(0.0, 1.0);
                 scene.bodies[body].add_force(toward * (force * share));

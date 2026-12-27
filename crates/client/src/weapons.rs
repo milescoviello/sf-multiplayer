@@ -22,7 +22,7 @@ pub enum Model {
     Held(u8),
     Dropped(u8),
     Present,
-    Shot { weapon: u8, flight: u8 },
+    Shot { source: Source, flight: u8 },
     Made { source: Source, node: u16 },
 }
 

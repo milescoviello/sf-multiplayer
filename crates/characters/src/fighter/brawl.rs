@@ -46,7 +46,7 @@ pub struct Brawl {
     pub devices: BTreeMap<u64, Device>,
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
-    pub hatches_snakes: bool,
+    pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) devices_made: u64,
     pub(crate) is_in_a_step: bool,
@@ -80,7 +80,7 @@ impl Brawl {
             devices: BTreeMap::new(),
             blasts: vec![],
             scorches: vec![],
-            hatches_snakes: true,
+            makes_shared_things: true,
             device_bodies: BTreeMap::new(),
             devices_made: 0,
             is_in_a_step: false,
@@ -134,6 +134,7 @@ impl Brawl {
         self.is_in_a_step = true;
         self.fly(stage);
         self.push_the_devices(stage);
+        self.pull_into_the_holes(stage);
         self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         let reached = self.what_the_zones_reach(&stage.scene);
@@ -141,6 +142,7 @@ impl Brawl {
         for made in std::mem::take(&mut self.yet_to_begin) {
             self.begin(stage, made);
         }
+        self.tear_the_glue(stage);
         let bumps = self.collide(&mut stage.scene, &before);
         for bump in bumps {
             self.bump(stage, bump);
@@ -166,6 +168,7 @@ impl Brawl {
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(moment.seconds);
         self.pass_the_devices(stage, moment.seconds);
+        self.pass_the_glue(stage);
         for index in 0..self.fighters.len() {
             for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {
                 self.fire(stage, index, weapon, from, toward);

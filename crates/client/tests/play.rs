@@ -49,7 +49,7 @@ fn player(server: &Server, steam_id: u64) -> Online {
     let props = Props {
         colors: vec![[1.0; 4]],
         weapons: Weapons::new(&[], GRAVITY),
-        shots: Shots::new(&[], GRAVITY),
+        shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(&[], &Pictures::default(), 0, GRAVITY),
         edges: Walls::default(),
     };

@@ -1,8 +1,10 @@
-use sf_characters::puppet::{ground, puppet};
+use std::sync::Arc;
+
+use sf_characters::puppet::{GUN, ground, puppet};
 use sf_characters::{Brawl, Event, Limb, Moment, Source};
 use sf_maps::{
-    Accepts, Body, Call, CallAction, Collider, DelayedSpawn, Explosion, Makes, Node, Part, PhysicsSettings, Shape,
-    Snake, Surface, Tree,
+    Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive, Explosion, Give,
+    Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, Surface, Tree,
 };
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
@@ -180,7 +182,7 @@ fn a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast() {
 #[test]
 fn online_a_snake_waits_to_be_told_whom_to_chase() {
     let mut field = Field::new(snake(), &[0.0]);
-    field.brawl.hatches_snakes = false;
+    field.brawl.makes_shared_things = false;
     let id = field.make(Source::Spawned(0), vec3(0.0, 1.0, 4.0), None);
     field.pass(60);
     let target = |field: &Field| field.brawl.devices[&id].snake.as_ref().and_then(|snake| snake.target);
@@ -192,4 +194,108 @@ fn online_a_snake_waits_to_be_told_whom_to_chase() {
     assert_eq!(target(&field), Some(0));
     field.pass(60);
     assert_eq!(target(&field), None, "it gets bored after a second");
+}
+
+#[test]
+fn glue_holds_what_touches_it_until_it_is_pulled_too_hard() {
+    let still = Drive { spring: 0.0, damper: 0.0, max_force: f32::MAX };
+    let string = Joint {
+        file_order: 0,
+        connected: None,
+        anchor: [0.0; 3],
+        connected_anchor: [9.0; 3],
+        axis: [1.0, 0.0, 0.0],
+        secondary_axis: [0.0, 1.0, 0.0],
+        linear: [Motion::Locked; 3],
+        angular: [Motion::Free; 3],
+        linear_limit: 0.0,
+        twist_limits: [0.0; 2],
+        swing_limits: [0.0; 2],
+        linear_give: Give::default(),
+        twist_give: Give::default(),
+        swing_give: Give::default(),
+        linear_drives: [still; 3],
+        twist_drive: still,
+        swing_drive: still,
+        target_position: [0.0; 3],
+        collide_connected: false,
+        projection_distance: None,
+        break_force: None,
+    };
+    let blob = ball(25.0).into_iter().chain([Part::Glue, Part::Joint(string)]).collect();
+    let blob = Node { active: false, ..node(Some(0), [0.0; 3], blob) };
+    let glue = tree(vec![node(None, [0.0; 3], vec![Part::Enables { node: 1, seconds: 0.0 }]), blob]);
+    let mut field = Field::new(Makes { effects: vec![glue], ..Makes::default() }, &[0.0]);
+    let at = field.torso(0);
+    field.make(Source::Effect(0), at + vec3(0.0, 0.3, 0.1), None);
+    field.pass(5);
+    let torso = field.brawl.fighters[0].bodies[Limb::Torso as usize];
+    let throw = |field: &mut Field, speed: f32| {
+        let before = field.torso(0);
+        field.stage.scene.bodies[torso].kick = vec3(0.0, speed, 0.0);
+        field.pass(12);
+        field.torso(0).y - before.y
+    };
+    let held = throw(&mut field, 1.0);
+    assert!(held.abs() < 0.1, "{held}");
+    let torn = throw(&mut field, 60.0);
+    assert!(torn > 0.3, "{torn}");
+}
+
+fn hole() -> Makes {
+    let key = |time: f32, value: f32| Key { time, value, slope_in: 0.0, slope_out: 0.0 };
+    let grows = CodeAnimation {
+        animates: Animated::Scale,
+        looping: false,
+        play_on_awake: true,
+        disables_object: false,
+        axes: [true; 3],
+        curve: Curve { keys: vec![key(0.0, 0.0), key(1.0, 1.0)] },
+        duration: 4.0,
+        random_duration: 0.0,
+        multiplier: 4.0,
+        first_delay: 0.0,
+        loops: 0,
+        on_end: vec![],
+        synced: false,
+    };
+    let hole = tree(vec![node(None, [0.0; 3], vec![Part::BlackHole, Part::CodeAnimation(grows)])]);
+    Makes { effects: vec![hole.clone()], spawnables: vec![hole], ..Makes::default() }
+}
+
+#[test]
+fn a_black_hole_grows_pulls_and_kills_whom_it_reaches() {
+    let mut field = Field::new(hole(), &[0.0, 28.0]);
+    field.make(Source::Effect(0), vec3(0.0, 3.0, 4.0), None);
+    let before = field.torso(0);
+    field.pass(120);
+    assert!(field.torso(0).z > before.z + 0.2, "{:?} from {before:?}", field.torso(0));
+    field.pass(60);
+    assert!(field.brawl.fighters[0].is_dead && field.is_unhurt(1));
+}
+
+#[test]
+fn online_the_shooter_asks_the_server_for_a_black_hole() {
+    let mut field = Field::new(hole(), &[0.0]);
+    let shot = &mut Arc::make_mut(&mut field.brawl.anatomy.armory)[GUN].shot;
+    shot.iter_mut().flat_map(|shot| &mut shot.flights).for_each(|flight| flight.on_hit.makes = Some(0));
+    field.brawl.makes_shared_things = false;
+    field.stage.add(&ground([0.0, 3.0, 8.0], [10.0, 6.0, 1.0]), None);
+    field.brawl.fire(&mut field.stage, 0, GUN, vec3(0.0, 3.0, 2.0), vec3(0.0, 0.0, 1.0));
+    field.pass(20);
+    assert!(field.brawl.devices.is_empty());
+    let asked = |event: &Event| matches!(event, Event::Opened { spawnable: 0, at, .. } if (at.z - 7.5).abs() < 0.01);
+    assert!(field.brawl.fighters[0].events.iter().any(asked));
+}
+
+#[test]
+fn needles_fly_out_of_the_place_a_shot_hit_and_belong_to_nobody() {
+    let mut field = Field::new(Makes::default(), &[0.0]);
+    let needles = field.brawl.anatomy.armory[GUN].shot.clone().expect("the gun shoots");
+    field.brawl.anatomy.bursts = Arc::new(vec![needles]);
+    let place = Transform { position: field.torso(0) + vec3(0.0, 0.0, -5.0), rotation: Quat::IDENTITY };
+    assert_eq!(field.brawl.make(&mut field.stage, Source::Effect(0), place, None), None);
+    field.pass(10);
+    assert!(field.health(0) < 99.0, "{}", field.health(0));
+    assert!(field.brawl.fighters[0].events.iter().any(|event| matches!(event, Event::Hurt { by: None, .. })));
 }

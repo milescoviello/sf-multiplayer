@@ -2,7 +2,7 @@ use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use sf_characters::{Limb, Means, PushKind};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
@@ -240,6 +240,13 @@ impl Connection {
                 .from_user(self.steam_id)
                 .on(channel::OBJECT_EVENT),
         )
+    }
+
+    pub fn spawn(&self, spawnable: u16, at: Vec2, degrees: Vec3) -> io::Result<()> {
+        const NOT_SYNCED: u8 = 0;
+        let mut body = Writer::default();
+        body.u16(spawnable).f32(at.x).f32(at.y).f32(degrees.x).f32(degrees.y).f32(degrees.z).u8(NOT_SYNCED);
+        self.send(&Packet::new(MsgType::OBJECT_SPAWNED, &body.finish()).from_user(self.steam_id))
     }
 
     pub fn was_blocked(&self, attacker: u8, blocker: u8, impulse: Vec2) -> io::Result<()> {

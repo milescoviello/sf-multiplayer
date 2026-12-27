@@ -15,6 +15,24 @@ impl Art {
         self.node(hierarchy, &script.at, self.settings.read(&self.files, &script.at)?.values.get("target")?)
     }
 
+    pub(super) fn beam_end(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<usize>> {
+        let script = raw.components.iter().find(|part| part.script.as_deref() == Some("SetPositionByRayCast"));
+        let Some(script) = script else { return Ok(None) };
+        self.node(hierarchy, &script.at, self.settings.read(&self.files, &script.at)?.values.get("target")?)
+    }
+
+    pub(super) fn enabled_later(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<(usize, f32)>> {
+        for (name, object, delay) in [("EnableAfterFrame", "obj", None), ("EnableObject", "go", Some("delay"))] {
+            let Some(script) = raw.components.iter().find(|part| part.script.as_deref() == Some(name)) else {
+                continue;
+            };
+            let settings = self.settings.read(&self.files, &script.at)?.values;
+            let seconds = delay.map_or(Ok(0.0), |delay| settings.number(delay))?;
+            return Ok(self.node(hierarchy, &script.at, settings.get(object)?)?.map(|node| (node, seconds)));
+        }
+        Ok(None)
+    }
+
     pub(super) fn sprays(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<Vec<Spray>>> {
         let script = raw.components.iter().find(|part| part.script.as_deref() == Some("LaserRaycast"));
         let Some(script) = script else { return Ok(None) };
