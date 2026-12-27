@@ -1,0 +1,15 @@
+steps 90
+material rough 0.6 0.6 0 average average
+body a dynamic 0 5 0 0 0 0 1 1 0 0.05 0
+box a rough 0 0 0 0.2 0.5 0.2
+body b dynamic 0 4.4 0 0 0 0 1 2 0 0.05 0
+box b rough 0 0 0 0.2 0.5 0.2
+body d dynamic 0 3.8 0 0 0 0 1 60 0 0.05 0
+box d rough 0 0 0 0.2 0.5 0.2
+joint a world 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+project 0.01
+joint b a 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+project 0.01
+joint d b 0 0.3 0 1 0 0 0 1 0 locked locked locked free free free 0 0 0 0 0
+project 0.01
+velocity d 3 0 12 0 0 0

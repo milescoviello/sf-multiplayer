@@ -249,6 +249,7 @@ namespace PhysicsRecorder
             else if (kind == "parent") AddParent(words);
             else if (kind == "inside") _bodies[words.Text()].transform.SetParent(_bodies[words.Text()].transform, false);
             else if (kind == "drive") AddDrive(words);
+            else if (kind == "project") Project(words);
             else if (kind == "ray" || kind == "thick-ray") _aims.Add(new Aim(kind, words));
             else if (kind == "force") AddForce(words);
             else AddShape(kind, words);
@@ -350,6 +351,13 @@ namespace PhysicsRecorder
             var drive = new JointDrive { positionSpring = words.Number(), positionDamper = words.Number(), maximumForce = words.Number() };
             joint.angularXDrive = drive;
             joint.angularYZDrive = drive;
+        }
+
+        private void Project(Words words)
+        {
+            ConfigurableJoint joint = _joints[_joints.Count - 1];
+            joint.projectionMode = JointProjectionMode.PositionAndRotation;
+            joint.projectionDistance = words.Number();
         }
 
         private static ConfigurableJointMotion Freedom(string name)

@@ -134,6 +134,14 @@ pub fn constant_force(mut data: Reader) -> Result<Option<ConstantForce>> {
     Ok(enabled.then_some(force))
 }
 
+fn projection_distance(is_projected: bool, distance: f32, degrees: f32) -> Result<Option<f32>> {
+    const ANY_ANGLE: f32 = 180.0;
+    if is_projected && degrees < ANY_ANGLE {
+        return fail(format!("a joint that is turned back at {degrees} degrees"));
+    }
+    Ok(is_projected.then_some(distance))
+}
+
 fn motion(value: i32) -> Result<Motion> {
     Ok(match value {
         0 => Motion::Locked,
@@ -196,8 +204,9 @@ pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
     data.i32()?;
     let (twist_drive, swing_drive) = (drive(&mut data)?, drive(&mut data)?);
     drive(&mut data)?;
-    data.i32()?;
-    data.floats::<2>()?;
+    let is_projected = data.i32()? != 0;
+    let [distance, degrees] = data.floats()?;
+    let projection_distance = projection_distance(is_projected, distance, degrees)?;
     data.flag()?;
     data.script_bool()?;
     let break_at = data.f32()?;
@@ -225,6 +234,7 @@ pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
         swing_drive,
         target_position,
         collide_connected,
+        projection_distance,
         break_force: break_force(break_at),
     };
     Ok(RawJoint { connected, joint })
@@ -242,8 +252,9 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
     let twist_limits = [limit(&mut data)?, limit(&mut data)?];
     let swing_give = give(&mut data)?;
     let swing_limits = [limit(&mut data)?, limit(&mut data)?];
-    data.script_bool()?;
-    data.floats::<2>()?;
+    let is_projected = data.script_bool()?;
+    let [distance, degrees] = data.floats()?;
+    let projection_distance = projection_distance(is_projected, distance, degrees)?;
     let break_at = data.f32()?;
     data.f32()?;
     let collide_connected = data.flag()?;
@@ -269,6 +280,7 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
         swing_drive: Drive::default(),
         target_position: [0.0; 3],
         collide_connected,
+        projection_distance,
         break_force: break_force(break_at),
     };
     Ok(RawJoint { connected, joint })

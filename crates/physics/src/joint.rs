@@ -48,6 +48,7 @@ pub struct Joint {
     pub twist_drive: Drive,
     pub swing_drive: Drive,
     pub target: Quat,
+    pub projection_distance: Option<f32>,
 }
 
 pub struct Frames {

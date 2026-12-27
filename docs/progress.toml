@@ -15,8 +15,8 @@ open = ["piles of more than fifteen crates"]
 name = "Joints"
 exact = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
   "joint-hinge-tilted", "joint-limited", "joint-loose", "joint-skewed-axes", "joint-tilted-anchor",
-  "joint-tilted-pair", "limit-arm", "limit-chain", "limit-hand", "limit-knee", "limit-knee-other",
-  "limit-swing-zero", "limit-tilted"]
+  "joint-tilted-pair", "projected-chain", "projected-from-the-world", "projected-frozen", "limit-arm", "limit-chain",
+  "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted"]
 
 [[section.group]]
 name = "Motion"
