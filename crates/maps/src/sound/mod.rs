@@ -1,9 +1,13 @@
+mod weapons;
+
 use std::path::Path;
 use std::rc::Rc;
 
 use lewton::audio::{PreviousWindowRight, read_audio_packet_generic};
 use lewton::header::{read_header_comment, read_header_ident, read_header_setup};
 use lewton::samples::InterleavedSamples;
+
+pub use weapons::{FighterSounds, WeaponSounds};
 
 use crate::extract::MAIN_SCENE;
 use crate::extract::hierarchy::Hierarchy;
@@ -133,7 +137,7 @@ pub fn clip(files: &GameFiles, mut data: Reader) -> Result<Sound> {
     sound.map_err(|error| crate::FormatError(format!("sound {name}: {error}")))
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct SoundId {
     file: Rc<str>,
     path: i64,

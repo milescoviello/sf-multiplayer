@@ -20,6 +20,8 @@ Not playable yet ([#72](https://github.com/milescoviello/sf-multiplayer/issues/7
 - Bullets fly with their glowing trails, shells and splashes, at the game's speed, spread and friction, bounce as often
   as in the game and stop at walls and crates. 51 of the 65 weapons shoot such bullets; grenades, rockets, snakes and
   beams are not drawn yet, and bullets still pass through players.
+- Weapons can be heard: shots, hits, drawing, putting away and throwing, each with the game's own choice of sounds, volume
+  and pitch.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
 - The README's map now also shows the client and the base for training bots.

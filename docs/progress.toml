@@ -308,8 +308,8 @@ open = ["join and play", "chat",
 
 [[section.group]]
 name = "Sound"
-runs = ["reading every sound", "music"]
-open = ["effects", "volume and mixer"]
+runs = ["reading every sound", "music", "weapons"]
+open = ["characters", "maps", "volume and mixer"]
 
 [[section.group]]
 name = "Menus"

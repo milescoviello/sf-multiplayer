@@ -13,13 +13,14 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::net::{Connection, Event, PlayerState, Role};
+use crate::noises::Noise;
 use crate::painter::{Loose, Painter, Weaponry};
 use crate::place::Placed;
 use crate::render::{Gpu, Player, view_of};
 use crate::shots::Shots;
 use crate::speaker::Speaker;
 use crate::walls::Walls;
-use crate::weapons::Weapons;
+use crate::weapons::{Appears, Weapons};
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -148,6 +149,7 @@ impl Viewer {
     fn receive(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(watching) = &mut self.watching else { return Ok(()) };
         let mut moved = Vec::new();
+        let mut noises = Vec::new();
         let events = watching.connection.poll()?;
         for event in events {
             let Some(watching) = &mut self.watching else { return Ok(()) };
@@ -170,22 +172,36 @@ impl Viewer {
                         held.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
                     {
                         watching.shots.fire(weapon, slot, *shot);
+                        noises.push(Noise::Shot { weapon });
                     }
                 }
                 Event::PlayerMoved { slot, state } => {
-                    watching.players.insert(slot, state);
+                    let held = |state: PlayerState| state.weapon.checked_sub(1);
+                    let (before, now) = (watching.players.insert(slot, state).and_then(held), held(state));
+                    if before != now {
+                        noises.extend(before.map(|weapon| Noise::PutAway { weapon }));
+                        noises.extend(now.map(|weapon| Noise::Drawn { weapon }));
+                    }
                 }
                 Event::ObjectUpdated(object) => {
                     if !watching.weapons.follow(&object) {
                         moved.push(object);
                     }
                 }
-                Event::WeaponAppeared(weapon) => watching.weapons.add(&weapon),
+                Event::WeaponAppeared(weapon) => {
+                    noises.extend(matches!(weapon.appears, Appears::Thrown { .. }).then_some(Noise::Thrown));
+                    watching.weapons.add(&weapon);
+                }
                 Event::WeaponTaken { weapon } => watching.weapons.take(weapon),
                 Event::MapWeapons(weapons) => watching.weapons.number(&weapons),
                 Event::PlayerLeft { slot } => {
                     watching.players.remove(&slot);
                 }
+            }
+        }
+        if let Some(speaker) = &self.speaker {
+            for noise in noises {
+                speaker.make(noise);
             }
         }
         if let Some(open) = self.open.as_mut().filter(|_| !moved.is_empty())
@@ -206,6 +222,12 @@ impl Viewer {
         if let Some(watching) = &mut self.watching {
             watching.weapons.step(seconds);
             watching.shots.step(seconds, &watching.walls);
+            let noises = watching.shots.take_noises();
+            if let Some(speaker) = &self.speaker {
+                for noise in noises {
+                    speaker.make(noise);
+                }
+            }
             loose.models.extend(watching.weapons.shown().chain(watching.shots.models()));
             loose.emitters.extend(watching.shots.emitters());
             loose.ribbons.extend(watching.shots.ribbons());
