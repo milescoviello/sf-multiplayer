@@ -99,6 +99,9 @@ impl Builder {
             "inside" => {
                 self.parents.insert(line.word(1).to_owned(), line.word(2).to_owned());
                 self.reset_pose(line.word(1));
+                if let Some(body) = self.names.get(line.word(1)) {
+                    self.scene.parents.insert(*body, self.found(line.word(2)));
+                }
             }
             "box" => {
                 let whole = Outline::Box { size: vec3(1.0, 1.0, 1.0) };

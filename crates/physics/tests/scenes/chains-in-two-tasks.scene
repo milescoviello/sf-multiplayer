@@ -1,0 +1,158 @@
+steps 40
+material rough 0.6 0.6 0 average average
+body l000 dynamic 0 20.0 0 0 0 0 1 80 0 0.05 2
+box l000 rough 0 0 0 .4 .9 .4
+joint l000 world 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l000 0 0 0.50 0 0 0
+body l001 dynamic 0 19.0 0 0 0 0 1 50 0 0.05 2
+box l001 rough 0 0 0 .4 .9 .4
+joint l001 l000 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l001 0 0 0.60 0 0 0
+body l002 dynamic 0 18.0 0 0 0 0 1 80 0 0.05 2
+box l002 rough 0 0 0 .4 .9 .4
+joint l002 l001 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l002 0 0 0.70 0 0 0
+body l003 dynamic 0 17.0 0 0 0 0 1 50 0 0.05 2
+box l003 rough 0 0 0 .4 .9 .4
+joint l003 l002 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l003 0 0 0.80 0 0 0
+body l004 dynamic 0 16.0 0 0 0 0 1 80 0 0.05 2
+box l004 rough 0 0 0 .4 .9 .4
+joint l004 l003 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l004 0 0 0.90 0 0 0
+body l005 dynamic 0 15.0 0 0 0 0 1 50 0 0.05 2
+box l005 rough 0 0 0 .4 .9 .4
+joint l005 l004 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l005 0 0 1.00 0 0 0
+body l006 dynamic 0 14.0 0 0 0 0 1 80 0 0.05 2
+box l006 rough 0 0 0 .4 .9 .4
+joint l006 l005 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l006 0 0 1.10 0 0 0
+body l007 dynamic 0 13.0 0 0 0 0 1 50 0 0.05 2
+box l007 rough 0 0 0 .4 .9 .4
+joint l007 l006 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l007 0 0 1.20 0 0 0
+body l008 dynamic 0 12.0 0 0 0 0 1 80 0 0.05 2
+box l008 rough 0 0 0 .4 .9 .4
+joint l008 l007 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l008 0 0 1.30 0 0 0
+body l009 dynamic 0 11.0 0 0 0 0 1 50 0 0.05 2
+box l009 rough 0 0 0 .4 .9 .4
+joint l009 l008 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l009 0 0 1.40 0 0 0
+body l010 dynamic 0 10.0 0 0 0 0 1 80 0 0.05 2
+box l010 rough 0 0 0 .4 .9 .4
+joint l010 l009 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l010 0 0 1.50 0 0 0
+body l011 dynamic 0 9.0 0 0 0 0 1 50 0 0.05 2
+box l011 rough 0 0 0 .4 .9 .4
+joint l011 l010 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l011 0 0 1.60 0 0 0
+body l012 dynamic 0 8.0 0 0 0 0 1 80 0 0.05 2
+box l012 rough 0 0 0 .4 .9 .4
+joint l012 l011 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l012 0 0 1.70 0 0 0
+body l100 dynamic 0 20.0 6 0 0 0 1 80 0 0.05 2
+box l100 rough 0 0 0 .4 .9 .4
+joint l100 world 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l100 0 0 -0.50 0 0 0
+body l101 dynamic 0 19.0 6 0 0 0 1 50 0 0.05 2
+box l101 rough 0 0 0 .4 .9 .4
+joint l101 l100 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l101 0 0 -0.60 0 0 0
+body l102 dynamic 0 18.0 6 0 0 0 1 80 0 0.05 2
+box l102 rough 0 0 0 .4 .9 .4
+joint l102 l101 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l102 0 0 -0.70 0 0 0
+body l103 dynamic 0 17.0 6 0 0 0 1 50 0 0.05 2
+box l103 rough 0 0 0 .4 .9 .4
+joint l103 l102 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l103 0 0 -0.80 0 0 0
+body l104 dynamic 0 16.0 6 0 0 0 1 80 0 0.05 2
+box l104 rough 0 0 0 .4 .9 .4
+joint l104 l103 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l104 0 0 -0.90 0 0 0
+body l105 dynamic 0 15.0 6 0 0 0 1 50 0 0.05 2
+box l105 rough 0 0 0 .4 .9 .4
+joint l105 l104 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l105 0 0 -1.00 0 0 0
+body l106 dynamic 0 14.0 6 0 0 0 1 80 0 0.05 2
+box l106 rough 0 0 0 .4 .9 .4
+joint l106 l105 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l106 0 0 -1.10 0 0 0
+body l107 dynamic 0 13.0 6 0 0 0 1 50 0 0.05 2
+box l107 rough 0 0 0 .4 .9 .4
+joint l107 l106 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l107 0 0 -1.20 0 0 0
+body l108 dynamic 0 12.0 6 0 0 0 1 80 0 0.05 2
+box l108 rough 0 0 0 .4 .9 .4
+joint l108 l107 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l108 0 0 -1.30 0 0 0
+body l109 dynamic 0 11.0 6 0 0 0 1 50 0 0.05 2
+box l109 rough 0 0 0 .4 .9 .4
+joint l109 l108 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l109 0 0 -1.40 0 0 0
+body l110 dynamic 0 10.0 6 0 0 0 1 80 0 0.05 2
+box l110 rough 0 0 0 .4 .9 .4
+joint l110 l109 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l110 0 0 -1.50 0 0 0
+body l111 dynamic 0 9.0 6 0 0 0 1 50 0 0.05 2
+box l111 rough 0 0 0 .4 .9 .4
+joint l111 l110 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l111 0 0 -1.60 0 0 0
+body l112 dynamic 0 8.0 6 0 0 0 1 80 0 0.05 2
+box l112 rough 0 0 0 .4 .9 .4
+joint l112 l111 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l112 0 0 -1.70 0 0 0
+body l200 dynamic 0 20.0 12 0 0 0 1 80 0 0.05 2
+box l200 rough 0 0 0 .4 .9 .4
+joint l200 world 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l200 0 0 0.50 0 0 0
+body l201 dynamic 0 19.0 12 0 0 0 1 50 0 0.05 2
+box l201 rough 0 0 0 .4 .9 .4
+joint l201 l200 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l201 0 0 0.60 0 0 0
+body l202 dynamic 0 18.0 12 0 0 0 1 80 0 0.05 2
+box l202 rough 0 0 0 .4 .9 .4
+joint l202 l201 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l202 0 0 0.70 0 0 0
+body l203 dynamic 0 17.0 12 0 0 0 1 50 0 0.05 2
+box l203 rough 0 0 0 .4 .9 .4
+joint l203 l202 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l203 0 0 0.80 0 0 0
+body l204 dynamic 0 16.0 12 0 0 0 1 80 0 0.05 2
+box l204 rough 0 0 0 .4 .9 .4
+joint l204 l203 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l204 0 0 0.90 0 0 0
+body l205 dynamic 0 15.0 12 0 0 0 1 50 0 0.05 2
+box l205 rough 0 0 0 .4 .9 .4
+joint l205 l204 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l205 0 0 1.00 0 0 0
+body l206 dynamic 0 14.0 12 0 0 0 1 80 0 0.05 2
+box l206 rough 0 0 0 .4 .9 .4
+joint l206 l205 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l206 0 0 1.10 0 0 0
+body l207 dynamic 0 13.0 12 0 0 0 1 50 0 0.05 2
+box l207 rough 0 0 0 .4 .9 .4
+joint l207 l206 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l207 0 0 1.20 0 0 0
+body l208 dynamic 0 12.0 12 0 0 0 1 80 0 0.05 2
+box l208 rough 0 0 0 .4 .9 .4
+joint l208 l207 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l208 0 0 1.30 0 0 0
+body l209 dynamic 0 11.0 12 0 0 0 1 50 0 0.05 2
+box l209 rough 0 0 0 .4 .9 .4
+joint l209 l208 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l209 0 0 1.40 0 0 0
+body l210 dynamic 0 10.0 12 0 0 0 1 80 0 0.05 2
+box l210 rough 0 0 0 .4 .9 .4
+joint l210 l209 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l210 0 0 1.50 0 0 0
+body l211 dynamic 0 9.0 12 0 0 0 1 50 0 0.05 2
+box l211 rough 0 0 0 .4 .9 .4
+joint l211 l210 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l211 0 0 1.60 0 0 0
+body l212 dynamic 0 8.0 12 0 0 0 1 80 0 0.05 2
+box l212 rough 0 0 0 .4 .9 .4
+joint l212 l211 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+velocity l212 0 0 1.70 0 0 0

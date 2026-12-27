@@ -36,11 +36,10 @@ impl Groups {
         self.of_body.push(UNPLACED);
     }
 
-    pub fn connect(&mut self, met: impl Iterator<Item = [Option<usize>; 2]>) {
-        let met: Vec<[Option<usize>; 2]> = met.collect();
+    pub fn connect(&mut self, met: &[[Option<usize>; 2]]) {
         met.iter().flatten().flatten().for_each(|body| self.place(*body));
         for bodies in met {
-            if let [Some(a), Some(b)] = bodies {
+            if let [Some(a), Some(b)] = *bodies {
                 self.join(a.min(b), a.max(b));
             }
         }
@@ -70,6 +69,25 @@ impl Groups {
 
     pub fn of(&self, body: usize) -> usize {
         self.of_body[body]
+    }
+
+    /// The engine hands groups to its threads in packs, and four constraints solved at once always share a pack.
+    pub fn packed(&self, awake: &[usize], constrained: &BTreeSet<usize>) -> Vec<Vec<usize>> {
+        const FULL_FROM: usize = 32;
+        let mut packs = vec![vec![]];
+        let (mut bodies, mut has_constraints) = (0, false);
+        for group in awake {
+            if bodies >= FULL_FROM && has_constraints {
+                packs.push(vec![]);
+                (bodies, has_constraints) = (0, false);
+            }
+            bodies += self.members[group].len();
+            has_constraints |= constrained.contains(group);
+            if let Some(pack) = packs.last_mut() {
+                pack.push(*group);
+            }
+        }
+        packs
     }
 
     pub fn turns(&self) -> Vec<(Reverse<usize>, usize)> {
@@ -135,7 +153,7 @@ mod tests {
     fn groups(bodies: usize, met: &[[usize; 2]]) -> Groups {
         let mut groups = Groups::default();
         (0..bodies).for_each(|_| groups.add_body());
-        groups.connect(met.iter().map(|bodies| bodies.map(Some)));
+        groups.connect(&met.iter().map(|bodies| bodies.map(Some)).collect::<Vec<_>>());
         groups
     }
 

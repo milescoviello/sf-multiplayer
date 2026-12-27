@@ -216,7 +216,7 @@ pub struct Joint {
     pub file_order: i64,
     pub connected: Option<NodeId>,
     pub anchor: [f32; 3],
-    pub connected_anchor: Option<[f32; 3]>,
+    pub connected_anchor: [f32; 3],
     pub axis: [f32; 3],
     pub secondary_axis: [f32; 3],
     pub linear: [Motion; 3],

@@ -1,0 +1,21 @@
+steps 90
+material rough 0.6 0.6 0 average average
+parent level 0 0 -40 0 0 0 1 1 1 1
+parent hook 0 12.638 -12.070003 -0.7078598 -0.00000003 0.00000009 0.706353 0.5834972 0.5834973 0.5834973
+inside hook level
+body b0 dynamic 0.1 0 -3 0 -0.7071068 0 0.7071068 10 0 0.05 2
+inside b0 hook
+box b0 rough 0 0 0 1 .8 .6
+velocity b0 0 4 1 0 0 0
+body b1 dynamic 0.47 -3 -4 0 -0.7071068 0 0.7071068 20 0 0.05 2
+inside b1 hook
+box b1 rough 0 0 0 1 .8 .6
+velocity b1 0 3 0 0 0 0
+body b2 dynamic 0.84 -6 -5 0 -0.7071068 0 0.7071068 30 0 0.05 2
+inside b2 hook
+box b2 rough 0 0 0 1 .8 .6
+velocity b2 0 2 -1 0 0 0
+body b3 dynamic 1.21 -9 -6 0 -0.7071068 0 0.7071068 40 0 0.05 2
+inside b3 hook
+box b3 rough 0 0 0 1 .8 .6
+velocity b3 0 1 -2 0 0 0

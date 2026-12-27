@@ -47,12 +47,12 @@ fn cube(file_order: i64) -> Part {
 
 fn joint(file_order: i64, own: &Piece) -> Option<Part> {
     let on = PIECES.iter().find(|other| Some(other.limb) == own.on)?;
-    let middle = |axis: usize| (on.at[axis] - own.at[axis]) * 0.5 / own.size[axis];
+    let toward = |from: &Piece, to: &Piece| [0, 1, 2].map(|axis| (to.at[axis] - from.at[axis]) * 0.5 / from.size[axis]);
     Some(Part::Joint(Joint {
         file_order,
         connected: Some(on.limb as u32 + 1),
-        anchor: [middle(0), middle(1), middle(2)],
-        connected_anchor: None,
+        anchor: toward(own, on),
+        connected_anchor: toward(on, own),
         axis: [1.0, 0.0, 0.0],
         secondary_axis: [0.0, 1.0, 0.0],
         linear: [Motion::Locked; 3],

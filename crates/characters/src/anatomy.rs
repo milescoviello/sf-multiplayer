@@ -1,5 +1,6 @@
 use sf_maps::{CharacterPart, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Vec3, vec3};
+use sf_physics::unity::reciprocal;
 
 use crate::{
     Balance, CharacterInformation, Fighting, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
@@ -125,8 +126,7 @@ impl Anatomy {
         let [hip_width, ..] = parts[nodes[Limb::Hip as usize]].scale;
         Ok(Self {
             tree: tree(parts, holder),
-            // The game's fast reciprocal ends one last digit above the right one for this scale.
-            inverse_hip_width: (1.0 / hip_width).next_up(),
+            inverse_hip_width: reciprocal(hip_width),
             information: needed(root)?,
             rotation: needed(root)?,
             body_settings: needed(root)?,

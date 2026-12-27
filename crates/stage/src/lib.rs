@@ -142,7 +142,11 @@ impl Builder<'_> {
             sleep: Sleep::default(),
         };
         made.set_pose(&self.object(node).pose());
-        self.bodies[node] = Some(self.stage.scene.add(made));
+        let body = self.stage.scene.add(made);
+        if let Some(parent) = self.nodes[node].parent {
+            self.stage.scene.parents.insert(body, self.object(parent as usize));
+        }
+        self.bodies[node] = Some(body);
     }
 
     fn add_collider(&mut self, node: usize, collider: &Collider) {
@@ -199,7 +203,7 @@ impl Builder<'_> {
         let there = holder.filter(|_| other.is_some()).map(|holder| self.object(holder));
         let anchors = unity::Anchors {
             own: vector(joint.anchor),
-            connected: joint.connected_anchor.map(vector),
+            connected: Some(vector(joint.connected_anchor)),
             axis: vector(joint.axis),
             secondary: vector(joint.secondary_axis),
         };
