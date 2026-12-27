@@ -6,6 +6,8 @@ pub use reader::{FormatError, LocalPointer, Reader, Result, fail};
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -54,9 +56,21 @@ impl GameFiles {
         if let Some(file) = self.open.borrow().get(name) {
             return Ok(file.clone());
         }
-        let file = Rc::new(AssetFile::open(&self.directory.join(name))?);
+        let place = match name.split_once('/') {
+            Some(("library" | "resources", built_in)) => self.directory.join("Resources").join(built_in),
+            _ => self.directory.join(name),
+        };
+        let file = Rc::new(AssetFile::open(&place)?);
         self.open.borrow_mut().insert(name.to_owned(), file.clone());
         Ok(file)
+    }
+
+    pub fn streamed(&self, name: &str, start: usize, size: usize) -> Result<Vec<u8>> {
+        let mut file = File::open(self.directory.join(name))?;
+        file.seek(SeekFrom::Start(start as u64))?;
+        let mut bytes = vec![0; size];
+        file.read_exact(&mut bytes)?;
+        Ok(bytes)
     }
 
     pub fn close(&self, name: &str) {

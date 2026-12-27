@@ -1,0 +1,19 @@
+[package]
+name = "sf-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+glam.workspace = true
+png = "0.18"
+pollster = "0.4"
+sf-maps.workspace = true
+wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "metal", "dx12", "wgsl"] }
+winit = "0.30"
+
+[lints]
+workspace = true

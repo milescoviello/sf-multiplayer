@@ -1,5 +1,5 @@
-mod components;
-mod hierarchy;
+pub(crate) mod components;
+pub(crate) mod hierarchy;
 mod mesh;
 mod scripts;
 mod settings;

@@ -1,0 +1,161 @@
+mod image;
+mod material;
+mod mesh;
+mod renderer;
+mod shader;
+mod sprite;
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::rc::Rc;
+
+pub use image::{Image, PixelFormat};
+pub use material::{Material, Texturing};
+pub use mesh::{Mesh, Vertex};
+pub use renderer::{Drawable, Look, SpriteLook};
+pub use sprite::Sprite;
+
+use crate::extract::hierarchy::Hierarchy;
+use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result};
+
+pub struct Node {
+    pub name: String,
+    pub parent: Option<usize>,
+    pub active: bool,
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
+    pub scale: [f32; 3],
+    pub scripts: Vec<Rc<str>>,
+}
+
+pub struct Scene {
+    pub nodes: Vec<Node>,
+    pub drawables: Vec<Drawable>,
+}
+
+struct Shelf<T> {
+    places: HashMap<(Rc<str>, i64), usize>,
+    items: Vec<T>,
+}
+
+impl<T> Default for Shelf<T> {
+    fn default() -> Self {
+        Self { places: HashMap::new(), items: Vec::new() }
+    }
+}
+
+impl<T> Shelf<T> {
+    fn place(&mut self, at: &Pointer, read: impl FnOnce() -> Result<T>) -> Result<usize> {
+        if let Some(place) = self.places.get(&at.key()) {
+            return Ok(*place);
+        }
+        let item = read().map_err(|error| FormatError(format!("{} object {}: {error}", at.file_name, at.path)))?;
+        self.items.push(item);
+        self.places.insert(at.key(), self.items.len() - 1);
+        Ok(self.items.len() - 1)
+    }
+}
+
+pub struct Art {
+    files: GameFiles,
+    meshes: Shelf<Mesh>,
+    shaders: Shelf<String>,
+    materials: Shelf<Material>,
+    images: Shelf<Image>,
+    sprites: Shelf<Sprite>,
+}
+
+impl Art {
+    pub fn open(game_data: &Path) -> Result<Self> {
+        Ok(Self {
+            files: GameFiles::open(game_data)?,
+            meshes: Shelf::default(),
+            shaders: Shelf::default(),
+            materials: Shelf::default(),
+            images: Shelf::default(),
+            sprites: Shelf::default(),
+        })
+    }
+
+    pub fn meshes(&self) -> &[Mesh] {
+        &self.meshes.items
+    }
+
+    pub fn materials(&self) -> &[Material] {
+        &self.materials.items
+    }
+
+    pub fn images(&self) -> &[Image] {
+        &self.images.items
+    }
+
+    pub fn sprites(&self) -> &[Sprite] {
+        &self.sprites.items
+    }
+
+    pub fn scene(&mut self, number: u32) -> Result<Scene> {
+        let level = format!("level{number}");
+        let hierarchy = Hierarchy::scene(&self.files, &level)?;
+        let scene = self.read(&hierarchy);
+        self.files.close(&level);
+        scene
+    }
+
+    fn read(&mut self, hierarchy: &Hierarchy) -> Result<Scene> {
+        let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
+        let mut drawables = Vec::new();
+        for (index, raw) in hierarchy.nodes.iter().enumerate() {
+            nodes.push(Node {
+                name: raw.object.name.clone(),
+                parent: raw.parent,
+                active: raw.object.active,
+                position: raw.transform.position,
+                rotation: raw.transform.rotation,
+                scale: raw.transform.scale,
+                scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
+            });
+            drawables.extend(self.drawable(index, raw)?);
+        }
+        Ok(Scene { nodes, drawables })
+    }
+
+    fn mesh(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
+        let Some(at) = self.files.follow(from, target)? else { return Ok(None) };
+        self.meshes.place(&at, || mesh::mesh(at.read()?)).map(Some)
+    }
+
+    fn image(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
+        let Some(at) = self.files.follow(from, target)? else { return Ok(None) };
+        self.images.place(&at, || image::image(&self.files, at.read()?)).map(Some)
+    }
+
+    fn sprite(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
+        let Some(at) = self.files.follow(from, target)? else { return Ok(None) };
+        let (mut sprite, texture) = sprite::sprite(at.read()?)?;
+        sprite.image = self.image(&at, texture)?;
+        self.sprites.place(&at, || Ok(sprite)).map(Some)
+    }
+
+    fn material(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
+        let Some(at) = self.files.follow(from, target)? else { return Ok(None) };
+        let raw = material::material(at.read()?)?;
+        let Some(shader_at) = self.files.follow(&at, raw.shader)? else { return Ok(None) };
+        let shader = self.shaders.place(&shader_at, || shader::name(shader_at.read()?))?;
+        let mut images = Vec::new();
+        for (name, target, scale, offset) in raw.images {
+            if let Some(image) = self.image(&at, target)? {
+                images.push((name, Texturing { image, scale, offset }));
+            }
+        }
+        let material = Material {
+            name: raw.name,
+            shader: self.shaders.items[shader].clone(),
+            keywords: raw.keywords,
+            queue: raw.queue,
+            images,
+            numbers: raw.numbers,
+            colors: raw.colors,
+        };
+        self.materials.place(&at, || Ok(material)).map(Some)
+    }
+}
