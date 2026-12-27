@@ -1,0 +1,10 @@
+[package]
+name = "sf-physics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file = "LICENSE"
+publish.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,5 @@
+steps 60
+material plain 0.6 0.6 0 average average
+body crate dynamic 0 5 0 0 0 0 1 20 0.3 0.5 0
+box crate plain 0.1 0.2 0.3 1 2 3
+velocity crate 1 2 -3 3 -2 6

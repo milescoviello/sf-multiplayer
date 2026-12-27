@@ -1,0 +1,6 @@
+steps 300
+material plain 0.6 0.6 0 average average
+body slope static 0 0 0 0.2164396 0 0 0.976296
+box slope plain 0 -0.5 0 10 1 40
+body crate dynamic 0 1.2 0 0.2164396 0 0 0.976296 100 0 0.05 0
+box crate plain 0 0 0 1 1 1

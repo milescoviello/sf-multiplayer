@@ -1,0 +1,8 @@
+steps 300
+material plain 0.6 0.6 0 average average
+body floor static 0 0 0 0 0 0 1
+box floor plain 0 -0.5 0 60 1 60
+material rubber 0.3 0.6 0.8 multiply maximum
+body ball dynamic 0 4 0 0 0 0 1 10 0 0.05 0
+sphere ball rubber 0 0 0 0.5
+velocity ball 0 0 2 0 0 0

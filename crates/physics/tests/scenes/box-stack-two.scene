@@ -1,0 +1,8 @@
+steps 300
+material plain 0.6 0.6 0 average average
+body floor static 0 0 0 0 0 0 1
+box floor plain 0 -0.5 0 60 1 60
+body low dynamic 0 0.5 0 0 0 0 1 144 0 0 0
+box low plain 0 0 0 1 1 1
+body high dynamic 0 1.5 0.2 0 0 0 1 1000 0 0 0
+box high plain 0 0 0 1 1 1
