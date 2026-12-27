@@ -43,8 +43,10 @@ impl Lobby {
         client.slot = Some(slot);
         client.spectator = spectator;
         client.joined_at = Some(now);
-        let role = if spectator { "spectator" } else { "player" };
-        self.log.push(format!("{} joined as a {role}, Steam ID {steam_id}, from {from}", color(slot)));
+        if own_seat.is_none() {
+            let role = if spectator { "spectator" } else { "player" };
+            self.log.push(format!("{} joined as a {role}, Steam ID {steam_id}, from {from}", color(slot)));
+        }
         self.welcome_in(from, slot, steam_id);
     }
 
