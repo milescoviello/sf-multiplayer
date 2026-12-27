@@ -187,9 +187,8 @@ pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
     data.pointer()?;
     let connected = data.pointer()?;
     let (anchor, axis) = (data.floats()?, data.floats()?);
-    let is_measured = data.script_bool()?;
+    data.script_bool()?;
     let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
-    let connected_anchor = (!is_measured).then_some(connected_anchor);
     let (linear, angular) = (motions(&mut data)?, motions(&mut data)?);
     let linear_give = give(&mut data)?;
     let linear_limit = limit(&mut data)?;
@@ -245,9 +244,8 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
     data.pointer()?;
     let connected = data.pointer()?;
     let (anchor, axis) = (data.floats()?, data.floats()?);
-    let is_measured = data.script_bool()?;
+    data.script_bool()?;
     let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
-    let connected_anchor = (!is_measured).then_some(connected_anchor);
     let twist_give = give(&mut data)?;
     let twist_limits = [limit(&mut data)?, limit(&mut data)?];
     let swing_give = give(&mut data)?;

@@ -1,7 +1,7 @@
 use crate::mass::Balance;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::sleep::Sleep;
-use crate::unity::stored_rotation;
+use crate::unity::{Object, stored_rotation};
 
 pub const UNITY_TOP_SPIN: f32 = 7.0;
 const TOP_SPEED: f32 = 1e16;
@@ -66,13 +66,14 @@ impl Body {
         self.center_to_world = pose.child(&self.center_in_body);
     }
 
-    /// Unity does this before every step, and rounds the held part in another way than the rest.
-    pub fn place_again(&mut self) {
+    /// Unity puts a held body back around every step, and rounds the held part in another way than the rest.
+    pub fn place_again(&mut self, parent: Option<&Object>) -> Vec3 {
         let pose = self.pose();
         let center = self.center_in_body.position;
-        let held = Transform { rotation: stored_rotation(pose.rotation), ..pose }.point(center);
+        let kept =
+            parent.map_or(Transform { rotation: stored_rotation(pose.rotation), ..pose }, |parent| parent.kept(&pose));
         self.center_to_world.position = pose.point(center);
-        self.hold_at(held);
+        kept.point(center)
     }
 
     pub fn add_force(&mut self, force: Vec3) {
