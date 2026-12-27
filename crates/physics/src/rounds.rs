@@ -2,7 +2,7 @@ pub type Bodies = [Option<usize>; 2];
 
 /// No body appears twice in a round, so the engine can solve four contacts of one at once. The order of the rounds
 /// decides how a stack settles.
-pub fn in_rounds(constraints: &[Bodies], body_count: usize) -> Vec<Vec<usize>> {
+pub fn in_rounds(constraints: &[Bodies], joints: usize, body_count: usize) -> Vec<Vec<usize>> {
     let mut taken: Vec<Vec<bool>> = vec![vec![]; body_count];
     let mut rounds: Vec<Vec<usize>> = Vec::new();
     let mut last_round = vec![0; body_count];
@@ -25,6 +25,12 @@ pub fn in_rounds(constraints: &[Bodies], body_count: usize) -> Vec<Vec<usize>> {
         place(&mut rounds, round, index);
     }
     fixed_after(&mut rounds, constraints, fixed, last_round);
+    for round in &mut rounds {
+        round.sort_by_key(|index| match *index {
+            joint if joint < joints => (0, joint),
+            contact => (1 + usize::from(constraints[contact].contains(&None)), contact),
+        });
+    }
     levelled(&rounds, constraints)
 }
 
@@ -84,15 +90,15 @@ mod tests {
     #[test]
     fn a_stack_alternates_and_the_floor_waits_for_its_body() {
         let stack = [[Some(0), None], [Some(0), Some(1)], [Some(1), Some(2)], [Some(2), Some(3)]];
-        assert_eq!(in_rounds(&stack, 4), [vec![1, 3], vec![2, 0]]);
+        assert_eq!(in_rounds(&stack, 0, 4), [vec![1, 3], vec![2, 0]]);
     }
 
     #[test]
     fn a_short_round_takes_from_the_end_of_the_one_before() {
         let floor = |body: usize| [Some(body), None];
         let six = [floor(0), [Some(0), Some(1)], floor(1), floor(2), floor(3), floor(4)];
-        assert_eq!(in_rounds(&six, 5), [vec![1, 3, 4], vec![5, 0, 2]]);
+        assert_eq!(in_rounds(&six, 0, 5), [vec![1, 3, 4], vec![5, 0, 2]]);
         let nine = [&six[..], &[floor(5), floor(6), floor(7)]].concat();
-        assert_eq!(in_rounds(&nine, 8), [vec![1, 3, 4, 5, 6], vec![7, 8, 0, 2]]);
+        assert_eq!(in_rounds(&nine, 0, 8), [vec![1, 3, 4, 5, 6], vec![7, 8, 0, 2]]);
     }
 }

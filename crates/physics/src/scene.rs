@@ -16,6 +16,7 @@ use crate::rounds::{Bodies, in_rounds};
 use crate::rows::Rows;
 use crate::sleep::Moving;
 use crate::sweep::{Changes, Sweep};
+use crate::unity::Object;
 
 pub type BodyId = usize;
 
@@ -91,6 +92,7 @@ pub struct Scene {
     pub settings: Settings,
     pub layers_met: [u32; 32],
     pub bodies: Vec<Body>,
+    pub parents: BTreeMap<BodyId, Object>,
     pub shapes: Vec<Shape>,
     pub joints: Vec<Joint>,
     pairs: BTreeMap<(usize, usize), Pair>,
@@ -152,6 +154,7 @@ impl Scene {
             settings,
             layers_met: [u32::MAX; 32],
             bodies: vec![],
+            parents: BTreeMap::new(),
             shapes: vec![],
             joints: vec![],
             pairs: BTreeMap::new(),
@@ -173,7 +176,7 @@ impl Scene {
     }
 
     pub fn step(&mut self) {
-        self.place_held_bodies_again();
+        let held = self.place_held_bodies_again();
         self.find_contacts();
         let Settings { gravity, step_seconds, .. } = self.settings;
         let awake: BTreeSet<usize> = (0..self.bodies.len())
@@ -201,7 +204,6 @@ impl Scene {
             task.drop_bias();
         }
         let neighbours = self.neighbours();
-        let held: Vec<Vec3> = self.bodies.iter().map(|body| body.center_to_world.position).collect();
         for ((body, motion), neighbours) in self.bodies.iter_mut().zip(&motions).zip(neighbours) {
             if body.sleep.asleep || body.is_kinematic {
                 continue;
@@ -217,7 +219,8 @@ impl Scene {
             body.sleep.count_down(&moving, &body.center_to_world, self.settings.sleep_threshold, step_seconds);
         }
         self.project_joints();
-        for (body, held) in self.bodies.iter_mut().zip(held) {
+        for (body, held) in held {
+            let body = &mut self.bodies[body];
             if !body.sleep.asleep && !body.is_kinematic {
                 body.hold_at(held);
             }
@@ -251,17 +254,17 @@ impl Scene {
     }
 
     /// The engine forgets the contacts of a body that was moved from outside, even by nothing.
-    fn place_held_bodies_again(&mut self) {
+    fn place_held_bodies_again(&mut self) -> BTreeMap<BodyId, Vec3> {
         let is_held = |body: &Body| body.locks.hold_a_place() && !body.sleep.asleep;
-        for body in self.bodies.iter_mut().filter(|body| is_held(body)) {
-            body.place_again();
-        }
+        let bodies = self.bodies.iter_mut().enumerate().filter(|(_, body)| is_held(body));
+        let held = bodies.map(|(id, body)| (id, body.place_again(self.parents.get(&id)))).collect();
         for (key, pair) in &mut self.pairs {
             let bodies = [key.0, key.1].into_iter().filter_map(|shape| self.shapes[shape].body);
             if bodies.map(|body| &self.bodies[body]).any(is_held) {
                 (pair.manifold, pair.patch) = (Manifold::default(), None);
             }
         }
+        held
     }
 
     fn neighbours(&self) -> Vec<u32> {
@@ -355,10 +358,10 @@ impl Scene {
 
     fn regroup(&mut self, mut met: Vec<Met>, parted: &[Parted]) {
         met.sort_unstable();
-        let joined: Vec<Bodies> =
-            self.joints[self.grouped_joints..].iter().map(|joint| self.movable_of(joint)).collect();
+        let joined = self.joints[self.grouped_joints..].iter().map(|joint| self.movable_of(joint));
+        let connected: Vec<Bodies> = joined.chain(met.into_iter().map(|(_, bodies)| bodies)).collect();
         self.grouped_joints = self.joints.len();
-        self.groups.connect(joined.into_iter().chain(met.into_iter().map(|(_, bodies)| bodies)));
+        self.groups.connect(&connected);
         if parted.is_empty() {
             return;
         }
@@ -410,33 +413,47 @@ impl Scene {
         let asleep = |joint: usize| held[joint].iter().flatten().all(|body| self.bodies[*body].sleep.asleep);
         let mut joints: Vec<usize> = (0..self.joints.len()).rev().filter(|joint| !asleep(*joint)).collect();
         joints.sort_by_key(|joint| turn(&held[*joint]).map(|((group, _), _)| group));
-        let bodies: Vec<Bodies> =
-            joints.iter().map(|joint| held[*joint]).chain(found.iter().map(|contact| contact.bodies)).collect();
-        let mut ordered = Vec::with_capacity(bodies.len());
-        for round in in_rounds(&bodies, self.bodies.len()) {
-            for alike in round.chunk_by(|one, other| (*one < joints.len()) == (*other < joints.len())) {
-                for batch in alike.chunks(BATCH) {
-                    if batch[0] < joints.len() {
-                        ordered.extend(batch.iter().map(|index| {
-                            let (bodies, joint) = (held[joints[*index]], &self.joints[joints[*index]]);
-                            let sides = joint.bodies.map(|body| body.map_or(&ground, |body| &movers[body]));
-                            Task::Joint(joint.rows(bodies, sides, step_seconds).batched(batch.len() == BATCH))
-                        }));
-                        continue;
-                    }
-                    let touching = || batch.iter().map(|index| &found[*index - joints.len()]);
-                    let most_points = touching().map(|touching| touching.contacts.len()).max().unwrap_or_default();
-                    let how =
-                        if batch.len() == BATCH { Arithmetic::FourAtOnce { most_points } } else { Arithmetic::Alone };
-                    for Touching { key, bodies, sides, contacts, patch, surface, .. } in touching() {
-                        let made = Constraint::new(*bodies, *sides, contacts, patch, *surface, &rates, how);
-                        ordered.push(Task::Contact(*key, made));
+        let group_of = |bodies: &Bodies| bodies.iter().flatten().next().map(|body| self.groups.of(*body));
+        let constrained = joints.iter().map(|joint| &held[*joint]).chain(found.iter().map(|touching| &touching.bodies));
+        let constrained: BTreeSet<usize> = constrained.filter_map(group_of).collect();
+        let is_awake = |body: &usize| !self.bodies[*body].sleep.asleep;
+        let awake: BTreeSet<usize> = (0..self.bodies.len()).filter(is_awake).map(|body| self.groups.of(body)).collect();
+        let packs = self.groups.packed(&awake.into_iter().collect::<Vec<_>>(), &constrained);
+        let mut ordered = Vec::with_capacity(joints.len() + found.len());
+        for groups in packs {
+            let is_here = |bodies: &Bodies| group_of(bodies).is_some_and(|group| groups.contains(&group));
+            let joints: Vec<usize> = joints.iter().copied().filter(|joint| is_here(&held[*joint])).collect();
+            let found: Vec<&Touching> = found.iter().filter(|touching| is_here(&touching.bodies)).collect();
+            let bodies: Vec<Bodies> =
+                joints.iter().map(|joint| held[*joint]).chain(found.iter().map(|contact| contact.bodies)).collect();
+            for round in in_rounds(&bodies, joints.len(), self.bodies.len()) {
+                for alike in round.chunk_by(|one, other| (*one < joints.len()) == (*other < joints.len())) {
+                    for batch in alike.chunks(BATCH) {
+                        if batch[0] < joints.len() {
+                            ordered.extend(batch.iter().map(|index| {
+                                let (bodies, joint) = (held[joints[*index]], &self.joints[joints[*index]]);
+                                let sides = joint.bodies.map(|body| body.map_or(&ground, |body| &movers[body]));
+                                Task::Joint(joint.rows(bodies, sides, step_seconds).batched(batch.len() == BATCH))
+                            }));
+                        } else {
+                            let touching: Vec<&Touching> =
+                                batch.iter().map(|index| found[*index - joints.len()]).collect();
+                            ordered.extend(in_a_batch(&touching, &rates));
+                        }
                     }
                 }
             }
         }
         ordered
     }
+}
+
+fn in_a_batch<'a>(batch: &'a [&Touching], rates: &'a Rates) -> impl Iterator<Item = Task> + 'a {
+    let most_points = batch.iter().map(|touching| touching.contacts.len()).max().unwrap_or_default();
+    let how = if batch.len() == BATCH { Arithmetic::FourAtOnce { most_points } } else { Arithmetic::Alone };
+    batch.iter().map(move |Touching { key, bodies, sides, contacts, patch, surface, .. }| {
+        Task::Contact(*key, Constraint::new(*bodies, *sides, contacts, patch, *surface, rates, how))
+    })
 }
 
 fn between(pair: &mut Pair, [a, b]: [Form; 2], [place_a, place_b]: [&Transform; 2], reach: f32) -> Vec<Contact> {

@@ -9,19 +9,19 @@ exact = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-s
   "box-stack-two", "stack-five", "landing-eight-heights", "landing-bouncy-seven", "landing-thirteen",
   "landing-off-centre", "pairs-hit-and-land", "pairs-hit-and-land-again", "pairs-among-singles",
   "pairs-one-after-another", "lopsided", "crates-in-a-loop", "crates-between-planks", "four-columns"]
-open = ["piles of more than fifteen crates"]
+open = ["towers of more than ninety crates"]
 
 [[section.group]]
 name = "Joints"
 exact = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
   "joint-hinge-tilted", "joint-limited", "joint-loose", "joint-skewed-axes", "joint-tilted-anchor",
   "joint-tilted-pair", "projected-chain", "projected-from-the-world", "projected-frozen", "limit-arm", "limit-chain",
-  "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted"]
+  "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted", "chains-in-two-tasks"]
 
 [[section.group]]
 name = "Motion"
 exact = ["fall-free", "fall-damped-spin", "nested", "pushed-and-turned", "push-keeps-awake",
-  "lands-on-a-kinematic"]
+  "lands-on-a-kinematic", "held-under-a-parent"]
 
 [[section.group]]
 name = "Balls"

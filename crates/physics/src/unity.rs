@@ -4,6 +4,7 @@ use crate::capsule::Capsule;
 use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::scene::Form;
+use crate::sse::reciprocal_estimate;
 
 const LEAST_HEIGHT: f32 = 1e-5;
 
@@ -51,10 +52,27 @@ impl Object {
             .fold(local, |point, step| turned(step.rotation, point.multiply(step.scale)) + step.position)
     }
 
+    /// Unity keeps a place relative to the parent, so a place that is set comes back with other last bits.
+    pub fn kept(&self, place: &Transform) -> Transform {
+        let steps = || self.own_and_parents.iter();
+        let local = steps().rev().fold(place.rotation, |q, step| product(step.rotation.conjugate(), q));
+        Transform {
+            position: self.point(self.inverse_point(place.position)),
+            rotation: steps().fold(stored_rotation(local), |q, step| product(step.rotation, q)),
+        }
+    }
+
+    fn turned(&self, direction: Vec3) -> Vec3 {
+        self.own_and_parents.iter().fold(direction, |v, step| turned(step.rotation, v))
+    }
+
+    fn turned_back(&self, direction: Vec3) -> Vec3 {
+        self.own_and_parents.iter().rev().fold(direction, |v, step| turned(step.rotation.conjugate(), v))
+    }
+
     pub fn inverse_point(&self, world: Vec3) -> Vec3 {
         self.own_and_parents.iter().rev().fold(world, |point, step| {
-            let v = turned(step.rotation.conjugate(), point - step.position);
-            vec3(v.x / step.scale.x, v.y / step.scale.y, v.z / step.scale.z)
+            turned(step.rotation.conjugate(), point - step.position).multiply(step.scale.map(reciprocal))
         })
     }
 
@@ -148,6 +166,12 @@ fn turned(q: Quat, v: Vec3) -> Vec3 {
     (v + by_x) + (by_y + by_z)
 }
 
+/// Measured on two maps with scaled parents, where the last bit of a held position creeps with every step.
+fn reciprocal(value: f32) -> f32 {
+    let refined = |estimate: f32| estimate * (2.0 - f64::from(value) * f64::from(estimate)) as f32;
+    if value.to_bits() == 1.0_f32.to_bits() { 1.0 } else { refined(refined(reciprocal_estimate(value))) }
+}
+
 fn mirrored(q: Quat, scale: Vec3) -> Quat {
     let sign = scale.map(|part| if part < 0.0 { -1.0 } else { 1.0 });
     Quat { x: q.x * (sign.y * sign.z), y: q.y * (sign.x * sign.z), z: q.z * (sign.x * sign.y), w: q.w }
@@ -189,7 +213,6 @@ pub struct Anchors {
     pub secondary: Vec3,
 }
 
-/// Unity goes through the world for both bodies, which costs some last bits.
 fn across(axis: Vec3) -> Vec3 {
     if axis.z.abs() > std::f32::consts::FRAC_1_SQRT_2 {
         let length = (axis.y * axis.y + axis.z * axis.z).sqrt();
@@ -200,20 +223,21 @@ fn across(axis: Vec3) -> Vec3 {
     }
 }
 
+/// Unity goes through the world for both bodies, and turns a direction once per parent instead of once for all of them.
 pub fn joint_frames(body: &Object, other: Option<&Object>, anchors: &Anchors) -> [Transform; 2] {
-    let (held, at) = (body.place(), body.point(anchors.own));
+    let at = body.point(anchors.own);
     let x = direction(anchors.axis);
     let aside = anchors.secondary - x * x.dot(anchors.secondary);
     let y = if aside.magnitude() > SHORTEST { direction(aside) } else { across(x) };
-    let world = [turned(held.rotation, x), turned(held.rotation, y)];
+    let world = [body.turned(x), body.turned(y)];
     let there = match (other, anchors.connected) {
         (Some(other), kept) => {
             let kept = kept.unwrap_or_else(|| other.inverse_point(at));
-            frame_in(&other.place(), other.point(kept), world)
+            frame_in(other, other.point(kept), world)
         }
         (None, kept) => Transform { rotation: frame_rotation(world), position: kept.unwrap_or(at) },
     };
-    [frame_in(&held, at, world), there]
+    [frame_in(body, at, world), there]
 }
 
 const SHORTEST: f32 = 1e-5;
@@ -223,11 +247,10 @@ fn direction(v: Vec3) -> Vec3 {
     v.map(|part| part / length)
 }
 
-fn frame_in(body: &Transform, at: Vec3, world: [Vec3; 2]) -> Transform {
-    let back = body.rotation.conjugate();
+fn frame_in(body: &Object, at: Vec3, world: [Vec3; 2]) -> Transform {
     Transform {
-        rotation: frame_rotation(world.map(|axis| turned(back, axis))),
-        position: turned(back, at - body.position),
+        rotation: frame_rotation(world.map(|axis| body.turned_back(axis))),
+        position: body.turned_back(at - body.place().position),
     }
 }
 
