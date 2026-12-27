@@ -48,7 +48,7 @@ impl Block {
 }
 
 impl Fighter {
-    pub(super) fn guards_against(&self, toward: Vec3) -> bool {
+    pub(crate) fn guards_against(&self, toward: Vec3) -> bool {
         const DEGREES_PER_POWER: f32 = 40.0;
         angle_degrees(-self.aim.forward, toward) < self.block.power * DEGREES_PER_POWER
     }

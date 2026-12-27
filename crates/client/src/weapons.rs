@@ -432,6 +432,7 @@ mod tests {
             network_index: None,
             weapon: Some(lying),
             layer: 0,
+            mass: None,
             colliders: vec![],
         };
         let nodes = vec![node(-4.0), node(6.0)];

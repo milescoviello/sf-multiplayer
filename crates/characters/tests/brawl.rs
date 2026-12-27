@@ -207,3 +207,20 @@ fn a_thrown_sword_hurts_and_a_swung_one_hurts_more() {
         assert_eq!(arena.brawl.fighters[0].held.is_none(), throws);
     }
 }
+
+#[test]
+fn a_bullet_hurts_and_a_fresh_block_sends_it_back() {
+    for blocks in [false, true] {
+        let mut arena = Arena::new(&[4.0, -4.0]);
+        arena.brawl.fighters[0].take(GUN);
+        (arena.inputs[0].aim, arena.inputs[1].aim) = (RIGHT, LEFT);
+        arena.play(60);
+        arena.inputs[1].block_held = blocks;
+        arena.inputs[0].punch_pressed = true;
+        arena.play(20);
+        assert_eq!(arena.brawl.fighters[1].health, if blocks { 100.0 } else { 70.0 });
+        assert_eq!(arena.brawl.fighters[0].held.is_none(), blocks, "it comes back into the gun");
+        let deflected = arena.events(0).iter().any(|event| matches!(event, Event::Deflected { target: 1 }));
+        assert_eq!(deflected, blocks);
+    }
+}

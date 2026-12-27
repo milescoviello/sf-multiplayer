@@ -1,10 +1,10 @@
 use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
-use sf_physics::math::{Quat, vec3};
+use sf_physics::math::{Quat, Transform, vec3};
 use sf_physics::unity::Local;
 
 use crate::{
-    Anatomy, Armament, Balance, CharacterInformation, Fighting, Limb, Movement, PunchForce, RigidbodySettings,
-    Rotation, Standing, StepController, Weapon,
+    Anatomy, Armament, Balance, CharacterInformation, Fighting, Flight, Limb, Movement, PunchForce, RigidbodySettings,
+    Rotation, Shot, Standing, StepController, Weapon,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -157,6 +157,28 @@ fn body(mass: f32, constraints: u8) -> Part {
     Part::Body(Body { file_order: 0, mass, drag, angular_drag, gravity, kinematic: false, constraints })
 }
 
+fn shot() -> Shot {
+    let settings = sf_maps::draw::Flight {
+        node: 0,
+        speed: 80.0,
+        friction: 0.0,
+        hard_friction: false,
+        spread_degrees: 0.0,
+        passes_players: false,
+        fall_acceleration: 0.0,
+        fall_speed: 0.0,
+        bounces: 0,
+        never_stops: false,
+        stays_after_a_hit: 0.5,
+        damage: 30.0,
+        force: 500.0,
+        torso_force: 0.0,
+        full_damage_after: 0.0,
+        grows_at_once: false,
+    };
+    Shot { flights: vec![Flight { starts_at: Transform::IDENTITY, settings }], seconds: 5.0 }
+}
+
 fn armament(number: usize, is_gun: bool) -> Armament {
     let whole = |parts| node("Weapon", None, [0.0; 3], [1.0; 3], parts);
     let bar = |file_order| node("bar", Some(0), [0.0, 0.0, 0.5], [0.1, 0.1, 1.2], vec![cube(file_order)]);
@@ -179,6 +201,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         endures_damage: 1.0,
         blinks: false,
         spin: None,
+        shot: is_gun.then(shot),
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(lies), bar(1)] }),
     }
 }

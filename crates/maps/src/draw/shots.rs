@@ -3,7 +3,7 @@ use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Record, Value};
 use crate::unity::{Result, fail};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Flight {
     pub node: usize,
     pub speed: f32,
@@ -16,6 +16,11 @@ pub struct Flight {
     pub bounces: u32,
     pub never_stops: bool,
     pub stays_after_a_hit: f32,
+    pub damage: f32,
+    pub force: f32,
+    pub torso_force: f32,
+    pub full_damage_after: f32,
+    pub grows_at_once: bool,
 }
 
 pub struct Shot {
@@ -76,6 +81,11 @@ impl Art {
             bounces: bounces.try_into().unwrap_or_default(),
             never_stops: collision.flag("neverStop")?,
             stays_after_a_hit: collision.number("secondsToDestroyAfterCollision")?,
+            damage: collision.number("damage")?,
+            force: collision.number("force")?,
+            torso_force: collision.number("torsoForce")?,
+            full_damage_after: collision.number("secondsToReachFullDamage")?,
+            grows_at_once: collision.flag("hardDamageScale")?,
         }))
     }
 }

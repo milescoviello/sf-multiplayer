@@ -22,7 +22,9 @@ pub use shots::{Flight, Shot};
 pub use sprite::Sprite;
 pub use weapons::{DroppedWeapon, LyingWeapon};
 
-use crate::extract::components::{BOX_COLLIDER, CAPSULE_COLLIDER, MESH_COLLIDER, SPHERE_COLLIDER, collider};
+use crate::extract::components::{
+    BODY, BOX_COLLIDER, CAPSULE_COLLIDER, MESH_COLLIDER, SPHERE_COLLIDER, body, collider,
+};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Settings, Value};
 use crate::model::Collider;
@@ -40,6 +42,7 @@ pub struct Node {
     pub network_index: Option<u16>,
     pub weapon: Option<LyingWeapon>,
     pub layer: u8,
+    pub mass: Option<f32>,
     pub colliders: Vec<Collider>,
 }
 
@@ -204,6 +207,13 @@ impl Art {
                 network_index: self.network_index(raw)?,
                 weapon: self.lying_weapon(raw)?,
                 layer: raw.object.layer,
+                mass: raw
+                    .components
+                    .iter()
+                    .find(|part| part.class == BODY)
+                    .map(|part| body(&part.at))
+                    .transpose()?
+                    .map(|body| body.mass),
                 colliders: self.colliders(raw)?,
             });
             drawables.extend(self.drawable(index, raw)?);

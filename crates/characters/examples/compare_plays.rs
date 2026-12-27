@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sf_characters::{Anatomy, Brawl, Fighter, Input, Limb, Moment};
+use sf_maps::draw::Art;
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
@@ -226,7 +227,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let [data, plays, recordings] = &paths[..] else {
         return Err("usage: compare_plays GAME_DATA PLAYS_DIR RECORDINGS_DIR".into());
     };
-    let mut anatomy = Anatomy::read(&sf_maps::character(data)?)?;
+    let shots = Art::open(data)?.shots()?;
+    let mut anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots);
     for armament in Arc::make_mut(&mut anatomy.armory) {
         armament.settings.spread = 0.0;
     }

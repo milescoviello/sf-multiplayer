@@ -258,7 +258,7 @@ impl Brawl {
         if self.fighters[by].is_moved_elsewhere() {
             return;
         }
-        self.wound(by, target, damage * self.anatomy.softness[limb as usize], Means::Other, None);
+        self.wound(by, target, damage * self.anatomy.softness[limb as usize], Means::Throw, None);
         for (pushed, force) in [(limb, PUSH), (Limb::Torso, TORSO_PUSH)] {
             let force = toward * force;
             self.fighters[target].push(scene, pushed, force, PushKind::VelocityChange);

@@ -2,7 +2,7 @@ use crate::body::Body;
 use crate::casts::{Hit, ray};
 use crate::joint::Joint;
 use crate::mass::Balance;
-use crate::math::Vec3;
+use crate::math::{Transform, Vec3};
 use crate::scene::{BodyId, Scene, Shape};
 
 pub type ShapeId = usize;
@@ -50,10 +50,14 @@ impl Scene {
         reach: f32,
         counts: impl Fn(&Shape) -> bool,
     ) -> Option<(ShapeId, Hit)> {
+        self.nearest(|shape, place| if counts(shape) { ray(&shape.form, place, from, along, reach) } else { None })
+    }
+
+    pub fn nearest(&self, cast: impl Fn(&Shape, &Transform) -> Option<Hit>) -> Option<(ShapeId, Hit)> {
         let here = self.shapes.iter().enumerate().filter(|(id, _)| !self.gone_shapes.contains(id));
-        let hits = here.filter(|(_, shape)| counts(shape)).filter_map(|(id, shape)| {
+        let hits = here.filter_map(|(id, shape)| {
             let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));
-            Some((id, ray(&shape.form, &place, from, along, reach)?))
+            Some((id, cast(shape, &place)?))
         });
         hits.min_by(|(_, one), (_, other)| one.distance.total_cmp(&other.distance))
     }

@@ -73,7 +73,7 @@ impl Own {
     fn note_the_death(&mut self, to: &Connection) -> io::Result<()> {
         self.noted_death = self.now;
         let attacker = self.killer.unwrap_or(self.slot);
-        to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None, means: Means::Other })
+        to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None, means: Means::Throw })
     }
 
     pub fn pass_on(&mut self, event: &Event, arena: &Arena, to: &Connection) -> io::Result<()> {
@@ -81,7 +81,7 @@ impl Own {
         match event {
             Event::Hit { target, damage, kills, means, spatter } => {
                 let Some(target) = arena.slot_of(*target) else { return Ok(()) };
-                let toward = spatter.map(|(_, toward)| flat(toward));
+                let toward = spatter.filter(|_| *means == Means::Punch).map(|(_, toward)| flat(toward));
                 self.note_damage(
                     &Blow { attacker: slot, target, damage: *damage, kills: *kills, toward, means: *means },
                     to,
@@ -94,7 +94,7 @@ impl Own {
                     damage: *damage,
                     kills: false,
                     toward: None,
-                    means: Means::Other,
+                    means: Means::Throw,
                 },
                 to,
             ),
@@ -128,6 +128,7 @@ impl Own {
             | Event::Stepped
             | Event::Swung(_)
             | Event::Reached { .. }
+            | Event::Deflected { .. }
             | Event::BlockStarted => Ok(()),
         }
     }
