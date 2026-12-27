@@ -7,8 +7,6 @@
 refs/
 */refs/
 **/refs/
-# explicit: symlinked refs/ (sf-client-recon/refs -> sf-headless-host/refs)
-sf-client-recon/refs
 
 # ---- Build output ----
 bin/
@@ -16,9 +14,6 @@ obj/
 *.dll
 *.pdb
 *.exe
-# Go test/build artifacts
-*.test
-*.out
 # Rust build output
 /target/
 
@@ -46,14 +41,6 @@ Thumbs.db
 **/disabled-mods/
 disabled-mods/
 
-# ---- Notes copies that mirror source (de-duplicate against the live tree) ----
-notes/recon/StickFightDedicatedSrv/
-notes/recon/sf-netcodev2/
-notes/recon/prior-memory/
-notes/recon/sfdsrv*.log
-notes/recon/BepInEx_*.log
-notes/recon/baseline-lines.txt
-
 # ---- Goldberg / Steam shim secrets ----
 # (none currently, but pre-emptively guard against accidental commits)
 steam_appid.txt
@@ -64,13 +51,9 @@ user_steam_id.txt
 # ---- Control-plane / runtime secrets ----
 *.env
 sf-control.env
-legacy/StickFightDedicatedSrv/smoke-test
 smoke-test
 __pycache__/
 
-# dist/ holds the prebuilt server files: track them even though they're
-# binaries (overrides the global *.dll ignore above).
-!dist/*.dll
 
 # Third-party reference mod clones (have their own git history; reference only)
 EditorExtension/

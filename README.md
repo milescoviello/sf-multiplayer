@@ -115,11 +115,11 @@ Here, the match runs on a server instead:
 ```
  your PC ──────┐
  friend's PC ──┼──► sf.milescoviello.com:1338 ──► MAIN · CASUAL · COMP · REPLAY
- friend's PC ──┘     (one port for every lobby)     (each lobby is its own copy of
-                                                     Stick Fight running on the server)
+ friend's PC ──┘     (one port for every lobby)     (each lobby is its own
+                                                     match on the server)
 ```
 
-- **The server runs Stick Fight's own game code**, without graphics, so the rules and physics are the real game's.
+- **The server follows the game's own rules.** It reads the maps, weapons and physics settings from a copy of Stick Fight and simulates every match itself, so nobody's PC is the host.
 - **The mod on your PC** connects to that server instead of a player host, shows the lobby list, and smooths how other players move on your screen when their updates arrive unevenly. The networking changes this needs are made in memory, from your own copy of the game, each time you start Stick Fight Online: no game files are shipped or replaced.
 - **Updates:** each time you start the shortcut, it reads a small file list from this repo and downloads only the files that changed. It checks every download against its checksum before using it.
 
@@ -129,24 +129,20 @@ Here, the match runs on a server instead:
 
 | Folder | What it is |
 |---|---|
-| [`sf-headless-host/`](sf-headless-host) | **Server plugin** (BepInEx + Harmony). Makes a headless copy of Stick Fight act as the match host for every connected player, and adds lobbies, COMP rules, replays and anti-cheat. |
-| [`sf-box-fix/`](sf-box-fix) | Server plugin with crate / physics fixes. |
+| [`crates/`](crates) | **The server (Rust).** One program for the public port, every lobby and their control. `./check.sh` checks it, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains it. |
 | [`sf-online-patcher/`](sf-online-patcher) | **Player patcher** (BepInEx preloader). At an online launch, builds the online game code in memory from the player's own game file; a normal launch is untouched. |
 | [`sf-client-recon/`](sf-client-recon) | **Player plugin.** Connects to the server, smooths remote players, logs performance. |
 | [`sf-server-browser/`](sf-server-browser) | **Player plugin.** The in-game lobby list (F2), scoreboard, English / Spanish. |
-| [`crates/`](crates) | **The Rust server**, in progress ([#28](https://github.com/milescoviello/sf-multiplayer/issues/28)): it replaces the server plugins, the router and the lobby tools. `sf-server CONFIG.toml` runs it ([example](server.example.toml)); `./check.sh` checks it. |
-| [`sf-router/`](sf-router) | **Router (Go).** One public UDP port (1338) in front of all lobbies; also answers the lobby list. `go test -race ./...` |
 | [`1-click-install/`](1-click-install) | Windows and Linux installers, the launcher / updater, and `build.sh`. |
-| [`deploy/`](deploy) | What the live server runs: systemd units (`sf-router`, `sf-oracle` = MAIN, `sf-lobby@` = the other lobbies) and `start-oracle-server.sh`. |
-| [`tools/`](tools) | Test and analysis tools, including [`tools/smoothness/`](tools/smoothness) (remote-player smoothness bench) and [`tools/sf-online-donor/`](tools/sf-online-donor) (builds and verifies the patcher's donor file). |
-| [`maps/`](maps) | Map data dumped from the game (spawns, killboxes). |
-| [`docs/`](docs), [`legacy/`](legacy) | Reference docs (architecture, wire protocol, object sync, router, deployment, replay format, development) and earlier architectures. |
+| [`deploy/`](deploy), [`server.example.toml`](server.example.toml) | The systemd unit and an example config. |
+| [`tools/`](tools) | Tests with real game clients (`client-test.sh`), a check for C# the game's old Mono can't run, and [`tools/sf-online-donor/`](tools/sf-online-donor) (builds and verifies the patcher's donor file). |
+| [`docs/`](docs) | How it works, wire protocol, object sync, running a server, replays, development. |
 
 **Build a plugin:** each plugin folder needs a `refs/` folder with `Assembly-CSharp.dll` and `UnityEngine.dll` (from your own `StickFight_Data/Managed/`) and `BepInEx.dll` + `0Harmony.dll` (from BepInEx 5.4). They aren't in this repo because the game files are Landfall's. Then run `dotnet build -c Release` in the plugin folder. The game is Unity 5.6 on Mono 2.0, so `tools/check-mono2-landmines.sh` flags C# that compiles but breaks at runtime.
 
 **Ship an update to players:** build the plugins, run `1-click-install/build.sh` (it copies the files, writes `manifest.json` with each file's SHA-256 and rebuilds the zip), then commit and push to `main`. Every player gets it the next time they start the shortcut.
 
-**Run your own server:** a Linux machine with Proton, a copy of Stick Fight with BepInEx and the two server plugins, and the units in [`deploy/`](deploy). Step by step: [`docs/DEPLOY.md`](docs/DEPLOY.md). Players only need UDP 1338 (the router) to reach it.
+**Run your own server:** a Linux machine and your own copy of Stick Fight. Step by step: [`docs/DEPLOY.md`](docs/DEPLOY.md). Players only need UDP 1338 to reach it.
 
 **Wire format:** Stick Fight's own messages, sent as plain UDP instead of Steam P2P: `[u32 timestamp][u8 msgType][body][u64 steamID][u8 channel]`. The last 9 bytes carry what Steam P2P used to supply. The server adds message types 39+ for world snapshots, input and its own control messages. Details: [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
@@ -167,12 +163,12 @@ This project is led and maintained by kit — the dedicated server, backend, pro
 
 ### Other
 
-- **JoshuaDoes** ([@JoshuaDoes](https://github.com/JoshuaDoes)) — original [StickFightDev/StickFightDedicatedSrv](https://github.com/StickFightDev/StickFightDedicatedSrv) (dormant since July 2022). This repo started as a fork; the v25 relay + lobby + matchmaking core in [`legacy/StickFightDedicatedSrv/`](legacy/StickFightDedicatedSrv) is from that project.
+- **JoshuaDoes** ([@JoshuaDoes](https://github.com/JoshuaDoes)) — original [StickFightDev/StickFightDedicatedSrv](https://github.com/StickFightDev/StickFightDedicatedSrv) (dormant since July 2022). This repo started as a fork; its relay, lobby and matchmaking core is in this repo's history.
 - **Landfall Games** — for making Stick Fight in the first place. This is an unofficial community project not affiliated with or endorsed by Landfall.
 - **The SF competitive Discord** ([DSF](https://discord.gg/nrzMBA6XVc)) — for the ask + the testing.
 
 ## License
 
-Code original to this repo is MIT-licensed (see [`LICENSE`](LICENSE)). The forked upstream code under [`legacy/StickFightDedicatedSrv/`](legacy/StickFightDedicatedSrv) carried no clear license — using under good-faith interpretation that it was released for community use; will swap to a clean BSD/MIT if upstream confirms or relicense if requested.
+Code original to this repo is MIT-licensed (see [`LICENSE`](LICENSE)). The upstream code this repo was forked from carried no clear license; it is no longer part of the tree, only of the history.
 
 Reference DLLs and decompiled Assembly-CSharp source are **not** included; they remain copyright Landfall and you must obtain them from your own purchased copy of the game.

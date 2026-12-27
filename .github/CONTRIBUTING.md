@@ -12,8 +12,7 @@ The "For developers" section of the [README](../README.md#for-developers) maps
 the folders. Current state and open work: [`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md).
 
 ## Building
-- **Plugins** (`sf-headless-host`, `sf-box-fix`, `sf-client-recon`,
-  `sf-server-browser`): BepInEx 5 assemblies for the game's Unity 5.6 / Mono 2.0.
+- **Player plugins** (`sf-client-recon`, `sf-server-browser`): BepInEx 5 assemblies for the game's Unity 5.6 / Mono 2.0.
   Each plugin folder needs a `refs/` folder with `Assembly-CSharp.dll` and
   `UnityEngine.dll` (from your own `StickFight_Data/Managed/`) and `BepInEx.dll` +
   `0Harmony.dll` (from BepInEx 5.4). They aren't in the repo because the game
@@ -26,8 +25,7 @@ the folders. Current state and open work: [`docs/DEVELOPMENT.md`](../docs/DEVELO
   from the stock and the online game files, which stay in a local `private/`
   folder (git ignores it). Never commit an `Assembly-CSharp*.dll`: CI fails on it.
 - **Server** (`crates/`, Rust): `./check.sh` runs the formatter, clippy with
-  warnings as errors, and every test. The Go router and the Python lobby tools
-  stay until their Rust versions take over.
+  warnings as errors, and every test.
 
 CI runs `./check.sh` on every push and pull request. It can't build the plugins
 (the reference DLLs can't be on a public runner).

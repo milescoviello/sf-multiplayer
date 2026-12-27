@@ -30,9 +30,8 @@ never committed. Anything bots and tests cannot judge becomes a `needs-players` 
 ## Code
 
 - The server is Rust. The player plugins are C# because they load into the game's own Mono runtime.
-- The server moves to Rust part by part (#28). A part takes over once it gives the same results as the old code for
-  every recorded case; the old code is then deleted, not kept beside it, and the recordings stay as the reference. A
-  change in behaviour changes the code and the recorded case together.
+- The server never needs the game running, only its files. A rule of the game is written the way the game does it; where
+  the server differs on purpose, WHATS_NEW says so.
 - Every function does what it says or fails with a clear error. No fake success, no silent fallback, no special-casing
   one input.
 - rustfmt decides the format and warnings are errors. No `unsafe`.

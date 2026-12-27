@@ -16,23 +16,23 @@
 
   <ItemGroup>
     <Reference Include="BepInEx">
-      <HintPath>..\sf-headless-host\refs\BepInEx.dll</HintPath>
+      <HintPath>refs\BepInEx.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="0Harmony">
-      <HintPath>..\sf-headless-host\refs\0Harmony.dll</HintPath>
+      <HintPath>refs\0Harmony.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine">
-      <HintPath>..\sf-headless-host\refs\UnityEngine.dll</HintPath>
+      <HintPath>refs\UnityEngine.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
-      <HintPath>..\sf-headless-host\refs\UnityEngine.UI.dll</HintPath>
+      <HintPath>refs\UnityEngine.UI.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Assembly-CSharp">
-      <HintPath>..\sf-headless-host\refs\Assembly-CSharp.dll</HintPath>
+      <HintPath>refs\Assembly-CSharp.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
