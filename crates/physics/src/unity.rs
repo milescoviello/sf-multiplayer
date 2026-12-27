@@ -1,7 +1,11 @@
 //! Unity's own order of evaluation, measured on every body of the game's 120 maps: another order gives other last bits.
 
+use crate::capsule::Capsule;
 use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
+use crate::scene::Form;
+
+const LEAST_HEIGHT: f32 = 1e-5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Local {
@@ -10,13 +14,91 @@ pub struct Local {
     pub scale: Vec3,
 }
 
-pub fn in_world(own: &Local, parents: impl IntoIterator<Item = Local>) -> Transform {
-    let mut found = Transform { rotation: own.rotation, position: own.position };
-    for parent in parents {
-        found.position = turned(parent.rotation, found.position.multiply(parent.scale)) + parent.position;
-        found.rotation = product(parent.rotation, mirrored(found.rotation, parent.scale));
+#[derive(Clone, Debug)]
+pub struct Object {
+    own_and_parents: Vec<Local>,
+}
+
+impl Object {
+    pub fn new(own: Local, parents: impl IntoIterator<Item = Local>) -> Self {
+        Self { own_and_parents: std::iter::once(own).chain(parents).collect() }
     }
-    Transform { rotation: pose_rotation(found.rotation), ..found }
+
+    pub fn place(&self) -> Transform {
+        let mut steps = self.own_and_parents.iter();
+        let own = steps
+            .next()
+            .map_or(Transform::IDENTITY, |own| Transform { rotation: own.rotation, position: own.position });
+        steps.fold(own, |found, parent| Transform {
+            position: turned(parent.rotation, found.position.multiply(parent.scale)) + parent.position,
+            rotation: product(parent.rotation, mirrored(found.rotation, parent.scale)),
+        })
+    }
+
+    pub fn pose(&self) -> Transform {
+        let place = self.place();
+        Transform { rotation: pose_rotation(place.rotation), ..place }
+    }
+
+    pub fn point(&self, local: Vec3) -> Vec3 {
+        self.own_and_parents
+            .iter()
+            .fold(local, |point, step| turned(step.rotation, point.multiply(step.scale)) + step.position)
+    }
+
+    pub fn scale(&self) -> Vec3 {
+        let shapes = self.own_and_parents.iter().map(|step| {
+            let [x, y, z] = matrix(step.rotation).columns;
+            Mat33 { columns: [x * step.scale.x, y * step.scale.y, z * step.scale.z] }
+        });
+        let whole = shapes.reduce(|inner, outer| Mat33 { columns: inner.columns.map(|side| outer.transform(side)) });
+        let [x, y, z] = whole.unwrap_or(matrix(Quat::IDENTITY)).columns;
+        let [a, b, c] = matrix(self.place().rotation).columns;
+        let along = |axis: Vec3, side: Vec3| {
+            let part = axis.multiply(side);
+            (part.y + part.z) + part.x
+        };
+        vec3(along(a, x), along(b, y), along(c, z))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Outline {
+    Box { size: Vec3 },
+    Sphere { radius: f32 },
+    Capsule { radius: f32, height: f32, direction: usize },
+}
+
+pub fn form(object: &Object, outline: Outline) -> Form {
+    let scale = object.scale();
+    let [x, y, z] = [scale.x, scale.y, scale.z].map(f32::abs);
+    match outline {
+        Outline::Box { size } => Form::Box { half: size.map(f32::abs).multiply(vec3(x, y, z)) * 0.5 },
+        Outline::Sphere { radius } => Form::Sphere { radius: radius * x.max(y).max(z) },
+        // A quirk of Unity: whatever the direction, the height follows the y scale and the radius the other two.
+        Outline::Capsule { radius, height, .. } => {
+            let radius = radius * x.max(z);
+            Form::Capsule(Capsule { radius, half_height: (height * y - radius * 2.0).max(LEAST_HEIGHT) * 0.5 })
+        }
+    }
+}
+
+pub fn place_in_body(body: &Object, object: &Object, center: Vec3, outline: Outline) -> Transform {
+    let (held, world, own) = (body.place(), object.point(center), object.place().rotation);
+    let turn = match outline {
+        Outline::Capsule { direction, .. } => capsule_along(direction, own),
+        _ => own,
+    };
+    let [x, y, z] = matrix(held.rotation).columns;
+    let inverse = |axis: Vec3| {
+        let away = -((axis.y * held.position.y + axis.z * held.position.z) + axis.x * held.position.x);
+        ((axis.x * world.x + axis.y * world.y) + axis.z * world.z) + away
+    };
+    let local = |axis: Vec3| vec3(sum(x.multiply(axis)), sum(y.multiply(axis)), sum(z.multiply(axis)));
+    Transform {
+        position: vec3(inverse(x), inverse(y), inverse(z)),
+        rotation: from_axes(matrix(turn).columns.map(local)).normalized(),
+    }
 }
 
 /// Unity makes a rotation unit length when it hands it over, and the engine does it once more.
@@ -68,27 +150,6 @@ pub fn stored_rotation(q: Quat) -> Quat {
     let even = ((xx + yy) + (zz + ww)).sqrt();
     let odd = ((yy + zz) + (ww + xx)).sqrt();
     Quat { x: q.x / even, y: q.y / odd, z: q.z / even, w: q.w / odd }
-}
-
-pub fn place_in_body(body: &Transform, object: &Transform, center: Vec3, turned: Quat) -> Transform {
-    let world = point(&matrix(object.rotation), center, object.position);
-    let [x, y, z] = matrix(body.rotation).columns;
-    let inverse = |axis: Vec3| {
-        let away = -((axis.y * body.position.y + axis.z * body.position.z) + axis.x * body.position.x);
-        ((axis.x * world.x + axis.y * world.y) + axis.z * world.z) + away
-    };
-    let position = vec3(inverse(x), inverse(y), inverse(z));
-    let local = |axis: Vec3| vec3(sum(x.multiply(axis)), sum(y.multiply(axis)), sum(z.multiply(axis)));
-    let rotation = from_axes(matrix(turned).columns.map(local)).normalized();
-    Transform { rotation, position }
-}
-
-pub fn measured_scale(rotation: Quat) -> Vec3 {
-    let [x, y, z] = matrix(rotation).columns.map(|axis| {
-        let squared = axis.multiply(axis);
-        (squared.y + squared.z) + squared.x
-    });
-    vec3(x, y, z)
 }
 
 pub fn radians(degrees: f32) -> f32 {
@@ -163,16 +224,11 @@ fn sum(v: Vec3) -> f32 {
     (v.x + v.y) + v.z
 }
 
-pub fn capsule_along(axis: usize, object: Quat) -> Quat {
+fn capsule_along(axis: usize, object: Quat) -> Quat {
     let half = std::f32::consts::FRAC_1_SQRT_2;
     match axis {
         0 => object,
         1 => product(object, Quat { x: 0.0, y: 0.0, z: -half, w: half }),
         _ => product(object, Quat { x: 0.0, y: half, z: 0.0, w: half }),
     }
-}
-
-fn point(rotation: &Mat33, local: Vec3, position: Vec3) -> Vec3 {
-    let [x, y, z] = rotation.columns;
-    ((x * local.x + y * local.y) + z * local.z) + position
 }

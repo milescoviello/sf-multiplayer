@@ -3,10 +3,11 @@ use std::path::Path;
 
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{
-    allowed_swing, capsule_along, joint_frames, measured_scale, place_in_body, pose_rotation, radians, stored_rotation,
+    Local, Object, Outline, allowed_swing, form, joint_frames, place_in_body, radians, stored_rotation,
 };
 use sf_physics::{
-    Body, BodyId, Capsule, Combine, Drive, Form, Freedom, Joint, Locks, Scene, Settings, Shape, Sleep, Surface,
+    Balance, Body, BodyId, Combine, Drive, Freedom, Joint, Locks, Scene, Settings, Shape, Sleep, Surface,
+    UNITY_TOP_SPIN,
 };
 
 pub type Facts = HashMap<String, Vec<f32>>;
@@ -54,45 +55,59 @@ impl<'a> Line<'a> {
     }
 }
 
-struct Builder<'a> {
-    facts: &'a Facts,
+struct Builder {
     scene: Scene,
     names: HashMap<String, BodyId>,
-    starts: HashMap<String, Transform>,
+    locals: HashMap<String, Local>,
+    parents: HashMap<String, String>,
     surfaces: HashMap<String, Surface>,
+    masses: HashMap<String, f32>,
 }
 
 pub fn build(scene_file: &Path, facts: &Facts) -> (Scene, HashMap<String, BodyId>) {
     let settings = &facts["settings"];
     let gravity = vec3(settings[1], settings[2], settings[3]);
     let scene = Scene::new(Settings { step_seconds: settings[0], gravity, ..Settings::default() });
-    let mut builder = Builder { facts, scene, names: HashMap::new(), starts: HashMap::new(), surfaces: HashMap::new() };
+    let mut builder = Builder {
+        scene,
+        names: HashMap::new(),
+        locals: HashMap::new(),
+        parents: HashMap::new(),
+        surfaces: HashMap::new(),
+        masses: HashMap::new(),
+    };
     for text in std::fs::read_to_string(scene_file).expect("a scene").lines() {
         builder.read(&Line::new(text));
     }
     (builder.scene, builder.names)
 }
 
-impl Builder<'_> {
+impl Builder {
     fn read(&mut self, line: &Line) {
         match line.word(0) {
             "material" => self.material(line),
             "body" => self.body(line),
-            "box" => {
-                let scale = measured_scale(self.starts[line.word(1)].rotation);
-                self.shape(line, Form::Box { half: line.vector(6).multiply(scale) * 0.5 });
+            "parent" => {
+                let place = Local { position: line.vector(2), rotation: line.rotation(5), scale: line.vector(9) };
+                self.object(line.word(1), place);
             }
-            "sphere" => self.shape(line, Form::Sphere { radius: line.number(6) }),
+            "inside" => {
+                self.parents.insert(line.word(1).to_owned(), line.word(2).to_owned());
+                self.reset_pose(line.word(1));
+            }
+            "box" => {
+                let whole = Outline::Box { size: vec3(1.0, 1.0, 1.0) };
+                self.collider(line, whole, &[Outline::Box { size: line.vector(6) }]);
+            }
+            "sphere" => {
+                self.collider(line, Outline::Sphere { radius: 0.5 }, &[Outline::Sphere { radius: line.number(6) }]);
+            }
             "capsule" => {
-                let [x, y, z] = parts(measured_scale(self.starts[line.word(1)].rotation));
-                let (along, around) = match line.word(8) {
-                    "0" => (x, y.abs().max(z.abs())),
-                    "1" => (y, x.abs().max(z.abs())),
-                    _ => (z, x.abs().max(y.abs())),
-                };
-                let radius = line.number(6) * around;
-                let half_height = (line.number(7) * along - radius * 2.0) * 0.5;
-                self.shape(line, Form::Capsule(Capsule { radius, half_height }));
+                let (radius, height) = (line.number(6), line.number(7));
+                let direction = line.word(8).parse().expect("an axis");
+                let stages = [(radius, 1.0, 1), (radius, height, 1), (radius, height, direction)]
+                    .map(|(radius, height, direction)| Outline::Capsule { radius, height, direction });
+                self.collider(line, Outline::Capsule { radius: 0.5, height: 1.0, direction: 1 }, &stages);
             }
             "joint" => self.joint(line),
             "drive" => self.drive(line),
@@ -100,7 +115,7 @@ impl Builder<'_> {
                 let body = &mut self.scene.bodies[self.names[line.word(1)]];
                 (body.velocity, body.spin) = (line.vector(2), line.vector(5));
             }
-            "steps" | "gravity" | "" => {}
+            "steps" | "gravity" | "quiet" | "" => {}
             other => panic!("unknown line {other}"),
         }
     }
@@ -118,54 +133,80 @@ impl Builder<'_> {
 
     fn body(&mut self, line: &Line) {
         let name = line.word(1).to_owned();
-        let start = Transform { position: line.vector(3), rotation: stored_rotation(line.rotation(6)) };
-        self.starts.insert(name.clone(), start);
+        let place = Local { position: line.vector(3), rotation: line.rotation(6), scale: vec3(1.0, 1.0, 1.0) };
+        self.object(&name, place);
         if line.word(2) == "static" {
             return;
         }
-        let facts = &self.facts[&name];
         let mut body = Body {
             center_to_world: Transform::IDENTITY,
-            center_in_body: Transform {
-                position: vec3(facts[1], facts[2], facts[3]),
-                rotation: Quat { x: facts[7], y: facts[8], z: facts[9], w: facts[10] },
-            },
+            center_in_body: Transform::IDENTITY,
             velocity: Vec3::ZERO,
             spin: Vec3::ZERO,
             inverse_mass: 1.0 / line.number(10),
-            inverse_inertia: vec3(facts[4], facts[5], facts[6]).map(|inertia| 1.0 / inertia),
+            inverse_inertia: vec3(1.0, 1.0, 1.0),
             drag: line.number(11),
             spin_drag: line.number(12),
-            top_spin: facts[11],
+            top_spin: UNITY_TOP_SPIN,
             locks: Locks::default(),
             gravity: true,
             sleep: Sleep::default(),
         };
-        body.set_pose(&Transform { rotation: pose_rotation(start.rotation), ..start });
+        body.set_pose(&self.found(&name).pose());
+        self.masses.insert(name.clone(), line.number(10));
         self.names.insert(name, self.scene.add(body));
     }
 
-    fn shape(&mut self, line: &Line, form: Form) {
-        let (start, center) = (&self.starts[line.word(1)], line.vector(3));
-        let body = self.names.get(line.word(1)).copied();
-        let turned = match form {
-            Form::Capsule(_) => capsule_along(line.word(8).parse().expect("an axis"), start.rotation),
-            _ => start.rotation,
-        };
-        let place = if body.is_some() {
-            place_in_body(start, start, center, turned)
-        } else {
-            let object = Transform { rotation: start.rotation.normalized(), ..*start };
-            object.child(&Transform { position: center, rotation: Quat::IDENTITY })
-        };
-        self.scene.shapes.push(Shape { body, place, form, surface: self.surfaces[line.word(2)] });
+    fn object(&mut self, name: &str, place: Local) {
+        self.locals.insert(name.to_owned(), Local { rotation: stored_rotation(place.rotation), ..place });
+    }
+
+    fn found(&self, name: &str) -> Object {
+        let above = std::iter::successors(self.parents.get(name), |parent| self.parents.get(*parent));
+        Object::new(self.locals[name], above.map(|parent| self.locals[parent]))
+    }
+
+    fn reset_pose(&mut self, name: &str) {
+        let pose = self.found(name).pose();
+        if let Some(body) = self.names.get(name) {
+            self.scene.bodies[*body].set_pose(&pose);
+        }
+    }
+
+    fn collider(&mut self, line: &Line, fresh: Outline, changes: &[Outline]) {
+        let (name, center, surface) = (line.word(1), line.vector(3), self.surfaces[line.word(2)]);
+        let (object, body, index) = (self.found(name), self.names.get(name).copied(), self.scene.shapes.len());
+        let moved = std::iter::once(&fresh).chain(changes).map(|outline| (center, *outline));
+        let mut stages: Vec<(Vec3, Outline)> = std::iter::once((Vec3::ZERO, fresh)).chain(moved).collect();
+        stages.dedup();
+        let unchanged = usize::from(stages.len() > 1);
+        for (center, outline) in stages.into_iter().skip(unchanged) {
+            let place = if body.is_some() {
+                place_in_body(&object, &object, center, outline)
+            } else {
+                object.pose().child(&Transform { position: center, rotation: Quat::IDENTITY })
+            };
+            self.scene.shapes.truncate(index);
+            self.scene.shapes.push(Shape { body, place, form: form(&object, outline), surface });
+            if let Some(body) = body {
+                self.weigh(body, self.masses[name]);
+            }
+        }
+    }
+
+    /// Unity does this after every change of a collider, and each time the body's place is rounded.
+    fn weigh(&mut self, body: BodyId, mass: f32) {
+        let own = self.scene.shapes.iter().filter(|shape| shape.body == Some(body));
+        let balance = Balance::of(mass, own.map(|shape| (shape.form, shape.place)));
+        self.scene.bodies[body].set_balance(&balance);
     }
 
     fn joint(&mut self, line: &Line) {
         let name = line.word(1);
         let (body, other) = (self.names[name], self.names.get(line.word(2)).copied());
-        let there = self.starts.get(line.word(2));
-        let [own, there] = joint_frames(&self.starts[name], there, line.vector(3), line.vector(6), line.vector(9));
+        let there = other.map(|_| self.found(line.word(2)).place());
+        let place = self.found(name).place();
+        let [own, there] = joint_frames(&place, there.as_ref(), line.vector(3), line.vector(6), line.vector(9));
         let in_center = |body: Option<BodyId>, frame: Transform| {
             body.map_or(frame, |body| self.scene.bodies[body].center_in_body.inverse().child(&frame))
         };
@@ -192,8 +233,4 @@ impl Builder<'_> {
         (joint.twist_drive, joint.swing_drive) = (drive, drive);
         joint.target = stored_rotation(line.rotation(1));
     }
-}
-
-fn parts(v: Vec3) -> [f32; 3] {
-    [v.x, v.y, v.z]
 }
