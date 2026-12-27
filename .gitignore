@@ -4,9 +4,7 @@
 # would be a copyright/DMCA risk. Each plugin's refs/ directory holds the
 # Unity + BepInEx + Assembly-CSharp DLLs the plugin builds against — those are
 # also copyrighted upstream. See README.md for how to obtain them locally.
-refs/
-*/refs/
-**/refs/
+refs
 
 # ---- Build output ----
 bin/
