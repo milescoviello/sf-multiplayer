@@ -1,12 +1,14 @@
 mod effects;
 mod images;
+mod markers;
 mod stage;
 mod surfaces;
 
 use std::error::Error;
 
 pub use effects::{Effects, Look};
-pub use stage::Stage;
+pub use markers::{Marker, Markers};
+pub use stage::{Frame, Stage};
 pub use surfaces::Surfaces;
 
 pub const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

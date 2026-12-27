@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1146" width="1000" height="1146" font-family="sans-serif" fill="#fff">
 <rect x="0.0" y="0.0" width="1000.0" height="1146.0" fill="#0d1117"/>
-<text x="10.0" y="26.0" font-size="18" stroke="#0d1117" stroke-width="3" paint-order="stroke">The whole game in Rust, server and client: 633 parts</text>
+<text x="10.0" y="26.0" font-size="18" stroke="#0d1117" stroke-width="3" paint-order="stroke">The whole game in Rust, server and client: 634 parts</text>
 <rect x="10.0" y="40.0" width="980.0" height="16.0" fill="#6e7681"/>
-<rect x="10.0" y="40.0" width="636.3" height="16.0" fill="#d29922"/>
-<rect x="10.0" y="40.0" width="94.4" height="16.0" fill="#2ea043"/>
+<rect x="10.0" y="40.0" width="636.8" height="16.0" fill="#d29922"/>
+<rect x="10.0" y="40.0" width="94.3" height="16.0" fill="#2ea043"/>
 <rect x="10.0" y="67.0" width="12.0" height="12.0" fill="#2ea043"/>
 <text x="28.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">61 same as a recording of the real game, bit for bit</text>
 <rect x="424.0" y="67.0" width="12.0" height="12.0" fill="#d29922"/>
-<text x="442.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">350 run today, not compared yet</text>
+<text x="442.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">351 run today, not compared yet</text>
 <rect x="691.0" y="67.0" width="12.0" height="12.0" fill="#6e7681"/>
 <text x="709.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">222 not yet</text>
 <text x="10.0" y="116.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Physics: 61 of 73 exact</text>
@@ -655,48 +655,49 @@
 <rect x="455.0" y="881.7" width="39.0" height="21.7" fill="#d29922" stroke="#0d1117"><title>Woods 3</title></rect>
 <rect x="455.0" y="903.3" width="39.0" height="21.7" fill="#d29922" stroke="#0d1117"><title>Woods 4</title></rect>
 <text x="459.0" y="875.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Woods</text>
-<text x="505.0" y="746.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Client: the rest: 0 of 36 exact, 6 run today</text>
-<rect x="506.0" y="757.0" width="43.3" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing Unlit/Color</title></rect>
-<rect x="549.3" y="757.0" width="43.3" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing Standard</title></rect>
-<rect x="592.6" y="757.0" width="43.3" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing Sprites/Default</title></rect>
-<rect x="635.9" y="757.0" width="43.3" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing bloom</title></rect>
-<rect x="506.0" y="799.0" width="57.7" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing colour grading</title></rect>
-<rect x="563.7" y="799.0" width="57.7" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing camera</title></rect>
-<rect x="621.4" y="799.0" width="57.7" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing particles</title></rect>
-<rect x="506.0" y="841.0" width="57.7" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing trails and lines</title></rect>
-<rect x="563.7" y="841.0" width="57.7" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing text</title></rect>
-<rect x="621.4" y="841.0" width="57.7" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing dithering</title></rect>
-<rect x="506.0" y="883.0" width="57.7" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing screen shake</title></rect>
-<rect x="563.7" y="883.0" width="57.7" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing map changes</title></rect>
-<rect x="621.4" y="883.0" width="57.7" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing sliced sprites</title></rect>
+<text x="505.0" y="746.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Client: the rest: 0 of 37 exact, 7 run today</text>
+<rect x="506.0" y="757.0" width="42.1" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing Unlit/Color</title></rect>
+<rect x="548.1" y="757.0" width="42.1" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing Standard</title></rect>
+<rect x="590.2" y="757.0" width="42.1" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing Sprites/Default</title></rect>
+<rect x="632.3" y="757.0" width="42.1" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing bloom</title></rect>
+<rect x="506.0" y="799.0" width="56.1" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing colour grading</title></rect>
+<rect x="562.1" y="799.0" width="56.1" height="42.0" fill="#d29922" stroke="#0d1117"><title>Drawing camera</title></rect>
+<rect x="618.3" y="799.0" width="56.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing particles</title></rect>
+<rect x="506.0" y="841.0" width="56.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing trails and lines</title></rect>
+<rect x="562.1" y="841.0" width="56.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing text</title></rect>
+<rect x="618.3" y="841.0" width="56.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing dithering</title></rect>
+<rect x="506.0" y="883.0" width="56.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing screen shake</title></rect>
+<rect x="562.1" y="883.0" width="56.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing map changes</title></rect>
+<rect x="618.3" y="883.0" width="56.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Drawing sliced sprites</title></rect>
 <text x="510.0" y="772.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Drawing</text>
-<rect x="681.1" y="757.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing keyboard and mouse</title></rect>
-<rect x="727.3" y="757.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing controllers</title></rect>
-<rect x="681.1" y="799.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing characters</title></rect>
-<rect x="727.3" y="799.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing weapons in hand</title></rect>
-<rect x="681.1" y="841.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing projectiles</title></rect>
-<rect x="727.3" y="841.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing hits</title></rect>
-<rect x="681.1" y="883.0" width="92.3" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing local matches</title></rect>
-<text x="685.1" y="772.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Playing</text>
-<rect x="775.4" y="757.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Menus main menu</title></rect>
-<rect x="821.6" y="757.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Menus lobby list</title></rect>
-<rect x="775.4" y="799.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Menus options</title></rect>
-<rect x="821.6" y="799.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Menus score</title></rect>
-<rect x="775.4" y="841.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Menus win screen</title></rect>
-<rect x="821.6" y="841.0" width="46.2" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Menus level editor maps</title></rect>
-<rect x="775.4" y="883.0" width="92.3" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Menus workshop maps</title></rect>
-<text x="779.4" y="772.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Menus</text>
-<rect x="869.8" y="757.0" width="39.7" height="55.7" fill="#6e7681" stroke="#0d1117"><title>Online join and watch</title></rect>
-<rect x="909.5" y="757.0" width="39.7" height="55.7" fill="#6e7681" stroke="#0d1117"><title>Online join and play</title></rect>
-<rect x="949.2" y="757.0" width="39.7" height="55.7" fill="#6e7681" stroke="#0d1117"><title>Online weapons and crates from the server</title></rect>
-<rect x="869.8" y="812.7" width="39.7" height="55.7" fill="#6e7681" stroke="#0d1117"><title>Online chat</title></rect>
-<rect x="909.5" y="812.7" width="39.7" height="55.7" fill="#6e7681" stroke="#0d1117"><title>Online smooth on slow connections</title></rect>
-<rect x="949.2" y="812.7" width="39.7" height="55.7" fill="#6e7681" stroke="#0d1117"><title>Online replays</title></rect>
-<text x="873.8" y="772.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Online</text>
-<rect x="869.8" y="870.3" width="39.8" height="54.7" fill="#6e7681" stroke="#0d1117"><title>Sound effects</title></rect>
-<rect x="909.5" y="870.3" width="39.8" height="54.7" fill="#6e7681" stroke="#0d1117"><title>Sound music</title></rect>
-<rect x="949.2" y="870.3" width="39.8" height="54.7" fill="#6e7681" stroke="#0d1117"><title>Sound volume and mixer</title></rect>
-<text x="873.8" y="885.3" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Sound</text>
+<rect x="676.4" y="757.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing keyboard and mouse</title></rect>
+<rect x="721.3" y="757.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing controllers</title></rect>
+<rect x="676.4" y="799.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing characters</title></rect>
+<rect x="721.3" y="799.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing weapons in hand</title></rect>
+<rect x="676.4" y="841.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing projectiles</title></rect>
+<rect x="721.3" y="841.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing hits</title></rect>
+<rect x="676.4" y="883.0" width="89.8" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Playing local matches</title></rect>
+<text x="680.4" y="772.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Playing</text>
+<rect x="768.2" y="757.0" width="44.9" height="42.0" fill="#d29922" stroke="#0d1117"><title>Online join and follow the map</title></rect>
+<rect x="813.0" y="757.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Online watch without a player seat</title></rect>
+<rect x="768.2" y="799.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Online join and play</title></rect>
+<rect x="813.0" y="799.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Online weapons and crates from the server</title></rect>
+<rect x="768.2" y="841.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Online chat</title></rect>
+<rect x="813.0" y="841.0" width="44.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Online smooth on slow connections</title></rect>
+<rect x="768.2" y="883.0" width="89.8" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Online replays</title></rect>
+<text x="772.2" y="772.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Online</text>
+<rect x="859.9" y="757.0" width="43.0" height="39.0" fill="#6e7681" stroke="#0d1117"><title>Menus main menu</title></rect>
+<rect x="902.9" y="757.0" width="43.0" height="39.0" fill="#6e7681" stroke="#0d1117"><title>Menus lobby list</title></rect>
+<rect x="946.0" y="757.0" width="43.0" height="39.0" fill="#6e7681" stroke="#0d1117"><title>Menus options</title></rect>
+<rect x="859.9" y="796.0" width="64.5" height="39.0" fill="#6e7681" stroke="#0d1117"><title>Menus score</title></rect>
+<rect x="924.5" y="796.0" width="64.5" height="39.0" fill="#6e7681" stroke="#0d1117"><title>Menus win screen</title></rect>
+<rect x="859.9" y="835.0" width="64.5" height="39.0" fill="#6e7681" stroke="#0d1117"><title>Menus level editor maps</title></rect>
+<rect x="924.5" y="835.0" width="64.5" height="39.0" fill="#6e7681" stroke="#0d1117"><title>Menus workshop maps</title></rect>
+<text x="863.9" y="772.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Menus</text>
+<rect x="859.9" y="876.0" width="43.0" height="49.0" fill="#6e7681" stroke="#0d1117"><title>Sound effects</title></rect>
+<rect x="902.9" y="876.0" width="43.0" height="49.0" fill="#6e7681" stroke="#0d1117"><title>Sound music</title></rect>
+<rect x="946.0" y="876.0" width="43.0" height="49.0" fill="#6e7681" stroke="#0d1117"><title>Sound volume and mixer</title></rect>
+<text x="863.9" y="891.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Sound</text>
 <text x="10.0" y="956.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Bot training: 0 of 11 exact</text>
 <rect x="11.0" y="967.0" width="72.8" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Base a match as one value</title></rect>
 <rect x="83.8" y="967.0" width="72.8" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Base clone and reset</title></rect>

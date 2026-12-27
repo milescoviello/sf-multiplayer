@@ -1786,6 +1786,9 @@ dependencies = [
  "png",
  "pollster",
  "sf-maps",
+ "sf-protocol",
+ "sf-server",
+ "toml",
  "wgpu",
  "winit",
 ]

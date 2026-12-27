@@ -1,7 +1,7 @@
 use sf_maps::draw::{Art, Scene};
 
 use crate::grading::{Grading, Neutral};
-use crate::render::{DEPTH_FORMAT, Effects, Gpu, Look, SCENE_FORMAT, Stage, Surfaces};
+use crate::render::{DEPTH_FORMAT, Effects, Frame, Gpu, Look, Marker, Markers, SCENE_FORMAT, Stage, Surfaces};
 use crate::view::View;
 
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
@@ -30,6 +30,7 @@ pub struct Painter {
     surfaces: Surfaces,
     effects: Effects,
     stage: Option<Stage>,
+    markers: Markers,
     targets: Option<[wgpu::Texture; 2]>,
     pub view: View,
     pub with_effects: bool,
@@ -37,12 +38,15 @@ pub struct Painter {
 
 impl Painter {
     pub fn new(gpu: Gpu, output: wgpu::TextureFormat) -> Self {
+        let mut surfaces = Surfaces::new(&gpu);
+        let markers = Markers::new(&gpu, &mut surfaces);
         Self {
-            surfaces: Surfaces::new(&gpu),
+            surfaces,
             effects: Effects::new(&gpu, output, GAME_LOOK, None),
             stage: None,
+            markers,
             targets: None,
-            view: View::new(),
+            view: View::default(),
             with_effects: true,
             gpu,
         }
@@ -56,7 +60,7 @@ impl Painter {
         self.stage = Some(stage);
     }
 
-    pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2]) {
+    pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], markers: &[Marker]) {
         let Some(stage) = &self.stage else { return };
         if self.targets.as_ref().is_none_or(|[color, _]| [color.width(), color.height()] != size) {
             self.targets = Some([self.gpu.target(size, SCENE_FORMAT), self.gpu.target(size, DEPTH_FORMAT)]);
@@ -64,7 +68,11 @@ impl Painter {
         let Some([color, depth]) = &self.targets else { return };
         let clip_from_world = self.view.clip_from_world(size[0] as f32 / size[1] as f32);
         let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        stage.draw(&self.gpu, &self.surfaces, clip_from_world, BACKGROUND, [color, depth], &mut encoder);
+        let (gpu, surfaces, drawer) = (&self.gpu, &self.surfaces, &mut self.markers);
+        let frame = Frame { clip_from_world, background: BACKGROUND, targets: [color, depth] };
+        stage.draw(gpu, surfaces, frame, &mut encoder, |pass| {
+            drawer.draw(gpu, surfaces, pass, markers);
+        });
         if self.with_effects {
             self.effects.apply(&self.gpu, &mut encoder, color, [0.0; 2], target);
         } else {

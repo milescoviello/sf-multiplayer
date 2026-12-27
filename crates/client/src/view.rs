@@ -10,11 +10,13 @@ pub struct View {
     pub zoom: f32,
 }
 
-impl View {
-    pub fn new() -> Self {
+impl Default for View {
+    fn default() -> Self {
         Self { center: Vec2::ZERO, zoom: 1.0 }
     }
+}
 
+impl View {
     pub fn half_height(&self, aspect: f32) -> f32 {
         aspect.max(NARROWEST_ASPECT) * 10.0 / aspect / self.zoom
     }
@@ -41,7 +43,7 @@ mod tests {
 
     #[test]
     fn the_camera_looks_along_x_with_z_to_the_left() {
-        let clip = View::new().clip_from_world(16.0 / 9.0);
+        let clip = View::default().clip_from_world(16.0 / 9.0);
         let half_height = 10.0125;
         let corner = clip.project_point3(Vec3::new(0.0, half_height, -half_height * 16.0 / 9.0));
         assert!((corner.x - 1.0).abs() < 1e-5 && (corner.y - 1.0).abs() < 1e-5);
