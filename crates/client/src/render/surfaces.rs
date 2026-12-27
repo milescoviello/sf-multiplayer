@@ -37,6 +37,10 @@ pub enum Shading {
     Standard,
     StandardFade,
     StandardTransparent,
+    ParticleBlended,
+    ParticleAdditive,
+    ParticleSoftAdditive,
+    ParticlePremultiplied,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -53,6 +57,11 @@ pub struct Surfaces {
     pipelines: HashMap<Surface, wgpu::RenderPipeline>,
 }
 
+fn added(src_factor: wgpu::BlendFactor, dst_factor: wgpu::BlendFactor) -> wgpu::BlendState {
+    let part = wgpu::BlendComponent { src_factor, dst_factor, operation: wgpu::BlendOperation::Add };
+    wgpu::BlendState { color: part, alpha: part }
+}
+
 impl Shading {
     fn entry(self) -> &'static str {
         match self {
@@ -61,6 +70,9 @@ impl Shading {
             Self::Standard => "standard",
             Self::StandardFade => "standard_fade",
             Self::StandardTransparent => "standard_transparent",
+            Self::ParticleBlended | Self::ParticleAdditive => "particle",
+            Self::ParticleSoftAdditive => "particle_soft",
+            Self::ParticlePremultiplied => "particle_premultiplied",
         }
     }
 
@@ -71,9 +83,21 @@ impl Shading {
     fn blend(self) -> Option<wgpu::BlendState> {
         match self {
             Self::Unlit | Self::Standard => None,
-            Self::Sprite | Self::StandardTransparent => Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            Self::StandardFade => Some(wgpu::BlendState::ALPHA_BLENDING),
+            Self::Sprite | Self::StandardTransparent | Self::ParticlePremultiplied => {
+                Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING)
+            }
+            Self::StandardFade | Self::ParticleBlended => Some(wgpu::BlendState::ALPHA_BLENDING),
+            Self::ParticleAdditive => Some(added(wgpu::BlendFactor::SrcAlpha, wgpu::BlendFactor::One)),
+            Self::ParticleSoftAdditive => Some(added(wgpu::BlendFactor::One, wgpu::BlendFactor::OneMinusSrc)),
         }
+    }
+
+    pub fn uses_particle_colour(self) -> bool {
+        !matches!(self, Self::Unlit | Self::Standard | Self::StandardFade | Self::StandardTransparent)
+    }
+
+    fn shows_both_sides(self) -> bool {
+        !matches!(self, Self::Unlit | Self::Standard | Self::StandardFade | Self::StandardTransparent)
     }
 }
 
@@ -146,7 +170,7 @@ impl Surfaces {
             },
             primitive: wgpu::PrimitiveState {
                 front_face,
-                cull_mode: (shading != Shading::Sprite).then_some(wgpu::Face::Back),
+                cull_mode: (!shading.shows_both_sides()).then_some(wgpu::Face::Back),
                 ..wgpu::PrimitiveState::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {

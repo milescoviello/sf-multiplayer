@@ -11,10 +11,14 @@ fn everything_the_game_draws_with_can_be_read() {
     let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
     let mut art = Art::open(&data).expect("the game's files");
     let mut drawables = 0;
+    let mut particles = 0;
     for number in 0..SCENES {
-        drawables += art.scene(number).unwrap_or_else(|error| panic!("level{number}: {error}")).drawables.len();
+        let scene = art.scene(number).unwrap_or_else(|error| panic!("level{number}: {error}"));
+        drawables += scene.drawables.len();
+        particles += scene.particles.len();
     }
     let shaders: BTreeSet<&str> = art.materials().iter().map(|material| material.shader.as_str()).collect();
     assert_eq!(drawables, 8951 + 6752);
+    assert!(particles > 1500, "{particles} particle systems");
     assert!(shaders.contains("Unlit/Color") && shaders.contains("Standard") && shaders.contains("Sprites/Default"));
 }

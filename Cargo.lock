@@ -1782,6 +1782,7 @@ name = "sf-client"
 version = "1.0.0"
 dependencies = [
  "bytemuck",
+ "fastrand",
  "glam 0.33.12",
  "png",
  "pollster",

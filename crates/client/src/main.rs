@@ -5,6 +5,7 @@ use sf_client::painter::Painter;
 use sf_client::render::{Gpu, view_of};
 use sf_maps::draw::Art;
 
+const SECONDS_BEFORE_A_PICTURE: f32 = 2.0;
 const PICTURE_SIZE: [u32; 2] = [1920, 1080];
 const PICTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const USAGE: &str = "\
@@ -27,6 +28,7 @@ fn pictures(mut art: Art, folder: &std::path::Path, levels: &[u32]) -> Result<()
     for level in levels {
         let scene = art.scene(*level)?;
         painter.show(&art, &scene);
+        painter.step(SECONDS_BEFORE_A_PICTURE);
         for (name, with_effects) in [("plain", false), ("final", true)] {
             painter.with_effects = with_effects;
             painter.paint(&view_of(&target), PICTURE_SIZE, &[]);

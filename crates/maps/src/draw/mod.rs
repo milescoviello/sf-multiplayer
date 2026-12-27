@@ -1,6 +1,7 @@
 mod image;
 mod material;
 mod mesh;
+mod particles;
 mod renderer;
 mod shader;
 mod sprite;
@@ -12,7 +13,8 @@ use std::rc::Rc;
 pub use image::{Image, PixelFormat};
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
-pub use renderer::{Drawable, Look, SpriteLook};
+pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
+pub use renderer::{Drawable, Look, ParticleLook, ParticleShape, SpriteLook};
 pub use sprite::Sprite;
 
 use crate::extract::hierarchy::Hierarchy;
@@ -31,6 +33,13 @@ pub struct Node {
 pub struct Scene {
     pub nodes: Vec<Node>,
     pub drawables: Vec<Drawable>,
+    pub particles: Vec<Particles>,
+}
+
+pub struct Particles {
+    pub node: usize,
+    pub system: ParticleSystem,
+    pub look: ParticleLook,
 }
 
 struct Shelf<T> {
@@ -104,6 +113,7 @@ impl Art {
     fn read(&mut self, hierarchy: &Hierarchy) -> Result<Scene> {
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
         let mut drawables = Vec::new();
+        let mut particles = Vec::new();
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             nodes.push(Node {
                 name: raw.object.name.clone(),
@@ -115,8 +125,12 @@ impl Art {
                 scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
             });
             drawables.extend(self.drawable(index, raw)?);
+            let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
+            if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
+                particles.push(Particles { node: index, system: particles::particle_system(system.at.read()?)?, look });
+            }
         }
-        Ok(Scene { nodes, drawables })
+        Ok(Scene { nodes, drawables, particles })
     }
 
     fn mesh(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
