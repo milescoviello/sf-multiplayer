@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use sf_maps::{CharacterPart, Node, Part, Result, Tree, fail};
+use sf_maps::{CharacterPart, Makes, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::reciprocal;
 
 use crate::armory::{Armament, armory};
-use crate::shots::Shot;
+use crate::shots::{OnHit, Shot};
 use crate::{
     Balance, CharacterInformation, Fighting, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
     RigidbodySettings, Rotation, Standing, StepController, read,
@@ -92,6 +92,7 @@ pub struct Anatomy {
     pub fighting: Fighting,
     pub health: f32,
     pub armory: Arc<[Armament]>,
+    pub makes: Arc<Makes>,
     pub hand_scale: Vec3,
     pub softness: Vec<f32>,
     pub aim_distance: f32,
@@ -148,6 +149,7 @@ impl Anatomy {
             fighting: needed(root)?,
             health: needed::<HealthHandler>(root)?.health,
             armory: armory(parts)?.into(),
+            makes: Arc::default(),
             hand_scale: vec3(x, y, z),
             softness: nodes.iter().map(|node| softness(&parts[*node])).collect::<Result<_>>()?,
             aim_distance: target.position[2],
@@ -169,6 +171,16 @@ impl Anatomy {
         for (armament, drop) in Arc::make_mut(&mut self.armory).iter_mut().zip(drops) {
             armament.drop = drop;
         }
+        self
+    }
+
+    #[must_use]
+    pub fn with_makes(mut self, makes: Makes) -> Self {
+        for (armament, tree) in Arc::make_mut(&mut self.armory).iter_mut().zip(&makes.shots) {
+            let on_hit = tree.as_ref().map(OnHit::of).unwrap_or_default();
+            armament.shot.iter_mut().flat_map(|shot| &mut shot.flights).for_each(|flight| flight.on_hit = on_hit);
+        }
+        self.makes = Arc::new(makes);
         self
     }
 

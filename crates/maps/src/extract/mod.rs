@@ -9,7 +9,7 @@ mod weapons;
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::model::{GameMap, MapPack, PhysicsSettings, Tree};
+use crate::model::{GameMap, Makes, MapPack, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 use hierarchy::Hierarchy;
 use tree::TreeReader;
@@ -31,7 +31,7 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     let files = GameFiles::open(game_data)?;
     let main = Hierarchy::scene(&files, MAIN_SCENE)?;
     let prefabs = prefabs(&files, &main)?;
-    let names = prefabs.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect();
+    let names = spawnable_names(&prefabs);
     let mut reader = TreeReader::new(&files, &names);
     let mut pack = MapPack { physics: settings::physics(&files)?, ..MapPack::default() };
     for (name, prefab) in &prefabs.spawnable {
@@ -47,6 +47,37 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     }
     pack.effects = std::mem::take(&mut reader.effects);
     Ok(Extracted { pack, ignored: reader.ignored.into_iter().collect() })
+}
+
+pub(crate) struct Made {
+    pub(crate) makes: Makes,
+    pub(crate) effects: Vec<Pointer>,
+    pub(crate) spawnables: Vec<Pointer>,
+}
+
+pub fn makes(game_data: &Path) -> Result<Makes> {
+    Ok(everything_made(&GameFiles::open(game_data)?)?.makes)
+}
+
+/// The numbers of effects are only good within one reading, so everything that can be made is read together.
+pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
+    let main = Hierarchy::scene(files, MAIN_SCENE)?;
+    let prefabs = prefabs(files, &main)?;
+    let names = spawnable_names(&prefabs);
+    let mut reader = TreeReader::new(files, &names);
+    reader.keeps_mere_looks = true;
+    let mut makes = Makes::default();
+    for (name, prefab) in &prefabs.spawnable {
+        makes.spawnables.push(reader.tree(name, &Hierarchy::prefab(files, prefab)?)?);
+    }
+    makes.shots = weapons::shots(&mut reader, &prefabs.character)?;
+    makes.effects = reader.effects;
+    let spawnables = prefabs.spawnable.into_iter().map(|(_, prefab)| prefab).collect();
+    Ok(Made { makes, effects: reader.effect_prefabs, spawnables })
+}
+
+fn spawnable_names(prefabs: &Prefabs) -> HashMap<String, u16> {
+    prefabs.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect()
 }
 
 pub fn dropped_weapons(game_data: &Path) -> Result<Vec<Option<Tree>>> {

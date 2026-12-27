@@ -244,14 +244,37 @@ namespace CharacterRecorder
             {
                 yield return null;
                 _frame++;
+                _frameBegan = Time.time;
                 Act();
                 _out.WriteLine("frame " + _frame + " " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime));
             }
         }
 
+        private float _frameBegan;
+        private readonly List<SnakeAI> _calmed = new List<SnakeAI>();
+
+        // Every snake draws its own rhythm and pace, and counts the seconds since the game was started.
+        private void CalmTheSnakes()
+        {
+            foreach (SnakeAI snake in UnityEngine.Object.FindObjectsOfType<SnakeAI>())
+            {
+                if (_calmed.Contains(snake)) continue;
+                _calmed.Add(snake);
+                Set(snake, "randomOffset", -_frameBegan);
+                Set(snake, "randomSpeed", 1f);
+                snake.movementSpeed = Mathf.Round(snake.movementSpeed / 2000f) * 2000f;
+            }
+        }
+
+        private static void Set(SnakeAI snake, string name, float value)
+        {
+            typeof(SnakeAI).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(snake, value);
+        }
+
         public void Step()
         {
             _done++;
+            CalmTheSnakes();
             _out.WriteLine("step " + _done);
             for (int i = 0; i < _players.Count; i++)
             {
@@ -266,12 +289,36 @@ namespace CharacterRecorder
                         + " " + Bits.Of(body.angularVelocity) + " " + Bits.Of(body.drag) + " " + Bits.Of(body.angularDrag));
                 }
             }
+            NoteThings();
+        }
+
+        private void NoteThings()
+        {
+            foreach (Rigidbody body in UnityEngine.Object.FindObjectsOfType<Rigidbody>())
+            {
+                GameObject root = body.transform.root.gameObject;
+                var owner = root.GetComponent<Controller>();
+                if ((owner && _players.Contains(owner)) || _made.Contains(root) || root.name == "BepInEx_Manager") continue;
+                _out.WriteLine("thing " + body.name.Replace(' ', '_') + " " + body.transform.root.name.Replace(' ', '_') + " " + Bits.Of(body.position) + " "
+                    + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity) + " " + Bits.Of(body.angularVelocity));
+            }
+            foreach (RayCastForward bullet in UnityEngine.Object.FindObjectsOfType<RayCastForward>())
+            {
+                _out.WriteLine("shot " + bullet.name.Replace(' ', '_') + " " + Bits.Of(bullet.transform.position) + " " + Bits.Of(bullet.transform.forward)
+                    + " " + Bits.Of(bullet.speed));
+            }
+            foreach (Explosion explosion in UnityEngine.Object.FindObjectsOfType<Explosion>())
+            {
+                _out.WriteLine("blast " + explosion.name.Replace(' ', '_') + " " + Bits.Of(explosion.transform.position) + " " + Bits.Of(explosion.radius));
+            }
         }
 
         private static void Take(Fighting fighting, int weapon)
         {
             fighting.PickUpWeapon(weapon, null);
             fighting.weapon.spread = 0f;
+            if (!fighting.weapon.projectile) return;
+            foreach (RayCastForward bullet in fighting.weapon.projectile.GetComponentsInChildren<RayCastForward>(true)) bullet.spread = 0f;
         }
 
         private void NoteFight(int player)

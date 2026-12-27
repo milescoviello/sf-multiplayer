@@ -1,3 +1,4 @@
+use sf_maps::{CallAction, Explosion, Faces, Part, Tree};
 use sf_physics::casts::{Hit, direction, ray, thick_ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along};
@@ -5,12 +6,14 @@ use sf_physics::{BodyId, Scene, ShapeId};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
+use crate::devices::{Source, Stuck};
 use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
 
 const SECONDS_PER_MOVE: f32 = 0.0166;
 const HARD_FRICTION: f32 = 0.01;
 const SQUARE_FRICTION: f32 = 0.001;
 const THICKNESS: f32 = 0.3;
+pub(crate) const MOST_DAMAGE: f32 = 101.0;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 
@@ -18,6 +21,40 @@ const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 pub struct Flight {
     pub starts_at: Transform,
     pub settings: sf_maps::draw::Flight,
+    pub on_hit: OnHit,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OnHit {
+    pub makes: Option<usize>,
+    pub faces: Faces,
+    pub sticks: Option<usize>,
+    pub explodes: Option<Explosion>,
+}
+
+impl OnHit {
+    pub fn of(tree: &Tree) -> Self {
+        let mut found = Self::default();
+        let parts = || tree.nodes.iter().flat_map(|node| &node.parts);
+        for part in parts() {
+            match part {
+                Part::Impact(impact) => {
+                    found.makes = impact.makes.map(usize::from);
+                    found.faces = impact.faces;
+                    let explodes = impact.calls.iter().find(|call| call.action == CallAction::Explode);
+                    found.explodes = explodes.and_then(|call| {
+                        tree.nodes[call.node as usize].parts.iter().find_map(|part| match part {
+                            Part::Explosion(explosion) => Some(*explosion),
+                            _ => None,
+                        })
+                    });
+                }
+                Part::Sticks { makes } => found.sticks = Some(usize::from(*makes)),
+                _ => {}
+            }
+        }
+        found
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -84,8 +121,18 @@ impl Shot {
             let above = std::iter::successors(nodes[node].parent, |parent| nodes[*parent].parent);
             Object::new(local(node), above.map(local)).place()
         };
-        let flights = shot.flights.iter().map(|flight| Flight { starts_at: place(flight.node), settings: *flight });
+        let flights = shot.flights.iter().map(|flight| Flight {
+            starts_at: place(flight.node),
+            settings: *flight,
+            on_hit: OnHit::default(),
+        });
         Self { flights: flights.collect(), seconds: shot.seconds }
+    }
+}
+
+impl Facet {
+    pub(crate) fn meets(&self, from: Vec3, along: Vec3, reach: f32) -> Option<Hit> {
+        ray_facet(self.corners, from, along, reach)
     }
 }
 
@@ -143,13 +190,17 @@ impl Bullet {
 
     /// After a bounce the next line starts behind the wall, where the bullet had already been moved to. The game does
     /// the same, and as it never hits a wall from inside, nothing comes of it.
-    fn advance(&mut self, flight: &sf_maps::draw::Flight, seconds: f32) -> Way {
-        self.fall += flight.fall_acceleration * seconds;
-        self.at += DOWN * self.fall * seconds + self.toward * self.speed * SECONDS_PER_MOVE;
+    fn advance(&mut self, flight: &sf_maps::draw::Flight) -> Way {
+        self.at += self.toward * self.speed * SECONDS_PER_MOVE;
         self.speed -= flight.friction
             * if flight.hard_friction { self.speed * HARD_FRICTION } else { self.speed * self.speed * SQUARE_FRICTION };
         let from = std::mem::replace(&mut self.last, self.at);
         Way { from, along: direction(self.at - from), reach: (self.at - from).magnitude() }
+    }
+
+    fn fall(&mut self, flight: &sf_maps::draw::Flight, seconds: f32) {
+        self.fall += flight.fall_acceleration * seconds;
+        self.at += DOWN * self.fall * seconds;
     }
 
     fn travels(&self, flight: &sf_maps::draw::Flight) -> Vec3 {
@@ -200,8 +251,16 @@ struct Impact<'a> {
 }
 
 impl Brawl {
-    pub fn fire(&mut self, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
-        let shot = self.anatomy.armory.get(weapon)?.shot.as_ref()?;
+    pub fn fire(&mut self, stage: &mut Stage, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
+        if self.fire_bullets(shooter, weapon, from, toward).is_some() {
+            return None;
+        }
+        let root = Transform { position: vec3(0.0, from.y, from.z), rotation: look_along(toward) };
+        self.make(stage, Source::Shot(weapon), root, Some(shooter))
+    }
+
+    fn fire_bullets(&mut self, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
+        let shot = self.anatomy.armory.get(weapon)?.shot.as_ref().filter(|shot| !shot.flights.is_empty())?;
         let root = Transform { position: from, rotation: look_along(toward) };
         let layer = self.fighters[shooter].layer;
         let bullets = shot.flights.iter().map(|flight| Bullet::new(flight, &root, layer, &mut self.random)).collect();
@@ -229,7 +288,7 @@ impl Brawl {
         let shapes =
             scene.nearest(|shape, place| is_met(shape.layer).then(|| ray(&shape.form, place, from, along, reach))?);
         let facets = self.facets.iter().filter(|facet| is_met(facet.layer));
-        let facets = facets.filter_map(|facet| Some((None, ray_facet(facet.corners, from, along, reach)?)));
+        let facets = facets.filter_map(|facet| Some((None, facet.meets(from, along, reach)?)));
         let thin = facets.chain(shapes.map(|(shape, hit)| (Some(shape), hit))).min_by(nearest);
         thin.filter(|found| !is_player(found)).or_else(|| {
             let thick = scene.nearest(|shape, place| {
@@ -240,14 +299,13 @@ impl Brawl {
     }
 
     pub(crate) fn fly(&mut self, stage: &mut Stage) {
-        let seconds = stage.scene.settings.step_seconds;
         let armory = self.anatomy.armory.clone();
         for mut volley in std::mem::take(&mut self.volleys) {
             let flights = armory[volley.weapon].shot.iter().flat_map(|shot| &shot.flights);
             for (index, flight) in flights.enumerate() {
                 let mut bullet = volley.bullets[index];
                 if bullet.state == BulletState::Flies {
-                    self.fly_on(stage, &volley, index, &mut bullet, &flight.settings, seconds);
+                    self.fly_on(stage, &volley, index, &mut bullet, flight);
                 }
                 volley.bullets[index] = bullet;
             }
@@ -261,10 +319,9 @@ impl Brawl {
         volley: &Volley,
         index: usize,
         bullet: &mut Bullet,
-        flight: &sf_maps::draw::Flight,
-        seconds: f32,
+        Flight { settings: flight, on_hit, .. }: &Flight,
     ) {
-        let way = bullet.advance(flight, seconds);
+        let way = bullet.advance(flight);
         let Some((shape, hit)) = self.first_hit(&stage.scene, &way, bullet, flight.passes_players) else { return };
         let body = shape.and_then(|shape| stage.scene.shapes[shape].body);
         let struck = body.and_then(|body| self.owners.get(&body).copied());
@@ -280,6 +337,14 @@ impl Brawl {
             }
             self.bullet_hits(&mut stage.scene, volley.shooter, (target, piece), &impact);
             bullet.end(flight, &hit);
+        } else if let Some(body) = body.filter(|body| self.snake_with(*body).is_some()) {
+            let damage = flight.damage * strength;
+            if !self.fighters[volley.shooter].is_moved_elsewhere() {
+                self.hurt_the_snake(body, |softness| damage.min(MOST_DAMAGE) * softness);
+                let push_back = impulse * weight(&stage.scene, body) * strength;
+                push(&mut stage.scene, body, push_back);
+            }
+            bullet.end(flight, &hit);
         } else {
             if let Some(body) = body.filter(|body| !stage.scene.bodies[*body].is_kinematic) {
                 let heft = weight(&stage.scene, body);
@@ -290,8 +355,35 @@ impl Brawl {
             }
             if bullet.bounces > 0 { bullet.bounce(&hit) } else { bullet.end(flight, &hit) }
         }
+        if bullet.state != BulletState::Flies {
+            self.come_down(stage, body, (volley.shooter, bullet), on_hit);
+        }
         let (volley, weapon, after_seconds) = (volley.id, volley.weapon, volley.age);
         self.bursts.push(Burst { volley, weapon, bullet: index, after_seconds, struck: shape, impulse });
+    }
+
+    fn come_down(
+        &mut self,
+        stage: &mut Stage,
+        body: Option<BodyId>,
+        (shooter, bullet): (usize, &Bullet),
+        on_hit: &OnHit,
+    ) {
+        let normal = bullet.burst_toward.unwrap_or(FORWARD);
+        let facing = |toward: Vec3| Transform { position: bullet.at, rotation: look_along(toward) };
+        let place = facing(if on_hit.faces == Faces::AwayFromTheWall { normal } else { bullet.toward });
+        if let Some(explosion) = on_hit.explodes {
+            self.blast(&mut stage.scene, place.position, &explosion, None, None);
+        }
+        if let Some(effect) = on_hit.makes {
+            let turn = if on_hit.faces == Faces::Nowhere { Quat::IDENTITY } else { place.rotation };
+            self.make(stage, Source::Effect(effect), Transform { rotation: turn, ..place }, None);
+        }
+        if let Some(effect) = on_hit.sticks {
+            let within = body.map_or(place, |body| stage.scene.bodies[body].pose().inverse().child(&place));
+            let stuck = Stuck { body, place: within, by: shooter };
+            self.make_stuck(stage, Source::Effect(effect), place, None, Some(stuck));
+        }
     }
 
     fn turns_it_back(&self, target: usize, travels: Vec3) -> bool {
@@ -301,26 +393,28 @@ impl Brawl {
     }
 
     fn bullet_hits(&mut self, scene: &mut Scene, by: usize, (target, piece): (usize, Piece), impact: &Impact) {
-        const MOST_DAMAGE: f32 = 101.0;
-        if self.fighters[by].is_moved_elsewhere() {
-            return;
-        }
+        let counts = if impact.flight.counts_for_its_victim { target } else { by };
         let Impact { flight, travels, toward, strength, hit } = *impact;
         let damage = (flight.damage * strength).clamp(0.0, MOST_DAMAGE);
         let force = travels * flight.force;
         let body = match piece {
             Piece::Limb(limb) => {
                 let softness = self.anatomy.softness[limb as usize];
-                self.wound(by, target, damage * softness, Means::Shot, Some((hit.point, toward)));
+                if !self.fighters[counts].is_moved_elsewhere() {
+                    self.shoot_a_limb(by, target, limb, damage * softness, flight, [hit.point, toward]);
+                }
                 Some(self.fighters[target].bodies[limb as usize])
             }
             Piece::Weapon => {
-                if !self.fighters[target].is_moved_elsewhere() {
+                if !self.fighters[target].is_moved_elsewhere() && !self.fighters[by].is_moved_elsewhere() {
                     self.fighters[target].hurt_the_weapon(damage);
                 }
                 self.fighters[target].held.as_ref().map(crate::Held::body)
             }
         };
+        if self.fighters[by].is_moved_elsewhere() {
+            return;
+        }
         if let Some(body) = body {
             push(scene, body, force * weight(scene, body) * strength);
         }
@@ -336,9 +430,36 @@ impl Brawl {
         }
     }
 
+    fn shoot_a_limb(
+        &mut self,
+        by: usize,
+        target: usize,
+        limb: Limb,
+        damage: f32,
+        flight: &sf_maps::draw::Flight,
+        [at, toward]: [Vec3; 2],
+    ) {
+        if flight.freezes {
+            self.fighters[target].freeze(limb);
+        }
+        if !flight.counts_for_its_victim {
+            self.wound(by, target, damage, Means::Shot, Some((at, toward)));
+        } else if self.is_fight_on && self.fighters[target].hurt(damage) {
+            let kills = self.fighters[target].health <= 0.0;
+            self.fighters[target].events.push(Event::Hurt { damage, kills, by: Some(by) });
+        }
+    }
+
     pub(crate) fn pass_the_shots(&mut self, seconds: f32) {
+        let armory = &self.anatomy.armory;
         for volley in &mut self.volleys {
             volley.age += seconds;
+            let flights = armory[volley.weapon].shot.iter().flat_map(|shot| &shot.flights);
+            for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
+                if bullet.state == BulletState::Flies {
+                    bullet.fall(&flight.settings, seconds);
+                }
+            }
             for bullet in &mut volley.bullets {
                 if let BulletState::Sits { seconds_left } = &mut bullet.state {
                     *seconds_left -= seconds;
@@ -348,7 +469,6 @@ impl Brawl {
                 }
             }
         }
-        let armory = &self.anatomy.armory;
         self.volleys.retain(|volley| {
             let seconds = armory[volley.weapon].shot.as_ref().map_or(0.0, |shot| shot.seconds);
             volley.age < seconds && volley.bullets.iter().any(|bullet| bullet.state != BulletState::Gone)

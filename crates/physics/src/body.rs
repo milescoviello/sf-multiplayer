@@ -25,6 +25,7 @@ pub struct Body {
     pub push: Vec3,
     pub spin_push: Vec3,
     pub kick: Vec3,
+    pub spin_kick: Vec3,
     pub sleep: Sleep,
 }
 
@@ -105,8 +106,10 @@ impl Body {
         let gravity = if self.gravity { gravity } else { Vec3::ZERO };
         self.velocity += self.kick;
         self.velocity += (gravity + self.push) * seconds;
+        self.spin += self.spin_kick;
         self.spin += self.spin_push * seconds;
-        (self.push, self.spin_push, self.kick) = (Vec3::ZERO, Vec3::ZERO, Vec3::ZERO);
+        (self.push, self.spin_push) = (Vec3::ZERO, Vec3::ZERO);
+        (self.kick, self.spin_kick) = (Vec3::ZERO, Vec3::ZERO);
         let kept = |drag: f32| (1.0 - drag * seconds).max(0.0);
         self.velocity *= kept(self.drag);
         self.spin *= kept(self.spin_drag);

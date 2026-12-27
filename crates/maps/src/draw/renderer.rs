@@ -46,6 +46,7 @@ pub struct ParticleLook {
 #[derive(Clone)]
 pub struct LineLook {
     pub material: Option<usize>,
+    pub hurt_material: Option<usize>,
     pub points: Vec<[f32; 3]>,
     pub through: Vec<usize>,
     pub width: f32,
@@ -158,9 +159,13 @@ impl Art {
         data.script_bool()?;
         data.finish()?;
         let mut through = Vec::new();
+        let mut hurt_material = None;
         for script in raw.components.iter().filter(|part| part.script.as_deref() == Some("SetLinePositions")) {
-            let Value::List(places) = self.settings.read(&self.files, &script.at)?.values.get("transforms")?.clone()
-            else {
+            let settings = self.settings.read(&self.files, &script.at)?.values;
+            if let Value::Reference(material) = settings.get("dmgMat")? {
+                hurt_material = self.material(&script.at, *material)?;
+            }
+            let Value::List(places) = settings.get("transforms")?.clone() else {
                 return fail("a line without its list of places");
             };
             for place in places {
@@ -171,7 +176,7 @@ impl Art {
         let material = renderer.materials.first().copied().unwrap_or_default();
         let material = self.material(&component.at, material)?;
         let Renderer { layer, order, .. } = renderer;
-        Ok(Some(LineLook { material, points, through, width, width_along, layer, order }))
+        Ok(Some(LineLook { material, hurt_material, points, through, width, width_along, layer, order }))
     }
 
     pub(super) fn trail_look(&mut self, raw: &RawNode) -> Result<Option<TrailLook>> {

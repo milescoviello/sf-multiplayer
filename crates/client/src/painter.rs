@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use glam::Affine3A;
-use sf_maps::draw::{Art, DroppedWeapon, Scene, Shot};
+use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
 
+use crate::devices::{self, sources};
 use crate::figure::{Outline, held_weapons};
 use crate::grading::{Grading, Neutral};
 use crate::net::MovedObject;
@@ -11,6 +12,7 @@ use crate::place::{Moved, Placed};
 use crate::render::{
     DEPTH_FORMAT, Effects, Figures, Frame, Gpu, Look, Player, Props, Ribbons, SCENE_FORMAT, Sparks, Stage, Surfaces,
 };
+use crate::swarm::Swarm;
 use crate::view::View;
 use crate::weapons::Model;
 
@@ -52,6 +54,7 @@ pub struct Weaponry {
     pub dropped: Vec<Option<DroppedWeapon>>,
     pub present: Scene,
     pub shots: Vec<Option<Shot>>,
+    pub pictures: Pictures,
 }
 
 pub struct Painter {
@@ -60,7 +63,7 @@ pub struct Painter {
     effects: Effects,
     stage: Option<Stage>,
     sparks: Option<Sparks>,
-    emitters: Vec<Emitter>,
+    swarm: Swarm,
     shot_sparks: Option<Sparks>,
     ribbons: Option<Ribbons>,
     figures: Option<Figures>,
@@ -78,7 +81,7 @@ impl Painter {
             effects: Effects::new(&gpu, output, GAME_LOOK, None),
             stage: None,
             sparks: None,
-            emitters: Vec::new(),
+            swarm: Swarm::default(),
             shot_sparks: None,
             ribbons: None,
             figures: None,
@@ -98,14 +101,8 @@ impl Painter {
         let shown: Vec<_> = scene.particles.iter().filter(|particles| placed.shown[particles.node]).collect();
         let looks = shown.iter().map(|particles| &particles.look);
         self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, looks));
-        self.emitters = shown
-            .iter()
-            .zip(0..)
-            .map(|(particles, seed)| {
-                let (node, own_scale) = (particles.node, scene.nodes[particles.node].scale.into());
-                Emitter::new(particles.system.clone(), placed.world[node], own_scale, gravity, seed)
-            })
-            .collect();
+        let mut seeds = 0..;
+        self.swarm = Swarm::new(scene, &shown, &placed.world, gravity, || seeds.next().unwrap_or_default());
     }
 
     pub fn meet_players(&mut self, art: &Art, character: &Scene) {
@@ -128,6 +125,12 @@ impl Painter {
             looks.extend(shot.scene.particles.iter().map(|particles| &particles.look));
             materials.extend(shot.scene.trails.iter().filter_map(|(_, trail)| trail.material));
         }
+        for (source, scene) in sources(&weaponry.shots, &weaponry.pictures) {
+            models.extend(devices::models(source, scene));
+            looks.extend(scene.particles.iter().map(|particles| &particles.look));
+            materials.extend(scene.trails.iter().filter_map(|(_, trail)| trail.material));
+            materials.extend(scene.lines.iter().flat_map(|(_, line)| [line.material, line.hurt_material]).flatten());
+        }
         let props = Props::new(&self.gpu, &mut self.surfaces, art, &models);
         report(&props.not_drawn);
         self.props = Some(props);
@@ -141,9 +144,7 @@ impl Painter {
     }
 
     pub fn step(&mut self, seconds: f32) {
-        for emitter in &mut self.emitters {
-            emitter.step(seconds);
-        }
+        self.swarm.step(seconds);
     }
 
     pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], players: &[Player], loose: Loose<'_>) {
@@ -157,7 +158,7 @@ impl Painter {
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
         let frame = Frame { clip_from_world, background: BACKGROUND, targets: [color, depth] };
         let (sparks, props) = (&self.sparks, &self.props);
-        let (emitters, shot_sparks, ribbons) = (&self.emitters, &self.shot_sparks, &self.ribbons);
+        let (emitters, shot_sparks, ribbons) = (&self.swarm.emitters, &self.shot_sparks, &self.ribbons);
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         let held = players.iter().filter_map(|player| player.held.as_ref());
         let weapons = held.map(|held| (Model::Held(held.weapon), held.place)).chain(loose.models);

@@ -12,6 +12,8 @@ use super::rig::{change_velocity, length};
 use super::{Event, Fighter, Means, Moment, PushKind};
 use crate::PunchForce;
 use crate::anatomy::{Anatomy, Limb};
+use crate::blast::Blast;
+use crate::devices::{Bump, Device, Scorch};
 use crate::loose::Loose;
 use crate::shots::{Burst, Facet, Volley};
 
@@ -41,6 +43,14 @@ pub struct Brawl {
     pub facets: Vec<Facet>,
     pub(crate) volleys_fired: u64,
     pub random: fastrand::Rng,
+    pub devices: BTreeMap<u64, Device>,
+    pub blasts: Vec<Blast>,
+    pub scorches: Vec<Scorch>,
+    pub hatches_snakes: bool,
+    pub(crate) device_bodies: BTreeMap<BodyId, u64>,
+    pub(crate) devices_made: u64,
+    pub(crate) is_in_a_step: bool,
+    pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
     touching: BTreeSet<(usize, usize)>,
 }
@@ -67,6 +77,14 @@ impl Brawl {
             facets: vec![],
             volleys_fired: 0,
             random: fastrand::Rng::with_seed(0),
+            devices: BTreeMap::new(),
+            blasts: vec![],
+            scorches: vec![],
+            hatches_snakes: true,
+            device_bodies: BTreeMap::new(),
+            devices_made: 0,
+            is_in_a_step: false,
+            yet_to_begin: vec![],
             owners: BTreeMap::new(),
             touching: BTreeSet::new(),
         }
@@ -113,10 +131,23 @@ impl Brawl {
         for fighter in present(&mut self.fighters) {
             fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds);
         }
+        self.is_in_a_step = true;
         self.fly(stage);
+        self.push_the_devices(stage);
+        self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
+        let reached = self.what_the_zones_reach(&stage.scene);
         stage.scene.step();
-        self.collide(&mut stage.scene, &before);
+        for made in std::mem::take(&mut self.yet_to_begin) {
+            self.begin(stage, made);
+        }
+        let bumps = self.collide(&mut stage.scene, &before);
+        for bump in bumps {
+            self.bump(stage, bump);
+        }
+        for reached in reached {
+            self.feel(&mut stage.scene, reached);
+        }
     }
 
     pub fn swing(&mut self, stage: &mut Stage) {
@@ -134,12 +165,14 @@ impl Brawl {
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(moment.seconds);
+        self.pass_the_devices(stage, moment.seconds);
         for index in 0..self.fighters.len() {
             for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {
-                self.fire(index, weapon, from, toward);
+                self.fire(stage, index, weapon, from, toward);
             }
         }
         self.note_the_weapons();
+        self.aim_the_zones(&stage.scene);
     }
 
     fn note_the_weapons(&mut self) {
@@ -150,7 +183,8 @@ impl Brawl {
         }
     }
 
-    fn collide(&mut self, scene: &mut Scene, before: &[Vec3]) {
+    fn collide(&mut self, scene: &mut Scene, before: &[Vec3]) -> Vec<Bump> {
+        let mut bumps = Vec::new();
         let mut touching = BTreeSet::new();
         let mut new = Vec::new();
         let mut dangers = Vec::new();
@@ -169,6 +203,8 @@ impl Brawl {
                 for (own, other, rush) in [(0, 1, rush), (1, 0, -rush)] {
                     let thing = bodies[own].filter(|thing| self.loose.contains_key(thing));
                     rushes.extend(thing.map(|thing| (thing, bodies[other], rush)));
+                    let made = bodies[own].and_then(|body| Some((body, *self.device_bodies.get(&body)?)));
+                    bumps.extend(made.map(|(body, device)| Bump { device, body, other: bodies[other] }));
                 }
             }
             let speed = length(rush);
@@ -204,6 +240,7 @@ impl Brawl {
         for (body, other, rush) in rushes {
             self.hit_with_the_loose(scene, body, other, rush);
         }
+        bumps
     }
 
     fn strike(&mut self, scene: &mut Scene, touch: &Touch) {
@@ -217,6 +254,10 @@ impl Brawl {
         };
         let Some(blow) = blow.filter(|_| touch.speed >= LEAST_SPEED && me.is_hitting()) else { return };
         let struck = self.owners.get(&hit).copied();
+        if struck.is_none() && self.snake_with(hit).is_some() {
+            return self.strike_a_snake(scene, touch.own, hit, blow);
+        }
+        let me = &mut self.fighters[index];
         if !me.fists.is_first_hit(struck.map(|(target, _)| target), hit) {
             return;
         }
@@ -267,6 +308,32 @@ impl Brawl {
             for (fighter, piece, force) in pushes {
                 self.push(scene, index, (fighter, piece), force);
             }
+        }
+    }
+
+    fn strike_a_snake(&mut self, scene: &mut Scene, (index, piece): (usize, Piece), hit: BodyId, blow: PunchForce) {
+        let Some((snake, _)) = self.snake_with(hit) else { return };
+        let (Some(torso), weakness) = (snake.torso, snake.weakness()) else { return };
+        let me = &mut self.fighters[index];
+        if !me.fists.is_first_hit(None, torso) {
+            return;
+        }
+        let (toward, acts) = (me.aim.forward, !me.is_moved_elsewhere());
+        slow_down(scene, hit);
+        if acts {
+            knock(scene, hit, toward * FORCE * blow.force_multiplier * 100.0);
+        }
+        if *me.fists.since_hit(piece) <= BETWEEN_HITS {
+            return;
+        }
+        *me.fists.since_hit(piece) = 0.0;
+        me.fists.since_attack = SOONER_AFTER_A_HIT;
+        (me.footing.since_grounded, me.gravity) = (0.0, 0.0);
+        if acts {
+            let damage = (FORCE * DAMAGE * blow.damage_multiplier).min(MOST_DAMAGE);
+            self.hurt_the_snake(hit, |_| damage);
+            knock(scene, torso, toward * FORCE * blow.force_multiplier * weakness * 200.0);
+            self.push(scene, index, (index, Piece::Limb(Limb::Torso)), toward * FORCE * 100.0);
         }
     }
 

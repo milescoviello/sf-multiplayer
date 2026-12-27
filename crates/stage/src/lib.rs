@@ -208,6 +208,7 @@ impl Builder<'_> {
             push: Vec3::ZERO,
             spin_push: Vec3::ZERO,
             kick: Vec3::ZERO,
+            spin_kick: Vec3::ZERO,
             sleep: Sleep::default(),
         };
         made.set_pose(&self.object(node).pose());

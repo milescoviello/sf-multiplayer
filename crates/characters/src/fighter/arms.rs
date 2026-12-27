@@ -12,6 +12,7 @@ use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
 use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 use crate::loose::Toss;
+use crate::zones::Reach;
 
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
@@ -32,6 +33,7 @@ pub struct Held {
     seconds_left: f32,
     since_shot: f32,
     pub(super) shoots_in: Option<f32>,
+    pub reach: Option<Reach>,
 }
 
 impl Held {
@@ -199,23 +201,28 @@ impl Fighter {
             held.seconds_left -= seconds;
         }
         let is_used_up = held.seconds_left < 0.0;
-        let is_late = held.shoots_in.as_mut().is_some_and(|left| {
-            *left -= seconds;
-            *left <= 0.0
-        });
-        if is_late {
-            held.shoots_in = None;
-        }
         let goes_on = held.empties_itself && self.fists.since_attack > settings.cooldown;
         if goes_on {
             self.fists.since_attack = 0.0;
         }
-        if goes_on || is_late {
+        if goes_on {
             self.shoot(anatomy, &mut stage.scene);
         }
         if is_used_up {
             self.let_go(stage);
         }
+    }
+
+    pub(super) fn shoot_after_the_delay(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+        let Some(left) = self.held.as_mut().and_then(|held| held.shoots_in.as_mut()) else { return };
+        *left -= seconds;
+        if *left > 0.0 {
+            return;
+        }
+        if let Some(held) = &mut self.held {
+            held.shoots_in = None;
+        }
+        self.shoot(anatomy, scene);
     }
 
     pub(super) fn armament<'a>(&self, anatomy: &'a Anatomy) -> Option<&'a Armament> {
@@ -275,6 +282,7 @@ impl Fighter {
             seconds_left: armament.settings.seconds_of_use,
             since_shot: 0.0,
             shoots_in: None,
+            reach: None,
         });
     }
 

@@ -9,9 +9,10 @@ use sf_characters::{Anatomy, Event};
 use sf_maps::draw::{Art, Scene};
 
 use crate::arena::Arena;
+use crate::devices::Devices;
 use crate::figure::Held;
 use crate::keys::Key;
-use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role};
+use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
 use crate::noises::Noise;
 use crate::own::Own;
 use crate::painter::Loose;
@@ -20,7 +21,7 @@ use crate::render::Player;
 use crate::round::{Cue, Round};
 use crate::shots::Shots;
 use crate::walls::{Thing, Walls};
-use crate::weapons::{Appears, NewWeapon, Weapons};
+use crate::weapons::{Appears, Ids, NewWeapon, Weapons};
 
 const WAITING_ROOM: u32 = 0;
 const LATE_COMERS_WAIT_AT: Vec2 = Vec2::new(12.0, 0.0);
@@ -30,6 +31,7 @@ pub struct Props {
     pub colors: Vec<[f32; 4]>,
     pub weapons: Weapons,
     pub shots: Shots,
+    pub devices: Devices,
     pub edges: Walls,
 }
 
@@ -65,13 +67,16 @@ impl Online {
         let anatomy = Anatomy::read(&sf_maps::character(game_data)?)?;
         let (gravity, edges) = (art.gravity()?, art.edges()?);
         let shots = art.shots()?;
+        let (makes, pictures) = art.makes()?;
+        let drawn = Shots::new(&shots, gravity);
         let props = Props {
             colors: art.player_colors()?,
             weapons: Weapons::new(&art.dropped_weapons()?, gravity),
-            shots: Shots::new(&shots, gravity),
+            devices: Devices::new(&shots, &pictures, drawn.sparks, gravity),
+            shots: drawn,
             edges: Walls::of(&edges, &Placed::of(&edges)),
         };
-        let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(game_data)?).with_shots(&shots);
+        let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(game_data)?).with_shots(&shots).with_makes(makes);
         let arena = Arena::new(anatomy, sf_maps::physics_settings(game_data)?);
         Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
     }
@@ -122,6 +127,7 @@ impl Online {
         self.props.weapons.lie_on(scene, &mut self.arena);
         self.props.shots.clear();
         self.walls = Walls::of(scene, &Placed::of(scene));
+        self.arena.numbers_taken = scene.nodes.iter().filter_map(|node| node.network_index).max().unwrap_or_default();
         self.spawn_points = scene.spawn_points.iter().map(|[_, up, along]| Vec2::new(*up, *along)).collect();
         let nothing = Walls::default();
         self.arena.enter(&self.walls, if level == WAITING_ROOM { &nothing } else { &self.props.edges });
@@ -182,10 +188,12 @@ impl Online {
             }
             News::ObjectsMoved { objects, .. } => self.moved.extend(objects.into_iter().map(|one| (one.index, one))),
             News::ObjectUpdated(object) => {
-                if !self.props.weapons.follow(&object) {
+                if !self.arena.steer(&object) && !self.props.weapons.follow(&object) {
                     self.moved.insert(object.index, object);
                 }
             }
+            News::ObjectSpawned(spawned) => self.spawn_an_object(&spawned),
+            News::SnakeChases { object, slot } => self.arena.let_the_snake_chase(object, slot),
             News::WeaponAppeared { weapon, by } => self.show_a_weapon(&weapon, by),
             News::WeaponTaken { slot, weapon } => {
                 let taken = self.props.weapons.take(weapon, &mut self.arena);
@@ -196,6 +204,16 @@ impl Online {
             News::MapWeapons(weapons) => self.props.weapons.number(&weapons, &mut self.arena),
         }
         Ok(())
+    }
+
+    fn spawn_an_object(&mut self, spawned: &SpawnedObject) {
+        let ids = spawned.weapon.zip(spawned.object).map(|(weapon, object)| Ids { weapon, object });
+        if let Some(weapon) = self.arena.weapon_in(spawned.spawnable) {
+            let appears = Appears::Falling { as_present: false };
+            self.props.weapons.add(&NewWeapon { ids, weapon, at: spawned.at, appears }, None, &mut self.arena);
+        } else {
+            self.arena.spawn(spawned);
+        }
     }
 
     fn show_a_weapon(&mut self, weapon: &NewWeapon, by: Option<u8>) {
@@ -268,7 +286,7 @@ impl Online {
                 if *slot != own.slot {
                     continue;
                 }
-                own.pass_on(event, &self.arena, &self.connection)?;
+                own.pass_on(event, &mut self.arena, &self.connection)?;
                 match event {
                     Event::Reached { loose, .. } => {
                         if let Some(number) = self.props.weapons.number_of(*loose) {
@@ -318,6 +336,8 @@ impl Online {
             }
         }
         self.props.shots.follow(volleys, &bursts, seconds);
+        let lit = self.arena.take_lit();
+        self.props.devices.follow(&self.arena.made(), &lit, seconds);
         Ok(())
     }
 
@@ -335,10 +355,11 @@ impl Online {
     }
 
     pub fn loose(&self) -> Loose<'_> {
+        let Props { shots, devices, .. } = &self.props;
         Loose {
-            models: self.props.weapons.shown().chain(self.props.shots.models()).collect(),
-            emitters: self.props.shots.emitters().collect(),
-            ribbons: self.props.shots.ribbons().collect(),
+            models: self.props.weapons.shown().chain(shots.models()).chain(devices.models()).collect(),
+            emitters: shots.emitters().chain(devices.emitters()).collect(),
+            ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
         }
     }
 

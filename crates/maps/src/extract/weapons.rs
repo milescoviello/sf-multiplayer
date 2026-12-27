@@ -46,17 +46,32 @@ pub fn weapons(reader: &mut TreeReader, main: &Hierarchy, character: &Pointer) -
     Ok(found)
 }
 
-pub fn drops(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<Tree>>> {
-    let mut drops = Vec::new();
-    for weapon in held_weapons(reader, character)? {
+fn by_number(
+    held: Vec<HeldWeapon>,
+    mut read: impl FnMut(HeldWeapon) -> Result<Option<Tree>>,
+) -> Result<Vec<Option<Tree>>> {
+    let mut found = Vec::new();
+    for weapon in held {
         let place = usize::from(weapon.id);
-        if drops.len() <= place {
-            drops.resize_with(place + 1, || None);
+        if found.len() <= place {
+            found.resize_with(place + 1, || None);
         }
-        let Some(drop) = weapon.drop else { continue };
-        drops[place] = Some(reader.tree(&weapon.key, &Hierarchy::prefab(reader.files, &drop)?)?);
+        found[place] = read(weapon)?;
     }
-    Ok(drops)
+    Ok(found)
+}
+
+pub fn shots(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<Tree>>> {
+    by_number(held_weapons(reader, character)?, |weapon| {
+        weapon.projectile.map(|shot| shot_tree(reader, &weapon.key, &shot)).transpose()
+    })
+}
+
+pub fn drops(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<Tree>>> {
+    by_number(held_weapons(reader, character)?, |weapon| {
+        let drop = weapon.drop.map(|drop| reader.tree(&weapon.key, &Hierarchy::prefab(reader.files, &drop)?));
+        drop.transpose()
+    })
 }
 
 fn shot_tree(reader: &mut TreeReader, name: &str, projectile: &Pointer) -> Result<Tree> {

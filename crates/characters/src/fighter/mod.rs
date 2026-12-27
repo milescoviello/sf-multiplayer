@@ -67,7 +67,7 @@ pub enum Event {
     BlockStarted,
     Hit { target: usize, damage: f32, kills: bool, means: Means, spatter: Option<(Vec3, Vec3)> },
     Reached { loose: BodyId, weapon: usize },
-    Hurt { damage: f32, kills: bool },
+    Hurt { damage: f32, kills: bool, by: Option<usize> },
     Burned { force: Vec3 },
     FellOut { normal: Vec3, at: Vec3 },
     Clashed { target: usize, at: Vec3 },
@@ -81,6 +81,7 @@ pub enum Event {
 struct Drag {
     standing: f32,
     spin_standing: f32,
+    frozen: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -141,7 +142,7 @@ impl Fighter {
                 body.drag = settings.drag;
             }
             body.top_spin = settings.max_angular_velocity;
-            drags.push(Drag { standing: body.drag, spin_standing: body.spin_drag });
+            drags.push(Drag { standing: body.drag, spin_standing: body.spin_drag, frozen: 0.0 });
         }
         let fighter = Self {
             holder,
@@ -283,7 +284,8 @@ impl Fighter {
         self.balance(anatomy, scene, seconds);
         self.pass_the_health(anatomy, scene, seconds);
         self.block.pass(seconds);
-        self.settle_drags(scene, real_seconds);
+        self.settle_drags(scene, seconds, real_seconds);
+        self.shoot_after_the_delay(anatomy, scene, seconds);
         self.take_what_it_wants(anatomy, stage);
         self.grasp_the_weapon(anatomy, stage, seconds);
         self.keep_the_hip_in_line(&mut stage.scene);
@@ -331,12 +333,24 @@ impl Fighter {
         accelerate_spin(scene, hip, UP * seconds * anatomy.rotation.rotation_force * -across);
     }
 
-    fn settle_drags(&self, scene: &mut Scene, real_seconds: f32) {
+    pub(crate) fn freeze(&mut self, limb: Limb) {
+        const DRAG: f32 = 80.0;
+        self.drags[limb as usize].frozen += DRAG;
+    }
+
+    pub fn thaw(&mut self) {
+        self.drags.iter_mut().for_each(|drag| drag.frozen = 0.0);
+    }
+
+    fn settle_drags(&mut self, scene: &mut Scene, seconds: f32, real_seconds: f32) {
+        const THAWS_PER_SECOND: f32 = 25.0;
         const PER_SECOND: f32 = 5.0;
         let toward = |now: f32, wanted: f32| now + (wanted - now) * (real_seconds * PER_SECOND).clamp(0.0, 1.0);
-        for (body, drag) in self.bodies.iter().zip(&self.drags) {
+        for (body, drag) in self.bodies.iter().zip(&mut self.drags) {
             let body = &mut scene.bodies[*body];
-            let [wanted, spin_wanted] = if self.has_fallen { [0.0; 2] } else { [drag.standing, drag.spin_standing] };
+            let standing = [drag.standing + drag.frozen, drag.spin_standing + drag.frozen];
+            let [wanted, spin_wanted] = if self.has_fallen { [0.0; 2] } else { standing };
+            drag.frozen = if drag.frozen > 0.0 { drag.frozen - seconds * THAWS_PER_SECOND } else { 0.0 };
             (body.drag, body.spin_drag) = (toward(body.drag, wanted), toward(body.spin_drag, spin_wanted));
         }
     }
