@@ -34,6 +34,7 @@ namespace PhysicsRecorder
             }
             yield return Empty("start");
             int fillers = UseUpFreeIds(leftOver + 32);
+            for (int i = 0; i < 60; i++) yield return new WaitForFixedUpdate();
             foreach (string file in files)
             {
                 yield return Empty(Path.GetFileNameWithoutExtension(file));
@@ -61,7 +62,7 @@ namespace PhysicsRecorder
         }
 
         // PhysX hands out the last freed id first and solves contacts in id order, so what the menu left behind would
-        // decide the order in every scene.
+        // decide the order in every scene. These bodies fall asleep together and give their groups' ids back in order.
         private int UseUpFreeIds(int count)
         {
             for (int i = 0; i < count; i++)
@@ -70,6 +71,8 @@ namespace PhysicsRecorder
                 filler.transform.parent = transform;
                 filler.transform.position = new Vector3(10000 + 4 * i, -10000, 0);
                 filler.AddComponent<BoxCollider>();
+                var body = filler.AddComponent<Rigidbody>();
+                body.useGravity = false;
             }
             return count;
         }
@@ -153,7 +156,8 @@ namespace PhysicsRecorder
         public Recording(string scene, string output, int fillers)
         {
             _out = new StreamWriter(output);
-            _out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, " + SystemInfo.processorType);
+            _out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, "
+                + (SystemInfo.processorType.Contains("Intel") ? "Intel" : "AMD"));
             _out.WriteLine("settings step " + Bits.Of(Time.fixedDeltaTime) + " gravity " + Bits.Of(Physics.gravity)
                 + " bounce " + Bits.Of(Physics.bounceThreshold) + " sleep " + Bits.Of(Physics.sleepThreshold)
                 + " offset " + Bits.Of(Physics.defaultContactOffset) + " iterations " + Physics.defaultSolverIterations

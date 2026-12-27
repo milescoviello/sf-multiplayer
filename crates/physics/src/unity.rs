@@ -48,14 +48,27 @@ fn mirrored(q: Quat, scale: Vec3) -> Quat {
     Quat { x: q.x * (sign.y * sign.z), y: q.y * (sign.x * sign.z), z: q.z * (sign.x * sign.y), w: q.w }
 }
 
+fn matrix(q: Quat) -> Mat33 {
+    let (x2, y2, z2) = (q.x + q.x, q.y + q.y, q.z + q.z);
+    let (xx, yy, zz) = (q.x * x2, q.y * y2, q.z * z2);
+    let (xy, xz, yz) = (q.x * y2, q.x * z2, q.y * z2);
+    let (wx, wy, wz) = (q.w * x2, q.w * y2, q.w * z2);
+    let columns = [
+        vec3(1.0 - (yy + zz), xy + wz, xz - wy),
+        vec3(xy - wz, 1.0 - (xx + zz), yz + wx),
+        vec3(xz + wy, yz - wx, 1.0 - (xx + yy)),
+    ];
+    Mat33 { columns }
+}
+
 pub fn unit(q: Quat) -> Quat {
     let length = ((q.x * q.x + q.y * q.y) + (q.z * q.z + q.w * q.w)).sqrt();
     Quat { x: q.x / length, y: q.y / length, z: q.z / length, w: q.w / length }
 }
 
 pub fn place_in_body(body: &Transform, collider: &Transform, center: Vec3) -> Transform {
-    let world = point(&Mat33::from_quat(collider.rotation), center, collider.position);
-    let [x, y, z] = Mat33::from_quat(body.rotation).columns;
+    let world = point(&matrix(collider.rotation), center, collider.position);
+    let [x, y, z] = matrix(body.rotation).columns;
     let inverse = |axis: Vec3| {
         let away = -((axis.y * body.position.y + axis.z * body.position.z) + axis.x * body.position.x);
         ((axis.x * world.x + axis.y * world.y) + axis.z * world.z) + away
@@ -67,7 +80,7 @@ pub fn place_in_body(body: &Transform, collider: &Transform, center: Vec3) -> Tr
 }
 
 pub fn measured_scale(rotation: Quat) -> Vec3 {
-    let [x, y, z] = Mat33::from_quat(rotation).columns.map(|axis| {
+    let [x, y, z] = matrix(rotation).columns.map(|axis| {
         let squared = axis.multiply(axis);
         (squared.y + squared.z) + squared.x
     });

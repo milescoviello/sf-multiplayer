@@ -25,6 +25,10 @@ impl Default for Sleep {
 }
 
 impl Sleep {
+    pub fn disturb(&mut self) {
+        self.seconds_left = self.seconds_left.max(FULL);
+    }
+
     pub fn is_due(&self) -> bool {
         self.seconds_left == 0.0
     }

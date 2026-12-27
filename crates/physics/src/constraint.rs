@@ -28,7 +28,7 @@ pub struct Motion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Arithmetic {
     Alone,
-    FourAtOnce,
+    FourAtOnce { most_points: usize },
 }
 
 #[derive(Clone, Debug)]
@@ -83,17 +83,20 @@ impl Constraint {
         how: Arithmetic,
     ) -> Self {
         let normal = contacts[0].normal;
-        let normal_velocity = sse::sum(normal.multiply(a.velocity) - normal.multiply(b.velocity));
-        let four = how == Arithmetic::FourAtOnce;
+        let four = how != Arithmetic::Alone;
         let squared = if four { 1.0 } else { sse::dot(normal, normal) };
         let masses = [a.inverse_mass * squared, -b.inverse_mass * squared];
-        let row = |contact: &Contact| row(contact, normal, normal_velocity, masses, [a, b], surface, rates);
+        let row = |contact: &Contact| row(contact, normal, masses, [a, b], surface, rates, four);
+        let mut points: Vec<Row> = contacts.iter().map(row).collect();
+        if let Arithmetic::FourAtOnce { most_points } = how {
+            points.resize(most_points, points[points.len() - 1]);
+        }
         Self {
             how,
             bodies,
             normal,
             inverse_masses: [a.inverse_mass, b.inverse_mass],
-            points: contacts.iter().map(row).collect(),
+            points,
             friction: friction_rows(normal, [a, b], patch, rates, four),
             surface,
             broken: false,
@@ -105,7 +108,7 @@ impl Constraint {
         let is_static = self.bodies[1].is_none();
         let total = match self.how {
             Arithmetic::Alone => self.push_apart(a, b, is_static),
-            Arithmetic::FourAtOnce => self.push_apart_in_a_batch(a, b, is_static),
+            Arithmetic::FourAtOnce { .. } => self.push_apart_in_a_batch(a, b, is_static),
         };
         if !with_friction || self.friction.is_empty() {
             return;
@@ -119,7 +122,7 @@ impl Constraint {
             let impulse = if slips { slides.min((-slides).max(wanted)) } else { wanted };
             let change = impulse - row.impulse;
             row.impulse = impulse;
-            let four = self.how == Arithmetic::FourAtOnce;
+            let four = self.how != Arithmetic::Alone;
             a.velocity = if four { row.axis * (change * mass_a) } else { (row.axis * mass_a) * change } + a.velocity;
             a.spin = row.turn_a * change + a.spin;
             if !is_static {
@@ -198,11 +201,11 @@ fn relative_speed(a: &Motion, b: &Motion, axis: Vec3, [arm_a, arm_b]: [Vec3; 2],
 fn row(
     contact: &Contact,
     normal: Vec3,
-    normal_velocity: f32,
     [mass_a, mass_b]: [f32; 2],
     [a, b]: [&Mover; 2],
     surface: Surface,
     rates: &Rates,
+    four: bool,
 ) -> Row {
     let arm_a = (contact.point - a.center.position).cross(normal);
     let arm_b = (contact.point - b.center.position).cross(normal);
@@ -211,7 +214,9 @@ fn row(
     let velocity_scale = if response > 0.0 { 1.0 / response } else { 0.0 };
     let depth = contact.separation;
     let bias = velocity_scale * (depth * (rates.per_second * SOFTNESS)).max(-f32::MAX);
-    let speed = (normal_velocity + sse::dot(arm_a, a.spin)) - sse::dot(arm_b, b.spin);
+    let (of_a, of_b) = (sse::dot(normal, a.velocity), sse::dot(normal, b.velocity));
+    let (turn_of_a, turn_of_b) = (sse::dot(arm_a, a.spin), sse::dot(arm_b, b.spin));
+    let speed = if four { ((of_a - of_b) + turn_of_a) - turn_of_b } else { (of_a + turn_of_a) - (of_b + turn_of_b) };
     let bounces = surface.bounce > 0.0 && rates.bounce_threshold > speed && -speed > depth * rates.per_second;
     let (bias, target) = if bounces { (0.0, -speed * surface.bounce) } else { (bias, 0.0) };
     Row {

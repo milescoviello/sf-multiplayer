@@ -1,10 +1,12 @@
-use std::collections::BTreeMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::body::Body;
 use crate::bounds::Bounds;
 use crate::boxes;
 use crate::constraint::{Arithmetic, Constraint, Motion, Mover, Rates};
 use crate::friction::{self, Patch, Surface};
+use crate::groups::{Groups, Ids};
 use crate::joint::Joint;
 use crate::manifold::{Contact, Manifold};
 use crate::math::{Mat33, Transform, Vec3, vec3};
@@ -72,6 +74,8 @@ pub struct Shape {
 
 #[derive(Clone, Default)]
 struct Pair {
+    id: usize,
+    touching_since: u64,
     manifold: Manifold,
     patch: Option<Patch>,
     contacts: Vec<Contact>,
@@ -84,10 +88,16 @@ pub struct Scene {
     pub shapes: Vec<Shape>,
     pub joints: Vec<Joint>,
     pairs: BTreeMap<(usize, usize), Pair>,
+    pair_ids: Ids,
+    groups: Groups,
+    grouped_joints: usize,
+    steps: u64,
 }
 
 struct Touching<'a> {
     key: (usize, usize),
+    id: usize,
+    since: u64,
     bodies: Bodies,
     sides: [&'a Mover; 2],
     contacts: &'a [Contact],
@@ -129,11 +139,22 @@ const FRICTION_ITERATIONS: u8 = 3;
 
 impl Scene {
     pub fn new(settings: Settings) -> Self {
-        Self { settings, bodies: vec![], shapes: vec![], joints: vec![], pairs: BTreeMap::new() }
+        Self {
+            settings,
+            bodies: vec![],
+            shapes: vec![],
+            joints: vec![],
+            pairs: BTreeMap::new(),
+            pair_ids: Ids::default(),
+            groups: Groups::default(),
+            grouped_joints: 0,
+            steps: 0,
+        }
     }
 
     pub fn add(&mut self, body: Body) -> BodyId {
         self.bodies.push(body);
+        self.groups.add_body();
         self.bodies.len() - 1
     }
 
@@ -142,14 +163,14 @@ impl Scene {
     }
 
     pub fn step(&mut self) {
+        self.steps += 1;
         self.find_contacts();
         let Settings { gravity, step_seconds, .. } = self.settings;
-        let groups = self.groups();
-        let resting: Vec<bool> = (0..self.bodies.len())
-            .map(|body| {
-                (0..self.bodies.len()).all(|other| groups[other] != groups[body] || self.bodies[other].sleep.is_due())
-            })
+        let awake: BTreeSet<usize> = (0..self.bodies.len())
+            .filter(|body| !self.bodies[*body].sleep.is_due())
+            .map(|body| self.groups.of(body))
             .collect();
+        let resting: Vec<bool> = (0..self.bodies.len()).map(|body| !awake.contains(&self.groups.of(body))).collect();
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
             if resting {
@@ -200,24 +221,6 @@ impl Scene {
         }
     }
 
-    fn groups(&self) -> Vec<usize> {
-        let mut group: Vec<usize> = (0..self.bodies.len()).collect();
-        for ((first, second), pair) in &self.pairs {
-            let bodies = [first, second].map(|shape| self.shapes[*shape].body);
-            if let ([Some(a), Some(b)], false) = (bodies, pair.contacts.is_empty()) {
-                let (kept, joined) = (group[a], group[b]);
-                group.iter_mut().filter(|group| **group == joined).for_each(|group| *group = kept);
-            }
-        }
-        for joint in &self.joints {
-            if let [Some(a), Some(b)] = joint.bodies {
-                let (kept, joined) = (group[a], group[b]);
-                group.iter_mut().filter(|group| **group == joined).for_each(|group| *group = kept);
-            }
-        }
-        group
-    }
-
     fn neighbours(&self) -> Vec<u32> {
         let mut count = vec![0; self.bodies.len()];
         for (first, second) in self.pairs.keys() {
@@ -236,28 +239,94 @@ impl Scene {
     }
 
     fn find_contacts(&mut self) {
-        let reach = self.settings.contact_offset + self.settings.contact_offset;
-        let poses: Vec<Transform> = self.shapes.iter().map(|shape| self.pose_of(shape)).collect();
         let offset = self.settings.contact_offset;
+        let poses: Vec<Transform> = self.shapes.iter().map(|shape| self.pose_of(shape)).collect();
         let bounds: Vec<Bounds> =
             self.shapes.iter().zip(&poses).map(|(shape, pose)| shape.form.bounds(pose, offset)).collect();
-        for (first, one) in self.shapes.iter().enumerate() {
-            for (second, other) in self.shapes.iter().enumerate() {
-                let ordered = one.body.is_some() && (other.body.is_none() || first > second);
-                let joined = self
-                    .joints
-                    .iter()
-                    .any(|joint| joint.bodies == [one.body, other.body] || joint.bodies == [other.body, one.body]);
-                if !ordered || one.body == other.body || (joined && other.body.is_some()) {
-                    continue;
-                }
-                if !bounds[first].overlaps(&bounds[second]) {
-                    self.pairs.remove(&(first, second));
-                    continue;
-                }
-                let pair = self.pairs.entry((first, second)).or_default();
-                pair.contacts = between(pair, [one.form, other.form], [&poses[first], &poses[second]], reach);
+        let near = self.near(&bounds);
+        let mut parted = self.leave(&near);
+        let mut near: Vec<(usize, usize)> = near.into_iter().collect();
+        near.sort_by_key(newest_first);
+        for key in near {
+            self.pairs.entry(key).or_insert_with(|| Pair { id: self.pair_ids.take(), ..Pair::default() });
+        }
+        let mut met = Vec::new();
+        for (key, pair) in &mut self.pairs {
+            let (one, other) = (&self.shapes[key.0], &self.shapes[key.1]);
+            let touched = !pair.contacts.is_empty();
+            let places = [&poses[key.0], &poses[key.1]];
+            pair.contacts = between(pair, [one.form, other.form], places, offset + offset);
+            let touches = !pair.contacts.is_empty();
+            if touches && !touched {
+                pair.touching_since = self.steps;
             }
+            if let ([Some(a), Some(b)], true) = ([one.body, other.body], touches != touched) {
+                if touches { &mut met } else { &mut parted }.push((pair.id, [a, b]));
+            }
+        }
+        self.regroup(met, parted);
+    }
+
+    fn near(&self, bounds: &[Bounds]) -> BTreeSet<(usize, usize)> {
+        let mut found = BTreeSet::new();
+        for (first, one) in self.shapes.iter().enumerate().filter(|(_, shape)| shape.body.is_some()) {
+            for (second, other) in self.shapes.iter().enumerate() {
+                let ordered = other.body.is_none() || first < second;
+                if ordered
+                    && one.body != other.body
+                    && bounds[first].overlaps(&bounds[second])
+                    && !self.jointed(one, other)
+                {
+                    found.insert((first, second));
+                }
+            }
+        }
+        found
+    }
+
+    fn jointed(&self, one: &Shape, other: &Shape) -> bool {
+        let is_between = |bodies: Bodies| bodies == [one.body, other.body] || bodies == [other.body, one.body];
+        other.body.is_some() && self.joints.iter().any(|joint| is_between(joint.bodies))
+    }
+
+    fn leave(&mut self, near: &BTreeSet<(usize, usize)>) -> Vec<(usize, [usize; 2])> {
+        let mut parted = Vec::new();
+        let mut left: Vec<(usize, usize)> = self.pairs.keys().filter(|key| !near.contains(key)).copied().collect();
+        left.sort_by_key(newest_first);
+        for key in left {
+            let Some(pair) = self.pairs.remove(&key) else { continue };
+            self.pair_ids.give_back(pair.id);
+            match [key.0, key.1].map(|shape| self.shapes[shape].body) {
+                [Some(a), Some(b)] if !pair.contacts.is_empty() => parted.push((pair.id, [a, b])),
+                [Some(body), None] => self.bodies[body].sleep.disturb(),
+                _ => {}
+            }
+        }
+        parted
+    }
+
+    fn regroup(&mut self, mut met: Vec<(usize, [usize; 2])>, mut parted: Vec<(usize, [usize; 2])>) {
+        let both = |bodies: Bodies| if let [Some(a), Some(b)] = bodies { Some([a, b]) } else { None };
+        for joint in &self.joints[self.grouped_joints..] {
+            if let Some(bodies) = both(joint.bodies) {
+                self.groups.join(bodies);
+            }
+        }
+        self.grouped_joints = self.joints.len();
+        met.sort_unstable();
+        parted.sort_unstable_by_key(|(id, _)| Reverse(*id));
+        for (_, bodies) in met {
+            self.groups.join(bodies);
+        }
+        if parted.is_empty() {
+            return;
+        }
+        let touching = self.pairs.iter().filter(|(_, pair)| !pair.contacts.is_empty());
+        let touching = touching.map(|(key, _)| [key.0, key.1].map(|shape| self.shapes[shape].body));
+        let links: Vec<[usize; 2]> =
+            touching.chain(self.joints.iter().map(|joint| joint.bodies)).filter_map(both).collect();
+        for (_, bodies) in parted {
+            self.groups.split(bodies, &links);
         }
     }
 
@@ -287,33 +356,54 @@ impl Scene {
             let patch = friction::matched(pair.patch.as_ref(), &pair.contacts, centers);
             let surface = shapes[0].surface.with(shapes[1].surface);
             let patch = pair.patch.insert(patch);
-            found.push(Touching { key: *key, bodies, sides, contacts: &pair.contacts, patch, surface });
+            found.push(Touching {
+                key: *key,
+                id: pair.id,
+                since: pair.touching_since,
+                bodies,
+                sides,
+                contacts: &pair.contacts,
+                patch,
+                surface,
+            });
         }
 
+        let group = |bodies: &Bodies| bodies.iter().flatten().next().map(|body| Reverse(self.groups.of(*body)));
+        found.sort_by_key(|touching| (group(&touching.bodies), Reverse(touching.since), touching.id));
         let asleep = |bodies: &Bodies| bodies.iter().flatten().all(|body| self.bodies[*body].sleep.asleep);
-        let joints: Vec<&Joint> = self.joints.iter().rev().filter(|joint| !asleep(&joint.bodies)).collect();
+        let mut joints: Vec<&Joint> = self.joints.iter().rev().filter(|joint| !asleep(&joint.bodies)).collect();
+        joints.sort_by_key(|joint| group(&joint.bodies));
         let bodies: Vec<Bodies> =
             joints.iter().map(|joint| joint.bodies).chain(found.iter().map(|contact| contact.bodies)).collect();
         let mut ordered = Vec::with_capacity(bodies.len());
         for round in in_rounds(&bodies, self.bodies.len()) {
-            let (jointed, touching): (Vec<usize>, Vec<usize>) =
-                round.into_iter().partition(|index| *index < joints.len());
-            for joint in jointed.into_iter().map(|index| joints[index]) {
-                let sides = joint.bodies.map(|body| body.map_or(&ground, |body| &movers[body]));
-                ordered.push(Task::Joint(joint.rows(sides, step_seconds)));
-            }
-            let touching: Vec<usize> = touching.into_iter().map(|index| index - joints.len()).collect();
-            for batch in touching.chunks(BATCH) {
-                for index in batch {
-                    let Touching { key, bodies, sides, contacts, patch, surface } = &found[*index];
-                    let how = if batch.len() == BATCH { Arithmetic::FourAtOnce } else { Arithmetic::Alone };
-                    let made = Constraint::new(*bodies, *sides, contacts, patch, *surface, &rates, how);
-                    ordered.push(Task::Contact(*key, made));
+            for alike in round.chunk_by(|one, other| (*one < joints.len()) == (*other < joints.len())) {
+                for batch in alike.chunks(BATCH) {
+                    if batch[0] < joints.len() {
+                        ordered.extend(batch.iter().map(|index| {
+                            let joint = joints[*index];
+                            let sides = joint.bodies.map(|body| body.map_or(&ground, |body| &movers[body]));
+                            Task::Joint(joint.rows(sides, step_seconds))
+                        }));
+                        continue;
+                    }
+                    let batch = || batch.iter().map(|index| &found[*index - joints.len()]);
+                    let most_points = batch().map(|touching| touching.contacts.len()).max().unwrap_or_default();
+                    let how =
+                        if batch().len() == BATCH { Arithmetic::FourAtOnce { most_points } } else { Arithmetic::Alone };
+                    for Touching { key, bodies, sides, contacts, patch, surface, .. } in batch() {
+                        let made = Constraint::new(*bodies, *sides, contacts, patch, *surface, &rates, how);
+                        ordered.push(Task::Contact(*key, made));
+                    }
                 }
             }
         }
         ordered
     }
+}
+
+fn newest_first(key: &(usize, usize)) -> Reverse<(usize, usize)> {
+    Reverse((key.0.max(key.1), key.0.min(key.1)))
 }
 
 fn between(pair: &mut Pair, [a, b]: [Form; 2], [place_a, place_b]: [&Transform; 2], reach: f32) -> Vec<Contact> {

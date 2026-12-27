@@ -78,64 +78,17 @@ fn compare(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn all_exact(scenes: &[&str]) {
-    let wrong: Vec<String> = scenes.iter().filter_map(|scene| compare(scene).err()).collect();
+#[test]
+fn every_recorded_scene_moves_as_in_the_game() {
+    let recordings = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recordings");
+    let names = std::fs::read_dir(recordings).expect("recordings").map(|entry| {
+        let path = entry.expect("a recording").path();
+        path.file_stem().and_then(|name| name.to_str()).expect("a name").to_owned()
+    });
+    let mut wrong: Vec<String> =
+        names.filter(|name| name != "nested").filter_map(|name| compare(&name).err()).collect();
+    wrong.sort();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-}
-
-#[test]
-fn bodies_fly_as_in_the_game() {
-    all_exact(&["fall-free", "fall-damped-spin"]);
-}
-
-#[test]
-fn crates_land_slide_and_sleep_as_in_the_game() {
-    all_exact(&[
-        "box-drop-flat",
-        "box-drop-tilted",
-        "box-slope",
-        "drop-bouncy",
-        "drop-smooth",
-        "drop-smooth-tilted",
-        "floor-five-tilted",
-        "floor-four-rough",
-        "floor-four-smooth",
-    ]);
-}
-
-#[test]
-fn crates_push_each_other_as_in_the_game() {
-    all_exact(&[
-        "air-touch-four-pairs",
-        "air-touch-offset",
-        "air-touch-rough",
-        "air-touch-smooth",
-        "batch-offset",
-        "batch-offset-rough",
-        "batch-rough",
-        "box-stack-ten",
-        "box-stack-two",
-        "stack-five",
-    ]);
-}
-
-#[test]
-fn a_ball_bounces_and_rolls_as_in_the_game() {
-    all_exact(&["sphere-bounce"]);
-}
-
-#[test]
-fn joints_hold_as_in_the_game() {
-    all_exact(&[
-        "joint-ball",
-        "joint-chain",
-        "joint-drive",
-        "joint-drive-hinge",
-        "joint-fixed",
-        "joint-hinge",
-        "joint-limited",
-        "joint-loose",
-    ]);
 }
 
 #[test]

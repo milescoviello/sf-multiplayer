@@ -11,7 +11,7 @@ pub fn dot(a: Vec3, b: Vec3) -> f32 {
 }
 
 pub fn dot4(a: Quat, b: Quat) -> f32 {
-    ((a.x * b.x + a.y * b.y) + a.z * b.z) + a.w * b.w
+    (a.x * b.x + a.y * b.y) + (a.z * b.z + a.w * b.w)
 }
 
 pub fn sum(v: Vec3) -> f32 {
