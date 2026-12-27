@@ -1,0 +1,497 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 726" width="1000" height="726" font-family="sans-serif" fill="#fff">
+<rect x="0.0" y="0.0" width="1000.0" height="726.0" fill="#0d1117"/>
+<text x="10.0" y="26.0" font-size="18" stroke="#0d1117" stroke-width="3" paint-order="stroke">The whole game on the server: 437 parts</text>
+<rect x="10.0" y="40.0" width="980.0" height="16.0" fill="#6e7681"/>
+<rect x="10.0" y="40.0" width="571.9" height="16.0" fill="#d29922"/>
+<rect x="10.0" y="40.0" width="69.5" height="16.0" fill="#2ea043"/>
+<rect x="10.0" y="67.0" width="12.0" height="12.0" fill="#2ea043"/>
+<text x="28.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">31 same as a recording of the real game, bit for bit</text>
+<rect x="424.0" y="67.0" width="12.0" height="12.0" fill="#d29922"/>
+<text x="442.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">224 on the server today, not compared yet</text>
+<rect x="761.0" y="67.0" width="12.0" height="12.0" fill="#6e7681"/>
+<text x="779.0" y="78.0" font-size="13" stroke="#0d1117" stroke-width="3" paint-order="stroke">182 not yet</text>
+<text x="10.0" y="116.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Physics: 31 of 44 exact</text>
+<rect x="11.0" y="127.0" width="38.2" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-drop-flat</title></rect>
+<rect x="49.2" y="127.0" width="38.2" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-drop-tilted</title></rect>
+<rect x="87.5" y="127.0" width="38.2" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-slope</title></rect>
+<rect x="125.7" y="127.0" width="38.2" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates drop-bouncy</title></rect>
+<rect x="164.0" y="127.0" width="38.2" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates drop-smooth</title></rect>
+<rect x="202.2" y="127.0" width="38.2" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates drop-smooth-tilted</title></rect>
+<rect x="11.0" y="169.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates floor-five-tilted</title></rect>
+<rect x="56.9" y="169.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates floor-four-rough</title></rect>
+<rect x="102.8" y="169.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates floor-four-smooth</title></rect>
+<rect x="148.7" y="169.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-four-pairs</title></rect>
+<rect x="194.6" y="169.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-offset</title></rect>
+<rect x="11.0" y="211.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-rough</title></rect>
+<rect x="56.9" y="211.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates air-touch-smooth</title></rect>
+<rect x="102.8" y="211.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates batch-offset</title></rect>
+<rect x="148.7" y="211.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates batch-offset-rough</title></rect>
+<rect x="194.6" y="211.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates batch-rough</title></rect>
+<rect x="11.0" y="253.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-stack-ten</title></rect>
+<rect x="56.9" y="253.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates box-stack-two</title></rect>
+<rect x="102.8" y="253.0" width="45.9" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Crates stack-five</title></rect>
+<rect x="148.7" y="253.0" width="45.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Crates separate groups on one floor</title></rect>
+<rect x="194.6" y="253.0" width="45.9" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Crates a crate with an off-centre weight</title></rect>
+<text x="15.0" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Crates</text>
+<rect x="242.5" y="127.0" width="36.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-ball</title></rect>
+<rect x="278.6" y="127.0" width="36.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-chain</title></rect>
+<rect x="314.6" y="127.0" width="36.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-drive</title></rect>
+<rect x="242.5" y="169.0" width="36.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-drive-hinge</title></rect>
+<rect x="278.6" y="169.0" width="36.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-fixed</title></rect>
+<rect x="314.6" y="169.0" width="36.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-hinge</title></rect>
+<rect x="242.5" y="211.0" width="54.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-limited</title></rect>
+<rect x="296.6" y="211.0" width="54.1" height="42.0" fill="#2ea043" stroke="#0d1117"><title>Joints joint-loose</title></rect>
+<rect x="242.5" y="253.0" width="54.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Joints cone limit</title></rect>
+<rect x="296.6" y="253.0" width="54.1" height="42.0" fill="#6e7681" stroke="#0d1117"><title>Joints tilted hinge</title></rect>
+<text x="246.5" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Joints</text>
+<rect x="352.7" y="127.0" width="39.9" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies mass and inertia as Unity computes them</title></rect>
+<rect x="392.6" y="127.0" width="39.9" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies forces</title></rect>
+<rect x="352.7" y="171.8" width="39.9" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies moving platforms (kinematic)</title></rect>
+<rect x="392.6" y="171.8" width="39.9" height="44.8" fill="#6e7681" stroke="#0d1117"><title>Bodies continuous collision</title></rect>
+<text x="356.7" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Bodies</text>
+<rect x="434.6" y="127.0" width="29.7" height="44.8" fill="#2ea043" stroke="#0d1117"><title>Motion fall-free</title></rect>
+<rect x="464.3" y="127.0" width="29.7" height="44.8" fill="#2ea043" stroke="#0d1117"><title>Motion fall-damped-spin</title></rect>
+<rect x="434.6" y="171.8" width="59.4" height="44.8" fill="#2ea043" stroke="#0d1117"><title>Motion nested</title></rect>
+<text x="438.6" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Motion</text>
+<rect x="352.7" y="218.5" width="34.8" height="38.2" fill="#2ea043" stroke="#0d1117"><title>Balls sphere-bounce</title></rect>
+<rect x="387.5" y="218.5" width="34.8" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Balls balls against each other</title></rect>
+<rect x="352.7" y="256.8" width="69.6" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Balls capsules</title></rect>
+<text x="356.7" y="233.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Balls</text>
+<rect x="424.4" y="218.5" width="34.8" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Shapes ice pieces (convex)</title></rect>
+<rect x="459.2" y="218.5" width="34.8" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Shapes triggers</title></rect>
+<rect x="424.4" y="256.8" width="69.6" height="38.2" fill="#6e7681" stroke="#0d1117"><title>Shapes rays and overlaps</title></rect>
+<text x="428.4" y="233.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Shapes</text>
+<text x="505.0" y="116.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Maps: 0 of 120 exact, 120 on the server today</text>
+<rect x="506.0" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 1</title></rect>
+<rect x="527.7" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 2</title></rect>
+<rect x="549.3" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 3</title></rect>
+<rect x="571.0" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 4</title></rect>
+<rect x="592.6" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 5</title></rect>
+<rect x="614.3" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 6</title></rect>
+<rect x="635.9" y="127.0" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 7</title></rect>
+<rect x="506.0" y="156.2" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 8</title></rect>
+<rect x="527.7" y="156.2" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 9</title></rect>
+<rect x="549.3" y="156.2" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 10</title></rect>
+<rect x="571.0" y="156.2" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 11</title></rect>
+<rect x="592.6" y="156.2" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 12</title></rect>
+<rect x="614.3" y="156.2" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 13</title></rect>
+<rect x="635.9" y="156.2" width="21.7" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 14</title></rect>
+<rect x="506.0" y="185.3" width="25.3" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 15</title></rect>
+<rect x="531.3" y="185.3" width="25.3" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 16</title></rect>
+<rect x="556.5" y="185.3" width="25.3" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 17</title></rect>
+<rect x="581.8" y="185.3" width="25.3" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 18</title></rect>
+<rect x="607.1" y="185.3" width="25.3" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 19</title></rect>
+<rect x="632.3" y="185.3" width="25.3" height="29.2" fill="#d29922" stroke="#0d1117"><title>Xmas 20</title></rect>
+<text x="510.0" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Xmas</text>
+<rect x="506.0" y="216.5" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 1</title></rect>
+<rect x="531.3" y="216.5" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 2</title></rect>
+<rect x="556.5" y="216.5" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 3</title></rect>
+<rect x="581.8" y="216.5" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 4</title></rect>
+<rect x="607.1" y="216.5" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 5</title></rect>
+<rect x="632.3" y="216.5" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 6</title></rect>
+<rect x="506.0" y="242.6" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 7</title></rect>
+<rect x="531.3" y="242.6" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 8</title></rect>
+<rect x="556.5" y="242.6" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 9</title></rect>
+<rect x="581.8" y="242.6" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 10</title></rect>
+<rect x="607.1" y="242.6" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 11</title></rect>
+<rect x="632.3" y="242.6" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 12</title></rect>
+<rect x="506.0" y="268.8" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 13</title></rect>
+<rect x="531.3" y="268.8" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 14</title></rect>
+<rect x="556.5" y="268.8" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 15</title></rect>
+<rect x="581.8" y="268.8" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 16</title></rect>
+<rect x="607.1" y="268.8" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 17</title></rect>
+<rect x="632.3" y="268.8" width="25.3" height="26.2" fill="#d29922" stroke="#0d1117"><title>Castle 18</title></rect>
+<text x="510.0" y="231.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Castle</text>
+<rect x="659.6" y="127.0" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 1</title></rect>
+<rect x="687.4" y="127.0" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 2</title></rect>
+<rect x="715.2" y="127.0" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 3</title></rect>
+<rect x="743.0" y="127.0" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 4</title></rect>
+<rect x="659.6" y="150.8" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 5</title></rect>
+<rect x="687.4" y="150.8" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 6</title></rect>
+<rect x="715.2" y="150.8" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 7</title></rect>
+<rect x="743.0" y="150.8" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 8</title></rect>
+<rect x="659.6" y="174.6" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 9</title></rect>
+<rect x="687.4" y="174.6" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 10</title></rect>
+<rect x="715.2" y="174.6" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 11</title></rect>
+<rect x="743.0" y="174.6" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 12</title></rect>
+<rect x="659.6" y="198.4" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 13</title></rect>
+<rect x="687.4" y="198.4" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 14</title></rect>
+<rect x="715.2" y="198.4" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 15</title></rect>
+<rect x="743.0" y="198.4" width="27.8" height="23.8" fill="#d29922" stroke="#0d1117"><title>Winter 16</title></rect>
+<text x="663.6" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Winter</text>
+<rect x="659.6" y="224.1" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 1</title></rect>
+<rect x="687.4" y="224.1" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 2</title></rect>
+<rect x="715.2" y="224.1" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 3</title></rect>
+<rect x="743.0" y="224.1" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 4</title></rect>
+<rect x="659.6" y="247.8" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 5</title></rect>
+<rect x="687.4" y="247.8" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 6</title></rect>
+<rect x="715.2" y="247.8" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 7</title></rect>
+<rect x="743.0" y="247.8" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 8</title></rect>
+<rect x="659.6" y="271.4" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 9</title></rect>
+<rect x="687.4" y="271.4" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 10</title></rect>
+<rect x="715.2" y="271.4" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 11</title></rect>
+<rect x="743.0" y="271.4" width="27.8" height="23.6" fill="#d29922" stroke="#0d1117"><title>Factory 12</title></rect>
+<text x="663.6" y="239.1" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Factory</text>
+<rect x="772.8" y="127.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 1</title></rect>
+<rect x="793.5" y="127.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 2</title></rect>
+<rect x="814.2" y="127.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 3</title></rect>
+<rect x="834.9" y="127.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 4</title></rect>
+<rect x="772.8" y="156.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 5</title></rect>
+<rect x="793.5" y="156.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 6</title></rect>
+<rect x="814.2" y="156.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 7</title></rect>
+<rect x="834.9" y="156.0" width="20.7" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 8</title></rect>
+<rect x="772.8" y="185.0" width="27.6" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 9</title></rect>
+<rect x="800.4" y="185.0" width="27.6" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 10</title></rect>
+<rect x="828.0" y="185.0" width="27.6" height="29.0" fill="#d29922" stroke="#0d1117"><title>Halloween 11</title></rect>
+<text x="776.8" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Halloween</text>
+<rect x="772.8" y="216.0" width="20.7" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 1</title></rect>
+<rect x="793.5" y="216.0" width="20.7" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 2</title></rect>
+<rect x="814.2" y="216.0" width="20.7" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 3</title></rect>
+<rect x="834.9" y="216.0" width="20.7" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 4</title></rect>
+<rect x="772.8" y="242.4" width="27.6" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 5</title></rect>
+<rect x="800.4" y="242.4" width="27.6" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 6</title></rect>
+<rect x="828.0" y="242.4" width="27.6" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 7</title></rect>
+<rect x="772.8" y="268.7" width="27.6" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 8</title></rect>
+<rect x="800.4" y="268.7" width="27.6" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 9</title></rect>
+<rect x="828.0" y="268.7" width="27.6" height="26.3" fill="#d29922" stroke="#0d1117"><title>Desert 10</title></rect>
+<text x="776.8" y="231.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Desert</text>
+<rect x="857.6" y="127.0" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 1</title></rect>
+<rect x="879.2" y="127.0" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 2</title></rect>
+<rect x="900.8" y="127.0" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 3</title></rect>
+<rect x="857.6" y="152.3" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 4</title></rect>
+<rect x="879.2" y="152.3" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 5</title></rect>
+<rect x="900.8" y="152.3" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 6</title></rect>
+<rect x="857.6" y="177.5" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 7</title></rect>
+<rect x="890.0" y="177.5" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 8</title></rect>
+<rect x="857.6" y="202.8" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 9</title></rect>
+<rect x="890.0" y="202.8" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Western 10</title></rect>
+<text x="861.6" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Western</text>
+<rect x="924.3" y="127.0" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 1</title></rect>
+<rect x="945.9" y="127.0" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 2</title></rect>
+<rect x="967.4" y="127.0" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 3</title></rect>
+<rect x="924.3" y="152.3" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 4</title></rect>
+<rect x="945.9" y="152.3" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 5</title></rect>
+<rect x="967.4" y="152.3" width="21.6" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 6</title></rect>
+<rect x="924.3" y="177.5" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 7</title></rect>
+<rect x="956.7" y="177.5" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 8</title></rect>
+<rect x="924.3" y="202.8" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 9</title></rect>
+<rect x="956.7" y="202.8" width="32.3" height="25.3" fill="#d29922" stroke="#0d1117"><title>Lava 10</title></rect>
+<text x="928.3" y="142.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Lava</text>
+<rect x="857.6" y="230.0" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 1</title></rect>
+<rect x="887.7" y="230.0" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 2</title></rect>
+<rect x="917.8" y="230.0" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 3</title></rect>
+<rect x="857.6" y="251.7" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 4</title></rect>
+<rect x="887.7" y="251.7" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 5</title></rect>
+<rect x="917.8" y="251.7" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 6</title></rect>
+<rect x="857.6" y="273.3" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 7</title></rect>
+<rect x="887.7" y="273.3" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 8</title></rect>
+<rect x="917.8" y="273.3" width="30.1" height="21.7" fill="#d29922" stroke="#0d1117"><title>Laser 9</title></rect>
+<text x="861.6" y="245.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Laser</text>
+<rect x="950.0" y="230.0" width="19.5" height="21.7" fill="#d29922" stroke="#0d1117"><title>Woods 1</title></rect>
+<rect x="969.5" y="230.0" width="19.5" height="21.7" fill="#d29922" stroke="#0d1117"><title>Woods 2</title></rect>
+<rect x="950.0" y="251.7" width="39.0" height="21.7" fill="#d29922" stroke="#0d1117"><title>Woods 3</title></rect>
+<rect x="950.0" y="273.3" width="39.0" height="21.7" fill="#d29922" stroke="#0d1117"><title>Woods 4</title></rect>
+<text x="954.0" y="245.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Woods</text>
+<text x="10.0" y="326.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Weapons: 0 of 36 exact, 36 on the server today</text>
+<rect x="11.0" y="337.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Rifles Ak 47</title></rect>
+<rect x="57.2" y="337.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Rifles M16</title></rect>
+<rect x="11.0" y="379.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Rifles M1</title></rect>
+<rect x="57.2" y="379.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Rifles Sniper</title></rect>
+<rect x="11.0" y="421.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Rifles Sawed off</title></rect>
+<rect x="57.2" y="421.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Rifles Military shotgun</title></rect>
+<rect x="11.0" y="463.0" width="92.3" height="42.0" fill="#d29922" stroke="#0d1117"><title>Rifles Bouncer</title></rect>
+<text x="15.0" y="352.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Rifles</text>
+<rect x="105.3" y="337.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Other Time bubble</title></rect>
+<rect x="151.5" y="337.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Other Laser</title></rect>
+<rect x="105.3" y="379.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Other Ice gun</title></rect>
+<rect x="151.5" y="379.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Other Black hole</title></rect>
+<rect x="105.3" y="421.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Other Glue gun</title></rect>
+<rect x="151.5" y="421.0" width="46.2" height="42.0" fill="#d29922" stroke="#0d1117"><title>Other Minigun</title></rect>
+<rect x="105.3" y="463.0" width="92.3" height="42.0" fill="#d29922" stroke="#0d1117"><title>Other Flame thrower</title></rect>
+<text x="109.3" y="352.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Other</text>
+<rect x="199.6" y="337.0" width="48.7" height="45.4" fill="#d29922" stroke="#0d1117"><title>Snake Gun</title></rect>
+<rect x="248.3" y="337.0" width="48.7" height="45.4" fill="#d29922" stroke="#0d1117"><title>Snake Shotgun</title></rect>
+<rect x="297.1" y="337.0" width="48.7" height="45.4" fill="#d29922" stroke="#0d1117"><title>Snake Grenade</title></rect>
+<rect x="199.6" y="382.4" width="48.7" height="45.4" fill="#d29922" stroke="#0d1117"><title>Snake Launcher</title></rect>
+<rect x="248.3" y="382.4" width="48.7" height="45.4" fill="#d29922" stroke="#0d1117"><title>Snake Snake minigun</title></rect>
+<rect x="297.1" y="382.4" width="48.7" height="45.4" fill="#d29922" stroke="#0d1117"><title>Snake Flying snake</title></rect>
+<text x="203.6" y="352.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Snake</text>
+<rect x="199.6" y="429.7" width="48.7" height="37.6" fill="#d29922" stroke="#0d1117"><title>Pistols Pistol</title></rect>
+<rect x="248.3" y="429.7" width="48.7" height="37.6" fill="#d29922" stroke="#0d1117"><title>Pistols Revolver</title></rect>
+<rect x="297.1" y="429.7" width="48.7" height="37.6" fill="#d29922" stroke="#0d1117"><title>Pistols Deagle</title></rect>
+<rect x="199.6" y="467.4" width="73.1" height="37.6" fill="#d29922" stroke="#0d1117"><title>Pistols Uzi</title></rect>
+<rect x="272.7" y="467.4" width="73.1" height="37.6" fill="#d29922" stroke="#0d1117"><title>Pistols God pistol</title></rect>
+<text x="203.6" y="444.7" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Pistols</text>
+<rect x="347.8" y="337.0" width="48.7" height="37.6" fill="#d29922" stroke="#0d1117"><title>Lava Spike ball</title></rect>
+<rect x="396.5" y="337.0" width="48.7" height="37.6" fill="#d29922" stroke="#0d1117"><title>Lava Beam</title></rect>
+<rect x="445.3" y="337.0" width="48.7" height="37.6" fill="#d29922" stroke="#0d1117"><title>Lava Stream</title></rect>
+<rect x="347.8" y="374.6" width="73.1" height="37.6" fill="#d29922" stroke="#0d1117"><title>Lava Spray</title></rect>
+<rect x="420.9" y="374.6" width="73.1" height="37.6" fill="#d29922" stroke="#0d1117"><title>Lava Spike gun</title></rect>
+<text x="351.8" y="352.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Lava</text>
+<rect x="347.8" y="414.3" width="36.0" height="45.4" fill="#d29922" stroke="#0d1117"><title>Explosives Grenade launcher</title></rect>
+<rect x="383.9" y="414.3" width="36.0" height="45.4" fill="#d29922" stroke="#0d1117"><title>Explosives Thruster</title></rect>
+<rect x="347.8" y="459.6" width="72.1" height="45.4" fill="#d29922" stroke="#0d1117"><title>Explosives Rpg</title></rect>
+<text x="351.8" y="429.3" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Explosives</text>
+<rect x="421.9" y="414.3" width="36.0" height="45.4" fill="#d29922" stroke="#0d1117"><title>Melee Sword</title></rect>
+<rect x="458.0" y="414.3" width="36.0" height="45.4" fill="#d29922" stroke="#0d1117"><title>Melee Blink dagger</title></rect>
+<rect x="421.9" y="459.6" width="72.1" height="45.4" fill="#d29922" stroke="#0d1117"><title>Melee Spear</title></rect>
+<text x="425.9" y="429.3" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Melee</text>
+<text x="505.0" y="326.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Modes and rules: 0 of 16 exact, 10 on the server today</text>
+<rect x="506.0" y="337.0" width="60.2" height="84.0" fill="#d29922" stroke="#0d1117"><title>Match online versus</title></rect>
+<rect x="566.2" y="337.0" width="60.2" height="84.0" fill="#d29922" stroke="#0d1117"><title>Match rounds and points</title></rect>
+<rect x="626.5" y="337.0" width="60.2" height="84.0" fill="#d29922" stroke="#0d1117"><title>Match map order</title></rect>
+<rect x="686.7" y="337.0" width="60.2" height="84.0" fill="#d29922" stroke="#0d1117"><title>Match weapon spawns and which weapons are on</title></rect>
+<rect x="746.9" y="337.0" width="60.2" height="84.0" fill="#d29922" stroke="#0d1117"><title>Match joining during a match</title></rect>
+<rect x="506.0" y="421.0" width="60.2" height="84.0" fill="#d29922" stroke="#0d1117"><title>Match chat commands</title></rect>
+<rect x="566.2" y="421.0" width="60.2" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Match crown and win screen</title></rect>
+<rect x="626.5" y="421.0" width="60.2" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Match health, regeneration and speed options</title></rect>
+<rect x="686.7" y="421.0" width="60.2" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Match boss and enemy maps</title></rect>
+<rect x="746.9" y="421.0" width="60.2" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Match workshop maps</title></rect>
+<text x="510.0" y="352.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Match</text>
+<rect x="809.1" y="337.0" width="44.5" height="84.0" fill="#d29922" stroke="#0d1117"><title>Lobbies public lobbies</title></rect>
+<rect x="853.6" y="337.0" width="44.5" height="84.0" fill="#d29922" stroke="#0d1117"><title>Lobbies created lobbies</title></rect>
+<rect x="809.1" y="421.0" width="88.9" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Lobbies invites</title></rect>
+<text x="813.1" y="352.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Lobbies</text>
+<rect x="900.1" y="337.0" width="44.5" height="84.0" fill="#d29922" stroke="#0d1117"><title>Connection leaving and reconnecting</title></rect>
+<rect x="944.5" y="337.0" width="44.5" height="84.0" fill="#d29922" stroke="#0d1117"><title>Connection watching a match</title></rect>
+<rect x="900.1" y="421.0" width="88.9" height="84.0" fill="#6e7681" stroke="#0d1117"><title>Connection two players in sync on fast and slow connections</title></rect>
+<text x="904.1" y="352.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Connection</text>
+<text x="10.0" y="536.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Characters: 0 of 89 exact</text>
+<rect x="11.0" y="547.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body BodyPart</title></rect>
+<rect x="41.8" y="547.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body Head</title></rect>
+<rect x="72.7" y="547.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body Hip</title></rect>
+<rect x="103.5" y="547.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body Torso</title></rect>
+<rect x="11.0" y="575.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body LeftArm</title></rect>
+<rect x="41.8" y="575.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body LeftElbow</title></rect>
+<rect x="72.7" y="575.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body LeftHand</title></rect>
+<rect x="103.5" y="575.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body LeftKnee</title></rect>
+<rect x="11.0" y="603.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body LeftLeg</title></rect>
+<rect x="41.8" y="603.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body RightArm</title></rect>
+<rect x="72.7" y="603.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body RightElbow</title></rect>
+<rect x="103.5" y="603.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body RightHand</title></rect>
+<rect x="11.0" y="631.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body RightKnee</title></rect>
+<rect x="41.8" y="631.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body RightLeg</title></rect>
+<rect x="72.7" y="631.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body CharacterInformation</title></rect>
+<rect x="103.5" y="631.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body CharacterStats</title></rect>
+<rect x="11.0" y="659.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body HealthHandler</title></rect>
+<rect x="41.8" y="659.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body FallOutPart</title></rect>
+<rect x="72.7" y="659.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body RemovePart</title></rect>
+<rect x="103.5" y="659.0" width="30.8" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body AddJoints</title></rect>
+<rect x="11.0" y="687.0" width="41.1" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body JointDummy</title></rect>
+<rect x="52.1" y="687.0" width="41.1" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body RigidbodySettings</title></rect>
+<rect x="93.2" y="687.0" width="41.1" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Body SetRigidbodySettings</title></rect>
+<text x="15.0" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Body</text>
+<rect x="136.3" y="547.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement Controller</title></rect>
+<rect x="165.8" y="547.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement Movement</title></rect>
+<rect x="195.3" y="547.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement Standing</title></rect>
+<rect x="224.8" y="547.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement Balance</title></rect>
+<rect x="136.3" y="575.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement Gravity</title></rect>
+<rect x="165.8" y="575.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement DragHandler</title></rect>
+<rect x="195.3" y="575.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement StepController</title></rect>
+<rect x="224.8" y="575.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement KeepUpUsingDot</title></rect>
+<rect x="136.3" y="603.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement HelpUp</title></rect>
+<rect x="165.8" y="603.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement Rotation</title></rect>
+<rect x="195.3" y="603.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement RigidbodyMovement</title></rect>
+<rect x="224.8" y="603.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement SetMovementAbility</title></rect>
+<rect x="136.3" y="631.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement MovementAbility</title></rect>
+<rect x="165.8" y="631.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement CheckForGroundCollision</title></rect>
+<rect x="195.3" y="631.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement CheckDynamicCollision</title></rect>
+<rect x="224.8" y="631.0" width="29.5" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement Walkable</title></rect>
+<rect x="136.3" y="659.0" width="39.3" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement NoRotation</title></rect>
+<rect x="175.6" y="659.0" width="39.3" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement StayInDimension</title></rect>
+<rect x="214.9" y="659.0" width="39.3" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement KeepLocalPositionButStayInDimention</title></rect>
+<rect x="136.3" y="687.0" width="39.3" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement ControllerHandler</title></rect>
+<rect x="175.6" y="687.0" width="39.3" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement CharacterActions</title></rect>
+<rect x="214.9" y="687.0" width="39.3" height="28.0" fill="#6e7681" stroke="#0d1117"><title>Movement PlayerActions</title></rect>
+<text x="140.3" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Movement</text>
+<rect x="256.2" y="547.0" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting Fighting</title></rect>
+<rect x="282.0" y="547.0" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting BlockHandler</title></rect>
+<rect x="307.7" y="547.0" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting PunchForce</title></rect>
+<rect x="333.5" y="547.0" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting GrabHandler</title></rect>
+<rect x="359.3" y="547.0" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting Grabber</title></rect>
+<rect x="256.2" y="579.4" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting AimTarget</title></rect>
+<rect x="282.0" y="579.4" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting AimTargetHelper</title></rect>
+<rect x="307.7" y="579.4" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting AimTargetPunch</title></rect>
+<rect x="333.5" y="579.4" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting Armor</title></rect>
+<rect x="359.3" y="579.4" width="25.8" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting Blink</title></rect>
+<rect x="256.2" y="611.8" width="32.2" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting ReachForPlayer</title></rect>
+<rect x="288.4" y="611.8" width="32.2" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting TargetHolder</title></rect>
+<rect x="320.6" y="611.8" width="32.2" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting TeamHolder</title></rect>
+<rect x="352.8" y="611.8" width="32.2" height="32.4" fill="#6e7681" stroke="#0d1117"><title>Fighting EnableIfAttacking</title></rect>
+<text x="260.2" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Fighting</text>
+<rect x="256.2" y="646.2" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand Weapon</title></rect>
+<rect x="282.0" y="646.2" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand Weapons</title></rect>
+<rect x="307.7" y="646.2" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand WeaponPickUp</title></rect>
+<rect x="333.5" y="646.2" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand ThrownWeapon</title></rect>
+<rect x="359.3" y="646.2" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand IsBeingThrown</title></rect>
+<rect x="256.2" y="680.6" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand BowHandler</title></rect>
+<rect x="282.0" y="680.6" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand ArrowHandler</title></rect>
+<rect x="307.7" y="680.6" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand StickyObject</title></rect>
+<rect x="333.5" y="680.6" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand Glue</title></rect>
+<rect x="359.3" y="680.6" width="25.8" height="34.4" fill="#6e7681" stroke="#0d1117"><title>Weapons in hand IceEffect</title></rect>
+<text x="260.2" y="661.2" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Weapons in hand</text>
+<rect x="387.0" y="547.0" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces ForceRotation</title></rect>
+<rect x="422.7" y="547.0" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces ForceEvent</title></rect>
+<rect x="458.3" y="547.0" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces AttachObject</title></rect>
+<rect x="387.0" y="571.8" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces AddForceWhenLookingDown</title></rect>
+<rect x="422.7" y="571.8" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces AddForceByRay</title></rect>
+<rect x="458.3" y="571.8" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces AddForceByTrigger</title></rect>
+<rect x="387.0" y="596.7" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces AddForceByWobble</title></rect>
+<rect x="422.7" y="596.7" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces AddCircularForce</title></rect>
+<rect x="458.3" y="596.7" width="35.7" height="24.8" fill="#6e7681" stroke="#0d1117"><title>Forces AddForceOverTime</title></rect>
+<text x="391.0" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Forces</text>
+<rect x="387.0" y="623.5" width="28.7" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Posing PhysicsAnimation</title></rect>
+<rect x="415.7" y="623.5" width="28.7" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Posing JointAnimation</title></rect>
+<rect x="387.0" y="654.0" width="28.7" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Posing Animations</title></rect>
+<rect x="415.7" y="654.0" width="28.7" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Posing PhysicsPath</title></rect>
+<rect x="387.0" y="684.5" width="28.7" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Posing RigidWobble</title></rect>
+<rect x="415.7" y="684.5" width="28.7" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Posing StatLevel</title></rect>
+<text x="391.0" y="638.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Posing</text>
+<rect x="446.5" y="623.5" width="23.8" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Enemies AI</title></rect>
+<rect x="470.2" y="623.5" width="23.8" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Enemies RemoveAI</title></rect>
+<rect x="446.5" y="654.0" width="23.8" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Enemies SpawnEnemy</title></rect>
+<rect x="470.2" y="654.0" width="23.8" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Enemies RayCast</title></rect>
+<rect x="446.5" y="684.5" width="47.5" height="30.5" fill="#6e7681" stroke="#0d1117"><title>Enemies RaycastEvent</title></rect>
+<text x="450.5" y="638.5" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Enemies</text>
+<text x="505.0" y="536.0" font-size="15" stroke="#0d1117" stroke-width="3" paint-order="stroke">Hazards and moving parts: 0 of 132 exact, 58 on the server today</text>
+<rect x="506.0" y="547.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts GhostPlatform</title></rect>
+<rect x="529.9" y="547.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts MoveAlongPathUsingForce</title></rect>
+<rect x="553.7" y="547.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts MoveObject</title></rect>
+<rect x="577.5" y="547.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts PillarHandler</title></rect>
+<rect x="601.4" y="547.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts PlayMoveAnimations</title></rect>
+<rect x="506.0" y="571.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts Spin</title></rect>
+<rect x="529.9" y="571.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts TreadMill</title></rect>
+<rect x="553.7" y="571.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts CodeAnimation</title></rect>
+<rect x="577.5" y="571.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts CodeStateAnimation</title></rect>
+<rect x="601.4" y="571.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts Gravity</title></rect>
+<rect x="506.0" y="595.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts AddForce</title></rect>
+<rect x="529.9" y="595.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts AddForceOverTime</title></rect>
+<rect x="553.7" y="595.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts AddForceToAllRigidbodyChildren</title></rect>
+<rect x="577.5" y="595.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts AddForceToSticky</title></rect>
+<rect x="601.4" y="595.0" width="23.9" height="24.0" fill="#d29922" stroke="#0d1117"><title>Moving parts SetRigidbodySettings</title></rect>
+<rect x="506.0" y="619.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts Wobble</title></rect>
+<rect x="529.9" y="619.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts WobbleTrigger</title></rect>
+<rect x="553.7" y="619.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts WobbleRotation</title></rect>
+<rect x="577.5" y="619.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts MovePlayers</title></rect>
+<rect x="601.4" y="619.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts MoveTransform</title></rect>
+<rect x="506.0" y="643.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts Translate</title></rect>
+<rect x="529.9" y="643.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts TreadmillPerson</title></rect>
+<rect x="553.7" y="643.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts FollowTransform</title></rect>
+<rect x="577.5" y="643.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts FollowRotation</title></rect>
+<rect x="601.4" y="643.0" width="23.9" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts SetPositionByRayCast</title></rect>
+<rect x="506.0" y="667.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts SetScaleByRayCast</title></rect>
+<rect x="535.8" y="667.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts AddRandomTorqueAndForce</title></rect>
+<rect x="565.6" y="667.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts LookAtVelocity</title></rect>
+<rect x="595.4" y="667.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts ShrinkOverTime</title></rect>
+<rect x="506.0" y="691.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts RandomScale</title></rect>
+<rect x="535.8" y="691.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts ScaleRandomGameObjects</title></rect>
+<rect x="565.6" y="691.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts SetWorldPosition</title></rect>
+<rect x="595.4" y="691.0" width="29.8" height="24.0" fill="#6e7681" stroke="#0d1117"><title>Moving parts ValueAnimation</title></rect>
+<text x="510.0" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Moving parts</text>
+<rect x="627.2" y="547.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Timers and switches TimeEvent</title></rect>
+<rect x="648.1" y="547.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Timers and switches RandomValue</title></rect>
+<rect x="669.0" y="547.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Timers and switches RandomVariation</title></rect>
+<rect x="689.9" y="547.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Timers and switches DontEnableRig</title></rect>
+<rect x="710.8" y="547.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Timers and switches EnableObjectsPerPlayer</title></rect>
+<rect x="731.6" y="547.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Timers and switches IgnorePlayerWhenOffScreen</title></rect>
+<rect x="752.5" y="547.0" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches TimeHandler</title></rect>
+<rect x="773.4" y="547.0" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches CountDown</title></rect>
+<rect x="627.2" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches BlinkObject</title></rect>
+<rect x="648.1" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableAfterFrame</title></rect>
+<rect x="669.0" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableObject</title></rect>
+<rect x="689.9" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableObjectEvent</title></rect>
+<rect x="710.8" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableObjectIfActive</title></rect>
+<rect x="731.6" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableScriptIfActive</title></rect>
+<rect x="752.5" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableComponent</title></rect>
+<rect x="773.4" y="574.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableAll</title></rect>
+<rect x="627.2" y="602.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableOnAwake</title></rect>
+<rect x="651.1" y="602.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches EnableObjectsOnAwake</title></rect>
+<rect x="675.0" y="602.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches AnyInputEvent</title></rect>
+<rect x="698.8" y="602.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches OutOfBoundsEvent</title></rect>
+<rect x="722.7" y="602.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches RemoveOnLevelChange</title></rect>
+<rect x="746.5" y="602.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches SelectMe</title></rect>
+<rect x="770.4" y="602.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Timers and switches OrigoMeBro</title></rect>
+<text x="631.2" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Timers and switches</text>
+<rect x="627.2" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network LevelSelection</title></rect>
+<rect x="648.1" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network MapInfo</title></rect>
+<rect x="669.0" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network NetworkSyncableObject</title></rect>
+<rect x="689.9" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network GameManager</title></rect>
+<rect x="710.8" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network MultiplayerManager</title></rect>
+<rect x="731.6" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network P2PPackageHandler</title></rect>
+<rect x="752.5" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network SyncableObjectManager</title></rect>
+<rect x="773.4" y="632.0" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network ChatManager</title></rect>
+<rect x="627.2" y="659.7" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network NetworkPlayer</title></rect>
+<rect x="648.1" y="659.7" width="20.9" height="27.7" fill="#d29922" stroke="#0d1117"><title>Match and network ConnectedClientData</title></rect>
+<rect x="669.0" y="659.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network DisableIfNetwork</title></rect>
+<rect x="689.9" y="659.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network DisableIfPlayed</title></rect>
+<rect x="710.8" y="659.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network TestChamberSyncHandler</title></rect>
+<rect x="731.6" y="659.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network TestChamberSyncObjectReciever</title></rect>
+<rect x="752.5" y="659.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network TestChamberSyncObjectSender</title></rect>
+<rect x="773.4" y="659.7" width="20.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network MapInfoSyncableBase</title></rect>
+<rect x="627.2" y="687.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network UpdateIndexHandler</title></rect>
+<rect x="651.1" y="687.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network RigidBodyIndexHolder</title></rect>
+<rect x="675.0" y="687.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network HostLeverHandler</title></rect>
+<rect x="698.8" y="687.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network GoOnlineWhenTouched</title></rect>
+<rect x="722.7" y="687.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network OnlineBox</title></rect>
+<rect x="746.5" y="687.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network OnlineRoom</title></rect>
+<rect x="770.4" y="687.3" width="23.9" height="27.7" fill="#6e7681" stroke="#0d1117"><title>Match and network Crown</title></rect>
+<text x="631.2" y="647.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Match and network</text>
+<rect x="796.3" y="547.0" width="21.1" height="28.5" fill="#d29922" stroke="#0d1117"><title>Damage KillingFloor</title></rect>
+<rect x="817.4" y="547.0" width="21.1" height="28.5" fill="#d29922" stroke="#0d1117"><title>Damage LaserRaycast</title></rect>
+<rect x="838.5" y="547.0" width="21.1" height="28.5" fill="#d29922" stroke="#0d1117"><title>Damage Explosion</title></rect>
+<rect x="859.6" y="547.0" width="21.1" height="28.5" fill="#d29922" stroke="#0d1117"><title>Damage BlackHole</title></rect>
+<rect x="880.7" y="547.0" width="21.1" height="28.5" fill="#d29922" stroke="#0d1117"><title>Damage CollisionEvent</title></rect>
+<rect x="901.8" y="547.0" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage TriggerDamage</title></rect>
+<rect x="796.3" y="575.5" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage TriggerDamageOnce</title></rect>
+<rect x="817.4" y="575.5" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage CollisionDamage</title></rect>
+<rect x="838.5" y="575.5" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage LavaFlow</title></rect>
+<rect x="859.6" y="575.5" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage KillIfFast</title></rect>
+<rect x="880.7" y="575.5" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage KIllAllOutOfRange</title></rect>
+<rect x="901.8" y="575.5" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage DamageEvent</title></rect>
+<rect x="796.3" y="604.0" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage BluntCollision</title></rect>
+<rect x="817.4" y="604.0" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage DamagerHolder</title></rect>
+<rect x="838.5" y="604.0" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage ExplosionSource</title></rect>
+<rect x="859.6" y="604.0" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage IgnoreBullets</title></rect>
+<rect x="880.7" y="604.0" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage ParticleTrigger</title></rect>
+<rect x="901.8" y="604.0" width="21.1" height="28.5" fill="#6e7681" stroke="#0d1117"><title>Damage LaserSpecialBehaviour</title></rect>
+<text x="800.3" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Damage</text>
+<rect x="796.3" y="634.4" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning FallingRock</title></rect>
+<rect x="817.4" y="634.4" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning ObjectSpawner</title></rect>
+<rect x="838.5" y="634.4" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning SnakeAI</title></rect>
+<rect x="859.6" y="634.4" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning SnakeSpawner</title></rect>
+<rect x="880.7" y="634.4" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning SpawnObject</title></rect>
+<rect x="901.8" y="634.4" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning SpawnObjectAfterDelay</title></rect>
+<rect x="796.3" y="661.3" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning SpawnObjectInRandomRange</title></rect>
+<rect x="817.4" y="661.3" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning SpawnStickyObject</title></rect>
+<rect x="838.5" y="661.3" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning RemoveAfterSeconds</title></rect>
+<rect x="859.6" y="661.3" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning RemoveOffScreen</title></rect>
+<rect x="880.7" y="661.3" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning DestroyObject</title></rect>
+<rect x="901.8" y="661.3" width="21.1" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning ProjectileBounce</title></rect>
+<rect x="796.3" y="688.1" width="25.3" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning ProjectileCollision</title></rect>
+<rect x="821.6" y="688.1" width="25.3" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning RayCastForward</title></rect>
+<rect x="846.9" y="688.1" width="25.3" height="26.9" fill="#d29922" stroke="#0d1117"><title>Spawning InitWeaponPickUpOnAwake</title></rect>
+<rect x="872.2" y="688.1" width="25.3" height="26.9" fill="#6e7681" stroke="#0d1117"><title>Spawning BombSpawn</title></rect>
+<rect x="897.5" y="688.1" width="25.3" height="26.9" fill="#6e7681" stroke="#0d1117"><title>Spawning SetRandomEnabledObjects</title></rect>
+<text x="800.3" y="649.4" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Spawning</text>
+<rect x="924.9" y="547.0" width="21.4" height="24.5" fill="#d29922" stroke="#0d1117"><title>Breaking DestructiblePiece</title></rect>
+<rect x="946.2" y="547.0" width="21.4" height="24.5" fill="#d29922" stroke="#0d1117"><title>Breaking Prop</title></rect>
+<rect x="967.6" y="547.0" width="21.4" height="24.5" fill="#6e7681" stroke="#0d1117"><title>Breaking DestructibleObject</title></rect>
+<rect x="924.9" y="571.5" width="21.4" height="24.5" fill="#6e7681" stroke="#0d1117"><title>Breaking DestructionGroup</title></rect>
+<rect x="946.2" y="571.5" width="21.4" height="24.5" fill="#6e7681" stroke="#0d1117"><title>Breaking UpdateDestructibles</title></rect>
+<rect x="967.6" y="571.5" width="21.4" height="24.5" fill="#6e7681" stroke="#0d1117"><title>Breaking FracturedObject</title></rect>
+<rect x="924.9" y="596.0" width="32.1" height="24.5" fill="#6e7681" stroke="#0d1117"><title>Breaking FracturedChunk</title></rect>
+<rect x="956.9" y="596.0" width="32.1" height="24.5" fill="#6e7681" stroke="#0d1117"><title>Breaking SetChildrenFree</title></rect>
+<text x="928.9" y="562.0" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Breaking</text>
+<rect x="924.9" y="622.6" width="21.4" height="22.6" fill="#6e7681" stroke="#0d1117"><title>Bosses BossBehaviour</title></rect>
+<rect x="946.2" y="622.6" width="21.4" height="22.6" fill="#6e7681" stroke="#0d1117"><title>Bosses BossHealth</title></rect>
+<rect x="967.6" y="622.6" width="21.4" height="22.6" fill="#6e7681" stroke="#0d1117"><title>Bosses BossTimer</title></rect>
+<rect x="924.9" y="645.2" width="32.1" height="22.6" fill="#6e7681" stroke="#0d1117"><title>Bosses HoardHandler</title></rect>
+<rect x="956.9" y="645.2" width="32.1" height="22.6" fill="#6e7681" stroke="#0d1117"><title>Bosses God</title></rect>
+<text x="928.9" y="637.6" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Bosses</text>
+<rect x="924.9" y="669.8" width="21.4" height="22.6" fill="#d29922" stroke="#0d1117"><title>Weapons Weapon</title></rect>
+<rect x="946.2" y="669.8" width="21.4" height="22.6" fill="#d29922" stroke="#0d1117"><title>Weapons Weapons</title></rect>
+<rect x="967.6" y="669.8" width="21.4" height="22.6" fill="#d29922" stroke="#0d1117"><title>Weapons WeaponCategoryTAG</title></rect>
+<rect x="924.9" y="692.4" width="32.1" height="22.6" fill="#d29922" stroke="#0d1117"><title>Weapons WeaponPickUp</title></rect>
+<rect x="956.9" y="692.4" width="32.1" height="22.6" fill="#d29922" stroke="#0d1117"><title>Weapons WeaponSelectionHandler</title></rect>
+<text x="928.9" y="684.8" font-size="12" stroke="#0d1117" stroke-width="3" paint-order="stroke">Weapons</text>
+</svg>

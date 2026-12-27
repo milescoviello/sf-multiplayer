@@ -15,6 +15,14 @@ Windows · Linux / Steam Deck (beta) · needs Stick Fight: The Game on Steam
 
 ---
 
+## How much of the real game is on the server
+
+One square is one map, weapon, script or physics scene. The goal is all of it in green. The parts by name: [#63](https://github.com/milescoviello/sf-multiplayer/issues/63).
+
+[![Progress map: every part of the game, and whether the server matches the real game exactly, runs it, or does not have it yet](docs/progress.svg)](https://github.com/milescoviello/sf-multiplayer/issues/63)
+
+---
+
 ## Play in 3 steps (Windows)
 
 1. **Download** the zip above and **extract it** (right-click → *Extract All*). Don't run it from inside the zip.

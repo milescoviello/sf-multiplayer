@@ -518,6 +518,14 @@ name = "sf-physics"
 version = "1.0.0"
 
 [[package]]
+name = "sf-progress"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "sf-protocol"
 version = "1.0.0"
 
