@@ -1,11 +1,15 @@
 use super::Art;
-use crate::extract::hierarchy::RawNode;
+use crate::extract::hierarchy::{Hierarchy, RawNode};
+use crate::extract::scripts;
+use crate::managed::Value;
+use crate::model::Curve;
 use crate::unity::{LocalPointer, Pointer, Reader, Result, fail};
 
 const MESH_RENDERER: i32 = 23;
 const MESH_FILTER: i32 = 33;
 const SPRITE_RENDERER: i32 = 212;
 const PARTICLE_RENDERER: i32 = 199;
+const LINE_RENDERER: i32 = 120;
 
 pub struct SpriteLook {
     pub sprite: Option<usize>,
@@ -32,6 +36,16 @@ pub struct ParticleLook {
     pub stretch_by_speed: f32,
     pub stretch: f32,
     pub pivot: [f32; 3],
+    pub layer: i16,
+    pub order: i16,
+}
+
+pub struct LineLook {
+    pub material: Option<usize>,
+    pub points: Vec<[f32; 3]>,
+    pub through: Vec<usize>,
+    pub width: f32,
+    pub width_along: Curve,
     pub layer: i16,
     pub order: i16,
 }
@@ -108,6 +122,35 @@ impl Art {
             return Ok(Some(Drawable { node, enabled, look, materials, layer, order }));
         }
         Ok(None)
+    }
+
+    pub(super) fn line_look(&mut self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<LineLook>> {
+        let Some(component) = raw.components.iter().find(|component| component.class == LINE_RENDERER) else {
+            return Ok(None);
+        };
+        let mut data = component.at.read()?;
+        let renderer = renderer(&mut data)?;
+        let points = data.list(Reader::floats)?;
+        let (width, width_along) = (data.f32()?, scripts::curve(&mut data)?);
+        super::particles::gradient(&mut data)?;
+        data.floats::<4>()?;
+        data.script_bool()?;
+        data.finish()?;
+        let mut through = Vec::new();
+        for script in raw.components.iter().filter(|part| part.script.as_deref() == Some("SetLinePositions")) {
+            let Value::List(places) = self.settings.read(&self.files, &script.at)?.values.get("transforms")?.clone()
+            else {
+                return fail("a line without its list of places");
+            };
+            for place in places {
+                let Value::Reference(place) = place else { return fail("a line through something without a place") };
+                through.extend(hierarchy.owner(&self.files, &script.at, place)?);
+            }
+        }
+        let material = renderer.materials.first().copied().unwrap_or_default();
+        let material = self.material(&component.at, material)?;
+        let Renderer { layer, order, .. } = renderer;
+        Ok(Some(LineLook { material, points, through, width, width_along, layer, order }))
     }
 
     pub(super) fn particle_look(&mut self, raw: &RawNode) -> Result<Option<ParticleLook>> {

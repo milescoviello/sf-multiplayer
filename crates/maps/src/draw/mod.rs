@@ -14,12 +14,13 @@ pub use image::{Image, PixelFormat};
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
 pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
-pub use renderer::{Drawable, Look, ParticleLook, ParticleShape, SpriteLook};
+pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook};
 pub use sprite::Sprite;
 
 use crate::extract::hierarchy::{Hierarchy, RawNode};
-use crate::managed::Settings;
-use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result};
+use crate::extract::{MAIN_SCENE, prefabs};
+use crate::managed::{Settings, Value};
+use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result, fail};
 
 pub struct Node {
     pub name: String,
@@ -36,6 +37,7 @@ pub struct Scene {
     pub nodes: Vec<Node>,
     pub drawables: Vec<Drawable>,
     pub particles: Vec<Particles>,
+    pub lines: Vec<(usize, LineLook)>,
 }
 
 pub struct Particles {
@@ -119,10 +121,33 @@ impl Art {
         scene
     }
 
+    pub fn character(&mut self) -> Result<Scene> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let prefab = Hierarchy::prefab(&self.files, &prefabs(&self.files, &main)?.character)?;
+        self.read(&prefab)
+    }
+
+    pub fn player_colors(&mut self) -> Result<Vec<[f32; 4]>> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let (_, handler) = main.find_script("ControllerHandler")?;
+        let settings = self.settings.read(&self.files, &handler.at)?.values;
+        let Value::List(materials) = settings.get("colors")? else { return fail("no list of player colours") };
+        let mut colors = Vec::new();
+        for material in materials {
+            let Value::Reference(material) = material else { return fail("a player colour that is not a material") };
+            let Some(material) = self.material(&handler.at, *material)? else {
+                return fail("a player without a colour");
+            };
+            colors.push(self.materials.items[material].color("_Color").unwrap_or([1.0; 4]));
+        }
+        Ok(colors)
+    }
+
     fn read(&mut self, hierarchy: &Hierarchy) -> Result<Scene> {
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
         let mut drawables = Vec::new();
         let mut particles = Vec::new();
+        let mut lines = Vec::new();
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             nodes.push(Node {
                 name: raw.object.name.clone(),
@@ -135,12 +160,13 @@ impl Art {
                 network_index: self.network_index(raw)?,
             });
             drawables.extend(self.drawable(index, raw)?);
+            lines.extend(self.line_look(hierarchy, raw)?.map(|look| (index, look)));
             let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
                 particles.push(Particles { node: index, system: particles::particle_system(system.at.read()?)?, look });
             }
         }
-        Ok(Scene { nodes, drawables, particles })
+        Ok(Scene { nodes, drawables, particles, lines })
     }
 
     fn network_index(&self, raw: &RawNode) -> Result<Option<u16>> {
