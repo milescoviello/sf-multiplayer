@@ -2,8 +2,10 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::unity::{joint_frame, measured_scale, place_in_body, pose_rotation, unit};
-use sf_physics::{Body, BodyId, Combine, Drive, Form, Freedom, Joint, Locks, Scene, Settings, Shape, Sleep, Surface};
+use sf_physics::unity::{capsule_along, joint_frame, measured_scale, place_in_body, pose_rotation, unit};
+use sf_physics::{
+    Body, BodyId, Capsule, Combine, Drive, Form, Freedom, Joint, Locks, Scene, Settings, Shape, Sleep, Surface,
+};
 
 pub type Facts = HashMap<String, Vec<f32>>;
 
@@ -79,6 +81,17 @@ impl Builder<'_> {
                 self.shape(line, Form::Box { half: line.vector(6).multiply(scale) * 0.5 });
             }
             "sphere" => self.shape(line, Form::Sphere { radius: line.number(6) }),
+            "capsule" => {
+                let [x, y, z] = parts(measured_scale(self.starts[line.word(1)].rotation));
+                let (along, around) = match line.word(8) {
+                    "0" => (x, y.abs().max(z.abs())),
+                    "1" => (y, x.abs().max(z.abs())),
+                    _ => (z, x.abs().max(y.abs())),
+                };
+                let radius = line.number(6) * around;
+                let half_height = (line.number(7) * along - radius * 2.0) * 0.5;
+                self.shape(line, Form::Capsule(Capsule { radius, half_height }));
+            }
             "joint" => self.joint(line),
             "drive" => self.drive(line),
             "velocity" => {
@@ -133,10 +146,15 @@ impl Builder<'_> {
     fn shape(&mut self, line: &Line, form: Form) {
         let (start, center) = (&self.starts[line.word(1)], line.vector(3));
         let body = self.names.get(line.word(1)).copied();
+        let turned = match form {
+            Form::Capsule(_) => capsule_along(line.word(8).parse().expect("an axis"), start.rotation),
+            _ => start.rotation,
+        };
         let place = if body.is_some() {
-            place_in_body(start, start, center)
+            place_in_body(start, start, center, turned)
         } else {
-            start.child(&Transform { position: center, rotation: Quat::IDENTITY })
+            let object = Transform { rotation: start.rotation.normalized(), ..*start };
+            object.child(&Transform { position: center, rotation: Quat::IDENTITY })
         };
         self.scene.shapes.push(Shape { body, place, form, surface: self.surfaces[line.word(2)] });
     }
@@ -146,7 +164,7 @@ impl Builder<'_> {
         let (body, other) = (self.names[name], self.names.get(line.word(2)).copied());
         let start = &self.starts[name];
         let mut own = joint_frame(line.vector(3), line.vector(6), line.vector(9));
-        own.position = place_in_body(start, start, line.vector(3)).position;
+        own.position = place_in_body(start, start, line.vector(3), start.rotation).position;
         let world = self.scene.bodies[body].pose().child(&own);
         let mut there = other.map_or(world, |other| self.scene.bodies[other].pose().inverse().child(&world));
         let anchor = &self.facts[&format!("joint {name}")];
@@ -177,4 +195,8 @@ impl Builder<'_> {
         (joint.twist_drive, joint.swing_drive) = (drive, drive);
         joint.target = unit(line.rotation(1));
     }
+}
+
+fn parts(v: Vec3) -> [f32; 3] {
+    [v.x, v.y, v.z]
 }

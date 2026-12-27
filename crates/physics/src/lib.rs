@@ -4,9 +4,13 @@
 mod body;
 mod bounds;
 mod boxes;
+mod capsule;
 mod constraint;
+mod epa;
 mod friction;
+mod gjk;
 mod groups;
+mod hull;
 mod joint;
 mod limits;
 mod manifold;
@@ -15,11 +19,13 @@ mod round;
 mod rounds;
 mod rows;
 mod scene;
+mod simplex;
 mod sleep;
 mod sse;
 pub mod unity;
 
 pub use body::{Body, Locks, UNITY_TOP_SPIN};
+pub use capsule::Capsule;
 pub use friction::{Combine, Surface};
 pub use joint::{Drive, Freedom, Joint};
 pub use manifold::Contact;

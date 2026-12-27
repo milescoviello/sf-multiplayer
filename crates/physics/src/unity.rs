@@ -66,16 +66,16 @@ pub fn unit(q: Quat) -> Quat {
     Quat { x: q.x / length, y: q.y / length, z: q.z / length, w: q.w / length }
 }
 
-pub fn place_in_body(body: &Transform, collider: &Transform, center: Vec3) -> Transform {
-    let world = point(&matrix(collider.rotation), center, collider.position);
+pub fn place_in_body(body: &Transform, object: &Transform, center: Vec3, turned: Quat) -> Transform {
+    let world = point(&matrix(object.rotation), center, object.position);
     let [x, y, z] = matrix(body.rotation).columns;
     let inverse = |axis: Vec3| {
         let away = -((axis.y * body.position.y + axis.z * body.position.z) + axis.x * body.position.x);
         ((axis.x * world.x + axis.y * world.y) + axis.z * world.z) + away
     };
     let position = vec3(inverse(x), inverse(y), inverse(z));
-    let rotation =
-        if body.rotation == collider.rotation { Quat::IDENTITY } else { body.rotation.conjugate() * collider.rotation };
+    let local = |axis: Vec3| vec3(sum(x.multiply(axis)), sum(y.multiply(axis)), sum(z.multiply(axis)));
+    let rotation = from_axes(matrix(turned).columns.map(local)).normalized();
     Transform { rotation, position }
 }
 
@@ -118,6 +118,19 @@ fn from_axes([x, y, z]: [Vec3; 3]) -> Quat {
     let root = (((z.z - x.x) - y.y) + 1.0).sqrt();
     let share = 0.5 / root;
     Quat { x: (z.x + x.z) * share, y: (z.y + y.z) * share, z: 0.5 * root, w: (x.y - y.x) * share }
+}
+
+fn sum(v: Vec3) -> f32 {
+    (v.x + v.y) + v.z
+}
+
+pub fn capsule_along(axis: usize, object: Quat) -> Quat {
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    match axis {
+        0 => object,
+        1 => product(object, Quat { x: 0.0, y: 0.0, z: -half, w: half }),
+        _ => product(object, Quat { x: 0.0, y: half, z: 0.0, w: half }),
+    }
 }
 
 fn point(rotation: &Mat33, local: Vec3, position: Vec3) -> Vec3 {

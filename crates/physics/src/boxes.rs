@@ -228,13 +228,13 @@ fn segment_in_box(from: Vec3, whole: Vec3, most: Vec3, least: Vec3) -> Option<[f
     (enters <= leaves && enters <= 1.0).then_some([enters, leaves])
 }
 
-fn contains(corners: &[Vec3; 4], point: Vec3, low: Vec3, top: Vec3) -> bool {
+pub fn contains(corners: &[Vec3], point: Vec3, low: Vec3, top: Vec3) -> bool {
     if low.x > point.x || low.y > point.y || point.x > top.x || point.y > top.y {
         return false;
     }
     let mut crossings = 0;
-    let mut end = 3;
-    for start in 0..4 {
+    let mut end = corners.len() - 1;
+    for start in 0..corners.len() {
         let (from, to) = (corners[end], corners[start]);
         end = start;
         let is_point = |corner: Vec3| (corner.x, corner.y) == (point.x, point.y);

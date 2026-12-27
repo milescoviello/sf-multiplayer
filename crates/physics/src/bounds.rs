@@ -1,3 +1,4 @@
+use crate::capsule::Capsule;
 use crate::math::{Mat33, Transform, Vec3};
 
 const SNAP_BITS: u32 = 4;
@@ -21,6 +22,12 @@ impl Bounds {
     pub fn of_sphere(center: Vec3, radius: f32, contact_offset: f32) -> Self {
         let reach = Vec3::ZERO.map(|_| radius + contact_offset);
         Self::new(center - reach, center + reach)
+    }
+
+    pub fn of_capsule(place: &Transform, capsule: Capsule, contact_offset: f32) -> Self {
+        let reach = (Mat33::from_quat(place.rotation).columns[0])
+            .map(|part| part.abs() * capsule.half_height + capsule.radius + contact_offset);
+        Self::new(place.position - reach, place.position + reach)
     }
 
     fn new(low: Vec3, high: Vec3) -> Self {

@@ -1,0 +1,8 @@
+steps 120
+material rough 0.6 0.6 0 average average
+material bouncy 0.4 0.4 0.5 average average
+body floor static 0 0 0 0 0 0 1
+box floor rough 0 -0.5 0 60 1 60
+body c dynamic 0.0 1.2 0.0 0.12648258 0.031620644 0.31620643 0.9396892 20 0 0.05 0
+capsule c rough 0 0 0 0.25 1.2 1
+velocity c 0.5 0.0 -0.4 0.0 1.0 0.0

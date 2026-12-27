@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::body::Body;
 use crate::bounds::Bounds;
 use crate::boxes;
+use crate::capsule::{self, Capsule};
 use crate::constraint::{Arithmetic, Constraint, Motion, Mover, Rates};
 use crate::friction::{self, Patch, Surface};
 use crate::groups::{Groups, Ids};
@@ -45,6 +46,7 @@ impl Default for Settings {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Form {
     Sphere { radius: f32 },
+    Capsule(Capsule),
     Box { half: Vec3 },
 }
 
@@ -52,13 +54,15 @@ impl Form {
     fn rank(self) -> u8 {
         match self {
             Self::Sphere { .. } => 0,
-            Self::Box { .. } => 1,
+            Self::Capsule(_) => 1,
+            Self::Box { .. } => 2,
         }
     }
 
     fn bounds(self, place: &Transform, contact_offset: f32) -> Bounds {
         match self {
             Self::Sphere { radius } => Bounds::of_sphere(place.position, radius, contact_offset),
+            Self::Capsule(capsule) => Bounds::of_capsule(place, capsule, contact_offset),
             Self::Box { half } => Bounds::of_box(place, half, contact_offset),
         }
     }
@@ -421,7 +425,16 @@ fn between(pair: &mut Pair, [a, b]: [Form; 2], [place_a, place_b]: [&Transform; 
         (Form::Sphere { radius: a }, Form::Sphere { radius: b }) => {
             round::two_spheres([place_a.position, place_b.position], [a, b], reach).into_iter().collect()
         }
-        (Form::Box { .. }, Form::Sphere { .. }) => unreachable!("sorted by rank"),
+        (Form::Sphere { radius }, Form::Capsule(capsule)) => {
+            capsule::sphere_and_capsule(place_a.position, radius, capsule, place_b, reach).into_iter().collect()
+        }
+        (Form::Capsule(a), Form::Capsule(b)) => capsule::two_capsules([a, b], [place_a, place_b], reach),
+        (Form::Capsule(capsule), Form::Box { half }) => {
+            capsule::capsule_and_box(&mut pair.manifold, capsule, half, [place_a, place_b], reach, LENGTH_SCALE)
+        }
+        (Form::Box { .. }, Form::Sphere { .. } | Form::Capsule(_)) | (Form::Capsule(_), Form::Sphere { .. }) => {
+            unreachable!("sorted by rank")
+        }
     }
 }
 
