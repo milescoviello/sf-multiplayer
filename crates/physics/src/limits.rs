@@ -1,4 +1,4 @@
-use crate::joint::{Frames, Freedom, Joint};
+use crate::joint::{Frames, Freedom, Give, Joint};
 use crate::math::{Quat, Vec3, vec3};
 use crate::rows::Row;
 
@@ -9,38 +9,44 @@ const MOVING_PAD: f32 = 0.01;
 pub fn turning(joint: &Joint, frames: &Frames, rows: &mut Vec<Row>) {
     let (swing, twist) = swing_and_twist(frames.b_in_a.rotation);
     let (y_is_limited, z_is_limited) = (joint.swing[0] == Freedom::Limited, joint.swing[1] == Freedom::Limited);
-    let [y, z] = joint.swing_limits;
+    let ([y, z], give) = (joint.swing_limits, joint.swing_give);
     if y_is_limited && z_is_limited {
-        let cone = Cone { most: [(z / 4.0).tan(), (y / 4.0).tan()], pad: (TURNING_PAD / 4.0).tan() };
-        rows.extend(cone.limit(swing).map(|(axis, error)| Row::turning(frames.a.rotation.rotate(axis), error).limit()));
+        let cone = Cone { most: [(z / 4.0).tan(), (y / 4.0).tan()], pad: pad(give, TURNING_PAD / 4.0) };
+        let row = |(axis, error)| Row::turning(frames.a.rotation.rotate(axis), error).limit(give);
+        rows.extend(cone.limit(swing).map(row));
     } else if y_is_limited || z_is_limited {
         let (side, most, sine) = if y_is_limited { (0, y, swing.y) } else { (1, z, swing.z) };
         let axis = frames.axes_a[side + 1];
         if joint.swing[1 - side] == Freedom::Locked {
             let most = (most / 4.0).tan();
-            pair(tangent_of_half(sine, swing.w), [-most, most], (TURNING_PAD / 4.0).tan(), 4.0, axis, rows);
+            pair(tangent_of_half(sine, swing.w), [-most, most], 4.0, axis, give, rows);
         } else {
             let (free, twist_axis) = (frames.axes_a[2 - side], frames.axes_b[0]);
             let toward = free.dot(twist_axis);
             let (sine, axis) =
                 if side == 0 { (-toward, free.cross(twist_axis)) } else { (toward, -free.cross(twist_axis)) };
             let most = (most / 2.0).tan();
-            pair(tangent_from_sine(sine), [-most, most], (TURNING_PAD / 2.0).tan(), 2.0, axis, rows);
+            pair(tangent_from_sine(sine), [-most, most], 2.0, axis, give, rows);
         }
     }
     if joint.twist == Freedom::Limited {
         let [low, high] = joint.twist_limits;
         let limits = [(low / 4.0).tan(), (high / 4.0).tan()];
-        pair(tangent_of_half(twist.x, twist.w), limits, (TURNING_PAD / 4.0).tan(), 4.0, frames.axes_b[0], rows);
+        pair(tangent_of_half(twist.x, twist.w), limits, 4.0, frames.axes_b[0], joint.twist_give, rows);
     }
 }
 
-fn pair(angle: f32, [low, high]: [f32; 2], pad: f32, share: f32, axis: Vec3, rows: &mut Vec<Row>) {
+fn pad(give: Give, angle: f32) -> f32 {
+    if give.is_soft() { 0.0 } else { angle.tan() }
+}
+
+fn pair(angle: f32, [low, high]: [f32; 2], share: f32, axis: Vec3, give: Give, rows: &mut Vec<Row>) {
+    let pad = pad(give, TURNING_PAD / share);
     if angle < low + pad {
-        rows.push(Row::turning(-axis, -(low - angle) * share).limit());
+        rows.push(Row::turning(-axis, -(low - angle) * share).limit(give));
     }
     if angle > high - pad {
-        rows.push(Row::turning(axis, (high - angle) * share).limit());
+        rows.push(Row::turning(axis, (high - angle) * share).limit(give));
     }
 }
 
@@ -50,8 +56,10 @@ pub fn moving(joint: &Joint, frames: &Frames, arms: [Vec3; 2], rows: &mut Vec<Ro
     let parts = [offset.x, offset.y, offset.z];
     let away = (0..3).filter(limited).fold(Vec3::ZERO, |away, axis| away + frames.axes_a[axis] * parts[axis]);
     let distance = away.magnitude();
-    if (0..3).any(|axis| limited(&axis)) && distance > CLOSE && distance + MOVING_PAD > joint.linear_limit {
-        rows.push(Row::moving(away * (1.0 / distance), arms, joint.linear_limit - distance).limit());
+    let give = joint.linear_give;
+    let pad = if give.is_soft() { 0.0 } else { MOVING_PAD };
+    if (0..3).any(|axis| limited(&axis)) && distance > CLOSE && distance + pad > joint.linear_limit {
+        rows.push(Row::moving(away * (1.0 / distance), arms, joint.linear_limit - distance).limit(give));
     }
 }
 

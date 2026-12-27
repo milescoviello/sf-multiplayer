@@ -18,9 +18,23 @@ pub struct Drive {
     pub most_force: f32,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Give {
+    pub spring: f32,
+    pub damper: f32,
+}
+
+impl Give {
+    #[must_use]
+    pub fn is_soft(self) -> bool {
+        self.spring > 0.0 || self.damper > 0.0
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Joint {
     pub bodies: [Option<usize>; 2],
+    pub bodies_collide: bool,
     pub frames_in_center: [Transform; 2],
     pub linear: [Freedom; 3],
     pub twist: Freedom,
@@ -28,6 +42,9 @@ pub struct Joint {
     pub linear_limit: f32,
     pub twist_limits: [f32; 2],
     pub swing_limits: [f32; 2],
+    pub linear_give: Give,
+    pub twist_give: Give,
+    pub swing_give: Give,
     pub twist_drive: Drive,
     pub swing_drive: Drive,
     pub target: Quat,
@@ -42,7 +59,7 @@ pub struct Frames {
 }
 
 impl Joint {
-    pub fn rows(&self, [a, b]: [&Mover; 2], seconds: f32) -> Rows {
+    pub fn rows(&self, bodies: [Option<usize>; 2], [a, b]: [&Mover; 2], seconds: f32) -> Rows {
         let frames = self.frames(a, b);
         let arms = [frames.b.position - a.center.position, frames.b.position - b.center.position];
         let mut drives = Vec::new();
@@ -50,9 +67,11 @@ impl Joint {
         let mut limits = Vec::new();
         limits::turning(self, &frames, &mut limits);
         limits::moving(self, &frames, arms, &mut limits);
+        let (soft, limits): (Vec<Row>, Vec<Row>) = limits.into_iter().partition(Row::is_soft);
+        drives.extend(soft);
         let mut locks = Vec::new();
         self.locks(&frames, arms, &mut locks);
-        Rows::new(self.bodies, [a, b], &drives, locks, limits, seconds)
+        Rows::new(bodies, [a, b], &drives, locks, limits, seconds)
     }
 
     fn frames(&self, a: &Mover, b: &Mover) -> Frames {

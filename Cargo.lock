@@ -2015,6 +2015,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-stage"
+version = "1.0.0"
+dependencies = [
+ "sf-maps",
+ "sf-physics",
+]
+
+[[package]]
 name = "sf-world"
 version = "1.0.0"
 dependencies = [

@@ -24,12 +24,13 @@ mod scene;
 mod simplex;
 mod sleep;
 mod sse;
+mod sweep;
 pub mod unity;
 
 pub use body::{Body, Locks, UNITY_TOP_SPIN};
 pub use capsule::Capsule;
 pub use friction::{Combine, Surface};
-pub use joint::{Drive, Freedom, Joint};
+pub use joint::{Drive, Freedom, Give, Joint};
 pub use manifold::Contact;
 pub use mass::Balance;
 pub use scene::{BodyId, Form, Scene, Settings, Shape};

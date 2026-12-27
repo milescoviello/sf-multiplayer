@@ -66,17 +66,16 @@ impl<'a> TreeReader<'a> {
             Ok(Part::Joint(crate::model::Joint { connected, ..raw.joint }))
         };
         Ok(vec![match component.class {
-            unity_part::BODY => Part::Body(unity_part::body(at.read()?)?),
+            unity_part::BODY => Part::Body(unity_part::body(at)?),
             unity_part::BOX_COLLIDER
             | unity_part::SPHERE_COLLIDER
             | unity_part::CAPSULE_COLLIDER
             | unity_part::MESH_COLLIDER => Part::Collider(unity_part::collider(self.files, at, component.class)?),
-            unity_part::CONFIGURABLE_JOINT => joint(unity_part::configurable_joint(at.read()?)?)?,
-            unity_part::CHARACTER_JOINT => joint(unity_part::character_joint(at.read()?)?)?,
-            unity_part::CONSTANT_FORCE => match unity_part::constant_force(at.read()?)? {
-                (force, relative_force, true) => Part::ConstantForce { force, relative_force },
-                _ => return Ok(vec![]),
-            },
+            unity_part::CONFIGURABLE_JOINT => joint(unity_part::configurable_joint(at)?)?,
+            unity_part::CHARACTER_JOINT => joint(unity_part::character_joint(at)?)?,
+            unity_part::CONSTANT_FORCE => {
+                return Ok(unity_part::constant_force(at.read()?)?.map(Part::ConstantForce).into_iter().collect());
+            }
             unity_part::BEHAVIOUR => {
                 let Some(script) = component.script.clone() else { return Ok(vec![]) };
                 return self.script_parts(hierarchy, at, &script);

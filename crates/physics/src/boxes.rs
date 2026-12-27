@@ -1,9 +1,13 @@
+use crate::epa;
+use crate::gjk::{self, Block, Moved, Outcome};
 use crate::manifold::{Contact, Manifold, Point};
 use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::sse::{self, Frame};
 
 const MARGIN_SHARE: f32 = 0.15;
 const KEEPS_A_POINT: f32 = 0.8;
+const REPLACES_A_POINT: f32 = 0.05;
+const LEAST_MARGIN_SHARE: f32 = 0.05;
 const PARALLEL: f32 = 1e-6;
 
 pub fn margin(half: Vec3, length_scale: f32) -> f32 {
@@ -32,9 +36,9 @@ pub fn contacts(
     }
     manifold.remember(relative);
     let frames = [Frame::of(a), Frame::of(b)];
-    let found = generate([half_a, half_b], &frames, reach);
+    let Some(found) = generate([half_a, half_b], &frames, reach) else { return vec![] };
     if found.is_empty() {
-        return vec![];
+        return one_by_distance(manifold, [half_a, half_b], &Frame::of(&relative), b, reach, margin * REPLACES_A_POINT);
     }
     manifold.replace(&found);
     let normal = frames[1].rotate(manifold.points[0].normal_in_b);
@@ -46,7 +50,7 @@ fn part(v: Vec3, axis: usize) -> f32 {
     [v.x, v.y, v.z][axis]
 }
 
-fn generate([half_a, half_b]: [Vec3; 2], [a, b]: &[Frame; 2], reach: f32) -> Vec<Point> {
+fn generate([half_a, half_b]: [Vec3; 2], [a, b]: &[Frame; 2], reach: f32) -> Option<Vec<Point>> {
     let b_in_a = a.relative(b);
     let columns = b_in_a.rotation.columns;
     let rows = sse::transposed(&b_in_a.rotation).columns;
@@ -69,7 +73,7 @@ fn generate([half_a, half_b]: [Vec3; 2], [a, b]: &[Frame; 2], reach: f32) -> Vec
     if overlaps.iter().any(|overlap| 0.0 > *overlap)
         || edges_apart(at, columns, wide_columns, wide_rows, half_a, half_b, reach)
     {
-        return vec![];
+        return None;
     }
     let mut feature = 0;
     for candidate in 1..6 {
@@ -77,7 +81,45 @@ fn generate([half_a, half_b]: [Vec3; 2], [a, b]: &[Frame; 2], reach: f32) -> Vec
             feature = candidate;
         }
     }
-    face_contacts(feature, offsets[feature], [half_a, half_b], [a, b], reach)
+    Some(face_contacts(feature, offsets[feature], [half_a, half_b], [a, b], reach))
+}
+
+fn one_by_distance(
+    manifold: &mut Manifold,
+    halves: [Vec3; 2],
+    a_to_b: &Frame,
+    b: &Transform,
+    reach: f32,
+    same_within: f32,
+) -> Vec<Contact> {
+    let block = |half: Vec3| {
+        let least = sse::smallest(half);
+        let margin = least * MARGIN_SHARE;
+        Block { core: half.map(|part| part - margin), margin, least_margin: least * LEAST_MARGIN_SHARE }
+    };
+    let [shape, other] = halves.map(block);
+    let cut_corner = |block: &Block| sse::length(vec3(block.margin, block.margin, block.margin)) - block.margin;
+    let reach = reach.max(cut_corner(&shape)).max(cut_corner(&other));
+    let moved = Moved { shape: &shape, frame: a_to_b };
+    let mut warm = Vec::new();
+    let nearest = match gjk::nearest(&moved, &other, a_to_b.position, reach, &mut warm, false) {
+        Outcome::Touching(nearest) => nearest,
+        Outcome::Overlapping => match epa::deepest(&moved, &other, &warm) {
+            Some((nearest, true)) => nearest,
+            _ => return vec![],
+        },
+        Outcome::Apart | Outcome::Unsure => return vec![],
+    };
+    let point = Point {
+        on_a: a_to_b.point_inverse(nearest.on_a),
+        on_b: nearest.on_b,
+        normal_in_b: nearest.normal,
+        separation: nearest.depth,
+    };
+    manifold.add(point, same_within);
+    let normal = sse::rotate(b.rotation, nearest.normal);
+    let contact = |point: &Point| Contact { point: sse::point(b, point.on_b), normal, separation: point.separation };
+    manifold.points.iter().map(contact).collect()
 }
 
 fn edges_apart(

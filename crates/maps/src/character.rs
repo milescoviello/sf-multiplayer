@@ -49,9 +49,8 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                 scripts: Vec::new(),
             };
             for component in &node.components {
-                let data = || component.at.read();
                 match component.class {
-                    components::BODY => part.body = Some(components::body(data()?)?),
+                    components::BODY => part.body = Some(components::body(&component.at)?),
                     class @ (components::BOX_COLLIDER
                     | components::SPHERE_COLLIDER
                     | components::CAPSULE_COLLIDER
@@ -59,12 +58,12 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                         part.colliders.push(components::collider(&files, &component.at, class)?);
                     }
                     components::CONFIGURABLE_JOINT => {
-                        let RawJoint { connected, joint } = components::configurable_joint(data()?)?;
+                        let RawJoint { connected, joint } = components::configurable_joint(&component.at)?;
                         part.joints
                             .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
                     }
                     components::CHARACTER_JOINT => {
-                        let RawJoint { connected, joint } = components::character_joint(data()?)?;
+                        let RawJoint { connected, joint } = components::character_joint(&component.at)?;
                         part.joints
                             .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
                     }

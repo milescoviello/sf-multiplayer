@@ -49,7 +49,7 @@ fn player_mass(character: &Hierarchy) -> Result<f32> {
     let active = character.active_descendants(0).into_iter();
     let bodies =
         active.flat_map(|node| &character.nodes[node].components).filter(|part| part.class == components::BODY);
-    bodies.map(|body| Ok(components::body(body.at.read()?)?.mass)).sum()
+    bodies.map(|body| Ok(components::body(&body.at)?.mass)).sum()
 }
 
 pub(crate) struct Prefabs {

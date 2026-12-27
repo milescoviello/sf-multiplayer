@@ -29,11 +29,19 @@ fn node(name: &str, [y, z]: [f32; 2], scale: [f32; 3], parts: Vec<Part>) -> Node
 
 fn solid() -> Part {
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
-    Part::Collider(Collider { shape, trigger: false, enabled: true, surface: Surface::default() })
+    Part::Collider(Collider { file_order: 0, shape, trigger: false, enabled: true, surface: Surface::default() })
 }
 
 fn body(mass: f32) -> Part {
-    Part::Body(Body { mass, drag: 0.0, angular_drag: 0.05, gravity: true, kinematic: false, constraints: 0 })
+    Part::Body(Body {
+        file_order: 0,
+        mass,
+        drag: 0.0,
+        angular_drag: 0.05,
+        gravity: true,
+        kinematic: false,
+        constraints: 0,
+    })
 }
 
 fn synced(index: u16) -> Part {

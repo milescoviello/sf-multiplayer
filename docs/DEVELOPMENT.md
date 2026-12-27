@@ -37,6 +37,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `crates/physics/tests/scenes` are recorded from the real game with
   `tools/physics-recorder/record.sh GAME_DIR SCENES_DIR OUT_DIR`, and the tests name the first step, body and number that
   differ. A scene file with `map 12` records that level of the game; such recordings hold game data and stay local.
+  `cargo run --release -p sf-stage --example compare_maps -- PACK RECORDINGS [MAP...]` compares them with a map pack
+  (`sf-server extract-maps`). The game's scripts run in them, so record them with `frames 60`, which fixes the frame
+  rate. `events` also writes which contacts the engine found first; the order changes the last digits.
   `ray` and `thick-ray` lines ask the game for casts after the last step; those scenes are in `tests/casts`.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data" 12` opens level 12; without arguments
   it prints its usage. `--watch HOST:PORT LOBBY` joins a lobby and follows it. `--pictures FOLDER LEVEL...` saves

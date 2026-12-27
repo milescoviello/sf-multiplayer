@@ -78,6 +78,19 @@ impl Manifold {
         self.points = if found.len() <= MOST_POINTS { found.to_vec() } else { four_of(found) };
     }
 
+    pub fn add(&mut self, new: Point, same_within: f32) {
+        let squared = |v: Vec3| sse::dot(v, v);
+        let apart = |old: &Point| squared(old.on_b - new.on_b).min(squared(old.on_a - new.on_a));
+        if let Some(old) = self.points.iter_mut().find(|old| same_within * same_within > apart(old)) {
+            *old = new;
+        } else {
+            self.points.push(new);
+            if self.points.len() > MOST_POINTS {
+                self.points = four_of(&self.points);
+            }
+        }
+    }
+
     pub fn replace_two(&mut self, found: &[Point]) {
         self.points = if found.len() <= 2 { found.to_vec() } else { two_of(found) };
     }
@@ -112,12 +125,12 @@ fn four_of(found: &[Point]) -> Vec<Point> {
             deepest = index;
         }
     }
-    let first = left.swap_remove(deepest);
+    let first = left.remove(deepest);
     let farthest = best(&left, |index| {
         let away = apart(first, index);
         sse::dot(away, away)
     });
-    let second = left.swap_remove(farthest);
+    let second = left.remove(farthest);
     let side = apart(first, second).cross(found[first].normal_in_b);
     let squared = sse::dot(side, side);
     let side = if squared > 0.0 { side.map(|part| part / squared.sqrt()) } else { found[first].normal_in_b };
@@ -125,7 +138,7 @@ fn four_of(found: &[Point]) -> Vec<Point> {
     let (one, other) = (best(&left, reach), best(&left, |index| -reach(index)));
     let (reach_one, reach_other) = (reach(left[one]), reach(left[other]));
     let mut other_point = left[other];
-    let third = left.swap_remove(one);
+    let third = left.remove(one);
     if reach_other * reach_one > 0.0 {
         other_point = left[best(&left, reach)];
     }

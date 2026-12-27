@@ -355,7 +355,7 @@ mod tests {
 
     fn wall_at(z: f32) -> Walls {
         let shape = Shape::Box { center: [0.0; 3], size: [1.0, 50.0, 1.0] };
-        let collider = Collider { shape, trigger: false, enabled: true, surface: Surface::default() };
+        let collider = Collider { file_order: 0, shape, trigger: false, enabled: true, surface: Surface::default() };
         let scene = Scene { nodes: vec![node([0.0, 0.0, z], vec![collider])], ..Scene::default() };
         Walls::of(&scene, &Placed::of(&scene))
     }

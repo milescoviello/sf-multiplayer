@@ -1,0 +1,281 @@
+use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::unity::{self, Local, Object, Outline};
+use sf_physics::{
+    Balance, Body, BodyId, Drive, Form, Freedom, Give, Joint as Link, Locks, Scene, Settings, Shape as Solid, Sleep,
+    Surface, UNITY_TOP_SPIN,
+};
+
+/// Unity weighs a body twice for every collider it gets, and each time the body's place is rounded.
+const TIMES_WEIGHED: usize = 2;
+
+#[derive(Clone)]
+pub struct Stage {
+    pub scene: Scene,
+    pub left_out: Vec<String>,
+    constant_forces: Vec<(BodyId, ConstantForce)>,
+}
+
+struct Builder<'a> {
+    nodes: &'a [Node],
+    place: Option<Transform>,
+    bodies: Vec<Option<BodyId>>,
+    stage: &'a mut Stage,
+}
+
+/// The engine numbers bodies and shapes as they are made, and the game makes them in the order of its file.
+fn in_file_order<'a, T>(nodes: &'a [Node], wanted: impl Fn(&'a Part) -> Option<(i64, &'a T)>) -> Vec<(usize, &'a T)> {
+    let parts = nodes.iter().enumerate().flat_map(|(node, own)| own.parts.iter().map(move |part| (node, part)));
+    let mut found: Vec<(i64, usize, &T)> =
+        parts.filter_map(|(node, part)| wanted(part).map(|(order, part)| (order, node, part))).collect();
+    found.sort_by_key(|(order, node, _)| (*order, *node));
+    found.into_iter().map(|(_, node, part)| (node, part)).collect()
+}
+
+impl Stage {
+    pub fn new(settings: &PhysicsSettings) -> Self {
+        let gravity = vec3(0.0, settings.gravity, 0.0);
+        let mut scene = Scene::new(Settings { gravity, step_seconds: settings.step_seconds, ..Settings::default() });
+        for (met, mask) in scene.layers_met.iter_mut().zip(&settings.layer_masks) {
+            *met = *mask;
+        }
+        Self { scene, left_out: vec![], constant_forces: vec![] }
+    }
+
+    pub fn add(&mut self, tree: &Tree, place: Option<Transform>) -> Vec<Option<BodyId>> {
+        let nodes = &tree.nodes;
+        let mut builder = Builder { nodes, place, bodies: vec![None; nodes.len()], stage: self };
+        for (node, body) in in_file_order(nodes, |part| match part {
+            Part::Body(body) => Some((body.file_order, body)),
+            _ => None,
+        }) {
+            builder.add_body(node, body);
+        }
+        for (node, collider) in in_file_order(nodes, |part| match part {
+            Part::Collider(collider) => Some((collider.file_order, collider)),
+            _ => None,
+        }) {
+            builder.add_collider(node, collider);
+        }
+        for (node, joint) in in_file_order(nodes, |part| match part {
+            Part::Joint(joint) => Some((joint.file_order, joint)),
+            _ => None,
+        }) {
+            builder.add_joint(node, joint);
+        }
+        builder.add_constant_forces();
+        builder.bodies
+    }
+
+    pub fn step(&mut self) {
+        self.push();
+        self.scene.step();
+    }
+
+    /// The game adds constant forces before its scripts run, and the engine steps after them.
+    pub fn push(&mut self) {
+        let is_on = |part: &Vec3| *part != Vec3::ZERO;
+        for (body, own) in &self.constant_forces {
+            let body = &mut self.scene.bodies[*body];
+            let rotation = body.pose().rotation;
+            let turned = |part: [f32; 3]| rotation.rotate(vector(part));
+            for force in [vector(own.force), turned(own.relative_force)].into_iter().filter(is_on) {
+                body.add_force(force);
+            }
+            for torque in [vector(own.torque), turned(own.relative_torque)].into_iter().filter(is_on) {
+                body.add_torque(torque);
+            }
+        }
+    }
+}
+
+impl Builder<'_> {
+    fn is_active(&self, node: usize) -> bool {
+        let own = &self.nodes[node];
+        own.active && own.parent.is_none_or(|parent| self.is_active(parent as usize))
+    }
+
+    fn local(&self, node: usize) -> Local {
+        let own = &self.nodes[node];
+        let [x, y, z, w] = own.rotation;
+        let local = Local { position: vector(own.position), rotation: Quat { x, y, z, w }, scale: vector(own.scale) };
+        match self.place.filter(|_| own.parent.is_none()) {
+            Some(Transform { position, rotation }) => Local { position, rotation, ..local },
+            None => local,
+        }
+    }
+
+    fn object(&self, node: usize) -> Object {
+        let above = std::iter::successors(self.nodes[node].parent, |parent| self.nodes[*parent as usize].parent);
+        Object::new(self.local(node), above.map(|parent| self.local(parent as usize)))
+    }
+
+    fn holder(&self, node: usize) -> Option<usize> {
+        let has_body = self.nodes[node].parts.iter().any(|part| matches!(part, Part::Body(_)));
+        if has_body { Some(node) } else { self.nodes[node].parent.and_then(|parent| self.holder(parent as usize)) }
+    }
+
+    fn add_body(&mut self, node: usize, body: &sf_maps::Body) {
+        if !self.is_active(node) {
+            return;
+        }
+        let top_spin = self.nodes[node].parts.iter().find_map(|part| match part {
+            Part::MaxAngularVelocity { radians_per_second } => Some(*radians_per_second),
+            _ => None,
+        });
+        let mut made = Body {
+            center_to_world: Transform::IDENTITY,
+            center_in_body: Transform::IDENTITY,
+            velocity: Vec3::ZERO,
+            spin: Vec3::ZERO,
+            inverse_mass: 1.0 / body.mass,
+            inverse_inertia: vec3(1.0, 1.0, 1.0),
+            drag: body.drag,
+            spin_drag: body.angular_drag,
+            top_spin: top_spin.unwrap_or(UNITY_TOP_SPIN),
+            locks: Locks::from_flags(body.constraints),
+            gravity: body.gravity,
+            is_kinematic: body.kinematic,
+            push: Vec3::ZERO,
+            spin_push: Vec3::ZERO,
+            sleep: Sleep::default(),
+        };
+        made.set_pose(&self.object(node).pose());
+        self.bodies[node] = Some(self.stage.scene.add(made));
+    }
+
+    fn add_collider(&mut self, node: usize, collider: &Collider) {
+        if !self.is_active(node) || !collider.enabled || collider.trigger {
+            return;
+        }
+        let (center, outline) = match &collider.shape {
+            Shape::Box { center, size } => (*center, Outline::Box { size: vector(*size) }),
+            Shape::Sphere { center, radius } => (*center, Outline::Sphere { radius: *radius }),
+            Shape::Capsule { center, radius, height, axis } => {
+                (*center, Outline::Capsule { radius: *radius, height: *height, direction: usize::from(*axis) })
+            }
+            Shape::Mesh { .. } => {
+                self.stage.left_out.push(format!("{}: a mesh collider", self.nodes[node].name));
+                return;
+            }
+        };
+        let (center, object, holder) = (vector(center), self.object(node), self.holder(node));
+        let body = holder.and_then(|holder| self.bodies[holder]);
+        let place = match (holder, body) {
+            (Some(holder), Some(_)) => unity::place_in_body(&self.object(holder), &object, center, outline),
+            _ => unity::place_in_world(&object, center, outline),
+        };
+        self.stage.scene.shapes.push(Solid {
+            body,
+            layer: self.nodes[node].layer,
+            place,
+            form: unity::form(&object, outline),
+            surface: surface(&collider.surface),
+        });
+        if let (Some(holder), Some(body)) = (holder, body) {
+            self.weigh(holder, body);
+        }
+    }
+
+    fn weigh(&mut self, node: usize, body: BodyId) {
+        let mass = self.nodes[node].parts.iter().find_map(|part| match part {
+            Part::Body(body) => Some(body.mass),
+            _ => None,
+        });
+        let own = self.stage.scene.shapes.iter().filter(|shape| shape.body == Some(body));
+        let forms: Vec<(Form, Transform)> = own.map(|shape| (shape.form, shape.place)).collect();
+        let balance = Balance::of(mass.unwrap_or(1.0), forms);
+        for _ in 0..TIMES_WEIGHED {
+            self.stage.scene.bodies[body].set_balance(&balance);
+        }
+    }
+
+    fn add_joint(&mut self, node: usize, joint: &Joint) {
+        let Some(body) = self.bodies[node] else { return };
+        let holder = joint.connected.map(|other| other as usize);
+        let other = holder.and_then(|holder| self.bodies[holder]);
+        let place = self.object(node);
+        let there = holder.filter(|_| other.is_some()).map(|holder| self.object(holder));
+        let anchors = unity::Anchors {
+            own: vector(joint.anchor),
+            connected: joint.connected_anchor.map(vector),
+            axis: vector(joint.axis),
+            secondary: vector(joint.secondary_axis),
+        };
+        let frames = unity::joint_frames(&place, there.as_ref(), &anchors);
+        let bodies = [Some(body), other];
+        let in_center = |side: usize| match bodies[side] {
+            Some(body) => self.stage.scene.bodies[body].center_in_body.inverse().child(&frames[side]),
+            None => frames[side],
+        };
+        let [y, z] = joint.swing_limits;
+        let made = Link {
+            bodies,
+            bodies_collide: joint.collide_connected,
+            frames_in_center: [in_center(0), in_center(1)],
+            linear: joint.linear.map(freedom),
+            twist: freedom(joint.angular[0]),
+            swing: [
+                unity::allowed_swing(freedom(joint.angular[1]), y),
+                unity::allowed_swing(freedom(joint.angular[2]), z),
+            ],
+            linear_limit: joint.linear_limit,
+            twist_limits: joint.twist_limits.map(unity::radians),
+            swing_limits: joint.swing_limits.map(unity::radians),
+            linear_give: give(joint.linear_give),
+            twist_give: give(joint.twist_give),
+            swing_give: give(joint.swing_give),
+            twist_drive: drive(&joint.twist_drive),
+            swing_drive: drive(&joint.swing_drive),
+            target: Quat::IDENTITY,
+        };
+        self.stage.scene.joints.push(made);
+    }
+
+    fn add_constant_forces(&mut self) {
+        for (own, body) in self.nodes.iter().zip(&self.bodies) {
+            let Some(body) = body else { continue };
+            let forces = own.parts.iter().filter_map(|part| match part {
+                Part::ConstantForce(force) => Some((*body, *force)),
+                _ => None,
+            });
+            self.stage.constant_forces.extend(forces);
+        }
+    }
+}
+
+fn vector([x, y, z]: [f32; 3]) -> Vec3 {
+    vec3(x, y, z)
+}
+
+fn freedom(motion: Motion) -> Freedom {
+    match motion {
+        Motion::Locked => Freedom::Locked,
+        Motion::Limited => Freedom::Limited,
+        Motion::Free => Freedom::Free,
+    }
+}
+
+fn give(give: sf_maps::Give) -> Give {
+    Give { spring: give.spring, damper: give.damper }
+}
+
+fn drive(drive: &sf_maps::Drive) -> Drive {
+    Drive { spring: drive.spring, damper: drive.damper, most_force: drive.max_force }
+}
+
+fn surface(surface: &sf_maps::Surface) -> Surface {
+    let combine = |rule: Combine| match rule {
+        Combine::Average => sf_physics::Combine::Average,
+        Combine::Multiply => sf_physics::Combine::Multiply,
+        Combine::Minimum => sf_physics::Combine::Minimum,
+        Combine::Maximum => sf_physics::Combine::Maximum,
+    };
+    Surface {
+        dynamic_friction: surface.dynamic_friction,
+        static_friction: surface.static_friction,
+        bounce: surface.bounciness,
+        friction_combine: combine(surface.friction_combine),
+        bounce_combine: combine(surface.bounce_combine),
+    }
+}

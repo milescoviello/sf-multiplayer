@@ -51,6 +51,13 @@ impl Object {
             .fold(local, |point, step| turned(step.rotation, point.multiply(step.scale)) + step.position)
     }
 
+    pub fn inverse_point(&self, world: Vec3) -> Vec3 {
+        self.own_and_parents.iter().rev().fold(world, |point, step| {
+            let v = turned(step.rotation.conjugate(), point - step.position);
+            vec3(v.x / step.scale.x, v.y / step.scale.y, v.z / step.scale.z)
+        })
+    }
+
     pub fn scale(&self) -> Vec3 {
         let shapes = self.own_and_parents.iter().map(|step| {
             let [x, y, z] = matrix(step.rotation).columns;
@@ -104,6 +111,15 @@ pub fn place_in_body(body: &Object, object: &Object, center: Vec3, outline: Outl
         position: vec3(inverse(x), inverse(y), inverse(z)),
         rotation: pose_rotation(from_axes(matrix(turn).columns.map(local))),
     }
+}
+
+pub fn place_in_world(object: &Object, center: Vec3, outline: Outline) -> Transform {
+    let pose = object.still_pose();
+    let turn = match outline {
+        Outline::Capsule { direction, .. } => capsule_along(direction, Quat::IDENTITY),
+        _ => Quat::IDENTITY,
+    };
+    pose.child(&Transform { position: center.multiply(object.scale()), rotation: turn })
 }
 
 /// Unity makes a body's rotation unit length when it hands it over, and the engine does it once more. An object
@@ -166,38 +182,53 @@ pub fn allowed_swing(freedom: Freedom, most_degrees: f32) -> Freedom {
     if freedom == Freedom::Limited && most_degrees == 0.0 { Freedom::Locked } else { freedom }
 }
 
-/// Unity goes through the world for both bodies, which costs some last bits.
-pub fn joint_frames(
-    body: &Transform,
-    other: Option<&Transform>,
-    anchor: Vec3,
-    axis: Vec3,
-    secondary: Vec3,
-) -> [Transform; 2] {
-    let x = direction(axis);
-    let y = direction(secondary - x * x.dot(secondary));
-    let world = [turned(body.rotation, x), turned(body.rotation, y)];
-    let place = turned(body.rotation, anchor) + body.position;
-    let own = held(body, place, world);
-    let there = other.map_or(Transform { rotation: frame_rotation(world), position: place }, |other| {
-        let kept = inverse_point(other, place);
-        held(other, turned(other.rotation, kept) + other.position, world)
-    });
-    [own, there]
+pub struct Anchors {
+    pub own: Vec3,
+    pub connected: Option<Vec3>,
+    pub axis: Vec3,
+    pub secondary: Vec3,
 }
+
+/// Unity goes through the world for both bodies, which costs some last bits.
+fn across(axis: Vec3) -> Vec3 {
+    if axis.z.abs() > std::f32::consts::FRAC_1_SQRT_2 {
+        let length = (axis.y * axis.y + axis.z * axis.z).sqrt();
+        vec3(0.0, -axis.z / length, axis.y / length)
+    } else {
+        let length = (axis.x * axis.x + axis.y * axis.y).sqrt();
+        vec3(-axis.y / length, axis.x / length, 0.0)
+    }
+}
+
+pub fn joint_frames(body: &Object, other: Option<&Object>, anchors: &Anchors) -> [Transform; 2] {
+    let (held, at) = (body.place(), body.point(anchors.own));
+    let x = direction(anchors.axis);
+    let aside = anchors.secondary - x * x.dot(anchors.secondary);
+    let y = if aside.magnitude() > SHORTEST { direction(aside) } else { across(x) };
+    let world = [turned(held.rotation, x), turned(held.rotation, y)];
+    let there = match (other, anchors.connected) {
+        (Some(other), kept) => {
+            let kept = kept.unwrap_or_else(|| other.inverse_point(at));
+            frame_in(&other.place(), other.point(kept), world)
+        }
+        (None, kept) => Transform { rotation: frame_rotation(world), position: kept.unwrap_or(at) },
+    };
+    [frame_in(&held, at, world), there]
+}
+
+const SHORTEST: f32 = 1e-5;
 
 fn direction(v: Vec3) -> Vec3 {
     let length = v.magnitude();
     v.map(|part| part / length)
 }
 
-fn held(body: &Transform, place: Vec3, world: [Vec3; 2]) -> Transform {
+fn frame_in(body: &Transform, at: Vec3, world: [Vec3; 2]) -> Transform {
     let back = body.rotation.conjugate();
-    Transform { rotation: frame_rotation(world.map(|axis| turned(back, axis))), position: inverse_point(body, place) }
-}
-
-fn inverse_point(body: &Transform, place: Vec3) -> Vec3 {
-    turned(body.rotation.conjugate(), place - body.position)
+    Transform {
+        rotation: frame_rotation(world.map(|axis| turned(back, axis))),
+        position: turned(back, at - body.position),
+    }
 }
 
 fn frame_rotation([x, y]: [Vec3; 2]) -> Quat {

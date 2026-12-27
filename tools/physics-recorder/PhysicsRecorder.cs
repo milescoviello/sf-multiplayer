@@ -38,6 +38,7 @@ namespace PhysicsRecorder
             foreach (string file in files)
             {
                 yield return Empty(Path.GetFileNameWithoutExtension(file));
+                UseUpFreeShapes();
                 int map = MapOf(file);
                 if (map >= 0)
                 {
@@ -62,7 +63,10 @@ namespace PhysicsRecorder
         }
 
         // PhysX hands out the last freed id first and solves contacts in id order, so what the menu left behind would
-        // decide the order in every scene. These bodies fall asleep together and give their groups' ids back in order.
+        // decide the order in every scene. These bodies fall asleep together and give their groups' ids back in order,
+        // and the spare shapes take the ids that emptying the scene gave back.
+        private const int SpareShapes = 200;
+
         private int UseUpFreeIds(int count)
         {
             for (int i = 0; i < count; i++)
@@ -75,6 +79,17 @@ namespace PhysicsRecorder
                 body.useGravity = false;
             }
             return count;
+        }
+
+        private void UseUpFreeShapes()
+        {
+            for (int i = 0; i < SpareShapes; i++)
+            {
+                var filler = new GameObject("spare " + i);
+                filler.transform.parent = transform;
+                filler.transform.position = new Vector3(10000 + 4 * i, -20000, 0);
+                filler.AddComponent<BoxCollider>();
+            }
         }
 
         private static int MapOf(string file)
@@ -109,8 +124,14 @@ namespace PhysicsRecorder
     public class Touches : MonoBehaviour
     {
         public readonly List<string> Seen = new List<string>();
+        public static readonly List<string> Order = new List<string>();
+        public static bool Listening;
 
-        private void OnCollisionEnter(Collision collision) { Note(collision); }
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (Listening) Order.Add(name + " " + collision.collider.name);
+            Note(collision);
+        }
 
         private void OnCollisionStay(Collision collision) { Note(collision); }
 
@@ -207,6 +228,8 @@ namespace PhysicsRecorder
                 if (!_quiet) foreach (string contact in touches.Seen) _out.WriteLine(contact);
                 touches.Seen.Clear();
             }
+            foreach (string pair in Touches.Order) _out.WriteLine("event " + pair);
+            Touches.Order.Clear();
         }
 
         private void Build(Words words)
@@ -216,6 +239,8 @@ namespace PhysicsRecorder
             else if (kind == "gravity") return;
             else if (kind == "quiet") _quiet = true;
             else if (kind == "loaded") _loaded = true;
+            else if (kind == "events") Touches.Listening = true;
+            else if (kind == "frames") Time.captureFramerate = (int)words.Number();
             else if (kind == "material") AddMaterial(words);
             else if (kind == "body") AddBody(words);
             else if (kind == "velocity") SetVelocity(words);
@@ -225,6 +250,7 @@ namespace PhysicsRecorder
             else if (kind == "inside") _bodies[words.Text()].transform.SetParent(_bodies[words.Text()].transform, false);
             else if (kind == "drive") AddDrive(words);
             else if (kind == "ray" || kind == "thick-ray") _aims.Add(new Aim(kind, words));
+            else if (kind == "force") AddForce(words);
             else AddShape(kind, words);
         }
 
@@ -308,6 +334,13 @@ namespace PhysicsRecorder
             joint.angularYLimit = new SoftJointLimit { limit = words.Number() };
             joint.angularZLimit = new SoftJointLimit { limit = words.Number() };
             _joints.Add(joint);
+        }
+
+        private void AddForce(Words words)
+        {
+            var force = _bodies[words.Text()].AddComponent<ConstantForce>();
+            force.force = words.Vector();
+            force.relativeForce = words.Vector();
         }
 
         private void AddDrive(Words words)
