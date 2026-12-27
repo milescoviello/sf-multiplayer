@@ -1,0 +1,85 @@
+use sf_maps::managed::{Record, ScriptSettings};
+use sf_maps::{CharacterPart, Curve, Result, fail};
+
+mod add_circular_force;
+mod add_force_by_wobble;
+mod add_force_over_time;
+mod add_force_when_looking_down;
+mod bow_handler;
+mod character_information;
+mod check_for_ground_collision;
+mod fighting;
+mod force_rotation;
+mod grab_handler;
+mod keep_up_using_dot;
+mod movement;
+mod reach_for_player;
+mod rigidbody_movement;
+mod standing;
+
+pub use add_circular_force::AddCircularForce;
+pub use add_force_by_wobble::AddForceByWobble;
+pub use add_force_over_time::{AddForceOverTime, Direction};
+pub use add_force_when_looking_down::AddForceWhenLookingDown;
+pub use bow_handler::BowHandler;
+pub use character_information::CharacterInformation;
+pub use check_for_ground_collision::CheckForGroundCollision;
+pub use fighting::{Fighting, MoveTheseAsWell};
+pub use force_rotation::ForceRotation;
+pub use grab_handler::GrabHandler;
+pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
+pub use movement::Movement;
+pub use reach_for_player::ReachForPlayer;
+pub use rigidbody_movement::RigidbodyMovement;
+pub use standing::Standing;
+
+pub trait FromScript: Sized {
+    const SCRIPT: &'static str;
+
+    fn from_values(values: &Record) -> Result<Self>;
+}
+
+pub fn read<S: FromScript>(part: &CharacterPart) -> Result<Option<S>> {
+    let Some(ScriptSettings { values, .. }) =
+        part.scripts.iter().find(|script| script.script.name.as_ref() == S::SCRIPT)
+    else {
+        return Ok(None);
+    };
+    S::from_values(values).map(Some)
+}
+
+fn curve(values: &Record, name: &str) -> Result<Curve> {
+    values.curve(name).cloned()
+}
+
+fn records<'a>(values: &'a Record, name: &str) -> Result<Vec<&'a Record>> {
+    match values.get(name)? {
+        sf_maps::managed::Value::List(items) => items
+            .iter()
+            .map(|item| match item {
+                sf_maps::managed::Value::Record(record) => Ok(record),
+                other => fail(format!("{name} holds {other:?}, not a record")),
+            })
+            .collect(),
+        other => fail(format!("{name} is {other:?}, not a list")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::character;
+
+    use super::{CharacterInformation, Fighting, GrabHandler, Movement, Standing, read};
+
+    #[test]
+    #[ignore = "needs the game's files in SF_GAME_DATA"]
+    fn the_root_carries_the_scripts_a_character_always_has() {
+        let data = std::path::PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
+        let root = &character(&data).expect("the character")[0];
+        assert!(read::<Movement>(root).expect("Movement").is_some());
+        assert!(read::<Standing>(root).expect("Standing").is_some());
+        assert!(read::<Fighting>(root).expect("Fighting").is_some());
+        assert!(read::<GrabHandler>(root).expect("GrabHandler").is_some());
+        assert!(read::<CharacterInformation>(root).expect("CharacterInformation").is_some());
+    }
+}

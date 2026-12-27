@@ -1771,6 +1771,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-characters"
+version = "1.0.0"
+dependencies = [
+ "sf-maps",
+]
+
+[[package]]
 name = "sf-client"
 version = "1.0.0"
 dependencies = [

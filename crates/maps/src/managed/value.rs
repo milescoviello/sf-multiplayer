@@ -3,7 +3,7 @@ use std::rc::Rc;
 use super::layout::{Kind, Layout};
 use crate::extract::scripts;
 use crate::model::Curve;
-use crate::unity::{LocalPointer, Reader, Result, fail};
+use crate::unity::{FormatError, LocalPointer, Reader, Result, fail};
 
 #[derive(Clone, Debug)]
 pub enum Value {
@@ -56,6 +56,11 @@ impl Record {
             Value::Flag(value) => Ok(*value),
             other => fail(format!("{name} is {other:?}, not a flag")),
         }
+    }
+
+    pub fn vector<const N: usize>(&self, name: &str) -> Result<[f32; N]> {
+        let Value::Floats(values) = self.get(name)? else { return fail(format!("{name} is not a vector")) };
+        values.as_slice().try_into().map_err(|_| FormatError(format!("{name} has {} parts, not {N}", values.len())))
     }
 
     pub fn integer(&self, name: &str) -> Result<i64> {

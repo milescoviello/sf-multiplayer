@@ -26,6 +26,7 @@ settings from an installed copy when it starts (0.6 s), so no game data is in th
 | [`lobby`](../crates/lobby) | One lobby's rules: joining, rounds, COMP, weapons, chat, checks, recording and playback. No sockets, no clock of its own. |
 | [`server`](../crates/server) | The program: the UDP socket, one thread per lobby, created lobbies, the status page. |
 | [`progress`](../crates/progress) | Draws the README's progress map. Not part of the server. |
+| [`characters`](../crates/characters) | The settings of every FixedUpdate script a character runs, from the game's own files. No behaviour yet ([#57](https://github.com/milescoviello/sf-multiplayer/issues/57)). |
 | [`client`](../crates/client) | A game client without Unity, drawn with wgpu. Shows every map so far ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)). Not part of the server. |
 
 **Threads.** The main thread reads the socket, asks the router, and hands each packet to its lobby's queue. A lobby's
