@@ -2,8 +2,8 @@ use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, Physi
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{self, Local, Object, Outline};
 use sf_physics::{
-    Balance, Body, BodyId, Drive, Form, Freedom, Give, Joint as Link, Locks, Scene, Settings, Shape as Solid, Sleep,
-    Surface, UNITY_TOP_SPIN,
+    Balance, Body, BodyId, Drive, Form, Freedom, Give, Joint as Link, JointId, Locks, Scene, Settings, Shape as Solid,
+    ShapeId, Sleep, Surface, UNITY_TOP_SPIN,
 };
 
 /// Unity weighs a body twice for every collider it gets, and each time the body's place is rounded.
@@ -16,10 +16,17 @@ pub struct Stage {
     constant_forces: Vec<(BodyId, ConstantForce)>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Added {
+    pub bodies: Vec<Option<BodyId>>,
+    pub shapes: Vec<(usize, ShapeId)>,
+}
+
 struct Builder<'a> {
     nodes: &'a [Node],
     place: Option<Transform>,
     bodies: Vec<Option<BodyId>>,
+    shapes: Vec<(usize, ShapeId)>,
     stage: &'a mut Stage,
 }
 
@@ -43,8 +50,12 @@ impl Stage {
     }
 
     pub fn add(&mut self, tree: &Tree, place: Option<Transform>) -> Vec<Option<BodyId>> {
+        self.add_with_shapes(tree, place).bodies
+    }
+
+    pub fn add_with_shapes(&mut self, tree: &Tree, place: Option<Transform>) -> Added {
         let nodes = &tree.nodes;
-        let mut builder = Builder { nodes, place, bodies: vec![None; nodes.len()], stage: self };
+        let mut builder = Builder { nodes, place, bodies: vec![None; nodes.len()], shapes: vec![], stage: self };
         for (node, body) in in_file_order(nodes, |part| match part {
             Part::Body(body) => Some((body.file_order, body)),
             _ => None,
@@ -64,12 +75,65 @@ impl Stage {
             builder.add_joint(node, joint);
         }
         builder.add_constant_forces();
-        builder.bodies
+        Added { bodies: builder.bodies, shapes: builder.shapes }
+    }
+
+    pub fn move_colliders(&mut self, tree: &Tree, added: &Added, under: usize) {
+        let Added { bodies, shapes } = added.clone();
+        let mut builder = Builder { nodes: &tree.nodes, place: None, bodies, shapes, stage: self };
+        builder.move_colliders(under);
+    }
+
+    pub fn stop_constant_forces(&mut self, body: BodyId) {
+        self.constant_forces.retain(|(pushed, _)| *pushed != body);
     }
 
     pub fn remove(&mut self, body: BodyId) {
         self.constant_forces.retain(|(pushed, _)| *pushed != body);
         self.scene.remove(body);
+    }
+
+    pub fn tie(
+        &mut self,
+        (body, place): (BodyId, &Object),
+        other: Option<(BodyId, &Object)>,
+        joint: &Joint,
+        connected_anchor: Option<Vec3>,
+    ) -> JointId {
+        let anchors = unity::Anchors {
+            own: vector(joint.anchor),
+            connected: connected_anchor,
+            axis: vector(joint.axis),
+            secondary: vector(joint.secondary_axis),
+        };
+        let frames = unity::joint_frames(place, other.map(|(_, there)| there), &anchors);
+        let bodies = [Some(body), other.map(|(body, _)| body)];
+        let in_center = |side: usize| match bodies[side] {
+            Some(body) => self.scene.bodies[body].center_in_body.inverse().child(&frames[side]),
+            None => frames[side],
+        };
+        let [y, z] = joint.swing_limits;
+        self.scene.add_joint(Link {
+            bodies,
+            bodies_collide: joint.collide_connected,
+            frames_in_center: [in_center(0), in_center(1)],
+            linear: joint.linear.map(freedom),
+            twist: freedom(joint.angular[0]),
+            swing: [
+                unity::allowed_swing(freedom(joint.angular[1]), y),
+                unity::allowed_swing(freedom(joint.angular[2]), z),
+            ],
+            linear_limit: joint.linear_limit,
+            twist_limits: joint.twist_limits.map(unity::radians),
+            swing_limits: joint.swing_limits.map(unity::radians),
+            linear_give: give(joint.linear_give),
+            twist_give: give(joint.twist_give),
+            swing_give: give(joint.swing_give),
+            twist_drive: drive(&joint.twist_drive),
+            swing_drive: drive(&joint.swing_drive),
+            target: Quat::IDENTITY,
+            projection_distance: joint.projection_distance,
+        })
     }
 
     pub fn step(&mut self) {
@@ -158,32 +222,49 @@ impl Builder<'_> {
         if !self.is_active(node) || !collider.enabled || collider.trigger {
             return;
         }
-        let (center, outline) = match &collider.shape {
-            Shape::Box { center, size } => (*center, Outline::Box { size: vector(*size) }),
-            Shape::Sphere { center, radius } => (*center, Outline::Sphere { radius: *radius }),
-            Shape::Capsule { center, radius, height, axis } => {
-                (*center, Outline::Capsule { radius: *radius, height: *height, direction: usize::from(*axis) })
-            }
-            Shape::Mesh { .. } => {
-                self.stage.left_out.push(format!("{}: a mesh collider", self.nodes[node].name));
-                return;
-            }
+        let Some((center, outline)) = outline(&collider.shape) else {
+            self.stage.left_out.push(format!("{}: a mesh collider", self.nodes[node].name));
+            return;
         };
-        let (center, object, holder) = (vector(center), self.object(node), self.holder(node));
+        let holder = self.holder(node);
         let body = holder.and_then(|holder| self.bodies[holder]);
-        let place = match (holder, body) {
-            (Some(holder), Some(_)) => unity::place_in_body(&self.object(holder), &object, center, outline),
-            _ => unity::place_in_world(&object, center, outline),
-        };
-        self.stage.scene.add_shape(Solid {
+        let (object, place) = (self.object(node), self.collider_place(node, vector(center), outline));
+        let shape = self.stage.scene.add_shape(Solid {
             body,
             layer: self.nodes[node].layer,
             place,
             form: unity::form(&object, outline),
             surface: surface(&collider.surface),
         });
+        self.shapes.push((node, shape));
         if let (Some(holder), Some(body)) = (holder, body) {
             self.weigh(holder, body);
+        }
+    }
+
+    fn collider_place(&self, node: usize, center: Vec3, outline: Outline) -> Transform {
+        let object = self.object(node);
+        match self.holder(node).filter(|holder| self.bodies[*holder].is_some()) {
+            Some(holder) => unity::place_in_body(&self.object(holder), &object, center, outline),
+            None => unity::place_in_world(&object, center, outline),
+        }
+    }
+
+    fn move_colliders(&mut self, under: usize) {
+        let above = |node: usize| std::iter::successors(Some(node), |node| Some(self.nodes[*node].parent? as usize));
+        let moved: Vec<_> =
+            self.shapes.iter().copied().filter(|(node, _)| above(*node).any(|node| node == under)).collect();
+        for (node, shape) in moved {
+            let colliders = self.nodes[node].parts.iter().filter_map(|part| match part {
+                Part::Collider(collider) => outline(&collider.shape),
+                _ => None,
+            });
+            for (center, outline) in colliders.collect::<Vec<_>>() {
+                self.stage.scene.shapes[shape].place = self.collider_place(node, vector(center), outline);
+            }
+            if let Some((holder, body)) = self.holder(node).and_then(|holder| Some((holder, self.bodies[holder]?))) {
+                self.weigh(holder, body);
+            }
         }
     }
 
@@ -196,51 +277,21 @@ impl Builder<'_> {
         let forms: Vec<(Form, Transform)> = own.map(|shape| (shape.form, shape.place)).collect();
         let balance = Balance::of(mass.unwrap_or(1.0), forms);
         for _ in 0..TIMES_WEIGHED {
-            self.stage.scene.bodies[body].set_balance(&balance);
+            self.stage.scene.weigh_again(body, &balance);
         }
     }
 
     fn add_joint(&mut self, node: usize, joint: &Joint) {
         let Some(body) = self.bodies[node] else { return };
-        let holder = joint.connected.map(|other| other as usize);
-        let other = holder.and_then(|holder| self.bodies[holder]);
-        let place = self.object(node);
-        let there = holder.filter(|_| other.is_some()).map(|holder| self.object(holder));
-        let anchors = unity::Anchors {
-            own: vector(joint.anchor),
-            connected: Some(vector(joint.connected_anchor)),
-            axis: vector(joint.axis),
-            secondary: vector(joint.secondary_axis),
-        };
-        let frames = unity::joint_frames(&place, there.as_ref(), &anchors);
-        let bodies = [Some(body), other];
-        let in_center = |side: usize| match bodies[side] {
-            Some(body) => self.stage.scene.bodies[body].center_in_body.inverse().child(&frames[side]),
-            None => frames[side],
-        };
-        let [y, z] = joint.swing_limits;
-        let made = Link {
-            bodies,
-            bodies_collide: joint.collide_connected,
-            frames_in_center: [in_center(0), in_center(1)],
-            linear: joint.linear.map(freedom),
-            twist: freedom(joint.angular[0]),
-            swing: [
-                unity::allowed_swing(freedom(joint.angular[1]), y),
-                unity::allowed_swing(freedom(joint.angular[2]), z),
-            ],
-            linear_limit: joint.linear_limit,
-            twist_limits: joint.twist_limits.map(unity::radians),
-            swing_limits: joint.swing_limits.map(unity::radians),
-            linear_give: give(joint.linear_give),
-            twist_give: give(joint.twist_give),
-            swing_give: give(joint.swing_give),
-            twist_drive: drive(&joint.twist_drive),
-            swing_drive: drive(&joint.swing_drive),
-            target: Quat::IDENTITY,
-            projection_distance: joint.projection_distance,
-        };
-        self.stage.scene.add_joint(made);
+        let other = joint.connected.map(|other| other as usize).and_then(|holder| Some((self.bodies[holder]?, holder)));
+        let there = other.map(|(body, holder)| (body, self.object(holder)));
+        let connected = Some(vector(joint.connected_anchor));
+        self.stage.tie(
+            (body, &self.object(node)),
+            there.as_ref().map(|(body, there)| (*body, there)),
+            joint,
+            connected,
+        );
     }
 
     fn add_constant_forces(&mut self) {
@@ -253,6 +304,17 @@ impl Builder<'_> {
             self.stage.constant_forces.extend(forces);
         }
     }
+}
+
+fn outline(shape: &Shape) -> Option<([f32; 3], Outline)> {
+    Some(match shape {
+        Shape::Box { center, size } => (*center, Outline::Box { size: vector(*size) }),
+        Shape::Sphere { center, radius } => (*center, Outline::Sphere { radius: *radius }),
+        Shape::Capsule { center, radius, height, axis } => {
+            (*center, Outline::Capsule { radius: *radius, height: *height, direction: usize::from(*axis) })
+        }
+        Shape::Mesh { .. } => return None,
+    })
 }
 
 fn vector([x, y, z]: [f32; 3]) -> Vec3 {

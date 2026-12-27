@@ -39,11 +39,11 @@ impl Fighter {
     }
 
     fn push_sideways(&self, anatomy: &Anatomy, scene: &mut Scene, toward: Vec3, strength: f32, seconds: f32) {
-        const EMPTY_HANDED: f32 = 1.0;
         if self.since_fallen < 0.0 {
             return;
         }
-        let push = |force: f32| toward * force * EMPTY_HANDED * strength * seconds;
+        let burden = self.armament(anatomy).map_or(1.0, |armament| armament.settings.movement_multiplier);
+        let push = |force: f32| toward * force * burden * strength * seconds;
         for body in &self.bodies {
             accelerate(scene, *body, push(anatomy.movement.force_multiplier));
         }

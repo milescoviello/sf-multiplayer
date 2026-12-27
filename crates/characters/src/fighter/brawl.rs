@@ -7,14 +7,19 @@ use sf_physics::{BodyId, Scene, ShapeId};
 use sf_stage::Stage;
 
 use super::ground::Footing;
+use super::punch::Piece;
 use super::rig::{change_velocity, length};
-use super::{Event, Fighter, Moment, PushKind};
+use super::{Event, Fighter, Means, Moment, PushKind};
+use crate::PunchForce;
 use crate::anatomy::{Anatomy, Limb};
+use crate::loose::Loose;
 
-const FIRST_LAYER: usize = 8;
+pub(super) const FIRST_LAYER: u8 = 8;
 const FORCE: f32 = 15.0;
 const GUARDED: f32 = 0.5;
 const DAMAGE: f32 = 1.5;
+const BARE_HANDS: PunchForce = PunchForce { damage_multiplier: 1.0, force_multiplier: 1.0, unblockable: false };
+const MOST_DAMAGE: f32 = 101.0;
 const BETWEEN_HITS: f32 = 0.2;
 const PARRY_FOR: f32 = 0.3;
 const STUNNED_FOR: f32 = 1.5;
@@ -26,13 +31,16 @@ pub struct Brawl {
     pub anatomy: Anatomy,
     pub fighters: Vec<Fighter>,
     pub is_fight_on: bool,
+    pub hands_weapons_over: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
-    owners: BTreeMap<BodyId, (usize, Limb)>,
+    pub loose: BTreeMap<BodyId, Loose>,
+    pub(crate) taken: Vec<BodyId>,
+    pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
     touching: BTreeSet<(usize, usize)>,
 }
 
 struct Touch {
-    own: (usize, Limb),
+    own: (usize, Piece),
     other: Option<BodyId>,
     speed: f32,
     at: Vec3,
@@ -44,7 +52,10 @@ impl Brawl {
             anatomy,
             fighters: vec![],
             is_fight_on: true,
+            hands_weapons_over: true,
             hazards: BTreeMap::new(),
+            loose: BTreeMap::new(),
+            taken: vec![],
             owners: BTreeMap::new(),
             touching: BTreeSet::new(),
         }
@@ -56,14 +67,15 @@ impl Brawl {
         let bodies: Vec<BodyId> = self.anatomy.nodes.iter().map(|node| found[*node]).collect::<Option<_>>()?;
         let free = self.fighters.iter().position(|fighter| fighter.bodies.is_empty());
         let index = free.unwrap_or(self.fighters.len());
-        self.owners.extend(bodies.iter().zip(Limb::ALL).map(|(body, limb)| (*body, (index, limb))));
+        self.owners.extend(bodies.iter().zip(Limb::ALL).map(|(body, limb)| (*body, (index, Piece::Limb(limb)))));
+        let layer = FIRST_LAYER + index as u8;
         for shape in stage.scene.shapes.iter_mut().filter(|shape| shape.body.is_some_and(|body| bodies.contains(&body)))
         {
-            shape.layer = (FIRST_LAYER + index) as u8;
+            shape.layer = layer;
         }
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
-        let fighter = Fighter::new(&self.anatomy, bodies, holder, &mut stage.scene);
+        let fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,
             None => self.fighters.push(fighter),
@@ -72,6 +84,7 @@ impl Brawl {
     }
 
     pub fn leave(&mut self, stage: &mut Stage, index: usize) {
+        self.fighters[index].let_go(stage);
         for body in std::mem::take(&mut self.fighters[index].bodies) {
             self.owners.remove(&body);
             stage.remove(body);
@@ -104,7 +117,18 @@ impl Brawl {
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         let acts = self.is_fight_on;
         for fighter in present(&mut self.fighters) {
-            fighter.every_frame(&self.anatomy, &mut stage.scene, moment, acts);
+            fighter.every_frame(&self.anatomy, stage, moment, acts);
+        }
+        self.pass_the_loose(stage, moment.seconds);
+        self.lay_down_what_was_tossed(stage);
+        self.note_the_weapons();
+    }
+
+    fn note_the_weapons(&mut self) {
+        self.owners.retain(|_, (_, piece)| *piece != Piece::Weapon);
+        for (index, fighter) in self.fighters.iter().enumerate() {
+            let bodies = fighter.held.iter().flat_map(|held| &held.bodies);
+            self.owners.extend(bodies.map(|body| (*body, (index, Piece::Weapon))));
         }
     }
 
@@ -112,6 +136,7 @@ impl Brawl {
         let mut touching = BTreeSet::new();
         let mut new = Vec::new();
         let mut dangers = Vec::new();
+        let mut rushes = Vec::new();
         for ((first, second), contacts) in scene.touches() {
             let mut shapes = [first, second];
             shapes.sort_by_key(|shape| scene.shapes[*shape].body);
@@ -121,7 +146,14 @@ impl Brawl {
             touching.insert(pair);
             let bodies = shapes.map(|shape| scene.shapes[shape].body);
             let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| before[body]);
-            let speed = length(speed(bodies[0]) - speed(bodies[1]));
+            let rush = speed(bodies[0]) - speed(bodies[1]);
+            if !self.touching.contains(&pair) {
+                for (own, other, rush) in [(0, 1, rush), (1, 0, -rush)] {
+                    let thing = bodies[own].filter(|thing| self.loose.contains_key(thing));
+                    rushes.extend(thing.map(|thing| (thing, bodies[other], rush)));
+                }
+            }
+            let speed = length(rush);
             for (own, other, normal) in [(0, 1, normal), (1, 0, -normal)] {
                 let Some(own) = bodies[own].and_then(|body| self.owners.get(&body).copied()) else { continue };
                 let owner_of_other = bodies[other].and_then(|body| self.owners.get(&body));
@@ -132,55 +164,62 @@ impl Brawl {
                     new.push(Touch { own, other: bodies[other], speed, at: contact.point });
                 }
                 let shape = shapes[other];
+                let (index, Piece::Limb(limb)) = own else { continue };
                 if let Some(hazard) = self.hazards.get(&shape) {
-                    dangers.push((own, *hazard, [normal, contact.point]));
+                    dangers.push((index, limb, *hazard, [normal, contact.point]));
                 }
                 if owner_of_other.is_none() && Footing::can_stand_on(scene.shapes[shape].layer) {
-                    self.fighters[own.0].footing.touch(own.1 as usize, normal, contact.point);
+                    self.fighters[index].footing.touch(limb as usize, normal, contact.point);
                 }
             }
         }
         self.touching = touching;
-        for ((fighter, limb), hazard, at) in dangers {
+        for (fighter, limb, hazard, at) in dangers {
             self.fighters[fighter].touch_hazard(scene, hazard, limb, at, self.is_fight_on);
         }
         for touch in new {
+            if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
+                self.reach_for(touch.own.0, thing);
+            }
             self.strike(scene, &touch);
+        }
+        for (body, other, rush) in rushes {
+            self.hit_with_the_loose(scene, body, other, rush);
         }
     }
 
     fn strike(&mut self, scene: &mut Scene, touch: &Touch) {
         const LEAST_SPEED: f32 = 5.0;
-        let (index, limb) = touch.own;
+        let (index, piece) = touch.own;
         let Some(hit) = touch.other else { return };
         let me = &mut self.fighters[index];
-        if touch.speed < LEAST_SPEED || !limb.can_hit() || !me.is_hitting() {
-            return;
-        }
-        let target = self.owners.get(&hit).map(|(target, _)| *target);
-        if !me.fists.is_first_hit(target, hit) {
+        let blow = match piece {
+            Piece::Limb(limb) => limb.can_hit().then_some(BARE_HANDS),
+            Piece::Weapon => me.armament(&self.anatomy).and_then(|armament| armament.blade),
+        };
+        let Some(blow) = blow.filter(|_| touch.speed >= LEAST_SPEED && me.is_hitting()) else { return };
+        let struck = self.owners.get(&hit).copied();
+        if !me.fists.is_first_hit(struck.map(|(target, _)| target), hit) {
             return;
         }
         let toward = me.aim.forward;
         let acts = !me.is_moved_elsewhere();
-        let Some(target) = target else {
+        let Some((target, struck)) = struck else {
             slow_down(scene, hit);
             if acts {
-                knock(scene, hit, toward * FORCE * 100.0);
+                knock(scene, hit, toward * FORCE * blow.force_multiplier * 100.0);
             }
             return;
         };
-        let Some((_, struck)) = self.owners.get(&hit).copied() else { return };
-        let is_fight_on = self.is_fight_on;
         let Ok([me, other]) = self.fighters.get_disjoint_mut([index, target]) else { return };
-        let is_guarded = other.block.is_up && other.guards_against(toward);
+        let is_guarded = other.block.is_up && !blow.unblockable && other.guards_against(toward);
         let force = if is_guarded { FORCE * GUARDED } else { FORCE };
         let mut pushes = Vec::new();
-        if !other.block.is_up && other.block.since_start > PARRY_FOR {
+        if blow.unblockable || !other.block.is_up && other.block.since_start > PARRY_FOR {
             slow_down(scene, hit);
-            pushes.push((target, struck, toward * force * 100.0));
+            pushes.push((target, struck, toward * force * blow.force_multiplier * 100.0));
         }
-        if me.fists.since_hit[limb as usize] > BETWEEN_HITS {
+        if *me.fists.since_hit(piece) > BETWEEN_HITS {
             if is_guarded && other.block.since_start < PARRY_FOR {
                 me.fists.since_attack = -STUNNED_FOR;
                 if acts {
@@ -188,27 +227,49 @@ impl Brawl {
                     knock(scene, me.body(Limb::Torso), force);
                     me.events.push(Event::Blocked { target, force });
                 }
-            } else if other.clashes_with(me) {
+            } else if !blow.unblockable && other.clashes_with(me) {
                 me.events.push(Event::Clashed { target, at: touch.at });
-                knock(scene, me.body(Limb::Torso), toward * -force * 200.0);
+                knock(scene, me.body(Limb::Torso), toward * -force * blow.force_multiplier * 200.0);
             } else {
-                me.fists.since_hit[limb as usize] = 0.0;
+                *me.fists.since_hit(piece) = 0.0;
                 me.fists.since_attack = SOONER_AFTER_A_HIT;
                 (me.footing.since_grounded, me.gravity, other.gravity) = (0.0, 0.0, 0.0);
-                pushes.push((target, Limb::Torso, toward * force * other.weakness * 200.0));
-                pushes.push((index, Limb::Torso, toward * force * 100.0));
-                let damage = force * DAMAGE;
-                if acts && is_fight_on && other.hurt(damage) {
-                    let kills = other.health <= 0.0;
-                    me.events.push(Event::Hit { target, damage, kills, at: touch.at, toward });
+                let torso = Piece::Limb(Limb::Torso);
+                pushes.push((target, torso, toward * force * blow.force_multiplier * other.weakness * 200.0));
+                pushes.push((index, torso, toward * force * 100.0));
+                let damage = (force * DAMAGE * blow.damage_multiplier).min(MOST_DAMAGE);
+                if struck == Piece::Weapon {
+                    other.hurt_the_weapon(damage);
+                } else if acts {
+                    self.wound(index, target, damage, Means::Punch, Some((touch.at, toward)));
                 }
             }
         }
         if acts {
-            for (fighter, limb, force) in pushes {
+            for (fighter, piece, force) in pushes {
+                self.push(scene, index, (fighter, piece), force);
+            }
+        }
+    }
+
+    pub(crate) fn wound(&mut self, by: usize, target: usize, damage: f32, means: Means, spatter: Option<(Vec3, Vec3)>) {
+        if self.is_fight_on && self.fighters[target].hurt(damage) {
+            let kills = self.fighters[target].health <= 0.0;
+            self.fighters[by].events.push(Event::Hit { target, damage, kills, means, spatter });
+        }
+    }
+
+    fn push(&mut self, scene: &mut Scene, by: usize, (fighter, piece): (usize, Piece), force: Vec3) {
+        match piece {
+            Piece::Limb(limb) => {
                 knock(scene, self.fighters[fighter].body(limb), force);
                 let kind = PushKind::Impulse;
-                self.fighters[index].events.push(Event::Pushed { fighter, limb, force, kind });
+                self.fighters[by].events.push(Event::Pushed { fighter, limb, force, kind });
+            }
+            Piece::Weapon => {
+                if let Some(held) = &self.fighters[fighter].held {
+                    knock(scene, held.body(), force);
+                }
             }
         }
     }

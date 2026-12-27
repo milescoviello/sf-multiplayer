@@ -25,6 +25,11 @@ impl Object {
         Self { own_and_parents: std::iter::once(own).chain(parents).collect() }
     }
 
+    #[must_use]
+    pub fn holding(&self, own: Local) -> Self {
+        Self::new(own, self.own_and_parents.iter().copied())
+    }
+
     pub fn place(&self) -> Transform {
         let mut steps = self.own_and_parents.iter();
         let own = steps
@@ -225,6 +230,41 @@ fn across(axis: Vec3) -> Vec3 {
         let length = (axis.x * axis.x + axis.y * axis.y).sqrt();
         vec3(-axis.y / length, axis.x / length, 0.0)
     }
+}
+
+pub fn look_along(toward: Vec3) -> Quat {
+    let z = direction(toward);
+    let x = vec3(0.0, 1.0, 0.0).cross(z);
+    if x.magnitude() < SHORTEST {
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        return Quat { x: if z.y > 0.0 { -half } else { half }, y: 0.0, z: 0.0, w: half };
+    }
+    let x = direction(x);
+    from_axes([x, z.cross(x), z])
+}
+
+pub fn from_euler_degrees(degrees: [f32; 3]) -> Quat {
+    let [x, y, z] = degrees.map(|part| (part.to_radians() * 0.5).sin_cos());
+    let x = Quat { x: x.0, y: 0.0, z: 0.0, w: x.1 };
+    let y = Quat { x: 0.0, y: y.0, z: 0.0, w: y.1 };
+    let z = Quat { x: 0.0, y: 0.0, z: z.0, w: z.1 };
+    product(product(y, x), z)
+}
+
+pub fn euler_degrees(q: Quat) -> Vec3 {
+    const NEARLY_UPRIGHT: f32 = 0.999;
+    const TO_DEGREES: f32 = 57.295_78;
+    let [x, y, z] = matrix(q).columns;
+    let turned = if z.y.abs() < NEARLY_UPRIGHT {
+        vec3((-z.y).asin(), z.x.atan2(z.z), x.y.atan2(y.y))
+    } else {
+        let up = -z.y.signum();
+        vec3(up * std::f32::consts::FRAC_PI_2, (up * y.x).atan2(x.x), 0.0)
+    };
+    turned.map(|part| {
+        let degrees = part * TO_DEGREES;
+        if degrees < -0.005_729_578 { degrees + 360.0 } else { degrees }
+    })
 }
 
 /// Unity goes through the world for both bodies, and turns a direction once per parent instead of once for all of them.

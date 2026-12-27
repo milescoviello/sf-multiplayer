@@ -1,5 +1,6 @@
 use sf_physics::Scene;
 use sf_physics::math::{Transform, Vec3, vec3};
+use sf_stage::Stage;
 
 use super::Fighter;
 use super::brawl::knock;
@@ -25,6 +26,7 @@ pub struct Report {
     pub stick_up: f32,
     pub movement: u8,
     pub stance: Stance,
+    pub weapon: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,22 +67,32 @@ impl Fighter {
         let [up, across] = report.aim;
         let toward = direction(vec3(0.0, up, across));
         if toward.magnitude_squared() > 0.0 {
-            self.aim.forward = toward;
+            self.aim.turn_to(toward);
         }
         match report.stance {
             Stance::Idle => self.block.lower(),
             Stance::Attacks => {
                 self.block.lower();
-                self.attack();
+                self.is_told_to_attack = true;
             }
             Stance::Blocks => self.raise_the_block(),
+        }
+        let weapon = report.weapon.map(usize::from);
+        let is_told = report.stance == Stance::Idle || (report.stance == Stance::Attacks && weapon.is_some());
+        if is_told && weapon != self.held.as_ref().map(|held| held.weapon) {
+            (self.takes, self.is_disarmed) = (weapon, weapon.is_none());
         }
         self.report = Some(report);
     }
 
-    pub(super) fn act_as_told(&mut self, anatomy: &Anatomy, report: &Report, scene: &mut Scene, seconds: f32) {
+    pub(super) fn act_as_told(&mut self, anatomy: &Anatomy, report: &Report, stage: &mut Stage, seconds: f32) {
         const PUSH: f32 = 0.6;
         const DUCKS: f32 = -0.5;
+        let holds_a_gun = self.armament(anatomy).is_some_and(|armament| armament.settings.is_gun);
+        if std::mem::take(&mut self.is_told_to_attack) && !holds_a_gun {
+            self.attack(anatomy, stage);
+        }
+        let scene = &mut stage.scene;
         let is_told = |flag: u8| report.movement & flag != 0;
         for (flag, off_a_wall) in [(WALL_JUMP, true), (GROUND_JUMP, false)] {
             if is_told(flag) {
@@ -109,6 +121,7 @@ impl Fighter {
             stick_up: self.input.movement[1],
             movement: std::mem::take(&mut self.moved),
             stance,
+            weapon: self.held.as_ref().map(|held| held.weapon as u8),
         };
         (self.middle(scene) + hip * AHEAD_SECONDS, report)
     }
@@ -131,7 +144,7 @@ impl Fighter {
             let pose = scene.bodies[*body].pose();
             scene.place(*body, &Transform { position: pose.position + by, ..pose });
         }
-        self.aim.at += by;
+        self.aim.from += by;
     }
 
     pub fn stop_acting(&mut self) {

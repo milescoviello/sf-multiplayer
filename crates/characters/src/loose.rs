@@ -1,0 +1,269 @@
+use sf_maps::Part;
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::{BodyId, Scene};
+use sf_stage::Stage;
+
+use crate::anatomy::{Anatomy, Limb};
+use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
+
+const LAYER_OF_LYING_WEAPONS: u8 = 29;
+const TOP_SPIN_IN_THE_AIR: f32 = 100.0;
+const DRAG_IN_THE_AIR: f32 = 0.3;
+const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Toss {
+    Falls,
+    Drops { by: Option<usize>, leaps: f32, spins: bool },
+    Flies { by: usize, aim: Vec3 },
+}
+
+#[derive(Clone, Debug)]
+pub struct Loose {
+    pub weapon: usize,
+    pub body: BodyId,
+    pub stays_when_taken: bool,
+    hover_force: f32,
+    left: f32,
+    age: f32,
+    locked_for: f32,
+    asked_for: f32,
+    since_drop: Option<f32>,
+    since_throw: f32,
+    thrower: Option<usize>,
+    is_flying: bool,
+    can_hurt: bool,
+    starts_at: Vec3,
+}
+
+impl Loose {
+    fn can_be_taken(&self) -> bool {
+        const READY_AFTER: f32 = 0.3;
+        self.age > READY_AFTER && self.locked_for < 0.0 && self.asked_for <= 0.0
+    }
+
+    fn pass(&mut self, scene: &mut Scene, seconds: f32) {
+        const PULLED_BACK_BY: f32 = 5000.0;
+        const OWN_FOR: f32 = 0.3;
+        const HARMLESS_BELOW: f32 = 10.0;
+        let body = self.body;
+        if self.stays_when_taken {
+            let away = self.starts_at - scene.bodies[body].pose().position;
+            push(scene, body, away * seconds * PULLED_BACK_BY);
+        }
+        if self.since_drop.is_none() && !self.can_hurt && !self.is_flying {
+            self.locked_for -= seconds;
+        }
+        self.asked_for -= seconds;
+        self.since_throw += seconds;
+        if let Some(since) = &mut self.since_drop {
+            *since += seconds;
+            if *since > OWN_FOR {
+                scene.change_layer(body, LAYER_OF_LYING_WEAPONS);
+                self.since_drop = None;
+            }
+        }
+        if self.can_hurt && scene.bodies[body].velocity.magnitude() < HARMLESS_BELOW {
+            scene.change_layer(body, LAYER_OF_LYING_WEAPONS);
+            self.can_hurt = false;
+        }
+        self.age += seconds;
+        self.left -= seconds;
+        self.hover(scene, seconds);
+    }
+
+    fn hover(&self, scene: &mut Scene, seconds: f32) {
+        const HOVERS_WITHIN: f32 = 1.0;
+        const HOLLOW: u8 = 20;
+        if self.hover_force == 0.0 {
+            return;
+        }
+        let from = scene.bodies[self.body].pose().position;
+        let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.body != Some(self.body));
+        if let Some((shape, hit)) = below
+            && scene.shapes[shape].layer != HOLLOW
+        {
+            push(scene, self.body, UP * seconds * 60.0 * self.hover_force * (1.0 / hit.distance));
+        }
+    }
+}
+
+fn push(scene: &mut Scene, body: BodyId, by: Vec3) {
+    let body = &mut scene.bodies[body];
+    body.push += by;
+    body.sleep.disturb();
+}
+
+fn kick(scene: &mut Scene, body: BodyId, by: Vec3, spin: f32) {
+    let body = &mut scene.bodies[body];
+    body.kick += by;
+    body.spin += vec3(spin, 0.0, 0.0);
+    body.top_spin = TOP_SPIN_IN_THE_AIR;
+    body.sleep.disturb();
+}
+
+fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform) -> Option<Loose> {
+    let tree = anatomy.armory.get(weapon)?.drop.as_ref()?;
+    let body = stage.add(tree, Some(*place)).into_iter().flatten().next()?;
+    let parts = || tree.nodes.iter().flat_map(|node| &node.parts);
+    let (hover_force, stays_when_taken) = parts().find_map(|part| match part {
+        Part::WeaponPickup { up_force, unending, .. } => Some((*up_force, *unending)),
+        _ => None,
+    })?;
+    let removed = parts().find_map(|part| match part {
+        Part::RemoveAfter { seconds } => Some(*seconds),
+        _ => None,
+    });
+    Some(Loose {
+        weapon,
+        body,
+        stays_when_taken,
+        hover_force,
+        left: removed.filter(|_| !stays_when_taken).unwrap_or(f32::INFINITY),
+        age: 0.0,
+        locked_for: 1.0,
+        asked_for: 0.0,
+        since_drop: None,
+        since_throw: 0.0,
+        thrower: None,
+        is_flying: false,
+        can_hurt: false,
+        starts_at: place.position,
+    })
+}
+
+impl Brawl {
+    pub fn lay(&mut self, stage: &mut Stage, weapon: usize, at: Vec3, rotation: Quat, toss: Toss) -> Option<BodyId> {
+        const TUMBLES: f32 = 50.0;
+        const THROW_SPEED: f32 = 35.0;
+        const LOCKED_AFTER_A_THROW: f32 = 0.5;
+        let mut made = loose(&self.anatomy, stage, weapon, &Transform { position: at, rotation })?;
+        let body = made.body;
+        if toss != Toss::Falls {
+            stage.stop_constant_forces(body);
+        }
+        let scene = &mut stage.scene;
+        match toss {
+            Toss::Falls => {}
+            Toss::Drops { by, leaps, spins } => {
+                if let Some(by) = by {
+                    scene.change_layer(body, self.fighters[by].layer);
+                    scene.bodies[body].drag = DRAG_IN_THE_AIR;
+                    made.since_drop = Some(0.0);
+                }
+                kick(scene, body, UP * leaps, if spins { TUMBLES } else { 0.0 });
+            }
+            Toss::Flies { by, aim } => {
+                let tumbles = self.anatomy.armory[weapon].settings.spins_when_thrown;
+                let spin = if !tumbles {
+                    0.0
+                } else if aim.z < 0.0 {
+                    -TUMBLES
+                } else {
+                    TUMBLES
+                };
+                kick(scene, body, aim * THROW_SPEED, spin);
+                scene.bodies[body].drag = DRAG_IN_THE_AIR;
+                scene.change_layer(body, self.fighters[by].layer);
+                (made.thrower, made.locked_for) = (Some(by), LOCKED_AFTER_A_THROW);
+                (made.is_flying, made.can_hurt) = (true, true);
+            }
+        }
+        self.loose.insert(body, made);
+        Some(body)
+    }
+
+    pub fn take_away(&mut self, stage: &mut Stage, body: BodyId) {
+        if self.loose.remove(&body).is_some() {
+            stage.remove(body);
+        }
+    }
+
+    pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
+        for loose in self.loose.values_mut() {
+            loose.pass(&mut stage.scene, seconds);
+        }
+        let gone: Vec<BodyId> = self.loose.values().filter(|loose| loose.left < 0.0).map(|loose| loose.body).collect();
+        for body in gone {
+            self.take_away(stage, body);
+        }
+    }
+
+    pub(crate) fn lay_down_what_was_tossed(&mut self, stage: &mut Stage) {
+        for body in std::mem::take(&mut self.taken) {
+            self.take_away(stage, body);
+        }
+        for index in 0..self.fighters.len() {
+            let tossed = self.fighters[index].tossed.take().filter(|_| self.hands_weapons_over);
+            if let Some((weapon, Transform { position, rotation }, toss)) = tossed {
+                self.lay(stage, weapon, position, rotation, toss);
+            }
+        }
+    }
+
+    pub(crate) fn reach_for(&mut self, index: usize, body: BodyId) {
+        const ASKS_AGAIN_AFTER: f32 = 0.5;
+        let fighter = &mut self.fighters[index];
+        if fighter.is_dead || fighter.is_moved_elsewhere() || fighter.held.is_some() {
+            return;
+        }
+        if let Some(loose) = self.loose.get_mut(&body).filter(|loose| loose.can_be_taken()) {
+            loose.asked_for = ASKS_AGAIN_AFTER;
+            fighter.events.push(Event::Reached { loose: body, weapon: loose.weapon });
+            if self.hands_weapons_over {
+                fighter.take(loose.weapon);
+                self.taken.extend((!loose.stays_when_taken).then_some(body));
+            }
+        }
+    }
+
+    pub(crate) fn hit_with_the_loose(&mut self, scene: &mut Scene, body: BodyId, other: Option<BodyId>, rush: Vec3) {
+        const LEAST_SPEED: f32 = 20.0;
+        const SPARED_FOR: f32 = 0.2;
+        const DAMAGE: f32 = 55.0;
+        let Some(loose) = self.loose.get_mut(&body) else { return };
+        let struck = other.map(|other| self.owners.get(&other).copied());
+        if let Some(struck) = struck
+            && loose.can_hurt
+            && rush.magnitude() > LEAST_SPEED
+        {
+            if let Some((thrower, (target, piece))) = loose.thrower.zip(struck) {
+                if thrower == target && loose.since_throw < SPARED_FOR {
+                    return;
+                }
+                self.throw_hits(scene, thrower, (target, piece), DAMAGE, rush);
+            }
+            if let Some(loose) = self.loose.get_mut(&body) {
+                loose.can_hurt = false;
+            }
+        }
+        if let Some(loose) = self.loose.get_mut(&body)
+            && std::mem::take(&mut loose.is_flying)
+        {
+            scene.change_layer(body, LAYER_OF_LYING_WEAPONS);
+        }
+    }
+
+    fn throw_hits(&mut self, scene: &mut Scene, by: usize, (target, piece): (usize, Piece), damage: f32, rush: Vec3) {
+        const PUSH: f32 = 50.0;
+        const TORSO_PUSH: f32 = 80.0;
+        let toward = rush * (1.0 / rush.magnitude());
+        let limb = match piece {
+            Piece::Limb(limb) => limb,
+            Piece::Weapon => {
+                self.fighters[target].hurt_the_weapon(damage);
+                Limb::Torso
+            }
+        };
+        if self.fighters[by].is_moved_elsewhere() {
+            return;
+        }
+        self.wound(by, target, damage * self.anatomy.softness[limb as usize], Means::Other, None);
+        for (pushed, force) in [(limb, PUSH), (Limb::Torso, TORSO_PUSH)] {
+            let force = toward * force;
+            self.fighters[target].push(scene, pushed, force, PushKind::VelocityChange);
+            let kind = PushKind::VelocityChange;
+            self.fighters[by].events.push(Event::Pushed { fighter: target, limb, force, kind });
+        }
+    }
+}

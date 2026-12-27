@@ -74,10 +74,10 @@ impl Fighter {
     pub(super) fn hold_the_hands_up(&self, scene: &mut Scene, seconds: f32) {
         const FORCE: f32 = 50_000.0;
         const BEHIND_THE_AIM: f32 = 0.2;
-        if !self.block.is_up {
+        if !self.block.is_up || self.held.is_some() {
             return;
         }
-        let place = self.aim.at - self.aim.forward * BEHIND_THE_AIM;
+        let place = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
         for hand in [Limb::LeftHand, Limb::RightHand] {
             let hand = self.body(hand);
             let toward = place - position(scene, hand);
@@ -87,7 +87,7 @@ impl Fighter {
 
     pub(super) fn slow_down_behind_the_block(&self, scene: &mut Scene) {
         const STILL_GROUNDED: f32 = 0.2;
-        if self.block.is_up && self.footing.since_grounded < STILL_GROUNDED {
+        if self.block.is_up && self.held.is_none() && self.footing.since_grounded < STILL_GROUNDED {
             scene.bodies[self.body(Limb::Hip)].velocity *= 0.5;
         }
     }

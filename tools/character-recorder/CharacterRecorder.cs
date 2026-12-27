@@ -224,7 +224,7 @@ namespace CharacterRecorder
                 if (words[0] != "at" || int.Parse(words[1], CultureInfo.InvariantCulture) != _frame) continue;
                 int player = int.Parse(words[2], CultureInfo.InvariantCulture);
                 ScriptedPad pad = _pads[player];
-                if (words[3] == "take") _players[player].GetComponent<Fighting>().PickUpWeapon(int.Parse(words[4], CultureInfo.InvariantCulture), null);
+                if (words[3] == "take") Take(_players[player].GetComponent<Fighting>(), int.Parse(words[4], CultureInfo.InvariantCulture));
                 else if (words[3] == "hurt") Hurt(_players[player], Number(words[4]));
                 else if (words[3] == "press" || words[3] == "release") pad.Button(words[4], words[3] == "press");
                 else pad.Stick(words[3] == "move", Number(words[4]), Number(words[5]));
@@ -268,6 +268,12 @@ namespace CharacterRecorder
             }
         }
 
+        private static void Take(Fighting fighting, int weapon)
+        {
+            fighting.PickUpWeapon(weapon, null);
+            fighting.weapon.spread = 0f;
+        }
+
         private void NoteFight(int player)
         {
             var health = _players[player].GetComponent<HealthHandler>();
@@ -278,9 +284,12 @@ namespace CharacterRecorder
                 + " " + Bits.Of(block.blockForce) + " " + fighting.CurrentWeaponIndex + " " + Bits.Of(fighting.counter) + " " + Bits.Of(fighting.sincePunch)
                 + " " + Bits.Of(aim.position) + " " + Bits.Of(aim.forward));
             if (!fighting.weapon) return;
-            var held = fighting.weapon.GetComponent<Rigidbody>();
-            _out.WriteLine("weapon " + Bits.Of(held.position) + " " + Bits.Of(held.rotation) + " " + Bits.Of(held.velocity) + " "
-                + Bits.Of(held.angularVelocity) + " " + Bits.Of(held.drag) + " " + Bits.Of(held.angularDrag));
+            Rigidbody[] held = fighting.weapon.GetComponentsInChildren<Rigidbody>();
+            for (int i = 0; i < held.Length; i++)
+            {
+                _out.WriteLine("weapon" + i + " " + Bits.Of(held[i].position) + " " + Bits.Of(held[i].rotation) + " " + Bits.Of(held[i].velocity) + " "
+                    + Bits.Of(held[i].angularVelocity) + " " + Bits.Of(held[i].drag) + " " + Bits.Of(held[i].angularDrag));
+            }
         }
 
         private static float Number(string word) { return float.Parse(word, CultureInfo.InvariantCulture); }

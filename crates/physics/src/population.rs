@@ -1,5 +1,8 @@
 use crate::body::Body;
+use crate::casts::{Hit, ray};
 use crate::joint::Joint;
+use crate::mass::Balance;
+use crate::math::Vec3;
 use crate::scene::{BodyId, Scene, Shape};
 
 pub type ShapeId = usize;
@@ -38,6 +41,43 @@ impl Scene {
 
     pub fn joint(&self, id: JointId) -> Option<&Joint> {
         self.joint_ids.iter().position(|known| *known == id).map(|index| &self.joints[index])
+    }
+
+    pub fn nearest_on_a_ray(
+        &self,
+        from: Vec3,
+        along: Vec3,
+        reach: f32,
+        counts: impl Fn(&Shape) -> bool,
+    ) -> Option<(ShapeId, Hit)> {
+        let here = self.shapes.iter().enumerate().filter(|(id, _)| !self.gone_shapes.contains(id));
+        let hits = here.filter(|(_, shape)| counts(shape)).filter_map(|(id, shape)| {
+            let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));
+            Some((id, ray(&shape.form, &place, from, along, reach)?))
+        });
+        hits.min_by(|(_, one), (_, other)| one.distance.total_cmp(&other.distance))
+    }
+
+    pub fn weigh_again(&mut self, body: BodyId, balance: &Balance) {
+        let before = self.bodies[body].center_in_body;
+        self.bodies[body].set_balance(balance);
+        let moved = self.bodies[body].center_in_body.inverse().child(&before);
+        for joint in &mut self.joints {
+            for (own, frame) in joint.bodies.iter().zip(&mut joint.frames_in_center) {
+                if *own == Some(body) {
+                    *frame = moved.child(frame);
+                }
+            }
+        }
+    }
+
+    pub fn change_layer(&mut self, body: BodyId, layer: u8) {
+        let own: Vec<ShapeId> = (0..self.shapes.len()).filter(|shape| self.shapes[*shape].body == Some(body)).collect();
+        for id in own {
+            let shape = Shape { layer, ..self.shapes[id] };
+            self.remove_shape(id);
+            self.add_shape(shape);
+        }
     }
 
     pub fn is_here(&self, body: BodyId) -> bool {

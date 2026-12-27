@@ -1,9 +1,9 @@
 #![allow(clippy::float_cmp)]
 
-use sf_characters::puppet::{ground, puppet};
-use sf_characters::{Brawl, Event, Input, Limb, Moment};
+use sf_characters::puppet::{GUN, SWORD, ground, puppet};
+use sf_characters::{Brawl, Event, Input, Limb, Moment, Piece, Toss};
 use sf_maps::{Hazard, PhysicsSettings};
-use sf_physics::math::{Vec3, vec3};
+use sf_physics::math::{Quat, Vec3, vec3};
 use sf_stage::Stage;
 
 const FRAME: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
@@ -91,7 +91,8 @@ fn a_punch_hurts() {
     arena.play(30);
     assert_eq!(arena.brawl.fighters[1].health, 77.5);
     let events = arena.events(0);
-    let [Event::Swung(Limb::RightHand), Event::Hit { target: 1, kills: false, .. }, ref pushes @ ..] = events[..]
+    let [Event::Swung(Piece::Limb(Limb::RightHand)), Event::Hit { target: 1, kills: false, .. }, ref pushes @ ..] =
+        events[..]
     else {
         panic!("{events:?}");
     };
@@ -164,4 +165,45 @@ fn lava_burns_edges_kill_and_nothing_does_between_fights() {
     brawl.hazards.clear();
     arena.play(120);
     assert!(!arena.brawl.fighters[0].is_dead && arena.place(0, Limb::Head).y > 1.6);
+}
+
+#[test]
+fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
+    let mut arena = Arena::new(&[0.0]);
+    let lies = arena.brawl.lay(&mut arena.stage, GUN, vec3(0.0, 11.0, -0.2), Quat::IDENTITY, Toss::Falls);
+    arena.inputs[0].aim = RIGHT;
+    arena.play(240);
+    let held = arena.brawl.fighters[0].held.as_ref().expect("it fell on them");
+    assert_eq!((held.weapon, arena.brawl.loose.len()), (GUN, 0));
+    let at = arena.stage.scene.bodies[held.body()].center_to_world.position;
+    assert!((at - arena.brawl.fighters[0].aim.at()).magnitude() < 0.6, "held at {at:?}");
+    assert!(arena.events(0).contains(&Event::Reached { loose: lies.expect("a gun"), weapon: GUN }));
+
+    arena.inputs[0].punch_held = true;
+    arena.play(60);
+    let events = arena.events(0);
+    let shots: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Shot { toward, .. } => Some(toward.z),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shots.len(), 3, "{events:?}");
+    assert!(shots.iter().all(|along| *along < -0.9), "{shots:?}");
+    assert!(arena.brawl.fighters[0].held.is_none() && matches!(events.last(), Some(Event::ThrewAway { .. })));
+}
+
+#[test]
+fn a_thrown_sword_hurts_and_a_swung_one_hurts_more() {
+    for (throws, other_at, health) in [(true, -4.0, 45.0), (false, -1.3, 32.5)] {
+        let mut arena = Arena::new(&[1.0, other_at]);
+        arena.brawl.fighters[0].take(SWORD);
+        arena.inputs[0].aim = RIGHT;
+        arena.play(60);
+        (arena.inputs[0].throw_pressed, arena.inputs[0].punch_pressed) = (throws, !throws);
+        arena.play(30);
+        assert_eq!(arena.brawl.fighters[1].health, health, "threw it: {throws}");
+        assert_eq!(arena.brawl.fighters[0].held.is_none(), throws);
+    }
 }

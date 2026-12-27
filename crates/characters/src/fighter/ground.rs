@@ -1,7 +1,6 @@
 use sf_physics::math::Vec3;
-use sf_physics::{BodyId, Scene};
 
-use super::rig::{UP, angle_degrees, length, position};
+use super::rig::{UP, angle_degrees, length};
 
 const STEEPEST_GROUND_DEGREES: f32 = 75.0;
 const STEEPEST_WALL_DEGREES: f32 = 95.0;
@@ -39,9 +38,9 @@ impl Footing {
         }
     }
 
-    pub fn fixed_step(&mut self, scene: &Scene, head: BodyId, seconds: f32) -> Option<Vec3> {
+    pub fn fixed_step(&mut self, head: Vec3, seconds: f32) -> Option<Vec3> {
         const HARD_LANDING_AFTER: f32 = 0.4;
-        let at = self.look_for_ground(position(scene, head));
+        let at = self.look_for_ground(head);
         self.since_jumped += seconds;
         self.since_wall += seconds;
         let landed_at = at.filter(|_| self.is_grounded && self.since_grounded > HARD_LANDING_AFTER);

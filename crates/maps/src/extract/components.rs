@@ -192,6 +192,7 @@ fn break_force(force: f32) -> Option<f32> {
 pub struct RawJoint {
     pub connected: LocalPointer,
     pub joint: Joint,
+    pub finds_connected_anchor: bool,
 }
 
 pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
@@ -199,7 +200,7 @@ pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
     data.pointer()?;
     let connected = data.pointer()?;
     let (anchor, axis) = (data.floats()?, data.floats()?);
-    data.script_bool()?;
+    let finds_connected_anchor = data.script_bool()?;
     let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
     let (linear, angular) = (motions(&mut data)?, motions(&mut data)?);
     let linear_give = give(&mut data)?;
@@ -248,7 +249,7 @@ pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
         projection_distance,
         break_force: break_force(break_at),
     };
-    Ok(RawJoint { connected, joint })
+    Ok(RawJoint { connected, joint, finds_connected_anchor })
 }
 
 pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
@@ -256,7 +257,7 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
     data.pointer()?;
     let connected = data.pointer()?;
     let (anchor, axis) = (data.floats()?, data.floats()?);
-    data.script_bool()?;
+    let finds_connected_anchor = data.script_bool()?;
     let (connected_anchor, secondary_axis) = (data.floats()?, data.floats()?);
     let twist_give = give(&mut data)?;
     let twist_limits = [limit(&mut data)?, limit(&mut data)?];
@@ -293,5 +294,5 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
         projection_distance,
         break_force: break_force(break_at),
     };
-    Ok(RawJoint { connected, joint })
+    Ok(RawJoint { connected, joint, finds_connected_anchor })
 }

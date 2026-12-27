@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use sf_maps::{CharacterPart, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::reciprocal;
 
+use crate::armory::{Armament, armory};
 use crate::{
     Balance, CharacterInformation, Fighting, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
     RigidbodySettings, Rotation, Standing, StepController, read,
@@ -87,12 +90,20 @@ pub struct Anatomy {
     pub balance: Balance,
     pub fighting: Fighting,
     pub health: f32,
+    pub armory: Arc<[Armament]>,
+    pub hand_scale: Vec3,
+    pub softness: Vec<f32>,
     pub aim_distance: f32,
     pub duck_limb: Option<usize>,
     pub lifted: Vec<(usize, f32)>,
     pub moved: Vec<(usize, f32)>,
     pub swings: Vec<(usize, JointAnimation)>,
     pub knee_forces: Vec<(usize, Vec3)>,
+}
+
+fn softness(limb: &CharacterPart) -> Result<f32> {
+    let body_part = limb.scripts.iter().find(|own| own.script.name.as_ref() == "BodyPart");
+    body_part.map_or(Ok(1.0), |own| own.values.number("multiplier"))
 }
 
 fn needed<S: crate::FromScript>(root: &CharacterPart) -> Result<S> {
@@ -124,6 +135,7 @@ impl Anatomy {
             knee_forces.extend(force.map(|[x, y, z]| (index, vec3(x, y, z))));
         }
         let [hip_width, ..] = parts[nodes[Limb::Hip as usize]].scale;
+        let [x, y, z] = parts[nodes[Limb::RightHand as usize]].scale;
         Ok(Self {
             tree: tree(parts, holder),
             inverse_hip_width: reciprocal(hip_width),
@@ -134,6 +146,9 @@ impl Anatomy {
             balance: needed(root)?,
             fighting: needed(root)?,
             health: needed::<HealthHandler>(root)?.health,
+            armory: armory(parts)?.into(),
+            hand_scale: vec3(x, y, z),
+            softness: nodes.iter().map(|node| softness(&parts[*node])).collect::<Result<_>>()?,
             aim_distance: target.position[2],
             duck_limb: limb(standing.duck_rig),
             lifted: limbs(&standing.rigs_to_lift),
@@ -144,6 +159,16 @@ impl Anatomy {
             knee_forces,
             nodes,
         })
+    }
+}
+
+impl Anatomy {
+    #[must_use]
+    pub fn with_drops(mut self, drops: Vec<Option<Tree>>) -> Self {
+        for (armament, drop) in Arc::make_mut(&mut self.armory).iter_mut().zip(drops) {
+            armament.drop = drop;
+        }
+        self
     }
 }
 

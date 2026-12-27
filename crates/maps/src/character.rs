@@ -25,6 +25,11 @@ pub struct CharacterPart {
 pub struct PartJoint {
     pub connected: Option<usize>,
     pub joint: Joint,
+    pub finds_connected_anchor: bool,
+}
+
+fn joint(raw: RawJoint, connected: Option<usize>) -> PartJoint {
+    PartJoint { connected, joint: raw.joint, finds_connected_anchor: raw.finds_connected_anchor }
 }
 
 pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
@@ -60,14 +65,14 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                         part.colliders.push(components::collider(&files, &component.at, class)?);
                     }
                     components::CONFIGURABLE_JOINT => {
-                        let RawJoint { connected, joint } = components::configurable_joint(&component.at)?;
-                        part.joints
-                            .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
+                        let raw = components::configurable_joint(&component.at)?;
+                        let connected = prefab.owner(&files, &component.at, raw.connected)?;
+                        part.joints.push(joint(raw, connected));
                     }
                     components::CHARACTER_JOINT => {
-                        let RawJoint { connected, joint } = components::character_joint(&component.at)?;
-                        part.joints
-                            .push(PartJoint { connected: prefab.owner(&files, &component.at, connected)?, joint });
+                        let raw = components::character_joint(&component.at)?;
+                        let connected = prefab.owner(&files, &component.at, raw.connected)?;
+                        part.joints.push(joint(raw, connected));
                     }
                     components::CONSTANT_FORCE => {
                         part.constant_force = components::constant_force(component.at.read()?)?;

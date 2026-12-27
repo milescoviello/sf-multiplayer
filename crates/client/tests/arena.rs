@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::puppet::puppet;
+use sf_characters::puppet::{SWORD, puppet};
 use sf_characters::{Input, Limb, PushKind};
 use sf_client::arena::{Arena, Limbs};
 use sf_client::net::Push;
@@ -60,6 +60,27 @@ fn a_copy_follows_its_original_at_every_ping() {
         let behind = farthest_behind(delay, jitter);
         assert!(behind < most, "{delay} frames late, up to {jitter} more: {behind} behind");
     }
+}
+
+#[test]
+fn a_copy_holds_what_its_original_holds_until_it_lets_go() {
+    let (mut original, mut copy) = (arena(), arena());
+    original.play(US, Vec2::new(1.0, 0.0));
+    original.arm(US, SWORD as u8);
+    let tell = |original: &mut Arena, copy: &mut Arena, frames: u32| {
+        for _ in 0..frames {
+            original.step(FRAME, 1.0);
+            copy.hear(US, &original.tell(US).expect("our fighter"), None);
+            copy.step(FRAME, 1.0);
+        }
+    };
+    tell(&mut original, &mut copy, 60);
+    let ((weapon, at), (seen, seen_at)) = original.held(US).zip(copy.held(US)).expect("both hold it");
+    assert_eq!((weapon, seen), (SWORD as u8, SWORD as u8));
+    assert!(at.translation.distance(seen_at.translation) < 0.5, "{} and {}", at.translation, seen_at.translation);
+    original.throw(US);
+    tell(&mut original, &mut copy, 5);
+    assert!(original.held(US).is_none() && copy.held(US).is_none());
 }
 
 #[test]

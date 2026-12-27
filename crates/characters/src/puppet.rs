@@ -1,9 +1,10 @@
 use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
-use sf_physics::math::vec3;
+use sf_physics::math::{Quat, vec3};
+use sf_physics::unity::Local;
 
 use crate::{
-    Anatomy, Balance, CharacterInformation, Fighting, Limb, Movement, RigidbodySettings, Rotation, Standing,
-    StepController,
+    Anatomy, Armament, Balance, CharacterInformation, Fighting, Limb, Movement, PunchForce, RigidbodySettings,
+    Rotation, Standing, StepController, Weapon,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -117,6 +118,71 @@ pub fn ground(position: [f32; 3], scale: [f32; 3]) -> Tree {
     Tree { name: "Ground".into(), nodes: vec![node("ground", None, position, scale, vec![cube(0)])] }
 }
 
+pub const GUN: usize = 0;
+pub const SWORD: usize = 1;
+
+fn weapon(is_gun: bool) -> Weapon {
+    Weapon {
+        is_gun,
+        shoots_when_swung: false,
+        is_charged: false,
+        is_energy_based: false,
+        full_auto: is_gun,
+        cooldown: if is_gun { 0.1 } else { 0.5 },
+        spread: 0.0,
+        max_charge_time: 1.0,
+        recoil: 5.0,
+        torso_recoil: 0.0,
+        shots_before_reload: 0,
+        reload_time: 0.0,
+        shoots_all_bullets: false,
+        start_bullets: 3,
+        movement_multiplier: 1.0,
+        position_force: 10_000.0,
+        rotation_force: 10_000.0,
+        swing_force_multiplier: 7.0,
+        gradual_rotation_speed: 10_001.0,
+        swing_time: 0.3,
+        curve: curve(&[(0.0, 0.0), (0.2, 1.0), (1.0, 0.0)]),
+        seconds_of_use: 5.0,
+        shoot_delay: 0.0,
+        shoots_where_aimed: false,
+        spins_when_thrown: true,
+    }
+}
+
+fn body(mass: f32, constraints: u8) -> Part {
+    let gravity = constraints != 0;
+    let (drag, angular_drag) = (3.0, 0.0);
+    Part::Body(Body { file_order: 0, mass, drag, angular_drag, gravity, kinematic: false, constraints })
+}
+
+fn armament(number: usize, is_gun: bool) -> Armament {
+    let whole = |parts| node("Weapon", None, [0.0; 3], [1.0; 3], parts);
+    let bar = |file_order| node("bar", Some(0), [0.0, 0.0, 0.5], [0.1, 0.1, 1.2], vec![cube(file_order)]);
+    let place = |z: f32| Local { position: vec3(0.0, 0.0, z), rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
+    let lies = vec![
+        body(60.0, FROZEN_ACROSS),
+        Part::WeaponPickup { id: number as i32, up_force: 0.0, fly_up_after: 7.0, unending: false },
+        Part::RemoveAfter { seconds: 60.0 },
+    ];
+    let blade = PunchForce { damage_multiplier: 3.0, force_multiplier: 1.0, unblockable: true };
+    Armament {
+        name: "Weapon".into(),
+        tree: Tree { name: "Weapon".into(), nodes: vec![whole(vec![body(5.0, 0)]), bar(1)] },
+        node: 0,
+        grip: place(0.0),
+        muzzle: vec![place(1.2)],
+        settings: weapon(is_gun),
+        upright: None,
+        blade: (!is_gun).then_some(blade),
+        endures_damage: 1.0,
+        blinks: false,
+        spin: None,
+        drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(lies), bar(1)] }),
+    }
+}
+
 pub fn puppet() -> Anatomy {
     let stand_force_curve = curve(&[(1.0, 1.0), (1.7, 0.4), (2.0, 0.0)]);
     Anatomy {
@@ -162,6 +228,9 @@ pub fn puppet() -> Anatomy {
             movement_multiplier: 1.0,
         },
         health: 100.0,
+        armory: [armament(GUN, true), armament(SWORD, false)].into(),
+        hand_scale: vec3(0.2, 0.2, 0.2),
+        softness: vec![1.0; PIECES.len()],
         aim_distance: 0.7,
         duck_limb: Some(Limb::Torso as usize),
         lifted: vec![(Limb::Head as usize, 1.0), (Limb::Torso as usize, 1.0), (Limb::Hip as usize, 1.0)],

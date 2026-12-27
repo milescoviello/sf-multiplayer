@@ -19,10 +19,11 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
 - `--play HOST:PORT LOBBY` plays in it, with keyboard and mouse: run, jump, duck, punch, block. The own character is
   calculated on this PC, and everyone gets its hits, pushes and death as from the game. Lava burns, spikes and the edge of
   the screen kill. A lobby starts in the game's waiting room, and rounds slow down, change the map and count down for as
-  long as in the game. Picking up weapons comes next.
-- Players hold their weapon and aim it, and weapons fall, get dropped, thrown and taken as on the server: all 65 of them
-  and the holiday present. A thrown weapon still flies through walls. The server now also tells spectators which of a
-  map's own weapons are left.
+  long as in the game.
+- Weapons are real objects in a real hand: all 65 can be picked up, held, swung, fired and thrown (F), with the weight,
+  recoil, cooldown, ammunition and slow turning of the game. Swung and thrown weapons hurt, a hard hit knocks a weapon
+  out of the hand, and thrown ones bounce off walls. The server now also tells spectators which of a map's own weapons
+  are left.
 - Bullets fly with their glowing trails, shells and splashes, at the game's speed, spread and friction, bounce as often
   as in the game and stop at walls and crates. 51 of the 65 weapons shoot such bullets; grenades, rockets, snakes and
   beams are not drawn yet, and bullets still pass through players.
