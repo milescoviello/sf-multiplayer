@@ -4,7 +4,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
-use glam::{Affine3A, Vec2};
+use glam::Vec2;
 use sf_maps::draw::Art;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -13,10 +13,13 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::net::{Connection, Event, PlayerState, Role};
-use crate::painter::Painter;
+use crate::painter::{Loose, Painter, Weaponry};
+use crate::place::Placed;
 use crate::render::{Gpu, Player, view_of};
+use crate::shots::Shots;
 use crate::speaker::Speaker;
-use crate::weapons::{Model, Weapons};
+use crate::walls::Walls;
+use crate::weapons::Weapons;
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -36,6 +39,8 @@ struct Watching {
     players: HashMap<u8, PlayerState>,
     colors: Vec<[f32; 4]>,
     weapons: Weapons,
+    shots: Shots,
+    walls: Walls,
 }
 
 struct Viewer {
@@ -69,8 +74,10 @@ pub fn watch(
     speaker: Option<Speaker>,
 ) -> Result<(), Box<dyn Error>> {
     let connection = Connection::open(server, lobby, steam_id, Role::OnlyWatches)?;
-    let weapons = Weapons::new(&art.dropped_weapons()?, art.gravity()?);
-    let watching = Watching { connection, players: HashMap::new(), colors: art.player_colors()?, weapons };
+    let gravity = art.gravity()?;
+    let (weapons, shots) = (Weapons::new(&art.dropped_weapons()?, gravity), Shots::new(&art.shots()?, gravity));
+    let (players, colors, walls) = (HashMap::new(), art.player_colors()?, Walls::default());
+    let watching = Watching { connection, players, colors, weapons, shots, walls };
     let mut viewer = Viewer::new(art, 1, Some(watching), speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
@@ -100,10 +107,10 @@ impl Open {
         self.window.request_redraw();
     }
 
-    fn paint(&mut self, players: &[Player], weapons: Vec<(Model, Affine3A)>) {
+    fn paint(&mut self, players: &[Player], loose: Loose<'_>) {
         match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height], players, weapons);
+                self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height], players, loose);
                 self.painter.gpu.queue.present(frame);
             }
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
@@ -126,6 +133,8 @@ impl Viewer {
         let mut scene = self.art.scene(self.level)?;
         if let Some(watching) = &mut self.watching {
             watching.weapons.lie_on(&mut scene);
+            watching.shots.clear();
+            watching.walls = Walls::of(&scene, &Placed::of(&scene));
         }
         open.painter.show(&self.art, &scene, self.art.gravity()?);
         if let Some(speaker) = &self.speaker {
@@ -155,6 +164,14 @@ impl Viewer {
                     }
                 }
                 Event::ObjectsMoved { objects, .. } => moved.extend(objects),
+                Event::PlayerFired { slot, shots } => {
+                    let held = watching.players.get(&slot).and_then(|state| state.weapon.checked_sub(1));
+                    for (weapon, shot) in
+                        held.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
+                    {
+                        watching.shots.fire(weapon, slot, *shot);
+                    }
+                }
                 Event::PlayerMoved { slot, state } => {
                     watching.players.insert(slot, state);
                 }
@@ -171,8 +188,10 @@ impl Viewer {
                 }
             }
         }
-        if let Some(open) = self.open.as_mut().filter(|_| !moved.is_empty()) {
-            open.painter.move_objects(&moved);
+        if let Some(open) = self.open.as_mut().filter(|_| !moved.is_empty())
+            && let Some((world, watching)) = open.painter.move_objects(&moved).zip(self.watching.as_mut())
+        {
+            watching.walls.follow(&world);
         }
         Ok(())
     }
@@ -183,12 +202,15 @@ impl Viewer {
         let seconds = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
         open.last_frame = Instant::now();
         open.painter.step(seconds);
-        let mut weapons = Vec::new();
+        let mut loose = Loose::default();
         if let Some(watching) = &mut self.watching {
             watching.weapons.step(seconds);
-            weapons.extend(watching.weapons.shown());
+            watching.shots.step(seconds, &watching.walls);
+            loose.models.extend(watching.weapons.shown().chain(watching.shots.models()));
+            loose.emitters.extend(watching.shots.emitters());
+            loose.ribbons.extend(watching.shots.ribbons());
         }
-        open.paint(&players, weapons);
+        open.paint(&players, loose);
     }
 
     fn players_shown(&self) -> Vec<Player> {
@@ -242,11 +264,11 @@ impl ApplicationHandler for Viewer {
             return;
         }
         let opened = Open::new(events).and_then(|open| {
-            let (character, dropped, present) =
-                (self.art.character()?, self.art.dropped_weapons()?, self.art.present()?);
+            let character = self.art.character()?;
+            let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
-            painter.meet_weapons(&self.art, &character, dropped, present);
+            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, shots });
             self.load()
         });
         self.stop_on(opened, events);

@@ -57,6 +57,7 @@ pub struct Figure {
     swings: Vec<Swing>,
 }
 
+#[derive(Default)]
 pub struct Outline {
     pub corners: Vec<Vec2>,
     pub triangles: Vec<[u32; 3]>,
@@ -83,15 +84,17 @@ impl Outline {
         self.add(&corners, [[0, 1, 2], [0, 2, 3]]);
     }
 
-    fn line(&mut self, points: &[Vec2], half_width: impl Fn(f32) -> f32) {
+    pub fn line(&mut self, points: &[Vec2], round: bool, half_width: impl Fn(f32) -> f32) {
         let whole: f32 = points.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
         let mut gone = 0.0;
         for pair in points.windows(2) {
             let next = gone + pair[0].distance(pair[1]);
             let widths = [gone, next].map(|way| half_width(if whole > 0.0 { way / whole } else { 0.0 }));
-            self.disc(pair[0], widths[0]);
             self.band([pair[0], pair[1]], widths);
-            self.disc(pair[1], widths[1]);
+            if round {
+                self.disc(pair[0], widths[0]);
+                self.disc(pair[1], widths[1]);
+            }
             gone = next;
         }
     }
@@ -153,14 +156,14 @@ impl Figure {
     }
 
     pub fn outline(&self, pose: &[Affine3A]) -> Outline {
-        let mut outline = Outline { corners: Vec::new(), triangles: Vec::new() };
+        let mut outline = Outline::default();
         for limb in &self.limbs {
             let points: Vec<Vec2> = limb
                 .through
                 .iter()
                 .map(|node| Vec2::new(pose[*node].translation.z, pose[*node].translation.y))
                 .collect();
-            outline.line(&points, |way| limb.width * evaluate(&limb.width_along, way) / 2.0);
+            outline.line(&points, true, |way| limb.width * evaluate(&limb.width_along, way) / 2.0);
         }
         outline
     }
@@ -253,8 +256,8 @@ mod tests {
 
     #[test]
     fn a_line_is_as_wide_as_its_curve_and_round_at_the_ends() {
-        let mut outline = Outline { corners: Vec::new(), triangles: Vec::new() };
-        outline.line(&[Vec2::ZERO, Vec2::X * 4.0], |way| 0.5 + way / 2.0);
+        let mut outline = Outline::default();
+        outline.line(&[Vec2::ZERO, Vec2::X * 4.0], true, |way| 0.5 + way / 2.0);
         let reach = |along: Vec2| outline.corners.iter().map(|corner| corner.dot(along)).fold(f32::MIN, f32::max);
         assert!((reach(Vec2::NEG_X) - 0.5).abs() < 1e-5 && (reach(Vec2::X) - 5.0).abs() < 1e-5);
         assert!((reach(Vec2::Y) - 1.0).abs() < 1e-5);

@@ -7,12 +7,13 @@ use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
+use crate::shots::Fired;
 use crate::weapons::{MapWeapon, NewWeapon, drop_request, throw_request};
 
 const RESEND: Duration = Duration::from_millis(250);
 const LARGEST_DATAGRAM: usize = 65_536;
 const HUNDREDTHS: f32 = 100.0;
-const SHOT_BYTES: usize = 8;
+const ATTACKING: u8 = 1;
 const PLAYERS_AT_THIS_PC: u8 = 1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -39,6 +40,7 @@ pub enum Event {
     NoSeat,
     MapChanged { scene: u32 },
     PlayerMoved { slot: u8, state: PlayerState },
+    PlayerFired { slot: u8, shots: Vec<Fired> },
     PlayerLeft { slot: u8 },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
     ObjectUpdated(MovedObject),
@@ -124,9 +126,9 @@ impl Connection {
         self.send(&talked.from_user(self.steam_id).on(channel::player_event(slot)))
     }
 
-    pub fn report(&self, state: &PlayerState) -> io::Result<()> {
+    pub fn report(&self, state: &PlayerState, shots: &[Fired]) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
-        let body = state.encode();
+        let body = state.encode(shots);
         let update = Packet::new(MsgType::PLAYER_UPDATE, &body);
         self.send(&update.from_user(self.steam_id).on(channel::player_update(slot)))
     }
@@ -212,8 +214,14 @@ impl Connection {
                 events.extend(map_change_scene(packet.body).map(|scene| Event::MapChanged { scene }));
             }
             MsgType::PLAYER_UPDATE => {
-                let moved = channel::slot_of(packet.channel).zip(PlayerState::parse(packet.body));
-                events.extend(moved.map(|(slot, state)| Event::PlayerMoved { slot, state }));
+                let Some((slot, (shots, state))) = channel::slot_of(packet.channel).zip(player_update(packet.body))
+                else {
+                    return;
+                };
+                if !shots.is_empty() {
+                    events.push(Event::PlayerFired { slot, shots });
+                }
+                events.push(Event::PlayerMoved { slot, state });
             }
             MsgType::WORLD_STATE_SNAPSHOT => events.extend(moved_objects(packet.body)),
             MsgType::PLAYER_LEFT => events.extend(body.u8().map(|slot| Event::PlayerLeft { slot })),
@@ -283,24 +291,39 @@ fn map_change_scene(body: &[u8]) -> Option<u32> {
     data.u32()
 }
 
-impl PlayerState {
-    fn parse(body: &[u8]) -> Option<Self> {
-        let mut data = Reader::new(body);
-        let position = [data.i16()?, data.i16()?].map(|part| f32::from(part) / HUNDREDTHS);
-        let aim = [data.i8()?, data.i8()?].map(|part| f32::from(part) / HUNDREDTHS);
-        let (stick_up, movement, fighting) = (data.i8()?, data.u8()?, data.u8()?);
-        let shots = data.u16()?;
-        data.bytes(usize::from(shots) * SHOT_BYTES)?;
-        Some(Self { position, aim, stick_up, movement, fighting, weapon: data.u8()? })
+/// The shots come from the weapon the player held before the update: it names the one they hold after it.
+fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState)> {
+    let mut data = Reader::new(body);
+    let position = [data.i16()?, data.i16()?].map(|part| f32::from(part) / HUNDREDTHS);
+    let aim = [data.i8()?, data.i8()?].map(|part| f32::from(part) / HUNDREDTHS);
+    let (stick_up, movement, fighting) = (data.i8()?, data.u8()?, data.u8()?);
+    let mut shots = Vec::new();
+    for _ in 0..data.u16()? {
+        let from = Vec2::new(data.i16()?.into(), data.i16()?.into()) / HUNDREDTHS;
+        let toward = Vec2::new(data.i8()?.into(), data.i8()?.into()) / HUNDREDTHS;
+        let _snake = data.u16()?;
+        shots.push(Fired { from, toward });
     }
+    if fighting != ATTACKING {
+        shots.clear();
+    }
+    Some((shots, PlayerState { position, aim, stick_up, movement, fighting, weapon: data.u8()? }))
+}
 
-    fn encode(&self) -> Vec<u8> {
-        let no_shots = 0;
+impl PlayerState {
+    fn encode(&self, shots: &[Fired]) -> Vec<u8> {
+        const NO_SNAKE: u16 = u16::MAX;
         let [up, across] = self.position.map(|part| (part * HUNDREDTHS) as i16);
         let [aim_up, aim_across] = self.aim.map(|part| (part * HUNDREDTHS) as i8);
         let mut body = Writer::default();
         body.i16(up).i16(across).i8(aim_up).i8(aim_across).i8(self.stick_up);
-        body.u8(self.movement).u8(self.fighting).u16(no_shots).u8(self.weapon);
+        body.u8(self.movement).u8(self.fighting).u16(shots.len() as u16);
+        for shot in shots {
+            let [up, across] = (shot.from * HUNDREDTHS).to_array().map(|part| part as i16);
+            let [toward_up, toward_across] = (shot.toward * HUNDREDTHS).to_array().map(|part| part as i8);
+            body.i16(up).i16(across).i8(toward_up).i8(toward_across).u16(NO_SNAKE);
+        }
+        body.u8(self.weapon);
         body.finish()
     }
 }
@@ -312,14 +335,11 @@ mod tests {
 
     use sf_protocol::{MsgType, Packet};
 
-    use super::{Connection, Event, MovedObject, PlayerState, Role, Writer};
+    use super::{Connection, Event, Fired, MovedObject, PlayerState, Role, Vec2, Writer, player_update};
 
     #[test]
-    fn the_weapon_follows_the_shots_in_an_update() {
-        let mut body = Writer::default();
-        body.i16(150).i16(-320).i8(10).i8(-5).i8(100).u8(1).u8(1).u16(2);
-        body.bytes(&[9; 16]).u8(7);
-        let expected = PlayerState {
+    fn an_update_carries_the_shots_and_then_the_weapon() {
+        let state = PlayerState {
             position: [1.5, -3.2],
             aim: [0.1, -0.05],
             stick_up: 100,
@@ -327,7 +347,10 @@ mod tests {
             fighting: 1,
             weapon: 7,
         };
-        assert_eq!(PlayerState::parse(&body.finish()), Some(expected));
+        let shots = vec![Fired { from: Vec2::new(1.5, -2.5), toward: Vec2::new(0.5, -0.25) }; 2];
+        assert_eq!(player_update(&state.encode(&shots)), Some((shots.clone(), state)));
+        let waits = PlayerState { fighting: 0, ..state };
+        assert_eq!(player_update(&waits.encode(&shots)), Some((vec![], waits)), "only an attack fires");
     }
 
     fn snapshot(objects: u16) -> Vec<u8> {

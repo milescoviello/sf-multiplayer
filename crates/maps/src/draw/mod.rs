@@ -5,6 +5,7 @@ mod particles;
 mod prefabs;
 mod renderer;
 mod shader;
+mod shots;
 mod sprite;
 mod weapons;
 
@@ -16,12 +17,15 @@ pub use image::{Image, PixelFormat};
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
 pub use particles::{Amount, Burst, Gradient, Limit, Noise, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
-pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook};
+pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook, TrailLook};
+pub use shots::{Flight, Shot};
 pub use sprite::Sprite;
 pub use weapons::{DroppedWeapon, LyingWeapon};
 
+use crate::extract::components::{BOX_COLLIDER, CAPSULE_COLLIDER, MESH_COLLIDER, SPHERE_COLLIDER, collider};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::Settings;
+use crate::model::Collider;
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result};
 
 #[derive(Clone)]
@@ -35,13 +39,17 @@ pub struct Node {
     pub scripts: Vec<Rc<str>>,
     pub network_index: Option<u16>,
     pub weapon: Option<LyingWeapon>,
+    pub layer: u8,
+    pub colliders: Vec<Collider>,
 }
 
+#[derive(Default)]
 pub struct Scene {
     pub nodes: Vec<Node>,
     pub drawables: Vec<Drawable>,
     pub particles: Vec<Particles>,
     pub lines: Vec<(usize, LineLook)>,
+    pub trails: Vec<(usize, TrailLook)>,
 }
 
 #[derive(Clone)]
@@ -55,7 +63,7 @@ impl Scene {
     #[must_use]
     pub fn copy_of(&self, part: usize) -> Self {
         let mut new_places = vec![None; self.nodes.len()];
-        let mut copy = Self { nodes: Vec::new(), drawables: Vec::new(), particles: Vec::new(), lines: Vec::new() };
+        let mut copy = Self::default();
         for (old, node) in self.nodes.iter().enumerate().skip(part) {
             let mut node = node.clone();
             node.parent = node.parent.and_then(|parent| new_places[parent]);
@@ -72,6 +80,7 @@ impl Scene {
             self.drawables.iter().filter_map(|old| Some(Drawable { node: new(old.node)?, ..old.clone() })).collect();
         copy.particles =
             self.particles.iter().filter_map(|old| Some(Particles { node: new(old.node)?, ..old.clone() })).collect();
+        copy.trails = self.trails.iter().filter_map(|(node, trail)| Some((new(*node)?, trail.clone()))).collect();
         copy.lines = self
             .lines
             .iter()
@@ -164,6 +173,7 @@ impl Art {
         let mut drawables = Vec::new();
         let mut particles = Vec::new();
         let mut lines = Vec::new();
+        let mut trails = Vec::new();
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             nodes.push(Node {
                 name: raw.object.name.clone(),
@@ -175,15 +185,18 @@ impl Art {
                 scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
                 network_index: self.network_index(raw)?,
                 weapon: self.lying_weapon(raw)?,
+                layer: raw.object.layer,
+                colliders: self.colliders(raw)?,
             });
             drawables.extend(self.drawable(index, raw)?);
             lines.extend(self.line_look(hierarchy, raw)?.map(|look| (index, look)));
+            trails.extend(self.trail_look(raw)?.map(|look| (index, look)));
             let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
                 particles.push(Particles { node: index, system: particles::particle_system(system.at.read()?)?, look });
             }
         }
-        Ok(Scene { nodes, drawables, particles, lines })
+        Ok(Scene { nodes, drawables, particles, lines, trails })
     }
 
     fn network_index(&self, raw: &RawNode) -> Result<Option<u16>> {
@@ -198,6 +211,12 @@ impl Art {
             }
         }
         Ok(None)
+    }
+
+    fn colliders(&self, raw: &RawNode) -> Result<Vec<Collider>> {
+        let shapes = [BOX_COLLIDER, SPHERE_COLLIDER, CAPSULE_COLLIDER, MESH_COLLIDER];
+        let colliders = raw.components.iter().filter(|part| shapes.contains(&part.class));
+        colliders.map(|part| collider(&self.files, &part.at, part.class)).collect()
     }
 
     fn mesh(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {

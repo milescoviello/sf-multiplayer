@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use glam::Vec2;
 use sf_client::net::{Connection, Event, PlayerState, Role};
+use sf_client::shots::Fired;
 use sf_client::weapons::Appears;
 use sf_maps::{Body, Collider, GameMap, MapPack, Node, Part, Shape, Surface, Synced, Tree};
 use sf_server::{Config, Server};
@@ -93,7 +94,14 @@ fn players_and_a_spectator_see_the_same_match() {
     assert_eq!(wait_for(&mut second, |_| true), Event::Joined { slot: 1 });
 
     let state = PlayerState { position: [2.5, -4.0], weapon: 3, ..PlayerState::default() };
-    first.report(&state).expect("sent");
+    let state = PlayerState { fighting: 1, ..state };
+    let shots = vec![Fired { from: Vec2::new(2.5, -4.5), toward: Vec2::new(0.0, -1.0) }];
+    first.report(&state, &shots).expect("sent");
+    for client in [&mut second, &mut watcher] {
+        let fired = wait_for(client, |event| matches!(event, Event::PlayerFired { .. }));
+        assert_eq!(fired, Event::PlayerFired { slot: 0, shots: shots.clone() });
+    }
+    first.report(&state, &[]).expect("sent");
     for client in [&mut second, &mut watcher] {
         let moved = wait_for(client, |event| matches!(event, Event::PlayerMoved { .. }));
         assert_eq!(moved, Event::PlayerMoved { slot: 0, state });

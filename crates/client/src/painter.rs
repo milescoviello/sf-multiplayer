@@ -1,14 +1,15 @@
 use std::collections::BTreeSet;
 
 use glam::Affine3A;
-use sf_maps::draw::{Art, DroppedWeapon, Scene};
+use sf_maps::draw::{Art, DroppedWeapon, Scene, Shot};
 
-use crate::figure::held_weapons;
+use crate::figure::{Outline, held_weapons};
 use crate::grading::{Grading, Neutral};
 use crate::net::MovedObject;
-use crate::place::Moved;
+use crate::particles::Emitter;
+use crate::place::{Moved, Placed};
 use crate::render::{
-    DEPTH_FORMAT, Effects, Figures, Frame, Gpu, Look, Player, Props, SCENE_FORMAT, Sparks, Stage, Surfaces,
+    DEPTH_FORMAT, Effects, Figures, Frame, Gpu, Look, Player, Props, Ribbons, SCENE_FORMAT, Sparks, Stage, Surfaces,
 };
 use crate::view::View;
 use crate::weapons::Model;
@@ -40,12 +41,28 @@ fn report(not_drawn: &BTreeSet<String>) {
     }
 }
 
+#[derive(Default)]
+pub struct Loose<'a> {
+    pub models: Vec<(Model, Affine3A)>,
+    pub emitters: Vec<(usize, &'a Emitter)>,
+    pub ribbons: Vec<(usize, Outline)>,
+}
+
+pub struct Weaponry {
+    pub dropped: Vec<Option<DroppedWeapon>>,
+    pub present: Scene,
+    pub shots: Vec<Option<Shot>>,
+}
+
 pub struct Painter {
     pub gpu: Gpu,
     surfaces: Surfaces,
     effects: Effects,
     stage: Option<Stage>,
     sparks: Option<Sparks>,
+    emitters: Vec<Emitter>,
+    shot_sparks: Option<Sparks>,
+    ribbons: Option<Ribbons>,
     figures: Option<Figures>,
     props: Option<Props>,
     targets: Option<[wgpu::Texture; 2]>,
@@ -61,6 +78,9 @@ impl Painter {
             effects: Effects::new(&gpu, output, GAME_LOOK, None),
             stage: None,
             sparks: None,
+            emitters: Vec::new(),
+            shot_sparks: None,
+            ribbons: None,
             figures: None,
             props: None,
             targets: None,
@@ -74,43 +94,59 @@ impl Painter {
         let stage = Stage::new(&self.gpu, &mut self.surfaces, art, scene);
         report(&stage.not_drawn);
         self.stage = Some(stage);
-        self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, scene, gravity));
+        let placed = Placed::of(scene);
+        let shown: Vec<_> = scene.particles.iter().filter(|particles| placed.shown[particles.node]).collect();
+        let looks = shown.iter().map(|particles| &particles.look);
+        self.sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, looks));
+        self.emitters = shown
+            .iter()
+            .zip(0..)
+            .map(|(particles, seed)| {
+                let (node, own_scale) = (particles.node, scene.nodes[particles.node].scale.into());
+                Emitter::new(particles.system.clone(), placed.world[node], own_scale, gravity, seed)
+            })
+            .collect();
     }
 
     pub fn meet_players(&mut self, art: &Art, character: &Scene) {
         self.figures = Some(Figures::new(&self.gpu, &mut self.surfaces, art, character));
     }
 
-    pub fn meet_weapons(&mut self, art: &Art, character: &Scene, dropped: Vec<Option<DroppedWeapon>>, present: Scene) {
+    pub fn meet_weapons(&mut self, art: &Art, character: &Scene, weaponry: Weaponry) {
         let held =
             (0..).zip(held_weapons(character)).map(|(weapon, node)| (Model::Held(weapon), character.copy_of(node)));
+        let dropped = weaponry.dropped.into_iter();
         let dropped = (0..).zip(dropped).filter_map(|(weapon, drop)| Some((Model::Dropped(weapon), drop?.scene)));
-        let models: Vec<(Model, Scene)> = held.chain(dropped).chain([(Model::Present, present)]).collect();
+        let mut models: Vec<(Model, Scene)> = held.chain(dropped).chain([(Model::Present, weaponry.present)]).collect();
+        let mut looks = Vec::new();
+        let mut materials = Vec::new();
+        for (weapon, shot) in (0..).zip(&weaponry.shots).filter_map(|(weapon, shot)| Some((weapon, shot.as_ref()?))) {
+            let bullets = (0..).zip(&shot.flights);
+            models.extend(
+                bullets.map(|(flight, bullet)| (Model::Shot { weapon, flight }, shot.scene.copy_of(bullet.node))),
+            );
+            looks.extend(shot.scene.particles.iter().map(|particles| &particles.look));
+            materials.extend(shot.scene.trails.iter().filter_map(|(_, trail)| trail.material));
+        }
         let props = Props::new(&self.gpu, &mut self.surfaces, art, &models);
         report(&props.not_drawn);
         self.props = Some(props);
+        self.shot_sparks = Some(Sparks::new(&self.gpu, &mut self.surfaces, art, looks));
+        self.ribbons = Some(Ribbons::new(&self.gpu, &mut self.surfaces, art, &materials));
     }
 
-    pub fn move_objects(&mut self, objects: &[MovedObject]) {
-        if let Some(stage) = &mut self.stage {
-            let moved = objects.iter().map(|object| (object.index, Moved { position: object.position, up: object.up }));
-            stage.move_objects(&self.gpu, moved);
-        }
+    pub fn move_objects(&mut self, objects: &[MovedObject]) -> Option<Vec<Affine3A>> {
+        let moved = objects.iter().map(|object| (object.index, Moved { position: object.position, up: object.up }));
+        self.stage.as_mut().map(|stage| stage.move_objects(&self.gpu, moved))
     }
 
     pub fn step(&mut self, seconds: f32) {
-        if let Some(sparks) = &mut self.sparks {
-            sparks.step(seconds);
+        for emitter in &mut self.emitters {
+            emitter.step(seconds);
         }
     }
 
-    pub fn paint(
-        &mut self,
-        target: &wgpu::TextureView,
-        size: [u32; 2],
-        players: &[Player],
-        loose: impl IntoIterator<Item = (Model, Affine3A)>,
-    ) {
+    pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], players: &[Player], loose: Loose<'_>) {
         let Some(stage) = &self.stage else { return };
         if self.targets.as_ref().is_none_or(|[color, _]| [color.width(), color.height()] != size) {
             self.targets = Some([self.gpu.target(size, SCENE_FORMAT), self.gpu.target(size, DEPTH_FORMAT)]);
@@ -121,15 +157,22 @@ impl Painter {
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
         let frame = Frame { clip_from_world, background: BACKGROUND, targets: [color, depth] };
         let (sparks, props) = (&self.sparks, &self.props);
+        let (emitters, shot_sparks, ribbons) = (&self.emitters, &self.shot_sparks, &self.ribbons);
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         let held = players.iter().filter_map(|player| player.held.as_ref());
-        let weapons = held.map(|held| (Model::Held(held.weapon), held.place)).chain(loose);
+        let weapons = held.map(|held| (Model::Held(held.weapon), held.place)).chain(loose.models);
         stage.draw(gpu, surfaces, frame, &mut encoder, |pass| {
             if let Some(props) = props {
                 props.draw(gpu, surfaces, pass, weapons);
             }
+            if let Some(ribbons) = ribbons {
+                ribbons.draw(gpu, surfaces, pass, loose.ribbons);
+            }
             if let Some(sparks) = sparks {
-                sparks.draw(gpu, surfaces, pass);
+                sparks.draw(gpu, surfaces, pass, emitters.iter().enumerate());
+            }
+            if let Some(sparks) = shot_sparks {
+                sparks.draw(gpu, surfaces, pass, loose.emitters);
             }
             if let Some(figures) = figures {
                 figures.draw(gpu, surfaces, pass, &players);

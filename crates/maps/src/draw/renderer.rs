@@ -1,4 +1,4 @@
-use super::Art;
+use super::{Art, Gradient};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::extract::scripts;
 use crate::managed::Value;
@@ -10,6 +10,7 @@ const MESH_FILTER: i32 = 33;
 const SPRITE_RENDERER: i32 = 212;
 const PARTICLE_RENDERER: i32 = 199;
 const LINE_RENDERER: i32 = 120;
+const TRAIL_RENDERER: i32 = 96;
 
 #[derive(Clone)]
 pub struct SpriteLook {
@@ -49,6 +50,21 @@ pub struct LineLook {
     pub through: Vec<usize>,
     pub width: f32,
     pub width_along: Curve,
+    pub layer: i16,
+    pub order: i16,
+}
+
+#[derive(Clone)]
+pub struct TrailLook {
+    pub enabled: bool,
+    pub material: Option<usize>,
+    pub seconds: f32,
+    pub width: f32,
+    pub width_along: Curve,
+    pub color_along: Gradient,
+    pub corner_vertices: i32,
+    pub cap_vertices: i32,
+    pub least_step: f32,
     pub layer: i16,
     pub order: i16,
 }
@@ -156,6 +172,39 @@ impl Art {
         let material = self.material(&component.at, material)?;
         let Renderer { layer, order, .. } = renderer;
         Ok(Some(LineLook { material, points, through, width, width_along, layer, order }))
+    }
+
+    pub(super) fn trail_look(&mut self, raw: &RawNode) -> Result<Option<TrailLook>> {
+        let Some(component) = raw.components.iter().find(|component| component.class == TRAIL_RENDERER) else {
+            return Ok(None);
+        };
+        let mut data = component.at.read()?;
+        let Renderer { enabled, materials, layer, order } = renderer(&mut data)?;
+        let seconds = data.f32()?;
+        let (width, width_along) = (data.f32()?, scripts::curve(&mut data)?);
+        let color_along = super::particles::gradient(&mut data)?;
+        let (corner_vertices, cap_vertices) = (data.i32()?, data.i32()?);
+        let (alignment, texture_mode) = (data.i32()?, data.i32()?);
+        if (alignment, texture_mode) != (0, 0) {
+            return fail(format!("a trail with alignment {alignment} and texture mode {texture_mode}"));
+        }
+        let least_step = data.f32()?;
+        data.script_bool()?;
+        data.finish()?;
+        let material = self.material(&component.at, materials.first().copied().unwrap_or_default())?;
+        Ok(Some(TrailLook {
+            enabled,
+            material,
+            seconds,
+            width,
+            width_along,
+            color_along,
+            corner_vertices,
+            cap_vertices,
+            least_step,
+            layer,
+            order,
+        }))
     }
 
     pub(super) fn particle_look(&mut self, raw: &RawNode) -> Result<Option<ParticleLook>> {

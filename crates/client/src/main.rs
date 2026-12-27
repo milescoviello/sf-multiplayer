@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use sf_client::painter::Painter;
+use sf_client::painter::{Loose, Painter};
 use sf_client::render::{Gpu, view_of};
 use sf_client::speaker::Speaker;
 use sf_client::window;
@@ -34,7 +34,7 @@ fn pictures(mut art: Art, folder: &Path, levels: &[u32]) -> Result<(), Box<dyn E
         painter.step(SECONDS_BEFORE_A_PICTURE);
         for (name, with_effects) in [("plain", false), ("final", true)] {
             painter.with_effects = with_effects;
-            painter.paint(&view_of(&target), PICTURE_SIZE, &[], []);
+            painter.paint(&view_of(&target), PICTURE_SIZE, &[], Loose::default());
             let pixels = sf_client::picture::pixels(&painter.gpu, &target)?;
             sf_client::picture::save(&folder.join(format!("{level}-{name}.png")), PICTURE_SIZE, &pixels)?;
         }

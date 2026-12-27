@@ -1,20 +1,18 @@
 use std::ops::Range;
 
 use glam::{Affine3A, Mat3A, Mat4, Quat, Vec3};
-use sf_maps::draw::{Art, ParticleShape, Scene};
+use sf_maps::draw::{Art, ParticleLook, ParticleShape};
 
 use super::Gpu;
 use super::pieces::{Paint, paint};
 use super::surfaces::{Instance, Surface, Surfaces, Vertex};
 use crate::particles::{Emitter, Particle};
-use crate::place::Placed;
 
 const TOWARDS_VIEWER: Vec3 = Vec3::NEG_X;
 const SCREEN_RIGHT: Vec3 = Vec3::NEG_Z;
 const SCREEN_HEIGHT: f32 = 20.0;
 
-struct Source {
-    emitter: Emitter,
+struct Kind {
     paint: Paint,
     shape: ParticleShape,
     largest: f32,
@@ -26,7 +24,7 @@ struct Source {
 }
 
 pub struct Sparks {
-    sources: Vec<Source>,
+    kinds: Vec<Option<Kind>>,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
 }
@@ -46,11 +44,11 @@ fn facing(turned: f32) -> Quat {
     camera * Quat::from_rotation_z(-turned)
 }
 
-impl Source {
-    fn placed(&self, particle: &Particle) -> Affine3A {
-        let frame = self.emitter.placed();
+impl Kind {
+    fn placed(&self, emitter: &Emitter, particle: &Particle) -> Affine3A {
+        let frame = emitter.placed();
         let at = frame.transform_point3(particle.position);
-        let size = (self.emitter.size(particle) * self.emitter.scale()).min(Vec3::splat(self.largest));
+        let size = (emitter.size(particle) * emitter.scale()).min(Vec3::splat(self.largest));
         match self.shape {
             ParticleShape::Billboard => {
                 let flat = Vec3::new(size.x, size.y, 1.0);
@@ -72,15 +70,15 @@ impl Source {
         }
     }
 
-    fn instances(&self) -> Vec<Instance> {
+    fn instances(&self, emitter: &Emitter) -> Vec<Instance> {
         let Paint { emission, uv_scale_offset, metallic_cutoff, .. } = self.paint;
         let coloured = self.paint.shading.uses_particle_colour();
-        self.emitter
+        emitter
             .particles
             .iter()
             .map(|particle| {
-                let rows = Mat4::from(self.placed(particle)).transpose();
-                let color = if coloured { self.emitter.color(particle) } else { self.paint.color };
+                let rows = Mat4::from(self.placed(emitter, particle)).transpose();
+                let color = if coloured { emitter.color(particle) } else { self.paint.color };
                 let rows = [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()];
                 Instance { rows, color, emission, uv_scale_offset, metallic_cutoff }
             })
@@ -89,38 +87,37 @@ impl Source {
 }
 
 impl Sparks {
-    pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, scene: &Scene, gravity: f32) -> Self {
-        let placed = Placed::of(scene);
+    pub fn new<'a>(
+        gpu: &Gpu,
+        surfaces: &mut Surfaces,
+        art: &Art,
+        looks: impl IntoIterator<Item = &'a ParticleLook>,
+    ) -> Self {
         let (corners, order) = square();
         let (mut vertices, mut indices) = (corners.to_vec(), order.to_vec());
-        let mut sources = Vec::new();
-        for (index, particles) in scene.particles.iter().enumerate() {
-            let look = &particles.look;
-            let Some(material) = look.material.filter(|_| look.enabled && placed.shown[particles.node]) else {
+        let mut kinds = Vec::new();
+        for look in looks {
+            let paint =
+                look.material.filter(|_| look.enabled).and_then(|material| paint(&art.materials()[material]).ok());
+            let mesh = look.mesh.filter(|_| look.shape == ParticleShape::Mesh);
+            let Some(paint) = paint.filter(|_| look.shape != ParticleShape::Mesh || mesh.is_some()) else {
+                kinds.push(None);
                 continue;
             };
-            let Ok(paint) = paint(&art.materials()[material]) else { continue };
-            let (part, base_vertex) = match look.mesh.filter(|_| look.shape == ParticleShape::Mesh) {
-                Some(mesh) => {
-                    let (first, base) = (indices.len() as u32, vertices.len() as i32);
-                    let mesh = &art.meshes()[mesh];
-                    vertices.extend(mesh.vertices.iter().map(|vertex| Vertex {
-                        position: vertex.position,
-                        normal: vertex.normal,
-                        color: vertex.color,
-                        uv: vertex.uv,
-                    }));
-                    indices.extend(mesh.parts.iter().flatten().flatten());
-                    (first..indices.len() as u32, base)
-                }
-                None if look.shape == ParticleShape::Mesh => continue,
-                None => (0..order.len() as u32, 0),
-            };
+            let (part, base_vertex) = mesh.map_or((0..order.len() as u32, 0), |mesh| {
+                let (first, base) = (indices.len() as u32, vertices.len() as i32);
+                let mesh = &art.meshes()[mesh];
+                vertices.extend(mesh.vertices.iter().map(|vertex| Vertex {
+                    position: vertex.position,
+                    normal: vertex.normal,
+                    color: vertex.color,
+                    uv: vertex.uv,
+                }));
+                indices.extend(mesh.parts.iter().flatten().flatten());
+                (first..indices.len() as u32, base)
+            });
             surfaces.prepare(gpu, Surface { shading: paint.shading, mirrored: false });
-            let own_scale = scene.nodes[particles.node].scale.into();
-            let node = placed.world[particles.node];
-            sources.push(Source {
-                emitter: Emitter::new(particles.system.clone(), node, own_scale, gravity, index as u64),
+            kinds.push(Some(Kind {
                 shape: look.shape,
                 largest: look.largest_share_of_screen * SCREEN_HEIGHT,
                 stretch: look.stretch,
@@ -129,32 +126,37 @@ impl Sparks {
                 base_vertex,
                 image: surfaces.images.group(gpu, paint.image.map(|image| &art.images()[image])),
                 paint,
-            });
+            }));
         }
-        sources.sort_by_key(|source| (source.paint.shading.is_see_through(), source.paint.queue));
         Self {
-            sources,
+            kinds,
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices)),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&indices)),
         }
     }
 
-    pub fn step(&mut self, seconds: f32) {
-        for source in &mut self.sources {
-            source.emitter.step(seconds);
-        }
-    }
-
-    pub fn draw(&self, gpu: &Gpu, surfaces: &Surfaces, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw<'a>(
+        &self,
+        gpu: &Gpu,
+        surfaces: &Surfaces,
+        pass: &mut wgpu::RenderPass<'_>,
+        emitters: impl IntoIterator<Item = (usize, &'a Emitter)>,
+    ) {
+        let mut shown: Vec<(&Kind, &Emitter)> = emitters
+            .into_iter()
+            .filter(|(_, emitter)| !emitter.particles.is_empty())
+            .filter_map(|(kind, emitter)| Some((self.kinds[kind].as_ref()?, emitter)))
+            .collect();
+        shown.sort_by_key(|(kind, _)| (kind.paint.shading.is_see_through(), kind.paint.queue));
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for source in self.sources.iter().filter(|source| !source.emitter.particles.is_empty()) {
-            let instances = source.instances();
+        for (kind, emitter) in shown {
+            let instances = kind.instances(emitter);
             let buffer = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&instances));
-            pass.set_pipeline(surfaces.of(Surface { shading: source.paint.shading, mirrored: false }));
-            pass.set_bind_group(1, &source.image, &[]);
+            pass.set_pipeline(surfaces.of(Surface { shading: kind.paint.shading, mirrored: false }));
+            pass.set_bind_group(1, &kind.image, &[]);
             pass.set_vertex_buffer(1, buffer.slice(..));
-            pass.draw_indexed(source.indices.clone(), source.base_vertex, 0..instances.len() as u32);
+            pass.draw_indexed(kind.indices.clone(), kind.base_vertex, 0..instances.len() as u32);
         }
     }
 }

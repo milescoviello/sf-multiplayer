@@ -1,0 +1,81 @@
+use super::{Art, Scene};
+use crate::extract::hierarchy::{Hierarchy, RawNode};
+use crate::managed::{Record, Value};
+use crate::unity::{Result, fail};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flight {
+    pub node: usize,
+    pub speed: f32,
+    pub friction: f32,
+    pub hard_friction: bool,
+    pub spread_degrees: f32,
+    pub passes_players: bool,
+    pub fall_acceleration: f32,
+    pub fall_speed: f32,
+    pub bounces: u32,
+    pub never_stops: bool,
+    pub stays_after_a_hit: f32,
+}
+
+pub struct Shot {
+    pub scene: Scene,
+    pub flights: Vec<Flight>,
+    pub seconds: f32,
+}
+
+impl Art {
+    pub fn shots(&mut self) -> Result<Vec<Option<Shot>>> {
+        let character = self.character_prefab()?;
+        let Some(rack) = character.child(0, "Weapons") else { return fail("the character has no weapons") };
+        character.nodes[rack].children.iter().map(|held| self.shot(&character, *held)).collect()
+    }
+
+    fn shot(&mut self, character: &Hierarchy, held: usize) -> Result<Option<Shot>> {
+        let Some(weapon) = character.script(held, "Weapon") else { return Ok(None) };
+        let settings = self.settings.read(&self.files, &weapon.at)?.values;
+        let Value::Reference(shot) = settings.get("projectile")? else { return fail("a weapon that shoots no object") };
+        let Some(shot) = self.files.follow(&weapon.at, *shot)? else { return Ok(None) };
+        let hierarchy = Hierarchy::prefab(&self.files, &shot)?;
+        let mut flights = Vec::new();
+        for (node, raw) in hierarchy.nodes.iter().enumerate() {
+            flights.extend(self.flight(node, raw)?);
+        }
+        let seconds = self.enabled_script(&hierarchy.nodes[0], "RemoveAfterSeconds")?;
+        let seconds = seconds.map_or(Ok(f32::INFINITY), |script| script.number("time"))?;
+        Ok(Some(Shot { scene: self.read(&hierarchy)?.copy_of(0), flights, seconds }))
+    }
+
+    fn enabled_script(&self, raw: &RawNode, name: &str) -> Result<Option<Record>> {
+        let Some(script) = raw.components.iter().find(|part| part.script.as_deref() == Some(name)) else {
+            return Ok(None);
+        };
+        let settings = self.settings.read(&self.files, &script.at)?;
+        Ok(settings.enabled.then_some(settings.values))
+    }
+
+    fn flight(&self, node: usize, raw: &RawNode) -> Result<Option<Flight>> {
+        let Some(forward) = self.enabled_script(raw, "RayCastForward")? else { return Ok(None) };
+        let Some(collision) = self.enabled_script(raw, "ProjectileCollision")? else {
+            return fail("a bullet that does nothing where it hits");
+        };
+        let gravity = self.enabled_script(raw, "Gravity")?;
+        let bounce = self.enabled_script(raw, "ProjectileBounce")?;
+        let fall = |name: &str| gravity.as_ref().map_or(Ok(0.0), |gravity| gravity.number(name));
+        // The game takes one bounce more than the setting: it lets go of the script when the count falls below zero.
+        let bounces = bounce.map_or(Ok(0), |bounce| bounce.integer("bounces").map(|times| times + 1))?;
+        Ok(Some(Flight {
+            node,
+            speed: forward.number("speed")?,
+            friction: forward.number("friction")?,
+            hard_friction: forward.flag("hardFriction")?,
+            spread_degrees: forward.number("spread")?,
+            passes_players: forward.flag("ignorePlayers")?,
+            fall_acceleration: fall("amount")?,
+            fall_speed: fall("force")?,
+            bounces: bounces.try_into().unwrap_or_default(),
+            never_stops: collision.flag("neverStop")?,
+            stays_after_a_hit: collision.number("secondsToDestroyAfterCollision")?,
+        }))
+    }
+}

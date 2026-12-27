@@ -57,7 +57,7 @@ impl Stage {
         }
     }
 
-    pub fn move_objects(&mut self, gpu: &Gpu, objects: impl IntoIterator<Item = (u16, Moved)>) {
+    pub fn move_objects(&mut self, gpu: &Gpu, objects: impl IntoIterator<Item = (u16, Moved)>) -> Vec<Affine3A> {
         let known = objects.into_iter().filter_map(|(index, moved)| Some((*self.by_network_index.get(&index)?, moved)));
         self.moved.extend(known);
         let world = self.placed.with(&self.moved);
@@ -66,6 +66,7 @@ impl Stage {
         }
         let instances: Vec<Instance> = self.kept.iter().map(|kept| kept.2).collect();
         gpu.queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));
+        world
     }
 
     pub fn draw(
