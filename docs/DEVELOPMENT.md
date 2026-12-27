@@ -1,6 +1,6 @@
 # Development
 
-How the project is put together and shipped. Changes: [`WHATS_NEW.md`](../WHATS_NEW.md) (newest first). Playing:
+How the project is put together and shipped. Changes: [`WHATS_NEW.md`](../WHATS_NEW.md). Playing:
 [`README.md`](../README.md). Open work and bugs are in the issue tracker.
 
 ## Parts
