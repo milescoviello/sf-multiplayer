@@ -204,6 +204,13 @@ impl Online {
         self.players.values_mut().for_each(|player| player.weapon = 0);
     }
 
+    pub fn replay_datagram(&mut self, datagram: &[u8]) -> Result<(), Box<dyn Error>> {
+        for event in self.connection.inject(datagram) {
+            self.handle(event)?;
+        }
+        Ok(())
+    }
+
     pub fn receive(&mut self) -> Result<(), Box<dyn Error>> {
         for event in self.connection.poll()? {
             self.handle(event)?;
