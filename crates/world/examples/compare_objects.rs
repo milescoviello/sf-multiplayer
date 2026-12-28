@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use sf_characters::{Brawl, MAP, Moment, News, Thing};
 use sf_maps::{Animated, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::unity::stored_rotation;
 use sf_stage::{Cue, Frame, Happening, Level, Luck, Stage};
 use sf_world::GameFiles;
 
@@ -537,7 +538,10 @@ fn place_of(thing: Thing, brawl: &Brawl, stage: &Stage) -> Option<Transform> {
             let device = brawl.devices.get(&device)?;
             Some(device.place(brawl.device_tree(device.source)?, 0, &stage.scene))
         }
-        Thing::Loose(body) => brawl.loose.contains_key(&body).then(|| stage.scene.bodies[body].pose()),
+        Thing::Loose(body) => brawl.loose.contains_key(&body).then(|| {
+            let Transform { position, rotation } = stage.scene.bodies[body].pose();
+            Transform { position, rotation: stored_rotation(rotation) }
+        }),
     }
 }
 
