@@ -12,6 +12,11 @@ namespace PhysicsRecorder
     [BepInPlugin("sf-multiplayer.physics-recorder", "PhysicsRecorder", "1.0.0")]
     public class Recorder : BaseUnityPlugin
     {
+        private void Update()
+        {
+            MapObjects.UnscaledFrames.Add(Time.unscaledDeltaTime);
+        }
+
         private void Start()
         {
             string scenes = Environment.GetEnvironmentVariable("SF_PHYSICS_SCENES");
@@ -43,6 +48,7 @@ namespace PhysicsRecorder
                 if (map >= 0)
                 {
                     Time.timeScale = 0f;
+                    UnityEngine.Random.InitState(map);
                     yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Single);
                     yield return null;
                 }
@@ -177,6 +183,7 @@ namespace PhysicsRecorder
         private readonly List<ConfigurableJoint> _joints = new List<ConfigurableJoint>();
         private readonly List<Aim> _aims = new List<Aim>();
         private readonly List<KeyValuePair<int, Words>> _later = new List<KeyValuePair<int, Words>>();
+        private MapObjects _objects;
         private int _steps;
         private bool _quiet;
         private bool _loaded;
@@ -242,6 +249,7 @@ namespace PhysicsRecorder
                 if (!_quiet) foreach (string contact in touches.Seen) _out.WriteLine(contact);
                 touches.Seen.Clear();
             }
+            if (_objects != null) _objects.Write();
             foreach (string pair in Touches.Order) _out.WriteLine("event " + pair);
             foreach (string pair in Zone.Inside) _out.WriteLine("inside " + pair);
             Zone.Inside.Clear();
@@ -255,6 +263,7 @@ namespace PhysicsRecorder
             else if (kind == "gravity") return;
             else if (kind == "quiet") _quiet = true;
             else if (kind == "loaded") _loaded = true;
+            else if (kind == "objects") _objects = new MapObjects(_out);
             else if (kind == "events") Touches.Listening = true;
             else if (kind == "frames") Time.captureFramerate = (int)words.Number();
             else if (kind == "at") _later.Add(new KeyValuePair<int, Words>((int)words.Number(), words));

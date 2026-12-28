@@ -123,6 +123,7 @@ pub enum Part {
     Pillar {
         value: f32,
         value_cap: f32,
+        is_stood_on: bool,
         multiplier: f32,
         send_rate: f32,
     },
@@ -230,6 +231,22 @@ pub enum Part {
     ReachesAsFarAsItSees {
         layers: u32,
     },
+    CarriesToWhatItSees {
+        node: NodeId,
+    },
+    Blinks {
+        node: NodeId,
+        on_seconds: f32,
+        off_seconds: f32,
+    },
+    Follows {
+        node: NodeId,
+        sets_local_place: bool,
+        lowest: [f32; 2],
+        highest: [f32; 2],
+        multiplier: f32,
+    },
+    LavaFlow(LavaFlow),
     BurnsInside {
         damage_per_second: f32,
         push_per_second: f32,
@@ -506,6 +523,16 @@ pub struct PathMover {
     pub force_multipliers: Vec<f32>,
     pub start_delay: f32,
     pub send_rate: f32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LavaFlow {
+    pub target: f32,
+    pub always_on: bool,
+    pub burning: NodeId,
+    pub start: NodeId,
+    pub end: NodeId,
+    pub source: NodeId,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

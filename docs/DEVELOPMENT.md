@@ -40,7 +40,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   --release -p sf-physics --test reference -- --ignored`. A scene file with `map 12` records that level of the game;
   such recordings hold game data and stay local. `cargo run --release -p sf-stage --example compare_maps -- PACK
   RECORDINGS [MAP...]` compares them with a map pack (`sf-server extract-maps`). The game's scripts run in them, so
-  record them with `frames 60`, which fixes the frame rate. `cargo run -p sf-maps --example scripts -- "<game
+  record them with `frames 60`, which fixes the frame rate. With an `objects` line the recording also holds the place,
+  size and switch of every object, for `cargo run --release -p sf-stage --example compare_objects -- PACK RECORDINGS
+  [MAP...]`. `cargo run -p sf-maps --example scripts -- "<game
   folder>/StickFight_Data" LEVEL...` lists the scripts on every object of a level. `events` also writes which contacts the engine found first;
   the order changes the last digits. `at 40 remove NAME`, `at 40 part NAME` and `at 40` before any other line change the
   scene after that step. `hull NAME MATERIAL X Y Z...` makes a shape from points. `shove` or `twist NAME MODE X Y Z`
