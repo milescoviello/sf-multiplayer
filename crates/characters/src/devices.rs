@@ -54,6 +54,12 @@ struct Timer {
 }
 
 #[derive(Clone, Copy, Debug)]
+struct ClipShake {
+    node: usize,
+    at_seconds: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
 struct Beam {
     seconds: f32,
     node: usize,
@@ -78,6 +84,7 @@ pub struct Device {
     stuck: Option<Stuck>,
     fuses: Vec<Fuse>,
     timers: Vec<Timer>,
+    clip_shakes: Vec<ClipShake>,
     beams: Vec<Beam>,
     waiting: Vec<(usize, f32)>,
     pub(crate) sights: Vec<(usize, f32)>,
@@ -151,6 +158,7 @@ impl Device {
             stuck: None,
             fuses: vec![],
             timers: vec![],
+            clip_shakes: vec![],
             beams: vec![],
             waiting: vec![],
             sights: vec![],
@@ -172,6 +180,10 @@ impl Device {
                 }),
                 Part::Shrinks { seconds } if node == 0 => {
                     (made.left, made.shrinks_in) = (*seconds, Some(*seconds));
+                }
+                Part::AnimationEvents(events) => {
+                    let shakes = events.iter().filter(|event| event.function == "Shake");
+                    made.clip_shakes.extend(shakes.map(|event| ClipShake { node, at_seconds: event.time }));
                 }
                 Part::Enables { node, seconds } => made.waiting.push((*node as usize, *seconds)),
                 Part::TimeEvent { disable_after, enabled, .. } => {
@@ -393,6 +405,7 @@ impl Brawl {
             let Some(device) = self.devices.get_mut(&id) else { continue };
             let Some(tree) = tree(&makes, device.source) else { continue };
             device.is_gone |= holder.is_none();
+            let clip_at = device.age;
             device.age += seconds;
             device.left -= seconds;
             if let Some(hole) = &mut device.hole {
@@ -420,6 +433,9 @@ impl Brawl {
                     calls.extend(own.iter().cloned());
                     (timer.passed, timer.is_on) = (0.0, *repeat);
                 }
+            }
+            for ClipShake { node, .. } in device.clip_shakes.extract_if(.., |shake| clip_at >= shake.at_seconds) {
+                calls.push(Call { node: node as u32, action: CallAction::Shake });
             }
             let mut awakes = Vec::new();
             device.waiting.retain_mut(|(node, left)| {
