@@ -457,7 +457,7 @@ impl<'a> Builder<'a> {
         if self.making != Making::Loaded {
             colliders.sort_by_cached_key(|(node, _)| {
                 let holder = self.holder(*node);
-                (holder.is_none(), holder.map(|holder| leaves_first(nodes, holder)))
+                (holder.map_or((true, vec![]), |holder| (false, leaves_first(nodes, holder))), *node)
             });
         }
         for (node, collider) in colliders {
@@ -639,7 +639,7 @@ impl<'a> Builder<'a> {
         let attached = self.added.colliders.iter().filter_map(|own| own.solid);
         let own = attached.map(|(shape, ..)| &self.stage.scene.shapes[shape]).filter(|own| own.body == Some(body));
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
-        let place = self.object(node).pose();
+        let place = self.object(node).place();
         self.stage.scene.bodies[body].weigh(&balance, &place);
     }
 

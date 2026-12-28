@@ -13,6 +13,10 @@ pub type ShapeId = usize;
 pub struct JointId(usize);
 
 impl Scene {
+    pub fn count_bodies_elsewhere(&mut self, count: usize) {
+        self.groups.bodies_elsewhere = count;
+    }
+
     pub fn add(&mut self, body: Body) -> BodyId {
         let id = self.body_ids.take();
         self.gone_bodies.remove(&id);

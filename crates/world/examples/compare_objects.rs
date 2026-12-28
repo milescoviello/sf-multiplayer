@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use sf_characters::{Brawl, MAP, Moment, News, Thing};
 use sf_maps::{Animated, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::unity::stored_rotation;
 use sf_stage::{Cue, Frame, Happening, Level, Luck, Stage};
 use sf_world::GameFiles;
 
@@ -27,6 +28,7 @@ struct Step {
 struct Recording {
     objects: Vec<(Option<usize>, String)>,
     there_from_the_start: usize,
+    fillers: usize,
     steps: Vec<Step>,
     drawn: HashMap<(usize, String), f32>,
 }
@@ -38,6 +40,10 @@ fn recording(path: &Path) -> Result<Recording, Box<dyn std::error::Error>> {
     for line in std::fs::read_to_string(path)?.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
         let sight = match words[..] {
+            ["settings", .., "fillers", count] => {
+                found.fillers = count.parse()?;
+                continue;
+            }
             ["frame", scaled, unscaled, share] => {
                 told_share = number(share)?;
                 Some(Sight::Frame(Frame { seconds: number(scaled)?, unscaled_seconds: number(unscaled)? }))
@@ -532,8 +538,23 @@ fn place_of(thing: Thing, brawl: &Brawl, stage: &Stage) -> Option<Transform> {
             let device = brawl.devices.get(&device)?;
             Some(device.place(brawl.device_tree(device.source)?, 0, &stage.scene))
         }
-        Thing::Loose(body) => brawl.loose.contains_key(&body).then(|| stage.scene.bodies[body].pose()),
+        Thing::Loose(body) => brawl.loose.contains_key(&body).then(|| {
+            let Transform { position, rotation } = stage.scene.bodies[body].pose();
+            Transform { position, rotation: stored_rotation(rotation) }
+        }),
     }
+}
+
+/// The recorder keeps a held body of its own in the scene, and the engine numbers it like any other.
+fn what_the_recorder_adds() -> Tree {
+    let (mass, drag, angular_drag) = (1.0, 0.0, 0.05);
+    let (gravity, kinematic, is_smoothed, constraints, file_order) = (true, true, false, 0, 0);
+    let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+    let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+    let parts = vec![Part::Body(body)];
+    let node =
+        Node { name: "stand-ins".into(), parent: None, active: true, layer: 0, position, rotation, scale, parts };
+    Tree { name: "stand-ins".into(), nodes: vec![node] }
 }
 
 fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path) -> Outcome {
@@ -541,6 +562,8 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
     let mut brawl = Brawl::new(files.anatomy.clone());
     brawl.is_fight_on = false;
     let objects = matched(&map.tree.nodes, recorded);
+    stage.scene.count_bodies_elsewhere(recorded.fillers);
+    stage.add(&what_the_recorder_adds(), None);
     let Draws { of_spawners, of_things } = draws_of(files, map, recorded);
     brawl.lucks = of_things;
     let level = Level::new(&mut stage, &map.tree, luck(map, &objects, recorded, of_spawners));

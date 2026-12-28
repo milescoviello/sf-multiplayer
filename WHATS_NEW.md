@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: the chains of the Castle maps hang as in the game
+
+- When a map is let go, its chains are weighed, held and joined in the game's order, and a link with two breakable parts
+  is let go like any other.
+- Castle11, 12, 13, 14, 16, 17 and 18, Desert3, Lava8 and Winter8 are the game's to the last bit from their arrival on:
+  105 of 120 maps.
+
 ## 2026-12-28: what the maps throw in is the game's
 
 - Pushers, crates, grenades and snowballs come from the maps' spawners in the game's own order, and snowballs come in

@@ -42,10 +42,11 @@ fn a_map_slides_in_and_lets_go_of_all_but_its_pieces() {
         with("Ice", 3.0, piece(false)),
         with("Chain", 6.0, piece(true)),
         with("Rock", 9.0, Part::StaysKinematic),
+        node("Link", Some(0), [0.0, 5.0, 12.0], body(false).into_iter().chain([true, false].map(piece)).collect()),
     ];
     let (stage, level) = arrived(beside_the_screen(things));
     let is_held = |node: usize| stage.scene.bodies[level.added.bodies[node].expect("a body")].is_kinematic;
-    assert_eq!([1, 2, 3, 4].map(is_held), [false, true, false, true]);
+    assert_eq!([1, 2, 3, 4, 5].map(is_held), [false, true, false, true, false]);
     let places = [1, 2, 3, 4].map(|node| level.place_of(node).position);
     assert_eq!(places.map(|place| place.z), [0.0, 3.0, 6.0, 9.0]);
     let moved = places.map(|place| (place.y - 5.0).abs());

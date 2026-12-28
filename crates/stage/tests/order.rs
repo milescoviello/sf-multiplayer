@@ -1,6 +1,6 @@
 #![allow(clippy::float_cmp)]
 
-use sf_maps::{Body, Node, Part, PhysicsSettings, Tree};
+use sf_maps::{Body, Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Transform, vec3};
 use sf_stage::{Added, Stage};
 
@@ -30,6 +30,12 @@ fn whip(parts: usize, constraints: u8) -> Tree {
     Tree { name: "Whip".into(), nodes: std::iter::once(node(None, FREE)).chain(parts).collect() }
 }
 
+fn block(center: [f32; 3]) -> Part {
+    let (file_order, trigger, enabled, surface, hazard) = (0, false, true, Surface::default(), None);
+    let shape = Shape::Box { center, size: [1.0; 3] };
+    Part::Collider(Collider { file_order, shape, trigger, enabled, surface, hazard })
+}
+
 fn numbers(added: &Added) -> Vec<usize> {
     added.bodies.iter().copied().flatten().collect()
 }
@@ -55,4 +61,14 @@ fn a_frozen_body_is_carried_along_by_the_body_it_hangs_from() {
     (0..10).for_each(|_| stage.step());
     let [above, below] = [above, below].map(|body| stage.scene.bodies[body].pose().position);
     assert!(above.x > 0.4 && below.x == above.x && below.z > 1.4, "{below:?} below {above:?}");
+}
+
+#[test]
+fn a_body_that_comes_back_takes_its_own_collider_before_those_below_it() {
+    let mut tree = whip(1, FREE);
+    tree.nodes[0].parts.push(block([0.0; 3]));
+    tree.nodes[1].parts = vec![block([0.0; 3])];
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    stage.switch_on(&tree, Transform::IDENTITY);
+    assert_eq!(stage.scene.shapes.iter().map(|own| own.place.position.z).collect::<Vec<_>>(), [0.0, 1.0]);
 }

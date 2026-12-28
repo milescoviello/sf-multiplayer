@@ -111,13 +111,15 @@ impl Level {
     }
 
     fn let_go(&mut self, stage: &mut Stage) {
-        let stays = |part: &Part| match part {
-            Part::StaysKinematic => true,
-            Part::Destructible(piece) => !piece.simple && !piece.event,
-            _ => false,
+        let stays = |parts: &[Part]| {
+            let first_piece = parts.iter().find_map(|part| match part {
+                Part::Destructible(piece) => Some(!piece.simple && !piece.event),
+                _ => None,
+            });
+            first_piece == Some(true) || parts.iter().any(|part| matches!(part, Part::StaysKinematic))
         };
         for node in 0..self.tree.nodes.len() {
-            if !self.tree.nodes[node].parts.iter().any(stays) {
+            if !stays(&self.tree.nodes[node].parts) {
                 stage.set_kinematic(&mut self.tree, None, &mut self.added, (node, false));
             }
         }
