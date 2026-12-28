@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: the first maps look exactly like the game's
+
+- Backgrounds and other tinted pictures have the game's own color steps. They were up to one step too bright.
+- The first moment of 14 levels is the same picture as in the game: no color of any pixel is more than one step off. The
+  progress map matches the pictures by the names of the maps now.
 ## 2026-12-28: the chains of the Castle maps hang as in the game
 
 - When a map is let go, its chains are weighed, held and joined in the game's order, and a link with two breakable parts
