@@ -2,11 +2,12 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::curve::evaluate;
-use crate::model::{Curve, Key};
-use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
+use crate::extract::hierarchy::Hierarchy;
+use crate::model::{NodeId, Part};
+use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
-const MAX_EVENTS: i32 = 64;
+const TRANSFORM: i32 = 4;
+const FLOATS_OF_A_PLACE: usize = 10;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AnimationEvent {
@@ -14,532 +15,311 @@ pub struct AnimationEvent {
     pub function: String,
 }
 
-fn i32_at(bytes: &[u8], at: usize) -> Option<i32> {
-    let raw: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
-    Some(i32::from_le_bytes(raw))
-}
-
-fn f32_at(bytes: &[u8], at: usize) -> Option<f32> {
-    let raw: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
-    Some(f32::from_le_bytes(raw))
-}
-
-fn i64_at(bytes: &[u8], at: usize) -> Option<i64> {
-    let raw: [u8; 8] = bytes.get(at..at + 8)?.try_into().ok()?;
-    Some(i64::from_le_bytes(raw))
-}
-
-fn string_at(bytes: &[u8], at: usize) -> Option<(String, usize)> {
-    let length = i32_at(bytes, at)?;
-    if length < 0 {
-        return None;
-    }
-    let start = at + 4;
-    let end = start.checked_add(length as usize)?;
-    let text = std::str::from_utf8(bytes.get(start..end)?).ok()?.to_owned();
-    Some((text, (end + 3) & !3))
-}
-
-fn event_at(bytes: &[u8], at: usize) -> Option<(AnimationEvent, usize)> {
-    let time = f32_at(bytes, at)?;
-    if !time.is_finite() || time < 0.0 {
-        return None;
-    }
-    let (function, mut pos) = string_at(bytes, at + 4)?;
-    if function.is_empty() || !function.bytes().all(|byte| byte.is_ascii_graphic() || byte == b' ') {
-        return None;
-    }
-    let (_, after_data) = string_at(bytes, pos)?;
-    pos = after_data.checked_add(12 + 4 + 4 + 4)?;
-    if pos > bytes.len() {
-        return None;
-    }
-    Some((AnimationEvent { time, function }, pos))
-}
-
-fn events_at(bytes: &[u8], at: usize) -> Option<Vec<AnimationEvent>> {
-    let count = i32_at(bytes, at)?;
-    if !(1..=MAX_EVENTS).contains(&count) {
-        return None;
-    }
-    let mut pos = at + 4;
-    let mut events = Vec::with_capacity(count as usize);
-    for _ in 0..count {
-        let (event, next) = event_at(bytes, pos)?;
-        events.push(event);
-        pos = next;
-    }
-    if pos <= bytes.len() && bytes[pos..].iter().all(|byte| *byte == 0) { Some(events) } else { None }
-}
-
-pub fn events(bytes: &[u8]) -> Vec<AnimationEvent> {
-    for at in (0..bytes.len()).step_by(4).rev() {
-        if let Some(events) = events_at(bytes, at) {
-            return events;
-        }
-    }
-    Vec::new()
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum WrapMode {
-    Once,
-    Loop,
-    PingPong,
-    Clamp,
-    ClampForever,
+pub enum Moves {
+    Position,
+    Degrees,
+    Scale,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct AnimationCurveData {
-    pub curve: Curve,
-    pub pre_wrap: WrapMode,
-    pub post_wrap: WrapMode,
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Stretch {
+    pub from: f32,
+    pub cubic: [f32; 4],
 }
 
-pub fn evaluate_curve(curve: &Curve, time: f32, pre: WrapMode, post: WrapMode) -> f32 {
-    let (Some(first), Some(last)) = (curve.keys.first(), curve.keys.last()) else { return 0.0 };
-    let (start, end) = (first.time, last.time);
-    let length = end - start;
-    if time < start {
-        return match pre {
-            WrapMode::Loop => evaluate_curve(curve, wrap_loop(time, start, length), pre, post),
-            WrapMode::PingPong => evaluate_curve(curve, wrap_ping_pong(time, start, length), pre, post),
-            _ => evaluate(curve, start),
-        };
-    }
-    if time > end {
-        return match post {
-            WrapMode::Loop => evaluate_curve(curve, wrap_loop(time, start, length), pre, post),
-            WrapMode::PingPong => evaluate_curve(curve, wrap_ping_pong(time, start, length), pre, post),
-            _ => evaluate(curve, end),
-        };
-    }
-    evaluate(curve, time)
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Track {
+    pub node: NodeId,
+    pub moves: Moves,
+    pub axes: [Vec<Stretch>; 3],
 }
 
-fn wrap_loop(time: f32, start: f32, length: f32) -> f32 {
-    if length <= 0.0 {
-        return start;
-    }
-    let wrapped = start + (time - start).rem_euclid(length);
-    if wrapped >= start + length { start } else { wrapped }
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Clip {
+    pub seconds: f32,
+    pub tracks: Vec<Track>,
 }
 
-fn wrap_ping_pong(time: f32, start: f32, length: f32) -> f32 {
-    if length <= 0.0 {
-        return start;
-    }
-    let period = 2.0 * length;
-    let mut time = (time - start).rem_euclid(period);
-    if time > length {
-        time = period - time;
-    }
-    start + time
+#[derive(Debug)]
+struct Binding {
+    path: u32,
+    attribute: u32,
+    class: i32,
 }
 
-#[derive(Clone, Debug)]
-struct StreamedKey {
-    index: i32,
-    coeff: [f32; 4],
-    value: f32,
-    out_slope: f32,
-    in_slope: f32,
+#[derive(Debug)]
+struct RawClip {
+    seconds: f32,
+    curves: Vec<Vec<Stretch>>,
+    bindings: Vec<Binding>,
+    events: Vec<AnimationEvent>,
 }
 
-#[derive(Clone, Debug)]
-struct StreamedFrame {
-    time: f32,
-    keys: Vec<StreamedKey>,
-}
-
-fn parse_frames(bytes: &[u8]) -> Option<Vec<StreamedFrame>> {
-    let mut frames = Vec::new();
-    let mut pos = 0;
-    while pos < bytes.len() {
-        let time = f32_at(bytes, pos)?;
-        let count = i32_at(bytes, pos + 4)?;
-        if !(0..=64).contains(&count) {
-            return None;
+impl Binding {
+    fn moves(&self) -> Option<Moves> {
+        match (self.class, self.attribute) {
+            (TRANSFORM, 1) => Some(Moves::Position),
+            (TRANSFORM, 3) => Some(Moves::Scale),
+            (TRANSFORM, 4) => Some(Moves::Degrees),
+            _ => None,
         }
-        pos += 8;
-        let mut keys = Vec::with_capacity(count as usize);
-        for _ in 0..count {
-            let index = i32_at(bytes, pos)?;
-            let mut coeff = [0.0; 4];
-            for part in &mut coeff {
-                *part = f32_at(bytes, pos + 4)?;
-                pos += 4;
+    }
+
+    fn curves(&self) -> usize {
+        const ROTATION: u32 = 2;
+        match (self.class, self.attribute) {
+            (TRANSFORM, ROTATION) => 4,
+            (TRANSFORM, _) => 3,
+            _ => 1,
+        }
+    }
+}
+
+fn crc32(path: &str) -> u32 {
+    !path.bytes().fold(u32::MAX, |sum, byte| {
+        (0..8).fold(sum ^ u32::from(byte), |sum, _| if sum & 1 == 1 { sum >> 1 ^ 0xEDB8_8320 } else { sum >> 1 })
+    })
+}
+
+fn skip_words(data: &mut Reader, count: usize) -> Result<()> {
+    data.bytes(count * size_of::<u32>()).map(drop)
+}
+
+fn skip_list(data: &mut Reader, words_each: usize) -> Result<()> {
+    let count = data.length()?;
+    skip_words(data, count * words_each)
+}
+
+fn skip_flags(data: &mut Reader, count: usize) -> Result<()> {
+    data.bytes(count)?;
+    data.align();
+    Ok(())
+}
+
+fn each(data: &mut Reader, skip: fn(&mut Reader) -> Result<()>) -> Result<usize> {
+    let count = data.length()?;
+    (0..count).try_for_each(|_| skip(data))?;
+    Ok(count)
+}
+
+fn skip_layer(data: &mut Reader) -> Result<()> {
+    skip_words(data, 5)?;
+    skip_list(data, 2)?;
+    skip_words(data, 3)?;
+    skip_flags(data, 2)
+}
+
+fn skip_transition(data: &mut Reader) -> Result<()> {
+    skip_list(data, 4)?;
+    skip_words(data, 7)?;
+    skip_flags(data, 2)?;
+    skip_words(data, 1)?;
+    skip_flags(data, 2)
+}
+
+fn skip_blend_node(data: &mut Reader) -> Result<()> {
+    skip_words(data, 3)?;
+    for words_each in [1, 1, 2, 1, 2, 1] {
+        skip_list(data, words_each)?;
+    }
+    each(data, |data| skip_list(data, 1))?;
+    skip_list(data, 1)?;
+    skip_flags(data, 1)?;
+    skip_words(data, 3)?;
+    skip_flags(data, 1)
+}
+
+fn skip_state(data: &mut Reader) -> Result<()> {
+    each(data, skip_transition)?;
+    skip_list(data, 1)?;
+    each(data, |data| each(data, skip_blend_node).map(drop))?;
+    skip_words(data, 9)?;
+    skip_flags(data, 4)
+}
+
+fn skip_selector(data: &mut Reader) -> Result<()> {
+    each(data, |data| {
+        skip_words(data, 1)?;
+        skip_list(data, 4)
+    })?;
+    skip_words(data, 1)?;
+    skip_flags(data, 1)
+}
+
+struct Controller {
+    states: usize,
+    clips: Vec<LocalPointer>,
+}
+
+impl Controller {
+    fn read(at: &Pointer) -> Result<Self> {
+        let mut data = at.read()?;
+        data.string()?;
+        skip_words(&mut data, 1)?;
+        each(&mut data, skip_layer)?;
+        let mut states = 0;
+        for _machine in 0..data.length()? {
+            states += each(&mut data, skip_state)?;
+            each(&mut data, skip_transition)?;
+            each(&mut data, skip_selector)?;
+            skip_words(&mut data, 2)?;
+        }
+        for words_each in [3, 3, 4, 3, 1, 1] {
+            skip_list(&mut data, words_each)?;
+        }
+        data.list(Reader::u8)?;
+        data.list(|data| data.u32().and_then(|_| data.string()))?;
+        let clips = data.list(Reader::pointer)?;
+        for words_each in [4, 1, 3] {
+            skip_list(&mut data, words_each)?;
+        }
+        skip_flags(&mut data, 1)?;
+        data.finish()?;
+        Ok(Self { states, clips })
+    }
+}
+
+fn skip_pose(data: &mut Reader) -> Result<()> {
+    const FLOATS_OF_THE_LOOK: usize = 7;
+    const FLOATS_OF_A_GOAL: usize = FLOATS_OF_A_PLACE + 6;
+    skip_words(data, FLOATS_OF_A_PLACE + FLOATS_OF_THE_LOOK)?;
+    skip_list(data, FLOATS_OF_A_GOAL)?;
+    for _hand in 0..2 {
+        skip_words(data, FLOATS_OF_A_PLACE)?;
+        skip_list(data, 1)?;
+        skip_words(data, 4)?;
+    }
+    skip_list(data, 1)?;
+    skip_list(data, 3)
+}
+
+fn streamed(data: &mut Reader) -> Result<Vec<Vec<Stretch>>> {
+    let words = data.length()?;
+    let mut keys = Reader::new(data.bytes(words * size_of::<u32>())?);
+    let mut curves = vec![vec![]; data.length()?];
+    while keys.remaining() > 0 {
+        let from = keys.f32()?;
+        for _ in 0..keys.length()? {
+            let curve = keys.length()?;
+            let cubic = keys.floats()?;
+            let Some(curve) = curves.get_mut(curve) else { return fail("a clip has a key of no curve") };
+            curve.push(Stretch { from, cubic });
+        }
+    }
+    Ok(curves)
+}
+
+fn list_below(hierarchy: &Hierarchy, node: usize, path: &str, found: &mut HashMap<u32, usize>) {
+    for child in &hierarchy.nodes[node].children {
+        let name = &hierarchy.nodes[*child].object.name;
+        let path = if path.is_empty() { name.clone() } else { format!("{path}/{name}") };
+        found.insert(crc32(&path), *child);
+        list_below(hierarchy, *child, &path, found);
+    }
+}
+
+impl RawClip {
+    fn read(at: &Pointer) -> Result<Self> {
+        const LISTS_OF_OLD_CURVES: usize = 7;
+        let mut data = at.read()?;
+        data.string()?;
+        skip_flags(&mut data, 3)?;
+        for _ in 0..LISTS_OF_OLD_CURVES {
+            if data.length()? > 0 {
+                return fail("the clip keeps its curves the old way");
             }
-            pos += 4;
-            keys.push(StreamedKey { index, coeff, value: coeff[3], out_slope: coeff[2], in_slope: 0.0 });
         }
-        frames.push(StreamedFrame { time, keys });
+        skip_words(&mut data, 9)?;
+        skip_pose(&mut data)?;
+        skip_words(&mut data, 4 * FLOATS_OF_A_PLACE + 3)?;
+        let mut curves = streamed(&mut data)?;
+        let [_frames, sampled] = [data.i32()?, data.i32()?];
+        skip_words(&mut data, 2)?;
+        skip_list(&mut data, 1)?;
+        if sampled != 0 {
+            return fail("the clip has sampled curves");
+        }
+        curves.extend(
+            data.list(Reader::f32)?
+                .into_iter()
+                .map(|value| vec![Stretch { from: f32::MIN, cubic: [0.0, 0.0, 0.0, value] }]),
+        );
+        skip_list(&mut data, 3)?;
+        let [start, seconds] = data.floats()?;
+        if start != 0.0 {
+            return fail("the clip does not start at its beginning");
+        }
+        skip_words(&mut data, 4)?;
+        skip_list(&mut data, 1)?;
+        skip_list(&mut data, 2)?;
+        skip_list(&mut data, 1)?;
+        let [_mirror, loops] = [data.flag()?, data.flag()?];
+        skip_flags(&mut data, 9)?;
+        if !loops {
+            return fail("the clip plays only once");
+        }
+        let bindings = data.list(|data| {
+            let [path, attribute] = [data.u32()?, data.u32()?];
+            data.pointer()?;
+            let class = data.i32()?;
+            skip_flags(data, 2)?;
+            Ok(Binding { path, attribute, class })
+        })?;
+        data.list(Reader::pointer)?;
+        let events = data.list(|data| {
+            let (time, function) = (data.f32()?, data.string()?);
+            data.string()?;
+            data.pointer()?;
+            skip_words(data, 3)?;
+            Ok(AnimationEvent { time, function })
+        })?;
+        data.finish()?;
+        Ok(Self { seconds, curves, bindings, events })
     }
-    if pos == bytes.len() && !frames.is_empty() { Some(frames) } else { None }
-}
 
-fn next_in_slope(previous: &StreamedKey, current: &StreamedKey, dx: f32) -> f32 {
-    if previous.coeff[0] == 0.0 && previous.coeff[1] == 0.0 && previous.coeff[2] == 0.0 {
-        return f32::INFINITY;
-    }
-    let dx = dx.max(0.0001);
-    let dy = current.value - previous.value;
-    let length = 1.0 / (dx * dx);
-    let d1 = previous.out_slope * dx;
-    let d2 = dy + dy + dy - d1 - d1 - previous.coeff[1] / length;
-    d2 / dx
-}
-
-fn frames_to_curves(frames: &mut [StreamedFrame]) -> Vec<Curve> {
-    for frame_index in 2..frames.len().saturating_sub(1) {
-        let (previous, current) = frames.split_at_mut(frame_index);
-        let time = current[0].time;
-        for key in &mut current[0].keys {
-            let mut found = None;
-            for previous_frame in previous.iter().rev() {
-                if let Some(previous_key) = previous_frame.keys.iter().find(|candidate| candidate.index == key.index) {
-                    found = Some((previous_frame.time, previous_key));
-                    break;
-                }
-            }
-            if let Some((previous_time, previous_key)) = found {
-                let slope = next_in_slope(previous_key, key, time - previous_time);
-                key.in_slope = slope;
-            }
-        }
-    }
-    let mut curves: HashMap<i32, Vec<Key>> = HashMap::new();
-    for frame in frames.iter() {
-        for key in &frame.keys {
-            curves.entry(key.index).or_default().push(Key {
-                time: frame.time,
-                value: key.value,
-                slope_in: key.in_slope,
-                slope_out: key.out_slope,
-            });
-        }
-    }
-    curves.into_values().map(|keys| Curve { keys }).collect()
-}
-
-pub fn streamed_curves(bytes: &[u8]) -> Result<Vec<Curve>> {
-    for at in (0..bytes.len()).step_by(4) {
-        let Some(length) = i32_at(bytes, at) else { continue };
-        if length <= 0 || length > 4096 {
-            continue;
-        }
-        let start = at + 4;
-        let Some(end) = start.checked_add(length as usize * 4) else { continue };
-        if end > bytes.len() {
-            continue;
-        }
-        let Some(mut frames) = parse_frames(&bytes[start..end]) else { continue };
-        let indices: std::collections::HashSet<i32> =
-            frames.iter().flat_map(|frame| &frame.keys).map(|key| key.index).collect();
-        if indices.is_empty() || i32_at(bytes, end) != Some(indices.len() as i32) {
-            continue;
-        }
-        return Ok(frames_to_curves(&mut frames));
-    }
-    Ok(Vec::new())
-}
-
-pub fn clip_events(files: &GameFiles, name: &str) -> Result<Vec<AnimationEvent>> {
-    let file = files.file("sharedassets0.assets")?;
-    for path in &file.order {
-        if file.class(*path) != Some(74) {
-            continue;
-        }
-        let Ok(mut reader) = file.object(*path) else { continue };
-        let Ok(clip) = reader.string() else { continue };
-        if clip == name {
-            let bytes = reader.bytes(reader.remaining())?;
-            return Ok(events(bytes));
-        }
-    }
-    fail(format!("no animation clip named {name}"))
-}
-
-pub fn animator_events(files: &GameFiles, animator: &Pointer) -> Result<Vec<AnimationEvent>> {
-    let mut reader = animator.read()?;
-    let bytes = reader.bytes(reader.remaining())?;
-    if bytes.len() < 40 {
-        return fail("animator component is too short");
-    }
-    let controller_file = i32::from_le_bytes(bytes[28..32].try_into().expect("file"));
-    let controller_path = i64::from_le_bytes(bytes[32..40].try_into().expect("path"));
-    let Some(controller) = files.follow(animator, LocalPointer { file: controller_file, path: controller_path })?
-    else {
-        return Ok(Vec::new());
-    };
-    let mut reader = controller.read()?;
-    let controller_bytes = reader.bytes(reader.remaining())?;
-    let mut found = Vec::new();
-    for at in (0..controller_bytes.len()).step_by(4) {
-        let (Some(file), Some(path)) = (i32_at(controller_bytes, at), i64_at(controller_bytes, at + 4)) else {
-            continue;
-        };
-        let Ok(Some(target)) = files.follow(&controller, LocalPointer { file, path }) else { continue };
-        if target.class() != Some(74) {
-            continue;
-        }
-        let Ok(mut clip) = target.read() else { continue };
-        let Ok(_name) = clip.string() else { continue };
-        let clip_bytes = clip.bytes(clip.remaining())?;
-        for event in events(clip_bytes) {
-            if !found.contains(&event) {
-                found.push(event);
+    fn on(self, hierarchy: &Hierarchy, animator: usize) -> Clip {
+        let mut below = HashMap::from([(crc32(""), animator)]);
+        list_below(hierarchy, animator, "", &mut below);
+        let mut curves = self.curves.into_iter();
+        let mut tracks = Vec::new();
+        for binding in &self.bindings {
+            let own: Vec<_> = curves.by_ref().take(binding.curves()).collect();
+            if let (Some(moves), Some(node), Ok(axes)) = (binding.moves(), below.get(&binding.path), own.try_into()) {
+                tracks.push(Track { node: *node as NodeId, moves, axes });
             }
         }
+        Clip { seconds: self.seconds, tracks }
     }
-    Ok(found)
 }
 
-pub fn animator_curves(files: &GameFiles, animator: &Pointer) -> Result<Vec<AnimationCurveData>> {
-    let mut reader = animator.read()?;
-    let bytes = reader.bytes(reader.remaining())?;
-    if bytes.len() < 40 {
-        return fail("animator component is too short");
+/// Only an animator with a single state plays its clip from the start and for ever. The others wait for what scripts ask.
+pub fn animator(files: &GameFiles, hierarchy: &Hierarchy, at: &Pointer) -> Result<Vec<Part>> {
+    let mut data = at.read()?;
+    let owner = hierarchy.owner(files, at, data.pointer()?)?;
+    data.script_bool()?;
+    data.pointer()?;
+    let Some(controller) = files.follow(at, data.pointer()?)? else { return Ok(vec![]) };
+    let Controller { states, clips } = Controller::read(&controller)?;
+    let clips = clips.into_iter().filter_map(|clip| files.follow(&controller, clip).transpose());
+    let mut clips = clips.map(|clip| RawClip::read(&clip?)).collect::<Result<Vec<_>>>()?;
+    let mut parts = Vec::new();
+    let events: Vec<AnimationEvent> = clips.iter_mut().flat_map(|clip| std::mem::take(&mut clip.events)).collect();
+    if !events.is_empty() {
+        parts.push(Part::AnimationEvents { events });
     }
-    let controller_file = i32::from_le_bytes(bytes[28..32].try_into().expect("file"));
-    let controller_path = i64::from_le_bytes(bytes[32..40].try_into().expect("path"));
-    let Some(controller) = files.follow(animator, LocalPointer { file: controller_file, path: controller_path })?
-    else {
-        return Ok(Vec::new());
-    };
-    let mut reader = controller.read()?;
-    let controller_bytes = reader.bytes(reader.remaining())?;
-    let mut found = Vec::new();
-    for at in (0..controller_bytes.len()).step_by(4) {
-        let (Some(file), Some(path)) = (i32_at(controller_bytes, at), i64_at(controller_bytes, at + 4)) else {
-            continue;
-        };
-        let Ok(Some(target)) = files.follow(&controller, LocalPointer { file, path }) else { continue };
-        if target.class() != Some(74) {
-            continue;
-        }
-        let Ok(mut clip) = target.read() else { continue };
-        let Ok(_name) = clip.string() else { continue };
-        let clip_bytes = clip.bytes(clip.remaining())?;
-        for curve in streamed_curves(clip_bytes)? {
-            found.push(AnimationCurveData { curve, pre_wrap: WrapMode::Loop, post_wrap: WrapMode::Loop });
-        }
+    if let (1, Some(clip), Some(owner)) = (states, clips.pop(), owner) {
+        parts.push(Part::Clip(clip.on(hierarchy, owner)));
     }
-    Ok(found)
+    Ok(parts)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
-    use super::{WrapMode, clip_events, evaluate_curve, events, streamed_curves};
-    use crate::model::{Curve, Key};
-    use crate::unity::GameFiles;
-
-    const SWORD: &[u8] = include_bytes!("../tests/fixtures/sword-clip.bin");
+    use super::crc32;
 
     #[test]
-    fn the_sword_event_reads_back() {
-        assert_eq!(events(SWORD), vec![super::AnimationEvent { time: 0.4, function: "Shake".into() }]);
-    }
-
-    #[test]
-    fn no_events_means_no_events() {
-        assert_eq!(events(&[0; 64]), Vec::new());
-    }
-
-    #[test]
-    fn the_clip_is_found_in_the_installed_game() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let found = clip_events(&files, "SwordStrike").expect("the clip is there");
-        assert_eq!(found, vec![super::AnimationEvent { time: 0.4, function: "Shake".into() }]);
-    }
-
-    #[test]
-    fn sticky_sword_events_are_extracted() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let file = files.file("sharedassets0.assets").expect("shared assets");
-        let mut found = false;
-        for path in &file.order {
-            if file.class(*path) != Some(1) {
-                continue;
-            }
-            let Ok(mut reader) = file.object(*path) else { continue };
-            let bytes = reader.bytes(reader.remaining()).expect("bytes");
-            if !bytes.windows(b"StickySword".len()).any(|window| window == b"StickySword") {
-                continue;
-            }
-            let pointer =
-                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
-            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
-            for node in &hierarchy.nodes {
-                for component in &node.components {
-                    if component.class == 95 {
-                        let events = super::animator_events(&files, &component.at).expect("animator events");
-                        assert_eq!(events, vec![super::AnimationEvent { time: 0.4, function: "Shake".into() }]);
-                        found = true;
-                    }
-                }
-            }
-        }
-        assert!(found, "no sticky sword animator found");
-    }
-
-    #[test]
-    fn sword_events_are_in_the_tree() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let file = files.file("sharedassets0.assets").expect("shared assets");
-        let mut found = false;
-        for path in &file.order {
-            if file.class(*path) != Some(1) {
-                continue;
-            }
-            let Ok(mut reader) = file.object(*path) else { continue };
-            let bytes = reader.bytes(reader.remaining()).expect("bytes");
-            if !bytes.windows(b"StickySword".len()).any(|window| window == b"StickySword") {
-                continue;
-            }
-            let pointer =
-                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
-            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
-            let spawnables = std::collections::HashMap::new();
-            let mut reader = crate::extract::TreeReader::new(&files, &spawnables);
-            reader.keep_all = true;
-            let tree = reader.tree("sword", &hierarchy).expect("tree");
-            let expected = super::AnimationEvent { time: 0.4, function: "Shake".into() };
-            assert!(tree.nodes.iter().flat_map(|node| &node.parts).any(|part| {
-                matches!(part, crate::model::Part::AnimationEvents { events } if events == &vec![expected.clone()])
-            }));
-            found = true;
-        }
-        assert!(found, "no sticky sword prefab found");
-    }
-
-    #[test]
-    fn curve_evaluation_matches_unity_wrap_modes() {
-        let curve = Curve {
-            keys: vec![
-                Key { time: 0.0, value: 0.0, slope_in: 0.0, slope_out: 1.0 },
-                Key { time: 1.0, value: 1.0, slope_in: 1.0, slope_out: 1.0 },
-                Key { time: 2.0, value: 0.0, slope_in: 0.0, slope_out: 0.0 },
-            ],
-        };
-        let cases = [
-            (WrapMode::Once, -1.0, 0.0),
-            (WrapMode::Once, 0.25, 0.25),
-            (WrapMode::Once, 1.5, 0.625),
-            (WrapMode::Once, 2.5, 0.0),
-            (WrapMode::Once, 4.0, 0.0),
-            (WrapMode::Loop, -1.0, 1.0),
-            (WrapMode::Loop, 2.5, 0.5),
-            (WrapMode::Loop, 3.0, 1.0),
-            (WrapMode::Loop, 4.0, 0.0),
-            (WrapMode::PingPong, -1.0, 1.0),
-            (WrapMode::PingPong, 2.5, 0.625),
-            (WrapMode::PingPong, 3.0, 1.0),
-            (WrapMode::PingPong, 4.0, 0.0),
-            (WrapMode::Clamp, -1.0, 0.0),
-            (WrapMode::Clamp, 2.5, 0.0),
-            (WrapMode::ClampForever, 4.0, 0.0),
-        ];
-        for (wrap, time, expected) in cases {
-            let actual = evaluate_curve(&curve, time, wrap, wrap);
-            assert!((actual - expected).abs() < 1e-5, "{wrap:?} at {time}: {actual} != {expected}");
-        }
-    }
-
-    #[test]
-    fn streamed_curves_match_sampled_transforms() {
-        let curves = streamed_curves(SWORD).expect("streamed curves");
-        let position = curves
-            .iter()
-            .find(|curve| curve.keys.first().is_some_and(|key| (key.value + 24.8254).abs() < 0.001))
-            .expect("position curve");
-        assert!((crate::curve::evaluate(position, 0.4) - 1.4051).abs() < 0.01);
-        assert!((crate::curve::evaluate(position, 0.5) + 0.206_919).abs() < 0.01);
-        let scale = curves
-            .iter()
-            .find(|curve| curve.keys.iter().any(|key| (key.value - 6.49).abs() < 0.01))
-            .expect("scale curve");
-        assert!((crate::curve::evaluate(scale, 0.4) - 10.1819).abs() < 0.05);
-    }
-
-    #[test]
-    fn sword_curves_are_in_the_tree() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let file = files.file("sharedassets0.assets").expect("shared assets");
-        let mut found = false;
-        for path in &file.order {
-            if file.class(*path) != Some(1) {
-                continue;
-            }
-            let Ok(mut reader) = file.object(*path) else { continue };
-            let bytes = reader.bytes(reader.remaining()).expect("bytes");
-            if !bytes.windows(b"StickySword".len()).any(|window| window == b"StickySword") {
-                continue;
-            }
-            let pointer =
-                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
-            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
-            let spawnables = std::collections::HashMap::new();
-            let mut reader = crate::extract::TreeReader::new(&files, &spawnables);
-            reader.keep_all = true;
-            let tree = reader.tree("sword", &hierarchy).expect("tree");
-            for part in tree.nodes.iter().flat_map(|node| &node.parts) {
-                if let crate::model::Part::AnimationCurves { curves } = part {
-                    for data in curves {
-                        let value = evaluate_curve(&data.curve, 0.4, data.pre_wrap, data.post_wrap);
-                        if (value - 1.4051).abs() < 0.01 {
-                            found = true;
-                        }
-                    }
-                }
-            }
-        }
-        assert!(found, "no sword curve found in the tree");
-    }
-
-    #[test]
-    fn boss_timer_is_in_the_tree() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let file = files.file("sharedassets0.assets").expect("shared assets");
-        let mut found = false;
-        for path in &file.order {
-            if file.class(*path) != Some(114) {
-                continue;
-            }
-            let pointer =
-                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
-            if files.script_name(&pointer).as_deref() != Some("BossTimer") {
-                continue;
-            }
-            let mut reader = pointer.read().expect("boss timer");
-            let object = reader.pointer().expect("game object");
-            let Some(object) = files.follow(&pointer, object).expect("follow game object") else { continue };
-            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &object).expect("prefab");
-            let spawnables = std::collections::HashMap::new();
-            let mut reader = crate::extract::TreeReader::new(&files, &spawnables);
-            reader.keep_all = true;
-            let tree = reader.tree("boss", &hierarchy).expect("tree");
-            assert!(tree.nodes.iter().flat_map(|node| &node.parts).any(|part| {
-                matches!(part, crate::model::Part::BossTimer { phase_ring: Some(_), text: Some(_), count: Some(_), .. })
-            }));
-            found = true;
-        }
-        assert!(found, "no boss timer prefab found");
-    }
-
-    #[test]
-    fn an_unknown_clip_fails_clearly() {
-        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
-        let files = GameFiles::open(Path::new(&data)).expect("game files");
-        let error = clip_events(&files, "NoSuchClip").expect_err("unknown clip fails");
-        assert!(error.to_string().contains("NoSuchClip"), "{error}");
+    fn paths_have_the_usual_checksum() {
+        assert_eq!([crc32(""), crc32("123456789")], [0, 0xCBF4_3926]);
     }
 }

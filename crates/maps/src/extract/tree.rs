@@ -99,18 +99,7 @@ impl<'a> TreeReader<'a> {
                 let Some(script) = component.script.clone() else { return Ok(vec![]) };
                 return self.script_parts(hierarchy, at, &script);
             }
-            ANIMATOR => {
-                let events = crate::animation::animator_events(self.files, at)?;
-                let curves = crate::animation::animator_curves(self.files, at)?;
-                let mut parts = Vec::new();
-                if !events.is_empty() {
-                    parts.push(Part::AnimationEvents { events });
-                }
-                if !curves.is_empty() {
-                    parts.push(Part::AnimationCurves { curves });
-                }
-                return Ok(parts);
-            }
+            ANIMATOR => return crate::animation::animator(self.files, hierarchy, at),
             _ => return Ok(vec![]),
         }])
     }
@@ -250,6 +239,14 @@ impl<'a> TreeReader<'a> {
                 let [on_seconds, off_seconds] = data.floats()?;
                 node.map(|node| Part::Blinks { node, on_seconds, off_seconds })
             }
+            "CountDown" => {
+                let mut shown = Vec::new();
+                for _ in 0..4 {
+                    shown.extend(owner(data.pointer()?)?);
+                }
+                let seconds_each = data.f32()?;
+                shown.try_into().ok().map(|shows| Part::CountsDown { shows, seconds_each })
+            }
             "FollowTransform" => {
                 let target = data.pointer()?;
                 let node = owner(target)?;
@@ -355,7 +352,7 @@ impl<'a> TreeReader<'a> {
         let looping = data.script_bool()?;
         let play_on_awake = data.script_bool()?;
         let disables_object = data.script_bool()?;
-        data.script_bool()?;
+        let in_real_time = data.script_bool()?;
         let axes = scripts::axes(data)?;
         let curve = scripts::curve(data)?;
         let [duration, random_duration, multiplier, first_delay] = data.floats()?;
@@ -367,6 +364,7 @@ impl<'a> TreeReader<'a> {
             looping,
             play_on_awake,
             disables_object,
+            in_real_time,
             axes,
             curve,
             duration,
@@ -487,6 +485,7 @@ impl<'a> TreeReader<'a> {
                 (Some("FallingRock"), "Fall") => CallAction::RockFall,
                 (Some("CodeStateAnimation"), "Switch") => CallAction::SwitchState,
                 (Some("SpawnObjectAfterDelay"), "StartCounting") => CallAction::StartCounting,
+                (Some("CountDown"), "Countdown") => CallAction::CountDown,
                 (Some("SpawnObjectAfterDelay"), "Spawn") | (Some("SpawnObject"), "GO") => CallAction::Spawn,
                 (Some("Explosion"), "Explode") => CallAction::Explode,
                 (Some("DestroyObject"), "GO") => CallAction::Destroy,
@@ -511,6 +510,8 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
     Ok(Some(match script {
         "NetworkSyncableObject" => Part::Synced(synced(data)?),
         "DontEnableRig" => Part::StaysKinematic,
+        "Billboard" => Part::FacesTheCamera,
+        "OrigoMeBro" => Part::PlacedByTheCamera,
         "DestructionGroup" => Part::GathersWhatIsBelow,
         "Prop" => {
             data.pointer()?;
@@ -697,8 +698,12 @@ fn weapon_pickup(data: &mut Reader) -> Result<Part> {
 fn prune(mut nodes: Vec<Node>) -> Vec<Node> {
     let mut keep: Vec<bool> = nodes.iter().map(|node| !node.parts.is_empty()).collect();
     for part in nodes.iter_mut().flat_map(|node| &mut node.parts) {
-        let stops = if let Part::PathMover(mover) = part { mover.targets.clone() } else { vec![] };
-        for node in needed_nodes(part).into_iter().map(|node| *node).chain(stops) {
+        let moved = match part {
+            Part::PathMover(mover) => mover.targets.clone(),
+            Part::Clip(clip) => clip.tracks.iter().map(|track| track.node).collect(),
+            _ => vec![],
+        };
+        for node in needed_nodes(part).into_iter().map(|node| *node).chain(moved) {
             keep[node as usize] = true;
         }
     }
@@ -738,6 +743,7 @@ fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
         | Part::Follows { node, .. } => vec![node],
         Part::Beam { from, to, explosion, .. } => vec![from, to, explosion],
         Part::LavaFlow(LavaFlow { burning, start, end, source, .. }) => vec![burning, start, end, source],
+        Part::CountsDown { shows, .. } => shows.iter_mut().collect(),
         _ => vec![],
     }
 }
@@ -751,6 +757,10 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
         }
         Part::RandomObjects { nodes } => return renumber_nodes(nodes),
         Part::PathMover(mover) => return renumber_nodes(&mut mover.targets),
+        Part::Clip(clip) => {
+            clip.tracks.retain_mut(|track| new_id(track.node).map(|node| track.node = node).is_some());
+            return;
+        }
         Part::Snake(snake) => {
             snake.head = snake.head.and_then(new_id);
             return renumber_nodes(&mut snake.segments);

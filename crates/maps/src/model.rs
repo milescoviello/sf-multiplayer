@@ -113,9 +113,13 @@ pub enum Part {
     AnimationEvents {
         events: Vec<crate::animation::AnimationEvent>,
     },
-    AnimationCurves {
-        curves: Vec<crate::animation::AnimationCurveData>,
+    Clip(crate::animation::Clip),
+    CountsDown {
+        shows: [NodeId; 4],
+        seconds_each: f32,
     },
+    FacesTheCamera,
+    PlacedByTheCamera,
     BossTimer {
         weapon: Option<NodeId>,
         phase_ring: Option<NodeId>,
@@ -448,6 +452,7 @@ pub enum CallAction {
     SwitchState,
     SetKinematic { on: bool },
     StartCounting,
+    CountDown,
     Spawn,
     Explode,
     Destroy,
@@ -525,6 +530,7 @@ pub struct CodeAnimation {
     pub looping: bool,
     pub play_on_awake: bool,
     pub disables_object: bool,
+    pub in_real_time: bool,
     pub axes: [bool; 3],
     pub curve: Curve,
     pub duration: f32,

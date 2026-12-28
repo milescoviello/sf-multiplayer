@@ -1,6 +1,8 @@
 mod animation;
 mod blinker;
 mod chance;
+mod clip;
+mod countdown;
 mod follower;
 mod forces;
 mod gathering;
@@ -63,6 +65,7 @@ pub trait Script: Copied + Send {
     fn touched(&mut self, _: &mut Moment, _: &Touch) {}
     fn update(&mut self, _: &mut Moment) {}
     fn after_the_updates(&mut self, _: &mut Moment) {}
+    fn play_clips(&mut self, _: &mut Moment) {}
     fn late_update(&mut self, _: &mut Moment) {}
     fn end_of_frame(&mut self, _: &mut Moment) {}
     fn enabled(&mut self, _: &mut Moment) {}
@@ -83,6 +86,8 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
     let own = moment.own();
     Some(match part {
         Part::CodeAnimation(motion) => Box::new(animation::Animation::new(motion, moment)),
+        Part::Clip(clip) => Box::new(clip::Player::new(clip, moment)),
+        Part::FacesTheCamera => Box::new(screen::FacesTheCamera),
         Part::Spin { degrees_per_second, start_seconds, delay, curve } => {
             Box::new(spin::Spin::new(*degrees_per_second, *start_seconds, *delay, curve))
         }
@@ -138,6 +143,9 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
                 _ => None,
             });
             Box::new(sight::Sight { layers: *layers, carries })
+        }
+        Part::CountsDown { shows, seconds_each } => {
+            Box::new(countdown::CountDown::new(shows.map(|node| node as usize), *seconds_each))
         }
         Part::Blinks { node, on_seconds, off_seconds } => Box::new(blinker::Blinker {
             node: *node as usize,

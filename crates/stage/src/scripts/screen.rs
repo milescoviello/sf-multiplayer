@@ -1,5 +1,6 @@
-use sf_physics::math::Vec3;
+use sf_physics::math::{Transform, Vec3};
 use sf_physics::script::turn_vector;
+use sf_physics::unity::{Local, Object, look_along};
 
 use super::Script;
 use crate::level::Moment;
@@ -48,5 +49,18 @@ impl Script for SteadyMove {
         let own = moment.object().place();
         let forward = turn_vector(own.rotation, FORWARD);
         moment.set_position(moment.node, own.position + forward * (moment.seconds * self.speed));
+    }
+}
+
+#[derive(Clone)]
+pub struct FacesTheCamera;
+
+impl Script for FacesTheCamera {
+    fn late_update(&mut self, moment: &mut Moment) {
+        const TOWARD_THE_CAMERA: Vec3 = Vec3 { x: -1.0, y: 0.0, z: 0.0 };
+        let own = moment.local();
+        let parent = moment.own().parent.map_or_else(Object::world, |parent| moment.object_of(parent as usize));
+        let turned = Transform { rotation: look_along(TOWARD_THE_CAMERA), ..moment.object().place() };
+        moment.write(Local { rotation: parent.local(&turned, own.scale).rotation, ..own });
     }
 }

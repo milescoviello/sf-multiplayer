@@ -72,6 +72,7 @@ impl Ghost {
 
 impl Script for Ghost {
     fn update(&mut self, moment: &mut Moment) {
+        self.blink.update(moment);
         self.now += f64::from(moment.seconds);
         if self.times.start_after > 0.0 {
             self.times.start_after -= moment.seconds;
@@ -87,7 +88,6 @@ impl Script for Ghost {
                 self.wait(2.0, Change::ComeBack);
             }
         }
-        self.blink.update(moment);
     }
 
     fn after_the_updates(&mut self, moment: &mut Moment) {
