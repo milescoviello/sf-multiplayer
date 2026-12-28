@@ -14,6 +14,7 @@ use crate::devices::{Lit, Made};
 use crate::gestures::Gesture;
 use crate::net::{PlayerState, Push};
 use crate::place::facing;
+use crate::shake::View;
 use crate::shots::Fired;
 use crate::spawned::Numbered;
 use crate::track::Track;
@@ -60,6 +61,7 @@ pub struct Arena {
     events: Vec<(u8, Event)>,
     is_slow: bool,
     way_to_go: f32,
+    pub(crate) view: Option<View>,
 }
 
 fn flat(place: math::Vec3) -> Vec2 {
@@ -103,6 +105,7 @@ impl Arena {
             events: vec![],
             is_slow: false,
             way_to_go: 0.0,
+            view: None,
         }
     }
 
@@ -322,10 +325,6 @@ impl Arena {
         made.collect()
     }
 
-    pub fn take_shakes(&mut self) -> Vec<math::Vec3> {
-        std::mem::take(&mut self.brawl.shakes)
-    }
-
     pub fn shake(&mut self, toward: Vec2) {
         self.brawl.shakes.push(vec3(0.0, toward.x, toward.y));
     }
@@ -488,6 +487,7 @@ impl Arena {
     pub fn step(&mut self, real_seconds: f32, pace: f32) {
         let (seconds, step) = (real_seconds * pace, self.settings.step_seconds);
         self.ahead += seconds;
+        self.brawl.is_slow = pace < 1.0;
         while self.ahead >= step {
             self.ahead -= step;
             self.now += f64::from(step);

@@ -12,15 +12,6 @@ fn narrow([x, y, z]: [f64; 3]) -> Vec3 {
     vec3(x as f32, y as f32, z as f32)
 }
 
-pub fn lerp(from: f32, to: f32, share: f32) -> f32 {
-    let (from, to) = (f64::from(from), f64::from(to));
-    (from + (to - from) * f64::from(share.clamp(0.0, 1.0))) as f32
-}
-
-pub fn power(base: f32, exponent: f32) -> f32 {
-    f64::from(base).powf(f64::from(exponent)) as f32
-}
-
 pub fn cos(radians: f32) -> f32 {
     f64::from(radians).cos() as f32
 }
@@ -52,14 +43,6 @@ pub fn direction(v: Vec3) -> Vec3 {
 pub fn angle_degrees(from: Vec3, to: Vec3) -> f32 {
     let along = dot(direction(from), direction(to)).clamp(-1.0, 1.0);
     f64::from(along).acos() as f32 * TO_DEGREES
-}
-
-pub fn lerp_vector(from: Vec3, to: Vec3, share: f32) -> Vec3 {
-    vec3(lerp(from.x, to.x, share), lerp(from.y, to.y, share), lerp(from.z, to.z, share))
-}
-
-pub fn reflect(v: Vec3, normal: Vec3) -> Vec3 {
-    normal * (-2.0 * dot(normal, v)) + v
 }
 
 pub fn turn_turn(a: Quat, b: Quat) -> Quat {

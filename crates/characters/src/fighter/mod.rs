@@ -14,7 +14,7 @@ mod walk;
 
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::Object;
-use sf_physics::{Balance, BodyId, Push, Scene};
+use sf_physics::{Balance, BodyId, Push, Scene, script};
 use sf_stage::Stage;
 
 pub use aim::Aim;
@@ -25,7 +25,7 @@ pub use brawl::Brawl;
 pub use ground::Footing;
 pub use punch::{Fists, Piece};
 pub use remote::{PushKind, Report, Stance};
-use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length, position};
+use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
 pub use walk::Pace;
 
 use crate::anatomy::{Anatomy, Limb};
@@ -150,7 +150,6 @@ impl Fighter {
             drags.push(Drag { standing: body.drag, spin_standing: body.spin_drag, frozen: 0.0 });
         }
         let fighter = Self {
-            holder,
             input: Input::default(),
             report: None,
             moved: 0,
@@ -171,7 +170,7 @@ impl Fighter {
             looking_right: anatomy.rotation.looking_right,
             gravity: anatomy.standing.gravity,
             pace: Pace::default(),
-            aim: Aim::new(anatomy, scene.bodies[bodies[Limb::Neck as usize]].pose().position),
+            aim: Aim::new(anatomy, holder.clone(), scene.bodies[bodies[Limb::Neck as usize]].pose().position),
             block: Block::default(),
             fists: Fists::default(),
             health: anatomy.health,
@@ -183,6 +182,7 @@ impl Fighter {
             shakes: vec![],
             has_fallen: false,
             knees_push: true,
+            holder,
             bodies,
             drags,
         };
@@ -207,6 +207,10 @@ impl Fighter {
         self.bodies[limb as usize]
     }
 
+    fn turned(&self, scene: &Scene, body: BodyId, direction: Vec3) -> Vec3 {
+        script::turn_vector(self.holder.kept(&scene.bodies[body].pose()).rotation, direction)
+    }
+
     pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
         if self.knees_push {
             for (body, force) in &anatomy.knee_forces {
@@ -217,8 +221,8 @@ impl Fighter {
             const FOR_GOOD: f32 = -10.0;
             self.since_fallen = FOR_GOOD;
         }
-        let head = self.body(Limb::Head);
-        let head = position(scene, head) - std::mem::replace(&mut self.just_blinked_by, Vec3::ZERO);
+        let head = self.holder.kept(&scene.bodies[self.body(Limb::Head)].pose()).position;
+        let head = head - std::mem::replace(&mut self.just_blinked_by, Vec3::ZERO);
         if let Some(at) = self.footing.fixed_step(head, seconds) {
             self.events.push(Event::Landed(at));
             self.shakes.push(DOWN * 0.01);

@@ -154,7 +154,7 @@ impl Fighter {
                 swing.is_out = true;
                 self.come_out(anatomy, scene, swing.piece);
             }
-            swing.progress += seconds / lasts;
+            swing.progress = (f64::from(swing.progress) + f64::from(seconds) / f64::from(lasts)) as f32;
             let strength = sf_maps::evaluate(curve, swing.progress);
             let toward = if strength < 0.0 {
                 direction(self.aim.forward - UP * fighting.up_force_when_winding)

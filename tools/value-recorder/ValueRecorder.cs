@@ -37,46 +37,30 @@ namespace ValueRecorder
 
         private void Numbers()
         {
-            float a = Number(10f), b = Number(10f), t = Number(1.2f);
+            float a = Number(10f);
             Note("cos", a).Gives(Mathf.Cos(a));
-            Note("pow", Mathf.Abs(a), b).Gives(Mathf.Pow(Mathf.Abs(a), b));
-            Note("lerp", a, b, t).Gives(Mathf.Lerp(a, b, t));
-            var from = new Color(a, b, t, 1f);
-            var to = new Color(Number(1f), Number(1f), Number(1f), 0f);
-            Color mixed = Color.Lerp(from, to, t);
-            Note("color_lerp", from.r, to.r, t).Gives(mixed.r);
         }
 
         private void Vectors()
         {
             Vector3 a = Vector(20f), b = Vector(20f);
-            float t = Number(1.2f);
             Note("length", a).Gives(a.magnitude);
             Note("direction", a).Gives(a.normalized);
             Note("angle", a, b).Gives(Vector3.Angle(a, b));
             Note("dot", a, b).Gives(Vector3.Dot(a, b));
             Note("cross", a, b).Gives(Vector3.Cross(a, b));
             Note("distance", a, b).Gives(Vector3.Distance(a, b));
-            Note("vector_lerp", a, b, t).Gives(Vector3.Lerp(a, b, t));
-            Note("reflect", a, b.normalized).Gives(Vector3.Reflect(a, b.normalized));
-            Note("rotate_towards", a, b, Mathf.Abs(t), 0f).Gives(Vector3.RotateTowards(a, b, Mathf.Abs(t), 0f));
         }
 
         private void Turns()
         {
             Quaternion a = Turn(), b = Turn();
-            Vector3 v = Vector(20f), up = Vector(1f);
-            float t = Number(1.2f);
-            Vector3 degrees = Vector(360f);
+            Vector3 v = Vector(20f), degrees = Vector(360f);
             Note("euler", degrees).Gives(Quaternion.Euler(degrees));
             Note("euler_angles", a).Gives(a.eulerAngles);
             Note("look_along", v).Gives(Quaternion.LookRotation(v));
-            Note("look_with_up", v, up).Gives(Quaternion.LookRotation(v, up));
             Note("turn_turn", a, b).Gives(a * b);
             Note("turn_vector", a, v).Gives(a * v);
-            Note("turn_lerp", a, b, t).Gives(Quaternion.Lerp(a, b, t));
-            Note("turn_slerp", a, b, t).Gives(Quaternion.Slerp(a, b, t));
-            Note("angle_axis", t * 100f, v).Gives(Quaternion.AngleAxis(t * 100f, v));
         }
 
         private void Places()

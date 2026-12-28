@@ -363,7 +363,8 @@ impl Scene {
             self.pairs.insert(key, Pair { id: self.pair_ids.take(), born: self.pairs_made, ..Pair::default() });
         }
         let mut parted = std::mem::take(&mut self.parted_early);
-        parted.extend(self.leave(&lost));
+        let (torn, mut lifted) = self.leave(&lost);
+        parted.extend(torn);
         let mut met = Vec::new();
         for (key, pair) in &mut self.pairs {
             let (one, other) = (&self.shapes[key.0], &self.shapes[key.1]);
@@ -372,13 +373,14 @@ impl Scene {
             pair.contacts = between(pair, [&one.form, &other.form], places, offset + offset);
             let touches = !pair.contacts.is_empty();
             let moving = [bodies[key.0], bodies[key.1]];
-            match (touches, moving[0].zip(moving[1])) {
+            match (touches, moving) {
                 (true, _) if !touched => met.push((pair.id, moving)),
-                (false, Some((a, b))) if touched => parted.push([a, b]),
+                (false, [Some(a), Some(b)]) if touched => parted.push([a, b]),
+                (false, [Some(body), None] | [None, Some(body)]) if touched => lifted.push(body),
                 _ => {}
             }
         }
-        self.regroup(met, &parted);
+        self.regroup(met, &parted, &lifted);
         self.free_what_left();
     }
 
@@ -402,8 +404,8 @@ impl Scene {
         if self.shapes[first].body.is_none() { (second, first) } else { (first, second) }
     }
 
-    fn leave(&mut self, lost: &[(usize, usize)]) -> Vec<Parted> {
-        let mut parted = Vec::new();
+    fn leave(&mut self, lost: &[(usize, usize)]) -> (Vec<Parted>, Vec<BodyId>) {
+        let (mut parted, mut lifted) = (Vec::new(), Vec::new());
         for key in lost {
             let key = self.moving_first(*key);
             let Some(pair) = self.pairs.remove(&key) else { continue };
@@ -411,14 +413,17 @@ impl Scene {
             let moving = [self.movable(key.0), self.movable(key.1)];
             match moving {
                 [Some(a), Some(b)] if !pair.contacts.is_empty() => parted.push([a, b]),
-                [Some(body), None] | [None, Some(body)] => self.bodies[body].sleep.disturb(),
+                [Some(body), None] | [None, Some(body)] => {
+                    lifted.extend((!pair.contacts.is_empty()).then_some(body));
+                    self.bodies[body].sleep.disturb();
+                }
                 _ => {}
             }
         }
-        parted
+        (parted, lifted)
     }
 
-    fn regroup(&mut self, mut met: Vec<Met>, parted: &[Parted]) {
+    fn regroup(&mut self, mut met: Vec<Met>, parted: &[Parted], lifted: &[BodyId]) {
         met.sort_unstable();
         let joined = self.joints[self.grouped_joints..].iter().map(|joint| self.movable_of(joint));
         let older_first = |(_, mut bodies): Met| {
@@ -428,7 +433,7 @@ impl Scene {
         let connected: Vec<Bodies> = joined.chain(met.into_iter().map(older_first)).collect();
         self.grouped_joints = self.joints.len();
         self.groups.connect(&connected);
-        if parted.is_empty() {
+        if parted.is_empty() && lifted.is_empty() {
             return;
         }
         let touching = self.pairs.iter().filter(|(_, pair)| !pair.contacts.is_empty());
@@ -436,7 +441,7 @@ impl Scene {
         let held = self.joints.iter().map(|joint| self.movable_of(joint));
         let both = |bodies: Bodies| if let [Some(a), Some(b)] = bodies { Some([a, b]) } else { None };
         let links: Vec<[usize; 2]> = touching.chain(held).filter_map(both).collect();
-        self.groups.part(parted, &links);
+        self.groups.part(parted, lifted, &links);
     }
 
     fn constraints(&mut self, movers: &[Mover]) -> Vec<Task> {

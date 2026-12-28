@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_maps::{CharacterPart, Makes, Node, Part, Result, Tree, fail};
-use sf_physics::math::{Vec3, vec3};
+use sf_physics::math::{Quat, Vec3, vec3};
 
 use crate::armory::{Armament, armory};
 use crate::shots::{OnHit, Shot};
@@ -100,6 +100,7 @@ pub struct Anatomy {
     pub hip_scale: Vec3,
     pub softness: Vec<f32>,
     pub aim_distance: f32,
+    pub aim_starts_at: Quat,
     pub duck_limb: Option<usize>,
     pub lifted: Vec<(usize, f32)>,
     pub moved: Vec<(usize, f32)>,
@@ -128,6 +129,9 @@ impl Anatomy {
         };
         let carries = |part: &&CharacterPart| part.scripts.iter().any(|script| script.script.name.as_ref() == AIM);
         let Some(target) = parts.iter().find(carries) else { return fail("a character without an aim") };
+        let Some(base) = target.parent.map(|base| &parts[base]) else { return fail("an aim without a base") };
+        let [x, y, z, w] = base.rotation;
+        let aim_starts_at = Quat { x, y, z, w };
         let limb = |part: Option<usize>| part.and_then(|part| nodes.iter().position(|node| *node == part));
         let limbs = |bodies: &[RigidbodyMovement]| {
             bodies.iter().filter_map(|body| Some((limb(body.body)?, body.force_multiplier))).collect()
@@ -160,6 +164,7 @@ impl Anatomy {
             hip_scale: scale(Limb::Hip),
             softness: nodes.iter().map(|node| softness(&parts[*node])).collect::<Result<_>>()?,
             aim_distance: target.position[2],
+            aim_starts_at,
             duck_limb: limb(standing.duck_rig),
             lifted: limbs(&standing.rigs_to_lift),
             moved: limbs(&movement.rigs_to_move),

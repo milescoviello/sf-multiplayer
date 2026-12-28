@@ -146,25 +146,3 @@ pub fn arc_sine(share: f32) -> f32 {
     };
     found.copysign(share)
 }
-
-pub fn arc_cosine(share: f32) -> f32 {
-    use std::f64::consts::{FRAC_PI_2, PI};
-    const LOST: f64 = f64::from_bits(0x3c91_a626_3314_5c07);
-    let y = share.abs();
-    if y >= 1.0 {
-        return if share > 0.0 { 0.0 } else { PI as f32 };
-    }
-    if y < 0.5 {
-        let part = arc_fraction(y * y) * share;
-        return (FRAC_PI_2 - (f64::from(share) - (LOST - f64::from(part)))) as f32;
-    }
-    let squared = (1.0 - y) * 0.5;
-    let root = squared.sqrt();
-    let part = arc_fraction(squared);
-    if share < 0.0 {
-        return (PI - (f64::from(part * root) - LOST + f64::from(root)) * 2.0) as f32;
-    }
-    let cut = head(root);
-    let lost = (squared - cut * cut) / (cut + root);
-    lost * 2.0 + root * 2.0 * part + cut * 2.0
-}

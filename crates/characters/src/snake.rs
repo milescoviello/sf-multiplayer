@@ -1,5 +1,6 @@
 use sf_maps::{Part, Snake, Tree};
-use sf_physics::math::{Vec3, vec3};
+use sf_physics::math::Vec3;
+use sf_physics::script::{cos, direction, distance};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
@@ -7,6 +8,7 @@ use crate::anatomy::Limb;
 use crate::fighter::Brawl;
 
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
+const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
 #[derive(Clone, Debug)]
@@ -95,16 +97,20 @@ impl Mind {
     }
 
     fn wriggle(&self, scene: &mut Scene, seconds: f32) {
+        let time = f64::from(self.clock) + f64::from(self.offset);
         for (index, segment) in self.segments.iter().enumerate() {
-            let phase = (self.clock + self.offset) * -15.0 * self.pace + index as f32;
-            accelerate(scene, *segment, UP * ((phase.cos() - 0.3) * seconds * 3000.0 - self.settings.gravity));
+            let phase = time * -15.0 * f64::from(self.pace) + index as f64;
+            accelerate(scene, *segment, UP * (cos(phase as f32) - 0.3) * seconds * 3000.0);
+            accelerate(scene, *segment, DOWN * self.settings.gravity);
         }
     }
 
     fn wander(&self, scene: &mut Scene, head: BodyId, seconds: f32) {
-        let across = ((self.clock + self.offset) * -self.pace).cos() * seconds * 4000.0;
-        let up = seconds * ((self.clock + 100.0 + self.offset).cos() + 1.0) * self.speed * 0.3;
-        accelerate(scene, head, FORWARD * across + UP * up);
+        let (clock, offset) = (f64::from(self.clock), f64::from(self.offset));
+        let across = cos((-(clock + offset) * f64::from(self.pace)) as f32);
+        let up = cos((clock + 100.0 + offset) as f32);
+        accelerate(scene, head, FORWARD * across * seconds * 4000.0);
+        accelerate(scene, head, UP * seconds * (up + 1.0) * self.speed * 0.3);
     }
 }
 
@@ -156,9 +162,8 @@ impl Brawl {
 
     fn nearest_fighter(&self, scene: &Scene, from: Vec3, sight: f32) -> Option<usize> {
         let alive = self.fighters.iter().enumerate().filter(|(_, own)| !own.is_dead && !own.bodies.is_empty());
-        let distance =
-            |bodies: &[BodyId]| (scene.bodies[bodies[Limb::Hip as usize]].pose().position - from).magnitude();
-        let near = alive.map(|(index, own)| (index, distance(&own.bodies))).filter(|(_, distance)| *distance < sight);
+        let to_hip = |bodies: &[BodyId]| distance(from, scene.bodies[bodies[Limb::Hip as usize]].pose().position);
+        let near = alive.map(|(index, own)| (index, to_hip(&own.bodies))).filter(|(_, away)| *away < sight);
         near.min_by(|(_, one), (_, other)| one.total_cmp(other)).map(|(index, _)| index)
     }
 
@@ -169,26 +174,32 @@ impl Brawl {
         let scene = &mut stage.scene;
         let hip = self.fighters[target].bodies[Limb::Hip as usize];
         let (at, there) = (scene.bodies[head].pose().position, scene.bodies[hip].pose().position);
-        let way = if there.z < at.z { -1.0 } else { 1.0 };
-        let climb = if there.y > at.y { 0.5 } else { 0.0 };
-        accelerate(scene, head, vec3(0.0, climb, way) * (seconds * mind.speed));
+        if there.z < at.z {
+            accelerate(scene, head, FORWARD * seconds * -mind.speed);
+        }
+        if there.z > at.z {
+            accelerate(scene, head, FORWARD * seconds * mind.speed);
+        }
+        if there.y > at.y {
+            accelerate(scene, head, UP * seconds * mind.speed * 0.5);
+        }
         let Snake { reach, pull, pull_down, bite, .. } = mind.settings;
-        let away = at - there;
-        let distance = away.magnitude();
-        let toward = away * (1.0 / distance.max(f32::MIN_POSITIVE));
-        if distance >= reach + 0.5 {
-            mind.near = (mind.near - seconds).max(0.0);
+        let (away, toward) = (distance(at, there), direction(at - there));
+        if away >= reach + 0.5 {
+            if mind.near > 0.0 {
+                mind.near -= seconds;
+            }
             return;
         }
-        if distance < reach {
-            let pulled = toward * (pull * seconds * PULL * 0.5) - UP * (seconds * PULL * pull_down * 0.5);
-            accelerate(scene, hip, pulled);
+        if away < reach {
+            accelerate(scene, hip, toward * pull * seconds * PULL * 0.5);
+            accelerate(scene, hip, DOWN * seconds * PULL * pull_down * 0.5);
         }
         mind.near += seconds;
         if mind.near > BITES_AFTER && !self.fighters[target].is_moved_elsewhere() {
             mind.near = 0.0;
-            scene.bodies[hip].shove(toward * (-250.0 * pull.abs() * 0.5), Push::Velocity);
-            scene.bodies[head].shove(toward * (-50.0 * pull.abs() * 0.5), Push::Velocity);
+            scene.bodies[hip].shove(toward * -250.0 * pull.abs() * 0.5, Push::Velocity);
+            scene.bodies[head].shove(toward * -50.0 * pull.abs() * 0.5, Push::Velocity);
             let damage = BITE * bite;
             self.hurt_by_nobody(target, damage);
         }

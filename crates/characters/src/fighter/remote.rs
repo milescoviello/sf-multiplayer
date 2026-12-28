@@ -144,7 +144,7 @@ impl Fighter {
             let pose = scene.bodies[*body].pose();
             scene.place(*body, &Transform { position: pose.position + by, ..pose });
         }
-        self.aim.from += by;
+        self.aim.move_by(by);
     }
 
     pub fn stop_acting(&mut self) {

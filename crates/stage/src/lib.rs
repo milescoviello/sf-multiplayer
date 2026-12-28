@@ -81,9 +81,9 @@ impl Stage {
         Added { bodies: builder.bodies, shapes: builder.shapes }
     }
 
-    pub fn move_colliders(&mut self, tree: &Tree, added: &Added, under: usize) {
+    pub fn move_colliders(&mut self, tree: &Tree, place: Option<Transform>, added: &Added, under: usize) {
         let Added { bodies, shapes } = added.clone();
-        let mut builder = Builder { nodes: &tree.nodes, place: None, bodies, shapes, stage: self };
+        let mut builder = Builder { nodes: &tree.nodes, place, bodies, shapes, stage: self };
         builder.move_colliders(under);
     }
 

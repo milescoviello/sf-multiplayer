@@ -113,8 +113,9 @@ impl Groups {
     }
 
     /// Even a group that stays whole takes a new id. Which one is only right for most piles (#147).
-    pub fn part(&mut self, parted: &[[usize; 2]], links: &[[usize; 2]]) {
-        let hit: BTreeSet<usize> = parted.iter().map(|bodies| self.of_body[bodies[0]]).collect();
+    pub fn part(&mut self, parted: &[[usize; 2]], off_the_ground: &[usize], links: &[[usize; 2]]) {
+        let losers = parted.iter().map(|bodies| bodies[0]).chain(off_the_ground.iter().copied());
+        let hit: BTreeSet<usize> = losers.map(|body| self.of_body[body]).collect();
         for group in hit {
             self.members.entry(group).or_default().reverse();
         }
@@ -183,18 +184,18 @@ mod tests {
     fn a_group_keeps_the_older_bodys_id_and_the_last_freed_id_comes_back_first() {
         let mut groups = groups(4, &[[0, 1], [2, 3]]);
         assert_eq!(groups.of_body, [0, 0, 2, 2]);
-        groups.part(&[[0, 1]], &[[2, 3]]);
+        groups.part(&[[0, 1]], &[], &[[2, 3]]);
         assert_eq!(groups.of_body, [0, 3, 2, 2]);
-        groups.part(&[[2, 3]], &[]);
+        groups.part(&[[2, 3]], &[], &[]);
         assert_eq!(groups.of_body, [0, 3, 2, 1]);
     }
 
     #[test]
     fn a_chain_only_splits_where_nothing_else_holds_it() {
         let mut groups = groups(3, &[[0, 1], [1, 2]]);
-        groups.part(&[[0, 2]], &[[0, 1], [1, 2]]);
+        groups.part(&[[0, 2]], &[], &[[0, 1], [1, 2]]);
         assert_eq!(groups.of_body, [2, 2, 2]);
-        groups.part(&[[0, 1]], &[[1, 2]]);
+        groups.part(&[[0, 1]], &[], &[[1, 2]]);
         assert_eq!(groups.of_body, [2, 0, 0]);
     }
 
@@ -202,17 +203,26 @@ mod tests {
     fn a_group_that_stays_whole_keeps_its_id_when_the_newer_body_stands_first() {
         let ring = [[0, 1], [1, 2], [0, 2]];
         let mut groups = groups(3, &ring);
-        groups.part(&ring[..1], &ring[1..]);
+        groups.part(&ring[..1], &[], &ring[1..]);
         assert_eq!((&groups.of_body, &groups.members[&2]), (&vec![2, 2, 2], &vec![0, 1, 2]));
-        groups.part(&ring[1..2], &[ring[0], ring[2]]);
+        groups.part(&ring[1..2], &[], &[ring[0], ring[2]]);
         assert_eq!((&groups.of_body, &groups.members[&2]), (&vec![2, 2, 2], &vec![2, 1, 0]));
+    }
+
+    #[test]
+    fn a_group_that_leaves_the_ground_stays_whole_and_turns_round() {
+        let mut groups = groups(3, &[[0, 1], [1, 2]]);
+        let (before, links) = (groups.members[&0].clone(), [[0, 1], [1, 2]]);
+        groups.part(&[], &[2, 0], &links);
+        assert_eq!(groups.of_body, [0, 0, 0]);
+        assert!(groups.members[&0].iter().eq(before.iter().rev()));
     }
 
     #[test]
     fn the_newer_group_goes_first_and_a_lost_contact_turns_the_order_around() {
         let mut groups = groups(4, &[[0, 1], [2, 3], [1, 2]]);
         assert_eq!(groups.members[&0], [3, 2, 1, 0]);
-        groups.part(&[[1, 2]], &[[0, 1], [2, 3], [0, 2]]);
+        groups.part(&[[1, 2]], &[], &[[0, 1], [2, 3], [0, 2]]);
         assert_eq!(groups.members[&2], [0, 1, 2, 3]);
     }
 }

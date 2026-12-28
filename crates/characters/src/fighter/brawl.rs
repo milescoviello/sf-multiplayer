@@ -48,6 +48,8 @@ pub struct Brawl {
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
+    pub camera: Option<BodyId>,
+    pub is_slow: bool,
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) devices_made: u64,
@@ -83,6 +85,8 @@ impl Brawl {
             blasts: vec![],
             scorches: vec![],
             shakes: vec![],
+            camera: None,
+            is_slow: false,
             makes_shared_things: true,
             device_bodies: BTreeMap::new(),
             devices_made: 0,
@@ -94,7 +98,12 @@ impl Brawl {
     }
 
     pub fn join(&mut self, stage: &mut Stage, at: Vec3) -> Option<usize> {
-        let place = Transform { position: at, rotation: Quat::IDENTITY };
+        self.join_from(stage, at, at)
+    }
+
+    /// The joints keep the rounding of the place where a fighter was made, also when it is moved at once.
+    pub fn join_from(&mut self, stage: &mut Stage, born_at: Vec3, at: Vec3) -> Option<usize> {
+        let place = Transform { position: born_at, rotation: Quat::IDENTITY };
         let found = stage.add(&self.anatomy.tree, Some(place));
         let bodies: Vec<BodyId> = self.anatomy.nodes.iter().map(|node| found[*node]).collect::<Option<_>>()?;
         let free = self.fighters.iter().position(|fighter| fighter.bodies.is_empty());
@@ -107,12 +116,24 @@ impl Brawl {
         }
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
+        if at != born_at {
+            self.move_over(&mut stage.scene, &bodies, &holder);
+        }
         let fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,
             None => self.fighters.push(fighter),
         }
         Some(index)
+    }
+
+    fn move_over(&self, scene: &mut Scene, bodies: &[BodyId], holder: &Object) {
+        for (body, node) in bodies.iter().zip(&self.anatomy.nodes) {
+            let place = Vec3::from_array(self.anatomy.tree.nodes[*node].position);
+            let rotation = scene.bodies[*body].pose().rotation.normalized();
+            scene.place(*body, &Transform { position: holder.point(place), rotation });
+            scene.parents.insert(*body, holder.clone());
+        }
     }
 
     pub fn leave(&mut self, stage: &mut Stage, index: usize) {
@@ -141,6 +162,7 @@ impl Brawl {
         self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         let reached = self.what_the_zones_reach(&stage.scene);
+        self.shake_the_camera(&mut stage.scene);
         stage.scene.step();
         for made in std::mem::take(&mut self.yet_to_begin) {
             self.begin(stage, made);
@@ -176,9 +198,6 @@ impl Brawl {
             for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {
                 self.fire(stage, index, weapon, from, toward);
             }
-        }
-        for fighter in present(&mut self.fighters) {
-            self.shakes.append(&mut fighter.shakes);
         }
         self.note_the_weapons();
         self.aim_the_zones(&stage.scene);

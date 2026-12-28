@@ -1,31 +1,38 @@
-use sf_physics::Scene;
-use sf_physics::math::{Quat, Vec3, vec3};
-use sf_physics::unity::{Local, Object, from_euler_degrees, look_along};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, stored_rotation};
+use sf_physics::{Scene, script};
 
-use super::rig::{FORWARD, position};
+use super::rig::{FORWARD, RIGHT};
 use super::{Fighter, Input};
 use crate::anatomy::{Anatomy, Limb};
 
 const STICK_AIMS: f32 = 0.1;
+const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Aim {
     pub forward: Vec3,
-    pub from: Vec3,
     pub wanted: Vec3,
+    holder: Object,
+    from: Vec3,
+    at: Vec3,
     rotation: Quat,
     distance: f32,
 }
 
-fn forward_of(q: Quat) -> Vec3 {
-    let twice = |a: f32, b: f32| f64::from(a * (b * 2.0));
-    vec3(0.0, (twice(q.y, q.z) - twice(q.w, q.x)) as f32, (1.0 - (twice(q.x, q.x) + twice(q.y, q.y))) as f32)
-}
-
 impl Aim {
-    pub fn new(anatomy: &Anatomy, neck: Vec3) -> Self {
-        let (forward, rotation) = (FORWARD, look_along(FORWARD));
-        Self { forward, from: neck, wanted: forward, rotation, distance: anatomy.aim_distance }
+    pub fn new(anatomy: &Anatomy, holder: Object, neck: Vec3) -> Self {
+        let mut aim = Self {
+            forward: FORWARD,
+            wanted: FORWARD,
+            holder,
+            from: Vec3::ZERO,
+            at: Vec3::ZERO,
+            rotation: anatomy.aim_starts_at,
+            distance: anatomy.aim_distance,
+        };
+        aim.carry_to(neck);
+        aim
     }
 
     pub fn rotation(&self) -> Quat {
@@ -33,31 +40,55 @@ impl Aim {
     }
 
     pub fn at(&self) -> Vec3 {
-        self.from + self.forward * self.distance
+        self.at
     }
 
     pub(super) fn turn_to(&mut self, wanted: Vec3) {
         self.wanted = wanted;
-        self.settle(look_along(wanted));
+        self.set(look_along(wanted));
     }
 
-    fn settle(&mut self, rotation: Quat) {
-        self.rotation = look_along(forward_of(rotation));
-        self.forward = forward_of(self.rotation);
+    pub(super) fn carry_to(&mut self, neck: Vec3) {
+        self.from = self.holder.inverse_point(neck);
+        self.place();
+    }
+
+    pub(super) fn move_by(&mut self, by: Vec3) {
+        self.carry_to(self.holder.point(self.from) + by);
+    }
+
+    fn base(&self, rotation: Quat) -> Object {
+        self.holder.holding(Local { position: self.from, rotation, scale: UNIT })
+    }
+
+    fn target(&self, base: &Object) -> Transform {
+        let position = vec3(0.0, 0.0, self.distance);
+        base.holding(Local { position, rotation: Quat::IDENTITY, scale: UNIT }).place()
+    }
+
+    fn place(&mut self) {
+        let target = self.target(&self.base(self.rotation));
+        (self.at, self.forward) = (target.position, script::turn_vector(target.rotation, FORWARD));
+    }
+
+    fn set(&mut self, rotation: Quat) {
+        self.rotation = stored_rotation(rotation);
+        self.place();
+    }
+
+    fn stay_in_the_plane(&mut self) {
+        let forward = script::turn_vector(self.rotation, FORWARD);
+        self.set(look_along(vec3(0.0, forward.y, forward.z)));
     }
 
     /// Slow weapons turn by the same step every frame, so their aim trembles around where it should be, and the last
     /// digits decide to which side it goes first.
-    fn turn_toward(&mut self, wanted: Vec3, holder: &Object, degrees: f32) {
-        let unit = |position: Vec3, rotation: Quat| Local { position, rotation, scale: vec3(1.0, 1.0, 1.0) };
-        let from = holder.inverse_point(self.from);
-        let aimer = holder.holding(unit(from, self.rotation));
-        let helper = holder.holding(unit(from, look_along(wanted)));
-        let there = helper.holding(unit(vec3(0.0, 0.0, self.distance), Quat::IDENTITY)).place().position;
-        let is_above = aimer.inverse_point(there).y > 0.0;
-        let step = from_euler_degrees([if is_above { -degrees } else { degrees }, 0.0, 0.0]);
+    fn turn_toward(&mut self, wanted: Vec3, degrees: f32) {
+        let there = self.target(&self.base(stored_rotation(look_along(wanted)))).position;
+        let is_above = self.base(self.rotation).inverse_point(there).y > 0.0;
+        let step = RIGHT * if is_above { -degrees } else { degrees };
         self.wanted = wanted;
-        self.settle(self.rotation * step);
+        self.set(script::turn_turn(self.rotation, from_euler_degrees(step.to_array())));
     }
 }
 
@@ -69,15 +100,18 @@ impl Fighter {
     pub(super) fn take_aim(&mut self, anatomy: &Anatomy, input: &Input, seconds: f32) {
         const AT_ONCE: f32 = 10_000.0;
         let stick = [input.aim, input.movement].into_iter().find(|stick| is_moved(*stick));
-        let Some([across, up]) = stick else { return };
-        let wanted = vec3(0.0, up, -across);
-        match self.armament(anatomy).map(|armament| armament.settings.gradual_rotation_speed) {
-            Some(speed) if speed <= AT_ONCE => self.aim.turn_toward(wanted, &self.holder, speed * seconds),
-            _ => self.aim.turn_to(wanted),
+        if let Some([across, up]) = stick {
+            let wanted = vec3(0.0, up, -across);
+            match self.armament(anatomy).map(|armament| armament.settings.gradual_rotation_speed) {
+                Some(speed) if speed <= AT_ONCE => self.aim.turn_toward(wanted, speed * seconds),
+                _ => self.aim.turn_to(wanted),
+            }
         }
+        self.aim.stay_in_the_plane();
     }
 
     pub(super) fn carry_the_aim(&mut self, scene: &Scene) {
-        self.aim.from = position(scene, self.body(Limb::Neck)) - self.just_blinked_by;
+        let neck = self.holder.kept(&scene.bodies[self.body(Limb::Neck)].pose()).position;
+        self.aim.carry_to(neck - self.just_blinked_by);
     }
 }

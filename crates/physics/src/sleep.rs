@@ -25,6 +25,8 @@ impl Default for Sleep {
 }
 
 impl Sleep {
+    pub const RESTING: Self = Self { asleep: true, seconds_left: 0.0, moved: Vec3::ZERO, turned: Vec3::ZERO };
+
     pub fn disturb(&mut self) {
         self.seconds_left = self.seconds_left.max(FULL);
     }

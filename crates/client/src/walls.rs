@@ -98,10 +98,6 @@ impl Walls {
         Self { solids }
     }
 
-    pub fn of_one(shape: Shape, world: &Affine3A) -> Self {
-        Self { solids: vec![Solid { node: 0, layer: 0, hazard: None, thing: None, body: body(&shape, world), shape }] }
-    }
-
     pub fn blocks(&self) -> impl Iterator<Item = (usize, Block)> {
         self.solids.iter().enumerate().filter_map(|(index, solid)| match &solid.body {
             Body::Plain { form, place } => {

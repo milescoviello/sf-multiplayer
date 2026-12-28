@@ -1,6 +1,6 @@
 use crate::math::{Mat33, Quat, Vec3, vec3};
 use crate::script::TO_DEGREES;
-use crate::trig::{arc_cosine, arc_sine, cosine, sine};
+use crate::trig::{arc_sine, cosine, sine};
 use crate::unity::product;
 
 const TO_RADIANS: f32 = 0.017_453_292;
@@ -137,7 +137,7 @@ fn half_turn(from: Vec3) -> Mat33 {
     Mat33 { columns: [0, 1, 2].map(|column| vec3(part(column, 0), part(column, 1), part(column, 2))) }
 }
 
-pub fn look_with_up(toward: Vec3, up: Vec3) -> Quat {
+fn look_with_up(toward: Vec3, up: Vec3) -> Quat {
     if let Some(matrix) = looking(toward, up) {
         return of_matrix(&matrix);
     }
@@ -147,101 +147,4 @@ pub fn look_with_up(toward: Vec3, up: Vec3) -> Quat {
 
 pub fn look_along(toward: Vec3) -> Quat {
     look_with_up(toward, vec3(0.0, 1.0, 0.0))
-}
-
-pub fn around(axis: Vec3, degrees: f32) -> Quat {
-    const TOO_SHORT: f32 = 1e-6;
-    let radians = degrees / 360.0 * 2.0 * std::f32::consts::PI;
-    let long = squares(axis).sqrt();
-    if long <= TOO_SHORT {
-        return Quat::IDENTITY;
-    }
-    let share = sine(radians * 0.5) / long;
-    Quat { x: axis.x * share, y: share * axis.y, z: share * axis.z, w: cosine(radians * 0.5) }
-}
-
-fn along(a: Quat, b: Quat) -> f32 {
-    ((a.x * b.x + a.y * b.y) + a.z * b.z) + a.w * b.w
-}
-
-fn each(a: Quat, b: Quat, mix: impl Fn(f32, f32) -> f32) -> Quat {
-    Quat { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), w: mix(a.w, b.w) }
-}
-
-pub fn lerp(from: Quat, to: Quat, share: f32) -> Quat {
-    let share = share.clamp(0.0, 1.0);
-    let sign = if along(from, to) < 0.0 { -1.0 } else { 1.0 };
-    let mixed = each(from, to, |a, b| (sign * b - a) * share + a);
-    divided(mixed, length(mixed))
-}
-
-pub fn slerp(from: Quat, to: Quat, share: f32) -> Quat {
-    const NEARLY_ALIKE: f32 = 0.95;
-    let share = share.clamp(0.0, 1.0);
-    let alike = along(from, to);
-    let sign = if alike < 0.0 { -1.0 } else { 1.0 };
-    if alike.abs() >= NEARLY_ALIKE {
-        return lerp(from, to, share);
-    }
-    let angle = arc_cosine(alike.abs());
-    let whole = 1.0 / sine(angle);
-    let (ahead, behind) = (sine(angle * share), sine((1.0 - share) * angle));
-    each(from, to, |a, b| (a * behind + sign * b * ahead) * whole)
-}
-
-fn moved_toward(from: Vec3, to: Vec3, most: f32) -> Vec3 {
-    let way = to - from;
-    let squared = squares(way);
-    if squared <= most * most {
-        return to;
-    }
-    let long = squared.sqrt();
-    if long > SHORTEST { from + way.map(|part| part / long) * most } else { from }
-}
-
-fn axis_matrix(axis: Vec3, radians: f32) -> Mat33 {
-    let (sin, cos) = (sine(radians), cosine(radians));
-    let rest = 1.0 - cos;
-    let (xy, xz, yz) = (rest * (axis.y * axis.x), rest * (axis.z * axis.x), rest * (axis.z * axis.y));
-    let by = axis * sin;
-    Mat33 {
-        columns: [
-            vec3(axis.x * axis.x * rest + cos, xy + by.z, xz - by.y),
-            vec3(xy - by.z, axis.y * axis.y * rest + cos, yz + by.x),
-            vec3(xz + by.y, yz - by.x, axis.z * axis.z * rest + cos),
-        ],
-    }
-}
-
-fn any_across(v: Vec3) -> Vec3 {
-    if v.z.abs() > std::f32::consts::FRAC_1_SQRT_2 {
-        let share = 1.0 / (v.y * v.y + v.z * v.z).sqrt();
-        vec3(0.0, -(v.z * share), share * v.y)
-    } else {
-        let share = 1.0 / (v.x * v.x + v.y * v.y).sqrt();
-        vec3(-(share * v.y), v.x * share, 0.0)
-    }
-}
-
-pub fn turned_toward(from: Vec3, to: Vec3, most_radians: f32, most_longer: f32) -> Vec3 {
-    const ALIKE: f32 = 0.999_99;
-    let (long, goal) = (squares(from).sqrt(), squares(to).sqrt());
-    if long <= SHORTEST || goal <= SHORTEST {
-        return moved_toward(from, to, most_longer);
-    }
-    let (a, b) = (from.map(|part| part / long), to.map(|part| part / goal));
-    let alike = (a.x * b.x + a.y * b.y) + a.z * b.z;
-    if alike > ALIKE {
-        return moved_toward(from, to, most_longer);
-    }
-    let turn = if alike < -ALIKE {
-        axis_matrix(any_across(a), most_radians)
-    } else {
-        let axis = across(a, b);
-        let around = squares(axis).sqrt();
-        axis_matrix(axis.map(|part| part / around), most_radians.min(arc_cosine(alike)))
-    };
-    let far = goal - long;
-    let far = if far > 0.0 { long + far.min(most_longer) } else { long - (-far).min(most_longer) };
-    turn.transform(a) * far
 }

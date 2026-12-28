@@ -4,9 +4,7 @@ use crate::body::UNIT;
 use crate::capsule::Capsule;
 use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
-pub use crate::rotations::{
-    around, euler_degrees, from_euler_degrees, lerp, look_along, look_with_up, slerp, turned_toward,
-};
+pub use crate::rotations::{euler_degrees, from_euler_degrees, look_along};
 use crate::scene::Form;
 use crate::sse::reciprocal_estimate;
 

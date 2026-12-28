@@ -10,6 +10,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
 const NUMBERS: usize = 13;
+const WHERE_PLAYERS_ARE_MADE: Vec3 = vec3(0.0, 8.0, 0.0);
 
 #[derive(Default)]
 struct Play {
@@ -197,12 +198,19 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
     found.into_iter().min_by(|one, other| away(one).total_cmp(&away(other)))
 }
 
-fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[Step], is_followed: bool) -> Outcome {
+fn compare(
+    (anatomy, camera): (&Anatomy, &Tree),
+    settings: &PhysicsSettings,
+    play: &Play,
+    steps: &[Step],
+    is_followed: bool,
+) -> Outcome {
     let mut stage = Stage::new(settings);
-    stage.add(&play.grounds, None);
     let mut brawl = Brawl::new(anatomy.clone());
+    brawl.hang_the_camera(&mut stage, camera);
+    stage.add(&play.grounds, None);
     for place in &play.players {
-        brawl.join(&mut stage, *place);
+        brawl.join_from(&mut stage, WHERE_PLAYERS_ARE_MADE, *place);
     }
     let mut inputs = vec![Input::default(); play.players.len()];
     let mut outcome =
@@ -281,7 +289,7 @@ fn plays_in(folder: &Path) -> std::io::Result<Vec<PathBuf>> {
 
 fn told(
     file: &Path,
-    anatomy: &Anatomy,
+    world: (&Anatomy, &Tree),
     settings: &PhysicsSettings,
     with_details: bool,
 ) -> Result<String, Box<dyn std::error::Error>> {
@@ -289,10 +297,10 @@ fn told(
     let play = play(file)?;
     let folder = file.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
     let name = format!("{folder}/{}", file.file_stem().unwrap_or_default().to_string_lossy());
-    let outcome = compare(anatomy, settings, &play, &steps, false);
+    let outcome = compare(world, settings, &play, &steps, false);
     let mut text = format!("{name} {} {}\n", outcome.alike, outcome.steps);
     if with_details {
-        let followed = compare(anatomy, settings, &play, &steps, true);
+        let followed = compare(world, settings, &play, &steps, true);
         for (how, Outcome { off, furthest, first, .. }) in [("alone", outcome), ("step by step", followed)] {
             writeln!(text, "    {how}: {} steps off, at most {furthest:e}; {first}", off.len())?;
         }
@@ -307,7 +315,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let paths: Vec<PathBuf> = words.iter().filter(|word| *word != "--details").map(PathBuf::from).collect();
     let [data, folders @ ..] = &paths[..] else { return Err(USAGE.into()) };
     let mut art = Art::open(data)?;
-    let (shots, (makes, pictures)) = (art.shots()?, art.makes()?);
+    let (shots, (makes, pictures), camera) = (art.shots()?, art.makes()?, art.shaking_camera()?.base);
     let anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(makes);
     let mut anatomy = anatomy.with_bursts(&pictures.effects);
     for armament in Arc::make_mut(&mut anatomy.armory) {
@@ -323,7 +331,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let workers = std::thread::available_parallelism()?.get().min(files.len()).max(1);
     let told = |file: &PathBuf| {
-        told(file, &anatomy, &settings, with_details).map_err(|error| format!("{}: {error}", file.display()))
+        told(file, (&anatomy, &camera), &settings, with_details).map_err(|error| format!("{}: {error}", file.display()))
     };
     let texts = std::thread::scope(|scope| {
         let work = files.chunks(files.len().div_ceil(workers).max(1));

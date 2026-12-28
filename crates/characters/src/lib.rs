@@ -32,6 +32,7 @@ mod reach_for_player;
 mod rigidbody_movement;
 mod rigidbody_settings;
 mod rotation;
+mod shaking;
 mod shots;
 mod snake;
 mod spin;
