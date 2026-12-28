@@ -1,6 +1,6 @@
 use sf_maps::Part;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::{BodyId, Scene};
+use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use crate::anatomy::{Anatomy, Limb};
@@ -89,17 +89,14 @@ impl Loose {
 }
 
 fn push(scene: &mut Scene, body: BodyId, by: Vec3) {
-    let body = &mut scene.bodies[body];
-    body.push += by;
-    body.sleep.disturb();
+    scene.bodies[body].shove(by, Push::Acceleration);
 }
 
 fn kick(scene: &mut Scene, body: BodyId, by: Vec3, spin: f32) {
     let body = &mut scene.bodies[body];
-    body.kick += by;
+    body.shove(by, Push::Velocity);
     body.spin += vec3(spin, 0.0, 0.0);
     body.top_spin = TOP_SPIN_IN_THE_AIR;
-    body.sleep.disturb();
 }
 
 fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform) -> Option<Loose> {

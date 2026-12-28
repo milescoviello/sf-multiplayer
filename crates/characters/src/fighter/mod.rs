@@ -14,7 +14,7 @@ mod walk;
 
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::Object;
-use sf_physics::{Balance, BodyId, Scene};
+use sf_physics::{Balance, BodyId, Push, Scene};
 use sf_stage::Stage;
 
 pub use aim::Aim;
@@ -132,7 +132,7 @@ fn weigh_again(scene: &mut Scene, body: BodyId, multiplier: f32) {
     let mass = 1.0 / scene.bodies[body].inverse_mass * multiplier;
     let own = scene.shapes.iter().filter(|shape| shape.body == Some(body));
     let balance = Balance::of(mass, own.map(|shape| (&shape.form, shape.place)));
-    scene.bodies[body].inverse_mass = 1.0 / mass;
+    (scene.bodies[body].mass, scene.bodies[body].inverse_mass) = (mass, 1.0 / mass);
     scene.bodies[body].set_balance(&balance);
 }
 
@@ -210,7 +210,7 @@ impl Fighter {
     pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
         if self.knees_push {
             for (body, force) in &anatomy.knee_forces {
-                scene.bodies[self.bodies[*body]].add_force(*force);
+                scene.bodies[self.bodies[*body]].shove(*force, Push::Force);
             }
         }
         if self.is_dead {

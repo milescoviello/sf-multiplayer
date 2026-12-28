@@ -5,8 +5,8 @@ use sf_physics::cook::Convex;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{self, Local, Object, Outline};
 use sf_physics::{
-    Balance, Body, BodyId, Drive, Form, Freedom, Give, Joint as Link, JointId, Locks, Scene, Settings, Shape as Solid,
-    ShapeId, Sleep, Surface, UNITY_TOP_SPIN,
+    Balance, Body, BodyId, Drive, Form, Freedom, Give, Joint as Link, JointId, Locks, Push, Scene, Settings,
+    Shape as Solid, ShapeId, Sleep, Surface, UNITY_TOP_SPIN,
 };
 
 /// Unity weighs a body twice for every collider it gets, and each time the body's place is rounded.
@@ -152,10 +152,10 @@ impl Stage {
             let rotation = body.pose().rotation;
             let turned = |part: [f32; 3]| rotation.rotate(vector(part));
             for force in [vector(own.force), turned(own.relative_force)].into_iter().filter(is_on) {
-                body.add_force(force);
+                body.shove(force, Push::Force);
             }
             for torque in [vector(own.torque), turned(own.relative_torque)].into_iter().filter(is_on) {
-                body.add_torque(torque);
+                body.twist(torque, Push::Force);
             }
         }
     }
@@ -200,6 +200,7 @@ impl Builder<'_> {
             center_in_body: Transform::IDENTITY,
             velocity: Vec3::ZERO,
             spin: Vec3::ZERO,
+            mass: body.mass,
             inverse_mass: 1.0 / body.mass,
             inverse_inertia: vec3(1.0, 1.0, 1.0),
             drag: body.drag,

@@ -1,6 +1,6 @@
 use sf_maps::{Part, Snake, Tree};
 use sf_physics::math::{Vec3, vec3};
-use sf_physics::{BodyId, Scene};
+use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
@@ -29,9 +29,7 @@ pub struct Mind {
 }
 
 fn accelerate(scene: &mut Scene, body: BodyId, by: Vec3) {
-    let body = &mut scene.bodies[body];
-    body.push += by;
-    body.sleep.disturb();
+    scene.bodies[body].shove(by, Push::Acceleration);
 }
 
 impl Mind {
@@ -189,8 +187,8 @@ impl Brawl {
         mind.near += seconds;
         if mind.near > BITES_AFTER && !self.fighters[target].is_moved_elsewhere() {
             mind.near = 0.0;
-            scene.bodies[hip].kick += toward * (-250.0 * pull.abs() * 0.5);
-            scene.bodies[head].kick += toward * (-50.0 * pull.abs() * 0.5);
+            scene.bodies[hip].shove(toward * (-250.0 * pull.abs() * 0.5), Push::Velocity);
+            scene.bodies[head].shove(toward * (-50.0 * pull.abs() * 0.5), Push::Velocity);
             let damage = BITE * bite;
             self.hurt_by_nobody(target, damage);
         }

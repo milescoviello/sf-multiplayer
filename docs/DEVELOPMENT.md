@@ -42,7 +42,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   RECORDINGS [MAP...]` compares them with a map pack (`sf-server extract-maps`). The game's scripts run in them, so
   record them with `frames 60`, which fixes the frame rate. `events` also writes which contacts the engine found first;
   the order changes the last digits. `at 40 remove NAME`, `at 40 part NAME` and `at 40` before any other line change the
-  scene after that step. `hull NAME MATERIAL X Y Z...` makes a shape from points. `ray` and `thick-ray` lines ask the
+  scene after that step. `hull NAME MATERIAL X Y Z...` makes a shape from points. `shove` or `twist NAME MODE X Y Z` pushes a body once, as a script would. `ray` and `thick-ray` lines ask the
   game for casts after the last step; those scenes are in `tests/casts`.
 - **Engine maths:** `sf_physics::unity` gives the bits of the engine's own functions (rotations, places, curves), and
   `sf_physics::script` those of the scripts, whose runtime calculates in 64 bits and rounds what it stores.

@@ -1,6 +1,6 @@
 use sf_maps::Explosion;
 use sf_physics::math::{Mat33, Quat, Transform, Vec3, vec3};
-use sf_physics::{BodyId, Form, Scene, Shape};
+use sf_physics::{BodyId, Form, Push, Scene, Shape};
 
 use crate::fighter::{Brawl, Event, Means, Piece};
 
@@ -64,14 +64,6 @@ fn nearest_in_bounds(scene: &Scene, body: BodyId, from: Vec3) -> Vec3 {
         return scene.bodies[body].center_to_world.position;
     }
     vec3(from.x.clamp(low.x, high.x), from.y.clamp(low.y, high.y), from.z.clamp(low.z, high.z))
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Push {
-    Impulse,
-    Velocity,
-    Force,
-    Acceleration,
 }
 
 #[derive(Clone, Copy)]

@@ -35,7 +35,7 @@ mod sweep;
 mod trig;
 pub mod unity;
 
-pub use body::{Body, Locks, UNITY_TOP_SPIN};
+pub use body::{Body, Locks, Push, UNITY_TOP_SPIN};
 pub use capsule::Capsule;
 pub use friction::{Combine, Surface};
 pub use hull::Solid;

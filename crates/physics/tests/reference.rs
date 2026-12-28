@@ -3,9 +3,9 @@ mod build;
 use std::collections::HashMap;
 use std::path::Path;
 
-use sf_physics::Body;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Anchors, Local, Object, joint_frames};
+use sf_physics::{Body, Push};
 
 use build::{Facts, build};
 
@@ -86,7 +86,7 @@ fn compare(folder: &Path, name: &str) -> Result<(), String> {
         for (body, forces) in &built.forces {
             let turned = scene.bodies[*body].pose().rotation.rotate(forces[1]);
             for force in [forces[0], turned].into_iter().filter(|force| *force != Vec3::ZERO) {
-                scene.bodies[*body].add_force(force);
+                scene.bodies[*body].shove(force, Push::Force);
             }
         }
         scene.step();

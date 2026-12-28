@@ -2,7 +2,7 @@ use sf_maps::Part;
 use sf_physics::casts::ray;
 use sf_physics::math::{Mat33, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, look_along};
-use sf_physics::{BodyId, Form, Scene, Shape};
+use sf_physics::{BodyId, Form, Push, Scene, Shape};
 
 use crate::fighter::{Brawl, Means, Piece};
 
@@ -241,16 +241,15 @@ impl Brawl {
                 }
                 self.shakes.push(toward * seconds);
                 let body = &mut scene.bodies[body];
-                body.push += toward * (seconds * push_per_second);
+                body.shove(toward * (seconds * push_per_second), Push::Acceleration);
                 body.velocity = Vec3::ZERO;
-                body.sleep.disturb();
             }
             Effect::Blows { force, range } => {
                 let held = by.and_then(|by| self.fighters[by].held.as_ref());
                 let Some(weapon) = held.map(crate::Held::body) else { return };
                 let away = scene.bodies[weapon].pose().position - scene.bodies[body].pose().position;
                 let share = ((range - away.magnitude()) / range).clamp(0.0, 1.0);
-                scene.bodies[body].add_force(toward * (force * share));
+                scene.bodies[body].shove(toward * (force * share), Push::Force);
                 if let Some((target, _)) = struck {
                     self.fighters[target].gravity = 0.0;
                 }

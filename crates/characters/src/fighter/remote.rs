@@ -1,5 +1,5 @@
-use sf_physics::Scene;
 use sf_physics::math::{Transform, Vec3, vec3};
+use sf_physics::{Push, Scene};
 use sf_stage::Stage;
 
 use super::Fighter;
@@ -166,7 +166,7 @@ impl Fighter {
     pub fn push(&self, scene: &mut Scene, limb: Limb, force: Vec3, kind: PushKind) {
         let body = self.bodies[limb as usize];
         match kind {
-            PushKind::Force => scene.bodies[body].add_force(force),
+            PushKind::Force => scene.bodies[body].shove(force, Push::Force),
             PushKind::Impulse => knock(scene, body, force),
             PushKind::VelocityChange => change_velocity(scene, body, force),
             PushKind::Acceleration => accelerate(scene, body, force),
