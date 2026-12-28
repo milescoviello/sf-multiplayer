@@ -9,8 +9,8 @@ use sf_physics::unity::{
     stored_rotation,
 };
 use sf_physics::{
-    Balance, Body, BodyId, Combine, Drive, Form, Freedom, Give, Joint, JointId, Locks, Scene, Settings, Shape, Sleep,
-    Solid, Surface, UNITY_TOP_SPIN,
+    Balance, Body, BodyId, Combine, Drive, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape,
+    Sleep, Solid, Surface, UNITY_TOP_SPIN,
 };
 
 pub type Facts = HashMap<String, Vec<f32>>;
@@ -116,6 +116,16 @@ impl Builder {
                 self.scene.remove(body);
             }
             "part" => self.scene.remove_joint(self.joints[line.word(1)]),
+            "shove" | "twist" => {
+                let body = &mut self.scene.bodies[self.names[line.word(1)]];
+                let how = match line.word(2) {
+                    "Force" => Push::Force,
+                    "Acceleration" => Push::Acceleration,
+                    "Impulse" => Push::Impulse,
+                    _ => Push::Velocity,
+                };
+                if line.word(0) == "shove" { body.shove(line.vector(3), how) } else { body.twist(line.vector(3), how) }
+            }
             "material" => self.material(line),
             "body" => self.body(line),
             "parent" => {
@@ -184,6 +194,7 @@ impl Builder {
             center_in_body: Transform::IDENTITY,
             velocity: Vec3::ZERO,
             spin: Vec3::ZERO,
+            mass: line.number(10),
             inverse_mass: 1.0 / line.number(10),
             inverse_inertia: vec3(1.0, 1.0, 1.0),
             drag: line.number(11),

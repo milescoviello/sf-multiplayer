@@ -15,6 +15,7 @@ pub struct Body {
     pub center_in_body: Transform,
     pub velocity: Vec3,
     pub spin: Vec3,
+    pub mass: f32,
     pub inverse_mass: f32,
     pub inverse_inertia: Vec3,
     pub drag: f32,
@@ -28,6 +29,14 @@ pub struct Body {
     pub kick: Vec3,
     pub spin_kick: Vec3,
     pub sleep: Sleep,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Push {
+    Force,
+    Acceleration,
+    Impulse,
+    Velocity,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -79,13 +88,25 @@ impl Body {
         kept.point(center)
     }
 
-    pub fn add_force(&mut self, force: Vec3) {
-        self.push += force * self.inverse_mass;
+    /// Unity turns a change of speed into a force with the mass it was given, and the engine divides by it again with a
+    /// rounded inverse, so not even a mass of 60 cancels out. It hands changes of spin over as they are.
+    pub fn shove(&mut self, by: Vec3, how: Push) {
+        match how {
+            Push::Force => self.push += by * self.inverse_mass,
+            Push::Acceleration => self.push += by * self.mass * self.inverse_mass,
+            Push::Impulse => self.kick += by * self.inverse_mass,
+            Push::Velocity => self.kick += by * self.mass * self.inverse_mass,
+        }
         self.sleep.disturb();
     }
 
-    pub fn add_torque(&mut self, torque: Vec3) {
-        self.spin_push += self.world_inverse_inertia().transform(torque);
+    pub fn twist(&mut self, by: Vec3, how: Push) {
+        match how {
+            Push::Force => self.spin_push += self.world_inverse_inertia().transform(by),
+            Push::Acceleration => self.spin_push += by,
+            Push::Impulse => self.spin_kick += self.world_inverse_inertia().transform(by),
+            Push::Velocity => self.spin_kick += by,
+        }
         self.sleep.disturb();
     }
 

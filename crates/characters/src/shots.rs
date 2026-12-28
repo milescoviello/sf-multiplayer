@@ -2,7 +2,7 @@ use sf_maps::{CallAction, Explosion, Faces, Part, Tree};
 use sf_physics::casts::{Hit, direction, ray, thick_ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along};
-use sf_physics::{BodyId, Scene, ShapeId};
+use sf_physics::{BodyId, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
@@ -530,7 +530,5 @@ fn weight(scene: &Scene, body: BodyId) -> f32 {
 }
 
 fn push(scene: &mut Scene, body: BodyId, impulse: Vec3) {
-    let body = &mut scene.bodies[body];
-    body.kick += impulse * body.inverse_mass;
-    body.sleep.disturb();
+    scene.bodies[body].shove(impulse, Push::Impulse);
 }

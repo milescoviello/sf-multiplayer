@@ -262,6 +262,7 @@ namespace PhysicsRecorder
             else if (kind == "project") Project(words);
             else if (kind == "ray" || kind == "thick-ray") _aims.Add(new Aim(kind, words));
             else if (kind == "force") AddForce(words);
+            else if (kind == "shove" || kind == "twist") Shove(kind, words);
             else AddShape(kind, words);
         }
 
@@ -345,6 +346,14 @@ namespace PhysicsRecorder
             joint.angularYLimit = new SoftJointLimit { limit = words.Number() };
             joint.angularZLimit = new SoftJointLimit { limit = words.Number() };
             _joints.Add(joint);
+        }
+
+        private void Shove(string kind, Words words)
+        {
+            Rigidbody body = _bodies[words.Text()].GetComponent<Rigidbody>();
+            var mode = (ForceMode)Enum.Parse(typeof(ForceMode), words.Text());
+            if (kind == "shove") body.AddForce(words.Vector(), mode);
+            else body.AddTorque(words.Vector(), mode);
         }
 
         private void AddForce(Words words)

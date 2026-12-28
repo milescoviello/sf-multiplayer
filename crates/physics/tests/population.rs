@@ -23,6 +23,7 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
         center_in_body: Transform::IDENTITY,
         velocity: Vec3::ZERO,
         spin: Vec3::ZERO,
+        mass: 20.0,
         inverse_mass: 0.05,
         inverse_inertia: vec3(1.0, 1.0, 1.0),
         drag: 0.0,

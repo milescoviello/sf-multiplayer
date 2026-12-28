@@ -4,7 +4,7 @@ use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Tree
 use sf_physics::casts::ray;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees};
-use sf_physics::{BodyId, Scene};
+use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
@@ -245,7 +245,7 @@ fn launch(stage: &mut Stage, tree: &Tree, device: &Device) {
         for body in launched.into_iter().flatten() {
             let body = &mut stage.scene.bodies[body];
             let toward = if *own_forward { body.pose().rotation.rotate(FORWARD) } else { forward };
-            body.kick += toward * *velocity;
+            body.shove(toward * *velocity, Push::Velocity);
         }
     }
 }
@@ -336,14 +336,13 @@ impl Brawl {
                             Direction::Forward => FORWARD,
                         };
                         if let Some(body) = device.bodies[node].map(|body| &mut stage.scene.bodies[body]) {
-                            body.push += body.pose().rotation.rotate(axis) * *amount;
-                            body.sleep.disturb();
+                            body.shove(body.pose().rotation.rotate(axis) * *amount, Push::Acceleration);
                         }
                     }
                     Part::PushesWhatItSticksTo { force } => {
                         let turn = device.root.rotation;
                         if let Some(body) = device.stuck.and_then(|stuck| stuck.body) {
-                            stage.scene.bodies[body].add_force(turn.rotate(FORWARD) * *force);
+                            stage.scene.bodies[body].shove(turn.rotate(FORWARD) * *force, Push::Force);
                         }
                     }
                     Part::Explosion(explosion) if device.age < explosion.repeats_for - seconds => {
@@ -537,8 +536,7 @@ impl Brawl {
                 let torso = struck.map(|(target, _)| self.fighters[target].bodies[Limb::Torso as usize]);
                 for (body, force) in [(Some(body), force), (torso, torso_force)] {
                     if let Some(body) = body.map(|body| &mut scene.bodies[body]) {
-                        body.kick += forward * (force * body.inverse_mass);
-                        body.sleep.disturb();
+                        body.shove(forward * force, Push::Impulse);
                     }
                 }
             }
@@ -574,8 +572,8 @@ impl Brawl {
                     let away = stage.scene.bodies[torso].pose().position - stage.scene.bodies[body].pose().position;
                     let toward = away * (1.0 / away.magnitude().max(f32::MIN_POSITIVE));
                     hurts.push((target, *damage));
-                    stage.scene.bodies[torso].kick += toward * *push;
-                    stage.scene.bodies[body].kick -= toward * *recoil;
+                    stage.scene.bodies[torso].shove(toward * *push, Push::Velocity);
+                    stage.scene.bodies[body].shove(-toward * *recoil, Push::Velocity);
                 }
                 _ => {}
             }

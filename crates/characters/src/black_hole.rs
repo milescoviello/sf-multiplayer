@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use sf_maps::{Animated, Part, Tree, evaluate};
-use sf_physics::BodyId;
 use sf_physics::math::Vec3;
+use sf_physics::{BodyId, Push};
 use sf_stage::Stage;
 
-use crate::blast::{Center, Push, push_away};
+use crate::blast::{Center, push_away};
 use crate::fighter::{Brawl, in_a_ball};
 
 #[derive(Clone, Debug, Default)]
