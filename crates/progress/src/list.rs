@@ -1,0 +1,222 @@
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::code::Code;
+use crate::report::{self, Kind, Part, Report, State};
+
+const PLAYS: (&str, &[&str]) = ("docs/compared/plays.toml", &["characters", "physics", "stage"]);
+const PICTURES: (&str, &[&str]) = ("docs/compared/pictures.toml", &["client", "maps"]);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct List {
+    #[serde(default)]
+    pub left_out: BTreeMap<String, String>,
+    pub section: Vec<Section>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Section {
+    title: String,
+    kind: Kind,
+    #[serde(default)]
+    recordings: Vec<String>,
+    group: Vec<Group>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Group {
+    name: String,
+    #[serde(default)]
+    scenes: Vec<String>,
+    #[serde(default)]
+    scripts: Vec<String>,
+    #[serde(default)]
+    parts: Vec<String>,
+    by: Option<String>,
+    #[serde(default)]
+    proofs: BTreeMap<String, String>,
+    #[serde(default)]
+    open: Vec<String>,
+    #[serde(default)]
+    compared_in: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    all_compared_in: Vec<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Compared {
+    code: String,
+    results: BTreeMap<String, [u32; 2]>,
+}
+
+impl Compared {
+    /// Results of older code say nothing about this one.
+    fn read(root: &Path, path: &str, code: &str) -> Result<Option<Self>, Box<dyn Error>> {
+        match std::fs::read_to_string(root.join(path)) {
+            Ok(text) => Ok(Some(toml::from_str::<Self>(&text)?).filter(|compared| compared.code == code)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
+struct Facts<'a> {
+    root: &'a Path,
+    code: &'a Code,
+    recordings: &'a [String],
+    compared: Option<&'a Compared>,
+    kind: Kind,
+}
+
+impl Facts<'_> {
+    fn is_recorded(&self, scene: &str) -> bool {
+        self.recordings.iter().any(|folder| self.root.join(folder).join(format!("{scene}.steps")).is_file())
+    }
+
+    fn is_alike(&self, names: &[String]) -> bool {
+        let Some(compared) = self.compared else { return false };
+        let result = |wanted: &String| {
+            let folder = wanted.strip_suffix('*');
+            let mut found = compared
+                .results
+                .iter()
+                .filter(|(name, _)| folder.map_or(*name == wanted, |folder| name.starts_with(folder)));
+            found.clone().next().is_some() && found.all(|(_, [alike, all])| alike == all)
+        };
+        !names.is_empty() && names.iter().all(result)
+    }
+
+    fn proven(&self, name: &str, proof: &str) -> Part {
+        let state = match (self.kind, proof.starts_with("test:")) {
+            _ if !self.code.proves(proof) => State::Open,
+            (Kind::Extra, true) => State::Done,
+            _ => State::Runs,
+        };
+        Part { name: name.into(), state, proof: proof.into() }
+    }
+}
+
+fn open(name: &str) -> Part {
+    Part { name: name.into(), state: State::Open, proof: String::new() }
+}
+
+impl Group {
+    fn report(&self, facts: &Facts) -> report::Group {
+        let scene = |name: &String| {
+            let state = if facts.is_recorded(name) { State::Done } else { State::Open };
+            Part { name: name.clone(), state, proof: "recorded in the game and compared by the tests".into() }
+        };
+        let script = |name: &String| match (self.proofs.get(name), facts.code.runs_script(name)) {
+            (Some(proof), _) => facts.proven(name, proof),
+            (None, Some(path)) => Part { name: name.clone(), state: State::Runs, proof: path },
+            (None, None) => open(name),
+        };
+        let part = |name: &String| {
+            let proof = self.proofs.get(name).or(self.by.as_ref());
+            proof.map_or_else(|| open(name), |proof| facts.proven(name, proof))
+        };
+        let found = self.scenes.iter().map(scene).chain(self.scripts.iter().map(script));
+        let found = found.chain(self.parts.iter().map(part)).chain(self.open.iter().map(|name| open(name)));
+        let mut parts: Vec<Part> = found
+            .map(|part| {
+                let names = self.compared_in.get(&part.name).unwrap_or(&self.all_compared_in);
+                let is_alike = part.state == State::Runs && facts.is_alike(names);
+                let proof = if is_alike { format!("alike in {}", names.join(", ")) } else { part.proof.clone() };
+                Part { state: if is_alike { State::Done } else { part.state }, proof, ..part }
+            })
+            .collect();
+        parts.sort_by_key(|part| part.state);
+        report::Group { name: self.name.clone(), parts }
+    }
+}
+
+pub fn note_results(root: &Path, of: &str, lines: &str) -> Result<(), Box<dyn Error>> {
+    let (path, crates) = match of {
+        "plays" => PLAYS,
+        "pictures" => PICTURES,
+        other => return Err(format!("nothing is compared as {other}").into()),
+    };
+    let result = |line: &str| -> Result<(String, [u32; 2]), Box<dyn Error>> {
+        let [name, alike, all] = line.split_whitespace().collect::<Vec<_>>()[..] else {
+            return Err(format!("not a result: {line}").into());
+        };
+        Ok((name.into(), [alike.parse()?, all.parse()?]))
+    };
+    let results = lines.lines().map(result).collect::<Result<BTreeMap<_, _>, _>>()?;
+    let compared = Compared { code: Code::read(root)?.fingerprint(crates), results };
+    std::fs::create_dir_all(root.join("docs/compared"))?;
+    Ok(std::fs::write(root.join(path), toml::to_string(&compared)?)?)
+}
+
+impl Section {
+    fn new_scenes(&self, root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
+        let mut found = Vec::new();
+        for folder in &self.recordings {
+            for entry in std::fs::read_dir(root.join(folder))? {
+                let path = entry?.path();
+                let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                let is_listed = self.group.iter().any(|group| group.scenes.contains(&name));
+                if path.extension().is_some_and(|extension| extension == "steps") && !is_listed {
+                    found.push(name);
+                }
+            }
+        }
+        found.sort();
+        Ok(found)
+    }
+}
+
+impl List {
+    pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
+        toml::from_str(text)
+    }
+
+    pub fn missing_proofs(&self, root: &Path) -> Result<Vec<&String>, Box<dyn Error>> {
+        let code = Code::read(root)?;
+        let groups = self.section.iter().flat_map(|section| &section.group);
+        let proofs = groups.flat_map(|group| group.by.iter().chain(group.proofs.values()));
+        Ok(proofs.filter(|proof| !code.proves(proof)).collect())
+    }
+
+    pub fn report(&self, root: &Path) -> Result<Report, Box<dyn Error>> {
+        const NEW: &str = "New";
+        let code = Code::read(root)?;
+        let plays = Compared::read(root, PLAYS.0, &code.fingerprint(PLAYS.1))?;
+        let pictures = Compared::read(root, PICTURES.0, &code.fingerprint(PICTURES.1))?;
+        let mut sections = Vec::new();
+        for section in &self.section {
+            let Section { title, kind, recordings, group } = section;
+            let compared = match kind {
+                Kind::Game => plays.as_ref(),
+                Kind::Look => pictures.as_ref(),
+                Kind::Extra => None,
+            };
+            let facts = Facts { root, code: &code, recordings, compared, kind: *kind };
+            let mut groups: Vec<report::Group> = group.iter().map(|group| group.report(&facts)).collect();
+            let scenes = section.new_scenes(root)?;
+            if !scenes.is_empty() {
+                let new = Group {
+                    name: NEW.into(),
+                    scenes,
+                    scripts: vec![],
+                    parts: vec![],
+                    by: None,
+                    proofs: BTreeMap::new(),
+                    open: vec![],
+                    compared_in: BTreeMap::new(),
+                    all_compared_in: vec![],
+                };
+                groups.push(new.report(&facts));
+            }
+            sections.push(report::Section { title: title.clone(), kind: *kind, groups });
+        }
+        Ok(Report { sections })
+    }
+}

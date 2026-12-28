@@ -1,0 +1,79 @@
+name: Progress
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: progress-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: publish the progress map
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo run --locked --quiet -p sf-progress -- site site && rm -rf site/trees
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  comment:
+    name: compare the progress
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: Swatinem/rust-cache@v2
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          marker='<!-- progress -->'
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
+          cargo build --locked --quiet -p sf-progress
+          target/debug/sf-progress json > "$RUNNER_TEMP/head.json"
+          if ! target/debug/sf-progress json "$RUNNER_TEMP/base" > "$RUNNER_TEMP/base.json"; then
+            echo "main has no list that can be counted yet" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          report=$(target/debug/sf-progress compare "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json")
+          id=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
+          if [ -z "$report" ]; then
+            [ -z "$id" ] || gh api -X DELETE "repos/$GH_REPO/issues/comments/$id"
+            exit 0
+          fi
+          printf '%s\n### Progress\n\n%s\n' "$marker" "$report" > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/body.md" > /dev/null
+          else
+            gh pr comment "$PR" --body-file "$RUNNER_TEMP/body.md"
+          fi

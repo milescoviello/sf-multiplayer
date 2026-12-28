@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -197,7 +198,6 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
 }
 
 fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[Step], is_followed: bool) -> Outcome {
-    const CLOSE: f32 = 1e-3;
     let mut stage = Stage::new(settings);
     stage.add(&play.grounds, None);
     let mut brawl = Brawl::new(anatomy.clone());
@@ -237,10 +237,10 @@ fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[
                 put(&mut stage, body, &now, recorded);
             }
         }
-        if furthest.0 > CLOSE {
+        if furthest.0 > 0.0 {
             outcome.off.push(index + 1);
         }
-        if furthest.0 > CLOSE && outcome.first.is_empty() {
+        if furthest.0 > 0.0 && outcome.first.is_empty() {
             (outcome.alike, outcome.first) = (index, furthest.1);
         }
         outcome.furthest = outcome.furthest.max(furthest.0);
@@ -267,11 +267,45 @@ fn compare(anatomy: &Anatomy, settings: &PhysicsSettings, play: &Play, steps: &[
     outcome
 }
 
+fn plays_in(folder: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|extension| extension == "play") {
+            files.push(path);
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+fn told(
+    file: &Path,
+    anatomy: &Anatomy,
+    settings: &PhysicsSettings,
+    with_details: bool,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let steps = recording(&file.with_extension("steps"))?;
+    let play = play(file)?;
+    let folder = file.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
+    let name = format!("{folder}/{}", file.file_stem().unwrap_or_default().to_string_lossy());
+    let outcome = compare(anatomy, settings, &play, &steps, false);
+    let mut text = format!("{name} {} {}\n", outcome.alike, outcome.steps);
+    if with_details {
+        let followed = compare(anatomy, settings, &play, &steps, true);
+        for (how, Outcome { off, furthest, first, .. }) in [("alone", outcome), ("step by step", followed)] {
+            writeln!(text, "    {how}: {} steps off, at most {furthest:e}; {first}", off.len())?;
+        }
+    }
+    Ok(text)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let paths: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    let [data, plays, recordings] = &paths[..] else {
-        return Err("usage: compare_plays GAME_DATA PLAYS_DIR RECORDINGS_DIR".into());
-    };
+    const USAGE: &str = "usage: compare_plays GAME_DATA [--details] FOLDER...";
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let with_details = words.iter().any(|word| word == "--details");
+    let paths: Vec<PathBuf> = words.iter().filter(|word| *word != "--details").map(PathBuf::from).collect();
+    let [data, folders @ ..] = &paths[..] else { return Err(USAGE.into()) };
     let mut art = Art::open(data)?;
     let (shots, (makes, pictures)) = (art.shots()?, art.makes()?);
     let anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(makes);
@@ -283,21 +317,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let settings = sf_maps::physics_settings(data)?;
-    let mut files: Vec<PathBuf> =
-        std::fs::read_dir(plays)?.map(|entry| entry.map(|entry| entry.path())).collect::<Result<_, _>>()?;
-    files.sort();
-    for file in files {
-        let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let steps = recording(&recordings.join(format!("{name}.steps")))?;
-        let play = play(&file)?;
-        for (how, is_followed) in [("alone", false), ("step by step", true)] {
-            let Outcome { steps, alike, off, furthest, first } =
-                compare(&anatomy, &settings, &play, &steps, is_followed);
-            println!("{name} {how}: {alike} of {steps} steps alike, at most {furthest:e} off; {first}");
-            if is_followed && !off.is_empty() {
-                println!("    {} steps are off: {off:?}", off.len());
-            }
-        }
+    let mut files = Vec::new();
+    for folder in folders {
+        files.extend(plays_in(folder)?);
+    }
+    let workers = std::thread::available_parallelism()?.get().min(files.len()).max(1);
+    let told = |file: &PathBuf| {
+        told(file, &anatomy, &settings, with_details).map_err(|error| format!("{}: {error}", file.display()))
+    };
+    let texts = std::thread::scope(|scope| {
+        let work = files.chunks(files.len().div_ceil(workers).max(1));
+        let running: Vec<_> =
+            work.map(|files| scope.spawn(move || files.iter().map(told).collect::<Vec<_>>())).collect();
+        running.into_iter().flat_map(|worker| worker.join().unwrap_or_default()).collect::<Vec<_>>()
+    });
+    for text in texts {
+        print!("{}", text?);
     }
     Ok(())
 }

@@ -57,7 +57,8 @@ never committed. Anything bots and tests cannot judge becomes a `needs-players` 
 - Label every issue and PR (type, area, priority p0-p2), assign it and put it in a milestone; keep them current.
 - Conventional Commits for commits and PR titles. A commit states what changed and its measured result.
 - PR body: What, Tested (commands and numbers), checklist.
-- Merge your own PR once CI passes and the diff review is clean. A PR that only changes docs merges at once.
+- Merge your own PR once CI passes and the diff review is clean. GitHub refuses a merge into `main` before both test jobs
+  passed on a branch that is up to date with it, also for PRs that only change docs.
 - Docs change in the same commit as the code: whoever changes something also fixes every line about it that went stale.
   Few, short markdown files; notes, reports and logs go in the PR or issue. WHATS_NEW gets a few lines per change, for
   players and server owners.
