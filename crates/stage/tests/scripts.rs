@@ -1,6 +1,6 @@
 use sf_maps::{
-    Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Direction, Key, Node, Part,
-    PathMover, PhysicsSettings, Shape, StateAnimation, StateCurve, Surface, Tree,
+    Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Destructible, Direction, Key,
+    Node, Part, PathMover, PhysicsSettings, Shape, StateAnimation, StateCurve, Surface, Tree,
 };
 use sf_physics::Push;
 use sf_physics::math::vec3;
@@ -148,6 +148,33 @@ fn a_delayed_animation_counts_down_first_and_then_moves_twice_in_one_frame() {
         (level.tree.nodes[0].position[1] * 10.0).round()
     };
     assert_eq!([height_after(121), height_after(1), height_after(1)], [0.0, 2.0, 3.0]);
+}
+
+#[test]
+fn a_hit_within_the_frame_starts_an_animation_that_moves_twice_in_it() {
+    let calls = vec![Call { node: 0, action: CallAction::PlayAnimation }];
+    let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
+    let piece = Destructible { index, threshold, simple: false, event: true, middle, calls };
+    let parts = vec![Part::Destructible(piece), Part::CodeAnimation(rise(false, 0.0, vec![]))];
+    let (mut stage, mut level) = level(vec![still([0.0; 3], parts)]);
+    level.start_the_frame(&mut stage, Frame::of(FRAME_SECONDS));
+    level.strike(&mut stage, 0, vec3(0.0, -20.0, 0.0), 1.0);
+    level.end_the_frame(&mut stage);
+    assert!((level.tree.nodes[0].position[1] - 0.2).abs() < 1e-6, "{:?}", level.tree.nodes[0].position);
+}
+
+#[test]
+fn a_body_that_changes_its_size_is_put_where_its_object_is() {
+    let grows = CodeAnimation { animates: Animated::Scale, axes: [true; 3], ..rise(true, 0.0, vec![]) };
+    let mut pumpkin = node("Pumpkin", [0.0, 10.0, 0.0], vec![body(true), Part::CodeAnimation(grows)]);
+    pumpkin.parent = Some(0);
+    let (mut stage, mut level) = level(vec![still([0.0, -2.67, 0.0], vec![]), pumpkin]);
+    for _ in 0..20 {
+        play(&mut stage, &mut level, 1);
+        let body = level.added.bodies[1].expect("a body");
+        let object = level.tree.nodes[1].position[1] + -2.67;
+        assert_eq!(stage.scene.bodies[body].pose().position.y.to_bits(), object.to_bits());
+    }
 }
 
 #[test]

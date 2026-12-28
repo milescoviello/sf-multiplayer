@@ -259,7 +259,7 @@ impl Stage {
                 _ => unity::form(&object, outline),
             };
         }
-        self.write(tree, root, added, top, |now, below, object| if below { object } else { now });
+        self.write(tree, root, added, top, |_, _, object| object);
     }
 
     fn write(

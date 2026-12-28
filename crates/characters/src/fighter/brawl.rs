@@ -230,6 +230,7 @@ impl Brawl {
         self.note_the_weapons();
         self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
+        self.end_the_frame_of_the_levels(stage);
         self.frame_seconds = None;
     }
 
