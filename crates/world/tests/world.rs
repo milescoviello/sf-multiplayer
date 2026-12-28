@@ -87,8 +87,15 @@ fn world() -> World {
         ignore_seconds: 0.0,
         accepts: Accepts::Player,
     };
-    let rains =
-        Part::ObjectSpawner { spawnable: 0, start_delay: 0.0, rate: 0.5, random: 0.0, limit: 1, sync_position: false };
+    let rains = Part::ObjectSpawner {
+        file_order: 0,
+        spawnable: 0,
+        start_delay: 0.0,
+        rate: 0.5,
+        random: 0.0,
+        limit: 1,
+        sync_position: false,
+    };
     let root = Node { parent: None, position: [0.0, 0.0, -40.0], ..node("Map", [0.0; 2], [1.0; 3], vec![]) };
     let nodes = vec![
         root,

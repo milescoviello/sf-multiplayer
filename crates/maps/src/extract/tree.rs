@@ -291,25 +291,27 @@ impl<'a> TreeReader<'a> {
                 let limit = data.i32()?;
                 let sync_position = data.script_bool()?;
                 let Some(spawnable) = self.spawnable(at, object)? else { return Ok(None) };
-                Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position }
+                Part::ObjectSpawner { file_order: at.path, spawnable, start_delay, rate, random, limit, sync_position }
             }
             "SpawnObjectInRandomRange" => {
                 let object = data.pointer()?;
                 let (center, spread) = (data.floats()?, data.floats()?);
                 let [cooldown, random_cooldown] = data.floats()?;
-                data.script_bool()?;
+                let turns = data.script_bool()?;
                 let at_node = data.script_bool()?;
                 data.script_bool()?;
                 let sync_position = data.script_bool()?;
                 let always = data.script_bool()?;
                 let Some(spawnable) = self.spawnable(at, object)? else { return Ok(None) };
                 Part::AreaSpawner(AreaSpawner {
+                    file_order: at.path,
                     spawnable,
                     center,
                     spread,
                     cooldown,
                     random_cooldown,
                     at_node,
+                    turns,
                     always,
                     sync_position,
                 })
@@ -615,6 +617,7 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
             after_seconds: data.f32()?,
         }),
         "ShrinkOverTime" => Part::Shrinks { seconds: data.f32()? },
+        "RandomScale" => Part::RandomSize { between: data.floats()?, curve: scripts::curve(data)? },
         "RayCast" => {
             data.f32()?;
             let layers = data.u32()?;

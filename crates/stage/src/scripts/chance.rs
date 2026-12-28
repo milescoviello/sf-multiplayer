@@ -1,3 +1,4 @@
+use sf_maps::{Curve, evaluate};
 use sf_physics::math::vec3;
 use sf_physics::script::turn_turn;
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
@@ -15,6 +16,12 @@ pub fn vary(scale: f32, position: f32, rotation: f32, moment: &mut Moment) {
     let at = moment.position(moment.node);
     let (up, aside) = (moment.draw([-position, position]), moment.draw([-position, position]));
     moment.set_position(moment.node, vec3(at.x, at.y + up, at.z + aside));
+}
+
+pub fn resize(between: [f32; 2], curve: &Curve, moment: &mut Moment) {
+    let mut to = moment.local();
+    to.scale *= evaluate(curve, moment.draw(between));
+    moment.write(to);
 }
 
 pub fn choose(nodes: &[sf_maps::NodeId], moment: &mut Moment) {
