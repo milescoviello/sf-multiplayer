@@ -55,6 +55,14 @@ fn report(level: u32, plain: &Comparison, final_picture: &Comparison) {
         "maps/{level}: exact {exact} of {all}; within one {within_one} of {all}; largest channel difference {largest}"
     );
     for (kind, comparison) in [("plain", plain), ("final", final_picture)] {
+        eprintln!(
+            "maps/{level}/{kind}: exact {} of {}; within one {} of {}; largest channel difference {}",
+            comparison.exact,
+            comparison.all,
+            comparison.within_one,
+            comparison.all,
+            comparison.largest_channel_difference
+        );
         if let Some((x, y)) = comparison.first_difference {
             eprintln!("maps/{level}/{kind}: first exact difference at {x},{y}");
         }

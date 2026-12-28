@@ -67,8 +67,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   game art and stay local.
   `cargo run --release -p sf-client --example compare_pictures -- REFERENCE_FOLDER CLIENT_FOLDER [LEVEL...]` compares
   both pictures of each level pixel by pixel. It prints one `maps/LEVEL ALIKE ALL` line per level for
-  `cargo run -p sf-progress -- note pictures`; `ALIKE` counts pixels whose channels are all within 1. Exact counts and
-  the largest channel difference go to stderr, and amplified difference pictures go to `CLIENT_FOLDER/diffs/`. Plain is
+  `cargo run -p sf-progress -- note pictures`; `ALIKE` counts pixels whose channels are all within 1. Per-picture exact
+  counts and largest channel differences go to stderr, and amplified difference pictures go to `CLIENT_FOLDER/diffs/`. Plain is
   compared before final. With no levels it compares every picture in the reference folder.
   On Linux the client needs the ALSA headers to build (`libasound2-dev`, `alsa-lib-devel`); `--silent` starts it without
   sound.
