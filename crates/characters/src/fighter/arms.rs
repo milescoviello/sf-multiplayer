@@ -293,10 +293,11 @@ impl Fighter {
         const BEHIND_THE_AIM: f32 = 0.5;
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
-        let (weapon, at, aim) = (held.weapon, vec3(0.0, at.y, at.z), self.aim.forward);
-        self.events.push(Event::Threw { weapon, at, toward: aim });
+        let (weapon, at, toward) = (held.weapon, vec3(0.0, at.y, at.z), self.aim.forward);
+        let aim = self.throws_toward;
+        self.events.push(Event::Threw { weapon, at, toward, aim });
         let toss = Toss::Flies { by: usize::from(self.layer - FIRST_LAYER), aim };
-        self.tossed = Some((weapon, Transform { position: at, rotation: look_along(aim) }, toss));
+        self.tossed = Some((weapon, Transform { position: at, rotation: look_along(toward) }, toss));
         if !self.asks_before_throwing {
             self.throw_as_told(stage);
         }

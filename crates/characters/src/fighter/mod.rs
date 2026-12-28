@@ -66,7 +66,7 @@ pub enum Event {
     Swung(Piece),
     Shot { weapon: usize, from: Vec3, toward: Vec3 },
     Dropped { weapon: usize, at: Vec3 },
-    Threw { weapon: usize, at: Vec3, toward: Vec3 },
+    Threw { weapon: usize, at: Vec3, toward: Vec3, aim: Vec3 },
     ThrewAway { weapon: usize, at: Vec3, degrees: [f32; 2] },
     BlockStarted,
     Hit { target: usize, damage: f32, kills: bool, means: Means, spatter: Option<(Vec3, Vec3)> },
@@ -106,6 +106,7 @@ pub struct Fighter {
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
     put_away: BTreeMap<usize, Held>,
+    throws_toward: Vec3,
     random: fastrand::Rng,
     pub(crate) layer: u8,
     pub footing: Footing,
@@ -166,6 +167,7 @@ impl Fighter {
             asks_before_throwing: false,
             held: None,
             put_away: BTreeMap::new(),
+            throws_toward: FORWARD,
             random: fastrand::Rng::with_seed(u64::from(layer)),
             layer,
             footing: Footing::new(bodies.len(), anatomy.information.since_wall),
@@ -290,6 +292,7 @@ impl Fighter {
             self.fists.pass(seconds);
             self.hold_the_hands_up(&mut stage.scene, seconds);
             self.hold_the_weapon(anatomy, &mut stage.scene, seconds);
+            self.throws_toward = self.aim.throws_toward(self.armament(anatomy).map(|armament| &armament.settings));
         }
 
         self.turn(anatomy, &mut stage.scene, seconds);
