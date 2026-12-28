@@ -1,5 +1,6 @@
 use sf_maps::Part;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::script::distance;
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
@@ -75,15 +76,17 @@ impl Loose {
 
     fn hover(&self, scene: &mut Scene, seconds: f32) {
         const HOVERS_WITHIN: f32 = 1.0;
+        const PASSED_BY_RAYS: u8 = 2;
         if self.hover_force == 0.0 {
             return;
         }
         let from = scene.bodies[self.body].pose().position;
-        let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.body != Some(self.body));
+        let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.layer != PASSED_BY_RAYS);
         if let Some((shape, hit)) = below
             && scene.shapes[shape].layer != HOLLOW_LAYER
         {
-            push(scene, self.body, UP * seconds * 60.0 * self.hover_force * (1.0 / hit.distance));
+            let lift = UP * seconds * 60.0 * self.hover_force;
+            push(scene, self.body, lift.map(|part| part / distance(from, hit.point)));
         }
     }
 }
@@ -218,6 +221,8 @@ impl Brawl {
         const LEAST_SPEED: f32 = 20.0;
         const SPARED_FOR: f32 = 0.2;
         const DAMAGE: f32 = 55.0;
+        const SHAKE: f32 = 0.1;
+        const SOFTENED_BY: f32 = 20.0;
         let Some(loose) = self.loose.get_mut(&body) else { return };
         let struck = other.map(|other| self.owners.get(&other).copied());
         if let Some(struck) = struck
@@ -239,6 +244,7 @@ impl Brawl {
         {
             scene.change_layer(body, LAYER_OF_LYING_WEAPONS);
         }
+        self.shakes.push((rush * SHAKE).map(|part| part / SOFTENED_BY));
     }
 
     fn throw_hits(&mut self, scene: &mut Scene, by: usize, (target, piece): (usize, Piece), damage: f32, rush: Vec3) {
