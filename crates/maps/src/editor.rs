@@ -714,7 +714,7 @@ pub(crate) fn custom_hierarchy(files: &GameFiles, level: &CustomLevel) -> Result
     Ok(CustomHierarchy { hierarchy: combined, spawnables, networked })
 }
 
-pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<GameMap> {
+pub fn custom_map_with_source(files: &GameFiles, level: &CustomLevel, name: &str, source: Source) -> Result<GameMap> {
     let custom = custom_hierarchy(files, level)?;
     let mut reader = TreeReader::new(files, &custom.spawnables);
     reader.keep_all = true;
@@ -739,8 +739,12 @@ pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<
         no_weapon_drops: false,
         extra_weapon_delay: 0.0,
         tree,
-        source: Some(Source::Folder(name.to_owned())),
+        source: Some(source),
     })
+}
+
+pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<GameMap> {
+    custom_map_with_source(files, level, name, Source::Folder(name.to_owned()))
 }
 
 pub fn custom_levels_in(directory: &Path) -> Result<Vec<(String, CustomLevel)>> {
@@ -762,13 +766,36 @@ pub fn custom_levels_in(directory: &Path) -> Result<Vec<(String, CustomLevel)>> 
     Ok(levels)
 }
 
+pub fn read_workshop_level(directory: &Path, item: u64) -> Result<CustomLevel> {
+    let mut files: Vec<_> =
+        std::fs::read_dir(directory.join(item.to_string()))?.collect::<std::io::Result<Vec<_>>>()?;
+    files.sort_by_key(std::fs::DirEntry::file_name);
+    let Some(file) = files.into_iter().next() else { return fail("workshop folder is empty") };
+    read_custom_level(&std::fs::read(file.path())?)
+}
+
+pub fn workshop_levels_in(directory: &Path) -> Result<Vec<(u64, CustomLevel)>> {
+    let mut levels = Vec::new();
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        let Ok(item) = entry.file_name().to_string_lossy().parse::<u64>() else { continue };
+        levels.push((item, read_workshop_level(directory, item)?));
+    }
+    levels.sort_by_key(|(item, _)| *item);
+    Ok(levels)
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
-    use super::{UnityRandom, custom_map, euler, read_custom_level};
+    use super::{UnityRandom, custom_map, custom_map_with_source, euler, read_custom_level, workshop_levels_in};
     use crate::draw::Art;
     use crate::model::Node;
+    use crate::model::Source;
     use crate::unity::GameFiles;
 
     const SAMPLE: &[u8] = include_bytes!("../tests/fixtures/custom-level.bin");
@@ -888,6 +915,28 @@ mod tests {
                 assert!((actual - expected).abs() < 1e-6, "euler({x}, {y}) gave {actual}, expected {expected}");
             }
         }
+    }
+
+    #[test]
+    fn workshop_folders_read_the_first_file() {
+        let directory = std::env::temp_dir().join(format!("sf-workshop-{}", std::process::id()));
+        let item = directory.join("42");
+        std::fs::create_dir_all(&item).expect("item directory");
+        std::fs::write(item.join("Level.bin"), SAMPLE).expect("level file");
+        let levels = workshop_levels_in(&directory).expect("workshop levels");
+        assert_eq!(levels.len(), 1);
+        assert_eq!(levels[0].0, 42);
+        assert_eq!(levels[0].1.objects.len(), 6);
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn workshop_source_is_kept() {
+        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
+        let files = GameFiles::open(Path::new(&data)).expect("game files");
+        let level = read_custom_level(SAMPLE).expect("the sample reads");
+        let map = custom_map_with_source(&files, &level, "42", Source::Workshop(42)).expect("the map builds");
+        assert_eq!(map.source, Some(Source::Workshop(42)));
     }
 
     #[test]

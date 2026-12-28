@@ -19,6 +19,7 @@ usage: sf-client GAME_DATA [LEVEL] [--silent]
        sf-client GAME_DATA --play HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --local [--silent]
        sf-client GAME_DATA --custom FOLDER NAME [--silent]
+       sf-client GAME_DATA --workshop FOLDER ITEM [--silent]
 
 GAME_DATA is the StickFight_Data folder of the installed game.
 Without --pictures, --watch or --play a window opens: arrow keys change the level, drag and scroll to look around,
@@ -38,6 +39,7 @@ its buttons. Up to four players. Without a gamepad, the arrow keys join a second
 and jumps with the arrows, punches with Right Shift, throws with Right Control, blocks with Right Alt and aims in the
 direction it runs.
 --custom opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder, and draws it like a level.
+--workshop opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder.
 --silent plays no music.";
 
 fn render(painter: &mut Painter, target: &wgpu::Texture, with_effects: bool) -> Result<Vec<u8>, Box<dyn Error>> {
@@ -100,6 +102,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             let path = Path::new(folder).join(name).join("Level.bin");
             let level = sf_maps::editor::read_custom_level(&std::fs::read(path)?)?;
             window::run_custom(open(data)?, name, level, speaker(data, silent))
+        }
+        [data, "--workshop", folder, item] => {
+            let item_number = item.parse()?;
+            let level = sf_maps::editor::read_workshop_level(Path::new(folder), item_number)?;
+            window::run_custom(open(data)?, item, level, speaker(data, silent))
         }
         [data, "--shot", file, ref level @ ..] if level.len() <= 1 => {
             let level = if let Some(level) = level.first() { level.parse()? } else { 1 };
