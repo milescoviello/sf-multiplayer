@@ -43,9 +43,12 @@ impl Level {
 
     pub(crate) fn slide(&mut self, stage: &mut Stage) {
         if let Some(position) = self.slides_to.take() {
-            self.stand_where_the_bodies_are(stage);
-            let place = crate::Local { position, ..local(&self.tree.nodes[MAP]) };
-            stage.put(&mut self.tree, None, &self.added, (MAP, place));
+            if self.has_slid {
+                self.stand_where_the_bodies_are(stage);
+            }
+            let now = local(&self.tree.nodes[MAP]);
+            self.has_slid |= position != now.position;
+            stage.put(&mut self.tree, None, &self.added, (MAP, crate::Local { position, ..now }));
         }
     }
 
@@ -57,6 +60,7 @@ impl Level {
                     self.set_active(stage, MAP, false, seconds);
                 }
                 Cue::SlideIn => {
+                    self.has_slid = false;
                     self.set_active(stage, MAP, true, seconds);
                     self.hold_everything(stage);
                     self.show_what_is_tied(stage, false, seconds);
