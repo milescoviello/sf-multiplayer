@@ -195,7 +195,7 @@ impl Lobby {
         match packet.kind {
             MsgType::PING_RESPONSE => return self.ping_response(from, packet.body),
             MsgType::CLIENT_REQUESTING_TO_SPAWN => return self.requesting_to_spawn(from, packet.body),
-            MsgType::CLIENT_READY_UP => return self.ready_up(from),
+            MsgType::CLIENT_READY_UP => return self.ready_up(from, packet.body),
             MsgType::PLAYER_TALKED => return self.talked(from, packet),
             MsgType::CLIENT_LEFT => return self.client_left(from),
             _ if client.spectator => return,

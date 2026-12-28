@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use sf_protocol::wire::Writer;
+use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
 use crate::comp::color;
@@ -18,6 +18,7 @@ pub struct Round {
     pub start_window: Option<(f64, f64)>,
     pub advance_at: Option<f64>,
     pub scene: u32,
+    pub winner: Option<u8>,
     pub fought_by: Vec<u8>,
     pub placed: Vec<u8>,
     pub void: bool,
@@ -53,6 +54,7 @@ impl Lobby {
         self.round.start_window = Some((self.now + earliest, self.now + earliest + longest));
         for client in self.clients.iter_mut() {
             client.ready = false;
+            client.map_scene = u32::MAX;
             client.spawned = false;
         }
     }
@@ -87,16 +89,42 @@ impl Lobby {
         self.restart_for_late_player();
     }
 
-    pub(crate) fn ready_up(&mut self, from: SocketAddr) {
+    pub(crate) fn ready_up(&mut self, from: SocketAddr, body: &[u8]) {
         if self.playback.is_on() {
             return self.playback.viewer_ready(from);
         }
-        let Some(client) = self.clients.at_mut(from) else { return };
-        if !std::mem::replace(&mut client.ready, true) {
+        let reported = (|| {
+            let mut data = Reader::new(body);
+            data.bytes(2)?;
+            let bytes = data.bytes(4)?;
+            let bytes: [u8; 4] = bytes.try_into().ok()?;
+            Some(u32::from_le_bytes(bytes))
+        })();
+        let current = self.round.scene;
+        let current_ready = reported.is_none() || reported == Some(current);
+        let (needs_map, first) = {
+            let Some(client) = self.clients.at_mut(from) else { return };
+            let first = !client.ready && current_ready;
+            if current_ready {
+                client.ready = true;
+            }
+            let needs_map = reported.is_some_and(|scene| scene != current);
+            (needs_map, first)
+        };
+        let needs_start = current_ready && (first || needs_map);
+        if needs_map {
+            let mut body = Writer::default();
+            body.u8(self.round.winner.unwrap_or(NOBODY)).u8(0).u32(current);
+            self.send(from, Packet::new(MsgType::MAP_CHANGE, &body.finish()));
+        }
+        if needs_start {
             self.send_map_state(from);
         }
-        if self.round.match_on && self.round.fighting {
+        if current_ready && self.round.match_on && self.round.fighting {
             self.send(from, Packet::new(MsgType::START_MATCH, &[]));
+        }
+        if current_ready && let Some(client) = self.clients.at_mut(from) {
+            client.map_scene = current;
         }
     }
 
@@ -215,6 +243,7 @@ impl Lobby {
     }
 
     fn change_map(&mut self, winner: u8, start_after: f64) {
+        self.round.winner = (winner != NOBODY).then_some(winner);
         for client in self.clients.iter_mut() {
             client.dead = None;
             client.pickups_since_release = 0;

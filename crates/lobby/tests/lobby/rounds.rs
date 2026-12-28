@@ -165,3 +165,29 @@ fn chat_commands_find_maps_by_name() {
     assert_eq!(chat(&bench.says(player(0), "/listmaps"))[0], "Maps: Woods (2), Xmas (1). Example: /map Woods1");
     assert_eq!(chat(&bench.says(player(0), "/kick 1"))[0], "/kick is admin-only. Authenticate with /admin <password>.");
 }
+
+#[test]
+fn an_old_scene_ready_does_not_start_the_round() {
+    let mut bench = in_a_fight(settings());
+    bench.dies(player(0));
+    let (_, scene) = map_change(&bench.wait(0.6));
+    bench.ready_scene(player(1), scene);
+    let heard = bench.ready_scene(player(0), scene - 1);
+    assert_eq!(find(&heard, MsgType::START_MATCH), None);
+    assert_eq!(find(&bench.wait(3.0), MsgType::START_MATCH), None);
+    let heard = bench.ready_scene(player(0), scene);
+    assert!(find(&heard, MsgType::START_MATCH).is_some() || find(&bench.wait(3.0), MsgType::START_MATCH).is_some());
+}
+
+#[test]
+fn a_lost_start_match_is_sent_again() {
+    let mut bench = in_a_fight(settings());
+    bench.dies(player(0));
+    let (_, scene) = map_change(&bench.wait(0.6));
+    bench.ready_scene(player(0), scene);
+    bench.ready_scene(player(1), scene);
+    let started = bench.wait_except(3.0, Some(MsgType::START_MATCH));
+    assert_eq!(find(&started, MsgType::START_MATCH), None);
+    let heard = bench.ready_scene(player(0), scene);
+    assert!(find(&heard, MsgType::START_MATCH).is_some());
+}

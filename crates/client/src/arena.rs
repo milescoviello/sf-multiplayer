@@ -119,6 +119,12 @@ impl Arena {
     }
 
     pub fn enter(&mut self, walls: &Walls, edges: &Walls) {
+        self.now = 0.0;
+        self.ahead = 0.0;
+        for own in self.seats.values_mut() {
+            own.track = Track::default();
+            own.waits = 0;
+        }
         for (_, shape) in self.blocks.drain(..) {
             self.stage.scene.remove_shape(shape);
         }
@@ -583,5 +589,25 @@ impl Arena {
     pub fn neck(&self, slot: u8) -> Option<Vec2> {
         let neck = self.fighter(slot)?.bodies[Limb::Neck as usize];
         Some(flat(self.stage.scene.bodies[neck].pose().position))
+    }
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::*;
+    use sf_characters::puppet::puppet;
+    use sf_maps::PhysicsSettings;
+
+    #[test]
+    fn entering_a_map_resets_remote_clocks() {
+        let mut arena = Arena::new(puppet(), PhysicsSettings::default());
+        arena.now = 10.0;
+        arena.ahead = 0.5;
+        arena.seats.insert(0, Seated::new(0));
+        arena.seats.get_mut(&0).expect("seat").track.hear(Vec2::ZERO, Some(1), 10.0);
+        arena.enter(&Walls::default(), &Walls::default());
+        assert_eq!(arena.now, 0.0);
+        assert_eq!(arena.ahead, 0.0);
+        assert_eq!(arena.seats[&0].track.correction(Vec2::ZERO, 0.0), Vec2::ZERO);
     }
 }
