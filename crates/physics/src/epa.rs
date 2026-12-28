@@ -34,7 +34,11 @@ struct Shell {
     released_later: usize,
 }
 
-pub fn deepest(a: &impl Convex, b: &impl Convex, start: &[[usize; 2]]) -> Option<(Nearest, bool)> {
+pub fn deepest(
+    a: &(impl Convex + ?Sized),
+    b: &(impl Convex + ?Sized),
+    start: &[[usize; 2]],
+) -> Option<(Nearest, bool)> {
     let mut shell = Shell::default();
     for ids in start {
         shell.on_a.push(a.corner(ids[0]));
@@ -80,12 +84,12 @@ impl Shell {
         self.on_a[index] - self.on_b[index]
     }
 
-    fn add_support(&mut self, a: &impl Convex, b: &impl Convex, direction: Vec3) {
+    fn add_support(&mut self, a: &(impl Convex + ?Sized), b: &(impl Convex + ?Sized), direction: Vec3) {
         self.on_a.push(a.support(-direction).point);
         self.on_b.push(b.support(direction).point);
     }
 
-    fn close(&mut self, a: &impl Convex, b: &impl Convex) -> bool {
+    fn close(&mut self, a: &(impl Convex + ?Sized), b: &(impl Convex + ?Sized)) -> bool {
         if self.on_a.len() == 1 {
             self.add_support(a, b, vec3(1.0, 0.0, 0.0));
             if self.corner(0) == self.corner(1) {

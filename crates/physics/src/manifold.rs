@@ -5,7 +5,7 @@ use crate::sse::{self, Frame};
 pub const MOST_POINTS: usize = 4;
 const MOVED_TOO_FAR: [f32; 5] = [0.5, 0.125, 0.25, 0.375, 0.375];
 const TURNED_TOO_FAR: [f32; 5] = [0.9998, 0.9999, 0.9999, 0.9999, 0.9999];
-const SEGMENT_MOVED_TOO_FAR: [f32; 3] = [0.5, 0.75, 0.75];
+const SEGMENT_MOVED_TOO_FAR: [f32; 3] = [0.5, 0.5, 0.75];
 const SEGMENT_TURNED_TOO_FAR: [f32; 3] = [0.9995, 0.9997, 0.9997];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -80,13 +80,13 @@ impl Manifold {
 
     pub fn add(&mut self, new: Point, same_within: f32) {
         let squared = |v: Vec3| sse::dot(v, v);
-        let apart = |old: &Point| squared(old.on_b - new.on_b).min(squared(old.on_a - new.on_a));
+        let apart = |old: &Point| squared(old.on_b - new.on_b);
         if let Some(old) = self.points.iter_mut().find(|old| same_within * same_within > apart(old)) {
             *old = new;
         } else {
             self.points.push(new);
             if self.points.len() > MOST_POINTS {
-                self.points = four_of(&self.points);
+                self.points = without_one(&self.points);
             }
         }
     }
@@ -145,6 +145,79 @@ fn four_of(found: &[Point]) -> Vec<Point> {
     [first, second, third, other_point].map(|index| found[index]).to_vec()
 }
 
+fn without_one(five: &[Point]) -> Vec<Point> {
+    let mut left: Vec<Point> = five.to_vec();
+    let newest = left.len() - 1;
+    let mut deepest = newest;
+    for index in 0..newest {
+        if left[deepest].separation > left[index].separation {
+            deepest = index;
+        }
+    }
+    let squared = |v: Vec3| sse::dot(v, v);
+    let first = left.remove(deepest);
+    let second = left.remove(best_of(&left, |point| squared(point.on_b - first.on_b)));
+    let third = left.remove(best_of(&left, |point| squared(away_from_segment(first.on_b, second.on_b, point.on_b))));
+    let triangle = [first, second, third].map(|point| point.on_b);
+    let away = |point: &Point| squared(away_from_triangle(triangle, point.on_b));
+    let next = best_of(&left, away);
+    if away(&left[next]) == 0.0 {
+        return vec![first, second, third];
+    }
+    let fourth = left.remove(next);
+    let mut kept = vec![first, second, third, fourth];
+    let dropped = left[0];
+    let nearest = best_of(&kept, |point| -squared(point.on_a - dropped.on_a));
+    if kept[nearest].separation > dropped.separation {
+        kept[nearest] = dropped;
+    }
+    kept
+}
+
+fn best_of(points: &[Point], value: impl Fn(&Point) -> f32) -> usize {
+    let mut found = 0;
+    for index in 1..points.len() {
+        if value(&points[index]) > value(&points[found]) {
+            found = index;
+        }
+    }
+    found
+}
+
+fn away_from_segment(a: Vec3, b: Vec3, point: Vec3) -> Vec3 {
+    let (along, away) = (b - a, point - a);
+    let length = sse::dot(along, along);
+    let share = if length == 0.0 { 0.0 } else { (sse::dot(away, along) / length).clamp(0.0, 1.0) };
+    away - along * share
+}
+
+fn away_from_triangle([a, b, c]: [Vec3; 3], point: Vec3) -> Vec3 {
+    let (ab, ac) = (b - a, c - a);
+    let along = |from: Vec3| (sse::dot(ab, point - from), sse::dot(ac, point - from));
+    let ((d1, d2), (d3, d4), (d5, d6)) = (along(a), along(b), along(c));
+    if 0.0 > d1 && 0.0 > d2 {
+        return point - a;
+    }
+    if d3 >= 0.0 && d3 >= d4 {
+        return point - b;
+    }
+    if d6 >= 0.0 && d6 >= d5 {
+        return point - c;
+    }
+    if 0.0 > d1 * d4 - d3 * d2 && d1 >= 0.0 && 0.0 > d3 {
+        return point - (ab * (d1 / (d1 - d3)) + a);
+    }
+    if 0.0 > d3 * d6 - d5 * d4 && d4 >= d3 && d5 >= d6 {
+        return point - ((c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6))) + b);
+    }
+    if 0.0 > d5 * d2 - d1 * d6 && d2 >= 0.0 && 0.0 > d6 {
+        return point - (ac * (d2 / (d2 - d6)) + a);
+    }
+    let (va, vb, vc) = (d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2);
+    let share = 1.0 / (va + (vb + vc));
+    point - (a + (ab * (vb * share) + ac * (vc * share)))
+}
+
 fn two_of(found: &[Point]) -> Vec<Point> {
     let deepest = (1..found.len())
         .fold(0, |deepest, index| if found[deepest].separation > found[index].separation { index } else { deepest });
@@ -154,7 +227,14 @@ fn two_of(found: &[Point]) -> Vec<Point> {
     };
     let farthest =
         (1..found.len()).fold(0, |farthest, index| if away(index) > away(farthest) { index } else { farthest });
-    vec![found[deepest], found[farthest]]
+    let apart = |one: usize, other: usize| {
+        let away = found[one].on_b - found[other].on_b;
+        sse::dot(away, away)
+    };
+    let deeper = (0..found.len()).filter(|index| ![deepest, farthest].contains(index)).rfind(|index| {
+        apart(deepest, *index) > apart(farthest, *index) && found[farthest].separation > found[*index].separation
+    });
+    vec![found[deepest], found[deeper.unwrap_or(farthest)]]
 }
 
 fn best(left: &[usize], value: impl Fn(usize) -> f32) -> usize {

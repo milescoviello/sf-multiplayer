@@ -131,7 +131,7 @@ pub struct Fighter {
 fn weigh_again(scene: &mut Scene, body: BodyId, multiplier: f32) {
     let mass = 1.0 / scene.bodies[body].inverse_mass * multiplier;
     let own = scene.shapes.iter().filter(|shape| shape.body == Some(body));
-    let balance = Balance::of(mass, own.map(|shape| (shape.form, shape.place)));
+    let balance = Balance::of(mass, own.map(|shape| (&shape.form, shape.place)));
     scene.bodies[body].inverse_mass = 1.0 / mass;
     scene.bodies[body].set_balance(&balance);
 }

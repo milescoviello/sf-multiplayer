@@ -1,14 +1,16 @@
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
+use sf_physics::cook::Convex;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{
     Anchors, Local, Object, Outline, allowed_swing, form, joint_frames, place_in_body, place_in_world, radians,
     stored_rotation,
 };
 use sf_physics::{
-    Balance, Body, BodyId, Combine, Drive, Freedom, Give, Joint, JointId, Locks, Scene, Settings, Shape, Sleep,
-    Surface, UNITY_TOP_SPIN,
+    Balance, Body, BodyId, Combine, Drive, Form, Freedom, Give, Joint, JointId, Locks, Scene, Settings, Shape, Sleep,
+    Solid, Surface, UNITY_TOP_SPIN,
 };
 
 pub type Facts = HashMap<String, Vec<f32>>;
@@ -141,6 +143,7 @@ impl Builder {
                     .map(|(radius, height, direction)| Outline::Capsule { radius, height, direction });
                 self.collider(line, Outline::Capsule { radius: 0.5, height: 1.0, direction: 1 }, &stages);
             }
+            "hull" => self.hull(line),
             "joint" => self.joint(line),
             "drive" => self.drive(line),
             "project" => {
@@ -242,10 +245,27 @@ impl Builder {
         }
     }
 
+    fn hull(&mut self, line: &Line) {
+        let points: Vec<Vec3> = (0..(line.0.len() - 3) / 3).map(|corner| line.vector(3 + corner * 3)).collect();
+        let (name, surface) = (line.word(1), self.surfaces[line.word(2)]);
+        let (object, body) = (self.found(name), self.names.get(name).copied());
+        let solid = Solid::new(Convex::of(&points).expect("a hull"), object.scale());
+        let outline = Outline::Box { size: Vec3::ZERO };
+        let place = if body.is_some() {
+            place_in_body(&object, &object, Vec3::ZERO, outline)
+        } else {
+            place_in_world(&object, Vec3::ZERO, outline)
+        };
+        self.scene.add_shape(Shape { body, layer: 0, place, form: Form::Hull(Arc::new(solid)), surface });
+        if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
+            self.weigh(body, mass);
+        }
+    }
+
     /// Unity does this after every change of a collider, and each time the body's place is rounded.
     fn weigh(&mut self, body: BodyId, mass: f32) {
         let own = self.scene.shapes.iter().filter(|shape| shape.body == Some(body));
-        let balance = Balance::of(mass, own.map(|shape| (shape.form, shape.place)));
+        let balance = Balance::of(mass, own.map(|shape| (&shape.form, shape.place)));
         self.scene.bodies[body].set_balance(&balance);
     }
 

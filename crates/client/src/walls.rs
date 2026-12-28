@@ -103,9 +103,9 @@ impl Walls {
     }
 
     pub fn blocks(&self) -> impl Iterator<Item = (usize, Block)> {
-        self.solids.iter().enumerate().filter_map(|(index, solid)| match solid.body {
+        self.solids.iter().enumerate().filter_map(|(index, solid)| match &solid.body {
             Body::Plain { form, place } => {
-                Some((index, Block { form, place, layer: solid.layer, hazard: solid.hazard }))
+                Some((index, Block { form: form.clone(), place: *place, layer: solid.layer, hazard: solid.hazard }))
             }
             Body::Mesh(_) => None,
         })

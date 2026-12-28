@@ -99,6 +99,7 @@ impl Boxed {
         match form {
             Form::Box { half } => self.overlaps_box(place, *half),
             Form::Sphere { radius } => self.distance(place.position) <= *radius,
+            Form::Hull(solid) => solid.meets_box(place, self.half, &self.place),
             Form::Capsule(capsule) => {
                 let along = place.rotation.rotate(vec3(capsule.half_height, 0.0, 0.0));
                 let at = |share: f32| self.distance(place.position + along * share);

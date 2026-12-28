@@ -1,4 +1,5 @@
 use crate::capsule::Capsule;
+use crate::hull::Solid;
 use crate::math::{Mat33, Transform, Vec3, vec3};
 
 const SNAP_BITS: u32 = 4;
@@ -16,6 +17,11 @@ impl Bounds {
         let [x, y, z] = Mat33::from_quat(place.rotation).columns;
         let reach = ((x * half.x).map(f32::abs) + (y * half.y).map(f32::abs)) + (z * half.z).map(f32::abs);
         Self::around(place.position, reach, contact_offset)
+    }
+
+    pub fn of_hull(place: &Transform, solid: &Solid, contact_offset: f32) -> Self {
+        let (center, reach) = around_hull(place, solid);
+        Self::around(center, reach, contact_offset)
     }
 
     pub fn of_sphere(center: Vec3, radius: f32, contact_offset: f32) -> Self {
@@ -37,6 +43,16 @@ impl Bounds {
             high: [high.x, high.y, high.z].map(|value| (snapped(value) + 1) << SNAP_BITS | ALWAYS_SET_IN_A_MAXIMUM),
         }
     }
+}
+
+pub fn around_hull(place: &Transform, solid: &Solid) -> (Vec3, Vec3) {
+    let turned = Mat33::from_quat(place.rotation).columns;
+    let scale = solid.scale.to_array();
+    let [x, y, z] = [0, 1, 2].map(|axis| turned[axis] * scale[axis]);
+    let (low, high) = (solid.convex.lowest, solid.convex.highest);
+    let (middle, half) = ((low + high) * 0.5, (high - low) * 0.5);
+    let reach = ((x * half.x).map(f32::abs) + (y * half.y).map(f32::abs)) + (z * half.z).map(f32::abs);
+    (place.position + (x * middle.x + y * middle.y + z * middle.z), reach)
 }
 
 fn ordered(value: f32) -> u32 {
