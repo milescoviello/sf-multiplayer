@@ -1,6 +1,7 @@
 use super::Script;
 use crate::level::Moment;
 
+#[derive(Clone)]
 pub struct Blinker {
     pub node: usize,
     pub on_seconds: f32,

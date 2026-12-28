@@ -1,10 +1,11 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
 use super::rigidbody_movement::RigidbodyMovement;
 use super::{FromScript, curve, records};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Standing {
     pub rigs_to_lift: Vec<RigidbodyMovement>,
     pub stand_force_curve: sf_maps::Curve,

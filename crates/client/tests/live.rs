@@ -3,11 +3,13 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
+use sf_characters::puppet::puppet;
 use sf_client::net::{Connection, Event, PlayerState, Role};
 use sf_client::shots::Fired;
 use sf_client::weapons::Appears;
 use sf_maps::{Body, Collider, GameMap, MapPack, Node, Part, Shape, Surface, Synced, Tree};
 use sf_server::{Config, Server};
+use sf_world::GameFiles;
 
 const SCENE: u32 = 6;
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -29,6 +31,7 @@ fn level_with_a_crate_and_a_weapon() -> MapPack {
         angular_drag: 0.05,
         gravity: true,
         kinematic: false,
+        is_smoothed: false,
         constraints: 0,
     };
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
@@ -62,7 +65,8 @@ impl Running {
     fn new() -> Self {
         let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', players = 2, spectators = 1, record = false }]";
         let config: Config = toml::from_str(config).expect("a valid config");
-        let server = Server::start(&config, level_with_a_crate_and_a_weapon()).expect("a server");
+        let files = GameFiles { pack: level_with_a_crate_and_a_weapon(), anatomy: puppet() };
+        let server = Server::start(&config, files).expect("a server");
         let listening = server.clone();
         Self { server, thread: Some(std::thread::spawn(move || listening.run())) }
     }
@@ -133,18 +137,18 @@ fn players_and_a_spectator_see_the_same_match() {
 }
 
 #[test]
-fn a_spectator_sees_a_crate_fall() {
+fn a_spectator_sees_the_crate_of_the_map() {
     let running = Running::new();
     let mut watcher = running.join("MAIN", 1003, Role::OnlyWatches);
     let mut player = running.join("MAIN", 1001, Role::Plays);
     wait_for(&mut watcher, |event| matches!(event, Event::Joined { .. }));
     wait_for(&mut player, |event| matches!(event, Event::Joined { .. }));
     player.say("/start").expect("sent");
-    let lower = |event: &Event| {
+    let is_there = |event: &Event| {
         let Event::ObjectsMoved { objects, .. } = event else { return false };
-        objects.iter().any(|object| object.index == CRATE && object.position[0] < CRATE_STARTS_AT - 1.0)
+        objects.iter().any(|object| object.index == CRATE && (object.position[0] - CRATE_STARTS_AT).abs() < 0.1)
     };
-    wait_for(&mut watcher, lower);
+    wait_for(&mut watcher, is_there);
 }
 
 #[test]

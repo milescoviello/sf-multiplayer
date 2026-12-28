@@ -1,14 +1,42 @@
 use std::collections::{BTreeMap, HashMap};
 
-use sf_maps::{Call, CallAction, EffectId, Node, NodeId, Part, Tree};
-use sf_physics::math::{Quat, Transform, Vec3};
+use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Touched};
 
+use crate::arrival::Cue;
 use crate::scripts::{Script, Touch, act_on_an_object, script_of};
-use crate::{Added, Stage, is_active, is_under, local, object};
+use crate::{Added, Stage, is_active, is_under, local, object, vector};
 
-pub type Luck = Box<dyn FnMut(usize, [f32; 2]) -> f32 + Send>;
+pub trait Draw: Send {
+    fn draw(&mut self, node: usize, between: [f32; 2]) -> f32;
+    fn copy(&self) -> Luck;
+}
+
+impl<D: FnMut(usize, [f32; 2]) -> f32 + Clone + Send + 'static> Draw for D {
+    fn draw(&mut self, node: usize, between: [f32; 2]) -> f32 {
+        self(node, between)
+    }
+
+    fn copy(&self) -> Luck {
+        Luck(Box::new(self.clone()))
+    }
+}
+
+pub struct Luck(Box<dyn Draw>);
+
+impl Luck {
+    pub fn of(draw: impl FnMut(usize, [f32; 2]) -> f32 + Clone + Send + 'static) -> Self {
+        Self(Box::new(draw))
+    }
+}
+
+impl Clone for Luck {
+    fn clone(&self) -> Self {
+        self.0.copy()
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Frame {
@@ -28,8 +56,18 @@ pub enum Happening {
     Make { effect: EffectId, place: Transform, by: usize },
     Break { node: usize, force: Vec3, multiplier: f32 },
     Gone { node: usize },
+    Choose { node: usize, chosen: Vec<usize> },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum State {
+    Ghost { is_on: bool },
+    Path { target: usize },
+    Pillar { value: f32 },
+    Animation { seconds: f32 },
+}
+
+#[derive(Clone)]
 pub struct Level {
     pub tree: Tree,
     pub added: Added,
@@ -37,7 +75,9 @@ pub struct Level {
     pub is_fight_on: bool,
     pub is_online: bool,
     pub happened: Vec<Happening>,
-    place: Option<Transform>,
+    pub cues: Vec<Cue>,
+    pub slides_to: Option<Vec3>,
+    pub(crate) poses_before: Vec<Option<Transform>>,
     scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
     has_been_on: Vec<bool>,
@@ -48,6 +88,12 @@ pub struct Level {
     luck: Luck,
 }
 
+impl std::fmt::Debug for Level {
+    fn fmt(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
+        out.debug_struct("Level").field("name", &self.tree.name).finish_non_exhaustive()
+    }
+}
+
 pub struct Moment<'a> {
     pub stage: &'a mut Stage,
     pub tree: &'a mut Tree,
@@ -56,7 +102,6 @@ pub struct Moment<'a> {
     pub is_fight_on: bool,
     pub is_online: bool,
     pub happened: &'a mut Vec<Happening>,
-    pub place: Option<Transform>,
     pub node: usize,
     pub seconds: f32,
     pub unscaled_seconds: f32,
@@ -67,16 +112,27 @@ pub struct Moment<'a> {
 }
 
 impl Level {
-    pub fn new(stage: &mut Stage, tree: &Tree, place: Option<Transform>, luck: Luck) -> Self {
+    pub fn new_at(stage: &mut Stage, tree: &Tree, place: &Transform, luck: Luck) -> Self {
+        let mut tree = tree.clone();
+        if let Some(root) = tree.nodes.first_mut() {
+            let Quat { x, y, z, w } = place.rotation;
+            (root.position, root.rotation) = (place.position.to_array(), [x, y, z, w]);
+        }
+        Self::new(stage, &tree, luck)
+    }
+
+    pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
         let nodes = tree.nodes.len();
         let mut level = Self {
             tree: tree.clone(),
-            added: stage.load(tree, place),
+            added: stage.load(tree, None),
             people: BTreeMap::new(),
             is_fight_on: false,
             is_online: false,
             happened: vec![],
-            place,
+            cues: vec![],
+            slides_to: None,
+            poses_before: vec![],
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
             has_been_on: vec![false; nodes],
@@ -102,12 +158,70 @@ impl Level {
     }
 
     pub fn before_the_step(&mut self, stage: &mut Stage) {
+        self.slide(stage);
+        if !self.is_fight_on {
+            let poses = self.added.bodies.iter().map(|body| Some(stage.scene.bodies[(*body)?].pose()));
+            self.poses_before = poses.collect();
+        }
         self.run(stage, stage.scene.settings.step_seconds, |script, moment| script.before_the_step(moment));
     }
 
     pub fn after_the_step(&mut self, stage: &mut Stage, velocities_before: &[Vec3]) {
         self.follow_the_bodies(stage);
         self.tell_what_touched(stage, velocities_before);
+    }
+
+    pub fn states(&self) -> impl Iterator<Item = (usize, State)> {
+        self.scripts.iter().filter_map(|(node, script)| Some((*node, script.as_ref()?.state()?)))
+    }
+
+    pub fn place_of(&self, node: usize) -> Transform {
+        object(&self.tree.nodes, None, node).place()
+    }
+
+    pub fn middle_of(&self, node: usize) -> Vec3 {
+        object(&self.tree.nodes, None, node).middle_of_looks(middle_in(&self.tree.nodes[node]))
+    }
+
+    pub fn bodies(&self) -> impl Iterator<Item = BodyId> {
+        self.added.bodies.iter().copied().flatten()
+    }
+
+    pub fn nodes_under(&self, top: usize) -> Vec<usize> {
+        (top..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)).collect()
+    }
+
+    pub fn destroy(&mut self, node: usize) {
+        self.leaving.push(node);
+    }
+
+    pub fn give_way(&mut self, stage: &mut Stage, node: usize) {
+        let threshold = self.tree.nodes[node].parts.iter().find_map(|part| match part {
+            Part::Destructible(piece) if piece.simple || piece.event => Some(piece.threshold),
+            _ => None,
+        });
+        if let Some(threshold) = threshold {
+            self.break_at(stage, node, vec3(0.0, threshold * 2.0 + 1.0, 0.0), 1.0);
+        }
+    }
+
+    pub fn make_hollow(&mut self, stage: &mut Stage, node: usize) {
+        stage.switch_colliders(&mut self.tree, None, &mut self.added, (node, false));
+    }
+
+    pub fn node_of(&self, body: BodyId) -> Option<usize> {
+        self.added.bodies.iter().position(|own| *own == Some(body))
+    }
+
+    pub fn hazards(&self) -> impl Iterator<Item = (ShapeId, Hazard)> {
+        self.added.colliders.iter().filter_map(|own| {
+            let mut parts = self.tree.nodes[own.node].parts.iter();
+            let hazard = parts.find_map(|part| match part {
+                Part::Collider(collider) => collider.hazard,
+                _ => None,
+            });
+            Some((own.solid?.0, hazard?))
+        })
     }
 
     pub fn strike(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
@@ -124,20 +238,24 @@ impl Level {
             if body.is_kinematic || body.sleep.asleep {
                 continue;
             }
-            let own = &self.tree.nodes[node];
-            let parent = own.parent.map(|parent| object(&self.tree.nodes, self.place, parent as usize));
-            let (pose, scale) = (body.pose(), local(own).scale);
-            let there = parent.unwrap_or_else(Object::world).local(&pose, scale);
-            let Quat { x, y, z, w } = there.rotation;
-            let own = &mut self.tree.nodes[node];
-            (own.position, own.rotation) = (there.position.to_array(), [x, y, z, w]);
+            self.stand_at(node, &body.pose());
         }
+    }
+
+    pub(crate) fn stand_at(&mut self, node: usize, place: &Transform) {
+        let own = &self.tree.nodes[node];
+        let parent = own.parent.map(|parent| object(&self.tree.nodes, None, parent as usize));
+        let there = parent.unwrap_or_else(Object::world).local(place, local(own).scale);
+        let Quat { x, y, z, w } = there.rotation;
+        let own = &mut self.tree.nodes[node];
+        (own.position, own.rotation) = (there.position.to_array(), [x, y, z, w]);
     }
 
     pub fn update(&mut self, stage: &mut Stage, Frame { seconds, unscaled_seconds }: Frame) {
         self.unscaled_seconds = unscaled_seconds;
         self.run(stage, seconds, |script, moment| script.update(moment));
         self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
+        self.follow_the_cues(stage, seconds);
         self.run(stage, seconds, |script, moment| script.late_update(moment));
         self.remove_what_leaves(stage);
         self.run(stage, seconds, |script, moment| script.end_of_frame(moment));
@@ -145,7 +263,7 @@ impl Level {
 
     fn remove_what_leaves(&mut self, stage: &mut Stage) {
         for top in std::mem::take(&mut self.leaving) {
-            stage.set_active(&mut self.tree, self.place, &mut self.added, (top, false));
+            stage.set_active(&mut self.tree, None, &mut self.added, (top, false));
             for node in (0..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)) {
                 self.scripts_at[node].iter().for_each(|script| self.scripts[*script].1 = None);
                 self.scripts_at[node].clear();
@@ -216,12 +334,12 @@ impl Level {
         }
     }
 
-    fn set_active(&mut self, stage: &mut Stage, node: usize, on: bool, seconds: f32) {
+    pub(crate) fn set_active(&mut self, stage: &mut Stage, node: usize, on: bool, seconds: f32) {
         if self.tree.nodes[node].active == on {
             return;
         }
         if on {
-            stage.set_active(&mut self.tree, self.place, &mut self.added, (node, on));
+            stage.set_active(&mut self.tree, None, &mut self.added, (node, on));
             self.start_the_scripts(stage, node, seconds);
             return;
         }
@@ -230,7 +348,7 @@ impl Level {
                 self.run_at(stage, below, seconds, |script, moment| script.disabled(moment));
             }
         }
-        stage.set_active(&mut self.tree, self.place, &mut self.added, (node, on));
+        stage.set_active(&mut self.tree, None, &mut self.added, (node, on));
     }
 
     fn moment<'a>(&'a mut self, stage: &'a mut Stage, node: usize, seconds: f32) -> Moment<'a> {
@@ -242,7 +360,6 @@ impl Level {
             is_fight_on: self.is_fight_on,
             is_online: self.is_online,
             happened: &mut self.happened,
-            place: self.place,
             node,
             seconds,
             unscaled_seconds: self.unscaled_seconds,
@@ -293,7 +410,7 @@ impl Moment<'_> {
     }
 
     pub fn object_of(&self, node: usize) -> Object {
-        object(&self.tree.nodes, self.place, node)
+        object(&self.tree.nodes, None, node)
     }
 
     pub fn local(&self) -> Local {
@@ -305,8 +422,8 @@ impl Moment<'_> {
     }
 
     fn write_to(&mut self, node: usize, to: Local) {
-        self.stage.put(self.tree, self.place, self.added, (node, to));
-        self.stage.stretch(self.tree, self.place, self.added, (node, to.scale));
+        self.stage.put(self.tree, None, self.added, (node, to));
+        self.stage.stretch(self.tree, None, self.added, (node, to.scale));
     }
 
     pub fn position(&self, node: usize) -> Vec3 {
@@ -340,11 +457,22 @@ impl Moment<'_> {
     }
 
     pub fn set_kinematic(&mut self, node: usize, on: bool) {
-        self.stage.set_kinematic(self.tree, self.place, self.added, (node, on));
+        self.stage.set_kinematic(self.tree, None, self.added, (node, on));
+    }
+
+    pub fn set_constant_force(&mut self, force: Vec3) {
+        for part in &mut self.tree.nodes[self.node].parts {
+            if let Part::ConstantForce(own) = part {
+                own.force = force.to_array();
+            }
+        }
+        if let Some(body) = self.body() {
+            self.stage.set_constant_force(body, force);
+        }
     }
 
     pub fn take_apart(&mut self) {
-        self.stage.take_apart(self.tree, self.place, self.added, self.node);
+        self.stage.take_apart(self.tree, None, self.added, self.node);
     }
 
     pub fn set_layer(&mut self, layer: u8) {
@@ -372,16 +500,16 @@ impl Moment<'_> {
         own.parent = Some(parent as NodeId);
         (own.position, own.rotation, own.scale) = (there.position.to_array(), [x, y, z, w], there.scale.to_array());
         if let Some(body) = self.added.bodies[node] {
-            self.stage.scene.parents.insert(body, object(&self.tree.nodes, self.place, parent));
+            self.stage.scene.parents.insert(body, object(&self.tree.nodes, None, parent));
         }
     }
 
     pub fn switch_colliders(&mut self, on: bool) {
-        self.stage.switch_colliders(self.tree, self.place, self.added, (self.node, on));
+        self.stage.switch_colliders(self.tree, None, self.added, (self.node, on));
     }
 
     pub fn draw(&mut self, between: [f32; 2]) -> f32 {
-        (self.luck)(self.node, between)
+        self.luck.0.draw(self.node, between)
     }
 
     pub fn stretch(&mut self) -> f32 {
@@ -396,4 +524,12 @@ impl Moment<'_> {
         self.stretches.insert(self.node, stretch);
         stretch
     }
+}
+
+pub(crate) fn middle_in(own: &Node) -> Vec3 {
+    let middle = own.parts.iter().find_map(|part| match part {
+        Part::Destructible(piece) => Some(vector(piece.middle)),
+        _ => None,
+    });
+    middle.unwrap_or(Vec3::ZERO)
 }

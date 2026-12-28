@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
 use super::FromScript;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spin {
     pub degrees_per_second: [f32; 3],
     pub only_when_shooting: bool,

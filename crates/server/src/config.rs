@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use sf_lobby::Settings;
-use sf_maps::MapPack;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -86,12 +85,4 @@ impl Created {
         settings.validate()?;
         Ok(settings)
     }
-}
-
-pub fn read_maps(path: &Path) -> Result<MapPack, String> {
-    let told = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
-    if path.is_dir() {
-        return sf_maps::extract(path).map(|extracted| extracted.pack).map_err(|error| told(&error));
-    }
-    sf_maps::load(path).map_err(|error| told(&error))
 }

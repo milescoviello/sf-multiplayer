@@ -100,7 +100,7 @@ impl Body {
     /// Unity turns a change of speed into a force with the mass it was given, and the engine divides by it again with a
     /// rounded inverse, so not even a mass of 60 cancels out. It hands changes of spin over as they are.
     pub fn shove(&mut self, by: Vec3, how: Push) {
-        if by == Vec3::ZERO {
+        if by == Vec3::ZERO || self.is_kinematic {
             return;
         }
         match how {
@@ -113,7 +113,7 @@ impl Body {
     }
 
     pub fn twist(&mut self, by: Vec3, how: Push) {
-        if by == Vec3::ZERO {
+        if by == Vec3::ZERO || self.is_kinematic {
             return;
         }
         match how {
@@ -140,17 +140,17 @@ impl Body {
     pub fn set_balance(&mut self, balance: &Balance) {
         let pose = self.pose();
         self.center_before = Some(self.center_in_body);
-        let (center, inertia) =
-            if self.is_kinematic { (Transform::IDENTITY, UNIT) } else { (balance.center, balance.inertia) };
-        self.center_in_body = center;
-        let inverse = inertia.map(|inertia| 1.0 / inertia);
-        self.inverse_inertia = if self.is_kinematic { inverse } else { self.locks.turning(inverse) };
+        self.center_in_body = balance.center;
+        self.inverse_inertia = self.locks.turning(balance.inertia.map(|inertia| 1.0 / inertia));
         self.set_pose(&pose);
     }
 
     pub fn weigh(&mut self, balance: &Balance, object: &Transform) {
+        if self.is_kinematic {
+            return;
+        }
         self.set_balance(balance);
-        if self.locks.rotation.contains(&true) && !self.is_kinematic {
+        if self.locks.rotation.contains(&true) {
             let turn = self.pose().rotation * self.center_in_body.rotation;
             self.spin = turn.rotate(self.locks.turning(turn.rotate_inverse(self.spin)));
         }

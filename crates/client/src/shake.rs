@@ -34,6 +34,7 @@ mod tests {
             angular_drag: 0.0,
             gravity: false,
             kinematic: false,
+            is_smoothed: false,
             constraints: 0,
         };
         let node = Node {

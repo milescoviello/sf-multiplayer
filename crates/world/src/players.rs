@@ -1,57 +1,90 @@
 use glam::Vec2;
-use rapier2d::prelude::RigidBodyHandle;
+use sf_physics::math::{Vec3, vec3};
 
+use crate::objects::Thing;
+use crate::track::Track;
+use crate::update::{PlayerUpdate, Shot};
 use crate::world::World;
 
-const TELEPORTS_BEYOND: f32 = 5.0;
-const CATCH_UP_PER_SECOND: f32 = 30.0;
-const TOP_SPEED: f32 = 40.0;
+pub(crate) struct Seat {
+    pub fighter: usize,
+    track: Track,
+}
 
-pub struct PlayerBody {
-    body: RigidBodyHandle,
-    target: Vec2,
+fn flat(place: Vec3) -> Vec2 {
+    Vec2::new(place.y, place.z)
+}
+
+fn upright([y, z]: [f32; 2]) -> Vec3 {
+    vec3(0.0, y, z)
 }
 
 impl World {
-    pub fn move_player(&mut self, slot: u8, [y, z]: [f32; 2]) {
-        let target = Vec2::new(z, y);
-        let Some(player) = self.players.get_mut(slot as usize) else { return };
-        let mass = self.pack.physics.player_mass;
-        let player =
-            player.get_or_insert_with(|| PlayerBody { body: self.scene.add_player(slot, target, mass), target });
-        player.target = target;
-        let Some(body) = self.scene.physics.bodies.get_mut(player.body) else { return };
-        if body.translation().distance(target) > TELEPORTS_BEYOND {
-            body.set_translation(target, true);
-            body.set_linvel(Vec2::ZERO, true);
+    pub fn hear(&mut self, slot: u8, update: &PlayerUpdate) {
+        if self.map.is_none() {
+            return;
+        }
+        if !self.seats.contains_key(&slot) {
+            let joined = self.brawl.join(&mut self.stage, upright(update.place));
+            let Some(fighter) = joined else { return };
+            self.seats.insert(slot, Seat { fighter, track: Track::default() });
+        }
+        let Some(seat) = self.seats.get_mut(&slot) else { return };
+        let fighter = &mut self.brawl.fighters[seat.fighter];
+        if fighter.is_dead {
+            return;
+        }
+        seat.track.hear(update.place.into(), update.sent, self.now);
+        fighter.hear(update.report);
+        if !self.brawl.is_fight_on {
+            let away = Vec2::from(update.place) - flat(fighter.middle(&self.stage.scene));
+            fighter.shift(&mut self.stage.scene, upright(away.into()));
         }
     }
 
-    pub fn remove_player(&mut self, slot: u8) {
-        if let Some(player) = self.players.get_mut(slot as usize).and_then(Option::take) {
-            self.scene.physics.remove_body_with_colliders(player.body, true);
+    pub fn shoot(&mut self, slot: u8, weapon: u8, shots: &[Shot]) {
+        const NO_OBJECT: u16 = u16::MAX;
+        let Some(fighter) = self.seats.get(&slot).map(|seat| seat.fighter) else { return };
+        if !self.brawl.is_fight_on || self.brawl.anatomy.armory.get(usize::from(weapon)).is_none() {
+            return;
         }
-    }
-
-    /// The body is pulled along the reported path instead of being set onto it, so it pushes crates with a player's
-    /// weight and not with an unstoppable one.
-    pub(crate) fn drive_players(&mut self) {
-        for player in self.players.iter().flatten() {
-            if let Some(body) = self.scene.physics.bodies.get_mut(player.body) {
-                let speed = (player.target - body.translation()) * CATCH_UP_PER_SECOND;
-                body.set_linvel(speed.clamp_length_max(TOP_SPEED), true);
+        for shot in shots {
+            let (from, toward) = (upright(shot.from), upright(shot.toward));
+            self.brawl.fighters[fighter].recoil(&self.brawl.anatomy, &mut self.stage.scene, toward);
+            let made = self.brawl.fire(&mut self.stage, fighter, usize::from(weapon), from, toward);
+            if let Some(device) = made.filter(|_| shot.object != NO_OBJECT) {
+                self.object_ids.reserve(shot.object);
+                self.follow(shot.object, Thing::Device(device));
             }
         }
     }
 
-    pub(crate) fn nearest_player(&self, from: Vec2, sight: f32) -> Option<(u8, Vec2)> {
-        let players = self.players.iter().enumerate().filter_map(|(slot, player)| Some((slot as u8, player.as_ref()?)));
-        let distance = |(_, player): &(u8, &PlayerBody)| player.target.distance(from);
-        let nearest = players.min_by(|a, b| distance(a).total_cmp(&distance(b)))?;
-        (distance(&nearest) < sight).then_some((nearest.0, nearest.1.target))
+    pub fn kill_player(&mut self, slot: u8) {
+        if let Some(seat) = self.seats.get(&slot) {
+            self.brawl.fighters[seat.fighter].kill();
+        }
     }
 
-    pub(crate) fn player_place(&self, slot: u8) -> Option<Vec2> {
-        self.players.get(slot as usize)?.as_ref().map(|player| player.target)
+    pub fn remove_player(&mut self, slot: u8) {
+        if let Some(seat) = self.seats.remove(&slot) {
+            self.brawl.leave(&mut self.stage, seat.fighter);
+        }
+    }
+
+    pub(crate) fn correct_the_players(&mut self) {
+        for seat in self.seats.values() {
+            let fighter = &mut self.brawl.fighters[seat.fighter];
+            if fighter.is_dead {
+                continue;
+            }
+            let by = seat.track.correction(flat(fighter.middle(&self.stage.scene)), self.now);
+            if by != Vec2::ZERO {
+                fighter.shift(&mut self.stage.scene, upright(by.into()));
+            }
+        }
+    }
+
+    pub(crate) fn slot_of(&self, fighter: usize) -> Option<u8> {
+        self.seats.iter().find(|(_, seat)| seat.fighter == fighter).map(|(slot, _)| *slot)
     }
 }

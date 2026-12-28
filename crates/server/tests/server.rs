@@ -5,10 +5,12 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde_json::Value;
+use sf_characters::puppet::puppet;
 use sf_maps::{GameMap, MapPack, Weapon};
 use sf_protocol::control::{Op, Request};
 use sf_protocol::{MsgType, Packet};
 use sf_server::{Config, Server, ping, serve_status};
+use sf_world::GameFiles;
 
 const TOKEN: &str = "an invented token";
 
@@ -19,10 +21,11 @@ struct Bench {
     http: SocketAddr,
 }
 
-fn pack() -> MapPack {
+fn files() -> GameFiles {
     let map = GameMap { scene: 6, name: "Woods1".into(), world: "Woods".into(), ..GameMap::default() };
     let weapon = Weapon { name: "PISTOL".into(), category: "Pistols".into(), selected: true, ..Weapon::default() };
-    MapPack { maps: vec![map], weapons: vec![weapon], ..MapPack::default() }
+    let pack = MapPack { maps: vec![map], weapons: vec![weapon], ..MapPack::default() };
+    GameFiles { pack, anatomy: puppet() }
 }
 
 fn config(text: &str) -> Result<Config, String> {
@@ -36,7 +39,7 @@ impl Bench {
         let lobbies = "default_lobby = 'MAIN'
             created = { most_lobbies = 2, seconds_between = 1, settings = { record = false, health = 300 } }
             lobby = [{ code = 'MAIN', record = false }, { code = 'COMP', players = 2, record = false, comp = {} }]";
-        let server = Server::start(&config(lobbies).expect("a valid config"), pack()).expect("the server starts");
+        let server = Server::start(&config(lobbies).expect("a valid config"), files()).expect("the server starts");
         let http = serve_status(&server, ([127, 0, 0, 1], 0).into(), Some(TOKEN.into())).expect("the page is served");
         let client = UdpSocket::bind("127.0.0.1:0").expect("a client socket");
         client.connect(server.address().expect("a bound port")).expect("a connected socket");

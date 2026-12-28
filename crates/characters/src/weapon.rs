@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Curve, Result};
 
 use super::{FromScript, curve};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Weapon {
     pub is_gun: bool,
     pub shoots_when_swung: bool,

@@ -559,7 +559,7 @@ open = ["two players in sync on fast and slow connections", "replays"]
 [section.group.proofs]
 "join and follow the map" = "test:players_and_a_spectator_see_the_same_match"
 "watch without a player seat" = "test:a_client_that_only_watches_leaves_the_player_seats_free"
-"crates from the server" = "test:a_spectator_sees_a_crate_fall"
+"crates from the server" = "test:a_spectator_sees_the_crate_of_the_map"
 "weapons from the server" = "test:a_dropped_weapon_leaps_and_then_follows_the_server_until_it_is_taken"
 "join and play" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
 "rounds and countdown" = "test:a_round_slows_travels_waits_for_the_call_and_counts_down"

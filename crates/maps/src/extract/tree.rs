@@ -14,22 +14,10 @@ pub struct TreeReader<'a> {
     pub files: &'a GameFiles,
     pub spawnables: &'a HashMap<String, u16>,
     pub ignored: BTreeSet<String>,
-    pub keeps_mere_looks: bool,
     pub effects: Vec<Tree>,
     pub effect_prefabs: Vec<Pointer>,
     pub effect_ids: HashMap<(Rc<str>, i64), Option<EffectId>>,
     pub keep_all: bool,
-}
-
-/// The shooter's own game settles what a plain bullet hits and reports it, so only these have to happen on the server.
-pub fn needs_the_server(tree: &Tree) -> bool {
-    tree.nodes.iter().flat_map(|node| &node.parts).any(|part| match part {
-        Part::Snake(_) | Part::SnakeSpawner { .. } | Part::Explosion(_) | Part::Sticks { .. } | Part::Beam { .. } => {
-            true
-        }
-        Part::Impact(Impact { makes, .. }) | Part::DelayedSpawn(DelayedSpawn { makes, .. }) => makes.is_some(),
-        _ => false,
-    })
 }
 
 impl<'a> TreeReader<'a> {
@@ -41,7 +29,6 @@ impl<'a> TreeReader<'a> {
             effects: vec![],
             effect_prefabs: vec![],
             effect_ids: HashMap::new(),
-            keeps_mere_looks: false,
             keep_all: false,
         }
     }
@@ -466,9 +453,6 @@ impl<'a> TreeReader<'a> {
         self.effect_ids.insert(key.clone(), None);
         let hierarchy = Hierarchy::prefab(self.files, &object)?;
         let tree = self.tree(&hierarchy.nodes[0].object.name, &hierarchy)?;
-        if !self.keeps_mere_looks && !needs_the_server(&tree) {
-            return Ok(None);
-        }
         let id = self.effects.len() as EffectId;
         self.effects.push(tree);
         self.effect_prefabs.push(object);
@@ -569,25 +553,6 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             data.pointer()?;
             data.pointer()?;
             Part::BlackHole
-        }
-        "RayCastForward" => {
-            let [speed, friction] = data.floats()?;
-            let hard_friction = data.script_bool()?;
-            data.u32()?;
-            data.script_bool()?;
-            data.f32()?;
-            skip_flags(data, 3)?;
-            Part::Flight { speed, friction, hard_friction }
-        }
-        "Gravity" => {
-            let [acceleration, speed] = data.floats()?;
-            Part::Falls { acceleration, speed }
-        }
-        "ProjectileBounce" => {
-            let times = data.i32()?;
-            data.script_bool()?;
-            scripts::event(data)?;
-            Part::Bounces { times }
         }
         "AddForce" => Part::LaunchForce { velocity: data.f32()?, whole_tree: false, own_forward: false },
         "AddForceToAllRigidbodyChildren" => {

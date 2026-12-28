@@ -2,7 +2,8 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use sf_server::{Config, Server, ping, read_maps, serve_status};
+use sf_server::{Config, Server, ping, serve_status};
+use sf_world::GameFiles;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
@@ -34,14 +35,15 @@ fn main() -> ExitCode {
 fn check(config: &str) -> Result<(), String> {
     let config = Config::read(config.as_ref())?;
     config.control_token()?;
-    Server::start(&Config { listen: ([127, 0, 0, 1], 0).into(), ..config.clone() }, read_maps(&config.maps)?)?;
+    Server::start(&Config { listen: ([127, 0, 0, 1], 0).into(), ..config.clone() }, GameFiles::read(&config.maps)?)?;
     println!("{} lobbies, the maps and the settings are fine", config.lobbies.len());
     Ok(())
 }
 
 fn extract_maps(game: &str, out: &str) -> Result<(), String> {
-    let pack = read_maps(Path::new(game))?;
-    sf_maps::save(&pack, out.as_ref()).map_err(|error| format!("{out}: {error}"))?;
+    let files = GameFiles::read(Path::new(game))?;
+    files.save(out.as_ref())?;
+    let pack = &files.pack;
     println!("{} maps and {} weapons saved to {out}", pack.maps.len(), pack.weapons.len());
     Ok(())
 }
@@ -49,7 +51,7 @@ fn extract_maps(game: &str, out: &str) -> Result<(), String> {
 fn run(config: &str) -> Result<(), String> {
     let config = Config::read(config.as_ref())?;
     let token = config.control_token()?;
-    let server = Server::start(&config, read_maps(&config.maps)?)?;
+    let server = Server::start(&config, GameFiles::read(&config.maps)?)?;
     if let Some(address) = config.http {
         println!("status page on http://{}", serve_status(&server, address, token)?);
     }

@@ -10,6 +10,7 @@ const LENGTH: f32 = 15.0;
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 const NOTHING_LEFT: f32 = 0.05;
 
+#[derive(Clone)]
 pub struct Lava {
     flow: sf_maps::LavaFlow,
     counter: f32,

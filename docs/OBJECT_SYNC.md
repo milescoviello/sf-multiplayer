@@ -36,6 +36,11 @@ are the game's own classes.
 - A client reports only collisions of its own player and its own shots. The server reports collisions between objects,
   breaks the piece in its world once, and tells everyone, the reporter included.
 
+## Thrown weapons
+
+A thrown weapon is a hit attempt in the thrower's own game. The server flies its own copy and sends its place only after
+it has hit something, so nobody sees it pulled off its line and it still ends up in the same place for everyone.
+
 ## Where to look
 
 | Symptom | Look at |

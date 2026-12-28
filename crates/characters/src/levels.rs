@@ -1,0 +1,129 @@
+use std::collections::BTreeMap;
+
+use sf_maps::{Part, Tree};
+use sf_physics::BodyId;
+use sf_physics::math::{Transform, Vec3};
+use sf_stage::{Frame, Happening, Level, Luck, Stage};
+
+use crate::devices::Source;
+use crate::fighter::Brawl;
+use crate::loose::Toss;
+
+pub const MAP: u64 = 0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Thing {
+    Level(u64),
+    Device(u64),
+    Loose(BodyId),
+}
+
+#[derive(Clone, Debug)]
+pub enum News {
+    Spawned { thing: Thing, spawnable: usize, place: Transform, is_shared: bool },
+    Happened { level: u64, what: Happening },
+}
+
+impl Brawl {
+    pub fn enter(&mut self, stage: &mut Stage, map: &Tree) {
+        let level = Level::new(stage, map, self.luck());
+        self.levels.insert(MAP, level);
+    }
+
+    pub fn bring_the_map_in(&mut self, stage: &mut Stage) {
+        if let Some(map) = self.levels.get_mut(&MAP) {
+            map.arrive(stage);
+        }
+        self.hear_the_levels(stage);
+    }
+
+    fn luck(&mut self) -> Luck {
+        let mut random = self.random.fork();
+        Luck::of(move |_, [low, high]| low + random.f32() * (high - low))
+    }
+
+    pub fn spawn(&mut self, stage: &mut Stage, spawnable: usize, place: Transform) -> Option<Thing> {
+        let makes = self.anatomy.makes.clone();
+        let tree = makes.spawnables.get(spawnable)?;
+        let parts = || tree.nodes.iter().flat_map(|node| &node.parts);
+        let weapon = parts().find_map(|part| match part {
+            Part::WeaponPickup { id, .. } => usize::try_from(*id).ok(),
+            _ => None,
+        });
+        if let Some(weapon) = weapon {
+            return self.lay(stage, weapon, place.position, place.rotation, Toss::Falls).map(Thing::Loose);
+        }
+        if parts().any(|part| matches!(part, Part::Snake(_) | Part::BlackHole)) {
+            return self.make(stage, Source::Spawned(spawnable), place, None).map(Thing::Device);
+        }
+        self.levels_spawned += 1;
+        let level = Level::new_at(stage, tree, &place, self.luck());
+        self.levels.insert(self.levels_spawned, level);
+        Some(Thing::Level(self.levels_spawned))
+    }
+
+    pub(crate) fn prepare_the_levels(&mut self) {
+        if self.levels.is_empty() {
+            return;
+        }
+        let people: BTreeMap<BodyId, usize> = self.owners.iter().map(|(body, (index, _))| (*body, *index)).collect();
+        for level in self.levels.values_mut() {
+            level.people.clone_from(&people);
+            (level.is_fight_on, level.is_online) = (self.is_fight_on, !self.hands_weapons_over);
+        }
+        self.hazards = self.levels.values().flat_map(Level::hazards).collect();
+    }
+
+    pub(crate) fn pass_the_levels(&mut self, stage: &mut Stage, frame: Frame) {
+        self.prepare_the_levels();
+        self.levels.values_mut().for_each(|level| level.update(stage, frame));
+        self.hear_the_levels(stage);
+    }
+
+    pub(crate) fn hear_the_levels(&mut self, stage: &mut Stage) {
+        while let Some((id, happened)) = self.what_happened_first() {
+            for what in happened {
+                match what {
+                    Happening::Spawn { spawnable, place, is_shared } => {
+                        let spawnable = usize::from(spawnable);
+                        let thing = self.makes_shared_things.then(|| self.spawn(stage, spawnable, place)).flatten();
+                        let spawned = thing.map(|thing| News::Spawned { thing, spawnable, place, is_shared });
+                        self.news.extend(spawned);
+                    }
+                    Happening::Make { effect, place, .. } => {
+                        self.make(stage, Source::Effect(usize::from(effect)), place, None);
+                    }
+                    what => {
+                        if id != MAP && matches!(what, Happening::Gone { node: 0 }) {
+                            self.levels.remove(&id);
+                        }
+                        self.news.push(News::Happened { level: id, what });
+                    }
+                }
+            }
+        }
+    }
+
+    fn what_happened_first(&mut self) -> Option<(u64, Vec<Happening>)> {
+        let (id, level) = self.levels.iter_mut().find(|(_, level)| !level.happened.is_empty())?;
+        Some((*id, std::mem::take(&mut level.happened)))
+    }
+
+    pub(crate) fn piece_with(&self, body: BodyId) -> Option<(u64, usize, f32)> {
+        self.levels.iter().find_map(|(id, level)| {
+            let node = level.node_of(body)?;
+            level.tree.nodes[node].parts.iter().find_map(|part| match part {
+                Part::Destructible(piece) => Some((*id, node, piece.threshold)),
+                _ => None,
+            })
+        })
+    }
+
+    pub(crate) fn dent(&mut self, stage: &mut Stage, body: BodyId, force: Vec3) {
+        if let Some((id, node, _)) = self.piece_with(body)
+            && let Some(level) = self.levels.get_mut(&id)
+        {
+            level.strike(stage, node, force, 1.0);
+        }
+    }
+}

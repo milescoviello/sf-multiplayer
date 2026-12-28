@@ -13,8 +13,7 @@ publish = false
 fastrand = "2"
 flate2 = "1"
 glam = "0.33"
-rapier2d = "0.36"
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 sf-characters = { path = "crates/characters" }
 sf-lobby = { path = "crates/lobby" }

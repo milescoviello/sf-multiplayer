@@ -3,6 +3,17 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: the server plays the game's own physics
+
+- The server's flat stand-in engine is gone. Maps, crates, chains, ice, guns, snakes, shots and explosions run in the
+  rebuilt PhysX with the game's own objects and scripts, and players are whole characters in it instead of capsules.
+- A round starts as in the game: the map is loaded, hidden, slides in held and is let go, and nothing moves until the
+  countdown ends. Recorded from the real game that way, 70 of the 120 maps are the same in every object at every step
+  until the end of the recording. The others match until the map is let go; most then differ in their last digits.
+- A dead player's body stays and gets in the way, as on a host's screen. A thrown weapon now lands in the same place for
+  everyone.
+- With four players a step takes 0.2 ms on average and 0.9 ms on the fullest map, of the 16.7 ms there are.
+
 ## 2026-12-28: weapons change, run empty and come back as in the game
 
 - The boss's weapons turn into the next one after a shot or some seconds, and the ring opens into its 72 bullets. A gun

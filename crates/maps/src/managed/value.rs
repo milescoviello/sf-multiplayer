@@ -46,7 +46,7 @@ impl Record {
 
     pub fn number(&self, name: &str) -> Result<f32> {
         match self.get(name)? {
-            Value::Number(value) => Ok(*value),
+            Value::Number(value) => Ok(value.clamp(f32::MIN, f32::MAX)),
             other => fail(format!("{name} is {other:?}, not a number")),
         }
     }

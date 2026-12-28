@@ -1,10 +1,12 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use sf_characters::puppet::puppet;
 use sf_lobby::{Lobby, Moment, Settings};
 use sf_maps::{GameMap, MapPack, Weapon};
 use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, Packet, channel};
+use sf_world::GameFiles;
 
 pub const START: u32 = 1_794_220_131;
 
@@ -41,21 +43,16 @@ pub fn player(number: u8) -> Player {
     Player { slot: number, game: address(5000), plugin: address(6000), steam_id: 1000 + u64::from(number) }
 }
 
-fn pack() -> MapPack {
+pub fn files() -> GameFiles {
     let map = |scene, name: &str| GameMap { scene, name: name.into(), world: "Woods".into(), ..GameMap::default() };
-    let weapon = |id, name: &str, selected| Weapon {
-        id,
-        name: name.into(),
-        category: "Pistols".into(),
-        rarity: 2,
-        selected,
-        ..Weapon::default()
-    };
-    MapPack {
+    let weapon =
+        |id, name: &str, selected| Weapon { id, name: name.into(), category: "Pistols".into(), rarity: 2, selected };
+    let pack = MapPack {
         maps: vec![map(6, "Woods1"), map(7, "Woods2"), map(104, "Xmas1")],
         weapons: vec![weapon(0, "PISTOL", true), weapon(61, "GOD PISTOL", false)],
         ..MapPack::default()
-    }
+    };
+    GameFiles { pack, anatomy: puppet() }
 }
 
 pub fn settings() -> Settings {
@@ -64,7 +61,7 @@ pub fn settings() -> Settings {
 
 impl Bench {
     pub fn new(settings: Settings) -> Self {
-        let lobby = Lobby::new(settings, Arc::new(pack()), 7).expect("the settings are valid");
+        let lobby = Lobby::new(settings, Arc::new(files()), 7).expect("the settings are valid");
         Self { lobby, now: 100.0 }
     }
 

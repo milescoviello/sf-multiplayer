@@ -4,9 +4,10 @@ use sf_physics::math::Vec3;
 use sf_physics::script::{distance, length};
 
 use super::{Script, Touch};
-use crate::level::{Happening, Moment};
+use crate::level::{Happening, Moment, middle_in};
 use crate::vector;
 
+#[derive(Clone)]
 pub struct Piece {
     pub makeup: Destructible,
     pub is_reported: bool,
@@ -46,7 +47,8 @@ impl Piece {
         let own = moment.node;
         for node in near.iter().copied().filter(|node| *node != own) {
             let Some(body) = moment.stage_body(node) else { continue };
-            let away = f64::from(distance(center, moment.object_of(node).middle_of_looks(middle_of(moment, node))));
+            let middle = moment.object_of(node).middle_of_looks(middle_in(&moment.tree.nodes[node]));
+            let away = f64::from(distance(center, middle));
             if away < reach {
                 moment.set_kinematic(node, false);
                 let share = (1.0 - away / reach) as f32;
@@ -62,14 +64,6 @@ impl Piece {
             }
         }
     }
-}
-
-fn middle_of(moment: &Moment, node: usize) -> Vec3 {
-    let middle = moment.tree.nodes[node].parts.iter().find_map(|part| match part {
-        Part::Destructible(piece) => Some(vector(piece.middle)),
-        _ => None,
-    });
-    middle.unwrap_or(Vec3::ZERO)
 }
 
 impl Script for Piece {

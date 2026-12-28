@@ -53,6 +53,7 @@ impl Brawl {
     ) {
         const DRAG_OF_THE_BLOWN_AWAY: f32 = 2.0;
         const STOPPING_DRAG: f32 = 999.0;
+        const DENTS_PER_DAMAGE: f32 = 5.0;
         let Explosion { radius, damage, shake, .. } = *explosion;
         self.blasts.push(Blast { at, radius, damage, shake });
         let camera = self.camera.map_or(CAMERA_AT_REST, |camera| stage.scene.bodies[camera.ball].pose().position);
@@ -90,6 +91,8 @@ impl Brawl {
                 (body.velocity, body.spin) = (Vec3::ZERO, Vec3::ZERO);
                 (body.drag, body.spin_drag) = (STOPPING_DRAG, STOPPING_DRAG);
             }
+            let away = direction(stage.scene.bodies[body].pose().position - at);
+            self.dent(stage, body, away * damage * DENTS_PER_DAMAGE);
         }
     }
 

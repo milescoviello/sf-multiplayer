@@ -3,6 +3,7 @@ use sf_physics::math::vec3;
 use super::Script;
 use crate::level::Moment;
 
+#[derive(Clone)]
 pub struct Follower {
     pub node: usize,
     pub sets_local_place: bool,

@@ -2,7 +2,7 @@ use sf_physics::math::vec3;
 use sf_physics::script::turn_turn;
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
 
-use crate::level::Moment;
+use crate::level::{Happening, Moment};
 
 const SWITCHED_ON: usize = 3;
 
@@ -21,8 +21,10 @@ pub fn choose(nodes: &[sf_maps::NodeId], moment: &mut Moment) {
     for node in nodes {
         moment.set_active(*node as usize, false);
     }
-    for _ in 0..SWITCHED_ON {
-        let chosen = moment.draw([0.0, nodes.len() as f32]) as usize;
-        moment.set_active(nodes[chosen.min(nodes.len() - 1)] as usize, true);
+    let chosen: Vec<usize> =
+        (0..SWITCHED_ON).map(|_| (moment.draw([0.0, nodes.len() as f32]) as usize).min(nodes.len() - 1)).collect();
+    for place in &chosen {
+        moment.set_active(nodes[*place] as usize, true);
     }
+    moment.happened.push(Happening::Choose { node: moment.node, chosen });
 }

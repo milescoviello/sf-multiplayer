@@ -1,9 +1,8 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use sf_maps::MapPack;
 use sf_protocol::{MsgType, Packet, channel};
-use sf_world::World;
+use sf_world::{GameFiles, PlayerUpdate, World};
 
 use crate::checks::RateGuards;
 use crate::clients::{Client, Clients};
@@ -37,7 +36,7 @@ pub struct Datagram {
 
 pub struct Lobby {
     pub(crate) settings: Settings,
-    pub(crate) pack: Arc<MapPack>,
+    pub(crate) files: Arc<GameFiles>,
     pub(crate) world: World,
     pub(crate) random: fastrand::Rng,
     pub(crate) now: f64,
@@ -63,20 +62,20 @@ pub struct Lobby {
 }
 
 impl Lobby {
-    pub fn new(settings: Settings, pack: Arc<MapPack>, seed: u64) -> Result<Self, String> {
+    pub fn new(settings: Settings, files: Arc<GameFiles>, seed: u64) -> Result<Self, String> {
         settings.validate()?;
         let mut random = fastrand::Rng::with_seed(seed);
         let lobby = Self {
-            world: World::new(pack.clone(), random.fork()),
+            world: World::new(files.clone(), random.fork()),
             random,
             now: 0.0,
             unix: 0,
             clients: Clients::default(),
             outgoing: vec![],
             round: Round::default(),
-            rotation: Rotation::new(&settings, &pack)?,
+            rotation: Rotation::new(&settings, &files.pack)?,
             score: Score::default(),
-            bag: WeaponBag::new(&settings, &pack)?,
+            bag: WeaponBag::new(&settings, &files.pack)?,
             drops: DropTimer::default(),
             guards: RateGuards::default(),
             kills: KillChecks::default(),
@@ -90,7 +89,7 @@ impl Lobby {
             operator_replies: vec![],
             next_sweep: 0.0,
             settings,
-            pack,
+            files,
         };
         Ok(lobby)
     }
@@ -229,7 +228,7 @@ impl Lobby {
             MsgType::OBJECT_SPAWNED => self.client_spawned_object(from, packet),
             MsgType::OBJECT_HELLO => self.object_hello(from, packet),
             MsgType::CLIENT_REQUESTING_WEAPON_PICK_UP => self.pickup_requested(from, packet.body),
-            MsgType::CLIENT_REQUEST_WEAPON_DROP => self.drop_requested(from, slot, packet.body),
+            MsgType::CLIENT_REQUEST_WEAPON_DROP => self.drop_requested(from, packet.body),
             MsgType::REQUESTING_WEAPON_THROW => self.throw_requested(from, slot, packet.body),
             _ => {}
         }
@@ -275,26 +274,20 @@ impl Lobby {
         }
         let Some(client) = self.clients.at_mut(from) else { return };
         let steam_id = client.steam_id;
-        let position = crate::snapshot::reported_position(packet.body);
-        if let Some([y, z]) = position {
+        if let Some(update) = PlayerUpdate::parse(packet.body) {
+            let [y, z] = update.place;
             client.reported = Some(crate::clients::Reported { at: self.now, y, z });
+            // An update names the weapon held after its shots, so an emptied gun reads as bare hands: the shots belong
+            // to the weapon from the update before.
+            let weapon = client.weapon.or(update.report.weapon);
+            client.weapon = update.report.weapon;
             if client.dead.is_none() {
-                self.world.move_player(slot, [y, z]);
+                self.world.hear(slot, &update);
+                if let Some(weapon) = weapon {
+                    self.world.shoot(slot, weapon, &update.shots);
+                }
             }
         }
-        self.fired(from, slot, packet.body);
         self.broadcast_except(from, packet.from_user(steam_id));
-    }
-
-    /// An update names the weapon held after its shots, so an emptied gun reads as bare hands: the shots belong to the
-    /// weapon from the update before.
-    fn fired(&mut self, from: SocketAddr, slot: u8, update: &[u8]) {
-        let Some(fight) = crate::snapshot::reported_fight(update) else { return };
-        let Some(client) = self.clients.at_mut(from) else { return };
-        let weapon = client.weapon.or(fight.weapon_after);
-        client.weapon = fight.weapon_after;
-        if let Some(weapon) = weapon.filter(|_| client.dead.is_none() && !fight.shots.is_empty()) {
-            self.world.shoot(slot, weapon, &fight.shots);
-        }
     }
 }

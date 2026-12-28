@@ -9,9 +9,15 @@ publish.workspace = true
 [dependencies]
 fastrand.workspace = true
 glam.workspace = true
-rapier2d.workspace = true
+serde.workspace = true
+sf-characters.workspace = true
 sf-maps.workspace = true
+sf-physics.workspace = true
 sf-protocol.workspace = true
+sf-stage.workspace = true
+
+[dev-dependencies]
+sf-characters = { workspace = true, features = ["puppet"] }
 
 [lints]
 workspace = true

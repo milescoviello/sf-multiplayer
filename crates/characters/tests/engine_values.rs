@@ -77,6 +77,7 @@ fn gun(given: &mut Given) -> (Tree, usize) {
         angular_drag: 0.05,
         gravity: true,
         kinematic: false,
+        is_smoothed: false,
         constraints: 0,
     };
     let still = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: UNIT };

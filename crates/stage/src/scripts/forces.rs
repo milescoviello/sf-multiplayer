@@ -10,6 +10,7 @@ const RIGHT: Vec3 = Vec3 { x: 1.0, y: 0.0, z: 0.0 };
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
+#[derive(Clone)]
 pub struct SteadyPush {
     pub direction: Direction,
     pub amount: f32,
@@ -34,6 +35,7 @@ pub fn twist_into_the_motion(forward: Vec3, velocity: Vec3, seconds: f32) -> Vec
     direction(cross(forward, velocity)) * angle_degrees(forward, velocity) * strength
 }
 
+#[derive(Clone)]
 pub struct TurnsIntoItsMotion;
 
 impl Script for TurnsIntoItsMotion {
@@ -45,6 +47,7 @@ impl Script for TurnsIntoItsMotion {
     }
 }
 
+#[derive(Clone)]
 pub struct Lift {
     force: f32,
 }
@@ -65,7 +68,7 @@ impl Script for Lift {
         let Some(body) = moment.body() else { return };
         let rises = moment.stage.scene.bodies[body].velocity.y > 0.0;
         let force = if rises { self.force } else { self.force * WHEN_IT_FALLS };
-        moment.stage.set_constant_force(body, vec3(0.0, force, 0.0));
+        moment.set_constant_force(vec3(0.0, force, 0.0));
     }
 }
 

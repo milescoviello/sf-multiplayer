@@ -1,10 +1,11 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
 use super::rigidbody_movement::RigidbodyMovement;
 use super::{FromScript, records};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Movement {
     pub rigs_to_move: Vec<RigidbodyMovement>,
     pub force_multiplier: f32,

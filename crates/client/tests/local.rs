@@ -1,15 +1,18 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use sf_characters::puppet::puppet;
 use sf_client::local::{LOBBY, Local};
 use sf_client::net::{Connection, Event, Role};
 use sf_maps::{GameMap, MapPack, Tree};
+use sf_world::GameFiles;
 
 #[test]
 fn two_players_join_a_local_lobby_on_one_computer() {
     let map = GameMap { scene: 6, tree: Tree { name: "level6".into(), nodes: vec![] }, ..GameMap::default() };
     let pack = MapPack { maps: vec![map], ..MapPack::default() };
-    let (local, address) = Local::with_pack(Path::new("x"), pack).expect("a local server");
+    let (local, address) =
+        Local::with_files(Path::new("x"), GameFiles { pack, anatomy: puppet() }).expect("a local server");
     let mut first = Connection::open(address, LOBBY, 1001, Role::Plays).expect("a socket");
     let mut second = Connection::open(address, LOBBY, 1002, Role::Plays).expect("a socket");
     let mut slots = [None, None];
@@ -33,7 +36,8 @@ fn two_players_join_a_local_lobby_on_one_computer() {
 fn four_devices_fit_the_local_lobby() {
     let map = GameMap { scene: 6, tree: Tree { name: "level6".into(), nodes: vec![] }, ..GameMap::default() };
     let pack = MapPack { maps: vec![map], ..MapPack::default() };
-    let (local, address) = Local::with_pack(Path::new("x"), pack).expect("a local server");
+    let (local, address) =
+        Local::with_files(Path::new("x"), GameFiles { pack, anatomy: puppet() }).expect("a local server");
     let mut connections: Vec<Connection> = (0_u64..4)
         .map(|index| Connection::open(address, LOBBY, 2001 + index, Role::Plays).expect("a socket"))
         .collect();

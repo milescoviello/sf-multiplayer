@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using BepInEx;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -14,7 +15,7 @@ namespace PhysicsRecorder
     {
         private void Update()
         {
-            MapObjects.UnscaledFrames.Add(Time.unscaledDeltaTime);
+            MapObjects.NoteFrame();
         }
 
         private void Start()
@@ -37,6 +38,7 @@ namespace PhysicsRecorder
             {
                 if ((part is Collider || part is Rigidbody) && part.gameObject.scene.IsValid()) leftOver++;
             }
+            Arrival.KeepTheSlide(transform);
             yield return Empty("start");
             int fillers = UseUpFreeIds(leftOver + 32);
             for (int i = 0; i < 60; i++) yield return new WaitForFixedUpdate();
@@ -52,11 +54,13 @@ namespace PhysicsRecorder
                     UnityEngine.Random.InitState(map);
                     yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Single);
                     yield return null;
+                    Application.targetFrameRate = 60;
                 }
                 else yield return new WaitForFixedUpdate();
                 using (var recording = new Recording(file, Path.Combine(output, Path.GetFileNameWithoutExtension(file) + ".steps"), fillers))
                 {
                     Time.timeScale = 1f;
+                    if (File.ReadAllLines(file).Contains("arrives")) StartCoroutine(new Arrival().Run());
                     while (recording.Wants)
                     {
                         yield return new WaitForFixedUpdate();
@@ -261,7 +265,7 @@ namespace PhysicsRecorder
         {
             string kind = words.Text();
             if (kind == "steps") _steps = (int)words.Number();
-            else if (kind == "gravity") return;
+            else if (kind == "gravity" || kind == "arrives") return;
             else if (kind == "quiet") _quiet = true;
             else if (kind == "loaded") _loaded = true;
             else if (kind == "objects") _objects = new MapObjects(_out);
@@ -269,6 +273,7 @@ namespace PhysicsRecorder
             else if (kind == "frames") Time.captureFramerate = (int)words.Number();
             else if (kind == "at") _later.Add(new KeyValuePair<int, Words>((int)words.Number(), words));
             else if (kind == "remove") _bodies[words.Text()].SetActive(false);
+            else if (kind == "show") _bodies[words.Text()].SetActive(true);
             else if (kind == "kinematic") _bodies[words.Text()].GetComponent<Rigidbody>().isKinematic = words.Text() == "on";
             else if (kind == "part") UnityEngine.Object.DestroyImmediate(_bodies[words.Text()].GetComponent<ConfigurableJoint>());
             else if (kind == "material") AddMaterial(words);

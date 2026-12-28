@@ -1,10 +1,11 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Result, fail};
 
 use super::FromScript;
 
 /// The game never charges a weapon, so its script only ever holds the bow in this shape.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct BowHandler {
     pub limbs: [(usize, f32); 4],
     pub string: usize,

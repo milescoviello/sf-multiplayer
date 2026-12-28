@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Part;
 use sf_physics::casts::ray;
 use sf_physics::math::Vec3;
@@ -11,13 +12,13 @@ use crate::fighter::{Brawl, Means, Piece};
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const FARTHEST: f32 = 50.0;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Effect {
     Burns { damage_per_second: f32, push_per_second: f32 },
     Blows { force: f32, range: f32 },
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Trigger {
     pub effect: Effect,
     pub within: Option<Local>,
@@ -25,7 +26,7 @@ pub struct Trigger {
     pub size: Vec3,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Zone {
     pub part: usize,
     pub at: Local,

@@ -6,9 +6,9 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use sf_maps::MapPack;
 use sf_protocol::control::{self, LobbyEntry};
 use sf_router::{Action, Limits, Lobbies, Router, Stats};
+use sf_world::GameFiles;
 
 use crate::config::{Config, Created};
 use crate::room::{Order, Room, Surroundings};
@@ -56,14 +56,14 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Server {
-    pub fn start(config: &Config, pack: MapPack) -> Result<Arc<Self>, String> {
+    pub fn start(config: &Config, files: GameFiles) -> Result<Arc<Self>, String> {
         config.validate()?;
         let bound = UdpSocket::bind(config.listen).and_then(|socket| {
             socket.set_read_timeout(Some(LISTENS_FOR))?;
             Ok(socket)
         });
         let socket = bound.map_err(|error| format!("listen on {}: {error}", config.listen))?;
-        let around = Surroundings { pack: Arc::new(pack), socket: Arc::new(socket), started: Instant::now() };
+        let around = Surroundings { files: Arc::new(files), socket: Arc::new(socket), started: Instant::now() };
         let server = Arc::new(Self {
             created: config.created.clone(),
             around: Arc::new(around),

@@ -2,12 +2,13 @@ use sf_maps::{Animated, CallAction, CodeAnimation, evaluate};
 use sf_physics::math::Vec3;
 
 use super::Script;
-use crate::level::Moment;
+use crate::level::{Moment, State};
 use crate::vector;
 
 /// The game keeps an object that shrinks to nothing at this size, because a scale of zero has no inverse.
 const SMALLEST: f32 = 0.001;
 
+#[derive(Clone)]
 pub struct Animation {
     motion: CodeAnimation,
     base: Vec3,
@@ -15,6 +16,7 @@ pub struct Animation {
     loops_left: i32,
 }
 
+#[derive(Clone)]
 struct Play {
     age: f32,
     waits: bool,
@@ -70,6 +72,10 @@ impl Animation {
 }
 
 impl Script for Animation {
+    fn state(&self) -> Option<State> {
+        self.motion.synced.then_some(State::Animation { seconds: self.motion.duration })
+    }
+
     fn after_the_updates(&mut self, moment: &mut Moment) {
         for play in std::mem::take(&mut self.plays) {
             if !play.waits {

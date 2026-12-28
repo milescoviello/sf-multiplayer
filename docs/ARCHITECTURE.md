@@ -21,13 +21,13 @@ settings from an installed copy when it starts (0.6 s), so no game data is in th
 | [`protocol`](../crates/protocol) | Packets: envelope, message types, channels, router requests. Layouts: [PROTOCOL.md](PROTOCOL.md). |
 | [`router`](../crates/router) | Which lobby a packet belongs to. Pure logic, no sockets. |
 | [`maps`](../crates/maps) | Reads Unity's level and asset files into a map pack: objects, colliders, joints, scripts, weapons, projectiles. Also the character, and for the client meshes, sprites, textures, materials, particle systems and sounds. |
-| [`world`](../crates/world) | Simulates the loaded map in 2D: crates, chains, platforms, snakes, explosions, dropped guns. |
-| [`physics`](../crates/physics) | The game's own engine, PhysX 3.3.3, bit for bit. `world` moves to it once it covers every shape ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)). |
-| [`stage`](../crates/stage) | Builds the bodies, colliders and joints of a map or prefab in `physics`, in the order and with the rounding of the game, and runs the map's scripts (`Level`): guns that hover, platforms on a path, falling and ghost platforms, pillars, lava, lasers, belts, timers, spawners, fuses, and ice that breaks into pieces. Not used by the server yet ([#56](https://github.com/milescoviello/sf-multiplayer/issues/56)). |
+| [`world`](../crates/world) | One fight as the host runs it: brings a map in, steps it with everyone in it, numbers what clients have to know by number, and turns what happens into messages. Also reads all the game files a server needs (`GameFiles`). |
+| [`physics`](../crates/physics) | The game's own engine, PhysX 3.3.3, bit for bit. |
+| [`stage`](../crates/stage) | Builds the bodies, colliders and joints of a map or prefab in `physics`, in the order and with the rounding of the game, and runs the map's scripts (`Level`): guns that hover, platforms on a path, falling and ghost platforms, pillars, lava, lasers, belts, timers, spawners, fuses, and ice that breaks into pieces. It also brings a map in the way a round starts: loaded, hidden, slid in with everything held, let go. |
 | [`lobby`](../crates/lobby) | One lobby's rules: joining, rounds, COMP, weapons, chat, checks, recording and playback. No sockets, no clock of its own. |
 | [`server`](../crates/server) | The program: the UDP socket, one thread per lobby, created lobbies, the status page. |
 | [`progress`](../crates/progress) | Counts how much of the game is rebuilt and draws the README's progress map. Not part of the server. |
-| [`characters`](../crates/characters) | A character from the game's own files, on a stage: it stands, walks, ducks, jumps, punches, kicks, blocks, gets hurt and dies by the game's scripts, with every weapon, the boss's included. The shaking camera is a body in the same world, because the engine solves it together with them. The server doesn't use it yet ([#57](https://github.com/milescoviello/sf-multiplayer/issues/57)). |
+| [`characters`](../crates/characters) | A character from the game's own files, on a stage: it stands, walks, ducks, jumps, punches, kicks, blocks, gets hurt and dies by the game's scripts, with every weapon, the boss's included. The shaking camera is a body in the same world, because the engine solves it together with them. A `Brawl` is a whole fight without a network, clock or picture: the map and what it throws in, fighters, weapons, shots, snakes and explosions in one engine step. |
 | [`client`](../crates/client) | A game client without Unity, drawn with wgpu. Shows every map and plays in a lobby, with sound and chat ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)). Not part of the server. |
 
 **Threads.** The main thread reads the socket, asks the router, and hands each packet to its lobby's queue. A lobby's
@@ -50,9 +50,11 @@ made from the same address (BIND, or the last SELECT from that IP). Someone who 
 | What a bullet does to a crate or a piece of ice | the shooter's game reports it, the server applies it |
 | Weapon drops, who gets a weapon | the server |
 
-**The world is flat.** The fight happens on the plane x = 0, so the server simulates (y, z) with
-[rapier](https://rapier.rs) in 2D. Shapes are cut at that plane, and masses, friction, joints and layers are the game's.
-Players are capsules with the game's body weight, pulled along the path they report.
+**The world is the game's.** Each lobby runs the fight in `physics` with the game's own step of 0.01666 s. The map's
+objects are the ones from the level file, in 3D, with its scripts. Players are whole characters that follow what their
+own games report, like remote players on a host's screen, so they push crates with their arms and legs and a dead one
+stays where it falls. Time stands still from the moment the map has slid in until the countdown ends, as in the game.
+A step with four players takes 0.2 ms on average and 0.9 ms on the fullest map.
 
 ## The player's side
 

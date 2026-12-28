@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use sf_maps::{GameMap, Part, PhysicsSettings};
-use sf_stage::{Frame, Level, Stage};
+use sf_stage::{Frame, Level, Luck, Stage};
+use sf_world::GameFiles;
 
 type State = [f32; 13];
 
@@ -48,7 +49,7 @@ struct Outcome {
 
 fn compare(map: &GameMap, settings: &PhysicsSettings, recorded: &Recording) -> Result<Outcome, String> {
     let mut stage = Stage::new(settings);
-    let mut level = Level::new(&mut stage, &map.tree, None, Box::new(|_, [_, most]| most));
+    let mut level = Level::new(&mut stage, &map.tree, Luck::of(|_, [_, most]| most));
     let bodies = level.added.bodies.clone();
     let nodes = map.tree.nodes.iter().enumerate();
     let active = |mut node: usize| loop {
@@ -115,7 +116,7 @@ fn main() -> Result<(), String> {
     let [pack, recordings, only @ ..] = &arguments[..] else {
         return Err("compare_maps PACK RECORDINGS [MAP]".into());
     };
-    let pack = sf_maps::load(pack.as_ref()).map_err(|error| format!("{pack}: {error}"))?;
+    let GameFiles { pack, .. } = GameFiles::read(pack.as_ref())?;
     let mut exact = 0;
     for map in pack.maps.iter().filter(|map| only.is_empty() || only.contains(&map.name)) {
         let file = Path::new(recordings).join(format!("{}.steps", map.name.to_lowercase()));

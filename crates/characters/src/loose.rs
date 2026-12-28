@@ -46,6 +46,10 @@ pub struct Loose {
 }
 
 impl Loose {
+    pub fn is_thrown(&self) -> bool {
+        self.is_flying || self.can_hurt
+    }
+
     fn can_be_taken(&self) -> bool {
         const READY_AFTER: f32 = 0.3;
         self.age > READY_AFTER && self.locked_for < 0.0 && self.asked_for <= 0.0

@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::{
-    Balance, Body, BodyId, Combine, Form, Freedom, Give, Joint, JointId, Locks, Scene, Settings, Shape, Sleep, Surface,
+    Balance, Body, BodyId, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape, Sleep,
+    Surface,
 };
 
 const SURFACE: Surface = Surface {
@@ -163,4 +164,38 @@ fn for_one_step_a_body_touches_from_where_its_center_was_before_it_was_weighed()
     scene.bodies[body].set_balance(&centered);
     run(&mut scene, 1);
     assert!(deepest(&scene).is_some_and(|depth| (depth + 0.2).abs() < 1e-3), "{:?}", deepest(&scene));
+}
+
+#[test]
+fn a_held_body_ignores_what_pushes_it_and_keeps_its_center() {
+    let mut scene = Scene::new(Settings::default());
+    let body = crate_at(&mut scene, 0.0, 5.0);
+    let form = Form::Box { half: HALF };
+    let off_center = Balance::of(20.0, [(&form, at(0.3, 0.0))]);
+    scene.set_kinematic(body, true);
+    let center = scene.bodies[body].center_in_body;
+    scene.bodies[body].shove(vec3(0.0, 9000.0, 0.0), Push::Force);
+    scene.bodies[body].twist(vec3(0.0, 0.0, 9000.0), Push::Impulse);
+    scene.bodies[body].weigh(&off_center, &at(0.0, 5.0));
+    assert_eq!(scene.bodies[body].center_in_body, center);
+    run(&mut scene, 2);
+    scene.set_kinematic(body, false);
+    run(&mut scene, 1);
+    let Body { velocity, spin, .. } = &scene.bodies[body];
+    assert!(velocity.y < 0.0 && *spin == Vec3::ZERO, "{velocity:?} {spin:?}");
+}
+
+#[test]
+fn numbers_of_shapes_that_left_together_come_back_highest_first() {
+    let mut scene = floor();
+    let bodies: Vec<BodyId> = (0..4_u8).map(|place| crate_at(&mut scene, f32::from(place) * 3.0, 5.0)).collect();
+    run(&mut scene, 1);
+    for left in [2, 0, 3, 1] {
+        scene.remove(bodies[left]);
+    }
+    run(&mut scene, 1);
+    let form = || Form::Box { half: HALF };
+    let mut again =
+        || scene.add_shape(Shape { body: None, layer: 0, place: at(0.0, 9.0), form: form(), surface: SURFACE });
+    assert_eq!([again(), again(), again(), again(), again()], [4, 3, 2, 1, 5]);
 }

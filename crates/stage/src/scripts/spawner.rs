@@ -6,6 +6,7 @@ use super::Script;
 use crate::level::{Happening, Moment};
 use crate::vector;
 
+#[derive(Clone)]
 pub struct Spawner {
     pub spawnable: u16,
     pub start_delay: f32,
@@ -35,6 +36,7 @@ impl Script for Spawner {
     }
 }
 
+#[derive(Clone)]
 pub struct Area {
     pub spawner: AreaSpawner,
     pub age: f32,
@@ -67,6 +69,7 @@ impl Script for Area {
     }
 }
 
+#[derive(Clone)]
 pub struct Fuse {
     pub seconds_left: f32,
     pub is_burning: bool,

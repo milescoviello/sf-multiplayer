@@ -13,6 +13,7 @@ const NOT_GROUND: u8 = 20;
 const SPRING: f32 = 5000.0;
 const HOLLOW_FOR_SECONDS: f32 = 0.3;
 
+#[derive(Clone)]
 pub struct Pickup {
     up_force: f32,
     returns_to: Option<Vec3>,

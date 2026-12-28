@@ -8,7 +8,7 @@ use crate::level::Moment;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const CARRIES_ON_FOR_SECONDS: f32 = 0.3;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Treadmill {
     people: Vec<(usize, f32)>,
 }

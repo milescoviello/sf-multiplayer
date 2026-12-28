@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Result, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -8,7 +9,7 @@ use super::FromScript;
 
 const AXES: [Vec3; 3] = [vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0)];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TorqueDirection {
     Up,
     Right,
@@ -34,7 +35,7 @@ impl TorqueDirection {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct KeepUpUsingDot {
     pub local_direction: TorqueDirection,
     pub world_direction: TorqueDirection,

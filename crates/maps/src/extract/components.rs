@@ -56,12 +56,12 @@ pub fn body(at: &Pointer) -> Result<Body> {
     data.pointer()?;
     let [mass, drag, angular_drag] = data.floats()?;
     let (gravity, kinematic) = (data.flag()?, data.flag()?);
-    data.u8()?;
+    let is_smoothed = data.flag()?;
     data.align();
     let constraints = data.i32()? as u8;
     data.i32()?;
     data.finish()?;
-    Ok(Body { file_order: at.path, mass, drag, angular_drag, gravity, kinematic, constraints })
+    Ok(Body { file_order: at.path, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints })
 }
 
 fn hazard(tag: &str, name: &str) -> Option<Hazard> {

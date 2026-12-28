@@ -8,7 +8,7 @@ namespace PhysicsRecorder
 {
     public class MapObjects
     {
-        public static readonly List<float> UnscaledFrames = new List<float>();
+        private static readonly List<string> SinceTheLastStep = new List<string>();
 
         private static readonly string[][] DrawnNumbers =
         {
@@ -19,13 +19,28 @@ namespace PhysicsRecorder
         private readonly StreamWriter _out;
         private readonly List<Transform> _things = new List<Transform>();
         private readonly List<string> _states = new List<string>();
+        private readonly HashSet<GameObject> _roots = new HashSet<GameObject>();
 
         public MapObjects(StreamWriter output)
         {
             _out = output;
-            UnscaledFrames.Clear();
+            SinceTheLastStep.Clear();
+            AddNewRoots();
+        }
+
+        public static void Note(string happened) { SinceTheLastStep.Add(happened); }
+
+        public static void NoteFrame()
+        {
+            float sinceTheStep = (Time.time - Time.fixedTime) / Time.fixedDeltaTime;
+            Note("frame " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime) + " " + Bits.Of(sinceTheStep));
+        }
+
+        private void AddNewRoots()
+        {
             foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
             {
+                if (!_roots.Add(root)) continue;
                 foreach (Transform thing in root.GetComponentsInChildren<Transform>(true)) Add(thing);
             }
         }
@@ -47,10 +62,9 @@ namespace PhysicsRecorder
 
         public void Write()
         {
-            _out.Write("frames");
-            foreach (float seconds in UnscaledFrames) _out.Write(" " + Bits.Of(seconds));
-            _out.WriteLine();
-            UnscaledFrames.Clear();
+            foreach (string happened in SinceTheLastStep) _out.WriteLine(happened);
+            SinceTheLastStep.Clear();
+            AddNewRoots();
             for (int i = 0; i < _things.Count; i++)
             {
                 string state = StateOf(_things[i]);

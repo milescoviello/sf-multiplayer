@@ -14,5 +14,8 @@ sf-maps.workspace = true
 sf-protocol.workspace = true
 sf-world.workspace = true
 
+[dev-dependencies]
+sf-characters = { workspace = true, features = ["puppet"] }
+
 [lints]
 workspace = true

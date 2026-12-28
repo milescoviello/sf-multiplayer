@@ -93,6 +93,7 @@ fn tree() -> Tree {
             angular_drag: 0.05,
             gravity: true,
             kinematic: false,
+            is_smoothed: false,
             constraints: if own.limb == Limb::Hip { FROZEN_ACROSS } else { 0 },
         };
         let parts = [Some(Part::Body(body)), Some(cube(order)), joint(order, own)].into_iter().flatten().collect();
@@ -159,7 +160,16 @@ fn weapon(is_gun: bool) -> Weapon {
 fn body(mass: f32, constraints: u8) -> Part {
     let gravity = constraints != 0;
     let (drag, angular_drag) = (3.0, 0.0);
-    Part::Body(Body { file_order: 0, mass, drag, angular_drag, gravity, kinematic: false, constraints })
+    Part::Body(Body {
+        file_order: 0,
+        mass,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic: false,
+        is_smoothed: false,
+        constraints,
+    })
 }
 
 fn shot() -> Shot {
@@ -191,7 +201,7 @@ fn shot() -> Shot {
         own_and_parents: vec![],
         settings,
         on_hit: OnHit::default(),
-        lasts_seconds: f32::INFINITY,
+        lasts_seconds: f32::MAX,
         opens_after: None,
     };
     Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![] }
