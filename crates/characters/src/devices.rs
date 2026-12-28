@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Shake, Tree};
-use sf_physics::casts::ray;
+use sf_physics::casts::{self, ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::script::turn_vector;
+use sf_physics::script::{length, turn_vector};
 use sf_physics::unity::{Local, Object, between, from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
@@ -641,24 +641,26 @@ impl Brawl {
         const SPARES_THE_MUZZLE: f32 = 0.6;
         let Some(device) = self.devices.get(&id) else { return };
         let (by, muzzle) = (device.by, device.place(tree, beam.node, &stage.scene).position);
+        let holder = tree.nodes[beam.explosion].parent;
+        let holder = holder.map_or_else(Object::world, |holder| device.object(tree, holder as usize, &stage.scene));
         let [from, to] = beam.ends;
-        let away = to - from;
-        let (length, along) = (away.magnitude(), away * (1.0 / away.magnitude()));
+        let (reach, along) = (length(to - from), casts::direction(to - from));
         let shapes = (0..stage.scene.shapes.len()).filter_map(|shape| {
             let own = &stage.scene.shapes[shape];
             let place = own.body.map_or(own.place, |body| stage.scene.bodies[body].pose().child(&own.place));
-            Some((own.body, ray(&own.form, &place, from, along, length)?))
+            Some((own.body, ray(&own.form, &place, from, along, reach)?))
         });
-        let facets = self.facets.iter().filter_map(|facet| Some((None, facet.meets(from, along, length)?)));
+        let facets = self.facets.iter().filter_map(|facet| Some((None, facet.meets(from, along, reach)?)));
         for (body, hit) in shapes.chain(facets).collect::<Vec<_>>() {
             let struck = body.and_then(|body| self.owners.get(&body).copied());
             let is_own = by.is_some() && struck.map(|(target, _)| target) == by;
-            if (hit.point - muzzle).magnitude() < SPARES_THE_MUZZLE || is_own {
+            if length(hit.point - muzzle) < SPARES_THE_MUZZLE || is_own {
                 continue;
             }
             self.scorches.push(Scorch { device: id, beam: index, at: hit.point, toward: hit.normal });
+            let there = holder.point(holder.inverse_point(hit.point));
             for explosion in explosions(tree, beam.explosion) {
-                self.blast(&mut stage.scene, hit.point, explosion, None, None);
+                self.blast(&mut stage.scene, there, explosion, None, None);
             }
             if by.is_some_and(|by| self.fighters[by].is_moved_elsewhere()) {
                 continue;
