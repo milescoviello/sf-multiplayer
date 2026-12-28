@@ -1,0 +1,26 @@
+steps 25
+material m0 0.6 0.6 0 average average
+body g static 0 -0.5 0 0 0 0 1
+box g m0 0 0 0 60 1 20
+body p0 kinematic 0.0 0.5 0 0 0 0 1 30 0 0.05 0
+box p0 m0 0 0 0 1 1 1
+body p1 kinematic 1.0 0.5 0 0 0 0 1 30 0 0.05 0
+box p1 m0 0 0 0 1 1 1
+body p2 kinematic 2.0 0.5 0 0 0 0 1 30 0 0.05 0
+box p2 m0 0 0 0 1 1 1
+body p3 kinematic 0.0 1.5 0 0 0 0 1 30 0 0.05 0
+box p3 m0 0 0 0 1 1 1
+body p4 kinematic 1.0 1.5 0 0 0 0 1 30 0 0.05 0
+box p4 m0 0 0 0 1 1 1
+body p5 kinematic 2.0 1.5 0 0 0 0 1 30 0 0.05 0
+box p5 m0 0 0 0 1 1 1
+body p6 kinematic 0.0 2.5 0 0 0 0 1 30 0 0.05 0
+box p6 m0 0 0 0 1 1 1
+body p7 kinematic 1.0 2.5 0 0 0 0 1 30 0 0.05 0
+box p7 m0 0 0 0 1 1 1
+body p8 kinematic 2.0 2.5 0 0 0 0 1 30 0 0.05 0
+box p8 m0 0 0 0 1 1 1
+at 10 kinematic p7 off
+at 10 kinematic p4 off
+at 10 kinematic p3 off
+at 10 kinematic p0 off

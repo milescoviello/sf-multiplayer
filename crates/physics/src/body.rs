@@ -137,9 +137,11 @@ impl Body {
 
     pub fn set_balance(&mut self, balance: &Balance) {
         let pose = self.pose();
-        self.center_in_body = balance.center;
-        let inertia = if self.is_kinematic { UNIT } else { balance.inertia };
-        self.inverse_inertia = self.locks.turning(inertia.map(|inertia| 1.0 / inertia));
+        let (center, inertia) =
+            if self.is_kinematic { (Transform::IDENTITY, UNIT) } else { (balance.center, balance.inertia) };
+        self.center_in_body = center;
+        let inverse = inertia.map(|inertia| 1.0 / inertia);
+        self.inverse_inertia = if self.is_kinematic { inverse } else { self.locks.turning(inverse) };
         self.set_pose(&pose);
     }
 

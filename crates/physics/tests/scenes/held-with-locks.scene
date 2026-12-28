@@ -1,0 +1,7 @@
+steps 25
+material m0 0.6 0.6 0 average average
+body g static 0 -0.5 0 0 0 0 1
+box g m0 0 0 0 60 1 20
+body a kinematic 0 3 0 0 0 0.173648178 0.984807753 10 0 0.05 56
+box a m0 0.7 0 0 1 1 1
+at 10 kinematic a off

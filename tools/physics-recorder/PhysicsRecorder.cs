@@ -268,6 +268,7 @@ namespace PhysicsRecorder
             else if (kind == "frames") Time.captureFramerate = (int)words.Number();
             else if (kind == "at") _later.Add(new KeyValuePair<int, Words>((int)words.Number(), words));
             else if (kind == "remove") _bodies[words.Text()].SetActive(false);
+            else if (kind == "kinematic") _bodies[words.Text()].GetComponent<Rigidbody>().isKinematic = words.Text() == "on";
             else if (kind == "part") UnityEngine.Object.DestroyImmediate(_bodies[words.Text()].GetComponent<ConfigurableJoint>());
             else if (kind == "material") AddMaterial(words);
             else if (kind == "body") AddBody(words);
