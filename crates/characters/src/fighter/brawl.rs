@@ -3,12 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
-use sf_physics::{BodyId, Scene, ShapeId};
+use sf_physics::{BodyId, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
 use super::ground::Footing;
 use super::punch::Piece;
-use super::rig::{UP, angle_degrees, change_velocity, length};
+use super::rig::{UP, angle_degrees, length};
 use super::{Event, Fighter, Means, Moment, PushKind};
 use crate::PunchForce;
 use crate::anatomy::{Anatomy, Limb};
@@ -159,11 +159,20 @@ impl Brawl {
         self.pull_into_the_holes(stage);
         self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
-        let reached = self.what_the_zones_reach(&stage.scene);
         self.shake_the_camera(&mut stage.scene);
+        let volumes = self.volumes(&stage.scene).into_iter();
+        let volumes: Vec<_> = volumes
+            .map(|own| {
+                let inside = stage.scene.shapes_inside(&own.zone);
+                (own, inside)
+            })
+            .collect();
         stage.scene.step();
         for fighter in present(&mut self.fighters) {
             fighter.let_the_weapon_follow(&stage.scene);
+        }
+        for reached in self.what_the_volumes_reach(&stage.scene, &volumes) {
+            self.feel(&mut stage.scene, reached);
         }
         for made in std::mem::take(&mut self.yet_to_begin) {
             self.begin(stage, made);
@@ -172,9 +181,6 @@ impl Brawl {
         let bumps = self.collide(&mut stage.scene, &before);
         for bump in bumps {
             self.bump(stage, bump);
-        }
-        for reached in reached {
-            self.feel(&mut stage.scene, reached);
         }
     }
 
@@ -201,7 +207,7 @@ impl Brawl {
             }
         }
         self.note_the_weapons();
-        self.aim_the_zones(&stage.scene);
+        self.aim_the_zones(stage);
     }
 
     fn note_the_weapons(&mut self) {
@@ -403,8 +409,7 @@ fn present(fighters: &mut [Fighter]) -> impl Iterator<Item = &mut Fighter> {
 }
 
 pub(super) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
-    let share = scene.bodies[body].inverse_mass;
-    change_velocity(scene, body, impulse * share);
+    scene.bodies[body].shove(impulse, Push::Impulse);
 }
 
 fn slow_down(scene: &mut Scene, body: BodyId) {

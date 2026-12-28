@@ -171,10 +171,13 @@ impl Stage {
     ) {
         for (node, body) in added.bodies.iter().enumerate().filter_map(|(node, body)| Some((node, (*body)?))) {
             if is_under(&tree.nodes, node, top) {
-                let object = object(&tree.nodes, Some(root), node);
-                let place = written(self.scene.bodies[body].pose(), node != top, object.place());
+                let own = object(&tree.nodes, Some(root), node);
+                let place = written(self.scene.bodies[body].pose(), node != top, own.place());
                 self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
-                self.scene.stored_places.insert(body, object.own());
+                self.scene.stored_places.insert(body, own.own());
+                if let Some(parent) = tree.nodes[node].parent {
+                    self.scene.parents.insert(body, object(&tree.nodes, Some(root), parent as usize));
+                }
             }
         }
         self.move_colliders(tree, root, added, top);

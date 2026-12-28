@@ -30,6 +30,10 @@ impl Bounds {
         Self::around(place.position, reach_of_capsule(place, capsule), contact_offset)
     }
 
+    pub fn meets(&self, other: &Self) -> bool {
+        (0..3).all(|axis| self.low[axis] <= other.high[axis] && other.low[axis] <= self.high[axis])
+    }
+
     fn around(center: Vec3, reach: Vec3, contact_offset: f32) -> Self {
         let low = (center - reach).map(|part| part - contact_offset);
         let high = (center + reach).map(|part| part + contact_offset);

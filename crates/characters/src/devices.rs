@@ -32,6 +32,7 @@ pub struct Stuck {
     pub body: Option<BodyId>,
     pub place: Transform,
     pub by: Option<usize>,
+    pub has_begun_to_push: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -342,7 +343,11 @@ impl Brawl {
                     }
                     Part::PushesWhatItSticksTo { force } => {
                         let turn = device.root.rotation;
-                        if let Some(body) = device.stuck.and_then(|stuck| stuck.body) {
+                        // The script spends its first step on finding the body it is stuck to.
+                        let Some(stuck) = &mut device.stuck else { continue };
+                        if let Some(body) = stuck.body
+                            && std::mem::replace(&mut stuck.has_begun_to_push, true)
+                        {
                             stage.scene.bodies[body].shove(turn_vector(turn, FORWARD) * *force, Push::Force);
                         }
                     }

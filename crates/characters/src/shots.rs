@@ -414,7 +414,7 @@ impl Brawl {
         }
         if let Some(effect) = on_hit.sticks {
             let within = body.map_or(place, |body| stage.scene.bodies[body].pose().inverse().child(&place));
-            let stuck = Stuck { body, place: within, by: shooter };
+            let stuck = Stuck { body, place: within, by: shooter, has_begun_to_push: false };
             self.make_from(stage, Source::Effect(effect), (place.position, place), None, Some(stuck));
         }
     }

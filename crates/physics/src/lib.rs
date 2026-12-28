@@ -36,6 +36,7 @@ mod sse;
 mod sweep;
 mod trig;
 pub mod unity;
+mod zone;
 
 pub use body::{Body, Locks, Push, UNITY_TOP_SPIN};
 pub use capsule::Capsule;
@@ -48,3 +49,4 @@ pub use mass::Balance;
 pub use population::{JointId, ShapeId};
 pub use scene::{BodyId, Form, Scene, Settings, Shape};
 pub use sleep::Sleep;
+pub use zone::Zone;

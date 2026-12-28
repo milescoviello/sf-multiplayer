@@ -78,7 +78,7 @@ impl Form {
         bounds::middle_and_half(center, reach)
     }
 
-    fn bounds(&self, place: &Transform, contact_offset: f32) -> Bounds {
+    pub(crate) fn bounds(&self, place: &Transform, contact_offset: f32) -> Bounds {
         match self {
             Self::Sphere { radius } => Bounds::of_sphere(place.position, *radius, contact_offset),
             Self::Capsule(capsule) => Bounds::of_capsule(place, *capsule, contact_offset),
@@ -381,7 +381,7 @@ impl Scene {
         bodies.map(|body| body.filter(|body| !self.bodies[*body].is_kinematic))
     }
 
-    fn pose_of(&self, shape: &Shape) -> Transform {
+    pub(crate) fn pose_of(&self, shape: &Shape) -> Transform {
         shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place))
     }
 
