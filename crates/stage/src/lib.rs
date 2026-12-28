@@ -1,5 +1,10 @@
 use std::sync::Arc;
 
+mod level;
+mod scripts;
+
+pub use level::Level;
+
 use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
 use sf_physics::cook::Convex;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
@@ -81,7 +86,11 @@ impl Stage {
     }
 
     pub fn add(&mut self, tree: &Tree, place: Option<Transform>) -> Vec<Option<BodyId>> {
-        self.make(tree, place, Making::Loaded).bodies
+        self.load(tree, place).bodies
+    }
+
+    pub fn load(&mut self, tree: &Tree, place: Option<Transform>) -> Added {
+        self.make(tree, place, Making::Loaded)
     }
 
     pub fn switch_on(&mut self, tree: &Tree, place: Transform) -> Added {
@@ -146,6 +155,32 @@ impl Stage {
         let mut builder =
             Builder { nodes: &tree.nodes, place: Some(place), making: Making::SwitchedOn, bodies, shapes, stage: self };
         builder.move_colliders(under);
+    }
+
+    pub fn enable_colliders(&mut self, tree: &mut Tree, place: Option<Transform>, added: &mut Added, under: usize) {
+        let mut switched = vec![];
+        for node in descendants(&tree.nodes, under) {
+            for part in &mut tree.nodes[node].parts {
+                if let Part::Collider(collider) = part
+                    && !collider.enabled
+                {
+                    collider.enabled = true;
+                    switched.push((node, collider.clone()));
+                }
+            }
+        }
+        let Added { bodies, shapes } = std::mem::take(added);
+        let mut builder = Builder { nodes: &tree.nodes, place, making: Making::Loaded, bodies, shapes, stage: self };
+        for (node, collider) in &switched {
+            builder.add_collider(*node, collider);
+        }
+        *added = Added { bodies: builder.bodies, shapes: builder.shapes };
+    }
+
+    pub fn set_constant_force(&mut self, body: BodyId, force: Vec3) {
+        for (_, own) in self.constant_forces.iter_mut().filter(|(pushed, _)| *pushed == body) {
+            own.force = force.to_array();
+        }
     }
 
     /// Where a collider sits in its body is worked out through the world, with the rounding of the place it has then.
@@ -401,6 +436,16 @@ fn object(nodes: &[Node], root: Option<Transform>, node: usize) -> Object {
     };
     let above = std::iter::successors(nodes[node].parent, |parent| nodes[*parent as usize].parent);
     Object::new(place(node), above.map(|parent| place(parent as usize)))
+}
+
+fn descendants(nodes: &[Node], from: usize) -> Vec<usize> {
+    let mut found = vec![];
+    let mut open = vec![from];
+    while let Some(node) = open.pop() {
+        found.push(node);
+        open.extend((0..nodes.len()).rev().filter(|child| nodes[*child].parent == Some(node as sf_maps::NodeId)));
+    }
+    found
 }
 
 fn outline(shape: &Shape) -> Option<([f32; 3], Outline)> {

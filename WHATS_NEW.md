@@ -72,9 +72,10 @@ Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplaye
 - Bodies, colliders and joints can be added and removed while it runs, which breaking pieces and picked-up weapons need.
   What rested on a removed crate wakes up and falls as in the game; when a new crate takes the place of a removed one, a
   pile still drifts in the last digits.
-- Whole maps load into it. Of the 69 maps with moving bodies, 38 match in every bit over 2 s: every castle door, all
-  crate towers (Desert2 to Desert10, up to 162 crates that fall over each other), and bridges and chains of up to 104
-  links (Castle17, Xmas7). The other 31 mostly wait for the game's scripts
+- Whole maps load into it. Of the 69 maps with moving bodies, 54 match in every bit over 2 s: every castle door, all
+  crate towers (Desert2 to Desert10, up to 162 crates that fall over each other), bridges and chains of up to 104 links
+  (Castle17, Xmas7), guns that hover over the ground, and platforms that follow a path. The other 15 are lasers, a few
+  chains and barrels, and scripts that still have to move over
   ([#56](https://github.com/milescoviello/sf-multiplayer/issues/56)). Where several piles in one map break up, the last
   digits can still drift ([#147](https://github.com/milescoviello/sf-multiplayer/issues/147)).
 - Unity's arithmetic for nested, scaled and mirrored objects is rebuilt: 2,985 bodies in the 120 maps start exactly where

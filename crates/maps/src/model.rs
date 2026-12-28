@@ -245,6 +245,8 @@ pub enum Part {
         shake: f32,
     },
     Treadmill,
+    TurnsIntoItsMotion,
+    LiftsMoreWhenRising,
     SteadyForce {
         direction: Direction,
         amount: f32,
