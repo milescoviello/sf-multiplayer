@@ -3,6 +3,7 @@ use std::path::Path;
 
 use glam::{Mat4, Quat, Vec3};
 
+use crate::UnityRandom;
 use crate::extract::{Hierarchy, TreeReader, drop_by_index, prefabs};
 use crate::model::{GameMap, Part, Source};
 use crate::unity::{FormatError, GameFiles, Pointer, Result, fail};
@@ -555,43 +556,6 @@ fn find_prefab<'a>(prefabs: &'a [(String, Pointer)], id: &str) -> Result<&'a Poi
         .find(|(name, _)| name.eq_ignore_ascii_case(id))
         .map(|(_, prefab)| prefab)
         .ok_or_else(|| FormatError(format!("no placeable object named {id}")))
-}
-
-struct UnityRandom {
-    x: u32,
-    y: u32,
-    z: u32,
-    w: u32,
-}
-
-impl UnityRandom {
-    fn new(seed: i32) -> Self {
-        const MT19937: u32 = 1_812_433_253;
-        let x = seed as u32;
-        let y = MT19937.wrapping_mul(x).wrapping_add(1);
-        let z = MT19937.wrapping_mul(y).wrapping_add(1);
-        let w = MT19937.wrapping_mul(z).wrapping_add(1);
-        Self { x, y, z, w }
-    }
-
-    fn next(&mut self) -> u32 {
-        let t = self.x ^ (self.x << 11);
-        self.x = self.y;
-        self.y = self.z;
-        self.z = self.w;
-        self.w = self.w ^ (self.w >> 19) ^ t ^ (t >> 8);
-        self.w
-    }
-
-    fn range(&mut self, min: i32, max: i32) -> i32 {
-        if max - min == 0 {
-            return min;
-        }
-        let r = i64::from(self.next());
-        let min = i64::from(min);
-        let max = i64::from(max);
-        if max < min { (min - r % (max - min)) as i32 } else { (min + r % (max - min)) as i32 }
-    }
 }
 
 fn local_transform(

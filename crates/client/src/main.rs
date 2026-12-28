@@ -54,7 +54,7 @@ fn pictures(mut art: Art, folder: &Path, levels: &[u32]) -> Result<(), Box<dyn E
     std::fs::create_dir_all(folder)?;
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     let (gpu, _) = Gpu::open(&instance, None)?;
-    let mut painter = Painter::new(gpu, PICTURE_FORMAT);
+    let mut painter = Painter::new(gpu, PICTURE_FORMAT, &art.dither_images()?, Some(1234));
     let target = painter.gpu.target(PICTURE_SIZE, PICTURE_FORMAT);
     for level in levels {
         let scene = art.scene(*level)?;
@@ -71,7 +71,7 @@ fn pictures(mut art: Art, folder: &Path, levels: &[u32]) -> Result<(), Box<dyn E
 fn shot(mut art: Art, path: &Path, level: u32) -> Result<(), Box<dyn Error>> {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     let (gpu, _) = Gpu::open(&instance, None)?;
-    let mut painter = Painter::new(gpu, PICTURE_FORMAT);
+    let mut painter = Painter::new(gpu, PICTURE_FORMAT, &art.dither_images()?, Some(1234));
     let target = painter.gpu.target(PICTURE_SIZE, PICTURE_FORMAT);
     let scene = art.scene(level)?;
     painter.show(&art, &scene, art.gravity()?);

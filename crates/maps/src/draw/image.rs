@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use crate::unity::{GameFiles, Reader, Result, fail};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +72,39 @@ pub fn image(files: &GameFiles, mut data: Reader) -> Result<Image> {
         rest = after;
     }
     Ok(Image { name, width, height, format, levels, smooth: filter != 0, repeats: wrap == 0 })
+}
+
+pub fn dither_images(files: &GameFiles) -> Result<Vec<Image>> {
+    const TEXTURE: i32 = 28;
+    const COUNT: usize = 64;
+    let file = files.file("resources.assets")?;
+    let mut found = BTreeMap::new();
+    for &path in file.order.iter().filter(|path| file.class(**path) == Some(TEXTURE)) {
+        let name = file.object(path)?.string()?;
+        let Some(index) = name.strip_prefix("LDR_LLL1_").and_then(|number| number.parse::<usize>().ok()) else {
+            continue;
+        };
+        if index >= COUNT {
+            continue;
+        }
+        let image = image(files, file.object(path)?)?;
+        if image.format != PixelFormat::Alpha8
+            || image.width != 64
+            || image.height != 64
+            || image.levels.len() != 1
+            || image.smooth
+            || !image.repeats
+        {
+            return fail(format!("dither texture {name} has an unsupported layout"));
+        }
+        if found.insert(index, image).is_some() {
+            return fail(format!("duplicate dither texture {name}"));
+        }
+    }
+    if found.len() != COUNT {
+        return fail(format!("found {} of {COUNT} dither textures", found.len()));
+    }
+    Ok(found.into_values().collect())
 }
 
 fn with_alpha(rgb: &[u8]) -> Vec<u8> {
