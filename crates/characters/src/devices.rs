@@ -40,6 +40,7 @@ struct Fuse {
     seconds: f32,
     is_burning: bool,
     removes_self: bool,
+    rotation: Option<Quat>,
     makes: Option<usize>,
 }
 
@@ -166,6 +167,7 @@ impl Device {
                     seconds: spawn.seconds,
                     is_burning: !spawn.waits_for_start,
                     removes_self: spawn.removes_self,
+                    rotation: spawn.turned.map(from_euler_degrees),
                     makes: spawn.makes.map(usize::from),
                 }),
                 Part::Shrinks { seconds } if node == 0 => {
@@ -532,6 +534,7 @@ impl Brawl {
                     let fuse = device.fuses.remove(at);
                     device.is_gone |= fuse.removes_self;
                     let (place, by) = (device.place(tree, node, &stage.scene), device.by);
+                    let place = Transform { rotation: fuse.rotation.unwrap_or(place.rotation), ..place };
                     if let Some(effect) = fuse.makes {
                         self.make(stage, Source::Effect(effect), place, by);
                     }
