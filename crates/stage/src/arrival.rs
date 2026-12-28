@@ -63,10 +63,10 @@ impl Level {
                     self.has_slid = false;
                     self.set_active(stage, MAP, true, seconds);
                     self.hold_everything(stage);
-                    self.show_what_is_tied(stage, false, seconds);
+                    self.put_copies_in_the_place_of_what_is_tied(stage, seconds);
                 }
                 Cue::LetGo => {
-                    self.show_what_is_tied(stage, true, seconds);
+                    self.put_what_is_tied_back(stage, seconds);
                     self.let_go(stage);
                 }
             }
@@ -106,12 +106,32 @@ impl Level {
         }
     }
 
-    fn show_what_is_tied(&mut self, stage: &mut Stage, on: bool, seconds: f32) {
-        for node in 0..self.tree.nodes.len() {
-            if self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Joint(_))) {
-                self.set_active(stage, node, on, seconds);
+    fn tied(&self) -> Vec<usize> {
+        let is_tied = |node: &usize| self.tree.nodes[*node].parts.iter().any(|part| matches!(part, Part::Joint(_)));
+        (0..self.tree.nodes.len()).filter(is_tied).collect()
+    }
+
+    /// While the map slides, the game puts a copy in the place of each tied object. A copy loses its body at the end of
+    /// the frame and keeps its colliders. All of them take numbers, which decides those of the bodies that come back.
+    fn put_copies_in_the_place_of_what_is_tied(&mut self, stage: &mut Stage, seconds: f32) {
+        let mut bodies = Vec::new();
+        let mut colliders = 0;
+        for node in self.tied() {
+            if let Some(body) = self.added.bodies[node] {
+                bodies.push(stage.scene.take_a_number());
+                colliders += stage.scene.shapes_of(body).count();
             }
+            self.set_active(stage, node, false, seconds);
         }
+        stage.scene.give_numbers_back(bodies);
+        self.copies = (0..colliders).map(|_| stage.scene.take_a_number()).collect();
+    }
+
+    fn put_what_is_tied_back(&mut self, stage: &mut Stage, seconds: f32) {
+        for node in self.tied() {
+            self.set_active(stage, node, true, seconds);
+        }
+        stage.scene.give_numbers_back(std::mem::take(&mut self.copies));
     }
 
     fn let_go(&mut self, stage: &mut Stage) {

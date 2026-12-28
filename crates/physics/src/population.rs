@@ -17,6 +17,14 @@ impl Scene {
         self.groups.bodies_elsewhere = count;
     }
 
+    pub fn take_a_number(&mut self) -> usize {
+        self.numbers.take()
+    }
+
+    pub fn give_numbers_back(&mut self, numbers: impl IntoIterator<Item = usize>) {
+        self.leaving_numbers.extend(numbers);
+    }
+
     pub fn add(&mut self, body: Body) -> BodyId {
         let id = self.body_ids.take();
         self.gone_bodies.remove(&id);
@@ -89,7 +97,7 @@ impl Scene {
     }
 
     pub fn change_layer(&mut self, body: BodyId, layer: u8) {
-        let own: Vec<ShapeId> = (0..self.shapes.len()).filter(|shape| self.shapes[*shape].body == Some(body)).collect();
+        let own: Vec<ShapeId> = self.shapes_of(body).collect();
         for id in own {
             let shape = Shape { layer, ..self.shapes[id].clone() };
             self.remove_shape(id);
@@ -136,6 +144,11 @@ impl Scene {
         self.met_early.extend(minded.into_iter().filter(|key| !known.contains(key)).map(Early::new));
     }
 
+    pub fn shapes_of(&self, body: BodyId) -> impl Iterator<Item = ShapeId> {
+        let is_own = move |shape: &ShapeId| self.shapes[*shape].body == Some(body) && !self.gone_shapes.contains(shape);
+        (0..self.shapes.len()).filter(is_own)
+    }
+
     pub fn is_here(&self, body: BodyId) -> bool {
         body < self.bodies.len() && !self.gone_bodies.contains(&body)
     }
@@ -148,7 +161,7 @@ impl Scene {
         for joint in held.map(|(_, id)| *id).collect::<Vec<_>>() {
             self.remove_joint(joint);
         }
-        for shape in (0..self.shapes.len()).filter(|shape| self.shapes[*shape].body == Some(body)).collect::<Vec<_>>() {
+        for shape in self.shapes_of(body).collect::<Vec<_>>() {
             self.remove_shape(shape);
         }
         self.parents.remove(&body);
