@@ -200,6 +200,44 @@ fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
     assert_eq!(shots.len(), 3, "{events:?}");
     assert!(shots.iter().all(|along| *along < -0.9), "{shots:?}");
     assert!(arena.brawl.fighters[0].held.is_none() && matches!(events.last(), Some(Event::ThrewAway { .. })));
+    let empty = *arena.brawl.empties.first_key_value().expect("an empty gun").0;
+    arena.play(60);
+    let falls_to = arena.stage.scene.bodies[empty].pose().position.y;
+    assert!(falls_to < -1.0, "nothing holds an empty gun up: {falls_to}");
+}
+
+#[test]
+fn a_weapon_of_the_boss_turns_into_the_next_one_after_a_shot() {
+    let mut arena = Arena::new(&[0.0]);
+    let settings = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings;
+    (settings.shots_before_reload, settings.is_lost_on_reload) = (1, true);
+    (settings.turns_into, settings.rests_seconds_once_lost) = (Some(SWORD), 2.0);
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(30);
+    arena.inputs[0].punch_pressed = true;
+    arena.play(2);
+    let fighter = &arena.brawl.fighters[0];
+    assert_eq!(fighter.held.as_ref().map(|held| held.weapon), Some(SWORD));
+    assert!(fighter.fists.since_attack < -1.9 && arena.brawl.loose.is_empty());
+}
+
+#[test]
+fn a_burst_that_was_cut_short_goes_on_with_the_next_gun_of_its_kind() {
+    let mut arena = Arena::new(&[0.0]);
+    let settings = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings;
+    (settings.shoots_all_bullets, settings.shots_before_reload, settings.cooldown) = (true, 3, 0.05);
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(30);
+    arena.inputs[0].punch_pressed = true;
+    let mut shots = [0; 3];
+    for (shots, takes) in shots.iter_mut().zip([None, Some(SWORD), Some(GUN)]) {
+        if let Some(weapon) = takes {
+            arena.brawl.fighters[0].take(weapon);
+        }
+        arena.play(if takes.is_some() { 30 } else { 2 });
+        *shots = arena.events(0).iter().filter(|event| matches!(event, Event::Shot { .. })).count();
+    }
+    assert_eq!(shots, [1, 0, 2]);
 }
 
 #[test]
