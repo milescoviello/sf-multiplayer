@@ -265,6 +265,35 @@ fn matrix(q: Quat) -> Mat33 {
     Mat33 { columns }
 }
 
+const TURNS_PER_RADIAN: f32 = f32::from_bits(0x3e22_f983);
+const RADIANS_PER_DEGREE: f32 = f32::from_bits(0x3c8e_fa35);
+const WAVE: [u32; 5] = [0x40c9_0fda, 0xc225_5ddc, 0x42a3_3422, 0xc299_2322, 0x421e_a0cd];
+
+fn wave(turns: f32) -> f32 {
+    let [first, third, fifth, seventh, ninth] = WAVE.map(f32::from_bits);
+    let left = 0.25 - (turns - turns.round_ties_even()).abs();
+    let square = left * left;
+    let fourth_power = square * square;
+    let high = (seventh * square + fifth) * fourth_power + (third * square + first);
+    (high + fourth_power * fourth_power * ninth) * left
+}
+
+/// The animator has a sine of its own, a polynomial over whole turns.
+pub fn from_animated_degrees(degrees: Vec3) -> Quat {
+    let turns = degrees.map(|degrees| 0.5 * (degrees * RADIANS_PER_DEGREE) * TURNS_PER_RADIAN);
+    let [sx, sy, sz] = turns.map(|turns| wave(turns + -0.25)).to_array();
+    let [cx, cy, cz] = turns.map(wave).to_array();
+    let turned = Quat {
+        x: cy * (sx * cz) + sy * (cx * sz),
+        y: -(cy * (sx * sz)) + sy * (cx * cz),
+        z: cy * (cx * sz) - sy * (sx * cz),
+        w: cy * (cx * cz) + sy * (sx * sz),
+    };
+    let Quat { x, y, z, w } = turned;
+    let length = ((x * x + y * y) + (z * z + w * w)).sqrt();
+    Quat { x: x / length, y: y / length, z: z / length, w: w / length }
+}
+
 /// Unity's lanes add the squares in two ways, so x and z can be divided by another length than y and w.
 pub fn stored_rotation(q: Quat) -> Quat {
     let (xx, yy, zz, ww) = (q.x * q.x, q.y * q.y, q.z * q.z, q.w * q.w);
@@ -365,5 +394,24 @@ fn capsule_along(axis: usize, object: Quat) -> Quat {
         0 => object,
         1 => product(object, Quat { x: 0.0, y: 0.0, z: -half, w: half }),
         _ => product(object, Quat { x: 0.0, y: half, z: 0.0, w: half }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::from_animated_degrees;
+    use crate::math::vec3;
+
+    #[test]
+    fn animated_turns_have_the_bits_of_the_engine() {
+        let recorded = [
+            (0xc16e_88a7, [0xbe04_d8cd, 0x3f7d_d627]),
+            (0xc16a_4399, [0xbe02_7b5f, 0x3f7d_e9c7]),
+            (0xc163_6256, [0xbdfd_56fe, 0x3f7e_08a7]),
+        ];
+        for (degrees, wanted) in recorded {
+            let turned = from_animated_degrees(vec3(0.0, 0.0, f32::from_bits(degrees)));
+            assert_eq!([turned.x, turned.y, turned.z, turned.w].map(f32::to_bits), [0, 0, wanted[0], wanted[1]]);
+        }
     }
 }

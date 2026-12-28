@@ -118,6 +118,7 @@ fn rise(play_on_awake: bool, first_delay: f32, on_end: Vec<Call>) -> CodeAnimati
         looping: false,
         play_on_awake,
         disables_object: false,
+        in_real_time: false,
         axes: [false, true, false],
         curve: line(0.0, 1.0),
         duration: 0.5,
@@ -169,7 +170,7 @@ fn a_platform_that_is_touched_shakes_and_then_falls_without_colliders() {
 }
 
 fn ghost(start_on: bool, seconds: f32) -> (Stage, Level) {
-    let state = || StateCurve { curve: line(1.0, 1.0), duration: 2.5, multiplier: 1.0 };
+    let state = || StateCurve { curve: line(0.5, 1.0), duration: 2.5, multiplier: 1.0 };
     let blink = StateAnimation {
         animates: Animated::Scale,
         starts_in_first: true,
@@ -199,6 +200,37 @@ fn changes_of_a_ghost((mut stage, mut level): (Stage, Level)) -> Vec<(usize, usi
 fn a_ghost_platform_steps_aside_and_comes_back_in_the_frames_of_the_game() {
     assert_eq!(changes_of_a_ghost(ghost(true, 4.0)), [(0, 1, 0.0), (421, 1, 2.0), (427, 0, 2.0)]);
     assert_eq!(changes_of_a_ghost(ghost(false, 2.0))[..2], [(0, 0, 2.0), (241, 1, 0.0)]);
+}
+
+#[test]
+fn a_ghost_platform_that_appears_starts_to_grow_in_the_next_frame() {
+    let (mut stage, mut level) = ghost(false, 2.0);
+    let size = |level: &Level| level.tree.nodes[0].scale.map(f32::to_bits);
+    let hidden = size(&level);
+    let grows = (1..200).find(|_| {
+        level.update(&mut stage, Frame::of(FRAME_SECONDS));
+        size(&level) != hidden
+    });
+    assert_eq!(grows, Some(122));
+}
+
+#[test]
+fn a_countdown_waits_three_frames_and_then_for_the_real_clock() {
+    let calls = vec![Call { node: 0, action: CallAction::CountDown }];
+    let (repeat, disable_after, once, enabled) = (false, f32::INFINITY, false, true);
+    let starts = Part::TimeEvent { seconds: 0.0, calls, repeat, disable_after, once, enabled };
+    let counts = Part::CountsDown { shows: [1, 2, 3, 4], seconds_each: 0.5 };
+    let digit = || Node { active: false, ..node("Digit", [0.0; 3], vec![]) };
+    let (mut stage, mut level) =
+        level(vec![node("Count", [0.0; 3], vec![starts, counts]), digit(), digit(), digit(), digit()]);
+    let mut shown = [0; 4];
+    for frame in 1..70 {
+        level.update(&mut stage, Frame { seconds: FRAME_SECONDS, unscaled_seconds: 2.0 * FRAME_SECONDS });
+        for (first, digit) in shown.iter_mut().zip(&level.tree.nodes[1..]) {
+            *first = if digit.active && *first == 0 { frame } else { *first };
+        }
+    }
+    assert_eq!(shown, [4, 20, 36, 52]);
 }
 
 #[test]

@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: the faces of Halloween move
+
+- The trees and the pumpkin of the Halloween maps move their faces, eyes and mouths as in the game, and the pumpkin maps
+  count down with digits of their own.
+- A ghost platform that appears starts to grow one frame later, as in the game.
+- Halloween1, 3, 4, 6, 7, 9 and 10 are the game's to the last bit from their arrival on: 84 of 120 maps.
+
 ## 2026-12-28: crates get the game's numbers when a map is let go
 
 - The crates of the desert write their layer in every frame, and each time the game filters their contacts again. Those

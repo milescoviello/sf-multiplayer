@@ -267,6 +267,7 @@ impl Level {
         self.run(stage, seconds, |script, moment| script.update(moment));
         self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
         self.follow_the_cues(stage, seconds);
+        self.run(stage, seconds, |script, moment| script.play_clips(moment));
         self.run(stage, seconds, |script, moment| script.late_update(moment));
         self.remove_what_leaves(stage);
         self.run(stage, seconds, |script, moment| script.end_of_frame(moment));
@@ -437,7 +438,7 @@ impl Moment<'_> {
         self.write_to(self.node, to);
     }
 
-    fn write_to(&mut self, node: usize, to: Local) {
+    pub(crate) fn write_to(&mut self, node: usize, to: Local) {
         self.stage.put(self.tree, None, self.added, (node, to));
         self.stage.stretch(self.tree, None, self.added, (node, to.scale));
     }

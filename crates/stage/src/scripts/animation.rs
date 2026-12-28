@@ -63,7 +63,7 @@ impl Animation {
     }
 
     fn advance(&mut self, age: f32, moment: &mut Moment) {
-        let age = age + moment.seconds;
+        let age = age + if self.motion.in_real_time { moment.unscaled_seconds } else { moment.seconds };
         self.plays.push(Play { age, waits: false });
         let value = evaluate(&self.motion.curve, age / self.motion.duration) * self.motion.multiplier;
         let value = if self.motion.animates == Animated::Scale && value == 0.0 { SMALLEST } else { value };

@@ -329,6 +329,9 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
         }
         let nodes = &brawl.levels[&MAP].tree.nodes;
         for (node, object) in objects.iter().enumerate().filter_map(|(node, object)| Some((node, (*object)?))) {
+            if nodes[node].parts.iter().any(|part| matches!(part, Part::PlacedByTheCamera)) {
+                continue;
+            }
             let name = || format!("{} ({node})", map.tree.nodes[node].name);
             if let Some(change) = step.changes.get(&object)
                 && found.now.insert(object, *change).is_some()
@@ -358,8 +361,8 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
         }
     }
     let left_out = objects.iter().filter(|object| object.is_none()).count();
-    let first = found.wrong.iter().next().map(|(name, wrong)| format!("{name} {wrong}")).unwrap_or_default();
-    let details = format!("{} move, {} wrong, {left_out} not found {first}", found.moving.len(), found.wrong.len());
+    let wrong: Vec<String> = found.wrong.iter().map(|(name, wrong)| format!("\n      {name} {wrong}")).collect();
+    let details = format!("{} move, {} wrong, {left_out} not found{}", found.moving.len(), wrong.len(), wrong.concat());
     let steps = recorded.steps.len();
     let alike = if left_out == 0 { found.alike.unwrap_or(steps) } else { 0 };
     Outcome { alike, steps, details }

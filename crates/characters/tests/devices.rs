@@ -275,6 +275,7 @@ fn hole() -> Makes {
         looping: false,
         play_on_awake: true,
         disables_object: false,
+        in_real_time: false,
         axes: [true; 3],
         curve: Curve { keys: vec![key(0.0, 0.0), key(1.0, 1.0)] },
         duration: 4.0,
