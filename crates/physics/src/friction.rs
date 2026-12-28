@@ -1,5 +1,6 @@
 use crate::manifold::Contact;
 use crate::math::{Transform, Vec3};
+use crate::merge::Point;
 
 const SAME_NORMAL: f32 = 0.999;
 const ANCHOR_SLIP: f32 = 0.025;
@@ -58,33 +59,64 @@ pub struct Anchor {
 #[derive(Clone, Debug)]
 pub struct Patch {
     pub normals: [Vec3; 2],
+    pub surface: Surface,
     pub anchors: Vec<Anchor>,
     pub broken: bool,
 }
 
-/// A bug of the engine: four contacts solved at once hold on to the anchors of an old patch even when their normal has
-/// turned away from it.
 #[derive(Clone, Debug)]
-pub struct Matched {
-    alone: Patch,
-    turned_away: Option<Patch>,
+pub struct Held {
+    pub points: Vec<Contact>,
+    pub patch: Patch,
 }
 
-impl Matched {
-    pub fn patch(&self, four_at_once: bool) -> &Patch {
-        self.turned_away.as_ref().filter(|_| four_at_once).unwrap_or(&self.alone)
+/// A bug of the engine: of four constraints solved at once it drops the patches that nothing touches any more from the
+/// lists of points but not from the patches, so points hold on to the anchors of the wrong patch.
+pub fn held(old: &[Patch], points: &[Point], [a, b]: [&Transform; 2], four_at_once: bool) -> Vec<Held> {
+    let mut patches: Vec<Held> = old
+        .iter()
+        .filter(|patch| !patch.broken && !patch.anchors.is_empty() && still_fits(patch, a, b))
+        .map(|patch| Held { points: vec![], patch: patch.clone() })
+        .collect();
+    let mut normals: Vec<Vec3> = patches.iter().map(|held| a.rotation.rotate(held.patch.normals[0])).collect();
+    for stretch in stretches(points) {
+        let normal = stretch[0].contact.normal;
+        let surface = stretch[0].surface();
+        let fits =
+            |index: &usize| normal.dot(normals[*index]) >= SAME_NORMAL && patches[*index].patch.surface == surface;
+        let index = (0..patches.len()).find(fits).unwrap_or(patches.len());
+        if index == patches.len() {
+            let own = [a.rotation.rotate_inverse(normal), b.rotation.rotate_inverse(normal)];
+            let patch = Patch { normals: own, surface, anchors: vec![], broken: false };
+            patches.push(Held { points: vec![], patch });
+            normals.push(normal);
+        }
+        patches[index].points.splice(0..0, stretch.iter().map(|point| point.contact));
     }
+    for Held { points, patch } in &mut patches {
+        grow(patch, points, a, b);
+    }
+    if !four_at_once {
+        patches.retain(|held| !held.points.is_empty());
+        return patches;
+    }
+    let (lists, patches): (Vec<_>, Vec<_>) = patches.into_iter().map(|held| (held.points, held.patch)).unzip();
+    let touched = lists.into_iter().filter(|points| !points.is_empty());
+    touched.zip(patches).map(|(points, patch)| Held { points, patch }).collect()
 }
 
-pub fn matched(old: Option<&Patch>, contacts: &[Contact], [a, b]: [&Transform; 2]) -> Matched {
-    let normal = contacts[0].normal;
-    let old = old.filter(|patch| !patch.broken && !patch.anchors.is_empty() && still_fits(patch, a, b));
-    let is_same = |patch: &&Patch| normal.dot(a.rotation.rotate(patch.normals[0])) >= SAME_NORMAL;
-    let (kept, turned_away) = (old.filter(is_same), old.filter(|patch| !is_same(patch)));
-    let normals = [a.rotation.rotate_inverse(normal), b.rotation.rotate_inverse(normal)];
-    let mut patch = kept.cloned().unwrap_or(Patch { normals, anchors: vec![], broken: false });
-    grow(&mut patch, contacts, a, b);
-    Matched { alone: patch, turned_away: turned_away.cloned() }
+fn stretches(points: &[Point]) -> Vec<&[Point]> {
+    let mut found = Vec::new();
+    let mut rest = points;
+    while let Some(first) = rest.first() {
+        let is_same = |point: &&Point| {
+            point.surface() == first.surface() && point.contact.normal.dot(first.contact.normal) >= SAME_NORMAL
+        };
+        let (stretch, others) = rest.split_at(rest.iter().take_while(is_same).count().max(1));
+        found.push(stretch);
+        rest = others;
+    }
+    found
 }
 
 fn still_fits(patch: &Patch, a: &Transform, b: &Transform) -> bool {

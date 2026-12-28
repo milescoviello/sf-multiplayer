@@ -9,6 +9,7 @@ use crate::sse;
 pub struct Link<'a> {
     pub joint: &'a Joint,
     pub sides: [Option<usize>; 2],
+    pub frames_in_centers: [Transform; 2],
 }
 
 struct Branch {
@@ -54,18 +55,23 @@ fn branches(links: &[Link], bodies: usize) -> Vec<Branch> {
 
 pub fn project(links: &[Link], places: &mut [Transform]) {
     for Branch { body, joint } in branches(links, places.len()) {
-        let Link { joint, sides } = links[joint];
+        let Link { joint, sides, frames_in_centers } = links[joint];
         let Some(farthest) = joint.projection_distance else { continue };
         let at = joint.bodies.map(|body| body.map_or(Transform::IDENTITY, |body| places[body]));
         let side = usize::from(sides[1] == Some(body));
-        if let Some(place) = pulled(joint, farthest, at, side) {
+        if let Some(place) = pulled(joint, &frames_in_centers, farthest, at, side) {
             places[body] = place;
         }
     }
 }
 
-fn pulled(joint: &Joint, farthest: f32, bodies: [Transform; 2], side: usize) -> Option<Transform> {
-    let [own_a, own_b] = &joint.frames_in_center;
+fn pulled(
+    joint: &Joint,
+    [own_a, own_b]: &[Transform; 2],
+    farthest: f32,
+    bodies: [Transform; 2],
+    side: usize,
+) -> Option<Transform> {
     let (a, mut b) = (bodies[0].child(own_a), bodies[1].child(own_b));
     if sse::dot4(a.rotation, b.rotation) < 0.0 {
         b.rotation = b.rotation * -1.0;

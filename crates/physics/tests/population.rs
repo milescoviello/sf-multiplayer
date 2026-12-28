@@ -63,7 +63,7 @@ fn hold(scene: &mut Scene, bodies: [BodyId; 2]) -> JointId {
     scene.add_joint(Joint {
         bodies: bodies.map(Some),
         bodies_collide: false,
-        frames_in_center: [at(-0.5, 0.0), at(0.5, 0.0)],
+        frames_in_body: [at(-0.5, 0.0), at(0.5, 0.0)],
         linear: [Freedom::Locked; 3],
         twist: Freedom::Locked,
         swing: [Freedom::Locked; 2],

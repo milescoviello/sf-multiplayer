@@ -57,7 +57,7 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
 
 Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)).
 
-- `crates/physics` is a port of the game's engine, PhysX 3.3.3. It gives the same bits as the real game in 116 recorded
+- `crates/physics` is a port of the game's engine, PhysX 3.3.3. It gives the same bits as the real game in 126 recorded
   scenes: crates that fall, slide, land by the dozen, hit each other in the air and pile up, balls and capsules, broken
   pieces of any shape (their hulls are made from the points as the engine makes them), and joints: hinges, chains,
   drives, and the elbow, knee and wrist limits of the characters, at any angle. Bodies the game holds in its plane,
@@ -67,12 +67,14 @@ Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplaye
   mistakes are copied too: contacts that it solves four at a time never hold better than sliding ones, and keep an old
   grip after they have turned away from it. Constant forces, doors with springy limits and bodies that only scripts move
   work too.
+- A thing made of several colliders, or one that lies on several pieces of ground, settles as in the game: everything
+  between the same two bodies is solved together. Bodies fall asleep and wake each other in the same step as in the game.
 - Bodies, colliders and joints can be added and removed while it runs, which breaking pieces and picked-up weapons need.
   What rested on a removed crate wakes up and falls as in the game; when a new crate takes the place of a removed one, a
   pile still drifts in the last digits.
-- Whole maps load into it. Of the 69 maps with moving bodies, 28 match in every bit over 2 s: every castle door, all
+- Whole maps load into it. Of the 69 maps with moving bodies, 38 match in every bit over 2 s: every castle door, all
   crate towers (Desert2 to Desert10, up to 162 crates that fall over each other), and bridges and chains of up to 104
-  links (Castle17, Xmas7). The other 41 mostly wait for the game's scripts
+  links (Castle17, Xmas7). The other 31 mostly wait for the game's scripts
   ([#56](https://github.com/milescoviello/sf-multiplayer/issues/56)). Where several piles in one map break up, the last
   digits can still drift ([#147](https://github.com/milescoviello/sf-multiplayer/issues/147)).
 - Unity's arithmetic for nested, scaled and mirrored objects is rebuilt: 2,985 bodies in the 120 maps start exactly where

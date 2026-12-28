@@ -2,7 +2,7 @@ use crate::mass::Balance;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::sleep::Sleep;
 use crate::trig::{cosine, sine};
-use crate::unity::{Object, pose_rotation, stored_rotation};
+use crate::unity::{Local, Object, pose_rotation, stored_rotation};
 
 pub const UNITY_TOP_SPIN: f32 = 7.0;
 const TOP_SPEED: f32 = 1e16;
@@ -51,10 +51,6 @@ impl Locks {
         Self { movement: [on(1), on(2), on(3)], rotation: [on(4), on(5), on(6)] }
     }
 
-    pub fn hold_a_place(&self) -> bool {
-        self.movement.contains(&true)
-    }
-
     pub fn moving(&self, v: Vec3) -> Vec3 {
         free_parts(self.movement, v)
     }
@@ -78,14 +74,25 @@ impl Body {
         self.center_to_world = pose.child(&self.center_in_body);
     }
 
-    /// Unity puts a held body back around every step, and rounds the held part in another way than the rest.
-    pub fn place_again(&mut self, parent: Option<&Object>) -> Vec3 {
+    /// Unity keeps the place of an object apart from its body's, and the locked part of the centre comes from there.
+    pub fn held_center(&self, parent: Option<&Object>, stored: Option<Local>) -> Vec3 {
         let pose = self.pose();
-        let center = self.center_in_body.position;
-        let kept =
-            parent.map_or(Transform { rotation: stored_rotation(pose.rotation), ..pose }, |parent| parent.kept(&pose));
-        self.center_to_world.position = pose.point(center);
-        kept.point(center)
+        let place = match (parent, stored) {
+            (None, None) => Transform { rotation: stored_rotation(pose.rotation), ..pose },
+            (None, Some(Local { position, rotation, .. })) => Transform { rotation, position },
+            (Some(parent), None) => parent.kept(&pose),
+            (Some(parent), Some(local)) => parent.holding(local).place(),
+        };
+        place.point(self.center_in_body.position)
+    }
+
+    /// Unity does this after every weighing and every step of a body with locks. Each write rounds the place again.
+    pub fn keep_locked(&mut self, held: Vec3) {
+        self.set_pose(&self.pose());
+        let own = self.center_to_world.position;
+        self.center_to_world.position = self.locks.moving(own) + (held - self.locks.moving(held));
+        let pose = self.pose();
+        self.set_pose(&Transform { rotation: pose_rotation(pose.rotation), ..pose });
     }
 
     /// Unity turns a change of speed into a force with the mass it was given, and the engine divides by it again with a
@@ -116,12 +123,6 @@ impl Body {
         self.sleep.disturb();
     }
 
-    pub fn hold_at(&mut self, held: Vec3) {
-        let ([x, y, z], now) = (self.locks.movement, self.center_to_world.position);
-        let kept = |locked: bool, held: f32, now: f32| if locked { held } else { now };
-        self.center_to_world.position = vec3(kept(x, held.x, now.x), kept(y, held.y, now.y), kept(z, held.z, now.z));
-    }
-
     pub fn set_balance(&mut self, balance: &Balance) {
         let pose = self.pose();
         self.center_in_body = balance.center;
@@ -130,17 +131,11 @@ impl Body {
         self.set_pose(&pose);
     }
 
-    /// Every write rounds the place, so how often Unity repeats them for a body with locks decides the last digits.
     pub fn weigh(&mut self, balance: &Balance, object: &Transform) {
         self.set_balance(balance);
-        if self.locks == Locks::default() {
-            return;
+        if self.locks != Locks::default() {
+            self.keep_locked(object.point(self.center_in_body.position));
         }
-        self.set_balance(balance);
-        let (own, kept) = (self.center_to_world.position, object.point(self.center_in_body.position));
-        self.center_to_world.position = self.locks.moving(own) + (kept - self.locks.moving(kept));
-        let pose = self.pose();
-        self.set_pose(&Transform { rotation: pose_rotation(pose.rotation), ..pose });
     }
 
     pub fn apply_forces(&mut self, gravity: Vec3, seconds: f32) {

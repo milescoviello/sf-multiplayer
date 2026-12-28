@@ -70,6 +70,8 @@ pub struct Builder {
     later: Vec<(usize, String)>,
 }
 
+const TIMES_WEIGHED_WHEN_MADE: usize = 8;
+
 pub type Force = (BodyId, [Vec3; 2]);
 
 pub fn build(scene_file: &Path, facts: &Facts) -> Builder {
@@ -213,7 +215,9 @@ impl Builder {
         if line.word(2) != "kinematic" {
             self.masses.insert(name.clone(), line.number(10));
         }
-        self.names.insert(name, self.scene.add(body));
+        let id = self.scene.add(body);
+        self.scene.stored_places.insert(id, self.locals[&name]);
+        self.names.insert(name, id);
     }
 
     fn object(&mut self, name: &str, place: Local) {
@@ -226,8 +230,8 @@ impl Builder {
     }
 
     fn reset_pose(&mut self, name: &str) {
-        let pose = self.found(name).pose();
         if let Some(body) = self.names.get(name) {
+            let pose = self.found(name).pose();
             self.scene.bodies[*body].set_pose(&pose);
         }
     }
@@ -235,11 +239,8 @@ impl Builder {
     fn collider(&mut self, line: &Line, fresh: Outline, changes: &[Outline]) {
         let (name, center, surface) = (line.word(1), line.vector(3), self.surfaces[line.word(2)]);
         let (object, body, mut index) = (self.found(name), self.names.get(name).copied(), None);
-        let moved = std::iter::once(&fresh).chain(changes).map(|outline| (center, *outline));
-        let mut stages: Vec<(Vec3, Outline)> = std::iter::once((Vec3::ZERO, fresh)).chain(moved).collect();
-        stages.dedup();
-        let unchanged = usize::from(stages.len() > 1);
-        for (center, outline) in stages.into_iter().skip(unchanged) {
+        let set = std::iter::once(&fresh).chain(changes).map(|outline| (center, *outline));
+        for (center, outline) in [(Vec3::ZERO, fresh); TIMES_WEIGHED_WHEN_MADE].into_iter().chain(set) {
             let place = if body.is_some() {
                 place_in_body(&object, &object, center, outline)
             } else {
@@ -251,7 +252,7 @@ impl Builder {
                 None => index = Some(self.scene.add_shape(shape)),
             }
             if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
-                self.weigh(body, mass);
+                self.weigh(&object, body, mass);
             }
         }
     }
@@ -269,31 +270,30 @@ impl Builder {
         };
         self.scene.add_shape(Shape { body, layer: 0, place, form: Form::Hull(Arc::new(solid)), surface });
         if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
-            self.weigh(body, mass);
+            self.weigh(&object, body, mass);
         }
     }
 
     /// Unity does this after every change of a collider, and each time the body's place is rounded.
-    fn weigh(&mut self, body: BodyId, mass: f32) {
+    fn weigh(&mut self, object: &Object, body: BodyId, mass: f32) {
         let own = self.scene.shapes.iter().filter(|shape| shape.body == Some(body));
         let balance = Balance::of(mass, own.map(|shape| (&shape.form, shape.place)));
-        self.scene.bodies[body].set_balance(&balance);
+        self.scene.bodies[body].weigh(&balance, &object.pose());
     }
 
     fn joint(&mut self, line: &Line) {
         let name = line.word(1);
         let (body, other) = (self.names[name], self.names.get(line.word(2)).copied());
         let there = other.map(|_| self.found(line.word(2)));
+        self.reset_pose(name);
+        self.reset_pose(line.word(2));
         let anchors = Anchors { own: line.vector(3), connected: None, axis: line.vector(6), secondary: line.vector(9) };
         let [own, there] = joint_frames(&self.found(name), there.as_ref(), &anchors);
-        let in_center = |body: Option<BodyId>, frame: Transform| {
-            body.map_or(frame, |body| self.scene.bodies[body].center_in_body.inverse().child(&frame))
-        };
         let angle = |at: usize| radians(line.number(at));
         let made = Joint {
             bodies: [Some(body), other],
             bodies_collide: false,
-            frames_in_center: [in_center(Some(body), own), in_center(other, there)],
+            frames_in_body: [own, there],
             linear: [12, 13, 14].map(|at| line.freedom(at)),
             twist: line.freedom(15),
             swing: [allowed_swing(line.freedom(16), line.number(21)), allowed_swing(line.freedom(17), line.number(22))],

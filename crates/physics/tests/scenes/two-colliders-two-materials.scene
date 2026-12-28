@@ -1,0 +1,10 @@
+steps 60
+material m0 0.6 0.6 0 average average
+material m1 0.4 0.4 0 average average
+material m2 0 0 0 average average
+material m3 0.3 0.5 0.3 average average
+body g static 0 -0.5 0 0 0 0 1
+box g m0 0 0 0 40 1 40
+body a dynamic 0 0.8 0 0 0 0.0348994967 0.999390827 10 0 0.05 0
+box a m0 -1.2 0 0 0.8 0.8 0.8
+box a m1 1.2 0 0 0.8 0.8 0.8

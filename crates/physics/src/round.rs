@@ -33,7 +33,7 @@ fn from_inside(center: Vec3, radius: f32, place: &Transform, half: Vec3, local: 
         (vec3(0.0, sign(local.y), 0.0), -depth.y)
     };
     let normal = sse::rotate(place.rotation, normal);
-    Contact { point: center - normal * distance, normal, separation: distance - radius }
+    Contact { point: center, normal, separation: distance - radius }
 }
 
 pub fn two_spheres([a, b]: [Vec3; 2], [radius_a, radius_b]: [f32; 2], reach: f32) -> Option<Contact> {

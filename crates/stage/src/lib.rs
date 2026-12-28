@@ -182,17 +182,13 @@ impl Stage {
             axis: vector(joint.axis),
             secondary: vector(joint.secondary_axis),
         };
-        let frames = unity::joint_frames(place, other.map(|(_, there)| there), &anchors);
+        let frames_in_body = unity::joint_frames(place, other.map(|(_, there)| there), &anchors);
         let bodies = [Some(body), other.map(|(body, _)| body)];
-        let in_center = |side: usize| match bodies[side] {
-            Some(body) => self.scene.bodies[body].center_in_body.within(&frames[side]),
-            None => frames[side],
-        };
         let [y, z] = joint.swing_limits;
         let tied = self.scene.add_joint(Link {
             bodies,
             bodies_collide: joint.collide_connected,
-            frames_in_center: [in_center(0), in_center(1)],
+            frames_in_body,
             linear: joint.linear.map(freedom),
             twist: freedom(joint.angular[0]),
             swing: [
@@ -212,6 +208,7 @@ impl Stage {
         });
         for (body, object) in std::iter::once((body, place)).chain(other) {
             self.scene.place(body, &object.pose());
+            self.scene.stored_places.insert(body, object.own());
         }
         tied
     }
@@ -281,8 +278,10 @@ impl Builder<'_> {
             spin_kick: Vec3::ZERO,
             sleep: Sleep::default(),
         };
-        made.set_pose(&self.object(node).pose());
+        let object = self.object(node);
+        made.set_pose(&object.pose());
         let body = self.stage.scene.add(made);
+        self.stage.scene.stored_places.insert(body, object.own());
         if let Some(parent) = self.nodes[node].parent {
             self.stage.scene.parents.insert(body, self.object(parent as usize));
         }
@@ -360,7 +359,8 @@ impl Builder<'_> {
         });
         let own = self.stage.scene.shapes.iter().filter(|shape| shape.body == Some(body));
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
-        self.stage.scene.weigh(body, &balance, &self.object(node).pose());
+        let place = self.object(node).pose();
+        self.stage.scene.bodies[body].weigh(&balance, &place);
     }
 
     fn add_joint(&mut self, node: usize, joint: &Joint) {

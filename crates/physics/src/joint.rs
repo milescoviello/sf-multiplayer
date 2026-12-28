@@ -35,7 +35,7 @@ impl Give {
 pub struct Joint {
     pub bodies: [Option<usize>; 2],
     pub bodies_collide: bool,
-    pub frames_in_center: [Transform; 2],
+    pub frames_in_body: [Transform; 2],
     pub linear: [Freedom; 3],
     pub twist: Freedom,
     pub swing: [Freedom; 2],
@@ -59,9 +59,31 @@ pub struct Frames {
     pub axes_b: [Vec3; 3],
 }
 
+impl Frames {
+    fn of([a, b]: [&Mover; 2], in_centers: &[Transform; 2]) -> Self {
+        let frame_a = a.center.child(&in_centers[0]);
+        let mut frame_b = b.center.child(&in_centers[1]);
+        if dot4(frame_a.rotation, frame_b.rotation) < 0.0 {
+            frame_b.rotation = frame_b.rotation * -1.0;
+        }
+        let b_in_a = Transform {
+            position: frame_a.rotation.rotate_inverse(frame_b.position - frame_a.position),
+            rotation: frame_a.rotation.conjugate() * frame_b.rotation,
+        };
+        let axes = |rotation| Mat33::from_quat(rotation).columns;
+        Frames { axes_a: axes(frame_a.rotation), axes_b: axes(frame_b.rotation), a: frame_a, b: frame_b, b_in_a }
+    }
+}
+
 impl Joint {
-    pub fn rows(&self, bodies: [Option<usize>; 2], [a, b]: [&Mover; 2], seconds: f32) -> Rows {
-        let frames = self.frames(a, b);
+    pub fn rows(
+        &self,
+        bodies: [Option<usize>; 2],
+        [a, b]: [&Mover; 2],
+        frames_in_centers: &[Transform; 2],
+        seconds: f32,
+    ) -> Rows {
+        let frames = Frames::of([a, b], frames_in_centers);
         let arms = [frames.b.position - a.center.position, frames.b.position - b.center.position];
         let mut drives = Vec::new();
         self.drives(&frames, &mut drives);
@@ -73,20 +95,6 @@ impl Joint {
         let mut locks = Vec::new();
         self.locks(&frames, arms, &mut locks);
         Rows::new(bodies, [a, b], &drives, locks, limits, seconds)
-    }
-
-    fn frames(&self, a: &Mover, b: &Mover) -> Frames {
-        let frame_a = a.center.child(&self.frames_in_center[0]);
-        let mut frame_b = b.center.child(&self.frames_in_center[1]);
-        if dot4(frame_a.rotation, frame_b.rotation) < 0.0 {
-            frame_b.rotation = frame_b.rotation * -1.0;
-        }
-        let b_in_a = Transform {
-            position: frame_a.rotation.rotate_inverse(frame_b.position - frame_a.position),
-            rotation: frame_a.rotation.conjugate() * frame_b.rotation,
-        };
-        let axes = |rotation| Mat33::from_quat(rotation).columns;
-        Frames { axes_a: axes(frame_a.rotation), axes_b: axes(frame_b.rotation), a: frame_a, b: frame_b, b_in_a }
     }
 
     fn drives(&self, frames: &Frames, rows: &mut Vec<Row>) {
