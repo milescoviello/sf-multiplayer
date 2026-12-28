@@ -25,6 +25,7 @@ pub mod particles;
 pub mod picture;
 pub mod place;
 pub mod render;
+pub mod replay;
 pub mod round;
 pub mod shake;
 pub mod shots;

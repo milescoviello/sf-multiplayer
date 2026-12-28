@@ -21,6 +21,7 @@ use crate::online::{MapTurn, Online};
 use crate::options::{Options, Setting};
 use crate::painter::{Loose, Painter, Weaponry};
 use crate::render::{Gpu, Player, view_of};
+use crate::replay::Replay;
 use crate::speaker::Speaker;
 use sf_maps::editor::CustomLevel;
 
@@ -50,6 +51,8 @@ struct Viewer {
     local_ids: u64,
     custom: Option<CustomLevel>,
     custom_name: String,
+    replay: Option<Replay>,
+    replay_sink: Option<std::net::UdpSocket>,
     menus: Option<Menus>,
     menu_visible: bool,
     speaker: Option<Speaker>,
@@ -74,6 +77,8 @@ impl Viewer {
             local_ids: 1_000_000,
             custom: None,
             custom_name: String::new(),
+            replay: None,
+            replay_sink: None,
             menus: None,
             menu_visible: true,
             speaker,
@@ -102,6 +107,19 @@ pub fn go_online(
     let mut art = Art::open(game_data)?;
     let online = Online::open(&mut art, game_data, lobby, steam_id, role)?;
     let mut viewer = Viewer::new(art, 0, Some(online), speaker);
+    EventLoop::new()?.run_app(&mut viewer)?;
+    viewer.error.map_or(Ok(()), Err)
+}
+
+pub fn go_replay(game_data: &Path, path: &Path, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
+    let mut art = Art::open(game_data)?;
+    let sink = std::net::UdpSocket::bind("127.0.0.1:0")?;
+    let server = sink.local_addr()?;
+    let online = Online::open(&mut art, game_data, (server, "REPLAY"), 0, Role::OnlyWatches)?;
+    let replay = Replay::open(path)?;
+    let mut viewer = Viewer::new(art, 0, Some(online), speaker);
+    viewer.replay = Some(replay);
+    viewer.replay_sink = Some(sink);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -379,6 +397,13 @@ impl Viewer {
         let Some(open) = &mut self.open else { return Ok(()) };
         let seconds = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
         open.last_frame = Instant::now();
+        if let Some(replay) = &mut self.replay {
+            for datagram in replay.step() {
+                if let Some(online) = &mut self.online {
+                    online.replay_datagram(&datagram)?;
+                }
+            }
+        }
         open.painter.step(seconds * self.online.as_ref().map_or(1.0, Online::pace));
         let turn = self.online.as_mut().map(|online| online.step(seconds)).transpose()?.flatten();
         match turn {

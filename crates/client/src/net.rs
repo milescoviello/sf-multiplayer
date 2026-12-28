@@ -138,6 +138,12 @@ impl Connection {
         })
     }
 
+    pub fn inject(&mut self, datagram: &[u8]) -> Vec<Event> {
+        let mut events = Vec::new();
+        self.handle(datagram, &mut events);
+        events
+    }
+
     pub fn is_joined(&self) -> bool {
         matches!(self.phase, Phase::Joined { .. })
     }
@@ -492,7 +498,6 @@ fn push(kind: MsgType, body: &[u8]) -> Option<Push> {
     Some(Push { limb, force, kind: PushKind::of_unity(data.u8()?)? })
 }
 
-/// The shots come from the weapon the player held before the update: it names the one they hold after it.
 fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Option<u16>)> {
     let mut data = Reader::new(body);
     let position = [data.i16()?, data.i16()?].map(|part| f32::from(part) / HUNDREDTHS);

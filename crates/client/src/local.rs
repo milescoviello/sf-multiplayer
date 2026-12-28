@@ -105,7 +105,8 @@ impl Local {
             lobbies: vec![sf_lobby::Settings {
                 code: LOBBY.to_owned(),
                 players: MAX_PLAYERS as u8,
-                record: false,
+                record: true,
+                replay_directory: std::env::temp_dir().join("sf-client-replays"),
                 ..Default::default()
             }],
         };
