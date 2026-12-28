@@ -291,13 +291,13 @@ impl Fighter {
             self.hold_the_hands_up(&mut stage.scene, seconds);
             self.hold_the_weapon(anatomy, &mut stage.scene, seconds);
         }
-        self.pass_the_weapon(anatomy, stage, seconds);
 
         self.turn(anatomy, &mut stage.scene, seconds);
         self.has_fallen = if self.has_fallen { self.since_fallen <= 0.0 } else { self.since_fallen < 0.0 };
         if acts && !self.is_dead {
             self.act(anatomy, stage, seconds);
         }
+        self.pass_the_weapon(anatomy, stage, seconds);
         self.switch_the_zone(anatomy, stage);
         self.spin_the_barrel(anatomy, stage, seconds);
         self.hold_the_bow(anatomy, stage);
