@@ -3,6 +3,7 @@ mod code;
 mod compare;
 mod history;
 mod list;
+mod methods;
 mod page;
 mod report;
 mod treemap;
@@ -16,6 +17,7 @@ use crate::report::Report;
 const USAGE: &str = "usage:
   sf-progress site OUT_DIR [ROOT]    writes the picture, the page, the history and progress.json
   sf-progress json [ROOT]            prints progress.json
+  sf-progress todo [CLASS]           lists the functions of the game without a counterpart, the largest first
   sf-progress note plays|maps|pictures    reads `NAME ALIKE ALL` lines and writes them to docs/compared
   sf-progress compare BASE HEAD      prints what differs between two progress.json files, as Markdown";
 const SOURCE: &str = "https://github.com/milescoviello/sf-multiplayer/blob/main";
@@ -61,6 +63,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             let root = here(rest.first());
             println!("{}", serde_json::to_string_pretty(&list(&root)?.report(&root)?)?);
         }
+        ["todo", class @ ..] if class.len() < 2 => {
+            print!("{}", methods::left(Path::new("."), &list(Path::new("."))?.left_out, class.first())?)
+        }
         ["note", of] => list::note_results(Path::new("."), of, &std::io::read_to_string(std::io::stdin())?)?,
         ["compare", base, head] => print!("{}", compare::compare(&read(base)?, &read(head)?).unwrap_or_default()),
         _ => return Err(USAGE.into()),
@@ -73,6 +78,7 @@ mod tests {
     use std::path::Path;
 
     use super::{chart, list};
+    use crate::report::{AROUND_IT, CODE, GAME};
 
     fn root() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -87,7 +93,7 @@ mod tests {
                 names.extend(group.parts.iter().map(|part| [&section.title, &group.name, &part.name]));
             }
         }
-        let parts = report.count(true).all + report.count(false).all;
+        let parts = [GAME, AROUND_IT, CODE].map(|kinds| report.count(kinds).all).iter().sum::<usize>();
         assert_eq!(chart::draw(&report).matches("<title>").count(), parts);
         names.sort();
         names.dedup();

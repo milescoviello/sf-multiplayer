@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: the progress map counts every function of the game
+
+- The first map now holds all functions of the game's own code, read from its library. One is colored when a function in
+  Rust stands for it. The list that was kept by hand had missed whole parts, such as the room the game starts in.
+
 ## 2026-12-28: maps slide in as in the game
 
 - While a map slides in, its crates, barrels and chains are moved and rounded in every frame exactly as in the game.

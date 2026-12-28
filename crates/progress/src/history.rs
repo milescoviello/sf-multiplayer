@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::chart::{DONE, OPEN, RUNS, opened, text};
 use crate::list::List;
-use crate::report::Count;
+use crate::report::{AROUND_IT, Count, GAME};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Day {
@@ -74,7 +74,7 @@ fn measure(root: &Path, commit: &str, work: &Path) -> Result<Option<[[usize; 3];
     let report = list.report(&tree);
     git(root, &["worktree", "remove", "--force", &place])?;
     let report = report?;
-    Ok(Some([true, false].map(|is_game| parts(report.count(is_game)))))
+    Ok(Some([GAME, AROUND_IT].map(|kinds| parts(report.count(kinds)))))
 }
 
 pub fn days(root: &Path, work: &Path) -> Result<Vec<Day>, Box<dyn Error>> {

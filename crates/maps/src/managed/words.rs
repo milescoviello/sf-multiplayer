@@ -3,7 +3,7 @@ use crate::unity::{Reader, Result, fail};
 
 const CONSTRUCTOR: &str = ".ctor";
 
-fn body(file: &[u8], address: usize) -> Result<&[u8]> {
+pub(super) fn body(file: &[u8], address: usize) -> Result<&[u8]> {
     const IS_LARGE: u8 = 3;
     const LARGE_HEADER: usize = 12;
     let start = address_to_offset(file, address)?;
