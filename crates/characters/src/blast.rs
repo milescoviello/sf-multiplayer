@@ -2,6 +2,7 @@ use sf_maps::Explosion;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{self, direction};
 use sf_physics::{BlastCenter, BodyId, Form, Push, Scene, Shape};
+use sf_stage::Stage;
 
 use crate::fighter::{Brawl, Event, Means, Piece};
 
@@ -44,7 +45,7 @@ impl Brawl {
     /// Every collider within the radius counts, so a player is hurt once per limb that is near enough.
     pub fn blast(
         &mut self,
-        scene: &mut Scene,
+        stage: &mut Stage,
         at: Vec3,
         explosion: &Explosion,
         by: Option<usize>,
@@ -54,38 +55,38 @@ impl Brawl {
         const STOPPING_DRAG: f32 = 999.0;
         let Explosion { radius, damage, shake, .. } = *explosion;
         self.blasts.push(Blast { at, radius, damage, shake });
-        let camera = self.camera.map_or(CAMERA_AT_REST, |camera| scene.bodies[camera.ball].pose().position);
+        let camera = self.camera.map_or(CAMERA_AT_REST, |camera| stage.scene.bodies[camera.ball].pose().position);
         self.shakes.push(direction(camera - at) * shake);
         let center = BlastCenter { at, radius, from_below: 1.0 };
-        let near = scene.shapes.iter().filter_map(|shape| Some((shape.body?, distance(scene, shape, at))));
+        let near = stage.scene.shapes.iter().filter_map(|shape| Some((shape.body?, distance(&stage.scene, shape, at))));
         let near: Vec<BodyId> = near.filter(|(_, distance)| *distance <= radius).map(|(body, _)| body).collect();
         let mut knocked = vec![false; self.fighters.len()];
         for body in near {
-            let weight = (scene.bodies[body].mass / 500.0).clamp(0.01, 1.0);
+            let weight = (stage.scene.bodies[body].mass / 500.0).clamp(0.01, 1.0);
             let struck = self.owners.get(&body).copied().filter(|_| damage > 0.0);
             if let Some((target, piece)) = struck {
                 if spares == Some(target) {
                     continue;
                 }
-                self.scorch(by, target, piece, damage, at);
-                let depth = (radius - script::distance(at, scene.bodies[body].pose().position)) / radius;
+                self.scorch(stage, by, (target, piece), damage, at);
+                let depth = (radius - script::distance(at, stage.scene.bodies[body].pose().position)) / radius;
                 if explosion.knocks_down_for != 0.0 && !std::mem::replace(&mut knocked[target], true) {
                     self.fighters[target].since_fallen = -explosion.knocks_down_for * depth;
                     for limb in self.fighters[target].bodies.clone() {
-                        let limb = &mut scene.bodies[limb];
+                        let limb = &mut stage.scene.bodies[limb];
                         (limb.drag, limb.spin_drag) = (DRAG_OF_THE_BLOWN_AWAY, DRAG_OF_THE_BLOWN_AWAY);
                     }
                 }
             } else if damage > 0.0 && self.snake_with(body).is_some() {
                 self.hurt_the_snake(body, |softness| damage * softness);
             } else {
-                scene.push_away(body, &center, explosion.object_force * weight, Push::Impulse);
-                scene.push_away(body, &center, explosion.object_velocity, Push::Velocity);
+                stage.scene.push_away(body, &center, explosion.object_force * weight, Push::Impulse);
+                stage.scene.push_away(body, &center, explosion.object_velocity, Push::Velocity);
             }
-            scene.push_away(body, &center, explosion.force * weight, Push::Impulse);
+            stage.scene.push_away(body, &center, explosion.force * weight, Push::Impulse);
             let is_weapon = matches!(self.owners.get(&body), Some((_, Piece::Weapon)));
             if explosion.stops_motion && !is_weapon {
-                let body = &mut scene.bodies[body];
+                let body = &mut stage.scene.bodies[body];
                 (body.velocity, body.spin) = (Vec3::ZERO, Vec3::ZERO);
                 (body.drag, body.spin_drag) = (STOPPING_DRAG, STOPPING_DRAG);
             }
@@ -100,10 +101,10 @@ impl Brawl {
         }
     }
 
-    fn scorch(&mut self, by: Option<usize>, target: usize, piece: Piece, damage: f32, at: Vec3) {
+    fn scorch(&mut self, stage: &mut Stage, by: Option<usize>, (target, piece): (usize, Piece), damage: f32, at: Vec3) {
         let limb = match piece {
             Piece::Limb(limb) => limb,
-            Piece::Weapon => return self.fighters[target].hurt_the_weapon(damage),
+            Piece::Weapon => return self.hurt_the_weapon_of(stage, target, damage),
         };
         let damage = damage * self.anatomy.softness[limb as usize];
         match by {

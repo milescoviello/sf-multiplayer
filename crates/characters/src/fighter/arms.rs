@@ -185,11 +185,11 @@ impl Fighter {
         self.let_go(stage);
     }
 
-    pub(crate) fn hurt_the_weapon(&mut self, damage: f32) {
-        if let Some(held) = &mut self.held {
+    pub(super) fn hurt_the_weapon(&mut self, damage: f32) -> bool {
+        self.held.as_mut().is_some_and(|held| {
             held.endures -= damage;
-            self.is_disarmed |= held.endures < 0.0;
-        }
+            held.endures < 0.0
+        })
     }
 
     pub(super) fn switch_the_zone(&mut self, anatomy: &Anatomy, stage: &mut Stage) {

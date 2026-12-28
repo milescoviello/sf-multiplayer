@@ -269,7 +269,7 @@ impl Brawl {
                 if thrower == target && loose.since_throw < SPARED_FOR {
                     return;
                 }
-                self.throw_hits(&mut stage.scene, thrower, (target, piece), DAMAGE, rush);
+                self.throw_hits(stage, thrower, (target, piece), DAMAGE, rush);
             }
             if let Some(loose) = self.loose.get_mut(&body) {
                 loose.can_hurt = false;
@@ -283,14 +283,14 @@ impl Brawl {
         self.shakes.push((rush * SHAKE).map(|part| part / SOFTENED_BY));
     }
 
-    fn throw_hits(&mut self, scene: &mut Scene, by: usize, (target, piece): (usize, Piece), damage: f32, rush: Vec3) {
+    fn throw_hits(&mut self, stage: &mut Stage, by: usize, (target, piece): (usize, Piece), damage: f32, rush: Vec3) {
         const PUSH: f32 = 50.0;
         const TORSO_PUSH: f32 = 80.0;
         let toward = rush * (1.0 / rush.magnitude());
         let limb = match piece {
             Piece::Limb(limb) => limb,
             Piece::Weapon => {
-                self.fighters[target].hurt_the_weapon(damage);
+                self.hurt_the_weapon_of(stage, target, damage);
                 Limb::Torso
             }
         };
@@ -300,7 +300,7 @@ impl Brawl {
         self.wound(by, target, damage * self.anatomy.softness[limb as usize], Means::Throw, None);
         for (pushed, force) in [(limb, PUSH), (Limb::Torso, TORSO_PUSH)] {
             let force = toward * force;
-            self.fighters[target].push(scene, pushed, force, PushKind::VelocityChange);
+            self.fighters[target].push(&mut stage.scene, pushed, force, PushKind::VelocityChange);
             let kind = PushKind::VelocityChange;
             self.fighters[by].events.push(Event::Pushed { fighter: target, limb, force, kind });
         }

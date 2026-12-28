@@ -192,7 +192,7 @@ fn a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast() {
     let away = field.stage.scene.bodies[head].pose().position - field.torso(0);
     assert!(bitten && away.magnitude() < 2.5, "{away:?} {}", field.health(0));
     let at = field.stage.scene.bodies[head].pose().position;
-    field.brawl.blast(&mut field.stage.scene, at, &Explosion { damage: 40.0, ..BLAST }, None, None);
+    field.brawl.blast(&mut field.stage, at, &Explosion { damage: 40.0, ..BLAST }, None, None);
     assert!(field.brawl.devices[&id].snake.as_ref().is_some_and(|snake| snake.is_dead));
 }
 
