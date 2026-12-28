@@ -61,10 +61,9 @@ pub struct OnHit {
 }
 
 impl OnHit {
-    pub fn of(tree: &Tree) -> Self {
+    fn of(node: usize, tree: &Tree) -> Self {
         let mut found = Self::default();
-        let parts = || tree.nodes.iter().flat_map(|node| &node.parts);
-        for part in parts() {
+        for part in &tree.nodes[node].parts {
             match part {
                 Part::Impact(impact) => {
                     found.makes = impact.makes.map(usize::from);
@@ -129,6 +128,7 @@ pub struct Volley {
     pub root: Transform,
     pub age: f32,
     age_before_this_frame: Option<f32>,
+    seconds_left: f32,
     charge: f32,
     pub bullets: Vec<Bullet>,
 }
@@ -170,11 +170,10 @@ impl Shot {
     }
 
     pub(crate) fn act_as(&mut self, tree: &Tree) {
-        let on_hit = OnHit::of(tree);
-        for flight in &mut self.flights {
-            let node = flight.settings.node;
-            flight.on_hit = on_hit;
-            for part in tree.nodes.get(node).into_iter().flat_map(|node| &node.parts) {
+        let is_bullet = |node: &usize| tree.nodes[*node].parts.iter().any(|part| matches!(part, Part::Impact(_)));
+        for (flight, node) in self.flights.iter_mut().zip((0..tree.nodes.len()).filter(is_bullet)) {
+            flight.on_hit = OnHit::of(node, tree);
+            for part in &tree.nodes[node].parts {
                 match part {
                     Part::RemoveAfter { seconds } => flight.lasts_seconds = *seconds,
                     Part::TimeEvent { seconds, calls, .. } => {
@@ -420,7 +419,9 @@ impl Brawl {
         for bullet in &mut bullets {
             bullet.speed *= charge;
         }
-        let shakes = self.shot_of(source).map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
+        let shot = self.shot_of(source);
+        let seconds_left = shot.map_or(0.0, |shot| shot.seconds);
+        let shakes = shot.map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
         for (place, shake) in shakes {
             self.shake_at_start(scene, &shake, &root.child(&place));
         }
@@ -432,6 +433,7 @@ impl Brawl {
             root,
             age: 0.0,
             age_before_this_frame: None,
+            seconds_left,
             charge,
             bullets,
         });
@@ -712,8 +714,8 @@ impl Brawl {
                     bullet.state = BulletState::Gone;
                 }
             }
-            let lasts = shot.map_or(0.0, |shot| shot.seconds);
-            if volley.age < lasts && volley.bullets.iter().any(|bullet| bullet.state != BulletState::Gone) {
+            volley.seconds_left -= seconds;
+            if volley.seconds_left >= 0.0 && volley.bullets.iter().any(|bullet| bullet.state != BulletState::Gone) {
                 self.volleys.push(volley);
             }
         }
