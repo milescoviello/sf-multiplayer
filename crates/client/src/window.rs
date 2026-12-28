@@ -13,13 +13,12 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
-use crate::keys::{Bindings, Key};
-use crate::local::{LOBBY, Local};
+use crate::keys::Key;
+use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LOBBY, Local, LocalDevice, MAX_PLAYERS, settings_for};
 use crate::menus::{MenuPage, Menus, with_menu};
 use crate::net::Role;
 use crate::online::{MapTurn, Online};
 use crate::options::{Options, Setting};
-use crate::own::OwnSettings;
 use crate::painter::{Loose, Painter, Weaponry};
 use crate::render::{Gpu, Player, view_of};
 use crate::speaker::Speaker;
@@ -42,8 +41,12 @@ struct Viewer {
     art: Art,
     level: u32,
     online: Option<Online>,
-    second: Option<Online>,
+    others: Vec<Online>,
     local: Option<Local>,
+    devices: Vec<LocalDevice>,
+    joins: Option<Joins>,
+    game_data: std::path::PathBuf,
+    local_ids: u64,
     menus: Option<Menus>,
     menu_visible: bool,
     speaker: Option<Speaker>,
@@ -60,8 +63,12 @@ impl Viewer {
             art,
             level,
             online,
-            second: None,
+            others: Vec::new(),
             local: None,
+            devices: Vec::new(),
+            joins: None,
+            game_data: std::path::PathBuf::new(),
+            local_ids: 1_000_000,
             menus: None,
             menu_visible: true,
             speaker,
@@ -95,20 +102,13 @@ pub fn go_online(
 }
 
 pub fn go_local(game_data: &Path, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
-    let (local, address) = Local::start(game_data)?;
-    let mut art = Art::open(game_data)?;
-    let first_id = u64::from(fastrand::u32(1..));
-    let mut first = Online::open(&mut art, game_data, (address, LOBBY), first_id, Role::Plays)?;
-    first.set_own_settings(OwnSettings { bindings: Bindings::local_first(), ..OwnSettings::default() });
-    let mut second = Online::open(&mut art, game_data, (address, LOBBY), first_id.wrapping_add(1), Role::Plays)?;
-    second.set_own_settings(OwnSettings {
-        bindings: Bindings::local_second(),
-        gamepad: false,
-        aim_from_movement: true,
-    });
-    let mut viewer = Viewer::new(art, 0, Some(first), speaker);
-    viewer.second = Some(second);
+    let (local, _) = Local::start(game_data)?;
+    let art = Art::open(game_data)?;
+    let joins = Joins::new().inspect_err(|error| eprintln!("no gamepads: {error}")).ok();
+    let mut viewer = Viewer::new(art, 0, None, speaker);
+    viewer.joins = joins;
     viewer.local = Some(local);
+    viewer.game_data = game_data.to_path_buf();
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -196,6 +196,117 @@ impl Open {
 }
 
 impl Viewer {
+    fn join_local(&mut self, device: LocalDevice) -> Result<(), Box<dyn Error>> {
+        if self.local.is_none() || self.devices.len() >= MAX_PLAYERS || self.devices.contains(&device) {
+            return Ok(());
+        }
+        let address = self.local.as_ref().expect("local").address();
+        let steam_id = self.local_ids;
+        self.local_ids += 1;
+        let mut online = Online::open(&mut self.art, &self.game_data, (address, LOBBY), steam_id, Role::Plays)?;
+        online.set_own_settings(settings_for(device));
+        let mut scene = match self.level {
+            0 => self.art.waiting_room()?,
+            level => self.art.scene(level)?,
+        };
+        online.enter(self.level, &mut scene);
+        let mut boards = Vec::new();
+        if let Some(menus) = &self.menus {
+            boards.push(&menus.board);
+        }
+        for player in self.online.iter().chain(self.others.iter()).chain(std::iter::once(&online)) {
+            if let Some(announcer) = player.props.announcer.as_ref() {
+                if let Some(talk) = player.props.talk.as_ref() {
+                    boards.extend(talk.boards());
+                }
+                boards.push(&announcer.board);
+            }
+        }
+        if let Some(open) = &mut self.open {
+            open.painter.meet_screens(&self.art, &boards);
+        }
+        if self.online.is_none() {
+            self.online = Some(online);
+        } else {
+            self.others.push(online);
+        }
+        self.devices.push(device);
+        Ok(())
+    }
+
+    fn leave_local(&mut self, device: LocalDevice) {
+        let Some(index) = self.devices.iter().position(|held| *held == device) else { return };
+        let leaving = if index == 0 { self.online.as_ref() } else { self.others.get(index - 1) };
+        let slot = leaving.and_then(|online| online.own.as_ref().map(|own| own.slot));
+        self.devices.remove(index);
+        if index == 0 {
+            self.online = None;
+            if !self.others.is_empty() {
+                self.online = Some(self.others.remove(0));
+            }
+        } else {
+            self.others.remove(index - 1);
+        }
+        if let Some(slot) = slot {
+            for online in self.online.iter_mut().chain(self.others.iter_mut()) {
+                if online.own.as_ref().is_none_or(|own| own.slot != slot) {
+                    online.forget(slot);
+                }
+            }
+        }
+    }
+
+    fn join_from_key(&mut self, key: KeyCode, is_down: bool, repeated: bool) -> Result<(), Box<dyn Error>> {
+        if !is_down || repeated || self.local.is_none() {
+            return Ok(());
+        }
+        if KEYBOARD_JOIN_KEYS.contains(&key) {
+            return self.join_local(LocalDevice::Keyboard);
+        }
+        let arrows = matches!(key, KeyCode::ArrowLeft | KeyCode::ArrowRight | KeyCode::ArrowUp | KeyCode::ArrowDown);
+        let no_pads = self.joins.as_ref().is_none_or(|joins| joins.connected() == 0);
+        if arrows && no_pads && !self.devices.contains(&LocalDevice::KeyboardSecond) {
+            return self.join_local(LocalDevice::KeyboardSecond);
+        }
+        Ok(())
+    }
+
+    fn for_each_keyboard(&mut self, mut each: impl FnMut(&mut Online)) {
+        let keyboard: Vec<usize> = self
+            .devices
+            .iter()
+            .enumerate()
+            .filter(|(_, device)| matches!(device, LocalDevice::Keyboard | LocalDevice::KeyboardSecond))
+            .map(|(index, _)| index)
+            .collect();
+        for index in keyboard {
+            if index == 0 {
+                if let Some(online) = &mut self.online {
+                    each(online);
+                }
+            } else if let Some(online) = self.others.get_mut(index - 1) {
+                each(online);
+            }
+        }
+    }
+
+    fn look_at_keyboard(&mut self, place: Vec2) {
+        if self.local.is_none() {
+            if let Some(online) = &mut self.online {
+                online.look_at(place);
+            }
+            return;
+        }
+        let Some(index) = self.devices.iter().position(|device| *device == LocalDevice::Keyboard) else { return };
+        if index == 0 {
+            if let Some(online) = &mut self.online {
+                online.look_at(place);
+            }
+        } else if let Some(online) = self.others.get_mut(index - 1) {
+            online.look_at(place);
+        }
+    }
+
     fn load(&mut self) -> Result<(), Box<dyn Error>> {
         self.read_level(false)?;
         self.show_level();
@@ -211,12 +322,12 @@ impl Viewer {
         if let Some(online) = &mut self.online {
             online.enter(self.level, &mut scene);
         }
-        if let Some(second) = &mut self.second {
-            let mut other = match self.level {
+        for other in &mut self.others {
+            let mut other_scene = match self.level {
                 0 => self.art.waiting_room()?,
                 level => self.art.scene(level)?,
             };
-            second.enter(self.level, &mut other);
+            other.enter(self.level, &mut other_scene);
         }
         let gravity = self.art.gravity()?;
         if comes_later {
@@ -253,9 +364,9 @@ impl Viewer {
             }
             None => {}
         }
-        if let Some(second) = &mut self.second {
-            second.step(seconds)?;
-            second.take_noises();
+        for other in &mut self.others {
+            other.step(seconds)?;
+            other.take_noises();
         }
         let shake = self.options.shake();
         let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
@@ -297,11 +408,10 @@ impl Viewer {
     }
 
     fn change_key(&mut self, key: Key, is_down: bool, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
-        if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
+        if self.local.is_some() {
+            self.for_each_keyboard(|online| online.change_key(key, is_down));
+        } else if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
             online.change_key(key, is_down);
-        }
-        if let Some(second) = self.second.as_mut().filter(|online| online.plays()) {
-            second.change_key(key, is_down);
         }
         match key {
             Key::Board(key) if is_down => self.press(key, events),
@@ -330,7 +440,7 @@ impl Viewer {
     }
 
     fn press(&mut self, key: KeyCode, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
-        let (plays, is_online) = (self.plays(), self.online.is_some());
+        let (plays, is_online) = (self.plays(), self.online.is_some() || self.local.is_some());
         if self.open.is_none() {
             return Ok(());
         }
@@ -451,9 +561,19 @@ impl ApplicationHandler for Viewer {
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         let result = self.online.as_mut().map_or(Ok(()), Online::receive);
         self.stop_on(result, events);
-        if let Some(second) = &mut self.second {
-            let result = second.receive();
+        for index in 0..self.others.len() {
+            let result = self.others[index].receive();
             self.stop_on(result, events);
+        }
+        let pad_events = self.joins.as_mut().map_or(Vec::new(), Joins::events);
+        for event in pad_events {
+            match event {
+                JoinEvent::Pressed(id) => {
+                    let result = self.join_local(LocalDevice::Pad(id));
+                    self.stop_on(result, events);
+                }
+                JoinEvent::Disconnected(id) => self.leave_local(LocalDevice::Pad(id)),
+            }
         }
         if let Some(open) = &self.open {
             let frame_rate = self.options.framerate();
@@ -487,7 +607,7 @@ impl ApplicationHandler for Viewer {
             }
             WindowEvent::Focused(false) => {
                 self.online.iter_mut().for_each(Online::let_go_of_all_keys);
-                self.second.iter_mut().for_each(Online::let_go_of_all_keys);
+                self.others.iter_mut().for_each(Online::let_go_of_all_keys);
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let options_click = state == ElementState::Pressed
@@ -508,6 +628,14 @@ impl ApplicationHandler for Viewer {
                         return;
                     }
                 }
+                if state == ElementState::Pressed
+                    && !options_click
+                    && self.local.is_some()
+                    && matches!(button, MouseButton::Left | MouseButton::Right)
+                {
+                    let result = self.join_local(LocalDevice::Keyboard);
+                    self.stop_on(result, events);
+                }
                 let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed, events);
                 self.stop_on(result, events);
             }
@@ -519,7 +647,7 @@ impl ApplicationHandler for Viewer {
                         open.window.request_redraw();
                     }
                     let place = open.place_under(cursor);
-                    self.online.iter_mut().for_each(|online| online.look_at(place));
+                    self.look_at_keyboard(place);
                 }
                 self.cursor = cursor;
             }
@@ -536,7 +664,9 @@ impl ApplicationHandler for Viewer {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
                     let is_down = event.state == ElementState::Pressed;
-                    let result = self.type_or_press(key, is_down, event.text.as_deref(), event.repeat, events);
+                    let result = self
+                        .join_from_key(key, is_down, event.repeat)
+                        .and_then(|()| self.type_or_press(key, is_down, event.text.as_deref(), event.repeat, events));
                     self.stop_on(result, events);
                 }
             }

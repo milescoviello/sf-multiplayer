@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::io;
 use std::net::SocketAddr;
@@ -70,6 +70,7 @@ pub struct Online {
     leaves_a_level: bool,
     underway: Option<Underway>,
     own_settings: OwnSettings,
+    forgotten: HashSet<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,7 +146,14 @@ impl Online {
             leaves_a_level: false,
             underway: None,
             own_settings: OwnSettings::default(),
+            forgotten: HashSet::new(),
         }
+    }
+
+    pub fn forget(&mut self, slot: u8) {
+        self.players.remove(&slot);
+        self.arena.leave(slot);
+        self.forgotten.insert(slot);
     }
 
     pub fn set_own_settings(&mut self, settings: OwnSettings) {
@@ -223,7 +231,10 @@ impl Online {
                 self.round.leave_the_map();
             }
             News::FightStarts => self.round.call_to_fight(),
-            News::PlayerSpawned { slot, waits } => self.spawn(slot, waits),
+            News::PlayerSpawned { slot, waits } => {
+                self.forgotten.remove(&slot);
+                self.spawn(slot, waits);
+            }
             News::PlayerFired { slot, shots } => {
                 let weapon = self.players.get(&slot).and_then(held);
                 for (weapon, shot) in weapon.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
@@ -233,6 +244,9 @@ impl Online {
                 }
             }
             News::PlayerMoved { slot, state, sent } => {
+                if self.forgotten.contains(&slot) {
+                    return Ok(());
+                }
                 if self.round.has_everyone_in_place() && !self.is_own(slot) {
                     self.arena.hear(slot, &state, sent);
                     self.note(slot, state);
@@ -256,6 +270,7 @@ impl Online {
             News::PlayerLeft { slot } => {
                 self.players.remove(&slot);
                 self.arena.leave(slot);
+                self.forgotten.remove(&slot);
             }
             News::ObjectsMoved { objects, .. } => self.moved.extend(objects.into_iter().map(|one| (one.index, one))),
             News::ObjectUpdated(object) => {

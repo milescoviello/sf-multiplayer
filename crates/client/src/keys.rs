@@ -78,6 +78,10 @@ impl Bindings {
             block: SECOND_BLOCK,
         }
     }
+
+    pub fn none() -> Self {
+        Self { left: &[], right: &[], up: &[], down: &[], punch: &[], throw: &[], block: &[] }
+    }
 }
 
 pub(crate) fn is_zero(vector: [f32; 2]) -> bool {
