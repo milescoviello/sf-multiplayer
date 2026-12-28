@@ -3,13 +3,14 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sf_characters::{Anatomy, Brawl, Fighter, Input, Limb, Moment};
+use sf_characters::{Anatomy, Brawl, BulletState, Fighter, Input, Limb, Moment};
 use sf_maps::draw::{Art, ShakingCamera};
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
 const NUMBERS: usize = 13;
+const NEGATIVE_ZERO: u32 = 0x8000_0000;
 const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
 const MENU_MODS_AND_EMPTY_PARTS: [&str; 3] = ["GameManagement/", "BepInEx_Manager/", "weapon1 of"];
 const WHERE_PLAYERS_ARE_MADE: Vec3 = vec3(0.0, 8.0, 0.0);
@@ -26,6 +27,7 @@ struct Step {
     bodies: HashMap<(usize, String), [f32; NUMBERS]>,
     frames: Vec<(Moment, Option<f32>)>,
     things: Vec<(String, [f32; NUMBERS])>,
+    bullets: Vec<[u32; 5]>,
 }
 
 struct Outcome {
@@ -104,7 +106,10 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
                 let real_seconds = real.first().map_or(seconds, |real| bits(real));
                 step.frames.push((Moment { seconds, real_seconds }, real.get(1).map(|clock| bits(clock))));
             }
-            ["fight" | "shot" | "blast", ..] | [] => {}
+            ["shot", _, x, y, z, _, up, across, ..] => {
+                step.bullets.push([x, y, z, up, across].map(|word| u32::from_str_radix(word, 16).unwrap_or(0)));
+            }
+            ["fight" | "blast", ..] | [] => {}
             ["thing", name, root, ref numbers @ ..] => {
                 let state: Vec<f32> = numbers.iter().map(|word| bits(word)).collect();
                 if let Ok(state) = state.try_into() {
@@ -210,6 +215,23 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
     found.into_iter().min_by(|one, other| away(one).total_cmp(&away(other)))
 }
 
+fn bullet_astray(brawl: &Brawl, step: &Step) -> Option<String> {
+    let here = brawl.volleys.iter().flat_map(|volley| &volley.bullets).filter(|own| own.state != BulletState::Gone);
+    let mut here: Vec<[u32; 5]> = here
+        .map(|own| [own.at.x, own.at.y, own.at.z, own.toward().y, own.toward().z].map(|part| (part + 0.0).to_bits()))
+        .collect();
+    let mut recorded = step.bullets.clone();
+    recorded.iter_mut().flatten().filter(|part| **part == NEGATIVE_ZERO).for_each(|part| *part = 0);
+    here.sort_unstable();
+    recorded.sort_unstable();
+    let show = |bullet: Option<&[u32; 5]>| format!("{:?}", bullet.map(|own| own.map(f32::from_bits)));
+    (here != recorded).then(|| {
+        let own = here.iter().find(|own| !recorded.contains(own));
+        let other = recorded.iter().find(|other| !here.contains(other));
+        format!("{} bullets for {}, {} for {}", here.len(), recorded.len(), show(own), show(other))
+    })
+}
+
 /// In the game the camera has already swung in the menu when a play begins, and does not rest where it was made.
 fn rest_the_camera(brawl: &Brawl, stage: &mut Stage, steps: &[Step]) {
     let things = steps.first().map(|step| &step.things);
@@ -272,6 +294,9 @@ fn compare(
             if is_followed {
                 put(&mut stage, body, &now, recorded);
             }
+        }
+        if let Some(astray) = bullet_astray(&brawl, step) {
+            furthest = (f32::INFINITY, format!("step {}: {astray}", index + 1));
         }
         if furthest.0 > 0.0 {
             outcome.off.push(index + 1);

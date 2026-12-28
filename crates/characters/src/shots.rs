@@ -100,7 +100,7 @@ pub struct Shot {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BulletState {
     Flies,
-    Sits { seconds_left: f32 },
+    Sits { seconds_left: f32, has_just_hit: bool },
     Gone,
 }
 
@@ -127,6 +127,7 @@ pub struct Volley {
     pub root: Transform,
     pub age: f32,
     age_before_this_frame: Option<f32>,
+    charge: f32,
     pub bullets: Vec<Bullet>,
 }
 
@@ -341,7 +342,7 @@ impl Bullet {
         self.burst_toward = Some(hit.normal);
         if !flight.never_stops {
             self.at = holder.moved(hit.point);
-            self.state = BulletState::Sits { seconds_left: flight.stays_after_a_hit };
+            self.state = BulletState::Sits { seconds_left: flight.stays_after_a_hit, has_just_hit: true };
         }
     }
 }
@@ -400,7 +401,12 @@ impl Brawl {
             shot.flights.iter().map(|flight| Bullet::new(flight, &root, meets(flight), &mut random)).collect()
         });
         self.random = random;
-        let Some(bullets) = bullets.filter(|bullets: &Vec<_>| !bullets.is_empty()) else { return false };
+        let charge = match source {
+            Source::Shot(weapon) => self.anatomy.armory[weapon].settings.charge,
+            _ => 1.0,
+        };
+        let Some(mut bullets) = bullets.filter(|bullets: &Vec<Bullet>| !bullets.is_empty()) else { return false };
+        bullets.iter_mut().for_each(|bullet| bullet.speed *= charge);
         let shakes = self.shot_of(source).map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
         for (place, shake) in shakes {
             self.shake_at_start(scene, &shake, &root.child(&place));
@@ -413,6 +419,7 @@ impl Brawl {
             root,
             age: 0.0,
             age_before_this_frame: None,
+            charge,
             bullets,
         });
         true
@@ -448,7 +455,11 @@ impl Brawl {
 
     pub(crate) fn fly(&mut self, stage: &mut Stage) {
         for mut volley in std::mem::take(&mut self.volleys) {
-            let flights = self.shot_of(volley.source).map_or_else(Vec::new, |shot| shot.flights.clone());
+            let mut flights = self.shot_of(volley.source).map_or_else(Vec::new, |shot| shot.flights.clone());
+            for flight in &mut flights {
+                flight.settings.damage *= volley.charge;
+                flight.settings.force *= volley.charge;
+            }
             for (index, flight) in flights.iter().enumerate() {
                 let mut bullet = volley.bullets[index];
                 if bullet.state == BulletState::Flies {
@@ -648,6 +659,7 @@ impl Brawl {
 
     pub(crate) fn pass_the_shots(&mut self, stage: &mut Stage, seconds: f32) {
         const LONGEST: f32 = 0.02;
+        const SHORTEST_WAIT: f32 = 0.001;
         let mut opened = Vec::new();
         for mut volley in std::mem::take(&mut self.volleys) {
             volley.age_before_this_frame = Some(volley.age);
@@ -664,9 +676,11 @@ impl Brawl {
                 if bullet.state == BulletState::Gone {
                     continue;
                 }
-                if let BulletState::Sits { seconds_left } = &mut bullet.state {
+                if let BulletState::Sits { seconds_left, has_just_hit } = &mut bullet.state
+                    && !std::mem::take(has_just_hit)
+                {
                     *seconds_left -= seconds;
-                    if *seconds_left <= 0.0 {
+                    if *seconds_left < SHORTEST_WAIT {
                         bullet.state = BulletState::Gone;
                     }
                 }

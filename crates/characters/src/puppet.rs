@@ -126,12 +126,11 @@ fn weapon(is_gun: bool) -> Weapon {
     Weapon {
         is_gun,
         shoots_when_swung: false,
-        is_charged: false,
+        charge: 1.0,
         is_energy_based: false,
         full_auto: is_gun,
         cooldown: if is_gun { 0.1 } else { 0.5 },
         spread: 0.0,
-        max_charge_time: 1.0,
         recoil: 5.0,
         torso_recoil: 0.0,
         shots_before_reload: 0,
