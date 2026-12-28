@@ -14,6 +14,7 @@ mod explosion;
 mod friction;
 mod gjk;
 mod groups;
+mod holding;
 mod hull;
 mod joint;
 mod limits;

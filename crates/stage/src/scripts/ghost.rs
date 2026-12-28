@@ -1,8 +1,8 @@
 use sf_maps::{StateAnimation, StateCurve, evaluate};
 use sf_physics::math::{Vec3, vec3};
 
-use super::LONGEST_FRAME;
 use super::animation::{base_of, write};
+use super::{LONGEST_FRAME, Script};
 use crate::level::Moment;
 use crate::vector;
 
@@ -57,7 +57,19 @@ impl Ghost {
         made
     }
 
-    pub fn update(&mut self, moment: &mut Moment) {
+    fn wait(&mut self, seconds: f32, change: Change) {
+        self.next = Some((self.now + f64::from(seconds), change));
+    }
+
+    fn go(&self, moment: &mut Moment, aside: f32) {
+        let mut to = moment.local();
+        to.position = self.home + vec3(aside, 0.0, 0.0);
+        moment.write(to);
+    }
+}
+
+impl Script for Ghost {
+    fn update(&mut self, moment: &mut Moment) {
         self.now += f64::from(moment.seconds);
         if self.times.start_after > 0.0 {
             self.times.start_after -= moment.seconds;
@@ -76,11 +88,7 @@ impl Ghost {
         self.blink.update(moment);
     }
 
-    fn wait(&mut self, seconds: f32, change: Change) {
-        self.next = Some((self.now + f64::from(seconds), change));
-    }
-
-    pub fn go_on(&mut self, moment: &mut Moment) {
+    fn after_the_updates(&mut self, moment: &mut Moment) {
         let Some((_, change)) = self.next.take_if(|(due, _)| *due <= self.now) else { return };
         match change {
             Change::BlinkOut => {
@@ -99,13 +107,7 @@ impl Ghost {
         }
     }
 
-    fn go(&self, moment: &mut Moment, aside: f32) {
-        let mut to = moment.local();
-        to.position = self.home + vec3(aside, 0.0, 0.0);
-        moment.write(to);
-    }
-
-    pub fn end_of_frame(&mut self, moment: &mut Moment) {
+    fn end_of_frame(&mut self, moment: &mut Moment) {
         self.blink.go_on(moment);
     }
 }

@@ -1,6 +1,7 @@
 use sf_physics::math::Vec3;
 use sf_physics::script::{distance, turn_vector};
 
+use super::Script;
 use crate::level::Moment;
 
 const FARTHEST: f32 = 50.0;
@@ -11,8 +12,8 @@ pub struct Sight {
     pub carries: Option<usize>,
 }
 
-impl Sight {
-    pub fn late_update(&self, moment: &mut Moment) {
+impl Script for Sight {
+    fn late_update(&mut self, moment: &mut Moment) {
         let own = moment.object().place();
         let along = turn_vector(own.rotation, FORWARD);
         let is_seen = |layer: u8| self.layers >> (layer % 32) & 1 == 1;

@@ -1,5 +1,6 @@
 use sf_physics::math::vec3;
 
+use super::Script;
 use crate::level::Moment;
 
 pub struct Follower {
@@ -10,8 +11,8 @@ pub struct Follower {
     pub multiplier: f32,
 }
 
-impl Follower {
-    pub fn late_update(&self, moment: &mut Moment) {
+impl Script for Follower {
+    fn late_update(&mut self, moment: &mut Moment) {
         let there = moment.position(self.node) * self.multiplier;
         if self.sets_local_place {
             let mut to = moment.local();

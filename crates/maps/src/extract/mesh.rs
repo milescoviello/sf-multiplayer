@@ -10,6 +10,21 @@ struct Channel {
     format: u8,
 }
 
+/// Unity keeps the bounds of each part of a mesh, and the bounds of a renderer start from them.
+pub fn middle(mesh: &Pointer) -> Result<[f32; 3]> {
+    let mut data = mesh.read()?;
+    data.string()?;
+    let bounds = data.list(|data| {
+        data.floats::<5>()?;
+        data.floats::<6>()
+    })?;
+    let ends = |axis: usize, sign: f32| bounds.iter().map(move |own| own[axis] + sign * own[axis + 3]);
+    Ok(std::array::from_fn(|axis| {
+        let (low, high) = (ends(axis, -1.0).fold(f32::MAX, f32::min), ends(axis, 1.0).fold(f32::MIN, f32::max));
+        if bounds.len() == 1 { bounds[0][axis] } else { f32::midpoint(low, high) }
+    }))
+}
+
 pub fn geometry(mesh: &Pointer) -> Result<Geometry> {
     let mut data = mesh.read()?;
     let name = data.string()?;

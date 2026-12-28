@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use super::components as unity_part;
-use super::hierarchy::{Component, Hierarchy};
+use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::scripts::{self, EventCall};
 use crate::model::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
@@ -55,6 +55,11 @@ impl<'a> TreeReader<'a> {
                 })?;
                 parts.extend(found);
             }
+            for part in &mut parts {
+                if let Part::Destructible(piece) = part {
+                    piece.middle = self.middle_of_looks(raw)?;
+                }
+            }
             nodes.push(Node {
                 name: raw.object.name.clone(),
                 parent: raw.parent.map(|parent| parent as NodeId),
@@ -67,6 +72,17 @@ impl<'a> TreeReader<'a> {
             });
         }
         Ok(Tree { name: name.to_owned(), nodes: prune(nodes) })
+    }
+
+    fn middle_of_looks(&self, raw: &RawNode) -> Result<[f32; 3]> {
+        const MESH_FILTER: i32 = 33;
+        let Some(filter) = raw.components.iter().find(|component| component.class == MESH_FILTER) else {
+            return Ok([0.0; 3]);
+        };
+        let mut data = filter.at.read()?;
+        data.pointer()?;
+        let mesh = self.files.follow(&filter.at, data.pointer()?)?;
+        mesh.map_or(Ok([0.0; 3]), |mesh| super::mesh::middle(&mesh))
     }
 
     fn parts(&mut self, hierarchy: &Hierarchy, component: &Component) -> Result<Vec<Part>> {
@@ -131,7 +147,8 @@ impl<'a> TreeReader<'a> {
                 let calls = scripts::event(data)?;
                 data.pointer()?;
                 let calls = self.calls(hierarchy, at, calls)?;
-                Part::Destructible(Destructible { index: base.index, threshold, simple, event, calls })
+                let middle = [0.0; 3];
+                Part::Destructible(Destructible { index: base.index, threshold, simple, event, middle, calls })
             }
             "CollisionEvent" => {
                 let calls = scripts::event(data)?;
@@ -166,6 +183,7 @@ impl<'a> TreeReader<'a> {
                     seconds: f32::MAX,
                     removes_self: false,
                     waits_for_start: true,
+                    turned: None,
                     makes,
                 })
             }
@@ -296,12 +314,13 @@ impl<'a> TreeReader<'a> {
                 let object = data.pointer()?;
                 let seconds = data.f32()?;
                 let removes_self = data.script_bool()?;
-                data.floats::<3>()?;
-                data.script_bool()?;
+                let turned: Option<[f32; 3]> =
+                    Some(data.floats()?).filter(|turned: &[f32; 3]| turned.iter().any(|part| part.abs() > 0.0));
+                let turned = if data.script_bool()? { Some([0.0; 3]) } else { turned };
                 data.pointer()?;
                 let waits_for_start = data.script_bool()?;
                 let makes = self.effect(at, object)?;
-                Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, makes })
+                Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, turned, makes })
             }
             other => return fail(format!("{other} spawns nothing")),
         }))
@@ -470,6 +489,7 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
     Ok(Some(match script {
         "NetworkSyncableObject" => Part::Synced(synced(data)?),
         "DontEnableRig" => Part::StaysKinematic,
+        "DestructionGroup" => Part::GathersWhatIsBelow,
         "Prop" => {
             data.pointer()?;
             Part::Prop

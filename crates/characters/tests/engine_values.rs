@@ -165,6 +165,11 @@ fn ours(name: &str, given: &mut Given) -> Option<Vec<f32>> {
         "position" => vector(given.child().place().position),
         "rotation" => turn(given.child().place().rotation),
         "lossy_scale" => vector(given.child().scale()),
+        "moved_to_parent" => {
+            let child = given.child();
+            let Local { position, rotation, scale } = given.alone().taking_in(&child);
+            [vector(position), turn(rotation), vector(scale)].concat()
+        }
         "to_local" => vector(given.child().inverse_point(given.vector())),
         "to_world" => vector(given.child().point(given.vector())),
         "direction_to_local_alone" => vector(turned_only(given.turn()).turned_back(given.vector())),

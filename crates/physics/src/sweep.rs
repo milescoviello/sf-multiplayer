@@ -70,6 +70,10 @@ impl Sweep {
         self.pairs.keys().filter(are_theirs).copied().collect()
     }
 
+    pub fn pairs_with(&self, shape: usize) -> Vec<(usize, usize)> {
+        self.pairs.keys().filter(|key| key.0 == shape || key.1 == shape).copied().collect()
+    }
+
     pub fn remove(&mut self, shape: usize) {
         self.leaving.push(shape);
         self.pairs.retain(|(a, b), _| *a != shape && *b != shape);

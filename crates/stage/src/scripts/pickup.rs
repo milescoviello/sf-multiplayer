@@ -2,7 +2,7 @@ use sf_physics::Push;
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::distance;
 
-use super::place;
+use super::Script;
 use crate::level::Moment;
 use crate::vector;
 
@@ -24,14 +24,15 @@ impl Pickup {
     pub fn new(up_force: f32, returns_to: Option<[f32; 3]>) -> Self {
         Self { up_force, returns_to: returns_to.map(vector), age: 0.0, is_solid: false }
     }
+}
 
-    pub fn update(&mut self, moment: &mut Moment) {
+impl Script for Pickup {
+    fn update(&mut self, moment: &mut Moment) {
         let (Some(body), seconds) = (moment.body(), moment.seconds) else { return };
-        let from = place(&moment.stage.scene, body);
+        let from = moment.position(moment.node);
         if let Some(home) = self.returns_to {
-            let parent = moment.stage.scene.parents.get(&body);
-            let local = parent.map_or(from, |parent| parent.inverse_point(from));
-            moment.stage.scene.bodies[body].shove((home - local) * seconds * SPRING, Push::Acceleration);
+            let away = home - moment.local().position;
+            moment.stage.scene.bodies[body].shove(away * seconds * SPRING, Push::Acceleration);
         }
         if self.age > HOLLOW_FOR_SECONDS && !self.is_solid {
             self.is_solid = true;

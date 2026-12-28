@@ -96,6 +96,7 @@ pub enum Part {
         accepts: Accepts,
     },
     FallingRock,
+    GathersWhatIsBelow,
     TimeEvent {
         seconds: f32,
         calls: Vec<Call>,
@@ -419,6 +420,7 @@ pub struct Destructible {
     pub threshold: f32,
     pub simple: bool,
     pub event: bool,
+    pub middle: [f32; 3],
     pub calls: Vec<Call>,
 }
 
@@ -540,6 +542,7 @@ pub struct DelayedSpawn {
     pub seconds: f32,
     pub removes_self: bool,
     pub waits_for_start: bool,
+    pub turned: Option<[f32; 3]>,
     pub makes: Option<EffectId>,
 }
 

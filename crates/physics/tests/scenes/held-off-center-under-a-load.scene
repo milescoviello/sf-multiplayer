@@ -1,0 +1,7 @@
+steps 60
+material m0 0.6 0.6 0 average average
+body a kinematic 0 2 0 0 0 0 1 10 0 0.05 0
+box a m0 0 0.3 0.4 1 1.6 2
+body b dynamic 0 3.7 0.2 0 0 0 1 10 0 0.05 0
+box b m0 0 0 0 1 1 1
+at 20 kinematic a off

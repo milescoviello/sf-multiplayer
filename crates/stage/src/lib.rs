@@ -3,7 +3,7 @@ use std::sync::Arc;
 mod level;
 mod scripts;
 
-pub use level::{Frame, Level, Luck};
+pub use level::{Frame, Happening, Level, Luck};
 
 use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
 use sf_physics::cook::Convex;
@@ -64,6 +64,7 @@ pub struct Stage {
 pub struct Added {
     pub bodies: Vec<Option<BodyId>>,
     colliders: Vec<Attached>,
+    joints: Vec<(usize, JointId)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -120,10 +121,49 @@ impl Stage {
 
     fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making) -> Added {
         let nodes = &tree.nodes;
-        let nothing = Added { bodies: vec![None; nodes.len()], colliders: vec![] };
+        let nothing = Added { bodies: vec![None; nodes.len()], ..Added::default() };
         let mut builder = Builder::of(self, tree, place, making, nothing);
         builder.raise(|_| true);
         builder.added
+    }
+
+    pub fn set_kinematic(
+        &mut self,
+        tree: &mut Tree,
+        place: Option<Transform>,
+        added: &mut Added,
+        (node, on): (usize, bool),
+    ) {
+        let Some(body) = added.bodies[node] else { return };
+        if self.scene.bodies[body].is_kinematic == on {
+            return;
+        }
+        self.scene.set_kinematic(body, on);
+        for part in &mut tree.nodes[node].parts {
+            if let Part::Body(own) = part {
+                own.kinematic = on;
+            }
+        }
+        let mut builder = Builder::of(self, tree, place, Making::SwitchedOn, std::mem::take(added));
+        builder.weigh_the_holder_of(node);
+        *added = builder.added;
+    }
+
+    pub fn set_layer(&mut self, tree: &mut Tree, added: &Added, (node, layer): (usize, u8)) {
+        if tree.nodes[node].layer == layer {
+            return;
+        }
+        tree.nodes[node].layer = layer;
+        for shape in added.colliders.iter().filter(|own| own.node == node).filter_map(|own| own.solid) {
+            self.scene.set_layer(shape.0, layer);
+        }
+    }
+
+    pub fn take_apart(&mut self, tree: &mut Tree, place: Option<Transform>, added: &mut Added, top: usize) {
+        for (_, joint) in added.joints.extract_if(.., |(node, _)| is_under(&tree.nodes, *node, top)) {
+            self.scene.remove_joint(joint);
+        }
+        self.switch_colliders(tree, place, added, (top, false));
     }
 
     pub fn set_active(
@@ -393,6 +433,9 @@ impl<'a> Builder<'a> {
 
     fn clear(&mut self, top: usize) {
         for node in (top..self.nodes.len()).filter(|node| is_under(self.nodes, *node, top)) {
+            for (_, joint) in self.added.joints.extract_if(.., |(own, _)| *own == node) {
+                self.stage.scene.remove_joint(joint);
+            }
             self.remove_colliders(node);
             if let Some(body) = self.added.bodies[node].take() {
                 self.stage.remove(body);
@@ -515,10 +558,14 @@ impl<'a> Builder<'a> {
         moved.sort_by_key(|collider| collider.node);
         for Attached { node, solid } in moved {
             if let Some((shape, center, outline)) = solid {
-                self.stage.scene.shapes[shape].place = self.collider_place(node, center, outline);
+                let there = self.collider_place(node, center, outline);
+                self.stage.scene.move_shape(shape, there);
             }
             if self.holder(node) != Some(node) {
                 self.weigh_the_holder_of(node);
+                if let Some(body) = self.holder(node).and_then(|holder| self.added.bodies[holder]) {
+                    self.stage.scene.bodies[body].sleep.disturb();
+                }
             }
         }
     }
@@ -542,7 +589,9 @@ impl<'a> Builder<'a> {
         let other =
             joint.connected.map(|other| other as usize).and_then(|holder| Some((self.added.bodies[holder]?, holder)));
         let there = other.map(|(body, holder)| (body, self.object(holder)));
-        self.stage.tie((body, &self.object(node)), there.as_ref().map(|(body, there)| (*body, there)), joint);
+        let tied =
+            self.stage.tie((body, &self.object(node)), there.as_ref().map(|(body, there)| (*body, there)), joint);
+        self.added.joints.push((node, tied));
     }
 
     fn add_constant_forces(&mut self, is_here: impl Fn(usize) -> bool) {

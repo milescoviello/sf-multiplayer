@@ -3,7 +3,7 @@ use sf_physics::Push;
 use sf_physics::math::Vec3;
 use sf_physics::script::{direction, distance, length};
 
-use super::place;
+use super::Script;
 use crate::level::Moment;
 use crate::vector;
 
@@ -29,8 +29,10 @@ impl Path {
         };
         Self { mover: mover.clone(), stops, are_local, target: 0, since_turn: 0.0, in_range: 0.0 }
     }
+}
 
-    pub fn update(&mut self, moment: &mut Moment) {
+impl Script for Path {
+    fn update(&mut self, moment: &mut Moment) {
         let (Some(body), seconds) = (moment.body(), moment.seconds) else { return };
         if std::mem::take(&mut self.are_local) {
             let own = moment.object();
@@ -47,7 +49,7 @@ impl Path {
         let speed_up = f64::from(self.mover.speed_up_seconds);
         let since = (self.since_turn - self.mover.change_delay).clamp(0.0, self.mover.speed_up_seconds);
         let speed = (f64::from(since) / speed_up) as f32;
-        let from = place(&moment.stage.scene, body);
+        let from = moment.position(moment.node);
         let mut pull = self.stops[self.target] - from;
         if length(pull) > FARTHEST_PULL {
             pull = direction(pull) * FARTHEST_PULL;

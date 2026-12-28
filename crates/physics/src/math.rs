@@ -198,6 +198,12 @@ impl Add for Quat {
 }
 
 impl Mat33 {
+    #[must_use]
+    pub fn transposed(&self) -> Self {
+        let [x, y, z] = self.columns;
+        Self { columns: [vec3(x.x, y.x, z.x), vec3(x.y, y.y, z.y), vec3(x.z, y.z, z.z)] }
+    }
+
     pub fn from_quat(q: Quat) -> Self {
         let (x2, y2, z2) = (q.x + q.x, q.y + q.y, q.z + q.z);
         let (xx, yy, zz) = (x2 * q.x, y2 * q.y, z2 * q.z);
