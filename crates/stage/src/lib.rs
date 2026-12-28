@@ -262,6 +262,8 @@ impl Stage {
         self.write(tree, root, added, top, |_, _, object| object);
     }
 
+    /// The engine writes a held body twice when its parent moves, unless it has frozen axes. Each time its rotation goes
+    /// through the centre of mass and back.
     fn write(
         &mut self,
         tree: &Tree,
@@ -275,6 +277,11 @@ impl Stage {
                 let own = object(&tree.nodes, root, node);
                 let place = written(self.scene.bodies[body].pose(), node != top, own.place());
                 self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
+                let now = &self.scene.bodies[body];
+                if node != top && now.is_kinematic && now.locks == Locks::default() {
+                    let rotation = now.pose().rotation.normalized();
+                    self.scene.place(body, &Transform { rotation, ..place });
+                }
                 self.scene.stored_places.insert(body, own.own());
                 if let Some(parent) = tree.nodes[node].parent {
                     self.scene.parents.insert(body, object(&tree.nodes, root, parent as usize));
@@ -639,8 +646,9 @@ impl<'a> Builder<'a> {
         let attached = self.added.colliders.iter().filter_map(|own| own.solid);
         let own = attached.map(|(shape, ..)| &self.stage.scene.shapes[shape]).filter(|own| own.body == Some(body));
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
-        let place = self.object(node).place();
-        self.stage.scene.bodies[body].weigh(&balance, &place);
+        let object = self.object(node);
+        self.stage.scene.bodies[body].weigh(&balance, &object.place());
+        self.stage.scene.stored_places.insert(body, object.own());
     }
 
     fn add_joint(&mut self, node: usize, joint: &Joint) {

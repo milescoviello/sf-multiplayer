@@ -3,11 +3,19 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: maps slide in as in the game
+
+- While a map slides in, its crates, barrels and chains are moved and rounded in every frame exactly as in the game.
+- A weapon that a map throws in becomes solid one frame later, as in the game.
+- Castle10, Desert4, 7, 8 and 9, Western3 and Xmas6 are the game's to the last bit from their arrival on: 112 of 120
+  maps. Without the arrival it is 117 of 120.
+
 ## 2026-12-28: the first maps look exactly like the game's
 
 - Backgrounds and other tinted pictures have the game's own color steps. They were up to one step too bright.
 - The first moment of 14 levels is the same picture as in the game: no color of any pixel is more than one step off. The
   progress map matches the pictures by the names of the maps now.
+
 ## 2026-12-28: the chains of the Castle maps hang as in the game
 
 - When a map is let go, its chains are weighed, held and joined in the game's order, and a link with two breakable parts

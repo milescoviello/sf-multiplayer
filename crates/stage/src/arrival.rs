@@ -1,6 +1,5 @@
 use sf_maps::Part;
 use sf_physics::math::{Quat, Transform, Vec3};
-use sf_physics::unity::stored_rotation;
 
 use crate::level::{Frame, Level};
 use crate::{Stage, local};
@@ -42,11 +41,14 @@ impl Level {
     }
 
     pub(crate) fn slide(&mut self, stage: &mut Stage) {
-        if let Some(position) = self.slides_to.take() {
+        let has_just_slid = std::mem::take(&mut self.has_just_slid);
+        let Some(position) = self.slides_to.take() else { return };
+        if has_just_slid {
             self.stand_where_the_bodies_are(stage);
-            let place = crate::Local { position, ..local(&self.tree.nodes[MAP]) };
-            stage.put(&mut self.tree, None, &self.added, (MAP, place));
         }
+        let now = local(&self.tree.nodes[MAP]);
+        self.has_just_slid = position != now.position;
+        stage.put(&mut self.tree, None, &self.added, (MAP, crate::Local { position, ..now }));
     }
 
     pub(crate) fn follow_the_cues(&mut self, stage: &mut Stage, seconds: f32) {
@@ -59,10 +61,10 @@ impl Level {
                 Cue::SlideIn => {
                     self.set_active(stage, MAP, true, seconds);
                     self.hold_everything(stage);
-                    self.show_what_is_tied(stage, false, seconds);
+                    self.put_copies_in_the_place_of_what_is_tied(stage, seconds);
                 }
                 Cue::LetGo => {
-                    self.show_what_is_tied(stage, true, seconds);
+                    self.put_what_is_tied_back(stage, seconds);
                     self.let_go(stage);
                 }
             }
@@ -102,12 +104,32 @@ impl Level {
         }
     }
 
-    fn show_what_is_tied(&mut self, stage: &mut Stage, on: bool, seconds: f32) {
-        for node in 0..self.tree.nodes.len() {
-            if self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Joint(_))) {
-                self.set_active(stage, node, on, seconds);
+    fn tied(&self) -> Vec<usize> {
+        let is_tied = |node: &usize| self.tree.nodes[*node].parts.iter().any(|part| matches!(part, Part::Joint(_)));
+        (0..self.tree.nodes.len()).filter(is_tied).collect()
+    }
+
+    /// While the map slides, the game puts a copy in the place of each tied object. A copy loses its body at the end of
+    /// the frame and keeps its colliders. All of them take numbers, which decides those of the bodies that come back.
+    fn put_copies_in_the_place_of_what_is_tied(&mut self, stage: &mut Stage, seconds: f32) {
+        let mut bodies = Vec::new();
+        let mut colliders = 0;
+        for node in self.tied() {
+            if let Some(body) = self.added.bodies[node] {
+                bodies.push(stage.scene.take_a_number());
+                colliders += stage.scene.shapes_of(body).count();
             }
+            self.set_active(stage, node, false, seconds);
         }
+        stage.scene.give_numbers_back(bodies);
+        self.copies = (0..colliders).map(|_| stage.scene.take_a_number()).collect();
+    }
+
+    fn put_what_is_tied_back(&mut self, stage: &mut Stage, seconds: f32) {
+        for node in self.tied() {
+            self.set_active(stage, node, true, seconds);
+        }
+        stage.scene.give_numbers_back(std::mem::take(&mut self.copies));
     }
 
     fn let_go(&mut self, stage: &mut Stage) {
@@ -130,6 +152,6 @@ fn between(from: &Transform, to: &Transform, share: f32) -> Transform {
     let turned = from.rotation + (to.rotation + from.rotation * -1.0) * share;
     let Quat { x, y, z, w } = turned;
     let length = turned.magnitude_squared().sqrt();
-    let rotation = stored_rotation(Quat { x: x / length, y: y / length, z: z / length, w: w / length });
+    let rotation = Quat { x: x / length, y: y / length, z: z / length, w: w / length };
     Transform { position: from.position * (1.0 - share) + to.position * share, rotation }
 }
