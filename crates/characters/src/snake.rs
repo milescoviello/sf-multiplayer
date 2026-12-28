@@ -14,6 +14,8 @@ const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 #[derive(Clone, Debug)]
 pub struct Mind {
     pub health: f32,
+    full_health: f32,
+    pub(crate) weakness: f32,
     pub is_dead: bool,
     pub target: Option<usize>,
     settings: Snake,
@@ -41,16 +43,19 @@ impl Mind {
             let bodies = tree.nodes.iter().zip(bodies);
             bodies.flat_map(|(node, body)| node.parts.iter().map(move |part| (*body, part)))
         };
-        let health = parts().find_map(|(_, part)| match part {
+        let lives = parts().find_map(|(_, part)| match part {
             Part::Lives { health } => Some(*health),
             _ => None,
         });
+        let health = lives.unwrap_or(100.0);
         let flesh = parts().filter_map(|(body, part)| match part {
             Part::Flesh { softness } => Some((body?, *softness)),
             _ => None,
         });
         Self {
-            health: health.unwrap_or(100.0),
+            health,
+            full_health: health,
+            weakness: 1.0,
             is_dead: false,
             target: None,
             settings: snake.clone(),
@@ -78,9 +83,10 @@ impl Mind {
         self.since_damage < SHOWS_FOR
     }
 
-    pub(crate) fn weakness(&self) -> f32 {
+    fn weaken(&mut self) {
         const OF_THE_DEAD: f32 = 0.5;
-        if self.health > 0.0 { 1.0 + (100.0 - self.health) / 100.0 } else { OF_THE_DEAD }
+        let lost = (self.full_health - self.health) / 100.0;
+        self.weakness = if self.health > 0.0 { 1.0 + lost } else { OF_THE_DEAD };
     }
 
     fn hurt(&mut self, damage: f32) -> bool {
@@ -140,6 +146,7 @@ impl Brawl {
         let clock = self.clock as f32;
         mind.age += seconds;
         mind.since_damage += seconds;
+        mind.weaken();
         if let Some(head) = mind.head.filter(|_| mind.age >= WAKES_AFTER && !mind.is_dead) {
             if mind.chased > BORED_AFTER {
                 (mind.chased, mind.target) = (0.0, None);

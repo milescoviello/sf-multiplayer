@@ -388,7 +388,7 @@ impl Brawl {
 
     fn strike_a_snake(&mut self, scene: &mut Scene, (index, piece): (usize, Piece), hit: BodyId, blow: PunchForce) {
         let Some((snake, _)) = self.snake_with(hit) else { return };
-        let (Some(torso), weakness) = (snake.torso, snake.weakness()) else { return };
+        let (Some(torso), weakness) = (snake.torso, snake.weakness) else { return };
         let me = &mut self.fighters[index];
         if !me.fists.is_first_hit(None, torso) {
             return;
@@ -404,7 +404,9 @@ impl Brawl {
         *me.fists.since_hit(piece) = 0.0;
         me.fists.since_attack = SOONER_AFTER_A_HIT;
         (me.footing.since_grounded, me.gravity) = (0.0, 0.0);
+        me.shakes.push(toward * FORCE * 0.01);
         if acts {
+            me.shakes.push(toward * FORCE * 0.02);
             let damage = (FORCE * DAMAGE * blow.damage_multiplier).min(MOST_DAMAGE);
             self.hurt_the_snake(hit, |_| damage);
             knock(scene, torso, toward * FORCE * blow.force_multiplier * weakness * 200.0);
