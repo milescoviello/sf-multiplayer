@@ -10,6 +10,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
 const NUMBERS: usize = 13;
+const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
 const WHERE_PLAYERS_ARE_MADE: Vec3 = vec3(0.0, 8.0, 0.0);
 
 #[derive(Default)]
@@ -191,11 +192,22 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
             found.extend(body.filter(|_| format!("{root}/{own}") == name));
         }
     }
+    found.extend(brawl.camera.filter(|_| name == CAMERA));
     let away = |body: &usize| {
         let at = stage.scene.bodies[*body].pose().position;
         (at - vec3(recorded[0], recorded[1], recorded[2])).magnitude()
     };
     found.into_iter().min_by(|one, other| away(one).total_cmp(&away(other)))
+}
+
+/// In the game the camera has already swung in the menu when a play begins, and does not rest where it was made.
+fn rest_the_camera(brawl: &Brawl, stage: &mut Stage, steps: &[Step]) {
+    let things = steps.first().map(|step| &step.things);
+    let recorded = things.and_then(|things| things.iter().find(|(name, _)| name == CAMERA));
+    if let (Some(camera), Some((_, [x, y, z, qx, qy, qz, qw, ..]))) = (brawl.camera, recorded) {
+        let rotation = Quat { x: *qx, y: *qy, z: *qz, w: *qw };
+        stage.scene.bodies[camera].set_pose(&Transform { position: vec3(*x, *y, *z), rotation });
+    }
 }
 
 fn compare(
@@ -208,6 +220,7 @@ fn compare(
     let mut stage = Stage::new(settings);
     let mut brawl = Brawl::new(anatomy.clone());
     brawl.hang_the_camera(&mut stage, camera);
+    rest_the_camera(&brawl, &mut stage, steps);
     stage.add(&play.grounds, None);
     for place in &play.players {
         brawl.join_from(&mut stage, WHERE_PLAYERS_ARE_MADE, *place);
