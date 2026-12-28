@@ -333,6 +333,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut anatomy = anatomy.with_bursts(&pictures.effects);
     for armament in Arc::make_mut(&mut anatomy.armory) {
         armament.settings.spread = 0.0;
+        if armament.settings.is_energy_based {
+            armament.settings.shake = 0.0;
+        }
         for flight in armament.shot.iter_mut().flat_map(|shot| &mut shot.flights) {
             flight.settings.spread_degrees = 0.0;
         }
