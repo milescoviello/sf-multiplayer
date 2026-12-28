@@ -182,7 +182,7 @@ impl Brawl {
             self.begin(stage, made);
         }
         self.tear_the_glue(stage);
-        let bumps = self.collide(&mut stage.scene, &before);
+        let bumps = self.collide(stage, &before);
         for bump in bumps {
             self.bump(stage, bump);
         }
@@ -226,7 +226,8 @@ impl Brawl {
         }
     }
 
-    fn collide(&mut self, scene: &mut Scene, before: &[Vec3]) -> Vec<Bump> {
+    fn collide(&mut self, stage: &mut Stage, before: &[Vec3]) -> Vec<Bump> {
+        let scene = &mut stage.scene;
         let mut bumps = Vec::new();
         let mut new = Vec::new();
         let mut dangers = Vec::new();
@@ -283,7 +284,7 @@ impl Brawl {
             self.strike(scene, &touch);
         }
         for (body, other, rush) in rushes {
-            self.hit_with_the_loose(scene, body, other, rush);
+            self.hit_with_the_loose(stage, body, other, rush);
         }
         bumps
     }

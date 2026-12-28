@@ -25,6 +25,8 @@ use sf_physics::unity::from_euler_degrees;
 
 use crate::level::Moment;
 
+pub use forces::twist_into_the_motion;
+
 const LONGEST_FRAME: f32 = 0.02;
 
 pub struct Touch {
