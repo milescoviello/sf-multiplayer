@@ -47,8 +47,9 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   old map slides out and the next one in while everyone floats frozen to their next place, and "3 2 1 FIGHT" starts it.
   The texts use the game's own fonts and its rules for placing letters.
 - Chat: Enter opens the typing field, and what is said hangs in a bubble over the head, sized and timed as in the game
-  and passed through its own word filter. The commands of the server work there too. "PLAYER 1" to "PLAYER 4" show over
-  the heads when a map begins; names from Steam are not known to a client without Steam.
+  and passed through its own word filter. Bubbles and player names keep their world placement in multiplayer. The commands
+  of the server work there too. "PLAYER 1" to "PLAYER 4" show over the heads when a map begins; names from Steam are not
+  known to a client without Steam.
 - Everything in a fight can be heard, each with the game's own choice of sounds, volume and pitch: jumps, landings, steps,
   punches, parries, blocks, deaths, shots and their hits, throwing, explosions, fire, snakes and moving chains. The sound
   groups are read from the game's mixer, and a black hole drowns out music and fight as it does there.

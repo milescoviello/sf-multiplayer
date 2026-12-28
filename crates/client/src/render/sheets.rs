@@ -8,6 +8,8 @@ use crate::board::{Ink, Sheet};
 
 const PICTURES: Surface = Surface { shading: Shading::SheetImage, mirrored: false };
 const LETTERS: Surface = Surface { shading: Shading::SheetLetters, mirrored: false };
+const WORLD_PICTURES: Surface = Surface { shading: Shading::Sprite, mirrored: false };
+const WORLD_LETTERS: Surface = Surface { shading: Shading::Letters, mirrored: false };
 
 pub struct Sheets {
     images: HashMap<Option<usize>, wgpu::BindGroup>,
@@ -17,6 +19,8 @@ impl Sheets {
     pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, images: impl IntoIterator<Item = usize>) -> Self {
         surfaces.prepare(gpu, PICTURES);
         surfaces.prepare(gpu, LETTERS);
+        surfaces.prepare(gpu, WORLD_PICTURES);
+        surfaces.prepare(gpu, WORLD_LETTERS);
         let mut groups = HashMap::from([(None, surfaces.images.group(gpu, None))]);
         for image in images {
             groups.entry(Some(image)).or_insert_with(|| surfaces.images.group(gpu, Some(&art.images()[image])));
@@ -46,12 +50,21 @@ impl Sheets {
         for (number, sheet) in (0..).zip(sheets) {
             let last = first + sheet.quads.len() as u32 * 6;
             if let Some(image) = self.images.get(&sheet.image) {
-                pass.set_pipeline(surfaces.of(if sheet.ink == Ink::Image { PICTURES } else { LETTERS }));
+                pass.set_pipeline(surfaces.of(surface(sheet)));
                 pass.set_bind_group(1, image, &[]);
                 pass.draw(first..last, number..number + 1);
             }
             first = last;
         }
+    }
+}
+
+fn surface(sheet: &Sheet) -> Surface {
+    match (sheet.world_space, sheet.ink) {
+        (false, Ink::Image) => PICTURES,
+        (false, Ink::Letters { .. }) => LETTERS,
+        (true, Ink::Image) => WORLD_PICTURES,
+        (true, Ink::Letters { .. }) => WORLD_LETTERS,
     }
 }
 
@@ -66,5 +79,22 @@ fn instance(sheet: &Sheet) -> Instance {
         emission: [0.0; 4],
         uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
         metallic_cutoff: sharpness,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PICTURES, WORLD_LETTERS, WORLD_PICTURES, surface};
+    use crate::board::{Ink, Sheet};
+
+    fn sheet(world_space: bool, ink: Ink) -> Sheet {
+        Sheet { image: None, ink, color: [1.0; 4], quads: Vec::new(), world_space }
+    }
+
+    #[test]
+    fn world_sheets_keep_the_map_projection() {
+        assert_eq!(surface(&sheet(true, Ink::Image)), WORLD_PICTURES);
+        assert_eq!(surface(&sheet(true, Ink::Letters { spread: 1.0, weight: 1.0 })), WORLD_LETTERS);
+        assert_eq!(surface(&sheet(false, Ink::Image)), PICTURES);
     }
 }

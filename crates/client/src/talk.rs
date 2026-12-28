@@ -95,7 +95,7 @@ impl Talk {
                 bubble.board.switch(0, false);
             }
             let flat = Vec2::new(head.y, head.z).clamp(LOWEST, HIGHEST);
-            bubble.board.place(0, Vec3::new(head.x, flat.x, flat.y));
+            bubble.board.hold_at(0, Vec3::new(head.x, flat.x, flat.y));
             bubble.board.step(real_seconds, seconds);
             true
         });
