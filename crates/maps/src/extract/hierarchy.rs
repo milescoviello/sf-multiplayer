@@ -114,10 +114,12 @@ impl Hierarchy {
         let key = target.key();
         if let Some(&node) = self.components.get(&from.key()) {
             let instance = self.instances[node];
-            return Ok(self.owners[instance].get(&key).copied());
+            let found = self.owners[instance].get(&key).copied();
+            return Ok(found);
         }
         if self.owners.len() == 1 {
-            return Ok(self.owners[0].get(&key).copied());
+            let found = self.owners[0].get(&key).copied();
+            return Ok(found);
         }
         Ok(None)
     }

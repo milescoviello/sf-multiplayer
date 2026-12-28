@@ -116,6 +116,12 @@ pub enum Part {
     CodeAnimation(CodeAnimation),
     AnimationEvents(Vec<crate::animation::AnimationEvent>),
     AnimationCurves(Vec<crate::animation::AnimationCurveData>),
+    BossTimer {
+        weapon: Option<NodeId>,
+        phase_ring: Option<NodeId>,
+        text: Option<NodeId>,
+        count: Option<NodeId>,
+    },
     StateAnimation(StateAnimation),
     Spin {
         degrees_per_second: [f32; 3],
