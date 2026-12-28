@@ -58,6 +58,13 @@ impl Record {
         }
     }
 
+    pub fn text(&self, name: &str) -> Result<&str> {
+        match self.get(name)? {
+            Value::Text(value) => Ok(value),
+            other => fail(format!("{name} is {other:?}, not a text")),
+        }
+    }
+
     pub fn vector<const N: usize>(&self, name: &str) -> Result<[f32; N]> {
         let Value::Floats(values) = self.get(name)? else { return fail(format!("{name} is not a vector")) };
         values.as_slice().try_into().map_err(|_| FormatError(format!("{name} has {} parts, not {N}", values.len())))

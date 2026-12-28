@@ -34,7 +34,7 @@ pub struct Held {
     shots: i64,
     empties_itself: bool,
     seconds_left: f32,
-    lasted: f32,
+    pub lasted: f32,
     pub(super) shoots_in: Option<f32>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
