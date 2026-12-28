@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use sf_maps::{Call, CallAction, Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
-use sf_physics::{BodyId, ShapeId};
+use sf_physics::{BodyId, ShapeId, Touched};
 
 use crate::scripts::{Script, Touch, act_on_an_object};
 use crate::{Added, Stage, is_active, is_under, local, object};
@@ -30,7 +30,6 @@ pub struct Level {
     scripts: Vec<(usize, Option<Script>)>,
     scripts_at: Vec<Vec<usize>>,
     has_been_on: Vec<bool>,
-    touching: BTreeSet<(ShapeId, ShapeId)>,
     unscaled_seconds: f32,
     luck: Luck,
 }
@@ -59,7 +58,6 @@ impl Level {
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
             has_been_on: vec![false; nodes],
-            touching: BTreeSet::new(),
             unscaled_seconds: 0.0,
             luck,
         };
@@ -125,13 +123,11 @@ impl Level {
     }
 
     fn tell_what_touched(&mut self, stage: &mut Stage) {
-        let touches: Vec<((ShapeId, ShapeId), Vec3)> =
-            stage.scene.touches().into_iter().map(|(shapes, contacts)| (shapes, contacts[0].point)).collect();
-        let before = std::mem::replace(&mut self.touching, touches.iter().map(|(shapes, _)| *shapes).collect());
+        let touches = stage.scene.touches().to_vec();
         let nodes = self.nodes_of_shapes(stage);
         let step_seconds = stage.scene.settings.step_seconds;
-        for ((one, other), at) in touches {
-            let is_new = !before.contains(&(one, other));
+        for Touched { shapes: (one, other), contacts, is_new } in touches {
+            let at = contacts[0].point;
             for (own, other) in [(one, other), (other, one)] {
                 let Some(node) = nodes.get(&own).filter(|node| !self.scripts_at[**node].is_empty()) else { continue };
                 let by = stage.scene.shapes[other].body;

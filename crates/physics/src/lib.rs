@@ -48,6 +48,6 @@ pub use joint::{Drive, Freedom, Give, Joint};
 pub use manifold::Contact;
 pub use mass::Balance;
 pub use population::{JointId, ShapeId};
-pub use scene::{BodyId, Form, Scene, Settings, Shape};
+pub use scene::{BodyId, Form, Scene, Settings, Shape, Touched};
 pub use sleep::Sleep;
 pub use zone::Zone;

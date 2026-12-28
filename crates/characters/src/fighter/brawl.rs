@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
-use sf_physics::{BodyId, Push, Scene, ShapeId};
+use sf_physics::{BodyId, Push, Scene, ShapeId, Touched};
 use sf_stage::Stage;
 
 use super::ground::Footing;
@@ -56,7 +56,6 @@ pub struct Brawl {
     pub(crate) is_in_a_step: bool,
     pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
-    touching: BTreeSet<(usize, usize)>,
 }
 
 struct Touch {
@@ -93,7 +92,6 @@ impl Brawl {
             is_in_a_step: false,
             yet_to_begin: vec![],
             owners: BTreeMap::new(),
-            touching: BTreeSet::new(),
         }
     }
 
@@ -220,21 +218,19 @@ impl Brawl {
 
     fn collide(&mut self, scene: &mut Scene, before: &[Vec3]) -> Vec<Bump> {
         let mut bumps = Vec::new();
-        let mut touching = BTreeSet::new();
         let mut new = Vec::new();
         let mut dangers = Vec::new();
         let mut rushes = Vec::new();
-        for ((first, second), contacts) in scene.touches() {
-            let mut shapes = [first, second];
+        for Touched { shapes: (first, second), contacts, is_new } in scene.touches() {
+            let mut shapes = [*first, *second];
             shapes.sort_by_key(|shape| scene.shapes[*shape].body);
-            let flips = shapes[0] != first;
+            let flips = shapes[0] != *first;
             let normal = if flips { -contacts[0].normal } else { contacts[0].normal };
-            let (pair, contact) = ((first, second), &contacts[0]);
-            touching.insert(pair);
+            let contact = &contacts[0];
             let bodies = shapes.map(|shape| scene.shapes[shape].body);
             let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| before[body]);
             let rush = speed(bodies[0]) - speed(bodies[1]);
-            if !self.touching.contains(&pair) {
+            if *is_new {
                 for (own, other, rush) in [(0, 1, rush), (1, 0, -rush)] {
                     let thing = bodies[own].filter(|thing| self.loose.contains_key(thing));
                     rushes.extend(thing.map(|thing| (thing, bodies[other], rush)));
@@ -249,7 +245,7 @@ impl Brawl {
                 if owner_of_other.is_some_and(|(fighter, _)| *fighter == own.0) {
                     continue;
                 }
-                if !self.touching.contains(&pair) {
+                if *is_new {
                     new.push(Touch { own, other: bodies[other], speed, at: contact.point });
                 }
                 let shape = shapes[other];
@@ -257,8 +253,7 @@ impl Brawl {
                 if let Some(hazard) = self.hazards.get(&shape) {
                     dangers.push((index, limb, *hazard, [normal, contact.point]));
                 }
-                let is_new = !self.touching.contains(&pair);
-                if is_new && owner_of_other.is_none() && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
+                if *is_new && owner_of_other.is_none() && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
                     self.fighters[index].events.push(Event::Stamped(contact.point));
                 }
                 let is_alive =
@@ -268,7 +263,6 @@ impl Brawl {
                 }
             }
         }
-        self.touching = touching;
         for (fighter, limb, hazard, at) in dangers {
             self.fighters[fighter].touch_hazard(scene, hazard, limb, at, self.is_fight_on);
         }
