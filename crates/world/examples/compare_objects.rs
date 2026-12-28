@@ -242,12 +242,20 @@ struct Compared {
     now: HashMap<usize, State>,
     moving: BTreeSet<String>,
     wrong: BTreeMap<String, String>,
+    alike: Option<usize>,
+}
+
+struct Outcome {
+    alike: usize,
+    steps: usize,
+    details: String,
 }
 
 impl Compared {
     fn note(&mut self, name: String, step: usize, got: &State, wanted: &State) {
         let are_off = got[0] == 0 && wanted[0] == 0;
         if let Some(at) = (0..11).find(|at| !are_off && got[*at] != wanted[*at]) {
+            self.alike.get_or_insert(step);
             self.wrong.entry(name).or_insert_with(|| {
                 let [got, wanted] = [got[at], wanted[at]].map(f32::from_bits);
                 format!("step {step} {} {got:e} for {wanted:e}", FIELDS[at])
@@ -289,7 +297,7 @@ fn place_of(thing: Thing, brawl: &Brawl, stage: &Stage) -> Option<Transform> {
     }
 }
 
-fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path) -> String {
+fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path) -> Outcome {
     let mut stage = Stage::new(&files.pack.physics);
     let mut brawl = Brawl::new(files.anatomy.clone());
     brawl.is_fight_on = false;
@@ -301,7 +309,7 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
             stage.scene.bodies[body].velocity = vec3(x, y, z);
         }
     }
-    let mut found = Compared { now: HashMap::new(), moving: BTreeSet::new(), wrong: BTreeMap::new() };
+    let mut found = Compared { now: HashMap::new(), moving: BTreeSet::new(), wrong: BTreeMap::new(), alike: None };
     let mut thrown_in = ThrownIn::of(recorded);
     let mut gone = BTreeSet::new();
     for (index, step) in recorded.steps.iter().enumerate() {
@@ -351,7 +359,10 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
     }
     let left_out = objects.iter().filter(|object| object.is_none()).count();
     let first = found.wrong.iter().next().map(|(name, wrong)| format!("{name} {wrong}")).unwrap_or_default();
-    format!("{:>3} move, {:>3} wrong, {left_out} not found {first}", found.moving.len(), found.wrong.len())
+    let details = format!("{} move, {} wrong, {left_out} not found {first}", found.moving.len(), found.wrong.len());
+    let steps = recorded.steps.len();
+    let alike = if left_out == 0 { found.alike.unwrap_or(steps) } else { 0 };
+    Outcome { alike, steps, details }
 }
 
 fn play(brawl: &mut Brawl, stage: &mut Stage, step: &Step, root: Option<usize>) {
@@ -377,10 +388,13 @@ fn play(brawl: &mut Brawl, stage: &mut Stage, step: &Step, root: Option<usize>) 
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [pack, recordings, only @ ..] = &arguments[..] else {
-        return Err("compare_objects PACK RECORDINGS [MAP...]".into());
+    let with_details = arguments.iter().any(|word| word == "--details");
+    let arguments: Vec<String> = arguments.into_iter().filter(|word| word != "--details").collect();
+    let [data, recordings, only @ ..] = &arguments[..] else {
+        return Err("compare_objects GAME_DATA RECORDINGS [--details] [MAP...]".into());
     };
-    let game = GameFiles::read(pack.as_ref())?;
+    let game = GameFiles::read(data.as_ref())?;
+    let mut scripts: BTreeMap<String, [usize; 2]> = BTreeMap::new();
     let mut files: Vec<PathBuf> =
         std::fs::read_dir(recordings)?.map(|entry| Ok(entry?.path())).collect::<Result<_, std::io::Error>>()?;
     files.sort();
@@ -389,9 +403,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let is_it = |map: &&GameMap| map.name.to_lowercase() == name.split('-').next().unwrap_or_default();
         let Some(map) = game.pack.maps.iter().find(is_it) else { continue };
         if only.is_empty() || only.contains(&map.name) {
-            let found = compare(map, &game, &recording(file)?, &file.with_extension("scene"));
-            println!("{name:<14} {found}");
+            let Outcome { alike, steps, details } =
+                compare(map, &game, &recording(file)?, &file.with_extension("scene"));
+            println!("maps/{name} {alike} {steps}");
+            if with_details {
+                println!("    {details}");
+            }
+            let own = sf_maps::scripts_of_level(data.as_ref(), map.scene)?;
+            for script in own.into_iter().flat_map(|(_, scripts)| scripts).collect::<BTreeSet<_>>() {
+                let [exact, all] = scripts.entry(script).or_default();
+                (*exact, *all) = (*exact + usize::from(alike == steps), *all + 1);
+            }
         }
+    }
+    for (script, [exact, all]) in scripts.into_iter().filter(|_| only.is_empty()) {
+        println!("scripts/{script} {exact} {all}");
     }
     Ok(())
 }

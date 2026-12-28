@@ -1,9 +1,47 @@
 [left_out]
+AddCircularForce = "no object of the game has it"
+AddForceByRay = "no object of the game has it"
+AddForceWhenLookingDown = "no object of the game has it"
+AddJoints = "no object of the game has it"
+AimTargetHelper = "does nothing in the game"
+AimTargetPunch = "no object of the game has it"
 AnalytcisTrigger = "usage tracking"
 AnalyticsTracker = "usage tracking"
+BossBehaviour = "no object of the game has it"
+CheckDynamicCollision = "no object of the game has it"
+DisableIfNetwork = "no object of the game has it"
+EnableAll = "no object of the game has it"
+EnableComponent = "no object of the game has it"
+EnableIfAttacking = "no object of the game has it"
+EnableObjectEvent = "no object of the game has it"
+EnableOnAwake = "no object of the game has it"
+EnableScriptIfActive = "no object of the game has it"
+ExplosionSource = "no object of the game has it"
+ForceRotation = "no object of the game has it"
+FracturedChunk = "no object of the game has it"
+FracturedObject = "no object of the game has it"
+GoOnlineWhenTouched = "no object of the game has it"
+God = "no object of the game has it"
+IgnoreBullets = "no object of the game has it"
+JointDummy = "does nothing in the game"
+KillIfFast = "no object of the game has it"
+MovePlayers = "no object of the game has it"
 P2PStatistics = "usage tracking"
+PhysicsAnimation = "no object of the game has it"
+PhysicsPath = "no object of the game has it"
+PlayMoveAnimations = "no object of the game has it"
+RaycastEvent = "no object of the game has it"
+RemovePart = "does nothing in the game"
+SetChildrenFree = "no object of the game has it"
+SetWorldPosition = "no object of the game has it"
+SpawnEnemy = "no object of the game has it"
 SteamManager = "this client works without Steam"
 SteamStatsAndAchievements = "this client works without Steam"
+TestChamberSyncHandler = "no object of the game has it"
+TestChamberSyncObjectReciever = "no object of the game has it"
+TestChamberSyncObjectSender = "no object of the game has it"
+ThrownWeapon = "no object of the game has it"
+UpdateDestructibles = "no object of the game has it"
 
 [[section]]
 title = "Physics"
@@ -69,13 +107,15 @@ scenes = ["hull-falls", "hull-moves-with-capsule", "hull-on-hull", "hull-on-hull
 
 [[section.group]]
 name = "Shapes"
-open = ["triggers", "overlaps"]
+by = "crates/characters/src/blast.rs#fn distance"
+parts = ["overlaps"]
+all_compared_in = ["blasts/*"]
 
 [[section.group]]
 name = "Bodies"
 scenes = ["weights", "weights-scaled", "off-free", "off-held", "lock-all-turning", "lock-fall", "lock-fall-offcentre",
   "lock-hit", "lock-land", "lock-land-tilted", "lock-rope", "lock-stack", "lock-turning"]
-open = ["forces", "moving platforms (kinematic)", "continuous collision"]
+open = ["continuous collision"]
 
 [[section]]
 title = "Maps"
@@ -83,54 +123,68 @@ kind = "game"
 
 [[section.group]]
 name = "Castle"
+compared_as = "maps/castle"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
 
 [[section.group]]
 name = "Xmas"
+compared_as = "maps/xmas"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
   "20"]
 
 [[section.group]]
 name = "Winter"
+compared_as = "maps/winter"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
 
 [[section.group]]
 name = "Factory"
+compared_as = "maps/factory"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
 
 [[section.group]]
 name = "Halloween"
+compared_as = "maps/halloween"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
 
 [[section.group]]
 name = "Desert"
+compared_as = "maps/desert"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Western"
+compared_as = "maps/western"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Lava"
+compared_as = "maps/lava"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
 [[section.group]]
 name = "Laser"
+compared_as = "maps/laser"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 [[section.group]]
 name = "Woods"
+compared_as = "maps/woods"
 by = "crates/world/src/world.rs#impl World"
 parts = ["1", "2", "3", "4"]
+
+[[section.group]]
+name = "Fights in them"
+open = ["Castle", "Xmas", "Winter", "Factory", "Halloween", "Desert", "Western", "Lava", "Laser", "Woods"]
 
 [[section]]
 title = "Weapons"
@@ -222,7 +276,7 @@ kind = "game"
 name = "Body"
 scripts = ["CharacterInformation", "RigidbodySettings", "Hip", "HealthHandler", "Head", "Torso", "LeftArm",
   "LeftElbow", "LeftHand", "LeftKnee", "LeftLeg", "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg",
-  "BodyPart", "FallOutPart", "SetRigidbodySettings", "CharacterStats", "RemovePart", "AddJoints", "JointDummy"]
+  "BodyPart", "FallOutPart", "CharacterStats"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
 "LeftArm" = "crates/characters/src/anatomy.rs#LeftArm"
@@ -239,9 +293,9 @@ all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [[section.group]]
 name = "Movement"
 scripts = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "Rotation", "RigidbodyMovement",
-  "CheckForGroundCollision", "StayInDimension", "Controller", "Gravity", "KeepUpUsingDot", "HelpUp",
-  "SetMovementAbility", "MovementAbility", "CheckDynamicCollision", "Walkable", "NoRotation",
-  "KeepLocalPositionButStayInDimention", "CharacterActions", "PlayerActions"]
+  "CheckForGroundCollision", "StayInDimension", "Controller", "KeepUpUsingDot", "HelpUp", "SetMovementAbility",
+  "MovementAbility", "Walkable", "NoRotation", "KeepLocalPositionButStayInDimention", "CharacterActions",
+  "PlayerActions"]
 open = ["ControllerHandler"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
@@ -253,32 +307,31 @@ all_compared_in = ["plays/*", "moves/*", "touch/*"]
 
 [[section.group]]
 name = "Fighting"
-scripts = ["BlockHandler", "AimTarget", "Fighting", "PunchForce", "Blink", "GrabHandler", "Grabber",
-  "AimTargetHelper", "AimTargetPunch", "Armor", "ReachForPlayer", "TargetHolder", "TeamHolder", "EnableIfAttacking"]
+scripts = ["BlockHandler", "AimTarget", "Fighting", "PunchForce", "Blink", "GrabHandler", "Grabber", "Armor",
+  "ReachForPlayer", "TargetHolder", "TeamHolder"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 
 [[section.group]]
 name = "Weapons in hand"
-scripts = ["Weapon", "Weapons", "WeaponPickUp", "StickyObject", "Glue", "IceEffect", "ThrownWeapon", "IsBeingThrown",
+scripts = ["Weapon", "Weapons", "WeaponPickUp", "StickyObject", "Glue", "IceEffect", "IsBeingThrown",
   "BowHandler", "ArrowHandler", "Shoot"]
 all_compared_in = ["arms/*"]
 
 [[section.group]]
 name = "Posing"
-scripts = ["JointAnimation", "Animations", "PhysicsAnimation", "PhysicsPath", "RigidWobble", "StatLevel"]
+scripts = ["JointAnimation", "Animations", "RigidWobble", "StatLevel"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
 "Animations" = "crates/characters/src/fighter/walk.rs#anatomy.swings"
 
 [[section.group]]
 name = "Enemies"
-scripts = ["AI", "RemoveAI", "SpawnEnemy", "RayCast", "RaycastEvent"]
+scripts = ["AI", "RemoveAI", "RayCast"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 
 [[section.group]]
 name = "Forces"
-scripts = ["ForceEvent", "AddForceByTrigger", "AddForceOverTime", "ForceRotation", "AttachObject",
-  "AddForceWhenLookingDown", "AddForceByRay", "AddForceByWobble", "AddCircularForce"]
+scripts = ["ForceEvent", "AddForceByTrigger", "AttachObject", "AddForceByWobble"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 
 [[section]]
@@ -288,18 +341,32 @@ kind = "game"
 [[section.group]]
 name = "Damage"
 scripts = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionEvent", "TriggerDamage",
-  "CollisionDamage", "DamageEvent", "DamagerHolder", "TriggerDamageOnce", "LavaFlow", "KillIfFast",
-  "KIllAllOutOfRange", "BluntCollision", "ExplosionSource", "IgnoreBullets", "ParticleTrigger",
-  "LaserSpecialBehaviour"]
+  "CollisionDamage", "DamageEvent", "DamagerHolder", "TriggerDamageOnce", "LavaFlow", "KIllAllOutOfRange",
+  "BluntCollision", "ParticleTrigger", "LaserSpecialBehaviour"]
+[section.group.compared_in]
+BlackHole = ["snk/*"]
+CollisionDamage = ["arms/*", "blasts/*"]
+DamageEvent = ["arms/*", "blasts/*"]
+DamagerHolder = ["arms/*", "blasts/*"]
+Explosion = ["arms/*", "blasts/*"]
+LaserRaycast = ["arms/*", "blasts/*"]
 
 [[section.group]]
 name = "Moving parts"
-scripts = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "PlayMoveAnimations", "Spin",
-  "TreadMill", "CodeAnimation", "CodeStateAnimation", "Gravity", "AddForce", "AddForceOverTime",
+scripts = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "Spin", "TreadMill",
+  "CodeAnimation", "CodeStateAnimation", "Gravity", "AddForce", "AddForceOverTime",
   "AddForceToAllRigidbodyChildren", "AddForceToSticky", "SetRigidbodySettings", "FollowTransform",
   "SetPositionByRayCast", "SetScaleByRayCast", "ShrinkOverTime", "Wobble", "WobbleTrigger", "WobbleRotation",
-  "MovePlayers", "MoveTransform", "Translate", "TreadmillPerson", "FollowRotation", "AddRandomTorqueAndForce",
-  "LookAtVelocity", "RandomScale", "ScaleRandomGameObjects", "SetWorldPosition", "ValueAnimation"]
+  "MoveTransform", "Translate", "TreadmillPerson", "FollowRotation", "AddRandomTorqueAndForce", "LookAtVelocity",
+  "RandomScale", "ScaleRandomGameObjects", "ValueAnimation"]
+compared_as = "scripts/"
+[section.group.compared_in]
+AddForce = ["arms/*", "blasts/*"]
+AddForceToAllRigidbodyChildren = ["snk/*"]
+AddForceToSticky = ["arms/*"]
+Gravity = ["arms/*"]
+MoveTransform = ["arms/*"]
+ShrinkOverTime = ["arms/*"]
 
 [[section.group]]
 name = "Spawning"
@@ -307,38 +374,58 @@ scripts = ["FallingRock", "ObjectSpawner", "SnakeAI", "SnakeSpawner", "SpawnObje
   "SpawnObjectInRandomRange", "SpawnStickyObject", "RemoveAfterSeconds", "RemoveOffScreen", "DestroyObject",
   "ProjectileBounce", "ProjectileCollision", "RayCastForward", "InitWeaponPickUpOnAwake", "BombSpawn",
   "SetRandomEnabledObjects"]
+[section.group.compared_in]
+BombSpawn = ["scripts/BombSpawn"]
+DestroyObject = ["arms/*", "blasts/*"]
+ObjectSpawner = ["scripts/ObjectSpawner"]
+ProjectileBounce = ["arms/*", "hits/*"]
+ProjectileCollision = ["arms/*", "hits/*"]
+RayCastForward = ["arms/*", "hits/*"]
+RemoveAfterSeconds = ["arms/*", "scripts/RemoveAfterSeconds"]
+SnakeAI = ["snk/*"]
+SnakeSpawner = ["snk/*"]
+SpawnObject = ["arms/*", "blasts/*"]
+SpawnObjectAfterDelay = ["scripts/SpawnObjectAfterDelay"]
+SpawnObjectInRandomRange = ["scripts/SpawnObjectInRandomRange"]
+SpawnStickyObject = ["arms/*", "blasts/*"]
 
 [[section.group]]
 name = "Breaking"
-scripts = ["DestructiblePiece", "Prop", "DestructibleObject", "DestructionGroup", "UpdateDestructibles",
-  "FracturedObject", "FracturedChunk", "SetChildrenFree"]
+scripts = ["DestructiblePiece", "Prop", "DestructibleObject", "DestructionGroup"]
 
 [[section.group]]
 name = "Bosses"
-scripts = ["BossBehaviour", "BossHealth", "BossTimer", "HoardHandler", "God"]
+scripts = ["BossHealth", "BossTimer", "HoardHandler"]
+[section.group.compared_in]
+BossTimer = ["boss/*"]
 
 [[section.group]]
 name = "Timers and switches"
 scripts = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "EnableObjectsPerPlayer",
-  "IgnorePlayerWhenOffScreen", "TimeHandler", "CountDown", "EnableAfterFrame", "EnableObject", "EnableObjectIfActive",
-  "RemoveOnLevelChange", "BlinkObject", "EnableObjectEvent", "EnableScriptIfActive", "EnableComponent", "EnableAll",
-  "EnableOnAwake", "EnableObjectsOnAwake", "AnyInputEvent", "OutOfBoundsEvent", "SelectMe", "OrigoMeBro"]
+  "IgnorePlayerWhenOffScreen", "TimeHandler", "CountDown", "EnableAfterFrame", "EnableObject",
+  "EnableObjectIfActive", "RemoveOnLevelChange", "BlinkObject", "EnableObjectsOnAwake", "AnyInputEvent",
+  "OutOfBoundsEvent", "SelectMe", "OrigoMeBro"]
+compared_as = "scripts/"
 [section.group.proofs]
 "TimeHandler" = "crates/client/src/round.rs#SLOWS_PER_SECOND"
 "CountDown" = "crates/client/src/announcer.rs#fn count_down"
 "RemoveOnLevelChange" = "crates/client/src/online.rs#fn shrinking"
+[section.group.compared_in]
+EnableAfterFrame = ["arms/*"]
+EnableObject = ["arms/*"]
+EnableObjectIfActive = ["arms/*"]
+TimeEvent = ["arms/*", "scripts/TimeEvent"]
 
 [[section.group]]
 name = "Weapons"
-scripts = ["Weapon", "Weapons", "WeaponCategoryTAG", "WeaponPickUp", "WeaponSelectionHandler"]
+scripts = ["WeaponCategoryTAG", "WeaponSelectionHandler"]
 
 [[section.group]]
 name = "Match and network"
 scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "MultiplayerManager",
   "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData", "Crown",
-  "DisableIfNetwork", "DisableIfPlayed", "TestChamberSyncHandler", "TestChamberSyncObjectReciever",
-  "TestChamberSyncObjectSender", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder",
-  "HostLeverHandler", "GoOnlineWhenTouched", "OnlineBox", "OnlineRoom"]
+  "DisableIfPlayed", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder", "HostLeverHandler",
+  "OnlineBox", "OnlineRoom"]
 [section.group.proofs]
 "MultiplayerManager" = "crates/lobby/src/lobby.rs#impl Lobby"
 "P2PPackageHandler" = "crates/protocol/src/msg.rs#PLAYER_UPDATE"
