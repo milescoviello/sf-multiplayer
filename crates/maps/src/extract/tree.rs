@@ -112,7 +112,15 @@ impl<'a> TreeReader<'a> {
             }
             ANIMATOR => {
                 let events = crate::animation::animator_events(self.files, at)?;
-                return Ok(if events.is_empty() { vec![] } else { vec![Part::AnimationEvents(events)] });
+                let curves = crate::animation::animator_curves(self.files, at)?;
+                let mut parts = Vec::new();
+                if !events.is_empty() {
+                    parts.push(Part::AnimationEvents(events));
+                }
+                if !curves.is_empty() {
+                    parts.push(Part::AnimationCurves(curves));
+                }
+                return Ok(parts);
             }
             _ => return Ok(vec![]),
         }])

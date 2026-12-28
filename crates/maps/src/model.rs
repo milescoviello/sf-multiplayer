@@ -115,6 +115,7 @@ pub enum Part {
     },
     CodeAnimation(CodeAnimation),
     AnimationEvents(Vec<crate::animation::AnimationEvent>),
+    AnimationCurves(Vec<crate::animation::AnimationCurveData>),
     StateAnimation(StateAnimation),
     Spin {
         degrees_per_second: [f32; 3],

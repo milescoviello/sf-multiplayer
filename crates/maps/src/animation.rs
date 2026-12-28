@@ -81,13 +81,20 @@ pub fn events(bytes: &[u8]) -> Vec<AnimationEvent> {
     Vec::new()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WrapMode {
     Once,
     Loop,
     PingPong,
     Clamp,
     ClampForever,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AnimationCurveData {
+    pub curve: Curve,
+    pub pre_wrap: WrapMode,
+    pub post_wrap: WrapMode,
 }
 
 pub fn evaluate_curve(curve: &Curve, time: f32, pre: WrapMode, post: WrapMode) -> f32 {
@@ -235,7 +242,7 @@ pub fn streamed_curves(bytes: &[u8]) -> Result<Vec<Curve>> {
         }
         return Ok(frames_to_curves(&mut frames));
     }
-    fail("no streamed clip data")
+    Ok(Vec::new())
 }
 
 pub fn clip_events(files: &GameFiles, name: &str) -> Result<Vec<AnimationEvent>> {
@@ -284,6 +291,39 @@ pub fn animator_events(files: &GameFiles, animator: &Pointer) -> Result<Vec<Anim
             if !found.contains(&event) {
                 found.push(event);
             }
+        }
+    }
+    Ok(found)
+}
+
+pub fn animator_curves(files: &GameFiles, animator: &Pointer) -> Result<Vec<AnimationCurveData>> {
+    let mut reader = animator.read()?;
+    let bytes = reader.bytes(reader.remaining())?;
+    if bytes.len() < 40 {
+        return fail("animator component is too short");
+    }
+    let controller_file = i32::from_le_bytes(bytes[28..32].try_into().expect("file"));
+    let controller_path = i64::from_le_bytes(bytes[32..40].try_into().expect("path"));
+    let Some(controller) = files.follow(animator, LocalPointer { file: controller_file, path: controller_path })?
+    else {
+        return Ok(Vec::new());
+    };
+    let mut reader = controller.read()?;
+    let controller_bytes = reader.bytes(reader.remaining())?;
+    let mut found = Vec::new();
+    for at in (0..controller_bytes.len()).step_by(4) {
+        let (Some(file), Some(path)) = (i32_at(controller_bytes, at), i64_at(controller_bytes, at + 4)) else {
+            continue;
+        };
+        let Ok(Some(target)) = files.follow(&controller, LocalPointer { file, path }) else { continue };
+        if target.class() != Some(74) {
+            continue;
+        }
+        let Ok(mut clip) = target.read() else { continue };
+        let Ok(_name) = clip.string() else { continue };
+        let clip_bytes = clip.bytes(clip.remaining())?;
+        for curve in streamed_curves(clip_bytes)? {
+            found.push(AnimationCurveData { curve, pre_wrap: WrapMode::Loop, post_wrap: WrapMode::Loop });
         }
     }
     Ok(found)
@@ -426,6 +466,42 @@ mod tests {
             .find(|curve| curve.keys.iter().any(|key| (key.value - 6.49).abs() < 0.01))
             .expect("scale curve");
         assert!((crate::curve::evaluate(scale, 0.4) - 10.1819).abs() < 0.05);
+    }
+
+    #[test]
+    fn sword_curves_are_in_the_tree() {
+        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
+        let files = GameFiles::open(Path::new(&data)).expect("game files");
+        let file = files.file("sharedassets0.assets").expect("shared assets");
+        let mut found = false;
+        for path in &file.order {
+            if file.class(*path) != Some(1) {
+                continue;
+            }
+            let Ok(mut reader) = file.object(*path) else { continue };
+            let bytes = reader.bytes(reader.remaining()).expect("bytes");
+            if !bytes.windows(b"StickySword".len()).any(|window| window == b"StickySword") {
+                continue;
+            }
+            let pointer =
+                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
+            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
+            let spawnables = std::collections::HashMap::new();
+            let mut reader = crate::extract::TreeReader::new(&files, &spawnables);
+            reader.keep_all = true;
+            let tree = reader.tree("sword", &hierarchy).expect("tree");
+            for part in tree.nodes.iter().flat_map(|node| &node.parts) {
+                if let crate::model::Part::AnimationCurves(curves) = part {
+                    for data in curves {
+                        let value = evaluate_curve(&data.curve, 0.4, data.pre_wrap, data.post_wrap);
+                        if (value - 1.4051).abs() < 0.01 {
+                            found = true;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found, "no sword curve found in the tree");
     }
 
     #[test]
