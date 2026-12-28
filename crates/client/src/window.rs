@@ -2,13 +2,14 @@ use std::error::Error;
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use glam::Vec2;
 use sf_maps::draw::Art;
 use winit::application::ApplicationHandler;
+use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
@@ -16,6 +17,7 @@ use crate::keys::Key;
 use crate::menus::{MenuPage, Menus, with_menu};
 use crate::net::Role;
 use crate::online::{MapTurn, Online};
+use crate::options::{Options, Setting};
 use crate::painter::{Loose, Painter, Weaponry};
 use crate::render::{Gpu, Player, view_of};
 use crate::speaker::Speaker;
@@ -28,6 +30,7 @@ const LONGEST_FRAME: f32 = 0.1;
 struct Open {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
+    adapter: wgpu::Adapter,
     config: wgpu::SurfaceConfiguration,
     painter: Painter,
     last_frame: Instant,
@@ -40,6 +43,7 @@ struct Viewer {
     menus: Option<Menus>,
     menu_visible: bool,
     speaker: Option<Speaker>,
+    options: Options,
     open: Option<Open>,
     dragging: bool,
     cursor: Vec2,
@@ -55,6 +59,7 @@ impl Viewer {
             menus: None,
             menu_visible: true,
             speaker,
+            options: Options::default(),
             open: None,
             dragging: false,
             cursor: Vec2::ZERO,
@@ -97,13 +102,44 @@ impl Open {
         config.format =
             formats.into_iter().find(|format| format.remove_srgb_suffix() == *format).unwrap_or(config.format);
         surface.configure(&gpu.device, &config);
-        Ok(Self { window, surface, painter: Painter::new(gpu, config.format), config, last_frame: Instant::now() })
+        Ok(Self {
+            window,
+            surface,
+            adapter,
+            painter: Painter::new(gpu, config.format),
+            config,
+            last_frame: Instant::now(),
+        })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
         self.surface.configure(&self.painter.gpu.device, &self.config);
+        self.window.request_redraw();
+    }
+
+    fn apply_options(&mut self, options: &Options) {
+        if let Some([width, height]) = options.resolution() {
+            let _ = self.window.request_inner_size(PhysicalSize::new(width, height));
+            self.config.width = width;
+            self.config.height = height;
+        }
+        let fullscreen = options.fullscreen();
+        if self.window.fullscreen().is_some() != fullscreen {
+            self.window.set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+        }
+        let capabilities = self.surface.get_capabilities(&self.adapter);
+        let wanted = if options.vsync() { wgpu::PresentMode::Fifo } else { wgpu::PresentMode::Immediate };
+        self.config.present_mode = capabilities
+            .present_modes
+            .iter()
+            .copied()
+            .find(|mode| *mode == wanted)
+            .or_else(|| capabilities.present_modes.first().copied())
+            .unwrap_or(wgpu::PresentMode::Fifo);
+        self.surface.configure(&self.painter.gpu.device, &self.config);
+        self.painter.with_effects = options.antialiasing();
         self.window.request_redraw();
     }
 
@@ -185,6 +221,7 @@ impl Viewer {
             }
             None => {}
         }
+        let shake = self.options.shake();
         let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
             self.open
                 .iter_mut()
@@ -200,7 +237,7 @@ impl Viewer {
         }
         self.speaker.iter().for_each(|speaker| speaker.hum(online.hums()));
         open.painter.slide(online.map_slid_to());
-        open.painter.view.shaken_by = online.shaken_by;
+        open.painter.view.shaken_by = online.shaken_by * shake;
         let loose = with_menu(self.menus.as_ref(), self.menu_visible, online.loose());
         open.paint(&online.players_shown(), loose);
         Ok(())
@@ -237,13 +274,27 @@ impl Viewer {
         }
     }
 
+    fn apply_options(&mut self) {
+        let Some(open) = &mut self.open else { return };
+        open.apply_options(&self.options);
+        if let Some(speaker) = &self.speaker {
+            speaker.set_volumes(self.options.volumes());
+        }
+        if let Some(menus) = &mut self.menus {
+            self.options.write_labels(&mut menus.board);
+        }
+        open.window.request_redraw();
+    }
+
     fn plays(&self) -> bool {
         self.online.as_ref().is_some_and(Online::plays)
     }
 
     fn press(&mut self, key: KeyCode, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         let (plays, is_online) = (self.plays(), self.online.is_some());
-        let Some(open) = &mut self.open else { return Ok(()) };
+        if self.open.is_none() {
+            return Ok(());
+        }
         match key {
             KeyCode::Escape if self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options) => {
                 if let Some(menus) = &mut self.menus {
@@ -252,6 +303,18 @@ impl Viewer {
                 self.menu_visible = true;
             }
             KeyCode::Escape => events.exit(),
+            KeyCode::ArrowRight | KeyCode::ArrowLeft
+                if self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options) =>
+            {
+                self.options.cycle_selected(key == KeyCode::ArrowRight)?;
+                self.apply_options();
+            }
+            KeyCode::ArrowUp | KeyCode::ArrowDown
+                if self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options) =>
+            {
+                self.options.select_next(key == KeyCode::ArrowDown);
+                self.apply_options();
+            }
             KeyCode::ArrowRight | KeyCode::ArrowLeft if !is_online => {
                 let step = if key == KeyCode::ArrowRight { 0 } else { LEVELS - 2 };
                 self.level = (self.level + step) % LEVELS + 1;
@@ -264,11 +327,19 @@ impl Viewer {
                     self.menu_visible = true;
                 }
             }
-            KeyCode::KeyE if !plays => open.painter.with_effects = !open.painter.with_effects,
-            KeyCode::KeyR if !plays => open.painter.view = crate::view::View::default(),
+            KeyCode::KeyE if !plays => {
+                if let Some(open) = &mut self.open {
+                    open.painter.with_effects = !open.painter.with_effects;
+                }
+            }
+            KeyCode::KeyR if !plays => {
+                if let Some(open) = &mut self.open {
+                    open.painter.view = crate::view::View::default();
+                }
+            }
             KeyCode::F11 => {
-                let full = open.window.fullscreen().is_none().then_some(Fullscreen::Borderless(None));
-                open.window.set_fullscreen(full);
+                self.options.cycle(Setting::Fullscreen, true)?;
+                self.apply_options();
             }
             _ => {}
         }
@@ -295,6 +366,27 @@ impl ApplicationHandler for Viewer {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
             let (crown, (_, pictures)) = (self.art.crown()?, self.art.makes()?);
+            let mut resolutions = open
+                .window
+                .current_monitor()
+                .or_else(|| events.primary_monitor())
+                .map(|monitor| {
+                    let mut modes: Vec<[u32; 2]> = monitor
+                        .video_modes()
+                        .map(|mode| {
+                            let size = mode.size();
+                            [size.width, size.height]
+                        })
+                        .collect();
+                    modes.sort_by_key(|mode| mode[0]);
+                    modes.dedup();
+                    modes
+                })
+                .unwrap_or_default();
+            if resolutions.is_empty() {
+                let size = open.window.inner_size();
+                resolutions.push([size.width, size.height]);
+            }
             self.menus = Some(Menus::new(&mut self.art)?);
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
@@ -309,6 +401,9 @@ impl ApplicationHandler for Viewer {
                 boards.push(&announcer.board);
             }
             painter.meet_screens(&self.art, &boards);
+            self.options =
+                Options::load_default(&mut self.art, &mut self.menus.as_mut().expect("menus").board, resolutions)?;
+            self.apply_options();
             self.load()
         });
         self.stop_on(opened, events);
@@ -318,6 +413,14 @@ impl ApplicationHandler for Viewer {
         let result = self.online.as_mut().map_or(Ok(()), Online::receive);
         self.stop_on(result, events);
         if let Some(open) = &self.open {
+            let frame_rate = self.options.framerate();
+            if frame_rate > 0 {
+                events.set_control_flow(ControlFlow::WaitUntil(
+                    open.last_frame + Duration::from_secs_f32(1.0 / frame_rate as f32),
+                ));
+            } else {
+                events.set_control_flow(ControlFlow::Poll);
+            }
             open.window.request_redraw();
         }
     }
@@ -329,32 +432,60 @@ impl ApplicationHandler for Viewer {
             return;
         }
         let plays = self.plays();
-        let Some(open) = &mut self.open else { return };
+        if self.open.is_none() {
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => events.exit(),
-            WindowEvent::Resized(size) => open.resize(size.width, size.height),
+            WindowEvent::Resized(size) => {
+                if let Some(open) = &mut self.open {
+                    open.resize(size.width, size.height);
+                }
+            }
             WindowEvent::Focused(false) => self.online.iter_mut().for_each(Online::let_go_of_all_keys),
             WindowEvent::MouseInput { state, button, .. } => {
+                let options_click = state == ElementState::Pressed
+                    && button == MouseButton::Left
+                    && self.menu_visible
+                    && self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options);
+                if options_click {
+                    let hit = self.open.as_ref().and_then(|open| {
+                        let clip =
+                            open.painter.view.clip_from_world(open.config.width as f32 / open.config.height as f32);
+                        self.menus.as_ref().and_then(|menus| {
+                            menus.board.hit_test(self.cursor, clip, [open.config.width, open.config.height])
+                        })
+                    });
+                    if let Some(element) = hit {
+                        let result = self.options.cycle_element(element, true).map(|_| self.apply_options());
+                        self.stop_on(result, events);
+                        return;
+                    }
+                }
                 let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed, events);
                 self.stop_on(result, events);
             }
             WindowEvent::CursorMoved { position, .. } => {
                 let cursor = Vec2::new(position.x as f32, position.y as f32);
-                if self.dragging {
-                    open.painter.view.center += (cursor - self.cursor) * open.units_per_pixel();
-                    open.window.request_redraw();
+                if let Some(open) = &mut self.open {
+                    if self.dragging {
+                        open.painter.view.center += (cursor - self.cursor) * open.units_per_pixel();
+                        open.window.request_redraw();
+                    }
+                    let place = open.place_under(cursor);
+                    self.online.iter_mut().for_each(|online| online.look_at(place));
                 }
                 self.cursor = cursor;
-                let place = open.place_under(cursor);
-                self.online.iter_mut().for_each(|online| online.look_at(place));
             }
             WindowEvent::MouseWheel { delta, .. } if !plays => {
                 let lines = match delta {
                     MouseScrollDelta::LineDelta(_, lines) => lines,
                     MouseScrollDelta::PixelDelta(moved) => (moved.y / PIXELS_PER_LINE) as f32,
                 };
-                open.painter.view.zoom *= ZOOM_PER_LINE.powf(lines);
-                open.window.request_redraw();
+                if let Some(open) = &mut self.open {
+                    open.painter.view.zoom *= ZOOM_PER_LINE.powf(lines);
+                    open.window.request_redraw();
+                }
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key) = event.physical_key {

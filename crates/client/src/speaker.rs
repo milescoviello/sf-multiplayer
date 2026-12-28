@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use sf_maps::sound::Sounds;
 
-use crate::mixer::{Mixer, Origin};
+use crate::mixer::{Mixer, Origin, Volumes};
 use crate::music::Music;
 use crate::noises::{Hum, Noises, Sounding};
 
@@ -17,6 +17,7 @@ enum Order {
     EnterLevel(u32),
     Make(Sounding),
     Hum(Vec<Hum>),
+    Volumes(Volumes),
 }
 
 pub struct Speaker {
@@ -73,6 +74,10 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
                 });
                 mixer.tones.extend(hums.iter().map(|hum| (hum.origin, hum.tone)));
             }
+            Ok(Order::Volumes(volumes)) => {
+                let mut mixer = held();
+                mixer.volumes = volumes;
+            }
             Ok(Order::EnterLevel(level)) => {
                 let song = sounds.song_of_level(level)?.map(|song| sounds.load(&song)).transpose()?;
                 music.play_special(&mut held(), song.map(Arc::new));
@@ -106,8 +111,11 @@ impl Speaker {
     }
 
     fn order(&self, order: Order) {
-        // The thread has said why when it ended, and a match goes on without sound.
         let _ = self.orders.send(order);
+    }
+
+    pub fn set_volumes(&self, volumes: Volumes) {
+        self.order(Order::Volumes(volumes));
     }
 
     pub fn enter_level(&self, level: u32) {

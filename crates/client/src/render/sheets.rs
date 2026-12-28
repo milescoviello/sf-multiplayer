@@ -88,7 +88,7 @@ mod tests {
     use crate::board::{Ink, Sheet};
 
     fn sheet(world_space: bool, ink: Ink) -> Sheet {
-        Sheet { image: None, ink, color: [1.0; 4], quads: Vec::new(), world_space }
+        Sheet { image: None, ink, color: [1.0; 4], quads: Vec::new(), world_space, element: 0 }
     }
 
     #[test]

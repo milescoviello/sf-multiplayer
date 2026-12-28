@@ -487,11 +487,12 @@ kind = "look"
 
 [[section.group]]
 name = "Screens"
-parts = ["win text", "countdown"]
-open = ["main menu", "lobby list", "options", "score", "level editor maps", "workshop maps"]
+parts = ["win text", "countdown", "options"]
+open = ["main menu", "lobby list", "score", "level editor maps", "workshop maps"]
 [section.group.proofs]
 "win text" = "crates/client/src/announcer.rs#fn praise"
 "countdown" = "crates/client/src/announcer.rs#fn count_down"
+"options" = "crates/client/src/options.rs#pub struct Options"
 
 [[section.group]]
 name = "What they are made of"
@@ -567,10 +568,11 @@ open = ["two players in sync on fast and slow connections", "replays"]
 name = "Sound"
 scripts = ["AudioManager", "ChainSounds", "FlameAudioHandler", "GhostPlatformSound", "IceDestructionAudio",
   "LaserAudioHandler", "LevelEditorSoundHandler", "MusicHandler", "PlayRandomClip", "RandomPitch", "SoundPan"]
-parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer"]
-open = ["lava", "lasers", "ghost platforms", "volume options"]
+parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer", "volume options"]
+open = ["lava", "lasers", "ghost platforms"]
 [section.group.proofs]
 "reading every sound" = "crates/maps/src/sound/mod.rs#pub fn decode"
+"volume options" = "crates/client/src/options.rs#fn volumes"
 "music" = "test:every_song_plays_once_before_one_comes_again_and_the_first_opens"
 "weapons" = "crates/client/src/noises.rs#Noise::Shot"
 "characters" = "crates/client/src/noises.rs#Noise::Jumped"

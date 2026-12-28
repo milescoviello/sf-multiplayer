@@ -2043,6 +2043,7 @@ dependencies = [
  "glam 0.33.12",
  "png",
  "pollster",
+ "serde_json",
  "sf-characters",
  "sf-maps",
  "sf-physics",
