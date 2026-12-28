@@ -89,6 +89,7 @@ impl<'a> TreeReader<'a> {
     }
 
     fn parts(&mut self, hierarchy: &Hierarchy, component: &Component) -> Result<Vec<Part>> {
+        const ANIMATOR: i32 = 95;
         let at = &component.at;
         let joint = |raw: unity_part::RawJoint| -> Result<Part> {
             let connected = hierarchy.owner(self.files, at, raw.connected)?.map(|node| node as NodeId);
@@ -108,6 +109,10 @@ impl<'a> TreeReader<'a> {
             unity_part::BEHAVIOUR => {
                 let Some(script) = component.script.clone() else { return Ok(vec![]) };
                 return self.script_parts(hierarchy, at, &script);
+            }
+            ANIMATOR => {
+                let events = crate::animation::animator_events(self.files, at)?;
+                return Ok(if events.is_empty() { vec![] } else { vec![Part::AnimationEvents(events)] });
             }
             _ => return Ok(vec![]),
         }])

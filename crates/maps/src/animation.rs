@@ -1,8 +1,10 @@
-use crate::unity::{GameFiles, Result, fail};
+use serde::{Deserialize, Serialize};
+
+use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 const MAX_EVENTS: i32 = 64;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AnimationEvent {
     pub time: f32,
     pub function: String,
@@ -16,6 +18,11 @@ fn i32_at(bytes: &[u8], at: usize) -> Option<i32> {
 fn f32_at(bytes: &[u8], at: usize) -> Option<f32> {
     let raw: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
     Some(f32::from_le_bytes(raw))
+}
+
+fn i64_at(bytes: &[u8], at: usize) -> Option<i64> {
+    let raw: [u8; 8] = bytes.get(at..at + 8)?.try_into().ok()?;
+    Some(i64::from_le_bytes(raw))
 }
 
 fn string_at(bytes: &[u8], at: usize) -> Option<(String, usize)> {
@@ -86,6 +93,41 @@ pub fn clip_events(files: &GameFiles, name: &str) -> Result<Vec<AnimationEvent>>
     fail(format!("no animation clip named {name}"))
 }
 
+pub fn animator_events(files: &GameFiles, animator: &Pointer) -> Result<Vec<AnimationEvent>> {
+    let mut reader = animator.read()?;
+    let bytes = reader.bytes(reader.remaining())?;
+    if bytes.len() < 40 {
+        return fail("animator component is too short");
+    }
+    let controller_file = i32::from_le_bytes(bytes[28..32].try_into().expect("file"));
+    let controller_path = i64::from_le_bytes(bytes[32..40].try_into().expect("path"));
+    let Some(controller) = files.follow(animator, LocalPointer { file: controller_file, path: controller_path })?
+    else {
+        return Ok(Vec::new());
+    };
+    let mut reader = controller.read()?;
+    let controller_bytes = reader.bytes(reader.remaining())?;
+    let mut found = Vec::new();
+    for at in (0..controller_bytes.len()).step_by(4) {
+        let (Some(file), Some(path)) = (i32_at(controller_bytes, at), i64_at(controller_bytes, at + 4)) else {
+            continue;
+        };
+        let Ok(Some(target)) = files.follow(&controller, LocalPointer { file, path }) else { continue };
+        if target.class() != Some(74) {
+            continue;
+        }
+        let Ok(mut clip) = target.read() else { continue };
+        let Ok(_name) = clip.string() else { continue };
+        let clip_bytes = clip.bytes(clip.remaining())?;
+        for event in events(clip_bytes) {
+            if !found.contains(&event) {
+                found.push(event);
+            }
+        }
+    }
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -111,6 +153,68 @@ mod tests {
         let files = GameFiles::open(Path::new(&data)).expect("game files");
         let found = clip_events(&files, "SwordStrike").expect("the clip is there");
         assert_eq!(found, vec![super::AnimationEvent { time: 0.4, function: "Shake".into() }]);
+    }
+
+    #[test]
+    fn sticky_sword_events_are_extracted() {
+        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
+        let files = GameFiles::open(Path::new(&data)).expect("game files");
+        let file = files.file("sharedassets0.assets").expect("shared assets");
+        let mut found = false;
+        for path in &file.order {
+            if file.class(*path) != Some(1) {
+                continue;
+            }
+            let Ok(mut reader) = file.object(*path) else { continue };
+            let bytes = reader.bytes(reader.remaining()).expect("bytes");
+            if !bytes.windows(b"StickySword".len()).any(|window| window == b"StickySword") {
+                continue;
+            }
+            let pointer =
+                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
+            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
+            for node in &hierarchy.nodes {
+                for component in &node.components {
+                    if component.class == 95 {
+                        let events = super::animator_events(&files, &component.at).expect("animator events");
+                        assert_eq!(events, vec![super::AnimationEvent { time: 0.4, function: "Shake".into() }]);
+                        found = true;
+                    }
+                }
+            }
+        }
+        assert!(found, "no sticky sword animator found");
+    }
+
+    #[test]
+    fn sword_events_are_in_the_tree() {
+        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
+        let files = GameFiles::open(Path::new(&data)).expect("game files");
+        let file = files.file("sharedassets0.assets").expect("shared assets");
+        let mut found = false;
+        for path in &file.order {
+            if file.class(*path) != Some(1) {
+                continue;
+            }
+            let Ok(mut reader) = file.object(*path) else { continue };
+            let bytes = reader.bytes(reader.remaining()).expect("bytes");
+            if !bytes.windows(b"StickySword".len()).any(|window| window == b"StickySword") {
+                continue;
+            }
+            let pointer =
+                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
+            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
+            let spawnables = std::collections::HashMap::new();
+            let mut reader = crate::extract::TreeReader::new(&files, &spawnables);
+            reader.keep_all = true;
+            let tree = reader.tree("sword", &hierarchy).expect("tree");
+            let expected = super::AnimationEvent { time: 0.4, function: "Shake".into() };
+            assert!(tree.nodes.iter().flat_map(|node| &node.parts).any(|part| {
+                matches!(part, crate::model::Part::AnimationEvents(events) if events == &vec![expected.clone()])
+            }));
+            found = true;
+        }
+        assert!(found, "no sticky sword prefab found");
     }
 
     #[test]
