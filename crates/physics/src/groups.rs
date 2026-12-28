@@ -36,6 +36,7 @@ pub enum Hold {
 pub struct Link {
     pub hold: Hold,
     pub bodies: Bodies,
+    pub is_to_a_held_body: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -155,6 +156,11 @@ impl Groups {
         changed
     }
 
+    pub fn lean_on_held_bodies(&self) -> impl Iterator<Item = usize> {
+        let leans = |group: &&Group| group.links.iter().any(|link| link.is_to_a_held_body);
+        self.by_id.values().filter(leans).filter_map(|group| group.members.front().copied())
+    }
+
     pub fn build_again_around(&mut self, bodies: &[usize]) {
         let changed: BTreeSet<usize> = bodies.iter().filter_map(|body| self.of(*body)).collect();
         for id in changed {
@@ -207,7 +213,9 @@ mod tests {
     use super::{Groups, Hold, Link};
 
     fn touching(met: &[[usize; 2]]) -> Vec<Link> {
-        met.iter().map(|[a, b]| Link { hold: Hold::Touch((*a, *b)), bodies: [Some(*a), Some(*b)] }).collect()
+        met.iter()
+            .map(|[a, b]| Link { hold: Hold::Touch((*a, *b)), bodies: [Some(*a), Some(*b)], is_to_a_held_body: false })
+            .collect()
     }
 
     fn groups(bodies: usize, met: &[[usize; 2]]) -> Groups {
@@ -251,7 +259,7 @@ mod tests {
     #[test]
     fn a_group_that_joins_comes_last_and_a_lost_contact_turns_both_lists_round() {
         let mut groups = groups(4, &[[0, 1], [2, 3], [1, 2]]);
-        let ground = Link { hold: Hold::Touch((3, 9)), bodies: [Some(3), None] };
+        let ground = Link { hold: Hold::Touch((3, 9)), bodies: [Some(3), None], is_to_a_held_body: false };
         groups.connect(&[ground]);
         let order = |groups: &Groups| groups.touches().map(|(_, key)| key).collect::<Vec<_>>();
         assert_eq!(groups.by_id[&0].members, [0, 1, 2, 3]);

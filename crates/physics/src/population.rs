@@ -131,6 +131,29 @@ impl Scene {
         }
     }
 
+    /// The engine filters the pairs of a body anew when it is held or let go: first those where it is the newer one.
+    pub fn set_kinematic(&mut self, body: BodyId, on: bool) {
+        if self.bodies[body].is_kinematic == on {
+            return;
+        }
+        let is_own = |shape: usize| self.shapes[shape].body == Some(body);
+        let has_it = |key: &(usize, usize)| is_own(key.0) || is_own(key.1);
+        let ended: Vec<(usize, usize)> = self.pairs.keys().filter(|key| has_it(key)).copied().collect();
+        let mut freed: Vec<(usize, usize)> = self.held_pairs.extract_if(.., |key| has_it(key)).collect();
+        freed.sort_by_key(|key| is_own(key.0.min(key.1)));
+        for key in &ended {
+            let moved_before = [key.0, key.1].into_iter().find_map(|shape| self.movable(shape));
+            self.uncounted.extend(moved_before.map(|other| ((key.0.min(key.1), key.0.max(key.1)), other)));
+            self.end_a_pair(*key);
+        }
+        let changed = &mut self.bodies[body];
+        changed.is_kinematic = on;
+        (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);
+        changed.sleep.asleep = false;
+        changed.sleep.disturb();
+        self.met_early.extend(ended.into_iter().chain(freed).map(|(a, b)| (a.min(b), a.max(b))));
+    }
+
     fn pairs_between(&self, a: BodyId, b: BodyId) -> Vec<(usize, usize)> {
         let owners = |(one, other): &(usize, usize)| [self.shapes[*one].body, self.shapes[*other].body];
         let is_between =
@@ -142,6 +165,7 @@ impl Scene {
         if !self.gone_shapes.insert(shape) {
             return;
         }
+        self.held_pairs.retain(|key| key.0 != shape && key.1 != shape);
         let mut lost: Vec<(u64, (usize, usize))> = self
             .pairs
             .iter()

@@ -119,6 +119,7 @@ impl Builder {
                 let body = self.names.remove(line.word(1)).expect("a body first");
                 self.scene.remove(body);
             }
+            "kinematic" => self.hold(line.word(1), line.word(2) == "on"),
             "part" => self.scene.remove_joint(self.joints[line.word(1)]),
             "shove" | "twist" => {
                 let body = &mut self.scene.bodies[self.names[line.word(1)]];
@@ -214,9 +215,7 @@ impl Builder {
             sleep: Sleep::default(),
         };
         body.set_pose(&self.found(&name).pose());
-        if line.word(2) != "kinematic" {
-            self.masses.insert(name.clone(), line.number(10));
-        }
+        self.masses.insert(name.clone(), line.number(10));
         let id = self.scene.add(body);
         self.scene.stored_places.insert(id, self.locals[&name]);
         self.names.insert(name, id);
@@ -277,6 +276,12 @@ impl Builder {
     }
 
     /// Unity does this after every change of a collider, and each time the body's place is rounded.
+    fn hold(&mut self, name: &str, on: bool) {
+        let (body, object) = (self.names[name], self.found(name));
+        self.scene.set_kinematic(body, on);
+        self.weigh(&object, body, self.masses[name]);
+    }
+
     fn weigh(&mut self, object: &Object, body: BodyId, mass: f32) {
         let own = self.scene.shapes.iter().filter(|shape| shape.body == Some(body));
         let balance = Balance::of(mass, own.map(|shape| (&shape.form, shape.place)));

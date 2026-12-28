@@ -33,8 +33,9 @@ scenes = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive
 [[section.group]]
 name = "Motion"
 scenes = ["fall-free", "fall-damped-spin", "nested", "pushed-and-turned", "push-keeps-awake", "lands-on-a-kinematic",
-  "held-under-a-parent", "part-a-chain", "remove-from-a-stack", "shoved-by-scripts", "twisted-by-scripts",
-  "blown-by-scripts", "zone", "zone-that-changes"]
+  "held-under-a-parent", "held-in-the-air", "held-let-go-backwards", "held-pair-falls-apart", "held-that-carries",
+  "held-wall-breaks", "held-with-locks", "part-a-chain", "remove-from-a-stack", "shoved-by-scripts",
+  "twisted-by-scripts", "blown-by-scripts", "zone", "zone-that-changes"]
 open = ["numbers of removed bodies used again"]
 
 [[section.group]]
