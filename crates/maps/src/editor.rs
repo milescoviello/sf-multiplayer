@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::extract::{Hierarchy, TreeReader, drop_by_index, prefabs};
-use crate::model::{GameMap, Node, Part, Tree};
+use crate::model::{GameMap, Part};
 use crate::unity::{FormatError, GameFiles, Pointer, Result, fail};
 
 const MAX_MEMBERS: i32 = 64;
@@ -519,7 +519,7 @@ pub fn read_custom_level(bytes: &[u8]) -> Result<CustomLevel> {
     })
 }
 
-fn euler(x: f32, y: f32, z: f32) -> [f32; 4] {
+pub(crate) fn euler(x: f32, y: f32, z: f32) -> [f32; 4] {
     const DEGREES: f32 = f32::from_bits(0x3c8e_fa35);
     let (x, y, z) = (x * DEGREES * 0.5, y * DEGREES * 0.5, z * DEGREES * 0.5);
     let (s1, c1) = x.sin_cos();
@@ -533,45 +533,17 @@ fn euler(x: f32, y: f32, z: f32) -> [f32; 4] {
     ]
 }
 
-fn roots_mut(tree: &mut Tree) -> impl Iterator<Item = &mut Node> {
-    tree.nodes.iter_mut().filter(|node| node.parent.is_none())
-}
-
-fn apply_transform(tree: &mut Tree, position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) {
-    for node in roots_mut(tree) {
-        node.position = position;
-        node.rotation = rotation;
-        node.scale = scale;
+fn apply_transform(hierarchy: &mut Hierarchy, position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) {
+    for node in hierarchy.nodes.iter_mut().filter(|node| node.parent.is_none()) {
+        node.transform.position = position;
+        node.transform.rotation = rotation;
+        node.transform.scale = scale;
     }
 }
 
-fn apply_position(tree: &mut Tree, position: [f32; 3]) {
-    for node in roots_mut(tree) {
-        node.position = position;
-    }
-}
-
-fn set_network(tree: &mut Tree, network_id: i32) -> Result<()> {
-    if network_id < 0 {
-        return Ok(());
-    }
-    let index = u16::try_from(network_id)
-        .map_err(|_| FormatError(format!("network id {network_id} does not fit in a synced index")))?;
-    for node in &mut tree.nodes {
-        for part in &mut node.parts {
-            if let Part::Synced(synced) = part {
-                synced.index = index;
-            }
-        }
-    }
-    Ok(())
-}
-
-fn append(nodes: &mut Vec<Node>, tree: Tree) {
-    let base = nodes.len() as u32;
-    for mut node in tree.nodes {
-        node.parent = node.parent.map(|parent| parent + base);
-        nodes.push(node);
+fn apply_position(hierarchy: &mut Hierarchy, position: [f32; 3]) {
+    for node in hierarchy.nodes.iter_mut().filter(|node| node.parent.is_none()) {
+        node.transform.position = position;
     }
 }
 
@@ -583,13 +555,19 @@ fn find_prefab<'a>(prefabs: &'a [(String, Pointer)], id: &str) -> Result<&'a Poi
         .ok_or_else(|| FormatError(format!("no placeable object named {id}")))
 }
 
-pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<GameMap> {
+pub(crate) struct CustomHierarchy {
+    pub(crate) hierarchy: Hierarchy,
+    pub(crate) spawnables: HashMap<String, u16>,
+    pub(crate) networked: Vec<(usize, usize, i32)>,
+}
+
+pub(crate) fn custom_hierarchy(files: &GameFiles, level: &CustomLevel) -> Result<CustomHierarchy> {
     let main = Hierarchy::scene(files, "level0")?;
     let found = prefabs(files, &main)?;
     let spawnables: HashMap<String, u16> =
         found.spawnable.iter().enumerate().map(|(index, (name, _))| (name.clone(), index as u16)).collect();
-    let mut reader = TreeReader::new(files, &spawnables);
-    let mut nodes = Vec::new();
+    let mut combined = Hierarchy::default();
+    let mut networked = Vec::new();
     for object in &level.objects {
         if object.props_seed != i32::MIN {
             return fail(format!(
@@ -598,25 +576,48 @@ pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<
             ));
         }
         let prefab = find_prefab(&found.placeable, &object.object_id)?;
-        let hierarchy = Hierarchy::prefab(files, prefab)?;
-        let mut tree = reader.tree(&object.object_id, &hierarchy)?;
+        let mut hierarchy = Hierarchy::prefab(files, prefab)?;
         apply_transform(
-            &mut tree,
+            &mut hierarchy,
             [0.0, object.position[0], object.position[1]],
             euler(object.rotation[0], object.rotation[1], 0.0),
             [1.0, object.scale[1], object.scale[0]],
         );
-        set_network(&mut tree, object.network_id)?;
-        append(&mut nodes, tree);
+        let start = combined.nodes.len();
+        combined.extend(hierarchy);
+        if object.network_id >= 0 {
+            networked.push((start, combined.nodes.len(), object.network_id));
+        }
     }
     for weapon in &level.weapons {
-        let prefab = drop_by_index(&reader, &found.character, weapon.weapon_index)?
+        let prefab = drop_by_index(files, &found.character, weapon.weapon_index)?
             .ok_or_else(|| FormatError(format!("weapon index {} has no drop", weapon.weapon_index)))?;
-        let hierarchy = Hierarchy::prefab(files, &prefab)?;
-        let mut tree = reader.tree("weapon", &hierarchy)?;
-        apply_position(&mut tree, [0.0, weapon.position[0], weapon.position[1]]);
-        set_network(&mut tree, weapon.network_id)?;
-        append(&mut nodes, tree);
+        let mut hierarchy = Hierarchy::prefab(files, &prefab)?;
+        apply_position(&mut hierarchy, [0.0, weapon.position[0], weapon.position[1]]);
+        let start = combined.nodes.len();
+        combined.extend(hierarchy);
+        if weapon.network_id >= 0 {
+            networked.push((start, combined.nodes.len(), weapon.network_id));
+        }
+    }
+    Ok(CustomHierarchy { hierarchy: combined, spawnables, networked })
+}
+
+pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<GameMap> {
+    let custom = custom_hierarchy(files, level)?;
+    let mut reader = TreeReader::new(files, &custom.spawnables);
+    reader.keep_all = true;
+    let mut tree = reader.tree(name, &custom.hierarchy)?;
+    for (start, end, network_id) in custom.networked {
+        let index = u16::try_from(network_id)
+            .map_err(|_| FormatError(format!("network id {network_id} does not fit in a synced index")))?;
+        for node in &mut tree.nodes[start..end] {
+            for part in &mut node.parts {
+                if let Part::Synced(synced) = part {
+                    synced.index = index;
+                }
+            }
+        }
     }
     let spawn_points = level.spawn_points.iter().map(|[x, y]| [-1.0, *y, *x]).collect();
     Ok(GameMap {
@@ -626,7 +627,7 @@ pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<
         spawn_points,
         no_weapon_drops: false,
         extra_weapon_delay: 0.0,
-        tree: Tree { name: name.to_owned(), nodes },
+        tree,
     })
 }
 
@@ -654,6 +655,7 @@ mod tests {
     use std::path::Path;
 
     use super::{custom_map, euler, read_custom_level};
+    use crate::draw::Art;
     use crate::model::Node;
     use crate::unity::GameFiles;
 
@@ -705,6 +707,16 @@ mod tests {
         assert!(at(&map.tree.nodes, [0.0, -4.0, -2.0]));
         assert!(at(&map.tree.nodes, [0.0, -2.0, 1.0]));
         assert!(map.tree.nodes.len() > level.objects.len() + level.weapons.len());
+    }
+
+    #[test]
+    fn a_custom_level_draws_from_the_installed_game() {
+        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
+        let mut art = Art::open(Path::new(&data)).expect("game art");
+        let level = read_custom_level(SAMPLE).expect("the sample reads");
+        let scene = art.custom_scene(&level).expect("the custom scene draws");
+        assert!(!scene.nodes.is_empty());
+        assert_eq!(scene.spawn_points, [[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]]);
     }
 
     #[test]

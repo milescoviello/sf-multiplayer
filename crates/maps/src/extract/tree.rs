@@ -18,6 +18,7 @@ pub struct TreeReader<'a> {
     pub effects: Vec<Tree>,
     pub effect_prefabs: Vec<Pointer>,
     pub effect_ids: HashMap<(Rc<str>, i64), Option<EffectId>>,
+    pub keep_all: bool,
 }
 
 /// The shooter's own game settles what a plain bullet hits and reports it, so only these have to happen on the server.
@@ -41,6 +42,7 @@ impl<'a> TreeReader<'a> {
             effect_prefabs: vec![],
             effect_ids: HashMap::new(),
             keeps_mere_looks: false,
+            keep_all: false,
         }
     }
 
@@ -71,7 +73,8 @@ impl<'a> TreeReader<'a> {
                 parts,
             });
         }
-        Ok(Tree { name: name.to_owned(), nodes: prune(nodes) })
+        let nodes = if self.keep_all { nodes } else { prune(nodes) };
+        Ok(Tree { name: name.to_owned(), nodes })
     }
 
     fn middle_of_looks(&self, raw: &RawNode) -> Result<[f32; 3]> {

@@ -2,7 +2,7 @@ use super::hierarchy::{Component, Hierarchy};
 use super::scripts;
 use super::tree::{TreeReader, needs_the_server};
 use crate::model::{Tree, Weapon};
-use crate::unity::{Pointer, Reader, Result, fail};
+use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
 struct HeldWeapon {
     id: u8,
@@ -13,7 +13,7 @@ struct HeldWeapon {
 }
 
 pub fn weapons(reader: &mut TreeReader, main: &Hierarchy, character: &Pointer) -> Result<Vec<Weapon>> {
-    let held = held_weapons(reader, character)?;
+    let held = held_weapons(reader.files, character)?;
     let (menu, _) = main.find_script("WeaponSelectionHandler")?;
     let mut found = Vec::new();
     for node in main.active_descendants(menu) {
@@ -62,13 +62,13 @@ fn by_number(
 }
 
 pub fn shots(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<Tree>>> {
-    by_number(held_weapons(reader, character)?, |weapon| {
+    by_number(held_weapons(reader.files, character)?, |weapon| {
         weapon.projectile.map(|shot| shot_tree(reader, &weapon.key, &shot)).transpose()
     })
 }
 
 pub fn drops(reader: &mut TreeReader, character: &Pointer) -> Result<Vec<Option<Tree>>> {
-    by_number(held_weapons(reader, character)?, |weapon| {
+    by_number(held_weapons(reader.files, character)?, |weapon| {
         let drop = weapon.drop.map(|drop| reader.tree(&weapon.key, &Hierarchy::prefab(reader.files, &drop)?));
         drop.transpose()
     })
@@ -82,15 +82,15 @@ fn normal(name: &str) -> String {
     name.replace(' ', "").to_lowercase()
 }
 
-pub(crate) fn drop_by_index(reader: &TreeReader, character: &Pointer, index: i32) -> Result<Option<Pointer>> {
-    Ok(held_weapons(reader, character)?
+pub(crate) fn drop_by_index(files: &GameFiles, character: &Pointer, index: i32) -> Result<Option<Pointer>> {
+    Ok(held_weapons(files, character)?
         .into_iter()
         .find(|weapon| i32::from(weapon.id) == index)
         .and_then(|weapon| weapon.drop))
 }
 
-fn held_weapons(reader: &TreeReader, character: &Pointer) -> Result<Vec<HeldWeapon>> {
-    let player = Hierarchy::prefab(reader.files, character)?;
+fn held_weapons(files: &GameFiles, character: &Pointer) -> Result<Vec<HeldWeapon>> {
+    let player = Hierarchy::prefab(files, character)?;
     let Some(rack) = player.child(0, "Weapons") else { return fail("the player prefab has no weapons") };
     let mut held = Vec::new();
     for &node in &player.nodes[rack].children {
@@ -105,13 +105,13 @@ fn held_weapons(reader: &TreeReader, character: &Pointer) -> Result<Vec<HeldWeap
         for _ in 0..3 {
             data.list(Reader::pointer)?;
         }
-        let drop = reader.files.follow(&weapon.at, data.pointer()?)?;
+        let drop = files.follow(&weapon.at, data.pointer()?)?;
         data.f32()?;
         for _ in 0..5 {
             data.script_bool()?;
         }
         data.floats::<2>()?;
-        let projectile = reader.files.follow(&weapon.at, data.pointer()?)?;
+        let projectile = files.follow(&weapon.at, data.pointer()?)?;
         held.push(HeldWeapon { id, key: normal(name), rarity, drop, projectile });
     }
     Ok(held)
