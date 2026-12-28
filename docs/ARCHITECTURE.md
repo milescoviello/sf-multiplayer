@@ -27,7 +27,7 @@ settings from an installed copy when it starts (0.6 s), so no game data is in th
 | [`lobby`](../crates/lobby) | One lobby's rules: joining, rounds, COMP, weapons, chat, checks, recording and playback. No sockets, no clock of its own. |
 | [`server`](../crates/server) | The program: the UDP socket, one thread per lobby, created lobbies, the status page. |
 | [`progress`](../crates/progress) | Counts how much of the game is rebuilt and draws the README's progress map. Not part of the server. |
-| [`characters`](../crates/characters) | A character from the game's own files, on a stage: it stands, walks, ducks, jumps, punches, kicks, blocks, gets hurt and dies by the game's scripts, with every weapon but the boss's. The shaking camera is a body in the same world, because the engine solves it together with them. The server doesn't use it yet ([#57](https://github.com/milescoviello/sf-multiplayer/issues/57)). |
+| [`characters`](../crates/characters) | A character from the game's own files, on a stage: it stands, walks, ducks, jumps, punches, kicks, blocks, gets hurt and dies by the game's scripts, with every weapon, the boss's included. The shaking camera is a body in the same world, because the engine solves it together with them. The server doesn't use it yet ([#57](https://github.com/milescoviello/sf-multiplayer/issues/57)). |
 | [`client`](../crates/client) | A game client without Unity, drawn with wgpu. Shows every map and plays in a lobby, with sound and chat ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)). Not part of the server. |
 
 **Threads.** The main thread reads the socket, asks the router, and hands each packet to its lobby's queue. A lobby's

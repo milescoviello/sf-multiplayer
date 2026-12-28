@@ -142,6 +142,7 @@ fn ours(name: &str, given: &mut Given) -> Option<Vec<f32>> {
         "length" => vec![script::length(given.vector())],
         "direction" => vector(script::direction(given.vector())),
         "angle" => vec![script::angle_degrees(given.vector(), given.vector())],
+        "lerp" => vec![script::lerp(given.number(), given.number(), given.number())],
         "dot" => vec![script::dot(given.vector(), given.vector())],
         "cross" => vector(script::cross(given.vector(), given.vector())),
         "distance" => vec![script::distance(given.vector(), given.vector())],

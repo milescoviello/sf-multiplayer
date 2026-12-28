@@ -181,7 +181,7 @@ impl Device {
                 Part::Shrinks { seconds } if node == 0 => {
                     (made.left, made.shrinks_in) = (*seconds, Some(*seconds));
                 }
-                Part::AnimationEvents(events) => {
+                Part::AnimationEvents { events } => {
                     let shakes = events.iter().filter(|event| event.function == "Shake");
                     made.clip_shakes.extend(shakes.map(|event| ClipShake { node, at_seconds: event.time }));
                 }

@@ -406,7 +406,9 @@ impl Brawl {
             _ => 1.0,
         };
         let Some(mut bullets) = bullets.filter(|bullets: &Vec<Bullet>| !bullets.is_empty()) else { return false };
-        bullets.iter_mut().for_each(|bullet| bullet.speed *= charge);
+        for bullet in &mut bullets {
+            bullet.speed *= charge;
+        }
         let shakes = self.shot_of(source).map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
         for (place, shake) in shakes {
             self.shake_at_start(scene, &shake, &root.child(&place));
