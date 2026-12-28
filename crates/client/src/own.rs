@@ -7,13 +7,26 @@ use sf_physics::math::Vec3;
 
 use crate::arena::Arena;
 use crate::gamepad::{Gamepad, GamepadInput};
-use crate::keys::Keys;
+use crate::keys::{Bindings, Keys, is_zero};
 use crate::net::{Blow, Connection, PlayerState, Push};
 use crate::shots::Fired;
 
 const BETWEEN_UPDATES: f32 = 0.02;
 const BETWEEN_DEATH_NOTES: f32 = 2.0;
 const BETWEEN_DAMAGE_NOTES: f32 = 0.2;
+
+#[derive(Clone, Copy)]
+pub struct OwnSettings {
+    pub bindings: Bindings,
+    pub gamepad: bool,
+    pub aim_from_movement: bool,
+}
+
+impl Default for OwnSettings {
+    fn default() -> Self {
+        Self { bindings: Bindings::default(), gamepad: true, aim_from_movement: false }
+    }
+}
 
 #[derive(Debug)]
 pub struct Own {
@@ -23,6 +36,7 @@ pub struct Own {
     pub looks_at: Vec2,
     pub has_spawned: bool,
     pub killer: Option<u8>,
+    aim_from_movement: bool,
     now: f32,
     updated: f32,
     noted_death: f32,
@@ -35,14 +49,19 @@ fn flat(v: Vec3) -> Vec2 {
 }
 
 impl Own {
-    pub fn new(slot: u8) -> Self {
+    pub fn new(slot: u8, settings: OwnSettings) -> Self {
         Self {
             slot,
-            keys: Keys::default(),
-            gamepad: Gamepad::new().inspect_err(|error| eprintln!("no gamepad: {error}")).ok(),
+            keys: Keys::with_bindings(settings.bindings),
+            gamepad: if settings.gamepad {
+                Gamepad::new().inspect_err(|error| eprintln!("no gamepad: {error}")).ok()
+            } else {
+                None
+            },
             looks_at: Vec2::ZERO,
             has_spawned: false,
             killer: None,
+            aim_from_movement: settings.aim_from_movement,
             now: 0.0,
             updated: 0.0,
             noted_death: 0.0,
@@ -52,8 +71,15 @@ impl Own {
     }
 
     pub fn act(&mut self, arena: &mut Arena) {
-        let toward = arena.neck(self.slot).map_or(Vec2::ZERO, |neck| self.looks_at - neck);
         let gamepad = self.gamepad.as_mut().map_or(GamepadInput::default(), Gamepad::input);
+        let movement = if is_zero(gamepad.movement) { self.keys.movement() } else { gamepad.movement };
+        if let Some(neck) = arena.neck(self.slot)
+            && self.aim_from_movement
+            && !is_zero(movement)
+        {
+            self.looks_at = neck + Vec2::new(movement[1], movement[0]);
+        }
+        let toward = arena.neck(self.slot).map_or(Vec2::ZERO, |neck| self.looks_at - neck);
         arena.press(self.slot, self.keys.input_with_gamepad(Vec2::new(-toward.y, toward.x), gamepad));
     }
 

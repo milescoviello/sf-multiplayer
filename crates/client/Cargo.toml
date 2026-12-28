@@ -16,16 +16,17 @@ png = "0.18"
 pollster = "0.4"
 serde_json.workspace = true
 sf-characters.workspace = true
+sf-lobby.workspace = true
 sf-maps.workspace = true
 sf-physics.workspace = true
 sf-protocol.workspace = true
+sf-server = { path = "../server" }
 sf-stage.workspace = true
 wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "metal", "dx12", "wgsl"] }
 winit = "0.30"
 
 [dev-dependencies]
 sf-characters = { workspace = true, features = ["puppet"] }
-sf-server = { path = "../server" }
 toml.workspace = true
 
 [lints]

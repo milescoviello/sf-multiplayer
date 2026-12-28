@@ -13,25 +13,95 @@ pub enum Key {
     Mouse(MouseButton),
 }
 
-const LEFT: [Key; 2] = [Key::Board(KeyCode::KeyA), Key::Board(KeyCode::ArrowLeft)];
-const RIGHT: [Key; 2] = [Key::Board(KeyCode::KeyD), Key::Board(KeyCode::ArrowRight)];
-const UP: [Key; 2] = [Key::Board(KeyCode::KeyW), Key::Board(KeyCode::ArrowUp)];
-const DOWN: [Key; 2] = [Key::Board(KeyCode::KeyS), Key::Board(KeyCode::ArrowDown)];
-const PUNCH: [Key; 2] = [Key::Mouse(MouseButton::Left), Key::Board(KeyCode::KeyC)];
-const THROW: [Key; 2] = [Key::Board(KeyCode::KeyF), Key::Board(KeyCode::KeyB)];
-const BLOCK: [Key; 2] = [Key::Mouse(MouseButton::Right), Key::Board(KeyCode::KeyV)];
+const LEFT: &[Key] = &[Key::Board(KeyCode::KeyA), Key::Board(KeyCode::ArrowLeft)];
+const RIGHT: &[Key] = &[Key::Board(KeyCode::KeyD), Key::Board(KeyCode::ArrowRight)];
+const UP: &[Key] = &[Key::Board(KeyCode::KeyW), Key::Board(KeyCode::ArrowUp)];
+const DOWN: &[Key] = &[Key::Board(KeyCode::KeyS), Key::Board(KeyCode::ArrowDown)];
+const PUNCH: &[Key] = &[Key::Mouse(MouseButton::Left), Key::Board(KeyCode::KeyC)];
+const THROW: &[Key] = &[Key::Board(KeyCode::KeyF), Key::Board(KeyCode::KeyB)];
+const BLOCK: &[Key] = &[Key::Mouse(MouseButton::Right), Key::Board(KeyCode::KeyV)];
 
-fn is_zero(vector: [f32; 2]) -> bool {
+const LOCAL_LEFT: &[Key] = &[Key::Board(KeyCode::KeyA)];
+const LOCAL_RIGHT: &[Key] = &[Key::Board(KeyCode::KeyD)];
+const LOCAL_UP: &[Key] = &[Key::Board(KeyCode::KeyW)];
+const LOCAL_DOWN: &[Key] = &[Key::Board(KeyCode::KeyS)];
+const LOCAL_PUNCH: &[Key] = &[Key::Mouse(MouseButton::Left), Key::Board(KeyCode::KeyC)];
+const LOCAL_THROW: &[Key] = &[Key::Board(KeyCode::KeyF)];
+const LOCAL_BLOCK: &[Key] = &[Key::Mouse(MouseButton::Right), Key::Board(KeyCode::KeyV)];
+
+const SECOND_LEFT: &[Key] = &[Key::Board(KeyCode::ArrowLeft)];
+const SECOND_RIGHT: &[Key] = &[Key::Board(KeyCode::ArrowRight)];
+const SECOND_UP: &[Key] = &[Key::Board(KeyCode::ArrowUp)];
+const SECOND_DOWN: &[Key] = &[Key::Board(KeyCode::ArrowDown)];
+const SECOND_PUNCH: &[Key] = &[Key::Board(KeyCode::ShiftRight)];
+const SECOND_THROW: &[Key] = &[Key::Board(KeyCode::ControlRight)];
+const SECOND_BLOCK: &[Key] = &[Key::Board(KeyCode::AltRight)];
+
+#[derive(Clone, Copy, Debug)]
+pub struct Bindings {
+    pub left: &'static [Key],
+    pub right: &'static [Key],
+    pub up: &'static [Key],
+    pub down: &'static [Key],
+    pub punch: &'static [Key],
+    pub throw: &'static [Key],
+    pub block: &'static [Key],
+}
+
+impl Default for Bindings {
+    fn default() -> Self {
+        Self { left: LEFT, right: RIGHT, up: UP, down: DOWN, punch: PUNCH, throw: THROW, block: BLOCK }
+    }
+}
+
+impl Bindings {
+    pub fn local_first() -> Self {
+        Self {
+            left: LOCAL_LEFT,
+            right: LOCAL_RIGHT,
+            up: LOCAL_UP,
+            down: LOCAL_DOWN,
+            punch: LOCAL_PUNCH,
+            throw: LOCAL_THROW,
+            block: LOCAL_BLOCK,
+        }
+    }
+
+    pub fn local_second() -> Self {
+        Self {
+            left: SECOND_LEFT,
+            right: SECOND_RIGHT,
+            up: SECOND_UP,
+            down: SECOND_DOWN,
+            punch: SECOND_PUNCH,
+            throw: SECOND_THROW,
+            block: SECOND_BLOCK,
+        }
+    }
+}
+
+pub(crate) fn is_zero(vector: [f32; 2]) -> bool {
     vector.iter().all(|value| value.abs() <= f32::EPSILON)
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Keys {
     held: HashSet<Key>,
     pressed: HashSet<Key>,
+    bindings: Bindings,
+}
+
+impl Default for Keys {
+    fn default() -> Self {
+        Self::with_bindings(Bindings::default())
+    }
 }
 
 impl Keys {
+    pub fn with_bindings(bindings: Bindings) -> Self {
+        Self { held: HashSet::new(), pressed: HashSet::new(), bindings }
+    }
+
     pub fn change(&mut self, key: Key, is_down: bool) {
         if !is_down {
             self.held.remove(&key);
@@ -45,25 +115,33 @@ impl Keys {
         self.pressed.clear();
     }
 
+    pub fn movement(&self) -> [f32; 2] {
+        let is_held = |keys: &[Key]| keys.iter().any(|key| self.held.contains(key) || self.pressed.contains(key));
+        let stick =
+            |more: &[Key], less: &[Key]| f32::from(u8::from(is_held(more))) - f32::from(u8::from(is_held(less)));
+        [stick(self.bindings.right, self.bindings.left), stick(self.bindings.up, self.bindings.down)]
+    }
+
     pub fn input(&mut self, aim: Vec2) -> Input {
         self.input_with_gamepad(aim, GamepadInput::default())
     }
 
     pub fn input_with_gamepad(&mut self, aim: Vec2, gamepad: GamepadInput) -> Input {
         let pressed = std::mem::take(&mut self.pressed);
-        let is_held = |keys: [Key; 2]| keys.iter().any(|key| self.held.contains(key) || pressed.contains(key));
-        let was_pressed = |keys: [Key; 2]| keys.iter().any(|key| pressed.contains(key));
+        let is_held = |keys: &[Key]| keys.iter().any(|key| self.held.contains(key) || pressed.contains(key));
+        let was_pressed = |keys: &[Key]| keys.iter().any(|key| pressed.contains(key));
         let stick =
-            |more: [Key; 2], less: [Key; 2]| f32::from(u8::from(is_held(more))) - f32::from(u8::from(is_held(less)));
-        let movement = [stick(RIGHT, LEFT), stick(UP, DOWN)];
+            |more: &[Key], less: &[Key]| f32::from(u8::from(is_held(more))) - f32::from(u8::from(is_held(less)));
+        let bindings = self.bindings;
+        let movement = [stick(bindings.right, bindings.left), stick(bindings.up, bindings.down)];
         Input {
             movement: if is_zero(gamepad.movement) { movement } else { gamepad.movement },
             aim: if is_zero(gamepad.aim) { aim.to_array() } else { gamepad.aim },
-            jump_pressed: was_pressed(UP) || gamepad.jump_pressed,
-            punch_pressed: was_pressed(PUNCH) || gamepad.punch_pressed,
-            punch_held: is_held(PUNCH) || gamepad.punch_held,
-            throw_pressed: was_pressed(THROW) || gamepad.throw_pressed,
-            block_held: is_held(BLOCK) || gamepad.block_held,
+            jump_pressed: was_pressed(bindings.up) || gamepad.jump_pressed,
+            punch_pressed: was_pressed(bindings.punch) || gamepad.punch_pressed,
+            punch_held: is_held(bindings.punch) || gamepad.punch_held,
+            throw_pressed: was_pressed(bindings.throw) || gamepad.throw_pressed,
+            block_held: is_held(bindings.block) || gamepad.block_held,
         }
     }
 }
@@ -75,7 +153,7 @@ mod tests {
     use winit::event::MouseButton;
     use winit::keyboard::KeyCode;
 
-    use super::{Key, Keys};
+    use super::{Bindings, Key, Keys};
     use crate::gamepad::GamepadInput;
 
     #[test]
@@ -102,6 +180,24 @@ mod tests {
         keys.change(Key::Mouse(MouseButton::Left), false);
         assert!(keys.input(Vec2::X).punch_pressed);
         assert!(!keys.input(Vec2::X).punch_pressed);
+    }
+
+    #[test]
+    fn local_players_use_separate_keys() {
+        let mut first = Keys::with_bindings(Bindings::local_first());
+        let mut second = Keys::with_bindings(Bindings::local_second());
+        first.change(Key::Board(KeyCode::ArrowRight), true);
+        second.change(Key::Board(KeyCode::ArrowRight), true);
+        assert_eq!(first.input(Vec2::X).movement, [0.0, 0.0]);
+        assert_eq!(second.input(Vec2::X).movement, [1.0, 0.0]);
+        first.change(Key::Board(KeyCode::KeyD), true);
+        second.change(Key::Board(KeyCode::KeyD), true);
+        assert_eq!(first.input(Vec2::X).movement, [1.0, 0.0]);
+        second.change(Key::Board(KeyCode::ArrowRight), false);
+        assert_eq!(second.input(Vec2::X).movement, [0.0, 0.0]);
+        second.change(Key::Board(KeyCode::ShiftRight), true);
+        assert!(second.input(Vec2::X).punch_pressed);
+        assert!(!first.input(Vec2::X).punch_pressed);
     }
 
     #[test]

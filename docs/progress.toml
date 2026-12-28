@@ -524,14 +524,15 @@ kind = "extra"
 
 [[section.group]]
 name = "Playing"
-parts = ["bullets", "characters", "keyboard and mouse", "punches", "lava and falling out", "picking up weapons",
-  "shooting", "swords and throwing", "bullet hits", "ricochets", "explosions", "grenades and rockets", "snakes",
-  "beams", "glue", "needles", "black holes", "planted blades", "time bubbles"]
-open = ["controllers", "boss weapons", "local matches"]
+parts = ["bullets", "characters", "keyboard and mouse", "local matches", "punches", "lava and falling out",
+  "picking up weapons", "shooting", "swords and throwing", "bullet hits", "ricochets", "explosions",
+  "grenades and rockets", "snakes", "beams", "glue", "needles", "black holes", "planted blades", "time bubbles"]
+open = ["controllers", "boss weapons"]
 [section.group.proofs]
 "bullets" = "test:a_bullet_flies_as_fast_as_in_the_game_and_stays_at_the_nearest_wall"
 "characters" = "test:a_fighter_stands_and_walks_to_both_sides"
 "keyboard and mouse" = "test:a_held_key_jumps_and_punches_once"
+"local matches" = "test:two_players_join_a_local_lobby_on_one_computer"
 "punches" = "test:a_punch_hurts"
 "lava and falling out" = "test:lava_burns_edges_kill_and_nothing_does_between_fights"
 "picking up weapons" = "test:a_dropped_weapon_is_there_until_somebody_takes_it"

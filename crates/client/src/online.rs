@@ -19,7 +19,7 @@ use crate::journey::{Journey, Underway};
 use crate::keys::Key;
 use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
 use crate::noises::{Hum, Noise, Sounding};
-use crate::own::Own;
+use crate::own::{Own, OwnSettings};
 use crate::painter::Loose;
 use crate::place::Placed;
 use crate::render::Player;
@@ -69,6 +69,7 @@ pub struct Online {
     left_behind: Vec<(Model, Affine3A, Vec3)>,
     leaves_a_level: bool,
     underway: Option<Underway>,
+    own_settings: OwnSettings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,7 +144,12 @@ impl Online {
             left_behind: Vec::new(),
             leaves_a_level: false,
             underway: None,
+            own_settings: OwnSettings::default(),
         }
+    }
+
+    pub fn set_own_settings(&mut self, settings: OwnSettings) {
+        self.own_settings = settings;
     }
 
     pub fn plays(&self) -> bool {
@@ -203,7 +209,7 @@ impl Online {
             News::NoSeat => return Err("the lobby has no free seat".into()),
             News::Joined { slot, scene } => {
                 println!("joined as slot {slot}");
-                self.own = self.plays().then(|| Own::new(slot));
+                self.own = self.plays().then(|| Own::new(slot, self.own_settings));
                 if scene != WAITING_ROOM {
                     self.next_level = scene;
                     self.round.arrive();

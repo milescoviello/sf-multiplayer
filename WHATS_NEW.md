@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: a match on one computer
+
+- `--local` starts a two-player match in the client with no separate server process: the server runs in the same
+  process on a local port and two players share one keyboard and mouse. The first player uses A and D to run, W to
+  jump, S to duck, the mouse to aim and punch, F to throw and its right button to block. The second player uses the
+  arrow keys, Right Shift to punch, Right Control to throw and Right Alt to block, and aims in the direction they run.
+- Both players see the same map, hits, deaths and the next map, as in an online match. The local lobby is covered by
+  `two_players_join_a_local_lobby_on_one_computer`, and the two-player fight by the existing play test.
+
 ## 2026-12-27: the first piece of a client without Unity
 
 Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)).

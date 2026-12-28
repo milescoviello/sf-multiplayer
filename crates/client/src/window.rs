@@ -13,11 +13,13 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
-use crate::keys::Key;
+use crate::keys::{Bindings, Key};
+use crate::local::{LOBBY, Local};
 use crate::menus::{MenuPage, Menus, with_menu};
 use crate::net::Role;
 use crate::online::{MapTurn, Online};
 use crate::options::{Options, Setting};
+use crate::own::OwnSettings;
 use crate::painter::{Loose, Painter, Weaponry};
 use crate::render::{Gpu, Player, view_of};
 use crate::speaker::Speaker;
@@ -40,6 +42,8 @@ struct Viewer {
     art: Art,
     level: u32,
     online: Option<Online>,
+    second: Option<Online>,
+    local: Option<Local>,
     menus: Option<Menus>,
     menu_visible: bool,
     speaker: Option<Speaker>,
@@ -56,6 +60,8 @@ impl Viewer {
             art,
             level,
             online,
+            second: None,
+            local: None,
             menus: None,
             menu_visible: true,
             speaker,
@@ -84,6 +90,25 @@ pub fn go_online(
     let mut art = Art::open(game_data)?;
     let online = Online::open(&mut art, game_data, lobby, steam_id, role)?;
     let mut viewer = Viewer::new(art, 0, Some(online), speaker);
+    EventLoop::new()?.run_app(&mut viewer)?;
+    viewer.error.map_or(Ok(()), Err)
+}
+
+pub fn go_local(game_data: &Path, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
+    let (local, address) = Local::start(game_data)?;
+    let mut art = Art::open(game_data)?;
+    let first_id = u64::from(fastrand::u32(1..));
+    let mut first = Online::open(&mut art, game_data, (address, LOBBY), first_id, Role::Plays)?;
+    first.set_own_settings(OwnSettings { bindings: Bindings::local_first(), ..OwnSettings::default() });
+    let mut second = Online::open(&mut art, game_data, (address, LOBBY), first_id.wrapping_add(1), Role::Plays)?;
+    second.set_own_settings(OwnSettings {
+        bindings: Bindings::local_second(),
+        gamepad: false,
+        aim_from_movement: true,
+    });
+    let mut viewer = Viewer::new(art, 0, Some(first), speaker);
+    viewer.second = Some(second);
+    viewer.local = Some(local);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -186,6 +211,13 @@ impl Viewer {
         if let Some(online) = &mut self.online {
             online.enter(self.level, &mut scene);
         }
+        if let Some(second) = &mut self.second {
+            let mut other = match self.level {
+                0 => self.art.waiting_room()?,
+                level => self.art.scene(level)?,
+            };
+            second.enter(self.level, &mut other);
+        }
         let gravity = self.art.gravity()?;
         if comes_later {
             open.painter.prepare(&self.art, &scene, gravity);
@@ -220,6 +252,10 @@ impl Viewer {
                 self.show_level();
             }
             None => {}
+        }
+        if let Some(second) = &mut self.second {
+            second.step(seconds)?;
+            second.take_noises();
         }
         let shake = self.options.shake();
         let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
@@ -263,6 +299,9 @@ impl Viewer {
     fn change_key(&mut self, key: Key, is_down: bool, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
             online.change_key(key, is_down);
+        }
+        if let Some(second) = self.second.as_mut().filter(|online| online.plays()) {
+            second.change_key(key, is_down);
         }
         match key {
             Key::Board(key) if is_down => self.press(key, events),
@@ -412,6 +451,10 @@ impl ApplicationHandler for Viewer {
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
         let result = self.online.as_mut().map_or(Ok(()), Online::receive);
         self.stop_on(result, events);
+        if let Some(second) = &mut self.second {
+            let result = second.receive();
+            self.stop_on(result, events);
+        }
         if let Some(open) = &self.open {
             let frame_rate = self.options.framerate();
             if frame_rate > 0 {
@@ -442,7 +485,10 @@ impl ApplicationHandler for Viewer {
                     open.resize(size.width, size.height);
                 }
             }
-            WindowEvent::Focused(false) => self.online.iter_mut().for_each(Online::let_go_of_all_keys),
+            WindowEvent::Focused(false) => {
+                self.online.iter_mut().for_each(Online::let_go_of_all_keys);
+                self.second.iter_mut().for_each(Online::let_go_of_all_keys);
+            }
             WindowEvent::MouseInput { state, button, .. } => {
                 let options_click = state == ElementState::Pressed
                     && button == MouseButton::Left
