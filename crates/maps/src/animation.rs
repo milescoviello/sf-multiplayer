@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::curve::evaluate;
+use crate::model::Curve;
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 const MAX_EVENTS: i32 = 64;
@@ -77,6 +79,56 @@ pub fn events(bytes: &[u8]) -> Vec<AnimationEvent> {
     Vec::new()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WrapMode {
+    Once,
+    Loop,
+    PingPong,
+    Clamp,
+    ClampForever,
+}
+
+pub fn evaluate_curve(curve: &Curve, time: f32, pre: WrapMode, post: WrapMode) -> f32 {
+    let (Some(first), Some(last)) = (curve.keys.first(), curve.keys.last()) else { return 0.0 };
+    let (start, end) = (first.time, last.time);
+    let length = end - start;
+    if time < start {
+        return match pre {
+            WrapMode::Loop => evaluate_curve(curve, wrap_loop(time, start, length), pre, post),
+            WrapMode::PingPong => evaluate_curve(curve, wrap_ping_pong(time, start, length), pre, post),
+            _ => evaluate(curve, start),
+        };
+    }
+    if time > end {
+        return match post {
+            WrapMode::Loop => evaluate_curve(curve, wrap_loop(time, start, length), pre, post),
+            WrapMode::PingPong => evaluate_curve(curve, wrap_ping_pong(time, start, length), pre, post),
+            _ => evaluate(curve, end),
+        };
+    }
+    evaluate(curve, time)
+}
+
+fn wrap_loop(time: f32, start: f32, length: f32) -> f32 {
+    if length <= 0.0 {
+        return start;
+    }
+    let wrapped = start + (time - start).rem_euclid(length);
+    if wrapped >= start + length { start } else { wrapped }
+}
+
+fn wrap_ping_pong(time: f32, start: f32, length: f32) -> f32 {
+    if length <= 0.0 {
+        return start;
+    }
+    let period = 2.0 * length;
+    let mut time = (time - start).rem_euclid(period);
+    if time > length {
+        time = period - time;
+    }
+    start + time
+}
+
 pub fn clip_events(files: &GameFiles, name: &str) -> Result<Vec<AnimationEvent>> {
     let file = files.file("sharedassets0.assets")?;
     for path in &file.order {
@@ -132,7 +184,8 @@ pub fn animator_events(files: &GameFiles, animator: &Pointer) -> Result<Vec<Anim
 mod tests {
     use std::path::Path;
 
-    use super::{clip_events, events};
+    use super::{WrapMode, clip_events, evaluate_curve, events};
+    use crate::model::{Curve, Key};
     use crate::unity::GameFiles;
 
     const SWORD: &[u8] = include_bytes!("../tests/fixtures/sword-clip.bin");
@@ -215,6 +268,39 @@ mod tests {
             found = true;
         }
         assert!(found, "no sticky sword prefab found");
+    }
+
+    #[test]
+    fn curve_evaluation_matches_unity_wrap_modes() {
+        let curve = Curve {
+            keys: vec![
+                Key { time: 0.0, value: 0.0, slope_in: 0.0, slope_out: 1.0 },
+                Key { time: 1.0, value: 1.0, slope_in: 1.0, slope_out: 1.0 },
+                Key { time: 2.0, value: 0.0, slope_in: 0.0, slope_out: 0.0 },
+            ],
+        };
+        let cases = [
+            (WrapMode::Once, -1.0, 0.0),
+            (WrapMode::Once, 0.25, 0.25),
+            (WrapMode::Once, 1.5, 0.625),
+            (WrapMode::Once, 2.5, 0.0),
+            (WrapMode::Once, 4.0, 0.0),
+            (WrapMode::Loop, -1.0, 1.0),
+            (WrapMode::Loop, 2.5, 0.5),
+            (WrapMode::Loop, 3.0, 1.0),
+            (WrapMode::Loop, 4.0, 0.0),
+            (WrapMode::PingPong, -1.0, 1.0),
+            (WrapMode::PingPong, 2.5, 0.625),
+            (WrapMode::PingPong, 3.0, 1.0),
+            (WrapMode::PingPong, 4.0, 0.0),
+            (WrapMode::Clamp, -1.0, 0.0),
+            (WrapMode::Clamp, 2.5, 0.0),
+            (WrapMode::ClampForever, 4.0, 0.0),
+        ];
+        for (wrap, time, expected) in cases {
+            let actual = evaluate_curve(&curve, time, wrap, wrap);
+            assert!((actual - expected).abs() < 1e-5, "{wrap:?} at {time}: {actual} != {expected}");
+        }
     }
 
     #[test]
