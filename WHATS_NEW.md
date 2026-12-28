@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: weapons change, run empty and come back as in the game
+
+- The boss's weapons turn into the next one after a shot or some seconds, and the ring opens into its 72 bullets. A gun
+  that is picked up again goes on where it was put away: the game keeps its burst, its speed and its place.
+- An empty weapon falls out of the hand as a real body, a gun that breaks drops at once, a heavy weapon flies where the
+  player points, and a weapon that lands shakes the camera.
+- Fights with ice, shotguns, revolvers and rockets are now the game's to the last bit in every recording. Recorded
+  fights are compared bullet by bullet and with every weapon that lies around: 125 of 152 are exact to their last step.
+
 ## 2026-12-28: a match on one computer
 
 - `--local` starts a two-player match in the client with no separate server process: the server runs in the same

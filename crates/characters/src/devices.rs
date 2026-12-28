@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Shake, Tree};
-use sf_physics::casts::ray;
+use sf_physics::casts::{self, ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::script::turn_vector;
-use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
+use sf_physics::script::{length, turn_vector};
+use sf_physics::unity::{Local, Object, between, from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
@@ -29,7 +29,7 @@ pub enum Source {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stuck {
     pub body: Option<BodyId>,
-    pub place: Transform,
+    pub place: Local,
     pub by: Option<usize>,
     pub has_begun_to_push: bool,
 }
@@ -40,6 +40,7 @@ struct Fuse {
     seconds: f32,
     is_burning: bool,
     removes_self: bool,
+    rotation: Option<Quat>,
     makes: Option<usize>,
 }
 
@@ -50,6 +51,12 @@ struct Timer {
     passed: f32,
     left: f32,
     is_on: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct ClipShake {
+    node: usize,
+    at_seconds: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -77,6 +84,7 @@ pub struct Device {
     stuck: Option<Stuck>,
     fuses: Vec<Fuse>,
     timers: Vec<Timer>,
+    clip_shakes: Vec<ClipShake>,
     beams: Vec<Beam>,
     waiting: Vec<(usize, f32)>,
     pub(crate) sights: Vec<(usize, f32)>,
@@ -150,6 +158,7 @@ impl Device {
             stuck: None,
             fuses: vec![],
             timers: vec![],
+            clip_shakes: vec![],
             beams: vec![],
             waiting: vec![],
             sights: vec![],
@@ -166,10 +175,15 @@ impl Device {
                     seconds: spawn.seconds,
                     is_burning: !spawn.waits_for_start,
                     removes_self: spawn.removes_self,
+                    rotation: spawn.turned.map(from_euler_degrees),
                     makes: spawn.makes.map(usize::from),
                 }),
                 Part::Shrinks { seconds } if node == 0 => {
                     (made.left, made.shrinks_in) = (*seconds, Some(*seconds));
+                }
+                Part::AnimationEvents { events } => {
+                    let shakes = events.iter().filter(|event| event.function == "Shake");
+                    made.clip_shakes.extend(shakes.map(|event| ClipShake { node, at_seconds: event.time }));
                 }
                 Part::Enables { node, seconds } => made.waiting.push((*node as usize, *seconds)),
                 Part::TimeEvent { disable_after, enabled, .. } => {
@@ -215,32 +229,22 @@ impl Device {
         parent.map_or_else(|| Object::new(own, []), |parent| parent.holding(own))
     }
 
-    fn follow(&mut self, tree: &Tree, scene: &Scene, seconds: f32) {
-        let Some(Stuck { body, place, .. }) = self.stuck else { return };
+    fn follow(&mut self, tree: &Tree, holder: &Object, seconds: f32) {
+        let Some(Stuck { place, .. }) = self.stuck else { return };
         let settings = parts(tree).find_map(|(_, _, part)| match part {
             Part::StaysStuck { aside, keeps_rotation, turns_per_second } => {
-                Some((*aside, if *keeps_rotation { 0.0 } else { *turns_per_second }))
+                Some((*aside, (!keeps_rotation).then_some(*turns_per_second)))
             }
             _ => None,
         });
         let (aside, turns_per_second) = settings.unwrap_or_default();
-        let at = match body {
-            Some(body) if !scene.is_here(body) => {
-                self.is_gone = true;
-                return;
-            }
-            Some(body) => scene.bodies[body].pose().child(&place),
-            None => place,
-        };
+        let at = holder.holding(place).place();
         self.root.position = at.position + RIGHT * aside;
-        self.root.rotation = blended(self.root.rotation, at.rotation, (seconds * turns_per_second).clamp(0.0, 1.0));
+        if let Some(turns_per_second) = turns_per_second {
+            let share = (seconds * turns_per_second).clamp(0.0, 1.0);
+            self.root.rotation = stored_rotation(between(self.root.rotation, at.rotation, share));
+        }
     }
-}
-
-fn blended(from: Quat, to: Quat, share: f32) -> Quat {
-    let dot = from.x * to.x + from.y * to.y + from.z * to.z + from.w * to.w;
-    let to = if dot < 0.0 { to * -1.0 } else { to };
-    (from * (1.0 - share) + to * share).normalized()
 }
 
 fn launch(stage: &mut Stage, tree: &Tree, device: &Device) {
@@ -272,7 +276,7 @@ impl Brawl {
         by: Option<usize>,
         stuck: Option<Stuck>,
     ) -> Option<u64> {
-        if matches!(source, Source::Effect(_)) && self.fire_bullets(&stage.scene, source, root, None) {
+        if matches!(source, Source::Effect(_)) && self.fire_bullets(&stage.scene, source, root, (None, None)) {
             return None;
         }
         let makes = self.anatomy.makes.clone();
@@ -280,7 +284,6 @@ impl Brawl {
         self.devices_made += 1;
         let mut device = Device::new(self.devices_made, source, tree, root, by);
         device.stuck = stuck;
-        device.follow(tree, &stage.scene, 0.0);
         device.bodies = stage.add_and_move(tree, Transform { position: born_at, ..root }, root.position);
         if let (Source::Shot(_), Some(by)) = (source, by) {
             for body in device.bodies.iter().copied().flatten() {
@@ -315,6 +318,18 @@ impl Brawl {
             self.begin(stage, id);
         }
         Some(id)
+    }
+
+    pub(crate) fn object_of(&self, scene: &Scene, body: BodyId) -> Option<Object> {
+        let pose = scene.is_here(body).then(|| scene.bodies[body].pose())?;
+        let limb = self.owners.get(&body).and_then(|(fighter, piece)| match piece {
+            Piece::Limb(limb) => Some((&self.fighters[*fighter], self.anatomy.nodes[*limb as usize])),
+            Piece::Weapon => None,
+        });
+        Some(match limb {
+            Some((fighter, node)) => fighter.holder.holding_at(&pose, vector(self.anatomy.tree.nodes[node].scale)),
+            None => Object::world().holding_at(&pose, vector([1.0; 3])),
+        })
     }
 
     pub fn unmake(&mut self, stage: &mut Stage, id: u64) {
@@ -378,21 +393,27 @@ impl Brawl {
         let at = device.place(tree, node, &stage.scene).position;
         let spares = tree.nodes[node].parts.iter().any(|part| matches!(part, Part::SparesItsMaker));
         let by = device.by;
-        self.blast(&mut stage.scene, at, explosion, by, by.filter(|_| spares));
+        self.blast(stage, at, explosion, by, by.filter(|_| spares));
     }
 
     pub(crate) fn pass_the_devices(&mut self, stage: &mut Stage, seconds: f32) {
         const LONGEST: f32 = 0.02;
         let makes = self.anatomy.makes.clone();
         for id in self.devices.keys().copied().collect::<Vec<_>>() {
+            let stuck_to = self.devices.get(&id).and_then(|device| device.stuck?.body);
+            let holder = stuck_to.map_or_else(|| Some(Object::world()), |body| self.object_of(&stage.scene, body));
             let Some(device) = self.devices.get_mut(&id) else { continue };
             let Some(tree) = tree(&makes, device.source) else { continue };
+            device.is_gone |= holder.is_none();
+            let clip_at = device.age;
             device.age += seconds;
             device.left -= seconds;
             if let Some(hole) = &mut device.hole {
                 hole.grow(tree, seconds);
             }
-            device.follow(tree, &stage.scene, seconds);
+            if let Some(holder) = holder {
+                device.follow(tree, &holder, seconds);
+            }
             let mut calls = Vec::new();
             for fuse in device.fuses.iter_mut().filter(|fuse| fuse.is_burning) {
                 fuse.seconds -= seconds;
@@ -412,6 +433,9 @@ impl Brawl {
                     calls.extend(own.iter().cloned());
                     (timer.passed, timer.is_on) = (0.0, *repeat);
                 }
+            }
+            for ClipShake { node, .. } in device.clip_shakes.extract_if(.., |shake| clip_at >= shake.at_seconds) {
+                calls.push(Call { node: node as u32, action: CallAction::Shake });
             }
             let mut awakes = Vec::new();
             device.waiting.retain_mut(|(node, left)| {
@@ -517,7 +541,7 @@ impl Brawl {
                         let is_wound = |part: &&Part| matches!(part, Part::WoundsWhatItSticksTo { .. });
                         let wounds = call.action == CallAction::Wound;
                         for part in tree.nodes[node].parts.iter().filter(|part| is_wound(part) == wounds) {
-                            self.work_on_the_target(&mut stage.scene, part, turn, (by, body));
+                            self.work_on_the_target(stage, part, turn, (by, body));
                         }
                     }
                 }
@@ -526,6 +550,7 @@ impl Brawl {
                     let fuse = device.fuses.remove(at);
                     device.is_gone |= fuse.removes_self;
                     let (place, by) = (device.place(tree, node, &stage.scene), device.by);
+                    let place = Transform { rotation: fuse.rotation.unwrap_or(place.rotation), ..place };
                     if let Some(effect) = fuse.makes {
                         self.make(stage, Source::Effect(effect), place, by);
                     }
@@ -542,7 +567,7 @@ impl Brawl {
         self.shake_by(shake, &own);
     }
 
-    fn work_on_the_target(&mut self, scene: &mut Scene, part: &Part, own: Transform, (by, body): (usize, BodyId)) {
+    fn work_on_the_target(&mut self, stage: &mut Stage, part: &Part, own: Transform, (by, body): (usize, BodyId)) {
         let forward = turn_vector(own.rotation, FORWARD);
         let struck = self.owners.get(&body).copied();
         match *part {
@@ -553,14 +578,14 @@ impl Brawl {
                         let damage = damage.min(MOST_DAMAGE) * self.anatomy.softness[limb as usize];
                         self.wound(by, target, damage, Means::Shot, Some((own.position, toward)));
                     }
-                    Some((target, Piece::Weapon)) => self.fighters[target].hurt_the_weapon(damage),
+                    Some((target, Piece::Weapon)) => self.hurt_the_weapon_of(stage, target, damage),
                     None => self.hurt_the_snake(body, |softness| damage.min(MOST_DAMAGE) * softness),
                 }
             }
             Part::ShovesWhatItSticksTo { force, torso_force } => {
                 let torso = struck.map(|(target, _)| self.fighters[target].bodies[Limb::Torso as usize]);
                 for (body, force) in [(Some(body), force), (torso, torso_force)] {
-                    if let Some(body) = body.map(|body| &mut scene.bodies[body]) {
+                    if let Some(body) = body.map(|body| &mut stage.scene.bodies[body]) {
                         body.shove(forward * force, Push::Impulse);
                     }
                 }
@@ -635,24 +660,26 @@ impl Brawl {
         const SPARES_THE_MUZZLE: f32 = 0.6;
         let Some(device) = self.devices.get(&id) else { return };
         let (by, muzzle) = (device.by, device.place(tree, beam.node, &stage.scene).position);
+        let holder = tree.nodes[beam.explosion].parent;
+        let holder = holder.map_or_else(Object::world, |holder| device.object(tree, holder as usize, &stage.scene));
         let [from, to] = beam.ends;
-        let away = to - from;
-        let (length, along) = (away.magnitude(), away * (1.0 / away.magnitude()));
+        let (reach, along) = (length(to - from), casts::direction(to - from));
         let shapes = (0..stage.scene.shapes.len()).filter_map(|shape| {
             let own = &stage.scene.shapes[shape];
             let place = own.body.map_or(own.place, |body| stage.scene.bodies[body].pose().child(&own.place));
-            Some((own.body, ray(&own.form, &place, from, along, length)?))
+            Some((own.body, ray(&own.form, &place, from, along, reach)?))
         });
-        let facets = self.facets.iter().filter_map(|facet| Some((None, facet.meets(from, along, length)?)));
+        let facets = self.facets.iter().filter_map(|facet| Some((None, facet.meets(from, along, reach)?)));
         for (body, hit) in shapes.chain(facets).collect::<Vec<_>>() {
             let struck = body.and_then(|body| self.owners.get(&body).copied());
             let is_own = by.is_some() && struck.map(|(target, _)| target) == by;
-            if (hit.point - muzzle).magnitude() < SPARES_THE_MUZZLE || is_own {
+            if length(hit.point - muzzle) < SPARES_THE_MUZZLE || is_own {
                 continue;
             }
             self.scorches.push(Scorch { device: id, beam: index, at: hit.point, toward: hit.normal });
+            let there = holder.point(holder.inverse_point(hit.point));
             for explosion in explosions(tree, beam.explosion) {
-                self.blast(&mut stage.scene, hit.point, explosion, None, None);
+                self.blast(stage, there, explosion, None, None);
             }
             if by.is_some_and(|by| self.fighters[by].is_moved_elsewhere()) {
                 continue;
@@ -662,7 +689,7 @@ impl Brawl {
                     let damage = beam.damage * self.anatomy.softness[limb as usize];
                     self.wound(by, target, damage, Means::Shot, Some((hit.point, along)));
                 }
-                Some(((target, Piece::Weapon), _)) => self.fighters[target].hurt_the_weapon(beam.damage),
+                Some(((target, Piece::Weapon), _)) => self.hurt_the_weapon_of(stage, target, beam.damage),
                 None => body.into_iter().for_each(|body| self.hurt_the_snake(body, |softness| beam.damage * softness)),
             }
         }

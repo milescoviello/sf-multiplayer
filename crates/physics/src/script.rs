@@ -45,6 +45,11 @@ pub fn angle_degrees(from: Vec3, to: Vec3) -> f32 {
     f64::from(along).acos() as f32 * TO_DEGREES
 }
 
+pub fn lerp(from: f32, to: f32, share: f32) -> f32 {
+    let [from, to, share] = [from, to, share.clamp(0.0, 1.0)].map(f64::from);
+    (from + (to - from) * share) as f32
+}
+
 pub fn turn_turn(a: Quat, b: Quat) -> Quat {
     let [ax, ay, az, aw] = [a.x, a.y, a.z, a.w].map(f64::from);
     let [bx, by, bz, bw] = [b.x, b.y, b.z, b.w].map(f64::from);

@@ -4,6 +4,7 @@ mod level;
 mod scripts;
 
 pub use level::{Frame, Happening, Level, Luck};
+pub use scripts::twist_into_the_motion;
 
 use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
 use sf_physics::cook::Convex;
@@ -16,11 +17,12 @@ use sf_physics::{
 
 /// The engine numbers bodies and shapes as they are made. Unity makes what it loads in the order of its file, and what
 /// it only switches on in the order of the tree. Each time it weighs a body it rounds its place, so how often it does
-/// that shows as well: the numbers are measured in the game.
+/// that shows as well: the numbers are measured in the game. A body that comes back goes on from the state it had.
 #[derive(Clone, Copy, PartialEq)]
 enum Making {
     Loaded,
     SwitchedOn,
+    SwitchedOnAgain,
 }
 
 impl Making {
@@ -28,6 +30,7 @@ impl Making {
         match self {
             Self::Loaded => 2,
             Self::SwitchedOn => 1,
+            Self::SwitchedOnAgain => 0,
         }
     }
 
@@ -35,6 +38,7 @@ impl Making {
         match self {
             Self::Loaded => 0,
             Self::SwitchedOn => 4,
+            Self::SwitchedOnAgain => 1,
         }
     }
 
@@ -84,6 +88,7 @@ struct Builder<'a> {
     place: Option<Transform>,
     making: Making,
     added: Added,
+    before: &'a [Option<Body>],
     stage: &'a mut Stage,
 }
 
@@ -102,12 +107,12 @@ impl Stage {
     }
 
     pub fn load(&mut self, tree: &Tree, place: Option<Transform>) -> Added {
-        self.make(tree, place, Making::Loaded)
+        self.make(tree, place, Making::Loaded, &[])
     }
 
     /// What the game makes in one place and moves to another at once keeps the rounding of both.
     pub fn add_and_move(&mut self, tree: &Tree, born: Transform, to: Vec3) -> Vec<Option<BodyId>> {
-        let added = self.make(tree, Some(born), Making::Loaded);
+        let added = self.make(tree, Some(born), Making::Loaded, &[]);
         if born.position != to {
             let root = Transform { position: to, ..born };
             self.write(tree, Some(root), &added, 0, |now, _, object| Transform { position: object.position, ..now });
@@ -116,13 +121,17 @@ impl Stage {
     }
 
     pub fn switch_on(&mut self, tree: &Tree, place: Transform) -> Added {
-        self.make(tree, Some(place), Making::SwitchedOn)
+        self.make(tree, Some(place), Making::SwitchedOn, &[])
     }
 
-    fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making) -> Added {
+    pub fn switch_on_again(&mut self, tree: &Tree, place: Transform, before: &[Option<Body>]) -> Added {
+        self.make(tree, Some(place), Making::SwitchedOnAgain, before)
+    }
+
+    fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making, before: &[Option<Body>]) -> Added {
         let nodes = &tree.nodes;
         let nothing = Added { bodies: vec![None; nodes.len()], ..Added::default() };
-        let mut builder = Builder::of(self, tree, place, making, nothing);
+        let mut builder = Builder { before, ..Builder::of(self, tree, place, making, nothing) };
         builder.raise(|_| true);
         builder.added
     }
@@ -147,6 +156,13 @@ impl Stage {
         let mut builder = Builder::of(self, tree, place, Making::SwitchedOn, std::mem::take(added));
         builder.weigh_the_holder_of(node);
         *added = builder.added;
+    }
+
+    /// The engine weighs a body once more when its constraints change.
+    pub fn set_constraints(&mut self, tree: &Tree, place: Transform, added: &Added, (node, constraints): (usize, u8)) {
+        let Some(body) = added.bodies[node] else { return };
+        self.scene.bodies[body].locks = Locks::from_flags(constraints);
+        Builder::of(self, tree, Some(place), Making::Loaded, added.clone()).weigh_the_holder_of(node);
     }
 
     pub fn set_layer(&mut self, tree: &mut Tree, added: &Added, (node, layer): (usize, u8)) {
@@ -268,7 +284,8 @@ impl Stage {
                 }
             }
         }
-        let mut builder = Builder::of(self, tree, place, Making::Loaded, std::mem::take(added));
+
+        let mut builder = Builder::of(self, tree, place, Making::SwitchedOn, std::mem::take(added));
         for (node, collider) in &switched {
             if on {
                 builder.add_collider(*node, collider);
@@ -285,7 +302,7 @@ impl Stage {
         }
     }
 
-    /// Unity weighs a body twice when one of its triggers comes on, and not at all when it goes.
+    /// Unity weighs a body twice when one of its triggers comes on. When any collider goes, it doesn't weigh the body.
     pub fn switch_triggers(&mut self, tree: &Tree, root: Transform, added: &mut Added, top: usize, are_on: bool) {
         const TIMES_WEIGHED: usize = 2;
         let is_off = |own: &Attached| own.solid.is_none() && is_under(&tree.nodes, own.node, top);
@@ -392,7 +409,7 @@ impl Stage {
 
 impl<'a> Builder<'a> {
     fn of(stage: &'a mut Stage, tree: &'a Tree, place: Option<Transform>, making: Making, added: Added) -> Self {
-        Self { nodes: &tree.nodes, place, making, added, stage }
+        Self { nodes: &tree.nodes, place, making, added, before: &[], stage }
     }
 
     fn raise(&mut self, is_here: impl Fn(usize) -> bool) {
@@ -482,7 +499,13 @@ impl<'a> Builder<'a> {
             sleep: Sleep::default(),
         };
         let object = self.object(node);
-        made.set_pose(&object.pose());
+        match self.before.get(node).copied().flatten() {
+            Some(before) => {
+                let Body { push, spin_push, kick, spin_kick, sleep, .. } = made;
+                made = Body { push, spin_push, kick, spin_kick, sleep, ..before };
+            }
+            None => made.set_pose(&object.pose()),
+        }
         let body = self.stage.scene.add(made);
         self.stage.scene.stored_places.insert(body, object.own());
         if let Some(parent) = self.nodes[node].parent {
@@ -541,7 +564,6 @@ impl<'a> Builder<'a> {
         self.added.colliders = left;
         for (shape, ..) in gone.into_iter().filter_map(|collider| collider.solid) {
             self.stage.scene.remove_shape(shape);
-            self.weigh_the_holder_of(node);
         }
     }
 
@@ -579,7 +601,8 @@ impl<'a> Builder<'a> {
             Part::Body(body) => Some(body.mass),
             _ => None,
         });
-        let own = self.stage.scene.shapes.iter().filter(|shape| shape.body == Some(body));
+        let attached = self.added.colliders.iter().filter_map(|own| own.solid);
+        let own = attached.map(|(shape, ..)| &self.stage.scene.shapes[shape]).filter(|own| own.body == Some(body));
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
         let place = self.object(node).pose();
         self.stage.scene.bodies[body].weigh(&balance, &place);

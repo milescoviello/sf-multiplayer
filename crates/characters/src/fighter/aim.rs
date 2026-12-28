@@ -4,6 +4,7 @@ use sf_physics::{Scene, script};
 
 use super::rig::{FORWARD, RIGHT};
 use super::{Fighter, Input};
+use crate::Weapon;
 use crate::anatomy::{Anatomy, Limb};
 
 const STICK_AIMS: f32 = 0.1;
@@ -13,6 +14,7 @@ const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 pub struct Aim {
     pub forward: Vec3,
     pub wanted: Vec3,
+    helper: Vec3,
     holder: Object,
     from: Vec3,
     at: Vec3,
@@ -25,6 +27,7 @@ impl Aim {
         let mut aim = Self {
             forward: FORWARD,
             wanted: FORWARD,
+            helper: FORWARD,
             holder,
             from: Vec3::ZERO,
             at: Vec3::ZERO,
@@ -32,6 +35,7 @@ impl Aim {
             distance: anatomy.aim_distance,
         };
         aim.carry_to(neck);
+        aim.helper = aim.forward;
         aim
     }
 
@@ -41,6 +45,15 @@ impl Aim {
 
     pub fn at(&self) -> Vec3 {
         self.at
+    }
+
+    pub(super) fn throws_toward(&self, weapon: Option<&Weapon>) -> Vec3 {
+        const HEAVY_UP_TO: f32 = 1000.0;
+        if weapon.is_some_and(|weapon| weapon.gradual_rotation_speed <= HEAVY_UP_TO) {
+            self.helper
+        } else {
+            self.forward
+        }
     }
 
     pub(super) fn turn_to(&mut self, wanted: Vec3) {
@@ -84,8 +97,9 @@ impl Aim {
     /// Slow weapons turn by the same step every frame, so their aim trembles around where it should be, and the last
     /// digits decide to which side it goes first.
     fn turn_toward(&mut self, wanted: Vec3, degrees: f32) {
-        let there = self.target(&self.base(stored_rotation(look_along(wanted)))).position;
-        let is_above = self.base(self.rotation).inverse_point(there).y > 0.0;
+        let there = self.target(&self.base(stored_rotation(look_along(wanted))));
+        self.helper = script::turn_vector(there.rotation, FORWARD);
+        let is_above = self.base(self.rotation).inverse_point(there.position).y > 0.0;
         let step = RIGHT * if is_above { -degrees } else { degrees };
         self.wanted = wanted;
         self.set(script::turn_turn(self.rotation, from_euler_degrees(step.to_array())));

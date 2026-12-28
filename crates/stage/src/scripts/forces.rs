@@ -28,18 +28,20 @@ impl Script for SteadyPush {
     }
 }
 
+pub fn twist_into_the_motion(forward: Vec3, velocity: Vec3, seconds: f32) -> Vec3 {
+    const STRENGTH: f64 = 0.1_f32 as f64;
+    let strength = (f64::from(length(velocity)) * f64::from(seconds) * STRENGTH) as f32;
+    direction(cross(forward, velocity)) * angle_degrees(forward, velocity) * strength
+}
+
 pub struct TurnsIntoItsMotion;
 
 impl Script for TurnsIntoItsMotion {
     fn update(&mut self, moment: &mut Moment) {
-        const STRENGTH: f64 = 0.1_f32 as f64;
         let Some(body) = moment.body() else { return };
         let forward = turn_vector(moment.object().place().rotation, FORWARD);
         let own = &mut moment.stage.scene.bodies[body];
-        let velocity = own.velocity;
-        let strength = (f64::from(length(velocity)) * f64::from(moment.seconds) * STRENGTH) as f32;
-        let turn = direction(cross(forward, velocity)) * angle_degrees(forward, velocity);
-        own.twist(turn * strength, Push::Acceleration);
+        own.twist(twist_into_the_motion(forward, own.velocity, moment.seconds), Push::Acceleration);
     }
 }
 

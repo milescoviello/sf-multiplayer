@@ -12,6 +12,8 @@ mod remote;
 mod rig;
 mod walk;
 
+use std::collections::BTreeMap;
+
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::Object;
 use sf_physics::{Balance, BodyId, Push, Scene, script};
@@ -22,6 +24,7 @@ pub use arms::Held;
 pub(crate) use arms::in_a_ball;
 pub use block::Block;
 pub use brawl::Brawl;
+pub(crate) use brawl::FIRST_LAYER;
 pub use ground::Footing;
 pub use punch::{Fists, Piece};
 pub use remote::{PushKind, Report, Stance};
@@ -29,7 +32,7 @@ use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
 pub use walk::Pace;
 
 use crate::anatomy::{Anatomy, Limb};
-use crate::loose::Toss;
+use crate::loose::Loose;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Input {
@@ -64,7 +67,7 @@ pub enum Event {
     Swung(Piece),
     Shot { weapon: usize, from: Vec3, toward: Vec3 },
     Dropped { weapon: usize, at: Vec3 },
-    Threw { weapon: usize, at: Vec3, toward: Vec3 },
+    Threw { weapon: usize, at: Vec3, toward: Vec3, aim: Vec3 },
     ThrewAway { weapon: usize, at: Vec3, degrees: [f32; 2] },
     BlockStarted,
     Hit { target: usize, damage: f32, kills: bool, means: Means, spatter: Option<(Vec3, Vec3)> },
@@ -99,10 +102,14 @@ pub struct Fighter {
     is_disarmed: bool,
     takes: Option<usize>,
     just_blinked_by: Vec3,
-    pub(crate) tossed: Option<(usize, Transform, Toss)>,
+    pub(crate) tossed: Option<Loose>,
+    pub(crate) emptied: Option<(BodyId, usize)>,
+    pub(crate) lays_weapons_down: bool,
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
+    put_away: BTreeMap<usize, Held>,
+    throws_toward: Vec3,
     random: fastrand::Rng,
     pub(crate) layer: u8,
     pub footing: Footing,
@@ -121,7 +128,7 @@ pub struct Fighter {
     pub weakness: f32,
     pub events: Vec<Event>,
     pub(crate) shakes: Vec<Vec3>,
-    holder: Object,
+    pub(crate) holder: Object,
     has_fallen: bool,
     knees_push: bool,
     drags: Vec<Drag>,
@@ -159,9 +166,13 @@ impl Fighter {
             takes: None,
             just_blinked_by: Vec3::ZERO,
             tossed: None,
+            emptied: None,
+            lays_weapons_down: true,
             fired: vec![],
             asks_before_throwing: false,
             held: None,
+            put_away: BTreeMap::new(),
+            throws_toward: FORWARD,
             random: fastrand::Rng::with_seed(u64::from(layer)),
             layer,
             footing: Footing::new(bodies.len(), anatomy.information.since_wall),
@@ -280,33 +291,36 @@ impl Fighter {
     pub(super) fn every_frame(&mut self, anatomy: &Anatomy, stage: &mut Stage, moment: Moment, acts: bool) {
         let Moment { seconds, real_seconds } = moment;
         if self.is_disarmed {
-            self.drop_the_weapon(stage);
+            self.drop_the_weapon(anatomy, stage);
         }
         if self.since_fallen >= 0.0 {
             self.fists.pass(seconds);
             self.hold_the_hands_up(&mut stage.scene, seconds);
             self.hold_the_weapon(anatomy, &mut stage.scene, seconds);
+            self.throws_toward = self.aim.throws_toward(self.armament(anatomy).map(|armament| &armament.settings));
         }
-        self.pass_the_weapon(anatomy, stage, seconds);
 
         self.turn(anatomy, &mut stage.scene, seconds);
         self.has_fallen = if self.has_fallen { self.since_fallen <= 0.0 } else { self.since_fallen < 0.0 };
         if acts && !self.is_dead {
             self.act(anatomy, stage, seconds);
         }
+        self.pass_the_weapon(anatomy, stage, seconds);
         self.switch_the_zone(anatomy, stage);
         self.spin_the_barrel(anatomy, stage, seconds);
         self.hold_the_bow(anatomy, stage);
+        self.turn_the_grip(anatomy);
         let scene = &mut stage.scene;
         self.pace_the_legs(anatomy, scene, seconds);
         self.balance(anatomy, scene, seconds);
         self.pass_the_health(anatomy, scene, seconds);
         self.block.pass(seconds);
         self.settle_drags(scene, seconds, real_seconds);
-        self.shoot_after_the_delay(anatomy, scene, seconds);
+        self.shoot_after_the_delay(anatomy, stage, seconds);
         self.take_what_it_wants(anatomy, stage);
         self.grasp_the_weapon(anatomy, stage, seconds);
         self.keep_the_hip_in_line(&mut stage.scene);
+        self.move_the_grip(anatomy);
         self.carry_the_aim(&stage.scene);
     }
 
@@ -323,7 +337,7 @@ impl Fighter {
         self.jump(anatomy, input, &mut stage.scene);
         self.walk(anatomy, input, &mut stage.scene, seconds);
         if input.throw_pressed {
-            self.throw(stage);
+            self.throw(anatomy, stage);
         }
     }
 
@@ -363,7 +377,7 @@ impl Fighter {
     fn settle_drags(&mut self, scene: &mut Scene, seconds: f32, real_seconds: f32) {
         const THAWS_PER_SECOND: f32 = 25.0;
         const PER_SECOND: f32 = 5.0;
-        let toward = |now: f32, wanted: f32| now + (wanted - now) * (real_seconds * PER_SECOND).clamp(0.0, 1.0);
+        let toward = |now: f32, wanted: f32| script::lerp(now, wanted, real_seconds * PER_SECOND);
         for (body, drag) in self.bodies.iter().zip(&mut self.drags) {
             let body = &mut scene.bodies[*body];
             let standing = [drag.standing + drag.frozen, drag.spin_standing + drag.frozen];

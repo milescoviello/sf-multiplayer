@@ -1,18 +1,17 @@
 use sf_maps::{Drive, Give, Joint, Motion, Node, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, pose_rotation, stored_rotation};
-use sf_physics::{BodyId, JointId, Scene, Shape, script};
+use sf_physics::{Body, BodyId, JointId, Scene, Shape, script};
 use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
 use super::punch::Piece;
-use super::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, change_velocity, direction, length, position};
+use super::rig::{FORWARD, accelerate, accelerate_spin, change_velocity, direction, length, position};
 use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
 use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
-use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
-use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss};
+use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay, lay_empty};
 use crate::zones::{Reach, Trigger};
 
 const SHAKE_OF_A_THROW: f32 = 0.3;
@@ -22,10 +21,12 @@ const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 pub struct Held {
     pub weapon: usize,
     pub bodies: Vec<BodyId>,
+    before: Vec<Option<Body>>,
     pub is_active: bool,
     has_its_zone_on: bool,
     pub endures: f32,
     grasp: Option<JointId>,
+    grip: Local,
     tree: Tree,
     added: Added,
     spins_at: f32,
@@ -33,7 +34,7 @@ pub struct Held {
     shots: i64,
     empties_itself: bool,
     seconds_left: f32,
-    since_shot: f32,
+    pub lasted: f32,
     pub(super) shoots_in: Option<f32>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
@@ -52,6 +53,30 @@ impl Held {
 
     pub fn body(&self) -> BodyId {
         self.bodies[0]
+    }
+
+    fn new(weapon: usize, armament: &Armament) -> Self {
+        Self {
+            weapon,
+            bodies: vec![],
+            before: vec![],
+            is_active: false,
+            has_its_zone_on: true,
+            endures: 0.0,
+            grasp: None,
+            grip: armament.grip,
+            tree: armament.tree.clone(),
+            added: Added::default(),
+            spins_at: 1.0,
+            bullets_left: 0,
+            shots: 0,
+            empties_itself: false,
+            seconds_left: 0.0,
+            lasted: 0.0,
+            shoots_in: None,
+            reach: None,
+            shots_fired: 0,
+        }
     }
 
     fn object(&self, holder: &Object, node: usize) -> Object {
@@ -107,27 +132,6 @@ fn grasp(anchor: Vec3) -> Joint {
     }
 }
 
-fn upright_torque(rotation: Quat, upright: &KeepUpUsingDot) -> Vec3 {
-    let index = |direction: TorqueDirection| match direction {
-        TorqueDirection::Right => 0,
-        TorqueDirection::Up => 1,
-        TorqueDirection::Forward => 2,
-    };
-    let axes = [RIGHT, UP, FORWARD];
-    let own = axes.map(|axis| script::turn_vector(rotation, axis));
-    let around = index(upright.local_torque_direction);
-    let downward = -axes[index(upright.world_direction)];
-    if script::dot(own[index(upright.local_direction)], downward) <= upright.dot_threshold {
-        return Vec3::ZERO;
-    }
-    let degrees = euler_degrees(rotation).to_array()[around];
-    if degrees > 0.0 && degrees < 180.0 {
-        own[around] * -upright.force * degrees.min(upright.cap)
-    } else {
-        own[around] * upright.force * (degrees - 360.0).abs().min(upright.cap)
-    }
-}
-
 impl Fighter {
     pub fn take(&mut self, weapon: usize) {
         self.takes = Some(weapon);
@@ -135,11 +139,17 @@ impl Fighter {
 
     pub(super) fn take_what_it_wants(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(weapon) = self.takes.take() else { return };
-        self.drop_the_weapon(stage);
+        self.drop_the_weapon(anatomy, stage);
         self.draw(anatomy, stage, weapon);
     }
 
-    pub(super) fn drop_the_weapon(&mut self, stage: &mut Stage) {
+    fn toss(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform, toss: Toss) {
+        if self.lays_weapons_down {
+            self.tossed = lay(anatomy, stage, weapon, place, toss);
+        }
+    }
+
+    pub(super) fn drop_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.3;
         const LEAPS: f32 = 10.0;
         self.is_disarmed = false;
@@ -148,16 +158,16 @@ impl Fighter {
             let at = vec3(0.0, at.y, at.z);
             self.events.push(Event::Dropped { weapon: held.weapon, at });
             let toss = Toss::Drops { by: Some(usize::from(self.layer - FIRST_LAYER)), leaps: LEAPS, spins: true };
-            self.tossed = Some((held.weapon, Transform { position: at, rotation: Quat::IDENTITY }, toss));
+            self.toss(anatomy, stage, held.weapon, &Transform { position: at, rotation: Quat::IDENTITY }, toss);
         }
         self.let_go(stage);
     }
 
-    pub(crate) fn hurt_the_weapon(&mut self, damage: f32) {
-        if let Some(held) = &mut self.held {
+    pub(super) fn hurt_the_weapon(&mut self, damage: f32) -> bool {
+        self.held.as_mut().is_some_and(|held| {
             held.endures -= damage;
-            self.is_disarmed |= held.endures < 0.0;
-        }
+            held.endures < 0.0
+        })
     }
 
     pub(super) fn switch_the_zone(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
@@ -250,28 +260,29 @@ impl Fighter {
         held.tree.nodes[string].position = STRING_BEHIND_THE_BOW;
     }
 
-    pub(super) fn throw_the_empty_weapon_away(&mut self, stage: &mut Stage) {
+    pub(super) fn throw_the_empty_weapon_away(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.3;
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
-        let turn = euler_degrees(stage.scene.bodies[held.body()].pose().rotation);
-        self.events.push(Event::ThrewAway {
-            weapon: held.weapon,
-            at: vec3(0.0, at.y, at.z),
-            degrees: [turn.y, turn.z],
-        });
-        self.shakes.push(self.aim.forward * SHAKE_OF_A_THROW);
+        let turn = euler_degrees(held.object(&self.holder, anatomy.armory[held.weapon].node).place().rotation);
+        let (weapon, at, degrees) = (held.weapon, vec3(0.0, at.y, at.z), [turn.y, turn.z]);
+        self.events.push(Event::ThrewAway { weapon, at, degrees });
+        if self.lays_weapons_down {
+            let made = lay_empty(stage, &held.tree, anatomy.armory[weapon].node, at, degrees);
+            self.emptied = made.map(|body| (body, weapon));
+        }
         self.let_go(stage);
     }
 
-    pub(super) fn throw(&mut self, stage: &mut Stage) {
+    pub(super) fn throw(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.5;
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
-        let (weapon, at, aim) = (held.weapon, vec3(0.0, at.y, at.z), self.aim.forward);
-        self.events.push(Event::Threw { weapon, at, toward: aim });
+        let (weapon, at, toward) = (held.weapon, vec3(0.0, at.y, at.z), self.aim.forward);
+        let aim = self.throws_toward;
+        self.events.push(Event::Threw { weapon, at, toward, aim });
         let toss = Toss::Flies { by: usize::from(self.layer - FIRST_LAYER), aim };
-        self.tossed = Some((weapon, Transform { position: at, rotation: look_along(aim) }, toss));
+        self.toss(anatomy, stage, weapon, &Transform { position: at, rotation: look_along(toward) }, toss);
         if !self.asks_before_throwing {
             self.throw_as_told(stage);
         }
@@ -289,7 +300,10 @@ impl Fighter {
         else {
             return;
         };
-        held.since_shot += seconds;
+        if settings.lasts_seconds != 0.0 && self.fists.since_attack > 0.0 {
+            held.lasted += seconds;
+        }
+        let is_over = settings.lasts_seconds != 0.0 && held.lasted > settings.lasts_seconds;
         if held.is_active {
             held.seconds_left -= seconds;
             let place = held.object(&self.holder, anatomy.armory[held.weapon].node).place();
@@ -300,16 +314,17 @@ impl Fighter {
         let goes_on = held.empties_itself && self.fists.since_attack > settings.cooldown;
         if goes_on {
             self.fists.since_attack = 0.0;
+            self.shoot(anatomy, stage);
         }
-        if goes_on {
-            self.shoot(anatomy, &mut stage.scene);
+        if is_over {
+            self.lose_the_weapon(anatomy, stage);
         }
         if is_used_up {
             self.let_go(stage);
         }
     }
 
-    pub(super) fn shoot_after_the_delay(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+    pub(super) fn shoot_after_the_delay(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let Some(left) = self.held.as_mut().and_then(|held| held.shoots_in.as_mut()) else { return };
         *left -= seconds;
         if *left > 0.0 {
@@ -318,7 +333,7 @@ impl Fighter {
         if let Some(held) = &mut self.held {
             held.shoots_in = None;
         }
-        self.shoot(anatomy, scene);
+        self.shoot(anatomy, stage);
     }
 
     pub(super) fn armament<'a>(&self, anatomy: &'a Anatomy) -> Option<&'a Armament> {
@@ -341,7 +356,7 @@ impl Fighter {
         let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_ref()) else { return };
         if let Some(upright) = &armament.upright {
             let rotation = held.object(&self.holder, armament.node).place().rotation;
-            accelerate_spin(scene, held.body(), upright_torque(rotation, upright));
+            accelerate_spin(scene, held.body(), upright.torque(rotation));
         }
     }
 
@@ -359,15 +374,35 @@ impl Fighter {
     }
 
     pub fn let_go(&mut self, stage: &mut Stage) {
-        let Some(held) = self.held.take() else { return };
-        for body in held.bodies {
+        let Some(mut held) = self.held.take() else { return };
+        let bodies = held.added.bodies.iter();
+        held.before = bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect();
+        for body in held.bodies.drain(..) {
             stage.remove(body);
         }
+        self.put_away.insert(held.weapon, held);
+    }
+
+    fn lose_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+        let Some(armament) = self.armament(anatomy) else { return };
+        let settings = &armament.settings;
+        if settings.rests_seconds_once_lost != 0.0 {
+            self.fists.since_attack = -settings.rests_seconds_once_lost;
+        }
+        self.let_go(stage);
+        self.takes = settings.turns_into;
     }
 
     pub(super) fn draw(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
         let armament = &anatomy.armory[weapon];
-        let added = stage.switch_on(&armament.tree, self.holder.pose());
+        let place = self.holder.pose();
+        let (kept, added) = match self.put_away.remove(&weapon) {
+            Some(kept) => {
+                let added = stage.switch_on_again(&kept.tree, place, &kept.before);
+                (kept, added)
+            }
+            None => (Held::new(weapon, armament), stage.switch_on(&armament.tree, place)),
+        };
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
         let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));
         for shape in stage.scene.shapes.iter_mut().filter(is_own) {
@@ -376,23 +411,18 @@ impl Fighter {
             }
         }
         self.held = Some(Held {
-            weapon,
             bodies,
-            is_active: false,
+            added,
             has_its_zone_on: true,
             endures: armament.endures_damage,
             grasp: None,
-            tree: armament.tree.clone(),
-            added,
-            spins_at: 1.0,
             bullets_left: armament.settings.start_bullets,
-            shots: 0,
-            empties_itself: false,
             seconds_left: armament.settings.seconds_of_use,
-            since_shot: 0.0,
+            lasted: 0.0,
             shoots_in: None,
             reach: None,
             shots_fired: 0,
+            ..kept
         });
     }
 
@@ -410,7 +440,7 @@ impl Fighter {
             return;
         }
         let weapon_place = held.object(&self.holder, anatomy.armory[kind].node);
-        let grip = weapon_place.holding(anatomy.armory[kind].grip).place();
+        let grip = weapon_place.holding(held.grip).place();
         let own = &anatomy.tree.nodes[anatomy.nodes[Limb::RightHand as usize]];
         let hand_place = self.put(stage, (hand, own), &grip, anatomy.hand_scale);
         let joint = grasp(hand_place.inverse_point(weapon_place.place().position));
@@ -418,6 +448,28 @@ impl Fighter {
         if let Some(held) = &mut self.held {
             held.grasp = Some(tied);
         }
+    }
+
+    /// The hand goes to the first child of the weapon, and with some weapons of the boss that is what shows the aim.
+    pub(super) fn turn_the_grip(&mut self, anatomy: &Anatomy) {
+        let rotation = self.aim.rotation();
+        if let Some((held, weapon)) = self.held_with_a_grip_that_follows(anatomy) {
+            held.grip.rotation = weapon.local(&Transform { rotation, ..Transform::IDENTITY }, UNIT).rotation;
+        }
+    }
+
+    pub(super) fn move_the_grip(&mut self, anatomy: &Anatomy) {
+        let at = self.aim.at();
+        if let Some((held, weapon)) = self.held_with_a_grip_that_follows(anatomy) {
+            held.grip.position = weapon.inverse_point(at);
+        }
+    }
+
+    fn held_with_a_grip_that_follows(&mut self, anatomy: &Anatomy) -> Option<(&mut Held, Object)> {
+        let held = self.held.as_mut()?;
+        let armament = &anatomy.armory[held.weapon];
+        let weapon = armament.grip_follows_the_aim.then(|| held.object(&self.holder, armament.node))?;
+        Some((held, weapon))
     }
 
     fn put_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, place: &Transform) {
@@ -448,17 +500,17 @@ impl Fighter {
         self.just_blinked_by = by;
     }
 
-    pub(super) fn shoot(&mut self, anatomy: &Anatomy, scene: &mut Scene) {
+    pub(super) fn shoot(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(armament) = self.armament(anatomy) else { return };
         let settings = &armament.settings;
         let Some(held) = &mut self.held else { return };
-        held.since_shot = 0.0;
         held.empties_itself = settings.shoots_all_bullets;
+        let mut is_lost = false;
         if settings.shots_before_reload != 0 {
             held.shots += 1;
             if held.shots >= settings.shots_before_reload {
-                (self.fists.since_attack, held.since_shot) = (-settings.reload_time, -settings.reload_time);
-                (held.shots, held.empties_itself) = (0, false);
+                self.fists.since_attack = -settings.reload_time;
+                (held.shots, held.empties_itself, is_lost) = (0, false, settings.is_lost_on_reload);
             }
         }
         let weapon = held.weapon;
@@ -471,9 +523,12 @@ impl Fighter {
             vec3(0.0, forward.y + off(), forward.z + off())
         };
         let from = armament.muzzle.iter().rev().fold(place, |above, own| above.holding(*own)).place().position;
-        self.recoil(anatomy, scene, toward);
+        self.recoil(anatomy, &mut stage.scene, toward);
         self.fired.push((weapon, [from, toward]));
         self.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
+        if is_lost {
+            self.lose_the_weapon(anatomy, stage);
+        }
     }
 
     pub fn recoil(&mut self, anatomy: &Anatomy, scene: &mut Scene, toward: Vec3) {

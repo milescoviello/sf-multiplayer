@@ -158,8 +158,8 @@ impl Own {
                 Ok(())
             }
             Event::Dropped { weapon, at } => to.drop_weapon(*weapon as u8, flat(*at), Vec2::Y),
-            Event::Threw { weapon, at, toward } => {
-                to.throw_weapon(*weapon as u8, flat(*at), flat(*toward), flat(*toward))
+            Event::Threw { weapon, at, toward, aim } => {
+                to.throw_weapon(*weapon as u8, flat(*at), flat(*toward), flat(*aim))
             }
             Event::ThrewAway { weapon, at, degrees } => {
                 to.put_weapon_away(*weapon as u8, flat(*at), Vec2::from(*degrees))

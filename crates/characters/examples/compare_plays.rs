@@ -3,14 +3,16 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sf_characters::{Anatomy, Brawl, Fighter, Input, Limb, Moment};
+use sf_characters::{Anatomy, Brawl, BulletState, Fighter, Input, Limb, Moment};
 use sf_maps::draw::{Art, ShakingCamera};
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
 const NUMBERS: usize = 13;
+const NEGATIVE_ZERO: u32 = 0x8000_0000;
 const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
+const MENU_MODS_AND_EMPTY_PARTS: [&str; 3] = ["GameManagement/", "BepInEx_Manager/", "weapon1 of"];
 const WHERE_PLAYERS_ARE_MADE: Vec3 = vec3(0.0, 8.0, 0.0);
 
 #[derive(Default)]
@@ -23,8 +25,9 @@ struct Play {
 #[derive(Default)]
 struct Step {
     bodies: HashMap<(usize, String), [f32; NUMBERS]>,
-    frames: Vec<Moment>,
+    frames: Vec<(Moment, Option<f32>)>,
     things: Vec<(String, [f32; NUMBERS])>,
+    bullets: Vec<[u32; 5]>,
 }
 
 struct Outcome {
@@ -100,9 +103,13 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
             ["info", index, ..] => player = index.parse().unwrap_or(0),
             ["frame", _, seconds, ref real @ ..] => {
                 let seconds = bits(seconds);
-                step.frames.push(Moment { seconds, real_seconds: real.first().map_or(seconds, |real| bits(real)) });
+                let real_seconds = real.first().map_or(seconds, |real| bits(real));
+                step.frames.push((Moment { seconds, real_seconds }, real.get(1).map(|clock| bits(clock))));
             }
-            ["fight" | "shot" | "blast", ..] | [] => {}
+            ["shot", _, x, y, z, _, up, across, ..] => {
+                step.bullets.push([x, y, z, up, across].map(|word| u32::from_str_radix(word, 16).unwrap_or(0)));
+            }
+            ["fight" | "blast", ..] | [] => {}
             ["thing", name, root, ref numbers @ ..] => {
                 let state: Vec<f32> = numbers.iter().map(|word| bits(word)).collect();
                 if let Ok(state) = state.try_into() {
@@ -192,12 +199,37 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
             found.extend(body.filter(|_| format!("{root}/{own}") == name));
         }
     }
+    for loose in brawl.loose.values() {
+        let own = brawl.anatomy.armory[loose.weapon].drop.as_ref().map(|drop| drop.nodes[0].name.replace(' ', "_"));
+        found.extend(own.filter(|own| format!("{own}(Clone)/{own}(Clone)") == name).map(|_| loose.body));
+    }
+    for (body, weapon) in &brawl.empties {
+        let own = brawl.anatomy.armory[*weapon].name.replace(' ', "_");
+        found.extend((format!("{own}(Clone)/{own}(Clone)") == name).then_some(*body));
+    }
     found.extend(brawl.camera.filter(|_| name == CAMERA).map(|camera| camera.ball));
     let away = |body: &usize| {
         let at = stage.scene.bodies[*body].pose().position;
         (at - vec3(recorded[0], recorded[1], recorded[2])).magnitude()
     };
     found.into_iter().min_by(|one, other| away(one).total_cmp(&away(other)))
+}
+
+fn bullet_astray(brawl: &Brawl, step: &Step) -> Option<String> {
+    let here = brawl.volleys.iter().flat_map(|volley| &volley.bullets).filter(|own| own.state != BulletState::Gone);
+    let mut here: Vec<[u32; 5]> = here
+        .map(|own| [own.at.x, own.at.y, own.at.z, own.toward().y, own.toward().z].map(|part| (part + 0.0).to_bits()))
+        .collect();
+    let mut recorded = step.bullets.clone();
+    recorded.iter_mut().flatten().filter(|part| **part == NEGATIVE_ZERO).for_each(|part| *part = 0);
+    here.sort_unstable();
+    recorded.sort_unstable();
+    let show = |bullet: Option<&[u32; 5]>| format!("{:?}", bullet.map(|own| own.map(f32::from_bits)));
+    (here != recorded).then(|| {
+        let own = here.iter().find(|own| !recorded.contains(own));
+        let other = recorded.iter().find(|other| !here.contains(other));
+        format!("{} bullets for {}, {} for {}", here.len(), recorded.len(), show(own), show(other))
+    })
 }
 
 /// In the game the camera has already swung in the menu when a play begins, and does not rest where it was made.
@@ -245,7 +277,12 @@ fn compare(
             .iter()
             .map(|(name, recorded)| (name.clone(), made_body(&brawl, &stage, name, recorded), recorded));
         for (name, body, recorded) in players.chain(things).collect::<Vec<_>>() {
-            let Some(body) = body else { continue };
+            let Some(body) = body else {
+                if !MENU_MODS_AND_EMPTY_PARTS.iter().any(|outside| name.starts_with(outside)) {
+                    furthest = (f32::INFINITY, format!("step {}: {name} is missing", index + 1));
+                }
+                continue;
+            };
             let now = turned_like(state(&stage, body), recorded);
             for (part, (now, recorded)) in now.iter().zip(recorded).enumerate() {
                 let off = (now - recorded).abs();
@@ -258,6 +295,9 @@ fn compare(
                 put(&mut stage, body, &now, recorded);
             }
         }
+        if let Some(astray) = bullet_astray(&brawl, step) {
+            furthest = (f32::INFINITY, format!("step {}: {astray}", index + 1));
+        }
         if furthest.0 > 0.0 {
             outcome.off.push(index + 1);
         }
@@ -266,12 +306,15 @@ fn compare(
         }
         outcome.furthest = outcome.furthest.max(furthest.0);
         brawl.swing(&mut stage);
-        for moment in step.frames.iter().copied() {
+        for (moment, clock) in step.frames.iter().copied() {
             for (fighter, input) in brawl.fighters.iter_mut().zip(&inputs) {
                 fighter.input = *input;
             }
             frame += 1;
             take(&mut brawl, play, frame);
+            if let Some(clock) = clock {
+                brawl.clock = f64::from(clock) - f64::from(moment.seconds);
+            }
             brawl.every_frame(&mut stage, moment);
             brawl.devices.values_mut().filter_map(|device| device.snake.as_mut()).for_each(sf_characters::Mind::calm);
             for input in &mut inputs {
@@ -330,9 +373,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut art = Art::open(data)?;
     let (shots, (makes, pictures), camera) = (art.shots()?, art.makes()?, art.shaking_camera()?);
     let anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(makes);
+    let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(data)?);
     let mut anatomy = anatomy.with_bursts(&pictures.effects);
     for armament in Arc::make_mut(&mut anatomy.armory) {
         armament.settings.spread = 0.0;
+        if armament.settings.is_energy_based {
+            armament.settings.shake = 0.0;
+        }
         for flight in armament.shot.iter_mut().flat_map(|shot| &mut shot.flights) {
             flight.settings.spread_degrees = 0.0;
         }

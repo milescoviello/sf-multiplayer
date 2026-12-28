@@ -180,6 +180,12 @@ struct Loose {
     stays_when_taken: bool,
 }
 
+impl Loose {
+    fn waits_for_its_number(&self) -> bool {
+        self.ids.is_none() && self.body.is_some() && !matches!(self.model, Model::Held(_))
+    }
+}
+
 pub struct Weapons {
     kinds: Vec<Option<LyingWeapon>>,
     loose: Vec<Loose>,
@@ -202,10 +208,9 @@ impl Weapons {
                 let flies = by.map(|by| Toss::Flies { by, aim: vec3(0.0, aim.x, aim.y) });
                 (facing(toward), flies.or(Some(Toss::Falls)))
             }
-            Appears::PutAway { degrees } => (
-                Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians()),
-                Some(Toss::Falls),
-            ),
+            Appears::PutAway { degrees } => {
+                (Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians()), None)
+            }
         };
         if let Some(ids) = new.ids {
             let reuses = |old: Ids| old.object == ids.object || old.weapon == ids.weapon;
@@ -215,10 +220,14 @@ impl Weapons {
             ids: new.ids,
             model: match new.appears {
                 Appears::Falling { as_present: true } => Model::Present,
+                Appears::PutAway { .. } => Model::Held(new.weapon),
                 _ => Model::Dropped(new.weapon),
             },
             weapon: new.weapon,
-            body: toss.and_then(|toss| arena.lay(new.weapon, new.at, rotation, toss)),
+            body: match new.appears {
+                Appears::PutAway { degrees } => arena.lay_empty(new.weapon, new.at, degrees),
+                _ => toss.and_then(|toss| arena.lay(new.weapon, new.at, rotation, toss)),
+            },
             at: new.at,
             rotation,
             motion: Motion::Lies,
@@ -264,11 +273,11 @@ impl Weapons {
     }
 
     pub fn number(&mut self, on_map: &[MapWeapon], arena: &mut Arena) {
-        for loose in self.loose.iter_mut().filter(|loose| loose.ids.is_none() && loose.body.is_some()) {
+        for loose in self.loose.iter_mut().filter(|loose| loose.waits_for_its_number()) {
             let same_place = |weapon: &&MapWeapon| weapon.at.distance(loose.at) < SAME_PLACE;
             loose.ids = on_map.iter().find(same_place).map(|weapon| weapon.ids);
         }
-        self.remove(arena, |loose| loose.ids.is_none() && loose.body.is_some());
+        self.remove(arena, Loose::waits_for_its_number);
     }
 
     pub fn take(&mut self, weapon: u16, arena: &mut Arena) -> Option<u8> {

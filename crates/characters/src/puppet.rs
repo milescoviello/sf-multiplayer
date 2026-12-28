@@ -126,12 +126,11 @@ fn weapon(is_gun: bool) -> Weapon {
     Weapon {
         is_gun,
         shoots_when_swung: false,
-        is_charged: false,
+        charge: 1.0,
         is_energy_based: false,
         full_auto: is_gun,
         cooldown: if is_gun { 0.1 } else { 0.5 },
         spread: 0.0,
-        max_charge_time: 1.0,
         recoil: 5.0,
         torso_recoil: 0.0,
         shots_before_reload: 0,
@@ -150,6 +149,10 @@ fn weapon(is_gun: bool) -> Weapon {
         shoots_where_aimed: false,
         spins_when_thrown: true,
         shake: 0.2,
+        lasts_seconds: 0.0,
+        is_lost_on_reload: false,
+        turns_into: None,
+        rests_seconds_once_lost: 0.0,
     }
 }
 
@@ -166,7 +169,9 @@ fn shot() -> Shot {
         friction: 0.0,
         hard_friction: false,
         spread_degrees: 0.0,
+        keeps_its_rotation: false,
         passes_players: false,
+        hits_only_bosses: false,
         fall_acceleration: 0.0,
         fall_speed: 0.0,
         bounces: 0,
@@ -182,7 +187,13 @@ fn shot() -> Shot {
         freezes: false,
         counts_for_its_victim: false,
     };
-    let flight = Flight { own_and_parents: vec![], settings, on_hit: OnHit::default() };
+    let flight = Flight {
+        own_and_parents: vec![],
+        settings,
+        on_hit: OnHit::default(),
+        lasts_seconds: f32::INFINITY,
+        opens_after: None,
+    };
     Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![] }
 }
 
@@ -202,6 +213,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         tree: Tree { name: "Weapon".into(), nodes: vec![holder, whole(Some(0), vec![body(5.0, 0)]), bar(1)] },
         node: 1,
         grip: place(0.0),
+        grip_follows_the_aim: false,
         muzzle: vec![place(1.2)],
         settings: weapon(is_gun),
         upright: None,

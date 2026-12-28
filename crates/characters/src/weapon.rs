@@ -7,12 +7,11 @@ use super::{FromScript, curve};
 pub struct Weapon {
     pub is_gun: bool,
     pub shoots_when_swung: bool,
-    pub is_charged: bool,
+    pub charge: f32,
     pub is_energy_based: bool,
     pub full_auto: bool,
     pub cooldown: f32,
     pub spread: f32,
-    pub max_charge_time: f32,
     pub recoil: f32,
     pub torso_recoil: f32,
     pub shots_before_reload: i64,
@@ -31,6 +30,10 @@ pub struct Weapon {
     pub shoots_where_aimed: bool,
     pub spins_when_thrown: bool,
     pub shake: f32,
+    pub lasts_seconds: f32,
+    pub is_lost_on_reload: bool,
+    pub turns_into: Option<usize>,
+    pub rests_seconds_once_lost: f32,
 }
 
 impl FromScript for Weapon {
@@ -40,12 +43,15 @@ impl FromScript for Weapon {
         Ok(Self {
             is_gun: values.flag("isGun")?,
             shoots_when_swung: values.flag("shootAnyway")?,
-            is_charged: values.flag("isCharged")?,
+            charge: if values.flag("isCharged")? {
+                values.number("currentCharge")? / values.number("maxChargeTime")?
+            } else {
+                1.0
+            },
             is_energy_based: values.flag("isEnergyBased")?,
             full_auto: values.flag("fullAuto")?,
             cooldown: values.number("cd")?,
             spread: values.number("spread")?,
-            max_charge_time: values.number("maxChargeTime")?,
             recoil: values.number("recoil")?,
             torso_recoil: values.number("torsoRecoil")?,
             shots_before_reload: values.integer("shotsBeforeReload")?,
@@ -64,6 +70,10 @@ impl FromScript for Weapon {
             shoots_where_aimed: values.flag("fixAim")?,
             spins_when_thrown: values.flag("spinWhenThrown")?,
             shake: values.number("screenShakeAmount")?,
+            lasts_seconds: values.number("loseWeaponAfter")?,
+            is_lost_on_reload: values.flag("loseWeaponOnReload")?,
+            turns_into: usize::try_from(values.integer("switchToWeaponOnDisable")?).ok(),
+            rests_seconds_once_lost: values.number("cantShootNextFor")?,
         })
     }
 }

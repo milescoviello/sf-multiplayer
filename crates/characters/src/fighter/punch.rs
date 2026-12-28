@@ -109,14 +109,14 @@ impl Fighter {
         self.fists.since_attack = 0.0;
         self.has_attacked = true;
         if settings.is_gun {
-            self.shoot(anatomy, &mut stage.scene);
+            self.shoot(anatomy, stage);
         } else {
             self.start_a_swing(Piece::Weapon, Some(weapon), WEAPON_SHARE * settings.swing_force_multiplier);
             let torso = Piece::Limb(Limb::Torso);
             self.start_a_swing(torso, Some(weapon), TORSO_SHARE * settings.swing_force_multiplier);
         }
         if is_empty {
-            self.throw_the_empty_weapon_away(stage);
+            self.throw_the_empty_weapon_away(anatomy, stage);
         }
     }
 
