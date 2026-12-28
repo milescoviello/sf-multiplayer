@@ -183,6 +183,11 @@ impl Fighter {
         }
     }
 
+    pub(crate) fn weapon_object(&self, anatomy: &Anatomy) -> Option<Object> {
+        let held = self.held.as_ref()?;
+        Some(held.object(&self.holder, anatomy.armory[held.weapon].node))
+    }
+
     pub(crate) fn weapon_and_zone(&self, anatomy: &Anatomy, trigger: &Trigger) -> Option<[Object; 2]> {
         let held = self.held.as_ref()?;
         let armament = &anatomy.armory[held.weapon];

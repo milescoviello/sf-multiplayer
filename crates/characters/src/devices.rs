@@ -322,14 +322,19 @@ impl Brawl {
 
     pub(crate) fn object_of(&self, scene: &Scene, body: BodyId) -> Option<Object> {
         let pose = scene.is_here(body).then(|| scene.bodies[body].pose())?;
-        let limb = self.owners.get(&body).and_then(|(fighter, piece)| match piece {
-            Piece::Limb(limb) => Some((&self.fighters[*fighter], self.anatomy.nodes[*limb as usize])),
-            Piece::Weapon => None,
-        });
-        Some(match limb {
-            Some((fighter, node)) => fighter.holder.holding_at(&pose, vector(self.anatomy.tree.nodes[node].scale)),
-            None => Object::world().holding_at(&pose, vector([1.0; 3])),
-        })
+        match self.owners.get(&body) {
+            Some((fighter, Piece::Limb(limb))) => {
+                let scale = vector(self.anatomy.tree.nodes[self.anatomy.nodes[*limb as usize]].scale);
+                return Some(self.fighters[*fighter].holder.holding_at(&pose, scale));
+            }
+            Some((fighter, Piece::Weapon)) => return self.fighters[*fighter].weapon_object(&self.anatomy),
+            None => {}
+        }
+        if let Some(device) = self.device_bodies.get(&body).and_then(|device| self.devices.get(device)) {
+            let node = device.bodies.iter().position(|own| *own == Some(body))?;
+            return Some(device.object(self.device_tree(device.source)?, node, scene));
+        }
+        Some(Object::world().holding_at(&pose, vector([1.0; 3])))
     }
 
     pub fn unmake(&mut self, stage: &mut Stage, id: u64) {

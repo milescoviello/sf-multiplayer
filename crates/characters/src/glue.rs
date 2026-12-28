@@ -1,6 +1,4 @@
 use sf_maps::{Drive, Give, Joint, Motion, Part};
-use sf_physics::math::Vec3;
-use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, JointId, Scene, Shape};
 use sf_stage::Stage;
 
@@ -45,12 +43,6 @@ fn firm() -> Joint {
     }
 }
 
-fn object(scene: &Scene, body: BodyId) -> Object {
-    let pose = scene.bodies[body].pose();
-    let scale = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
-    Object::new(Local { position: pose.position, rotation: pose.rotation, scale }, [])
-}
-
 impl Blob {
     pub(crate) fn of(parts: &[Part], body: Option<BodyId>, scene: &Scene) -> Option<Self> {
         let body = body.filter(|_| parts.iter().any(|part| matches!(part, Part::Glue)))?;
@@ -76,7 +68,7 @@ impl Blob {
 }
 
 impl Brawl {
-    pub(crate) fn glue_to(&mut self, stage: &mut Stage, device: u64, other: BodyId) {
+    pub(crate) fn glue_to(&mut self, stage: &mut Stage, device_id: u64, other: BodyId) {
         let is_glue = |body: BodyId| {
             let owner = self.device_bodies.get(&body).and_then(|device| self.devices.get(device));
             owner.is_some_and(|device| device.blob.is_some())
@@ -84,10 +76,12 @@ impl Brawl {
         if is_glue(other) {
             return;
         }
-        let Some(blob) = self.devices.get_mut(&device).and_then(|device| device.blob.as_mut()) else { return };
-        if blob.held.is_none() {
-            let (own, there) = (object(&stage.scene, blob.body), object(&stage.scene, other));
-            let joint = stage.tie((blob.body, &own), Some((other, &there)), &firm());
+        let blob = self.devices.get(&device_id).and_then(|device| device.blob.as_ref());
+        let Some(body) = blob.filter(|blob| blob.held.is_none()).map(|blob| blob.body) else { return };
+        let objects = [body, other].map(|body| self.object_of(&stage.scene, body));
+        let [Some(own), Some(there)] = objects else { return };
+        let joint = stage.tie((body, &own), Some((other, &there)), &firm());
+        if let Some(blob) = self.devices.get_mut(&device_id).and_then(|device| device.blob.as_mut()) {
             blob.held = Some((joint, other));
         }
     }
