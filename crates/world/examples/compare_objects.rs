@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use sf_characters::{Brawl, MAP, Moment, News, Thing};
 use sf_maps::{Animated, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
+use sf_physics::Settings;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::stored_rotation;
 use sf_stage::{Cue, Frame, Happening, Level, Luck, Stage};
@@ -31,11 +32,19 @@ struct Recording {
     fillers: usize,
     steps: Vec<Step>,
     drawn: HashMap<(usize, String), f32>,
+    first_speeds: HashMap<usize, FirstSpeed>,
+}
+
+#[derive(Clone, Copy)]
+struct FirstSpeed {
+    up: f32,
+    around_x: f32,
 }
 
 fn recording(path: &Path) -> Result<Recording, Box<dyn std::error::Error>> {
     let mut found = Recording::default();
     let mut told_share = 0.0;
+    let mut bodies: HashMap<String, usize> = HashMap::new();
     let number = |word: &str| Ok::<f32, std::num::ParseIntError>(f32::from_bits(u32::from_str_radix(word, 16)?));
     for line in std::fs::read_to_string(path)?.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -60,7 +69,14 @@ fn recording(path: &Path) -> Result<Recording, Box<dyn std::error::Error>> {
         match words[..] {
             ["object", _, above, name] => {
                 let own_name = name.split_once('-').filter(|(number, _)| is_number_of_a_body(number));
+                bodies.insert(name.into(), found.objects.len());
                 found.objects.push((above.parse().ok(), own_name.map_or(name, |(_, rest)| rest).to_owned()));
+            }
+            [name, _, _, _, _, _, _, _, _, up, _, around_x, _, _, _] if bodies.contains_key(name) => {
+                let speed = FirstSpeed { up: number(up)?, around_x: number(around_x)? };
+                if speed.up != 0.0 {
+                    found.first_speeds.entry(bodies[name]).or_insert(speed);
+                }
             }
             ["drawn", object, script, value] => {
                 found.drawn.insert((object.parse()?, script.into()), f32::from_bits(u32::from_str_radix(value, 16)?));
@@ -176,7 +192,22 @@ fn between([low, high]: [f32; 2], drawn: f32) -> f32 {
     low * drawn + (1.0 - drawn) * high
 }
 
-fn luck(map: &GameMap, objects: &[Option<usize>], recorded: &Recording, of_spawners: HashMap<usize, Vec<f32>>) -> Luck {
+fn draws_of_a_fall(FirstSpeed { up, around_x }: FirstSpeed, body: &Body, settings: &Settings) -> Vec<f32> {
+    let speed_after_a_step =
+        |lift: f32| (lift + settings.gravity.y * settings.step_seconds) * (1.0 - body.drag * settings.step_seconds);
+    let about = up - settings.gravity.y * settings.step_seconds;
+    let near = (-4..=4).map(|away| f32::from_bits(about.to_bits().wrapping_add_signed(away)));
+    let lift = near.into_iter().find(|lift| speed_after_a_step(*lift) == up).unwrap_or(about);
+    vec![lift, around_x.round() + 0.5]
+}
+
+fn luck(
+    map: &GameMap,
+    objects: &[Option<usize>],
+    recorded: &Recording,
+    of_spawners: HashMap<usize, Vec<f32>>,
+    settings: &Settings,
+) -> Luck {
     let drawn = |node: usize, script: &str| recorded.drawn.get(&(objects[node]?, script.to_owned())).copied();
     let (mut left, mut shares): (HashMap<usize, Vec<f32>>, HashMap<usize, Vec<f32>>) = Default::default();
     let row = row_of_draws(map.scene);
@@ -189,6 +220,12 @@ fn luck(map: &GameMap, objects: &[Option<usize>], recorded: &Recording, of_spawn
             }
             if let (Part::RandomVariation { scale, .. }, Some(object)) = (part, objects[node]) {
                 shares.insert(node, draws_of_a_variation(&row, *scale, own, &recorded.steps[0].changes[&object]));
+            }
+            if let (Part::Body(body), Some(object)) = (part, objects[node])
+                && own.parts.iter().any(|part| matches!(part, Part::FallingRock))
+                && let Some(speed) = recorded.first_speeds.get(&object)
+            {
+                left.insert(node, draws_of_a_fall(*speed, body, settings));
             }
             if let Part::RandomObjects { nodes } = part {
                 let is_on =
@@ -566,7 +603,8 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
     stage.add(&what_the_recorder_adds(), None);
     let Draws { of_spawners, of_things } = draws_of(files, map, recorded);
     brawl.lucks = of_things;
-    let level = Level::new(&mut stage, &map.tree, luck(map, &objects, recorded, of_spawners));
+    let luck = luck(map, &objects, recorded, of_spawners, &stage.scene.settings);
+    let level = Level::new(&mut stage, &map.tree, luck);
     brawl.levels.insert(MAP, level);
     if let Some((tree, [x, y, z])) = thrown_in(scene) {
         for body in stage.add(&tree, None).into_iter().flatten() {
