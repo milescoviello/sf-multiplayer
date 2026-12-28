@@ -412,7 +412,7 @@ mod tests {
             let tree = reader.tree("sword", &hierarchy).expect("tree");
             let expected = super::AnimationEvent { time: 0.4, function: "Shake".into() };
             assert!(tree.nodes.iter().flat_map(|node| &node.parts).any(|part| {
-                matches!(part, crate::model::Part::AnimationEvents(events) if events == &vec![expected.clone()])
+                matches!(part, crate::model::Part::AnimationEvents { events } if events == &vec![expected.clone()])
             }));
             found = true;
         }
@@ -491,7 +491,7 @@ mod tests {
             reader.keep_all = true;
             let tree = reader.tree("sword", &hierarchy).expect("tree");
             for part in tree.nodes.iter().flat_map(|node| &node.parts) {
-                if let crate::model::Part::AnimationCurves(curves) = part {
+                if let crate::model::Part::AnimationCurves { curves } = part {
                     for data in curves {
                         let value = evaluate_curve(&data.curve, 0.4, data.pre_wrap, data.post_wrap);
                         if (value - 1.4051).abs() < 0.01 {
