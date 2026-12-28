@@ -5,7 +5,7 @@ use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use crate::anatomy::{Anatomy, Limb};
-use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
+use crate::fighter::{Brawl, Event, FIRST_LAYER, Means, Piece, PushKind};
 
 pub const HOLLOW_LAYER: u8 = 20;
 pub const LAYER_OF_LYING_WEAPONS: u8 = 29;
@@ -132,43 +132,49 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
     })
 }
 
+pub(crate) fn lay(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform, toss: Toss) -> Option<Loose> {
+    const TUMBLES: f32 = 50.0;
+    const THROW_SPEED: f32 = 35.0;
+    const LOCKED_AFTER_A_THROW: f32 = 0.5;
+    let mut made = loose(anatomy, stage, weapon, place)?;
+    let body = made.body;
+    if toss != Toss::Falls {
+        stage.stop_constant_forces(body);
+    }
+    let scene = &mut stage.scene;
+    match toss {
+        Toss::Falls => {}
+        Toss::Drops { by, leaps, spins } => {
+            if let Some(by) = by {
+                scene.change_layer(body, FIRST_LAYER + by as u8);
+                scene.bodies[body].drag = DRAG_IN_THE_AIR;
+                made.since_drop = Some(0.0);
+            }
+            kick(scene, body, UP * leaps, if spins { TUMBLES } else { 0.0 });
+        }
+        Toss::Flies { by, aim } => {
+            let tumbles = anatomy.armory[weapon].settings.spins_when_thrown;
+            let spin = if !tumbles {
+                0.0
+            } else if aim.z < 0.0 {
+                -TUMBLES
+            } else {
+                TUMBLES
+            };
+            kick(scene, body, aim * THROW_SPEED, spin);
+            scene.bodies[body].drag = DRAG_IN_THE_AIR;
+            scene.change_layer(body, FIRST_LAYER + by as u8);
+            (made.thrower, made.locked_for) = (Some(by), LOCKED_AFTER_A_THROW);
+            (made.is_flying, made.can_hurt) = (true, true);
+        }
+    }
+    Some(made)
+}
+
 impl Brawl {
     pub fn lay(&mut self, stage: &mut Stage, weapon: usize, at: Vec3, rotation: Quat, toss: Toss) -> Option<BodyId> {
-        const TUMBLES: f32 = 50.0;
-        const THROW_SPEED: f32 = 35.0;
-        const LOCKED_AFTER_A_THROW: f32 = 0.5;
-        let mut made = loose(&self.anatomy, stage, weapon, &Transform { position: at, rotation })?;
+        let made = lay(&self.anatomy, stage, weapon, &Transform { position: at, rotation }, toss)?;
         let body = made.body;
-        if toss != Toss::Falls {
-            stage.stop_constant_forces(body);
-        }
-        let scene = &mut stage.scene;
-        match toss {
-            Toss::Falls => {}
-            Toss::Drops { by, leaps, spins } => {
-                if let Some(by) = by {
-                    scene.change_layer(body, self.fighters[by].layer);
-                    scene.bodies[body].drag = DRAG_IN_THE_AIR;
-                    made.since_drop = Some(0.0);
-                }
-                kick(scene, body, UP * leaps, if spins { TUMBLES } else { 0.0 });
-            }
-            Toss::Flies { by, aim } => {
-                let tumbles = self.anatomy.armory[weapon].settings.spins_when_thrown;
-                let spin = if !tumbles {
-                    0.0
-                } else if aim.z < 0.0 {
-                    -TUMBLES
-                } else {
-                    TUMBLES
-                };
-                kick(scene, body, aim * THROW_SPEED, spin);
-                scene.bodies[body].drag = DRAG_IN_THE_AIR;
-                scene.change_layer(body, self.fighters[by].layer);
-                (made.thrower, made.locked_for) = (Some(by), LOCKED_AFTER_A_THROW);
-                (made.is_flying, made.can_hurt) = (true, true);
-            }
-        }
         self.loose.insert(body, made);
         Some(body)
     }
@@ -193,12 +199,8 @@ impl Brawl {
         for body in std::mem::take(&mut self.taken) {
             self.take_away(stage, body);
         }
-        for index in 0..self.fighters.len() {
-            let tossed = self.fighters[index].tossed.take().filter(|_| self.hands_weapons_over);
-            if let Some((weapon, Transform { position, rotation }, toss)) = tossed {
-                self.lay(stage, weapon, position, rotation, toss);
-            }
-        }
+        let tossed = self.fighters.iter_mut().filter_map(|fighter| fighter.tossed.take());
+        self.loose.extend(tossed.map(|loose| (loose.body, loose)));
     }
 
     pub(crate) fn reach_for(&mut self, index: usize, body: BodyId) {

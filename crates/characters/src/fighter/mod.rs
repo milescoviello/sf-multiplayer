@@ -24,6 +24,7 @@ pub use arms::Held;
 pub(crate) use arms::in_a_ball;
 pub use block::Block;
 pub use brawl::Brawl;
+pub(crate) use brawl::FIRST_LAYER;
 pub use ground::Footing;
 pub use punch::{Fists, Piece};
 pub use remote::{PushKind, Report, Stance};
@@ -31,7 +32,7 @@ use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
 pub use walk::Pace;
 
 use crate::anatomy::{Anatomy, Limb};
-use crate::loose::Toss;
+use crate::loose::Loose;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Input {
@@ -101,7 +102,8 @@ pub struct Fighter {
     is_disarmed: bool,
     takes: Option<usize>,
     just_blinked_by: Vec3,
-    pub(crate) tossed: Option<(usize, Transform, Toss)>,
+    pub(crate) tossed: Option<Loose>,
+    pub(crate) lays_weapons_down: bool,
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
@@ -163,6 +165,7 @@ impl Fighter {
             takes: None,
             just_blinked_by: Vec3::ZERO,
             tossed: None,
+            lays_weapons_down: true,
             fired: vec![],
             asks_before_throwing: false,
             held: None,
@@ -286,7 +289,7 @@ impl Fighter {
     pub(super) fn every_frame(&mut self, anatomy: &Anatomy, stage: &mut Stage, moment: Moment, acts: bool) {
         let Moment { seconds, real_seconds } = moment;
         if self.is_disarmed {
-            self.drop_the_weapon(stage);
+            self.drop_the_weapon(anatomy, stage);
         }
         if self.since_fallen >= 0.0 {
             self.fists.pass(seconds);
@@ -332,7 +335,7 @@ impl Fighter {
         self.jump(anatomy, input, &mut stage.scene);
         self.walk(anatomy, input, &mut stage.scene, seconds);
         if input.throw_pressed {
-            self.throw(stage);
+            self.throw(anatomy, stage);
         }
     }
 

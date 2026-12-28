@@ -18,7 +18,7 @@ use crate::loose::Loose;
 use crate::shaking::Camera;
 use crate::shots::{Burst, Facet, Volley};
 
-pub(super) const FIRST_LAYER: u8 = 8;
+pub(crate) const FIRST_LAYER: u8 = 8;
 const FORCE: f32 = 15.0;
 const GUARDED: f32 = 0.5;
 const DAMAGE: f32 = 1.5;
@@ -120,7 +120,8 @@ impl Brawl {
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
         self.move_over(&mut stage.scene, &bodies, &holder);
-        let fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
+        let mut fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
+        fighter.lays_weapons_down = self.hands_weapons_over;
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,
             None => self.fighters.push(fighter),

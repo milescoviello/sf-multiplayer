@@ -1,8 +1,8 @@
 use sf_maps::{Drive, Give, Joint, Motion, Node, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, pose_rotation, stored_rotation};
-use sf_physics::{BodyId, JointId, Scene, Shape, script};
-use sf_stage::{Added, Stage, SwitchedOff};
+use sf_physics::{Body, BodyId, JointId, Scene, Shape, script};
+use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
 use super::punch::Piece;
@@ -12,7 +12,7 @@ use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
 use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
-use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss};
+use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay};
 use crate::zones::{Reach, Trigger};
 
 const SHAKE_OF_A_THROW: f32 = 0.3;
@@ -22,7 +22,7 @@ const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 pub struct Held {
     pub weapon: usize,
     pub bodies: Vec<BodyId>,
-    before: SwitchedOff,
+    before: Vec<Option<Body>>,
     pub is_active: bool,
     has_its_zone_on: bool,
     pub endures: f32,
@@ -60,7 +60,7 @@ impl Held {
         Self {
             weapon,
             bodies: vec![],
-            before: SwitchedOff::default(),
+            before: vec![],
             is_active: false,
             has_its_zone_on: true,
             endures: 0.0,
@@ -161,11 +161,17 @@ impl Fighter {
 
     pub(super) fn take_what_it_wants(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(weapon) = self.takes.take() else { return };
-        self.drop_the_weapon(stage);
+        self.drop_the_weapon(anatomy, stage);
         self.draw(anatomy, stage, weapon);
     }
 
-    pub(super) fn drop_the_weapon(&mut self, stage: &mut Stage) {
+    fn toss(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform, toss: Toss) {
+        if self.lays_weapons_down {
+            self.tossed = lay(anatomy, stage, weapon, place, toss);
+        }
+    }
+
+    pub(super) fn drop_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.3;
         const LEAPS: f32 = 10.0;
         self.is_disarmed = false;
@@ -174,7 +180,7 @@ impl Fighter {
             let at = vec3(0.0, at.y, at.z);
             self.events.push(Event::Dropped { weapon: held.weapon, at });
             let toss = Toss::Drops { by: Some(usize::from(self.layer - FIRST_LAYER)), leaps: LEAPS, spins: true };
-            self.tossed = Some((held.weapon, Transform { position: at, rotation: Quat::IDENTITY }, toss));
+            self.toss(anatomy, stage, held.weapon, &Transform { position: at, rotation: Quat::IDENTITY }, toss);
         }
         self.let_go(stage);
     }
@@ -289,7 +295,7 @@ impl Fighter {
         self.let_go(stage);
     }
 
-    pub(super) fn throw(&mut self, stage: &mut Stage) {
+    pub(super) fn throw(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.5;
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
@@ -297,7 +303,7 @@ impl Fighter {
         let aim = self.throws_toward;
         self.events.push(Event::Threw { weapon, at, toward, aim });
         let toss = Toss::Flies { by: usize::from(self.layer - FIRST_LAYER), aim };
-        self.tossed = Some((weapon, Transform { position: at, rotation: look_along(toward) }, toss));
+        self.toss(anatomy, stage, weapon, &Transform { position: at, rotation: look_along(toward) }, toss);
         if !self.asks_before_throwing {
             self.throw_as_told(stage);
         }
@@ -391,10 +397,7 @@ impl Fighter {
     pub fn let_go(&mut self, stage: &mut Stage) {
         let Some(mut held) = self.held.take() else { return };
         let bodies = held.added.bodies.iter();
-        held.before = SwitchedOff {
-            bodies: bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect(),
-            turns_colliders_around: !held.before.turns_colliders_around,
-        };
+        held.before = bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect();
         for body in held.bodies.drain(..) {
             stage.remove(body);
         }
