@@ -8,7 +8,9 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The trees and the pumpkin of the Halloween maps move their faces, eyes and mouths as in the game, and the pumpkin maps
   count down with digits of their own.
 - A ghost platform that appears starts to grow one frame later, as in the game.
-- Halloween1, 3, 4, 6, 7, 9 and 10 are the game's to the last bit from their arrival on: 84 of 120 maps.
+- What an explosion hits moves on in the same frame, and a body that changes its size is put exactly where its object
+  is.
+- All eleven Halloween maps and Western2 are the game's to the last bit from their arrival on: 89 of 120 maps.
 
 ## 2026-12-28: final-pass dithering and filtering
 

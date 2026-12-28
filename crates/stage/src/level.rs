@@ -94,7 +94,8 @@ pub struct Level {
     ranks: Vec<usize>,
     stretches: BTreeMap<usize, f32>,
     leaving: Vec<usize>,
-    unscaled_seconds: f32,
+    frame: Frame,
+    seconds_now: f32,
     luck: Luck,
 }
 
@@ -150,7 +151,8 @@ impl Level {
             ranks: (0..nodes).collect(),
             stretches: BTreeMap::new(),
             leaving: vec![],
-            unscaled_seconds: 0.0,
+            frame: Frame::of(0.0),
+            seconds_now: 0.0,
             luck,
         };
         for root in (0..nodes).filter(|node| tree.nodes[*node].parent.is_none()) {
@@ -169,12 +171,13 @@ impl Level {
     }
 
     pub fn before_the_step(&mut self, stage: &mut Stage) {
+        self.seconds_now = stage.scene.settings.step_seconds;
         self.slide(stage);
         if !self.is_fight_on {
             let poses = self.added.bodies.iter().map(|body| Some(stage.scene.bodies[(*body)?].pose()));
             self.poses_before = poses.collect();
         }
-        self.run(stage, stage.scene.settings.step_seconds, |script, moment| script.before_the_step(moment));
+        self.run(stage, self.seconds_now, |script, moment| script.before_the_step(moment));
     }
 
     pub fn after_the_step(&mut self, stage: &mut Stage, velocities_before: &[Vec3]) {
@@ -236,11 +239,11 @@ impl Level {
     }
 
     pub fn strike(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
-        self.run_at(stage, node, 0.0, |script, moment| script.struck(moment, force, multiplier));
+        self.run_at(stage, node, self.seconds_now, |script, moment| script.struck(moment, force, multiplier));
     }
 
     pub fn break_at(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
-        self.run_at(stage, node, 0.0, |script, moment| script.broken(moment, force, multiplier));
+        self.run_at(stage, node, self.seconds_now, |script, moment| script.broken(moment, force, multiplier));
     }
 
     fn follow_the_bodies(&mut self, stage: &Stage) {
@@ -262,15 +265,24 @@ impl Level {
         (own.position, own.rotation) = (there.position.to_array(), [x, y, z, w]);
     }
 
-    pub fn update(&mut self, stage: &mut Stage, Frame { seconds, unscaled_seconds }: Frame) {
-        self.unscaled_seconds = unscaled_seconds;
+    pub fn update(&mut self, stage: &mut Stage, frame: Frame) {
+        self.start_the_frame(stage, frame);
+        self.end_the_frame(stage);
+    }
+
+    pub fn start_the_frame(&mut self, stage: &mut Stage, frame: Frame) {
+        let seconds = frame.seconds;
+        (self.frame, self.seconds_now) = (frame, seconds);
         self.run(stage, seconds, |script, moment| script.update(moment));
         self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
         self.follow_the_cues(stage, seconds);
         self.run(stage, seconds, |script, moment| script.play_clips(moment));
         self.run(stage, seconds, |script, moment| script.late_update(moment));
         self.remove_what_leaves(stage);
-        self.run(stage, seconds, |script, moment| script.end_of_frame(moment));
+    }
+
+    pub fn end_the_frame(&mut self, stage: &mut Stage) {
+        self.run(stage, self.frame.seconds, |script, moment| script.end_of_frame(moment));
     }
 
     fn remove_what_leaves(&mut self, stage: &mut Stage) {
@@ -379,7 +391,7 @@ impl Level {
             happened: &mut self.happened,
             node,
             seconds,
-            unscaled_seconds: self.unscaled_seconds,
+            unscaled_seconds: self.frame.unscaled_seconds,
             asked: vec![],
             ranks: &mut self.ranks,
             stretches: &mut self.stretches,

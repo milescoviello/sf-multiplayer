@@ -76,7 +76,12 @@ impl Brawl {
 
     pub(crate) fn pass_the_levels(&mut self, stage: &mut Stage, frame: Frame) {
         self.prepare_the_levels();
-        self.levels.values_mut().for_each(|level| level.update(stage, frame));
+        self.levels.values_mut().for_each(|level| level.start_the_frame(stage, frame));
+        self.hear_the_levels(stage);
+    }
+
+    pub(crate) fn end_the_frame_of_the_levels(&mut self, stage: &mut Stage) {
+        self.levels.values_mut().for_each(|level| level.end_the_frame(stage));
         self.hear_the_levels(stage);
     }
 
