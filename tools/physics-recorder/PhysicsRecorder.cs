@@ -263,6 +263,7 @@ namespace PhysicsRecorder
             else if (kind == "ray" || kind == "thick-ray") _aims.Add(new Aim(kind, words));
             else if (kind == "force") AddForce(words);
             else if (kind == "shove" || kind == "twist") Shove(kind, words);
+            else if (kind == "blast") Blast(words);
             else AddShape(kind, words);
         }
 
@@ -354,6 +355,16 @@ namespace PhysicsRecorder
             var mode = (ForceMode)Enum.Parse(typeof(ForceMode), words.Text());
             if (kind == "shove") body.AddForce(words.Vector(), mode);
             else body.AddTorque(words.Vector(), mode);
+        }
+
+        private void Blast(Words words)
+        {
+            Rigidbody body = _bodies[words.Text()].GetComponent<Rigidbody>();
+            var mode = (ForceMode)Enum.Parse(typeof(ForceMode), words.Text());
+            float strength = words.Number();
+            Vector3 at = words.Vector();
+            float radius = words.Number();
+            body.AddExplosionForce(strength, at, radius, words.Number(), mode);
         }
 
         private void AddForce(Words words)

@@ -25,11 +25,10 @@ pub struct CharacterPart {
 pub struct PartJoint {
     pub connected: Option<usize>,
     pub joint: Joint,
-    pub finds_connected_anchor: bool,
 }
 
 fn joint(raw: RawJoint, connected: Option<usize>) -> PartJoint {
-    PartJoint { connected, joint: raw.joint, finds_connected_anchor: raw.finds_connected_anchor }
+    PartJoint { connected, joint: raw.joint }
 }
 
 pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {

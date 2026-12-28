@@ -1,6 +1,7 @@
 use sf_maps::Part;
 use sf_physics::casts::ray;
 use sf_physics::math::{Mat33, Transform, Vec3, vec3};
+use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, look_along};
 use sf_physics::{BodyId, Form, Push, Scene, Shape};
 
@@ -69,7 +70,7 @@ impl Boxed {
     }
 
     fn all_inside(&self, scene: &Scene, by: Option<usize>, effect: Effect) -> Vec<Reached> {
-        let toward = self.place.rotation.rotate(FORWARD);
+        let toward = turn_vector(self.place.rotation, FORWARD);
         let met = scene.shapes.iter().filter(|shape| self.overlaps(&shape.form, &place_of(scene, shape)));
         met.filter_map(|shape| Some(Reached { by, body: shape.body?, effect, toward })).collect()
     }
@@ -136,9 +137,9 @@ impl Brawl {
             reach.is_on = held.is_active || zone.is_always_on;
             if let Some(layers) = zone.stops_at_layers.filter(|_| reach.is_on) {
                 let own = world(scene, weapon, &[reach.now]).place();
-                let length = self.sees_as_far_as(scene, own.position, own.rotation.rotate(FORWARD), layers);
+                let length = self.sees_as_far_as(scene, own.position, turn_vector(own.rotation, FORWARD), layers);
                 let base = world(scene, weapon, &[]);
-                let forward = scene.bodies[weapon].pose().rotation.rotate(FORWARD);
+                let forward = turn_vector(scene.bodies[weapon].pose().rotation, FORWARD);
                 let turn = look_along(vec3(0.0, forward.y, forward.z));
                 let at = base.point(zone.at.position);
                 reach.now = Local {
@@ -164,7 +165,7 @@ impl Brawl {
                     _ => None,
                 });
                 let own = device.place(tree, *node, scene);
-                let along = own.rotation.rotate(FORWARD);
+                let along = turn_vector(own.rotation, FORWARD);
                 let length = self.sees_as_far_as(scene, own.position, along, layers.unwrap_or(u32::MAX));
                 seen.push((device.id, index, length));
             }

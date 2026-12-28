@@ -207,6 +207,7 @@ fn glue_holds_what_touches_it_until_it_is_pulled_too_hard() {
         connected: None,
         anchor: [0.0; 3],
         connected_anchor: [9.0; 3],
+        finds_connected_anchor: true,
         axis: [1.0, 0.0, 0.0],
         secondary_axis: [0.0, 1.0, 0.0],
         linear: [Motion::Locked; 3],

@@ -62,6 +62,7 @@ fn joint(file_order: i64, own: &Piece) -> Option<Part> {
         connected: Some(on.limb as u32 + 1),
         anchor: toward(own, on),
         connected_anchor: toward(on, own),
+        finds_connected_anchor: false,
         axis: [1.0, 0.0, 0.0],
         secondary_axis: [0.0, 1.0, 0.0],
         linear: [Motion::Locked; 3],

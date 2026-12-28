@@ -1,4 +1,3 @@
-use crate::bounds::around_hull;
 use crate::gjk::{self, Block, Convex, Moved, Outcome, Support};
 use crate::hull::Solid;
 use crate::math::{Transform, Vec3};
@@ -29,10 +28,6 @@ impl Convex for Dot {
 }
 
 impl Solid {
-    pub fn around(&self, place: &Transform) -> (Vec3, Vec3) {
-        around_hull(place, self)
-    }
-
     pub fn distance(&self, place: &Transform, point: Vec3) -> f32 {
         let local = place.rotation.rotate_inverse(point - place.position);
         match gjk::nearest(&Dot(local), &self.whole(), local, f32::MAX, &mut vec![], false) {
@@ -53,6 +48,7 @@ impl Solid {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bounds::around_hull;
     use crate::cook::Convex as Cooked;
     use crate::math::{Quat, vec3};
 
@@ -68,6 +64,6 @@ mod tests {
         let away = [1.5, 3.0, 5.0].map(|x| solid.distance(&at(1.0), vec3(x, 0.5, 0.25)));
         assert_eq!(away, [0.0, 1.0, 3.0]);
         assert_eq!([2.4, 2.6].map(|x| solid.meets_box(&at(x), one * 1.5, &at(0.0))), [true, false]);
-        assert_eq!(solid.around(&at(3.0)), (vec3(3.0, 0.0, 0.0), one));
+        assert_eq!(around_hull(&at(3.0), &solid), (vec3(3.0, 0.0, 0.0), one));
     }
 }

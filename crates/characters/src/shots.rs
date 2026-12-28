@@ -1,7 +1,8 @@
 use sf_maps::{CallAction, Explosion, Faces, Part, Tree};
-use sf_physics::casts::{Hit, direction, ray, thick_ray};
+use sf_physics::casts::{self, Hit, ray, thick_ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along};
+use sf_physics::script::{direction, dot, length, turn_vector};
+use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, stored_rotation};
 use sf_physics::{BodyId, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
@@ -73,7 +74,7 @@ pub enum BulletState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bullet {
     pub at: Vec3,
-    pub toward: Vec3,
+    pub turn: Quat,
     pub state: BulletState,
     pub burst_toward: Option<Vec3>,
     last: Vec3,
@@ -151,16 +152,15 @@ fn ray_facet([a, b, c]: [Vec3; 3], from: Vec3, along: Vec3, reach: f32) -> Optio
     is_hit.then(|| Hit { distance, point: from + along * distance, normal: facing * (1.0 / length) })
 }
 
-fn in_the_plane(toward: Vec3) -> Vec3 {
-    let flat = vec3(0.0, toward.y, toward.z);
-    let length = flat.magnitude();
-    if length > 0.0 { flat * (1.0 / length) } else { FORWARD }
+fn scattered(turn: Quat, degrees: f32, random: &mut fastrand::Rng) -> Quat {
+    let mut off = |angle: f32| angle + (random.f32() * 2.0 - 1.0) * degrees;
+    let Vec3 { x, y, z } = euler_degrees(turn);
+    stored_rotation(from_euler_degrees([off(x), off(y), off(z)]))
 }
 
-fn scattered(toward: Vec3, degrees: f32, random: &mut fastrand::Rng) -> Vec3 {
-    let mut off = |angle: f32| angle + (random.f32() * 2.0 - 1.0) * degrees;
-    let Vec3 { x, y, z } = euler_degrees(look_along(toward));
-    in_the_plane(from_euler_degrees([off(x), off(y), off(z)]).rotate(FORWARD))
+fn levelled(turn: Quat) -> Quat {
+    let Vec3 { y, z, .. } = turn_vector(turn, FORWARD);
+    stored_rotation(look_along(vec3(0.0, y, z)))
 }
 
 struct Way {
@@ -173,14 +173,13 @@ impl Bullet {
     fn new(flight: &Flight, root: &Transform, meets_layers: u32, random: &mut fastrand::Rng) -> Self {
         let Transform { position, rotation } = root.child(&flight.starts_at);
         let settings = &flight.settings;
-        let position = position + rotation.rotate(FORWARD) * settings.starts_ahead;
+        let position = position + turn_vector(rotation, FORWARD) * settings.starts_ahead;
         let at = vec3(0.0, position.y, position.z);
-        let toward = in_the_plane(rotation.rotate(FORWARD));
-        let spreads = settings.spread_degrees > 0.0;
+        let turn = levelled(scattered(rotation, settings.spread_degrees, random));
         Self {
             at,
             last: at,
-            toward: if spreads { scattered(toward, settings.spread_degrees, random) } else { toward },
+            turn,
             speed: settings.speed,
             fall: settings.fall_speed,
             bounces: settings.bounces,
@@ -193,11 +192,17 @@ impl Bullet {
     /// After a bounce the next line starts behind the wall, where the bullet had already been moved to. The game does
     /// the same, and as it never hits a wall from inside, nothing comes of it.
     fn advance(&mut self, flight: &sf_maps::draw::Flight) -> Way {
-        self.at += self.toward * self.speed * SECONDS_PER_MOVE;
-        self.speed -= flight.friction
-            * if flight.hard_friction { self.speed * HARD_FRICTION } else { self.speed * self.speed * SQUARE_FRICTION };
+        self.turn = levelled(self.turn);
+        self.at += self.toward() * (SECONDS_PER_MOVE * self.speed);
+        let [speed, friction] = [self.speed, flight.friction].map(f64::from);
+        let lost = if flight.hard_friction {
+            speed * f64::from(HARD_FRICTION) * friction
+        } else {
+            f64::from((speed * speed) as f32) * f64::from(SQUARE_FRICTION) * friction
+        };
+        self.speed = (speed - lost) as f32;
         let from = std::mem::replace(&mut self.last, self.at);
-        Way { from, along: direction(self.at - from), reach: (self.at - from).magnitude() }
+        Way { from, along: casts::direction(self.at - from), reach: length(self.at - from) }
     }
 
     fn fall(&mut self, flight: &sf_maps::draw::Flight, seconds: f32) {
@@ -205,16 +210,22 @@ impl Bullet {
         self.at += DOWN * self.fall * seconds;
     }
 
+    pub fn toward(&self) -> Vec3 {
+        turn_vector(self.turn, FORWARD)
+    }
+
     fn travels(&self, flight: &sf_maps::draw::Flight) -> Vec3 {
         if flight.fall_acceleration == 0.0 && flight.fall_speed == 0.0 {
-            return self.toward;
+            return self.toward();
         }
-        in_the_plane(self.toward * self.speed + DOWN * self.fall)
+        direction(self.toward() * self.speed + DOWN * self.fall)
     }
 
     fn bounce(&mut self, hit: &Hit) {
         self.bounces -= 1;
-        self.toward = in_the_plane(self.toward - hit.normal * (2.0 * self.toward.dot(hit.normal)));
+        let toward = self.toward();
+        let back = hit.normal * (-2.0 * dot(hit.normal, toward)) + toward;
+        self.turn = levelled(stored_rotation(look_along(back)));
         self.meets_layers = u32::MAX;
         self.at = hit.point;
         self.burst_toward = Some(hit.normal);
@@ -254,14 +265,13 @@ struct Impact<'a> {
 
 impl Brawl {
     pub fn fire(&mut self, stage: &mut Stage, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
-        let rotation = look_along(toward);
+        let root = Transform { position: vec3(0.0, from.y, from.z), rotation: stored_rotation(look_along(toward)) };
         let shot = self.anatomy.armory.get(weapon)?.shot.as_ref();
         if shot.is_some_and(|shot| !shot.flights.is_empty()) {
-            self.fire_bullets(Source::Shot(weapon), Transform { position: from, rotation }, Some(shooter));
+            self.fire_bullets(Source::Shot(weapon), root, Some(shooter));
             return None;
         }
-        let root = Transform { position: vec3(0.0, from.y, from.z), rotation };
-        self.make(stage, Source::Shot(weapon), root, Some(shooter))
+        self.make_from(stage, Source::Shot(weapon), (from, root), Some(shooter), None)
     }
 
     fn shot_of(&self, source: Source) -> Option<&Shot> {
@@ -341,12 +351,13 @@ impl Brawl {
         let body = shape.and_then(|shape| stage.scene.shapes[shape].body);
         let struck = body.and_then(|body| self.owners.get(&body).copied());
         let (travels, strength) = (bullet.travels(flight), volley.damage_share(flight));
-        let impact = Impact { flight, travels, toward: bullet.toward, strength, hit };
+        let impact = Impact { flight, travels, toward: bullet.toward(), strength, hit };
         let mut impulse = travels * flight.force;
         if let Some((target, piece)) = struck {
             if self.turns_it_back(target, travels) {
                 let blocker = &self.fighters[target];
-                (bullet.toward, bullet.meets_layers, bullet.fall) = (blocker.aim.forward, all_but(blocker.layer), 0.0);
+                (bullet.turn, bullet.meets_layers, bullet.fall) =
+                    (stored_rotation(look_along(blocker.aim.forward)), all_but(blocker.layer), 0.0);
                 let noted_by = volley.shooter.unwrap_or(target);
                 self.fighters[noted_by].events.push(Event::Deflected { target });
                 return;
@@ -387,7 +398,7 @@ impl Brawl {
     ) {
         let normal = bullet.burst_toward.unwrap_or(FORWARD);
         let facing = |toward: Vec3| Transform { position: bullet.at, rotation: look_along(toward) };
-        let place = facing(if on_hit.faces == Faces::AwayFromTheWall { normal } else { bullet.toward });
+        let place = facing(if on_hit.faces == Faces::AwayFromTheWall { normal } else { bullet.toward() });
         if let Some(explosion) = on_hit.explodes {
             self.blast(&mut stage.scene, place.position, &explosion, None, None);
         }
@@ -404,7 +415,7 @@ impl Brawl {
         if let Some(effect) = on_hit.sticks {
             let within = body.map_or(place, |body| stage.scene.bodies[body].pose().inverse().child(&place));
             let stuck = Stuck { body, place: within, by: shooter };
-            self.make_stuck(stage, Source::Effect(effect), place, None, Some(stuck));
+            self.make_from(stage, Source::Effect(effect), (place.position, place), None, Some(stuck));
         }
     }
 
@@ -526,7 +537,7 @@ fn all_but(layer: u8) -> u32 {
 }
 
 fn weight(scene: &Scene, body: BodyId) -> f32 {
-    (1.0 / scene.bodies[body].inverse_mass / 100.0).clamp(0.01, 1.0)
+    (scene.bodies[body].mass / 100.0).clamp(0.01, 1.0)
 }
 
 fn push(scene: &mut Scene, body: BodyId, impulse: Vec3) {

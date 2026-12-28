@@ -9,8 +9,8 @@ use sf_physics::unity::{
     stored_rotation,
 };
 use sf_physics::{
-    Balance, Body, BodyId, Combine, Drive, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape,
-    Sleep, Solid, Surface, UNITY_TOP_SPIN,
+    Balance, BlastCenter, Body, BodyId, Combine, Drive, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene,
+    Settings, Shape, Sleep, Solid, Surface, UNITY_TOP_SPIN,
 };
 
 pub type Facts = HashMap<String, Vec<f32>>;
@@ -120,13 +120,12 @@ impl Builder {
             "part" => self.scene.remove_joint(self.joints[line.word(1)]),
             "shove" | "twist" => {
                 let body = &mut self.scene.bodies[self.names[line.word(1)]];
-                let how = match line.word(2) {
-                    "Force" => Push::Force,
-                    "Acceleration" => Push::Acceleration,
-                    "Impulse" => Push::Impulse,
-                    _ => Push::Velocity,
-                };
+                let how = how(line.word(2));
                 if line.word(0) == "shove" { body.shove(line.vector(3), how) } else { body.twist(line.vector(3), how) }
+            }
+            "blast" => {
+                let center = BlastCenter { at: line.vector(4), radius: line.number(7), from_below: line.number(8) };
+                self.scene.push_away(self.names[line.word(1)], &center, line.number(3), how(line.word(2)));
             }
             "material" => self.material(line),
             "body" => self.body(line),
@@ -316,5 +315,14 @@ impl Builder {
         let joint = self.scene.joints.last_mut().expect("a joint first");
         (joint.twist_drive, joint.swing_drive) = (drive, drive);
         joint.target = stored_rotation(line.rotation(1));
+    }
+}
+
+fn how(word: &str) -> Push {
+    match word {
+        "Force" => Push::Force,
+        "Acceleration" => Push::Acceleration,
+        "Impulse" => Push::Impulse,
+        _ => Push::Velocity,
     }
 }

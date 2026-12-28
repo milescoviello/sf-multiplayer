@@ -30,7 +30,7 @@ record() {
     for _ in 1 2 3; do
         flock "$work/start" sleep 3
         SF_CHARACTER_PLAYS=$(windows_path "$own/in") SF_CHARACTER_OUT=$(windows_path "$own/out") \
-            timeout -k 5 60 xvfb-run -a "$SF_PROTON" run "$game/StickFight.exe" -batchmode -nographics \
+            timeout -k 5 150 xvfb-run -a "$SF_PROTON" run "$game/StickFight.exe" -batchmode -nographics \
             > "$own/run.log" 2>&1 < /dev/null || true
         [ -e "$own/out/done" ] && mv "$own"/out/*.steps "$out/" && return
     done

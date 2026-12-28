@@ -22,6 +22,7 @@ pub struct Held {
     pub weapon: usize,
     pub bodies: Vec<BodyId>,
     pub is_active: bool,
+    has_its_zone_on: bool,
     pub endures: f32,
     grasp: Option<JointId>,
     tree: Tree,
@@ -84,6 +85,7 @@ fn grasp(anchor: Vec3) -> Joint {
         connected: None,
         anchor: anchor.to_array(),
         connected_anchor: [0.0; 3],
+        finds_connected_anchor: true,
         axis: [1.0, 0.0, 0.0],
         secondary_axis: [0.0, 1.0, 0.0],
         linear: [Motion::Locked; 3],
@@ -157,6 +159,17 @@ impl Fighter {
         }
     }
 
+    pub(super) fn switch_the_zone(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+        let Some(held) = &mut self.held else { return };
+        let armament = &anatomy.armory[held.weapon];
+        let Some(zone) = armament.zone.filter(|zone| !zone.is_always_on) else { return };
+        let Some(node) = armament.parts.iter().position(|part| *part == zone.part) else { return };
+        if held.has_its_zone_on != held.is_active {
+            held.has_its_zone_on = held.is_active;
+            stage.switch_triggers(&held.tree, self.holder.pose(), &mut held.added, node, held.is_active);
+        }
+    }
+
     pub(super) fn spin_the_barrel(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         const JUST_SHOT: f32 = 0.2;
         const CHANGES_PER_SECOND: f32 = 5.0;
@@ -165,18 +178,16 @@ impl Fighter {
         let Some((node, spin)) = anatomy.armory[held.weapon].spin else { return };
         let seconds = seconds.clamp(0.0, LONGEST);
         let wanted = if self.fists.since_attack < JUST_SHOT || held.is_active { 1.0 } else { 0.0 };
-        held.spins_at = if spin.only_when_shooting {
-            held.spins_at + (wanted - held.spins_at) * seconds * CHANGES_PER_SECOND
-        } else {
-            0.0
-        };
+        let share = f64::from(seconds * CHANGES_PER_SECOND);
+        let before = f64::from(held.spins_at);
+        held.spins_at = if spin.only_when_shooting { (before + (wanted - before) * share) as f32 } else { 0.0 };
         if held.spins_at == 0.0 {
             return;
         }
         let own = &mut held.tree.nodes[node];
         let [x, y, z, w] = own.rotation;
         let by = spin.degrees_per_second.map(|degrees| degrees * seconds * held.spins_at);
-        let turned = stored_rotation(Quat { x, y, z, w } * from_euler_degrees(by));
+        let turned = stored_rotation(script::turn_turn(Quat { x, y, z, w }, from_euler_degrees(by)));
         own.rotation = [turned.x, turned.y, turned.z, turned.w];
         stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
     }
@@ -308,6 +319,7 @@ impl Fighter {
             weapon,
             bodies,
             is_active: false,
+            has_its_zone_on: true,
             endures: armament.endures_damage,
             grasp: None,
             tree: armament.tree.clone(),
@@ -329,16 +341,9 @@ impl Fighter {
         const HAND_FORCE: f32 = 50_000.0;
         let Some(held) = self.held.as_ref().filter(|held| held.grasp.is_none()) else { return };
         let (hand, weapon, kind) = (self.body(Limb::RightHand), held.body(), held.weapon);
-        let parts = held.bodies[1..].to_vec();
         if length(position(&stage.scene, hand) - position(&stage.scene, weapon)) > WITHIN_REACH {
-            let before = stage.scene.bodies[weapon].pose().inverse();
             let rotation = self.aim.rotation();
             self.put_the_weapon(anatomy, stage, &Transform { position: self.aim.at(), rotation });
-            let after = stage.scene.bodies[weapon].pose();
-            for part in parts {
-                let within = before.child(&stage.scene.bodies[part].pose());
-                stage.scene.place(part, &after.child(&within));
-            }
             let from = self.holder.kept(&stage.scene.bodies[hand].pose()).position;
             let toward = position(&stage.scene, weapon) - from;
             accelerate(&mut stage.scene, hand, toward * HAND_FORCE * seconds);
@@ -349,7 +354,7 @@ impl Fighter {
         let own = &anatomy.tree.nodes[anatomy.nodes[Limb::RightHand as usize]];
         let hand_place = self.put(stage, (hand, own), &grip, anatomy.hand_scale);
         let joint = grasp(hand_place.inverse_point(weapon_place.place().position));
-        let tied = stage.tie((hand, &hand_place), Some((weapon, &weapon_place)), &joint, None);
+        let tied = stage.tie((hand, &hand_place), Some((weapon, &weapon_place)), &joint);
         if let Some(held) = &mut self.held {
             held.grasp = Some(tied);
         }
@@ -407,9 +412,8 @@ impl Fighter {
         };
         let from = armament.muzzle.iter().rev().fold(place, |above, own| above.holding(*own)).place().position;
         self.recoil(anatomy, scene, toward);
-        let from = vec3(0.0, from.y, from.z);
         self.fired.push((weapon, [from, toward]));
-        self.events.push(Event::Shot { weapon, from, toward });
+        self.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
     }
 
     pub fn recoil(&mut self, anatomy: &Anatomy, scene: &mut Scene, toward: Vec3) {

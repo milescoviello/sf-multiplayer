@@ -1,6 +1,6 @@
 use sf_maps::{CharacterPart, Node, Part, Result, Shape, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
-use sf_physics::unity::{Local, Object};
+use sf_physics::unity::Local;
 
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
@@ -34,12 +34,6 @@ fn vector([x, y, z]: [f32; 3]) -> Vec3 {
 fn local(part: &CharacterPart) -> Local {
     let [x, y, z, w] = part.rotation;
     Local { position: vector(part.position), rotation: Quat { x, y, z, w }, scale: vector(part.scale) }
-}
-
-fn object(parts: &[CharacterPart], part: usize) -> Object {
-    let mut chain = std::iter::successors(Some(part), |part| parts[*part].parent).map(|part| local(&parts[part]));
-    let own = chain.next().unwrap_or_else(|| local(&parts[part]));
-    Object::new(own, chain)
 }
 
 fn carries(part: &CharacterPart, script: &str) -> bool {
@@ -144,12 +138,7 @@ fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
             held.extend(part.colliders.iter().cloned().map(Part::Collider));
             held.extend(part.constant_force.map(Part::ConstantForce));
             held.extend(part.joints.iter().map(|own| {
-                let mut joint = sf_maps::Joint { connected: own.connected.and_then(place), ..own.joint.clone() };
-                if let Some(other) = own.connected.filter(|_| own.finds_connected_anchor) {
-                    let at = object(parts, kept[index]).point(vector(joint.anchor));
-                    joint.connected_anchor = object(parts, other).inverse_point(at).to_array();
-                }
-                Part::Joint(joint)
+                Part::Joint(sf_maps::Joint { connected: own.connected.and_then(place), ..own.joint.clone() })
             }));
         }
         Node {

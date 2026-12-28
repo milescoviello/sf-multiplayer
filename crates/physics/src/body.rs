@@ -123,6 +123,18 @@ impl Body {
         self.sleep.disturb();
     }
 
+    /// The engine only turns a body by forces, so what is given as a speed goes through the mass first.
+    pub fn shove_at(&mut self, by: Vec3, at: Vec3, how: Push) {
+        let (force, how) = match how {
+            Push::Acceleration => (by * self.mass, Push::Force),
+            Push::Velocity => (by * self.mass, Push::Impulse),
+            Push::Force | Push::Impulse => (by, how),
+        };
+        let center = self.pose().point(self.center_in_body.position);
+        self.shove(force, how);
+        self.twist((at - center).cross(force), how);
+    }
+
     pub fn set_balance(&mut self, balance: &Balance) {
         let pose = self.pose();
         self.center_in_body = balance.center;

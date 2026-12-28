@@ -294,6 +294,7 @@ impl Fighter {
         if acts && !self.is_dead {
             self.act(anatomy, stage, seconds);
         }
+        self.switch_the_zone(anatomy, stage);
         self.spin_the_barrel(anatomy, stage, seconds);
         let scene = &mut stage.scene;
         self.pace_the_legs(anatomy, scene, seconds);

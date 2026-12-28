@@ -9,6 +9,7 @@ pub mod casts;
 mod constraint;
 pub mod cook;
 mod epa;
+mod explosion;
 mod friction;
 mod gjk;
 mod groups;
@@ -38,6 +39,7 @@ pub mod unity;
 
 pub use body::{Body, Locks, Push, UNITY_TOP_SPIN};
 pub use capsule::Capsule;
+pub use explosion::BlastCenter;
 pub use friction::{Combine, Surface};
 pub use hull::Solid;
 pub use joint::{Drive, Freedom, Give, Joint};

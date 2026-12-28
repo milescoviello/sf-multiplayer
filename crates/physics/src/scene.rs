@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use crate::body::{Body, Locks};
-use crate::bounds::Bounds;
+use crate::bounds::{self, Bounds};
 use crate::boxes;
 use crate::capsule::{self, Capsule};
 use crate::constraint::{Arithmetic, Constraint, Motion, Mover, Rates};
@@ -66,6 +66,16 @@ impl Form {
             Self::Box { .. } => 2,
             Self::Hull(_) => 3,
         }
+    }
+
+    pub(crate) fn middle_and_half(&self, place: &Transform) -> (Vec3, Vec3) {
+        let (center, reach) = match self {
+            Self::Sphere { radius } => (place.position, vec3(*radius, *radius, *radius)),
+            Self::Capsule(capsule) => (place.position, bounds::reach_of_capsule(place, *capsule)),
+            Self::Box { half } => (place.position, bounds::reach_of_box(place, *half)),
+            Self::Hull(solid) => bounds::around_hull(place, solid),
+        };
+        bounds::middle_and_half(center, reach)
     }
 
     fn bounds(&self, place: &Transform, contact_offset: f32) -> Bounds {

@@ -147,7 +147,18 @@ namespace ValueRecorder
             gun.transform.position = Vector(5f);
             gun.transform.rotation = Turn();
             Note("", gun.transform.localPosition, gun.transform.localRotation);
-            NoteGun("gun_put", _line + boxes, body);
+            string put = _line.ToString();
+            NoteGun("gun_put", put + boxes, body);
+            Transform zone = new GameObject("zone").transform;
+            zone.gameObject.SetActive(false);
+            zone.gameObject.AddComponent<BoxCollider>().isTrigger = true;
+            zone.SetParent(gun.transform, false);
+            zone.gameObject.SetActive(true);
+            NoteGun("gun_zone_on", put + boxes, body);
+            zone.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            NoteGun("gun_zone_turned", put + boxes, body);
+            zone.gameObject.SetActive(false);
+            NoteGun("gun_zone_off", put + boxes, body);
             DestroyImmediate(root.gameObject);
         }
 

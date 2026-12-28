@@ -17,7 +17,8 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   Crates and breakable pieces move with the server. It takes a spectator seat for that, so the lobby needs one
   (`spectators` in the server's config).
 - Standing, walking, ducking, jumping, wall jumps, punching, blocking, and picking up and firing most weapons are the same
-  as in the game to the last bit, over whole recorded plays; two players who push each other are in many of them.
+  as in the game to the last bit, over whole recorded plays; two players who push each other are in many of them. So are
+  bullets that hit, grenades, the flamethrower and the fan.
 - `--play HOST:PORT LOBBY` plays in it, with keyboard and mouse: run, jump, duck, punch, block. The own character is
   calculated on this PC, and everyone gets its hits, pushes and death as from the game. Lava burns, spikes and the edge of
   the screen kill. A lobby starts in the game's waiting room, and rounds slow down, change the map and count down for as
