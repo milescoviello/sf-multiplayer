@@ -45,6 +45,7 @@ pub struct Brawl {
     pub facets: Vec<Facet>,
     pub(crate) volleys_fired: u64,
     pub random: fastrand::Rng,
+    pub clock: f64,
     pub devices: BTreeMap<u64, Device>,
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
@@ -82,6 +83,7 @@ impl Brawl {
             facets: vec![],
             volleys_fired: 0,
             random: fastrand::Rng::with_seed(0),
+            clock: 0.0,
             devices: BTreeMap::new(),
             blasts: vec![],
             scorches: vec![],
@@ -194,6 +196,7 @@ impl Brawl {
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         self.is_in_a_frame = true;
+        self.clock += f64::from(moment.seconds);
         let acts = self.is_fight_on;
         for fighter in present(&mut self.fighters) {
             fighter.every_frame(&self.anatomy, stage, moment, acts);

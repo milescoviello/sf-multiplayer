@@ -247,23 +247,21 @@ namespace CharacterRecorder
             {
                 yield return null;
                 _frame++;
-                _frameBegan = Time.time;
                 Act();
-                _out.WriteLine("frame " + _frame + " " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime));
+                _out.WriteLine("frame " + _frame + " " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime) + " " + Bits.Of(Time.time));
             }
         }
 
-        private float _frameBegan;
         private readonly List<SnakeAI> _calmed = new List<SnakeAI>();
 
-        // Every snake draws its own rhythm and pace, and counts the seconds since the game was started.
+        // Every snake draws its own rhythm and pace.
         private void CalmTheSnakes()
         {
             foreach (SnakeAI snake in UnityEngine.Object.FindObjectsOfType<SnakeAI>())
             {
                 if (_calmed.Contains(snake)) continue;
                 _calmed.Add(snake);
-                Set(snake, "randomOffset", -_frameBegan);
+                Set(snake, "randomOffset", 0f);
                 Set(snake, "randomSpeed", 1f);
                 snake.movementSpeed = Mathf.Round(snake.movementSpeed / 2000f) * 2000f;
             }

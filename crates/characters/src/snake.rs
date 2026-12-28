@@ -22,7 +22,7 @@ pub struct Mind {
     flesh: Vec<(BodyId, f32)>,
     pub(crate) torso: Option<BodyId>,
     since_damage: f32,
-    clock: f32,
+    age: f32,
     chased: f32,
     near: f32,
     offset: f32,
@@ -59,7 +59,7 @@ impl Mind {
             flesh: flesh.collect(),
             torso: parts().find(|(_, part)| matches!(part, Part::Torso)).and_then(|(body, _)| body),
             since_damage: 0.0,
-            clock: 0.0,
+            age: 0.0,
             chased: 0.0,
             near: 0.0,
             offset: random.u8(0..10).into(),
@@ -86,7 +86,7 @@ impl Mind {
     fn hurt(&mut self, damage: f32) -> bool {
         const SAFE_FOR: f32 = 0.5;
         const BETWEEN_WINCES: f32 = 0.2;
-        if self.is_dead || self.health <= 0.0 || self.clock < SAFE_FOR {
+        if self.is_dead || self.health <= 0.0 || self.age < SAFE_FOR {
             return false;
         }
         self.health -= damage;
@@ -96,8 +96,8 @@ impl Mind {
         true
     }
 
-    fn wriggle(&self, scene: &mut Scene, seconds: f32) {
-        let time = f64::from(self.clock) + f64::from(self.offset);
+    fn wriggle(&self, scene: &mut Scene, clock: f32, seconds: f32) {
+        let time = f64::from(clock) + f64::from(self.offset);
         for (index, segment) in self.segments.iter().enumerate() {
             let phase = time * -15.0 * f64::from(self.pace) + index as f64;
             accelerate(scene, *segment, UP * (cos(phase as f32) - 0.3) * seconds * 3000.0);
@@ -105,8 +105,8 @@ impl Mind {
         }
     }
 
-    fn wander(&self, scene: &mut Scene, head: BodyId, seconds: f32) {
-        let (clock, offset) = (f64::from(self.clock), f64::from(self.offset));
+    fn wander(&self, scene: &mut Scene, head: BodyId, clock: f32, seconds: f32) {
+        let (clock, offset) = (f64::from(clock), f64::from(self.offset));
         let across = cos((-(clock + offset) * f64::from(self.pace)) as f32);
         let up = cos((clock + 100.0 + offset) as f32);
         accelerate(scene, head, FORWARD * across * seconds * 4000.0);
@@ -137,19 +137,20 @@ impl Brawl {
         const FARTHEST_SIGHT: f32 = 100.0;
         let Some(device) = self.devices.get_mut(&id) else { return };
         let Some(mut mind) = device.snake.take() else { return };
-        mind.clock += seconds;
+        let clock = self.clock as f32;
+        mind.age += seconds;
         mind.since_damage += seconds;
-        if let Some(head) = mind.head.filter(|_| mind.clock >= WAKES_AFTER && !mind.is_dead) {
+        if let Some(head) = mind.head.filter(|_| mind.age >= WAKES_AFTER && !mind.is_dead) {
             if mind.chased > BORED_AFTER {
                 (mind.chased, mind.target) = (0.0, None);
             }
-            mind.wriggle(&mut stage.scene, seconds);
+            mind.wriggle(&mut stage.scene, clock, seconds);
             let target = mind.target.filter(|target| self.fighters.get(*target).is_some_and(|own| !own.is_dead));
             if let Some(target) = target {
                 mind.chased += seconds;
                 self.chase(stage, &mut mind, head, target, seconds);
             } else {
-                mind.wander(&mut stage.scene, head, seconds);
+                mind.wander(&mut stage.scene, head, clock, seconds);
                 let at = stage.scene.bodies[head].pose().position;
                 let sight = mind.settings.sight.min(FARTHEST_SIGHT);
                 mind.target = self.nearest_fighter(&stage.scene, at, sight).filter(|_| self.makes_shared_things);

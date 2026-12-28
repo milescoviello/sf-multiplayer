@@ -26,6 +26,7 @@ pub struct Held {
     has_its_zone_on: bool,
     pub endures: f32,
     grasp: Option<JointId>,
+    grip: Local,
     tree: Tree,
     added: Added,
     spins_at: f32,
@@ -382,6 +383,7 @@ impl Fighter {
             has_its_zone_on: true,
             endures: armament.endures_damage,
             grasp: None,
+            grip: armament.grip,
             tree: armament.tree.clone(),
             added,
             spins_at: 1.0,
@@ -410,7 +412,7 @@ impl Fighter {
             return;
         }
         let weapon_place = held.object(&self.holder, anatomy.armory[kind].node);
-        let grip = weapon_place.holding(anatomy.armory[kind].grip).place();
+        let grip = weapon_place.holding(held.grip).place();
         let own = &anatomy.tree.nodes[anatomy.nodes[Limb::RightHand as usize]];
         let hand_place = self.put(stage, (hand, own), &grip, anatomy.hand_scale);
         let joint = grasp(hand_place.inverse_point(weapon_place.place().position));
@@ -418,6 +420,28 @@ impl Fighter {
         if let Some(held) = &mut self.held {
             held.grasp = Some(tied);
         }
+    }
+
+    /// The hand goes to the first child of the weapon, and with some weapons of the boss that is what shows the aim.
+    pub(super) fn turn_the_grip(&mut self, anatomy: &Anatomy) {
+        let rotation = self.aim.rotation();
+        if let Some((held, weapon)) = self.held_with_a_grip_that_follows(anatomy) {
+            held.grip.rotation = weapon.local(&Transform { rotation, ..Transform::IDENTITY }, UNIT).rotation;
+        }
+    }
+
+    pub(super) fn move_the_grip(&mut self, anatomy: &Anatomy) {
+        let at = self.aim.at();
+        if let Some((held, weapon)) = self.held_with_a_grip_that_follows(anatomy) {
+            held.grip.position = weapon.inverse_point(at);
+        }
+    }
+
+    fn held_with_a_grip_that_follows(&mut self, anatomy: &Anatomy) -> Option<(&mut Held, Object)> {
+        let held = self.held.as_mut()?;
+        let armament = &anatomy.armory[held.weapon];
+        let weapon = armament.grip_follows_the_aim.then(|| held.object(&self.holder, armament.node))?;
+        Some((held, weapon))
     }
 
     fn put_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, place: &Transform) {

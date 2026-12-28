@@ -202,6 +202,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         tree: Tree { name: "Weapon".into(), nodes: vec![holder, whole(Some(0), vec![body(5.0, 0)]), bar(1)] },
         node: 1,
         grip: place(0.0),
+        grip_follows_the_aim: false,
         muzzle: vec![place(1.2)],
         settings: weapon(is_gun),
         upright: None,
