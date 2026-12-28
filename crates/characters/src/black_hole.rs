@@ -2,10 +2,9 @@ use std::collections::BTreeSet;
 
 use sf_maps::{Animated, Part, Tree, evaluate};
 use sf_physics::math::Vec3;
-use sf_physics::{BodyId, Push};
+use sf_physics::{BlastCenter, BodyId, Push};
 use sf_stage::Stage;
 
-use crate::blast::{Center, push_away};
 use crate::fighter::{Brawl, in_a_ball};
 
 #[derive(Clone, Debug, Default)]
@@ -62,8 +61,8 @@ impl Brawl {
         const STANDS_FAST: f32 = 1.0;
         const KEPT_BY_THE_LOOSE: f32 = 0.8;
         let (size, seconds) = (hole.size, stage.scene.settings.step_seconds);
-        let everywhere = Center { at, radius: 500.0, from_below: 0.0 };
-        let near = Center { at, radius: size * 30.0, from_below: 0.0 };
+        let everywhere = BlastCenter { at, radius: 500.0, from_below: 0.0 };
+        let near = BlastCenter { at, radius: size * 30.0, from_below: 0.0 };
         for index in 0..self.fighters.len() {
             let held = self.fighters[index].held.iter().flat_map(|held| &held.bodies);
             let bodies: Vec<BodyId> = self.fighters[index].bodies.iter().chain(held).copied().collect();
@@ -71,11 +70,11 @@ impl Brawl {
             for body in bodies {
                 let away = (stage.scene.bodies[body].pose().position - at).magnitude();
                 if away < size * 3.2 {
-                    push_away(&mut stage.scene, body, &everywhere, -1_000_000.0 * seconds, Push::Force);
+                    stage.scene.push_away(body, &everywhere, -1_000_000.0 * seconds, Push::Force);
                 }
                 is_inside |= away < size * 2.5;
                 let pull = -10_000.0 * seconds + size * -10_000.0 * seconds;
-                push_away(&mut stage.scene, body, &near, pull, Push::Force);
+                stage.scene.push_away(body, &near, pull, Push::Force);
                 let body = &mut stage.scene.bodies[body];
                 if body.drag < STANDS_FAST {
                     body.velocity *= KEPT_BY_THE_LOOSE;
@@ -91,12 +90,12 @@ impl Brawl {
     fn swallow_the_rest(&mut self, stage: &mut Stage, hole: &Hole, at: Vec3) {
         const KEPT: f32 = 0.9;
         let (size, seconds) = (hole.size, stage.scene.settings.step_seconds);
-        let near = Center { at, radius: size * 30.0, from_below: 0.0 };
+        let near = BlastCenter { at, radius: size * 30.0, from_below: 0.0 };
         let known = hole.known.iter().filter(|body| stage.scene.is_here(**body)).copied();
         let bodies: Vec<BodyId> = known.chain(self.loose.keys().copied()).collect();
         for body in bodies {
             let pull = -500.0 * seconds + size * -500.0 * seconds;
-            push_away(&mut stage.scene, body, &near, pull, Push::Acceleration);
+            stage.scene.push_away(body, &near, pull, Push::Acceleration);
             stage.scene.bodies[body].velocity *= KEPT;
         }
     }

@@ -192,7 +192,6 @@ fn break_force(force: f32) -> Option<f32> {
 pub struct RawJoint {
     pub connected: LocalPointer,
     pub joint: Joint,
-    pub finds_connected_anchor: bool,
 }
 
 pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
@@ -231,6 +230,7 @@ pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
         connected: None,
         anchor,
         connected_anchor,
+        finds_connected_anchor,
         axis,
         secondary_axis,
         linear,
@@ -249,7 +249,7 @@ pub fn configurable_joint(at: &Pointer) -> Result<RawJoint> {
         projection_distance,
         break_force: break_force(break_at),
     };
-    Ok(RawJoint { connected, joint, finds_connected_anchor })
+    Ok(RawJoint { connected, joint })
 }
 
 pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
@@ -276,6 +276,7 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
         connected: None,
         anchor,
         connected_anchor,
+        finds_connected_anchor,
         axis,
         secondary_axis,
         linear: [Motion::Locked; 3],
@@ -294,5 +295,5 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
         projection_distance,
         break_force: break_force(break_at),
     };
-    Ok(RawJoint { connected, joint, finds_connected_anchor })
+    Ok(RawJoint { connected, joint })
 }

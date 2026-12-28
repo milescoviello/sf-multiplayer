@@ -52,7 +52,7 @@ fn flat(v: math::Vec3) -> Vec2 {
 }
 
 fn place(bullet: &Bullet) -> Affine3A {
-    Affine3A::from_rotation_translation(facing(flat(bullet.toward)), Vec3::from_array(bullet.at.to_array()))
+    Affine3A::from_rotation_translation(facing(flat(bullet.toward())), Vec3::from_array(bullet.at.to_array()))
 }
 
 pub fn volleys<'a>(shots: &'a [Option<Shot>], pictures: &'a Pictures) -> impl Iterator<Item = (Source, &'a Shot)> {

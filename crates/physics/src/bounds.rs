@@ -14,9 +14,7 @@ pub struct Bounds {
 
 impl Bounds {
     pub fn of_box(place: &Transform, half: Vec3, contact_offset: f32) -> Self {
-        let [x, y, z] = Mat33::from_quat(place.rotation).columns;
-        let reach = ((x * half.x).map(f32::abs) + (y * half.y).map(f32::abs)) + (z * half.z).map(f32::abs);
-        Self::around(place.position, reach, contact_offset)
+        Self::around(place.position, reach_of_box(place, half), contact_offset)
     }
 
     pub fn of_hull(place: &Transform, solid: &Solid, contact_offset: f32) -> Self {
@@ -29,9 +27,7 @@ impl Bounds {
     }
 
     pub fn of_capsule(place: &Transform, capsule: Capsule, contact_offset: f32) -> Self {
-        let reach =
-            (Mat33::from_quat(place.rotation).columns[0]).map(|part| part.abs() * capsule.half_height + capsule.radius);
-        Self::around(place.position, reach, contact_offset)
+        Self::around(place.position, reach_of_capsule(place, capsule), contact_offset)
     }
 
     fn around(center: Vec3, reach: Vec3, contact_offset: f32) -> Self {
@@ -43,6 +39,22 @@ impl Bounds {
             high: [high.x, high.y, high.z].map(|value| (snapped(value) + 1) << SNAP_BITS | ALWAYS_SET_IN_A_MAXIMUM),
         }
     }
+}
+
+pub fn reach_of_box(place: &Transform, half: Vec3) -> Vec3 {
+    let [x, y, z] = Mat33::from_quat(place.rotation).columns;
+    ((x * half.x).map(f32::abs) + (y * half.y).map(f32::abs)) + (z * half.z).map(f32::abs)
+}
+
+pub fn reach_of_capsule(place: &Transform, capsule: Capsule) -> Vec3 {
+    Mat33::from_quat(place.rotation).columns[0].map(|part| part.abs() * capsule.half_height + capsule.radius)
+}
+
+/// Unity asks for the bounds with a margin of nothing and keeps their middle and half: each way there and back rounds.
+pub fn middle_and_half(center: Vec3, reach: Vec3) -> (Vec3, Vec3) {
+    let halved = |low: Vec3, high: Vec3| ((high + low) * 0.5, (high - low) * 0.5);
+    let (center, reach) = halved(center - reach, center + reach);
+    halved(center - reach, center + reach)
 }
 
 pub fn around_hull(place: &Transform, solid: &Solid) -> (Vec3, Vec3) {

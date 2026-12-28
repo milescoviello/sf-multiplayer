@@ -22,7 +22,7 @@ struct Play {
 #[derive(Default)]
 struct Step {
     bodies: HashMap<(usize, String), [f32; NUMBERS]>,
-    frame: Option<Moment>,
+    frames: Vec<Moment>,
     things: Vec<(String, [f32; NUMBERS])>,
 }
 
@@ -99,7 +99,7 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
             ["info", index, ..] => player = index.parse().unwrap_or(0),
             ["frame", _, seconds, ref real @ ..] => {
                 let seconds = bits(seconds);
-                step.frame = Some(Moment { seconds, real_seconds: real.first().map_or(seconds, |real| bits(real)) });
+                step.frames.push(Moment { seconds, real_seconds: real.first().map_or(seconds, |real| bits(real)) });
             }
             ["fight" | "shot" | "blast", ..] | [] => {}
             ["thing", name, root, ref numbers @ ..] => {
@@ -253,7 +253,7 @@ fn compare(
         }
         outcome.furthest = outcome.furthest.max(furthest.0);
         brawl.swing(&mut stage);
-        if let Some(moment) = step.frame {
+        for moment in step.frames.iter().copied() {
             for (fighter, input) in brawl.fighters.iter_mut().zip(&inputs) {
                 fighter.input = *input;
             }

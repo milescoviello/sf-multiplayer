@@ -3,6 +3,7 @@ use std::sync::Arc;
 use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Tree};
 use sf_physics::casts::ray;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, from_euler_degrees};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
@@ -240,11 +241,11 @@ fn blended(from: Quat, to: Quat, share: f32) -> Quat {
 fn launch(stage: &mut Stage, tree: &Tree, device: &Device) {
     for (node, _, part) in parts(tree) {
         let Part::LaunchForce { velocity, whole_tree, own_forward } = part else { continue };
-        let forward = device.place(tree, node, &stage.scene).rotation.rotate(FORWARD);
+        let forward = turn_vector(device.place(tree, node, &stage.scene).rotation, FORWARD);
         let launched = if *whole_tree { device.bodies.clone() } else { vec![device.bodies[node]] };
         for body in launched.into_iter().flatten() {
             let body = &mut stage.scene.bodies[body];
-            let toward = if *own_forward { body.pose().rotation.rotate(FORWARD) } else { forward };
+            let toward = if *own_forward { turn_vector(body.pose().rotation, FORWARD) } else { forward };
             body.shove(toward * *velocity, Push::Velocity);
         }
     }
@@ -252,14 +253,14 @@ fn launch(stage: &mut Stage, tree: &Tree, device: &Device) {
 
 impl Brawl {
     pub fn make(&mut self, stage: &mut Stage, source: Source, root: Transform, by: Option<usize>) -> Option<u64> {
-        self.make_stuck(stage, source, root, by, None)
+        self.make_from(stage, source, (root.position, root), by, None)
     }
 
-    pub(crate) fn make_stuck(
+    pub(crate) fn make_from(
         &mut self,
         stage: &mut Stage,
         source: Source,
-        root: Transform,
+        (born_at, root): (Vec3, Transform),
         by: Option<usize>,
         stuck: Option<Stuck>,
     ) -> Option<u64> {
@@ -272,7 +273,7 @@ impl Brawl {
         let mut device = Device::new(self.devices_made, source, tree, root, by);
         device.stuck = stuck;
         device.follow(tree, &stage.scene, 0.0);
-        device.bodies = stage.add(tree, Some(root));
+        device.bodies = stage.add_and_move(tree, Transform { position: born_at, ..root }, root.position);
         if let (Source::Shot(_), Some(by)) = (source, by) {
             for body in device.bodies.iter().copied().flatten() {
                 stage.scene.change_layer(body, self.fighters[by].layer);
@@ -336,13 +337,13 @@ impl Brawl {
                             Direction::Forward => FORWARD,
                         };
                         if let Some(body) = device.bodies[node].map(|body| &mut stage.scene.bodies[body]) {
-                            body.shove(body.pose().rotation.rotate(axis) * *amount, Push::Acceleration);
+                            body.shove(turn_vector(body.pose().rotation, axis) * *amount, Push::Acceleration);
                         }
                     }
                     Part::PushesWhatItSticksTo { force } => {
                         let turn = device.root.rotation;
                         if let Some(body) = device.stuck.and_then(|stuck| stuck.body) {
-                            stage.scene.bodies[body].shove(turn.rotate(FORWARD) * *force, Push::Force);
+                            stage.scene.bodies[body].shove(turn_vector(turn, FORWARD) * *force, Push::Force);
                         }
                     }
                     Part::Explosion(explosion) if device.age < explosion.repeats_for - seconds => {
@@ -432,15 +433,8 @@ impl Brawl {
                 continue;
             }
             own.active |= node == awake;
-            let place = device.object(tree, node, &stage.scene);
-            for part in &mut own.parts {
-                match part {
-                    Part::Joint(joint) if joint.connected.is_none() => {
-                        joint.connected_anchor = place.point(vector(joint.anchor)).to_array();
-                    }
-                    Part::ReachesAsFarAsItSees { .. } => device.sights.push((node, own.scale[2])),
-                    _ => {}
-                }
+            if own.parts.iter().any(|part| matches!(part, Part::ReachesAsFarAsItSees { .. })) {
+                device.sights.push((node, own.scale[2]));
             }
         }
         let made = stage.add(&part, Some(device.root));
@@ -518,7 +512,7 @@ impl Brawl {
     }
 
     fn work_on_the_target(&mut self, scene: &mut Scene, part: &Part, own: Transform, (by, body): (usize, BodyId)) {
-        let forward = own.rotation.rotate(FORWARD);
+        let forward = turn_vector(own.rotation, FORWARD);
         let struck = self.owners.get(&body).copied();
         match *part {
             Part::WoundsWhatItSticksTo { damage, from_behind } if !self.fighters[by].is_moved_elsewhere() => {
@@ -596,7 +590,7 @@ impl Brawl {
             beam.seconds -= seconds;
             if beam.seconds < 0.0 {
                 beam.is_spent = true;
-                self.shakes.push(device.root.rotation.rotate(FORWARD) * beam.shake);
+                self.shakes.push(turn_vector(device.root.rotation, FORWARD) * beam.shake);
                 let [from, to] = beam.ends;
                 lit.extend([(index, *beam), (index, Beam { ends: [to, from], ..*beam })]);
             }

@@ -24,6 +24,7 @@ fn firm() -> Joint {
         connected: None,
         anchor: [0.0; 3],
         connected_anchor: [0.0; 3],
+        finds_connected_anchor: true,
         axis: [1.0, 0.0, 0.0],
         secondary_axis: [0.0, 1.0, 0.0],
         linear: [Motion::Locked; 3],
@@ -86,7 +87,7 @@ impl Brawl {
         let Some(blob) = self.devices.get_mut(&device).and_then(|device| device.blob.as_mut()) else { return };
         if blob.held.is_none() {
             let (own, there) = (object(&stage.scene, blob.body), object(&stage.scene, other));
-            let joint = stage.tie((blob.body, &own), Some((other, &there)), &firm(), None);
+            let joint = stage.tie((blob.body, &own), Some((other, &there)), &firm());
             blob.held = Some((joint, other));
         }
     }

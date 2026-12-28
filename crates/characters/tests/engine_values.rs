@@ -55,7 +55,7 @@ fn turned_only(turn: Quat) -> Object {
 
 const GUN: usize = 1;
 
-fn gun(given: &mut Given) -> Tree {
+fn gun(given: &mut Given) -> (Tree, usize) {
     let node =
         |parent: Option<u32>, Local { position, rotation: Quat { x, y, z, w }, scale }: Local, part: Option<Part>| {
             let (position, rotation, scale) = (position.to_array(), [x, y, z, w], scale.to_array());
@@ -81,23 +81,45 @@ fn gun(given: &mut Given) -> Tree {
     };
     let still = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: UNIT };
     let mut nodes = vec![node(None, still, None), node(Some(0), still, Some(Part::Body(body)))];
-    while !given.0.is_empty() {
+    let cube = |trigger: bool| {
         let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
         let surface = Surface::default();
-        let collider = Collider { file_order: 0, shape, trigger: false, enabled: true, surface, hazard: None };
-        nodes.push(node(Some(GUN as u32), given.local(), Some(Part::Collider(collider))));
+        Some(Part::Collider(Collider { file_order: 0, shape, trigger, enabled: true, surface, hazard: None }))
+    };
+    while !given.0.is_empty() {
+        nodes.push(node(Some(GUN as u32), given.local(), cube(false)));
     }
-    Tree { name: String::new(), nodes }
+    let zone = nodes.len();
+    nodes.push(Node { active: false, ..node(Some(GUN as u32), still, cube(true)) });
+    (Tree { name: String::new(), nodes }, zone)
 }
 
-fn held(given: &mut Given, is_put: bool) -> Vec<f32> {
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+enum Until {
+    SwitchedOn,
+    Put,
+    ZoneOn,
+    ZoneTurned,
+    ZoneOff,
+}
+
+fn held(given: &mut Given, until: Until) -> Vec<f32> {
     let root = Transform { position: vec3(0.0, 8.0, 0.0), rotation: Quat::IDENTITY };
-    let there = is_put.then(|| Local { position: given.vector(), rotation: given.turn(), scale: UNIT });
-    let mut gun = gun(given);
+    let there = (until >= Until::Put).then(|| Local { position: given.vector(), rotation: given.turn(), scale: UNIT });
+    let (mut gun, zone) = gun(given);
     let mut stage = Stage::new(&PhysicsSettings::default());
-    let added = stage.switch_on(&gun, root);
+    let mut added = stage.switch_on(&gun, root);
     if let Some(there) = there {
         stage.put(&mut gun, root, &added, (GUN, there));
+    }
+    if until >= Until::ZoneOn {
+        stage.switch_triggers(&gun, root, &mut added, zone, true);
+    }
+    if until >= Until::ZoneTurned {
+        stage.move_colliders(&gun, root, &added, zone);
+    }
+    if until >= Until::ZoneOff {
+        stage.switch_triggers(&gun, root, &mut added, zone, false);
     }
     let body = &stage.scene.bodies[added.bodies[GUN].expect("a body")];
     let bits = |place: Transform| {
@@ -112,8 +134,11 @@ fn ours(name: &str, given: &mut Given) -> Option<Vec<f32>> {
     let vector = |v: Vec3| v.to_array().to_vec();
     Some(match name {
         "cos" => vec![script::cos(given.number())],
-        "gun_switched_on" => held(given, false),
-        "gun_put" => held(given, true),
+        "gun_switched_on" => held(given, Until::SwitchedOn),
+        "gun_put" => held(given, Until::Put),
+        "gun_zone_on" => held(given, Until::ZoneOn),
+        "gun_zone_turned" => held(given, Until::ZoneTurned),
+        "gun_zone_off" => held(given, Until::ZoneOff),
         "length" => vec![script::length(given.vector())],
         "direction" => vector(script::direction(given.vector())),
         "angle" => vec![script::angle_degrees(given.vector(), given.vector())],

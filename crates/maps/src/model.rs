@@ -362,6 +362,8 @@ pub struct Joint {
     pub connected: Option<NodeId>,
     pub anchor: [f32; 3],
     pub connected_anchor: [f32; 3],
+    #[serde(default)]
+    pub finds_connected_anchor: bool,
     pub axis: [f32; 3],
     pub secondary_axis: [f32; 3],
     pub linear: [Motion; 3],
