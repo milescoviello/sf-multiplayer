@@ -193,7 +193,7 @@ fn shot() -> Shot {
         full_damage_after: 0.0,
         grows_at_once: false,
         meets_layers: u32::MAX,
-        starts_ahead: 0.0,
+        starts_ahead: None,
         freezes: false,
         counts_for_its_victim: false,
     };

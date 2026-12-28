@@ -9,7 +9,7 @@ use crate::unity::{Pointer, Result, fail};
 pub struct Flight {
     pub node: usize,
     pub meets_layers: u32,
-    pub starts_ahead: f32,
+    pub starts_ahead: Option<f32>,
     pub speed: f32,
     pub friction: f32,
     pub hard_friction: bool,
@@ -87,7 +87,7 @@ impl Art {
         Ok(Some(Flight {
             node,
             meets_layers: forward.integer("mask")? as u32,
-            starts_ahead: ahead.map_or(Ok(0.0), |ahead| ahead.number("amount"))?,
+            starts_ahead: ahead.map(|ahead| ahead.number("amount")).transpose()?,
             speed: forward.number("speed")?,
             friction: forward.number("friction")?,
             hard_friction: forward.flag("hardFriction")?,

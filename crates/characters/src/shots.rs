@@ -274,7 +274,8 @@ impl Bullet {
         let Transform { position, rotation } =
             if is_held { holder.0.holding(flight.own_and_parents[0]).place() } else { *root };
         let settings = &flight.settings;
-        let position = holder.moved(position + turn_vector(rotation, FORWARD) * settings.starts_ahead);
+        let ahead = |distance: f32| holder.moved(position + turn_vector(rotation, FORWARD) * distance);
+        let position = settings.starts_ahead.map_or(position, ahead);
         let at = holder.moved(vec3(0.0, position.y, position.z));
         let turn = if settings.keeps_its_rotation {
             rotation

@@ -94,7 +94,7 @@ impl Index {
         let work = |more: isize| tree.work().saturating_add_signed(more * count);
         let is_tuned = |more: &isize| work(*more) == 0 || steps_to_grow(&planned, work(*more)) >= STEPS_FOR_A_NEW_TREE;
         let more_work = (0..).map(|less: isize| -less).find(is_tuned).unwrap_or_default();
-        let growing = Some(Growing::Planned(planned));
+        let growing = (count > 0).then_some(Growing::Planned(planned));
         Self { shapes: self.shapes.clone(), tree, growing, more_work, needs_a_new_tree: true, ..Self::default() }
     }
 
