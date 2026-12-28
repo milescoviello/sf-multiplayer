@@ -381,7 +381,7 @@ impl Brawl {
         let at = device.place(tree, node, &stage.scene).position;
         let spares = tree.nodes[node].parts.iter().any(|part| matches!(part, Part::SparesItsMaker));
         let by = device.by;
-        self.blast(&mut stage.scene, at, explosion, by, by.filter(|_| spares));
+        self.blast(stage, at, explosion, by, by.filter(|_| spares));
     }
 
     pub(crate) fn pass_the_devices(&mut self, stage: &mut Stage, seconds: f32) {
@@ -525,7 +525,7 @@ impl Brawl {
                         let is_wound = |part: &&Part| matches!(part, Part::WoundsWhatItSticksTo { .. });
                         let wounds = call.action == CallAction::Wound;
                         for part in tree.nodes[node].parts.iter().filter(|part| is_wound(part) == wounds) {
-                            self.work_on_the_target(&mut stage.scene, part, turn, (by, body));
+                            self.work_on_the_target(stage, part, turn, (by, body));
                         }
                     }
                 }
@@ -551,7 +551,7 @@ impl Brawl {
         self.shake_by(shake, &own);
     }
 
-    fn work_on_the_target(&mut self, scene: &mut Scene, part: &Part, own: Transform, (by, body): (usize, BodyId)) {
+    fn work_on_the_target(&mut self, stage: &mut Stage, part: &Part, own: Transform, (by, body): (usize, BodyId)) {
         let forward = turn_vector(own.rotation, FORWARD);
         let struck = self.owners.get(&body).copied();
         match *part {
@@ -562,14 +562,14 @@ impl Brawl {
                         let damage = damage.min(MOST_DAMAGE) * self.anatomy.softness[limb as usize];
                         self.wound(by, target, damage, Means::Shot, Some((own.position, toward)));
                     }
-                    Some((target, Piece::Weapon)) => self.fighters[target].hurt_the_weapon(damage),
+                    Some((target, Piece::Weapon)) => self.hurt_the_weapon_of(stage, target, damage),
                     None => self.hurt_the_snake(body, |softness| damage.min(MOST_DAMAGE) * softness),
                 }
             }
             Part::ShovesWhatItSticksTo { force, torso_force } => {
                 let torso = struck.map(|(target, _)| self.fighters[target].bodies[Limb::Torso as usize]);
                 for (body, force) in [(Some(body), force), (torso, torso_force)] {
-                    if let Some(body) = body.map(|body| &mut scene.bodies[body]) {
+                    if let Some(body) = body.map(|body| &mut stage.scene.bodies[body]) {
                         body.shove(forward * force, Push::Impulse);
                     }
                 }
@@ -663,7 +663,7 @@ impl Brawl {
             self.scorches.push(Scorch { device: id, beam: index, at: hit.point, toward: hit.normal });
             let there = holder.point(holder.inverse_point(hit.point));
             for explosion in explosions(tree, beam.explosion) {
-                self.blast(&mut stage.scene, there, explosion, None, None);
+                self.blast(stage, there, explosion, None, None);
             }
             if by.is_some_and(|by| self.fighters[by].is_moved_elsewhere()) {
                 continue;
@@ -673,7 +673,7 @@ impl Brawl {
                     let damage = beam.damage * self.anatomy.softness[limb as usize];
                     self.wound(by, target, damage, Means::Shot, Some((hit.point, along)));
                 }
-                Some(((target, Piece::Weapon), _)) => self.fighters[target].hurt_the_weapon(beam.damage),
+                Some(((target, Piece::Weapon), _)) => self.hurt_the_weapon_of(stage, target, beam.damage),
                 None => body.into_iter().for_each(|body| self.hurt_the_snake(body, |softness| beam.damage * softness)),
             }
         }

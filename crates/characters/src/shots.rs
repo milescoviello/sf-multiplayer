@@ -479,7 +479,7 @@ impl Brawl {
                 self.fighters[noted_by].events.push(Event::Deflected { target });
                 return;
             }
-            self.bullet_hits(&mut stage.scene, volley.shooter, (target, piece), &impact);
+            self.bullet_hits(stage, volley.shooter, (target, piece), &impact);
             bullet.end(flight, &hit, &holder);
         } else if let Some(body) = body.filter(|body| self.snake_with(*body).is_some()) {
             let damage = flight.damage * strength;
@@ -494,7 +494,7 @@ impl Brawl {
                 let heft = weight(&stage.scene, body);
                 impulse *= heft;
                 if bullet.bounces == 0 {
-                    push(&mut stage.scene, body, impulse * (heft * strength));
+                    push(&mut stage.scene, body, impulse * heft * strength);
                 }
             }
             if bullet.bounces > 0 { bullet.bounce(&hit, &holder) } else { bullet.end(flight, &hit, &holder) }
@@ -531,7 +531,7 @@ impl Brawl {
         let turn = if on_hit.faces == Faces::AwayFromTheWall { look_along(normal) } else { bullet.turn };
         let place = Transform { position: bullet.at, rotation: stored_rotation(turn) };
         if let Some(explosion) = on_hit.explodes {
-            self.blast(&mut stage.scene, place.position, &explosion, None, None);
+            self.blast(stage, place.position, &explosion, None, None);
         }
         if let Some(effect) = on_hit.makes {
             let turn = if on_hit.faces == Faces::Nowhere { Quat::IDENTITY } else { place.rotation };
@@ -575,7 +575,7 @@ impl Brawl {
         block.is_up && block.since_start < FRESH && self.fighters[target].guards_against(travels)
     }
 
-    fn bullet_hits(&mut self, scene: &mut Scene, by: Option<usize>, (target, piece): (usize, Piece), impact: &Impact) {
+    fn bullet_hits(&mut self, stage: &mut Stage, by: Option<usize>, (target, piece): (usize, Piece), impact: &Impact) {
         let is_copy = |fighter: usize| self.fighters[fighter].is_moved_elsewhere();
         let acts = !is_copy(by.unwrap_or(target));
         let counts = if impact.flight.counts_for_its_victim { !is_copy(target) } else { acts };
@@ -592,20 +592,22 @@ impl Brawl {
                 Some(self.fighters[target].bodies[limb as usize])
             }
             Piece::Weapon => {
+                let body = self.fighters[target].held.as_ref().map(crate::Held::body);
                 if is_disarmed_here {
-                    self.fighters[target].hurt_the_weapon(damage);
+                    self.hurt_the_weapon_of(stage, target, damage);
                 }
-                self.fighters[target].held.as_ref().map(crate::Held::body)
+                body
             }
         };
         if !acts {
             return;
         }
         if let Some(body) = body {
-            push(scene, body, force * weight(scene, body) * strength);
+            let heft = weight(&stage.scene, body);
+            push(&mut stage.scene, body, force * heft * strength);
         }
         let torso = self.fighters[target].bodies[Limb::Torso as usize];
-        push(scene, torso, toward * flight.torso_force * strength);
+        push(&mut stage.scene, torso, toward * flight.torso_force * strength);
         let told = match piece {
             Piece::Limb(limb) => Some(limb),
             Piece::Weapon => None,

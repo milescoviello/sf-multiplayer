@@ -277,7 +277,8 @@ impl Stage {
                 }
             }
         }
-        let mut builder = Builder::of(self, tree, place, Making::Loaded, std::mem::take(added));
+
+        let mut builder = Builder::of(self, tree, place, Making::SwitchedOn, std::mem::take(added));
         for (node, collider) in &switched {
             if on {
                 builder.add_collider(*node, collider);
