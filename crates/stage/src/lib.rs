@@ -646,8 +646,9 @@ impl<'a> Builder<'a> {
         let attached = self.added.colliders.iter().filter_map(|own| own.solid);
         let own = attached.map(|(shape, ..)| &self.stage.scene.shapes[shape]).filter(|own| own.body == Some(body));
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
-        let place = self.object(node).place();
-        self.stage.scene.bodies[body].weigh(&balance, &place);
+        let object = self.object(node);
+        self.stage.scene.bodies[body].weigh(&balance, &object.place());
+        self.stage.scene.stored_places.insert(body, object.own());
     }
 
     fn add_joint(&mut self, node: usize, joint: &Joint) {
