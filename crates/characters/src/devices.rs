@@ -4,7 +4,7 @@ use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Tree
 use sf_physics::casts::ray;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
-use sf_physics::unity::{Local, Object, from_euler_degrees};
+use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
@@ -18,7 +18,6 @@ use crate::snake::Mind;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const RIGHT: Vec3 = Vec3 { x: 1.0, y: 0.0, z: 0.0 };
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
-const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Source {
@@ -187,28 +186,26 @@ impl Device {
         self.object(tree, node, scene).place()
     }
 
+    /// The game's objects follow their bodies only after a step. Until then they stand where a script put them.
     pub(crate) fn object(&self, tree: &Tree, node: usize, scene: &Scene) -> Object {
-        let mut chain = Vec::new();
-        let mut next = Some(node);
-        while let Some(node) = next {
-            let own = &tree.nodes[node];
-            let mut scale = vector(own.scale);
-            if let Some((_, length)) = self.sights.iter().find(|(sight, _)| *sight == node) {
-                scale.z = *length;
-            }
-            let local = |at: &Transform| Local { position: at.position, rotation: at.rotation, scale };
-            if let Some(body) = self.bodies[node] {
-                chain.push(local(&scene.bodies[body].pose()));
-                break;
-            }
-            next = own.parent.map(|parent| parent as usize);
-            let place = Transform { position: vector(own.position), rotation: quat(own.rotation) };
-            chain.push(local(if next.is_none() { &self.root } else { &place }));
+        let own = &tree.nodes[node];
+        let parent = own.parent.map(|parent| self.object(tree, parent as usize, scene));
+        let mut scale = vector(own.scale);
+        if let Some((_, length)) = self.sights.iter().find(|(sight, _)| *sight == node) {
+            scale.z = *length;
         }
-        let mut chain = chain.into_iter();
-        let root = Local { position: self.root.position, rotation: self.root.rotation, scale: UNIT };
-        let own = chain.next().unwrap_or(root);
-        Object::new(own, chain)
+        let stored = self.bodies[node].and_then(|body| scene.stored_places.get(&body).copied());
+        let followed = match (self.bodies[node], &parent) {
+            (Some(body), Some(parent)) => parent.local(&scene.bodies[body].pose(), scale),
+            (Some(body), None) => {
+                let Transform { position, rotation } = scene.bodies[body].pose();
+                Local { position, rotation: stored_rotation(rotation), scale }
+            }
+            (None, None) => Local { position: self.root.position, rotation: self.root.rotation, scale },
+            (None, Some(_)) => Local { position: vector(own.position), rotation: quat(own.rotation), scale },
+        };
+        let own = Local { scale, ..stored.unwrap_or(followed) };
+        parent.map_or_else(|| Object::new(own, []), |parent| parent.holding(own))
     }
 
     fn follow(&mut self, tree: &Tree, scene: &Scene, seconds: f32) {
@@ -243,11 +240,14 @@ fn launch(stage: &mut Stage, tree: &Tree, device: &Device) {
     for (node, _, part) in parts(tree) {
         let Part::LaunchForce { velocity, whole_tree, own_forward } = part else { continue };
         let forward = turn_vector(device.place(tree, node, &stage.scene).rotation, FORWARD);
-        let launched = if *whole_tree { device.bodies.clone() } else { vec![device.bodies[node]] };
-        for body in launched.into_iter().flatten() {
-            let body = &mut stage.scene.bodies[body];
-            let toward = if *own_forward { turn_vector(body.pose().rotation, FORWARD) } else { forward };
-            body.shove(toward * *velocity, Push::Velocity);
+        let launched = if *whole_tree { 0..device.bodies.len() } else { node..node + 1 };
+        for (node, body) in launched.filter_map(|node| Some((node, device.bodies[node]?))) {
+            let toward = if *own_forward {
+                turn_vector(device.place(tree, node, &stage.scene).rotation, FORWARD)
+            } else {
+                forward
+            };
+            stage.scene.bodies[body].shove(toward * *velocity, Push::Velocity);
         }
     }
 }
@@ -337,8 +337,9 @@ impl Brawl {
                             Direction::Up => UP,
                             Direction::Forward => FORWARD,
                         };
-                        if let Some(body) = device.bodies[node].map(|body| &mut stage.scene.bodies[body]) {
-                            body.shove(turn_vector(body.pose().rotation, axis) * *amount, Push::Acceleration);
+                        if let Some(body) = device.bodies[node] {
+                            let rotation = device.place(tree, node, &stage.scene).rotation;
+                            stage.scene.bodies[body].shove(turn_vector(rotation, axis) * *amount, Push::Acceleration);
                         }
                     }
                     Part::PushesWhatItSticksTo { force } => {

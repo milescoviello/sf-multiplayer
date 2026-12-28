@@ -261,7 +261,9 @@ impl Brawl {
                 if is_new && owner_of_other.is_none() && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
                     self.fighters[index].events.push(Event::Stamped(contact.point));
                 }
-                if owner_of_other.is_none() && Footing::can_stand_on(scene.shapes[shape].layer) {
+                let is_alive =
+                    owner_of_other.is_some() || bodies[other].is_some_and(|body| self.snake_with(body).is_some());
+                if !is_alive && Footing::can_stand_on(scene.shapes[shape].layer) {
                     self.fighters[index].footing.touch(limb as usize, normal, contact.point);
                 }
             }

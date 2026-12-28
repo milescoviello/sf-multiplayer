@@ -1,0 +1,81 @@
+steps 12
+material m 0.4 0.4 0 average average
+body floor static 0 0 0 0 0 0 1
+box floor m 0 -0.5 0 60 1 200
+body u1 dynamic 0 1.70638 11 0.4035387 0 0 0.9149626 60 0 0.05 0
+box u1 m 0 0 0 1 1 1
+velocity u1 0 0 0 -0.247 0 0
+body u2 dynamic 0 1.70613 14 0.4068703 0 0 0.9134859 100 0 0.05 0
+box u2 m 0 0 0 1 1 1
+velocity u2 0 0 0 -0.432 0 0
+body c9 dynamic 0 1.5 4.0400 0 0 0 1 100 0 0.05 0
+box c9 m 0 0 0 1 1 1
+velocity c9 -1.358 0.190 -0.050 0.899 0.134 0.094
+body u0 dynamic 0 1.70663 8 0.3995009 0 0 0.9167328 60 0 0.05 0
+box u0 m 0 0 0 1 1 1
+velocity u0 0 0 0 0.352 0 0
+body u3 dynamic 0 1.70446 17 0.3423428 0 0 0.9395751 100 0 0.05 0
+box u3 m 0 0 0 1 1 1
+velocity u3 0 0 0 0.181 0 0
+body l4 dynamic 0 0.5 20 0 0 0 1 100 0 0.05 0
+box l4 m 0 0 0 1 1 1
+body c2 dynamic 0 0.5 2.0200 0 0 0 1 100 0 0.05 0
+box c2 m 0 0 0 1 1 1
+velocity c2 0.754 0.784 1.944 -0.068 0.990 -0.420
+body u8 dynamic 0 1.70404 32 0.4253101 0 0 0.9050477 40 0 0.05 0
+box u8 m 0 0 0 1 1 1
+velocity u8 0 0 0 -0.363 0 0
+body l8 dynamic 0 0.5 32 0 0 0 1 60 0 0.05 0
+box l8 m 0 0 0 1 1 1
+body u9 dynamic 0 1.70379 35 0.4270001 0 0 0.9042516 100 0 0.05 0
+box u9 m 0 0 0 1 1 1
+velocity u9 0 0 0 0.361 0 0
+body l0 dynamic 0 0.5 8 0 0 0 1 40 0 0.05 0
+box l0 m 0 0 0 1 1 1
+body l1 dynamic 0 0.5 11 0 0 0 1 60 0 0.05 0
+box l1 m 0 0 0 1 1 1
+body c3 dynamic 0 0.5 3.0300 0 0 0 1 150 0 0.05 0
+box c3 m 0 0 0 1 1 1
+body l3 dynamic 0 0.5 17 0 0 0 1 40 0 0.05 0
+box l3 m 0 0 0 1 1 1
+body c7 dynamic 0 1.5 2.0200 0 0 0 1 100 0 0.05 0
+box c7 m 0 0 0 1 1 1
+velocity c7 -0.769 0.675 -1.921 -0.104 -0.764 -0.309
+body u5 dynamic 0 1.70227 23 0.4360393 0 0 0.8999276 60 0 0.05 0
+box u5 m 0 0 0 1 1 1
+velocity u5 0 0 0 0.174 0 0
+body u7 dynamic 0 1.70671 29 0.3671986 0 0 0.9301426 40 0 0.05 0
+box u7 m 0 0 0 1 1 1
+velocity u7 0 0 0 -0.307 0 0
+body l5 dynamic 0 0.5 23 0 0 0 1 100 0 0.05 0
+box l5 m 0 0 0 1 1 1
+body c5 dynamic 0 1.5 0.0000 0 0 0 1 150 0 0.05 0
+box c5 m 0 0 0 1 1 1
+velocity c5 1.887 0.225 -1.814 0.018 -0.103 -0.863
+body l2 dynamic 0 0.5 14 0 0 0 1 100 0 0.05 0
+box l2 m 0 0 0 1 1 1
+body l7 dynamic 0 0.5 29 0 0 0 1 60 0 0.05 0
+box l7 m 0 0 0 1 1 1
+body c8 dynamic 0 1.5 3.0300 0 0 0 1 150 0 0.05 0
+box c8 m 0 0 0 1 1 1
+body u4 dynamic 0 1.70235 20 0.3284551 0 0 0.9445196 60 0 0.05 0
+box u4 m 0 0 0 1 1 1
+velocity u4 0 0 0 0.147 0 0
+body c4 dynamic 0 0.5 4.0400 0 0 0 1 100 0 0.05 0
+box c4 m 0 0 0 1 1 1
+velocity c4 1.163 0.447 1.682 0.423 -0.626 -0.170
+body c0 dynamic 0 0.5 0.0000 0 0 0 1 100 0 0.05 0
+box c0 m 0 0 0 1 1 1
+velocity c0 0.074 0.519 -1.465 0.599 -0.804 -0.116
+body l6 dynamic 0 0.5 26 0 0 0 1 100 0 0.05 0
+box l6 m 0 0 0 1 1 1
+body u6 dynamic 0 1.70676 26 0.3971803 0 0 0.9177406 100 0 0.05 0
+box u6 m 0 0 0 1 1 1
+velocity u6 0 0 0 -0.575 0 0
+body c6 dynamic 0 1.5 1.0100 0 0 0 1 100 0 0.05 0
+box c6 m 0 0 0 1 1 1
+velocity c6 0.640 0.101 1.306 -0.921 -0.780 -0.555
+body l9 dynamic 0 0.5 35 0 0 0 1 100 0 0.05 0
+box l9 m 0 0 0 1 1 1
+body c1 dynamic 0 0.5 1.0100 0 0 0 1 100 0 0.05 0
+box c1 m 0 0 0 1 1 1

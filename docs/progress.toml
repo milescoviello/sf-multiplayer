@@ -19,8 +19,7 @@ scenes = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-
   "landing-off-centre", "pairs-hit-and-land", "pairs-hit-and-land-again", "pairs-among-singles",
   "pairs-one-after-another", "lopsided", "crates-in-a-loop", "crates-between-planks", "four-columns",
   "bricks-side-by-side", "turned-in-a-batch", "slide-in-a-batch", "corner-on-corner", "loosened-but-whole",
-  "hardly-turned"]
-open = ["several piles that break up at once"]
+  "hardly-turned", "tower-breaks-up", "row-breaks-up"]
 
 [[section.group]]
 name = "Joints"

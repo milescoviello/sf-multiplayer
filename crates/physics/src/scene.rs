@@ -336,7 +336,8 @@ impl Scene {
         };
         let centers = self.bodies.iter().enumerate().filter(|(_, body)| is_locked(body)).map(center).collect();
         let was_placed = |body: BodyId| is_locked(&self.bodies[body]) && !self.bodies[body].sleep.asleep;
-        self.stored_places.retain(|body, _| !was_placed(*body));
+        let has_moved = |body: BodyId| !self.bodies[body].is_kinematic && !self.bodies[body].sleep.asleep;
+        self.stored_places.retain(|body, _| !has_moved(*body));
         for (key, pair) in &mut self.pairs {
             if [key.0, key.1].into_iter().filter_map(|shape| self.shapes[shape].body).any(was_placed) {
                 pair.forget();
@@ -345,13 +346,10 @@ impl Scene {
         centers
     }
 
-    /// The engine forgets the contacts of a body that was moved from outside, and the spin if it holds its rotation.
+    /// The engine forgets the contacts of a body that was moved from outside.
     pub fn place(&mut self, body: BodyId, pose: &Transform) {
         self.bodies[body].set_pose(pose);
         self.stored_places.remove(&body);
-        if self.bodies[body].locks.rotation.contains(&true) {
-            self.bodies[body].spin = Vec3::ZERO;
-        }
         self.bodies[body].sleep.disturb();
         for (key, pair) in &mut self.pairs {
             if [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body)) {
@@ -510,7 +508,7 @@ impl Scene {
     }
 
     fn regroup(&mut self, met: &[(usize, Key, Bodies)]) {
-        let new_links = std::mem::take(&mut self.new_links);
+        let (new_links, lost) = (std::mem::take(&mut self.new_links), std::mem::take(&mut self.lost));
         let joined =
             new_links.iter().map(|(id, bodies)| Link { hold: Hold::Joint(*id), bodies: self.movable_of(bodies) });
         let touching = met.iter().map(|(_, key, bodies)| {
@@ -518,8 +516,13 @@ impl Scene {
             older_first.sort_unstable();
             Link { hold: Hold::Touch(*key), bodies: older_first }
         });
-        self.groups.connect(&joined.chain(touching).collect::<Vec<_>>());
-        self.groups.part(&std::mem::take(&mut self.lost));
+        let has_gone = |link: &Link| matches!(link.hold, Hold::Joint(_)) && lost.contains(&link.hold);
+        let (passing, links): (Vec<Link>, Vec<Link>) = joined.chain(touching).partition(has_gone);
+        let mut changed = self.groups.drop_links(&lost);
+        changed.extend(passing.iter().flat_map(|link| link.bodies).flatten());
+        self.groups.remove_bodies(&self.leaving_bodies);
+        self.groups.connect(&links);
+        self.groups.build_again_around(&changed);
         for (turn, key) in self.groups.touches() {
             if let Some(pair) = self.pairs.get_mut(&key) {
                 pair.turn = turn;
