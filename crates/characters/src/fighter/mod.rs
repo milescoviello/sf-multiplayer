@@ -12,6 +12,8 @@ mod remote;
 mod rig;
 mod walk;
 
+use std::collections::BTreeMap;
+
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::Object;
 use sf_physics::{Balance, BodyId, Push, Scene, script};
@@ -103,6 +105,7 @@ pub struct Fighter {
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
+    put_away: BTreeMap<usize, Held>,
     random: fastrand::Rng,
     pub(crate) layer: u8,
     pub footing: Footing,
@@ -162,6 +165,7 @@ impl Fighter {
             fired: vec![],
             asks_before_throwing: false,
             held: None,
+            put_away: BTreeMap::new(),
             random: fastrand::Rng::with_seed(u64::from(layer)),
             layer,
             footing: Footing::new(bodies.len(), anatomy.information.since_wall),
@@ -304,7 +308,7 @@ impl Fighter {
         self.pass_the_health(anatomy, scene, seconds);
         self.block.pass(seconds);
         self.settle_drags(scene, seconds, real_seconds);
-        self.shoot_after_the_delay(anatomy, scene, seconds);
+        self.shoot_after_the_delay(anatomy, stage, seconds);
         self.take_what_it_wants(anatomy, stage);
         self.grasp_the_weapon(anatomy, stage, seconds);
         self.keep_the_hip_in_line(&mut stage.scene);

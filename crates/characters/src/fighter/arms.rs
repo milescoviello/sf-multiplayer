@@ -34,7 +34,7 @@ pub struct Held {
     shots: i64,
     empties_itself: bool,
     seconds_left: f32,
-    since_shot: f32,
+    lasted: f32,
     pub(super) shoots_in: Option<f32>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
@@ -53,6 +53,29 @@ impl Held {
 
     pub fn body(&self) -> BodyId {
         self.bodies[0]
+    }
+
+    fn new(weapon: usize, armament: &Armament) -> Self {
+        Self {
+            weapon,
+            bodies: vec![],
+            is_active: false,
+            has_its_zone_on: true,
+            endures: 0.0,
+            grasp: None,
+            grip: armament.grip,
+            tree: armament.tree.clone(),
+            added: Added::default(),
+            spins_at: 1.0,
+            bullets_left: 0,
+            shots: 0,
+            empties_itself: false,
+            seconds_left: 0.0,
+            lasted: 0.0,
+            shoots_in: None,
+            reach: None,
+            shots_fired: 0,
+        }
     }
 
     fn object(&self, holder: &Object, node: usize) -> Object {
@@ -290,7 +313,10 @@ impl Fighter {
         else {
             return;
         };
-        held.since_shot += seconds;
+        if settings.lasts_seconds != 0.0 && self.fists.since_attack > 0.0 {
+            held.lasted += seconds;
+        }
+        let is_over = settings.lasts_seconds != 0.0 && held.lasted > settings.lasts_seconds;
         if held.is_active {
             held.seconds_left -= seconds;
             let place = held.object(&self.holder, anatomy.armory[held.weapon].node).place();
@@ -301,16 +327,17 @@ impl Fighter {
         let goes_on = held.empties_itself && self.fists.since_attack > settings.cooldown;
         if goes_on {
             self.fists.since_attack = 0.0;
+            self.shoot(anatomy, stage);
         }
-        if goes_on {
-            self.shoot(anatomy, &mut stage.scene);
+        if is_over {
+            self.lose_the_weapon(anatomy, stage);
         }
         if is_used_up {
             self.let_go(stage);
         }
     }
 
-    pub(super) fn shoot_after_the_delay(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+    pub(super) fn shoot_after_the_delay(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let Some(left) = self.held.as_mut().and_then(|held| held.shoots_in.as_mut()) else { return };
         *left -= seconds;
         if *left > 0.0 {
@@ -319,7 +346,7 @@ impl Fighter {
         if let Some(held) = &mut self.held {
             held.shoots_in = None;
         }
-        self.shoot(anatomy, scene);
+        self.shoot(anatomy, stage);
     }
 
     pub(super) fn armament<'a>(&self, anatomy: &'a Anatomy) -> Option<&'a Armament> {
@@ -360,15 +387,27 @@ impl Fighter {
     }
 
     pub fn let_go(&mut self, stage: &mut Stage) {
-        let Some(held) = self.held.take() else { return };
-        for body in held.bodies {
+        let Some(mut held) = self.held.take() else { return };
+        for body in held.bodies.drain(..) {
             stage.remove(body);
         }
+        self.put_away.insert(held.weapon, held);
+    }
+
+    fn lose_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+        let Some(armament) = self.armament(anatomy) else { return };
+        let settings = &armament.settings;
+        if settings.rests_seconds_once_lost != 0.0 {
+            self.fists.since_attack = -settings.rests_seconds_once_lost;
+        }
+        self.let_go(stage);
+        self.takes = settings.turns_into;
     }
 
     pub(super) fn draw(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
         let armament = &anatomy.armory[weapon];
-        let added = stage.switch_on(&armament.tree, self.holder.pose());
+        let kept = self.put_away.remove(&weapon).unwrap_or_else(|| Held::new(weapon, armament));
+        let added = stage.switch_on(&kept.tree, self.holder.pose());
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
         let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));
         for shape in stage.scene.shapes.iter_mut().filter(is_own) {
@@ -377,24 +416,18 @@ impl Fighter {
             }
         }
         self.held = Some(Held {
-            weapon,
             bodies,
-            is_active: false,
+            added,
             has_its_zone_on: true,
             endures: armament.endures_damage,
             grasp: None,
-            grip: armament.grip,
-            tree: armament.tree.clone(),
-            added,
-            spins_at: 1.0,
             bullets_left: armament.settings.start_bullets,
-            shots: 0,
-            empties_itself: false,
             seconds_left: armament.settings.seconds_of_use,
-            since_shot: 0.0,
+            lasted: 0.0,
             shoots_in: None,
             reach: None,
             shots_fired: 0,
+            ..kept
         });
     }
 
@@ -472,17 +505,17 @@ impl Fighter {
         self.just_blinked_by = by;
     }
 
-    pub(super) fn shoot(&mut self, anatomy: &Anatomy, scene: &mut Scene) {
+    pub(super) fn shoot(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(armament) = self.armament(anatomy) else { return };
         let settings = &armament.settings;
         let Some(held) = &mut self.held else { return };
-        held.since_shot = 0.0;
         held.empties_itself = settings.shoots_all_bullets;
+        let mut is_lost = false;
         if settings.shots_before_reload != 0 {
             held.shots += 1;
             if held.shots >= settings.shots_before_reload {
-                (self.fists.since_attack, held.since_shot) = (-settings.reload_time, -settings.reload_time);
-                (held.shots, held.empties_itself) = (0, false);
+                self.fists.since_attack = -settings.reload_time;
+                (held.shots, held.empties_itself, is_lost) = (0, false, settings.is_lost_on_reload);
             }
         }
         let weapon = held.weapon;
@@ -495,9 +528,12 @@ impl Fighter {
             vec3(0.0, forward.y + off(), forward.z + off())
         };
         let from = armament.muzzle.iter().rev().fold(place, |above, own| above.holding(*own)).place().position;
-        self.recoil(anatomy, scene, toward);
+        self.recoil(anatomy, &mut stage.scene, toward);
         self.fired.push((weapon, [from, toward]));
         self.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
+        if is_lost {
+            self.lose_the_weapon(anatomy, stage);
+        }
     }
 
     pub fn recoil(&mut self, anatomy: &Anatomy, scene: &mut Scene, toward: Vec3) {
