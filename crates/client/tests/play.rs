@@ -1,3 +1,5 @@
+mod ground;
+
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,37 +14,18 @@ use sf_client::online::{MapTurn, Online, Props};
 use sf_client::shots::Shots;
 use sf_client::walls::Walls;
 use sf_client::weapons::Weapons;
-use sf_maps::draw::{Node, Pictures, Scene};
-use sf_maps::{Collider, GameMap, MapPack, PhysicsSettings, Shape, Surface, Tree};
+use sf_maps::draw::{Pictures, Scene};
+use sf_maps::{GameMap, MapPack, PhysicsSettings, Tree};
 use sf_server::{Config, Server};
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
+
+use crate::ground::floor;
 
 const LEVEL: u32 = 6;
 const GRAVITY: f32 = -20.0;
 const FRAME: f32 = 1.0 / 60.0;
 const TIMES_REAL_TIME: f32 = 3.0;
-
-fn floor() -> Scene {
-    let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
-    let surface = Surface::default();
-    let collider = Collider { file_order: 0, shape, trigger: false, enabled: true, surface, hazard: None };
-    let node = Node {
-        name: "Floor".into(),
-        parent: None,
-        active: true,
-        position: [0.0, -1.5, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-        scale: [10.0, 1.0, 80.0],
-        scripts: vec![],
-        network_index: None,
-        weapon: None,
-        layer: 0,
-        mass: None,
-        colliders: vec![collider],
-    };
-    Scene { nodes: vec![node], spawn_points: vec![[0.0, 0.0, 6.0], [0.0, 0.0, -6.0]], ..Scene::default() }
-}
 
 fn player(server: &Server, steam_id: u64) -> Online {
     let address = server.address().expect("a bound port");
@@ -53,7 +36,6 @@ fn player(server: &Server, steam_id: u64) -> Online {
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
-        shake: None,
         announcer: None,
         talk: None,
         journey: None,
@@ -62,7 +44,7 @@ fn player(server: &Server, steam_id: u64) -> Online {
         edges: Walls::default(),
     };
     let mut player = Online::new(connection, Role::Plays, Arena::new(puppet(), PhysicsSettings::default()), props);
-    player.enter(0, &mut floor());
+    player.enter(0, &mut floor(-1.5));
     player
 }
 
@@ -98,7 +80,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
             }
             if let Some(MapTurn::Load(level)) = player.step(FRAME).expect("a working socket") {
                 assert_eq!((level, died), (LEVEL, [true; 2]), "both saw the death before the map changed");
-                player.enter(level, &mut floor());
+                player.enter(level, &mut floor(-1.5));
                 entered[index] = true;
             }
             for slot in [0, 1] {

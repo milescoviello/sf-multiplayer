@@ -455,7 +455,7 @@ open = ["lines", "dithering", "sliced sprites"]
 "muzzle flashes" = "crates/client/src/devices.rs#flash"
 "laser sights" = "crates/client/src/arena.rs#on_the_root"
 "dust and wounds" = "crates/client/src/gestures.rs#fn bleed"
-"screen shake" = "crates/client/src/shake.rs#fn settle"
+"screen shake" = "crates/characters/src/shaking.rs#fn pull_back"
 "map changes" = "crates/client/src/journey.rs#fn slid"
 "text" = "crates/client/src/letters.rs#pub fn lay"
 "winner and crown" = "crates/client/src/online.rs#fn crown"
@@ -470,12 +470,12 @@ scripts = ["AddFire", "AddShake", "BackGround", "Billboard", "BlockAnimation", "
   "SetColorWhenDamaged", "SetLinePositions", "SetPArticlesFree", "SetParticleColor", "SetValueAnimationByValocity",
   "ShakeOnImpact", "SpikeRotateFromNormal"]
 [section.group.proofs]
-"AddShake" = "crates/client/src/arena.rs#fn take_shakes"
+"AddShake" = "crates/characters/src/shaking.rs#fn kick"
 "DamageParticle" = "crates/client/src/gestures.rs#DamageParticle"
 "FootDust" = "crates/characters/src/fighter/brawl.rs#Event::Stamped"
 "HeadRenderer" = "crates/client/src/figure.rs#head"
 "Renderers" = "crates/client/src/figure.rs#pub struct Figure"
-"ScreenshakeHandler" = "crates/client/src/shake.rs#fn kick"
+"ScreenshakeHandler" = "crates/characters/src/shaking.rs#fn pull_back"
 "PostProcessingBehaviour" = "crates/client/src/render/effects.rs#pub fn apply"
 "SetLinePositions" = "crates/client/src/figure.rs#fn line"
 

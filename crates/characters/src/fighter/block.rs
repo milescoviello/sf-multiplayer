@@ -1,7 +1,7 @@
 use sf_physics::Scene;
 use sf_physics::math::Vec3;
 
-use super::rig::{accelerate, angle_degrees, position};
+use super::rig::{accelerate, angle_degrees};
 use super::{Event, Fighter, Input};
 use crate::anatomy::Limb;
 
@@ -81,7 +81,7 @@ impl Fighter {
         let place = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
         for hand in [Limb::LeftHand, Limb::RightHand] {
             let hand = self.body(hand);
-            let toward = place - position(scene, hand);
+            let toward = place - scene.bodies[hand].center_to_world.position;
             accelerate(scene, hand, toward * FORCE * seconds);
         }
     }

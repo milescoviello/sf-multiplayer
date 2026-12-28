@@ -91,6 +91,9 @@ impl Body {
     /// Unity turns a change of speed into a force with the mass it was given, and the engine divides by it again with a
     /// rounded inverse, so not even a mass of 60 cancels out. It hands changes of spin over as they are.
     pub fn shove(&mut self, by: Vec3, how: Push) {
+        if by == Vec3::ZERO {
+            return;
+        }
         match how {
             Push::Force => self.push += by * self.inverse_mass,
             Push::Acceleration => self.push += by * self.mass * self.inverse_mass,
@@ -101,6 +104,9 @@ impl Body {
     }
 
     pub fn twist(&mut self, by: Vec3, how: Push) {
+        if by == Vec3::ZERO {
+            return;
+        }
         match how {
             Push::Force => self.spin_push += self.world_inverse_inertia().transform(by),
             Push::Acceleration => self.spin_push += by,

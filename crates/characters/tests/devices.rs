@@ -170,10 +170,13 @@ fn snake() -> Makes {
 fn a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast() {
     let mut field = Field::new(snake(), &[0.0, 25.0]);
     let id = field.make(Source::Spawned(0), vec3(0.0, 1.0, 4.0), None);
-    field.pass(240);
+    let bitten = (0..240).any(|_| {
+        field.pass(1);
+        field.health(0) < 100.0
+    });
     let head = field.brawl.devices[&id].bodies[1].expect("a head");
     let away = field.stage.scene.bodies[head].pose().position - field.torso(0);
-    assert!(away.magnitude() < 4.0 && field.health(0) < 100.0, "{away:?} {}", field.health(0));
+    assert!(bitten && away.magnitude() < 2.5, "{away:?} {}", field.health(0));
     let at = field.stage.scene.bodies[head].pose().position;
     field.brawl.blast(&mut field.stage.scene, at, &Explosion { damage: 40.0, ..BLAST }, None, None);
     assert!(field.brawl.devices[&id].snake.as_ref().is_some_and(|snake| snake.is_dead));

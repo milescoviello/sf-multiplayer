@@ -264,6 +264,7 @@ pub fn puppet() -> Anatomy {
         hand_scale: vec3(0.2, 0.2, 0.2),
         softness: vec![1.0; PIECES.len()],
         aim_distance: 0.7,
+        aim_starts_at: Quat::IDENTITY,
         duck_limb: Some(Limb::Torso as usize),
         lifted: vec![(Limb::Head as usize, 1.0), (Limb::Torso as usize, 1.0), (Limb::Hip as usize, 1.0)],
         moved: vec![(Limb::Torso as usize, 700.0)],

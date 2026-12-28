@@ -24,7 +24,6 @@ use crate::painter::Loose;
 use crate::place::Placed;
 use crate::render::Player;
 use crate::round::{Cue, Round};
-use crate::shake::Shake;
 use crate::shots::Shots;
 use crate::talk::{Talk, Typing};
 use crate::walls::{Thing, Walls};
@@ -40,7 +39,6 @@ pub struct Props {
     pub shots: Shots,
     pub devices: Devices,
     pub gestures: Gestures,
-    pub shake: Option<Shake>,
     pub edges: Walls,
     pub announcer: Option<Announcer>,
     pub talk: Option<Talk>,
@@ -102,7 +100,6 @@ impl Online {
         let props = Props {
             colors: art.player_colors()?,
             weapons: Weapons::new(&art.dropped_weapons()?, gravity),
-            shake: Shake::new(&art.shaking_camera()?, &settings),
             gestures: Gestures::new(&character, devices.sparks, gravity),
             devices,
             shots: drawn,
@@ -118,7 +115,8 @@ impl Online {
             .with_shots(&shots)
             .with_makes(makes)
             .with_bursts(&pictures.effects);
-        let arena = Arena::new(anatomy, settings);
+        let mut arena = Arena::new(anatomy, settings);
+        arena.hang_the_camera(&art.shaking_camera()?);
         Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
     }
 
@@ -490,10 +488,7 @@ impl Online {
             self.props.gestures.melt(*slot, color, self.arena.beam_end(*slot));
         }
         self.props.gestures.step(seconds * pace);
-        let kicks = self.arena.take_shakes();
-        if let Some(shake) = &mut self.props.shake {
-            self.shaken_by = shake.step(&kicks, seconds * pace, pace < 1.0);
-        }
+        self.shaken_by = self.arena.shaken_by();
         self.noises.extend(self.props.shots.take_noises());
         self.announce(seconds);
         self.travel(cue);

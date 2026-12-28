@@ -1,23 +1,27 @@
+mod ground;
+
 use std::collections::VecDeque;
 
-use glam::{Affine3A, Quat, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 use sf_characters::puppet::{SWORD, puppet};
 use sf_characters::{Input, Limb, PushKind};
 use sf_client::arena::{Arena, Limbs};
 use sf_client::net::Push;
+use sf_client::place::Placed;
 use sf_client::shots::Fired;
 use sf_client::walls::Walls;
 use sf_client::weapons::Thing;
-use sf_maps::{PhysicsSettings, Shape};
+use sf_maps::PhysicsSettings;
+
+use crate::ground::floor;
 
 const FRAME: f32 = 1.0 / 60.0;
 const US: u8 = 0;
 
 fn arena() -> Arena {
     let mut arena = Arena::new(puppet(), PhysicsSettings::default());
-    let cube = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
-    let floor = Affine3A::from_scale_rotation_translation(Vec3::new(10.0, 1.0, 80.0), Quat::IDENTITY, Vec3::ZERO);
-    arena.enter(&Walls::of_one(cube, &floor), &Walls::default());
+    let floor = floor(0.0);
+    arena.enter(&Walls::of(&floor, &Placed::of(&floor)), &Walls::default());
     arena
 }
 

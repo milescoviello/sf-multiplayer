@@ -57,31 +57,17 @@ fn ours(name: &str, given: &mut Given) -> Option<Vec<f32>> {
     let vector = |v: Vec3| v.to_array().to_vec();
     Some(match name {
         "cos" => vec![script::cos(given.number())],
-        "pow" => vec![script::power(given.number(), given.number())],
-        "lerp" | "color_lerp" => vec![script::lerp(given.number(), given.number(), given.number())],
         "length" => vec![script::length(given.vector())],
         "direction" => vector(script::direction(given.vector())),
         "angle" => vec![script::angle_degrees(given.vector(), given.vector())],
         "dot" => vec![script::dot(given.vector(), given.vector())],
         "cross" => vector(script::cross(given.vector(), given.vector())),
         "distance" => vec![script::distance(given.vector(), given.vector())],
-        "vector_lerp" => vector(script::lerp_vector(given.vector(), given.vector(), given.number())),
-        "reflect" => vector(script::reflect(given.vector(), given.vector())),
         "turn_turn" => turn(script::turn_turn(given.turn(), given.turn())),
         "turn_vector" => vector(script::turn_vector(given.turn(), given.vector())),
         "euler" => turn(unity::from_euler_degrees(given.vector().to_array())),
         "euler_angles" => vector(unity::euler_degrees(given.turn())),
         "look_along" => turn(unity::look_along(given.vector())),
-        "look_with_up" => turn(unity::look_with_up(given.vector(), given.vector())),
-        "turn_lerp" => turn(unity::lerp(given.turn(), given.turn(), given.number())),
-        "turn_slerp" => turn(unity::slerp(given.turn(), given.turn(), given.number())),
-        "angle_axis" => {
-            let degrees = given.number();
-            turn(unity::around(given.vector(), degrees))
-        }
-        "rotate_towards" => {
-            vector(unity::turned_toward(given.vector(), given.vector(), given.number(), given.number()))
-        }
         "rotate" => {
             let own = given.turn();
             turn(stored_rotation(script::turn_turn(own, unity::from_euler_degrees(given.vector().to_array()))))
