@@ -1,17 +1,17 @@
 use crate::math::Vec3;
 use crate::scene::{BodyId, Key, Pair, Scene};
+use crate::sleep::Sleep;
 
 #[derive(Clone)]
 pub(crate) struct Early {
     pub(crate) key: Key,
     pub(crate) id: Option<usize>,
-    pub(crate) uncounted_by: Option<BodyId>,
     pub(crate) has_met_before: bool,
 }
 
 impl Early {
     pub(crate) fn new(key: Key) -> Self {
-        Self { key, id: None, uncounted_by: None, has_met_before: false }
+        Self { key, id: None, has_met_before: false }
     }
 }
 
@@ -38,8 +38,7 @@ impl Scene {
         let changed = &mut self.bodies[body];
         changed.is_kinematic = on;
         (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);
-        changed.sleep.asleep = false;
-        changed.sleep.disturb();
+        changed.sleep = if on { Sleep::RESTING } else { Sleep::default() };
     }
 
     /// The engine keeps the pairs of bodies that are awake at the front of a body's list: a new one changes places with
@@ -74,8 +73,7 @@ impl Scene {
         if !has_met_before {
             self.let_go(key, pair);
         }
-        let uncounted_by = [key.0, key.1].into_iter().find_map(|shape| self.movable(shape));
         let key = (key.0.min(key.1), key.0.max(key.1));
-        Early { key, id: pair.id, uncounted_by, has_met_before }
+        Early { key, id: pair.id, has_met_before }
     }
 }

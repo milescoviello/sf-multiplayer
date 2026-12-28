@@ -10,6 +10,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Fists no longer push a snake a third too hard, a hit on a snake shakes the camera, and a black hole pulls as in the
   game from its first step.
 
+## 2026-12-28: walls of held blocks to the last bit
+
+- What lies on the same held block, such as ice or a platform before it falls, is solved apart and only then counts as
+  one group, and a held block counts as asleep when something leaves it. All recorded walls that break, get hit and fall
+  asleep are now exact.
+
 ## 2026-12-28: bullets hit and live as in the game
 
 - When two limbs are in a bullet's way, the hit now comes out as in the game to the last bit. The engine tests one shape
