@@ -297,6 +297,7 @@ impl Fighter {
         self.switch_the_zone(anatomy, stage);
         self.spin_the_barrel(anatomy, stage, seconds);
         self.hold_the_bow(anatomy, stage);
+        self.turn_the_grip(anatomy);
         let scene = &mut stage.scene;
         self.pace_the_legs(anatomy, scene, seconds);
         self.balance(anatomy, scene, seconds);
@@ -307,6 +308,7 @@ impl Fighter {
         self.take_what_it_wants(anatomy, stage);
         self.grasp_the_weapon(anatomy, stage, seconds);
         self.keep_the_hip_in_line(&mut stage.scene);
+        self.move_the_grip(anatomy);
         self.carry_the_aim(&stage.scene);
     }
 

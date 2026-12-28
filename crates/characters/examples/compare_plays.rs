@@ -23,7 +23,7 @@ struct Play {
 #[derive(Default)]
 struct Step {
     bodies: HashMap<(usize, String), [f32; NUMBERS]>,
-    frames: Vec<Moment>,
+    frames: Vec<(Moment, Option<f32>)>,
     things: Vec<(String, [f32; NUMBERS])>,
 }
 
@@ -100,7 +100,8 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
             ["info", index, ..] => player = index.parse().unwrap_or(0),
             ["frame", _, seconds, ref real @ ..] => {
                 let seconds = bits(seconds);
-                step.frames.push(Moment { seconds, real_seconds: real.first().map_or(seconds, |real| bits(real)) });
+                let real_seconds = real.first().map_or(seconds, |real| bits(real));
+                step.frames.push((Moment { seconds, real_seconds }, real.get(1).map(|clock| bits(clock))));
             }
             ["fight" | "shot" | "blast", ..] | [] => {}
             ["thing", name, root, ref numbers @ ..] => {
@@ -266,12 +267,15 @@ fn compare(
         }
         outcome.furthest = outcome.furthest.max(furthest.0);
         brawl.swing(&mut stage);
-        for moment in step.frames.iter().copied() {
+        for (moment, clock) in step.frames.iter().copied() {
             for (fighter, input) in brawl.fighters.iter_mut().zip(&inputs) {
                 fighter.input = *input;
             }
             frame += 1;
             take(&mut brawl, play, frame);
+            if let Some(clock) = clock {
+                brawl.clock = f64::from(clock) - f64::from(moment.seconds);
+            }
             brawl.every_frame(&mut stage, moment);
             brawl.devices.values_mut().filter_map(|device| device.snake.as_mut()).for_each(sf_characters::Mind::calm);
             for input in &mut inputs {
