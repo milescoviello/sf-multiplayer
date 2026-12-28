@@ -596,6 +596,8 @@ pub struct DelayedSpawn {
     pub removes_self: bool,
     pub waits_for_start: bool,
     pub turned: Option<[f32; 3]>,
+    #[serde(default)]
+    pub spares_its_maker: bool,
     pub makes: Option<EffectId>,
 }
 

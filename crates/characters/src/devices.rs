@@ -264,7 +264,7 @@ impl Brawl {
         by: Option<usize>,
         stuck: Option<Stuck>,
     ) -> Option<u64> {
-        if matches!(source, Source::Effect(_)) && self.fire_bullets(&stage.scene, source, root, None) {
+        if matches!(source, Source::Effect(_)) && self.fire_bullets(&stage.scene, source, root, (None, None)) {
             return None;
         }
         let makes = self.anatomy.makes.clone();

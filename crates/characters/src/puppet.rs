@@ -171,6 +171,7 @@ fn shot() -> Shot {
         hard_friction: false,
         spread_degrees: 0.0,
         passes_players: false,
+        hits_only_bosses: false,
         fall_acceleration: 0.0,
         fall_speed: 0.0,
         bounces: 0,
@@ -186,7 +187,13 @@ fn shot() -> Shot {
         freezes: false,
         counts_for_its_victim: false,
     };
-    let flight = Flight { own_and_parents: vec![], settings, on_hit: OnHit::default() };
+    let flight = Flight {
+        own_and_parents: vec![],
+        settings,
+        on_hit: OnHit::default(),
+        lasts_seconds: f32::INFINITY,
+        opens_after: None,
+    };
     Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![] }
 }
 
