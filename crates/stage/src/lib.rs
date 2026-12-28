@@ -262,8 +262,8 @@ impl Stage {
         self.write(tree, root, added, top, |_, _, object| object);
     }
 
-    /// The engine writes a held body twice when its parent moves, unless it is smoothed or has frozen axes. Each time its
-    /// rotation goes through the centre of mass and back.
+    /// The engine writes a held body twice when its parent moves, unless it has frozen axes. Each time its rotation goes
+    /// through the centre of mass and back.
     fn write(
         &mut self,
         tree: &Tree,
@@ -275,13 +275,12 @@ impl Stage {
         for (node, body) in added.bodies.iter().enumerate().filter_map(|(node, body)| Some((node, (*body)?))) {
             if is_under(&tree.nodes, node, top) {
                 let own = object(&tree.nodes, root, node);
-                let is_smoothed = |part: &Part| matches!(part, Part::Body(own) if own.is_smoothed);
-                let is_free_in_itself = self.scene.bodies[body].locks == Locks::default()
-                    && !tree.nodes[node].parts.iter().any(is_smoothed);
-                let is_carried = node != top && self.scene.bodies[body].is_kinematic;
-                for _ in 0..if is_carried && is_free_in_itself { 2 } else { 1 } {
-                    let place = written(self.scene.bodies[body].pose(), node != top, own.place());
-                    self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
+                let place = written(self.scene.bodies[body].pose(), node != top, own.place());
+                self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
+                let now = &self.scene.bodies[body];
+                if node != top && now.is_kinematic && now.locks == Locks::default() {
+                    let rotation = now.pose().rotation.normalized();
+                    self.scene.place(body, &Transform { rotation, ..place });
                 }
                 self.scene.stored_places.insert(body, own.own());
                 if let Some(parent) = tree.nodes[node].parent {
