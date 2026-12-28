@@ -208,10 +208,9 @@ impl Weapons {
                 let flies = by.map(|by| Toss::Flies { by, aim: vec3(0.0, aim.x, aim.y) });
                 (facing(toward), flies.or(Some(Toss::Falls)))
             }
-            Appears::PutAway { degrees } => (
-                Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians()),
-                Some(Toss::Falls),
-            ),
+            Appears::PutAway { degrees } => {
+                (Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians()), None)
+            }
         };
         if let Some(ids) = new.ids {
             let reuses = |old: Ids| old.object == ids.object || old.weapon == ids.weapon;
@@ -221,6 +220,7 @@ impl Weapons {
             ids: new.ids,
             model: match new.appears {
                 Appears::Falling { as_present: true } => Model::Present,
+                Appears::PutAway { .. } => Model::Held(new.weapon),
                 _ => Model::Dropped(new.weapon),
             },
             weapon: new.weapon,
