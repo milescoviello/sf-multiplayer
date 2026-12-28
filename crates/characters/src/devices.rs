@@ -495,7 +495,7 @@ impl Brawl {
                 self.explode(stage, id, node, explosion);
             }
             for shake in shakes(tree, node).filter(|shake| shake.at_start) {
-                let Some(own) = self.devices.get(&id).map(|device| device.place(tree, node, &stage.scene)) else {
+                let Some(own) = self.devices.get(&id).map(|device| device.object(tree, node, &stage.scene)) else {
                     return;
                 };
                 self.shake_at_start(&stage.scene, shake, &own);
@@ -568,7 +568,7 @@ impl Brawl {
     fn shake_from(&mut self, stage: &Stage, id: u64, node: usize, shake: &Shake) {
         let Some(device) = self.devices.get(&id).filter(|device| device.age >= shake.after_seconds) else { return };
         let Some(tree) = tree(&self.anatomy.makes, device.source) else { return };
-        let own = device.place(tree, node, &stage.scene);
+        let own = device.object(tree, node, &stage.scene);
         self.shake_by(shake, &own);
     }
 

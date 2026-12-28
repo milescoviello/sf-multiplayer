@@ -30,6 +30,10 @@ impl Object {
         Self { own_and_parents: std::iter::once(own).chain(parents).collect() }
     }
 
+    pub fn alone(place: &Transform) -> Self {
+        Self::new(Local { position: place.position, rotation: place.rotation, scale: UNIT }, [])
+    }
+
     pub fn world() -> Self {
         Self { own_and_parents: vec![] }
     }

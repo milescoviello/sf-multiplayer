@@ -423,7 +423,7 @@ impl Brawl {
         let seconds_left = shot.map_or(0.0, |shot| shot.seconds);
         let shakes = shot.map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
         for (place, shake) in shakes {
-            self.shake_at_start(scene, &shake, &root.child(&place));
+            self.shake_at_start(scene, &shake, &Object::alone(&root.child(&place)));
         }
         self.volleys_fired += 1;
         self.volleys.push(Volley {
@@ -538,7 +538,7 @@ impl Brawl {
         }
         if bullet.state != BulletState::Flies {
             if let Some(shake) = on_hit.shakes.filter(|shake| volley.age >= shake.after_seconds) {
-                self.shake_by(&shake, &Transform { position: bullet.at, rotation: bullet.turn });
+                self.shake_by(&shake, &Object::alone(&Transform { position: bullet.at, rotation: bullet.turn }));
             }
             if let Some(opening) = on_hit.opens {
                 self.open(stage, &opening, bullet, volley.shooter);
