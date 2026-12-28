@@ -443,6 +443,8 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
         "FallingRock" => Part::FallingRock,
         "KillingFloor" => Part::KillingFloor,
         "TreadMill" => Part::Treadmill,
+        "LookAtVelocity" => Part::TurnsIntoItsMotion,
+        "HelpUp" => Part::LiftsMoreWhenRising,
         "InitWeaponPickUpOnAwake" => Part::RegistersWeaponOnAwake,
         "CodeStateAnimation" => state_animation(data)?,
         "Spin" => {

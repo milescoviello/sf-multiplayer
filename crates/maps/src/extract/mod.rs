@@ -162,3 +162,18 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
     let name = format!("{world}{number}");
     Ok(GameMap { scene, name, world: world.to_owned(), spawn_points, no_weapon_drops, extra_weapon_delay, tree })
 }
+
+pub fn scripts_of(files: &GameFiles, level: &str) -> Result<Vec<(String, Vec<String>)>> {
+    let hierarchy = Hierarchy::scene(files, level)?;
+    let path_to = |node: usize| {
+        let above = std::iter::successors(Some(node), |node| hierarchy.nodes[*node].parent);
+        let mut names: Vec<&str> = above.map(|node| hierarchy.nodes[node].object.name.as_str()).collect();
+        names.reverse();
+        names.join("/")
+    };
+    let of = |node: usize| -> Vec<String> {
+        let scripts = hierarchy.nodes[node].components.iter().filter_map(|component| component.script.as_deref());
+        scripts.map(str::to_owned).collect()
+    };
+    Ok((0..hierarchy.nodes.len()).map(|node| (path_to(node), of(node))).filter(|(_, own)| !own.is_empty()).collect())
+}
