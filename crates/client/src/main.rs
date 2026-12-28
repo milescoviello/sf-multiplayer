@@ -8,7 +8,7 @@ use sf_client::speaker::Speaker;
 use sf_client::window;
 use sf_maps::draw::Art;
 
-const SECONDS_BEFORE_A_PICTURE: f32 = 2.0;
+const SECONDS_BEFORE_A_PICTURE: f32 = 0.0;
 const PICTURE_SIZE: [u32; 2] = [1920, 1080];
 const PICTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const USAGE: &str = "\
