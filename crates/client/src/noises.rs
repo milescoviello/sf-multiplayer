@@ -106,7 +106,11 @@ impl Noises {
         let Noise::Shot { weapon } = noise else { return None };
         let sounds = self.sounds.weapons.get(usize::from(weapon))?;
         let mut varied = || (1.0 + (self.random.f32() * 2.0 - 1.0) * VARIATION) * sounds.shot_pitch;
-        Some(if sounds.varies { Tone { pitch: varied(), volume: varied(), pan: 0.0 } } else { Tone::default() })
+        Some(if sounds.varies {
+            Tone { pitch: varied(), volume: varied(), cutoff: f32::INFINITY, pan: 0.0 }
+        } else {
+            Tone::default()
+        })
     }
 
     pub fn voices(&mut self, Sounding { by, noise }: Sounding, files: &Sounds) -> sf_maps::Result<Vec<Voice>> {

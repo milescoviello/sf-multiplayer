@@ -1,17 +1,18 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
+use sf_characters::saw::{Saw as SawData, object_for, root_transform};
 use sf_characters::{
     Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Mind, Moment, Piece, Report, Stance, Toss, Volley,
 };
 use sf_maps::{Node, Part, PhysicsSettings};
 use sf_physics::math::{self, Transform, vec3};
-use sf_physics::unity::Local;
+use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
 use sf_world::Track;
 
-use crate::devices::{Lit, Made};
+use crate::devices::{Lit, Made, Saw as ClientSaw};
 use crate::gestures::Gesture;
 use crate::net::{PlayerState, Push};
 use crate::place::facing;
@@ -58,6 +59,7 @@ pub struct Arena {
     pub(crate) now: f64,
     ahead: f32,
     events: Vec<(u8, Event)>,
+    saw_hits: Vec<(u8, Vec3, Vec3)>,
     is_slow: bool,
     way_to_go: f32,
 }
@@ -77,6 +79,15 @@ fn placed(place: Transform) -> Affine3A {
 
 fn scaled(Local { position, rotation, scale }: Local) -> Affine3A {
     placed(Transform { position, rotation }) * Affine3A::from_scale(Vec3::from_array(scale.to_array()))
+}
+
+fn saw_nodes(anatomy: &Anatomy, saw: &SawData) -> Vec<usize> {
+    (saw.root..anatomy.tree.nodes.len())
+        .filter(|node| {
+            std::iter::successors(Some(*node), |node| anatomy.tree.nodes[*node].parent.map(|parent| parent as usize))
+                .any(|above| above == saw.root)
+        })
+        .collect()
 }
 
 fn poses(fighter: &Fighter, stage: &Stage) -> Vec<Transform> {
@@ -101,6 +112,7 @@ impl Arena {
             now: 0.0,
             ahead: 0.0,
             events: vec![],
+            saw_hits: vec![],
             is_slow: false,
             way_to_go: 0.0,
         }
@@ -216,6 +228,10 @@ impl Arena {
         }
     }
 
+    pub fn saw_hit(&mut self, slot: u8, at: Vec3, normal: Vec3) {
+        self.saw_hits.push((slot, at, normal));
+    }
+
     pub fn tell(&mut self, slot: u8) -> Option<PlayerState> {
         let fighter = &mut self.brawl.fighters[self.seats.get(&slot)?.fighter];
         let (place, report) = fighter.tell(&self.stage.scene);
@@ -260,18 +276,42 @@ impl Arena {
         std::mem::take(&mut self.brawl.bursts)
     }
 
-    pub fn in_hands(&self) -> Vec<Made> {
+    pub fn in_hands(&mut self) -> Vec<Made> {
         const NOT_A_DEVICE: u64 = 1 << 63;
+        let hits = std::mem::take(&mut self.saw_hits);
         let shown = self.seats.iter().filter_map(|(slot, own)| {
-            let held = self.brawl.fighters[own.fighter].held.as_ref()?;
+            let fighter = &self.brawl.fighters[own.fighter];
+            let held = fighter.held.as_ref()?;
             let armament = &self.brawl.anatomy.armory[held.weapon];
             let below = |part: usize| part - armament.parts[armament.node];
             let spun = armament.spin.map(|(node, _)| (below(armament.parts[node]), scaled(held.place_of(node))));
             let zone = armament.zone.as_ref().zip(held.reach);
             let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), scaled(reach.now)));
             let body = |body: &BodyId| placed(self.stage.scene.bodies[*body].pose());
+            let saw = armament.saw.as_ref().and_then(|saw| {
+                let state = held.saw.as_ref()?;
+                let root = root_transform(saw, self.stage.scene.bodies[fighter.bodies[saw.follow]].pose());
+                let body_place = self.stage.scene.bodies[held.body()].pose();
+                let root_object = Object::world().holding_at(&body_place, vec3(1.0, 1.0, 1.0));
+                let mut locals = HashMap::new();
+                for node in saw_nodes(&self.brawl.anatomy, saw) {
+                    let world = object_for(&self.brawl.anatomy, saw, state, root, node);
+                    locals.insert(node, scaled(root_object.local(&world.place(), world.scale())));
+                }
+                let hits =
+                    hits.iter().filter(|(other, _, _)| other == slot).map(|(_, at, normal)| (*at, *normal)).collect();
+                Some(ClientSaw {
+                    locals,
+                    particle: saw.particle,
+                    voice: saw.root,
+                    volume: state.volume,
+                    cutoff: state.cutoff,
+                    hits,
+                })
+            });
             Some(Made {
                 id: NOT_A_DEVICE | u64::from(*slot) << 32 | held.weapon as u64,
+                saw,
                 thing: Thing::InHand(held.weapon as u8),
                 root: body(&held.body()),
                 bodies: held.bodies.iter().map(|own| Some(body(own))).collect(),
@@ -306,6 +346,7 @@ impl Arena {
             let bodies = nodes.iter().zip(&device.bodies).filter(|(node, _)| has_body(node));
             Made {
                 id: device.id,
+                saw: None,
                 thing: Thing::Made(device.source),
                 root: placed(device.root),
                 bodies: bodies.map(|(_, body)| Some(placed(self.stage.scene.bodies[(*body)?].pose()))).collect(),

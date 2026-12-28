@@ -410,6 +410,9 @@ impl Online {
                 Event::Blocked { target, .. } | Event::Deflected { target } => {
                     self.arena.slot_of(*target).into_iter().for_each(|slot| self.show_a_block(slot));
                 }
+                Event::SawHit { at, normal } => {
+                    self.arena.saw_hit(*slot, Vec3::from_array(at.to_array()), Vec3::from_array(normal.to_array()));
+                }
                 Event::Died => {
                     let killer = self.own.as_ref().filter(|own| own.slot == *slot).and_then(|own| own.killer);
                     self.pass_the_crown(*slot, killer);
@@ -590,7 +593,9 @@ impl Online {
         }
         self.props.shots.follow(volleys, &bursts, seconds);
         let lit = self.arena.take_lit();
-        let things: Vec<_> = self.arena.made().into_iter().chain(self.arena.in_hands()).collect();
+        let made = self.arena.made();
+        let hands = self.arena.in_hands();
+        let things: Vec<_> = made.into_iter().chain(hands).collect();
         self.props.devices.follow(&things, &lit, seconds);
         self.map_hums.step(seconds);
         let is_new = self.props.devices.take_new_fire();

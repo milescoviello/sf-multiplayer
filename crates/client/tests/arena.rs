@@ -85,9 +85,9 @@ fn a_copy_holds_what_its_original_holds_until_it_lets_go() {
     let ((weapon, at), (seen, seen_at)) = original.held(US).zip(copy.held(US)).expect("both hold it");
     assert_eq!((weapon, seen), (SWORD as u8, SWORD as u8));
     assert!(at.translation.distance(seen_at.translation) < 0.5, "{} and {}", at.translation, seen_at.translation);
-    let in_hand = |arena: &Arena| arena.in_hands().pop().expect("a weapon in the hand");
+    let in_hand = |arena: &mut Arena| arena.in_hands().pop().expect("a weapon in the hand");
     copy.fire(US, SWORD as u8, Fired { from: Vec2::ZERO, toward: Vec2::Y, snake: None });
-    let (ours, theirs) = (in_hand(&original), in_hand(&copy));
+    let (ours, theirs) = (in_hand(&mut original), in_hand(&mut copy));
     assert_eq!((ours.thing, theirs.thing), (Thing::InHand(SWORD as u8), Thing::InHand(SWORD as u8)));
     assert_eq!((ours.flashes, theirs.flashes), (0, 1));
     assert_eq!((ours.root, ours.bodies), (at, vec![Some(at)]));

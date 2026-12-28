@@ -10,6 +10,7 @@ mod jump;
 mod punch;
 mod remote;
 mod rig;
+mod saw;
 mod walk;
 
 use std::collections::BTreeMap;
@@ -66,6 +67,7 @@ pub enum Event {
     Stamped(Vec3),
     Swung(Piece),
     Shot { weapon: usize, from: Vec3, toward: Vec3 },
+    SawHit { at: Vec3, normal: Vec3 },
     Dropped { weapon: usize, at: Vec3 },
     Threw { weapon: usize, at: Vec3, toward: Vec3, aim: Vec3 },
     ThrewAway { weapon: usize, at: Vec3, degrees: [f32; 2] },
@@ -309,6 +311,7 @@ impl Fighter {
         self.pass_the_weapon(anatomy, stage, seconds);
         self.switch_the_zone(anatomy, stage);
         self.spin_the_barrel(anatomy, stage, seconds);
+        self.update_saw(anatomy, stage, seconds);
         self.hold_the_bow(anatomy, stage);
         self.turn_the_grip(anatomy);
         let scene = &mut stage.scene;
