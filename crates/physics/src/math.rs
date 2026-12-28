@@ -1,6 +1,6 @@
 //! Every operation keeps PhysX's order of evaluation: a different order rounds differently.
 
-use std::ops::{Add, AddAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Index, Mul, MulAssign, Neg, Sub, SubAssign};
 
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +32,14 @@ pub struct Transform {
 
 pub const fn vec3(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3 { x, y, z }
+}
+
+impl Index<usize> for Vec3 {
+    type Output = f32;
+
+    fn index(&self, axis: usize) -> &f32 {
+        [&self.x, &self.y, &self.z][axis]
+    }
 }
 
 impl Vec3 {

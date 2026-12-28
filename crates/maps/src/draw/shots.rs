@@ -9,7 +9,7 @@ use crate::unity::{Pointer, Result, fail};
 pub struct Flight {
     pub node: usize,
     pub meets_layers: u32,
-    pub starts_ahead: f32,
+    pub starts_ahead: Option<f32>,
     pub speed: f32,
     pub friction: f32,
     pub hard_friction: bool,
@@ -22,6 +22,7 @@ pub struct Flight {
     pub bounces: u32,
     pub never_stops: bool,
     pub stays_after_a_hit: f32,
+    pub vanishes_when_it_hits: bool,
     pub damage: f32,
     pub force: f32,
     pub torso_force: f32,
@@ -87,7 +88,7 @@ impl Art {
         Ok(Some(Flight {
             node,
             meets_layers: forward.integer("mask")? as u32,
-            starts_ahead: ahead.map_or(Ok(0.0), |ahead| ahead.number("amount"))?,
+            starts_ahead: ahead.map(|ahead| ahead.number("amount")).transpose()?,
             speed: forward.number("speed")?,
             friction: forward.number("friction")?,
             hard_friction: forward.flag("hardFriction")?,
@@ -100,6 +101,7 @@ impl Art {
             bounces: bounces.try_into().unwrap_or_default(),
             never_stops: collision.flag("neverStop")?,
             stays_after_a_hit: collision.number("secondsToDestroyAfterCollision")?,
+            vanishes_when_it_hits: self.enabled_script(raw, "RemoveParticles")?.is_some(),
             damage: collision.number("damage")?,
             force: collision.number("force")?,
             torso_force: collision.number("torsoForce")?,

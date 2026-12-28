@@ -3,8 +3,9 @@ mod build;
 
 use std::path::Path;
 
-use sf_physics::casts::{Hit, direction, ray, thick_ray};
-use sf_physics::math::{Transform, Vec3, vec3};
+use sf_physics::Cast;
+use sf_physics::casts::{Hit, direction};
+use sf_physics::math::{Vec3, vec3};
 
 use build::{Facts, Line, build};
 
@@ -41,25 +42,17 @@ fn compare(name: &str) -> Vec<String> {
         }
     }
     let scene_file = folder.join(format!("{name}.scene"));
-    let scene = build(&scene_file, &facts).scene;
+    let mut scene = build(&scene_file, &facts).scene;
     let text = std::fs::read_to_string(&scene_file).expect("a scene");
+    let steps = text.lines().find_map(|line| line.strip_prefix("steps ")).and_then(|steps| steps.parse().ok());
+    (0..steps.unwrap_or(0)).for_each(|_| scene.step());
     let casts: Vec<Line> = text.lines().filter(|line| line.contains("ray ")).map(Line::new).collect();
     assert_eq!((casts.len(), answers.len()), (CASTS_PER_SCENE, CASTS_PER_SCENE), "{name}");
     let mut wrong = Vec::new();
     for (index, (line, wanted)) in casts.iter().zip(&answers).enumerate() {
-        let (from, reach) = (line.vector(1), line.number(7));
-        let along = direction(line.vector(4));
-        let place = |shape: &sf_physics::Shape| -> Transform {
-            shape.body.map_or(shape.place, |body| scene.bodies[body].pose().child(&shape.place))
-        };
-        let hits = scene.shapes.iter().filter_map(|shape| {
-            if line.word(0) == "ray" {
-                ray(&shape.form, &place(shape), from, along, reach)
-            } else {
-                thick_ray(&shape.form, &place(shape), from, along, reach, line.number(8))
-            }
-        });
-        let got = hits.min_by(|a, b| a.distance.total_cmp(&b.distance));
+        let radius = if line.word(0) == "ray" { 0.0 } else { line.number(8) };
+        let cast = Cast { from: line.vector(1), along: direction(line.vector(4)), reach: line.number(7), radius };
+        let got = scene.nearest(&cast, |_| true).map(|(_, hit)| hit);
         if got.as_ref().map(bits) != wanted.as_ref().map(bits) {
             wrong.push(format!("{name} {index} {}: {got:?}, the game has {wanted:?}", line.word(0)));
         }

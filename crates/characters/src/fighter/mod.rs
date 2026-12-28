@@ -211,6 +211,7 @@ impl Fighter {
         if kept != local {
             hip.set_pose(&Transform { position: self.holder.point(kept), rotation: rotation.normalized() });
             hip.sleep.disturb();
+            scene.body_was_placed(self.body(Limb::Hip));
         }
     }
 

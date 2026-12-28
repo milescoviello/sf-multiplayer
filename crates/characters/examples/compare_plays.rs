@@ -9,6 +9,7 @@ use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
+const SHAPES_OF_THE_RECORDER: usize = 400;
 const NUMBERS: usize = 13;
 const NEGATIVE_ZERO: u32 = 0x8000_0000;
 const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
@@ -256,6 +257,7 @@ fn compare(
     is_followed: bool,
 ) -> Outcome {
     let mut stage = Stage::new(settings);
+    stage.scene.settings.shapes_elsewhere = SHAPES_OF_THE_RECORDER;
     let mut brawl = Brawl::new(anatomy.clone());
     brawl.hang_the_camera(&mut stage, camera);
     rest_the_camera(&brawl, &mut stage, steps);
@@ -386,9 +388,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if armament.settings.is_energy_based {
             armament.settings.shake = 0.0;
         }
-        for flight in armament.shot.iter_mut().flat_map(|shot| &mut shot.flights) {
-            flight.settings.spread_degrees = 0.0;
-        }
+    }
+    let shots = Arc::make_mut(&mut anatomy.armory).iter_mut().filter_map(|armament| armament.shot.as_mut());
+    for flight in shots.chain(Arc::make_mut(&mut anatomy.bursts)).flat_map(|shot| &mut shot.flights) {
+        flight.settings.spread_degrees = 0.0;
     }
     let settings = sf_maps::physics_settings(data)?;
     let mut files = Vec::new();

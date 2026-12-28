@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
 use sf_characters::{Brawl, BulletState, Facet, Moment, Shot};
-use sf_maps::PhysicsSettings;
 use sf_maps::draw::Flight;
+use sf_maps::{Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::Stage;
 
@@ -31,12 +31,16 @@ impl Range {
 
     fn fire(&mut self, from: Vec3, steps: usize) -> (Vec3, BulletState) {
         self.brawl.fire(&mut self.stage, 0, GUN, from, ALONG);
+        self.pass(steps);
+        let bullet = &self.brawl.volleys[0].bullets[0];
+        (bullet.at, bullet.state)
+    }
+
+    fn pass(&mut self, steps: usize) {
         for _ in 0..steps {
             self.brawl.move_bodies(&mut self.stage);
             self.brawl.every_frame(&mut self.stage, Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 });
         }
-        let bullet = &self.brawl.volleys[0].bullets[0];
-        (bullet.at, bullet.state)
     }
 }
 
@@ -84,4 +88,50 @@ fn a_bouncing_bullet_comes_back_and_a_heavy_one_falls_and_slows_down() {
     let heavy = |flight: &mut Flight| (flight.fall_acceleration, flight.friction, flight.speed) = (25.0, 1.0, 45.0);
     let (at, _) = Range::new(heavy, &[]).fire(Vec3::ZERO, 60);
     assert!((at.y + 12.5).abs() < 0.3 && at.z < 25.0 && at.z > 5.0, "{at:?}");
+}
+
+fn node(parent: Option<u32>, parts: Vec<Part>) -> Node {
+    let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+    Node { name: "part".into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+}
+
+#[test]
+fn every_pellet_goes_after_its_own_time() {
+    let impact =
+        Impact { never_stops: false, removed_after: None, makes: None, calls: vec![], faces: Faces::default() };
+    let pellet = |seconds| node(Some(0), vec![Part::Impact(impact.clone()), Part::RemoveAfter { seconds }]);
+    let nodes = vec![node(None, vec![]), pellet(0.05), node(Some(1), vec![]), pellet(0.1)];
+    let mut anatomy = puppet();
+    let shot = Arc::make_mut(&mut anatomy.armory)[GUN].shot.as_mut().expect("the gun shoots");
+    shot.flights = [1, 9]
+        .map(|node| {
+            let mut flight = shot.flights[0].clone();
+            flight.settings.node = node;
+            flight
+        })
+        .into();
+    let mut shots = vec![None; GUN];
+    shots.push(Some(Tree { name: "shot".into(), nodes }));
+    let mut brawl = Brawl::new(anatomy.with_makes(Makes { shots, ..Makes::default() }));
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    brawl.join(&mut stage, vec3(0.0, 40.0, -20.0));
+    let mut range = Range { stage, brawl };
+    range.brawl.fire(&mut range.stage, 0, GUN, Vec3::ZERO, ALONG);
+    let states = |range: &Range| {
+        range.brawl.volleys.iter().flat_map(|volley| &volley.bullets).map(|bullet| bullet.state).collect::<Vec<_>>()
+    };
+    range.pass(4);
+    assert_eq!(states(&range), [BulletState::Gone, BulletState::Flies]);
+    range.pass(4);
+    assert!(range.brawl.volleys.is_empty());
+}
+
+#[test]
+fn a_bullet_with_sparks_goes_in_the_frame_it_hits() {
+    let wall = [([0.0, 0.0, 3.5], [1.0, 50.0, 1.0])];
+    let mut sparkling = Range::new(|flight| flight.vanishes_when_it_hits = true, &wall);
+    sparkling.brawl.fire(&mut sparkling.stage, 0, GUN, Vec3::ZERO, ALONG);
+    sparkling.pass(3);
+    assert!(sparkling.brawl.volleys.is_empty() && sparkling.brawl.bursts.len() == 1);
+    assert_ne!(Range::new(|_| (), &wall).fire(Vec3::ZERO, 3).1, BulletState::Flies);
 }

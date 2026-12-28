@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: bullets hit and live as in the game
+
+- When two limbs are in a bullet's way, the hit now comes out as in the game to the last bit. The engine tests one shape
+  after the other, and each hit shortens the way for the next, so the order had to be the engine's own.
+- Every pellet of a gun with several goes away in time and opens into what it holds. Before, only the first one did.
+- 147 of 152 recorded fights are exact to their last step.
+
 ## 2026-12-28: weapons join and leave the world in the game's order
 
 - The engine solves in the order things came, so a weapon that came from the outside in changed the last digits of every

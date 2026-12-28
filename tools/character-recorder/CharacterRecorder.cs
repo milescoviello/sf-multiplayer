@@ -320,8 +320,7 @@ namespace CharacterRecorder
             fighting.weapon.spread = 0f;
             if (fighting.weapon.isEnergyBased) fighting.weapon.screenShakeAmount = 0f;
             foreach (MutlipleRaycastParticles saw in fighting.GetComponentsInChildren<MutlipleRaycastParticles>(true)) saw.enabled = false;
-            if (!fighting.weapon.projectile) return;
-            foreach (RayCastForward bullet in fighting.weapon.projectile.GetComponentsInChildren<RayCastForward>(true)) bullet.spread = 0f;
+            foreach (RayCastForward bullet in Resources.FindObjectsOfTypeAll<RayCastForward>()) bullet.spread = 0f;
         }
 
         private void NoteFight(int player)
