@@ -273,7 +273,11 @@ impl Bullet {
         let settings = &flight.settings;
         let position = holder.moved(position + turn_vector(rotation, FORWARD) * settings.starts_ahead);
         let at = holder.moved(vec3(0.0, position.y, position.z));
-        let turn = holder.levelled(holder.turned(scattered(rotation, settings.spread_degrees, random)));
+        let turn = if settings.keeps_its_rotation {
+            rotation
+        } else {
+            holder.levelled(holder.turned(scattered(rotation, settings.spread_degrees, random)))
+        };
         Self {
             at,
             last: at,
@@ -292,7 +296,9 @@ impl Bullet {
     /// After a bounce the next line starts behind the wall, where the bullet had already been moved to. The game does
     /// the same, and as it never hits a wall from inside, nothing comes of it.
     fn advance(&mut self, flight: &sf_maps::draw::Flight, holder: &Holder) -> Way {
-        self.turn = holder.levelled(self.turn);
+        if !flight.keeps_its_rotation {
+            self.turn = holder.levelled(self.turn);
+        }
         self.at = holder.moved(self.at + self.toward() * (SECONDS_PER_MOVE * self.speed));
         let [speed, friction] = [self.speed, flight.friction].map(f64::from);
         let lost = if flight.hard_friction {

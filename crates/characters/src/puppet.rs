@@ -170,6 +170,7 @@ fn shot() -> Shot {
         friction: 0.0,
         hard_friction: false,
         spread_degrees: 0.0,
+        keeps_its_rotation: false,
         passes_players: false,
         hits_only_bosses: false,
         fall_acceleration: 0.0,
