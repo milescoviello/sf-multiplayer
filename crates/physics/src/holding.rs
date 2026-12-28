@@ -1,4 +1,4 @@
-use crate::math::{Transform, Vec3};
+use crate::math::Vec3;
 use crate::scene::{BodyId, Key, Pair, Scene};
 
 #[derive(Clone)]
@@ -30,7 +30,7 @@ impl Scene {
             self.met_early.push(early);
         }
         if is_met && !on {
-            self.misplaced.push(body);
+            self.filtered_bodies.push(body);
         }
         let is_here = |key: &Key| [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body));
         self.held_pairs.retain(|(_, key)| !is_here(key));
@@ -77,16 +77,5 @@ impl Scene {
         let uncounted_by = [key.0, key.1].into_iter().find_map(|shape| self.movable(shape));
         let key = (key.0.min(key.1), key.0.max(key.1));
         Early { key, id: pair.id, uncounted_by, has_met_before }
-    }
-
-    /// For one step after a body was let go while one that is awake was near, the engine takes its center of mass for
-    /// its own place when it looks for contacts, though not when it looks for what is near.
-    pub(crate) fn places_of_contact(&mut self, mut poses: Vec<Transform>) -> Vec<Transform> {
-        for body in std::mem::take(&mut self.misplaced) {
-            for (shape, pose) in self.shapes.iter().zip(&mut poses).filter(|(shape, _)| shape.body == Some(body)) {
-                *pose = self.bodies[body].center_to_world.child(&shape.place);
-            }
-        }
-        poses
     }
 }

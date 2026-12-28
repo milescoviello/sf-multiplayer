@@ -139,7 +139,7 @@ pub struct Scene {
     pub(crate) groups: Groups,
     pub(crate) new_links: Vec<(JointId, Bodies)>,
     pub(crate) held_pairs: Vec<(u64, Key)>,
-    pub(crate) misplaced: Vec<BodyId>,
+    pub(crate) filtered_bodies: Vec<BodyId>,
     pub(crate) new_shapes: Vec<ShapeId>,
     pub(crate) gone_bodies: BTreeSet<BodyId>,
     pub(crate) gone_shapes: BTreeSet<ShapeId>,
@@ -225,7 +225,7 @@ impl Scene {
             groups: Groups::default(),
             new_links: vec![],
             held_pairs: vec![],
-            misplaced: vec![],
+            filtered_bodies: vec![],
             new_shapes: vec![],
             gone_bodies: BTreeSet::new(),
             gone_shapes: BTreeSet::new(),
@@ -258,11 +258,14 @@ impl Scene {
 
     pub fn step(&mut self) {
         let held = self.locked_centers();
-        let poses = self.poses();
+        let mut poses = self.poses();
+        let misplaced = self.places_from_the_center_before();
         let created = std::mem::take(&mut self.new_shapes);
         let early = std::mem::take(&mut self.met_early);
         self.find_pairs(&poses, &created, early);
-        let poses = self.places_of_contact(poses);
+        for (shape, place) in misplaced {
+            poses[shape] = place;
+        }
         let idle = self.find_contacts(&poses);
         let resting = self.wake(idle, &poses);
         let Settings { gravity, step_seconds, .. } = self.settings;
@@ -386,6 +389,7 @@ impl Scene {
     /// The engine forgets the contacts of a body that was moved from outside.
     pub fn place(&mut self, body: BodyId, pose: &Transform) {
         self.bodies[body].set_pose(pose);
+        self.bodies[body].center_before = None;
         self.stored_places.remove(&body);
         self.bodies[body].sleep.disturb();
         for (key, pair) in &mut self.pairs {
@@ -460,6 +464,25 @@ impl Scene {
             }
         }
         self.leave(&lost);
+    }
+
+    /// When a body is weighed again, the engine moves its center first and places the shapes that have a pair with it
+    /// before it knows where the center now is in the body. They stay there for the contacts of the next step.
+    fn places_from_the_center_before(&mut self) -> Vec<(usize, Transform)> {
+        let filtered_anew = std::mem::take(&mut self.filtered_bodies);
+        let is_filtered_anew =
+            |shape: &usize| self.shapes[*shape].body.is_some_and(|body| filtered_anew.contains(&body));
+        let active = self.pairs.keys().filter(|key| !self.is_idle(key)).flat_map(|key| [key.0, key.1]);
+        let paired: BTreeSet<usize> = active.chain((0..self.shapes.len()).filter(is_filtered_anew)).collect();
+        let place = |shape: usize| {
+            let own = &self.shapes[shape];
+            let body = &self.bodies[own.body?];
+            let there = body.center_to_world.child(&body.center_before?.inverse()).child(&own.place);
+            Some((shape, there))
+        };
+        let misplaced = paired.into_iter().filter_map(place).collect();
+        self.bodies.iter_mut().for_each(|body| body.center_before = None);
+        misplaced
     }
 
     fn find_contacts(&mut self, poses: &[Transform]) -> Vec<Key> {

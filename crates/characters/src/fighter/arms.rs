@@ -1,7 +1,7 @@
 use sf_maps::{Drive, Give, Joint, Motion, Node, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, pose_rotation, stored_rotation};
-use sf_physics::{BodyId, JointId, Scene, script};
+use sf_physics::{BodyId, JointId, Scene, Shape, script};
 use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
@@ -11,7 +11,7 @@ use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
 use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
-use crate::loose::Toss;
+use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss};
 use crate::zones::{Reach, Trigger};
 
 const SHAKE_OF_A_THROW: f32 = 0.3;
@@ -354,9 +354,11 @@ impl Fighter {
         let armament = &anatomy.armory[weapon];
         let added = stage.switch_on(&armament.tree, self.holder.pose());
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
-        for shape in stage.scene.shapes.iter_mut().filter(|shape| shape.body.is_some_and(|body| bodies.contains(&body)))
-        {
-            shape.layer = self.layer;
+        let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));
+        for shape in stage.scene.shapes.iter_mut().filter(is_own) {
+            if ![HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS].contains(&shape.layer) {
+                shape.layer = self.layer;
+            }
         }
         self.held = Some(Held {
             weapon,

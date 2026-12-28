@@ -23,6 +23,7 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
     let mut body = Body {
         center_to_world: at(x, y),
         center_in_body: Transform::IDENTITY,
+        center_before: None,
         velocity: Vec3::ZERO,
         spin: Vec3::ZERO,
         mass: 20.0,
