@@ -23,6 +23,14 @@ fn length(q: Quat) -> f32 {
     (((q.x * q.x + q.y * q.y) + q.z * q.z) + q.w * q.w).sqrt()
 }
 
+pub fn between(from: Quat, to: Quat, share: f32) -> Quat {
+    let along = ((to.x * from.x + to.y * from.y) + to.z * from.z) + to.w * from.w;
+    let to = if along < 0.0 { to * -1.0 } else { to };
+    let part = |from: f32, to: f32| (to - from) * share + from;
+    let found = Quat { x: part(from.x, to.x), y: part(from.y, to.y), z: part(from.z, to.z), w: part(from.w, to.w) };
+    divided(found, length(found))
+}
+
 pub fn from_euler_degrees(degrees: [f32; 3]) -> Quat {
     let [x, y, z] = degrees.map(|part| part * TO_RADIANS * 0.5).map(|half| (sine(half), cosine(half)));
     let x = Quat { x: x.0, y: 0.0, z: 0.0, w: x.1 };

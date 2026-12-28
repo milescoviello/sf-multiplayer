@@ -4,7 +4,7 @@ use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Shak
 use sf_physics::casts::ray;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
-use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
+use sf_physics::unity::{Local, Object, between, from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
@@ -29,7 +29,7 @@ pub enum Source {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stuck {
     pub body: Option<BodyId>,
-    pub place: Transform,
+    pub place: Local,
     pub by: Option<usize>,
     pub has_begun_to_push: bool,
 }
@@ -215,32 +215,22 @@ impl Device {
         parent.map_or_else(|| Object::new(own, []), |parent| parent.holding(own))
     }
 
-    fn follow(&mut self, tree: &Tree, scene: &Scene, seconds: f32) {
-        let Some(Stuck { body, place, .. }) = self.stuck else { return };
+    fn follow(&mut self, tree: &Tree, holder: &Object, seconds: f32) {
+        let Some(Stuck { place, .. }) = self.stuck else { return };
         let settings = parts(tree).find_map(|(_, _, part)| match part {
             Part::StaysStuck { aside, keeps_rotation, turns_per_second } => {
-                Some((*aside, if *keeps_rotation { 0.0 } else { *turns_per_second }))
+                Some((*aside, (!keeps_rotation).then_some(*turns_per_second)))
             }
             _ => None,
         });
         let (aside, turns_per_second) = settings.unwrap_or_default();
-        let at = match body {
-            Some(body) if !scene.is_here(body) => {
-                self.is_gone = true;
-                return;
-            }
-            Some(body) => scene.bodies[body].pose().child(&place),
-            None => place,
-        };
+        let at = holder.holding(place).place();
         self.root.position = at.position + RIGHT * aside;
-        self.root.rotation = blended(self.root.rotation, at.rotation, (seconds * turns_per_second).clamp(0.0, 1.0));
+        if let Some(turns_per_second) = turns_per_second {
+            let share = (seconds * turns_per_second).clamp(0.0, 1.0);
+            self.root.rotation = stored_rotation(between(self.root.rotation, at.rotation, share));
+        }
     }
-}
-
-fn blended(from: Quat, to: Quat, share: f32) -> Quat {
-    let dot = from.x * to.x + from.y * to.y + from.z * to.z + from.w * to.w;
-    let to = if dot < 0.0 { to * -1.0 } else { to };
-    (from * (1.0 - share) + to * share).normalized()
 }
 
 fn launch(stage: &mut Stage, tree: &Tree, device: &Device) {
@@ -280,7 +270,6 @@ impl Brawl {
         self.devices_made += 1;
         let mut device = Device::new(self.devices_made, source, tree, root, by);
         device.stuck = stuck;
-        device.follow(tree, &stage.scene, 0.0);
         device.bodies = stage.add_and_move(tree, Transform { position: born_at, ..root }, root.position);
         if let (Source::Shot(_), Some(by)) = (source, by) {
             for body in device.bodies.iter().copied().flatten() {
@@ -315,6 +304,18 @@ impl Brawl {
             self.begin(stage, id);
         }
         Some(id)
+    }
+
+    pub(crate) fn object_of(&self, scene: &Scene, body: BodyId) -> Option<Object> {
+        let pose = scene.is_here(body).then(|| scene.bodies[body].pose())?;
+        let limb = self.owners.get(&body).and_then(|(fighter, piece)| match piece {
+            Piece::Limb(limb) => Some((&self.fighters[*fighter], self.anatomy.nodes[*limb as usize])),
+            Piece::Weapon => None,
+        });
+        Some(match limb {
+            Some((fighter, node)) => fighter.holder.holding_at(&pose, vector(self.anatomy.tree.nodes[node].scale)),
+            None => Object::world().holding_at(&pose, vector([1.0; 3])),
+        })
     }
 
     pub fn unmake(&mut self, stage: &mut Stage, id: u64) {
@@ -385,14 +386,19 @@ impl Brawl {
         const LONGEST: f32 = 0.02;
         let makes = self.anatomy.makes.clone();
         for id in self.devices.keys().copied().collect::<Vec<_>>() {
+            let stuck_to = self.devices.get(&id).and_then(|device| device.stuck?.body);
+            let holder = stuck_to.map_or_else(|| Some(Object::world()), |body| self.object_of(&stage.scene, body));
             let Some(device) = self.devices.get_mut(&id) else { continue };
             let Some(tree) = tree(&makes, device.source) else { continue };
+            device.is_gone |= holder.is_none();
             device.age += seconds;
             device.left -= seconds;
             if let Some(hole) = &mut device.hole {
                 hole.grow(tree, seconds);
             }
-            device.follow(tree, &stage.scene, seconds);
+            if let Some(holder) = holder {
+                device.follow(tree, &holder, seconds);
+            }
             let mut calls = Vec::new();
             for fuse in device.fuses.iter_mut().filter(|fuse| fuse.is_burning) {
                 fuse.seconds -= seconds;

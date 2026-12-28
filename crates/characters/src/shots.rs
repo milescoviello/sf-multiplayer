@@ -474,8 +474,8 @@ impl Brawl {
         on_hit: &OnHit,
     ) {
         let normal = bullet.burst_toward.unwrap_or(FORWARD);
-        let facing = |toward: Vec3| Transform { position: bullet.at, rotation: look_along(toward) };
-        let place = facing(if on_hit.faces == Faces::AwayFromTheWall { normal } else { bullet.toward() });
+        let turn = if on_hit.faces == Faces::AwayFromTheWall { look_along(normal) } else { bullet.turn };
+        let place = Transform { position: bullet.at, rotation: stored_rotation(turn) };
         if let Some(explosion) = on_hit.explodes {
             self.blast(&mut stage.scene, place.position, &explosion, None, None);
         }
@@ -490,7 +490,8 @@ impl Brawl {
             }
         }
         if let Some(effect) = on_hit.sticks {
-            let within = body.map_or(place, |body| stage.scene.bodies[body].pose().inverse().child(&place));
+            let holder = body.and_then(|body| self.object_of(&stage.scene, body)).unwrap_or_else(Object::world);
+            let within = holder.local(&place, vec3(1.0, 1.0, 1.0));
             let stuck = Stuck { body, place: within, by: shooter, has_begun_to_push: false };
             self.make_from(stage, Source::Effect(effect), (place.position, place), None, Some(stuck));
         }
