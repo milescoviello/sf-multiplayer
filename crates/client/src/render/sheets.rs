@@ -6,8 +6,8 @@ use super::Gpu;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use crate::board::{Ink, Sheet};
 
-const PICTURES: Surface = Surface { shading: Shading::Sprite, mirrored: false };
-const LETTERS: Surface = Surface { shading: Shading::Letters, mirrored: false };
+const PICTURES: Surface = Surface { shading: Shading::SheetImage, mirrored: false };
+const LETTERS: Surface = Surface { shading: Shading::SheetLetters, mirrored: false };
 
 pub struct Sheets {
     images: HashMap<Option<usize>, wgpu::BindGroup>,

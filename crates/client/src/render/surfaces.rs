@@ -42,6 +42,8 @@ pub enum Shading {
     ParticleSoftAdditive,
     ParticlePremultiplied,
     Letters,
+    SheetImage,
+    SheetLetters,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -67,14 +69,14 @@ impl Shading {
     fn entry(self) -> &'static str {
         match self {
             Self::Unlit => "unlit",
-            Self::Sprite => "sprite",
+            Self::Sprite | Self::SheetImage => "sprite",
             Self::Standard => "standard",
             Self::StandardFade => "standard_fade",
             Self::StandardTransparent => "standard_transparent",
             Self::ParticleBlended | Self::ParticleAdditive => "particle",
             Self::ParticleSoftAdditive => "particle_soft",
             Self::ParticlePremultiplied => "particle_premultiplied",
-            Self::Letters => "letters",
+            Self::Letters | Self::SheetLetters => "letters",
         }
     }
 
@@ -85,9 +87,12 @@ impl Shading {
     fn blend(self) -> Option<wgpu::BlendState> {
         match self {
             Self::Unlit | Self::Standard => None,
-            Self::Sprite | Self::StandardTransparent | Self::ParticlePremultiplied | Self::Letters => {
-                Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING)
-            }
+            Self::Sprite
+            | Self::SheetImage
+            | Self::StandardTransparent
+            | Self::ParticlePremultiplied
+            | Self::Letters
+            | Self::SheetLetters => Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
             Self::StandardFade | Self::ParticleBlended => Some(wgpu::BlendState::ALPHA_BLENDING),
             Self::ParticleAdditive => Some(added(wgpu::BlendFactor::SrcAlpha, wgpu::BlendFactor::One)),
             Self::ParticleSoftAdditive => Some(added(wgpu::BlendFactor::One, wgpu::BlendFactor::OneMinusSrc)),
@@ -100,6 +105,13 @@ impl Shading {
 
     fn shows_both_sides(self) -> bool {
         !matches!(self, Self::Unlit | Self::Standard | Self::StandardFade | Self::StandardTransparent)
+    }
+}
+
+fn vertex_entry(shading: Shading) -> &'static str {
+    match shading {
+        Shading::SheetImage | Shading::SheetLetters => "place_sheet",
+        _ => "place",
     }
 }
 
@@ -166,7 +178,7 @@ impl Surfaces {
             layout: Some(&self.layout),
             vertex: wgpu::VertexState {
                 module: &self.shader,
-                entry_point: Some("place"),
+                entry_point: Some(vertex_entry(shading)),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 buffers: &buffers,
             },
@@ -196,5 +208,18 @@ impl Surfaces {
             multiview_mask: None,
             cache: None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Shading, vertex_entry};
+
+    #[test]
+    fn sheet_vertices_use_the_ui_projection() {
+        assert_eq!(vertex_entry(Shading::SheetImage), "place_sheet");
+        assert_eq!(vertex_entry(Shading::SheetLetters), "place_sheet");
+        assert_eq!(vertex_entry(Shading::Sprite), "place");
+        assert_eq!(vertex_entry(Shading::Letters), "place");
     }
 }
