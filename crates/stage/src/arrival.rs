@@ -1,6 +1,5 @@
 use sf_maps::Part;
 use sf_physics::math::{Quat, Transform, Vec3};
-use sf_physics::unity::stored_rotation;
 
 use crate::level::{Frame, Level};
 use crate::{Stage, local};
@@ -153,6 +152,6 @@ fn between(from: &Transform, to: &Transform, share: f32) -> Transform {
     let turned = from.rotation + (to.rotation + from.rotation * -1.0) * share;
     let Quat { x, y, z, w } = turned;
     let length = turned.magnitude_squared().sqrt();
-    let rotation = stored_rotation(Quat { x: x / length, y: y / length, z: z / length, w: w / length });
+    let rotation = Quat { x: x / length, y: y / length, z: z / length, w: w / length };
     Transform { position: from.position * (1.0 - share) + to.position * share, rotation }
 }
