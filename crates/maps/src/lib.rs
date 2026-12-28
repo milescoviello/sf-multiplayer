@@ -1,3 +1,4 @@
+pub mod animation;
 mod character;
 mod curve;
 pub mod draw;
