@@ -52,7 +52,8 @@ fn flat(v: math::Vec3) -> Vec2 {
 }
 
 fn place(bullet: &Bullet) -> Affine3A {
-    Affine3A::from_rotation_translation(facing(flat(bullet.toward())), Vec3::from_array(bullet.at.to_array()))
+    let turn = Quat::from_xyzw(bullet.turn.x, bullet.turn.y, bullet.turn.z, bullet.turn.w);
+    Affine3A::from_rotation_translation(turn, Vec3::from_array(bullet.at.to_array()))
 }
 
 pub fn volleys<'a>(shots: &'a [Option<Shot>], pictures: &'a Pictures) -> impl Iterator<Item = (Source, &'a Shot)> {
@@ -203,5 +204,39 @@ impl Flying {
     fn step(&mut self, kind: &Kind, seconds: f32) {
         let world = kind.world(self.root, &self.bullets);
         self.seen.step(&kind.sight, &world, seconds);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use glam::{Mat3A, Quat};
+    use sf_characters::{Brawl, Source, puppet::puppet};
+    use sf_maps::PhysicsSettings;
+    use sf_physics::math::{Quat as MathQuat, Transform, vec3};
+    use sf_stage::Stage;
+
+    use super::place;
+
+    #[test]
+    fn a_needle_keeps_its_recorded_roll_when_drawn() {
+        let mut anatomy = puppet();
+        let mut shot = anatomy.armory[0].shot.clone().expect("the gun shoots");
+        shot.flights[0].settings.keeps_its_rotation = true;
+        anatomy.bursts = Arc::new(vec![shot]);
+        let settings = PhysicsSettings::default();
+        let mut stage = Stage::new(&settings);
+        let mut brawl = Brawl::new(anatomy);
+        brawl.is_fight_on = true;
+        assert!(brawl.join(&mut stage, vec3(0.0, 0.0, 0.0)).is_some());
+        let root = Transform { position: vec3(0.0, 0.0, 0.0), rotation: MathQuat { x: -1.0, y: 0.0, z: 0.0, w: 0.0 } };
+        brawl.make(&mut stage, Source::Effect(0), root, None);
+        assert_eq!(brawl.volleys.len(), 1);
+        let placed = place(&brawl.volleys[0].bullets[0]);
+        let expected = Mat3A::from_quat(Quat::from_xyzw(-1.0, 0.0, 0.0, 0.0));
+        let actual = placed.matrix3.to_cols_array();
+        let wanted = expected.to_cols_array();
+        assert!(actual.iter().zip(wanted).all(|(a, e)| (*a - e).abs() < 1e-6), "{actual:?}");
     }
 }

@@ -19,6 +19,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
   everyone.
 - With four players a step takes 0.2 ms on average and 0.9 ms on the fullest map, of the 16.7 ms there are.
 
+## 2026-12-28: projectile rotation in the client
+
+- Needles and other projectiles keep the rotation stored by the game, including their roll, instead of being turned back
+  upright from their direction.
+
 ## 2026-12-28: weapons change, run empty and come back as in the game
 
 - The boss's weapons turn into the next one after a shot or some seconds, and the ring opens into its 72 bullets. A gun
