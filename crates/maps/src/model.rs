@@ -114,8 +114,12 @@ pub enum Part {
         enabled: bool,
     },
     CodeAnimation(CodeAnimation),
-    AnimationEvents(Vec<crate::animation::AnimationEvent>),
-    AnimationCurves(Vec<crate::animation::AnimationCurveData>),
+    AnimationEvents {
+        events: Vec<crate::animation::AnimationEvent>,
+    },
+    AnimationCurves {
+        curves: Vec<crate::animation::AnimationCurveData>,
+    },
     BossTimer {
         weapon: Option<NodeId>,
         phase_ring: Option<NodeId>,
@@ -504,8 +508,29 @@ pub struct Curve {
 pub struct Key {
     pub time: f32,
     pub value: f32,
+    #[serde(with = "slope")]
     pub slope_in: f32,
+    #[serde(with = "slope")]
     pub slope_out: f32,
+}
+
+mod slope {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    pub fn serialize<S>(value: &f32, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        if value.is_finite() { serializer.serialize_f32(*value) } else { serializer.serialize_none() }
+    }
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<f32, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(Option::<f32>::deserialize(deserializer)?.unwrap_or(f32::INFINITY))
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
