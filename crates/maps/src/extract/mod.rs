@@ -13,6 +13,7 @@ use crate::model::{GameMap, Makes, MapPack, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 pub(crate) use hierarchy::Hierarchy;
 pub(crate) use tree::TreeReader;
+pub(crate) use weapons::drop_by_index;
 
 pub(crate) const MAIN_SCENE: &str = "level0";
 const WORLDS: [&str; 10] =
@@ -101,13 +102,14 @@ fn player_mass(character: &Hierarchy) -> Result<f32> {
 pub(crate) struct Prefabs {
     pub(crate) character: Pointer,
     pub(crate) spawnable: Vec<(String, Pointer)>,
+    pub(crate) placeable: Vec<(String, Pointer)>,
 }
 
 pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
     let (_, resources) = main.find_script("ResourcesManager")?;
     let (_, mut data) = scripts::open(resources.at.read()?)?;
     let character = data.pointer()?;
-    data.list(Reader::pointer)?;
+    let placeable = data.list(Reader::pointer)?;
     data.list(|data| {
         data.string()?;
         data.script_bool()?;
@@ -125,7 +127,11 @@ pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
         let prefab = resolve(prefab)?;
         Ok((components::game_object(prefab.read()?)?.name, prefab))
     };
-    Ok(Prefabs { character: resolve(character)?, spawnable: spawnable.into_iter().map(named).collect::<Result<_>>()? })
+    Ok(Prefabs {
+        character: resolve(character)?,
+        spawnable: spawnable.into_iter().map(named).collect::<Result<_>>()?,
+        placeable: placeable.into_iter().map(named).collect::<Result<_>>()?,
+    })
 }
 
 fn worlds(main: &Hierarchy) -> Result<Vec<(&'static str, Vec<u32>)>> {

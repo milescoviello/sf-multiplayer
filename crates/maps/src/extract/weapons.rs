@@ -82,6 +82,13 @@ fn normal(name: &str) -> String {
     name.replace(' ', "").to_lowercase()
 }
 
+pub(crate) fn drop_by_index(reader: &TreeReader, character: &Pointer, index: i32) -> Result<Option<Pointer>> {
+    Ok(held_weapons(reader, character)?
+        .into_iter()
+        .find(|weapon| i32::from(weapon.id) == index)
+        .and_then(|weapon| weapon.drop))
+}
+
 fn held_weapons(reader: &TreeReader, character: &Pointer) -> Result<Vec<HeldWeapon>> {
     let player = Hierarchy::prefab(reader.files, character)?;
     let Some(rack) = player.child(0, "Weapons") else { return fail("the player prefab has no weapons") };
