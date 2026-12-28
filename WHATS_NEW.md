@@ -12,6 +12,13 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Both players see the same map, hits, deaths and the next map, as in an online match. The local lobby is covered by
   `two_players_join_a_local_lobby_on_one_computer`, and the two-player fight by the existing play test.
 
+## 2026-12-28: local players join with their own devices
+
+- Local play now joins like the original game: one keyboard-and-mouse player plus one player per gamepad, up to four,
+  and each joins by pressing a button on its own device. Colours and joining order follow the game, and disconnecting a
+  gamepad removes its player. The second keyboard set stays as a fallback for pressing the arrow keys when no gamepad is
+  connected.
+
 ## 2026-12-27: the first piece of a client without Unity
 
 Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)).

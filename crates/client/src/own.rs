@@ -15,16 +15,24 @@ const BETWEEN_UPDATES: f32 = 0.02;
 const BETWEEN_DEATH_NOTES: f32 = 2.0;
 const BETWEEN_DAMAGE_NOTES: f32 = 0.2;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GamepadChoice {
+    #[default]
+    First,
+    Device(gilrs::GamepadId),
+    None,
+}
+
 #[derive(Clone, Copy)]
 pub struct OwnSettings {
     pub bindings: Bindings,
-    pub gamepad: bool,
+    pub gamepad: GamepadChoice,
     pub aim_from_movement: bool,
 }
 
 impl Default for OwnSettings {
     fn default() -> Self {
-        Self { bindings: Bindings::default(), gamepad: true, aim_from_movement: false }
+        Self { bindings: Bindings::default(), gamepad: GamepadChoice::First, aim_from_movement: false }
     }
 }
 
@@ -53,10 +61,10 @@ impl Own {
         Self {
             slot,
             keys: Keys::with_bindings(settings.bindings),
-            gamepad: if settings.gamepad {
-                Gamepad::new().inspect_err(|error| eprintln!("no gamepad: {error}")).ok()
-            } else {
-                None
+            gamepad: match settings.gamepad {
+                GamepadChoice::First => Gamepad::new().inspect_err(|error| eprintln!("no gamepad: {error}")).ok(),
+                GamepadChoice::Device(id) => Gamepad::on(id).inspect_err(|error| eprintln!("no gamepad: {error}")).ok(),
+                GamepadChoice::None => None,
             },
             looks_at: Vec2::ZERO,
             has_spawned: false,

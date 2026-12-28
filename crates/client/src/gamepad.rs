@@ -24,6 +24,7 @@ pub struct GamepadInput {
 #[derive(Debug)]
 pub struct Gamepad {
     gilrs: Gilrs,
+    id: Option<gilrs::GamepadId>,
     previous: HashSet<Button>,
 }
 
@@ -76,11 +77,29 @@ fn button_value(gamepad: &GilrsGamepad, button: Button) -> f32 {
     }
 }
 
+fn open() -> Result<Gilrs, Box<gilrs::Error>> {
+    GilrsBuilder::new().add_included_mappings(false).add_env_mappings(false).build().map_err(Box::new)
+}
+
 impl Gamepad {
     pub fn new() -> Result<Self, Box<gilrs::Error>> {
-        let gilrs =
-            GilrsBuilder::new().add_included_mappings(false).add_env_mappings(false).build().map_err(Box::new)?;
-        Ok(Self { gilrs, previous: HashSet::new() })
+        Ok(Self { gilrs: open()?, id: None, previous: HashSet::new() })
+    }
+
+    pub fn on(id: gilrs::GamepadId) -> Result<Self, Box<gilrs::Error>> {
+        Ok(Self { gilrs: open()?, id: Some(id), previous: HashSet::new() })
+    }
+
+    fn gamepad(&self) -> Option<GilrsGamepad<'_>> {
+        match self.id {
+            Some(id) => self
+                .gilrs
+                .gamepads()
+                .find(|(_, gamepad)| gamepad.id() == id)
+                .map(|(_, gamepad)| gamepad)
+                .or_else(|| self.gilrs.gamepads().nth(usize::from(id)).map(|(_, gamepad)| gamepad)),
+            None => self.gilrs.gamepads().next().map(|(_, gamepad)| gamepad),
+        }
     }
 
     pub fn let_go(&mut self) {
@@ -90,7 +109,7 @@ impl Gamepad {
     pub fn input(&mut self) -> GamepadInput {
         while self.gilrs.next_event().is_some() {}
         let (movement, aim, current) = {
-            let Some((_, gamepad)) = self.gilrs.gamepads().next() else {
+            let Some(gamepad) = self.gamepad() else {
                 self.previous.clear();
                 return GamepadInput::default();
             };

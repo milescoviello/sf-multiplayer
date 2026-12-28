@@ -30,10 +30,12 @@ SF_CLIENT_OPTIONS overrides the options file path.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
 LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
---local starts a match on this computer with the server in the same process. The first player uses A and D to run, W to
-jump, S to duck, the mouse to aim, its left button to punch, F to throw and its right button to block. The second player
-uses the arrow keys to move and jump, Right Shift to punch, Right Control to throw and Right Alt to block, and aims in
-the direction they run.
+--local starts a match on this computer with the server in the same process. Players join by pressing a key: the
+keyboard player joins with W, A, S, D, C, V, B, F or a mouse button and uses A and D to run, W to jump, S to duck, the
+mouse to aim, its left button to punch, F to throw and its right button to block. Each gamepad joins by pressing any of
+its buttons. Up to four players. Without a gamepad, the arrow keys join a second keyboard player as a fallback: it moves
+and jumps with the arrows, punches with Right Shift, throws with Right Control, blocks with Right Alt and aims in the
+direction it runs.
 --silent plays no music.";
 
 fn render(painter: &mut Painter, target: &wgpu::Texture, with_effects: bool) -> Result<Vec<u8>, Box<dyn Error>> {
