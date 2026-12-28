@@ -102,7 +102,7 @@ impl Builder {
         for (name, body) in &self.names {
             let Transform { position, rotation } = self.scene.bodies[*body].pose();
             if let Some(local) = self.locals.get_mut(name).filter(|_| !self.parents.contains_key(name)) {
-                (local.position, local.rotation) = (position, rotation);
+                (local.position, local.rotation) = (position, stored_rotation(rotation));
             }
         }
         for line in lines {
@@ -284,8 +284,9 @@ impl Builder {
         let name = line.word(1);
         let (body, other) = (self.names[name], self.names.get(line.word(2)).copied());
         let there = other.map(|_| self.found(line.word(2)));
-        self.reset_pose(name);
-        self.reset_pose(line.word(2));
+        for name in [name, line.word(2)].into_iter().filter(|name| self.names.contains_key(*name)) {
+            self.scene.place(self.names[name], &self.found(name).pose());
+        }
         let anchors = Anchors { own: line.vector(3), connected: None, axis: line.vector(6), secondary: line.vector(9) };
         let [own, there] = joint_frames(&self.found(name), there.as_ref(), &anchors);
         let angle = |at: usize| radians(line.number(at));
