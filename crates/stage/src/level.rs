@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 
 use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
@@ -67,6 +68,14 @@ pub enum State {
     Animation { seconds: f32 },
 }
 
+/// The scripts that write a layer in every frame run from the last one in the file to the first. That shows in the
+/// numbers of the contacts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Turn {
+    OfTheLatest(Reverse<i64>),
+    InTheTree(usize),
+}
+
 #[derive(Clone)]
 pub struct Level {
     pub tree: Tree,
@@ -80,6 +89,7 @@ pub struct Level {
     pub(crate) poses_before: Vec<Option<Transform>>,
     scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
+    turns: BTreeMap<Turn, usize>,
     has_been_on: Vec<bool>,
     ranks: Vec<usize>,
     stretches: BTreeMap<usize, f32>,
@@ -135,6 +145,7 @@ impl Level {
             poses_before: vec![],
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
+            turns: BTreeMap::new(),
             has_been_on: vec![false; nodes],
             ranks: (0..nodes).collect(),
             stretches: BTreeMap::new(),
@@ -286,6 +297,11 @@ impl Level {
                 let script = script_of(&part, &mut moment);
                 let asked = moment.asked;
                 if let Some(script) = script {
+                    let turn = match part {
+                        Part::HiddenBelowScreen { file_order } => Turn::OfTheLatest(Reverse(file_order)),
+                        _ => Turn::InTheTree(self.scripts.len()),
+                    };
+                    self.turns.insert(turn, self.scripts.len());
                     self.scripts_at[node].push(self.scripts.len());
                     self.scripts.push((node, Some(script)));
                 }
@@ -371,7 +387,7 @@ impl Level {
     }
 
     fn run(&mut self, stage: &mut Stage, seconds: f32, act: impl Fn(&mut dyn Script, &mut Moment)) {
-        for index in 0..self.scripts.len() {
+        for index in self.turns.values().copied().collect::<Vec<_>>() {
             self.run_one(stage, index, seconds, &act);
         }
     }
@@ -487,7 +503,7 @@ impl Moment<'_> {
             let is_child = |child: &usize| self.tree.nodes[*child].parent == Some(node as NodeId);
             let mut children: Vec<usize> =
                 (0..self.tree.nodes.len()).filter(is_child).filter(|child| self.tree.nodes[*child].active).collect();
-            children.sort_by_key(|child| std::cmp::Reverse(self.ranks[*child]));
+            children.sort_by_key(|child| Reverse(self.ranks[*child]));
             open.extend(children);
         }
         found

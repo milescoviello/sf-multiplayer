@@ -91,7 +91,9 @@ pub enum Part {
     MaxAngularVelocity {
         radians_per_second: f32,
     },
-    HiddenBelowScreen,
+    HiddenBelowScreen {
+        file_order: i64,
+    },
     CollisionEvent {
         calls: Vec<Call>,
         ignore_seconds: f32,

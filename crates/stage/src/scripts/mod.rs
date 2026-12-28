@@ -147,7 +147,7 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             is_on: false,
         }),
         Part::LavaFlow(flow) => Box::new(lava::Lava::new(flow)),
-        Part::HiddenBelowScreen => Box::new(screen::HiddenBelow { layer: own.layer }),
+        Part::HiddenBelowScreen { .. } => Box::new(screen::HiddenBelow { layer: own.layer }),
         Part::TimeEvent { seconds, calls, repeat, disable_after, once, enabled } => Box::new(time::Timer {
             seconds: *seconds,
             calls: calls.clone(),

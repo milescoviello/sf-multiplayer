@@ -230,3 +230,24 @@ fn a_pair_starts_with_the_body_whose_number_is_higher_also_when_both_come_back()
     };
     assert_eq!([(); 3].map(|()| starts_with_the_lower_crate(&mut scene)), [true, false, true]);
 }
+
+#[test]
+fn a_body_whose_layer_was_written_while_it_was_held_gets_the_first_numbers() {
+    let order_after = |written: Option<usize>| {
+        let mut scene = Scene::new(Settings::default());
+        let tower = [0.0, 1.0, 2.0].map(|y| crate_at(&mut scene, 0.0, y));
+        for body in tower {
+            scene.set_kinematic(body, true);
+        }
+        run(&mut scene, 2);
+        if let Some(shape) = written {
+            scene.set_layer(shape, 0);
+        }
+        for body in tower {
+            scene.set_kinematic(body, false);
+        }
+        scene.step();
+        scene.touches().iter().map(|touch| touch.shapes.0.max(touch.shapes.1)).collect::<Vec<_>>()
+    };
+    assert_eq!([order_after(None), order_after(Some(2))], [[1, 2], [2, 1]]);
+}

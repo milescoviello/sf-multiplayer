@@ -121,6 +121,7 @@ impl<'a> TreeReader<'a> {
             "ObjectSpawner" | "SpawnObjectInRandomRange" | "SnakeSpawner" | "SpawnObjectAfterDelay" => {
                 self.spawner(at, &mut data, script)?
             }
+            "IgnorePlayerWhenOffScreen" => Some(Part::HiddenBelowScreen { file_order: at.path }),
             _ => match standalone_part(&mut data, script)? {
                 Some(part) => Some(part),
                 None => self.linked_part(hierarchy, at, &mut data, script)?,
@@ -516,7 +517,6 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             Part::Prop
         }
         "SetRigidbodySettings" => Part::MaxAngularVelocity { radians_per_second: data.f32()? },
-        "IgnorePlayerWhenOffScreen" => Part::HiddenBelowScreen,
         "FallingRock" => Part::FallingRock,
         "KillingFloor" => Part::KillingFloor,
         "TreadMill" => Part::Treadmill,

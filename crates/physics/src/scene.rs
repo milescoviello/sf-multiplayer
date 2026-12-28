@@ -12,6 +12,7 @@ use crate::groups::{Groups, Hold, Ids, Link};
 use crate::holding::Early;
 use crate::hull::Solid;
 use crate::joint::Joint;
+use crate::lists::Lists;
 use crate::manifold::{Contact, Manifold};
 use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::merge::{Point, merged};
@@ -155,7 +156,8 @@ pub struct Scene {
     pub(crate) sweep: Sweep,
     pub(crate) groups: Groups,
     pub(crate) new_links: Vec<(JointId, Bodies)>,
-    pub(crate) held_pairs: Vec<(u64, Key)>,
+    pub(crate) lists: Lists,
+    pub(crate) filtered_first: BTreeMap<Key, usize>,
     pub(crate) filtered_bodies: Vec<BodyId>,
     pub(crate) new_shapes: Vec<ShapeId>,
     pub(crate) gone_bodies: BTreeSet<BodyId>,
@@ -249,7 +251,8 @@ impl Scene {
             sweep: Sweep::default(),
             groups: Groups::default(),
             new_links: vec![],
-            held_pairs: vec![],
+            lists: Lists::default(),
+            filtered_first: BTreeMap::new(),
             filtered_bodies: vec![],
             new_shapes: vec![],
             gone_bodies: BTreeSet::new(),
@@ -298,6 +301,7 @@ impl Scene {
         let resting = self.wake(idle, &poses);
         let Settings { gravity, step_seconds, .. } = self.settings;
         self.give_back_ids_of_sleepers(&resting);
+        let slept: Vec<bool> = self.bodies.iter().map(|body| body.sleep.asleep).collect();
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
             if resting {
@@ -306,6 +310,7 @@ impl Scene {
                 body.apply_forces(gravity, step_seconds);
             }
         }
+        self.list_who_woke_or_fell_asleep(&slept);
         let movers: Vec<Mover> = self.bodies.iter().map(mover).collect();
         let mut constraints = self.constraints(&movers);
         let mut motions: Vec<Motion> =
@@ -489,33 +494,40 @@ impl Scene {
         self.find_pairs(&poses, &[], vec![]);
     }
 
-    fn find_pairs(&mut self, poses: &[Transform], created: &[usize], early: Vec<Early>) {
+    fn find_pairs(&mut self, poses: &[Transform], created: &[usize], mut early: Vec<Early>) {
         let offset = self.settings.contact_offset;
         let bounds: Vec<Bounds> =
             self.shapes.iter().zip(poses).map(|(shape, pose)| shape.form.bounds(pose, offset)).collect();
         let bodies: Vec<Option<BodyId>> = self.shapes.iter().map(|shape| shape.body).collect();
         let Changes { met: near, lost } = self.sweep.update(&bounds, &bodies, created);
+        let filtered_first = std::mem::take(&mut self.filtered_first);
+        early.sort_by_key(|early| filtered_first.get(&early.key).copied().unwrap_or(usize::MAX));
         let near: Vec<Early> = early.into_iter().chain(near.into_iter().map(Early::new)).collect();
         let keys: Vec<Key> = near.iter().map(|early| early.key).collect();
         let minded: BTreeSet<Key> = self.minded(&keys).into_iter().collect();
+        let mut listed = Vec::new();
         for Early { key, id, has_met_before } in near {
             self.pairs_made += 1;
             let born = self.pairs_made;
             let is_moving = self.movable(key.0).or(self.movable(key.1)).is_some();
-            let (key, met) = (self.moving_first(key), key);
+            let key = self.moving_first(key);
             if is_moving && minded.contains(&key) {
                 let id = Some(id.unwrap_or_else(|| self.pair_ids.take()));
                 let pair = Pair { id, born, has_met_before, ..Pair::default() };
                 self.pairs.insert(key, pair);
+                listed.push(key);
                 continue;
+            }
+            if is_moving {
+                self.unlist(key);
+            } else {
+                listed.push(key);
             }
             if let Some(id) = id {
                 self.pair_ids.give_back(id);
             }
-            if !is_moving {
-                self.held_pairs.push((born, met));
-            }
         }
+        self.list(&listed);
         self.leave(&lost);
     }
 
@@ -672,7 +684,7 @@ impl Scene {
         near.iter().filter(minded).map(|key| self.moving_first(*key)).collect()
     }
 
-    fn moving_first(&self, (first, second): (usize, usize)) -> (usize, usize) {
+    pub(crate) fn moving_first(&self, (first, second): (usize, usize)) -> (usize, usize) {
         match [first, second].map(|shape| self.shapes[shape].body) {
             [None, Some(_)] => (second, first),
             [Some(one), Some(other)] if self.body_numbers[&one] < self.body_numbers[&other] => (second, first),
@@ -681,9 +693,9 @@ impl Scene {
     }
 
     fn leave(&mut self, lost: &[Key]) {
-        self.held_pairs.retain(|(_, key)| !lost.contains(key));
         for key in lost {
             let key = self.moving_first(*key);
+            self.unlist(key);
             let Some(pair) = self.pairs.remove(&key) else { continue };
             if let Some(id) = pair.id {
                 self.pair_ids.give_back(id);

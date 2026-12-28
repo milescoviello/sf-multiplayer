@@ -5,7 +5,7 @@ use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
 use crate::queries::Cast;
-use crate::scene::{BodyId, Key, Pair, Scene, Shape};
+use crate::scene::{BodyId, Pair, Scene, Shape};
 
 pub type ShapeId = usize;
 
@@ -109,7 +109,18 @@ impl Scene {
         self.shape_was_placed(shape);
     }
 
+    /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of
+    /// held bodies that were filtered so get their numbers first when the bodies are let go.
     pub fn set_layer(&mut self, shape: ShapeId, layer: u8) {
+        for key in self.listed_with(shape) {
+            if !self.pairs.contains_key(&self.moving_first(key)) {
+                let turn = self.filtered_first.len();
+                self.filtered_first.entry(key).or_insert(turn);
+            }
+        }
+        if self.shapes[shape].layer == layer {
+            return;
+        }
         self.shapes[shape].layer = layer;
         let near = self.sweep.pairs_with(shape);
         let minded = self.minded(&near);
@@ -172,21 +183,13 @@ impl Scene {
         if !self.gone_shapes.insert(shape) {
             return;
         }
-        self.held_pairs.retain(|(_, key)| key.0 != shape && key.1 != shape);
         for early in self.met_early.extract_if(.., |early| early.key.0 == shape || early.key.1 == shape) {
             if let Some(id) = early.id {
                 self.pair_ids.give_back(id);
             }
         }
-        let mut lost: Vec<(u64, Key)> = self
-            .pairs
-            .iter()
-            .filter(|(key, _)| key.0 == shape || key.1 == shape)
-            .map(|(key, pair)| (pair.born, *key))
-            .collect();
-        lost.sort_unstable();
-        for (_, key) in lost.into_iter().rev() {
-            self.end_a_pair(key);
+        for key in self.listed_with(shape).into_iter().rev() {
+            self.end_a_pair(self.moving_first(key));
         }
         if let Some(place) = self.new_shapes.iter().position(|new| *new == shape) {
             self.new_shapes.remove(place);
@@ -200,6 +203,7 @@ impl Scene {
     }
 
     fn end_a_pair(&mut self, key: (usize, usize)) {
+        self.unlist(key);
         if let Some(pair) = self.pairs.remove(&key) {
             if let Some(id) = pair.id {
                 self.pair_ids.give_back(id);
