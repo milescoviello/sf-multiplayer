@@ -44,10 +44,16 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   the order changes the last digits. `at 40 remove NAME`, `at 40 part NAME` and `at 40` before any other line change the
   scene after that step. `hull NAME MATERIAL X Y Z...` makes a shape from points. `ray` and `thick-ray` lines ask the
   game for casts after the last step; those scenes are in `tests/casts`.
+- **Engine maths:** `sf_physics::unity` gives the bits of the engine's own functions (rotations, places, curves), and
+  `sf_physics::script` those of the scripts, whose runtime calculates in 64 bits and rounds what it stores.
+  `tools/value-recorder/record.sh GAME_DIR OUT_FILE` asks the game for 2,000 answers of each function; a selection is in
+  `crates/characters/tests/engine_values.txt`, and `SF_VALUES=OUT_FILE cargo test --release -p sf-characters --test
+  engine_values` checks all of them.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,
-  `take WEAPON` or `hurt DAMAGE`. The recordings stay local.
+  `take WEAPON` or `hurt DAMAGE`. `forces` also writes every push of the game's scripts, in order and with the script
+  that made it; `only SCRIPT...` turns all other scripts off. The recordings stay local.
   `cargo run --release -p sf-characters --example compare_plays -- "<game folder>/StickFight_Data" FOLDER...` plays
   every `.play` of the folders and prints how many steps are the same bits as in the `.steps` beside it; `--details`
   shows the first difference, once from start to end and once with every step started from the recorded one. With

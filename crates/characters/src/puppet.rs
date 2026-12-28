@@ -218,7 +218,7 @@ pub fn puppet() -> Anatomy {
     Anatomy {
         tree: tree(),
         nodes: (1..=PIECES.len()).collect(),
-        inverse_hip_width: 1.0 / 0.3,
+        hip_scale: vec3(0.3, 0.3, 0.3),
         information: CharacterInformation {
             since_wall: 1.0,
             since_fallen: 2.0,

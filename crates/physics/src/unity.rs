@@ -1,8 +1,12 @@
 //! Unity's own order of evaluation, measured on every body of the game's 120 maps: another order gives other last bits.
 
+use crate::body::UNIT;
 use crate::capsule::Capsule;
 use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
+pub use crate::rotations::{
+    around, euler_degrees, from_euler_degrees, lerp, look_along, look_with_up, slerp, turned_toward,
+};
 use crate::scene::Form;
 use crate::sse::reciprocal_estimate;
 
@@ -57,21 +61,29 @@ impl Object {
             .fold(local, |point, step| turned(step.rotation, point.multiply(step.scale)) + step.position)
     }
 
-    /// Unity keeps a place relative to the parent, so a place that is set comes back with other last bits.
-    pub fn kept(&self, place: &Transform) -> Transform {
-        let steps = || self.own_and_parents.iter();
-        let local = steps().rev().fold(place.rotation, |q, step| product(step.rotation.conjugate(), q));
-        Transform {
-            position: self.point(self.inverse_point(place.position)),
-            rotation: steps().fold(stored_rotation(local), |q, step| product(step.rotation, q)),
-        }
+    pub fn local(&self, place: &Transform, scale: Vec3) -> Local {
+        let steps = self.own_and_parents.iter().rev();
+        let rotation = steps.fold(place.rotation, |q, step| product(step.rotation.conjugate(), q));
+        Local { position: self.inverse_point(place.position), rotation: stored_rotation(rotation), scale }
     }
 
-    fn turned(&self, direction: Vec3) -> Vec3 {
+    #[must_use]
+    pub fn holding_at(&self, place: &Transform, scale: Vec3) -> Self {
+        self.holding(self.local(place, scale))
+    }
+
+    /// Unity keeps a place relative to the parent, so a place that is set comes back with other last bits.
+    pub fn kept(&self, place: &Transform) -> Transform {
+        let local = self.local(place, UNIT);
+        let rotation = self.own_and_parents.iter().fold(local.rotation, |q, step| product(step.rotation, q));
+        Transform { position: self.point(local.position), rotation }
+    }
+
+    pub fn turned(&self, direction: Vec3) -> Vec3 {
         self.own_and_parents.iter().fold(direction, |v, step| turned(step.rotation, v))
     }
 
-    fn turned_back(&self, direction: Vec3) -> Vec3 {
+    pub fn turned_back(&self, direction: Vec3) -> Vec3 {
         self.own_and_parents.iter().rev().fold(direction, |v, step| turned(step.rotation.conjugate(), v))
     }
 
@@ -86,7 +98,7 @@ impl Object {
             let [x, y, z] = matrix(step.rotation).columns;
             Mat33 { columns: [x * step.scale.x, y * step.scale.y, z * step.scale.z] }
         });
-        let whole = shapes.reduce(|inner, outer| Mat33 { columns: inner.columns.map(|side| outer.transform(side)) });
+        let whole = shapes.reduce(|inner, outer| Mat33 { columns: inner.columns.map(|side| through(&outer, side)) });
         let [x, y, z] = whole.unwrap_or(matrix(Quat::IDENTITY)).columns;
         let [a, b, c] = matrix(self.place().rotation).columns;
         let along = |axis: Vec3, side: Vec3| {
@@ -151,12 +163,12 @@ pub fn pose_rotation(q: Quat) -> Quat {
     q.normalized().normalized()
 }
 
-fn product(a: Quat, b: Quat) -> Quat {
+pub(crate) fn product(a: Quat, b: Quat) -> Quat {
     Quat {
-        x: a.w * b.x + (a.x * b.w + (a.y * b.z - a.z * b.y)),
-        y: a.w * b.y + (a.y * b.w + (a.z * b.x - a.x * b.z)),
-        z: a.w * b.z + (a.z * b.w + (a.x * b.y - a.y * b.x)),
-        w: a.w * b.w - (a.x * b.x + (a.y * b.y + a.z * b.z)),
+        x: ((a.y * b.z - a.z * b.y) + a.w * b.x) + a.x * b.w,
+        y: ((a.z * b.x - a.x * b.z) + a.w * b.y) + a.y * b.w,
+        z: ((a.w * b.z - a.y * b.x) + a.z * b.w) + a.x * b.y,
+        w: ((a.w * b.w - a.x * b.x) - a.z * b.z) - a.y * b.y,
     }
 }
 
@@ -175,10 +187,17 @@ pub fn turned_back(q: Quat, v: Vec3) -> Vec3 {
     turned(q.conjugate(), v)
 }
 
-/// Measured on two maps with scaled parents, where the last bit of a held position creeps with every step.
+/// Unity refines `rcpps` twice, and the first time from a little more than two so that the inverse of one stays one.
 pub fn reciprocal(value: f32) -> f32 {
-    let refined = |estimate: f32| estimate * (2.0 - f64::from(value) * f64::from(estimate)) as f32;
-    if value.to_bits() == 1.0_f32.to_bits() { 1.0 } else { refined(refined(reciprocal_estimate(value))) }
+    const A_LITTLE_OVER_TWO: f32 = f32::from_bits(0x4000_0002);
+    let estimate = reciprocal_estimate(value);
+    let closer = (A_LITTLE_OVER_TWO - estimate * value) * estimate;
+    (2.0 - closer * value) * closer
+}
+
+fn through(outer: &Mat33, side: Vec3) -> Vec3 {
+    let [x, y, z] = outer.columns;
+    (y * side.y + z * side.z) + x * side.x
 }
 
 fn mirrored(q: Quat, scale: Vec3) -> Quat {
@@ -230,41 +249,6 @@ fn across(axis: Vec3) -> Vec3 {
         let length = (axis.x * axis.x + axis.y * axis.y).sqrt();
         vec3(-axis.y / length, axis.x / length, 0.0)
     }
-}
-
-pub fn look_along(toward: Vec3) -> Quat {
-    let z = direction(toward);
-    let x = vec3(0.0, 1.0, 0.0).cross(z);
-    if x.magnitude() < SHORTEST {
-        let half = std::f32::consts::FRAC_1_SQRT_2;
-        return Quat { x: if z.y > 0.0 { -half } else { half }, y: 0.0, z: 0.0, w: half };
-    }
-    let x = direction(x);
-    from_axes([x, z.cross(x), z])
-}
-
-pub fn from_euler_degrees(degrees: [f32; 3]) -> Quat {
-    let [x, y, z] = degrees.map(|part| (part.to_radians() * 0.5).sin_cos());
-    let x = Quat { x: x.0, y: 0.0, z: 0.0, w: x.1 };
-    let y = Quat { x: 0.0, y: y.0, z: 0.0, w: y.1 };
-    let z = Quat { x: 0.0, y: 0.0, z: z.0, w: z.1 };
-    product(product(y, x), z)
-}
-
-pub fn euler_degrees(q: Quat) -> Vec3 {
-    const NEARLY_UPRIGHT: f32 = 0.999;
-    const TO_DEGREES: f32 = 57.295_78;
-    let [x, y, z] = matrix(q).columns;
-    let turned = if z.y.abs() < NEARLY_UPRIGHT {
-        vec3((-z.y).asin(), z.x.atan2(z.z), x.y.atan2(y.y))
-    } else {
-        let up = -z.y.signum();
-        vec3(up * std::f32::consts::FRAC_PI_2, (up * y.x).atan2(x.x), 0.0)
-    };
-    turned.map(|part| {
-        let degrees = part * TO_DEGREES;
-        if degrees < -0.005_729_578 { degrees + 360.0 } else { degrees }
-    })
 }
 
 /// Unity goes through the world for both bodies, and turns a direction once per parent instead of once for all of them.

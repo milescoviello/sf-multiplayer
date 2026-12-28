@@ -21,15 +21,18 @@ pub mod math;
 mod near;
 mod population;
 mod projection;
+mod rotations;
 mod round;
 mod rounds;
 mod rows;
 mod scene;
+pub mod script;
 mod simplex;
 mod sleep;
 mod solids;
 mod sse;
 mod sweep;
+mod trig;
 pub mod unity;
 
 pub use body::{Body, Locks, UNITY_TOP_SPIN};
