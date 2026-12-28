@@ -411,7 +411,7 @@ impl Groups {
 
 #[cfg(test)]
 mod tests {
-    use super::{Groups, Hold, Link};
+    use super::{Groups, Hold, Link, PLACES_AT_FIRST};
 
     fn touching(met: &[[usize; 2]]) -> Vec<Link> {
         met.iter()
@@ -501,5 +501,19 @@ mod tests {
         groups.add_body(4);
         groups.connect(&[]);
         assert_eq!(groups.of(4), Some(1));
+    }
+
+    #[test]
+    fn a_second_place_for_a_held_body_can_be_one_too_many_and_the_new_ids_come_first() {
+        let mut groups = groups(1, &[]);
+        groups.bodies_elsewhere = PLACES_AT_FIRST - 2;
+        groups.add_body(1);
+        groups.make_room();
+        groups.connect(&[]);
+        groups.hold(1, true);
+        groups.make_room();
+        groups.add_body(2);
+        groups.connect(&[]);
+        assert_eq!(groups.of_body, [0, 1, PLACES_AT_FIRST]);
     }
 }
