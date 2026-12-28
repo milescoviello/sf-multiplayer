@@ -13,7 +13,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::keys::Key;
-use crate::menus::{Menus, with_menu};
+use crate::menus::{MenuPage, Menus, with_menu};
 use crate::net::Role;
 use crate::online::{MapTurn, Online};
 use crate::painter::{Loose, Painter, Weaponry};
@@ -245,6 +245,12 @@ impl Viewer {
         let (plays, is_online) = (self.plays(), self.online.is_some());
         let Some(open) = &mut self.open else { return Ok(()) };
         match key {
+            KeyCode::Escape if self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options) => {
+                if let Some(menus) = &mut self.menus {
+                    menus.show_title();
+                }
+                self.menu_visible = true;
+            }
             KeyCode::Escape => events.exit(),
             KeyCode::ArrowRight | KeyCode::ArrowLeft if !is_online => {
                 let step = if key == KeyCode::ArrowRight { 0 } else { LEVELS - 2 };
@@ -252,6 +258,12 @@ impl Viewer {
                 self.load()?;
             }
             KeyCode::KeyM => self.menu_visible = !self.menu_visible,
+            KeyCode::KeyO => {
+                if let Some(menus) = &mut self.menus {
+                    menus.toggle_options();
+                    self.menu_visible = true;
+                }
+            }
             KeyCode::KeyE if !plays => open.painter.with_effects = !open.painter.with_effects,
             KeyCode::KeyR if !plays => open.painter.view = crate::view::View::default(),
             KeyCode::F11 => {

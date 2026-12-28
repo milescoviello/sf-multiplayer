@@ -115,6 +115,13 @@ fn vertex_entry(shading: Shading) -> &'static str {
     }
 }
 
+fn depth_compare(shading: Shading) -> wgpu::CompareFunction {
+    match shading {
+        Shading::SheetImage | Shading::SheetLetters => wgpu::CompareFunction::Always,
+        _ => wgpu::CompareFunction::GreaterEqual,
+    }
+}
+
 impl Surfaces {
     pub fn new(gpu: &Gpu) -> Self {
         let images = Images::new(gpu);
@@ -190,7 +197,7 @@ impl Surfaces {
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
                 depth_write_enabled: Some(!shading.is_see_through()),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                depth_compare: Some(depth_compare(shading)),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
@@ -213,7 +220,7 @@ impl Surfaces {
 
 #[cfg(test)]
 mod tests {
-    use super::{Shading, vertex_entry};
+    use super::{Shading, depth_compare, vertex_entry};
 
     #[test]
     fn sheet_vertices_use_the_ui_projection() {
@@ -221,5 +228,12 @@ mod tests {
         assert_eq!(vertex_entry(Shading::SheetLetters), "place_sheet");
         assert_eq!(vertex_entry(Shading::Sprite), "place");
         assert_eq!(vertex_entry(Shading::Letters), "place");
+    }
+
+    #[test]
+    fn sheets_ignore_map_depth() {
+        assert_eq!(depth_compare(Shading::SheetImage), wgpu::CompareFunction::Always);
+        assert_eq!(depth_compare(Shading::SheetLetters), wgpu::CompareFunction::Always);
+        assert_eq!(depth_compare(Shading::Sprite), wgpu::CompareFunction::GreaterEqual);
     }
 }

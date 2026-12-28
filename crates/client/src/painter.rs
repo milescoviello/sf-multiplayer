@@ -53,6 +53,7 @@ pub struct Loose<'a> {
     pub emitters: Vec<(usize, &'a Emitter)>,
     pub ribbons: Vec<(usize, Outline)>,
     pub sheets: Vec<Sheet>,
+    pub hide_world: bool,
 }
 
 struct Map {
@@ -221,29 +222,31 @@ impl Painter {
         {
             let mut pass = self.camera.begin(gpu, frame, &mut encoder);
             let pass = &mut pass;
-            if let Some(map) = &self.map {
-                map.stage.draw(surfaces, pass);
-            }
-            if let Some(props) = props {
-                props.draw(gpu, surfaces, pass, loose.models);
-            }
-            if let Some(ribbons) = ribbons {
-                ribbons.draw(gpu, surfaces, pass, loose.ribbons);
-            }
-            if let Some(Map { sparks, swarm, .. }) = &self.map {
-                sparks.draw(gpu, surfaces, pass, swarm.emitters.iter().enumerate());
-            }
-            if let Some(sparks) = shot_sparks {
-                sparks.draw(gpu, surfaces, pass, loose.emitters);
-            }
-            if let Some(figures) = figures {
-                figures.draw(gpu, surfaces, pass, &players);
+            if !loose.hide_world {
+                if let Some(map) = &self.map {
+                    map.stage.draw(surfaces, pass);
+                }
+                if let Some(props) = props {
+                    props.draw(gpu, surfaces, pass, loose.models);
+                }
+                if let Some(ribbons) = ribbons {
+                    ribbons.draw(gpu, surfaces, pass, loose.ribbons);
+                }
+                if let Some(Map { sparks, swarm, .. }) = &self.map {
+                    sparks.draw(gpu, surfaces, pass, swarm.emitters.iter().enumerate());
+                }
+                if let Some(sparks) = shot_sparks {
+                    sparks.draw(gpu, surfaces, pass, loose.emitters);
+                }
+                if let Some(figures) = figures {
+                    figures.draw(gpu, surfaces, pass, &players);
+                }
             }
             if let Some(sheets) = sheets {
                 sheets.draw(gpu, surfaces, pass, &loose.sheets);
             }
         }
-        if self.with_effects {
+        if self.with_effects && !loose.hide_world {
             self.effects.apply(&self.gpu, &mut encoder, color, [0.0; 2], target);
         } else {
             self.effects.copy(&self.gpu, &mut encoder, color, target);
