@@ -55,7 +55,9 @@ impl Brawl {
             _ => None,
         });
         if let Some(weapon) = weapon {
-            return self.lay(stage, weapon, place.position, place.rotation, Toss::Falls).map(Thing::Loose);
+            let body = self.lay(stage, weapon, place.position, place.rotation, Toss::Falls)?;
+            self.loose.get_mut(&body)?.starts_in_the_next_frame = true;
+            return Some(Thing::Loose(body));
         }
         let place = Transform { rotation: stored_rotation(place.rotation), ..place };
         if parts().any(|part| matches!(part, Part::Snake(_) | Part::BlackHole)) {

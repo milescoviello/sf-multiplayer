@@ -44,6 +44,7 @@ pub struct Loose {
     added: Added,
     is_solid: bool,
     turns_into_its_motion: bool,
+    pub(crate) starts_in_the_next_frame: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -208,6 +209,7 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
         added,
         is_solid: false,
         turns_into_its_motion: parts().any(|part| matches!(part, Part::TurnsIntoItsMotion)),
+        starts_in_the_next_frame: false,
     })
 }
 
@@ -326,7 +328,9 @@ impl Brawl {
 
     pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
         for loose in self.loose.values_mut() {
-            loose.pass(stage, seconds);
+            if !std::mem::take(&mut loose.starts_in_the_next_frame) {
+                loose.pass(stage, seconds);
+            }
         }
         for empty in self.empties.values_mut() {
             let Empty { tree, added, leftover, .. } = empty;
