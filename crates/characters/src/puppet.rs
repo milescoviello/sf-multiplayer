@@ -210,6 +210,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         zone: None,
         parts: vec![],
         spin: None,
+        bow: None,
         shot: is_gun.then(shot),
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(None, lies), bar(0)] }),
     }

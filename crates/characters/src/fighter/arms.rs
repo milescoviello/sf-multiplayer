@@ -10,6 +10,7 @@ use super::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, change_velocit
 use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
+use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss};
 use crate::zones::{Reach, Trigger};
@@ -233,6 +234,19 @@ impl Fighter {
         let turned = stored_rotation(script::turn_turn(Quat { x, y, z, w }, from_euler_degrees(by)));
         own.rotation = [turned.x, turned.y, turned.z, turned.w];
         stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
+    }
+
+    pub(super) fn hold_the_bow(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+        let Some(held) = &mut self.held else { return };
+        let Some(BowHandler { limbs, string }) = anatomy.armory[held.weapon].bow else { return };
+        for (node, degrees) in limbs {
+            let Quat { x, y, z, w } = stored_rotation(from_euler_degrees([degrees, 0.0, 0.0]));
+            if held.tree.nodes[node].rotation != [x, y, z, w] {
+                held.tree.nodes[node].rotation = [x, y, z, w];
+                stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
+            }
+        }
+        held.tree.nodes[string].position = STRING_BEHIND_THE_BOW;
     }
 
     pub(super) fn throw_the_empty_weapon_away(&mut self, stage: &mut Stage) {
