@@ -1,6 +1,7 @@
-use sf_maps::{Animated, CodeAnimation, evaluate};
+use sf_maps::{Animated, CallAction, CodeAnimation, evaluate};
 use sf_physics::math::Vec3;
 
+use super::Script;
 use crate::level::Moment;
 use crate::vector;
 
@@ -31,7 +32,7 @@ impl Animation {
         made
     }
 
-    pub fn play(&mut self, moment: &mut Moment) {
+    fn play(&mut self, moment: &mut Moment) {
         self.start(moment);
         self.loops_left = self.motion.loops;
     }
@@ -42,47 +43,6 @@ impl Animation {
             self.plays.push(Play { age: 0.0, waits: true });
         } else {
             self.advance(0.0, moment);
-        }
-    }
-
-    pub fn go_on(&mut self, moment: &mut Moment) {
-        for play in std::mem::take(&mut self.plays) {
-            if !play.waits {
-                self.plays.push(play);
-            } else if self.motion.first_delay > 0.0 {
-                self.motion.first_delay -= moment.seconds;
-                self.plays.push(play);
-            } else {
-                self.advance(0.0, moment);
-            }
-        }
-    }
-
-    pub fn enabled(&mut self, moment: &mut Moment) {
-        if self.motion.play_on_awake {
-            self.start(moment);
-        }
-    }
-
-    pub fn disabled(&mut self, moment: &mut Moment) {
-        self.plays.clear();
-        let mut to = moment.local();
-        match self.motion.animates {
-            Animated::Position => to.position = self.base,
-            Animated::Scale => to.scale = self.base,
-        }
-        moment.write(to);
-    }
-
-    pub fn end_of_frame(&mut self, moment: &mut Moment) {
-        for play in std::mem::take(&mut self.plays) {
-            if play.waits {
-                self.plays.push(play);
-            } else if play.age < self.motion.duration {
-                self.advance(play.age, moment);
-            } else {
-                self.finish(moment);
-            }
         }
     }
 
@@ -106,6 +66,55 @@ impl Animation {
         let value = evaluate(&self.motion.curve, age / self.motion.duration) * self.motion.multiplier;
         let value = if self.motion.animates == Animated::Scale && value == 0.0 { SMALLEST } else { value };
         write(moment, self.motion.animates, self.motion.axes, self.base, value);
+    }
+}
+
+impl Script for Animation {
+    fn after_the_updates(&mut self, moment: &mut Moment) {
+        for play in std::mem::take(&mut self.plays) {
+            if !play.waits {
+                self.plays.push(play);
+            } else if self.motion.first_delay > 0.0 {
+                self.motion.first_delay -= moment.seconds;
+                self.plays.push(play);
+            } else {
+                self.advance(0.0, moment);
+            }
+        }
+    }
+
+    fn enabled(&mut self, moment: &mut Moment) {
+        if self.motion.play_on_awake {
+            self.start(moment);
+        }
+    }
+
+    fn disabled(&mut self, moment: &mut Moment) {
+        self.plays.clear();
+        let mut to = moment.local();
+        match self.motion.animates {
+            Animated::Position => to.position = self.base,
+            Animated::Scale => to.scale = self.base,
+        }
+        moment.write(to);
+    }
+
+    fn end_of_frame(&mut self, moment: &mut Moment) {
+        for play in std::mem::take(&mut self.plays) {
+            if play.waits {
+                self.plays.push(play);
+            } else if play.age < self.motion.duration {
+                self.advance(play.age, moment);
+            } else {
+                self.finish(moment);
+            }
+        }
+    }
+
+    fn called(&mut self, action: CallAction, moment: &mut Moment) {
+        if matches!(action, CallAction::RockGo | CallAction::PlayAnimation) {
+            self.play(moment);
+        }
     }
 }
 

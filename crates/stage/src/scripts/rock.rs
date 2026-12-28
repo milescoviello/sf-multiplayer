@@ -2,6 +2,7 @@ use sf_maps::{Accepts, Call};
 use sf_physics::Push;
 use sf_physics::math::vec3;
 
+use super::{Script, Touch};
 use crate::level::Moment;
 
 pub struct WhenTouched {
@@ -11,14 +12,19 @@ pub struct WhenTouched {
     pub is_done: bool,
 }
 
-impl WhenTouched {
-    pub fn touched(&mut self, moment: &mut Moment, by_a_person: bool) {
+impl Script for WhenTouched {
+    fn update(&mut self, moment: &mut Moment) {
+        self.ignores_for_seconds -= moment.seconds;
+    }
+
+    fn touched(&mut self, moment: &mut Moment, touch: &Touch) {
+        let by_a_person = touch.by_a_person(moment).is_some();
         let counts = match self.accepts {
             Accepts::Any => true,
             Accepts::Player => by_a_person,
             Accepts::NonPlayer => !by_a_person,
         };
-        if self.is_done || self.ignores_for_seconds > 0.0 || !counts {
+        if !touch.is_new || self.is_done || self.ignores_for_seconds > 0.0 || !counts {
             return;
         }
         self.is_done = true;

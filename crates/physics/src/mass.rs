@@ -91,7 +91,7 @@ impl Tensor {
 
     fn placed(mut self, place: &Transform) -> Self {
         let turn = Mat33::from_quat(place.rotation);
-        self.inertia = product(&product(&turn, &self.inertia), &transposed(&turn));
+        self.inertia = product(&product(&turn, &self.inertia), &turn.transposed());
         self.center = turn.transform(self.center);
         self.shift(place.position);
         self
@@ -142,11 +142,6 @@ fn product(a: &Mat33, b: &Mat33) -> Mat33 {
     Mat33 { columns: b.columns.map(|column| a.transform(column)) }
 }
 
-fn transposed(m: &Mat33) -> Mat33 {
-    let [a, b, c] = m.columns;
-    Mat33 { columns: [vec3(a.x, b.x, c.x), vec3(a.y, b.y, c.y), vec3(a.z, b.z, c.z)] }
-}
-
 fn each(a: &Mat33, b: &Mat33, join: impl Fn(Vec3, Vec3) -> Vec3) -> Mat33 {
     let [x, y, z] = a.columns;
     let [p, q, r] = b.columns;
@@ -159,7 +154,7 @@ fn principal_axes(inertia: &Mat33) -> (Vec3, Quat) {
     let mut turned = *inertia;
     for _ in 0..MOST_ROUNDS {
         let axes = Mat33::from_quat(found);
-        turned = product(&product(&transposed(&axes), inertia), &axes);
+        turned = product(&product(&axes.transposed(), inertia), &axes);
         let [x, y, z] = turned.columns.map(|column| [column.x, column.y, column.z]);
         let (yz, xz, xy) = (y[2].abs(), x[2].abs(), x[1].abs());
         let (axis, [first, second, between]) = if yz > xz && yz > xy {

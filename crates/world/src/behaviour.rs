@@ -195,7 +195,7 @@ impl Behaviour {
                 }
             }
             Part::AreaSpawner(spawner) => Self::Area { spawner: spawner.clone(), age: 0.0, counter: 0.0 },
-            Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, makes }) => Self::Fuse {
+            Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, makes, .. }) => Self::Fuse {
                 left: seconds * luck,
                 burning: !waits_for_start,
                 removes_self: *removes_self,

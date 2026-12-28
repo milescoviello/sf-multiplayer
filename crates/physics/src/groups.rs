@@ -6,6 +6,7 @@ use crate::rounds::Bodies;
 
 const UNPLACED: usize = usize::MAX;
 const GONE: usize = usize::MAX - 1;
+const LENT: usize = usize::MAX - 2;
 
 #[derive(Clone, Debug, Default)]
 pub struct Ids {
@@ -36,19 +37,35 @@ pub enum Hold {
 pub struct Link {
     pub hold: Hold,
     pub bodies: Bodies,
-    pub is_to_a_held_body: bool,
+    pub are_held: [bool; 2],
+}
+
+impl Link {
+    pub fn is_to_a_held_body(&self) -> bool {
+        self.are_held.contains(&true)
+    }
+
+    fn free(&self) -> impl Iterator<Item = usize> {
+        self.bodies.into_iter().zip(self.are_held).filter_map(|(body, is_held)| body.filter(|_| !is_held))
+    }
+
+    fn held(&self) -> impl Iterator<Item = usize> {
+        self.bodies.into_iter().zip(self.are_held).filter_map(|(body, is_held)| body.filter(|_| is_held))
+    }
 }
 
 #[derive(Clone, Debug, Default)]
 struct Group {
     members: VecDeque<usize>,
     links: VecDeque<Link>,
+    let_down: Vec<usize>,
 }
 
 /// Which contacts share a batch changes the last bits, and the batches follow the groups' ids and the order of their
 /// members, so both are kept exactly as the engine does it.
 #[derive(Clone, Debug, Default)]
 pub struct Groups {
+    switched: Vec<(usize, bool)>,
     ids: Ids,
     of_body: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
@@ -78,33 +95,111 @@ impl Groups {
         }
     }
 
+    /// The engine joins a held body like any other, so its id can stay, and only then takes it out of the group. It gets
+    /// an id back when nothing touches it any more.
     pub fn connect(&mut self, new: &[Link]) {
-        new.iter().flat_map(|link| link.bodies).flatten().for_each(|body| self.place(body));
-        for link in new {
-            let mut bodies = link.bodies.into_iter().flatten().map(|body| self.of_body[body]);
-            let (Some(kept), other) = (bodies.next(), bodies.next()) else { continue };
-            let gone = other.filter(|other| *other != kept).and_then(|other| Some((other, self.by_id.remove(&other)?)));
-            let Some(group) = self.by_id.get_mut(&kept) else { continue };
-            group.links.push_front(*link);
-            if let Some((id, gone)) = gone {
-                gone.members.iter().for_each(|body| self.of_body[*body] = kept);
-                group.members.extend(gone.members);
-                group.links.extend(gone.links);
-                self.ids.give_back(id);
+        self.switch();
+        for body in new.iter().flat_map(|link| link.bodies).flatten() {
+            if self.of_body[body] == UNPLACED {
+                self.place(body);
             }
         }
-        (0..self.of_body.len()).for_each(|body| self.place(body));
+        for link in new {
+            let mut bodies = link.bodies.into_iter().flatten().filter_map(|body| self.of(body));
+            let (Some(kept), other) = (bodies.next(), bodies.next()) else { continue };
+            let Some(group) = self.by_id.get_mut(&kept) else { continue };
+            group.links.push_front(*link);
+            if let Some(gone) = other {
+                self.unite(kept, gone);
+            }
+        }
+        for body in new.iter().flat_map(Link::held) {
+            self.lend(body);
+        }
+        for body in 0..self.of_body.len() {
+            if self.of_body[body] == UNPLACED {
+                self.place(body);
+            }
+        }
+    }
+
+    pub fn hold(&mut self, body: usize, on: bool) {
+        self.switched.push((body, on));
+    }
+
+    /// The contacts a body already had stay where they are when it is held or let go: it only leaves their groups or
+    /// joins them, and nothing is built again for it.
+    fn switch(&mut self) {
+        for (body, on) in std::mem::take(&mut self.switched) {
+            let mut around = Vec::new();
+            for (id, group) in &mut self.by_id {
+                for link in &mut group.links {
+                    let Some(end) = link.bodies.iter().position(|end| *end == Some(body)) else { continue };
+                    link.are_held[end] = on;
+                    around.push((*id, end));
+                }
+            }
+            if on && !around.is_empty() {
+                self.lend(body);
+            } else if !on && self.of_body[body] == LENT {
+                self.of_body[body] = UNPLACED;
+                for (id, end) in around {
+                    self.join(body, id, end == 0);
+                }
+            }
+        }
+    }
+
+    fn lend(&mut self, body: usize) {
+        let id = std::mem::replace(&mut self.of_body[body], LENT);
+        let Some(group) = self.by_id.get_mut(&id) else { return };
+        group.members.retain(|member| *member != body);
+        if group.members.is_empty() {
+            self.by_id.remove(&id);
+            self.ids.give_back(id);
+        }
+    }
+
+    fn join(&mut self, body: usize, id: usize, is_older: bool) {
+        let own = self.of_body[body];
+        if own == UNPLACED {
+            self.of_body[body] = id;
+            let Some(group) = self.by_id.get_mut(&id) else { return };
+            if is_older {
+                group.members.push_front(body);
+            } else {
+                group.members.push_back(body);
+            }
+        } else if is_older {
+            self.unite(own, id);
+        } else {
+            self.unite(id, own);
+        }
+    }
+
+    fn unite(&mut self, kept: usize, gone: usize) {
+        if kept == gone {
+            return;
+        }
+        let Some(Group { members, links, let_down }) = self.by_id.remove(&gone) else { return };
+        for body in &members {
+            self.of_body[*body] = kept;
+        }
+        if let Some(group) = self.by_id.get_mut(&kept) {
+            group.members.extend(members);
+            group.links.extend(links);
+            group.let_down.extend(let_down);
+        }
+        self.ids.give_back(gone);
     }
 
     fn place(&mut self, body: usize) {
-        if self.of_body[body] == UNPLACED {
-            self.of_body[body] = self.ids.take();
-            self.by_id.insert(self.of_body[body], Group { members: [body].into(), links: VecDeque::new() });
-        }
+        self.of_body[body] = self.ids.take();
+        self.by_id.insert(self.of_body[body], Group { members: [body].into(), ..Group::default() });
     }
 
     pub fn of(&self, body: usize) -> Option<usize> {
-        Some(self.of_body[body]).filter(|group| *group != GONE && *group != UNPLACED)
+        Some(self.of_body[body]).filter(|group| ![GONE, UNPLACED, LENT].contains(group))
     }
 
     pub fn touches(&self) -> impl Iterator<Item = (usize, (usize, usize))> {
@@ -144,20 +239,37 @@ impl Groups {
         turns
     }
 
+    /// To the solver a held body is another one in each of its contacts, numbered as they come in the groups.
+    pub fn turns_of_held_bodies(&self) -> BTreeMap<(usize, usize), usize> {
+        let links = self.by_id.values().flat_map(|group| group.links.iter().rev());
+        let held = links.filter(|link| link.is_to_a_held_body()).filter_map(|link| match link.hold {
+            Hold::Touch(key) => Some(key),
+            Hold::Joint(_) => None,
+        });
+        held.enumerate().map(|(turn, key)| (key, turn)).collect()
+    }
+
+    pub fn members_from_the_last(&self) -> impl Iterator<Item = usize> {
+        self.by_id.values().rev().flat_map(|group| group.members.iter().copied())
+    }
+
     pub fn drop_links(&mut self, lost: &[Hold]) -> Vec<usize> {
         let mut changed = Vec::new();
         for group in self.by_id.values_mut() {
-            let links = group.links.len();
-            group.links.retain(|link| !lost.contains(&link.hold));
-            if group.links.len() < links {
+            let is_lost = |link: &Link| lost.contains(&link.hold);
+            if group.links.iter().any(is_lost) {
                 changed.extend(&group.members);
+                group.let_down.extend(group.links.iter().filter(|link| is_lost(link)).flat_map(Link::held));
+                group.links.retain(|link| !is_lost(link));
             }
         }
         changed
     }
 
-    pub fn lean_on_held_bodies(&self) -> impl Iterator<Item = usize> {
-        let leans = |group: &&Group| group.links.iter().any(|link| link.is_to_a_held_body);
+    pub fn lean_on_held_bodies(&self, is_awake: impl Fn(usize) -> bool) -> impl Iterator<Item = usize> {
+        let leans = move |group: &&Group| {
+            group.links.iter().any(Link::is_to_a_held_body) && group.members.iter().any(|body| is_awake(*body))
+        };
         self.by_id.values().filter(leans).filter_map(|group| group.members.front().copied())
     }
 
@@ -169,10 +281,14 @@ impl Groups {
     }
 
     /// A group that loses a link starts from nothing: each body takes an id of its own, and what still holds joins them.
-    /// The group with the shorter chain of ids goes into the other, and both lists come out the other way round.
+    /// The group with the shorter chain of ids goes into the other, and both lists come out the other way round. A held
+    /// body stands in for itself once for each of its contacts, so it does not hold two groups together.
     fn build_again(&mut self, id: usize) {
-        let Some(Group { members, links }) = self.by_id.remove(&id) else { return };
+        let Some(Group { members, links, let_down }) = self.by_id.remove(&id) else { return };
         self.ids.give_back(id);
+        let left: Vec<(usize, usize)> = let_down.into_iter().map(|body| (body, self.ids.take())).collect();
+        let stand_ins: Vec<Option<usize>> =
+            links.iter().rev().map(|link| link.is_to_a_held_body().then(|| self.ids.take())).collect();
         for body in &members {
             self.of_body[*body] = self.ids.take();
         }
@@ -182,11 +298,14 @@ impl Groups {
             let chain = std::iter::successors(Some(id), |id| joined_to.get(id).copied());
             chain.fold((id, 0), |(_, length), id| (id, length + 1))
         };
-        for link in &links {
-            let [Some(a), Some(b)] = link.bodies.map(|body| body.map(|body| top(&joined_to, self.of_body[body])))
-            else {
+        for (link, stand_in) in links.iter().zip(stand_ins.iter().rev()) {
+            let id_of = |(body, is_held): (Option<usize>, bool)| {
+                if is_held { *stand_in } else { body.map(|body| self.of_body[body]) }
+            };
+            let [Some(a), Some(b)] = [0, 1].map(|end| id_of((link.bodies[end], link.are_held[end]))) else {
                 continue;
             };
+            let (a, b) = (top(&joined_to, a), top(&joined_to, b));
             if a.0 != b.0 {
                 let (short, long) = if a.1 < b.1 { (a, b) } else { (b, a) };
                 joined_to.insert(short.0, long.0);
@@ -197,12 +316,23 @@ impl Groups {
             self.of_body[*body] = id;
             self.by_id.entry(id).or_default().members.push_front(*body);
         }
-        own.into_iter().filter(|id| !self.by_id.contains_key(id)).for_each(|id| self.ids.give_back(id));
-        for link in links {
-            let group =
-                link.bodies.into_iter().flatten().next().and_then(|body| self.by_id.get_mut(&self.of_body[body]));
+        for link in &links {
+            let group = link.free().next().and_then(|body| self.by_id.get_mut(&self.of_body[body]));
             if let Some(group) = group {
-                group.links.push_front(link);
+                group.links.push_front(*link);
+            }
+        }
+        for (body, id) in &left {
+            let is_touched =
+                self.by_id.values().flat_map(|group| &group.links).any(|link| link.held().any(|own| own == *body));
+            if self.of_body[*body] == LENT && !is_touched {
+                self.of_body[*body] = *id;
+                self.by_id.insert(*id, Group { members: [*body].into(), ..Group::default() });
+            }
+        }
+        for id in left.into_iter().map(|(_, id)| id).chain(stand_ins.into_iter().flatten()).chain(own) {
+            if !self.by_id.contains_key(&id) {
+                self.ids.give_back(id);
             }
         }
     }
@@ -214,7 +344,7 @@ mod tests {
 
     fn touching(met: &[[usize; 2]]) -> Vec<Link> {
         met.iter()
-            .map(|[a, b]| Link { hold: Hold::Touch((*a, *b)), bodies: [Some(*a), Some(*b)], is_to_a_held_body: false })
+            .map(|[a, b]| Link { hold: Hold::Touch((*a, *b)), bodies: [Some(*a), Some(*b)], are_held: [false; 2] })
             .collect()
     }
 
@@ -259,7 +389,7 @@ mod tests {
     #[test]
     fn a_group_that_joins_comes_last_and_a_lost_contact_turns_both_lists_round() {
         let mut groups = groups(4, &[[0, 1], [2, 3], [1, 2]]);
-        let ground = Link { hold: Hold::Touch((3, 9)), bodies: [Some(3), None], is_to_a_held_body: false };
+        let ground = Link { hold: Hold::Touch((3, 9)), bodies: [Some(3), None], are_held: [false; 2] };
         groups.connect(&[ground]);
         let order = |groups: &Groups| groups.touches().map(|(_, key)| key).collect::<Vec<_>>();
         assert_eq!(groups.by_id[&0].members, [0, 1, 2, 3]);

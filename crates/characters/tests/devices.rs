@@ -100,7 +100,7 @@ fn blast() -> Tree {
 
 #[test]
 fn a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near() {
-    let fuse = DelayedSpawn { seconds: 0.5, removes_self: true, waits_for_start: false, makes: Some(0) };
+    let fuse = DelayedSpawn { seconds: 0.5, removes_self: true, waits_for_start: false, turned: None, makes: Some(0) };
     let grenade = tree(vec![node(None, [0.0; 3], ball(300.0).into_iter().chain([Part::DelayedSpawn(fuse)]).collect())]);
     let makes = Makes { shots: vec![], effects: vec![blast()], spawnables: vec![grenade] };
     let mut field = Field::new(makes, &[0.0, 20.0]);
@@ -119,7 +119,8 @@ fn a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near() {
 
 #[test]
 fn a_rocket_flies_ahead_and_blows_up_where_it_hits() {
-    let fuse = DelayedSpawn { seconds: f32::MAX, removes_self: false, waits_for_start: true, makes: Some(0) };
+    let fuse =
+        DelayedSpawn { seconds: f32::MAX, removes_self: false, waits_for_start: true, turned: None, makes: Some(0) };
     let calls = [CallAction::Spawn, CallAction::Destroy].map(|action| Call { node: 0, action });
     let hits = Part::CollisionEvent { calls: calls.to_vec(), ignore_seconds: 0.0, accepts: Accepts::Any };
     let launch = Part::LaunchForce { velocity: 15.0, whole_tree: false, own_forward: false };

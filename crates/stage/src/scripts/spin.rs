@@ -3,7 +3,7 @@ use sf_physics::math::Vec3;
 use sf_physics::script::turn_turn;
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
 
-use super::LONGEST_FRAME;
+use super::{LONGEST_FRAME, Script};
 use crate::level::Moment;
 use crate::vector;
 
@@ -20,8 +20,10 @@ impl Spin {
         let started = if start_seconds == 0.0 { 1.0 } else { 0.0 };
         Self { degrees_per_second: vector(degrees_per_second), delay, start_seconds, started, curve: curve.clone() }
     }
+}
 
-    pub fn update(&mut self, moment: &mut Moment) {
+impl Script for Spin {
+    fn update(&mut self, moment: &mut Moment) {
         let seconds = moment.seconds.clamp(0.0, LONGEST_FRAME);
         if self.delay > 0.0 {
             self.delay -= seconds;

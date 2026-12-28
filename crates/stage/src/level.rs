@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, HashMap};
 
-use sf_maps::{Call, CallAction, Node, Part, Tree};
+use sf_maps::{Call, CallAction, EffectId, Node, NodeId, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Touched};
 
-use crate::scripts::{Script, Touch, act_on_an_object};
+use crate::scripts::{Script, Touch, act_on_an_object, script_of};
 use crate::{Added, Stage, is_active, is_under, local, object};
 
 pub type Luck = Box<dyn FnMut(usize, [f32; 2]) -> f32 + Send>;
@@ -22,14 +22,28 @@ impl Frame {
     }
 }
 
+#[derive(Clone, Debug)]
+pub enum Happening {
+    Spawn { spawnable: u16, place: Transform, is_shared: bool },
+    Make { effect: EffectId, place: Transform, by: usize },
+    Break { node: usize, force: Vec3, multiplier: f32 },
+    Gone { node: usize },
+}
+
 pub struct Level {
     pub tree: Tree,
     pub added: Added,
     pub people: BTreeMap<BodyId, usize>,
+    pub is_fight_on: bool,
+    pub is_online: bool,
+    pub happened: Vec<Happening>,
     place: Option<Transform>,
-    scripts: Vec<(usize, Option<Script>)>,
+    scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
     has_been_on: Vec<bool>,
+    ranks: Vec<usize>,
+    stretches: BTreeMap<usize, f32>,
+    leaving: Vec<usize>,
     unscaled_seconds: f32,
     luck: Luck,
 }
@@ -39,11 +53,16 @@ pub struct Moment<'a> {
     pub tree: &'a mut Tree,
     pub added: &'a mut Added,
     pub people: &'a BTreeMap<BodyId, usize>,
+    pub is_fight_on: bool,
+    pub is_online: bool,
+    pub happened: &'a mut Vec<Happening>,
     pub place: Option<Transform>,
     pub node: usize,
     pub seconds: f32,
     pub unscaled_seconds: f32,
     pub asked: Vec<Call>,
+    ranks: &'a mut Vec<usize>,
+    stretches: &'a mut BTreeMap<usize, f32>,
     luck: &'a mut Luck,
 }
 
@@ -54,10 +73,16 @@ impl Level {
             tree: tree.clone(),
             added: stage.load(tree, place),
             people: BTreeMap::new(),
+            is_fight_on: false,
+            is_online: false,
+            happened: vec![],
             place,
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
             has_been_on: vec![false; nodes],
+            ranks: (0..nodes).collect(),
+            stretches: BTreeMap::new(),
+            leaving: vec![],
             unscaled_seconds: 0.0,
             luck,
         };
@@ -70,10 +95,27 @@ impl Level {
 
     pub fn step(&mut self, stage: &mut Stage) {
         stage.push();
-        self.run(stage, 0.0, Script::before_the_step);
+        self.before_the_step(stage);
+        let velocities: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         stage.scene.step();
+        self.after_the_step(stage, &velocities);
+    }
+
+    pub fn before_the_step(&mut self, stage: &mut Stage) {
+        self.run(stage, stage.scene.settings.step_seconds, |script, moment| script.before_the_step(moment));
+    }
+
+    pub fn after_the_step(&mut self, stage: &mut Stage, velocities_before: &[Vec3]) {
         self.follow_the_bodies(stage);
-        self.tell_what_touched(stage);
+        self.tell_what_touched(stage, velocities_before);
+    }
+
+    pub fn strike(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
+        self.run_at(stage, node, 0.0, |script, moment| script.struck(moment, force, multiplier));
+    }
+
+    pub fn break_at(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
+        self.run_at(stage, node, 0.0, |script, moment| script.broken(moment, force, multiplier));
     }
 
     fn follow_the_bodies(&mut self, stage: &Stage) {
@@ -94,10 +136,22 @@ impl Level {
 
     pub fn update(&mut self, stage: &mut Stage, Frame { seconds, unscaled_seconds }: Frame) {
         self.unscaled_seconds = unscaled_seconds;
-        self.run(stage, seconds, Script::update);
-        self.run(stage, seconds, Script::after_the_updates);
-        self.run(stage, seconds, Script::late_update);
-        self.run(stage, seconds, Script::end_of_frame);
+        self.run(stage, seconds, |script, moment| script.update(moment));
+        self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
+        self.run(stage, seconds, |script, moment| script.late_update(moment));
+        self.remove_what_leaves(stage);
+        self.run(stage, seconds, |script, moment| script.end_of_frame(moment));
+    }
+
+    fn remove_what_leaves(&mut self, stage: &mut Stage) {
+        for top in std::mem::take(&mut self.leaving) {
+            stage.set_active(&mut self.tree, self.place, &mut self.added, (top, false));
+            for node in (0..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)) {
+                self.scripts_at[node].iter().for_each(|script| self.scripts[*script].1 = None);
+                self.scripts_at[node].clear();
+            }
+            self.happened.push(Happening::Gone { node: top });
+        }
     }
 
     fn start_the_scripts(&mut self, stage: &mut Stage, under: usize, seconds: f32) {
@@ -106,12 +160,12 @@ impl Level {
                 continue;
             }
             if std::mem::replace(&mut self.has_been_on[node], true) {
-                self.run_at(stage, node, seconds, Script::enabled);
+                self.run_at(stage, node, seconds, |script, moment| script.enabled(moment));
                 continue;
             }
             for part in self.tree.nodes[node].parts.clone() {
                 let mut moment = self.moment(stage, node, seconds);
-                let script = Script::of(&mut moment, &part);
+                let script = script_of(&part, &mut moment);
                 let asked = moment.asked;
                 if let Some(script) = script {
                     self.scripts_at[node].push(self.scripts.len());
@@ -122,7 +176,7 @@ impl Level {
         }
     }
 
-    fn tell_what_touched(&mut self, stage: &mut Stage) {
+    fn tell_what_touched(&mut self, stage: &mut Stage, velocities: &[Vec3]) {
         let touches = stage.scene.touches().to_vec();
         let nodes = self.nodes_of_shapes(stage);
         let step_seconds = stage.scene.settings.step_seconds;
@@ -130,10 +184,10 @@ impl Level {
             let at = contacts[0].point;
             for (own, other) in [(one, other), (other, one)] {
                 let Some(node) = nodes.get(&own).filter(|node| !self.scripts_at[**node].is_empty()) else { continue };
-                let by = stage.scene.shapes[other].body;
-                self.run_at(stage, *node, step_seconds, |script, moment| {
-                    script.touched(moment, &Touch { by, at, is_new });
-                });
+                let [own, by] = [own, other].map(|shape| stage.scene.shapes[shape].body);
+                let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| velocities[body]);
+                let touch = Touch { by, at, rush: speed(by) - speed(own), is_new };
+                self.run_at(stage, *node, step_seconds, |script, moment| script.touched(moment, &touch));
             }
         }
     }
@@ -151,12 +205,14 @@ impl Level {
     fn act(&mut self, stage: &mut Stage, seconds: f32, asked: Vec<Call>) {
         for Call { node, action } in asked {
             let node = node as usize;
-            if let CallAction::SetActive { on } = action {
-                self.set_active(stage, node, on, seconds);
-                continue;
+            match action {
+                CallAction::SetActive { on } => self.set_active(stage, node, on, seconds),
+                CallAction::Destroy => self.leaving.push(node),
+                action => {
+                    self.run_at(stage, node, seconds, |script, moment| script.called(action, moment));
+                    act_on_an_object(action, &mut self.moment(stage, node, seconds));
+                }
             }
-            self.run_at(stage, node, seconds, |script, moment| script.called(action, moment));
-            act_on_an_object(action, &mut self.moment(stage, node, seconds));
         }
     }
 
@@ -171,38 +227,52 @@ impl Level {
         }
         for below in node..self.tree.nodes.len() {
             if is_under(&self.tree.nodes, below, node) {
-                self.run_at(stage, below, seconds, Script::disabled);
+                self.run_at(stage, below, seconds, |script, moment| script.disabled(moment));
             }
         }
         stage.set_active(&mut self.tree, self.place, &mut self.added, (node, on));
     }
 
     fn moment<'a>(&'a mut self, stage: &'a mut Stage, node: usize, seconds: f32) -> Moment<'a> {
-        let Self { tree, added, people, place, unscaled_seconds, luck, .. } = self;
-        let (place, unscaled_seconds) = (*place, *unscaled_seconds);
-        Moment { stage, tree, added, people, place, node, seconds, unscaled_seconds, asked: vec![], luck }
+        Moment {
+            stage,
+            tree: &mut self.tree,
+            added: &mut self.added,
+            people: &self.people,
+            is_fight_on: self.is_fight_on,
+            is_online: self.is_online,
+            happened: &mut self.happened,
+            place: self.place,
+            node,
+            seconds,
+            unscaled_seconds: self.unscaled_seconds,
+            asked: vec![],
+            ranks: &mut self.ranks,
+            stretches: &mut self.stretches,
+            luck: &mut self.luck,
+        }
     }
 
-    fn run(&mut self, stage: &mut Stage, seconds: f32, act: impl Fn(&mut Script, &mut Moment)) {
+    fn run(&mut self, stage: &mut Stage, seconds: f32, act: impl Fn(&mut dyn Script, &mut Moment)) {
         for index in 0..self.scripts.len() {
             self.run_one(stage, index, seconds, &act);
         }
     }
 
-    fn run_at(&mut self, stage: &mut Stage, node: usize, seconds: f32, act: impl Fn(&mut Script, &mut Moment)) {
+    fn run_at(&mut self, stage: &mut Stage, node: usize, seconds: f32, act: impl Fn(&mut dyn Script, &mut Moment)) {
         for index in self.scripts_at[node].clone() {
             self.run_one(stage, index, seconds, &act);
         }
     }
 
-    fn run_one(&mut self, stage: &mut Stage, index: usize, seconds: f32, act: &impl Fn(&mut Script, &mut Moment)) {
+    fn run_one(&mut self, stage: &mut Stage, index: usize, seconds: f32, act: &impl Fn(&mut dyn Script, &mut Moment)) {
         let node = self.scripts[index].0;
         if !is_active(&self.tree.nodes, node) {
             return;
         }
         let Some(mut script) = self.scripts[index].1.take() else { return };
         let mut moment = self.moment(stage, node, seconds);
-        act(&mut script, &mut moment);
+        act(&mut *script, &mut moment);
         let asked = moment.asked;
         self.scripts[index].1 = Some(script);
         self.act(stage, seconds, asked);
@@ -254,7 +324,56 @@ impl Moment<'_> {
     }
 
     pub fn set_active(&mut self, node: usize, on: bool) {
-        self.asked.push(Call { node: node as sf_maps::NodeId, action: CallAction::SetActive { on } });
+        self.ask(node, CallAction::SetActive { on });
+    }
+
+    pub fn destroy(&mut self, node: usize) {
+        self.ask(node, CallAction::Destroy);
+    }
+
+    fn ask(&mut self, node: usize, action: CallAction) {
+        self.asked.push(Call { node: node as NodeId, action });
+    }
+
+    pub fn stage_body(&self, node: usize) -> Option<BodyId> {
+        self.added.bodies[node]
+    }
+
+    pub fn set_kinematic(&mut self, node: usize, on: bool) {
+        self.stage.set_kinematic(self.tree, self.place, self.added, (node, on));
+    }
+
+    pub fn take_apart(&mut self) {
+        self.stage.take_apart(self.tree, self.place, self.added, self.node);
+    }
+
+    pub fn set_layer(&mut self, layer: u8) {
+        self.stage.set_layer(self.tree, self.added, (self.node, layer));
+    }
+
+    pub fn below(&self, top: usize) -> Vec<usize> {
+        let mut found = vec![];
+        let mut open = vec![top];
+        while let Some(node) = open.pop() {
+            found.push(node);
+            let is_child = |child: &usize| self.tree.nodes[*child].parent == Some(node as NodeId);
+            let mut children: Vec<usize> =
+                (0..self.tree.nodes.len()).filter(is_child).filter(|child| self.tree.nodes[*child].active).collect();
+            children.sort_by_key(|child| std::cmp::Reverse(self.ranks[*child]));
+            open.extend(children);
+        }
+        found
+    }
+
+    pub fn give_to(&mut self, node: usize, parent: usize, there: Local) {
+        self.ranks[node] = self.ranks.iter().max().map_or(0, |last| last + 1);
+        let own = &mut self.tree.nodes[node];
+        let Quat { x, y, z, w } = there.rotation;
+        own.parent = Some(parent as NodeId);
+        (own.position, own.rotation, own.scale) = (there.position.to_array(), [x, y, z, w], there.scale.to_array());
+        if let Some(body) = self.added.bodies[node] {
+            self.stage.scene.parents.insert(body, object(&self.tree.nodes, self.place, parent));
+        }
     }
 
     pub fn switch_colliders(&mut self, on: bool) {
@@ -266,10 +385,15 @@ impl Moment<'_> {
     }
 
     pub fn stretch(&mut self) -> f32 {
+        if let Some(known) = self.stretches.get(&self.node) {
+            return *known;
+        }
         let range = self.own().parts.iter().find_map(|part| match part {
             Part::RandomValue { min, max } => Some([*min, *max]),
             _ => None,
         });
-        range.map_or(1.0, |range| self.draw(range))
+        let stretch = range.map_or(1.0, |range| self.draw(range));
+        self.stretches.insert(self.node, stretch);
+        stretch
     }
 }

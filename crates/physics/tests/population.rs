@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::{
     Balance, Body, BodyId, Combine, Form, Freedom, Give, Joint, JointId, Locks, Scene, Settings, Shape, Sleep, Surface,
@@ -101,9 +103,26 @@ fn a_new_crate_takes_the_number_of_a_removed_one_and_lands() {
     run(&mut scene, 1);
     let new = crate_at(&mut scene, 6.0, 2.0);
     assert_eq!(new, first);
-    run(&mut scene, 90);
+    let mut landed = BTreeSet::new();
+    for _ in 0..90 {
+        run(&mut scene, 1);
+        let shapes = scene.touches().iter().flat_map(|touched| [touched.shapes.0, touched.shapes.1]);
+        landed.extend(shapes.filter_map(|shape| scene.shapes[shape].body));
+    }
+    assert_eq!(landed, [second, new].into());
     assert!([second, new].iter().all(|body| (height(&scene, *body) - 0.5).abs() < 0.02));
-    assert_eq!(scene.touches().len(), 2);
+}
+
+#[test]
+fn a_touch_is_told_until_the_step_in_which_its_body_falls_asleep() {
+    let mut scene = floor();
+    let own = crate_at(&mut scene, 0.0, 0.5);
+    while !scene.bodies[own].sleep.asleep {
+        run(&mut scene, 1);
+        assert_eq!(scene.touches().len(), 1);
+    }
+    run(&mut scene, 1);
+    assert!(scene.touches().is_empty());
 }
 
 #[test]

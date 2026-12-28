@@ -1,9 +1,10 @@
 use crate::body::Body;
 use crate::casts::{Hit, ray};
 use crate::groups::Hold;
+use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
-use crate::scene::{BodyId, Scene, Shape};
+use crate::scene::{BodyId, Pair, Scene, Shape};
 
 pub type ShapeId = usize;
 
@@ -73,6 +74,8 @@ impl Scene {
         reach: f32,
         counts: impl Fn(&Shape) -> bool,
     ) -> Option<(ShapeId, Hit)> {
+        let length = along.magnitude();
+        let along = along.map(|part| part / length);
         self.nearest(|shape, place| if counts(shape) { ray(&shape.form, place, from, along, reach) } else { None })
     }
 
@@ -92,6 +95,28 @@ impl Scene {
             self.remove_shape(id);
             self.add_shape(shape);
         }
+    }
+
+    /// The engine forgets what touched the ground when the ground itself is moved.
+    pub fn move_shape(&mut self, shape: ShapeId, place: Transform) {
+        self.shapes[shape].place = place;
+        if self.shapes[shape].body.is_none() {
+            for (_, pair) in self.pairs.iter_mut().filter(|(key, _)| key.0 == shape || key.1 == shape) {
+                pair.forget();
+            }
+        }
+    }
+
+    pub fn set_layer(&mut self, shape: ShapeId, layer: u8) {
+        self.shapes[shape].layer = layer;
+        let near = self.sweep.pairs_with(shape);
+        let minded = self.minded(&near);
+        let known: Vec<(usize, usize)> =
+            self.pairs.keys().filter(|key| key.0 == shape || key.1 == shape).copied().collect();
+        for key in known.iter().filter(|key| !minded.contains(key)) {
+            self.end_a_pair(*key);
+        }
+        self.met_early.extend(minded.into_iter().filter(|key| !known.contains(key)).map(Early::new));
     }
 
     pub fn is_here(&self, body: BodyId) -> bool {
@@ -127,31 +152,9 @@ impl Scene {
             }
         }
         if let ([Some(a), Some(b)], false) = (joint.bodies, joint.bodies_collide) {
-            self.met_early.extend(self.sweep.pairs_of(|shape| self.shapes[shape].body, [a, b]));
+            let near = self.sweep.pairs_of(|shape| self.shapes[shape].body, [a, b]);
+            self.met_early.extend(near.into_iter().map(Early::new));
         }
-    }
-
-    /// The engine filters the pairs of a body anew when it is held or let go: first those where it is the newer one.
-    pub fn set_kinematic(&mut self, body: BodyId, on: bool) {
-        if self.bodies[body].is_kinematic == on {
-            return;
-        }
-        let is_own = |shape: usize| self.shapes[shape].body == Some(body);
-        let has_it = |key: &(usize, usize)| is_own(key.0) || is_own(key.1);
-        let ended: Vec<(usize, usize)> = self.pairs.keys().filter(|key| has_it(key)).copied().collect();
-        let mut freed: Vec<(usize, usize)> = self.held_pairs.extract_if(.., |key| has_it(key)).collect();
-        freed.sort_by_key(|key| is_own(key.0.min(key.1)));
-        for key in &ended {
-            let moved_before = [key.0, key.1].into_iter().find_map(|shape| self.movable(shape));
-            self.uncounted.extend(moved_before.map(|other| ((key.0.min(key.1), key.0.max(key.1)), other)));
-            self.end_a_pair(*key);
-        }
-        let changed = &mut self.bodies[body];
-        changed.is_kinematic = on;
-        (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);
-        changed.sleep.asleep = false;
-        changed.sleep.disturb();
-        self.met_early.extend(ended.into_iter().chain(freed).map(|(a, b)| (a.min(b), a.max(b))));
     }
 
     fn pairs_between(&self, a: BodyId, b: BodyId) -> Vec<(usize, usize)> {
@@ -165,7 +168,12 @@ impl Scene {
         if !self.gone_shapes.insert(shape) {
             return;
         }
-        self.held_pairs.retain(|key| key.0 != shape && key.1 != shape);
+        self.held_pairs.retain(|(_, key)| key.0 != shape && key.1 != shape);
+        for early in self.met_early.extract_if(.., |early| early.key.0 == shape || early.key.1 == shape) {
+            if let Some(id) = early.id {
+                self.pair_ids.give_back(id);
+            }
+        }
         let mut lost: Vec<(u64, (usize, usize))> = self
             .pairs
             .iter()
@@ -186,12 +194,23 @@ impl Scene {
     }
 
     fn end_a_pair(&mut self, key: (usize, usize)) {
-        let Some(pair) = self.pairs.remove(&key) else { return };
-        self.pair_ids.give_back(pair.id);
+        if let Some(pair) = self.pairs.remove(&key) {
+            if let Some(id) = pair.id {
+                self.pair_ids.give_back(id);
+            }
+            self.let_go(key, &pair);
+        }
+    }
+
+    pub(crate) fn let_go(&mut self, key: (usize, usize), pair: &Pair) {
         if pair.contacts.is_empty() {
             return;
         }
         self.lost.push(Hold::Touch(key));
+        self.disturb(key);
+    }
+
+    pub(crate) fn disturb(&mut self, key: (usize, usize)) {
         for body in [self.movable(key.0), self.movable(key.1)].into_iter().flatten() {
             self.bodies[body].sleep.disturb();
         }

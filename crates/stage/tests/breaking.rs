@@ -1,0 +1,107 @@
+use sf_maps::{
+    Body, Call, CallAction, Collider, Combine, DelayedSpawn, Destructible, Node, Part, PhysicsSettings, Shape, Surface,
+    Tree,
+};
+use sf_physics::math::vec3;
+use sf_stage::{Frame, Happening, Level, Stage};
+
+fn node(name: &str, parent: Option<u32>, at: [f32; 3], parts: Vec<Part>) -> Node {
+    let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+    Node { name: name.into(), parent, active: true, layer: 0, position: at, rotation, scale, parts }
+}
+
+fn body(kinematic: bool) -> Part {
+    let (drag, angular_drag, constraints) = (0.0, 0.0, 0);
+    Part::Body(Body { file_order: 0, mass: 10.0, drag, angular_drag, gravity: true, kinematic, constraints })
+}
+
+fn block() -> Part {
+    let (friction_combine, bounce_combine) = (Combine::Average, Combine::Average);
+    let surface =
+        Surface { dynamic_friction: 0.6, static_friction: 0.6, bounciness: 0.0, friction_combine, bounce_combine };
+    let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
+    Part::Collider(Collider { file_order: 0, shape, trigger: false, enabled: true, surface, hazard: None })
+}
+
+fn piece() -> Part {
+    let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
+    Part::Destructible(Destructible { index, threshold, simple: false, event: false, middle, calls: vec![] })
+}
+
+fn level(nodes: Vec<Node>) -> (Stage, Level) {
+    let settings =
+        PhysicsSettings { gravity: -20.0, step_seconds: 0.01666, layer_masks: vec![u32::MAX; 32], player_mass: 1.0 };
+    let mut stage = Stage::new(&settings);
+    let level = Level::new(&mut stage, &Tree { name: "Level".into(), nodes }, None, Box::new(|_, [least, _]| least));
+    (stage, level)
+}
+
+fn play(stage: &mut Stage, level: &mut Level, frames: usize) {
+    for _ in 0..frames {
+        level.step(stage);
+        level.update(stage, Frame::of(1.0 / 60.0));
+    }
+}
+
+#[test]
+fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
+    let at = |z: f32| node("Piece", Some(0), [0.0, 0.0, z], vec![body(true), block(), piece()]);
+    let mut prop = node("Prop", Some(0), [0.0, 1.0, 0.0], vec![Part::Prop]);
+    prop.scale = [2.0; 3];
+    let group = node("Group", None, [0.0; 3], vec![Part::GathersWhatIsBelow]);
+    let (mut stage, mut level) = level(vec![group, at(0.0), at(1.5), at(9.0), prop]);
+    let held = |stage: &Stage, level: &Level| {
+        [1, 2, 3].map(|node: usize| stage.scene.bodies[level.added.bodies[node].expect("a piece")].is_kinematic)
+    };
+    level.strike(&mut stage, 1, vec3(0.0, -7.0, 0.0), 1.0);
+    assert_eq!(held(&stage, &level), [true; 3]);
+    level.strike(&mut stage, 1, vec3(0.0, -16.0, 0.0), 1.0);
+    assert_eq!(held(&stage, &level), [false, false, true]);
+    play(&mut stage, &mut level, 1);
+    assert!(level.happened.iter().any(|happening| matches!(happening, Happening::Gone { node: 4 })));
+    let speed = |node: usize| stage.scene.bodies[level.added.bodies[node].expect("a piece")].velocity.y;
+    let share = 1.0 - 1.5 / 2.0;
+    assert!((speed(2) - (-16.0 * share * 300.0 / 10.0 - 20.0 * 0.01666)).abs() < 1e-3, "{}", speed(2));
+}
+
+#[test]
+fn a_timer_lights_a_fuse_that_goes_off_once_and_takes_its_object_along() {
+    let calls = vec![Call { node: 1, action: CallAction::StartCounting }];
+    let timer = Part::TimeEvent { seconds: 0.2, calls, repeat: true, disable_after: 9.0, once: false, enabled: true };
+    let fuse = DelayedSpawn { seconds: 0.1, removes_self: true, waits_for_start: true, turned: None, makes: Some(3) };
+    let barrel = node("Barrel", None, [0.0, 2.0, 0.0], vec![body(true), block(), Part::DelayedSpawn(fuse)]);
+    let (mut stage, mut level) = level(vec![node("Clock", None, [0.0; 3], vec![timer]), barrel]);
+    play(&mut stage, &mut level, 17);
+    assert!(level.happened.is_empty());
+    play(&mut stage, &mut level, 60);
+    let made = |happening: &&Happening| matches!(happening, Happening::Make { effect: 3, by: 1, .. });
+    assert_eq!(level.happened.iter().filter(made).count(), 1);
+    assert!(level.happened.iter().any(|happening| matches!(happening, Happening::Gone { node: 1 })));
+    assert_eq!(level.added.colliders_of(1), 0);
+}
+
+#[test]
+fn a_spawner_waits_for_the_fight_and_stops_at_its_limit() {
+    let (spawnable, start_delay, rate, random, limit) = (7, 0.5, 0.5, 0.0, 2);
+    let spawner = Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position: true };
+    let (mut stage, mut level) = level(vec![node("Hatch", None, [0.0, 9.0, 0.0], vec![spawner])]);
+    play(&mut stage, &mut level, 120);
+    assert!(level.happened.is_empty());
+    level.is_fight_on = true;
+    let mut frames = vec![];
+    for frame in 1..=240 {
+        play(&mut stage, &mut level, 1);
+        frames.extend(level.happened.drain(..).map(|_| frame));
+    }
+    assert_eq!(frames.len(), 2);
+    assert!((58..=62).contains(&frames[0]) && (29..=32).contains(&(frames[1] - frames[0])), "{frames:?}");
+}
+
+#[test]
+fn a_belt_carries_what_lies_on_it_and_keeps_it_awake() {
+    let belt = node("Belt", None, [0.0; 3], vec![block(), Part::Treadmill]);
+    let (mut stage, mut level) = level(vec![belt, node("Crate", None, [0.0, 1.0, 0.0], vec![body(false), block()])]);
+    play(&mut stage, &mut level, 40);
+    let on_it = &stage.scene.bodies[level.added.bodies[1].expect("a crate")];
+    assert!(on_it.pose().position.z > 0.3 && !on_it.sleep.asleep, "{:?}", on_it.pose().position);
+}

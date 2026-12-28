@@ -74,6 +74,24 @@ impl Object {
         Local { position: self.inverse_point(place.position), rotation: stored_rotation(rotation), scale }
     }
 
+    /// Unity takes what is stretched out of the old rotation, puts it back in and takes it out of the new one. Rotations
+    /// are not quite of unit length, so the scale changes a little even where nothing has to.
+    pub fn taking_in(&self, other: &Self) -> Local {
+        let place = other.place();
+        let turn = matrix(place.rotation);
+        let upright = other.stretch().columns.map(|side| through(&turn.transposed(), side));
+        let mut sides = upright.map(|side| through(&turn, side));
+        for step in self.own_and_parents.iter().rev() {
+            let shrink = step.scale.map(reciprocal);
+            let back = Mat33 { columns: matrix(step.rotation).transposed().columns.map(|side| side.multiply(shrink)) };
+            sides = sides.map(|side| through(&back, side));
+        }
+        let own = self.local(&place, UNIT);
+        let back = matrix(own.rotation).transposed();
+        let [x, y, z] = sides.map(|side| through(&back, side));
+        Local { scale: vec3(x.x, y.y, z.z), ..own }
+    }
+
     #[must_use]
     pub fn holding_at(&self, place: &Transform, scale: Vec3) -> Self {
         self.holding(self.local(place, scale))
@@ -100,13 +118,23 @@ impl Object {
         })
     }
 
-    pub fn scale(&self) -> Vec3 {
+    fn stretch(&self) -> Mat33 {
         let shapes = self.own_and_parents.iter().map(|step| {
             let [x, y, z] = matrix(step.rotation).columns;
             Mat33 { columns: [x * step.scale.x, y * step.scale.y, z * step.scale.z] }
         });
         let whole = shapes.reduce(|inner, outer| Mat33 { columns: inner.columns.map(|side| through(&outer, side)) });
-        let [x, y, z] = whole.unwrap_or(matrix(Quat::IDENTITY)).columns;
+        whole.unwrap_or(matrix(Quat::IDENTITY))
+    }
+
+    /// Unity places what is drawn by the matrix of its object, which ends in other last bits than [`Self::point`].
+    pub fn middle_of_looks(&self, local: Vec3) -> Vec3 {
+        let [x, y, z] = self.stretch().columns;
+        ((x * local.x + y * local.y) + z * local.z) + self.place().position
+    }
+
+    pub fn scale(&self) -> Vec3 {
+        let [x, y, z] = self.stretch().columns;
         let [a, b, c] = matrix(self.place().rotation).columns;
         let along = |axis: Vec3, side: Vec3| {
             let part = axis.multiply(side);

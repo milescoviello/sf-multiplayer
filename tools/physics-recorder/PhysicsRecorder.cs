@@ -48,6 +48,7 @@ namespace PhysicsRecorder
                 if (map >= 0)
                 {
                     Time.timeScale = 0f;
+                    StandIns.Make();
                     UnityEngine.Random.InitState(map);
                     yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Single);
                     yield return null;

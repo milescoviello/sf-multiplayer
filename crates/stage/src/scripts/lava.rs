@@ -1,6 +1,7 @@
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::distance;
 
+use super::Script;
 use super::follower::clamp;
 use crate::level::Moment;
 
@@ -24,8 +25,10 @@ impl Lava {
         let (is_on, has_started) = (false, false);
         Self { flow: flow.clone(), counter: TURNS_AFTER_SECONDS, is_on, has_started, speed: 0.0, from: 0.0, at: 0.0 }
     }
+}
 
-    pub fn update(&mut self, moment: &mut Moment) {
+impl Script for Lava {
+    fn update(&mut self, moment: &mut Moment) {
         self.counter += moment.seconds;
         if self.counter > TURNS_AFTER_SECONDS && (!self.has_started || !self.flow.always_on) {
             self.is_on = !self.is_on;
@@ -56,7 +59,9 @@ impl Lava {
         moment.set_scale(burning, vec3(0.5, 1.0, length));
         moment.set_active(burning, length >= NOTHING_LEFT);
     }
+}
 
+impl Lava {
     fn run(&mut self, seconds: f32) {
         if self.at > self.flow.target {
             const GAINS: f64 = 0.01_f32 as f64;

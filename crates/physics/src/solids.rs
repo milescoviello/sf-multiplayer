@@ -354,7 +354,9 @@ fn clipped([own, other]: [&Hull; 2], [face, incident]: [usize; 2], to_other: &Fr
 
 fn around(corners: &[Vec3]) -> (Vec3, Vec3) {
     let most = vec3(f32::MAX, f32::MAX, f32::MAX);
-    (corners.iter().copied().fold(most, sse::min), corners.iter().copied().fold(-most, sse::max))
+    let slack = vec3(f32::EPSILON, f32::EPSILON, 0.0);
+    let (low, high) = (corners.iter().copied().fold(most, sse::min), corners.iter().copied().fold(-most, sse::max));
+    (low - slack, high + slack)
 }
 
 fn crossings(

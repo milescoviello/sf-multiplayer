@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use sf_maps::{GameMap, Node, Part, PhysicsSettings};
-use sf_stage::{Frame, Level, Luck, Stage};
+use sf_maps::{Body, Collider, GameMap, Node, Part, PhysicsSettings, Shape, Surface, Tree};
+use sf_physics::math::vec3;
+use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 const FIELDS: [&str; 11] = ["on", "px", "py", "pz", "qx", "qy", "qz", "qw", "sx", "sy", "sz"];
@@ -69,7 +70,7 @@ fn matched(nodes: &[Node], Recording { objects, steps, .. }: &Recording) -> Vec<
     }
     let mut found: Vec<Option<usize>> = Vec::with_capacity(nodes.len());
     for node in nodes {
-        let above = node.parent.map(|parent| found[parent as usize]);
+        let above = holder(nodes, node).map(|parent| found[parent]);
         let is_lost = above == Some(None);
         let key = (above.flatten(), node.name.replace(' ', "_"));
         let alike = free.get_mut(&key).filter(|_| !is_lost);
@@ -81,6 +82,13 @@ fn matched(nodes: &[Node], Recording { objects, steps, .. }: &Recording) -> Vec<
         }));
     }
     found
+}
+
+fn holder(nodes: &[Node], node: &Node) -> Option<usize> {
+    let above = std::iter::successors(node.parent, |above| nodes[*above as usize].parent);
+    let gathers = |own: &Node| own.parts.iter().any(|part| matches!(part, Part::GathersWhatIsBelow));
+    let group = above.map(|above| above as usize).find(|above| gathers(&nodes[*above]));
+    group.filter(|_| node.active).or(node.parent.map(|parent| parent as usize))
 }
 
 fn state(node: &Node) -> State {
@@ -146,30 +154,77 @@ fn luck(map: &GameMap, objects: &[Option<usize>], recorded: &Recording) -> Luck 
     })
 }
 
-fn compare(map: &GameMap, settings: &PhysicsSettings, recorded: &Recording) -> String {
+fn thrown_in(scene: &Path) -> Option<(Tree, [f32; 3])> {
+    let text = std::fs::read_to_string(scene).ok()?;
+    let numbers = |words: &[&str]| words.iter().filter_map(|word| word.parse().ok()).collect::<Vec<f32>>();
+    let mut thing = None;
+    let mut velocity = [0.0; 3];
+    for words in text.lines().map(|line| line.split_whitespace().collect::<Vec<_>>()) {
+        match words[..] {
+            ["body", name, "dynamic", ref rest @ ..] => {
+                let [x, y, z, .., mass, drag, angular_drag, constraints] = numbers(rest)[..] else { return None };
+                let constraints = constraints as u8;
+                let (gravity, kinematic, file_order) = (true, false, 0);
+                let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, constraints };
+                thing = Some(Node {
+                    name: name.into(),
+                    parent: None,
+                    active: true,
+                    layer: 0,
+                    position: [x, y, z],
+                    rotation: [0.0, 0.0, 0.0, 1.0],
+                    scale: [1.0; 3],
+                    parts: vec![Part::Body(body)],
+                });
+            }
+            ["box", _, _, ref rest @ ..] => {
+                let [cx, cy, cz, x, y, z] = numbers(rest)[..] else { return None };
+                let shape = Shape::Box { center: [cx, cy, cz], size: [x, y, z] };
+                let (trigger, enabled, hazard, file_order) = (false, true, None, 0);
+                let collider = Collider { file_order, shape, trigger, enabled, surface: Surface::default(), hazard };
+                thing.as_mut()?.parts.push(Part::Collider(collider));
+            }
+            ["velocity", _, ref rest @ ..] => velocity.copy_from_slice(&numbers(rest)[..3]),
+            _ => {}
+        }
+    }
+    Some((Tree { name: "Thrown in".into(), nodes: vec![thing?] }, velocity))
+}
+
+fn compare(map: &GameMap, settings: &PhysicsSettings, recorded: &Recording, scene: &Path) -> String {
     let mut stage = Stage::new(settings);
     let objects = matched(&map.tree.nodes, recorded);
     let mut level = Level::new(&mut stage, &map.tree, None, luck(map, &objects, recorded));
+    if let Some((tree, [x, y, z])) = thrown_in(scene) {
+        for body in stage.add(&tree, None).into_iter().flatten() {
+            stage.scene.bodies[body].velocity = vec3(x, y, z);
+        }
+    }
     let mut now: HashMap<usize, State> = HashMap::new();
-    let (mut moving, mut wrong) = (BTreeSet::new(), BTreeMap::new());
+    let (mut moving, mut wrong, mut gone) = (BTreeSet::new(), BTreeMap::new(), BTreeSet::new());
     for (index, step) in recorded.steps.iter().enumerate() {
         if index > 0 {
             step.frames.iter().for_each(|frame| level.update(&mut stage, *frame));
             level.step(&mut stage);
         }
+        for happening in level.happened.drain(..) {
+            if let Happening::Gone { node } = happening {
+                gone.insert(node);
+            }
+        }
         for (node, object) in objects.iter().enumerate() {
             let Some(object) = object else { continue };
-            if level.added.bodies[node].is_some_and(|body| !stage.scene.bodies[body].is_kinematic) {
-                continue;
-            }
             if let Some(change) = step.changes.get(object)
                 && now.insert(node, *change).is_some()
             {
                 moving.insert(node);
             }
             let Some(wanted) = now.get(&node) else { continue };
-            let got = state(&level.tree.nodes[node]);
-            if let Some(at) = (0..11).find(|at| got[*at] != wanted[*at]) {
+            let nodes = &level.tree.nodes;
+            let mut above = std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize));
+            let got = if above.any(|node| gone.contains(&node)) { State::default() } else { state(&nodes[node]) };
+            let are_off = got[0] == 0 && wanted[0] == 0;
+            if let Some(at) = (0..11).find(|at| !are_off && got[*at] != wanted[*at]) {
                 wrong.entry(node).or_insert_with(|| {
                     let name = &map.tree.nodes[node].name;
                     let [got, wanted] = [got[at], wanted[at]].map(f32::from_bits);
@@ -180,7 +235,7 @@ fn compare(map: &GameMap, settings: &PhysicsSettings, recorded: &Recording) -> S
     }
     let left_out = objects.iter().filter(|object| object.is_none()).count();
     let first = wrong.values().next().cloned().unwrap_or_default();
-    format!("{:<10} {:>3} move, {:>3} wrong, {left_out} not found {first}", map.name, moving.len(), wrong.len())
+    format!("{:>3} move, {:>3} wrong, {left_out} not found {first}", moving.len(), wrong.len())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -189,11 +244,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("compare_objects PACK RECORDINGS [MAP...]".into());
     };
     let pack = sf_maps::load(pack.as_ref())?;
-    for map in pack.maps.iter().filter(|map| only.is_empty() || only.contains(&map.name)) {
-        let file = Path::new(recordings).join(format!("{}.steps", map.name.to_lowercase()));
-        match recording(&file) {
-            Ok(recorded) => println!("{}", compare(map, &pack.physics, &recorded)),
-            Err(why) => println!("{:<10} {}: {why}", map.name, file.display()),
+    let mut files: Vec<PathBuf> =
+        std::fs::read_dir(recordings)?.map(|entry| Ok(entry?.path())).collect::<Result<_, std::io::Error>>()?;
+    files.sort();
+    for file in files.iter().filter(|file| file.extension().is_some_and(|extension| extension == "steps")) {
+        let name = file.file_stem().unwrap_or_default().to_string_lossy();
+        let is_it = |map: &&GameMap| map.name.to_lowercase() == name.split('-').next().unwrap_or_default();
+        let Some(map) = pack.maps.iter().find(is_it) else { continue };
+        if only.is_empty() || only.contains(&map.name) {
+            let found = compare(map, &pack.physics, &recording(file)?, &file.with_extension("scene"));
+            println!("{name:<14} {found}");
         }
     }
     Ok(())

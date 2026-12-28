@@ -1,0 +1,46 @@
+steps 70
+material m0 0.6 0.6 0 average average
+body h0 kinematic 0 1.936 0.000 0 0 0 1 10 0 0.05 0
+box h0 m0 0 0.066 0.167 1 1.4 1
+body h1 kinematic 0 1.936 1.020 0 0 0 1 10 0 0.05 0
+box h1 m0 0 0.255 0.018 1 1.4 1
+body h2 kinematic 0 1.925 2.040 0 0 0 1 10 0 0.05 0
+box h2 m0 0 -0.110 -0.129 1 1.4 1
+body h3 kinematic 0 1.831 3.060 0 0 0 1 10 0 0.05 0
+box h3 m0 0 -0.211 0.076 1 1.4 1
+body h4 kinematic 0 2.199 4.080 0 0 0 1 10 0 0.05 0
+box h4 m0 0 -0.203 -0.181 1 1.4 1
+body h5 kinematic 0 2.195 5.100 0 0 0 1 10 0 0.05 0
+box h5 m0 0 0.020 -0.038 1 1.4 1
+body p0 kinematic 0 0 10.000 0 0 0 1 10 0 0.05 0
+box p0 m0 0 0 0 1 1 1.2
+body q0 kinematic 0 0 11.300 0 0 0 1 10 0 0.05 0
+box q0 m0 0 0 0 1 1 1.2
+body l0 dynamic 0 1.012 10.600 0 0 0 1 10 0 0.05 0
+box l0 m0 0 0 0 1 1 1.6
+body p1 kinematic 0 0 13.000 0 0 0 1 10 0 0.05 0
+box p1 m0 0 0 0 1 1 1.2
+body q1 kinematic 0 0 14.300 0 0 0 1 10 0 0.05 0
+box q1 m0 0 0 0 1 1 1.2
+body l1 dynamic 0 1.030 13.600 0 0 0 1 10 0 0.05 0
+box l1 m0 0 0 0 1 1 1.6
+body p2 kinematic 0 0 16.000 0 0 0 1 10 0 0.05 0
+box p2 m0 0 0 0 1 1 1.2
+body q2 kinematic 0 0 17.300 0 0 0 1 10 0 0.05 0
+box q2 m0 0 0 0 1 1 1.2
+body l2 dynamic 0 1.041 16.600 0 0 0 1 10 0 0.05 0
+box l2 m0 0 0 0 1 1 1.6
+body p3 kinematic 0 0 19.000 0 0 0 1 10 0 0.05 0
+box p3 m0 0 0 0 1 1 1.2
+body q3 kinematic 0 0 20.300 0 0 0 1 10 0 0.05 0
+box q3 m0 0 0 0 1 1 1.2
+body l3 dynamic 0 1.023 19.600 0 0 0 1 10 0 0.05 0
+box l3 m0 0 0 0 1 1 1.6
+body w dynamic 0 4.169 1.167 0.166 0 0 1 60 0 0.05 0
+box w m0 0 0 0 1.2 1.2 1.2
+at 22 kinematic h3 off
+at 22 kinematic h2 off
+at 22 kinematic h1 off
+at 22 kinematic h0 off
+at 31 kinematic p1 off
+at 31 kinematic q2 off

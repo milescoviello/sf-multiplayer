@@ -28,6 +28,7 @@ namespace ValueRecorder
                     Vectors();
                     Turns();
                     Places();
+                    Parents();
                     Curves();
                     Guns();
                 }
@@ -102,6 +103,33 @@ namespace ValueRecorder
             parent.Rotate(own * 20f);
             Note("rotate", turn, own * 20f).Gives(parent.localRotation);
             DestroyImmediate(parent.gameObject);
+        }
+
+        private void Parents()
+        {
+            Transform parent = Thing(), child = Thing(), other = Thing();
+            child.SetParent(parent, false);
+            Note("moved_to_parent");
+            foreach (Transform thing in new[] { parent, child, other }) AddPlace(thing);
+            Arrow();
+            child.SetParent(other, true);
+            AddPlace(child).End();
+            DestroyImmediate(parent.gameObject);
+            DestroyImmediate(other.gameObject);
+        }
+
+        private Transform Thing()
+        {
+            Transform thing = new GameObject("thing").transform;
+            thing.localPosition = Vector(20f);
+            thing.localRotation = Turn();
+            thing.localScale = Scale();
+            return thing;
+        }
+
+        private Recorder AddPlace(Transform thing)
+        {
+            return Add(thing.localPosition).Add(thing.localRotation).Add(thing.localScale);
         }
 
         private void Curves()

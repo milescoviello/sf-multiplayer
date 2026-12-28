@@ -1,6 +1,7 @@
-use sf_physics::math::{Vec3, vec3};
+use sf_physics::math::vec3;
 
 use super::follower::clamp;
+use super::{Script, Touch};
 use crate::level::Moment;
 
 const TOP: f32 = 5.5;
@@ -21,12 +22,14 @@ impl Pillar {
         let start = moment.position(moment.node).y;
         Self { value, lowest, multiplier, start, velocity: 0.0, is_stood_on, since_stood_on: 1.0 }
     }
+}
 
-    pub fn before_the_step(&mut self) {
+impl Script for Pillar {
+    fn before_the_step(&mut self, _: &mut Moment) {
         self.velocity *= 0.8;
     }
 
-    pub fn update(&mut self, moment: &mut Moment) {
+    fn update(&mut self, moment: &mut Moment) {
         let (at, seconds) = (moment.position(moment.node), moment.seconds);
         let missing = f64::from(self.start) + f64::from(self.value) - f64::from(at.y);
         self.velocity = (f64::from(self.velocity) + missing * f64::from(seconds) * 20.0) as f32;
@@ -41,8 +44,8 @@ impl Pillar {
         }
     }
 
-    pub fn touched(&mut self, moment: &Moment, at: Vec3) {
-        if at.y > moment.position(moment.node).y + TOP {
+    fn touched(&mut self, moment: &mut Moment, touch: &Touch) {
+        if touch.by_a_person(moment).is_some() && touch.at.y > moment.position(moment.node).y + TOP {
             self.since_stood_on = 0.0;
         }
     }

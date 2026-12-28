@@ -37,6 +37,9 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   that hit, grenades, the flamethrower, the fan and dying.
 - Beams and other zones hurt and push in the same step as in the game.
 - Limbs, crates and hulls that cross or sink deep into each other touch as in the game.
+- Ice breaks as in the game: the same pieces come loose, fly the same way and leave the same wall standing. Timers,
+  spawners, belts and fuses of the maps run too. On 99 of the 120 maps every object is in the same place as in the game,
+  to the last bit, for ten seconds. The server does not use this map engine yet.
 - Rockets, needles, the shield and the bouncing weapon are the same as in the game too, and nobody can stand on a snake.
 - `--play HOST:PORT LOBBY` plays in it, with keyboard and mouse: run, jump, duck, punch, block. The own character is
   calculated on this PC, and everyone gets its hits, pushes and death as from the game. Lava burns, spikes and the edge of
