@@ -265,7 +265,7 @@ impl Brawl {
     }
 
     pub fn take_away(&mut self, stage: &mut Stage, body: BodyId) {
-        if self.loose.remove(&body).is_some() {
+        if self.loose.remove(&body).is_some() || self.empties.remove(&body).is_some() {
             stage.remove(body);
         }
     }

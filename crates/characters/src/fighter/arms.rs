@@ -6,7 +6,7 @@ use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
 use super::punch::Piece;
-use super::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, change_velocity, direction, length, position};
+use super::rig::{FORWARD, accelerate, accelerate_spin, change_velocity, direction, length, position};
 use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;

@@ -32,7 +32,7 @@ fn player(server: &Server, steam_id: u64) -> Online {
     let connection = Connection::open(address, "MAIN", steam_id, Role::Plays).expect("a socket");
     let props = Props {
         colors: vec![[1.0; 4]],
-        weapons: Weapons::new(&[], GRAVITY),
+        weapons: Weapons::new(&[]),
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),

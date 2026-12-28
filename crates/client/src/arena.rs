@@ -403,9 +403,13 @@ impl Arena {
         self.brawl.lay(&mut self.stage, usize::from(weapon), vec3(0.0, at.x, at.y), turn, toss)
     }
 
+    pub fn lay_empty(&mut self, weapon: u8, at: Vec2, degrees: Vec2) -> Option<BodyId> {
+        self.brawl.lay_empty(&mut self.stage, usize::from(weapon), vec3(0.0, at.x, at.y), degrees.to_array())
+    }
+
     pub fn place_of(&self, body: BodyId) -> Option<Affine3A> {
-        let (turn, place) =
-            turn_and_place(self.brawl.loose.contains_key(&body).then(|| self.stage.scene.bodies[body].pose())?);
+        let lies = self.brawl.loose.contains_key(&body) || self.brawl.empties.contains_key(&body);
+        let (turn, place) = turn_and_place(lies.then(|| self.stage.scene.bodies[body].pose())?);
         Some(Affine3A::from_rotation_translation(turn, place))
     }
 
