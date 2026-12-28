@@ -114,6 +114,7 @@ pub enum Part {
         enabled: bool,
     },
     CodeAnimation(CodeAnimation),
+    AnimationEvents(Vec<crate::animation::AnimationEvent>),
     StateAnimation(StateAnimation),
     Spin {
         degrees_per_second: [f32; 3],
