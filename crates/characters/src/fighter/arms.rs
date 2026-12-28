@@ -2,7 +2,7 @@ use sf_maps::{Drive, Give, Joint, Motion, Node, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, pose_rotation, stored_rotation};
 use sf_physics::{BodyId, JointId, Scene, Shape, script};
-use sf_stage::{Added, Stage};
+use sf_stage::{Added, Stage, SwitchedOff};
 
 use super::brawl::FIRST_LAYER;
 use super::punch::Piece;
@@ -22,7 +22,7 @@ const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 pub struct Held {
     pub weapon: usize,
     pub bodies: Vec<BodyId>,
-    moved_when_put_away: Vec<[Vec3; 2]>,
+    before: SwitchedOff,
     pub is_active: bool,
     has_its_zone_on: bool,
     pub endures: f32,
@@ -60,7 +60,7 @@ impl Held {
         Self {
             weapon,
             bodies: vec![],
-            moved_when_put_away: vec![],
+            before: SwitchedOff::default(),
             is_active: false,
             has_its_zone_on: true,
             endures: 0.0,
@@ -389,9 +389,12 @@ impl Fighter {
 
     pub fn let_go(&mut self, stage: &mut Stage) {
         let Some(mut held) = self.held.take() else { return };
+        let bodies = held.added.bodies.iter();
+        held.before = SwitchedOff {
+            bodies: bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect(),
+            turns_colliders_around: !held.before.turns_colliders_around,
+        };
         for body in held.bodies.drain(..) {
-            let own = &stage.scene.bodies[body];
-            held.moved_when_put_away.push([own.velocity, own.spin]);
             stage.remove(body);
         }
         self.put_away.insert(held.weapon, held);
@@ -409,18 +412,20 @@ impl Fighter {
 
     pub(super) fn draw(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
         let armament = &anatomy.armory[weapon];
-        let mut kept = self.put_away.remove(&weapon).unwrap_or_else(|| Held::new(weapon, armament));
-        let added = stage.switch_on(&kept.tree, self.holder.pose());
+        let place = self.holder.pose();
+        let (kept, added) = match self.put_away.remove(&weapon) {
+            Some(kept) => {
+                let added = stage.switch_on_again(&kept.tree, place, &kept.before);
+                (kept, added)
+            }
+            None => (Held::new(weapon, armament), stage.switch_on(&armament.tree, place)),
+        };
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
         let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));
         for shape in stage.scene.shapes.iter_mut().filter(is_own) {
             if ![HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS].contains(&shape.layer) {
                 shape.layer = self.layer;
             }
-        }
-        for (body, moved) in bodies.iter().zip(kept.moved_when_put_away.drain(..)) {
-            let own = &mut stage.scene.bodies[*body];
-            [own.velocity, own.spin] = moved;
         }
         self.held = Some(Held {
             bodies,
