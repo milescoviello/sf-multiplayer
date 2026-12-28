@@ -82,19 +82,12 @@ impl Added {
     }
 }
 
-/// Each time an object comes back, its colliders are in the reverse of the order they had.
-#[derive(Clone, Debug, Default)]
-pub struct SwitchedOff {
-    pub bodies: Vec<Option<Body>>,
-    pub turns_colliders_around: bool,
-}
-
 struct Builder<'a> {
     nodes: &'a [Node],
     place: Option<Transform>,
     making: Making,
     added: Added,
-    before: Option<&'a SwitchedOff>,
+    before: &'a [Option<Body>],
     stage: &'a mut Stage,
 }
 
@@ -113,12 +106,12 @@ impl Stage {
     }
 
     pub fn load(&mut self, tree: &Tree, place: Option<Transform>) -> Added {
-        self.make(tree, place, Making::Loaded, None)
+        self.make(tree, place, Making::Loaded, &[])
     }
 
     /// What the game makes in one place and moves to another at once keeps the rounding of both.
     pub fn add_and_move(&mut self, tree: &Tree, born: Transform, to: Vec3) -> Vec<Option<BodyId>> {
-        let added = self.make(tree, Some(born), Making::Loaded, None);
+        let added = self.make(tree, Some(born), Making::Loaded, &[]);
         if born.position != to {
             let root = Transform { position: to, ..born };
             self.write(tree, Some(root), &added, 0, |now, _, object| Transform { position: object.position, ..now });
@@ -127,14 +120,14 @@ impl Stage {
     }
 
     pub fn switch_on(&mut self, tree: &Tree, place: Transform) -> Added {
-        self.make(tree, Some(place), Making::SwitchedOn, None)
+        self.make(tree, Some(place), Making::SwitchedOn, &[])
     }
 
-    pub fn switch_on_again(&mut self, tree: &Tree, place: Transform, before: &SwitchedOff) -> Added {
-        self.make(tree, Some(place), Making::SwitchedOnAgain, Some(before))
+    pub fn switch_on_again(&mut self, tree: &Tree, place: Transform, before: &[Option<Body>]) -> Added {
+        self.make(tree, Some(place), Making::SwitchedOnAgain, before)
     }
 
-    fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making, before: Option<&SwitchedOff>) -> Added {
+    fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making, before: &[Option<Body>]) -> Added {
         let nodes = &tree.nodes;
         let nothing = Added { bodies: vec![None; nodes.len()], ..Added::default() };
         let mut builder = Builder { before, ..Builder::of(self, tree, place, making, nothing) };
@@ -407,7 +400,7 @@ impl Stage {
 
 impl<'a> Builder<'a> {
     fn of(stage: &'a mut Stage, tree: &'a Tree, place: Option<Transform>, making: Making, added: Added) -> Self {
-        Self { nodes: &tree.nodes, place, making, added, before: None, stage }
+        Self { nodes: &tree.nodes, place, making, added, before: &[], stage }
     }
 
     fn raise(&mut self, is_here: impl Fn(usize) -> bool) {
@@ -420,14 +413,10 @@ impl<'a> Builder<'a> {
                 self.add_body(node, body);
             }
         }
-        let mut colliders = self.making.in_order(nodes, |part| match part {
+        for (node, collider) in self.making.in_order(nodes, |part| match part {
             Part::Collider(collider) => Some((collider.file_order, collider)),
             _ => None,
-        });
-        if self.before.is_some_and(|before| before.turns_colliders_around) {
-            colliders.reverse();
-        }
-        for (node, collider) in colliders {
+        }) {
             if is_here(node) {
                 self.add_collider(node, collider);
             }
@@ -501,7 +490,7 @@ impl<'a> Builder<'a> {
             sleep: Sleep::default(),
         };
         let object = self.object(node);
-        match self.before.and_then(|before| before.bodies.get(node).copied().flatten()) {
+        match self.before.get(node).copied().flatten() {
             Some(before) => {
                 let Body { push, spin_push, kick, spin_kick, sleep, .. } = made;
                 made = Body { push, spin_push, kick, spin_kick, sleep, ..before };
@@ -604,7 +593,8 @@ impl<'a> Builder<'a> {
             Part::Body(body) => Some(body.mass),
             _ => None,
         });
-        let own = self.stage.scene.shapes.iter().filter(|shape| shape.body == Some(body));
+        let attached = self.added.colliders.iter().filter_map(|own| own.solid);
+        let own = attached.map(|(shape, ..)| &self.stage.scene.shapes[shape]).filter(|own| own.body == Some(body));
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
         let place = self.object(node).pose();
         self.stage.scene.bodies[body].weigh(&balance, &place);
