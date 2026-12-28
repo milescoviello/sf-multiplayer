@@ -70,13 +70,24 @@ impl Bench {
     }
 
     pub fn heard(&mut self) -> Vec<Heard> {
+        self.heard_except(None)
+    }
+
+    pub fn heard_except(&mut self, dropped: Option<MsgType>) -> Vec<Heard> {
         let packets = self.lobby.take_outgoing();
         let read = |datagram: &sf_lobby::Datagram| {
             let packet = Packet::parse(&datagram.bytes).expect("a whole packet");
             let (kind, channel, steam_id) = (packet.kind, packet.channel, packet.steam_id);
             Heard { to: datagram.to, kind, channel, steam_id, body: packet.body.to_vec() }
         };
-        packets.iter().map(read).collect()
+        packets
+            .iter()
+            .filter(|datagram| {
+                let packet = Packet::parse(&datagram.bytes).expect("a whole packet");
+                dropped != Some(packet.kind)
+            })
+            .map(read)
+            .collect()
     }
 
     pub fn send(&mut self, from: SocketAddr, packet: Packet) -> Vec<Heard> {
@@ -85,12 +96,16 @@ impl Bench {
     }
 
     pub fn wait(&mut self, seconds: f64) -> Vec<Heard> {
+        self.wait_except(seconds, None)
+    }
+
+    pub fn wait_except(&mut self, seconds: f64, dropped: Option<MsgType>) -> Vec<Heard> {
         let end = self.now + seconds;
         let mut heard = Vec::new();
         while self.now < end {
             self.now = (self.now + 0.05).min(end);
             self.lobby.tick(self.moment());
-            heard.extend(self.heard());
+            heard.extend(self.heard_except(dropped));
         }
         heard
     }

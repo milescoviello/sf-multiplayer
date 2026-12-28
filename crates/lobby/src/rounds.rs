@@ -128,6 +128,8 @@ impl Lobby {
         }
     }
 
+    /// A player may only report its own death: the report comes on that player's own channel. Before the round starts
+    /// it is a late packet from the one before.
     pub(crate) fn reported_death(&mut self, from: SocketAddr, on_channel: u8) {
         let waiting = self.round.match_on && !self.round.fighting;
         let now = self.now;
@@ -194,6 +196,8 @@ impl Lobby {
         self.round.advance_at = Some(self.now + delay);
     }
 
+    /// When everyone is dead the last to die wins, each death moved back by that player's own delay: without that, the
+    /// lower ping loses every trade because its report arrives first.
     fn winner(&self) -> u8 {
         let standing = self.standing();
         if self.round.void || self.round.fought_by.len().max(standing.players) < 2 {

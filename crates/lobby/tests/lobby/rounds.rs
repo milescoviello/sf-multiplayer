@@ -186,9 +186,8 @@ fn a_lost_start_match_is_sent_again() {
     let (_, scene) = map_change(&bench.wait(0.6));
     bench.ready_scene(player(0), scene);
     bench.ready_scene(player(1), scene);
-    let started = bench.wait(3.0);
-    assert!(find(&started, MsgType::START_MATCH).is_some());
-    drop(started);
+    let started = bench.wait_except(3.0, Some(MsgType::START_MATCH));
+    assert_eq!(find(&started, MsgType::START_MATCH), None);
     let heard = bench.ready_scene(player(0), scene);
     assert!(find(&heard, MsgType::START_MATCH).is_some());
 }

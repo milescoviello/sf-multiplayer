@@ -531,6 +531,7 @@ impl Arena {
         }
     }
 
+    /// The game's fixed steps still see the keys of the frame before.
     pub fn step(&mut self, real_seconds: f32, pace: f32) {
         let (seconds, step) = (real_seconds * pace, self.settings.step_seconds);
         self.ahead += seconds;
@@ -572,6 +573,7 @@ impl Arena {
         }
     }
 
+    /// The game smooths what moves between two steps only while time runs slower.
     pub fn limbs(&self, slot: u8) -> Option<Limbs> {
         let own = self.seats.get(&slot)?;
         let now = poses(&self.brawl.fighters[own.fighter], &self.stage);

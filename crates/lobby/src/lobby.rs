@@ -277,6 +277,8 @@ impl Lobby {
         if let Some(update) = PlayerUpdate::parse(packet.body) {
             let [y, z] = update.place;
             client.reported = Some(crate::clients::Reported { at: self.now, y, z });
+            // An update names the weapon held after its shots, so an emptied gun reads as bare hands: the shots belong
+            // to the weapon from the update before.
             let weapon = client.weapon.or(update.report.weapon);
             client.weapon = update.report.weapon;
             if client.dead.is_none() {
