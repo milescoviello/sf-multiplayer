@@ -198,6 +198,10 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
         let own = brawl.anatomy.armory[loose.weapon].drop.as_ref().map(|drop| drop.nodes[0].name.replace(' ', "_"));
         found.extend(own.filter(|own| format!("{own}(Clone)/{own}(Clone)") == name).map(|_| loose.body));
     }
+    for (body, weapon) in &brawl.empties {
+        let own = brawl.anatomy.armory[*weapon].name.replace(' ', "_");
+        found.extend((format!("{own}(Clone)/{own}(Clone)") == name).then_some(*body));
+    }
     found.extend(brawl.camera.filter(|_| name == CAMERA).map(|camera| camera.ball));
     let away = |body: &usize| {
         let at = stage.scene.bodies[*body].pose().position;

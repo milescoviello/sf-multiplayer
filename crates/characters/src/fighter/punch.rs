@@ -116,7 +116,7 @@ impl Fighter {
             self.start_a_swing(torso, Some(weapon), TORSO_SHARE * settings.swing_force_multiplier);
         }
         if is_empty {
-            self.throw_the_empty_weapon_away(stage);
+            self.throw_the_empty_weapon_away(anatomy, stage);
         }
     }
 

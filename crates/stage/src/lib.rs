@@ -158,6 +158,13 @@ impl Stage {
         *added = builder.added;
     }
 
+    /// The engine weighs a body once more when its constraints change.
+    pub fn set_constraints(&mut self, tree: &Tree, place: Transform, added: &Added, (node, constraints): (usize, u8)) {
+        let Some(body) = added.bodies[node] else { return };
+        self.scene.bodies[body].locks = Locks::from_flags(constraints);
+        Builder::of(self, tree, Some(place), Making::Loaded, added.clone()).weigh_the_holder_of(node);
+    }
+
     pub fn set_layer(&mut self, tree: &mut Tree, added: &Added, (node, layer): (usize, u8)) {
         if tree.nodes[node].layer == layer {
             return;
@@ -295,7 +302,7 @@ impl Stage {
         }
     }
 
-    /// Unity weighs a body twice when one of its triggers comes on, and not at all when it goes.
+    /// Unity weighs a body twice when one of its triggers comes on. When any collider goes, it doesn't weigh the body.
     pub fn switch_triggers(&mut self, tree: &Tree, root: Transform, added: &mut Added, top: usize, are_on: bool) {
         const TIMES_WEIGHED: usize = 2;
         let is_off = |own: &Attached| own.solid.is_none() && is_under(&tree.nodes, own.node, top);
@@ -557,7 +564,6 @@ impl<'a> Builder<'a> {
         self.added.colliders = left;
         for (shape, ..) in gone.into_iter().filter_map(|collider| collider.solid) {
             self.stage.scene.remove_shape(shape);
-            self.weigh_the_holder_of(node);
         }
     }
 

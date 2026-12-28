@@ -1,7 +1,7 @@
-use sf_maps::{Part, Tree};
+use sf_maps::{Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{distance, length, turn_vector};
-use sf_physics::unity::stored_rotation;
+use sf_physics::unity::{from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Added, Stage, twist_into_the_motion};
 
@@ -12,6 +12,7 @@ pub const HOLLOW_LAYER: u8 = 20;
 pub const LAYER_OF_LYING_WEAPONS: u8 = 29;
 const TOP_SPIN_IN_THE_AIR: f32 = 100.0;
 const DRAG_IN_THE_AIR: f32 = 0.3;
+const FREEZE_X: u8 = 2;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 
@@ -205,12 +206,62 @@ pub(crate) fn lay(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &T
     Some(made)
 }
 
+fn branch(tree: &Tree, top: usize) -> Tree {
+    let mut kept: Vec<usize> = vec![top];
+    for (node, own) in tree.nodes.iter().enumerate().skip(top + 1) {
+        if own.parent.is_some_and(|parent| kept.contains(&(parent as usize))) {
+            kept.push(node);
+        }
+    }
+    let nodes = kept.iter().map(|node| {
+        let own = tree.nodes[*node].clone();
+        let parent = own.parent.and_then(|parent| kept.iter().position(|kept| *kept == parent as usize));
+        Node { parent: parent.map(|parent| parent as u32), ..own }
+    });
+    Tree { name: tree.name.clone(), nodes: nodes.collect() }
+}
+
+pub(crate) fn lay_empty(stage: &mut Stage, tree: &Tree, top: usize, at: Vec3, [y, z]: [f32; 2]) -> Option<BodyId> {
+    const TUMBLES: f32 = 20.0;
+    let mut tree = branch(tree, top);
+    let place = Transform { position: at, rotation: stored_rotation(from_euler_degrees([0.0, y, z])) };
+    let mut added = stage.load(&tree, Some(place));
+    let body = added.bodies.first().copied().flatten()?;
+    let own = &mut stage.scene.bodies[body];
+    (own.drag, own.spin_drag, own.gravity) = (0.0, 0.0, true);
+    stage.set_constraints(&tree, place, &added, (0, FREEZE_X));
+    stage.switch_colliders(&mut tree, Some(place), &mut added, (0, false));
+    let top_spin = tree.nodes[0].parts.iter().find_map(|part| match part {
+        Part::MaxAngularVelocity { radians_per_second } => Some(*radians_per_second),
+        _ => None,
+    });
+    kick(&mut stage.scene, body, Vec3::ZERO, TUMBLES);
+    stage.scene.bodies[body].top_spin = top_spin.unwrap_or(TOP_SPIN_IN_THE_AIR);
+    Some(body)
+}
+
 impl Brawl {
+    pub fn lay_empty(&mut self, stage: &mut Stage, weapon: usize, at: Vec3, degrees: [f32; 2]) -> Option<BodyId> {
+        let armament = self.anatomy.armory.get(weapon)?;
+        let body = lay_empty(stage, &armament.tree, armament.node, at, degrees)?;
+        self.empties.insert(body, weapon);
+        Some(body)
+    }
+
     pub fn lay(&mut self, stage: &mut Stage, weapon: usize, at: Vec3, rotation: Quat, toss: Toss) -> Option<BodyId> {
         let made = lay(&self.anatomy, stage, weapon, &Transform { position: at, rotation }, toss)?;
         let body = made.body;
         self.loose.insert(body, made);
         Some(body)
+    }
+
+    pub(crate) fn turn_the_empties_upright(&self, scene: &mut Scene) {
+        for (body, weapon) in &self.empties {
+            if let Some(upright) = &self.anatomy.armory[*weapon].upright {
+                let rotation = stored_rotation(scene.bodies[*body].pose().rotation);
+                scene.bodies[*body].twist(upright.torque(rotation), Push::Acceleration);
+            }
+        }
     }
 
     pub fn take_away(&mut self, stage: &mut Stage, body: BodyId) {
@@ -233,6 +284,7 @@ impl Brawl {
         for body in std::mem::take(&mut self.taken) {
             self.take_away(stage, body);
         }
+        self.empties.extend(self.fighters.iter_mut().filter_map(|fighter| fighter.emptied.take()));
         let tossed = self.fighters.iter_mut().filter_map(|fighter| fighter.tossed.take());
         self.loose.extend(tossed.map(|loose| (loose.body, loose)));
     }
