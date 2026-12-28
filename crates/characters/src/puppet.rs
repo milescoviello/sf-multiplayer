@@ -187,6 +187,7 @@ fn shot() -> Shot {
         bounces: 0,
         never_stops: false,
         stays_after_a_hit: 0.5,
+        vanishes_when_it_hits: false,
         damage: 30.0,
         force: 500.0,
         torso_force: 0.0,

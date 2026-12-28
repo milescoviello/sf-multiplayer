@@ -347,6 +347,14 @@ impl Bullet {
             self.at = holder.moved(hit.point);
             self.state = BulletState::Sits { seconds_left: flight.stays_after_a_hit, has_just_hit: true };
         }
+        self.vanish_if_it_does(flight);
+    }
+
+    /// The game takes away every object with sparks at a hit, and for some bullets that is the bullet itself.
+    fn vanish_if_it_does(&mut self, flight: &sf_maps::draw::Flight) {
+        if flight.vanishes_when_it_hits {
+            self.state = BulletState::Sits { seconds_left: 0.0, has_just_hit: false };
+        }
     }
 }
 
@@ -497,6 +505,7 @@ impl Brawl {
                     (holder.turned(look_along(blocker.aim.forward)), all_but(blocker.layer), 0.0);
                 let noted_by = volley.shooter.unwrap_or(target);
                 self.fighters[noted_by].events.push(Event::Deflected { target });
+                bullet.vanish_if_it_does(flight);
                 return;
             }
             self.bullet_hits(stage, volley.shooter, (target, piece), &impact);
