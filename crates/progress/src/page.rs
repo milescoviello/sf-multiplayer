@@ -22,7 +22,7 @@ fn proof(text: &str, source: &str) -> String {
     }
 }
 
-pub fn write(report: &Report, left_out: &BTreeMap<String, String>, days: &[Day], source: &str) -> String {
+pub fn write(report: &Report, notes: &BTreeMap<String, String>, days: &[Day], source: &str) -> String {
     let mut page = format!(
         "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" \
          content=\"width=device-width\"><title>Stick Fight in Rust</title><style>{STYLE}</style>\
@@ -56,8 +56,8 @@ pub fn write(report: &Report, left_out: &BTreeMap<String, String>, days: &[Day],
         }
         page += "</table></details>";
     }
-    page += "<h2>Left out on purpose</h2><table>";
-    for (name, why) in left_out {
+    page += "<h2>Notes (not exclusions)</h2><table>";
+    for (name, why) in notes {
         let _ = write!(page, "<tr><td>{}<td>{}", escaped(name), escaped(why));
     }
     page + "</table></html>\n"

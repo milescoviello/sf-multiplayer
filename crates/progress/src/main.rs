@@ -9,6 +9,7 @@ mod report;
 mod treemap;
 
 use std::error::Error;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::list::List;
@@ -22,7 +23,7 @@ const USAGE: &str = "usage:
   sf-progress compare BASE HEAD      prints what differs between two progress.json files, as Markdown";
 const SOURCE: &str = "https://github.com/milescoviello/sf-multiplayer/blob/main";
 
-fn list(root: &Path) -> Result<List, Box<dyn Error>> {
+pub(crate) fn list(root: &Path) -> Result<List, Box<dyn Error>> {
     let list = List::parse(&std::fs::read_to_string(root.join("docs/progress.toml"))?)?;
     let missing = list.missing_proofs(root)?;
     if !missing.is_empty() {
@@ -45,12 +46,19 @@ fn site(out: &Path, root: &Path) -> Result<(), Box<dyn Error>> {
         ("history.json", serde_json::to_string_pretty(&days)?),
         ("progress.svg", chart::draw(&report)),
         ("history.svg", history::draw(&days)),
-        ("index.html", page::write(&report, &list.left_out, &days, SOURCE)),
+        ("index.html", page::write(&report, &list.notes, &days, SOURCE)),
     ];
     for (name, text) in files {
         std::fs::write(out.join(name), text)?;
     }
     Ok(())
+}
+
+fn write_to(mut out: impl Write, text: &str) -> std::io::Result<()> {
+    match out.write_all(text.as_bytes()) {
+        Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -61,13 +69,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["site", out, rest @ ..] if rest.len() < 2 => site(Path::new(out), &here(rest.first()))?,
         ["json", rest @ ..] if rest.len() < 2 => {
             let root = here(rest.first());
-            println!("{}", serde_json::to_string_pretty(&list(&root)?.report(&root)?)?);
+            let text = serde_json::to_string_pretty(&list(&root)?.report(&root)?)?;
+            write_to(std::io::stdout().lock(), &(text + "\n"))?;
         }
         ["todo", class @ ..] if class.len() < 2 => {
-            print!("{}", methods::left(Path::new("."), &list(Path::new("."))?.left_out, class.first())?)
+            let text = methods::left(Path::new("."), class.first())?;
+            write_to(std::io::stdout().lock(), &text)?;
         }
         ["note", of] => list::note_results(Path::new("."), of, &std::io::read_to_string(std::io::stdin())?)?,
-        ["compare", base, head] => print!("{}", compare::compare(&read(base)?, &read(head)?).unwrap_or_default()),
+        ["compare", base, head] => {
+            let text = compare::compare(&read(base)?, &read(head)?).unwrap_or_default();
+            write_to(std::io::stdout().lock(), &text)?;
+        }
         _ => return Err(USAGE.into()),
     }
     Ok(())
@@ -77,11 +90,28 @@ fn main() -> Result<(), Box<dyn Error>> {
 mod tests {
     use std::path::Path;
 
-    use super::{chart, list};
+    use super::{chart, list, write_to};
     use crate::report::{AROUND_IT, CODE, GAME};
 
     fn root() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    struct ClosedPipe;
+
+    impl std::io::Write for ClosedPipe {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed"))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_closed_output_pipe_is_not_an_error() {
+        assert!(write_to(ClosedPipe, "text").is_ok());
     }
 
     #[test]

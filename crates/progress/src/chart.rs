@@ -107,9 +107,18 @@ fn draw_group(svg: &mut String, group: &Group, area: Area) {
             escaped(&part.name)
         );
     }
-    let fits = ((area.width - 6.0) / LABEL_LETTER) as usize;
+    let fits = ((area.width - 6.0).max(0.0) / LABEL_LETTER) as usize;
     let label: String = group.name.chars().take(fits).collect();
-    text(svg, area.x + 5.0, area.y + 16.0, 12, label.trim_end());
+    let _ = writeln!(
+        svg,
+        "<svg x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" overflow=\"hidden\">",
+        area.x,
+        area.y,
+        area.width.max(0.0),
+        area.height.max(0.0)
+    );
+    text(svg, 5.0, 16.0, 12, label.trim_end());
+    svg.push_str("</svg>\n");
 }
 
 pub fn rectangle(svg: &mut String, Area { x, y, width, height }: Area, color: &str) {
@@ -128,4 +137,23 @@ pub fn text(svg: &mut String, x: f64, y: f64, size: u32, words: &str) {
 
 pub fn escaped(words: &str) -> String {
     words.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::report::{Group, Part};
+
+    #[test]
+    fn small_group_labels_are_clipped_to_their_cells() {
+        let group = Group {
+            name: "Enemies".into(),
+            parts: vec![Part { name: "AI".into(), state: State::Open, proof: String::new() }],
+        };
+        let area = Area { x: 10.0, y: 20.0, width: 34.0, height: 40.0 };
+        let mut svg = String::new();
+        draw_group(&mut svg, &group, area);
+        assert!(svg.contains("<svg x=\"10.0\" y=\"20.0\" width=\"34.0\" height=\"40.0\" overflow=\"hidden\">"));
+        assert!(svg.contains("<text x=\"5.0\" y=\"16.0\""));
+    }
 }
