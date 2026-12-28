@@ -43,7 +43,7 @@ mod weapon;
 mod zones;
 
 pub use anatomy::{Anatomy, Limb};
-pub use armory::Armament;
+pub use armory::{Armament, Leftover};
 pub use fighter::{
     Aim, Block, Brawl, Event, Fighter, Fists, Footing, Held, Input, Means, Moment, Pace, Piece, PushKind, Report,
     Stance,
@@ -67,7 +67,7 @@ pub use health_handler::HealthHandler;
 pub use joint_animation::JointAnimation;
 pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 pub use levels::{MAP, News, Thing};
-pub use loose::{Loose, Toss};
+pub use loose::{Empty, Loose, Toss};
 pub use movement::Movement;
 pub use punch_force::PunchForce;
 pub use reach_for_player::ReachForPlayer;

@@ -17,10 +17,10 @@ use sf_physics::{
     Shape as Solid, ShapeId, Sleep, Surface, UNITY_TOP_SPIN,
 };
 
-/// The engine numbers bodies and shapes as they are made. Unity makes what it loads in the order of its file, and what
-/// it only switches on in the order of the tree, the shapes of bodies first. Each time it weighs a body it rounds its
-/// place, so how often it does that shows as well: the numbers are measured in the game. A body that comes back goes on
-/// from the state it had.
+/// The engine numbers bodies and shapes as they are made. Unity makes what it loads in the order of its file. What it
+/// only switches on comes from the leaves of the tree up to its root: each body with its shapes, then the shapes without
+/// a body. Each time it weighs a body it rounds its place, so how often it does that shows as well: the numbers are
+/// measured in the game. A body that comes back goes on from the state it had.
 #[derive(Clone, Copy, PartialEq)]
 enum Making {
     Loaded,
@@ -55,9 +55,25 @@ impl Making {
             parts.filter_map(|(node, part)| wanted(part).map(|(order, part)| (order, node, part))).collect();
         if self == Self::Loaded {
             found.sort_by_key(|(order, node, _)| (*order, *node));
+        } else {
+            found.sort_by_cached_key(|(_, node, _)| leaves_first(nodes, *node));
         }
         found.into_iter().map(|(_, node, part)| (node, part)).collect()
     }
+}
+
+fn leaves_first(nodes: &[Node], node: usize) -> Vec<usize> {
+    let above = |node: &usize| nodes[*node].parent.map(|parent| parent as usize);
+    let mut path: Vec<usize> = std::iter::successors(Some(node), above).collect();
+    path.reverse();
+    path.push(usize::MAX);
+    path
+}
+
+fn from_the_leaves(nodes: &[Node], top: usize) -> Vec<usize> {
+    let mut found: Vec<usize> = (top..nodes.len()).filter(|node| is_under(nodes, *node, top)).collect();
+    found.sort_by_cached_key(|node| leaves_first(nodes, *node));
+    found
 }
 
 #[derive(Clone)]
@@ -129,6 +145,12 @@ impl Stage {
 
     pub fn switch_on_again(&mut self, tree: &Tree, place: Transform, before: &[Option<Body>]) -> Added {
         self.make(tree, Some(place), Making::SwitchedOnAgain, before)
+    }
+
+    pub fn switch_off(&mut self, tree: &Tree, added: &Added) {
+        for body in from_the_leaves(&tree.nodes, 0).into_iter().filter_map(|node| added.bodies[node]) {
+            self.remove(body);
+        }
     }
 
     fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making, before: &[Option<Body>]) -> Added {
@@ -425,12 +447,21 @@ impl<'a> Builder<'a> {
                 self.add_body(node, body);
             }
         }
+        for (node, own) in nodes.iter().enumerate() {
+            let above = own.parent.and_then(|parent| self.added.bodies[parent as usize]);
+            if let Some((body, above)) = self.added.bodies[node].zip(above) {
+                self.stage.scene.hangs_from.insert(body, above);
+            }
+        }
         let mut colliders = self.making.in_order(nodes, |part| match part {
             Part::Collider(collider) => Some((collider.file_order, collider)),
             _ => None,
         });
-        if self.making == Making::SwitchedOn {
-            colliders.sort_by_key(|(node, _)| self.holder(*node).is_none());
+        if self.making != Making::Loaded {
+            colliders.sort_by_cached_key(|(node, _)| {
+                let holder = self.holder(*node);
+                (holder.is_none(), holder.map(|holder| leaves_first(nodes, holder)))
+            });
         }
         for (node, collider) in colliders {
             if is_here(node) {
@@ -456,7 +487,7 @@ impl<'a> Builder<'a> {
     }
 
     fn clear(&mut self, top: usize) {
-        for node in (top..self.nodes.len()).filter(|node| is_under(self.nodes, *node, top)) {
+        for node in from_the_leaves(self.nodes, top) {
             for (_, joint) in self.added.joints.extract_if(.., |(own, _)| *own == node) {
                 self.stage.scene.remove_joint(joint);
             }

@@ -6,6 +6,7 @@ use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Added, Stage, twist_into_the_motion};
 
 use crate::anatomy::{Anatomy, Limb};
+use crate::armory::{Armament, Leftover};
 use crate::fighter::{Brawl, Event, FIRST_LAYER, Means, Piece, PushKind};
 
 pub const HOLLOW_LAYER: u8 = 20;
@@ -45,7 +46,44 @@ pub struct Loose {
     turns_into_its_motion: bool,
 }
 
+#[derive(Clone, Debug)]
+pub struct Empty {
+    pub weapon: usize,
+    tree: Tree,
+    added: Added,
+    leftover: Option<Leftover>,
+}
+
+impl Empty {
+    pub fn bodies(&self) -> impl Iterator<Item = (&str, BodyId)> {
+        named(&self.tree, &self.added)
+    }
+}
+
+fn named<'a>(tree: &'a Tree, added: &'a Added) -> impl Iterator<Item = (&'a str, BodyId)> {
+    tree.nodes.iter().zip(&added.bodies).filter_map(|(node, body)| Some((node.name.as_ref(), (*body)?)))
+}
+
+impl Leftover {
+    pub(crate) fn pass(own: &mut Option<Self>, tree: &mut Tree, added: &mut Added, stage: &mut Stage, seconds: f32) {
+        let Some(Self { node, hover_force, seconds_left }) = own else { return };
+        let Some(body) = added.bodies[*node] else { return };
+        hover(&mut stage.scene, body, *hover_force, seconds);
+        *seconds_left -= seconds;
+        if *seconds_left < 0.0 {
+            tree.nodes[*node].active = false;
+            added.bodies[*node] = None;
+            stage.remove(body);
+            *own = None;
+        }
+    }
+}
+
 impl Loose {
+    pub fn bodies(&self) -> impl Iterator<Item = (&str, BodyId)> {
+        named(&self.tree, &self.added)
+    }
+
     pub fn is_thrown(&self) -> bool {
         self.is_flying || self.can_hurt
     }
@@ -106,23 +144,24 @@ impl Loose {
         }
         self.age += seconds;
         self.left -= seconds;
-        self.hover(&mut stage.scene, seconds);
+        hover(&mut stage.scene, self.body, self.hover_force, seconds);
     }
+}
 
-    fn hover(&self, scene: &mut Scene, seconds: f32) {
-        const HOVERS_WITHIN: f32 = 1.0;
-        const PASSED_BY_RAYS: u8 = 2;
-        if self.hover_force == 0.0 {
-            return;
-        }
-        let from = scene.bodies[self.body].pose().position;
-        let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.layer != PASSED_BY_RAYS);
-        if let Some((shape, hit)) = below
-            && scene.shapes[shape].layer != HOLLOW_LAYER
-        {
-            let lift = UP * seconds * 60.0 * self.hover_force;
-            push(scene, self.body, lift.map(|part| part / distance(from, hit.point)));
-        }
+pub(crate) fn hover(scene: &mut Scene, body: BodyId, force: f32, seconds: f32) {
+    const HOVERS_WITHIN: f32 = 1.0;
+    const PASSED_BY_RAYS: u8 = 2;
+    if force == 0.0 {
+        return;
+    }
+    let pose = scene.bodies[body].pose();
+    let from = scene.parents.get(&body).map_or(pose, |above| above.kept(&pose)).position;
+    let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.layer != PASSED_BY_RAYS);
+    if let Some((shape, hit)) = below
+        && scene.shapes[shape].layer != HOLLOW_LAYER
+    {
+        let lift = UP * seconds * 60.0 * force;
+        push(scene, body, lift.map(|part| part / distance(from, hit.point)));
     }
 }
 
@@ -225,9 +264,16 @@ fn branch(tree: &Tree, top: usize) -> Tree {
     Tree { name: tree.name.clone(), nodes: nodes.collect() }
 }
 
-pub(crate) fn lay_empty(stage: &mut Stage, tree: &Tree, top: usize, at: Vec3, [y, z]: [f32; 2]) -> Option<BodyId> {
+pub(crate) fn lay_empty(
+    stage: &mut Stage,
+    armament: &Armament,
+    (weapon, tree, leftover): (usize, &Tree, Option<Leftover>),
+    at: Vec3,
+    [y, z]: [f32; 2],
+) -> Option<(BodyId, Empty)> {
     const TUMBLES: f32 = 20.0;
-    let mut tree = branch(tree, top);
+    let mut tree = branch(tree, armament.node);
+    let leftover = leftover.map(|own| Leftover { node: own.node - armament.node, ..own });
     let place = Transform { position: at, rotation: stored_rotation(from_euler_degrees([0.0, y, z])) };
     let mut added = stage.load(&tree, Some(place));
     let body = added.bodies.first().copied().flatten()?;
@@ -241,14 +287,15 @@ pub(crate) fn lay_empty(stage: &mut Stage, tree: &Tree, top: usize, at: Vec3, [y
     });
     kick(&mut stage.scene, body, Vec3::ZERO, TUMBLES);
     stage.scene.bodies[body].top_spin = top_spin.unwrap_or(TOP_SPIN_IN_THE_AIR);
-    Some(body)
+    Some((body, Empty { weapon, tree, added, leftover }))
 }
 
 impl Brawl {
     pub fn lay_empty(&mut self, stage: &mut Stage, weapon: usize, at: Vec3, degrees: [f32; 2]) -> Option<BodyId> {
         let armament = self.anatomy.armory.get(weapon)?;
-        let body = lay_empty(stage, &armament.tree, armament.node, at, degrees)?;
-        self.empties.insert(body, weapon);
+        let own = (weapon, &armament.tree, armament.leftover);
+        let (body, empty) = lay_empty(stage, armament, own, at, degrees)?;
+        self.empties.insert(body, empty);
         Some(body)
     }
 
@@ -260,8 +307,8 @@ impl Brawl {
     }
 
     pub(crate) fn turn_the_empties_upright(&self, scene: &mut Scene) {
-        for (body, weapon) in &self.empties {
-            if let Some(upright) = &self.anatomy.armory[*weapon].upright {
+        for (body, empty) in &self.empties {
+            if let Some(upright) = &self.anatomy.armory[empty.weapon].upright {
                 let rotation = stored_rotation(scene.bodies[*body].pose().rotation);
                 scene.bodies[*body].twist(upright.torque(rotation), Push::Acceleration);
             }
@@ -269,14 +316,20 @@ impl Brawl {
     }
 
     pub fn take_away(&mut self, stage: &mut Stage, body: BodyId) {
-        if self.loose.remove(&body).is_some() || self.empties.remove(&body).is_some() {
-            stage.remove(body);
+        let loose = self.loose.remove(&body).map(|loose| (loose.tree, loose.added));
+        let empty = self.empties.remove(&body).map(|empty| (empty.tree, empty.added));
+        for (tree, added) in loose.into_iter().chain(empty) {
+            stage.switch_off(&tree, &added);
         }
     }
 
     pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
         for loose in self.loose.values_mut() {
             loose.pass(stage, seconds);
+        }
+        for empty in self.empties.values_mut() {
+            let Empty { tree, added, leftover, .. } = empty;
+            Leftover::pass(leftover, tree, added, stage, seconds);
         }
         let gone: Vec<BodyId> = self.loose.values().filter(|loose| loose.left < 0.0).map(|loose| loose.body).collect();
         for body in gone {

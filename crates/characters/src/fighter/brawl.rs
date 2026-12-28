@@ -15,7 +15,7 @@ use crate::anatomy::{Anatomy, Limb};
 use crate::blast::Blast;
 use crate::devices::{Bump, Device, Scorch};
 use crate::levels::News;
-use crate::loose::Loose;
+use crate::loose::{Empty, Loose};
 use crate::shaking::Camera;
 use crate::shots::{Burst, Facet, Volley};
 
@@ -40,7 +40,7 @@ pub struct Brawl {
     pub hands_weapons_over: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
     pub loose: BTreeMap<BodyId, Loose>,
-    pub empties: BTreeMap<BodyId, usize>,
+    pub empties: BTreeMap<BodyId, Empty>,
     pub(crate) taken: Vec<BodyId>,
     pub volleys: Vec<Volley>,
     pub bursts: Vec<Burst>,

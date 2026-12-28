@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::body::{Body, Locks};
+use crate::body::{Body, Locks, UNIT};
 use crate::bounds::{self, Bounds};
 use crate::capsule::Capsule;
 use crate::constraint::{Arithmetic, Constraint, Motion, Mover, Rates};
@@ -124,6 +124,7 @@ pub struct Scene {
     pub layers_met: [u32; 32],
     pub bodies: Vec<Body>,
     pub parents: BTreeMap<BodyId, Object>,
+    pub hangs_from: BTreeMap<BodyId, BodyId>,
     pub stored_places: BTreeMap<BodyId, Local>,
     pub shapes: Vec<Shape>,
     pub joints: Vec<Joint>,
@@ -210,6 +211,7 @@ impl Scene {
             layers_met: [u32::MAX; 32],
             bodies: vec![],
             parents: BTreeMap::new(),
+            hangs_from: BTreeMap::new(),
             stored_places: BTreeMap::new(),
             shapes: vec![],
             joints: vec![],
@@ -257,6 +259,7 @@ impl Scene {
     }
 
     pub fn step(&mut self) {
+        let hanging = self.hanging();
         let held = self.locked_centers();
         let mut poses = self.poses();
         let misplaced = self.places_from_the_center_before();
@@ -314,6 +317,7 @@ impl Scene {
                 body.keep_locked(held);
             }
         }
+        self.follow_what_they_hang_from(hanging);
         for _ in 0..velocity_iterations {
             solve_all(&mut constraints, &mut motions, true);
         }
@@ -385,6 +389,27 @@ impl Scene {
             }
         }
         centers
+    }
+
+    fn hanging(&self) -> Vec<(BodyId, BodyId, Local)> {
+        let place = |body: &BodyId| {
+            let stored = self.stored_places.get(body).copied();
+            stored.unwrap_or_else(|| self.parents[body].local(&self.bodies[*body].pose(), UNIT))
+        };
+        self.hangs_from.iter().map(|(body, above)| (*body, *above, place(body))).collect()
+    }
+
+    /// Unity moves the objects from the top down after a step. What hangs below a body is carried along, and its locked
+    /// part stays where that brings it.
+    fn follow_what_they_hang_from(&mut self, hanging: Vec<(BodyId, BodyId, Local)>) {
+        for (body, above, local) in hanging {
+            let moved = self.parents[&body].moved_to(&self.bodies[above].pose());
+            let own = &mut self.bodies[body];
+            if own.locks != Locks::default() && !own.sleep.asleep && !own.is_kinematic {
+                own.keep_locked(moved.holding(local).place().point(own.center_in_body.position));
+            }
+            self.parents.insert(body, moved);
+        }
     }
 
     /// The engine forgets the contacts of a body that was moved from outside.

@@ -135,6 +135,7 @@ impl Scene {
             self.remove_shape(shape);
         }
         self.parents.remove(&body);
+        self.hangs_from.retain(|own, above| *own != body && *above != body);
         self.stored_places.remove(&body);
         self.gone_bodies.insert(body);
         self.leaving_bodies.push(body);
