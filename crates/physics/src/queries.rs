@@ -92,8 +92,11 @@ impl Index {
         tree.grow(usize::MAX);
         let count = tree.len().cast_signed();
         let work = |more: isize| tree.work().saturating_add_signed(more * count);
-        let is_tuned = |more: &isize| work(*more) == 0 || steps_to_grow(&planned, work(*more)) >= STEPS_FOR_A_NEW_TREE;
-        let more_work = (0..).map(|less: isize| -less).find(is_tuned).unwrap_or_default();
+        let is_tuned = |more: isize| work(more) == 0 || steps_to_grow(&planned, work(more)) >= STEPS_FOR_A_NEW_TREE;
+        let mut more_work = 0;
+        while !is_tuned(more_work) {
+            more_work -= 1;
+        }
         let growing = (count > 0).then_some(Growing::Planned(planned));
         Self { shapes: self.shapes.clone(), tree, growing, more_work, needs_a_new_tree: true, ..Self::default() }
     }
