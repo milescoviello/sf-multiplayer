@@ -6,7 +6,6 @@ use crate::rounds::Bodies;
 
 const UNPLACED: usize = usize::MAX;
 const GONE: usize = usize::MAX - 1;
-const LENT: usize = usize::MAX - 2;
 
 #[derive(Clone, Debug, Default)]
 pub struct Ids {
@@ -57,8 +56,31 @@ impl Link {
 #[derive(Clone, Debug, Default)]
 struct Group {
     members: VecDeque<usize>,
+    held: BTreeSet<usize>,
     links: VecDeque<Link>,
     let_down: Vec<usize>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct StandIn {
+    held: usize,
+    end: End,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct End {
+    id: usize,
+    chain: usize,
+}
+
+/// The group with the shorter chain of ids goes into the other.
+fn short_and_long(a: End, b: End) -> (End, End) {
+    if a.chain < b.chain { (a, b) } else { (b, a) }
+}
+
+fn end_of(joined_to: &BTreeMap<usize, usize>, id: usize) -> End {
+    let chain = std::iter::successors(Some(id), |id| joined_to.get(id).copied());
+    chain.fold(End { id, chain: 0 }, |end, id| End { id, chain: end.chain + 1 })
 }
 
 /// Which contacts share a batch changes the last bits, and the batches follow the groups' ids and the order of their
@@ -67,6 +89,7 @@ struct Group {
 pub struct Groups {
     switched: Vec<(usize, bool)>,
     unplaced: Vec<usize>,
+    stand_ins: Vec<StandIn>,
     ids: Ids,
     of_body: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
@@ -92,7 +115,8 @@ impl Groups {
             let id = std::mem::replace(&mut self.of_body[*body], GONE);
             let Some(group) = self.by_id.get_mut(&id) else { continue };
             group.members.retain(|member| member != body);
-            if group.members.is_empty() {
+            group.held.remove(body);
+            if group.members.is_empty() && group.held.is_empty() {
                 empty.insert(id);
             }
         }
@@ -112,7 +136,7 @@ impl Groups {
             }
         }
         for link in new {
-            let mut bodies = link.bodies.into_iter().flatten().filter_map(|body| self.of(body));
+            let mut bodies = link.bodies.into_iter().flatten().filter_map(|body| self.with_the_held(body));
             let (Some(kept), other) = (bodies.next(), bodies.next()) else { continue };
             let Some(group) = self.by_id.get_mut(&kept) else { continue };
             group.links.push_front(*link);
@@ -137,63 +161,53 @@ impl Groups {
     /// The contacts a body already had stay where they are when it is held or let go: it only leaves their groups or
     /// joins them, and nothing is built again for it.
     fn switch(&mut self) {
+        let mut let_go = BTreeSet::new();
         for (body, on) in std::mem::take(&mut self.switched) {
-            let mut around = Vec::new();
-            for (id, group) in &mut self.by_id {
-                for link in &mut group.links {
-                    let Some(end) = link.bodies.iter().position(|end| *end == Some(body)) else { continue };
+            let links = self.by_id.values_mut().flat_map(|group| &mut group.links);
+            let mut is_touched = false;
+            for link in links {
+                if let Some(end) = link.bodies.iter().position(|end| *end == Some(body)) {
                     link.are_held[end] = on;
-                    around.push((*id, end));
+                    is_touched = true;
                 }
             }
-            if on && !around.is_empty() {
+            if on && is_touched {
                 self.lend(body);
-            } else if !on && self.of_body[body] == LENT {
-                self.wait_for_a_place(body);
-                for (id, end) in around {
-                    self.join(body, id, end == 0);
-                }
+                let_go.remove(&body);
+            } else if !on && self.is_lent(body) {
+                let_go.insert(body);
+            }
+        }
+        for body in let_go {
+            if let Some(group) = self.by_id.get_mut(&self.of_body[body]) {
+                group.held.remove(&body);
+                group.members.push_front(body);
             }
         }
     }
 
     fn lend(&mut self, body: usize) {
-        let id = std::mem::replace(&mut self.of_body[body], LENT);
-        let Some(group) = self.by_id.get_mut(&id) else { return };
-        group.members.retain(|member| *member != body);
-        if group.members.is_empty() {
-            self.by_id.remove(&id);
-            self.ids.give_back(id);
+        if let Some(group) = self.by_id.get_mut(&self.of_body[body]) {
+            group.members.retain(|member| *member != body);
+            group.held.insert(body);
         }
     }
 
-    fn join(&mut self, body: usize, id: usize, is_older: bool) {
-        let own = self.of_body[body];
-        if own == UNPLACED {
-            self.of_body[body] = id;
-            let Some(group) = self.by_id.get_mut(&id) else { return };
-            if is_older {
-                group.members.push_front(body);
-            } else {
-                group.members.push_back(body);
-            }
-        } else if is_older {
-            self.unite(own, id);
-        } else {
-            self.unite(id, own);
-        }
+    fn is_lent(&self, body: usize) -> bool {
+        self.by_id.get(&self.of_body[body]).is_some_and(|group| group.held.contains(&body))
     }
 
     fn unite(&mut self, kept: usize, gone: usize) {
         if kept == gone {
             return;
         }
-        let Some(Group { members, links, let_down }) = self.by_id.remove(&gone) else { return };
-        for body in &members {
+        let Some(Group { members, held, links, let_down }) = self.by_id.remove(&gone) else { return };
+        for body in members.iter().chain(&held) {
             self.of_body[*body] = kept;
         }
         if let Some(group) = self.by_id.get_mut(&kept) {
             group.members.extend(members);
+            group.held.extend(held);
             group.links.extend(links);
             group.let_down.extend(let_down);
         }
@@ -206,7 +220,11 @@ impl Groups {
     }
 
     pub fn of(&self, body: usize) -> Option<usize> {
-        Some(self.of_body[body]).filter(|group| ![GONE, UNPLACED, LENT].contains(group))
+        self.with_the_held(body).filter(|_| !self.is_lent(body))
+    }
+
+    fn with_the_held(&self, body: usize) -> Option<usize> {
+        Some(self.of_body[body]).filter(|group| ![GONE, UNPLACED].contains(group))
     }
 
     pub fn touches(&self) -> impl Iterator<Item = (usize, (usize, usize))> {
@@ -265,7 +283,7 @@ impl Groups {
         for group in self.by_id.values_mut() {
             let is_lost = |link: &Link| lost.contains(&link.hold);
             if group.links.iter().any(is_lost) {
-                changed.extend(&group.members);
+                changed.extend(group.members.iter().chain(&group.held));
                 group.let_down.extend(group.links.iter().filter(|link| is_lost(link)).flat_map(Link::held));
                 group.links.retain(|link| !is_lost(link));
             }
@@ -281,19 +299,45 @@ impl Groups {
     }
 
     pub fn build_again_around(&mut self, bodies: &[usize]) {
-        let changed: BTreeSet<usize> = bodies.iter().filter_map(|body| self.of(*body)).collect();
+        let changed: BTreeSet<usize> = bodies.iter().filter_map(|body| self.with_the_held(*body)).collect();
         for id in changed {
             self.build_again(id);
         }
     }
 
+    /// The engine solves the groups as they were built. Those that lie on the same held body become one only afterwards.
+    pub fn meet_at_the_held(&mut self) {
+        let mut joined_to = BTreeMap::new();
+        let mut first_of: BTreeMap<usize, End> = BTreeMap::new();
+        let further = |joined_to: &BTreeMap<usize, usize>, end: End| {
+            let last = end_of(joined_to, end.id);
+            End { id: last.id, chain: end.chain + last.chain - 1 }
+        };
+        let mut stand_ins = std::mem::take(&mut self.stand_ins);
+        stand_ins.sort_by_key(|own| own.held);
+        for StandIn { held, end } in stand_ins {
+            let first = *first_of.entry(held).or_insert(end);
+            let (short, long) = short_and_long(further(&joined_to, first), further(&joined_to, end));
+            if short.id != long.id {
+                self.unite(long.id, short.id);
+                joined_to.insert(short.id, long.id);
+            }
+            self.of_body[held] = long.id;
+            self.by_id.entry(long.id).or_default().held.insert(held);
+        }
+    }
+
     /// A group that loses a link starts from nothing: each body takes an id of its own, and what still holds joins them.
-    /// The group with the shorter chain of ids goes into the other, and both lists come out the other way round. A held
-    /// body stands in for itself once for each of its contacts, so it does not hold two groups together.
+    /// Both lists come out the other way round. A held body stands in for itself once for each of its contacts.
     fn build_again(&mut self, id: usize) {
-        let Some(Group { members, links, let_down }) = self.by_id.remove(&id) else { return };
+        let Some(Group { members, held, links, let_down }) = self.by_id.remove(&id) else { return };
         self.ids.give_back(id);
-        let left: Vec<(usize, usize)> = let_down.into_iter().map(|body| (body, self.ids.take())).collect();
+        let is_touched = |body: &usize| links.iter().any(|link| link.held().any(|held| held == *body));
+        let left = let_down.into_iter().filter(|body| held.contains(body) && !is_touched(body));
+        let left: Vec<(usize, usize)> = left.map(|body| (body, self.ids.take())).collect();
+        for body in &held {
+            self.of_body[*body] = UNPLACED;
+        }
         let stand_ins: Vec<Option<usize>> =
             links.iter().rev().map(|link| link.is_to_a_held_body().then(|| self.ids.take())).collect();
         for body in &members {
@@ -301,10 +345,6 @@ impl Groups {
         }
         let own: Vec<usize> = members.iter().map(|body| self.of_body[*body]).collect();
         let mut joined_to: BTreeMap<usize, usize> = BTreeMap::new();
-        let top = |joined_to: &BTreeMap<usize, usize>, id: usize| {
-            let chain = std::iter::successors(Some(id), |id| joined_to.get(id).copied());
-            chain.fold((id, 0), |(_, length), id| (id, length + 1))
-        };
         for (link, stand_in) in links.iter().zip(stand_ins.iter().rev()) {
             let id_of = |(body, is_held): (Option<usize>, bool)| {
                 if is_held { *stand_in } else { body.map(|body| self.of_body[body]) }
@@ -312,14 +352,17 @@ impl Groups {
             let [Some(a), Some(b)] = [0, 1].map(|end| id_of((link.bodies[end], link.are_held[end]))) else {
                 continue;
             };
-            let (a, b) = (top(&joined_to, a), top(&joined_to, b));
-            if a.0 != b.0 {
-                let (short, long) = if a.1 < b.1 { (a, b) } else { (b, a) };
-                joined_to.insert(short.0, long.0);
+            let (short, long) = short_and_long(end_of(&joined_to, a), end_of(&joined_to, b));
+            if short.id != long.id {
+                joined_to.insert(short.id, long.id);
             }
         }
+        for (link, stand_in) in links.iter().zip(stand_ins.iter().rev()) {
+            let ends = link.held().zip(*stand_in).map(|(held, id)| StandIn { held, end: end_of(&joined_to, id) });
+            self.stand_ins.extend(ends);
+        }
         for (body, id) in members.iter().zip(&own) {
-            let id = top(&joined_to, *id).0;
+            let id = end_of(&joined_to, *id).id;
             self.of_body[*body] = id;
             self.by_id.entry(id).or_default().members.push_front(*body);
         }
@@ -329,15 +372,11 @@ impl Groups {
                 group.links.push_front(*link);
             }
         }
-        for (body, id) in &left {
-            let is_touched =
-                self.by_id.values().flat_map(|group| &group.links).any(|link| link.held().any(|own| own == *body));
-            if self.of_body[*body] == LENT && !is_touched {
-                self.of_body[*body] = *id;
-                self.by_id.insert(*id, Group { members: [*body].into(), ..Group::default() });
-            }
+        for (body, id) in left {
+            self.of_body[body] = id;
+            self.by_id.insert(id, Group { members: [body].into(), ..Group::default() });
         }
-        for id in left.into_iter().map(|(_, id)| id).chain(stand_ins.into_iter().flatten()).chain(own) {
+        for id in stand_ins.into_iter().flatten().chain(own) {
             if !self.by_id.contains_key(&id) {
                 self.ids.give_back(id);
             }
@@ -404,6 +443,17 @@ mod tests {
         part(&mut groups, ground.hold);
         assert_eq!(groups.by_id[&0].members, [3, 2, 1, 0]);
         assert_eq!(order(&groups), [(2, 3), (0, 1), (1, 2)]);
+    }
+
+    #[test]
+    fn what_lies_on_the_same_held_body_is_solved_apart_and_becomes_one_group_afterwards() {
+        let mut groups = groups(3, &[]);
+        let on_the_held = touching(&[[0, 1], [0, 2]]).into_iter().map(|link| Link { are_held: [true, false], ..link });
+        groups.connect(&on_the_held.collect::<Vec<_>>());
+        groups.build_again_around(&[1]);
+        assert_eq!([0, 1, 2].map(|body| groups.of(body)), [None, Some(0), Some(2)]);
+        groups.meet_at_the_held();
+        assert_eq!([0, 1, 2].map(|body| groups.of(body)), [None, Some(2), Some(2)]);
     }
 
     #[test]

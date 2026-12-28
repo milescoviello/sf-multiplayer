@@ -115,7 +115,6 @@ pub(crate) struct Pair {
     pub(crate) id: Option<usize>,
     id_until_now: Option<usize>,
     pub(crate) born: u64,
-    uncounted_by: Option<BodyId>,
     manifold: Manifold,
     turn: usize,
     patches: Vec<Patch>,
@@ -445,9 +444,9 @@ impl Scene {
 
     fn neighbours(&self) -> Vec<u32> {
         let mut count = vec![0; self.bodies.len()];
-        for ((first, second), pair) in &self.pairs {
+        for (first, second) in self.pairs.keys() {
             let bodies = [first, second].into_iter().filter_map(|shape| self.movable(*shape));
-            for body in bodies.filter(|body| pair.uncounted_by != Some(*body)) {
+            for body in bodies {
                 count[body] += 1;
             }
         }
@@ -489,14 +488,14 @@ impl Scene {
         let near: Vec<Early> = early.into_iter().chain(near.into_iter().map(Early::new)).collect();
         let keys: Vec<Key> = near.iter().map(|early| early.key).collect();
         let minded: BTreeSet<Key> = self.minded(&keys).into_iter().collect();
-        for Early { key, id, uncounted_by, has_met_before } in near {
+        for Early { key, id, has_met_before } in near {
             self.pairs_made += 1;
             let born = self.pairs_made;
             let is_moving = self.movable(key.0).or(self.movable(key.1)).is_some();
             let (key, met) = (self.moving_first(key), key);
             if is_moving && minded.contains(&key) {
                 let id = Some(id.unwrap_or_else(|| self.pair_ids.take()));
-                let pair = Pair { id, born, uncounted_by, has_met_before, ..Pair::default() };
+                let pair = Pair { id, born, has_met_before, ..Pair::default() };
                 self.pairs.insert(key, pair);
                 continue;
             }
@@ -546,7 +545,6 @@ impl Scene {
         let mut met = Vec::new();
         self.number(keys);
         for key in keys {
-            let moving = [self.movable(key.0), self.movable(key.1)];
             let forms = [&self.shapes[key.0].form, &self.shapes[key.1].form];
             let Some(pair) = self.pairs.get_mut(key) else { continue };
             let touched = !pair.contacts.is_empty() || std::mem::take(&mut pair.has_met_before);
@@ -554,7 +552,7 @@ impl Scene {
             pair.has_just_met = !touched;
             match (touched, pair.contacts.is_empty()) {
                 (false, false) => met.push((pair.id, *key)),
-                (true, true) => self.lose(*key, moving),
+                (true, true) => self.lose(*key),
                 _ => {}
             }
         }
@@ -593,9 +591,9 @@ impl Scene {
         }
     }
 
-    fn lose(&mut self, key: Key, touched: Bodies) {
+    fn lose(&mut self, key: Key) {
         self.lost.push(Hold::Touch(key));
-        match touched {
+        match [key.0, key.1].map(|shape| self.shapes[shape].body) {
             [Some(a), Some(b)] => self.parted.push([a, b]),
             [Some(body), None] | [None, Some(body)] => self.bodies[body].sleep.disturb(),
             [None, None] => {}
@@ -612,7 +610,7 @@ impl Scene {
     fn wake(&mut self, mut idle: Vec<Key>, poses: &[Transform]) -> Vec<bool> {
         loop {
             let awake: BTreeSet<usize> = (0..self.bodies.len())
-                .filter(|body| !self.bodies[*body].sleep.is_due())
+                .filter(|body| !self.bodies[*body].is_kinematic && !self.bodies[*body].sleep.is_due())
                 .filter_map(|body| self.groups.of(body))
                 .collect();
             let rests = |body: BodyId| self.groups.of(body).is_none_or(|group| !awake.contains(&group));
@@ -681,7 +679,7 @@ impl Scene {
                 self.pair_ids.give_back(id);
             }
             if !pair.contacts.is_empty() {
-                self.lose(key, [self.movable(key.0), self.movable(key.1)]);
+                self.lose(key);
             }
         }
     }
@@ -702,6 +700,7 @@ impl Scene {
         });
         let has_gone = |link: &Link| matches!(link.hold, Hold::Joint(_)) && lost.contains(&link.hold);
         let (passing, links): (Vec<Link>, Vec<Link>) = joined.chain(touching).partition(has_gone);
+        self.groups.meet_at_the_held();
         let mut changed = self.groups.drop_links(&lost);
         changed.extend(passing.iter().flat_map(|link| link.bodies).flatten());
         self.groups.remove_bodies(&self.leaving_bodies);
