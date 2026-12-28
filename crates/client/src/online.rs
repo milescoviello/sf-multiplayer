@@ -159,7 +159,7 @@ impl Online {
 
     pub fn let_go_of_all_keys(&mut self) {
         if let Some(own) = &mut self.own {
-            own.keys.let_go();
+            own.let_go();
         }
     }
 

@@ -6,6 +6,7 @@ use sf_characters::{Event, Limb, Means, PushKind};
 use sf_physics::math::Vec3;
 
 use crate::arena::Arena;
+use crate::gamepad::{Gamepad, GamepadInput};
 use crate::keys::Keys;
 use crate::net::{Blow, Connection, PlayerState, Push};
 use crate::shots::Fired;
@@ -18,6 +19,7 @@ const BETWEEN_DAMAGE_NOTES: f32 = 0.2;
 pub struct Own {
     pub slot: u8,
     pub keys: Keys,
+    gamepad: Option<Gamepad>,
     pub looks_at: Vec2,
     pub has_spawned: bool,
     pub killer: Option<u8>,
@@ -37,6 +39,7 @@ impl Own {
         Self {
             slot,
             keys: Keys::default(),
+            gamepad: Gamepad::new().inspect_err(|error| eprintln!("no gamepad: {error}")).ok(),
             looks_at: Vec2::ZERO,
             has_spawned: false,
             killer: None,
@@ -50,7 +53,13 @@ impl Own {
 
     pub fn act(&mut self, arena: &mut Arena) {
         let toward = arena.neck(self.slot).map_or(Vec2::ZERO, |neck| self.looks_at - neck);
-        arena.press(self.slot, self.keys.input(Vec2::new(-toward.y, toward.x)));
+        let gamepad = self.gamepad.as_mut().map_or(GamepadInput::default(), Gamepad::input);
+        arena.press(self.slot, self.keys.input_with_gamepad(Vec2::new(-toward.y, toward.x), gamepad));
+    }
+
+    pub fn let_go(&mut self) {
+        self.keys.let_go();
+        self.gamepad.as_mut().into_iter().for_each(Gamepad::let_go);
     }
 
     pub fn tell(&mut self, seconds: f32, arena: &mut Arena, to: &Connection) -> io::Result<Option<PlayerState>> {

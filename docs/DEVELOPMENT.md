@@ -65,7 +65,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `| cargo run -p sf-progress -- note plays` the result goes to `docs/compared/plays.toml`. Run it before a merge that
   touches `characters`, `physics` or `stage`.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data" 12` opens level 12; without arguments
-  it prints its usage. M toggles the title menu, O shows the options screen and Escape returns to the title. `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it.
+  it prints its usage. M toggles the title menu, O shows the options screen and Escape returns to the title. Controller input uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump, LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch. `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it.
   `--pictures FOLDER LEVEL...` saves pictures of the frozen first moment without opening a window. The pictures to
   compare them with come from the real game: `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold
   game art and stay local.

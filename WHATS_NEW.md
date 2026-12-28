@@ -55,6 +55,7 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
 - Picture captures stay at the frozen first moment of each level, matching the real-game recorder.
 - The title menu and other UI boards now face the camera. M toggles the menu, O shows the options screen, and Escape returns to the title.
+- Keyboard, mouse and controller bindings match the game, including left-stick/D-pad movement, right-stick aim and the controller action buttons.
 - `crates/client/examples/compare_pictures.rs` compares those pictures with the client's pictures pixel by pixel,
   reports exact and within-one channel counts for the progress map, and saves difference pictures.
 - The README's map now also shows the client and the base for training bots.
