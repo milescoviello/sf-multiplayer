@@ -197,7 +197,7 @@ fn draws_of_a_fall(FirstSpeed { up, around_x }: FirstSpeed, body: &Body, setting
         |lift: f32| (lift + settings.gravity.y * settings.step_seconds) * (1.0 - body.drag * settings.step_seconds);
     let about = up - settings.gravity.y * settings.step_seconds;
     let near = (-4..=4).map(|away| f32::from_bits(about.to_bits().wrapping_add_signed(away)));
-    let lift = near.into_iter().find(|lift| speed_after_a_step(*lift) == up).unwrap_or(about);
+    let lift = near.into_iter().find(|lift| bits(speed_after_a_step(*lift)) == bits(up)).unwrap_or(about);
     vec![lift, around_x.round() + 0.5]
 }
 

@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
-use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Toss};
-use sf_maps::{Hazard, Node, PhysicsSettings};
-use sf_physics::math::{Quat, Vec3, vec3};
+use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Thing, Toss};
+use sf_maps::{Hazard, Makes, Node, Part, PhysicsSettings};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
 const FRAME: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
@@ -204,6 +204,28 @@ fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
     arena.play(60);
     let falls_to = arena.stage.scene.bodies[empty].pose().position.y;
     assert!(falls_to < -1.0, "nothing holds an empty gun up: {falls_to}");
+}
+
+#[test]
+fn a_weapon_thrown_in_by_a_spawner_is_solid_one_frame_later_than_one_that_was_laid() {
+    let mut arena = Arena::new(&[0.0]);
+    let anatomy = &mut arena.brawl.anatomy;
+    let drop = Arc::make_mut(&mut anatomy.armory)[GUN].drop.as_mut().expect("a gun on the ground");
+    for part in drop.nodes.iter_mut().flat_map(|node| &mut node.parts) {
+        if let Part::Collider(collider) = part {
+            collider.enabled = false;
+        }
+    }
+    let own = drop.clone();
+    arena.brawl.anatomy = arena.brawl.anatomy.clone().with_makes(Makes { spawnables: vec![own], ..Makes::default() });
+    let place = Transform { position: vec3(0.0, 30.0, 0.0), rotation: Quat::IDENTITY };
+    let laid = arena.brawl.lay(&mut arena.stage, GUN, place.position, place.rotation, Toss::Falls).expect("a gun");
+    let Some(Thing::Loose(thrown_in)) = arena.brawl.spawn(&mut arena.stage, 0, place) else { panic!("a gun") };
+    let mut is_solid = |frames: usize| {
+        arena.play(frames);
+        [laid, thrown_in].map(|body| arena.stage.scene.shapes_of(body).count() > 0)
+    };
+    assert_eq!([is_solid(18), is_solid(1), is_solid(1)], [[false, false], [true, false], [true, true]]);
 }
 
 #[test]

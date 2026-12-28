@@ -1,7 +1,8 @@
 #![allow(clippy::float_cmp)]
 
 use sf_maps::{Body, Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
-use sf_physics::math::{Transform, vec3};
+use sf_physics::math::{Quat, Transform, vec3};
+use sf_physics::unity::Local;
 use sf_stage::{Added, Stage};
 
 const FREE: u8 = 0;
@@ -71,4 +72,29 @@ fn a_body_that_comes_back_takes_its_own_collider_before_those_below_it() {
     let mut stage = Stage::new(&PhysicsSettings::default());
     stage.switch_on(&tree, Transform::IDENTITY);
     assert_eq!(stage.scene.shapes.iter().map(|own| own.place.position.z).collect::<Vec<_>>(), [0.0, 1.0]);
+}
+
+#[test]
+fn a_held_body_whose_parent_moves_goes_through_its_center_of_mass_twice() {
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let mut tree = whip(1, FREE);
+    tree.nodes[1].rotation = [0.6, 0.0, 0.0, 0.8];
+    tree.nodes[1].parts.extend([block([0.3, 0.0, 0.7]), block([0.0, 1.1, 0.2])]);
+    let mut added = stage.switch_on(&tree, Transform::IDENTITY);
+    stage.set_kinematic(&mut tree, None, &mut added, (1, true));
+    let body = added.bodies[1].expect("a body");
+    let own = stage.scene.bodies[body];
+    let there = Local { position: vec3(0.0, 0.0, 2.0), rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
+    stage.put(&mut tree, None, &added, (0, there));
+
+    let through_the_center = |rotation: Quat| {
+        let mut body = own;
+        body.set_pose(&Transform { rotation, position: vec3(0.0, 0.0, 3.0) });
+        body.pose().rotation
+    };
+    let once = through_the_center(own.pose().rotation.normalized().normalized());
+    let twice = through_the_center(once.normalized());
+    let found = stage.scene.bodies[body].pose();
+    assert_eq!((found.rotation, found.position.z), (twice, 3.0));
+    assert_ne!(once, twice);
 }
