@@ -57,8 +57,8 @@ impl Methods {
     }
 
     fn list(&mut self, text: &str) -> Result<(), Box<dyn Error>> {
-        for line in text.lines() {
-            let (class, methods) = line.split_once('\t').ok_or_else(|| format!("no methods: {line}"))?;
+        for line in text.lines().filter(|line| !line.is_empty()) {
+            let (class, methods) = line.split_once('\t').map_or((line, ""), |(class, methods)| (class, methods));
             let sized = |method: &str| -> Result<(String, usize), Box<dyn Error>> {
                 let (name, bytes) = method.rsplit_once(':').ok_or_else(|| format!("no size: {method}"))?;
                 Ok((name.into(), bytes.parse()?))

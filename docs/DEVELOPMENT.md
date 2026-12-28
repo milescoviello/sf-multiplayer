@@ -97,13 +97,14 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     Only the comparing tools write those files, and their results count for the code they were made with: after a change
     to it the parts are orange until the comparison ran again;
   - the rest is green when its test passes;
-  - every function of the game's own code is in `docs/ported/methods.tsv`, written by
-    `cargo run -p sf-maps --example methods -- GAME_DATA`. A function in Rust stands for it when it has the same name, in
-    a file or on a type named after the class: `create_player` in `controller_handler.rs` for
-    `ControllerHandler.CreatePlayer`. New code takes these names. For other names the remaining files in `docs/ported`
-    hold a line, separated by tabs: `Class.Method`, then `path#function`, `own:path#function` for a version of our own
-    that a port still has to replace, or `skip`, then a note. `cargo run -p sf-progress -- todo [CLASS]` lists what is
-    left, the largest first.
+  - every class and method of the game's own code is in `docs/ported/methods.tsv`, written by
+    `cargo run -p sf-maps --example methods -- GAME_DATA`, including abstract, trivial, empty, and compiler-generated
+    methods. No method is skipped. A function in Rust stands for a method when it has the same name, in a file or on a
+    type named after the class: `create_player` in `controller_handler.rs` for `ControllerHandler.CreatePlayer`. New code
+    takes these names. For other names the remaining files in `docs/ported` hold tab-separated rows:
+    `Class.method`, `port` or `inline`, `path#function` or `path::Type::function`, a note, and optional bit-for-bit proof
+    in the form `alike in COMPARISON`. `own` names an own version and stays open; `missing` stays open. There is no `skip`
+    verdict. `cargo run -p sf-progress -- todo [CLASS]` lists every unfinished method, the largest first.
 
   `cargo run -p sf-progress -- site OUT_DIR` makes the pages locally. Parts of the game that are missing from the list
   belong into it.

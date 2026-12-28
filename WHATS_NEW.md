@@ -5,8 +5,10 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 ## 2026-12-28: the progress map counts every function of the game
 
-- The first map now holds all functions of the game's own code, read from its library. One is colored when a function in
-  Rust stands for it. The list that was kept by hand had missed whole parts, such as the room the game starts in.
+- The first map now holds every class and method of the game's own code, read from its library, including methods that
+  were previously omitted. A Rust counterpart is yellow until bit-for-bit proof is recorded; own versions and missing
+  methods stay open, and nothing is skipped. The list that was kept by hand had missed whole parts, such as the room the
+  game starts in. Proof rows name the comparison that establishes bit-for-bit equality.
 
 ## 2026-12-28: maps slide in as in the game
 
