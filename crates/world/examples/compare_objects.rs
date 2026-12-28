@@ -536,11 +536,24 @@ fn place_of(thing: Thing, brawl: &Brawl, stage: &Stage) -> Option<Transform> {
     }
 }
 
+/// The recorder keeps a held body of its own in the scene, and the engine numbers it like any other.
+fn what_the_recorder_adds() -> Tree {
+    let (mass, drag, angular_drag) = (1.0, 0.0, 0.05);
+    let (gravity, kinematic, is_smoothed, constraints, file_order) = (true, true, false, 0, 0);
+    let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+    let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+    let parts = vec![Part::Body(body)];
+    let node =
+        Node { name: "stand-ins".into(), parent: None, active: true, layer: 0, position, rotation, scale, parts };
+    Tree { name: "stand-ins".into(), nodes: vec![node] }
+}
+
 fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path) -> Outcome {
     let mut stage = Stage::new(&files.pack.physics);
     let mut brawl = Brawl::new(files.anatomy.clone());
     brawl.is_fight_on = false;
     let objects = matched(&map.tree.nodes, recorded);
+    stage.add(&what_the_recorder_adds(), None);
     let Draws { of_spawners, of_things } = draws_of(files, map, recorded);
     brawl.lucks = of_things;
     let level = Level::new(&mut stage, &map.tree, luck(map, &objects, recorded, of_spawners));
