@@ -61,16 +61,17 @@ impl Brawl {
     }
 
     /// The main camera follows the ball at the end of a frame, and what is made in a frame starts only after that.
-    pub(crate) fn shake_at_start(&mut self, scene: &Scene, shake: &Shake, own: &Transform) {
-        let camera = self.camera.map(|camera| if self.is_in_a_frame { camera.place(scene) } else { camera.at });
+    pub(crate) fn shake_at_start(&mut self, scene: &Scene, shake: &Shake, own: &Object) {
+        let camera =
+            self.camera.map(|camera| if self.frame_seconds.is_some() { camera.place(scene) } else { camera.at });
         self.shake_toward(camera, shake, own);
     }
 
-    pub(crate) fn shake_by(&mut self, shake: &Shake, own: &Transform) {
+    pub(crate) fn shake_by(&mut self, shake: &Shake, own: &Object) {
         self.shake_toward(self.camera.map(|camera| camera.at), shake, own);
     }
 
-    fn shake_toward(&mut self, camera: Option<Vec3>, shake: &Shake, own: &Transform) {
+    fn shake_toward(&mut self, camera: Option<Vec3>, shake: &Shake, own: &Object) {
         self.shakes.push(shaken(camera.unwrap_or_default(), shake, own));
     }
 
@@ -92,11 +93,11 @@ impl Brawl {
     }
 }
 
-fn shaken(camera: Vec3, shake: &Shake, own: &Transform) -> Vec3 {
+fn shaken(camera: Vec3, shake: &Shake, own: &Object) -> Vec3 {
     let Shake { in_the_world, in_itself, toward_the_camera, strength, .. } = *shake;
     let toward = vector(in_the_world)
-        + turn_vector(own.rotation, vector(in_itself))
-        + direction(camera - own.position) * toward_the_camera;
+        + own.turned(vector(in_itself))
+        + direction(camera - own.place().position) * toward_the_camera;
     (if script::length(toward) > 1.0 { direction(toward) } else { toward }) * strength
 }
 
@@ -126,6 +127,7 @@ fn kick(velocity: Vec3, toward: Vec3) -> Vec3 {
 mod tests {
     use sf_maps::Shake;
     use sf_physics::math::{Quat, Transform, Vec3, vec3};
+    use sf_physics::unity::Object;
 
     use super::{kick, shaken};
 
@@ -142,7 +144,7 @@ mod tests {
             at_start: true,
             after_seconds: 0.0,
         };
-        let toward = shaken(camera, &shake, &Transform { position, rotation: Quat::IDENTITY });
+        let toward = shaken(camera, &shake, &Object::alone(&Transform { position, rotation: Quat::IDENTITY }));
         let push = kick(vector([0x3bff_feea, 0x3d6c_7c15, 0xbef3_2aee]), toward);
         assert_eq!([push.x, push.y, push.z].map(f32::to_bits), [0, 0xbf8d_0f49, 0x3fe3_4a31]);
     }
@@ -150,7 +152,7 @@ mod tests {
     #[test]
     fn a_shake_in_the_world_and_along_the_object_add_up_to_one_at_most() {
         let quarter = Quat { x: 0.0, y: 0.5f32.sqrt(), z: 0.0, w: 0.5f32.sqrt() };
-        let own = Transform { position: Vec3::ZERO, rotation: quarter };
+        let own = Object::alone(&Transform { position: Vec3::ZERO, rotation: quarter });
         let shake = Shake {
             in_the_world: [0.0, -1.0, 0.0],
             in_itself: [0.0, 0.0, 1.0],

@@ -309,7 +309,8 @@ impl Brawl {
     pub(crate) fn turn_the_empties_upright(&self, scene: &mut Scene) {
         for (body, empty) in &self.empties {
             if let Some(upright) = &self.anatomy.armory[empty.weapon].upright {
-                let rotation = stored_rotation(scene.bodies[*body].pose().rotation);
+                let followed = || stored_rotation(scene.bodies[*body].pose().rotation);
+                let rotation = scene.stored_places.get(body).map_or_else(followed, |place| place.rotation);
                 scene.bodies[*body].twist(upright.torque(rotation), Push::Acceleration);
             }
         }

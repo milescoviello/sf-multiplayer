@@ -290,6 +290,15 @@ fn hole() -> Makes {
 }
 
 #[test]
+fn a_black_hole_counts_the_step_it_is_born_in() {
+    let mut field = Field::new(hole(), &[0.0]);
+    let id = field.make(Source::Effect(0), vec3(0.0, 3.0, 4.0), None);
+    let share = PhysicsSettings::default().step_seconds / 4.0;
+    let size = field.brawl.devices[&id].hole.as_ref().map(|hole| hole.size).expect("a hole");
+    assert!((size / (3.0 * share * share * 4.0) - 1.0).abs() < 0.01, "{size}");
+}
+
+#[test]
 fn a_black_hole_grows_pulls_and_kills_whom_it_reaches() {
     let mut field = Field::new(hole(), &[0.0, 28.0]);
     field.make(Source::Effect(0), vec3(0.0, 3.0, 4.0), None);

@@ -61,7 +61,7 @@ pub struct Brawl {
     pub(crate) devices_made: u64,
     pub(crate) levels_spawned: u64,
     pub(crate) is_in_a_step: bool,
-    pub(crate) is_in_a_frame: bool,
+    pub(crate) frame_seconds: Option<f32>,
     pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
@@ -103,7 +103,7 @@ impl Brawl {
             devices_made: 0,
             levels_spawned: 0,
             is_in_a_step: false,
-            is_in_a_frame: false,
+            frame_seconds: None,
             yet_to_begin: vec![],
             owners: BTreeMap::new(),
         }
@@ -210,7 +210,7 @@ impl Brawl {
     }
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
-        self.is_in_a_frame = true;
+        self.frame_seconds = Some(moment.seconds);
         self.clock += f64::from(moment.seconds);
         let acts = self.is_fight_on;
         self.pass_the_levels(stage, Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds });
@@ -230,7 +230,7 @@ impl Brawl {
         self.note_the_weapons();
         self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
-        self.is_in_a_frame = false;
+        self.frame_seconds = None;
     }
 
     pub(crate) fn hurt_the_weapon_of(&mut self, stage: &mut Stage, target: usize, damage: f32) {
@@ -388,7 +388,7 @@ impl Brawl {
 
     fn strike_a_snake(&mut self, scene: &mut Scene, (index, piece): (usize, Piece), hit: BodyId, blow: PunchForce) {
         let Some((snake, _)) = self.snake_with(hit) else { return };
-        let (Some(torso), weakness) = (snake.torso, snake.weakness()) else { return };
+        let (Some(torso), weakness) = (snake.torso, snake.weakness) else { return };
         let me = &mut self.fighters[index];
         if !me.fists.is_first_hit(None, torso) {
             return;
@@ -404,7 +404,9 @@ impl Brawl {
         *me.fists.since_hit(piece) = 0.0;
         me.fists.since_attack = SOONER_AFTER_A_HIT;
         (me.footing.since_grounded, me.gravity) = (0.0, 0.0);
+        me.shakes.push(toward * FORCE * 0.01);
         if acts {
+            me.shakes.push(toward * FORCE * 0.02);
             let damage = (FORCE * DAMAGE * blow.damage_multiplier).min(MOST_DAMAGE);
             self.hurt_the_snake(hit, |_| damage);
             knock(scene, torso, toward * FORCE * blow.force_multiplier * weakness * 200.0);

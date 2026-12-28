@@ -16,11 +16,16 @@ pub struct Hole {
 }
 
 impl Hole {
-    pub(crate) fn of(tree: &Tree) -> Option<Self> {
-        const FIRST_FRAME: f32 = 1.0 / 60.0;
+    fn pull(&self, strength: f32, seconds: f32, harder: f32) -> f32 {
+        let [size, strength, seconds, harder] = [self.size, strength, seconds, harder].map(f64::from);
+        (-strength * seconds * harder + size * -strength * seconds * harder) as f32
+    }
+
+    /// A script's coroutine runs once at birth already, and in the middle of a step it counts that step and no frame.
+    pub(crate) fn of(tree: &Tree, seconds_at_birth: f32) -> Option<Self> {
         let mut parts = tree.nodes.iter().flat_map(|node| &node.parts);
         let mut hole = parts.any(|part| matches!(part, Part::BlackHole)).then(Self::default)?;
-        hole.grow(tree, FIRST_FRAME);
+        hole.grow(tree, seconds_at_birth);
         Some(hole)
     }
 
@@ -77,8 +82,7 @@ impl Brawl {
                     stage.scene.push_away(body, &everywhere, -1_000_000.0 * seconds, Push::Force);
                 }
                 is_inside |= away < size * 2.5;
-                let pull = -10_000.0 * seconds + size * -10_000.0 * seconds;
-                stage.scene.push_away(body, &near, pull, Push::Force);
+                stage.scene.push_away(body, &near, hole.pull(10_000.0, seconds, 1.0), Push::Force);
                 let body = &mut stage.scene.bodies[body];
                 if body.drag < STANDS_FAST {
                     body.velocity *= KEPT_BY_THE_LOOSE;
@@ -101,14 +105,12 @@ impl Brawl {
             }
             let harder = if self.tear_a_piece_off(stage, *body, size, at) { PIECES_ARE_PULLED_HARDER } else { 1.0 };
             let near = BlastCenter { at, radius: size * 30.0 * harder, from_below: 0.0 };
-            let pull = -500.0 * seconds * harder + size * -500.0 * seconds * harder;
-            stage.scene.push_away(*body, &near, pull, Push::Acceleration);
+            stage.scene.push_away(*body, &near, hole.pull(500.0, seconds, harder), Push::Acceleration);
             stage.scene.bodies[*body].velocity *= KEPT;
         }
         let near = BlastCenter { at, radius: size * 30.0, from_below: 0.0 };
         for body in self.loose.keys() {
-            let pull = -500.0 * seconds + size * -500.0 * seconds;
-            stage.scene.push_away(*body, &near, pull, Push::Acceleration);
+            stage.scene.push_away(*body, &near, hole.pull(500.0, seconds, 1.0), Push::Acceleration);
             stage.scene.bodies[*body].velocity *= KEPT;
         }
     }

@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: every recorded fight is the game's to the last bit
+
+- All 152 fights recorded from the real game now run the same in the Rust version in every body, bullet and weapon to
+  their last step: 40,780 steps with every weapon, the bosses' ones too.
+- Fists no longer push a snake a third too hard, a hit on a snake shakes the camera, and a black hole pulls as in the
+  game from its first step.
+
 ## 2026-12-28: bullets hit and live as in the game
 
 - When two limbs are in a bullet's way, the hit now comes out as in the game to the last bit. The engine tests one shape
