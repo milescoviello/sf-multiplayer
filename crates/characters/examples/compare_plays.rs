@@ -11,6 +11,7 @@ use sf_stage::Stage;
 
 const NUMBERS: usize = 13;
 const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
+const MENU_MODS_AND_EMPTY_PARTS: [&str; 3] = ["GameManagement/", "BepInEx_Manager/", "weapon1 of"];
 const WHERE_PLAYERS_ARE_MADE: Vec3 = vec3(0.0, 8.0, 0.0);
 
 #[derive(Default)]
@@ -193,6 +194,10 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
             found.extend(body.filter(|_| format!("{root}/{own}") == name));
         }
     }
+    for loose in brawl.loose.values() {
+        let own = brawl.anatomy.armory[loose.weapon].drop.as_ref().map(|drop| drop.nodes[0].name.replace(' ', "_"));
+        found.extend(own.filter(|own| format!("{own}(Clone)/{own}(Clone)") == name).map(|_| loose.body));
+    }
     found.extend(brawl.camera.filter(|_| name == CAMERA).map(|camera| camera.ball));
     let away = |body: &usize| {
         let at = stage.scene.bodies[*body].pose().position;
@@ -246,7 +251,12 @@ fn compare(
             .iter()
             .map(|(name, recorded)| (name.clone(), made_body(&brawl, &stage, name, recorded), recorded));
         for (name, body, recorded) in players.chain(things).collect::<Vec<_>>() {
-            let Some(body) = body else { continue };
+            let Some(body) = body else {
+                if !MENU_MODS_AND_EMPTY_PARTS.iter().any(|outside| name.starts_with(outside)) {
+                    furthest = (f32::INFINITY, format!("step {}: {name} is missing", index + 1));
+                }
+                continue;
+            };
             let now = turned_like(state(&stage, body), recorded);
             for (part, (now, recorded)) in now.iter().zip(recorded).enumerate() {
                 let off = (now - recorded).abs();
@@ -334,6 +344,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut art = Art::open(data)?;
     let (shots, (makes, pictures), camera) = (art.shots()?, art.makes()?, art.shaking_camera()?);
     let anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(makes);
+    let anatomy = anatomy.with_drops(sf_maps::dropped_weapons(data)?);
     let mut anatomy = anatomy.with_bursts(&pictures.effects);
     for armament in Arc::make_mut(&mut anatomy.armory) {
         armament.settings.spread = 0.0;
