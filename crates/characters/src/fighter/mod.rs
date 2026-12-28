@@ -121,7 +121,7 @@ pub struct Fighter {
     pub weakness: f32,
     pub events: Vec<Event>,
     pub(crate) shakes: Vec<Vec3>,
-    holder: Object,
+    pub(crate) holder: Object,
     has_fallen: bool,
     knees_push: bool,
     drags: Vec<Drag>,
