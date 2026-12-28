@@ -105,6 +105,7 @@ mod tests {
             .with_shots(&shots)
             .with_makes(makes)
             .with_bursts(&pictures.effects);
+        assert!(anatomy.armory[43].saw.is_some() && anatomy.armory[0].saw.is_none(), "one weapon needs the saw");
         let pack = sf_maps::extract(&data).expect("pack").pack;
         let map = pack.maps.iter().find(|map| map.scene == 1).expect("map 1");
         let mut stage = Stage::new(&pack.physics);

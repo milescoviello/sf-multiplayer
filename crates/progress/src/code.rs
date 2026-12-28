@@ -86,10 +86,10 @@ impl Code {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::{Code, has_word, tests_in};
 
-    fn code(files: &[(&str, &str)]) -> Code {
+    pub fn code(files: &[(&str, &str)]) -> Code {
         let sources = files.iter().map(|(path, text)| ((*path).to_owned(), (*text).to_owned())).collect();
         Code { sources, tests: vec!["it_works".into()] }
     }

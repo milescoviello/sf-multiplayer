@@ -8,6 +8,7 @@ use crate::code::Code;
 use crate::report::{self, Kind, Part, Report, State};
 
 const PLAYS: (&str, &[&str]) = ("docs/compared/plays.toml", &["characters", "physics", "stage"]);
+const MAPS: (&str, &[&str]) = ("docs/compared/maps.toml", &["characters", "physics", "stage", "world"]);
 const PICTURES: (&str, &[&str]) = ("docs/compared/pictures.toml", &["client", "maps"]);
 
 #[derive(Deserialize)]
@@ -45,6 +46,7 @@ struct Group {
     open: Vec<String>,
     #[serde(default)]
     compared_in: BTreeMap<String, Vec<String>>,
+    compared_as: Option<String>,
     #[serde(default)]
     all_compared_in: Vec<String>,
     values: Option<String>,
@@ -54,14 +56,19 @@ struct Group {
 #[serde(deny_unknown_fields)]
 struct Compared {
     code: String,
-    results: BTreeMap<String, [u32; 2]>,
+    results: Results,
 }
 
+type Results = BTreeMap<String, [u32; 2]>;
+
 impl Compared {
-    fn read(root: &Path, path: &str, code: &str) -> Result<Option<Self>, Box<dyn Error>> {
+    fn read(root: &Path, (path, crates): (&str, &[&str]), code: &Code) -> Result<Results, Box<dyn Error>> {
         match std::fs::read_to_string(root.join(path)) {
-            Ok(text) => Ok(Some(toml::from_str::<Self>(&text)?).filter(|compared| compared.code == code)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Ok(text) => {
+                let Self { code: compared, results } = toml::from_str(&text)?;
+                Ok(if compared == code.fingerprint(crates) { results } else { Results::new() })
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Results::new()),
             Err(error) => Err(error.into()),
         }
     }
@@ -71,7 +78,7 @@ struct Facts<'a> {
     root: &'a Path,
     code: &'a Code,
     recordings: &'a [String],
-    compared: Option<&'a Compared>,
+    compared: Option<&'a Results>,
     kind: Kind,
 }
 
@@ -84,10 +91,8 @@ impl Facts<'_> {
         let Some(compared) = self.compared else { return false };
         let result = |wanted: &String| {
             let folder = wanted.strip_suffix('*');
-            let mut found = compared
-                .results
-                .iter()
-                .filter(|(name, _)| folder.map_or(*name == wanted, |folder| name.starts_with(folder)));
+            let mut found =
+                compared.iter().filter(|(name, _)| folder.map_or(*name == wanted, |folder| name.starts_with(folder)));
             found.clone().next().is_some() && found.all(|(_, [alike, all])| alike == all)
         };
         !names.is_empty() && names.iter().all(result)
@@ -135,8 +140,10 @@ impl Group {
         let mut parts: Vec<Part> = found
             .chain(values)
             .map(|part| {
-                let names = self.compared_in.get(&part.name).unwrap_or(&self.all_compared_in);
-                let is_alike = part.state == State::Runs && facts.is_alike(names);
+                let names = self.compared_in.get(&part.name).cloned();
+                let names = names.or_else(|| Some(vec![format!("{}{}", self.compared_as.as_ref()?, part.name)]));
+                let names = names.unwrap_or_else(|| self.all_compared_in.clone());
+                let is_alike = part.state == State::Runs && facts.is_alike(&names);
                 let proof = if is_alike { format!("alike in {}", names.join(", ")) } else { part.proof.clone() };
                 Part { state: if is_alike { State::Done } else { part.state }, proof, ..part }
             })
@@ -149,6 +156,7 @@ impl Group {
 pub fn note_results(root: &Path, of: &str, lines: &str) -> Result<(), Box<dyn Error>> {
     let (path, crates) = match of {
         "plays" => PLAYS,
+        "maps" => MAPS,
         "pictures" => PICTURES,
         other => return Err(format!("nothing is compared as {other}").into()),
     };
@@ -198,14 +206,15 @@ impl List {
     pub fn report(&self, root: &Path) -> Result<Report, Box<dyn Error>> {
         const NEW: &str = "New";
         let code = Code::read(root)?;
-        let plays = Compared::read(root, PLAYS.0, &code.fingerprint(PLAYS.1))?;
-        let pictures = Compared::read(root, PICTURES.0, &code.fingerprint(PICTURES.1))?;
+        let mut game = Compared::read(root, PLAYS, &code)?;
+        game.extend(Compared::read(root, MAPS, &code)?);
+        let pictures = Compared::read(root, PICTURES, &code)?;
         let mut sections = Vec::new();
         for section in &self.section {
             let Section { title, kind, recordings, group } = section;
             let compared = match kind {
-                Kind::Game => plays.as_ref(),
-                Kind::Look => pictures.as_ref(),
+                Kind::Game => Some(&game),
+                Kind::Look => Some(&pictures),
                 Kind::Extra => None,
             };
             let facts = Facts { root, code: &code, recordings, compared, kind: *kind };
@@ -221,6 +230,7 @@ impl List {
                     proofs: BTreeMap::new(),
                     open: vec![],
                     compared_in: BTreeMap::new(),
+                    compared_as: None,
                     all_compared_in: vec![],
                     values: None,
                 };
@@ -229,5 +239,36 @@ impl List {
             sections.push(report::Section { title: title.clone(), kind: *kind, groups });
         }
         Ok(Report { sections })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Facts, Group, List, Results};
+    use crate::code::tests::code;
+    use crate::report::{Kind, State};
+
+    #[test]
+    fn a_part_is_done_when_its_own_result_is_alike_to_the_end() {
+        let text = "name = 'Castle'\nby = 'crates/a/src/x.rs#fn'\nparts = ['1', '2', '3']\ncompared_as = 'maps/castle'";
+        let group: Group = toml::from_str(text).expect("a group");
+        let results = Results::from([("maps/castle1".into(), [9, 9]), ("maps/castle12".into(), [8, 9])]);
+        let results = results.into_iter().chain([("maps/castle2".into(), [8, 9])]).collect();
+        let code = code(&[("crates/a/src/x.rs", "fn jump() {}")]);
+        let facts =
+            Facts { root: ".".as_ref(), code: &code, recordings: &[], compared: Some(&results), kind: Kind::Game };
+        let parts = group.report(&facts).parts;
+        let done: Vec<&str> = parts.iter().filter(|part| part.state == State::Done).map(|part| &*part.name).collect();
+        assert_eq!((parts.len(), done), (3, vec!["1"]));
+    }
+
+    #[test]
+    fn every_proof_belongs_to_a_part() {
+        let list: List = toml::from_str(include_str!("../../../docs/progress.toml")).expect("the list");
+        for group in list.section.iter().flat_map(|section| &section.group) {
+            let mut proven = group.proofs.keys().chain(group.compared_in.keys());
+            let stale = proven.find(|name| !group.scripts.contains(name) && !group.parts.contains(name));
+            assert_eq!(stale, None, "in {}", group.name);
+        }
     }
 }

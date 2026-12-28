@@ -92,6 +92,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         limbs: limbs.map(|(part, degrees)| (place(part), degrees)),
         string: place(string),
     });
+    let saw = Saw::of(parts, &settings.needed_objects)?;
     Ok(Armament {
         name: part.name.clone(),
         leftover: leftover(parts, &kept)?,
@@ -110,7 +111,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         bow,
         drop: None,
         shot: None,
-        saw: Saw::of(parts)?,
+        saw,
         endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,
     })
 }
