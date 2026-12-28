@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use sf_maps::{CharacterPart, Makes, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Vec3, vec3};
-use sf_physics::unity::reciprocal;
 
 use crate::armory::{Armament, armory};
 use crate::shots::{OnHit, Shot};
@@ -85,7 +84,6 @@ const NAMES: [&str; 14] = [
 pub struct Anatomy {
     pub tree: Tree,
     pub nodes: Vec<usize>,
-    pub inverse_hip_width: f32,
     pub information: CharacterInformation,
     pub standing: Standing,
     pub movement: Movement,
@@ -99,6 +97,7 @@ pub struct Anatomy {
     pub makes: Arc<Makes>,
     pub bursts: Arc<Vec<Shot>>,
     pub hand_scale: Vec3,
+    pub hip_scale: Vec3,
     pub softness: Vec<f32>,
     pub aim_distance: f32,
     pub duck_limb: Option<usize>,
@@ -141,11 +140,12 @@ impl Anatomy {
             let force = parts[*node].constant_force.map(|force| force.force);
             knee_forces.extend(force.map(|[x, y, z]| (index, vec3(x, y, z))));
         }
-        let [hip_width, ..] = parts[nodes[Limb::Hip as usize]].scale;
-        let [x, y, z] = parts[nodes[Limb::RightHand as usize]].scale;
+        let scale = |limb: Limb| {
+            let [x, y, z] = parts[nodes[limb as usize]].scale;
+            vec3(x, y, z)
+        };
         Ok(Self {
             tree: tree(parts, holder),
-            inverse_hip_width: reciprocal(hip_width),
             information: needed(root)?,
             rotation: needed(root)?,
             body_settings: needed(root)?,
@@ -156,7 +156,8 @@ impl Anatomy {
             armory: armory(parts)?.into(),
             makes: Arc::default(),
             bursts: Arc::default(),
-            hand_scale: vec3(x, y, z),
+            hand_scale: scale(Limb::RightHand),
+            hip_scale: scale(Limb::Hip),
             softness: nodes.iter().map(|node| softness(&parts[*node])).collect::<Result<_>>()?,
             aim_distance: target.position[2],
             duck_limb: limb(standing.duck_rig),

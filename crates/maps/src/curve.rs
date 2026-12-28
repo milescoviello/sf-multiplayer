@@ -1,5 +1,7 @@
 use crate::model::Curve;
 
+const SHORTEST: f32 = 1e-4;
+
 pub fn evaluate(curve: &Curve, time: f32) -> f32 {
     let keys = &curve.keys;
     let (Some(first), Some(last)) = (keys.first(), keys.last()) else { return 0.0 };
@@ -11,16 +13,17 @@ pub fn evaluate(curve: &Curve, time: f32) -> f32 {
     }
     let next = keys.partition_point(|key| key.time <= time);
     let (from, to) = (&keys[next - 1], &keys[next]);
-    let length = to.time - from.time;
     if !from.slope_out.is_finite() || !to.slope_in.is_finite() {
         return from.value;
     }
-    let t = (time - from.time) / length;
-    let (t2, t3) = (t * t, t * t * t);
-    (2.0 * t3 - 3.0 * t2 + 1.0) * from.value
-        + (t3 - 2.0 * t2 + t) * length * from.slope_out
-        + (3.0 * t2 - 2.0 * t3) * to.value
-        + (t3 - t2) * length * to.slope_in
+    let length = (to.time - from.time).max(SHORTEST);
+    let share = 1.0 / (length * length);
+    let rise = to.value - from.value;
+    let (leaves, arrives) = (from.slope_out * length, to.slope_in * length);
+    let cubic = ((((arrives + leaves) - rise) - rise) * share) / length;
+    let square = (((((rise + rise) + rise) - leaves) - leaves) - arrives) * share;
+    let t = time - from.time;
+    ((cubic * t + square) * t + from.slope_out) * t + from.value
 }
 
 #[cfg(test)]

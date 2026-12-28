@@ -1,12 +1,13 @@
 use crate::mass::Balance;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::sleep::Sleep;
+use crate::trig::{cosine, sine};
 use crate::unity::{Object, stored_rotation};
 
 pub const UNITY_TOP_SPIN: f32 = 7.0;
 const TOP_SPEED: f32 = 1e16;
 const TOP_MOTION: f32 = 1e7;
-const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
+pub(crate) const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
@@ -144,10 +145,9 @@ fn turned(rotation: Quat, spin: Vec3, seconds: f32) -> Quat {
         speed = TOP_MOTION;
     }
     let half_turn = seconds * speed * 0.5;
-    let (sine, cosine) = (f64::from(half_turn).sin() as f32, f64::from(half_turn).cos() as f32);
-    let axis = spin * (sine / speed);
+    let axis = spin * (sine(half_turn) / speed);
     let change = Quat { x: axis.x, y: axis.y, z: axis.z, w: 0.0 };
-    (change * rotation + rotation * cosine).normalized()
+    (change * rotation + rotation * cosine(half_turn)).normalized()
 }
 
 fn scaled_by_rotation(rotation: &Mat33, scale: Vec3) -> Mat33 {

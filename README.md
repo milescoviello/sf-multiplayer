@@ -143,7 +143,7 @@ Here, the match runs on a server instead:
 | [`sf-server-browser/`](sf-server-browser) | **Player plugin.** The in-game lobby list (F2), scoreboard, English / Spanish. |
 | [`1-click-install/`](1-click-install) | Windows and Linux installers, the launcher / updater, and `build.sh`. |
 | [`deploy/`](deploy), [`server.example.toml`](server.example.toml) | The systemd unit and an example config. |
-| [`tools/`](tools) | Tests with real game clients (`client-test.sh`), a recorder for the game's physics ([`physics-recorder/`](tools/physics-recorder)), a check for C# the game's old Mono can't run, and [`sf-online-donor/`](tools/sf-online-donor) (builds and verifies the patcher's donor file). |
+| [`tools/`](tools) | Tests with real game clients (`client-test.sh`), recorders for the game's physics, characters, pictures and maths ([`physics-recorder/`](tools/physics-recorder) and beside it), a check for C# the game's old Mono can't run, and [`sf-online-donor/`](tools/sf-online-donor) (builds and verifies the patcher's donor file). |
 | [`docs/`](docs) | How it works, wire protocol, object sync, running a server, replays, development. |
 
 **Build a plugin:** each plugin folder needs a `refs/` folder with `Assembly-CSharp.dll` and `UnityEngine.dll` (from your own `StickFight_Data/Managed/`) and `BepInEx.dll` + `0Harmony.dll` (from BepInEx 5.4). They aren't in this repo because the game files are Landfall's. Then run `dotnet build -c Release` in the plugin folder. The game is Unity 5.6 on Mono 2.0, so `tools/check-mono2-landmines.sh` flags C# that compiles but breaks at runtime.

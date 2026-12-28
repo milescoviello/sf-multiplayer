@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::path::Path;
 
@@ -47,6 +47,7 @@ struct Group {
     compared_in: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     all_compared_in: Vec<String>,
+    values: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -57,7 +58,6 @@ struct Compared {
 }
 
 impl Compared {
-    /// Results of older code say nothing about this one.
     fn read(root: &Path, path: &str, code: &str) -> Result<Option<Self>, Box<dyn Error>> {
         match std::fs::read_to_string(root.join(path)) {
             Ok(text) => Ok(Some(toml::from_str::<Self>(&text)?).filter(|compared| compared.code == code)),
@@ -93,6 +93,13 @@ impl Facts<'_> {
         !names.is_empty() && names.iter().all(result)
     }
 
+    fn valued(&self, file: &str) -> Vec<Part> {
+        let text = std::fs::read_to_string(self.root.join(file)).unwrap_or_default();
+        let names: BTreeSet<&str> = text.lines().filter_map(|line| line.split_whitespace().next()).collect();
+        let proof = "the game's own answers, compared by the tests";
+        names.into_iter().map(|name| Part { name: name.into(), state: State::Done, proof: proof.into() }).collect()
+    }
+
     fn proven(&self, name: &str, proof: &str) -> Part {
         let state = match (self.kind, proof.starts_with("test:")) {
             _ if !self.code.proves(proof) => State::Open,
@@ -124,7 +131,9 @@ impl Group {
         };
         let found = self.scenes.iter().map(scene).chain(self.scripts.iter().map(script));
         let found = found.chain(self.parts.iter().map(part)).chain(self.open.iter().map(|name| open(name)));
+        let values = self.values.iter().flat_map(|file| facts.valued(file));
         let mut parts: Vec<Part> = found
+            .chain(values)
             .map(|part| {
                 let names = self.compared_in.get(&part.name).unwrap_or(&self.all_compared_in);
                 let is_alike = part.state == State::Runs && facts.is_alike(names);
@@ -180,9 +189,10 @@ impl List {
 
     pub fn missing_proofs(&self, root: &Path) -> Result<Vec<&String>, Box<dyn Error>> {
         let code = Code::read(root)?;
-        let groups = self.section.iter().flat_map(|section| &section.group);
-        let proofs = groups.flat_map(|group| group.by.iter().chain(group.proofs.values()));
-        Ok(proofs.filter(|proof| !code.proves(proof)).collect())
+        let groups = || self.section.iter().flat_map(|section| &section.group);
+        let proofs = groups().flat_map(|group| group.by.iter().chain(group.proofs.values()));
+        let values = groups().filter_map(|group| group.values.as_ref()).filter(|file| !root.join(file).is_file());
+        Ok(proofs.filter(|proof| !code.proves(proof)).chain(values).collect())
     }
 
     pub fn report(&self, root: &Path) -> Result<Report, Box<dyn Error>> {
@@ -212,6 +222,7 @@ impl List {
                     open: vec![],
                     compared_in: BTreeMap::new(),
                     all_compared_in: vec![],
+                    values: None,
                 };
                 groups.push(new.report(&facts));
             }

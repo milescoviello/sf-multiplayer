@@ -170,6 +170,7 @@ namespace CharacterRecorder
                 else if (words[0] == "only") _only = words;
                 else if (words[0] == "ground") AddGround(words);
                 else if (words[0] == "player") AddPlayer(words);
+                else if (words[0] == "forces") Forces.NoteIn(_out);
             }
             Act();
         }

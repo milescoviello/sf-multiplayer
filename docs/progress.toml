@@ -48,6 +48,10 @@ scenes = ["capsule-drop", "capsule-upright", "capsule-lying", "capsule-slanted",
 open = ["capsules lying flat on a crate"]
 
 [[section.group]]
+name = "Engine maths"
+values = "crates/characters/tests/engine_values.txt"
+
+[[section.group]]
 name = "Rays"
 scenes = ["boxes-in-the-plane", "boxes-turned", "boxes-of-bodies", "balls", "capsules", "capsules-off-the-plane",
   "hulls", "hulls-turned", "hulls-scaled"]

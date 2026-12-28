@@ -1,6 +1,7 @@
 use crate::joint::{Frames, Freedom, Give, Joint};
 use crate::math::{Quat, Vec3, vec3};
 use crate::rows::Row;
+use crate::trig::tangent;
 
 const CLOSE: f32 = 1e-6;
 const TURNING_PAD: f32 = 0.2;
@@ -11,33 +12,33 @@ pub fn turning(joint: &Joint, frames: &Frames, rows: &mut Vec<Row>) {
     let (y_is_limited, z_is_limited) = (joint.swing[0] == Freedom::Limited, joint.swing[1] == Freedom::Limited);
     let ([y, z], give) = (joint.swing_limits, joint.swing_give);
     if y_is_limited && z_is_limited {
-        let cone = Cone { most: [(z / 4.0).tan(), (y / 4.0).tan()], pad: pad(give, TURNING_PAD / 4.0) };
+        let cone = Cone { most: [tangent(z / 4.0), tangent(y / 4.0)], pad: pad(give, TURNING_PAD / 4.0) };
         let row = |(axis, error)| Row::turning(frames.a.rotation.rotate(axis), error).limit(give);
         rows.extend(cone.limit(swing).map(row));
     } else if y_is_limited || z_is_limited {
         let (side, most, sine) = if y_is_limited { (0, y, swing.y) } else { (1, z, swing.z) };
         let axis = frames.axes_a[side + 1];
         if joint.swing[1 - side] == Freedom::Locked {
-            let most = (most / 4.0).tan();
+            let most = tangent(most / 4.0);
             pair(tangent_of_half(sine, swing.w), [-most, most], 4.0, axis, give, rows);
         } else {
             let (free, twist_axis) = (frames.axes_a[2 - side], frames.axes_b[0]);
             let toward = free.dot(twist_axis);
             let (sine, axis) =
                 if side == 0 { (-toward, free.cross(twist_axis)) } else { (toward, -free.cross(twist_axis)) };
-            let most = (most / 2.0).tan();
+            let most = tangent(most / 2.0);
             pair(tangent_from_sine(sine), [-most, most], 2.0, axis, give, rows);
         }
     }
     if joint.twist == Freedom::Limited {
         let [low, high] = joint.twist_limits;
-        let limits = [(low / 4.0).tan(), (high / 4.0).tan()];
+        let limits = [tangent(low / 4.0), tangent(high / 4.0)];
         pair(tangent_of_half(twist.x, twist.w), limits, 4.0, frames.axes_b[0], joint.twist_give, rows);
     }
 }
 
 fn pad(give: Give, angle: f32) -> f32 {
-    if give.is_soft() { 0.0 } else { angle.tan() }
+    if give.is_soft() { 0.0 } else { tangent(angle) }
 }
 
 fn pair(angle: f32, [low, high]: [f32; 2], share: f32, axis: Vec3, give: Give, rows: &mut Vec<Row>) {
