@@ -240,9 +240,10 @@ impl Fighter {
         let Some(held) = &mut self.held else { return };
         let Some(BowHandler { limbs, string }) = anatomy.armory[held.weapon].bow else { return };
         for (node, degrees) in limbs {
-            let Quat { x, y, z, w } = stored_rotation(from_euler_degrees([degrees, 0.0, 0.0]));
-            if held.tree.nodes[node].rotation != [x, y, z, w] {
-                held.tree.nodes[node].rotation = [x, y, z, w];
+            let rotation = stored_rotation(from_euler_degrees([degrees, 0.0, 0.0]));
+            let own = held.place_of(node);
+            if own.rotation != rotation {
+                held.put(node, Local { rotation, ..own });
                 stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
             }
         }

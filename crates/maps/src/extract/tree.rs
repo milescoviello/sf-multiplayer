@@ -6,7 +6,7 @@ use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::scripts::{self, EventCall};
 use crate::model::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
-    Impact, LavaFlow, Node, NodeId, Part, PathMover, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
+    Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
@@ -472,6 +472,7 @@ impl<'a> TreeReader<'a> {
                 (Some("PlayMoveAnimations"), "GO") => CallAction::PlayMoves,
                 (Some("DamageEvent"), "GO") => CallAction::Wound,
                 (Some("ForceEvent"), "GO") => CallAction::Shove,
+                (Some("AddShake"), "Shake") => CallAction::Shake,
                 (Some("TimeEvent"), "Go") => CallAction::FireTimeEvent,
                 (Some("TimeEvent"), "Stop") => CallAction::StopTimeEvent,
                 (script, method) => {
@@ -603,6 +604,14 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
         }
         "Torso" => Part::Torso,
         "Glue" => Part::Glue,
+        "AddShake" => Part::ShakesTheCamera(Shake {
+            in_the_world: data.floats()?,
+            in_itself: data.floats()?,
+            toward_the_camera: data.f32()?,
+            strength: data.f32()?,
+            at_start: data.script_bool()?,
+            after_seconds: data.f32()?,
+        }),
         "ShrinkOverTime" => Part::Shrinks { seconds: data.f32()? },
         "RayCast" => {
             data.f32()?;

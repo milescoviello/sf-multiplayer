@@ -182,7 +182,8 @@ fn shot() -> Shot {
         freezes: false,
         counts_for_its_victim: false,
     };
-    Shot { flights: vec![Flight { starts_at: Transform::IDENTITY, settings, on_hit: OnHit::default() }], seconds: 5.0 }
+    let flight = Flight { starts_at: Transform::IDENTITY, settings, on_hit: OnHit::default() };
+    Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![] }
 }
 
 fn armament(number: usize, is_gun: bool) -> Armament {

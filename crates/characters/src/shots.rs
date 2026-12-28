@@ -1,4 +1,4 @@
-use sf_maps::{CallAction, Explosion, Faces, Part, Tree};
+use sf_maps::{CallAction, Explosion, Faces, Node, Part, Shake, Tree};
 use sf_physics::casts::{self, Hit, ray, thick_ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{direction, dot, length, turn_vector};
@@ -7,7 +7,7 @@ use sf_physics::{BodyId, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
-use crate::devices::{Source, Stuck};
+use crate::devices::{Source, Stuck, shakes};
 use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
 
 const SECONDS_PER_MOVE: f32 = 0.0166;
@@ -31,6 +31,7 @@ pub struct OnHit {
     pub faces: Faces,
     pub sticks: Option<usize>,
     pub explodes: Option<Explosion>,
+    pub shakes: Option<Shake>,
 }
 
 impl OnHit {
@@ -43,6 +44,12 @@ impl OnHit {
                     found.makes = impact.makes.map(usize::from);
                     found.faces = impact.faces;
                     let explodes = impact.calls.iter().find(|call| call.action == CallAction::Explode);
+                    let shakes = impact.calls.iter().filter(|call| call.action == CallAction::Shake);
+                    let mut shakes = shakes.flat_map(|call| &tree.nodes[call.node as usize].parts);
+                    found.shakes = shakes.find_map(|part| match part {
+                        Part::ShakesTheCamera(shake) => Some(*shake),
+                        _ => None,
+                    });
                     found.explodes = explodes.and_then(|call| {
                         tree.nodes[call.node as usize].parts.iter().find_map(|part| match part {
                             Part::Explosion(explosion) => Some(*explosion),
@@ -62,6 +69,7 @@ impl OnHit {
 pub struct Shot {
     pub flights: Vec<Flight>,
     pub seconds: f32,
+    pub(crate) shakes_at_start: Vec<(Transform, Shake)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -128,8 +136,28 @@ impl Shot {
             settings: *flight,
             on_hit: OnHit::default(),
         });
-        Self { flights: flights.collect(), seconds: shot.seconds }
+        Self { flights: flights.collect(), seconds: shot.seconds, shakes_at_start: vec![] }
     }
+
+    pub(crate) fn act_as(&mut self, tree: &Tree) {
+        let on_hit = OnHit::of(tree);
+        self.flights.iter_mut().for_each(|flight| flight.on_hit = on_hit);
+        let at_start = |node: usize| {
+            shakes(tree, node).filter(|shake| shake.at_start).map(move |shake| (place_in(tree, node), *shake))
+        };
+        self.shakes_at_start = (0..tree.nodes.len()).flat_map(at_start).collect();
+    }
+}
+
+fn place_in(tree: &Tree, node: usize) -> Transform {
+    let above = std::iter::successors(Some(node), |node| tree.nodes[*node].parent.map(|parent| parent as usize));
+    let locals = above.filter(|node| tree.nodes[*node].parent.is_some()).map(|node| {
+        let Node { position, rotation: [x, y, z, w], scale, .. } = &tree.nodes[node];
+        let (position, scale) = (Vec3::from_array(*position), Vec3::from_array(*scale));
+        Local { position, rotation: Quat { x: *x, y: *y, z: *z, w: *w }, scale }
+    });
+    let mut locals = locals.collect::<Vec<_>>().into_iter();
+    locals.next().map_or(Transform::IDENTITY, |own| Object::new(own, locals).place())
 }
 
 impl Facet {
@@ -267,7 +295,7 @@ impl Brawl {
         let root = Transform { position: vec3(0.0, from.y, from.z), rotation: stored_rotation(look_along(toward)) };
         let shot = self.anatomy.armory.get(weapon)?.shot.as_ref();
         if shot.is_some_and(|shot| !shot.flights.is_empty()) {
-            self.fire_bullets(Source::Shot(weapon), root, Some(shooter));
+            self.fire_bullets(&stage.scene, Source::Shot(weapon), root, Some(shooter));
             return None;
         }
         self.make_from(stage, Source::Shot(weapon), (from, root), Some(shooter), None)
@@ -281,7 +309,13 @@ impl Brawl {
         }
     }
 
-    pub(crate) fn fire_bullets(&mut self, source: Source, root: Transform, shooter: Option<usize>) -> bool {
+    pub(crate) fn fire_bullets(
+        &mut self,
+        scene: &Scene,
+        source: Source,
+        root: Transform,
+        shooter: Option<usize>,
+    ) -> bool {
         let spared = shooter.map(|shooter| self.fighters[shooter].layer);
         let mut random = self.random.clone();
         let bullets = self.shot_of(source).map(|shot| {
@@ -290,6 +324,10 @@ impl Brawl {
         });
         self.random = random;
         let Some(bullets) = bullets.filter(|bullets: &Vec<_>| !bullets.is_empty()) else { return false };
+        let shakes = self.shot_of(source).map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
+        for (place, shake) in shakes {
+            self.shake_at_start(scene, &shake, &root.child(&place));
+        }
         self.volleys_fired += 1;
         self.volleys.push(Volley {
             id: self.volleys_fired,
@@ -390,6 +428,9 @@ impl Brawl {
             if bullet.bounces > 0 { bullet.bounce(&hit) } else { bullet.end(flight, &hit) }
         }
         if bullet.state != BulletState::Flies {
+            if let Some(shake) = on_hit.shakes.filter(|shake| volley.age >= shake.after_seconds) {
+                self.shake_by(&shake, &Transform { position: bullet.at, rotation: bullet.turn });
+            }
             self.come_down(stage, body, (volley.shooter, bullet), on_hit);
         }
         let (volley, source, after_seconds) = (volley.id, volley.source, volley.age);

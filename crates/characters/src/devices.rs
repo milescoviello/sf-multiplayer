@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Tree};
+use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Shake, Tree};
 use sf_physics::casts::ray;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
@@ -124,6 +124,13 @@ fn tree(makes: &Makes, source: Source) -> Option<&Tree> {
 fn explosions(tree: &Tree, node: usize) -> impl Iterator<Item = &Explosion> {
     tree.nodes[node].parts.iter().filter_map(|part| match part {
         Part::Explosion(explosion) => Some(explosion),
+        _ => None,
+    })
+}
+
+pub(crate) fn shakes(tree: &Tree, node: usize) -> impl Iterator<Item = &Shake> {
+    tree.nodes[node].parts.iter().filter_map(|part| match part {
+        Part::ShakesTheCamera(shake) => Some(shake),
         _ => None,
     })
 }
@@ -265,7 +272,7 @@ impl Brawl {
         by: Option<usize>,
         stuck: Option<Stuck>,
     ) -> Option<u64> {
-        if matches!(source, Source::Effect(_)) && self.fire_bullets(source, root, None) {
+        if matches!(source, Source::Effect(_)) && self.fire_bullets(&stage.scene, source, root, None) {
             return None;
         }
         let makes = self.anatomy.makes.clone();
@@ -458,6 +465,12 @@ impl Brawl {
             for explosion in explosions(tree, node).filter(|explosion| explosion.at_start) {
                 self.explode(stage, id, node, explosion);
             }
+            for shake in shakes(tree, node).filter(|shake| shake.at_start) {
+                let Some(own) = self.devices.get(&id).map(|device| device.place(tree, node, &stage.scene)) else {
+                    return;
+                };
+                self.shake_at_start(&stage.scene, shake, &own);
+            }
         }
         let Some((root, by)) = self.devices.get(&id).map(|device| (device.root, device.by)) else { return };
         for (_, _, part) in parts(tree) {
@@ -493,6 +506,11 @@ impl Brawl {
                         self.explode(stage, id, node, explosion);
                     }
                 }
+                CallAction::Shake => {
+                    for shake in shakes(tree, node) {
+                        self.shake_from(stage, id, node, shake);
+                    }
+                }
                 CallAction::Wound | CallAction::Shove => {
                     let turn = device.place(tree, node, &stage.scene);
                     if let Some(Stuck { body: Some(body), by: Some(by), .. }) = device.stuck {
@@ -515,6 +533,13 @@ impl Brawl {
                 _ => {}
             }
         }
+    }
+
+    fn shake_from(&mut self, stage: &Stage, id: u64, node: usize, shake: &Shake) {
+        let Some(device) = self.devices.get(&id).filter(|device| device.age >= shake.after_seconds) else { return };
+        let Some(tree) = tree(&self.anatomy.makes, device.source) else { return };
+        let own = device.place(tree, node, &stage.scene);
+        self.shake_by(shake, &own);
     }
 
     fn work_on_the_target(&mut self, scene: &mut Scene, part: &Part, own: Transform, (by, body): (usize, BodyId)) {

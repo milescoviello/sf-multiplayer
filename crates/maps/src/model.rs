@@ -222,6 +222,7 @@ pub enum Part {
     },
     Torso,
     Glue,
+    ShakesTheCamera(Shake),
     Shrinks {
         seconds: f32,
     },
@@ -450,6 +451,17 @@ pub enum CallAction {
     EnableCollider { on: bool },
     Wound,
     Shove,
+    Shake,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Shake {
+    pub in_the_world: [f32; 3],
+    pub in_itself: [f32; 3],
+    pub toward_the_camera: f32,
+    pub strength: f32,
+    pub at_start: bool,
+    pub after_seconds: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

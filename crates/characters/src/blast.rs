@@ -54,7 +54,7 @@ impl Brawl {
         const STOPPING_DRAG: f32 = 999.0;
         let Explosion { radius, damage, shake, .. } = *explosion;
         self.blasts.push(Blast { at, radius, damage, shake });
-        let camera = self.camera.map_or(CAMERA_AT_REST, |ball| scene.bodies[ball].pose().position);
+        let camera = self.camera.map_or(CAMERA_AT_REST, |camera| scene.bodies[camera.ball].pose().position);
         self.shakes.push(direction(camera - at) * shake);
         let center = BlastCenter { at, radius, from_below: 1.0 };
         let near = scene.shapes.iter().filter_map(|shape| Some((shape.body?, distance(scene, shape, at))));
