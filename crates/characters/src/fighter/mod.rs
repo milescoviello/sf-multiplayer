@@ -377,7 +377,7 @@ impl Fighter {
     fn settle_drags(&mut self, scene: &mut Scene, seconds: f32, real_seconds: f32) {
         const THAWS_PER_SECOND: f32 = 25.0;
         const PER_SECOND: f32 = 5.0;
-        let toward = |now: f32, wanted: f32| now + (wanted - now) * (real_seconds * PER_SECOND).clamp(0.0, 1.0);
+        let toward = |now: f32, wanted: f32| script::lerp(now, wanted, real_seconds * PER_SECOND);
         for (body, drag) in self.bodies.iter().zip(&mut self.drags) {
             let body = &mut scene.bodies[*body];
             let standing = [drag.standing + drag.frozen, drag.spin_standing + drag.frozen];
