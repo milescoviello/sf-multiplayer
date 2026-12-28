@@ -79,6 +79,10 @@ impl Shapes {
     }
 }
 
+fn in_eight_bits(part: f32) -> f32 {
+    (part.clamp(0.0, 1.0) * 255.0).round() / 255.0
+}
+
 pub fn paint(material: &Material) -> Result<Paint, String> {
     let shading = match (material.shader.as_str(), material.number("_Mode").unwrap_or_default() as u32) {
         ("Unlit/Color", _) => Shading::Unlit,
@@ -184,7 +188,8 @@ impl<'a> Builder<'a> {
                 let material = drawable.materials.first().copied().flatten();
                 let center = center(&sprite_data.mesh);
                 for part in parts {
-                    let shape = Shape { flip, part, center, tint: look.color, image: sprite_data.image };
+                    let shape =
+                        Shape { flip, part, center, tint: look.color.map(in_eight_bits), image: sprite_data.image };
                     self.push(drawable, material, world, shape);
                 }
             }
@@ -259,4 +264,16 @@ pub fn batches(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, items: Vec<Item>) 
         batches.push(Batch { surface: item.surface, image, part: item.part, instances: index..index + 1 });
     }
     batches
+}
+
+#[cfg(test)]
+mod tint_tests {
+    use super::in_eight_bits;
+
+    #[test]
+    fn a_sprite_has_its_tint_in_whole_steps_as_in_the_game() {
+        let steps = [69.375_f32, 88.125, 206.25, 255.0].map(|part| in_eight_bits(part / 255.0) * 255.0);
+        assert_eq!(steps.map(|part| part.round() as u8), [69, 88, 206, 255]);
+        assert!(steps.iter().all(|part| (part - part.round()).abs() < 1e-4), "{steps:?}");
+    }
 }
