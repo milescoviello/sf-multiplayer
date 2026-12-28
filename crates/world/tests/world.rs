@@ -62,8 +62,14 @@ fn synced(index: u16) -> Part {
 }
 
 fn barrel() -> Vec<Part> {
-    let fuse =
-        DelayedSpawn { seconds: 1.0, removes_self: true, waits_for_start: true, turned: None, makes: Some(BLAST) };
+    let fuse = DelayedSpawn {
+        seconds: 1.0,
+        removes_self: true,
+        waits_for_start: true,
+        turned: None,
+        spares_its_maker: false,
+        makes: Some(BLAST),
+    };
     let calls = vec![Call { node: 3, action: CallAction::StartCounting }];
     let piece = Destructible { index: BARREL, threshold: 8.0, simple: false, event: true, middle: [0.0; 3], calls };
     vec![solid(), body(700.0), Part::DelayedSpawn(fuse), Part::Destructible(piece), Part::StaysKinematic]

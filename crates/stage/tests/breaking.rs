@@ -68,7 +68,14 @@ fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
 fn a_timer_lights_a_fuse_that_goes_off_once_and_takes_its_object_along() {
     let calls = vec![Call { node: 1, action: CallAction::StartCounting }];
     let timer = Part::TimeEvent { seconds: 0.2, calls, repeat: true, disable_after: 9.0, once: false, enabled: true };
-    let fuse = DelayedSpawn { seconds: 0.1, removes_self: true, waits_for_start: true, turned: None, makes: Some(3) };
+    let fuse = DelayedSpawn {
+        seconds: 0.1,
+        removes_self: true,
+        waits_for_start: true,
+        turned: None,
+        spares_its_maker: false,
+        makes: Some(3),
+    };
     let barrel = node("Barrel", None, [0.0, 2.0, 0.0], vec![body(true), block(), Part::DelayedSpawn(fuse)]);
     let (mut stage, mut level) = level(vec![node("Clock", None, [0.0; 3], vec![timer]), barrel]);
     play(&mut stage, &mut level, 17);

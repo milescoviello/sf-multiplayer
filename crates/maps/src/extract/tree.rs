@@ -195,13 +195,16 @@ impl<'a> TreeReader<'a> {
             }
             "SpawnObject" => {
                 let object = data.pointer()?;
-                skip_flags(data, 3)?;
+                data.script_bool()?;
+                let turned = data.script_bool()?.then_some([0.0; 3]);
+                let spares_its_maker = data.script_bool()?;
                 let makes = self.effect(at, object)?;
                 Part::DelayedSpawn(DelayedSpawn {
                     seconds: f32::MAX,
                     removes_self: false,
                     waits_for_start: true,
-                    turned: None,
+                    turned,
+                    spares_its_maker,
                     makes,
                 })
             }
@@ -346,7 +349,14 @@ impl<'a> TreeReader<'a> {
                 data.pointer()?;
                 let waits_for_start = data.script_bool()?;
                 let makes = self.effect(at, object)?;
-                Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, turned, makes })
+                Part::DelayedSpawn(DelayedSpawn {
+                    seconds,
+                    removes_self,
+                    waits_for_start,
+                    turned,
+                    spares_its_maker: false,
+                    makes,
+                })
             }
             other => return fail(format!("{other} spawns nothing")),
         }))

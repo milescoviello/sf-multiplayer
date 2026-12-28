@@ -203,7 +203,7 @@ impl Brawl {
         }
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
-        self.pass_the_shots(moment.seconds);
+        self.pass_the_shots(stage, moment.seconds);
         self.pass_the_devices(stage, moment.seconds);
         self.pass_the_glue(stage);
         for index in 0..self.fighters.len() {
