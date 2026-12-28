@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use crate::report::{Count, Kind, Report, State};
+use crate::report::{AROUND_IT, CODE, Count, GAME, Kind, Report, State};
 
 type Known<'a> = BTreeMap<[&'a str; 3], (State, Kind)>;
 
@@ -17,8 +17,8 @@ fn known(report: &Report) -> Known<'_> {
     found
 }
 
-fn totals(words: &str, is_game: bool, base: &Report, head: &Report) -> String {
-    let (before, after) = (base.count(is_game), head.count(is_game));
+fn totals(words: &str, kinds: &[Kind], base: &Report, head: &Report) -> String {
+    let (before, after) = (base.count(kinds), head.count(kinds));
     let one = |Count { done, runs, all }: Count| format!("{done} of {all}, {runs} running");
     if before == after {
         format!("- {words}: {}\n", one(after))
@@ -51,8 +51,9 @@ pub fn compare(base: &Report, head: &Report) -> Option<String> {
     if lists.is_empty() {
         return None;
     }
-    let mut text = totals("The game itself, bit for bit", true, base, head);
-    text += &totals("Its looks and everything around it", false, base, head);
+    let mut text = totals("The game itself, bit for bit", GAME, base, head);
+    text += &totals("Its looks and everything around it", AROUND_IT, base, head);
+    text += &totals("Functions of the game's own code, ported and exact", CODE, base, head);
     for (heading, lines) in lists {
         let _ = write!(text, "\n<details><summary>{heading}: {}</summary>\n\n", lines.len());
         for line in lines.iter().take(MOST_LISTED) {

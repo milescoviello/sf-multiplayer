@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::code::Code;
+use crate::methods::Methods;
 use crate::report::{self, Kind, Part, Report, State};
 
 const PLAYS: (&str, &[&str]) = ("docs/compared/plays.toml", &["characters", "physics", "stage"]);
@@ -14,8 +15,8 @@ const PICTURES: (&str, &[&str]) = ("docs/compared/pictures.toml", &["client", "m
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct List {
-    #[serde(default)]
-    pub left_out: BTreeMap<String, String>,
+    #[serde(default, alias = "left_out")]
+    pub notes: BTreeMap<String, String>,
     pub section: Vec<Section>,
 }
 
@@ -88,14 +89,7 @@ impl Facts<'_> {
     }
 
     fn is_alike(&self, names: &[String]) -> bool {
-        let Some(compared) = self.compared else { return false };
-        let result = |wanted: &String| {
-            let folder = wanted.strip_suffix('*');
-            let mut found =
-                compared.iter().filter(|(name, _)| folder.map_or(*name == wanted, |folder| name.starts_with(folder)));
-            found.clone().next().is_some() && found.all(|(_, [alike, all])| alike == all)
-        };
-        !names.is_empty() && names.iter().all(result)
+        self.compared.is_some_and(|compared| alike(compared, names))
     }
 
     fn valued(&self, file: &str) -> Vec<Part> {
@@ -117,6 +111,22 @@ impl Facts<'_> {
 
 fn open(name: &str) -> Part {
     Part { name: name.into(), state: State::Open, proof: String::new() }
+}
+
+fn alike(compared: &Results, names: &[String]) -> bool {
+    let result = |wanted: &String| {
+        let folder = wanted.strip_suffix('*');
+        let mut found =
+            compared.iter().filter(|(name, _)| folder.map_or(*name == wanted, |folder| name.starts_with(folder)));
+        found.clone().next().is_some() && found.all(|(_, [alike, all])| alike == all)
+    };
+    !names.is_empty() && names.iter().all(result)
+}
+
+fn proof_is_exact(proof: &str, game: &Results, pictures: &Results) -> bool {
+    let Some(names) = proof.strip_prefix("alike in ") else { return false };
+    let names: Vec<String> = names.split(", ").map(str::to_owned).collect();
+    [game, pictures].into_iter().any(|results| alike(results, &names))
 }
 
 impl Group {
@@ -190,6 +200,8 @@ impl Section {
     }
 }
 
+const NEW: &str = "New";
+
 impl List {
     pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
         toml::from_str(text)
@@ -203,8 +215,64 @@ impl List {
         Ok(proofs.filter(|proof| !code.proves(proof)).chain(values).collect())
     }
 
+    fn methods(&self, methods: &Methods, code: &Code, game: &Results, pictures: &Results) -> report::Section {
+        let topics = || self.section.iter().flat_map(|section| &section.group);
+        let topic = |class: &str| {
+            let has = |names: &[String]| names.iter().any(|name| name == class);
+            topics().find(|group| has(&group.scripts) || has(&group.parts) || has(&group.open))
+        };
+        let mut groups: BTreeMap<&str, Vec<Part>> = BTreeMap::new();
+        for class in methods.classes() {
+            let outer = class.split('.').next().unwrap_or(class);
+            let mut parts: Vec<Part> = methods
+                .of(class)
+                .map(|method| {
+                    let port = methods.ported_to(&method, code);
+                    let state = match &port {
+                        None => State::Open,
+                        Some(port)
+                            if port.proof.as_deref().is_some_and(|proof| proof_is_exact(proof, game, pictures)) =>
+                        {
+                            State::Done
+                        }
+                        Some(_) => State::Runs,
+                    };
+                    let proof = match &port {
+                        Some(port) => {
+                            let mut text = port.place.clone();
+                            if port.inline {
+                                text = format!("{text} (inline)");
+                            }
+                            if let Some(exact) = &port.proof {
+                                text = format!("{text}; {exact}");
+                            }
+                            if !port.note.is_empty() {
+                                text = format!("{text}; {}", port.note);
+                            }
+                            text
+                        }
+                        None => methods.open_proof(&method).unwrap_or_default(),
+                    };
+                    Part { name: method.full_name(), state, proof }
+                })
+                .collect();
+            if parts.is_empty() {
+                parts.push(Part {
+                    name: format!("{class} (no methods)"),
+                    state: State::Open,
+                    proof: "class has no methods".into(),
+                });
+            }
+            groups.entry(topic(outer).map_or(NEW, |group| &group.name)).or_default().extend(parts);
+        }
+        let groups = groups.into_iter().map(|(name, mut parts)| {
+            parts.sort_by_key(|part| part.state);
+            report::Group { name: name.into(), parts }
+        });
+        report::Section { title: "The game's own code".into(), kind: Kind::Code, groups: groups.collect() }
+    }
+
     pub fn report(&self, root: &Path) -> Result<Report, Box<dyn Error>> {
-        const NEW: &str = "New";
         let code = Code::read(root)?;
         let mut game = Compared::read(root, PLAYS, &code)?;
         game.extend(Compared::read(root, MAPS, &code)?);
@@ -215,7 +283,7 @@ impl List {
             let compared = match kind {
                 Kind::Game => Some(&game),
                 Kind::Look => Some(&pictures),
-                Kind::Extra => None,
+                Kind::Extra | Kind::Code => None,
             };
             let facts = Facts { root, code: &code, recordings, compared, kind: *kind };
             let mut groups: Vec<report::Group> = group.iter().map(|group| group.report(&facts)).collect();
@@ -237,6 +305,13 @@ impl List {
                 groups.push(new.report(&facts));
             }
             sections.push(report::Section { title: title.clone(), kind: *kind, groups });
+        }
+        let methods = Methods::read(root)?;
+        if let Some(gone) = methods.without_function(&code).next() {
+            return Err(format!("docs/ported names a function that does not exist: {gone}").into());
+        }
+        if methods.classes().next().is_some() {
+            sections.push(self.methods(&methods, &code, &game, &pictures));
         }
         Ok(Report { sections })
     }

@@ -1,20 +1,22 @@
 use std::fmt::Write;
 
-use crate::report::{Count, Group, Report, Section, State};
+use crate::report::{AROUND_IT, CODE, Count, GAME, Group, Kind, Report, Section, State};
 use crate::treemap::{Area, cells, squarified};
 
 const WIDTH: f64 = 1000.0;
 const GAP: f64 = 10.0;
-const HEAD: f64 = 2.0 * BAR_ROW;
+const HEAD: f64 = 3.0 * BAR_ROW;
 const BAR_ROW: f64 = 92.0;
 const TITLE: f64 = 30.0;
 const MAP: f64 = 170.0;
+const CODE_MAP: f64 = 380.0;
 pub const BACKGROUND: &str = "#0d1117";
 pub const DONE: &str = "#2ea043";
 pub const RUNS: &str = "#d29922";
 pub const OPEN: &str = "#6e7681";
 const GAME_WORDS: [&str; 3] = ["the same bit for bit", "run, not bit for bit yet", "not yet"];
 const OTHER_WORDS: [&str; 3] = ["the same picture, or work by their own test", "there, not proven yet", "not yet"];
+const CODE_WORDS: [&str; 3] = ["ported and the same as in the game", "ported", "no counterpart named yet"];
 const LETTER: f64 = 7.0;
 const LABEL_LETTER: f64 = 6.0;
 
@@ -27,15 +29,23 @@ pub fn color(state: State) -> &'static str {
 }
 
 pub fn draw(report: &Report) -> String {
-    let rows = report.sections.len().div_ceil(2);
-    let height = HEAD + rows as f64 * (TITLE + MAP + GAP);
+    let (code, others): (Vec<&Section>, Vec<&Section>) =
+        report.sections.iter().partition(|section| section.kind == Kind::Code);
+    let top = HEAD + code.len() as f64 * (TITLE + CODE_MAP + GAP);
+    let height = top + others.len().div_ceil(2) as f64 * (TITLE + MAP + GAP);
     let mut svg = opened(WIDTH, height);
-    bar(&mut svg, 0.0, "The game itself, against recordings of it", report.count(true), GAME_WORDS);
-    bar(&mut svg, BAR_ROW, "What it looks like, and everything around it", report.count(false), OTHER_WORDS);
+    bar(&mut svg, 0.0, "Functions of the game's own code", report.count(CODE), CODE_WORDS);
+    bar(&mut svg, BAR_ROW, "The game itself, against recordings of it", report.count(GAME), GAME_WORDS);
+    let around = report.count(AROUND_IT);
+    bar(&mut svg, 2.0 * BAR_ROW, "What it looks like, and everything around it", around, OTHER_WORDS);
+    for (index, section) in code.into_iter().enumerate() {
+        let y = HEAD + index as f64 * (TITLE + CODE_MAP + GAP);
+        draw_section(&mut svg, section, Area { x: GAP, y, width: WIDTH - 2.0 * GAP, height: CODE_MAP });
+    }
     let width = (WIDTH - 3.0 * GAP) / 2.0;
-    for (index, section) in report.sections.iter().enumerate() {
+    for (index, section) in others.into_iter().enumerate() {
         let x = GAP + (index % 2) as f64 * (width + GAP);
-        let y = HEAD + (index / 2) as f64 * (TITLE + MAP + GAP);
+        let y = top + (index / 2) as f64 * (TITLE + MAP + GAP);
         draw_section(&mut svg, section, Area { x, y, width, height: MAP });
     }
     svg.push_str("</svg>\n");
@@ -53,7 +63,7 @@ pub fn opened(width: f64, height: f64) -> String {
 
 fn bar(svg: &mut String, y: f64, title: &str, count: Count, meanings: [&str; 3]) {
     let Count { done, runs, all } = count;
-    text(svg, GAP, y + 26.0, 18, &format!("{title}: {done} of {all} parts"));
+    text(svg, GAP, y + 26.0, 18, &format!("{title}: {done} of {all}"));
     let bar = Area { x: GAP, y: y + 40.0, width: WIDTH - 2.0 * GAP, height: 16.0 };
     let share = |part: usize| bar.width * part as f64 / all.max(1) as f64;
     rectangle(svg, bar, OPEN);
@@ -97,9 +107,18 @@ fn draw_group(svg: &mut String, group: &Group, area: Area) {
             escaped(&part.name)
         );
     }
-    let fits = ((area.width - 6.0) / LABEL_LETTER) as usize;
+    let fits = ((area.width - 6.0).max(0.0) / LABEL_LETTER) as usize;
     let label: String = group.name.chars().take(fits).collect();
-    text(svg, area.x + 5.0, area.y + 16.0, 12, label.trim_end());
+    let _ = writeln!(
+        svg,
+        "<svg x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" overflow=\"hidden\">",
+        area.x,
+        area.y,
+        area.width.max(0.0),
+        area.height.max(0.0)
+    );
+    text(svg, 5.0, 16.0, 12, label.trim_end());
+    svg.push_str("</svg>\n");
 }
 
 pub fn rectangle(svg: &mut String, Area { x, y, width, height }: Area, color: &str) {
@@ -118,4 +137,23 @@ pub fn text(svg: &mut String, x: f64, y: f64, size: u32, words: &str) {
 
 pub fn escaped(words: &str) -> String {
     words.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::report::{Group, Part};
+
+    #[test]
+    fn small_group_labels_are_clipped_to_their_cells() {
+        let group = Group {
+            name: "Enemies".into(),
+            parts: vec![Part { name: "AI".into(), state: State::Open, proof: String::new() }],
+        };
+        let area = Area { x: 10.0, y: 20.0, width: 34.0, height: 40.0 };
+        let mut svg = String::new();
+        draw_group(&mut svg, &group, area);
+        assert!(svg.contains("<svg x=\"10.0\" y=\"20.0\" width=\"34.0\" height=\"40.0\" overflow=\"hidden\">"));
+        assert!(svg.contains("<text x=\"5.0\" y=\"16.0\""));
+    }
 }

@@ -1,11 +1,13 @@
 mod layout;
 mod metadata;
+mod methods;
 mod value;
 mod words;
 
 use std::path::Path;
 use std::rc::Rc;
 
+pub use methods::Methods;
 pub use value::{Record, Value};
 
 pub use crate::unity::Script;
@@ -13,6 +15,7 @@ use crate::unity::{GameFiles, Pointer, Result, fail};
 use layout::Layouts;
 
 const LIBRARIES: &str = "Managed";
+const GAME_CODE: &str = "Assembly-CSharp.dll";
 const MONO_BEHAVIOUR: i32 = 114;
 const LEVELS: u32 = 125;
 
@@ -46,8 +49,11 @@ impl Settings {
 }
 
 pub(crate) fn lists_of_a_new(files: &GameFiles, class: &str) -> Result<Vec<Vec<String>>> {
-    const GAME: &str = "Assembly-CSharp.dll";
-    words::lists_of_a_new(&std::fs::read(files.directory.join(LIBRARIES).join(GAME))?, class)
+    words::lists_of_a_new(&std::fs::read(files.directory.join(LIBRARIES).join(GAME_CODE))?, class)
+}
+
+pub fn methods_of_the_game(game_data: &Path) -> Result<Methods> {
+    methods::methods(&std::fs::read(game_data.join(LIBRARIES).join(GAME_CODE))?)
 }
 
 pub fn count_scripts_and_errors(game_data: &Path) -> Result<(usize, Vec<(String, String)>)> {

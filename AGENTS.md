@@ -43,6 +43,19 @@ never committed. Anything bots and tests cannot judge becomes a `needs-players` 
 - No dead or commented-out code. No TODOs: open an issue.
 - Few dependencies.
 
+## Port ledger and progress
+
+- `docs/ported/methods.tsv` is generated from `Assembly-CSharp.dll` and lists every class and method, including abstract,
+  trivial, empty, and compiler-generated methods. No class or method is omitted or skipped.
+- `docs/ported/*.tsv` verdict rows are `Class.method`, `verdict`, `where`, `note`, and optional `proof`, separated by tabs.
+  Verdicts are `port`, `inline`, `missing`, and `own`. `port` and `inline` name an existing Rust function; `own` names an
+  own version and remains open; `missing` remains open. There is no `skip` verdict and no `left_out` exclusion.
+- Automatic same-name matches are candidates, not bit-for-bit proof. `Done` requires a bit-for-bit comparison; `Runs` means
+  a port, inline version, or name match without that proof; `Open` means missing, own, or unmatched. Every unfinished method
+  stays open. The final goal is every game method ported one-to-one and bit for bit.
+- The tool reports methods without verdicts, stale function rows, and the next methods to port. The progress map and history
+  use the same rules.
+
 ## Tests
 
 - Every part has a test against its reference: recorded traffic, the game's own values, or the old implementation.

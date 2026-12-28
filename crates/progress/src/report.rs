@@ -14,7 +14,12 @@ pub enum Kind {
     Game,
     Look,
     Extra,
+    Code,
 }
+
+pub const GAME: &[Kind] = &[Kind::Game];
+pub const AROUND_IT: &[Kind] = &[Kind::Look, Kind::Extra];
+pub const CODE: &[Kind] = &[Kind::Code];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Part {
@@ -57,6 +62,9 @@ impl State {
             (Self::Runs, Kind::Game) => "runs, not bit for bit yet",
             (Self::Runs, Kind::Look) => "drawn, not the same picture yet",
             (Self::Runs, Kind::Extra) => "there, without a test",
+            (Self::Done, Kind::Code) => "ported, and the same as in the game",
+            (Self::Runs, Kind::Code) => "ported",
+            (Self::Open, Kind::Code) => "no counterpart named yet",
             (Self::Open, _) => "not yet",
         }
     }
@@ -68,6 +76,7 @@ impl Kind {
             Self::Game => ["exact", "running"],
             Self::Look => ["the same picture", "drawn"],
             Self::Extra => ["work", "without a test"],
+            Self::Code => ["ported and exact", "ported"],
         }
     }
 }
@@ -88,8 +97,8 @@ impl Count {
 }
 
 impl Report {
-    pub fn count(&self, is_game: bool) -> Count {
-        let counted = self.sections.iter().filter(|section| (section.kind == Kind::Game) == is_game);
+    pub fn count(&self, kinds: &[Kind]) -> Count {
+        let counted = self.sections.iter().filter(|section| kinds.contains(&section.kind));
         Count::of(counted.flat_map(|section| &section.groups))
     }
 }
