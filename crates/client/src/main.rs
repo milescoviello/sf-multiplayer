@@ -14,6 +14,7 @@ const PICTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const USAGE: &str = "\
 usage: sf-client GAME_DATA [LEVEL] [--silent]
        sf-client GAME_DATA --pictures FOLDER LEVEL...
+       sf-client GAME_DATA --shot FILE [LEVEL]
        sf-client GAME_DATA --watch HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --play HOST:PORT [LOBBY] [--silent]
 
@@ -21,11 +22,18 @@ GAME_DATA is the StickFight_Data folder of the installed game.
 Without --pictures, --watch or --play a window opens: arrow keys change the level, drag and scroll to look around,
 R resets the view, E switches the effects, M toggles the menu, O shows options, F11 fills the screen, Escape closes it or goes back from options.
 --pictures saves LEVEL-plain.png and LEVEL-final.png per level, without and with the effects, and opens no window.
+--shot saves one final frame to FILE, defaulting to level 1, and opens no window.
 --watch joins a lobby on a server (default MAIN) and follows it, with a stick figure per player.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
 LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
 --silent plays no music.";
+
+fn render(painter: &mut Painter, target: &wgpu::Texture, with_effects: bool) -> Result<Vec<u8>, Box<dyn Error>> {
+    painter.with_effects = with_effects;
+    painter.paint(&view_of(target), PICTURE_SIZE, &[], Loose::default());
+    sf_client::picture::pixels(&painter.gpu, target)
+}
 
 fn pictures(mut art: Art, folder: &Path, levels: &[u32]) -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(folder)?;
@@ -38,13 +46,23 @@ fn pictures(mut art: Art, folder: &Path, levels: &[u32]) -> Result<(), Box<dyn E
         painter.show(&art, &scene, art.gravity()?);
         painter.step(SECONDS_BEFORE_A_PICTURE);
         for (name, with_effects) in [("plain", false), ("final", true)] {
-            painter.with_effects = with_effects;
-            painter.paint(&view_of(&target), PICTURE_SIZE, &[], Loose::default());
-            let pixels = sf_client::picture::pixels(&painter.gpu, &target)?;
+            let pixels = render(&mut painter, &target, with_effects)?;
             sf_client::picture::save(&folder.join(format!("{level}-{name}.png")), PICTURE_SIZE, &pixels)?;
         }
     }
     Ok(())
+}
+
+fn shot(mut art: Art, path: &Path, level: u32) -> Result<(), Box<dyn Error>> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let (gpu, _) = Gpu::open(&instance, None)?;
+    let mut painter = Painter::new(gpu, PICTURE_FORMAT);
+    let target = painter.gpu.target(PICTURE_SIZE, PICTURE_FORMAT);
+    let scene = art.scene(level)?;
+    painter.show(&art, &scene, art.gravity()?);
+    painter.step(SECONDS_BEFORE_A_PICTURE);
+    let pixels = render(&mut painter, &target, true)?;
+    sf_client::picture::save(path, PICTURE_SIZE, &pixels)
 }
 
 fn speaker(data: &str, silent: bool) -> Option<Speaker> {
@@ -65,6 +83,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             let lobby = (server.parse()?, *lobby.first().unwrap_or(&"MAIN"));
             let role = if how == "--play" { Role::Plays } else { Role::OnlyWatches };
             window::go_online(Path::new(data), lobby, no_steam_account, role, speaker(data, silent))
+        }
+        [data, "--shot", file, ref level @ ..] if level.len() <= 1 => {
+            let level = if let Some(level) = level.first() { level.parse()? } else { 1 };
+            shot(open(data)?, Path::new(file), level)
         }
         [data, "--pictures", folder, ref levels @ ..] if !levels.is_empty() => {
             let levels = levels.iter().map(|level| level.parse()).collect::<Result<Vec<u32>, _>>()?;
