@@ -28,6 +28,10 @@ impl Object {
         Self { own_and_parents: std::iter::once(own).chain(parents).collect() }
     }
 
+    pub fn own(&self) -> Local {
+        self.own_and_parents[0]
+    }
+
     #[must_use]
     pub fn holding(&self, own: Local) -> Self {
         Self::new(own, self.own_and_parents.iter().copied())

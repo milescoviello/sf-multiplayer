@@ -1,7 +1,7 @@
 use crate::body::Body;
 use crate::casts::{Hit, ray};
+use crate::groups::Hold;
 use crate::joint::Joint;
-use crate::mass::Balance;
 use crate::math::{Transform, Vec3};
 use crate::scene::{BodyId, Scene, Shape};
 
@@ -66,19 +66,6 @@ impl Scene {
         hits.min_by(|(_, one), (_, other)| one.distance.total_cmp(&other.distance))
     }
 
-    pub fn weigh(&mut self, body: BodyId, balance: &Balance, object: &Transform) {
-        let before = self.bodies[body].center_in_body;
-        self.bodies[body].weigh(balance, object);
-        let moved = self.bodies[body].center_in_body.inverse().child(&before);
-        for joint in &mut self.joints {
-            for (own, frame) in joint.bodies.iter().zip(&mut joint.frames_in_center) {
-                if *own == Some(body) {
-                    *frame = moved.child(frame);
-                }
-            }
-        }
-    }
-
     pub fn change_layer(&mut self, body: BodyId, layer: u8) {
         let own: Vec<ShapeId> = (0..self.shapes.len()).filter(|shape| self.shapes[*shape].body == Some(body)).collect();
         for id in own {
@@ -104,6 +91,7 @@ impl Scene {
             self.remove_shape(shape);
         }
         self.parents.remove(&body);
+        self.stored_places.remove(&body);
         self.gone_bodies.insert(body);
         self.leaving_bodies.push(body);
     }
@@ -114,9 +102,7 @@ impl Scene {
         let joint = self.joints.remove(index);
         if index < self.grouped_joints {
             self.grouped_joints -= 1;
-            if let [Some(a), Some(b)] = self.movable_of(&joint) {
-                self.parted_early.push([a, b]);
-            }
+            self.lost.push(Hold::Joint(id));
         }
         for body in joint.bodies.into_iter().flatten() {
             self.bodies[body].sleep.disturb();
@@ -162,12 +148,9 @@ impl Scene {
         if pair.contacts.is_empty() {
             return;
         }
-        let bodies = [self.movable(key.0), self.movable(key.1)];
-        for body in bodies.into_iter().flatten() {
+        self.lost.push(Hold::Touch(key));
+        for body in [self.movable(key.0), self.movable(key.1)].into_iter().flatten() {
             self.bodies[body].sleep.disturb();
-        }
-        if let [Some(a), Some(b)] = bodies {
-            self.parted_early.push([a, b]);
         }
     }
 

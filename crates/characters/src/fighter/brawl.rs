@@ -116,9 +116,7 @@ impl Brawl {
         }
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
-        if at != born_at {
-            self.move_over(&mut stage.scene, &bodies, &holder);
-        }
+        self.move_over(&mut stage.scene, &bodies, &holder);
         let fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,

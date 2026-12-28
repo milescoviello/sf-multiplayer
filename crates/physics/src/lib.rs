@@ -18,6 +18,7 @@ mod limits;
 mod manifold;
 mod mass;
 pub mod math;
+mod merge;
 mod near;
 mod population;
 mod projection;

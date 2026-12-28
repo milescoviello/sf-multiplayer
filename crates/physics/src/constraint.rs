@@ -1,7 +1,7 @@
 //! PhysX 3.3.3, which the game has, solves on whole velocities and world-space spin. Version 3.4 solves on changes, which
 //! is the same on paper and gives other last bits.
 
-use crate::friction::{Patch, Surface};
+use crate::friction::{Held, Patch, Surface};
 use crate::manifold::Contact;
 use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::sse;
@@ -26,21 +26,32 @@ pub struct Motion {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Arithmetic {
+pub enum Arithmetic<'a> {
     Alone,
-    FourAtOnce { most_points: usize },
+    FourAtOnce { most_points: &'a [usize] },
 }
 
 #[derive(Clone, Debug)]
 pub struct Constraint {
-    how: Arithmetic,
+    four_at_once: bool,
     pub bodies: [Option<usize>; 2],
-    normal: Vec3,
     inverse_masses: [f32; 2],
+    pub sides: Vec<Side>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Side {
+    normal: Vec3,
     points: Vec<Row>,
     friction: Vec<FrictionRow>,
     surface: Surface,
     pub broken: bool,
+}
+
+struct Pushed<'a> {
+    motions: [&'a mut Motion; 2],
+    inverse_masses: [f32; 2],
+    is_static: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -73,75 +84,70 @@ pub struct Rates {
 }
 
 impl Constraint {
-    pub fn new(
-        bodies: [Option<usize>; 2],
-        [a, b]: [&Mover; 2],
-        contacts: &[Contact],
-        patch: &Patch,
-        surface: Surface,
-        rates: &Rates,
-        how: Arithmetic,
-    ) -> Self {
-        let normal = contacts[0].normal;
+    pub fn new(bodies: [Option<usize>; 2], movers: [&Mover; 2], held: &[Held], rates: &Rates, how: Arithmetic) -> Self {
         let four = how != Arithmetic::Alone;
+        let mut sides: Vec<Side> = held.iter().map(|held| Side::new(movers, held, rates, four)).collect();
+        if let Arithmetic::FourAtOnce { most_points } = how {
+            for (index, most) in most_points.iter().enumerate() {
+                if index == sides.len() {
+                    let last = &sides[index - 1];
+                    let points = last.points[last.points.len() - 1..].to_vec();
+                    sides.push(Side { points, friction: vec![], ..last.clone() });
+                }
+                let points = &mut sides[index].points;
+                points.resize(*most, points[points.len() - 1]);
+            }
+        }
+        Self { four_at_once: four, bodies, inverse_masses: movers.map(|mover| mover.inverse_mass), sides }
+    }
+
+    pub fn solve(&mut self, a: &mut Motion, b: &mut Motion, with_friction: bool) {
+        let is_static = self.bodies[1].is_none();
+        let mut pushed = Pushed { motions: [a, b], inverse_masses: self.inverse_masses, is_static };
+        for side in &mut self.sides {
+            let total = if self.four_at_once { side.push_in_a_batch(&mut pushed) } else { side.push(&mut pushed) };
+            if with_friction {
+                side.rub(&mut pushed, total, self.four_at_once);
+            }
+        }
+    }
+
+    pub fn drop_bias(&mut self) {
+        for side in &mut self.sides {
+            for row in &mut side.points {
+                row.error = row.unbiased_error;
+            }
+            for row in &mut side.friction {
+                row.bias = 0.0;
+            }
+        }
+    }
+}
+
+impl Side {
+    fn new([a, b]: [&Mover; 2], Held { points, patch }: &Held, rates: &Rates, four: bool) -> Self {
+        let normal = points[0].normal;
         let squared = if four { 1.0 } else { sse::dot(normal, normal) };
         let masses = [a.inverse_mass * squared, -b.inverse_mass * squared];
-        let row = |contact: &Contact| row(contact, normal, masses, [a, b], surface, rates, four);
-        let mut points: Vec<Row> = contacts.iter().map(row).collect();
-        if let Arithmetic::FourAtOnce { most_points } = how {
-            points.resize(most_points, points[points.len() - 1]);
-        }
+        let surface = patch.surface;
         Self {
-            how,
-            bodies,
             normal,
-            inverse_masses: [a.inverse_mass, b.inverse_mass],
-            points,
+            points: points.iter().map(|point| row(point, normal, masses, [a, b], surface, rates, four)).collect(),
             friction: friction_rows(normal, [a, b], patch, rates, four),
             surface,
             broken: false,
         }
     }
 
-    pub fn solve(&mut self, a: &mut Motion, b: &mut Motion, with_friction: bool) {
-        let [mass_a, mass_b] = self.inverse_masses;
-        let is_static = self.bodies[1].is_none();
-        let total = match self.how {
-            Arithmetic::Alone => self.push_apart(a, b, is_static),
-            Arithmetic::FourAtOnce { .. } => self.push_apart_in_a_batch(a, b, is_static),
-        };
-        if !with_friction || self.friction.is_empty() {
-            return;
-        }
-        let (holds, slides) = (self.surface.static_friction * total, self.surface.dynamic_friction * total);
-        // Version 3.3.3 never lets a batch of four hold at more than the dynamic limit.
-        let four = self.how != Arithmetic::Alone;
-        let most = if four { slides } else { holds };
-        for row in &mut self.friction {
-            let speed = relative_speed(a, b, row.axis, [row.arm_a, row.arm_b], is_static);
-            let wanted = (row.impulse - row.bias * row.velocity_scale) - speed * row.velocity_scale;
-            self.broken |= wanted.abs() > holds;
-            let impulse = if wanted.abs() > most { slides.min((-slides).max(wanted)) } else { wanted };
-            let change = impulse - row.impulse;
-            row.impulse = impulse;
-            a.velocity = if four { row.axis * (change * mass_a) } else { (row.axis * mass_a) * change } + a.velocity;
-            a.spin = row.turn_a * change + a.spin;
-            if !is_static {
-                b.velocity -= if four { row.axis * (change * mass_b) } else { (row.axis * mass_b) * change };
-                b.spin -= row.turn_b * change;
-            }
-        }
-    }
-
-    fn push_apart(&mut self, a: &mut Motion, b: &mut Motion, is_static: bool) -> f32 {
-        let [step_a, step_b] = self.inverse_masses.map(|mass| self.normal * mass);
+    fn push(&mut self, Pushed { motions: [a, b], inverse_masses, is_static }: &mut Pushed) -> f32 {
+        let [step_a, step_b] = inverse_masses.map(|mass| self.normal * mass);
         let mut total = 0.0;
         for row in &mut self.points {
-            let speed = relative_speed(a, b, self.normal, [row.arm_a, row.arm_b], is_static);
+            let speed = relative_speed(a, b, self.normal, [row.arm_a, row.arm_b], *is_static);
             let change = row.push(speed);
             a.velocity = step_a * change + a.velocity;
             a.spin = row.turn_a * change + a.spin;
-            if !is_static {
+            if !*is_static {
                 b.velocity -= step_b * change;
                 b.spin -= row.turn_b * change;
             }
@@ -150,36 +156,48 @@ impl Constraint {
         total
     }
 
-    fn push_apart_in_a_batch(&mut self, a: &mut Motion, b: &mut Motion, is_static: bool) -> f32 {
-        let [mass_a, mass_b] = self.inverse_masses;
+    fn push_in_a_batch(&mut self, Pushed { motions: [a, b], inverse_masses, is_static }: &mut Pushed) -> f32 {
+        let [mass_a, mass_b] = *inverse_masses;
         let (mut speed_a, mut speed_b) = (sse::dot(a.velocity, self.normal), sse::dot(b.velocity, self.normal));
         let (mut total, mut changed) = (0.0, 0.0);
         for row in &mut self.points {
             let of_a = speed_a + sse::dot(a.spin, row.arm_a);
-            let speed = if is_static { of_a } else { of_a - (speed_b + sse::dot(b.spin, row.arm_b)) };
+            let speed = if *is_static { of_a } else { of_a - (speed_b + sse::dot(b.spin, row.arm_b)) };
             let change = row.push(speed);
             changed += change;
             speed_a += mass_a * change;
             a.spin = row.turn_a * change + a.spin;
-            if !is_static {
+            if !*is_static {
                 speed_b -= mass_b * change;
                 b.spin -= row.turn_b * change;
             }
             total += row.impulse;
         }
         a.velocity = self.normal * (changed * mass_a) + a.velocity;
-        if !is_static {
+        if !*is_static {
             b.velocity -= self.normal * (changed * mass_b);
         }
         total
     }
 
-    pub fn drop_bias(&mut self) {
-        for row in &mut self.points {
-            row.error = row.unbiased_error;
-        }
+    fn rub(&mut self, Pushed { motions: [a, b], inverse_masses, is_static }: &mut Pushed, total: f32, four: bool) {
+        let [mass_a, mass_b] = *inverse_masses;
+        let (holds, slides) = (self.surface.static_friction * total, self.surface.dynamic_friction * total);
+        // Version 3.3.3 never lets a batch of four hold at more than the dynamic limit.
+        let most = if four { slides } else { holds };
         for row in &mut self.friction {
-            row.bias = 0.0;
+            let speed = relative_speed(a, b, row.axis, [row.arm_a, row.arm_b], *is_static);
+            let wanted = (row.impulse - row.bias * row.velocity_scale) - speed * row.velocity_scale;
+            self.broken |= wanted.abs() > holds;
+            let impulse = if wanted.abs() > most { slides.min((-slides).max(wanted)) } else { wanted };
+            let change = impulse - row.impulse;
+            row.impulse = impulse;
+            a.velocity = if four { row.axis * (change * mass_a) } else { (row.axis * mass_a) * change } + a.velocity;
+            a.spin = row.turn_a * change + a.spin;
+            if !*is_static {
+                b.velocity -= if four { row.axis * (change * mass_b) } else { (row.axis * mass_b) * change };
+                b.spin -= row.turn_b * change;
+            }
         }
     }
 }
