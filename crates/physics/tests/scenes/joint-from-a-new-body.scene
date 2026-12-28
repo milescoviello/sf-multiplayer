@@ -1,0 +1,21 @@
+steps 40
+material m0 0.6 0.6 0 average average
+body g static 0 -0.5 0 0 0 0 1
+box g m0 0 0 0 60 1 20
+body z dynamic 15 0.5 0 0 0 0 1 10 0 0.05 0
+box z m0 0 0 0 1 1 1
+body a0 dynamic -2.988 0.674 0 0 0 0.12844943 0.99171606 20 0 0.05 0
+box a0 m0 0 0 0 1.1 0.961 1
+body a1 dynamic -2.247 1.584 0 0 0 0.120119512 0.992759439 5 0 0.05 0
+box a1 m0 0 0 0 1.1 0.96 1
+body a2 dynamic -1.46 0.611 0 0 0 -0.0134997117 0.999908875 5 0 0.05 0
+box a2 m0 0 0 0 1.1 0.852 1
+body a3 dynamic -0.79 1.525 0 0 0 0.10070033 0.994916802 10 0 0.05 0
+box a3 m0 0 0 0 1.1 0.812 1
+body a4 dynamic 0.042 0.677 0 0 0 -0.147982025 0.988990051 5 0 0.05 0
+box a4 m0 0 0 0 1.1 0.756 1
+body a5 dynamic 0.762 1.513 0 0 0 -0.215681287 0.976463815 5 0 0.05 0
+box a5 m0 0 0 0 1.1 0.784 1
+at 25 body n dynamic -1.2 2.6 0 0 0 0 1 5 0 0.05 0
+at 25 box n m0 0 0 0 0.6 0.6 0.6
+at 25 joint n a1 0 0 0 1 0 0 0 1 0 free free free free free free 0 0 0 0 0

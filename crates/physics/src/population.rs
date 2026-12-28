@@ -33,10 +33,29 @@ impl Scene {
                 self.end_a_pair(key);
             }
         }
-        self.joints_made += 1;
-        self.joint_ids.push(JointId(self.joints_made));
+        self.pass_by_the_world(&joint);
+        let id = self.new_link(joint.bodies);
+        self.joint_ids.push(id);
         self.joints.push(joint);
-        JointId(self.joints_made)
+        id
+    }
+
+    /// Unity makes a joint to the world first and hands it to the other body afterwards. The group of a body that was
+    /// there before loses the link to the world in the same step, and that turns its lists round.
+    fn pass_by_the_world(&mut self, joint: &Joint) {
+        if let [Some(body), Some(_)] = joint.bodies
+            && self.groups.of(body).is_some()
+        {
+            let to_the_world = self.new_link([Some(body), None]);
+            self.lost.push(Hold::Joint(to_the_world));
+        }
+    }
+
+    fn new_link(&mut self, bodies: [Option<BodyId>; 2]) -> JointId {
+        self.joints_made += 1;
+        let id = JointId(self.joints_made);
+        self.new_links.push((id, bodies));
+        id
     }
 
     pub fn pull_on(&self, id: JointId) -> f32 {
@@ -100,12 +119,12 @@ impl Scene {
         let Some(index) = self.joint_ids.iter().position(|known| *known == id) else { return };
         self.joint_ids.remove(index);
         let joint = self.joints.remove(index);
-        if index < self.grouped_joints {
-            self.grouped_joints -= 1;
-            self.lost.push(Hold::Joint(id));
-        }
+        self.lost.push(Hold::Joint(id));
         for body in joint.bodies.into_iter().flatten() {
-            self.bodies[body].sleep.disturb();
+            let sleep = &mut self.bodies[body].sleep;
+            if sleep.asleep {
+                sleep.disturb();
+            }
         }
         if let ([Some(a), Some(b)], false) = (joint.bodies, joint.bodies_collide) {
             self.met_early.extend(self.sweep.pairs_of(|shape| self.shapes[shape].body, [a, b]));

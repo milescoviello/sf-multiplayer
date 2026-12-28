@@ -125,7 +125,7 @@ pub struct Scene {
     pub(crate) shape_ids: Ids,
     pub(crate) sweep: Sweep,
     pub(crate) groups: Groups,
-    pub(crate) grouped_joints: usize,
+    pub(crate) new_links: Vec<(JointId, Bodies)>,
     pub(crate) new_shapes: Vec<ShapeId>,
     pub(crate) gone_bodies: BTreeSet<BodyId>,
     pub(crate) gone_shapes: BTreeSet<ShapeId>,
@@ -202,7 +202,7 @@ impl Scene {
             shape_ids: Ids::default(),
             sweep: Sweep::default(),
             groups: Groups::default(),
-            grouped_joints: 0,
+            new_links: vec![],
             new_shapes: vec![],
             gone_bodies: BTreeSet::new(),
             gone_shapes: BTreeSet::new(),
@@ -316,7 +316,7 @@ impl Scene {
         }
         let link = |joint| projection::Link {
             joint,
-            sides: self.movable_of(joint),
+            sides: self.movable_of(&joint.bodies),
             frames_in_centers: self.frames_in_centers(joint),
         };
         let links: Vec<projection::Link> = self.joints.iter().map(link).collect();
@@ -377,8 +377,8 @@ impl Scene {
         self.shapes[shape].body.filter(|body| !self.bodies[*body].is_kinematic)
     }
 
-    pub(crate) fn movable_of(&self, joint: &Joint) -> Bodies {
-        joint.bodies.map(|body| body.filter(|body| !self.bodies[*body].is_kinematic))
+    pub(crate) fn movable_of(&self, bodies: &Bodies) -> Bodies {
+        bodies.map(|body| body.filter(|body| !self.bodies[*body].is_kinematic))
     }
 
     fn pose_of(&self, shape: &Shape) -> Transform {
@@ -510,17 +510,15 @@ impl Scene {
     }
 
     fn regroup(&mut self, met: &[(usize, Key, Bodies)]) {
-        let joined = (self.grouped_joints..self.joints.len()).map(|joint| Link {
-            hold: Hold::Joint(self.joint_ids[joint]),
-            bodies: self.movable_of(&self.joints[joint]),
-        });
+        let new_links = std::mem::take(&mut self.new_links);
+        let joined =
+            new_links.iter().map(|(id, bodies)| Link { hold: Hold::Joint(*id), bodies: self.movable_of(bodies) });
         let touching = met.iter().map(|(_, key, bodies)| {
             let mut older_first = *bodies;
             older_first.sort_unstable();
             Link { hold: Hold::Touch(*key), bodies: older_first }
         });
         self.groups.connect(&joined.chain(touching).collect::<Vec<_>>());
-        self.grouped_joints = self.joints.len();
         self.groups.part(&std::mem::take(&mut self.lost));
         for (turn, key) in self.groups.touches() {
             if let Some(pair) = self.pairs.get_mut(&key) {
@@ -539,7 +537,7 @@ impl Scene {
             inverse_inertia: UNMOVED,
             center: Transform::IDENTITY,
         };
-        let held: Vec<Bodies> = self.joints.iter().map(|joint| self.movable_of(joint)).collect();
+        let held: Vec<Bodies> = self.joints.iter().map(|joint| self.movable_of(&joint.bodies)).collect();
         let frames: Vec<[Transform; 2]> = self.joints.iter().map(|joint| self.frames_in_centers(joint)).collect();
         let mut found = Vec::new();
         for (key, pair) in &mut self.pairs {
