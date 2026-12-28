@@ -511,27 +511,25 @@ mod tests {
         let file = files.file("sharedassets0.assets").expect("shared assets");
         let mut found = false;
         for path in &file.order {
-            if file.class(*path) != Some(1) {
-                continue;
-            }
-            let Ok(mut reader) = file.object(*path) else { continue };
-            let bytes = reader.bytes(reader.remaining()).expect("bytes");
-            if !bytes.windows(b"BossTimer".len()).any(|window| window == b"BossTimer") {
+            if file.class(*path) != Some(114) {
                 continue;
             }
             let pointer =
                 crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
-            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
+            if files.script_name(&pointer).as_deref() != Some("BossTimer") {
+                continue;
+            }
+            let mut reader = pointer.read().expect("boss timer");
+            let object = reader.pointer().expect("game object");
+            let Some(object) = files.follow(&pointer, object).expect("follow game object") else { continue };
+            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &object).expect("prefab");
             let spawnables = std::collections::HashMap::new();
             let mut reader = crate::extract::TreeReader::new(&files, &spawnables);
             reader.keep_all = true;
             let tree = reader.tree("boss", &hierarchy).expect("tree");
-            assert!(
-                tree.nodes
-                    .iter()
-                    .flat_map(|node| &node.parts)
-                    .any(|part| { matches!(part, crate::model::Part::BossTimer { .. }) })
-            );
+            assert!(tree.nodes.iter().flat_map(|node| &node.parts).any(|part| {
+                matches!(part, crate::model::Part::BossTimer { phase_ring: Some(_), text: Some(_), count: Some(_), .. })
+            }));
             found = true;
         }
         assert!(found, "no boss timer prefab found");
