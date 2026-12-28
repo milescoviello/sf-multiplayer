@@ -1,4 +1,4 @@
-use sf_physics::math::{Mat33, Vec3, vec3};
+use sf_physics::math::{Vec3, vec3};
 pub use sf_physics::script::{angle_degrees, direction, length};
 use sf_physics::{BodyId, Push, Scene};
 
@@ -21,8 +21,4 @@ pub fn change_velocity(scene: &mut Scene, body: BodyId, by: Vec3) {
 
 pub fn position(scene: &Scene, body: BodyId) -> Vec3 {
     scene.bodies[body].pose().position
-}
-
-pub fn axes(scene: &Scene, body: BodyId) -> [Vec3; 3] {
-    Mat33::from_quat(scene.bodies[body].pose().rotation).columns
 }

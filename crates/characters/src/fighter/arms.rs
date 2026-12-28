@@ -1,12 +1,12 @@
-use sf_maps::{Drive, Give, Joint, Motion, Tree};
-use sf_physics::math::{Mat33, Quat, Transform, Vec3, vec3};
+use sf_maps::{Drive, Give, Joint, Motion, Node, Tree};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, pose_rotation, stored_rotation};
 use sf_physics::{BodyId, JointId, Scene, script};
 use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
 use super::punch::Piece;
-use super::rig::{FORWARD, accelerate, accelerate_spin, axes, change_velocity, direction, length, position};
+use super::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, change_velocity, direction, length, position};
 use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
@@ -24,7 +24,6 @@ pub struct Held {
     pub is_active: bool,
     pub endures: f32,
     grasp: Option<JointId>,
-    just_put: Option<Quat>,
     tree: Tree,
     added: Added,
     spins_at: f32,
@@ -51,6 +50,18 @@ impl Held {
 
     pub fn body(&self) -> BodyId {
         self.bodies[0]
+    }
+
+    fn object(&self, holder: &Object, node: usize) -> Object {
+        match self.tree.nodes[node].parent {
+            Some(parent) => self.object(holder, parent as usize).holding(self.place_of(node)),
+            None => holder.clone(),
+        }
+    }
+
+    fn put(&mut self, node: usize, Local { position, rotation: Quat { x, y, z, w }, .. }: Local) {
+        let own = &mut self.tree.nodes[node];
+        (own.position, own.rotation) = (position.to_array(), [x, y, z, w]);
     }
 }
 
@@ -99,12 +110,11 @@ fn upright_torque(rotation: Quat, upright: &KeepUpUsingDot) -> Vec3 {
         TorqueDirection::Up => 1,
         TorqueDirection::Forward => 2,
     };
-    let own = Mat33::from_quat(rotation).columns;
-    let mut world = [0.0; 3];
-    world[index(upright.world_direction)] = 1.0;
-    let [x, y, z] = world;
+    let axes = [RIGHT, UP, FORWARD];
+    let own = axes.map(|axis| script::turn_vector(rotation, axis));
     let around = index(upright.local_torque_direction);
-    if own[index(upright.local_direction)].dot(-vec3(x, y, z)) <= upright.dot_threshold {
+    let downward = -axes[index(upright.world_direction)];
+    if script::dot(own[index(upright.local_direction)], downward) <= upright.dot_threshold {
         return Vec3::ZERO;
     }
     let degrees = euler_degrees(rotation).to_array()[around];
@@ -112,16 +122,6 @@ fn upright_torque(rotation: Quat, upright: &KeepUpUsingDot) -> Vec3 {
         own[around] * -upright.force * degrees.min(upright.cap)
     } else {
         own[around] * upright.force * (degrees - 360.0).abs().min(upright.cap)
-    }
-}
-
-fn muzzle(armament: &Armament, scene: &Scene, weapon: BodyId) -> Vec3 {
-    let Transform { position, rotation } = scene.bodies[weapon].pose();
-    let mut chain = armament.muzzle.iter().copied();
-    let weapon = Local { position, rotation, scale: UNIT };
-    match chain.next() {
-        Some(muzzle) => Object::new(muzzle, chain.chain([weapon])).place().position,
-        None => position,
     }
 }
 
@@ -178,7 +178,7 @@ impl Fighter {
         let by = spin.degrees_per_second.map(|degrees| degrees * seconds * held.spins_at);
         let turned = stored_rotation(Quat { x, y, z, w } * from_euler_degrees(by));
         own.rotation = [turned.x, turned.y, turned.z, turned.w];
-        stage.move_colliders(&held.tree, Some(self.holder.pose()), &held.added, node);
+        stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
     }
 
     pub(super) fn throw_the_empty_weapon_away(&mut self, stage: &mut Stage) {
@@ -223,7 +223,8 @@ impl Fighter {
         held.since_shot += seconds;
         if held.is_active {
             held.seconds_left -= seconds;
-            let forward = axes(&stage.scene, held.body())[2];
+            let place = held.object(&self.holder, anatomy.armory[held.weapon].node).place();
+            let forward = script::turn_vector(place.rotation, FORWARD);
             self.shakes.push((forward + in_a_ball(&mut self.random)) * (seconds * settings.shake));
         }
         let is_used_up = held.seconds_left < 0.0;
@@ -255,13 +256,23 @@ impl Fighter {
         self.held.as_ref().map(|held| &anatomy.armory[held.weapon])
     }
 
-    /// A weapon that was just put somewhere still has the very rotation it was given, before the engine rounds it.
-    pub(super) fn keep_the_weapon_upright(&mut self, anatomy: &Anatomy, scene: &mut Scene) {
-        let upright = self.armament(anatomy).and_then(|armament| armament.upright);
+    /// Only a step makes the game's objects follow their bodies, whose places are rounded. Until then they stand exactly
+    /// where a script put them.
+    pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene) {
         let Some(held) = &mut self.held else { return };
-        let rotation = held.just_put.take().unwrap_or(scene.bodies[held.body()].pose().rotation);
-        if let Some(upright) = upright {
-            accelerate_spin(scene, held.body(), upright_torque(rotation, &upright));
+        let bodies: Vec<_> = held.added.bodies.iter().copied().enumerate().collect();
+        for (node, body) in bodies {
+            let (Some(body), Some(parent)) = (body, held.tree.nodes[node].parent) else { continue };
+            let above = held.object(&self.holder, parent as usize);
+            held.put(node, above.local(&scene.bodies[body].pose(), UNIT));
+        }
+    }
+
+    pub(super) fn keep_the_weapon_upright(&self, anatomy: &Anatomy, scene: &mut Scene) {
+        let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_ref()) else { return };
+        if let Some(upright) = &armament.upright {
+            let rotation = held.object(&self.holder, armament.node).place().rotation;
+            accelerate_spin(scene, held.body(), upright_torque(rotation, upright));
         }
     }
 
@@ -270,9 +281,10 @@ impl Fighter {
         let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_ref()) else { return };
         let (body, settings) = (held.body(), &armament.settings);
         let place = self.aim.at() + self.aim.forward * AHEAD_OF_THE_AIM;
-        let away = place - scene.bodies[body].center_to_world.position;
+        let own = &scene.bodies[body];
+        let away = place - own.pose().point(own.center_in_body.position);
         accelerate(scene, body, away * settings.position_force * seconds);
-        let forward = self.turned(scene, body, FORWARD);
+        let forward = script::turn_vector(held.object(&self.holder, armament.node).place().rotation, FORWARD);
         let turn = script::cross(forward, self.aim.forward) * script::angle_degrees(forward, self.aim.forward);
         accelerate_spin(scene, body, turn * settings.rotation_force * seconds);
     }
@@ -286,7 +298,7 @@ impl Fighter {
 
     pub(super) fn draw(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
         let armament = &anatomy.armory[weapon];
-        let added = stage.add_with_shapes(&armament.tree, Some(self.holder.pose()));
+        let added = stage.switch_on(&armament.tree, self.holder.pose());
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
         for shape in stage.scene.shapes.iter_mut().filter(|shape| shape.body.is_some_and(|body| bodies.contains(&body)))
         {
@@ -298,7 +310,6 @@ impl Fighter {
             is_active: false,
             endures: armament.endures_damage,
             grasp: None,
-            just_put: None,
             tree: armament.tree.clone(),
             added,
             spins_at: 1.0,
@@ -331,14 +342,12 @@ impl Fighter {
             let from = self.holder.kept(&stage.scene.bodies[hand].pose()).position;
             let toward = position(&stage.scene, weapon) - from;
             accelerate(&mut stage.scene, hand, toward * HAND_FORCE * seconds);
-            if let Some(held) = &mut self.held {
-                held.just_put = Some(rotation);
-            }
             return;
         }
-        let weapon_place = self.holder.holding_at(&stage.scene.bodies[weapon].pose(), UNIT);
+        let weapon_place = held.object(&self.holder, anatomy.armory[kind].node);
         let grip = weapon_place.holding(anatomy.armory[kind].grip).place();
-        let hand_place = self.put(&mut stage.scene, hand, &grip, anatomy.hand_scale);
+        let own = &anatomy.tree.nodes[anatomy.nodes[Limb::RightHand as usize]];
+        let hand_place = self.put(stage, (hand, own), &grip, anatomy.hand_scale);
         let joint = grasp(hand_place.inverse_point(weapon_place.place().position));
         let tied = stage.tie((hand, &hand_place), Some((weapon, &weapon_place)), &joint, None);
         if let Some(held) = &mut self.held {
@@ -346,36 +355,21 @@ impl Fighter {
         }
     }
 
-    /// Each write moves the collider below the weapon too, and the engine weighs the weapon again.
     fn put_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, place: &Transform) {
         let Some(held) = &mut self.held else { return };
-        let (body, node, root) = (held.body(), anatomy.armory[held.weapon].node, Some(self.holder.pose()));
-        let now = self.holder.local(&stage.scene.bodies[body].pose(), UNIT);
-        let there = self.holder.local(place, UNIT);
-        let turned = stage.scene.bodies[body].pose().rotation.normalized();
-        for local in [Local { rotation: now.rotation, ..there }, there] {
-            let object = self.holder.holding(local);
-            let is_turned = local.rotation == there.rotation;
-            let pose = Transform {
-                position: if is_turned { stage.scene.bodies[body].pose().position } else { object.place().position },
-                rotation: if is_turned { pose_rotation(object.place().rotation) } else { turned },
-            };
-            stage.scene.place(body, &pose);
-            let own = &mut held.tree.nodes[node];
-            own.position = local.position.to_array();
-            own.rotation = [local.rotation.x, local.rotation.y, local.rotation.z, local.rotation.w];
-            stage.move_colliders(&held.tree, root, &held.added, node);
-        }
+        let node = anatomy.armory[held.weapon].node;
+        stage.put(&mut held.tree, self.holder.pose(), &held.added, (node, self.holder.local(place, UNIT)));
     }
 
     /// The game writes the position first and then the rotation, and the engine takes what it isn't given from the body.
-    fn put(&self, scene: &mut Scene, body: BodyId, place: &Transform, scale: Vec3) -> Object {
+    fn put(&self, stage: &mut Stage, (body, node): (BodyId, &Node), place: &Transform, scale: Vec3) -> Object {
         let object = self.holder.holding_at(place, scale);
         let there = object.place();
-        let turned = scene.bodies[body].pose().rotation.normalized();
-        scene.place(body, &Transform { position: there.position, rotation: turned });
-        let position = scene.bodies[body].pose().position;
-        scene.place(body, &Transform { position, rotation: pose_rotation(there.rotation) });
+        let turned = pose_rotation(stage.scene.bodies[body].pose().rotation);
+        stage.scene.place(body, &Transform { position: there.position, rotation: turned });
+        let position = stage.scene.bodies[body].pose().position;
+        stage.scene.place(body, &Transform { position, rotation: pose_rotation(there.rotation) });
+        stage.place_colliders(body, node, &object);
         object
     }
 
@@ -402,15 +396,16 @@ impl Fighter {
                 (held.shots, held.empties_itself) = (0, false);
             }
         }
-        let (weapon, body) = (held.weapon, held.body());
+        let weapon = held.weapon;
         let mut off = || (self.random.f32() * 2.0 - 1.0) * settings.spread;
-        let forward = axes(scene, body)[2];
+        let place = held.object(&self.holder, armament.node);
+        let forward = script::turn_vector(place.place().rotation, FORWARD);
         let toward = if settings.shoots_where_aimed {
             self.aim.forward
         } else {
             vec3(0.0, forward.y + off(), forward.z + off())
         };
-        let from = muzzle(armament, scene, body);
+        let from = armament.muzzle.iter().rev().fold(place, |above, own| above.holding(*own)).place().position;
         self.recoil(anatomy, scene, toward);
         let from = vec3(0.0, from.y, from.z);
         self.fired.push((weapon, [from, toward]));

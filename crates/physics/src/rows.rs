@@ -143,6 +143,10 @@ impl Rows {
         Self { bodies, inverse_masses: masses.inverse, solved, is_batched: false }
     }
 
+    pub fn are_none(&self) -> bool {
+        self.solved.is_empty()
+    }
+
     #[must_use]
     pub fn batched(self, is_batched: bool) -> Self {
         Self { is_batched, ..self }

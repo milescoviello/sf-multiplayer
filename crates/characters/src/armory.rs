@@ -143,14 +143,13 @@ fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
             held.extend(part.body.iter().cloned().map(Part::Body));
             held.extend(part.colliders.iter().cloned().map(Part::Collider));
             held.extend(part.constant_force.map(Part::ConstantForce));
-            held.extend(part.joints.iter().filter_map(|own| {
-                let connected = place(own.connected?)?;
-                let mut joint = sf_maps::Joint { connected: Some(connected), ..own.joint.clone() };
-                if own.finds_connected_anchor {
+            held.extend(part.joints.iter().map(|own| {
+                let mut joint = sf_maps::Joint { connected: own.connected.and_then(place), ..own.joint.clone() };
+                if let Some(other) = own.connected.filter(|_| own.finds_connected_anchor) {
                     let at = object(parts, kept[index]).point(vector(joint.anchor));
-                    joint.connected_anchor = object(parts, own.connected?).inverse_point(at).to_array();
+                    joint.connected_anchor = object(parts, other).inverse_point(at).to_array();
                 }
-                Some(Part::Joint(joint))
+                Part::Joint(joint)
             }));
         }
         Node {

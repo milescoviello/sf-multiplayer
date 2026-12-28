@@ -16,8 +16,8 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   up to 70 ms of jitter it is about half a body height behind its original.
   Crates and breakable pieces move with the server. It takes a spectator seat for that, so the lobby needs one
   (`spectators` in the server's config).
-- Standing, walking, ducking, jumping, wall jumps, punching and blocking are the same as in the game to the last bit, over
-  whole recorded plays; two players who push each other are in many of them.
+- Standing, walking, ducking, jumping, wall jumps, punching, blocking, and picking up and firing most weapons are the same
+  as in the game to the last bit, over whole recorded plays; two players who push each other are in many of them.
 - `--play HOST:PORT LOBBY` plays in it, with keyboard and mouse: run, jump, duck, punch, block. The own character is
   calculated on this PC, and everyone gets its hits, pushes and death as from the game. Lava burns, spikes and the edge of
   the screen kill. A lobby starts in the game's waiting room, and rounds slow down, change the map and count down for as
@@ -57,7 +57,7 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
 
 Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplayer/issues/51)).
 
-- `crates/physics` is a port of the game's engine, PhysX 3.3.3. It gives the same bits as the real game in 114 recorded
+- `crates/physics` is a port of the game's engine, PhysX 3.3.3. It gives the same bits as the real game in 116 recorded
   scenes: crates that fall, slide, land by the dozen, hit each other in the air and pile up, balls and capsules, broken
   pieces of any shape (their hulls are made from the points as the engine makes them), and joints: hinges, chains,
   drives, and the elbow, knee and wrist limits of the characters, at any angle. Bodies the game holds in its plane,

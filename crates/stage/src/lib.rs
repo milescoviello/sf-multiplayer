@@ -9,8 +9,44 @@ use sf_physics::{
     Shape as Solid, ShapeId, Sleep, Surface, UNITY_TOP_SPIN,
 };
 
-/// Unity weighs a body twice for every collider it gets, and each time the body's place is rounded.
-const TIMES_WEIGHED: usize = 2;
+/// The engine numbers bodies and shapes as they are made. Unity makes what it loads in the order of its file, and what
+/// it only switches on in the order of the tree. Each time it weighs a body it rounds its place, so how often it does
+/// that shows as well: the numbers are measured in the game.
+#[derive(Clone, Copy, PartialEq)]
+enum Making {
+    Loaded,
+    SwitchedOn,
+}
+
+impl Making {
+    fn times_weighed_for_a_collider(self) -> usize {
+        match self {
+            Self::Loaded => 2,
+            Self::SwitchedOn => 1,
+        }
+    }
+
+    fn rounds_of_weighing_at_the_end(self) -> usize {
+        match self {
+            Self::Loaded => 0,
+            Self::SwitchedOn => 4,
+        }
+    }
+
+    fn in_order<'a, T>(
+        self,
+        nodes: &'a [Node],
+        wanted: impl Fn(&'a Part) -> Option<(i64, &'a T)>,
+    ) -> Vec<(usize, &'a T)> {
+        let parts = nodes.iter().enumerate().flat_map(|(node, own)| own.parts.iter().map(move |part| (node, part)));
+        let mut found: Vec<(i64, usize, &T)> =
+            parts.filter_map(|(node, part)| wanted(part).map(|(order, part)| (order, node, part))).collect();
+        if self == Self::Loaded {
+            found.sort_by_key(|(order, node, _)| (*order, *node));
+        }
+        found.into_iter().map(|(_, node, part)| (node, part)).collect()
+    }
+}
 
 #[derive(Clone)]
 pub struct Stage {
@@ -28,18 +64,10 @@ pub struct Added {
 struct Builder<'a> {
     nodes: &'a [Node],
     place: Option<Transform>,
+    making: Making,
     bodies: Vec<Option<BodyId>>,
     shapes: Vec<(usize, ShapeId)>,
     stage: &'a mut Stage,
-}
-
-/// The engine numbers bodies and shapes as they are made, and the game makes them in the order of its file.
-fn in_file_order<'a, T>(nodes: &'a [Node], wanted: impl Fn(&'a Part) -> Option<(i64, &'a T)>) -> Vec<(usize, &'a T)> {
-    let parts = nodes.iter().enumerate().flat_map(|(node, own)| own.parts.iter().map(move |part| (node, part)));
-    let mut found: Vec<(i64, usize, &T)> =
-        parts.filter_map(|(node, part)| wanted(part).map(|(order, part)| (order, node, part))).collect();
-    found.sort_by_key(|(order, node, _)| (*order, *node));
-    found.into_iter().map(|(_, node, part)| (node, part)).collect()
 }
 
 impl Stage {
@@ -53,25 +81,35 @@ impl Stage {
     }
 
     pub fn add(&mut self, tree: &Tree, place: Option<Transform>) -> Vec<Option<BodyId>> {
-        self.add_with_shapes(tree, place).bodies
+        self.make(tree, place, Making::Loaded).bodies
     }
 
-    pub fn add_with_shapes(&mut self, tree: &Tree, place: Option<Transform>) -> Added {
+    pub fn switch_on(&mut self, tree: &Tree, place: Transform) -> Added {
+        self.make(tree, Some(place), Making::SwitchedOn)
+    }
+
+    fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making) -> Added {
         let nodes = &tree.nodes;
-        let mut builder = Builder { nodes, place, bodies: vec![None; nodes.len()], shapes: vec![], stage: self };
-        for (node, body) in in_file_order(nodes, |part| match part {
+        let mut builder =
+            Builder { nodes, place, making, bodies: vec![None; nodes.len()], shapes: vec![], stage: self };
+        for (node, body) in making.in_order(nodes, |part| match part {
             Part::Body(body) => Some((body.file_order, body)),
             _ => None,
         }) {
             builder.add_body(node, body);
         }
-        for (node, collider) in in_file_order(nodes, |part| match part {
+        for (node, collider) in making.in_order(nodes, |part| match part {
             Part::Collider(collider) => Some((collider.file_order, collider)),
             _ => None,
         }) {
             builder.add_collider(node, collider);
         }
-        for (node, joint) in in_file_order(nodes, |part| match part {
+        for _ in 0..making.rounds_of_weighing_at_the_end() {
+            for (node, _) in builder.shapes.clone() {
+                builder.weigh_the_holder_of(node);
+            }
+        }
+        for (node, joint) in making.in_order(nodes, |part| match part {
             Part::Joint(joint) => Some((joint.file_order, joint)),
             _ => None,
         }) {
@@ -81,10 +119,45 @@ impl Stage {
         Added { bodies: builder.bodies, shapes: builder.shapes }
     }
 
-    pub fn move_colliders(&mut self, tree: &Tree, place: Option<Transform>, added: &Added, under: usize) {
+    /// Scripts write the position first and then the rotation, and a write that changes nothing never reaches the engine.
+    /// It takes what a write leaves out from the body, and weighs the body again for each collider below it.
+    pub fn put(&mut self, tree: &mut Tree, root: Transform, added: &Added, (node, there): (usize, Local)) {
+        let Some(body) = added.bodies[node] else { return };
+        let before = local(&tree.nodes[node]);
+        if before.position != there.position {
+            tree.nodes[node].position = there.position.to_array();
+            let position = object(&tree.nodes, Some(root), node).place().position;
+            let rotation = unity::pose_rotation(self.scene.bodies[body].pose().rotation);
+            self.scene.place(body, &Transform { position, rotation });
+            self.move_colliders(tree, root, added, node);
+        }
+        if before.rotation != there.rotation {
+            let Quat { x, y, z, w } = there.rotation;
+            tree.nodes[node].rotation = [x, y, z, w];
+            let rotation = unity::pose_rotation(object(&tree.nodes, Some(root), node).place().rotation);
+            let position = self.scene.bodies[body].pose().position;
+            self.scene.place(body, &Transform { position, rotation });
+            self.move_colliders(tree, root, added, node);
+        }
+    }
+
+    pub fn move_colliders(&mut self, tree: &Tree, place: Transform, added: &Added, under: usize) {
         let Added { bodies, shapes } = added.clone();
-        let mut builder = Builder { nodes: &tree.nodes, place, bodies, shapes, stage: self };
+        let mut builder =
+            Builder { nodes: &tree.nodes, place: Some(place), making: Making::SwitchedOn, bodies, shapes, stage: self };
         builder.move_colliders(under);
+    }
+
+    /// Where a collider sits in its body is worked out through the world, with the rounding of the place it has then.
+    pub fn place_colliders(&mut self, body: BodyId, node: &Node, object: &Object) {
+        let outlines = node.parts.iter().filter_map(|part| match part {
+            Part::Collider(collider) if collider.enabled && !collider.trigger => outline(&collider.shape),
+            _ => None,
+        });
+        let shapes = self.scene.shapes.iter_mut().filter(|shape| shape.body == Some(body));
+        for (shape, (center, outline)) in shapes.zip(outlines) {
+            shape.place = unity::place_in_body(object, object, vector(center), outline);
+        }
     }
 
     pub fn stop_constant_forces(&mut self, body: BodyId) {
@@ -112,11 +185,11 @@ impl Stage {
         let frames = unity::joint_frames(place, other.map(|(_, there)| there), &anchors);
         let bodies = [Some(body), other.map(|(body, _)| body)];
         let in_center = |side: usize| match bodies[side] {
-            Some(body) => self.scene.bodies[body].center_in_body.inverse().child(&frames[side]),
+            Some(body) => self.scene.bodies[body].center_in_body.within(&frames[side]),
             None => frames[side],
         };
         let [y, z] = joint.swing_limits;
-        self.scene.add_joint(Link {
+        let tied = self.scene.add_joint(Link {
             bodies,
             bodies_collide: joint.collide_connected,
             frames_in_center: [in_center(0), in_center(1)],
@@ -136,7 +209,11 @@ impl Stage {
             swing_drive: drive(&joint.swing_drive),
             target: Quat::IDENTITY,
             projection_distance: joint.projection_distance,
-        })
+        });
+        for (body, object) in std::iter::once((body, place)).chain(other) {
+            self.scene.place(body, &object.pose());
+        }
+        tied
     }
 
     pub fn step(&mut self) {
@@ -167,19 +244,8 @@ impl Builder<'_> {
         own.active && own.parent.is_none_or(|parent| self.is_active(parent as usize))
     }
 
-    fn local(&self, node: usize) -> Local {
-        let own = &self.nodes[node];
-        let [x, y, z, w] = own.rotation;
-        let local = Local { position: vector(own.position), rotation: Quat { x, y, z, w }, scale: vector(own.scale) };
-        match self.place.filter(|_| own.parent.is_none()) {
-            Some(Transform { position, rotation }) => Local { position, rotation, ..local },
-            None => local,
-        }
-    }
-
     fn object(&self, node: usize) -> Object {
-        let above = std::iter::successors(self.nodes[node].parent, |parent| self.nodes[*parent as usize].parent);
-        Object::new(self.local(node), above.map(|parent| self.local(parent as usize)))
+        object(self.nodes, self.place, node)
     }
 
     fn holder(&self, node: usize) -> Option<usize> {
@@ -253,8 +319,8 @@ impl Builder<'_> {
             surface: surface(&collider.surface),
         });
         self.shapes.push((node, shape));
-        if let (Some(holder), Some(body)) = (holder, body) {
-            self.weigh(holder, body);
+        for _ in 0..self.making.times_weighed_for_a_collider() {
+            self.weigh_the_holder_of(node);
         }
     }
 
@@ -278,29 +344,31 @@ impl Builder<'_> {
             for (center, outline) in colliders.collect::<Vec<_>>() {
                 self.stage.scene.shapes[shape].place = self.collider_place(node, vector(center), outline);
             }
-            if let Some((holder, body)) = self.holder(node).and_then(|holder| Some((holder, self.bodies[holder]?))) {
-                self.weigh(holder, body);
+            if self.holder(node) != Some(node) {
+                self.weigh_the_holder_of(node);
             }
         }
     }
 
-    fn weigh(&mut self, node: usize, body: BodyId) {
+    fn weigh_the_holder_of(&mut self, node: usize) {
+        let Some((node, body)) = self.holder(node).and_then(|holder| Some((holder, self.bodies[holder]?))) else {
+            return;
+        };
         let mass = self.nodes[node].parts.iter().find_map(|part| match part {
             Part::Body(body) => Some(body.mass),
             _ => None,
         });
         let own = self.stage.scene.shapes.iter().filter(|shape| shape.body == Some(body));
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
-        for _ in 0..TIMES_WEIGHED {
-            self.stage.scene.weigh_again(body, &balance);
-        }
+        self.stage.scene.weigh(body, &balance, &self.object(node).pose());
     }
 
     fn add_joint(&mut self, node: usize, joint: &Joint) {
         let Some(body) = self.bodies[node] else { return };
         let other = joint.connected.map(|other| other as usize).and_then(|holder| Some((self.bodies[holder]?, holder)));
         let there = other.map(|(body, holder)| (body, self.object(holder)));
-        let connected = Some(vector(joint.connected_anchor));
+        let finds_its_place_in_the_world = there.is_none() && self.making == Making::SwitchedOn;
+        let connected = (!finds_its_place_in_the_world).then(|| vector(joint.connected_anchor));
         self.stage.tie(
             (body, &self.object(node)),
             there.as_ref().map(|(body, there)| (*body, there)),
@@ -319,6 +387,20 @@ impl Builder<'_> {
             self.stage.constant_forces.extend(forces);
         }
     }
+}
+
+fn local(own: &Node) -> Local {
+    let [x, y, z, w] = own.rotation;
+    Local { position: vector(own.position), rotation: Quat { x, y, z, w }, scale: vector(own.scale) }
+}
+
+fn object(nodes: &[Node], root: Option<Transform>, node: usize) -> Object {
+    let place = |node: usize| match root.filter(|_| nodes[node].parent.is_none()) {
+        Some(Transform { position, rotation }) => Local { position, rotation, ..local(&nodes[node]) },
+        None => local(&nodes[node]),
+    };
+    let above = std::iter::successors(nodes[node].parent, |parent| nodes[*parent as usize].parent);
+    Object::new(place(node), above.map(|parent| place(parent as usize)))
 }
 
 fn outline(shape: &Shape) -> Option<([f32; 3], Outline)> {

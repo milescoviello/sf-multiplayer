@@ -2,7 +2,7 @@ use crate::mass::Balance;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::sleep::Sleep;
 use crate::trig::{cosine, sine};
-use crate::unity::{Object, stored_rotation};
+use crate::unity::{Object, pose_rotation, stored_rotation};
 
 pub const UNITY_TOP_SPIN: f32 = 7.0;
 const TOP_SPEED: f32 = 1e16;
@@ -128,6 +128,19 @@ impl Body {
         let inertia = if self.is_kinematic { UNIT } else { balance.inertia };
         self.inverse_inertia = self.locks.turning(inertia.map(|inertia| 1.0 / inertia));
         self.set_pose(&pose);
+    }
+
+    /// Every write rounds the place, so how often Unity repeats them for a body with locks decides the last digits.
+    pub fn weigh(&mut self, balance: &Balance, object: &Transform) {
+        self.set_balance(balance);
+        if self.locks == Locks::default() {
+            return;
+        }
+        self.set_balance(balance);
+        let (own, kept) = (self.center_to_world.position, object.point(self.center_in_body.position));
+        self.center_to_world.position = self.locks.moving(own) + (kept - self.locks.moving(kept));
+        let pose = self.pose();
+        self.set_pose(&Transform { rotation: pose_rotation(pose.rotation), ..pose });
     }
 
     pub fn apply_forces(&mut self, gravity: Vec3, seconds: f32) {

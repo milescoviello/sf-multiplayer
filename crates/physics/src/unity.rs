@@ -4,6 +4,7 @@ use crate::body::UNIT;
 use crate::capsule::Capsule;
 use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
+use crate::rotations::of_matrix;
 pub use crate::rotations::{euler_degrees, from_euler_degrees, look_along};
 use crate::scene::Form;
 use crate::sse::reciprocal_estimate;
@@ -142,7 +143,7 @@ pub fn place_in_body(body: &Object, object: &Object, center: Vec3, outline: Outl
     let local = |axis: Vec3| vec3(sum(x.multiply(axis)), sum(y.multiply(axis)), sum(z.multiply(axis)));
     Transform {
         position: vec3(inverse(x), inverse(y), inverse(z)),
-        rotation: pose_rotation(from_axes(matrix(turn).columns.map(local))),
+        rotation: of_matrix(&Mat33 { columns: matrix(turn).columns.map(local) }).normalized(),
     }
 }
 

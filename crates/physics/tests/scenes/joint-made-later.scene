@@ -1,0 +1,52 @@
+steps 60
+material rough 0.6 0.6 0 average average
+body a0 dynamic 0 20 0 0 0 0 1 80 0 0.05 2
+box a0 rough 0 0 0 .4 .9 .4
+velocity a0 0 0.52 -0.32 -0.48 0 0
+body a1 dynamic 0 19 0 0 0 0 1 30 0 0.05 2
+box a1 rough 0 0 0 .4 .9 .4
+velocity a1 0 -0.03 1.67 0.66 0 0
+joint a1 a0 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body a2 dynamic 0 18 0 0 0 0 1 80 0 0.05 2
+box a2 rough 0 0 0 .4 .9 .4
+velocity a2 0 -0.28 1.57 -0.56 0 0
+joint a2 a1 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body a3 dynamic 0 17 0 0 0 0 1 50 0 0.05 2
+box a3 rough 0 0 0 .4 .9 .4
+velocity a3 0 -0.44 1.02 0.24 0 0
+joint a3 a2 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body a4 dynamic 0 16 0 0 0 0 1 80 0 0.05 2
+box a4 rough 0 0 0 .4 .9 .4
+velocity a4 0 0.97 0.13 0.41 0 0
+joint a4 a3 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body a5 dynamic 0 15 0 0 0 0 1 30 0 0.05 2
+box a5 rough 0 0 0 .4 .9 .4
+velocity a5 0 0.80 -0.76 0.46 0 0
+joint a5 a4 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body b0 dynamic 0 20 6 0 0 0 1 30 0 0.05 2
+box b0 rough 0 0 0 .4 .9 .4
+velocity b0 0 -0.34 0.24 -0.29 0 0
+body b1 dynamic 0 19 6 0 0 0 1 80 0 0.05 2
+box b1 rough 0 0 0 .4 .9 .4
+velocity b1 0 0.22 1.65 0.93 0 0
+joint b1 b0 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body b2 dynamic 0 18 6 0 0 0 1 80 0 0.05 2
+box b2 rough 0 0 0 .4 .9 .4
+velocity b2 0 -0.11 0.09 -0.88 0 0
+joint b2 b1 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body b3 dynamic 0 17 6 0 0 0 1 30 0 0.05 2
+box b3 rough 0 0 0 .4 .9 .4
+velocity b3 0 0.83 -1.63 0.68 0 0
+joint b3 b2 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body b4 dynamic 0 16 6 0 0 0 1 30 0 0.05 2
+box b4 rough 0 0 0 .4 .9 .4
+velocity b4 0 0.65 0.67 -1.00 0 0
+joint b4 b3 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body b5 dynamic 0 15 6 0 0 0 1 80 0 0.05 2
+box b5 rough 0 0 0 .4 .9 .4
+velocity b5 0 0.66 -0.67 0.46 0 0
+joint b5 b4 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
+body a6 dynamic 0 14 0 0 0 0 1 30 0 0.05 2
+box a6 rough 0 0 0 .4 .9 .4
+velocity a6 0 0.74 -1.24 0.14 0 0
+joint a6 a5 0 .5 0 1 0 0 0 1 0 locked locked locked free locked locked 0 0 0 0 0
