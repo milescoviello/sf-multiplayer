@@ -101,7 +101,7 @@ impl Online {
         let settings = sf_maps::physics_settings(game_data)?;
         let props = Props {
             colors: art.player_colors()?,
-            weapons: Weapons::new(&art.dropped_weapons()?, gravity),
+            weapons: Weapons::new(&art.dropped_weapons()?),
             gestures: Gestures::new(&character, devices.sparks, gravity),
             devices,
             shots: drawn,

@@ -11,7 +11,6 @@ use crate::place::{Placed, facing, turned};
 
 const HUNDREDTHS: f32 = 100.0;
 const DROP_LEAP: f32 = 25.0;
-const EMPTY_TUMBLE: f32 = 20.0;
 const UPDATES_WAIT_AFTER_A_DROP: f32 = 0.3;
 const LONGEST_GLIDE: f32 = 0.4;
 const SAME_PLACE: f32 = 0.1;
@@ -164,7 +163,6 @@ impl Glide {
 #[derive(Clone, Copy)]
 enum Motion {
     Lies,
-    Tumbles { fall: f32 },
     Glides(Glide),
 }
 
@@ -184,14 +182,13 @@ struct Loose {
 
 pub struct Weapons {
     kinds: Vec<Option<LyingWeapon>>,
-    gravity: f32,
     loose: Vec<Loose>,
 }
 
 impl Weapons {
-    pub fn new(dropped: &[Option<DroppedWeapon>], gravity: f32) -> Self {
+    pub fn new(dropped: &[Option<DroppedWeapon>]) -> Self {
         let kinds = dropped.iter().map(|weapon| weapon.as_ref().map(|weapon| weapon.lying)).collect();
-        Self { kinds, gravity, loose: Vec::new() }
+        Self { kinds, loose: Vec::new() }
     }
 
     pub fn add(&mut self, new: &NewWeapon, by: Option<usize>, arena: &mut Arena) {
@@ -205,9 +202,10 @@ impl Weapons {
                 let flies = by.map(|by| Toss::Flies { by, aim: vec3(0.0, aim.x, aim.y) });
                 (facing(toward), flies.or(Some(Toss::Falls)))
             }
-            Appears::PutAway { degrees } => {
-                (Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians()), None)
-            }
+            Appears::PutAway { degrees } => (
+                Quat::from_euler(EulerRot::YXZ, degrees.x.to_radians(), 0.0, degrees.y.to_radians()),
+                Some(Toss::Falls),
+            ),
         };
         if let Some(ids) = new.ids {
             let reuses = |old: Ids| old.object == ids.object || old.weapon == ids.weapon;
@@ -217,14 +215,13 @@ impl Weapons {
             ids: new.ids,
             model: match new.appears {
                 Appears::Falling { as_present: true } => Model::Present,
-                Appears::PutAway { .. } => Model::Held(new.weapon),
                 _ => Model::Dropped(new.weapon),
             },
             weapon: new.weapon,
             body: toss.and_then(|toss| arena.lay(new.weapon, new.at, rotation, toss)),
             at: new.at,
             rotation,
-            motion: if toss.is_some() { Motion::Lies } else { Motion::Tumbles { fall: 0.0 } },
+            motion: Motion::Lies,
             deaf_for: if matches!(new.appears, Appears::Falling { .. }) { 0.0 } else { UPDATES_WAIT_AFTER_A_DROP },
             since_update: 0.0,
             left: kind.vanishes_after_seconds.unwrap_or(f32::INFINITY),
@@ -313,11 +310,6 @@ impl Weapons {
                         (loose.at, loose.rotation) = (Vec2::new(at.y, at.z), rotation);
                     }
                 }
-                Motion::Tumbles { fall } => {
-                    *fall += self.gravity * seconds;
-                    loose.at.x += *fall * seconds;
-                    loose.rotation = Quat::from_rotation_x(EMPTY_TUMBLE * seconds) * loose.rotation;
-                }
                 Motion::Glides(glide) => {
                     glide.gone += seconds;
                     let (at, angle) = glide.now();
@@ -356,7 +348,7 @@ mod tests {
     fn weapons() -> Weapons {
         let lying = LyingWeapon { weapon: 0, vanishes_after_seconds: Some(60.0), stays_when_taken: false, drag: 3.0 };
         let scene = Scene::default();
-        Weapons::new(&[Some(DroppedWeapon { scene, lying, spins_when_thrown: true })], -20.0)
+        Weapons::new(&[Some(DroppedWeapon { scene, lying, spins_when_thrown: true })])
     }
 
     fn arena() -> Arena {
