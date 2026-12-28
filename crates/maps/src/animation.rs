@@ -505,6 +505,39 @@ mod tests {
     }
 
     #[test]
+    fn boss_timer_is_in_the_tree() {
+        let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
+        let files = GameFiles::open(Path::new(&data)).expect("game files");
+        let file = files.file("sharedassets0.assets").expect("shared assets");
+        let mut found = false;
+        for path in &file.order {
+            if file.class(*path) != Some(1) {
+                continue;
+            }
+            let Ok(mut reader) = file.object(*path) else { continue };
+            let bytes = reader.bytes(reader.remaining()).expect("bytes");
+            if !bytes.windows(b"BossTimer".len()).any(|window| window == b"BossTimer") {
+                continue;
+            }
+            let pointer =
+                crate::unity::Pointer { file: file.clone(), file_name: "sharedassets0.assets".into(), path: *path };
+            let hierarchy = crate::extract::hierarchy::Hierarchy::prefab(&files, &pointer).expect("prefab");
+            let spawnables = std::collections::HashMap::new();
+            let mut reader = crate::extract::TreeReader::new(&files, &spawnables);
+            reader.keep_all = true;
+            let tree = reader.tree("boss", &hierarchy).expect("tree");
+            assert!(
+                tree.nodes
+                    .iter()
+                    .flat_map(|node| &node.parts)
+                    .any(|part| { matches!(part, crate::model::Part::BossTimer { .. }) })
+            );
+            found = true;
+        }
+        assert!(found, "no boss timer prefab found");
+    }
+
+    #[test]
     fn an_unknown_clip_fails_clearly() {
         let Ok(data) = std::env::var("SF_GAME_DATA") else { return };
         let files = GameFiles::open(Path::new(&data)).expect("game files");

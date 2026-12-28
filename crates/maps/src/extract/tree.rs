@@ -263,6 +263,13 @@ impl<'a> TreeReader<'a> {
                 let (lowest, highest, multiplier) = (data.floats()?, data.floats()?, data.f32()?);
                 node.map(|node| Part::Follows { node, sets_local_place, lowest, highest, multiplier })
             }
+            "BossTimer" => {
+                let weapon = owner(data.pointer()?)?;
+                let phase_ring = owner(data.pointer()?)?;
+                let text = owner(data.pointer()?)?;
+                let count = owner(data.pointer()?)?;
+                Some(Part::BossTimer { weapon, phase_ring, text, count })
+            }
             other => {
                 self.ignored.insert(other.to_owned());
                 None

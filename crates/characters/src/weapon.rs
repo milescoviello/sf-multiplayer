@@ -1,4 +1,4 @@
-use sf_maps::managed::Record;
+use sf_maps::managed::{Record, Value};
 use sf_maps::{Curve, Result};
 
 use super::{FromScript, curve};
@@ -31,6 +31,37 @@ pub struct Weapon {
     pub shoots_where_aimed: bool,
     pub spins_when_thrown: bool,
     pub shake: f32,
+    pub lose_weapon_after: f32,
+    pub lose_weapon_current_time: f32,
+    pub lose_weapon_on_reload: bool,
+    pub phase_name: String,
+}
+
+fn optional_number(values: &Record, name: &str) -> f32 {
+    values
+        .fields
+        .iter()
+        .find(|(field, _)| &**field == name)
+        .and_then(|(_, value)| if let Value::Number(number) = value { Some(*number) } else { None })
+        .unwrap_or(0.0)
+}
+
+fn optional_flag(values: &Record, name: &str) -> bool {
+    values
+        .fields
+        .iter()
+        .find(|(field, _)| &**field == name)
+        .and_then(|(_, value)| if let Value::Flag(flag) = value { Some(*flag) } else { None })
+        .unwrap_or(false)
+}
+
+fn optional_text(values: &Record, name: &str) -> String {
+    values
+        .fields
+        .iter()
+        .find(|(field, _)| &**field == name)
+        .and_then(|(_, value)| if let Value::Text(text) = value { Some(text.clone()) } else { None })
+        .unwrap_or_default()
 }
 
 impl FromScript for Weapon {
@@ -64,6 +95,10 @@ impl FromScript for Weapon {
             shoots_where_aimed: values.flag("fixAim")?,
             spins_when_thrown: values.flag("spinWhenThrown")?,
             shake: values.number("screenShakeAmount")?,
+            lose_weapon_after: optional_number(values, "loseWeaponAfter"),
+            lose_weapon_current_time: optional_number(values, "loseWeaponCurrentTime"),
+            lose_weapon_on_reload: optional_flag(values, "loseWeaponOnReload"),
+            phase_name: optional_text(values, "phaseName"),
         })
     }
 }
