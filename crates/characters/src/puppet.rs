@@ -150,10 +150,6 @@ fn weapon(is_gun: bool) -> Weapon {
         shoots_where_aimed: false,
         spins_when_thrown: true,
         shake: 0.2,
-        lose_weapon_after: 0.0,
-        lose_weapon_current_time: 0.0,
-        lose_weapon_on_reload: false,
-        phase_name: String::new(),
     }
 }
 
