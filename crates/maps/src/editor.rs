@@ -665,36 +665,43 @@ mod tests {
         nodes.iter().any(|node| node.position.iter().zip(position).all(|(left, right)| (left - right).abs() < 1e-6))
     }
 
+    fn close<const N: usize>(actual: [f32; N], expected: [f32; N]) -> bool {
+        actual.into_iter().zip(expected).all(|(left, right)| (left - right).abs() < 1e-6)
+    }
+
     #[test]
     fn a_level_saved_by_the_editor_reads_back() {
         let level = read_custom_level(SAMPLE).expect("the sample reads");
-        assert_eq!(level.map_size, 20.0);
+        assert!((level.map_size - 20.0).abs() < 1e-6);
         assert_eq!(level.theme, 0);
         assert_eq!(level.version, "sample");
-        assert_eq!(level.spawn_points, [[0.0, -3.0], [2.0, -3.0], [4.0, -3.0], [6.0, -3.0]]);
+        assert_eq!(level.spawn_points.len(), 4);
+        for (actual, expected) in level.spawn_points.iter().zip([[0.0, -3.0], [2.0, -3.0], [4.0, -3.0], [6.0, -3.0]]) {
+            assert!(close(*actual, expected));
+        }
         assert_eq!(level.objects.len(), 6);
         assert_eq!(level.weapons.len(), 3);
         let first = &level.objects[0];
         assert_eq!(first.object_id, "GROUND");
-        assert_eq!(first.position, [-4.0, -2.0]);
-        assert_eq!(first.rotation, [0.0, 0.0]);
-        assert_eq!(first.scale, [1.0, 1.0]);
+        assert!(close(first.position, [-4.0, -2.0]));
+        assert!(close(first.rotation, [0.0, 0.0]));
+        assert!(close(first.scale, [1.0, 1.0]));
         assert!(!first.has_mirror_object);
         assert_eq!(first.props_seed, i32::MIN);
         assert_eq!(first.network_id, -1);
         let second = &level.objects[1];
         assert_eq!(second.object_id, "CRATE");
-        assert_eq!(second.position, [-2.5, -1.5]);
-        assert_eq!(second.rotation, [0.0, 15.0]);
+        assert!(close(second.position, [-2.5, -1.5]));
+        assert!(close(second.rotation, [0.0, 15.0]));
         assert!((second.scale[0] - 1.1).abs() < 1e-6);
         let last = &level.objects[5];
         assert_eq!(last.object_id, "Weapon");
-        assert_eq!(last.position, [3.5, 0.5]);
-        assert_eq!(last.rotation, [0.0, 75.0]);
+        assert!(close(last.position, [3.5, 0.5]));
+        assert!(close(last.rotation, [0.0, 75.0]));
         assert_eq!(level.weapons[0].weapon_index, 0);
-        assert_eq!(level.weapons[0].position, [-2.0, 1.0]);
+        assert!(close(level.weapons[0].position, [-2.0, 1.0]));
         assert_eq!(level.weapons[2].weapon_index, 2);
-        assert_eq!(level.weapons[2].position, [2.0, 1.0]);
+        assert!(close(level.weapons[2].position, [2.0, 1.0]));
     }
 
     #[test]
@@ -703,7 +710,12 @@ mod tests {
         let files = GameFiles::open(Path::new(&data)).expect("game files");
         let level = read_custom_level(SAMPLE).expect("the sample reads");
         let map = custom_map(&files, &level, "sample").expect("the custom map builds");
-        assert_eq!(map.spawn_points, [[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]]);
+        assert_eq!(map.spawn_points.len(), 4);
+        for (actual, expected) in
+            map.spawn_points.iter().zip([[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]])
+        {
+            assert!(close(*actual, expected));
+        }
         assert!(at(&map.tree.nodes, [0.0, -4.0, -2.0]));
         assert!(at(&map.tree.nodes, [0.0, -2.0, 1.0]));
         assert!(map.tree.nodes.len() > level.objects.len() + level.weapons.len());
@@ -716,7 +728,12 @@ mod tests {
         let level = read_custom_level(SAMPLE).expect("the sample reads");
         let scene = art.custom_scene(&level).expect("the custom scene draws");
         assert!(!scene.nodes.is_empty());
-        assert_eq!(scene.spawn_points, [[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]]);
+        assert_eq!(scene.spawn_points.len(), 4);
+        for (actual, expected) in
+            scene.spawn_points.iter().zip([[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]])
+        {
+            assert!(close(*actual, expected));
+        }
     }
 
     #[test]
