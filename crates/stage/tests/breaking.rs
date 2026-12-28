@@ -1,6 +1,6 @@
 use sf_maps::{
-    Body, Call, CallAction, Collider, Combine, DelayedSpawn, Destructible, Node, Part, PhysicsSettings, Shape, Surface,
-    Tree,
+    Body, Call, CallAction, Collider, Combine, Curve, DelayedSpawn, Destructible, Key, Node, Part, PhysicsSettings,
+    Shape, Surface, Tree,
 };
 use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening, Level, Luck, Stage};
@@ -98,7 +98,8 @@ fn a_timer_lights_a_fuse_that_goes_off_once_and_takes_its_object_along() {
 #[test]
 fn a_spawner_waits_for_the_fight_and_stops_at_its_limit() {
     let (spawnable, start_delay, rate, random, limit) = (7, 0.5, 0.5, 0.0, 2);
-    let spawner = Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position: true };
+    let spawner =
+        Part::ObjectSpawner { file_order: 0, spawnable, start_delay, rate, random, limit, sync_position: true };
     let (mut stage, mut level) = level(vec![node("Hatch", None, [0.0, 9.0, 0.0], vec![spawner])]);
     play(&mut stage, &mut level, 120);
     assert!(level.happened.is_empty());
@@ -119,4 +120,36 @@ fn a_belt_carries_what_lies_on_it_and_keeps_it_awake() {
     play(&mut stage, &mut level, 40);
     let on_it = &stage.scene.bodies[level.added.bodies[1].expect("a crate")];
     assert!(on_it.pose().position.z > 0.3 && !on_it.sleep.asleep, "{:?}", on_it.pose().position);
+}
+
+#[test]
+fn the_spawner_that_comes_last_in_the_file_throws_first() {
+    let spawner = |file_order: i64, spawnable: u16| Part::ObjectSpawner {
+        file_order,
+        spawnable,
+        start_delay: 0.0,
+        rate: 0.5,
+        random: 0.0,
+        limit: 1,
+        sync_position: false,
+    };
+    let hatch = |spawner: Part| node("Hatch", None, [0.0; 3], vec![spawner]);
+    let (mut stage, mut level) = level(vec![hatch(spawner(20, 1)), hatch(spawner(30, 2)), hatch(spawner(10, 3))]);
+    level.is_in_the_menu = true;
+    play(&mut stage, &mut level, 40);
+    let thrown = level.happened.iter().filter_map(|happening| match happening {
+        Happening::Spawn { spawnable, .. } => Some(*spawnable),
+        _ => None,
+    });
+    assert_eq!(thrown.collect::<Vec<_>>(), [2, 1, 3]);
+}
+
+#[test]
+fn a_random_size_is_drawn_before_the_thing_starts_to_shrink() {
+    let key = |time: f32| Key { time, value: 1.0 + time, slope_in: 1.0, slope_out: 1.0 };
+    let size = Part::RandomSize { between: [0.5, 1.0], curve: Curve { keys: vec![key(0.0), key(1.0)] } };
+    let (mut stage, mut level) = level(vec![node("Ball", None, [0.0; 3], vec![Part::Shrinks { seconds: 2.0 }, size])]);
+    assert!((level.tree.nodes[0].scale[0] - 1.5).abs() < 1e-6, "{:?}", level.tree.nodes[0].scale);
+    play(&mut stage, &mut level, 60);
+    assert!((level.tree.nodes[0].scale[0] - 0.75).abs() < 1e-3, "{:?}", level.tree.nodes[0].scale);
 }

@@ -1,10 +1,10 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, Push, Scene, ShapeId, Touched};
-use sf_stage::{Frame, Level, Stage};
+use sf_stage::{Frame, Level, Luck, Stage};
 
 use super::ground::Footing;
 use super::punch::Piece;
@@ -60,6 +60,7 @@ pub struct Brawl {
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) devices_made: u64,
     pub(crate) levels_spawned: u64,
+    pub lucks: VecDeque<Luck>,
     pub(crate) is_in_a_step: bool,
     pub(crate) frame_seconds: Option<f32>,
     pub(crate) yet_to_begin: Vec<u64>,
@@ -101,6 +102,7 @@ impl Brawl {
             makes_shared_things: true,
             device_bodies: BTreeMap::new(),
             devices_made: 0,
+            lucks: VecDeque::new(),
             levels_spawned: 0,
             is_in_a_step: false,
             frame_seconds: None,

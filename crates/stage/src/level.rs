@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 
-use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
+use sf_maps::{AreaSpawner, Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Touched};
@@ -30,6 +30,12 @@ pub struct Luck(Box<dyn Draw>);
 impl Luck {
     pub fn of(draw: impl FnMut(usize, [f32; 2]) -> f32 + Clone + Send + 'static) -> Self {
         Self(Box::new(draw))
+    }
+}
+
+impl std::fmt::Debug for Luck {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        to.write_str("Luck")
     }
 }
 
@@ -82,6 +88,7 @@ pub struct Level {
     pub added: Added,
     pub people: BTreeMap<BodyId, usize>,
     pub is_fight_on: bool,
+    pub is_in_the_menu: bool,
     pub is_online: bool,
     pub happened: Vec<Happening>,
     pub cues: Vec<Cue>,
@@ -111,6 +118,7 @@ pub struct Moment<'a> {
     pub added: &'a mut Added,
     pub people: &'a BTreeMap<BodyId, usize>,
     pub is_fight_on: bool,
+    pub is_in_the_menu: bool,
     pub is_online: bool,
     pub happened: &'a mut Vec<Happening>,
     pub node: usize,
@@ -123,22 +131,27 @@ pub struct Moment<'a> {
 }
 
 impl Level {
-    pub fn new_at(stage: &mut Stage, tree: &Tree, place: &Transform, luck: Luck) -> Self {
+    pub fn new_at(stage: &mut Stage, tree: &Tree, place: &Transform, luck: Luck, frame: Frame) -> Self {
         let mut tree = tree.clone();
         if let Some(root) = tree.nodes.first_mut() {
             let Quat { x, y, z, w } = place.rotation;
             (root.position, root.rotation) = (place.position.to_array(), [x, y, z, w]);
         }
-        Self::new(stage, &tree, luck)
+        Self::new_in(stage, &tree, luck, frame)
     }
 
     pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
+        Self::new_in(stage, tree, luck, Frame::of(0.0))
+    }
+
+    fn new_in(stage: &mut Stage, tree: &Tree, luck: Luck, frame: Frame) -> Self {
         let nodes = tree.nodes.len();
         let mut level = Self {
             tree: tree.clone(),
             added: stage.load(tree, None),
             people: BTreeMap::new(),
             is_fight_on: false,
+            is_in_the_menu: false,
             is_online: false,
             happened: vec![],
             cues: vec![],
@@ -156,9 +169,10 @@ impl Level {
             luck,
         };
         for root in (0..nodes).filter(|node| tree.nodes[*node].parent.is_none()) {
-            level.start_the_scripts(stage, root, 0.0);
+            level.start_the_scripts(stage, root, frame.seconds);
         }
         level.update(stage, Frame::of(0.0));
+        level.frame = frame;
         level
     }
 
@@ -305,13 +319,18 @@ impl Level {
                 self.run_at(stage, node, seconds, |script, moment| script.enabled(moment));
                 continue;
             }
-            for part in self.tree.nodes[node].parts.clone() {
+            let is_awake_first = |part: &Part| matches!(part, Part::RandomSize { .. });
+            let mut parts = self.tree.nodes[node].parts.clone();
+            parts.sort_by_key(|part| !is_awake_first(part));
+            for part in parts {
                 let mut moment = self.moment(stage, node, seconds);
                 let script = script_of(&part, &mut moment);
                 let asked = moment.asked;
                 if let Some(script) = script {
                     let turn = match part {
-                        Part::HiddenBelowScreen { file_order } => Turn::OfTheLatest(Reverse(file_order)),
+                        Part::HiddenBelowScreen { file_order }
+                        | Part::ObjectSpawner { file_order, .. }
+                        | Part::AreaSpawner(AreaSpawner { file_order, .. }) => Turn::OfTheLatest(Reverse(file_order)),
                         _ => Turn::InTheTree(self.scripts.len()),
                     };
                     self.turns.insert(turn, self.scripts.len());
@@ -387,6 +406,7 @@ impl Level {
             added: &mut self.added,
             people: &self.people,
             is_fight_on: self.is_fight_on,
+            is_in_the_menu: self.is_in_the_menu,
             is_online: self.is_online,
             happened: &mut self.happened,
             node,

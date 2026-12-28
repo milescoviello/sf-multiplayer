@@ -181,7 +181,7 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
 
 fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
     Some(match part {
-        Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position } => {
+        Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position, .. } => {
             Box::new(spawner::Spawner {
                 spawnable: *spawnable,
                 start_delay: *start_delay,
@@ -202,6 +202,10 @@ fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             makes: own.makes,
         }),
         Part::Destructible(makeup) => Box::new(piece::Piece { makeup: makeup.clone(), is_reported: false }),
+        Part::RandomSize { between, curve } => {
+            chance::resize(*between, curve, moment);
+            return None;
+        }
         Part::RandomVariation { scale, position, rotation } => {
             chance::vary(*scale, *position, *rotation, moment);
             return None;

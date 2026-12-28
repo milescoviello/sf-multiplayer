@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use sf_characters::{Brawl, MAP, Moment, News, Thing};
-use sf_maps::{Body, Collider, GameMap, Node, Part, Shape, Surface, Tree};
-use sf_physics::math::{Quat, Transform, vec3};
+use sf_maps::{Animated, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::{Cue, Frame, Happening, Level, Luck, Stage};
 use sf_world::GameFiles;
 
@@ -170,7 +170,7 @@ fn between([low, high]: [f32; 2], drawn: f32) -> f32 {
     low * drawn + (1.0 - drawn) * high
 }
 
-fn luck(map: &GameMap, objects: &[Option<usize>], recorded: &Recording) -> Luck {
+fn luck(map: &GameMap, objects: &[Option<usize>], recorded: &Recording, of_spawners: HashMap<usize, Vec<f32>>) -> Luck {
     let drawn = |node: usize, script: &str| recorded.drawn.get(&(objects[node]?, script.to_owned())).copied();
     let (mut left, mut shares): (HashMap<usize, Vec<f32>>, HashMap<usize, Vec<f32>>) = Default::default();
     let row = row_of_draws(map.scene);
@@ -182,10 +182,7 @@ fn luck(map: &GameMap, objects: &[Option<usize>], recorded: &Recording) -> Luck 
                 left.entry(node).or_default().extend(stretch);
             }
             if let (Part::RandomVariation { scale, .. }, Some(object)) = (part, objects[node]) {
-                let grown = f32::from_bits(recorded.steps[0].changes[&object][8]) / own.scale[0];
-                let fits = |drawn: &f32| (between([1.0 - scale, 1.0 + scale], *drawn) - grown).abs() < 1e-6;
-                let first = row.iter().position(fits).unwrap_or_default();
-                shares.insert(node, row[first..first + 4].iter().rev().copied().collect());
+                shares.insert(node, draws_of_a_variation(&row, *scale, own, &recorded.steps[0].changes[&object]));
             }
             if let Part::RandomObjects { nodes } = part {
                 let is_on =
@@ -195,10 +192,252 @@ fn luck(map: &GameMap, objects: &[Option<usize>], recorded: &Recording) -> Luck 
             }
         }
     }
+    left.extend(of_spawners);
     Luck::of(move |node, limits| match shares.get_mut(&node).and_then(Vec::pop) {
         Some(share) => between(limits, share),
         None => left.get_mut(&node).and_then(Vec::pop).unwrap_or(limits[1]),
     })
+}
+
+struct Clock {
+    step: usize,
+    seconds: f32,
+    is_fight_on: bool,
+    is_map_on: bool,
+}
+
+struct Appearance {
+    object: usize,
+    step: usize,
+    name: String,
+    at: Vec3,
+}
+
+/// The recording doesn't tell what the spawners drew, but it shows in which frame and where their things appear.
+struct Appearances {
+    clock: Vec<Clock>,
+    things: Vec<Appearance>,
+}
+
+struct Spot {
+    node: usize,
+    name: String,
+    at: Vec3,
+    spread: [f32; 3],
+}
+
+impl Spot {
+    fn is_away_by(&self, at: Vec3) -> f32 {
+        let [x, y, z] = (at - self.at).to_array();
+        let [dx, dy, dz] = self.spread;
+        vec3((x.abs() - dx).max(0.0), (y.abs() - dy).max(0.0), (z.abs() - dz).max(0.0)).magnitude()
+    }
+}
+
+#[derive(Default)]
+struct Draws {
+    of_spawners: HashMap<usize, Vec<f32>>,
+    of_things: VecDeque<Luck>,
+}
+
+fn place_in([_, x, y, z, ..]: &State) -> Vec3 {
+    vec3(f32::from_bits(*x), f32::from_bits(*y), f32::from_bits(*z))
+}
+
+impl Appearances {
+    fn of(recorded: &Recording) -> Self {
+        let mut clock = Vec::new();
+        let (mut is_fight_on, mut is_map_on) = (false, true);
+        for (step, own) in recorded.steps.iter().enumerate() {
+            for sight in &own.seen {
+                match sight {
+                    Sight::Frame(Frame { seconds, .. }) => {
+                        clock.push(Clock { step, seconds: *seconds, is_fight_on, is_map_on });
+                    }
+                    Sight::Fight => is_fight_on = true,
+                    Sight::Map(Cue::Hide { .. }) => is_map_on = false,
+                    Sight::Map(Cue::SlideIn) => is_map_on = true,
+                    Sight::Map(_) => {}
+                }
+            }
+        }
+        let new = recorded.objects.iter().enumerate().skip(recorded.there_from_the_start);
+        let things = new.filter(|(_, (above, _))| above.is_none()).filter_map(|(object, (_, name))| {
+            let step = recorded.steps.iter().position(|step| step.changes.contains_key(&object))?;
+            let at = place_in(&recorded.steps[step].changes[&object]);
+            Some(Appearance { object, step, name: name.clone(), at })
+        });
+        Self { things: things.collect(), clock }
+    }
+
+    fn waits(&self, starts_after: f32, every: f32, needs_the_fight: bool, own: &[&Appearance]) -> Vec<f32> {
+        let mut before = starts_after;
+        let goes_on = |own: &&Clock| own.is_map_on && (own.is_fight_on || !needs_the_fight);
+        let has_waited = |own: &&Clock| {
+            before -= own.seconds;
+            before <= 0.0
+        };
+        let counted: Vec<&Clock> = self.clock.iter().filter(goes_on).filter(has_waited).collect();
+        let mut from = 0;
+        let waits = own.iter().map(|thing| {
+            let to = counted.iter().position(|own| own.step == thing.step).unwrap_or(from);
+            let passed: f32 = counted[from.min(to)..=to].iter().map(|own| own.seconds).sum();
+            from = to + 1;
+            passed - counted[to].seconds / 2.0 - every
+        });
+        waits.collect()
+    }
+}
+
+fn spots_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Vec<Spot> {
+    let level = Level::new(&mut Stage::new(&files.pack.physics), &map.tree, Luck::of(|_, [least, _]| least));
+    let root = recorded.steps.iter().rev().find_map(|step| step.changes.get(&0)).map_or(Vec3::ZERO, place_in);
+    let place = |node: usize| level.place_of(node).position - level.place_of(0).position + root;
+    let copy = |spawnable: u16| {
+        let made = &files.anatomy.makes.spawnables[usize::from(spawnable)];
+        format!("{}(Clone)", made.name.replace(' ', "_"))
+    };
+    let mut found = Vec::new();
+    for (node, part) in
+        map.tree.nodes.iter().enumerate().flat_map(|(node, own)| own.parts.iter().map(move |part| (node, part)))
+    {
+        found.extend(match part {
+            Part::ObjectSpawner { spawnable, .. } => {
+                Some(Spot { node, name: copy(*spawnable), at: place(node), spread: [0.0; 3] })
+            }
+            Part::AreaSpawner(own) => {
+                let at = if own.at_node { place(node) } else { Vec3::from_array(own.center) };
+                Some(Spot { node, name: copy(own.spawnable), at, spread: own.spread })
+            }
+            _ => None,
+        });
+    }
+    found
+}
+
+fn draws_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Draws {
+    let (seen, spots, row) = (Appearances::of(recorded), spots_of(files, map, recorded), row_of_draws(map.scene));
+    let maker = |thing: &Appearance| {
+        let alike = spots.iter().filter(|spot| spot.name == thing.name);
+        alike.min_by(|one, other| one.is_away_by(thing.at).total_cmp(&other.is_away_by(thing.at))).map(|spot| spot.node)
+    };
+    let mut sizes = BTreeMap::new();
+    let mut found = Draws::default();
+    for spot in &spots {
+        let own: Vec<&Appearance> = seen.things.iter().filter(|thing| maker(thing) == Some(spot.node)).collect();
+        let mut draws = Vec::new();
+        for part in &map.tree.nodes[spot.node].parts {
+            match part {
+                Part::ObjectSpawner { start_delay, rate, .. } => draws = seen.waits(*start_delay, *rate, false, &own),
+                Part::AreaSpawner(area) => {
+                    const WARM_UP_SECONDS: f32 = 1.5;
+                    let waits = seen.waits(WARM_UP_SECONDS, area.cooldown, !area.always, &own);
+                    let mut first = 0;
+                    for (index, thing) in own.iter().enumerate() {
+                        first = where_it_fits(&row, first, spot, thing.at);
+                        let spread =
+                            [0, 1, 2].map(|axis| between([-spot.spread[axis], spot.spread[axis]], row[first + axis]));
+                        draws.push(waits.get(index + 1).copied().unwrap_or(f32::MAX));
+                        draws.extend(spread);
+                        sizes.insert(thing.object, row[first + 3]);
+                    }
+                }
+                _ => {}
+            }
+        }
+        found.of_spawners.insert(spot.node, draws.into_iter().rev().collect());
+    }
+    for thing in seen.things.iter().filter(|thing| maker(thing).is_some()) {
+        let is_it = |tree: &&Tree| format!("{}(Clone)", tree.name.replace(' ', "_")) == thing.name;
+        let nodes = files.anatomy.makes.spawnables.iter().find(is_it).map_or(&[][..], |tree| &tree.nodes);
+        let mut shares: HashMap<usize, Vec<f32>> =
+            sizes.get(&thing.object).map(|size| (0, vec![*size])).into_iter().collect();
+        for (node, object) in matched_below(nodes, recorded, thing.object) {
+            for part in &nodes[node].parts {
+                let shown = &recorded.steps[thing.step].changes[&object];
+                match part {
+                    Part::RandomVariation { scale, .. } => {
+                        shares.insert(node, draws_of_a_variation(&row, *scale, &nodes[node], shown));
+                    }
+                    Part::RandomValue { min, max } => {
+                        let sizes = first_sizes(recorded, object);
+                        let stretch = draw_of_a_stretch(&row, [*min, *max], &nodes[node], &sizes);
+                        shares.insert(node, stretch.into_iter().collect());
+                    }
+                    _ => {}
+                }
+            }
+        }
+        found.of_things.push_back(Luck::of(move |node, limits| {
+            shares.get_mut(&node).and_then(Vec::pop).map_or(limits[1], |share| between(limits, share))
+        }));
+    }
+    found
+}
+
+fn draws_of_a_variation(row: &[f32], scale: f32, own: &Node, seen: &State) -> Vec<f32> {
+    const DRAWS: usize = 4;
+    let grown = f32::from_bits(seen[8]) / own.scale[0];
+    let away = |first: &usize| (between([1.0 - scale, 1.0 + scale], row[*first]) - grown).abs();
+    let first = (0..row.len() - DRAWS).min_by(|one, other| away(one).total_cmp(&away(other))).unwrap_or_default();
+    row[first..first + DRAWS].iter().rev().copied().collect()
+}
+
+fn first_sizes(recorded: &Recording, object: usize) -> Vec<f32> {
+    const ENOUGH: usize = 6;
+    let sizes = recorded.steps.iter().filter_map(|step| Some(f32::from_bits(step.changes.get(&object)?[8])));
+    let sizes: Vec<f32> = sizes.collect();
+    let still = sizes.iter().take_while(|size| size.to_bits() == sizes[0].to_bits()).count();
+    sizes.into_iter().skip(still).take(ENOUGH).collect()
+}
+
+/// An animation that something starts moves twice in its first frame, once with the time of the step.
+fn draw_of_a_stretch(row: &[f32], range: [f32; 2], own: &Node, sizes: &[f32]) -> Option<f32> {
+    const STEP_SECONDS: f32 = 0.01666;
+    const FRAME_SECONDS: f32 = 1.0 / 60.0;
+    let motion = own.parts.iter().find_map(|part| match part {
+        Part::CodeAnimation(motion) if motion.animates == Animated::Scale => Some(motion),
+        _ => None,
+    })?;
+    let away = |share: &f32| {
+        let duration = motion.duration * between(range, *share);
+        let off = sizes.iter().enumerate().map(|(frame, size)| {
+            let age = STEP_SECONDS + frame as f32 * FRAME_SECONDS;
+            (evaluate(&motion.curve, age / duration) * motion.multiplier * own.scale[0] - size).abs()
+        });
+        off.sum::<f32>()
+    };
+    row.iter().copied().min_by(|one, other| away(one).total_cmp(&away(other)))
+}
+
+fn matched_below(nodes: &[Node], recorded: &Recording, top: usize) -> Vec<(usize, usize)> {
+    let mut found: Vec<(usize, usize)> = Vec::new();
+    for (index, node) in nodes.iter().enumerate() {
+        let above =
+            node.parent.map(|parent| found.iter().find(|(own, _)| *own == parent as usize).map(|(_, object)| *object));
+        let object = match above {
+            None => Some(top),
+            Some(above) => recorded.objects.iter().enumerate().position(|(object, (own_above, name))| {
+                above.is_some()
+                    && *own_above == above
+                    && *name == node.name.replace(' ', "_")
+                    && !found.iter().any(|(_, used)| *used == object)
+            }),
+        };
+        found.extend(object.map(|object| (index, object)));
+    }
+    found
+}
+
+/// A thing falls a little before it is seen for the first time, so how far it is aside counts most.
+fn where_it_fits(row: &[f32], after: usize, spot: &Spot, at: Vec3) -> usize {
+    const FARTHEST: usize = 200;
+    const WEIGHT_ASIDE: f32 = 1000.0;
+    let away = |first: &usize| {
+        let [_, y, z] = [0, 1, 2].map(|axis| between([-spot.spread[axis], spot.spread[axis]], row[first + axis]));
+        (y - (at - spot.at).y).abs() + (z - (at - spot.at).z).abs() * WEIGHT_ASIDE
+    };
+    (after..after + FARTHEST).min_by(|one, other| away(one).total_cmp(&away(other))).unwrap_or(after)
 }
 
 fn thrown_in(scene: &Path) -> Option<(Tree, [f32; 3])> {
@@ -302,13 +541,16 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
     let mut brawl = Brawl::new(files.anatomy.clone());
     brawl.is_fight_on = false;
     let objects = matched(&map.tree.nodes, recorded);
-    let level = Level::new(&mut stage, &map.tree, luck(map, &objects, recorded));
+    let Draws { of_spawners, of_things } = draws_of(files, map, recorded);
+    brawl.lucks = of_things;
+    let level = Level::new(&mut stage, &map.tree, luck(map, &objects, recorded, of_spawners));
     brawl.levels.insert(MAP, level);
     if let Some((tree, [x, y, z])) = thrown_in(scene) {
         for body in stage.add(&tree, None).into_iter().flatten() {
             stage.scene.bodies[body].velocity = vec3(x, y, z);
         }
     }
+    brawl.levels.entry(MAP).and_modify(|map| map.is_in_the_menu = true);
     let mut found = Compared { now: HashMap::new(), moving: BTreeSet::new(), wrong: BTreeMap::new(), alike: None };
     let mut thrown_in = ThrownIn::of(recorded);
     let mut gone = BTreeSet::new();
@@ -348,13 +590,18 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
             let Some(mut wanted) = found.now.get(object).copied() else { continue };
             let name = format!("{} ({object})", recorded.objects[*object].1);
             found.moving.insert(name.clone());
-            wanted[8..].fill(0);
+            let size = match thing {
+                Thing::Level(level) => brawl.levels.get(level).map(|level| level.tree.nodes[0].scale),
+                _ => None,
+            };
+            if size.is_none() {
+                wanted[8..].fill(0);
+            }
             let got = place_of(*thing, &brawl, &stage).map_or(State::default(), |place| {
-                let Quat { x, y, z, w } = place.rotation;
+                let ([x, y, z], Quat { x: qx, y: qy, z: qz, w: qw }) = (place.position.to_array(), place.rotation);
+                let [sx, sy, sz] = size.unwrap_or_default();
                 let mut got = [1; 11];
-                got[1..4].copy_from_slice(&place.position.to_array().map(bits));
-                got[4..8].copy_from_slice(&[x, y, z, w].map(bits));
-                got[8..].fill(0);
+                got[1..].copy_from_slice(&[x, y, z, qx, qy, qz, qw, sx, sy, sz].map(bits));
                 got
             });
             found.note(name, index, &got, &wanted);

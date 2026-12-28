@@ -153,6 +153,7 @@ pub enum Part {
         max: f32,
     },
     ObjectSpawner {
+        file_order: i64,
         spawnable: u16,
         start_delay: f32,
         rate: f32,
@@ -189,6 +190,10 @@ pub enum Part {
     RegistersWeaponOnAwake,
     RemoveAfter {
         seconds: f32,
+    },
+    RandomSize {
+        between: [f32; 2],
+        curve: Curve,
     },
     RandomVariation {
         scale: f32,
@@ -646,12 +651,14 @@ pub struct Snake {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AreaSpawner {
+    pub file_order: i64,
     pub spawnable: u16,
     pub center: [f32; 3],
     pub spread: [f32; 3],
     pub cooldown: f32,
     pub random_cooldown: f32,
     pub at_node: bool,
+    pub turns: bool,
     pub always: bool,
     pub sync_position: bool,
 }

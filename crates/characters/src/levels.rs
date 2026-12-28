@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use sf_maps::{Part, Tree};
 use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
+use sf_physics::unity::stored_rotation;
 use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
 use crate::devices::Source;
@@ -38,6 +39,9 @@ impl Brawl {
     }
 
     fn luck(&mut self) -> Luck {
+        if let Some(luck) = self.lucks.pop_front() {
+            return luck;
+        }
         let mut random = self.random.fork();
         Luck::of(move |_, [low, high]| low + random.f32() * (high - low))
     }
@@ -53,11 +57,13 @@ impl Brawl {
         if let Some(weapon) = weapon {
             return self.lay(stage, weapon, place.position, place.rotation, Toss::Falls).map(Thing::Loose);
         }
+        let place = Transform { rotation: stored_rotation(place.rotation), ..place };
         if parts().any(|part| matches!(part, Part::Snake(_) | Part::BlackHole)) {
             return self.make(stage, Source::Spawned(spawnable), place, None).map(Thing::Device);
         }
         self.levels_spawned += 1;
-        let level = Level::new_at(stage, tree, &place, self.luck());
+        let frame = Frame::of(self.frame_seconds.unwrap_or_default());
+        let level = Level::new_at(stage, tree, &place, self.luck(), frame);
         self.levels.insert(self.levels_spawned, level);
         Some(Thing::Level(self.levels_spawned))
     }

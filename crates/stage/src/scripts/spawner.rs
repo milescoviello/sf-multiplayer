@@ -19,7 +19,7 @@ pub struct Spawner {
 
 impl Script for Spawner {
     fn update(&mut self, moment: &mut Moment) {
-        if !moment.is_fight_on {
+        if !moment.is_fight_on && !moment.is_in_the_menu {
             return;
         }
         self.start_delay -= moment.seconds;
@@ -60,7 +60,8 @@ impl Script for Area {
         self.counter = -moment.draw([0.0, self.spawner.random_cooldown]);
         let from = if self.spawner.at_node { moment.position(moment.node) } else { vector(self.spawner.center) };
         let [x, y, z] = self.spawner.spread.map(|spread| moment.draw([-spread, spread]));
-        let turned = moment.draw([-360.0, 360.0]).floor();
+        let turns = self.spawner.turns || moment.is_online;
+        let turned = if turns { moment.draw([-360.0, 360.0]).floor() } else { 0.0 };
         moment.happened.push(Happening::Spawn {
             spawnable: self.spawner.spawnable,
             place: Transform { position: from + vec3(x, y, z), rotation: from_euler_degrees([turned, 0.0, 0.0]) },

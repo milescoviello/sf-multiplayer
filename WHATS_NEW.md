@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: what the maps throw in is the game's
+
+- Pushers, crates, grenades and snowballs come from the maps' spawners in the game's own order, and snowballs come in
+  random sizes. What is thrown in moves in its first frame already.
+- Factory6, 10 and 11, Laser6, Winter13, Xmas1 and Xmas18 are the game's to the last bit from their arrival on: 95 of
+  120 maps.
+
 ## 2026-12-28: the faces of Halloween move
 
 - The trees and the pumpkin of the Halloween maps move their faces, eyes and mouths as in the game, and the pumpkin maps
