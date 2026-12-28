@@ -4,9 +4,8 @@ use crate::math::{Vec3, vec3};
 use crate::sse;
 
 const CORE_MARGIN_SHARE: f32 = 0.2;
-const LEAST_MARGIN_SHARE: f32 = 0.05;
+const LEAST_MARGIN_SHARE: f32 = 0.1;
 const MARGIN_SHARE: f32 = 0.25;
-const MOST_MARGIN_PER_LENGTH: f32 = 0.15;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Face {
@@ -48,8 +47,8 @@ impl Solid {
         Self { convex, hull, scale, center, inner_half }
     }
 
-    pub fn margin(&self, length_scale: f32) -> f32 {
-        (sse::smallest(self.inner_half) * MARGIN_SHARE).min(length_scale * MOST_MARGIN_PER_LENGTH)
+    pub fn margin(&self) -> f32 {
+        sse::smallest(self.inner_half) * MARGIN_SHARE
     }
 
     pub fn core(&self) -> Core<'_> {

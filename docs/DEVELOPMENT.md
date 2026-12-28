@@ -49,6 +49,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   pushes a body once, as a script would, and `blast NAME MODE STRENGTH X Y Z RADIUS UP` as an explosion does.
   `zone NAME X Y Z SX SY SZ` gives a body a box trigger, and the recording lists who is inside after each step. `ray` and
   `thick-ray` lines ask the game for casts after the last step; those scenes are in `tests/casts`.
+  `tests/contacts.txt` has pairs of shapes that move past each other, one for every way two shapes can touch, with what
+  the game's own code answers for them.
 - **Engine maths:** `sf_physics::unity` gives the bits of the engine's own functions (rotations, places, curves), and
   `sf_physics::script` those of the scripts, whose runtime calculates in 64 bits and rounds what it stores.
   `tools/value-recorder/record.sh GAME_DIR OUT_FILE` asks the game for 2,000 answers of each function; a selection is in

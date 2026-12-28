@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use crate::body::{Body, Locks};
 use crate::bounds::{self, Bounds};
-use crate::boxes;
-use crate::capsule::{self, Capsule};
+use crate::capsule::Capsule;
 use crate::constraint::{Arithmetic, Constraint, Motion, Mover, Rates};
+use crate::contacts;
 use crate::friction::{self, Held, Patch, Surface};
 use crate::groups::{Groups, Hold, Ids, Link};
 use crate::hull::Solid;
@@ -16,11 +16,9 @@ use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::merge::{Point, merged};
 use crate::population::{JointId, ShapeId};
 use crate::projection;
-use crate::round;
 use crate::rounds::{Bodies, in_rounds};
 use crate::rows::Rows;
 use crate::sleep::Moving;
-use crate::solids;
 use crate::sweep::{Changes, Sweep};
 use crate::unity::{Local, Object};
 
@@ -60,7 +58,7 @@ pub enum Form {
 }
 
 impl Form {
-    fn rank(&self) -> u8 {
+    pub(crate) fn rank(&self) -> u8 {
         match self {
             Self::Sphere { .. } => 0,
             Self::Capsule(_) => 1,
@@ -184,7 +182,6 @@ impl Task {
 const BATCH: usize = 4;
 const MOST_IN_ONE: usize = 64;
 const UNMOVED: Mat33 = Mat33 { columns: [Vec3::ZERO; 3] };
-const LENGTH_SCALE: f32 = 1.0;
 const FRICTION_ITERATIONS: u8 = 3;
 
 impl Scene {
@@ -423,7 +420,7 @@ impl Scene {
             let forms = [&self.shapes[key.0].form, &self.shapes[key.1].form];
             let Some(pair) = self.pairs.get_mut(key) else { continue };
             let touched = !pair.contacts.is_empty();
-            pair.contacts = between(pair, forms, [&poses[key.0], &poses[key.1]], reach);
+            pair.contacts = contacts::between(&mut pair.manifold, forms, [&poses[key.0], &poses[key.1]], reach);
             match (touched, pair.contacts.is_empty()) {
                 (false, false) => met.push((pair.id, *key, moving)),
                 (true, true) => self.lose(*key, moving),
@@ -685,45 +682,6 @@ fn in_a_batch(batch: &[&Touching], rates: &Rates) -> Vec<Task> {
         Task::Contact(touching.keys.clone(), constraint, held.iter().map(|held| held.patch.clone()).collect())
     };
     batch.iter().zip(&held).map(task).collect()
-}
-
-fn between(pair: &mut Pair, [a, b]: [&Form; 2], [place_a, place_b]: [&Transform; 2], reach: f32) -> Vec<Contact> {
-    if a.rank() > b.rank() {
-        let found = between(pair, [b, a], [place_b, place_a], reach);
-        return found.into_iter().map(|contact| Contact { normal: -contact.normal, ..contact }).collect();
-    }
-    let places = [place_a, place_b];
-    match (a, b) {
-        (Form::Box { half: half_a }, Form::Box { half: half_b }) => {
-            boxes::contacts(&mut pair.manifold, [*half_a, *half_b], places, reach, LENGTH_SCALE)
-        }
-        (Form::Sphere { radius }, Form::Box { half }) => {
-            round::sphere_and_box(place_a.position, *radius, place_b, *half, reach).into_iter().collect()
-        }
-        (Form::Sphere { radius: a }, Form::Sphere { radius: b }) => {
-            round::two_spheres([place_a.position, place_b.position], [*a, *b], reach).into_iter().collect()
-        }
-        (Form::Sphere { radius }, Form::Capsule(capsule)) => {
-            capsule::sphere_and_capsule(place_a.position, *radius, *capsule, place_b, reach).into_iter().collect()
-        }
-        (Form::Sphere { radius }, Form::Hull(solid)) => {
-            capsule::sphere_and_hull(&mut pair.manifold, *radius, solid, places, reach, LENGTH_SCALE)
-                .into_iter()
-                .collect()
-        }
-        (Form::Capsule(a), Form::Capsule(b)) => capsule::two_capsules([*a, *b], places, reach),
-        (Form::Capsule(capsule), Form::Box { half }) => {
-            capsule::capsule_and_box(&mut pair.manifold, *capsule, *half, places, reach, LENGTH_SCALE)
-        }
-        (Form::Capsule(capsule), Form::Hull(solid)) => {
-            capsule::capsule_and_hull(&mut pair.manifold, *capsule, solid, places, reach, LENGTH_SCALE)
-        }
-        (Form::Box { half }, Form::Hull(solid)) => {
-            solids::box_and_hull(&mut pair.manifold, *half, solid, places, reach, LENGTH_SCALE)
-        }
-        (Form::Hull(a), Form::Hull(b)) => solids::two_hulls(&mut pair.manifold, [a, b], places, reach, LENGTH_SCALE),
-        _ => unreachable!("sorted by rank"),
-    }
 }
 
 fn mover(body: &Body) -> Mover {

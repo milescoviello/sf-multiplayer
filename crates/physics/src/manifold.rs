@@ -159,11 +159,11 @@ fn without_one(five: &[Point]) -> Vec<Point> {
     let second = left.remove(best_of(&left, |point| squared(point.on_b - first.on_b)));
     let third = left.remove(best_of(&left, |point| squared(away_from_segment(first.on_b, second.on_b, point.on_b))));
     let triangle = [first, second, third].map(|point| point.on_b);
-    let away = |point: &Point| squared(away_from_triangle(triangle, point.on_b));
-    let next = best_of(&left, away);
-    if away(&left[next]) == 0.0 {
-        return vec![first, second, third];
-    }
+    let farther = |best: (Option<usize>, f32), index: usize| {
+        let away = squared(away_from_triangle(triangle, left[index].on_b));
+        if away > best.1 { (Some(index), away) } else { best }
+    };
+    let Some(next) = (0..left.len()).fold((None, 0.0), farther).0 else { return vec![first, second, third] };
     let fourth = left.remove(next);
     let mut kept = vec![first, second, third, fourth];
     let dropped = left[0];

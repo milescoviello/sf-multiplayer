@@ -7,6 +7,7 @@ mod boxes;
 mod capsule;
 pub mod casts;
 mod constraint;
+mod contacts;
 pub mod cook;
 mod epa;
 mod explosion;

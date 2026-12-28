@@ -1,4 +1,4 @@
-code = "0d3c289d49d4bef6"
+code = "e60ddac9d0088cfe"
 
 [results]
 "arms/w00" = [230, 230]
@@ -134,7 +134,7 @@ code = "0d3c289d49d4bef6"
 "touch/touch-04" = [170, 170]
 "touch/touch-05" = [165, 170]
 "touch/touch-06" = [170, 170]
-"touch/touch-07" = [119, 170]
+"touch/touch-07" = [170, 170]
 "touch/touch-08" = [170, 170]
 "touch/touch-09" = [170, 170]
 "touch/touch-10" = [139, 170]
@@ -142,8 +142,8 @@ code = "0d3c289d49d4bef6"
 "touch/touch-12" = [159, 170]
 "touch/touch-13" = [170, 170]
 "touch/touch-14" = [170, 170]
-"touch/touch-15" = [155, 170]
+"touch/touch-15" = [170, 170]
 "touch/touch-16" = [170, 170]
 "touch/touch-17" = [170, 170]
-"touch/touch-18" = [111, 170]
+"touch/touch-18" = [170, 170]
 "touch/touch-19" = [170, 170]

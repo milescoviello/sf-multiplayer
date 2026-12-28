@@ -67,10 +67,9 @@ pub fn capsule_and_box(
     half: Vec3,
     places: [&Transform; 2],
     reach: f32,
-    length_scale: f32,
 ) -> Vec<Contact> {
     let shape = Block { core: half, margin: 0.0, least_margin: sse::smallest(half) * 0.05 };
-    let margin = boxes::margin(half, length_scale).min(capsule.radius);
+    let margin = boxes::margin(half).min(capsule.radius);
     let hull = LazyCell::new(|| Hull::of_box(half));
     let other = Other { shape: &shape, hull: &hull, middle: places[1].position, margin, is_box: true };
     capsule_and(manifold, capsule, &other, places, reach)
@@ -82,9 +81,8 @@ pub fn capsule_and_hull(
     solid: &Solid,
     places: [&Transform; 2],
     reach: f32,
-    length_scale: f32,
 ) -> Vec<Contact> {
-    let margin = solid.margin(length_scale).min(capsule.radius * OWN_MARGIN_SHARE);
+    let margin = solid.margin().min(capsule.radius * OWN_MARGIN_SHARE);
     let other = Other { shape: &solid.whole(), hull: &&solid.hull, middle: Vec3::ZERO, margin, is_box: false };
     capsule_and(manifold, capsule, &other, places, reach)
 }
@@ -300,10 +298,9 @@ pub fn sphere_and_hull(
     solid: &Solid,
     [a, b]: [&Transform; 2],
     reach: f32,
-    length_scale: f32,
 ) -> Option<Contact> {
     let relative = sse::relative(b, a);
-    let margin = solid.margin(length_scale).min(radius);
+    let margin = solid.margin().min(radius);
     let before = manifold.points.len();
     manifold.refresh(&Frame::of(&relative), margin * KEEPS_A_BALL);
     let contact = |normal: Vec3, separation: f32| {
