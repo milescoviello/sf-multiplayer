@@ -4,6 +4,7 @@ mod level;
 mod scripts;
 
 pub use level::{Frame, Happening, Level, Luck};
+pub use scripts::twist_into_the_motion;
 
 use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
 use sf_physics::cook::Convex;

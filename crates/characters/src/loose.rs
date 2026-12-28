@@ -1,8 +1,9 @@
-use sf_maps::Part;
+use sf_maps::{Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::script::distance;
+use sf_physics::script::{distance, length, turn_vector};
+use sf_physics::unity::stored_rotation;
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::Stage;
+use sf_stage::{Added, Stage, twist_into_the_motion};
 
 use crate::anatomy::{Anatomy, Limb};
 use crate::fighter::{Brawl, Event, FIRST_LAYER, Means, Piece, PushKind};
@@ -11,6 +12,7 @@ pub const HOLLOW_LAYER: u8 = 20;
 pub const LAYER_OF_LYING_WEAPONS: u8 = 29;
 const TOP_SPIN_IN_THE_AIR: f32 = 100.0;
 const DRAG_IN_THE_AIR: f32 = 0.3;
+const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,6 +38,10 @@ pub struct Loose {
     is_flying: bool,
     can_hurt: bool,
     starts_at: Vec3,
+    tree: Tree,
+    added: Added,
+    is_solid: bool,
+    turns_into_its_motion: bool,
 }
 
 impl Loose {
@@ -44,14 +50,33 @@ impl Loose {
         self.age > READY_AFTER && self.locked_for < 0.0 && self.asked_for <= 0.0
     }
 
-    fn pass(&mut self, scene: &mut Scene, seconds: f32) {
+    fn place(&self, scene: &Scene) -> Transform {
+        let Transform { position, rotation } = scene.bodies[self.body].pose();
+        Transform { position, rotation: stored_rotation(rotation) }
+    }
+
+    fn set_layer(&mut self, stage: &mut Stage, layer: u8) {
+        for node in 0..self.tree.nodes.len() {
+            if self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Collider(_))) {
+                stage.set_layer(&mut self.tree, &self.added, (node, layer));
+            }
+        }
+    }
+
+    fn pass(&mut self, stage: &mut Stage, seconds: f32) {
+        const SOLID_AFTER: f32 = 0.3;
         const PULLED_BACK_BY: f32 = 5000.0;
         const OWN_FOR: f32 = 0.3;
         const HARMLESS_BELOW: f32 = 10.0;
         let body = self.body;
+        if self.turns_into_its_motion {
+            let forward = turn_vector(self.place(&stage.scene).rotation, FORWARD);
+            let own = &mut stage.scene.bodies[body];
+            own.twist(twist_into_the_motion(forward, own.velocity, seconds), Push::Acceleration);
+        }
         if self.stays_when_taken {
-            let away = self.starts_at - scene.bodies[body].pose().position;
-            push(scene, body, away * seconds * PULLED_BACK_BY);
+            let away = self.starts_at - stage.scene.bodies[body].pose().position;
+            push(&mut stage.scene, body, away * seconds * PULLED_BACK_BY);
         }
         if self.since_drop.is_none() && !self.can_hurt && !self.is_flying {
             self.locked_for -= seconds;
@@ -61,17 +86,22 @@ impl Loose {
         if let Some(since) = &mut self.since_drop {
             *since += seconds;
             if *since > OWN_FOR {
-                scene.change_layer(body, LAYER_OF_LYING_WEAPONS);
                 self.since_drop = None;
+                self.set_layer(stage, LAYER_OF_LYING_WEAPONS);
             }
         }
-        if self.can_hurt && scene.bodies[body].velocity.magnitude() < HARMLESS_BELOW {
-            scene.change_layer(body, LAYER_OF_LYING_WEAPONS);
+        if self.can_hurt && length(stage.scene.bodies[body].velocity) < HARMLESS_BELOW {
+            self.set_layer(stage, LAYER_OF_LYING_WEAPONS);
             self.can_hurt = false;
+        }
+        if self.age > SOLID_AFTER && !self.is_solid {
+            self.is_solid = true;
+            let place = self.place(&stage.scene);
+            stage.switch_colliders(&mut self.tree, Some(place), &mut self.added, (0, true));
         }
         self.age += seconds;
         self.left -= seconds;
-        self.hover(scene, seconds);
+        self.hover(&mut stage.scene, seconds);
     }
 
     fn hover(&self, scene: &mut Scene, seconds: f32) {
@@ -104,7 +134,8 @@ fn kick(scene: &mut Scene, body: BodyId, by: Vec3, spin: f32) {
 
 fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform) -> Option<Loose> {
     let tree = anatomy.armory.get(weapon)?.drop.as_ref()?;
-    let body = stage.add(tree, Some(*place)).into_iter().flatten().next()?;
+    let added = stage.load(tree, Some(*place));
+    let body = added.bodies.iter().copied().flatten().next()?;
     let parts = || tree.nodes.iter().flat_map(|node| &node.parts);
     let (hover_force, stays_when_taken) = parts().find_map(|part| match part {
         Part::WeaponPickup { up_force, unending, .. } => Some((*up_force, *unending)),
@@ -129,6 +160,10 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
         is_flying: false,
         can_hurt: false,
         starts_at: place.position,
+        tree: tree.clone(),
+        added,
+        is_solid: false,
+        turns_into_its_motion: parts().any(|part| matches!(part, Part::TurnsIntoItsMotion)),
     })
 }
 
@@ -141,16 +176,15 @@ pub(crate) fn lay(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &T
     if toss != Toss::Falls {
         stage.stop_constant_forces(body);
     }
-    let scene = &mut stage.scene;
     match toss {
         Toss::Falls => {}
         Toss::Drops { by, leaps, spins } => {
             if let Some(by) = by {
-                scene.change_layer(body, FIRST_LAYER + by as u8);
-                scene.bodies[body].drag = DRAG_IN_THE_AIR;
+                made.set_layer(stage, FIRST_LAYER + by as u8);
+                stage.scene.bodies[body].drag = DRAG_IN_THE_AIR;
                 made.since_drop = Some(0.0);
             }
-            kick(scene, body, UP * leaps, if spins { TUMBLES } else { 0.0 });
+            kick(&mut stage.scene, body, UP * leaps, if spins { TUMBLES } else { 0.0 });
         }
         Toss::Flies { by, aim } => {
             let tumbles = anatomy.armory[weapon].settings.spins_when_thrown;
@@ -161,9 +195,9 @@ pub(crate) fn lay(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &T
             } else {
                 TUMBLES
             };
-            kick(scene, body, aim * THROW_SPEED, spin);
-            scene.bodies[body].drag = DRAG_IN_THE_AIR;
-            scene.change_layer(body, FIRST_LAYER + by as u8);
+            kick(&mut stage.scene, body, aim * THROW_SPEED, spin);
+            stage.scene.bodies[body].drag = DRAG_IN_THE_AIR;
+            made.set_layer(stage, FIRST_LAYER + by as u8);
             (made.thrower, made.locked_for) = (Some(by), LOCKED_AFTER_A_THROW);
             (made.is_flying, made.can_hurt) = (true, true);
         }
@@ -187,7 +221,7 @@ impl Brawl {
 
     pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
         for loose in self.loose.values_mut() {
-            loose.pass(&mut stage.scene, seconds);
+            loose.pass(stage, seconds);
         }
         let gone: Vec<BodyId> = self.loose.values().filter(|loose| loose.left < 0.0).map(|loose| loose.body).collect();
         for body in gone {
@@ -219,7 +253,7 @@ impl Brawl {
         }
     }
 
-    pub(crate) fn hit_with_the_loose(&mut self, scene: &mut Scene, body: BodyId, other: Option<BodyId>, rush: Vec3) {
+    pub(crate) fn hit_with_the_loose(&mut self, stage: &mut Stage, body: BodyId, other: Option<BodyId>, rush: Vec3) {
         const LEAST_SPEED: f32 = 20.0;
         const SPARED_FOR: f32 = 0.2;
         const DAMAGE: f32 = 55.0;
@@ -235,7 +269,7 @@ impl Brawl {
                 if thrower == target && loose.since_throw < SPARED_FOR {
                     return;
                 }
-                self.throw_hits(scene, thrower, (target, piece), DAMAGE, rush);
+                self.throw_hits(&mut stage.scene, thrower, (target, piece), DAMAGE, rush);
             }
             if let Some(loose) = self.loose.get_mut(&body) {
                 loose.can_hurt = false;
@@ -244,7 +278,7 @@ impl Brawl {
         if let Some(loose) = self.loose.get_mut(&body)
             && std::mem::take(&mut loose.is_flying)
         {
-            scene.change_layer(body, LAYER_OF_LYING_WEAPONS);
+            loose.set_layer(stage, LAYER_OF_LYING_WEAPONS);
         }
         self.shakes.push((rush * SHAKE).map(|part| part / SOFTENED_BY));
     }
