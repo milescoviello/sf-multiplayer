@@ -150,6 +150,10 @@ fn weapon(is_gun: bool) -> Weapon {
         shoots_where_aimed: false,
         spins_when_thrown: true,
         shake: 0.2,
+        lasts_seconds: 0.0,
+        is_lost_on_reload: false,
+        turns_into: None,
+        rests_seconds_once_lost: 0.0,
     }
 }
 

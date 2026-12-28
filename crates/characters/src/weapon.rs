@@ -31,6 +31,10 @@ pub struct Weapon {
     pub shoots_where_aimed: bool,
     pub spins_when_thrown: bool,
     pub shake: f32,
+    pub lasts_seconds: f32,
+    pub is_lost_on_reload: bool,
+    pub turns_into: Option<usize>,
+    pub rests_seconds_once_lost: f32,
 }
 
 impl FromScript for Weapon {
@@ -64,6 +68,10 @@ impl FromScript for Weapon {
             shoots_where_aimed: values.flag("fixAim")?,
             spins_when_thrown: values.flag("spinWhenThrown")?,
             shake: values.number("screenShakeAmount")?,
+            lasts_seconds: values.number("loseWeaponAfter")?,
+            is_lost_on_reload: values.flag("loseWeaponOnReload")?,
+            turns_into: usize::try_from(values.integer("switchToWeaponOnDisable")?).ok(),
+            rests_seconds_once_lost: values.number("cantShootNextFor")?,
         })
     }
 }
