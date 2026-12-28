@@ -215,7 +215,7 @@ fn luck(
         for part in &own.parts {
             if let (Part::CodeAnimation(motion), Some(duration)) = (part, drawn(node, "CodeAnimation")) {
                 let stretch = drawn(node, "RandomValue");
-                left.insert(node, vec![duration - motion.duration * stretch.unwrap_or(1.0)]);
+                left.entry(node).or_default().push(duration - motion.duration * stretch.unwrap_or(1.0));
                 left.entry(node).or_default().extend(stretch);
             }
             if let (Part::RandomVariation { scale, .. }, Some(object)) = (part, objects[node]) {
@@ -225,7 +225,7 @@ fn luck(
                 && own.parts.iter().any(|part| matches!(part, Part::FallingRock))
                 && let Some(speed) = recorded.first_speeds.get(&object)
             {
-                left.insert(node, draws_of_a_fall(*speed, body, settings));
+                left.entry(node).or_default().splice(0..0, draws_of_a_fall(*speed, body, settings));
             }
             if let Part::RandomObjects { nodes } = part {
                 let is_on =

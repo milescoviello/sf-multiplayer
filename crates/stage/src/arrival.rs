@@ -42,14 +42,14 @@ impl Level {
     }
 
     pub(crate) fn slide(&mut self, stage: &mut Stage) {
-        if let Some(position) = self.slides_to.take() {
-            if self.has_slid {
-                self.stand_where_the_bodies_are(stage);
-            }
-            let now = local(&self.tree.nodes[MAP]);
-            self.has_slid |= position != now.position;
-            stage.put(&mut self.tree, None, &self.added, (MAP, crate::Local { position, ..now }));
+        let has_just_slid = std::mem::take(&mut self.has_just_slid);
+        let Some(position) = self.slides_to.take() else { return };
+        if has_just_slid {
+            self.stand_where_the_bodies_are(stage);
         }
+        let now = local(&self.tree.nodes[MAP]);
+        self.has_just_slid = position != now.position;
+        stage.put(&mut self.tree, None, &self.added, (MAP, crate::Local { position, ..now }));
     }
 
     pub(crate) fn follow_the_cues(&mut self, stage: &mut Stage, seconds: f32) {
@@ -60,7 +60,6 @@ impl Level {
                     self.set_active(stage, MAP, false, seconds);
                 }
                 Cue::SlideIn => {
-                    self.has_slid = false;
                     self.set_active(stage, MAP, true, seconds);
                     self.hold_everything(stage);
                     self.put_copies_in_the_place_of_what_is_tied(stage, seconds);
