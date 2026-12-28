@@ -44,6 +44,19 @@ fn place(vertex: Vertex, instance: Instance) -> Fragment {
     return out;
 }
 
+@vertex
+fn place_sheet(vertex: Vertex, instance: Instance) -> Fragment {
+    let local = vec4f(vertex.position, 1.0);
+    let world = vec3f(dot(instance.row_z, local), dot(instance.row_y, local), -dot(instance.row_x, local));
+    var out: Fragment;
+    out.position = camera.clip_from_world * vec4f(world, 1.0);
+    out.color = vertex.color * instance.color;
+    out.uv = vertex.uv * instance.uv_scale_offset.xy + instance.uv_scale_offset.zw;
+    out.emission = instance.emission;
+    out.metallic_cutoff = instance.metallic_cutoff;
+    return out;
+}
+
 @fragment
 fn unlit(in: Fragment) -> @location(0) vec4f {
     return vec4f(in.color.rgb, 1.0);
