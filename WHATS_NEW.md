@@ -51,6 +51,8 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   groups are read from the game's mixer, and a black hole drowns out music and fight as it does there.
 - The game's music plays: the six songs in shuffled order, and the four Halloween levels fade over to their own.
 - `tools/picture-recorder` saves pictures of the same levels from the real game to compare with.
+- `crates/client/examples/compare_pictures.rs` compares those pictures with the client's pictures pixel by pixel,
+  reports exact and within-one channel counts for the progress map, and saves difference pictures.
 - The README's map now also shows the client and the base for training bots.
 
 ## 2026-12-26: towards the game's exact physics
