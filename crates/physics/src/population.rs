@@ -82,7 +82,7 @@ impl Scene {
     pub fn change_layer(&mut self, body: BodyId, layer: u8) {
         let own: Vec<ShapeId> = (0..self.shapes.len()).filter(|shape| self.shapes[*shape].body == Some(body)).collect();
         for id in own {
-            let shape = Shape { layer, ..self.shapes[id] };
+            let shape = Shape { layer, ..self.shapes[id].clone() };
             self.remove_shape(id);
             self.add_shape(shape);
         }

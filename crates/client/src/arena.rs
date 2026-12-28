@@ -130,7 +130,7 @@ impl Arena {
             body: None,
             layer: *layer,
             place: *place,
-            form: *form,
+            form: form.clone(),
             surface: Surface {
                 static_friction: 0.6,
                 dynamic_friction: 0.6,

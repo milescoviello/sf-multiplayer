@@ -1,14 +1,20 @@
+use std::cell::LazyCell;
+use std::ops::Deref;
+
 use crate::boxes::{self, contains};
 use crate::epa;
 use crate::gjk::{self, Block, Convex, Nearest, Outcome, Support};
-use crate::hull::{Hull, flattened};
+use crate::hull::{Hull, Solid, flattened};
 use crate::manifold::{Contact, Manifold, Point};
 use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::sse::{self, Frame};
 
 const KEEPS_A_POINT: f32 = 0.8;
 const REPLACES_A_POINT: f32 = 0.1;
-const FACE_TOLERANCE: f32 = 0.01;
+const KEEPS_A_POINT_ON_A_HULL: f32 = 1.25;
+const REPLACES_A_POINT_ON_A_HULL: f32 = 0.05;
+const KEEPS_A_BALL: f32 = 0.05;
+const OWN_MARGIN_SHARE: f32 = 0.05;
 const PAST_AN_EDGE: f32 = 0.005;
 const PARALLEL: f32 = 0.9998;
 const SAME_PLACE: f32 = 1e-6;
@@ -47,56 +53,95 @@ impl Convex for Segment {
     }
 }
 
+struct Other<'a, C: Convex> {
+    shape: &'a C,
+    hull: &'a dyn Deref<Target = Hull>,
+    middle: Vec3,
+    margin: f32,
+    is_box: bool,
+}
+
 pub fn capsule_and_box(
     manifold: &mut Manifold,
     capsule: Capsule,
     half: Vec3,
-    [a, b]: [&Transform; 2],
+    places: [&Transform; 2],
     reach: f32,
     length_scale: f32,
 ) -> Vec<Contact> {
-    let relative = sse::relative(b, a);
+    let shape = Block { core: half, margin: 0.0, least_margin: sse::smallest(half) * 0.05 };
     let margin = boxes::margin(half, length_scale).min(capsule.radius);
+    let hull = LazyCell::new(|| Hull::of_box(half));
+    let other = Other { shape: &shape, hull: &hull, middle: places[1].position, margin, is_box: true };
+    capsule_and(manifold, capsule, &other, places, reach)
+}
+
+pub fn capsule_and_hull(
+    manifold: &mut Manifold,
+    capsule: Capsule,
+    solid: &Solid,
+    places: [&Transform; 2],
+    reach: f32,
+    length_scale: f32,
+) -> Vec<Contact> {
+    let margin = solid.margin(length_scale).min(capsule.radius * OWN_MARGIN_SHARE);
+    let other = Other { shape: &solid.whole(), hull: &&solid.hull, middle: Vec3::ZERO, margin, is_box: false };
+    capsule_and(manifold, capsule, &other, places, reach)
+}
+
+fn capsule_and(
+    manifold: &mut Manifold,
+    capsule: Capsule,
+    other: &Other<impl Convex>,
+    [a, b]: [&Transform; 2],
+    reach: f32,
+) -> Vec<Contact> {
+    let relative = sse::relative(b, a);
+    let to_b = Frame::of(&relative);
+    let (keeps, replaces) = if other.is_box {
+        (KEEPS_A_POINT, REPLACES_A_POINT)
+    } else {
+        (KEEPS_A_POINT_ON_A_HULL, REPLACES_A_POINT_ON_A_HULL)
+    };
     let before = manifold.points.len();
-    manifold.refresh(&Frame::of(&relative), margin * KEEPS_A_POINT);
+    manifold.refresh(&to_b, other.margin * keeps);
     let lost = manifold.points.len() != before;
-    if !lost && !manifold.is_outdated_segment(&relative, margin) {
+    if !lost && !manifold.is_outdated_segment(&relative, other.margin) {
         return if before == 0 { vec![] } else { reported(manifold, manifold.normal(b), a, capsule.radius) };
     }
     manifold.remember(relative);
-    let to_b = Frame::of(&relative);
     let tip = to_b.rotate(vec3(capsule.half_height, 0.0, 0.0));
     let segment = Segment { ends: [to_b.position + tip, to_b.position - tip], radius: capsule.radius };
-    let block = Block { core: half, margin: 0.0, least_margin: sse::smallest(half) * 0.05 };
-    let toward = to_b.position - b.position;
-    let mut found = Vec::new();
-    let point = |nearest: &Nearest| Point {
-        on_a: to_b.point_inverse(nearest.on_a),
-        on_b: nearest.on_b,
-        normal_in_b: nearest.normal,
-        separation: nearest.depth,
-    };
-    let nearest = match gjk::nearest(&segment, &block, toward, reach, &mut manifold.warm, true) {
+    let toward = to_b.position - other.middle;
+    let nearest = match gjk::nearest(&segment, other.shape, toward, reach, &mut manifold.warm, true) {
         Outcome::Apart => return vec![],
         Outcome::Unsure => None,
         Outcome::Touching(nearest) => Some(nearest),
         Outcome::Overlapping => {
-            epa::deepest(&segment, &block, &manifold.warm).and_then(|(nearest, exact)| exact.then_some(nearest))
+            epa::deepest(&segment, other.shape, &manifold.warm).and_then(|(nearest, exact)| exact.then_some(nearest))
         }
     };
-    found.extend(nearest.iter().map(point));
+    let point = |nearest: &Nearest, on_a: Vec3| Point {
+        on_a,
+        on_b: nearest.on_b,
+        normal_in_b: nearest.normal,
+        separation: nearest.depth,
+    };
     if let (Some(nearest), false) = (&nearest, before == 0 || lost) {
-        let on_a = sse::rotate(relative.rotation.conjugate(), nearest.on_a - relative.position);
-        manifold.add_to_two(Point { on_a, ..point(nearest) }, margin * REPLACES_A_POINT);
+        let on_a = if other.is_box {
+            sse::rotate(relative.rotation.conjugate(), nearest.on_a - relative.position)
+        } else {
+            to_b.point_inverse(nearest.on_a)
+        };
+        manifold.add_to_two(point(nearest, on_a), other.margin * replaces);
         return reported(manifold, sse::rotate(b.rotation, nearest.normal), a, capsule.radius);
     }
-    let hull = Hull::of_box(half);
-    let single = found.len();
-    let Some(normal) = along_the_side(&hull, &segment, &to_b, nearest.as_ref(), reach, &mut found) else {
+    let Some(normal) = nearest.map_or_else(|| least_overlap(other.hull, &segment, reach), |it| Some(it.normal)) else {
         return vec![];
     };
-    if single > 0 && found.len() > single {
-        found.remove(0);
+    let mut found = along_the_side(other, &segment, &to_b, normal, reach);
+    if found.is_empty() {
+        found.extend(nearest.iter().map(|nearest| point(nearest, to_b.point_inverse(nearest.on_a))));
     }
     manifold.replace_two(&found);
     reported(manifold, sse::rotate(b.rotation, normal), a, capsule.radius)
@@ -111,74 +156,86 @@ fn reported(manifold: &Manifold, normal: Vec3, a: &Transform, radius: f32) -> Ve
     manifold.points.iter().map(contact).collect()
 }
 
-fn along_the_side(
-    hull: &Hull,
-    segment: &Segment,
-    to_b: &Frame,
-    nearest: Option<&Nearest>,
-    reach: f32,
-    found: &mut Vec<Point>,
-) -> Option<Vec3> {
-    let (normal, face) = if let Some(nearest) = nearest {
-        (nearest.normal, hull.face_at(nearest.on_b, -nearest.normal, FACE_TOLERANCE))
-    } else {
-        let normal = least_overlap(hull, segment, reach)?;
-        (normal, hull.face_against(-normal))
-    };
-    let corners: Vec<Vec3> = hull.faces[face].corners.iter().map(|corner| hull.corners[*corner]).collect();
-    let before = found.len();
+fn along_the_side(other: &Other<impl Convex>, segment: &Segment, to_b: &Frame, normal: Vec3, reach: f32) -> Vec<Point> {
+    let hull: &Hull = other.hull;
+    let mut found = vec![];
     let widened = segment.radius + reach;
-    ends_over_face(&corners, sse::normalized(hull.faces[face].normal), segment, to_b, normal, widened, found);
-    if found.len() - before < 2 {
+    if other.is_box {
+        let face = hull.face_against(-normal);
+        ends_over_face(&hull.outline(face), hull.normal(face), segment, to_b, normal, widened, &mut found);
+    } else {
+        ends_through_planes(hull, segment, to_b, normal, widened, &mut found);
+    }
+    if found.len() < 2 {
+        let corners = hull.outline(hull.face_against(-normal));
         let mut end = corners.len() - 1;
         for start in 0..corners.len() {
             found.extend(crossing(segment.ends, normal, [corners[start], corners[end]], to_b, widened));
             end = start;
         }
     }
-    Some(normal)
+    found
+}
+
+fn ends_through_planes(
+    hull: &Hull,
+    segment: &Segment,
+    to_b: &Frame,
+    normal: Vec3,
+    widened: f32,
+    found: &mut Vec<Point>,
+) {
+    for end in segment.ends {
+        if let Some(depth) = hull.crossed_by(end, -normal).filter(|depth| widened >= *depth) {
+            let on_b = -normal * depth + end;
+            found.push(Point { on_a: to_b.point_inverse(end), on_b, normal_in_b: normal, separation: depth });
+        }
+    }
+}
+
+struct LeastOverlap<'a> {
+    segment: &'a Segment,
+    reach: f32,
+    least: f32,
+    axis: Vec3,
+}
+
+impl<'a> LeastOverlap<'a> {
+    fn of_faces(hull: &Hull, segment: &'a Segment, reach: f32) -> Option<Self> {
+        let mut found = Self { segment, reach, least: f32::MAX, axis: vec3(0.0, 1.0, 0.0) };
+        (0..hull.faces.len()).all(|face| found.meets(hull.reach_along(face))).then_some(found)
+    }
+
+    fn meets(&mut self, (axis, low, high): (Vec3, f32, f32)) -> bool {
+        let [one, other] = self.segment.ends.map(|end| sse::dot(end, axis));
+        let (own_low, own_high) = (one.min(other) - self.segment.radius, one.max(other) + self.segment.radius);
+        if own_low > high + self.reach || low > own_high + self.reach {
+            return false;
+        }
+        if self.least > high - own_low {
+            (self.least, self.axis) = (high - own_low, axis);
+        }
+        true
+    }
 }
 
 fn least_overlap(hull: &Hull, segment: &Segment, reach: f32) -> Option<Vec3> {
-    let [p, q] = segment.ends;
-    let mut least = (f32::MAX, vec3(0.0, 1.0, 0.0));
-    let mut consider = |axis: Vec3, low: f32, high: f32| {
-        let (one, other) = (sse::dot(p, axis), sse::dot(q, axis));
-        let (own_low, own_high) = (one.min(other) - segment.radius, one.max(other) + segment.radius);
-        if own_low > high + reach || low > own_high + reach {
-            return false;
+    let mut found = LeastOverlap::of_faces(hull, segment, reach)?;
+    let own = segment.ends[1] - segment.ends[0];
+    for edge in (0..hull.faces.len()).flat_map(|face| hull.edges_of(face)) {
+        let across = own.cross(edge);
+        let squared = sse::dot(across, across);
+        if f32::EPSILON > squared {
+            continue;
         }
-        if least.0 > high - own_low {
-            least = (high - own_low, axis);
-        }
-        true
-    };
-    for face in &hull.faces {
-        let scale = 1.0 / sse::length(face.normal);
-        let low = sse::dot(face.normal, hull.corners[face.lowest]) * scale;
-        if !consider(face.normal * scale, low, -face.offset * scale) {
+        let length = squared.sqrt();
+        let axis = across.map(|part| part / length);
+        let (low, high) = hull.reach(axis);
+        if !found.meets((axis, low, high)) {
             return None;
         }
     }
-    for face in &hull.faces {
-        let mut end = face.corners.len() - 1;
-        for start in 0..face.corners.len() {
-            let edge = hull.corners[face.corners[end]] - hull.corners[face.corners[start]];
-            end = start;
-            let across = (q - p).cross(edge);
-            let squared = sse::dot(across, across);
-            if f32::EPSILON > squared {
-                continue;
-            }
-            let length = squared.sqrt();
-            let axis = across.map(|part| part / length);
-            let high = hull.corners.iter().map(|corner| sse::dot(axis, *corner)).fold(f32::MIN, f32::max);
-            if !consider(axis, -high, high) {
-                return None;
-            }
-        }
-    }
-    Some(least.1)
+    Some(found.axis)
 }
 
 fn ends_over_face(
@@ -235,6 +292,48 @@ fn crossing([p, q]: [Vec3; 2], normal: Vec3, [a, b]: [Vec3; 2], to_b: &Frame, wi
         normal_in_b: normal,
         separation: height,
     })
+}
+
+pub fn sphere_and_hull(
+    manifold: &mut Manifold,
+    radius: f32,
+    solid: &Solid,
+    [a, b]: [&Transform; 2],
+    reach: f32,
+    length_scale: f32,
+) -> Option<Contact> {
+    let relative = sse::relative(b, a);
+    let margin = solid.margin(length_scale).min(radius);
+    let before = manifold.points.len();
+    manifold.refresh(&Frame::of(&relative), margin * KEEPS_A_BALL);
+    let contact = |normal: Vec3, separation: f32| {
+        let normal = sse::rotate(b.rotation, normal);
+        Contact { point: a.position - normal * radius, normal, separation: separation - radius }
+    };
+    if manifold.points.len() == before && !manifold.is_outdated_segment(&relative, margin) {
+        return manifold.points.first().map(|point| contact(point.normal_in_b, point.separation));
+    }
+    manifold.remember(relative);
+    let center = relative.position;
+    let segment = Segment { ends: [center; 2], radius };
+    let shape = solid.whole();
+    let nearest = match gjk::nearest(&segment, &shape, center, reach, &mut manifold.warm, true) {
+        Outcome::Apart => return None,
+        Outcome::Unsure => None,
+        Outcome::Touching(nearest) => Some(nearest),
+        Outcome::Overlapping => {
+            epa::deepest(&segment, &shape, &manifold.warm).and_then(|(nearest, exact)| exact.then_some(nearest))
+        }
+    };
+    let (on_b, normal, separation) = if let Some(nearest) = nearest {
+        (nearest.on_b, nearest.normal, nearest.depth)
+    } else {
+        let normal = LeastOverlap::of_faces(&solid.hull, &segment, reach)?.axis;
+        let enters = solid.hull.crossed_by(center, -normal).filter(|enters| radius + reach >= *enters)?;
+        (center - normal * enters, normal, enters)
+    };
+    manifold.replace(&[Point { on_a: Vec3::ZERO, on_b, normal_in_b: normal, separation }]);
+    Some(contact(normal, separation))
 }
 
 fn tip_of(place: &Transform, half_height: f32) -> Vec3 {

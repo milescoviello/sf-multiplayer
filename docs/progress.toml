@@ -49,11 +49,19 @@ open = ["capsules lying flat on a crate"]
 
 [[section.group]]
 name = "Rays"
-scenes = ["boxes-in-the-plane", "boxes-turned", "boxes-of-bodies", "balls", "capsules", "capsules-off-the-plane"]
+scenes = ["boxes-in-the-plane", "boxes-turned", "boxes-of-bodies", "balls", "capsules", "capsules-off-the-plane",
+  "hulls", "hulls-turned", "hulls-scaled"]
+
+[[section.group]]
+name = "Hulls"
+scenes = ["hull-falls", "hull-moves-with-capsule", "hull-on-hull", "hull-on-hull-2", "hull-on-hull-3",
+  "hull-on-hull-4", "hull-pile", "hull-pile-2", "hull-scaled-under-capsule", "hull-scaled-under-capsule-2",
+  "hull-scaled-under-capsule-3", "hull-scaled-under-crate", "hull-scaled-under-hull", "hull-under-ball",
+  "hull-under-capsule", "hull-under-crate", "hull-under-crate-2", "hull-under-crate-3", "hull-under-rolling-ball"]
 
 [[section.group]]
 name = "Shapes"
-open = ["ice pieces (convex)", "triggers", "overlaps"]
+open = ["triggers", "overlaps"]
 
 [[section.group]]
 name = "Bodies"

@@ -1,4 +1,7 @@
+use std::sync::Arc;
+
 use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
+use sf_physics::cook::Convex;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{self, Local, Object, Outline};
 use sf_physics::{
@@ -230,11 +233,22 @@ impl Builder<'_> {
         let holder = self.holder(node);
         let body = holder.and_then(|holder| self.bodies[holder]);
         let (object, place) = (self.object(node), self.collider_place(node, vector(center), outline));
+        let form = match &collider.shape {
+            Shape::Mesh { vertices, .. } => {
+                let points: Vec<Vec3> = vertices.iter().copied().map(vector).collect();
+                let Some(convex) = Convex::of(&points) else {
+                    self.stage.left_out.push(format!("{}: a mesh without a hull", self.nodes[node].name));
+                    return;
+                };
+                Form::Hull(Arc::new(sf_physics::Solid::new(convex, object.scale())))
+            }
+            _ => unity::form(&object, outline),
+        };
         let shape = self.stage.scene.add_shape(Solid {
             body,
             layer: self.nodes[node].layer,
             place,
-            form: unity::form(&object, outline),
+            form,
             surface: surface(&collider.surface),
         });
         self.shapes.push((node, shape));
@@ -275,8 +289,7 @@ impl Builder<'_> {
             _ => None,
         });
         let own = self.stage.scene.shapes.iter().filter(|shape| shape.body == Some(body));
-        let forms: Vec<(Form, Transform)> = own.map(|shape| (shape.form, shape.place)).collect();
-        let balance = Balance::of(mass.unwrap_or(1.0), forms);
+        let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
         for _ in 0..TIMES_WEIGHED {
             self.stage.scene.weigh_again(body, &balance);
         }
@@ -314,7 +327,8 @@ fn outline(shape: &Shape) -> Option<([f32; 3], Outline)> {
         Shape::Capsule { center, radius, height, axis } => {
             (*center, Outline::Capsule { radius: *radius, height: *height, direction: usize::from(*axis) })
         }
-        Shape::Mesh { .. } => return None,
+        Shape::Mesh { convex: true, .. } => ([0.0; 3], Outline::Box { size: Vec3::ZERO }),
+        Shape::Mesh { convex: false, .. } => return None,
     })
 }
 

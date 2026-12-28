@@ -28,23 +28,26 @@ fn distance(scene: &Scene, shape: &Shape, from: Vec3) -> f32 {
     let local = into(place.rotation, from - place.position);
     let clamped =
         |v: Vec3, half: Vec3| vec3(v.x.clamp(-half.x, half.x), v.y.clamp(-half.y, half.y), v.z.clamp(-half.z, half.z));
-    match shape.form {
-        Form::Box { half } => (local - clamped(local, half)).magnitude(),
+    match &shape.form {
+        Form::Box { half } => (local - clamped(local, *half)).magnitude(),
         Form::Sphere { radius } => (local.magnitude() - radius).max(0.0),
         Form::Capsule(capsule) => {
             let nearest = vec3(local.x.clamp(-capsule.half_height, capsule.half_height), 0.0, 0.0);
             ((local - nearest).magnitude() - capsule.radius).max(0.0)
         }
+        Form::Hull(solid) => solid.distance(&place, from),
     }
 }
 
-fn reach(place: &Transform, form: &Form) -> Vec3 {
+fn around(place: &Transform, form: &Form) -> (Vec3, Vec3) {
     let [x, y, z] = Mat33::from_quat(place.rotation).columns;
-    match form {
+    let reach = match form {
         Form::Box { half } => (x * half.x).map(f32::abs) + (y * half.y).map(f32::abs) + (z * half.z).map(f32::abs),
         Form::Sphere { radius } => vec3(*radius, *radius, *radius),
         Form::Capsule(capsule) => x.map(|part| part.abs() * capsule.half_height + capsule.radius),
-    }
+        Form::Hull(solid) => return solid.around(place),
+    };
+    (place.position, reach)
 }
 
 fn nearest_in_bounds(scene: &Scene, body: BodyId, from: Vec3) -> Vec3 {
@@ -52,8 +55,8 @@ fn nearest_in_bounds(scene: &Scene, body: BodyId, from: Vec3) -> Vec3 {
     let mut high = -low;
     for shape in scene.shapes.iter().filter(|shape| shape.body == Some(body)) {
         let place = world_place(scene, shape);
-        let reach = reach(&place, &shape.form);
-        let (from, to) = (place.position - reach, place.position + reach);
+        let (center, reach) = around(&place, &shape.form);
+        let (from, to) = (center - reach, center + reach);
         low = vec3(low.x.min(from.x), low.y.min(from.y), low.z.min(from.z));
         high = vec3(high.x.max(to.x), high.y.max(to.y), high.z.max(to.z));
     }

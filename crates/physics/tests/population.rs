@@ -37,7 +37,7 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
         spin_kick: Vec3::ZERO,
         sleep: Sleep::default(),
     };
-    body.set_balance(&Balance::of(20.0, [(form, Transform::IDENTITY)]));
+    body.set_balance(&Balance::of(20.0, [(&form, Transform::IDENTITY)]));
     let body = scene.add(body);
     scene.add_shape(Shape { body: Some(body), layer: 0, place: Transform::IDENTITY, form, surface: SURFACE });
     body

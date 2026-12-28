@@ -2,6 +2,8 @@ use std::f32::consts::PI;
 use std::ops::Add;
 
 use crate::capsule::Capsule;
+use crate::cook::Convex;
+use crate::hull::Solid;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::scene::Form;
 
@@ -14,7 +16,7 @@ pub struct Balance {
 impl Balance {
     pub const WITHOUT_SHAPES: Self = Self { center: Transform::IDENTITY, inertia: vec3(1.0, 1.0, 1.0) };
 
-    pub fn of(mass: f32, shapes: impl IntoIterator<Item = (Form, Transform)>) -> Self {
+    pub fn of<'a>(mass: f32, shapes: impl IntoIterator<Item = (&'a Form, Transform)>) -> Self {
         let mut whole = Tensor::EMPTY;
         for (form, place) in shapes {
             whole = whole + Tensor::of(form).placed(&place);
@@ -40,8 +42,9 @@ struct Tensor {
 impl Tensor {
     const EMPTY: Self = Self { inertia: Mat33 { columns: [Vec3::ZERO; 3] }, center: Vec3::ZERO, mass: 0.0 };
 
-    fn of(form: Form) -> Self {
-        let (mass, inertia) = match form {
+    fn of(form: &Form) -> Self {
+        let (mass, inertia) = match *form {
+            Form::Hull(ref solid) => return Self::of_hull(solid),
             Form::Box { half } => {
                 let mass = 8.0 * half.x * half.y * half.z;
                 let share = (1.0 / 3.0) * mass;
@@ -63,6 +66,27 @@ impl Tensor {
             }
         };
         Self { inertia: diagonal(inertia), center: Vec3::ZERO, mass }
+    }
+
+    fn of_hull(solid: &Solid) -> Self {
+        let Convex { center, mass, inertia, .. } = solid.convex;
+        let s = solid.scale;
+        if s == vec3(1.0, 1.0, 1.0) {
+            return Self { inertia, center, mass };
+        }
+        let [x, y, z] = inertia.columns;
+        let (xx, yy, zz, xy, xz, yz) = (x.x, y.y, z.z, x.y, x.z, y.z);
+        let half = vec3(xx, yy, zz).dot(vec3(0.5, 0.5, 0.5));
+        let squares = vec3(half - xx, half - yy, half - zz).multiply(s).multiply(s);
+        let (xy, xz, yz) = (xy * s.x * s.y, xz * s.x * s.z, yz * s.y * s.z);
+        let columns = [
+            vec3(squares.y + squares.z, xy, xz),
+            vec3(xy, squares.z + squares.x, yz),
+            vec3(xz, yz, squares.x + squares.y),
+        ];
+        let volume = s.x * s.y * s.z;
+        let inertia = Mat33 { columns: columns.map(|column| column * volume) };
+        Self { inertia, center: center.multiply(s), mass: mass * volume }
     }
 
     fn placed(mut self, place: &Transform) -> Self {

@@ -382,6 +382,15 @@ namespace PhysicsRecorder
             body.angularVelocity = words.Vector();
         }
 
+        private static Mesh Mesh(Vector3 first, Words words)
+        {
+            var corners = new List<Vector3> { first };
+            while (words.HasMore) corners.Add(words.Vector());
+            var triangles = new List<int>();
+            for (int i = 2; i < corners.Count; i++) triangles.AddRange(new[] { 0, i - 1, i });
+            return new Mesh { vertices = corners.ToArray(), triangles = triangles.ToArray() };
+        }
+
         private void AddShape(string kind, Words words)
         {
             GameObject owner = _bodies[words.Text()];
@@ -410,6 +419,13 @@ namespace PhysicsRecorder
                 capsule.height = words.Number();
                 capsule.direction = (int)words.Number();
                 made = capsule;
+            }
+            else if (kind == "hull")
+            {
+                var hull = owner.AddComponent<MeshCollider>();
+                hull.convex = true;
+                hull.sharedMesh = Mesh(center, words);
+                made = hull;
             }
             else throw new FormatException("unknown line: " + kind);
             made.sharedMaterial = material;
@@ -451,6 +467,8 @@ namespace PhysicsRecorder
     {
         private readonly string[] _words;
         private int _next;
+
+        public bool HasMore { get { return _next < _words.Length; } }
 
         public Words(string[] words) { _words = words; }
 

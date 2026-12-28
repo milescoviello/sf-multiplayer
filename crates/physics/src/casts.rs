@@ -1,4 +1,6 @@
+use crate::bounds::around_hull;
 use crate::capsule::Capsule;
+use crate::hull::Solid;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::scene::Form;
 use crate::simplex::{self, Corner};
@@ -70,6 +72,7 @@ pub fn ray(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach: f32) 
         Form::Box { half } => ray_box(*half, place, from, along)?,
         Form::Sphere { radius } => ray_sphere(from, along, reach, place.position, *radius)?,
         Form::Capsule(capsule) => ray_capsule(&Line::of(*capsule, place), from, along)?,
+        Form::Hull(solid) => ray_hull(solid, place, from, along, reach)?,
     };
     (hit.distance > 0.0 && hit.distance <= reach).then_some(hit)
 }
@@ -113,6 +116,39 @@ fn ray_box(half: Vec3, place: &Transform, from: Vec3, along: Vec3) -> Option<Hit
     normal[face] = 1.0_f32.copysign(point[face]);
     let normal = place.rotation.rotate(Vec3::from_array(normal));
     Some(Hit { distance, point: place.point(Vec3::from_array(point)), normal })
+}
+
+fn ray_hull(solid: &Solid, place: &Transform, from: Vec3, along: Vec3, reach: f32) -> Option<Hit> {
+    const LEVEL: f32 = 1e-7;
+    const BEFORE_THE_END: f32 = 1e-5;
+    let shrink = solid.scale.map(|part| 1.0 / part);
+    let turned = Mat33::from_quat(place.rotation.conjugate());
+    let columns = turned.columns.map(|column| column.multiply(shrink));
+    let moved = -place.rotation.rotate_inverse(place.position);
+    let rotate = |v: Vec3| columns[0] * v.x + columns[1] * v.y + columns[2] * v.z;
+    let (origin, direction) = (rotate(from) + moved.multiply(shrink), rotate(along));
+    let (mut entry, mut exit) = (-f32::MAX, f32::MAX);
+    let mut entered = None;
+    for face in &solid.convex.hull.faces {
+        let above = face.normal.dot(origin) + face.offset;
+        let steep = face.normal.dot(direction);
+        let distance = -(above * (1.0 / steep));
+        if steep > LEVEL {
+            exit = exit.min(distance);
+        } else if steep < -LEVEL {
+            if distance > entry {
+                (entry, entered) = (distance, Some(face.normal));
+            }
+        } else if above > 0.0 {
+            return None;
+        }
+    }
+    if entry >= exit || entry >= reach - BEFORE_THE_END {
+        return None;
+    }
+    let point = place.point((origin + direction * entry).multiply(solid.scale));
+    let normal = entered?;
+    Some(Hit { distance: entry, point, normal: unit(Vec3::from_array(columns.map(|column| column.dot(normal)))) })
 }
 
 fn ray_sphere(from: Vec3, along: Vec3, reach: f32, center: Vec3, radius: f32) -> Option<Hit> {
@@ -251,9 +287,18 @@ pub fn thick_ray(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach:
     let shift = along * clip.skipped;
     let nearer = Transform { position: place.position - shift, ..*place };
     let hit = match form {
-        Form::Box { half } => thick_ray_box(*half, &nearer, from, along, clip.length, radius)?,
+        Form::Box { half } => {
+            let side = |part: f32, half: f32| if part > 0.0 { half } else { -half };
+            let outermost = |v: Vec3| vec3(side(v.x, half.x), side(v.y, half.y), side(v.z, half.z));
+            thick_ray_solid(&outermost, &nearer, from, along, clip.length, radius)?
+        }
         Form::Sphere { radius: own } => thick_ray_ball(nearer.position, *own, from, along, clip.length, radius)?,
         Form::Capsule(capsule) => thick_ray_line(&Line::of(*capsule, &nearer), from, along, clip.length, radius)?,
+        Form::Hull(solid) => {
+            let outermost = |toward| solid.hull.corners[solid.hull.farthest(toward)];
+            let hit = thick_ray_solid(&outermost, &nearer, from, along, clip.length, radius)?;
+            Hit { normal: sse::normalized(hit.normal), ..hit }
+        }
     };
     (hit.distance > 0.0).then(|| Hit { distance: hit.distance + clip.skipped, point: hit.point + shift, ..hit })
 }
@@ -264,6 +309,7 @@ struct Clip {
 }
 
 fn clipped(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach: f32, radius: f32) -> Option<Clip> {
+    let mut center = place.position;
     let extents = match form {
         Form::Box { half } => {
             let [x, y, z] = Mat33::from_quat(place.rotation).columns;
@@ -271,10 +317,15 @@ fn clipped(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach: f32, 
         }
         Form::Sphere { radius } => vec3(*radius, *radius, *radius),
         Form::Capsule(capsule) => basis_x(place.rotation).map(|part| part.abs() * capsule.half_height + capsule.radius),
+        Form::Hull(solid) => {
+            let extents;
+            (center, extents) = around_hull(place, solid);
+            extents
+        }
     };
     let own = bounds(from, vec3(radius, radius, radius));
     let own = bounds(own.0, own.1 * GROWTH);
-    let other = bounds(place.position, extents);
+    let other = bounds(center, extents);
     let whole = ((own.1 + other.1) * GROWTH).to_array();
     let (start, direction) = ((own.0 - other.0).to_array(), along.to_array());
     let (mut near, mut far) = (0.0_f32, reach);
@@ -288,7 +339,8 @@ fn clipped(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach: f32, 
     if near > far {
         return None;
     }
-    let skipped = if near > STARTS_THIS_FAR_AWAY { near - STARTS_THIS_FAR_AWAY } else { 0.0 };
+    let starts_closer = near > STARTS_THIS_FAR_AWAY && !matches!(form, Form::Hull(_));
+    let skipped = if starts_closer { near - STARTS_THIS_FAR_AWAY } else { 0.0 };
     Some(Clip { skipped, length: far - skipped })
 }
 
@@ -350,19 +402,26 @@ fn thick_ray_line(line: &Line, from: Vec3, along: Vec3, reach: f32, radius: f32)
     Some(Hit { distance, point, normal: unit(stopped - nearest) })
 }
 
-fn thick_ray_box(half: Vec3, place: &Transform, from: Vec3, along: Vec3, reach: f32, radius: f32) -> Option<Hit> {
+fn thick_ray_solid(
+    outermost: &dyn Fn(Vec3) -> Vec3,
+    place: &Transform,
+    from: Vec3,
+    along: Vec3,
+    reach: f32,
+    radius: f32,
+) -> Option<Hit> {
     let back = place.rotation.conjugate();
     let ball = sse::rotate(back, from - place.position);
     let travel = sse::rotate(back, -(along * reach));
-    let mut sweep = Sweep::new(half, ball, travel);
+    let mut sweep = Sweep::new(outermost, ball, travel);
     let (on_ball, normal) = sweep.run(radius)?;
     let distance = reach * sweep.share;
     let point = along * distance + sse::point(place, on_ball - normal * radius);
     Some(Hit { distance, point, normal: sse::rotate(place.rotation, normal) })
 }
 
-struct Sweep {
-    half: Vec3,
+struct Sweep<'a> {
+    outermost: &'a dyn Fn(Vec3) -> Vec3,
     ball: Vec3,
     travel: Vec3,
     share: f32,
@@ -376,18 +435,16 @@ enum Advance {
     Stays,
 }
 
-impl Sweep {
-    fn new(half: Vec3, ball: Vec3, travel: Vec3) -> Self {
+impl<'a> Sweep<'a> {
+    fn new(outermost: &'a dyn Fn(Vec3) -> Vec3, ball: Vec3, travel: Vec3) -> Self {
         let start = if sse::dot(ball, ball) > f32::EPSILON { ball } else { vec3(1.0, 0.0, 0.0) };
-        let mut sweep = Self { half, ball, travel, share: 0.0, moved: Vec3::ZERO, corners: Vec::with_capacity(4) };
-        sweep.add(sweep.box_corner(sse::normalized(start)));
+        let mut sweep = Self { outermost, ball, travel, share: 0.0, moved: Vec3::ZERO, corners: Vec::with_capacity(4) };
+        sweep.add(sweep.corner(sse::normalized(start)));
         sweep
     }
 
-    fn box_corner(&self, toward: Vec3) -> Vec3 {
-        let side = |part: f32, half: f32| if part > 0.0 { half } else { -half };
-        let corner = vec3(side(toward.x, self.half.x), side(toward.y, self.half.y), side(toward.z, self.half.z));
-        self.moved + corner
+    fn corner(&self, toward: Vec3) -> Vec3 {
+        self.moved + (self.outermost)(toward)
     }
 
     fn add(&mut self, on_b: Vec3) {
@@ -406,7 +463,7 @@ impl Sweep {
                 Advance::Closer => (least, normal) = (f32::MAX, -closest),
                 Advance::Stays => {}
             }
-            self.add(self.box_corner(-toward));
+            self.add(self.corner(-toward));
             closest = simplex::nearest(&mut self.corners);
             squared = sse::dot(closest, closest);
             if least <= squared {
@@ -421,7 +478,7 @@ impl Sweep {
     }
 
     fn advance(&mut self, toward: Vec3, radius: f32) -> Advance {
-        let gap = sse::dot(toward, -(self.ball - self.box_corner(-toward))) - radius;
+        let gap = sse::dot(toward, -(self.ball - self.corner(-toward))) - radius;
         if gap <= 0.0 {
             return Advance::Stays;
         }

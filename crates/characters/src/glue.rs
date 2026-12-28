@@ -53,7 +53,7 @@ fn object(scene: &Scene, body: BodyId) -> Object {
 impl Blob {
     pub(crate) fn of(parts: &[Part], body: Option<BodyId>, scene: &Scene) -> Option<Self> {
         let body = body.filter(|_| parts.iter().any(|part| matches!(part, Part::Glue)))?;
-        let shapes = scene.shapes.iter().filter(|shape| shape.body == Some(body)).copied().collect();
+        let shapes = scene.shapes.iter().filter(|shape| shape.body == Some(body)).cloned().collect();
         Some(Self { body, shapes, held: None, is_hidden: false })
     }
 
@@ -68,7 +68,7 @@ impl Blob {
 
     fn show(&mut self, scene: &mut Scene) {
         for shape in &self.shapes {
-            scene.add_shape(*shape);
+            scene.add_shape(shape.clone());
         }
         self.is_hidden = false;
     }

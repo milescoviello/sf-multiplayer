@@ -1,0 +1,185 @@
+engine 5.6.7f1 64-bit, Intel
+settings step 3c887a8d gravity 00000000 c1a00000 00000000 bounce 40000000 sleep 3ba3d70a offset 3c23d70a iterations 6 1 hit-triggers False fillers 896
+body ice mass 42200000 center 2438539d bcfb9e1e bdb6f4a4 inertia 41720ef0 419ff4d0 41a83f60 be75209d 00000000 00000000 3f788e91 limits 40e00000 749dc5ae dynamic
+step 0
+ice 32c00000 3fb33333 b2000000 bdd67664 be2889f0 3f0baccd 3f50a539 00000000 00000000 00000000 00000000 00000000 00000000 awake
+step 1
+ice 32c00000 3fb27d4d b2000000 bdd67664 be2889f0 3f0baccd 3f50a539 00000000 beaa9930 00000000 00000000 00000000 00000000 awake
+step 2
+ice 32c00000 3fb11181 b2000000 bdd67664 be2889f0 3f0baccd 3f50a539 00000000 bf2a9930 00000000 00000000 00000000 00000000 awake
+step 3
+ice 32c00000 3faeefcf b2000000 bdd67664 be2889f0 3f0baccd 3f50a539 00000000 bf7fe5c8 00000000 00000000 00000000 00000000 awake
+step 4
+ice 32c00000 3fac1837 b2000000 bdd67664 be2889f0 3f0baccd 3f50a539 00000000 bfaa9930 00000000 00000000 00000000 00000000 awake
+step 5
+ice 32c00000 3fa88ab9 b2000000 bdd67664 be2889f0 3f0baccd 3f50a539 00000000 bfd53f7c 00000000 00000000 00000000 00000000 awake
+step 6
+ice 32c00000 3fa44754 b2000000 bdd67664 be2889f0 3f0baccd 3f50a539 00000000 bfffe5c8 00000000 00000000 00000000 00000000 awake
+step 7
+ice bb9b1740 3fa1d779 bb34dea0 bdd8129c be281c50 3f0c299f 3f505054 be95814f bf8e3477 be30a6ca be17d941 bc1195c3 3e7a9813 awake
+step 8
+ice bc63ddc0 3fa0e861 bc082920 bdda467e be276880 3f0cff10 3f4fbff6 bf0c69c6 bed02377 bea836ad be83d12c bc2d78b2 3ee3097c awake
+step 9
+ice bccc5298 3fa035c4 bc744098 bddd2fdc be268908 3f0e01da 3f4f0e50 bf281620 be9dcb2a bec8dbc2 be9ef207 bc64218b 3f07c705 awake
+step 10
+ice bd18d276 3f9f74b0 bcb6af48 bde07252 be258d7a 3f0f226c 3f4e45ce bf3bd7ba beadfef9 bee074d9 beb1c75b bc7ed1f4 3f17e296 awake
+step 11
+ice bd502530 3f9e95d3 bcf8d5dc bde41ba2 be247013 3f1066aa 3f4d6186 bf4e3b4b bec9838b bef67538 bec50f76 bc8c43d5 3f28775e awake
+step 12
+ice bd865e11 3f9d9a06 bd20a3d2 bde81a30 be2335e1 3f11c7a6 3f4c6552 bf61b53e bee2eb53 bf06defb bed89336 bc9991b4 3f393722 awake
+step 13
+ice bda75734 3f9c7f2c bd48124c bdec6ed6 be21dd68 3f13460b 3f4b4fb7 bf756f30 beff2671 bf12ace3 beec90de bca6895c 3f4a70e2 awake
+step 14
+ice bdcaf480 3f9b41ee bd72aac2 bdf12094 be20639a 3f14e3f9 3f4a1dfe bf849cb5 bf0f1ad6 bf1e8560 bf00b09a bcb3c7aa 3f5c6434 awake
+step 15
+ice bdf13053 3f99ddf7 bd9032ca bdf633ec be1ec62e 3f16a27b 3f48cdfb bf8e8220 bf20a381 bf2a5d62 bf0b6e98 bcc187e8 3f6ee955 awake
+step 16
+ice be0d1180 3f9850c2 bda8b14b bdfba406 be1d04e4 3f188054 3f475f1a bf989a72 bf334598 bf3676b8 bf167e11 bcceb652 3f81082b awake
+step 17
+ice be22e2a4 3f9695fb bdc2cc45 be00bb12 be1b1cc7 3f1a7ee2 3f45ce9c bfa2ad5d bf4802e1 bf428a73 bf21f865 bcdc0b1e 3f8afaa4 awake
+step 18
+ice be3a086d 3f94a8ca bdde7f2e be03d73e be190b51 3f1c9ed1 3f4419fa bfacb77e bf5ef37b bf4e920d bf2de34c bcea1603 3f954c00 awake
+step 19
+ice be5283b2 3f9284bd bdfbcd30 be07255a be16ce98 3f1ee005 3f423f25 bfb6bd22 bf77fd72 bf5a9b0e bf3a34c6 bcf70469 3fa00536 awake
+step 20
+ice be6c5174 3f9024b1 be0d5877 be0aa77f be14641c 3f214295 3f403b8d bfc0a546 bf89c6df bf667e24 bf46fd59 bd026322 3fab213b awake
+step 21
+ice be83b1fe 3f8d8263 be1d8e5c be0e5e12 be11c81e 3f23c7a5 3f3e0b86 bfca4618 bf9908da bf7213bd bf543d02 bd088a0c 3fb6b519 awake
+step 22
+ice be91df16 3f8a98c8 be2e88d6 be1248fd be0ef96d 3f266d6e 3f3bad6f bfd3caa8 bfa97002 bf7d83f1 bf620ac9 bd0f33cc 3fc2be62 awake
+step 23
+ice bea09e26 3f875f82 be403442 be166ac3 be0bf1b9 3f2936c2 3f391b5c bfdc9ec8 bfbbdfa2 bf841570 bf7054ef bd14cbab 3fcf4762 awake
+step 24
+ice beaff5ac 3f83d1f7 be5296dd be1ac02a be08b1f9 3f2c1f41 3f36554e bfe559cf bfcf47ba bf895782 bf7f4675 bd1b02fb 3fdc5a27 awake
+step 25
+ice bec332ae 3f81cfd3 be5f6c03 be1d6adb be0a5004 3f2f507d 3f330b0a c00d77fd bf5f0138 bf37a03c bf13c4b4 be60d6e1 4005abaa awake
+step 26
+ice bed6a00b 3f7eec8a be6a39fa be1ec349 be0aba69 3f32b699 3f2f8df1 c00f7b4e bf82c49c bf1ed01f bf136788 bdb56d9f 400f15a7 awake
+step 27
+ice bee94784 3f8014b4 be646580 be1a636a be103ab3 3f35a444 3f2c7d2d c0094f6c 3e308220 3e68b029 3e3c5e70 3db3ff74 400db2cd awake
+step 28
+ice bef3eba2 3f83a26c be594458 be16c270 be1633e6 3f36e3f7 3f2b0b99 bfb3e3bf 3fa36e74 3f091448 3f047616 3d8aaaf8 3fbbb1dc awake
+step 29
+ice beff40f4 3f85e391 be4f2cd6 be1229ad be1b5984 3f387f4f 3f2945c4 bfb31c57 3f7ea483 3f099b30 3f0bddda 3d69bfc9 3fb3483e awake
+step 30
+ice bf055f2c 3f8751a4 be4587eb be0cc3ed be201ccc 3f3a239e 3f277958 bfae6278 3f4440b0 3f0f5e64 3f12f262 3d815aea 3fa9b412 awake
+step 31
+ice bf0accc6 3f88664a be3b33b1 be073de2 be24f582 3f3ba1df 3f25ca2f bfa42c1e 3f208e2f 3f1b6f8f 3f1dd8ac 3d8e1934 3f9c6417 awake
+step 32
+ice bf0fde7e 3f8931b9 be3008f4 be019399 be29e8e1 3f3cf699 3f243dbe bf991d76 3effc6b9 3f28df77 3f2900c1 3d95984e 3f900d17 awake
+step 33
+ice bf147e5b 3f89cd95 be23d28c bdf782b4 be2f1090 3f3e1d64 3f22d940 bf8c3f2b 3ecd2f8e 3f389eef 3f35c8fa 3d94877c 3f83b74f awake
+step 34
+ice bf18bebb 3f8a2836 be16a875 bdeb97c4 be34620c 3f3f1d0f 3f219696 bf80d6c4 3e92304f 3f47aa54 3f41f26a 3d958f3c 3f705d9b awake
+step 35
+ice bf1be666 3f8bf6a6 be0e6122 bde54370 be37f08e 3f3fd85d 3f209c22 bf4d92bd 3f3263fc 3f0e545f 3f03bf7e bb5c12d8 3f3e5ed0 awake
+step 36
+ice bf1f177a 3f8d1180 be06198a bddea50c be3b569c 3f408c58 3f1faa72 bf44ba3f 3f099994 3f00f97c 3ee9a557 3c5464af 3f2d02c2 awake
+step 37
+ice bf2203ec 3f8dec27 bdfde37c bdd8e348 be3e6b9a 3f413943 3f1ebe39 bf32eadb 3ee60ff9 3edcca2b 3ec45966 bc6871f0 3f212b3f awake
+step 38
+ice bf24b8b4 3f8e912a bdf1cc61 bdd4049c be4101a6 3f41d5e2 3f1de70f bf247456 3eb9b1ae 3eb75783 3e9fe0a6 bc04788c 3f0fb74b awake
+step 39
+ice bf272340 3f8f1a64 bde882c7 bdcfdfc8 be43044a 3f4265ae 3f1d2454 bf132247 3e9afbd7 3e8ce9ce 3e78017f 39b09118 3f00ef97 awake
+step 40
+ice bf294162 3f8f9217 bde2134e bdcd10a8 be44912e 3f42e82b 3f1c722a bf015ab9 3e7f42e7 3e479256 3e28b0aa bca94f1a 3ee551bf awake
+step 41
+ice bf2b226c 3f8fe033 bdddfc66 bdcb513c be45b143 3f435e3f 3f1bd0ff bee38faa 3e36fd5d 3df7c751 3dbe4afc bcfe6663 3ec7ec8b awake
+step 42
+ice bf2c4997 3f91938b bde2827e bdd050ee be44ea2c 3f437960 3f1ba449 bea0425f 3ec689f2 bd378787 bd9c4574 bd75fdf2 3e759761 awake
+step 43
+ice bf2d6926 3f922388 bde625a7 bdd256ba be448404 3f43c05d 3f1b4825 be90a8df 3e16f739 bda07e94 bdbcd66e bd8ad7c2 3e6d1fdd awake
+step 44
+ice bf2e56f3 3f9241ae bdeb7aec bdd3f1fc be43cbde 3f440ad6 3f1aefe6 be6787f2 3ca3f2b8 be195a40 be157e94 bcbc1ed2 3e45b6b1 awake
+step 45
+ice bf2f01c5 3f922278 bdf32024 bdd6a32c be42cb68 3f444f2d 3f1a9ead be1d6358 bd7f46d3 be685306 be636ec3 bd7179d5 3e19dce9 awake
+step 46
+ice bf2f6002 3f91e275 bdfdb48f bdda6154 be414739 3f44899d 3f1a5ddc bda91a33 be0379ac bea0fbb6 be99d3f2 bd8b315e 3dc1fcba awake
+step 47
+ice bf2f6055 3f918f0d be056d8a bdde5b98 be3f41b3 3f44b640 3f1a368d 3a73fe38 be2e1165 bec6dffa beb276c1 bd41d097 3cebc276 awake
+step 48
+ice bf2eb881 3f916fc5 be0b2ba0 bde04c20 be3d435d 3f44aca9 3f1a5ee1 3e21e120 bd9cf94e bea3bf63 be5c7287 3d7aee38 bdf6fcd4 awake
+step 49
+ice bf2d7ffc 3f914991 be0ea482 bde22106 be3bbe88 3f44765b 3f1ab6eb 3e928a52 bdab00f5 be524804 be236fc2 3ccddfca be77fb36 awake
+step 50
+ice bf2beace 3f90fdef be10b5f9 bde4936a be3ad17a 3f440c84 3f1b407e 3ec36980 be2eb27a bdf87318 bde726c1 bc304470 bead88a4 awake
+step 51
+ice bf29db41 3f908340 be1212be bde543cc be39f2ce 3f438aec 3f1bf031 3ef8d5aa be86a981 bd932ae6 bca9d9c4 3d616fdd becf6c02 awake
+step 52
+ice bf276820 3f8ff65e be134e11 bde74d5e be38ed08 3f42ea11 3f1cc073 3f14da5c be9a2c01 bd9a0d11 bd6fb68d 3c4d9309 bf0091a3 awake
+step 53
+ice bf248d0e 3f8f5654 be15186e bde9d4e2 be37b899 3f422cd5 3f1db23c 3f2ce3ad beb05f96 bddf0efe bdbd5f43 3baee40f bf16c0d5 awake
+step 54
+ice bf21565c 3f8e995f be17b6a6 bded4894 be362af3 3f4156fb 3f1ec04b 3f440138 bec9b71b be223c45 be0f6702 ba496b68 bf2c6732 awake
+step 55
+ice bf1dba46 3f8dc35c be1b0fa9 bdf157f2 be3444ab 3f4065e5 3f1fee47 3f5bfc06 bee61d14 be4c2d83 be31f49f 3b86d928 bf4263fe awake
+step 56
+ice bf19b401 3f8cd05c be1ee988 bdf5c8ba be321414 3f3f56ad 3f213e7b 3f7492b8 bf034eea be699ad4 be48e054 3c3308ac bf593988 awake
+step 57
+ice bf1548e1 3f8bb6a7 be233d4e bdfab212 be2f9d04 3f3e285f 3f22af77 3f865e50 bf15f8a6 be8369c0 be628f9b 3c63035e bf709f17 awake
+step 58
+ice bf107208 3f8a7847 be27ee29 be00019d be2ce559 3f3cd722 3f2443c6 3f92cd96 bf29ecec be8e03d8 be757220 3c8aafaa bf8489de awake
+step 59
+ice bf0b3467 3f890ca3 be2d0158 be02ea83 be29eb33 3f3b61f4 3f25f9de 3f9ef47c bf408218 be9972f8 be85eb88 3c924e6a bf91098b awake
+step 60
+ice bf05903f 3f8771f7 be325434 be062f5a be26b880 3f39c374 3f27d348 3fab211c bf594501 bea09df2 be90db09 3c219084 bf9e3356 awake
+step 61
+ice beff0d74 3f85a056 be37dd18 be09c23b be234c9d 3f37fa5f 3f29cf4a 3fb71ca3 bf74ed54 bea6c308 be9a5501 3ba22ba3 bfabb02c awake
+step 62
+ice bef220a5 3f8391ee be3d4d24 be0d7ab9 be1fc0f3 3f36035d 3f2beef7 3fc36c06 bf896d61 bea3fa63 be9d27bc bb3b7fbe bfba0f5b awake
+step 63
+ice bee4695d 3f8146db be42f2c6 be1195cd be1bf37a 3f33daae 3f2e31cb 3fcf6cf8 bf98f246 beaae797 beabc59f bc887f7c bfc859c8 awake
+step 64
+ice bed5e57d 3f7d6d22 be48ec82 be1605b3 be17dd9c 3f31830b 3f30923d 3fdaba35 bfaa2a0d beb4a9a3 bebb3f43 bcba9345 bfd7076c awake
+step 65
+ice bec66840 3f782e4c be4fb663 be1b132a be1333ed 3f2ee8f8 3f331f93 3fe9596e bfaff961 becc7527 beda6b4f bcece6d8 bfea6dc2 awake
+step 66
+ice bec1660a 3f7df8d3 be4443be be179fdb be16cd6f 3f2ddda4 3f342276 3f4bca3c 3f414b92 3ef64d81 3edfb16a bc889cda bf6130d5 awake
+step 67
+ice bebb464c 3f808320 be3a4fdc be154eae be192beb 3f2ca4de 3f354d4f 3f4c1125 3eeacc5e 3ef34ef0 3efa266d 3c54d63c bf550dae awake
+step 68
+ice beb90aee 3f833e47 be376c56 be148a64 be19adce 3f2c392a 3f35b6d5 3ee398c9 3f55abd8 3e8b04c2 3e9f7e39 bd1ad41d bf031191 awake
+step 69
+ice beb583c0 3f84a8d5 be33309d be13ba5e be1ac05c 3f2b9ae1 3f364863 3ee8d0cc 3f079f03 3e8d9b9e 3e8fb910 bcbc5608 bee746da awake
+step 70
+ice beb257c8 3f858249 be2f3ac8 be12cfb3 be1b8f2f 3f2b006a 3f36da2b 3ec1c0e6 3ebd5822 3e7115b0 3e6adfb5 b93678bc bebaaf8d awake
+step 71
+ice beaff9de 3f861451 be2c1faa be1205e2 be1c0e0d 3f2a8e08 3f374836 3e8d63a6 3e8412ee 3e38b71d 3e2c750e 3c8cb5d0 be884f9d awake
+step 72
+ice beae745f 3f86683d be29f8b8 be1172ae be1c57ed 3f2a4871 3f378c3f 3e329d03 3e1c40ed 3dfafd76 3de1b020 3c79658a be253467 awake
+step 73
+ice beade17e 3f868729 be28e33b be112d98 be1c8126 3f2a2e0e 3f37a5f1 3d8597d5 3d6d7b2c 3d780202 3d576b38 3be2a68d bd7142a8 awake
+step 74
+ice beae43e6 3f867326 be28ef54 be112361 be1c8880 3f2a3fb8 3f3795ad bd39f68f bd08cc15 bb4ea6f1 bb6044cd 39994cef 3d357bb5 awake
+step 75
+ice beaf971f 3f862adf be2a0e05 be115570 be1c62f2 3f2a7e31 3f375b2f be1e5a5e be024ff1 bd855a7c bd78f33f bb2aa649 3e1703ee awake
+step 76
+ice beb1d6d1 3f85ac7e be2c3614 be11c058 be1c0860 3f2ae9e4 3f36f654 be867cdf be653cb0 be00b9c5 bdf43574 bb3097fc 3e808120 awake
+step 77
+ice beb50067 3f84f655 be2f6364 be126374 be1b769e 3f2b82e5 3f36668b bebd672e bea57a72 be3e21db be36665b bb0bc92a 3eb5c4aa awake
+step 78
+ice beb9166e 3f8407bd be33a1cc be133c1f be1ab77d 3f2c4868 3f35ab4b bef4a4df bed8c519 be7c6d2c be721d46 bbb277da 3eeba9b9 awake
+step 79
+ice bebe0fee 3f82dcd1 be38d9b8 be145701 be19c30b 3f2d3b5d 3f34c242 bf153715 bf0800f2 be9c469b be97302e bbca96cc 3f10c098 awake
+step 80
+ice bec3e9d8 3f8172a8 be3f0d74 be15ad1f be189a1e 3f2e5b68 3f33aa90 bf2fd6aa bf24c408 beba158a beb595d5 bbf478c1 3f2c19a6 awake
+step 81
+ice beca968c 3f7f8afa be464b04 be17548d be176be1 3f2faa15 3f325d2a bf4940fd bf434882 bed85d2e bed1baff bcc84246 3f48b4de awake
+step 82
+ice bed0b177 3f7d1719 be4ad7d4 be17fd4f be16ce54 3f30d186 3f3137ad bf35c478 bf0a92c9 be810375 be813d20 b9941b20 3f37b582 awake
+step 83
+ice bed36600 3f7c76c4 be4bfce8 be17fa9e be16aa18 3f3152fa 3f30b838 be8d0d21 bd8d3286 bd60c76a bd5f0a9a 3bf633c6 3e8d3fe9 awake
+step 84
+ice bed3b86a 3f7c9b19 be4b4882 be177d11 be170404 3f315d53 3f30afc6 bd2997ce 3d132bcb 3d2ab5cd 3d2d60df 3af3a988 3d2e9614 awake
+step 85
+ice bed2f215 3f7c7a10 be4a0705 be173f0a be174bca 3f3134d0 3f30d7e4 3daf7537 bd177bbd 3d703418 3d547d2a ba45de26 bdb29f18 awake
+step 86
+ice bed228bc 3f7c51f9 be495a68 be173912 be17627c 3f310eb7 3f30fd22 3db23b07 bd361d55 3cf333ac 3cc4f564 badbce0f bdb4b511 awake
+step 87
+ice bed1d8a1 3f7c4a95 be49370f be17480a be1761f1 3f310065 3f310ab2 3cf161e9 bc410b5b 3ba39a8f 3a12618d bb392d2f bcf01766 awake
+step 88
+ice bed1d90e 3f7c489f be495064 be174b0b be175aee 3f3100ca 3f310a83 bb32d039 bb1964f8 bbae37d1 bbc7da6a b9fa2144 3b4fee20 awake
+step 89
+ice bed1eb94 3f7c47c7 be496d46 be174b5d be175534 3f31046a 3f31072e bbf53cc2 bb09f750 bbb7e917 bb9bff9a 3a17dc7e 3bfa3c11 awake
+step 90
+ice bed1f5f4 3f7c4773 be497b10 be174c04 be17528c 3f31066c 3f310544 bb71a8bc ba089d80 bb2bf32e bb020001 39cfa312 3b719414 awake

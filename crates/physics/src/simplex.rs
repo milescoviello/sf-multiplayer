@@ -130,14 +130,14 @@ fn share_of_segment(point: Vec3, a: Vec3, b: Vec3) -> f32 {
     let from_a = a - point;
     let edge = (b - point) - from_a;
     let squared = sse::dot(edge, edge);
-    sse::dot(-from_a, edge) * if squared > 0.0 { 1.0 / squared } else { 0.0 }
+    if squared > 0.0 { sse::dot(-from_a, edge) / squared } else { 0.0 }
 }
 
 fn shares_of_triangle(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> (f32, f32) {
-    let normal = (b - a).cross(c - a);
-    let (a, b, c) = (a - point, b - point, c - point);
-    let [of_a, of_b, of_c] = [b.cross(c), c.cross(a), a.cross(b)].map(|cross| sse::dot(normal, cross));
-    let total = of_a + (of_b + of_c);
-    let scale = if total == 0.0 { 0.0 } else { 1.0 / total };
-    (of_b * scale, of_c * scale)
+    let (ab, ac, ap) = (b - a, c - a, point - a);
+    let (d00, d01, d11) = (sse::dot(ab, ab), sse::dot(ab, ac), sse::dot(ac, ac));
+    let (d20, d21) = (sse::dot(ap, ab), sse::dot(ap, ac));
+    let area = d00 * d11 - d01 * d01;
+    let scale = if area == 0.0 { 0.0 } else { 1.0 / area };
+    ((d11 * d20 - d01 * d21) * scale, (d00 * d21 - d01 * d20) * scale)
 }

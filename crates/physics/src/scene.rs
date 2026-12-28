@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::body::Body;
 use crate::bounds::Bounds;
@@ -7,6 +8,7 @@ use crate::capsule::{self, Capsule};
 use crate::constraint::{Arithmetic, Constraint, Motion, Mover, Rates};
 use crate::friction::{self, Matched, Patch, Surface};
 use crate::groups::{Groups, Ids};
+use crate::hull::Solid;
 use crate::joint::Joint;
 use crate::manifold::{Contact, Manifold};
 use crate::math::{Mat33, Transform, Vec3, vec3};
@@ -16,6 +18,7 @@ use crate::round;
 use crate::rounds::{Bodies, in_rounds};
 use crate::rows::Rows;
 use crate::sleep::Moving;
+use crate::solids;
 use crate::sweep::{Changes, Sweep};
 use crate::unity::Object;
 
@@ -46,32 +49,35 @@ impl Default for Settings {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Form {
     Sphere { radius: f32 },
     Capsule(Capsule),
     Box { half: Vec3 },
+    Hull(Arc<Solid>),
 }
 
 impl Form {
-    fn rank(self) -> u8 {
+    fn rank(&self) -> u8 {
         match self {
             Self::Sphere { .. } => 0,
             Self::Capsule(_) => 1,
             Self::Box { .. } => 2,
+            Self::Hull(_) => 3,
         }
     }
 
-    fn bounds(self, place: &Transform, contact_offset: f32) -> Bounds {
+    fn bounds(&self, place: &Transform, contact_offset: f32) -> Bounds {
         match self {
-            Self::Sphere { radius } => Bounds::of_sphere(place.position, radius, contact_offset),
-            Self::Capsule(capsule) => Bounds::of_capsule(place, capsule, contact_offset),
-            Self::Box { half } => Bounds::of_box(place, half, contact_offset),
+            Self::Sphere { radius } => Bounds::of_sphere(place.position, *radius, contact_offset),
+            Self::Capsule(capsule) => Bounds::of_capsule(place, *capsule, contact_offset),
+            Self::Box { half } => Bounds::of_box(place, *half, contact_offset),
+            Self::Hull(solid) => Bounds::of_hull(place, solid, contact_offset),
         }
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Shape {
     pub body: Option<BodyId>,
     pub layer: u8,
@@ -363,7 +369,7 @@ impl Scene {
             let (one, other) = (&self.shapes[key.0], &self.shapes[key.1]);
             let touched = !pair.contacts.is_empty();
             let places = [&poses[key.0], &poses[key.1]];
-            pair.contacts = between(pair, [one.form, other.form], places, offset + offset);
+            pair.contacts = between(pair, [&one.form, &other.form], places, offset + offset);
             let touches = !pair.contacts.is_empty();
             let moving = [bodies[key.0], bodies[key.1]];
             match (touches, moving[0].zip(moving[1])) {
@@ -518,31 +524,42 @@ fn in_a_batch<'a>(batch: &'a [&Touching], rates: &'a Rates) -> impl Iterator<Ite
     })
 }
 
-fn between(pair: &mut Pair, [a, b]: [Form; 2], [place_a, place_b]: [&Transform; 2], reach: f32) -> Vec<Contact> {
+fn between(pair: &mut Pair, [a, b]: [&Form; 2], [place_a, place_b]: [&Transform; 2], reach: f32) -> Vec<Contact> {
     if a.rank() > b.rank() {
         let found = between(pair, [b, a], [place_b, place_a], reach);
         return found.into_iter().map(|contact| Contact { normal: -contact.normal, ..contact }).collect();
     }
+    let places = [place_a, place_b];
     match (a, b) {
         (Form::Box { half: half_a }, Form::Box { half: half_b }) => {
-            boxes::contacts(&mut pair.manifold, [half_a, half_b], [place_a, place_b], reach, LENGTH_SCALE)
+            boxes::contacts(&mut pair.manifold, [*half_a, *half_b], places, reach, LENGTH_SCALE)
         }
         (Form::Sphere { radius }, Form::Box { half }) => {
-            round::sphere_and_box(place_a.position, radius, place_b, half, reach).into_iter().collect()
+            round::sphere_and_box(place_a.position, *radius, place_b, *half, reach).into_iter().collect()
         }
         (Form::Sphere { radius: a }, Form::Sphere { radius: b }) => {
-            round::two_spheres([place_a.position, place_b.position], [a, b], reach).into_iter().collect()
+            round::two_spheres([place_a.position, place_b.position], [*a, *b], reach).into_iter().collect()
         }
         (Form::Sphere { radius }, Form::Capsule(capsule)) => {
-            capsule::sphere_and_capsule(place_a.position, radius, capsule, place_b, reach).into_iter().collect()
+            capsule::sphere_and_capsule(place_a.position, *radius, *capsule, place_b, reach).into_iter().collect()
         }
-        (Form::Capsule(a), Form::Capsule(b)) => capsule::two_capsules([a, b], [place_a, place_b], reach),
+        (Form::Sphere { radius }, Form::Hull(solid)) => {
+            capsule::sphere_and_hull(&mut pair.manifold, *radius, solid, places, reach, LENGTH_SCALE)
+                .into_iter()
+                .collect()
+        }
+        (Form::Capsule(a), Form::Capsule(b)) => capsule::two_capsules([*a, *b], places, reach),
         (Form::Capsule(capsule), Form::Box { half }) => {
-            capsule::capsule_and_box(&mut pair.manifold, capsule, half, [place_a, place_b], reach, LENGTH_SCALE)
+            capsule::capsule_and_box(&mut pair.manifold, *capsule, *half, places, reach, LENGTH_SCALE)
         }
-        (Form::Box { .. }, Form::Sphere { .. } | Form::Capsule(_)) | (Form::Capsule(_), Form::Sphere { .. }) => {
-            unreachable!("sorted by rank")
+        (Form::Capsule(capsule), Form::Hull(solid)) => {
+            capsule::capsule_and_hull(&mut pair.manifold, *capsule, solid, places, reach, LENGTH_SCALE)
         }
+        (Form::Box { half }, Form::Hull(solid)) => {
+            solids::box_and_hull(&mut pair.manifold, *half, solid, places, reach, LENGTH_SCALE)
+        }
+        (Form::Hull(a), Form::Hull(b)) => solids::two_hulls(&mut pair.manifold, [a, b], places, reach, LENGTH_SCALE),
+        _ => unreachable!("sorted by rank"),
     }
 }
 
