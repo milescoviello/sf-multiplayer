@@ -2,7 +2,7 @@ use crate::math::{Vec3, vec3};
 use crate::simplex::{self, Corner};
 use crate::sse::{self, Frame};
 
-const CLOSE_ENOUGH: f32 = 1.0 - 0.000_4;
+const CLOSE_ENOUGH: f32 = 0.000_4;
 const OVERLAP_SHARE: f32 = 0.1;
 
 #[derive(Clone, Copy, Debug)]
@@ -111,68 +111,65 @@ pub fn nearest(
     let overlap = a.least_margin().min(b.least_margin()) * OVERLAP_SHARE;
     let margins = a.margin() + b.margin();
     let mut closest = if sse::dot(toward, toward) > 0.0 { toward } else { vec3(1.0, 0.0, 0.0) };
-    let mut direction = sse::normalized(closest);
-    let mut distance = f32::MAX;
+    let mut squared = f32::MAX;
     let mut goes_on = true;
     let mut corners: Vec<Corner> = Vec::with_capacity(4);
     corners.extend(warm.iter().map(|ids| corner_of(a.corner(ids[0]), b.corner(ids[1]), *ids)));
     if !corners.is_empty() {
         closest = simplex::nearest(&mut corners);
-        distance = sse::length(closest);
-        direction = closest.map(|part| part / distance);
-        goes_on = distance > overlap;
+        squared = sse::dot(closest, closest);
+        goes_on = squared > overlap * overlap;
     }
-    let (mut before, mut distance_before) = (closest, distance);
+    let mut before = (closest, squared);
     let mut shrinks = true;
     while goes_on {
-        (before, distance_before) = (closest, distance);
+        before = (closest, squared);
         let (on_a, on_b) = (a.support(-closest), b.support(closest));
         let corner = corner_of(on_a.point, on_b.point, [on_a.id, on_b.id]);
-        let along = sse::dot(direction, corner.apart);
-        reach = reach.max(a.cut_off(on_a.id)).max(b.cut_off(on_b.id));
+        reach = reach.max(a.cut_off(on_a.id).max(b.cut_off(on_b.id)));
         let limit = margins + reach;
-        let has_settled = along > distance * CLOSE_ENOUGH;
-        if has_settled || along > limit && !corners.is_empty() {
+        let along = sse::dot(corner.apart, closest);
+        let is_apart = along > 0.0 && along * along > limit * limit * squared;
+        if is_apart || squared * CLOSE_ENOUGH >= squared - along {
             *warm = ids_of(&corners[..corners.len() - usize::from(core_points)]);
-            if !has_settled || distance > limit {
+            if is_apart {
                 return Outcome::Apart;
             }
-            return Outcome::Touching(found((a, b), &corners, closest, direction, distance, core_points));
+            return Outcome::Touching(found((a, b), &corners, (closest, squared), core_points));
         }
         corners.push(corner);
         closest = simplex::nearest(&mut corners);
-        distance = sse::length(closest);
-        direction = closest.map(|part| part / distance);
-        shrinks = distance_before > distance;
-        goes_on = distance > overlap && shrinks;
+        squared = sse::dot(closest, closest);
+        shrinks = before.1 > squared;
+        goes_on = squared > overlap * overlap && shrinks;
     }
     if shrinks {
         *warm = ids_of(&corners);
         return Outcome::Overlapping;
     }
     *warm = ids_of(&corners[..corners.len() - 1]);
-    let normal = before.map(|part| part / distance_before);
-    let last = found((a, b), &corners, before, normal, distance_before, core_points);
-    if core_points && margins + reach >= distance_before { Outcome::Touching(last) } else { Outcome::Unsure }
+    let limit = margins + reach;
+    let last = found((a, b), &corners, before, core_points);
+    if core_points && limit * limit >= before.1 { Outcome::Touching(last) } else { Outcome::Unsure }
 }
 
-fn corner_of(on_a: Vec3, on_b: Vec3, ids: [usize; 2]) -> Corner {
+pub fn corner_of(on_a: Vec3, on_b: Vec3, ids: [usize; 2]) -> Corner {
     Corner { on_a, on_b, apart: on_a - on_b, ids }
 }
 
-fn ids_of(corners: &[Corner]) -> WarmStart {
+pub fn ids_of(corners: &[Corner]) -> WarmStart {
     corners.iter().map(|corner| corner.ids).collect()
 }
 
 fn found<A: Convex + ?Sized, B: Convex + ?Sized>(
     (a, b): (&A, &B),
     corners: &[Corner],
-    closest: Vec3,
-    normal: Vec3,
-    distance: f32,
+    (closest, squared): (Vec3, f32),
     core_points: bool,
 ) -> Nearest {
     let [on_a, on_b] = simplex::on_both(corners, closest);
+    let distance = squared.sqrt();
+    let normal = closest.map(|part| part / distance);
     let own = if core_points && a.is_round() { 0.0 } else { a.margin() };
     let other = if core_points && b.is_round() { 0.0 } else { b.margin() };
     Nearest { on_a: on_a - normal * own, on_b: normal * other + on_b, normal, depth: distance - (own + other) }

@@ -1,12 +1,13 @@
-use crate::gjk::{Convex, Nearest};
-use crate::math::{Vec3, vec3};
+use crate::gjk::{Convex, Nearest, WarmStart, corner_of, ids_of};
+use crate::math::{Quat, Vec3, vec3};
+use crate::simplex;
 use crate::sse;
 
 const MOST_CORNERS: usize = 64;
 const MOST_FACETS: usize = 64;
-const MOST_EDGES: usize = 32;
 const CLOSE_ENOUGH: f32 = 0.1;
 const NEXT: [usize; 3] = [1, 2, 0];
+const THIRD_OF_A_TURN: (f32, f32) = (0.866_025_4, -0.5);
 
 #[derive(Clone, Copy)]
 struct Edge {
@@ -34,6 +35,31 @@ struct Shell {
     released_later: usize,
 }
 
+/// The search for a distance ends on shapes that are cut smaller. The engine walks on from there on the whole shapes.
+pub fn deepest_of_whole(
+    a: &(impl Convex + ?Sized),
+    b: &(impl Convex + ?Sized),
+    start: &[[usize; 2]],
+) -> Option<(Nearest, bool)> {
+    deepest(a, b, &around_the_origin(a, b, start))
+}
+
+fn around_the_origin(a: &(impl Convex + ?Sized), b: &(impl Convex + ?Sized), start: &[[usize; 2]]) -> WarmStart {
+    let least = a.least_margin().min(b.least_margin()) * CLOSE_ENOUGH;
+    let mut corners: Vec<_> = start.iter().map(|ids| corner_of(a.corner(ids[0]), b.corner(ids[1]), *ids)).collect();
+    let mut before = f32::MAX;
+    loop {
+        let closest = simplex::nearest(&mut corners);
+        let squared = sse::dot(closest, closest);
+        if least * least >= squared || squared >= before {
+            return ids_of(&corners);
+        }
+        before = squared;
+        let (on_a, on_b) = (a.support(-closest), b.support(closest));
+        corners.push(corner_of(on_a.point, on_b.point, [on_a.id, on_b.id]));
+    }
+}
+
 pub fn deepest(
     a: &(impl Convex + ?Sized),
     b: &(impl Convex + ?Sized),
@@ -49,31 +75,41 @@ pub fn deepest(
     }
     let tolerance = a.least_margin().min(b.least_margin()) * CLOSE_ENOUGH;
     let mut bound = f32::MAX;
+    let mut best = shell.queue[0];
     loop {
         shell.released += std::mem::take(&mut shell.released_later);
         let nearest = shell.pop();
         shell.facets[nearest].is_queued = false;
         if !shell.facets[nearest].is_gone {
+            best = nearest;
             let Facet { normal, distance, .. } = shell.facets[nearest];
             let (on_a, on_b) = (a.support(normal).point, b.support(-normal).point);
             let corner = on_a - on_b;
             let reached = sse::dot(corner, normal);
-            if tolerance >= (reached - distance).abs() {
+            if reached >= 0.0 {
+                bound = bound.min(reached);
+            }
+            if tolerance >= (bound - distance).abs() {
                 return Some((shell.nearest(nearest), true));
             }
-            bound = bound.min(reached);
+            let gained = reached - distance;
+            if f32::EPSILON > gained {
+                return Some((shell.nearest(nearest), false));
+            }
             shell.on_a.push(on_a);
             shell.on_b.push(on_b);
             let edges = shell.outline(nearest, corner);
             let free = MOST_FACETS - (shell.facets.len() - shell.released);
-            if edges.is_empty() || edges.len() > MOST_EDGES || edges.len() > free {
+            if edges.is_empty() || edges.len() > free || !shell.cover(&edges, [distance, bound]) {
                 return Some((shell.nearest(nearest), false));
             }
-            shell.cover(&edges, bound);
         }
         shell.released += 1;
-        let goes_on = shell.queue.first().is_some_and(|next| bound > shell.facets[*next].distance);
-        if !goes_on || shell.on_a.len() == MOST_CORNERS {
+        let Some(next) = shell.queue.first() else { return Some((shell.nearest(nearest), false)) };
+        if shell.facets[*next].distance > bound {
+            return Some((shell.nearest(best), true));
+        }
+        if shell.on_a.len() == MOST_CORNERS {
             return Some((shell.nearest(nearest), false));
         }
     }
@@ -92,21 +128,9 @@ impl Shell {
     fn close(&mut self, a: &(impl Convex + ?Sized), b: &(impl Convex + ?Sized)) -> bool {
         if self.on_a.len() == 1 {
             self.add_support(a, b, vec3(1.0, 0.0, 0.0));
-            if self.corner(0) == self.corner(1) {
-                return false;
-            }
         }
         if self.on_a.len() == 2 {
-            let along = self.corner(1) - self.corner(0);
-            let size = along.map(f32::abs);
-            let axis = if size.x > size.y && size.z > size.y {
-                vec3(0.0, 1.0, 0.0)
-            } else if size.x > size.z {
-                vec3(0.0, 0.0, 1.0)
-            } else {
-                vec3(1.0, 0.0, 0.0)
-            };
-            self.add_support(a, b, sse::normalized(axis.cross(along)));
+            self.surround_segment(a, b);
         }
         if self.on_a.len() == 3 {
             self.close_triangle();
@@ -116,21 +140,36 @@ impl Shell {
         !self.queue.is_empty()
     }
 
+    fn surround_segment(&mut self, a: &(impl Convex + ?Sized), b: &(impl Convex + ?Sized)) {
+        let along = sse::normalized(self.corner(0) - self.corner(1));
+        let length = sse::dot(along, along);
+        let mut direction = along.cross(sse::normalized(vec3(length, length, length).cross(along)));
+        let (sine, cosine) = THIRD_OF_A_TURN;
+        let axis = along * sine;
+        let turn = Quat { x: axis.x, y: axis.y, z: axis.z, w: cosine };
+        self.on_a.clear();
+        self.on_b.clear();
+        for _ in 0..3 {
+            self.add_support(a, b, direction);
+            direction = sse::normalized(sse::rotate(turn, direction));
+        }
+    }
+
     fn close_triangle(&mut self) {
-        let [one, other] = [[0, 1, 2], [1, 0, 2]].map(|corners| self.add(corners, f32::MAX));
+        let [one, other] = [[0, 1, 2], [1, 0, 2]].map(|corners| self.add(corners, [-f32::MAX, f32::MAX]));
         for (side, across) in [(0, 0), (1, 2), (2, 1)] {
             self.link(Edge { facet: one, side }, Edge { facet: other, side: across });
         }
     }
 
     fn close_tetrahedron(&mut self) {
-        let [p0, p1, p2, p3] = [0, 1, 2, 3].map(|index| self.corner(index));
-        let normal = sse::normalized((p1 - p0).cross(p2 - p0));
-        if sse::dot(normal, p3 - p0) > 0.0 {
+        let first = [0, 1, 2].map(|index| self.corner(index));
+        if 0.0 > sse::dot(sse::normalized(normal_of(first)), first[0]) {
             self.on_a.swap(1, 2);
             self.on_b.swap(1, 2);
         }
-        let faces = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]].map(|corners| self.add(corners, f32::MAX));
+        let faces =
+            [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]].map(|corners| self.add(corners, [-f32::MAX, f32::MAX]));
         for ((f, side), (g, across)) in
             [((0, 0), (1, 2)), ((0, 1), (3, 2)), ((0, 2), (2, 0)), ((1, 0), (2, 2)), ((1, 1), (3, 0)), ((2, 1), (3, 1))]
         {
@@ -138,15 +177,15 @@ impl Shell {
         }
     }
 
-    fn add(&mut self, corners: [usize; 3], bound: f32) -> usize {
-        let [p0, p1, p2] = corners.map(|index| self.corner(index));
-        let normal = (p1 - p0).cross(p2 - p0);
+    fn add(&mut self, corners: [usize; 3], [least, most]: [f32; 2]) -> usize {
+        let points = corners.map(|index| self.corner(index));
+        let normal = normal_of(points);
         let squared = sse::dot(normal, normal);
         let has_area = squared > f32::EPSILON;
         let normal = normal * (1.0 / if has_area { squared } else { 1.0 }.sqrt());
-        let distance = sse::dot(normal, p0);
+        let distance = sse::dot(normal, points[0]);
         let id = self.facets.len();
-        let is_queued = has_area && bound >= distance;
+        let is_queued = has_area && (least..=most).contains(&distance);
         let nowhere = Edge { facet: id, side: 0 };
         self.facets.push(Facet { corners, beyond: [nowhere; 3], normal, distance, is_gone: false, is_queued });
         if is_queued {
@@ -186,23 +225,25 @@ impl Shell {
         found
     }
 
-    fn cover(&mut self, edges: &[Edge], bound: f32) {
+    fn cover(&mut self, edges: &[Edge], bounds: [f32; 2]) -> bool {
         let top = self.on_a.len() - 1;
-        let mut first = None;
-        let mut last = 0;
+        let mut new: Vec<usize> = Vec::with_capacity(edges.len());
         for edge in edges {
             let corners = self.facets[edge.facet].corners;
-            let new = self.add([corners[NEXT[edge.side]], corners[edge.side], top], bound);
-            self.link(Edge { facet: new, side: 0 }, *edge);
-            if first.is_some() {
-                self.link(Edge { facet: new, side: 2 }, Edge { facet: last, side: 1 });
+            let facet = self.add([corners[NEXT[edge.side]], corners[edge.side], top], bounds);
+            self.link(Edge { facet, side: 0 }, *edge);
+            if let Some(last) = new.last() {
+                if self.facets[facet].corners[0] != self.facets[*last].corners[1] {
+                    return false;
+                }
+                self.link(Edge { facet, side: 2 }, Edge { facet: *last, side: 1 });
             }
-            first = first.or(Some(new));
-            last = new;
+            new.push(facet);
         }
-        if let Some(first) = first {
-            self.link(Edge { facet: first, side: 2 }, Edge { facet: last, side: 1 });
+        if let (Some(first), Some(last)) = (new.first(), new.last()) {
+            self.link(Edge { facet: *first, side: 2 }, Edge { facet: *last, side: 1 });
         }
+        true
     }
 
     fn is_nearer(&self, one: usize, other: usize) -> bool {
@@ -243,18 +284,22 @@ impl Shell {
 
     fn nearest(&self, facet: usize) -> Nearest {
         let Facet { corners, normal, distance, .. } = self.facets[facet];
-        let [a0, a1, a2] = corners.map(|index| self.on_a[index]);
         let [p0, p1, p2] = corners.map(|index| self.corner(index));
         let (v0, v1) = (p1 - p0, p2 - p0);
-        let closest = normal * distance;
-        let v2 = closest - p0;
         let (d00, d01, d11) = (sse::dot(v0, v0), sse::dot(v0, v1), sse::dot(v1, v1));
-        let (d20, d21) = (sse::dot(v2, v0), sse::dot(v2, v1));
-        let area = d00 * d11 - d01 * d01;
-        let inverse = if area > f32::EPSILON { 1.0 / area } else { 0.0 };
-        let share_1 = (d11 * d20 - d01 * d21) * inverse;
-        let share_2 = (d00 * d21 - d01 * d20) * inverse;
-        let on_a = ((a1 - a0) * share_1 + (a2 - a0) * share_2) + a0;
-        Nearest { on_a, on_b: on_a - closest, normal: -normal, depth: -distance }
+        let (d0, d1) = (sse::dot(v0, p0), sse::dot(v1, p0));
+        let inverse = 1.0 / (d11 * d00 - d01 * d01);
+        let (share_1, share_2) = ((d1 * d01 - d0 * d11) * inverse, (d0 * d01 - d1 * d00) * inverse);
+        let point = |of: &[Vec3]| {
+            let [p0, p1, p2] = corners.map(|index| of[index]);
+            ((p2 - p0) * share_2 + (p1 - p0) * share_1) + p0
+        };
+        Nearest { on_a: point(&self.on_a), on_b: point(&self.on_b), normal: -normal, depth: -distance }
     }
+}
+
+fn normal_of([p0, p1, p2]: [Vec3; 3]) -> Vec3 {
+    let (one, other) = (p1 - p0, p2 - p0);
+    let shorter = if sse::dot(other, other) < sse::dot(one, one) { other } else { one };
+    shorter.cross(p2 - p1)
 }

@@ -1,5 +1,5 @@
 use crate::epa;
-use crate::gjk::{self, Block, Moved, Outcome};
+use crate::gjk::{self, Block, Moved, Nearest, Outcome};
 use crate::manifold::{Contact, Manifold, Point};
 use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::sse::{self, Frame};
@@ -10,8 +10,8 @@ const REPLACES_A_POINT: f32 = 0.05;
 const LEAST_MARGIN_SHARE: f32 = 0.05;
 const PARALLEL: f32 = 1e-6;
 
-pub fn margin(half: Vec3, length_scale: f32) -> f32 {
-    (sse::smallest(half) * MARGIN_SHARE).min(length_scale * MARGIN_SHARE)
+pub fn margin(half: Vec3) -> f32 {
+    sse::smallest(half) * MARGIN_SHARE
 }
 
 pub fn contacts(
@@ -19,10 +19,9 @@ pub fn contacts(
     [half_a, half_b]: [Vec3; 2],
     [a, b]: [&Transform; 2],
     reach: f32,
-    length_scale: f32,
 ) -> Vec<Contact> {
     let relative = sse::relative(b, a);
-    let margin = margin(half_a, length_scale).min(margin(half_b, length_scale));
+    let margin = margin(half_a).min(margin(half_b));
     let before = manifold.points.len();
     manifold.refresh(&Frame::of(&relative), margin * KEEPS_A_POINT);
     if manifold.points.len() == before && !manifold.is_outdated(&relative, margin) {
@@ -84,6 +83,10 @@ fn generate([half_a, half_b]: [Vec3; 2], [a, b]: &[Frame; 2], reach: f32) -> Opt
     Some(face_contacts(feature, offsets[feature], [half_a, half_b], [a, b], reach))
 }
 
+pub fn whole(half: Vec3) -> Block {
+    Block { core: half, margin: 0.0, least_margin: sse::smallest(half) * LEAST_MARGIN_SHARE }
+}
+
 fn one_by_distance(
     manifold: &mut Manifold,
     halves: [Vec3; 2],
@@ -104,10 +107,13 @@ fn one_by_distance(
     let mut warm = Vec::new();
     let nearest = match gjk::nearest(&moved, &other, a_to_b.position, reach, &mut warm, false) {
         Outcome::Touching(nearest) => nearest,
-        Outcome::Overlapping => match epa::deepest(&moved, &other, &warm) {
-            Some((nearest, true)) => nearest,
-            _ => return vec![],
-        },
+        Outcome::Overlapping => {
+            let [shape, other] = halves.map(whole);
+            match epa::deepest_of_whole(&Moved { shape: &shape, frame: a_to_b }, &other, &warm) {
+                Some((nearest, true)) => from_its_points(&nearest),
+                _ => return vec![],
+            }
+        }
         Outcome::Apart | Outcome::Unsure => return vec![],
     };
     let point = Point {
@@ -120,6 +126,13 @@ fn one_by_distance(
     let normal = sse::rotate(b.rotation, nearest.normal);
     let contact = |point: &Point| Contact { point: sse::point(b, point.on_b), normal, separation: point.separation };
     manifold.points.iter().map(contact).collect()
+}
+
+/// For two boxes the engine keeps only the points of the deepest overlap and takes normal and depth from them.
+fn from_its_points(found: &Nearest) -> Nearest {
+    let through = found.on_b - found.on_a;
+    let depth = sse::length(through);
+    Nearest { normal: through.map(|part| part / depth), depth: -depth, ..*found }
 }
 
 fn edges_apart(

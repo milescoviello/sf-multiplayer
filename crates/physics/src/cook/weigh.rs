@@ -131,7 +131,7 @@ pub fn inner_half(hull: &Hull, center: Vec3, size: Vec3, radius: f32) -> Vec3 {
 
     let step = (radius - least) / f32::from(SEARCH_STEPS);
     let growing = std::iter::successors(Some(least), |width| Some(width + step));
-    let widths = growing.take(usize::from(SEARCH_STEPS)).take_while(|width| fits(half(length, *width)));
+    let widths = growing.skip(1).take(usize::from(SEARCH_STEPS)).take_while(|width| fits(half(length, *width)));
     half(length, widths.last().unwrap_or(least))
 }
 
