@@ -32,7 +32,7 @@ use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
 pub use walk::Pace;
 
 use crate::anatomy::{Anatomy, Limb};
-use crate::loose::Loose;
+use crate::loose::{Empty, Loose};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Input {
@@ -103,7 +103,7 @@ pub struct Fighter {
     takes: Option<usize>,
     just_blinked_by: Vec3,
     pub(crate) tossed: Option<Loose>,
-    pub(crate) emptied: Option<(BodyId, usize)>,
+    pub(crate) emptied: Option<(BodyId, Empty)>,
     pub(crate) lays_weapons_down: bool,
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub asks_before_throwing: bool,

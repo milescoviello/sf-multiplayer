@@ -23,11 +23,21 @@ pub struct Armament {
     pub blade: Option<PunchForce>,
     pub endures_damage: f32,
     pub blinks: bool,
+    pub leftover: Option<Leftover>,
     pub zone: Option<Zone>,
     pub spin: Option<(usize, Spin)>,
     pub bow: Option<BowHandler>,
     pub drop: Option<Tree>,
     pub shot: Option<Shot>,
+}
+
+/// Four weapons for the hand still hold the one that lies on the ground. Nothing can touch it, but until it is gone it
+/// takes numbers of the engine, and the order of the solver follows those.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Leftover {
+    pub node: usize,
+    pub hover_force: f32,
+    pub seconds_left: f32,
 }
 
 impl Armament {
@@ -82,6 +92,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
     });
     Ok(Armament {
         name: part.name.clone(),
+        leftover: leftover(parts, &kept)?,
         tree,
         node,
         parts: kept.clone(),
@@ -99,6 +110,17 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         shot: None,
         endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,
     })
+}
+
+fn leftover(parts: &[CharacterPart], kept: &[usize]) -> Result<Option<Leftover>> {
+    for (node, part) in kept.iter().enumerate() {
+        let values = |script: &str| parts[*part].scripts.iter().find(|own| own.script.name.as_ref() == script);
+        if let Some((lying, removed)) = values("WeaponPickUp").zip(values("RemoveAfterSeconds")) {
+            let hover_force = lying.values.number("upForce")?;
+            return Ok(Some(Leftover { node, hover_force, seconds_left: removed.values.number("time")? }));
+        }
+    }
+    Ok(None)
 }
 
 fn effect(part: &CharacterPart) -> Result<Option<Effect>> {
@@ -142,8 +164,7 @@ fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
     kept.reverse();
     let root = kept.len() - 1;
     for (index, part) in parts.iter().enumerate().skip(weapon + 1) {
-        let is_inside = part.parent.is_some_and(|parent| kept[root..].contains(&parent));
-        if is_inside && !carries(part, "WeaponPickUp") {
+        if part.parent.is_some_and(|parent| kept[root..].contains(&parent)) {
             kept.push(index);
         }
     }

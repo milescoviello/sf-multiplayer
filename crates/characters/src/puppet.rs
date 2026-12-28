@@ -219,6 +219,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
     ];
     let blade = PunchForce { damage_multiplier: 3.0, force_multiplier: 1.0, unblockable: true };
     Armament {
+        leftover: None,
         name: "Weapon".into(),
         tree: Tree { name: "Weapon".into(), nodes: vec![holder, whole(Some(0), vec![body(5.0, 0)]), bar(1)] },
         node: 1,

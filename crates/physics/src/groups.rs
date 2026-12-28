@@ -66,6 +66,7 @@ struct Group {
 #[derive(Clone, Debug, Default)]
 pub struct Groups {
     switched: Vec<(usize, bool)>,
+    unplaced: Vec<usize>,
     ids: Ids,
     of_body: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
@@ -76,11 +77,17 @@ impl Groups {
         if self.of_body.len() <= body {
             self.of_body.resize(body + 1, GONE);
         }
+        self.wait_for_a_place(body);
+    }
+
+    fn wait_for_a_place(&mut self, body: usize) {
         self.of_body[body] = UNPLACED;
+        self.unplaced.push(body);
     }
 
     pub fn remove_bodies(&mut self, bodies: &[usize]) {
         let mut empty = BTreeSet::new();
+        self.unplaced.retain(|body| !bodies.contains(body));
         for body in bodies {
             let id = std::mem::replace(&mut self.of_body[*body], GONE);
             let Some(group) = self.by_id.get_mut(&id) else { continue };
@@ -116,7 +123,7 @@ impl Groups {
         for body in new.iter().flat_map(Link::held) {
             self.lend(body);
         }
-        for body in 0..self.of_body.len() {
+        for body in std::mem::take(&mut self.unplaced) {
             if self.of_body[body] == UNPLACED {
                 self.place(body);
             }
@@ -142,7 +149,7 @@ impl Groups {
             if on && !around.is_empty() {
                 self.lend(body);
             } else if !on && self.of_body[body] == LENT {
-                self.of_body[body] = UNPLACED;
+                self.wait_for_a_place(body);
                 for (id, end) in around {
                     self.join(body, id, end == 0);
                 }
@@ -397,6 +404,16 @@ mod tests {
         part(&mut groups, ground.hold);
         assert_eq!(groups.by_id[&0].members, [3, 2, 1, 0]);
         assert_eq!(order(&groups), [(2, 3), (0, 1), (1, 2)]);
+    }
+
+    #[test]
+    fn bodies_get_their_ids_in_the_order_they_came() {
+        let mut groups = groups(3, &[]);
+        groups.remove_bodies(&[1, 2]);
+        groups.add_body(2);
+        groups.add_body(1);
+        groups.connect(&[]);
+        assert_eq!(groups.of_body, [0, 1, 2]);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
-use sf_characters::{BowHandler, Brawl, Event, Input, Limb, Moment, Piece, Toss};
+use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Toss};
 use sf_maps::{Hazard, Node, PhysicsSettings};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_stage::Stage;
@@ -204,6 +204,43 @@ fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
     arena.play(60);
     let falls_to = arena.stage.scene.bodies[empty].pose().position.y;
     assert!(falls_to < -1.0, "nothing holds an empty gun up: {falls_to}");
+}
+
+#[test]
+fn a_pickup_left_inside_a_weapon_falls_out_of_the_world_after_its_time_in_the_hand() {
+    let mut arena = Arena::new(&[0.0]);
+    let sword = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[SWORD];
+    let lies = sword.drop.as_ref().expect("a sword on the ground").nodes[0].clone();
+    sword.leftover = Some(Leftover { node: sword.tree.nodes.len(), hover_force: 0.0, seconds_left: 1.0 });
+    sword.tree.nodes.push(Node { parent: Some(1), ..lies });
+    let bodies = |arena: &Arena| arena.brawl.fighters[0].held.as_ref().map(|held| held.bodies.len());
+
+    arena.brawl.fighters[0].take(SWORD);
+    arena.play(40);
+    assert_eq!(bodies(&arena), Some(2));
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(40);
+    arena.brawl.fighters[0].take(SWORD);
+    arena.play(10);
+    assert_eq!(bodies(&arena), Some(2), "its time stands still while the sword is put away");
+    arena.play(15);
+    assert_eq!(bodies(&arena), Some(1));
+}
+
+#[test]
+fn a_weapon_with_two_bodies_leaves_none_of_them_behind() {
+    let mut arena = Arena::new(&[0.0]);
+    let nodes = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[SWORD].drop.as_mut().expect("a sword").nodes;
+    let inner = Node { parent: Some(0), ..nodes[0].clone() };
+    nodes.push(inner);
+    let awake = |arena: &Arena| arena.stage.scene.bodies.iter().filter(|body| !body.sleep.asleep).count();
+    let before = awake(&arena);
+    let lies = arena.brawl.lay(&mut arena.stage, SWORD, vec3(0.0, 9.0, 9.0), Quat::IDENTITY, Toss::Falls);
+    arena.play(2);
+    assert_eq!(awake(&arena), before + 2);
+    arena.brawl.take_away(&mut arena.stage, lies.expect("a sword"));
+    arena.play(2);
+    assert_eq!(awake(&arena), before);
 }
 
 #[test]

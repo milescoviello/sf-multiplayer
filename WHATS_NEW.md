@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: weapons join and leave the world in the game's order
+
+- The engine solves in the order things came, so a weapon that came from the outside in changed the last digits of every
+  player in the fight. Weapons now join from their innermost parts outwards, also with the pickup that the shield, the
+  fan, the laser and the golden sword still hold inside. 138 of 152 recorded fights are exact to their last step.
+- A shield that is picked up from the ground no longer leaves an invisible body behind.
+
 ## 2026-12-28: snakes, chains and glue to the last digit
 
 - Bodies that touch, chains that are pulled apart, snakes that hatch and things stuck with glue now go through the

@@ -99,6 +99,12 @@ impl Object {
         self.holding(self.local(place, scale))
     }
 
+    #[must_use]
+    pub fn moved_to(&self, place: &Transform) -> Self {
+        let above = Self { own_and_parents: self.own_and_parents[1..].to_vec() };
+        above.holding_at(place, self.own().scale)
+    }
+
     /// Unity keeps a place relative to the parent, so a place that is set comes back with other last bits.
     pub fn kept(&self, place: &Transform) -> Transform {
         let local = self.local(place, UNIT);

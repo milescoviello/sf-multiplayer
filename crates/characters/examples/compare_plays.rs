@@ -12,7 +12,7 @@ use sf_stage::Stage;
 const NUMBERS: usize = 13;
 const NEGATIVE_ZERO: u32 = 0x8000_0000;
 const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
-const MENU_MODS_AND_EMPTY_PARTS: [&str; 3] = ["GameManagement/", "BepInEx_Manager/", "weapon1 of"];
+const MENU_AND_MODS: [&str; 2] = ["GameManagement/", "BepInEx_Manager/"];
 const WHERE_PLAYERS_ARE_MADE: Vec3 = vec3(0.0, 8.0, 0.0);
 
 #[derive(Default)]
@@ -189,6 +189,14 @@ fn put(stage: &mut Stage, body: usize, now: &[f32; NUMBERS], recorded: &[f32; NU
     (body.velocity, body.spin) = (vec3(vx, vy, vz), vec3(sx, sy, sz));
 }
 
+fn named<'a>(bodies: impl Iterator<Item = (&'a str, usize)>, root: usize, name: &str) -> Option<usize> {
+    let mut bodies = bodies.map(|(own, body)| (own.replace(' ', "_"), body)).collect::<Vec<_>>();
+    let top = bodies.iter_mut().find(|(_, body)| *body == root)?;
+    top.0 += "(Clone)";
+    let above = top.0.clone();
+    bodies.into_iter().find(|(own, _)| format!("{above}/{own}") == name).map(|(_, body)| body)
+}
+
 fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]) -> Option<usize> {
     let mut found = Vec::new();
     for device in brawl.devices.values() {
@@ -200,12 +208,10 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
         }
     }
     for loose in brawl.loose.values() {
-        let own = brawl.anatomy.armory[loose.weapon].drop.as_ref().map(|drop| drop.nodes[0].name.replace(' ', "_"));
-        found.extend(own.filter(|own| format!("{own}(Clone)/{own}(Clone)") == name).map(|_| loose.body));
+        found.extend(named(loose.bodies(), loose.body, name));
     }
-    for (body, weapon) in &brawl.empties {
-        let own = brawl.anatomy.armory[*weapon].name.replace(' ', "_");
-        found.extend((format!("{own}(Clone)/{own}(Clone)") == name).then_some(*body));
+    for (body, empty) in &brawl.empties {
+        found.extend(named(empty.bodies(), *body, name));
     }
     found.extend(brawl.camera.filter(|_| name == CAMERA).map(|camera| camera.ball));
     let away = |body: &usize| {
@@ -278,7 +284,7 @@ fn compare(
             .map(|(name, recorded)| (name.clone(), made_body(&brawl, &stage, name, recorded), recorded));
         for (name, body, recorded) in players.chain(things).collect::<Vec<_>>() {
             let Some(body) = body else {
-                if !MENU_MODS_AND_EMPTY_PARTS.iter().any(|outside| name.starts_with(outside)) {
+                if !MENU_AND_MODS.iter().any(|outside| name.starts_with(outside)) {
                     furthest = (f32::INFINITY, format!("step {}: {name} is missing", index + 1));
                 }
                 continue;

@@ -9,7 +9,7 @@ use super::punch::Piece;
 use super::rig::{FORWARD, accelerate, accelerate_spin, change_velocity, direction, length, position};
 use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
-use crate::armory::Armament;
+use crate::armory::{Armament, Leftover};
 use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay, lay_empty};
 use crate::zones::{Reach, Trigger};
@@ -38,6 +38,7 @@ pub struct Held {
     pub(super) shoots_in: Option<f32>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
+    leftover: Option<Leftover>,
 }
 
 impl Held {
@@ -76,6 +77,7 @@ impl Held {
             shoots_in: None,
             reach: None,
             shots_fired: 0,
+            leftover: armament.leftover,
         }
     }
 
@@ -273,8 +275,8 @@ impl Fighter {
         let (weapon, at, degrees) = (held.weapon, vec3(0.0, at.y, at.z), [turn.y, turn.z]);
         self.events.push(Event::ThrewAway { weapon, at, degrees });
         if self.lays_weapons_down {
-            let made = lay_empty(stage, &held.tree, anatomy.armory[weapon].node, at, degrees);
-            self.emptied = made.map(|body| (body, weapon));
+            let own = (weapon, &held.tree, held.leftover);
+            self.emptied = lay_empty(stage, &anatomy.armory[weapon], own, at, degrees);
         }
         self.let_go(stage);
     }
@@ -305,6 +307,8 @@ impl Fighter {
         else {
             return;
         };
+        Leftover::pass(&mut held.leftover, &mut held.tree, &mut held.added, stage, seconds);
+        held.bodies.retain(|body| held.added.bodies.contains(&Some(*body)));
         if settings.lasts_seconds != 0.0 && self.fists.since_attack > 0.0 {
             held.lasted += seconds;
         }
@@ -382,9 +386,9 @@ impl Fighter {
         let Some(mut held) = self.held.take() else { return };
         let bodies = held.added.bodies.iter();
         held.before = bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect();
-        for body in held.bodies.drain(..) {
-            stage.remove(body);
-        }
+        held.bodies.clear();
+        stage.switch_off(&held.tree, &held.added);
+        held.added = Added::default();
         self.put_away.insert(held.weapon, held);
     }
 
