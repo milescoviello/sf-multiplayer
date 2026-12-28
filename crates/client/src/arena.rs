@@ -167,7 +167,7 @@ impl Arena {
 
     pub fn follow(&mut self, walls: &Walls) {
         for ((_, id), (_, block)) in self.blocks.iter().zip(walls.blocks()) {
-            self.stage.scene.shapes[*id].place = block.place;
+            self.stage.scene.move_shape(*id, block.place);
         }
         self.brawl.facets = walls.facets();
     }

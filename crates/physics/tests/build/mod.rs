@@ -235,6 +235,7 @@ impl Builder {
         if let Some(body) = self.names.get(name) {
             let pose = self.found(name).pose();
             self.scene.bodies[*body].set_pose(&pose);
+            self.scene.body_was_placed(*body);
         }
     }
 
@@ -250,7 +251,7 @@ impl Builder {
             };
             let shape = Shape { body, layer: 0, place, form: form(&object, outline), surface };
             match index {
-                Some(index) => self.scene.shapes[index] = shape,
+                Some(index) => self.scene.reshape(index, shape),
                 None => index = Some(self.scene.add_shape(shape)),
             }
             if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {

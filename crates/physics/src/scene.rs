@@ -17,6 +17,8 @@ use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::merge::{Point, merged};
 use crate::population::{JointId, ShapeId};
 use crate::projection;
+use crate::queries::Queries;
+use crate::query_tree::Span;
 use crate::rounds::{Bodies, in_rounds};
 use crate::rows::Rows;
 use crate::sleep::Moving;
@@ -34,6 +36,7 @@ pub struct Settings {
     pub contact_offset: f32,
     pub position_iterations: u8,
     pub velocity_iterations: u8,
+    pub shapes_elsewhere: usize,
 }
 
 impl Default for Settings {
@@ -46,6 +49,7 @@ impl Default for Settings {
             contact_offset: 0.01,
             position_iterations: 6,
             velocity_iterations: 1,
+            shapes_elsewhere: 0,
         }
     }
 }
@@ -68,14 +72,23 @@ impl Form {
         }
     }
 
-    pub(crate) fn middle_and_half(&self, place: &Transform) -> (Vec3, Vec3) {
-        let (center, reach) = match self {
+    fn middle_and_reach(&self, place: &Transform) -> (Vec3, Vec3) {
+        match self {
             Self::Sphere { radius } => (place.position, vec3(*radius, *radius, *radius)),
             Self::Capsule(capsule) => (place.position, bounds::reach_of_capsule(place, *capsule)),
             Self::Box { half } => (place.position, bounds::reach_of_box(place, *half)),
             Self::Hull(solid) => bounds::around_hull(place, solid),
-        };
+        }
+    }
+
+    pub(crate) fn middle_and_half(&self, place: &Transform) -> (Vec3, Vec3) {
+        let (center, reach) = self.middle_and_reach(place);
         bounds::middle_and_half(center, reach)
+    }
+
+    pub(crate) fn span(&self, place: &Transform) -> Span {
+        let (middle, reach) = self.middle_and_reach(place);
+        Span { low: middle - reach, high: middle + reach }
     }
 
     pub(crate) fn bounds(&self, place: &Transform, contact_offset: f32) -> Bounds {
@@ -150,6 +163,7 @@ pub struct Scene {
     parted: Vec<[BodyId; 2]>,
     pub(crate) met_early: Vec<Early>,
     pairs_made: u64,
+    pub(crate) queries: Queries,
 }
 
 pub(crate) type Key = (ShapeId, ShapeId);
@@ -237,6 +251,7 @@ impl Scene {
             parted: vec![],
             met_early: vec![],
             pairs_made: 0,
+            queries: Queries::default(),
         }
     }
 
@@ -309,12 +324,14 @@ impl Scene {
             body.sleep.count_down(&moving, &body.center_to_world, self.settings.sleep_threshold, step_seconds);
         }
         self.project_joints();
+        self.index_after_a_step();
         self.note_touches();
         self.find_pairs_after_the_step();
-        for (body, held) in held {
-            let body = &mut self.bodies[body];
+        for (id, held) in held {
+            let body = &mut self.bodies[id];
             if !body.sleep.asleep && !body.is_kinematic {
                 body.keep_locked(held);
+                self.body_was_placed(id);
             }
         }
         self.follow_what_they_hang_from(hanging);
@@ -417,6 +434,7 @@ impl Scene {
         self.bodies[body].set_pose(pose);
         self.bodies[body].center_before = None;
         self.stored_places.remove(&body);
+        self.body_was_placed(body);
         self.bodies[body].sleep.disturb();
         for (key, pair) in &mut self.pairs {
             if [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body)) {

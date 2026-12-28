@@ -50,6 +50,7 @@ impl Brawl {
                 at: Vec3::ZERO,
             }
         });
+        stage.scene.index_everything();
         self.follow_the_ball(&stage.scene);
     }
 

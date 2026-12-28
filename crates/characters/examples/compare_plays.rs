@@ -9,6 +9,7 @@ use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
+const SHAPES_OF_THE_RECORDER: usize = 400;
 const NUMBERS: usize = 13;
 const NEGATIVE_ZERO: u32 = 0x8000_0000;
 const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
@@ -256,6 +257,7 @@ fn compare(
     is_followed: bool,
 ) -> Outcome {
     let mut stage = Stage::new(settings);
+    stage.scene.settings.shapes_elsewhere = SHAPES_OF_THE_RECORDER;
     let mut brawl = Brawl::new(anatomy.clone());
     brawl.hang_the_camera(&mut stage, camera);
     rest_the_camera(&brawl, &mut stage, steps);

@@ -1,10 +1,9 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::Part;
-use sf_physics::casts::ray;
 use sf_physics::math::Vec3;
 use sf_physics::script::{distance, turn_vector};
 use sf_physics::unity::{self, Local, Object, Outline};
-use sf_physics::{BodyId, Form, Push, Scene, ShapeId};
+use sf_physics::{BodyId, Cast, Form, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
 use crate::fighter::{Brawl, Means, Piece};
@@ -62,10 +61,9 @@ fn half(object: &Object, outline: Outline) -> Vec3 {
 }
 
 impl Brawl {
-    fn sees_as_far_as(&self, scene: &Scene, from: Vec3, along: Vec3, layers: u32) -> f32 {
+    fn sees_as_far_as(&self, scene: &mut Scene, from: Vec3, along: Vec3, layers: u32) -> f32 {
         let is_met = |layer: u8| layers >> (layer % 32) & 1 == 1;
-        let shapes = scene
-            .nearest(|shape, place| is_met(shape.layer).then(|| ray(&shape.form, place, from, along, FARTHEST))?);
+        let shapes = scene.nearest(&Cast { from, along, reach: FARTHEST, radius: 0.0 }, |shape| is_met(shape.layer));
         let facets = self.facets.iter().filter(|facet| is_met(facet.layer));
         let facets = facets.filter_map(|facet| facet.meets(from, along, FARTHEST));
         shapes.map(|(_, hit)| hit).into_iter().chain(facets).map(|hit| hit.distance).fold(FARTHEST, f32::min)
@@ -81,7 +79,7 @@ impl Brawl {
                 && let Some(own) = self.fighters[index].aim_the_sight(&self.anatomy, stage)
             {
                 let along = turn_vector(own.rotation, FORWARD);
-                let length = self.sees_as_far_as(&stage.scene, own.position, along, layers);
+                let length = self.sees_as_far_as(&mut stage.scene, own.position, along, layers);
                 let now = self.fighters[index].stretch_the_sight(&self.anatomy, stage, length);
                 reach.now = now.unwrap_or(reach.now);
             }
@@ -89,10 +87,10 @@ impl Brawl {
                 held.reach = Some(reach);
             }
         }
-        self.aim_the_planted_beams(&stage.scene);
+        self.aim_the_planted_beams(&mut stage.scene);
     }
 
-    fn aim_the_planted_beams(&mut self, scene: &Scene) {
+    fn aim_the_planted_beams(&mut self, scene: &mut Scene) {
         let mut seen = Vec::new();
         for device in self.devices.values().filter(|device| !device.sights.is_empty()) {
             let Some(tree) = self.device_tree(device.source) else { continue };

@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::{Call, CallAction, DelayedSpawn, Explosion, Faces, Node, Part, Shake, Tree};
-use sf_physics::casts::{self, Hit, ray, thick_ray};
+use sf_physics::casts::{self, Hit};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{direction, dot, length, turn_vector};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, stored_rotation};
-use sf_physics::{BodyId, Push, Scene, ShapeId};
+use sf_physics::{BodyId, Cast, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
@@ -431,30 +431,28 @@ impl Brawl {
 
     fn first_hit(
         &self,
-        scene: &Scene,
+        scene: &mut Scene,
         way: &Way,
         bullet: &Bullet,
         passes_players: bool,
     ) -> Option<(Option<ShapeId>, Hit)> {
         let Way { from, along, reach } = *way;
         let is_met = |layer: u8| bullet.meets_layers >> (layer % 32) & 1 == 1;
-        let is_player = |found: &(Option<ShapeId>, Hit)| {
-            let body = found.0.and_then(|shape| scene.shapes[shape].body);
+        let is_player = |scene: &Scene, shape: Option<ShapeId>| {
+            let body = shape.and_then(|shape| scene.shapes[shape].body);
             passes_players && body.is_some_and(|body| self.owners.contains_key(&body))
         };
         let nearest =
             |one: &(Option<ShapeId>, Hit), other: &(Option<ShapeId>, Hit)| one.1.distance.total_cmp(&other.1.distance);
-        let shapes =
-            scene.nearest(|shape, place| is_met(shape.layer).then(|| ray(&shape.form, place, from, along, reach))?);
+        let shapes = scene.nearest(&Cast { from, along, reach, radius: 0.0 }, |shape| is_met(shape.layer));
         let facets = self.facets.iter().filter(|facet| is_met(facet.layer));
         let facets = facets.filter_map(|facet| Some((None, facet.meets(from, along, reach)?)));
         let thin = facets.chain(shapes.map(|(shape, hit)| (Some(shape), hit))).min_by(nearest);
-        thin.filter(|found| !is_player(found)).or_else(|| {
-            let thick = scene.nearest(|shape, place| {
-                is_met(shape.layer).then(|| thick_ray(&shape.form, place, from, along, reach, THICKNESS))?
-            });
-            thick.map(|(shape, hit)| (Some(shape), hit)).filter(|found| !is_player(found))
-        })
+        if let Some(found) = thin.filter(|found| !is_player(scene, found.0)) {
+            return Some(found);
+        }
+        let thick = scene.nearest(&Cast { from, along, reach, radius: THICKNESS }, |shape| is_met(shape.layer));
+        thick.map(|(shape, hit)| (Some(shape), hit)).filter(|found| !is_player(scene, found.0))
     }
 
     pub(crate) fn fly(&mut self, stage: &mut Stage) {
@@ -485,7 +483,7 @@ impl Brawl {
     ) {
         let holder = Holder::new(whole, &volley.root);
         let way = bullet.advance(flight, &holder);
-        let Some((shape, hit)) = self.first_hit(&stage.scene, &way, bullet, flight.passes_players) else { return };
+        let Some((shape, hit)) = self.first_hit(&mut stage.scene, &way, bullet, flight.passes_players) else { return };
         let body = shape.and_then(|shape| stage.scene.shapes[shape].body);
         let struck = body.and_then(|body| self.owners.get(&body).copied());
         let (travels, strength) = (bullet.travels(flight), volley.damage_share(flight));

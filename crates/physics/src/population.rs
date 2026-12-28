@@ -1,9 +1,10 @@
 use crate::body::Body;
-use crate::casts::{Hit, ray};
+use crate::casts::Hit;
 use crate::groups::Hold;
 use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
+use crate::queries::Cast;
 use crate::scene::{BodyId, Key, Pair, Scene, Shape};
 
 pub type ShapeId = usize;
@@ -25,6 +26,7 @@ impl Scene {
         self.gone_shapes.remove(&id);
         self.new_shapes.push(id);
         fill(&mut self.shapes, id, shape);
+        self.index_a_shape(id);
         id
     }
 
@@ -68,24 +70,14 @@ impl Scene {
     }
 
     pub fn nearest_on_a_ray(
-        &self,
+        &mut self,
         from: Vec3,
         along: Vec3,
         reach: f32,
         counts: impl Fn(&Shape) -> bool,
     ) -> Option<(ShapeId, Hit)> {
         let length = along.magnitude();
-        let along = along.map(|part| part / length);
-        self.nearest(|shape, place| if counts(shape) { ray(&shape.form, place, from, along, reach) } else { None })
-    }
-
-    pub fn nearest(&self, cast: impl Fn(&Shape, &Transform) -> Option<Hit>) -> Option<(ShapeId, Hit)> {
-        let here = self.shapes.iter().enumerate().filter(|(id, _)| !self.gone_shapes.contains(id));
-        let hits = here.filter_map(|(id, shape)| {
-            let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));
-            Some((id, cast(shape, &place)?))
-        });
-        hits.min_by(|(_, one), (_, other)| one.distance.total_cmp(&other.distance))
+        self.nearest(&Cast { from, along: along.map(|part| part / length), reach, radius: 0.0 }, counts)
     }
 
     pub fn change_layer(&mut self, body: BodyId, layer: u8) {
@@ -100,11 +92,17 @@ impl Scene {
     /// The engine forgets what touched the ground when the ground itself is moved.
     pub fn move_shape(&mut self, shape: ShapeId, place: Transform) {
         self.shapes[shape].place = place;
+        self.shape_was_placed(shape);
         if self.shapes[shape].body.is_none() {
             for (_, pair) in self.pairs.iter_mut().filter(|(key, _)| key.0 == shape || key.1 == shape) {
                 pair.forget();
             }
         }
+    }
+
+    pub fn reshape(&mut self, shape: ShapeId, new: Shape) {
+        self.shapes[shape] = new;
+        self.shape_was_placed(shape);
     }
 
     pub fn set_layer(&mut self, shape: ShapeId, layer: u8) {
@@ -190,6 +188,7 @@ impl Scene {
         } else {
             self.sweep.remove(shape);
         }
+        self.drop_a_shape(shape);
         self.shapes[shape].body = None;
         self.leaving_shapes.push(shape);
     }
