@@ -39,6 +39,7 @@ pub struct Brawl {
     pub hands_weapons_over: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
     pub loose: BTreeMap<BodyId, Loose>,
+    pub empties: BTreeMap<BodyId, usize>,
     pub(crate) taken: Vec<BodyId>,
     pub volleys: Vec<Volley>,
     pub bursts: Vec<Burst>,
@@ -77,6 +78,7 @@ impl Brawl {
             hands_weapons_over: true,
             hazards: BTreeMap::new(),
             loose: BTreeMap::new(),
+            empties: BTreeMap::new(),
             taken: vec![],
             volleys: vec![],
             bursts: vec![],
@@ -157,6 +159,7 @@ impl Brawl {
         for fighter in present(&mut self.fighters) {
             fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds);
         }
+        self.turn_the_empties_upright(&mut stage.scene);
         self.is_in_a_step = true;
         self.fly(stage);
         self.push_the_devices(stage);

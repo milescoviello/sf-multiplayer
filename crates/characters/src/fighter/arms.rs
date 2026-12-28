@@ -11,8 +11,7 @@ use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
 use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
-use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
-use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay};
+use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay, lay_empty};
 use crate::zones::{Reach, Trigger};
 
 const SHAKE_OF_A_THROW: f32 = 0.3;
@@ -130,27 +129,6 @@ fn grasp(anchor: Vec3) -> Joint {
         collide_connected: false,
         projection_distance: Some(PROJECTED_FROM),
         break_force: None,
-    }
-}
-
-fn upright_torque(rotation: Quat, upright: &KeepUpUsingDot) -> Vec3 {
-    let index = |direction: TorqueDirection| match direction {
-        TorqueDirection::Right => 0,
-        TorqueDirection::Up => 1,
-        TorqueDirection::Forward => 2,
-    };
-    let axes = [RIGHT, UP, FORWARD];
-    let own = axes.map(|axis| script::turn_vector(rotation, axis));
-    let around = index(upright.local_torque_direction);
-    let downward = -axes[index(upright.world_direction)];
-    if script::dot(own[index(upright.local_direction)], downward) <= upright.dot_threshold {
-        return Vec3::ZERO;
-    }
-    let degrees = euler_degrees(rotation).to_array()[around];
-    if degrees > 0.0 && degrees < 180.0 {
-        own[around] * -upright.force * degrees.min(upright.cap)
-    } else {
-        own[around] * upright.force * (degrees - 360.0).abs().min(upright.cap)
     }
 }
 
@@ -282,16 +260,17 @@ impl Fighter {
         held.tree.nodes[string].position = STRING_BEHIND_THE_BOW;
     }
 
-    pub(super) fn throw_the_empty_weapon_away(&mut self, stage: &mut Stage) {
+    pub(super) fn throw_the_empty_weapon_away(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.3;
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
-        let turn = euler_degrees(stage.scene.bodies[held.body()].pose().rotation);
-        self.events.push(Event::ThrewAway {
-            weapon: held.weapon,
-            at: vec3(0.0, at.y, at.z),
-            degrees: [turn.y, turn.z],
-        });
+        let turn = euler_degrees(held.object(&self.holder, anatomy.armory[held.weapon].node).place().rotation);
+        let (weapon, at, degrees) = (held.weapon, vec3(0.0, at.y, at.z), [turn.y, turn.z]);
+        self.events.push(Event::ThrewAway { weapon, at, degrees });
+        if self.lays_weapons_down {
+            let made = lay_empty(stage, &held.tree, anatomy.armory[weapon].node, at, degrees);
+            self.emptied = made.map(|body| (body, weapon));
+        }
         self.let_go(stage);
     }
 
@@ -377,7 +356,7 @@ impl Fighter {
         let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_ref()) else { return };
         if let Some(upright) = &armament.upright {
             let rotation = held.object(&self.holder, armament.node).place().rotation;
-            accelerate_spin(scene, held.body(), upright_torque(rotation, upright));
+            accelerate_spin(scene, held.body(), upright.torque(rotation));
         }
     }
 

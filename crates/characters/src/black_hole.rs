@@ -45,7 +45,9 @@ impl Brawl {
             let Some(mut hole) = device.hole.take() else { continue };
             let at = device.root.position;
             if hole.known.is_empty() {
-                hole.known = self.loose.keys().chain(self.device_bodies.keys()).copied().collect();
+                let camera = self.camera.map(|camera| camera.ball);
+                let loose = self.loose.keys().chain(self.empties.keys()).chain(self.device_bodies.keys());
+                hole.known = loose.copied().chain(camera).collect();
             }
             self.shakes.push(in_a_ball(&mut self.random) * (hole.size * stage.scene.settings.step_seconds * 4.0));
             self.swallow_the_players(stage, &hole, at);
