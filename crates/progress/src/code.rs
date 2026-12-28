@@ -91,7 +91,14 @@ impl Code {
     }
 
     pub fn has_function(&self, place: &str) -> bool {
-        let Some((path, function)) = place.split_once('#') else { return false };
+        let (path, function) = if let Some((path, function)) = place.split_once('#') {
+            (path, function)
+        } else if let Some((path, rest)) = place.split_once("::") {
+            let Some((_, function)) = rest.rsplit_once("::") else { return false };
+            (path, function)
+        } else {
+            return false;
+        };
         self.sources.get(path).is_some_and(|text| declares(text, function))
     }
 
@@ -105,7 +112,6 @@ impl Code {
         found.map(|(path, _)| format!("{path}#{function}"))
     }
 
-    /// A type that only reads a script's settings does not run it, so it counts where the type is used.
     pub fn runs_script(&self, name: &str) -> Option<String> {
         let (literal, declared) = (format!("\"{name}\""), format!("SCRIPT: &'static str = \"{name}\""));
         self.sources.iter().filter(|(_, text)| text.contains(&literal)).find_map(|(path, text)| {
@@ -163,6 +169,8 @@ pub mod tests {
         assert_eq!(place("AI", "get_IsShut"), Some("crates/a/src/x.rs#is_shut".into()));
         assert_eq!((place("Door", "Open"), place("Door", "IsShut")), (None, None));
         assert!(code.has_function("crates/a/src/x.rs#open") && !code.has_function("crates/a/src/x.rs#shut"));
+        assert!(code.has_function("crates/a/src/x.rs::Door::on_gui"));
+        assert!(!code.has_function("crates/a/src/x.rs::Door::missing"));
         assert_eq!(
             ["P2PPackageHandler", "AI", "SetLinePositions"].map(super::snake_case),
             ["p2p_package_handler", "ai", "set_line_positions"]

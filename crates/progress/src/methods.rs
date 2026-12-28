@@ -98,7 +98,7 @@ impl Methods {
             } else {
                 match verdict {
                     "port" | "inline" | "own" => {
-                        if !place.contains('#') {
+                        if !place.contains('#') && !place.contains("::") {
                             return Err(format!("no function in {line}").into());
                         }
                         if !proof.is_empty() && !proof.starts_with("alike in ") {
