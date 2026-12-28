@@ -1,7 +1,9 @@
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::curve::evaluate;
-use crate::model::Curve;
+use crate::model::{Curve, Key};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 const MAX_EVENTS: i32 = 64;
@@ -129,6 +131,113 @@ fn wrap_ping_pong(time: f32, start: f32, length: f32) -> f32 {
     start + time
 }
 
+#[derive(Clone, Debug)]
+struct StreamedKey {
+    index: i32,
+    coeff: [f32; 4],
+    value: f32,
+    out_slope: f32,
+    in_slope: f32,
+}
+
+#[derive(Clone, Debug)]
+struct StreamedFrame {
+    time: f32,
+    keys: Vec<StreamedKey>,
+}
+
+fn parse_frames(bytes: &[u8]) -> Option<Vec<StreamedFrame>> {
+    let mut frames = Vec::new();
+    let mut pos = 0;
+    while pos < bytes.len() {
+        let time = f32_at(bytes, pos)?;
+        let count = i32_at(bytes, pos + 4)?;
+        if !(0..=64).contains(&count) {
+            return None;
+        }
+        pos += 8;
+        let mut keys = Vec::with_capacity(count as usize);
+        for _ in 0..count {
+            let index = i32_at(bytes, pos)?;
+            let mut coeff = [0.0; 4];
+            for part in &mut coeff {
+                *part = f32_at(bytes, pos + 4)?;
+                pos += 4;
+            }
+            pos += 4;
+            keys.push(StreamedKey { index, coeff, value: coeff[3], out_slope: coeff[2], in_slope: 0.0 });
+        }
+        frames.push(StreamedFrame { time, keys });
+    }
+    if pos == bytes.len() && !frames.is_empty() { Some(frames) } else { None }
+}
+
+fn next_in_slope(previous: &StreamedKey, current: &StreamedKey, dx: f32) -> f32 {
+    if previous.coeff[0] == 0.0 && previous.coeff[1] == 0.0 && previous.coeff[2] == 0.0 {
+        return f32::INFINITY;
+    }
+    let dx = dx.max(0.0001);
+    let dy = current.value - previous.value;
+    let length = 1.0 / (dx * dx);
+    let d1 = previous.out_slope * dx;
+    let d2 = dy + dy + dy - d1 - d1 - previous.coeff[1] / length;
+    d2 / dx
+}
+
+fn frames_to_curves(frames: &mut [StreamedFrame]) -> Vec<Curve> {
+    for frame_index in 2..frames.len().saturating_sub(1) {
+        let (previous, current) = frames.split_at_mut(frame_index);
+        let time = current[0].time;
+        for key in &mut current[0].keys {
+            let mut found = None;
+            for previous_frame in previous.iter().rev() {
+                if let Some(previous_key) = previous_frame.keys.iter().find(|candidate| candidate.index == key.index) {
+                    found = Some((previous_frame.time, previous_key));
+                    break;
+                }
+            }
+            if let Some((previous_time, previous_key)) = found {
+                let slope = next_in_slope(previous_key, key, time - previous_time);
+                key.in_slope = slope;
+            }
+        }
+    }
+    let mut curves: HashMap<i32, Vec<Key>> = HashMap::new();
+    for frame in frames.iter() {
+        for key in &frame.keys {
+            curves.entry(key.index).or_default().push(Key {
+                time: frame.time,
+                value: key.value,
+                slope_in: key.in_slope,
+                slope_out: key.out_slope,
+            });
+        }
+    }
+    curves.into_values().map(|keys| Curve { keys }).collect()
+}
+
+pub fn streamed_curves(bytes: &[u8]) -> Result<Vec<Curve>> {
+    for at in (0..bytes.len()).step_by(4) {
+        let Some(length) = i32_at(bytes, at) else { continue };
+        if length <= 0 || length > 4096 {
+            continue;
+        }
+        let start = at + 4;
+        let Some(end) = start.checked_add(length as usize * 4) else { continue };
+        if end > bytes.len() {
+            continue;
+        }
+        let Some(mut frames) = parse_frames(&bytes[start..end]) else { continue };
+        let indices: std::collections::HashSet<i32> =
+            frames.iter().flat_map(|frame| &frame.keys).map(|key| key.index).collect();
+        if indices.is_empty() || i32_at(bytes, end) != Some(indices.len() as i32) {
+            continue;
+        }
+        return Ok(frames_to_curves(&mut frames));
+    }
+    fail("no streamed clip data")
+}
+
 pub fn clip_events(files: &GameFiles, name: &str) -> Result<Vec<AnimationEvent>> {
     let file = files.file("sharedassets0.assets")?;
     for path in &file.order {
@@ -184,7 +293,7 @@ pub fn animator_events(files: &GameFiles, animator: &Pointer) -> Result<Vec<Anim
 mod tests {
     use std::path::Path;
 
-    use super::{WrapMode, clip_events, evaluate_curve, events};
+    use super::{WrapMode, clip_events, evaluate_curve, events, streamed_curves};
     use crate::model::{Curve, Key};
     use crate::unity::GameFiles;
 
@@ -301,6 +410,22 @@ mod tests {
             let actual = evaluate_curve(&curve, time, wrap, wrap);
             assert!((actual - expected).abs() < 1e-5, "{wrap:?} at {time}: {actual} != {expected}");
         }
+    }
+
+    #[test]
+    fn streamed_curves_match_sampled_transforms() {
+        let curves = streamed_curves(SWORD).expect("streamed curves");
+        let position = curves
+            .iter()
+            .find(|curve| curve.keys.first().is_some_and(|key| (key.value + 24.8254).abs() < 0.001))
+            .expect("position curve");
+        assert!((crate::curve::evaluate(position, 0.4) - 1.4051).abs() < 0.01);
+        assert!((crate::curve::evaluate(position, 0.5) + 0.206_919).abs() < 0.01);
+        let scale = curves
+            .iter()
+            .find(|curve| curve.keys.iter().any(|key| (key.value - 6.49).abs() < 0.01))
+            .expect("scale curve");
+        assert!((crate::curve::evaluate(scale, 0.4) - 10.1819).abs() < 0.05);
     }
 
     #[test]
