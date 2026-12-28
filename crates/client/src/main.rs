@@ -23,7 +23,8 @@ R resets the view, E switches the effects, M toggles the menu, O shows options, 
 --pictures saves LEVEL-plain.png and LEVEL-final.png per level, without and with the effects, and opens no window.
 --watch joins a lobby on a server (default MAIN) and follows it, with a stick figure per player.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
-button blocks.
+button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
+LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
 --silent plays no music.";
 
 fn pictures(mut art: Art, folder: &Path, levels: &[u32]) -> Result<(), Box<dyn Error>> {

@@ -3,6 +3,7 @@ pub mod arena;
 pub mod board;
 pub mod devices;
 pub mod figure;
+pub mod gamepad;
 pub mod gestures;
 pub mod grading;
 pub mod hums;

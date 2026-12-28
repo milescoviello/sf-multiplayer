@@ -3,6 +3,8 @@ use std::collections::HashSet;
 use glam::Vec2;
 use sf_characters::Input;
 use winit::event::MouseButton;
+
+use crate::gamepad::GamepadInput;
 use winit::keyboard::KeyCode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -18,6 +20,10 @@ const DOWN: [Key; 2] = [Key::Board(KeyCode::KeyS), Key::Board(KeyCode::ArrowDown
 const PUNCH: [Key; 2] = [Key::Mouse(MouseButton::Left), Key::Board(KeyCode::KeyC)];
 const THROW: [Key; 2] = [Key::Board(KeyCode::KeyF), Key::Board(KeyCode::KeyB)];
 const BLOCK: [Key; 2] = [Key::Mouse(MouseButton::Right), Key::Board(KeyCode::KeyV)];
+
+fn is_zero(vector: [f32; 2]) -> bool {
+    vector.iter().all(|value| value.abs() <= f32::EPSILON)
+}
 
 #[derive(Debug, Default)]
 pub struct Keys {
@@ -40,19 +46,24 @@ impl Keys {
     }
 
     pub fn input(&mut self, aim: Vec2) -> Input {
+        self.input_with_gamepad(aim, GamepadInput::default())
+    }
+
+    pub fn input_with_gamepad(&mut self, aim: Vec2, gamepad: GamepadInput) -> Input {
         let pressed = std::mem::take(&mut self.pressed);
         let is_held = |keys: [Key; 2]| keys.iter().any(|key| self.held.contains(key) || pressed.contains(key));
         let was_pressed = |keys: [Key; 2]| keys.iter().any(|key| pressed.contains(key));
         let stick =
             |more: [Key; 2], less: [Key; 2]| f32::from(u8::from(is_held(more))) - f32::from(u8::from(is_held(less)));
+        let movement = [stick(RIGHT, LEFT), stick(UP, DOWN)];
         Input {
-            movement: [stick(RIGHT, LEFT), stick(UP, DOWN)],
-            aim: aim.to_array(),
-            jump_pressed: was_pressed(UP),
-            punch_pressed: was_pressed(PUNCH),
-            punch_held: is_held(PUNCH),
-            throw_pressed: was_pressed(THROW),
-            block_held: is_held(BLOCK),
+            movement: if is_zero(gamepad.movement) { movement } else { gamepad.movement },
+            aim: if is_zero(gamepad.aim) { aim.to_array() } else { gamepad.aim },
+            jump_pressed: was_pressed(UP) || gamepad.jump_pressed,
+            punch_pressed: was_pressed(PUNCH) || gamepad.punch_pressed,
+            punch_held: is_held(PUNCH) || gamepad.punch_held,
+            throw_pressed: was_pressed(THROW) || gamepad.throw_pressed,
+            block_held: is_held(BLOCK) || gamepad.block_held,
         }
     }
 }
@@ -65,6 +76,7 @@ mod tests {
     use winit::keyboard::KeyCode;
 
     use super::{Key, Keys};
+    use crate::gamepad::GamepadInput;
 
     #[test]
     fn a_held_key_jumps_and_punches_once() {
@@ -90,5 +102,30 @@ mod tests {
         keys.change(Key::Mouse(MouseButton::Left), false);
         assert!(keys.input(Vec2::X).punch_pressed);
         assert!(!keys.input(Vec2::X).punch_pressed);
+    }
+
+    #[test]
+    fn gamepad_axes_override_keyboard_and_mouse() {
+        let mut keys = Keys::default();
+        keys.change(Key::Board(KeyCode::KeyD), true);
+        keys.change(Key::Mouse(MouseButton::Left), true);
+        let input = keys.input_with_gamepad(
+            Vec2::X,
+            GamepadInput {
+                movement: [-0.5, 0.25],
+                aim: [0.75, -0.5],
+                jump_pressed: true,
+                punch_pressed: true,
+                punch_held: true,
+                throw_pressed: true,
+                block_held: true,
+            },
+        );
+        assert_eq!(input.movement, [-0.5, 0.25]);
+        assert_eq!(input.aim, [0.75, -0.5]);
+        assert!(input.jump_pressed && input.punch_pressed && input.throw_pressed && input.block_held);
+        let fallback = keys.input_with_gamepad(Vec2::X, GamepadInput::default());
+        assert_eq!(fallback.movement, [1.0, 0.0]);
+        assert_eq!(fallback.aim, [1.0, 0.0]);
     }
 }
