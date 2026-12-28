@@ -219,6 +219,10 @@ impl Holder {
     }
 }
 
+fn falls(flight: &sf_maps::draw::Flight) -> bool {
+    flight.fall_acceleration != 0.0 || flight.fall_speed != 0.0
+}
+
 impl Bullet {
     fn new(flight: &Flight, root: &Transform, meets_layers: u32, random: &mut fastrand::Rng) -> Self {
         let holder = Holder::new(flight, root);
@@ -268,7 +272,7 @@ impl Bullet {
     }
 
     fn travels(&self, flight: &sf_maps::draw::Flight) -> Vec3 {
-        if flight.fall_acceleration == 0.0 && flight.fall_speed == 0.0 {
+        if !falls(flight) {
             return self.toward();
         }
         direction(self.toward() * self.speed + DOWN * self.fall)
@@ -586,7 +590,7 @@ impl Brawl {
             let shot = self.shot_of(volley.source);
             let flights = shot.iter().flat_map(|shot| &shot.flights);
             for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
-                if bullet.state == BulletState::Flies {
+                if bullet.state == BulletState::Flies && falls(&flight.settings) {
                     bullet.fall(&flight.settings, &Holder::new(flight, &volley.root), seconds);
                 }
             }
@@ -616,4 +620,38 @@ fn weight(scene: &Scene, body: BodyId) -> f32 {
 
 fn push(scene: &mut Scene, body: BodyId, impulse: Vec3) {
     scene.bodies[body].shove(impulse, Push::Impulse);
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_physics::math::{Quat, Transform, Vec3, vec3};
+    use sf_physics::unity::Local;
+
+    use super::{Bullet, Flight, Holder};
+    use crate::puppet::{GUN, puppet};
+
+    const RECORDED_PLACES_AND_DIRECTIONS: [[u32; 4]; 6] = [
+        [0x3fc5_4f95, 0x407d_681c, 0x3da7_6dc7, 0xbf7f_24a0],
+        [0x3fcf_bbba, 0x403d_e046, 0x3da7_6dc8, 0xbf7f_24a0],
+        [0x3fda_27df, 0x3ffc_b0e2, 0x3da7_6dc9, 0xbf7f_24a0],
+        [0x3fe4_9404, 0x3f7b_4270, 0x3da7_6dca, 0xbf7f_24a0],
+        [0x3fef_002a, 0xbc37_3600, 0x3da7_6dcb, 0xbf7f_24a0],
+        [0x3ff9_6c50, 0xbf80_7e14, 0x3da7_6dcc, 0xbf7f_24a0],
+    ];
+
+    #[test]
+    fn a_pellet_that_a_shot_holds_flies_as_in_the_game() {
+        let still = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
+        let shot = puppet().armory[GUN].shot.clone().expect("the gun shoots");
+        let mut flight = Flight { own_and_parents: vec![still; 2], ..shot.flights[0].clone() };
+        flight.settings.speed = 60.0;
+        let [y, z, turn_y, turn_z] = [0x3fba_e370, 0x409e_77f9, 0x3f7f_c922, 0x3d27_91d9].map(f32::from_bits);
+        let root = Transform { position: vec3(0.0, y, z), rotation: Quat { x: 0.0, y: turn_y, z: turn_z, w: 0.0 } };
+        let mut bullet = Bullet::new(&flight, &root, 0, &mut fastrand::Rng::with_seed(0));
+        for wanted in RECORDED_PLACES_AND_DIRECTIONS {
+            bullet.advance(&flight.settings, &Holder::new(&flight, &root));
+            let toward = bullet.toward();
+            assert_eq!([bullet.at.y, bullet.at.z, toward.y, toward.z].map(f32::to_bits), wanted);
+        }
+    }
 }

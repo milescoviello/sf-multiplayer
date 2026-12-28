@@ -41,6 +41,8 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   spawners, belts and fuses of the maps run too. On 99 of the 120 maps every object is in the same place as in the game,
   to the last bit, for ten seconds. The server does not use this map engine yet.
 - Rockets, needles, the shield and the bouncing weapon are the same as in the game too, and nobody can stand on a snake.
+- Miniguns and the Deagle are the same when they touch the ground, the bow bends, and pellets fly as in the game.
+- The camera shakes as in the game to the last digit, also by explosions, needles, ghost bullets and the golden sword.
 - `--play HOST:PORT LOBBY` plays in it, with keyboard and mouse: run, jump, duck, punch, block. The own character is
   calculated on this PC, and everyone gets its hits, pushes and death as from the game. Lava burns, spikes and the edge of
   the screen kill. A lobby starts in the game's waiting room, and rounds slow down, change the map and count down for as

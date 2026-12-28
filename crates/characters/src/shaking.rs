@@ -70,12 +70,7 @@ impl Brawl {
     }
 
     fn shake_toward(&mut self, camera: Option<Vec3>, shake: &Shake, own: &Transform) {
-        let Shake { in_the_world, in_itself, toward_the_camera, strength, .. } = *shake;
-        let toward = vector(in_the_world)
-            + turn_vector(own.rotation, vector(in_itself))
-            + direction(camera.unwrap_or_default() - own.position) * toward_the_camera;
-        let toward = if script::length(toward) > 1.0 { direction(toward) } else { toward };
-        self.shakes.push(toward * strength);
+        self.shakes.push(shaken(camera.unwrap_or_default(), shake, own));
     }
 
     pub(crate) fn shake_the_camera(&mut self, scene: &mut Scene) {
@@ -90,9 +85,18 @@ impl Brawl {
         }
         pull_back(scene, ball);
         for toward in shakes {
-            kick(scene, ball, toward);
+            let ball = &mut scene.bodies[ball];
+            ball.shove(kick(ball.velocity, toward), Push::Velocity);
         }
     }
+}
+
+fn shaken(camera: Vec3, shake: &Shake, own: &Transform) -> Vec3 {
+    let Shake { in_the_world, in_itself, toward_the_camera, strength, .. } = *shake;
+    let toward = vector(in_the_world)
+        + turn_vector(own.rotation, vector(in_itself))
+        + direction(camera - own.position) * toward_the_camera;
+    (if script::length(toward) > 1.0 { direction(toward) } else { toward }) * strength
 }
 
 const KEPT_IN_SLOW_TIME: f32 = 0.95;
@@ -107,13 +111,54 @@ fn pull_back(scene: &mut Scene, ball: BodyId) {
     ball.twist(torque, Push::Acceleration);
 }
 
-fn kick(scene: &mut Scene, ball: BodyId, toward: Vec3) {
+fn kick(velocity: Vec3, toward: Vec3) -> Vec3 {
     const STRENGTH: f32 = 5.0;
     const PER_SPEED: f64 = 10.0;
-    let ball = &mut scene.bodies[ball];
     let toward = toward * STRENGTH;
     let flat = direction(vec3(0.0, toward.y, toward.z)) * script::length(toward);
-    let fast = f64::from(script::length(ball.velocity)) * PER_SPEED;
+    let fast = f64::from(script::length(velocity)) * PER_SPEED;
     let calmed = if fast > 1.0 { (1.0 / fast) as f32 } else { 1.0 };
-    ball.shove(flat * calmed, Push::Velocity);
+    flat * calmed
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::Shake;
+    use sf_physics::math::{Quat, Transform, Vec3, vec3};
+
+    use super::{kick, shaken};
+
+    #[test]
+    fn needles_that_appear_push_the_camera_as_in_the_game() {
+        let vector = |bits: [u32; 3]| Vec3::from_array(bits.map(f32::from_bits));
+        let camera = vector([0xc11f_fcb0, 0x3c77_baa8, 0xbddc_e415]);
+        let position = vector([0x3b05_597d, 0x4001_34b3, 0xc055_8885]);
+        let shake = Shake {
+            in_the_world: [0.0; 3],
+            in_itself: [0.0; 3],
+            toward_the_camera: 1.0,
+            strength: 2.0,
+            at_start: true,
+            after_seconds: 0.0,
+        };
+        let toward = shaken(camera, &shake, &Transform { position, rotation: Quat::IDENTITY });
+        let push = kick(vector([0x3bff_feea, 0x3d6c_7c15, 0xbef3_2aee]), toward);
+        assert_eq!([push.x, push.y, push.z].map(f32::to_bits), [0, 0xbf8d_0f49, 0x3fe3_4a31]);
+    }
+
+    #[test]
+    fn a_shake_in_the_world_and_along_the_object_add_up_to_one_at_most() {
+        let quarter = Quat { x: 0.0, y: 0.5f32.sqrt(), z: 0.0, w: 0.5f32.sqrt() };
+        let own = Transform { position: Vec3::ZERO, rotation: quarter };
+        let shake = Shake {
+            in_the_world: [0.0, -1.0, 0.0],
+            in_itself: [0.0, 0.0, 1.0],
+            toward_the_camera: 0.0,
+            strength: 0.5,
+            at_start: true,
+            after_seconds: 0.0,
+        };
+        let away = shaken(Vec3::ZERO, &shake, &own) - vec3(1.0, -1.0, 0.0) * (0.5 * 0.5f32.sqrt());
+        assert!(away.magnitude() < 1e-6, "{away:?}");
+    }
 }

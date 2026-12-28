@@ -139,3 +139,28 @@ fn a_joint_holds_until_it_is_removed() {
     run(&mut scene, 60);
     assert!((height(&scene, bodies[0]) - 0.5).abs() < 0.1);
 }
+
+#[test]
+fn for_one_step_a_body_touches_from_where_its_center_was_before_it_was_weighed() {
+    let deepest = |scene: &Scene| {
+        let depths = scene.touches().iter().flat_map(|touched| &touched.contacts).map(|contact| contact.separation);
+        depths.min_by(f32::total_cmp)
+    };
+    let mut scene = floor();
+    let body = crate_at(&mut scene, 0.0, 0.5);
+    scene.bodies[body].gravity = false;
+    run(&mut scene, 2);
+    assert!(deepest(&scene).is_some_and(|depth| depth.abs() < 1e-3));
+    let centered = Balance::of(20.0, [(&Form::Box { half: HALF }, Transform::IDENTITY)]);
+    let above = Balance { center: at(0.0, 0.2), ..centered };
+    scene.bodies[body].set_balance(&above);
+    run(&mut scene, 1);
+    assert_eq!(deepest(&scene), None);
+    run(&mut scene, 1);
+    assert!(deepest(&scene).is_some_and(|depth| depth.abs() < 1e-3));
+    scene.bodies[body].set_balance(&centered);
+    scene.bodies[body].set_balance(&above);
+    scene.bodies[body].set_balance(&centered);
+    run(&mut scene, 1);
+    assert!(deepest(&scene).is_some_and(|depth| (depth + 0.2).abs() < 1e-3), "{:?}", deepest(&scene));
+}
