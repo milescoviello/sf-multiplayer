@@ -3,7 +3,7 @@ use std::sync::Arc;
 use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Shake, Tree};
 use sf_physics::casts::{self, ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::script::{length, turn_vector};
+use sf_physics::script::{length, turn_turn, turn_vector};
 use sf_physics::unity::{Local, Object, between, from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
@@ -175,7 +175,7 @@ impl Device {
                     seconds: spawn.seconds,
                     is_burning: !spawn.waits_for_start,
                     removes_self: spawn.removes_self,
-                    rotation: spawn.turned.map(from_euler_degrees),
+                    rotation: spawn.turned.map(from_euler_degrees).map(stored_rotation),
                     makes: spawn.makes.map(usize::from),
                 }),
                 Part::Shrinks { seconds } if node == 0 => {
@@ -502,7 +502,7 @@ impl Brawl {
             for spawn in spawns {
                 let place = Transform {
                     position: root.position + vector(spawn.position),
-                    rotation: root.rotation * from_euler_degrees(spawn.rotation),
+                    rotation: stored_rotation(turn_turn(root.rotation, from_euler_degrees(spawn.rotation))),
                 };
                 if self.makes_shared_things {
                     self.make(stage, Source::Spawned(usize::from(spawn.spawnable)), place, by);
