@@ -422,7 +422,6 @@ impl Online {
         }
     }
 
-    /// The attacker already took the damage off when it hit, and gets its own report back.
     fn hurt(&mut self, slot: u8, attacker: u8, damage: f32, is_deadly: bool) {
         if is_deadly {
             if let Some(own) = self.own.as_mut().filter(|own| own.slot == slot) {
@@ -618,6 +617,7 @@ impl Online {
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
             sheets: texts.collect(),
+            hide_world: false,
         }
     }
 
