@@ -107,6 +107,7 @@ impl Announcer {
     }
 
     pub fn show_what_is_typed(&mut self, text: Option<&str>, seconds: f32) {
+        self.board.show(self.field, text.is_some());
         self.board.switch(self.field, text.is_none());
         let Some(text) = text else {
             self.typing_for = None;
@@ -142,5 +143,54 @@ impl Announcer {
 
     pub fn sheets(&self) -> Vec<Sheet> {
         self.board.sheets()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use fastrand::Rng;
+    use sf_maps::draw::{Element, Filling, Frame, Picture, Screen};
+
+    use super::Announcer;
+    use crate::board::Board;
+
+    #[test]
+    fn the_typing_field_is_hidden_without_text() {
+        let element = Element {
+            name: "field".into(),
+            parent: None,
+            is_active: true,
+            frame: Some(Frame::default()),
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            label: None,
+            picture: Some(Picture { sprite: None, color: [1.0; 4], filling: Filling::Solid, keeps_its_shape: false }),
+            motion: None,
+            switch: None,
+        };
+        let board = Board::with(Screen { elements: vec![element] }, &[], HashMap::new());
+        let mut announcer = Announcer {
+            board,
+            winner: 0,
+            counted: Vec::new(),
+            loading: 0,
+            field: 0,
+            typed: 0,
+            typing_for: None,
+            words: Vec::new(),
+            names: Vec::new(),
+            names_for: None,
+            count: None,
+            random: Rng::new(),
+        };
+        announcer.show_what_is_typed(None, 0.0);
+        assert_eq!(announcer.sheets().len(), 0);
+        announcer.show_what_is_typed(Some("hello"), 0.0);
+        assert_ne!(announcer.sheets().len(), 0);
+        announcer.show_what_is_typed(None, 0.0);
+        assert_eq!(announcer.sheets().len(), 0);
     }
 }

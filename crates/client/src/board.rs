@@ -19,6 +19,7 @@ pub struct Sheet {
     pub ink: Ink,
     pub color: [f32; 4],
     pub quads: Vec<[(Vec3, Vec2); 4]>,
+    pub world_space: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -225,10 +226,6 @@ impl Board {
         Self { states, screen, fonts: fonts.into(), cutouts, typed: None, caret: None }
     }
 
-    pub fn place(&mut self, element: usize, at: Vec3) {
-        self.screen.elements[element].position = at.to_array();
-    }
-
     pub fn hold_at(&mut self, element: usize, at: Vec3) {
         self.states[element].held_at = Some(at);
     }
@@ -371,7 +368,15 @@ impl Board {
                 let place = |corner: Corner| (world.transform_point3(corner.at.extend(0.0)), corner.uv);
                 let quads: Vec<_> = quads.into_iter().map(|quad| quad.map(place)).collect();
                 if !quads.is_empty() {
-                    let sheet = Sheet { image, ink, color, quads };
+                    let world_space = quads
+                        .iter()
+                        .find_map(|quad| {
+                            let normal = (quad[1].0 - quad[0].0).cross(quad[2].0 - quad[0].0);
+                            (normal.length_squared() > f32::EPSILON)
+                                .then_some(normal.x.abs() > normal.y.abs() && normal.x.abs() > normal.z.abs())
+                        })
+                        .unwrap_or(false);
+                    let sheet = Sheet { image, ink, color, quads, world_space };
                     if is_solid { solid.push(sheet) } else { sheets.push(sheet) }
                 }
             }
@@ -389,6 +394,7 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::f32::consts::FRAC_1_SQRT_2;
 
     use glam::Vec3;
     use sf_maps::draw::{Element, Filling, Frame, Motion, Picture, Screen, Switch};
@@ -474,5 +480,21 @@ mod tests {
         assert_eq!(low(&board), Vec3::X * 59.0);
         board.step(0.01, 0.0);
         assert_eq!(low(&board), Vec3::X * 9.0);
+    }
+
+    #[test]
+    fn camera_facing_elements_use_world_space() {
+        let screen =
+            Screen { elements: vec![element(None, [0.0; 2], [2.0, 2.0]), element(Some(0), [0.0; 2], [2.0, 2.0])] };
+        let board = Board::with(screen.clone(), &[], HashMap::new());
+        let sheets = board.sheets();
+        assert_ne!(sheets.len(), 0);
+        assert!(sheets.iter().all(|sheet| !sheet.world_space));
+        let mut rotated = screen;
+        rotated.elements[1].rotation = [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2];
+        let board = Board::with(rotated, &[], HashMap::new());
+        let sheets = board.sheets();
+        assert_ne!(sheets.len(), 0);
+        assert!(sheets.iter().all(|sheet| sheet.world_space));
     }
 }
