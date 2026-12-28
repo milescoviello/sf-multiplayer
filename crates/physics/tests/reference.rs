@@ -1,6 +1,6 @@
 mod build;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
@@ -12,6 +12,7 @@ use build::{Facts, build};
 struct Recording {
     facts: Facts,
     steps: Vec<HashMap<String, [u32; 13]>>,
+    inside: Vec<BTreeSet<(String, String)>>,
 }
 
 fn float(word: &str) -> f32 {
@@ -25,7 +26,7 @@ fn floats(words: &[&str]) -> Vec<f32> {
 
 fn recording(path: &Path) -> Recording {
     let text = std::fs::read_to_string(path).expect("a recording");
-    let mut found = Recording { facts: HashMap::new(), steps: vec![] };
+    let mut found = Recording { facts: HashMap::new(), steps: vec![], inside: vec![] };
     for line in text.lines() {
         let words: Vec<&str> = line.split(' ').collect();
         match words[..] {
@@ -39,7 +40,13 @@ fn recording(path: &Path) -> Recording {
             ["body", name, ref rest @ ..] => {
                 found.facts.insert(name.into(), floats(rest));
             }
-            ["step", _] => found.steps.push(HashMap::new()),
+            ["step", _] => {
+                found.steps.push(HashMap::new());
+                found.inside.push(BTreeSet::new());
+            }
+            ["inside", zone, body] => {
+                found.inside.last_mut().expect("a step line first").insert((zone.into(), body.into()));
+            }
             [name, ref numbers @ ..] => {
                 let bits: Vec<u32> = numbers[..13].iter().map(|word| float(word).to_bits()).collect();
                 let step = found.steps.last_mut().expect("a step line first");
@@ -89,7 +96,22 @@ fn compare(folder: &Path, name: &str) -> Result<(), String> {
                 scene.bodies[*body].shove(force, Push::Force);
             }
         }
+        let zones = std::mem::take(&mut built.zones);
+        let inside: Vec<_> = zones
+            .iter()
+            .flat_map(|(name, zone)| scene.shapes_inside(zone).into_iter().map(move |shape| (name, zone, shape)))
+            .collect();
         scene.step();
+        let still = inside.into_iter().filter(|(_, zone, shape)| scene.still_meets(zone, *shape));
+        let name_of = |shape: usize| {
+            let own = built.names.iter().find(|(_, body)| Some(**body) == scene.shapes[shape].body);
+            own.map(|(name, _)| name.clone()).unwrap_or_default()
+        };
+        let found: BTreeSet<_> = still.map(|(zone, _, shape)| (zone.clone(), name_of(shape))).collect();
+        if let Some(wanted) = recorded.inside.get(step + 1).filter(|wanted| **wanted != found) {
+            return Err(format!("{name}: in step {} are {found:?}, the game has {wanted:?}", step + 1));
+        }
+        built.zones = zones;
     }
     Ok(())
 }

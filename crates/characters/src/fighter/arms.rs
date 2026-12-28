@@ -12,7 +12,7 @@ use crate::anatomy::{Anatomy, Limb};
 use crate::armory::Armament;
 use crate::keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 use crate::loose::Toss;
-use crate::zones::Reach;
+use crate::zones::{Reach, Trigger};
 
 const SHAKE_OF_A_THROW: f32 = 0.3;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
@@ -162,12 +162,55 @@ impl Fighter {
     pub(super) fn switch_the_zone(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(held) = &mut self.held else { return };
         let armament = &anatomy.armory[held.weapon];
-        let Some(zone) = armament.zone.filter(|zone| !zone.is_always_on) else { return };
-        let Some(node) = armament.parts.iter().position(|part| *part == zone.part) else { return };
+        if armament.zone.is_none_or(|zone| zone.is_always_on) {
+            return;
+        }
+        let Some(node) = armament.node_of_the_zone() else { return };
         if held.has_its_zone_on != held.is_active {
             held.has_its_zone_on = held.is_active;
             stage.switch_triggers(&held.tree, self.holder.pose(), &mut held.added, node, held.is_active);
         }
+    }
+
+    pub(crate) fn weapon_and_zone(&self, anatomy: &Anatomy, trigger: &Trigger) -> Option<[Object; 2]> {
+        let held = self.held.as_ref()?;
+        let armament = &anatomy.armory[held.weapon];
+        let zone = held.object(&self.holder, armament.node_of_the_zone()?);
+        let zone = trigger.within.map_or(zone.clone(), |within| zone.holding(within));
+        Some([held.object(&self.holder, armament.node), zone])
+    }
+
+    /// Scripts turn the sight, place it and stretch it in every frame, and the engine weighs the weapon after each change.
+    pub(crate) fn aim_the_sight(&mut self, anatomy: &Anatomy, stage: &mut Stage) -> Option<Transform> {
+        let held = self.held.as_ref()?;
+        let armament = &anatomy.armory[held.weapon];
+        let node = armament.node_of_the_zone()?;
+        let weapon = held.object(&self.holder, armament.node);
+        let forward = script::turn_vector(weapon.place().rotation, FORWARD);
+        let rotation = look_along(vec3(0.0, forward.y, forward.z));
+        let position = weapon.point(armament.zone?.at.position);
+        let rotation = weapon.local(&Transform { position, rotation }, UNIT).rotation;
+        let turned = Local { rotation, ..held.place_of(node) };
+        self.put_the_sight(stage, node, turned);
+        let position = weapon.inverse_point(vec3(0.0, position.y, position.z));
+        self.put_the_sight(stage, node, Local { position, ..turned });
+        Some(self.held.as_ref()?.object(&self.holder, node).place())
+    }
+
+    pub(crate) fn stretch_the_sight(&mut self, anatomy: &Anatomy, stage: &mut Stage, length: f32) -> Option<Local> {
+        let held = self.held.as_ref()?;
+        let node = anatomy.armory[held.weapon].node_of_the_zone()?;
+        let own = held.place_of(node);
+        let stretched = Local { scale: vec3(own.scale.x, own.scale.y, length), ..own };
+        self.put_the_sight(stage, node, stretched);
+        Some(stretched)
+    }
+
+    fn put_the_sight(&mut self, stage: &mut Stage, node: usize, there: Local) {
+        let Some(held) = self.held.as_mut().filter(|held| held.place_of(node) != there) else { return };
+        held.put(node, there);
+        held.tree.nodes[node].scale = there.scale.to_array();
+        stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
     }
 
     pub(super) fn spin_the_barrel(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {

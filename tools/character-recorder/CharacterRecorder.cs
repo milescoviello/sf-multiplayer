@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using BepInEx;
+using HarmonyLib;
 using InControl;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -23,7 +24,15 @@ namespace CharacterRecorder
             string output = Environment.GetEnvironmentVariable("SF_CHARACTER_OUT");
             if (string.IsNullOrEmpty(plays) || string.IsNullOrEmpty(output)) return;
             DontDestroyOnLoad(gameObject);
+            var leaveTheRound = new HarmonyMethod(typeof(Recorder).GetMethod("LeaveTheRound", BindingFlags.Static | BindingFlags.NonPublic));
+            new Harmony("sf-multiplayer.character-recorder").Patch(typeof(GameManager).GetMethod("KillPlayer"), leaveTheRound);
             StartCoroutine(RecordAll(Directory.GetFiles(plays, "*.play"), output));
+        }
+
+        // A death ends the round, which slows the clock and stops every body, and without a map the game fails halfway through.
+        private static bool LeaveTheRound()
+        {
+            return false;
         }
 
         private IEnumerator RecordAll(string[] files, string output)
@@ -226,17 +235,10 @@ namespace CharacterRecorder
                 int player = int.Parse(words[2], CultureInfo.InvariantCulture);
                 ScriptedPad pad = _pads[player];
                 if (words[3] == "take") Take(_players[player].GetComponent<Fighting>(), int.Parse(words[4], CultureInfo.InvariantCulture));
-                else if (words[3] == "hurt") Hurt(_players[player], Number(words[4]));
+                else if (words[3] == "hurt") _players[player].GetComponent<HealthHandler>().TakeDamage(Number(words[4]), null);
                 else if (words[3] == "press" || words[3] == "release") pad.Button(words[4], words[3] == "press");
                 else pad.Stick(words[3] == "move", Number(words[4]), Number(words[5]));
             }
-        }
-
-        private static void Hurt(Controller player, float damage)
-        {
-            // The game counts the players left in its own menu, which the recorder has cleared, after the player has died.
-            try { player.GetComponent<HealthHandler>().TakeDamage(damage, null); }
-            catch (NullReferenceException) { if (!player.GetComponent<CharacterInformation>().isDead) throw; }
         }
 
         public IEnumerator NoteFrames()

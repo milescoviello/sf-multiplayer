@@ -145,6 +145,13 @@ namespace PhysicsRecorder
         }
     }
 
+    public class Zone : MonoBehaviour
+    {
+        public static readonly List<string> Inside = new List<string>();
+
+        private void OnTriggerStay(Collider other) { Inside.Add(name + " " + other.name); }
+    }
+
     public static class Bits
     {
         public static string Of(float value)
@@ -236,6 +243,8 @@ namespace PhysicsRecorder
                 touches.Seen.Clear();
             }
             foreach (string pair in Touches.Order) _out.WriteLine("event " + pair);
+            foreach (string pair in Zone.Inside) _out.WriteLine("inside " + pair);
+            Zone.Inside.Clear();
             Touches.Order.Clear();
         }
 
@@ -264,6 +273,7 @@ namespace PhysicsRecorder
             else if (kind == "force") AddForce(words);
             else if (kind == "shove" || kind == "twist") Shove(kind, words);
             else if (kind == "blast") Blast(words);
+            else if (kind == "zone") AddZone(words);
             else AddShape(kind, words);
         }
 
@@ -409,6 +419,17 @@ namespace PhysicsRecorder
             var triangles = new List<int>();
             for (int i = 2; i < corners.Count; i++) triangles.AddRange(new[] { 0, i - 1, i });
             return new Mesh { vertices = corners.ToArray(), triangles = triangles.ToArray() };
+        }
+
+        private void AddZone(Words words)
+        {
+            GameObject owner = _bodies[words.Text()];
+            var box = owner.GetComponent<BoxCollider>();
+            if (box == null) box = owner.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = words.Vector();
+            box.size = words.Vector();
+            if (owner.GetComponent<Zone>() == null) owner.AddComponent<Zone>();
         }
 
         private void AddShape(string kind, Words words)

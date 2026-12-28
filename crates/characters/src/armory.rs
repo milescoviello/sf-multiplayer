@@ -27,6 +27,13 @@ pub struct Armament {
     pub shot: Option<Shot>,
 }
 
+impl Armament {
+    pub fn node_of_the_zone(&self) -> Option<usize> {
+        let zone = self.zone?;
+        self.parts.iter().position(|part| *part == zone.part)
+    }
+}
+
 fn vector([x, y, z]: [f32; 3]) -> Vec3 {
     vec3(x, y, z)
 }
@@ -105,7 +112,7 @@ fn zone(parts: &[CharacterPart], weapon: usize) -> Result<Option<Zone>> {
             let shape = parts[holder].colliders.iter().find(|collider| collider.trigger).map(|own| &own.shape);
             if let (Some(effect), Some(Shape::Box { center, size })) = (effect(&parts[holder])?, shape) {
                 let within = (holder != child).then(|| local(&parts[holder]));
-                trigger = Some(Trigger { effect, within, center: vector(*center), half: vector(*size) * 0.5 });
+                trigger = Some(Trigger { effect, within, center: vector(*center), size: vector(*size) });
             }
         }
         let sight = part.scripts.iter().find(|own| own.script.name.as_ref() == "RayCast");

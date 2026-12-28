@@ -10,7 +10,7 @@ use sf_physics::unity::{
 };
 use sf_physics::{
     Balance, BlastCenter, Body, BodyId, Combine, Drive, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene,
-    Settings, Shape, Sleep, Solid, Surface, UNITY_TOP_SPIN,
+    Settings, Shape, Sleep, Solid, Surface, UNITY_TOP_SPIN, Zone,
 };
 
 pub type Facts = HashMap<String, Vec<f32>>;
@@ -66,6 +66,7 @@ pub struct Builder {
     surfaces: HashMap<String, Surface>,
     masses: HashMap<String, f32>,
     pub forces: Vec<Force>,
+    pub zones: HashMap<String, Zone>,
     joints: HashMap<String, JointId>,
     later: Vec<(usize, String)>,
 }
@@ -86,6 +87,7 @@ pub fn build(scene_file: &Path, facts: &Facts) -> Builder {
         surfaces: HashMap::new(),
         masses: HashMap::new(),
         forces: vec![],
+        zones: HashMap::new(),
         joints: HashMap::new(),
         later: vec![],
     };
@@ -127,6 +129,7 @@ impl Builder {
                 let center = BlastCenter { at: line.vector(4), radius: line.number(7), from_below: line.number(8) };
                 self.scene.push_away(self.names[line.word(1)], &center, line.number(3), how(line.word(2)));
             }
+            "zone" => self.zone(line),
             "material" => self.material(line),
             "body" => self.body(line),
             "parent" => {
@@ -316,6 +319,20 @@ impl Builder {
         let joint = self.scene.joints.last_mut().expect("a joint first");
         (joint.twist_drive, joint.swing_drive) = (drive, drive);
         joint.target = stored_rotation(line.rotation(1));
+    }
+}
+
+impl Builder {
+    fn zone(&mut self, line: &Line) {
+        let name = line.word(1);
+        let (own, outline) = (self.found(name), Outline::Box { size: line.vector(5) });
+        let Form::Box { half } = form(&own, outline) else { unreachable!("a box") };
+        let body = self.names.get(name).copied();
+        let place = match body {
+            Some(_) => place_in_body(&own, &own, line.vector(2), outline),
+            None => place_in_world(&own, line.vector(2), outline),
+        };
+        self.zones.insert(name.into(), Zone { body, place, half });
     }
 }
 
