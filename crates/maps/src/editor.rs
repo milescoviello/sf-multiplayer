@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use glam::{Mat4, Quat, Vec3};
+
 use crate::extract::{Hierarchy, TreeReader, drop_by_index, prefabs};
-use crate::model::{GameMap, Part};
+use crate::model::{GameMap, Part, Source};
 use crate::unity::{FormatError, GameFiles, Pointer, Result, fail};
 
 const MAX_MEMBERS: i32 = 64;
@@ -555,10 +557,111 @@ fn find_prefab<'a>(prefabs: &'a [(String, Pointer)], id: &str) -> Result<&'a Poi
         .ok_or_else(|| FormatError(format!("no placeable object named {id}")))
 }
 
+struct UnityRandom {
+    x: u32,
+    y: u32,
+    z: u32,
+    w: u32,
+}
+
+impl UnityRandom {
+    fn new(seed: i32) -> Self {
+        const MT19937: u32 = 1_812_433_253;
+        let x = seed as u32;
+        let y = MT19937.wrapping_mul(x).wrapping_add(1);
+        let z = MT19937.wrapping_mul(y).wrapping_add(1);
+        let w = MT19937.wrapping_mul(z).wrapping_add(1);
+        Self { x, y, z, w }
+    }
+
+    fn next(&mut self) -> u32 {
+        let t = self.x ^ (self.x << 11);
+        self.x = self.y;
+        self.y = self.z;
+        self.z = self.w;
+        self.w = self.w ^ (self.w >> 19) ^ t ^ (t >> 8);
+        self.w
+    }
+
+    fn range(&mut self, min: i32, max: i32) -> i32 {
+        if max - min == 0 {
+            return min;
+        }
+        let r = i64::from(self.next());
+        let min = i64::from(min);
+        let max = i64::from(max);
+        if max < min { (min - r % (max - min)) as i32 } else { (min + r % (max - min)) as i32 }
+    }
+}
+
+fn local_transform(
+    parent_position: [f32; 3],
+    parent_rotation: [f32; 4],
+    parent_scale: [f32; 3],
+    world_position: [f32; 3],
+    world_rotation: [f32; 4],
+    world_scale: [f32; 3],
+) -> ([f32; 3], [f32; 4], [f32; 3]) {
+    let parent = Mat4::from_scale_rotation_translation(
+        Vec3::from(parent_scale),
+        Quat::from_xyzw(parent_rotation[0], parent_rotation[1], parent_rotation[2], parent_rotation[3]),
+        Vec3::from(parent_position),
+    );
+    let world = Mat4::from_scale_rotation_translation(
+        Vec3::from(world_scale),
+        Quat::from_xyzw(world_rotation[0], world_rotation[1], world_rotation[2], world_rotation[3]),
+        Vec3::from(world_position),
+    );
+    let (scale, rotation, position) = (parent.inverse() * world).to_scale_rotation_translation();
+    (position.to_array(), rotation.to_array(), scale.to_array())
+}
+
 pub(crate) struct CustomHierarchy {
     pub(crate) hierarchy: Hierarchy,
     pub(crate) spawnables: HashMap<String, u16>,
     pub(crate) networked: Vec<(usize, usize, i32)>,
+}
+
+fn add_vegetation(
+    files: &GameFiles,
+    combined: &mut Hierarchy,
+    object_root: usize,
+    parent: ([f32; 3], [f32; 4], [f32; 3]),
+    vegetation: &[Pointer],
+    object_position: [f32; 2],
+    seed: i32,
+) -> Result<()> {
+    if vegetation.is_empty() {
+        return Ok(());
+    }
+    let mut random = UnityRandom::new(seed);
+    let count = random.range(1, 4);
+    for _ in 0..count {
+        let index = random.range(0, vegetation.len() as i32) as usize;
+        let mut hierarchy = Hierarchy::prefab(files, &vegetation[index])?;
+        let Some(root) = hierarchy.nodes.iter_mut().find(|node| node.parent.is_none()) else { continue };
+        let (position, rotation, scale) = local_transform(
+            parent.0,
+            parent.1,
+            parent.2,
+            [1.0, object_position[0], object_position[1]],
+            root.transform.rotation,
+            root.transform.scale,
+        );
+        root.transform.position = position;
+        root.transform.rotation = rotation;
+        root.transform.scale = scale;
+        root.object.active = true;
+        let start = combined.nodes.len();
+        combined.extend(hierarchy);
+        for index in start..combined.nodes.len() {
+            if combined.nodes[index].parent.is_none() {
+                combined.nodes[index].parent = Some(object_root);
+                combined.nodes[object_root].children.push(index);
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn custom_hierarchy(files: &GameFiles, level: &CustomLevel) -> Result<CustomHierarchy> {
@@ -569,12 +672,6 @@ pub(crate) fn custom_hierarchy(files: &GameFiles, level: &CustomLevel) -> Result
     let mut combined = Hierarchy::default();
     let mut networked = Vec::new();
     for object in &level.objects {
-        if object.props_seed != i32::MIN {
-            return fail(format!(
-                "object {} has vegetation seed {}, which the editor has not reproduced yet",
-                object.object_id, object.props_seed
-            ));
-        }
         let prefab = find_prefab(&found.placeable, &object.object_id)?;
         let mut hierarchy = Hierarchy::prefab(files, prefab)?;
         apply_transform(
@@ -583,10 +680,24 @@ pub(crate) fn custom_hierarchy(files: &GameFiles, level: &CustomLevel) -> Result
             euler(object.rotation[0], object.rotation[1], 0.0),
             [1.0, object.scale[1], object.scale[0]],
         );
+        let parent = hierarchy
+            .nodes
+            .iter()
+            .find(|node| node.parent.is_none())
+            .map(|node| (node.transform.position, node.transform.rotation, node.transform.scale));
         let start = combined.nodes.len();
         combined.extend(hierarchy);
         if object.network_id >= 0 {
             networked.push((start, combined.nodes.len(), object.network_id));
+        }
+        if object.props_seed != i32::MIN {
+            let theme = usize::try_from(level.theme)
+                .ok()
+                .and_then(|index| found.themes.get(index))
+                .ok_or_else(|| FormatError(format!("theme {} does not exist", level.theme)))?;
+            if let Some(parent) = parent {
+                add_vegetation(files, &mut combined, start, parent, &theme.1, object.position, object.props_seed)?;
+            }
         }
     }
     for weapon in &level.weapons {
@@ -621,13 +732,14 @@ pub fn custom_map(files: &GameFiles, level: &CustomLevel, name: &str) -> Result<
     }
     let spawn_points = level.spawn_points.iter().map(|[x, y]| [-1.0, *y, *x]).collect();
     Ok(GameMap {
-        scene: u32::MAX,
+        scene: 0,
         name: name.to_owned(),
         world: "Custom".to_owned(),
         spawn_points,
         no_weapon_drops: false,
         extra_weapon_delay: 0.0,
         tree,
+        source: Some(Source::Folder(name.to_owned())),
     })
 }
 
@@ -654,7 +766,7 @@ pub fn custom_levels_in(directory: &Path) -> Result<Vec<(String, CustomLevel)>> 
 mod tests {
     use std::path::Path;
 
-    use super::{custom_map, euler, read_custom_level};
+    use super::{UnityRandom, custom_map, euler, read_custom_level};
     use crate::draw::Art;
     use crate::model::Node;
     use crate::unity::GameFiles;
@@ -687,7 +799,7 @@ mod tests {
         assert!(close(first.rotation, [0.0, 0.0]));
         assert!(close(first.scale, [1.0, 1.0]));
         assert!(!first.has_mirror_object);
-        assert_eq!(first.props_seed, i32::MIN);
+        assert_eq!(first.props_seed, 12345);
         assert_eq!(first.network_id, -1);
         let second = &level.objects[1];
         assert_eq!(second.object_id, "CRATE");
@@ -710,6 +822,10 @@ mod tests {
         let files = GameFiles::open(Path::new(&data)).expect("game files");
         let level = read_custom_level(SAMPLE).expect("the sample reads");
         let map = custom_map(&files, &level, "sample").expect("the custom map builds");
+        let mut without_vegetation = level.clone();
+        without_vegetation.objects[0].props_seed = i32::MIN;
+        let plain = custom_map(&files, &without_vegetation, "sample").expect("the plain map builds");
+        assert!(map.tree.nodes.len() > plain.tree.nodes.len(), "the seeded object adds vegetation");
         assert_eq!(map.spawn_points.len(), 4);
         for (actual, expected) in
             map.spawn_points.iter().zip([[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]])
@@ -733,6 +849,27 @@ mod tests {
             scene.spawn_points.iter().zip([[-1.0, -3.0, 0.0], [-1.0, -3.0, 2.0], [-1.0, -3.0, 4.0], [-1.0, -3.0, 6.0]])
         {
             assert!(close(*actual, expected));
+        }
+    }
+
+    #[test]
+    fn unity_random_matches_the_game() {
+        let cases = [
+            (0, [26, 46, 52, 22, 21, 3, 2, 2]),
+            (1, [74, 18, 66, 62, 70, 3, 1, 3]),
+            (12345, [16, 56, 99, 70, 89, 2, 3, 2]),
+            (-1, [4, 72, 31, 28, 46, 2, 3, 2]),
+        ];
+        for (seed, expected) in cases {
+            let mut random = UnityRandom::new(seed);
+            let mut actual = Vec::new();
+            for _ in 0..5 {
+                actual.push(random.range(0, 100));
+            }
+            for _ in 0..3 {
+                actual.push(random.range(1, 4));
+            }
+            assert_eq!(actual, expected, "seed {seed}");
         }
     }
 

@@ -103,6 +103,7 @@ pub(crate) struct Prefabs {
     pub(crate) character: Pointer,
     pub(crate) spawnable: Vec<(String, Pointer)>,
     pub(crate) placeable: Vec<(String, Pointer)>,
+    pub(crate) themes: Vec<(String, Vec<Pointer>)>,
 }
 
 pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
@@ -110,13 +111,14 @@ pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
     let (_, mut data) = scripts::open(resources.at.read()?)?;
     let character = data.pointer()?;
     let placeable = data.list(Reader::pointer)?;
-    data.list(|data| {
-        data.string()?;
+    let themes = data.list(|data| {
+        let name = data.string()?;
         data.script_bool()?;
         for _ in 0..3 {
             data.pointer()?;
         }
-        data.list(Reader::pointer)
+        let vegetation = data.list(Reader::pointer)?;
+        Ok((name, vegetation))
     })?;
     let spawnable = data.list(Reader::pointer)?;
     data.finish()?;
@@ -127,10 +129,18 @@ pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
         let prefab = resolve(prefab)?;
         Ok((components::game_object(prefab.read()?)?.name, prefab))
     };
+    let themes = themes
+        .into_iter()
+        .map(|(name, vegetation)| {
+            let vegetation = vegetation.into_iter().map(&resolve).collect::<Result<_>>()?;
+            Ok((name, vegetation))
+        })
+        .collect::<Result<_>>()?;
     Ok(Prefabs {
         character: resolve(character)?,
         spawnable: spawnable.into_iter().map(named).collect::<Result<_>>()?,
         placeable: placeable.into_iter().map(named).collect::<Result<_>>()?,
+        themes,
     })
 }
 
@@ -164,7 +174,16 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
     let tree = reader.tree(&level, &hierarchy)?;
     reader.files.close(&level);
     let name = format!("{world}{number}");
-    Ok(GameMap { scene, name, world: world.to_owned(), spawn_points, no_weapon_drops, extra_weapon_delay, tree })
+    Ok(GameMap {
+        scene,
+        name,
+        world: world.to_owned(),
+        spawn_points,
+        no_weapon_drops,
+        extra_weapon_delay,
+        tree,
+        source: None,
+    })
 }
 
 pub fn scripts_of(files: &GameFiles, level: &str) -> Result<Vec<(String, Vec<String>)>> {
