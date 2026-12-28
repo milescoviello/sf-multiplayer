@@ -1,3 +1,4 @@
+use crate::lists::Owner;
 use crate::math::Vec3;
 use crate::scene::{BodyId, Key, Pair, Scene};
 use crate::sleep::Sleep;
@@ -21,10 +22,13 @@ impl Scene {
             return;
         }
         let mut is_met = false;
-        for key in self.listed_pairs(body) {
+        let is_early = |key: &Key| self.met_early.iter().any(|early| early.key == *key);
+        let listed = self.lists.of(Owner::Body(body)).into_iter().filter(|key| !is_early(key)).collect::<Vec<_>>();
+        for listed in listed {
+            let key = self.moving_first(listed);
             let early = match self.pairs.remove(&key) {
                 Some(pair) => self.filtered_anew(body, key, &pair),
-                None => Early::new(key),
+                None => Early::new(listed),
             };
             is_met |= early.id.is_some() && self.is_awake(&key);
             self.met_early.push(early);
@@ -32,39 +36,11 @@ impl Scene {
         if is_met && !on {
             self.filtered_bodies.push(body);
         }
-        let is_here = |key: &Key| [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body));
-        self.held_pairs.retain(|(_, key)| !is_here(key));
         self.groups.hold(body, on);
         let changed = &mut self.bodies[body];
         changed.is_kinematic = on;
         (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);
         changed.sleep = if on { Sleep::RESTING } else { Sleep::default() };
-    }
-
-    /// The engine keeps the pairs of bodies that are awake at the front of a body's list: a new one changes places with
-    /// the first of the others.
-    fn listed_pairs(&self, body: BodyId) -> Vec<Key> {
-        let is_here = |key: &Key| [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body));
-        let known =
-            self.pairs.iter().filter(|(key, _)| is_here(key)).map(|(key, pair)| (pair.born, *key, self.is_awake(key)));
-        let held = self.held_pairs.iter().filter(|(_, key)| is_here(key)).map(|(born, key)| (*born, *key, false));
-        let mut by_age: Vec<(u64, Key, bool)> = known.chain(held).collect();
-        by_age.sort_unstable();
-        let mut listed = Vec::with_capacity(by_age.len());
-        let mut in_front = 0;
-        for (_, key, is_awake) in by_age {
-            listed.push(key);
-            if is_awake {
-                let last = listed.len() - 1;
-                listed.swap(in_front, last);
-                in_front += 1;
-            }
-        }
-        listed
-    }
-
-    fn is_awake(&self, key: &Key) -> bool {
-        [key.0, key.1].iter().filter_map(|shape| self.movable(*shape)).any(|body| !self.bodies[body].sleep.asleep)
     }
 
     fn filtered_anew(&mut self, body: BodyId, key: Key, pair: &Pair) -> Early {

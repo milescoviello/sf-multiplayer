@@ -191,9 +191,6 @@ impl Stage {
     }
 
     pub fn set_layer(&mut self, tree: &mut Tree, added: &Added, (node, layer): (usize, u8)) {
-        if tree.nodes[node].layer == layer {
-            return;
-        }
         tree.nodes[node].layer = layer;
         for shape in added.colliders.iter().filter(|own| own.node == node).filter_map(|own| own.solid) {
             self.scene.set_layer(shape.0, layer);

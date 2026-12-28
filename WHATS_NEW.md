@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: crates get the game's numbers when a map is let go
+
+- The crates of the desert write their layer in every frame, and each time the game filters their contacts again. Those
+  now come first when the map is let go, and a body gives its contacts up in the engine's order. In all seven desert
+  maps compared contact by contact, every contact now has the game's own number.
+- Desert1, 2, 5, 6 and 10 are the game's to the last bit from their arrival on: 77 of 120 maps.
+
 ## 2026-12-28: picture comparisons recorded
 
 - The progress map now records real-game and client picture comparisons with per-map results. No map is fully alike yet,
