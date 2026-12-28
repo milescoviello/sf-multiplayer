@@ -47,6 +47,8 @@ impl<'a> TreeReader<'a> {
     }
 
     pub fn tree(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<Tree> {
+        let expanded = hierarchy.with_references(self.files)?;
+        let hierarchy = &expanded;
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
         for raw in &hierarchy.nodes {
             let mut parts = Vec::new();
@@ -258,7 +260,8 @@ impl<'a> TreeReader<'a> {
                 node.map(|node| Part::Blinks { node, on_seconds, off_seconds })
             }
             "FollowTransform" => {
-                let node = owner(data.pointer()?)?;
+                let target = data.pointer()?;
+                let node = owner(target)?;
                 let sets_local_place = data.script_bool()?;
                 let (lowest, highest, multiplier) = (data.floats()?, data.floats()?, data.f32()?);
                 node.map(|node| Part::Follows { node, sets_local_place, lowest, highest, multiplier })

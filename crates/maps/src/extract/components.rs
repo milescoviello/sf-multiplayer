@@ -13,6 +13,7 @@ pub const CHARACTER_JOINT: i32 = 144;
 pub const CONFIGURABLE_JOINT: i32 = 153;
 pub const RECT_TRANSFORM: i32 = 224;
 
+#[derive(Clone)]
 pub struct GameObject {
     pub components: Vec<LocalPointer>,
     pub layer: u8,
@@ -29,6 +30,7 @@ pub fn game_object(mut data: Reader) -> Result<GameObject> {
     Ok(GameObject { components, layer, name, tag, active: data.flag()? })
 }
 
+#[derive(Clone)]
 pub struct Transform {
     pub object: LocalPointer,
     pub rotation: [f32; 4],

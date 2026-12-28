@@ -4,12 +4,14 @@ use std::rc::Rc;
 use super::components::{self, GameObject, RECT_TRANSFORM, TRANSFORM, Transform};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
+#[derive(Clone)]
 pub struct Component {
     pub at: Pointer,
     pub class: i32,
     pub script: Option<Rc<str>>,
 }
 
+#[derive(Clone)]
 pub struct RawNode {
     pub object: GameObject,
     pub transform: Transform,
@@ -18,7 +20,7 @@ pub struct RawNode {
     pub components: Vec<Component>,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Hierarchy {
     pub nodes: Vec<RawNode>,
     owners: Vec<HashMap<(Rc<str>, i64), usize>>,
@@ -109,17 +111,68 @@ impl Hierarchy {
         Ok(index)
     }
 
+    pub fn contains(&self, pointer: &Pointer) -> bool {
+        self.components.contains_key(&pointer.key())
+    }
+
+    pub fn with_references(&self, files: &GameFiles) -> Result<Hierarchy> {
+        let mut result = self.clone();
+        for node in &self.nodes {
+            for component in &node.components {
+                let Some(script) = files.script_name(&component.at) else { continue };
+                let mut reader = component.at.read()?;
+                match script.as_ref() {
+                    "BossTimer" => {
+                        reader.bytes(32)?;
+                        for _ in 0..4 {
+                            let target = reader.pointer()?;
+                            result.add_reference(files, &component.at, target)?;
+                        }
+                    }
+                    "FollowTransform" => {
+                        reader.bytes(32)?;
+                        let target = reader.pointer()?;
+                        result.add_reference(files, &component.at, target)?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    fn add_reference(&mut self, files: &GameFiles, from: &Pointer, target: LocalPointer) -> Result<()> {
+        let Some(target) = files.follow(from, target)? else { return Ok(()) };
+        let object = match target.class() {
+            Some(1) => Some(target.clone()),
+            Some(4 | 114) => {
+                let mut reader = target.read()?;
+                let object = reader.pointer()?;
+                files.follow(&target, object)?
+            }
+            _ => None,
+        };
+        if let Some(object) = object
+            && !self.contains(&object)
+        {
+            self.extend(Hierarchy::prefab(files, &object)?);
+        }
+        Ok(())
+    }
+
     pub fn owner(&self, files: &GameFiles, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {
         let Some(target) = files.follow(from, target)? else { return Ok(None) };
         let key = target.key();
         if let Some(&node) = self.components.get(&from.key()) {
             let instance = self.instances[node];
-            let found = self.owners[instance].get(&key).copied();
-            return Ok(found);
+            if let Some(found) = self.owners[instance].get(&key) {
+                return Ok(Some(*found));
+            }
         }
-        if self.owners.len() == 1 {
-            let found = self.owners[0].get(&key).copied();
-            return Ok(found);
+        for owners in &self.owners {
+            if let Some(found) = owners.get(&key) {
+                return Ok(Some(*found));
+            }
         }
         Ok(None)
     }
