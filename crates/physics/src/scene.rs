@@ -147,6 +147,10 @@ pub struct Scene {
     touched: Vec<Touched>,
     pub(crate) pair_ids: Ids,
     pub(crate) body_ids: Ids,
+    pub(crate) numbers: Ids,
+    pub(crate) body_numbers: BTreeMap<BodyId, usize>,
+    pub(crate) fixed_numbers: BTreeMap<usize, usize>,
+    pub(crate) leaving_numbers: Vec<usize>,
     pub(crate) shape_ids: Ids,
     pub(crate) sweep: Sweep,
     pub(crate) groups: Groups,
@@ -212,6 +216,8 @@ impl Task {
     }
 }
 
+/// Measured before the first map: the start of the game has given back this many, and the engine takes the last one first.
+const NUMBERS_GIVEN_BACK: usize = 1418;
 const BATCH: usize = 4;
 const MOST_IN_ONE: usize = 64;
 const UNMOVED: Mat33 = Mat33 { columns: [Vec3::ZERO; 3] };
@@ -235,6 +241,10 @@ impl Scene {
             touched: vec![],
             pair_ids: Ids::default(),
             body_ids: Ids::default(),
+            numbers: Ids::all_given_back(NUMBERS_GIVEN_BACK),
+            body_numbers: BTreeMap::new(),
+            fixed_numbers: BTreeMap::new(),
+            leaving_numbers: vec![],
             shape_ids: Ids::default(),
             sweep: Sweep::default(),
             groups: Groups::default(),
@@ -665,7 +675,7 @@ impl Scene {
     fn moving_first(&self, (first, second): (usize, usize)) -> (usize, usize) {
         match [first, second].map(|shape| self.shapes[shape].body) {
             [None, Some(_)] => (second, first),
-            [Some(one), Some(other)] if one > other => (second, first),
+            [Some(one), Some(other)] if self.body_numbers[&one] < self.body_numbers[&other] => (second, first),
             _ => (first, second),
         }
     }
@@ -691,13 +701,9 @@ impl Scene {
     fn regroup(&mut self, met: &[(Option<usize>, Key)], is_first_this_step: bool) {
         let (new_links, lost) = (std::mem::take(&mut self.new_links), std::mem::take(&mut self.lost));
         let joined = new_links.iter().map(|(id, bodies)| self.link(Hold::Joint(*id), *bodies));
-        let touching = met.iter().map(|(_, key)| {
-            let older_first = match [key.0, key.1].map(|shape| self.shapes[shape].body) {
-                [Some(a), Some(b)] => [Some(a.min(b)), Some(a.max(b))],
-                [a, b] => [a.or(b), None],
-            };
-            self.link(Hold::Touch(*key), older_first)
-        });
+        let touching = met
+            .iter()
+            .map(|(_, key)| self.link(Hold::Touch(*key), [key.0, key.1].map(|shape| self.shapes[shape].body)));
         let has_gone = |link: &Link| matches!(link.hold, Hold::Joint(_)) && lost.contains(&link.hold);
         let (passing, links): (Vec<Link>, Vec<Link>) = joined.chain(touching).partition(has_gone);
         self.groups.meet_at_the_held();
@@ -761,13 +767,8 @@ impl Scene {
             None => Turn::Ground,
         };
         found.sort_by_cached_key(|touching| {
-            let [older, newer] = match touching.owners {
-                [Some(a), Some(b)] => [Some(a.min(b)), Some(a.max(b))],
-                [Some(body), None] | [None, Some(body)] => [Some(body), None],
-                [None, None] => [None, None],
-            };
-            let key = &touching.keys[0];
-            (turn(newer, key), turn(older, key), touching.turn)
+            let ([first, second], key) = (touching.owners, &touching.keys[0]);
+            (turn(second, key), turn(first, key), touching.turn)
         });
         let found = one_for_each_pair_of_bodies(found);
         let asleep = |joint: usize| held[joint].iter().flatten().all(|body| self.bodies[*body].sleep.asleep);

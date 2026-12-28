@@ -18,6 +18,7 @@ impl Scene {
         self.gone_bodies.remove(&id);
         self.groups.add_body(id);
         fill(&mut self.bodies, id, body);
+        self.body_numbers.insert(id, self.numbers.take());
         id
     }
 
@@ -25,6 +26,9 @@ impl Scene {
         let id = self.shape_ids.take();
         self.gone_shapes.remove(&id);
         self.new_shapes.push(id);
+        if shape.body.is_none() {
+            self.fixed_numbers.insert(id, self.numbers.take());
+        }
         fill(&mut self.shapes, id, shape);
         self.index_a_shape(id);
         id
@@ -137,6 +141,7 @@ impl Scene {
         self.stored_places.remove(&body);
         self.gone_bodies.insert(body);
         self.leaving_bodies.push(body);
+        self.leaving_numbers.extend(self.body_numbers.remove(&body));
     }
 
     pub fn remove_joint(&mut self, id: JointId) {
@@ -191,6 +196,7 @@ impl Scene {
         self.drop_a_shape(shape);
         self.shapes[shape].body = None;
         self.leaving_shapes.push(shape);
+        self.leaving_numbers.extend(self.fixed_numbers.remove(&shape));
     }
 
     fn end_a_pair(&mut self, key: (usize, usize)) {
@@ -217,6 +223,9 @@ impl Scene {
     }
 
     pub(crate) fn free_what_left(&mut self) {
+        for number in std::mem::take(&mut self.leaving_numbers) {
+            self.numbers.give_back(number);
+        }
         for body in std::mem::take(&mut self.leaving_bodies) {
             self.body_ids.give_back(body);
         }
