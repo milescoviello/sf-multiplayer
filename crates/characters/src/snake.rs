@@ -213,3 +213,38 @@ impl Brawl {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::{Node, Part, Snake, Tree};
+
+    use super::Mind;
+
+    #[test]
+    fn a_snake_grows_weaker_from_its_own_full_health() {
+        const HEALTH: f32 = 70.0;
+        let snake = Snake {
+            head: None,
+            segments: vec![],
+            speed: 1.0,
+            gravity: 0.0,
+            reach: 1.0,
+            sight: 1.0,
+            pull: 1.0,
+            pull_down: 0.0,
+            bite: 1.0,
+        };
+        let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+        let parts = vec![Part::Lives { health: HEALTH }];
+        let root =
+            Node { name: "snake".into(), parent: None, active: true, layer: 0, position, rotation, scale, parts };
+        let tree = Tree { name: "snake".into(), nodes: vec![root] };
+        let mut mind = Mind::new(&snake, &tree, &[None], &mut fastrand::Rng::with_seed(0));
+        let mut weakness_at = |health: f32| {
+            mind.health = health;
+            mind.weaken();
+            mind.weakness
+        };
+        assert_eq!([HEALTH, 20.0, 0.0].map(&mut weakness_at), [1.0, 1.5, 0.5]);
+    }
+}
