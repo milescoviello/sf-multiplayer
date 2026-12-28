@@ -22,6 +22,7 @@ use crate::options::{Options, Setting};
 use crate::painter::{Loose, Painter, Weaponry};
 use crate::render::{Gpu, Player, view_of};
 use crate::speaker::Speaker;
+use sf_maps::editor::CustomLevel;
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -47,6 +48,8 @@ struct Viewer {
     joins: Option<Joins>,
     game_data: std::path::PathBuf,
     local_ids: u64,
+    custom: Option<CustomLevel>,
+    custom_name: String,
     menus: Option<Menus>,
     menu_visible: bool,
     speaker: Option<Speaker>,
@@ -69,6 +72,8 @@ impl Viewer {
             joins: None,
             game_data: std::path::PathBuf::new(),
             local_ids: 1_000_000,
+            custom: None,
+            custom_name: String::new(),
             menus: None,
             menu_visible: true,
             speaker,
@@ -109,6 +114,14 @@ pub fn go_local(game_data: &Path, speaker: Option<Speaker>) -> Result<(), Box<dy
     viewer.joins = joins;
     viewer.local = Some(local);
     viewer.game_data = game_data.to_path_buf();
+    EventLoop::new()?.run_app(&mut viewer)?;
+    viewer.error.map_or(Ok(()), Err)
+}
+
+pub fn run_custom(art: Art, name: &str, level: CustomLevel, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
+    let mut viewer = Viewer::new(art, 0, None, speaker);
+    viewer.custom = Some(level);
+    name.clone_into(&mut viewer.custom_name);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -315,6 +328,16 @@ impl Viewer {
 
     fn read_level(&mut self, comes_later: bool) -> Result<(), Box<dyn Error>> {
         let Some(open) = &mut self.open else { return Ok(()) };
+        if let Some(custom) = &self.custom {
+            let scene = self.art.custom_scene(custom)?;
+            let gravity = self.art.gravity()?;
+            if comes_later {
+                open.painter.prepare(&self.art, &scene, gravity);
+            } else {
+                open.painter.show(&self.art, &scene, gravity);
+            }
+            return Ok(());
+        }
         let mut scene = match self.level {
             0 => self.art.waiting_room()?,
             level => self.art.scene(level)?,
@@ -343,7 +366,12 @@ impl Viewer {
         if let Some(speaker) = &self.speaker {
             speaker.enter_level(self.level);
         }
-        open.window.set_title(&format!("Stick Fight, level {}", self.level));
+        let title = if self.custom.is_some() {
+            format!("Stick Fight, {}", self.custom_name)
+        } else {
+            format!("Stick Fight, level {}", self.level)
+        };
+        open.window.set_title(&title);
         open.window.request_redraw();
     }
 
@@ -464,7 +492,7 @@ impl Viewer {
                 self.options.select_next(key == KeyCode::ArrowDown);
                 self.apply_options();
             }
-            KeyCode::ArrowRight | KeyCode::ArrowLeft if !is_online => {
+            KeyCode::ArrowRight | KeyCode::ArrowLeft if !is_online && self.custom.is_none() => {
                 let step = if key == KeyCode::ArrowRight { 0 } else { LEVELS - 2 };
                 self.level = (self.level + step) % LEVELS + 1;
                 self.load()?;

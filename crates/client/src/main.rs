@@ -18,6 +18,7 @@ usage: sf-client GAME_DATA [LEVEL] [--silent]
        sf-client GAME_DATA --watch HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --play HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --local [--silent]
+       sf-client GAME_DATA --custom FOLDER NAME [--silent]
 
 GAME_DATA is the StickFight_Data folder of the installed game.
 Without --pictures, --watch or --play a window opens: arrow keys change the level, drag and scroll to look around,
@@ -36,6 +37,7 @@ mouse to aim, its left button to punch, F to throw and its right button to block
 its buttons. Up to four players. Without a gamepad, the arrow keys join a second keyboard player as a fallback: it moves
 and jumps with the arrows, punches with Right Shift, throws with Right Control, blocks with Right Alt and aims in the
 direction it runs.
+--custom opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder, and draws it like a level.
 --silent plays no music.";
 
 fn render(painter: &mut Painter, target: &wgpu::Texture, with_effects: bool) -> Result<Vec<u8>, Box<dyn Error>> {
@@ -94,6 +96,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             window::go_online(Path::new(data), lobby, no_steam_account, role, speaker(data, silent))
         }
         [data, "--local"] => window::go_local(Path::new(data), speaker(data, silent)),
+        [data, "--custom", folder, name] => {
+            let path = Path::new(folder).join(name).join("Level.bin");
+            let level = sf_maps::editor::read_custom_level(&std::fs::read(path)?)?;
+            window::run_custom(open(data)?, name, level, speaker(data, silent))
+        }
         [data, "--shot", file, ref level @ ..] if level.len() <= 1 => {
             let level = if let Some(level) = level.first() { level.parse()? } else { 1 };
             shot(open(data)?, Path::new(file), level)
