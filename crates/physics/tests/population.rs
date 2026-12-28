@@ -215,3 +215,18 @@ fn a_pair_starts_with_the_older_body_whichever_shape_came_first() {
     let pairs: Vec<_> = scene.touches().iter().map(|touch| [owners(touch.shapes.0), owners(touch.shapes.1)]).collect();
     assert!(!pairs.is_empty() && pairs.iter().all(|pair| *pair == [Some(older), Some(newer)]), "{pairs:?}");
 }
+
+#[test]
+fn a_pair_starts_with_the_body_whose_number_is_higher_also_when_both_come_back() {
+    let mut scene = Scene::new(Settings::default());
+    let starts_with_the_lower_crate = |scene: &mut Scene| {
+        let [lower, upper] = [0.0, 0.99].map(|y| crate_at(scene, 0.0, y));
+        run(scene, 1);
+        let first = scene.shapes[scene.touches()[0].shapes.0].body;
+        scene.remove(lower);
+        scene.remove(upper);
+        run(scene, 1);
+        first == Some(lower)
+    };
+    assert_eq!([(); 3].map(|()| starts_with_the_lower_crate(&mut scene)), [true, false, true]);
+}

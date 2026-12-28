@@ -14,6 +14,10 @@ pub struct Ids {
 }
 
 impl Ids {
+    pub fn all_given_back(count: usize) -> Self {
+        Self { freed: (0..count).collect(), next: count }
+    }
+
     pub fn take(&mut self) -> usize {
         self.freed.pop().unwrap_or_else(|| {
             self.next += 1;
