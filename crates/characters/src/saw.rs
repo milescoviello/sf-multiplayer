@@ -120,15 +120,11 @@ fn script<'a>(part: &'a CharacterPart, name: &str) -> Option<&'a Record> {
 }
 
 impl Saw {
-    pub(crate) fn of(parts: &[CharacterPart]) -> Result<Option<Self>> {
-        let mut found = None;
-        for (index, part) in parts.iter().enumerate() {
-            if let Some(settings) = read::<SawSettings>(part)? {
-                found = Some((index, settings));
-                break;
-            }
-        }
+    pub(crate) fn of(parts: &[CharacterPart], needed_objects: &[usize]) -> Result<Option<Self>> {
+        let found =
+            needed_objects.iter().find_map(|part| Some((*part, read::<SawSettings>(&parts[*part]).transpose()?)));
         let Some((root, settings)) = found else { return Ok(None) };
+        let settings = settings?;
         let root_part = &parts[root];
         let audio = root_part.audio.as_ref().ok_or_else(|| FormatError("the saw has no audio source".into()))?;
         let spin = (root + 1..parts.len())
