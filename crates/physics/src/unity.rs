@@ -28,6 +28,10 @@ impl Object {
         Self { own_and_parents: std::iter::once(own).chain(parents).collect() }
     }
 
+    pub fn world() -> Self {
+        Self { own_and_parents: vec![] }
+    }
+
     pub fn own(&self) -> Local {
         self.own_and_parents[0]
     }

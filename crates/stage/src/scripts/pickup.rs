@@ -35,7 +35,7 @@ impl Pickup {
         }
         if self.age > HOLLOW_FOR_SECONDS && !self.is_solid {
             self.is_solid = true;
-            moment.enable_colliders();
+            moment.switch_colliders(true);
         }
         self.age += seconds;
         let scene = &mut moment.stage.scene;

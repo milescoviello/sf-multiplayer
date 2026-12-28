@@ -1,5 +1,10 @@
-use sf_maps::{Body, Collider, Combine, Direction, Node, Part, PathMover, PhysicsSettings, Shape, Surface, Tree};
-use sf_stage::{Level, Stage};
+use sf_maps::{
+    Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Direction, Key, Node, Part,
+    PathMover, PhysicsSettings, Shape, StateAnimation, StateCurve, Surface, Tree,
+};
+use sf_physics::Push;
+use sf_physics::math::vec3;
+use sf_stage::{Frame, Level, Stage};
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
@@ -25,14 +30,14 @@ fn level(nodes: Vec<Node>) -> (Stage, Level) {
     let settings =
         PhysicsSettings { gravity: -20.0, step_seconds: 0.01666, layer_masks: vec![u32::MAX; 32], player_mass: 1.0 };
     let mut stage = Stage::new(&settings);
-    let level = Level::new(&mut stage, &Tree { name: "Level".into(), nodes }, None);
+    let level = Level::new(&mut stage, &Tree { name: "Level".into(), nodes }, None, Box::new(|_, [least, _]| least));
     (stage, level)
 }
 
 fn play(stage: &mut Stage, level: &mut Level, frames: usize) {
     for _ in 0..frames {
         level.step(stage);
-        level.update(stage, FRAME_SECONDS);
+        level.update(stage, Frame::of(FRAME_SECONDS));
     }
 }
 
@@ -92,4 +97,126 @@ fn a_steady_push_speeds_a_body_up_along_its_own_side() {
     play(&mut stage, &mut level, 10);
     let velocity = stage.scene.bodies[level.added.bodies[0].expect("a thing")].velocity;
     assert!((velocity.x - 10.0 * 3.0 * 0.01666).abs() < 1e-5 && velocity.z.abs() < 1e-5, "{velocity:?}");
+}
+
+fn line(from: f32, to: f32) -> Curve {
+    let key = |time, value| Key { time, value, slope_in: to - from, slope_out: to - from };
+    Curve { keys: vec![key(0.0, from), key(1.0, to)] }
+}
+
+fn rise(play_on_awake: bool, first_delay: f32, on_end: Vec<Call>) -> CodeAnimation {
+    CodeAnimation {
+        animates: Animated::Position,
+        looping: false,
+        play_on_awake,
+        disables_object: false,
+        axes: [false, true, false],
+        curve: line(0.0, 1.0),
+        duration: 0.5,
+        random_duration: 0.0,
+        multiplier: 3.0,
+        first_delay,
+        loops: 0,
+        on_end,
+        synced: false,
+    }
+}
+
+fn still(position: [f32; 3], parts: Vec<Part>) -> Node {
+    let mut found = node("Part", position, parts);
+    if let Some(Part::Body(body)) = found.parts.first_mut() {
+        body.kinematic = true;
+    }
+    found
+}
+
+/// The recorded cubes of a desert map wait two seconds and move for the first time in the 122nd frame.
+#[test]
+fn a_delayed_animation_counts_down_first_and_then_moves_twice_in_one_frame() {
+    let (mut stage, mut level) = level(vec![still([0.0; 3], vec![Part::CodeAnimation(rise(true, 2.0, vec![]))])]);
+    let mut height_after = |frames: usize| {
+        (0..frames).for_each(|_| level.update(&mut stage, Frame::of(FRAME_SECONDS)));
+        (level.tree.nodes[0].position[1] * 10.0).round()
+    };
+    assert_eq!([height_after(121), height_after(1), height_after(1)], [0.0, 2.0, 3.0]);
+}
+
+#[test]
+fn a_platform_that_is_touched_shakes_and_then_falls_without_colliders() {
+    let call = |action| Call { node: 0, action };
+    let event =
+        Part::CollisionEvent { calls: vec![call(CallAction::RockGo)], ignore_seconds: 0.0, accepts: Accepts::Player };
+    let animation = Part::CodeAnimation(rise(false, 0.0, vec![call(CallAction::RockFall)]));
+    let platform = still([0.0, 0.0, 0.0], vec![body(true), block([2.0, 1.0, 2.0], true), event, animation]);
+    let foot = node("Foot", [0.0, 1.05, 0.0], vec![body(true), block([0.5, 1.0, 0.5], true)]);
+    let (mut stage, mut level) = level(vec![platform, foot]);
+    play(&mut stage, &mut level, 40);
+    assert_eq!(level.tree.nodes[0].position[1], 0.0, "only a player sets it off");
+    let foot = level.added.bodies[1].expect("a foot");
+    level.people.insert(foot, 0);
+    stage.scene.bodies[foot].shove(vec3(0.0, 4.0, 0.0), Push::Velocity);
+    play(&mut stage, &mut level, 120);
+    assert_eq!(level.added.colliders_of(0), 0);
+    assert!(level.tree.nodes[0].position[1] < -1.0);
+}
+
+fn ghost(start_on: bool, seconds: f32) -> (Stage, Level) {
+    let state = || StateCurve { curve: line(1.0, 1.0), duration: 2.5, multiplier: 1.0 };
+    let blink = StateAnimation {
+        animates: Animated::Scale,
+        starts_in_first: true,
+        axes: [false, true, false],
+        first: state(),
+        second: state(),
+    };
+    let (on_seconds, off_seconds, start_after, send_rate) = (seconds, seconds, 0.0, 5.0);
+    let ghost = Part::GhostPlatform { on_seconds, off_seconds, start_after, start_on, send_rate };
+    level(vec![node("Ghost", [0.0; 3], vec![ghost, Part::StateAnimation(blink), block([2.0, 1.0, 2.0], true)])])
+}
+
+fn changes_of_a_ghost((mut stage, mut level): (Stage, Level)) -> Vec<(usize, usize, f32)> {
+    let now = |level: &Level| (level.added.colliders_of(0), level.tree.nodes[0].position[0]);
+    let mut changes = vec![(0, now(&level).0, now(&level).1)];
+    for frame in 1..500 {
+        level.update(&mut stage, Frame::of(FRAME_SECONDS));
+        let (colliders, aside) = now(&level);
+        if changes.last().is_none_or(|last| (last.1, last.2) != (colliders, aside)) {
+            changes.push((frame, colliders, aside));
+        }
+    }
+    changes
+}
+
+#[test]
+fn a_ghost_platform_steps_aside_and_comes_back_in_the_frames_of_the_game() {
+    assert_eq!(changes_of_a_ghost(ghost(true, 4.0)), [(0, 1, 0.0), (421, 1, 2.0), (427, 0, 2.0)]);
+    assert_eq!(changes_of_a_ghost(ghost(false, 2.0))[..2], [(0, 0, 2.0), (241, 1, 0.0)]);
+}
+
+#[test]
+fn a_blinking_object_takes_its_colliders_and_its_scripts_with_it() {
+    let blinks = Part::Blinks { node: 1, on_seconds: 0.2, off_seconds: 0.1 };
+    let mut lamp = still([0.0; 3], vec![block([1.0, 1.0, 1.0], true), Part::CodeAnimation(rise(true, 0.0, vec![]))]);
+    lamp.parent = Some(0);
+    let (mut stage, mut level) = level(vec![node("Switch", [0.0; 3], vec![blinks]), lamp]);
+    let mut changes = vec![];
+    for _ in 0..40 {
+        level.update(&mut stage, Frame::of(FRAME_SECONDS));
+        let now = (level.added.colliders_of(1), level.tree.nodes[1].position[1] > 0.0);
+        if changes.last() != Some(&now) {
+            changes.push(now);
+        }
+    }
+    assert_eq!(changes, [(1, true), (0, false), (1, true), (0, false)]);
+}
+
+#[test]
+fn a_laser_reaches_to_the_first_thing_it_sees() {
+    let mut laser = node("Laser", [0.0; 3], vec![Part::ReachesAsFarAsItSees { layers: 1 }]);
+    laser.parts.push(Part::CarriesToWhatItSees { node: 1 });
+    let spark = node("Spark", [0.0; 3], vec![]);
+    let wall = node("Wall", [0.0, 0.0, 7.5], vec![block([4.0, 4.0, 1.0], true)]);
+    let (_, level) = level(vec![laser, spark, wall]);
+    assert_eq!(level.tree.nodes[0].scale[2], 7.0);
+    assert_eq!(level.tree.nodes[1].position, [0.0, 0.0, 7.0]);
 }

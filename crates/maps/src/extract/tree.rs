@@ -6,7 +6,7 @@ use super::hierarchy::{Component, Hierarchy};
 use super::scripts::{self, EventCall};
 use crate::model::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
-    Impact, Node, NodeId, Part, PathMover, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
+    Impact, LavaFlow, Node, NodeId, Part, PathMover, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
@@ -191,16 +191,7 @@ impl<'a> TreeReader<'a> {
                     shake,
                 }
             }
-            "EnableAfterFrame" => {
-                let object = data.pointer()?;
-                let Some(node) = hierarchy.owner(self.files, at, object)? else { return Ok(None) };
-                Part::Enables { node: node as NodeId, seconds: 0.0 }
-            }
-            "EnableObject" => {
-                let (seconds, object) = (data.f32()?, data.pointer()?);
-                let Some(node) = hierarchy.owner(self.files, at, object)? else { return Ok(None) };
-                Part::Enables { node: node as NodeId, seconds }
-            }
+            "LavaFlow" => self.lava_flow(hierarchy, at, data)?,
             "EnableObjectsPerPlayer" => {
                 let mut nodes = Vec::new();
                 for object in data.list(Reader::pointer)? {
@@ -208,11 +199,56 @@ impl<'a> TreeReader<'a> {
                 }
                 Part::RandomObjects { nodes }
             }
+            _ => return self.part_for_another_node(hierarchy, at, data, script),
+        }))
+    }
+
+    fn part_for_another_node(
+        &mut self,
+        hierarchy: &Hierarchy,
+        at: &Pointer,
+        data: &mut Reader,
+        script: &str,
+    ) -> Result<Option<Part>> {
+        let owner = |target| hierarchy.owner(self.files, at, target).map(|node| node.map(|node| node as NodeId));
+        Ok(match script {
+            "EnableAfterFrame" => owner(data.pointer()?)?.map(|node| Part::Enables { node, seconds: 0.0 }),
+            "EnableObject" => {
+                let seconds = data.f32()?;
+                owner(data.pointer()?)?.map(|node| Part::Enables { node, seconds })
+            }
+            "SetPositionByRayCast" => owner(data.pointer()?)?.map(|node| Part::CarriesToWhatItSees { node }),
+            "BlinkObject" => {
+                let node = owner(data.pointer()?)?;
+                let [on_seconds, off_seconds] = data.floats()?;
+                node.map(|node| Part::Blinks { node, on_seconds, off_seconds })
+            }
+            "FollowTransform" => {
+                let node = owner(data.pointer()?)?;
+                let sets_local_place = data.script_bool()?;
+                let (lowest, highest, multiplier) = (data.floats()?, data.floats()?, data.f32()?);
+                node.map(|node| Part::Follows { node, sets_local_place, lowest, highest, multiplier })
+            }
             other => {
                 self.ignored.insert(other.to_owned());
-                return Ok(None);
+                None
             }
-        }))
+        })
+    }
+
+    fn lava_flow(&self, hierarchy: &Hierarchy, at: &Pointer, data: &mut Reader) -> Result<Part> {
+        let node = |target| -> Result<NodeId> {
+            let found = hierarchy.owner(self.files, at, target)?;
+            found.map_or_else(|| fail("a lava flow misses one of its parts"), |node| Ok(node as NodeId))
+        };
+        let [_counter, target, _speed] = data.floats()?;
+        let burning = node(data.pointer()?)?;
+        data.floats::<2>()?;
+        let (start, end) = (node(data.pointer()?)?, node(data.pointer()?)?);
+        data.f32()?;
+        let source = node(data.pointer()?)?;
+        let always_on = data.script_bool()?;
+        Ok(Part::LavaFlow(LavaFlow { target, always_on, burning, start, end, source }))
     }
 
     fn spawner(&mut self, at: &Pointer, data: &mut Reader, script: &str) -> Result<Option<Part>> {
@@ -464,8 +500,8 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
         }
         "PillarHandler" => {
             let [send_rate, value, value_cap] = data.floats()?;
-            data.script_bool()?;
-            Part::Pillar { value, value_cap, multiplier: data.f32()?, send_rate }
+            let is_stood_on = data.script_bool()?;
+            Part::Pillar { value, value_cap, is_stood_on, multiplier: data.f32()?, send_rate }
         }
         "RandomValue" => {
             let [_, min, max] = data.floats()?;
@@ -628,24 +664,17 @@ fn weapon_pickup(data: &mut Reader) -> Result<Part> {
     Ok(Part::WeaponPickup { id, up_force, fly_up_after: fly_up_after.min(f32::MAX), unending })
 }
 
-fn prune(nodes: Vec<Node>) -> Vec<Node> {
+fn prune(mut nodes: Vec<Node>) -> Vec<Node> {
     let mut keep: Vec<bool> = nodes.iter().map(|node| !node.parts.is_empty()).collect();
+    for part in nodes.iter_mut().flat_map(|node| &mut node.parts) {
+        let stops = if let Part::PathMover(mover) = part { mover.targets.clone() } else { vec![] };
+        for node in needed_nodes(part).into_iter().map(|node| *node).chain(stops) {
+            keep[node as usize] = true;
+        }
+    }
     for index in (0..nodes.len()).rev() {
         if let (true, Some(parent)) = (keep[index], nodes[index].parent) {
             keep[parent as usize] = true;
-        }
-    }
-    for part in nodes.iter().flat_map(|node| &node.parts) {
-        if let Part::PathMover(mover) = part {
-            mover.targets.iter().for_each(|target| keep[*target as usize] = true);
-        }
-        if let Part::Beam { from, to, explosion, .. } = part {
-            for node in [from, to, explosion] {
-                keep[*node as usize] = true;
-            }
-        }
-        if let Part::Enables { node, .. } = part {
-            keep[*node as usize] = true;
         }
     }
     let mut next = 0;
@@ -671,15 +700,23 @@ fn prune(nodes: Vec<Node>) -> Vec<Node> {
         .collect()
 }
 
+fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
+    match part {
+        Part::Enables { node, .. }
+        | Part::CarriesToWhatItSees { node }
+        | Part::Blinks { node, .. }
+        | Part::Follows { node, .. } => vec![node],
+        Part::Beam { from, to, explosion, .. } => vec![from, to, explosion],
+        Part::LavaFlow(LavaFlow { burning, start, end, source, .. }) => vec![burning, start, end, source],
+        _ => vec![],
+    }
+}
+
 fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
     let renumber_nodes = |nodes: &mut Vec<NodeId>| *nodes = nodes.iter().filter_map(|node| new_id(*node)).collect();
     let calls = match part {
         Part::Joint(joint) => {
             joint.connected = joint.connected.and_then(new_id);
-            return;
-        }
-        Part::Enables { node, .. } => {
-            *node = new_id(*node).unwrap_or_default();
             return;
         }
         Part::RandomObjects { nodes } => return renumber_nodes(nodes),
@@ -688,17 +725,16 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
             snake.head = snake.head.and_then(new_id);
             return renumber_nodes(&mut snake.segments);
         }
-        Part::Beam { from, to, explosion, .. } => {
-            for node in [from, to, explosion] {
-                *node = new_id(*node).unwrap_or_default();
-            }
-            return;
-        }
         Part::Destructible(piece) => &mut piece.calls,
         Part::CodeAnimation(animation) => &mut animation.on_end,
         Part::Impact(impact) => &mut impact.calls,
         Part::CollisionEvent { calls, .. } | Part::TimeEvent { calls, .. } => calls,
-        _ => return,
+        other => {
+            for node in needed_nodes(other) {
+                *node = new_id(*node).unwrap_or_default();
+            }
+            return;
+        }
     };
     calls.retain_mut(|call| new_id(call.node).map(|node| call.node = node).is_some());
 }

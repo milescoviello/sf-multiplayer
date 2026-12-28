@@ -1,0 +1,49 @@
+use sf_physics::math::{Vec3, vec3};
+
+use super::follower::clamp;
+use crate::level::Moment;
+
+const TOP: f32 = 5.5;
+const STOOD_ON_FOR_SECONDS: f32 = 0.1;
+
+pub struct Pillar {
+    value: f32,
+    lowest: f32,
+    multiplier: f32,
+    start: f32,
+    velocity: f32,
+    is_stood_on: bool,
+    since_stood_on: f32,
+}
+
+impl Pillar {
+    pub fn new(value: f32, lowest: f32, is_stood_on: bool, multiplier: f32, moment: &Moment) -> Self {
+        let start = moment.position(moment.node).y;
+        Self { value, lowest, multiplier, start, velocity: 0.0, is_stood_on, since_stood_on: 1.0 }
+    }
+
+    pub fn before_the_step(&mut self) {
+        self.velocity *= 0.8;
+    }
+
+    pub fn update(&mut self, moment: &mut Moment) {
+        let (at, seconds) = (moment.position(moment.node), moment.seconds);
+        let missing = f64::from(self.start) + f64::from(self.value) - f64::from(at.y);
+        self.velocity = (f64::from(self.velocity) + missing * f64::from(seconds) * 20.0) as f32;
+        moment.set_position(moment.node, at + vec3(0.0, self.velocity, 0.0) * seconds);
+        self.since_stood_on = if self.is_stood_on { 0.0 } else { self.since_stood_on + seconds };
+        if self.since_stood_on < STOOD_ON_FOR_SECONDS {
+            let sinks = f64::from(seconds) * 1.5 * f64::from(self.multiplier);
+            self.value = (f64::from(self.value) - sinks) as f32;
+        }
+        if self.lowest != 0.0 {
+            self.value = clamp(self.value, self.lowest, 100.0);
+        }
+    }
+
+    pub fn touched(&mut self, moment: &Moment, at: Vec3) {
+        if at.y > moment.position(moment.node).y + TOP {
+            self.since_stood_on = 0.0;
+        }
+    }
+}

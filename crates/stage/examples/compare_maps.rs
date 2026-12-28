@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use sf_maps::{GameMap, Part, PhysicsSettings};
-use sf_stage::{Level, Stage};
+use sf_stage::{Frame, Level, Stage};
 
 type State = [f32; 13];
 
@@ -48,7 +48,7 @@ struct Outcome {
 
 fn compare(map: &GameMap, settings: &PhysicsSettings, recorded: &Recording) -> Result<Outcome, String> {
     let mut stage = Stage::new(settings);
-    let mut level = Level::new(&mut stage, &map.tree, None);
+    let mut level = Level::new(&mut stage, &map.tree, None, Box::new(|_, [_, most]| most));
     let bodies = level.added.bodies.clone();
     let nodes = map.tree.nodes.iter().enumerate();
     let active = |mut node: usize| loop {
@@ -103,7 +103,7 @@ fn compare(map: &GameMap, settings: &PhysicsSettings, recorded: &Recording) -> R
         }
         // A step is recorded before the frame's scripts run, and the first one was recorded before any frame.
         if step > 0 {
-            level.update(&mut stage, FRAME_SECONDS);
+            level.update(&mut stage, Frame::of(FRAME_SECONDS));
         }
         level.step(&mut stage);
     }
