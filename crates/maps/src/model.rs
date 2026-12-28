@@ -26,6 +26,12 @@ impl Default for PhysicsSettings {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Source {
+    Folder(String),
+    Workshop(u64),
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct GameMap {
     pub scene: u32,
@@ -35,6 +41,8 @@ pub struct GameMap {
     pub no_weapon_drops: bool,
     pub extra_weapon_delay: f32,
     pub tree: Tree,
+    #[serde(default)]
+    pub source: Option<Source>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

@@ -19,6 +19,14 @@ Rust server are shortened; the full text is in the [history of this file](https:
   gamepad removes its player. The second keyboard set stays as a fallback for pressing the arrow keys when no gamepad is
   connected.
 
+## 2026-12-28: editor maps can be read and opened
+
+- The client reads the BinaryFormatter level files the editor saves, with bounded counts and clear errors for unknown
+  data. Placed objects and weapons become map trees in file order, with the loader's transforms, spawn points and
+  network ids, and `--custom FOLDER NAME` draws such a map in the client window. Custom maps keep their folder or
+  workshop identity instead of an invented level number, and objects with a vegetation seed grow their plants with the
+  game's own random sequence.
+
 ## 2026-12-27: the first piece of a client without Unity
 
 Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)).

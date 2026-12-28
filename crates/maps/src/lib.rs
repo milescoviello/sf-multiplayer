@@ -1,6 +1,7 @@
 mod character;
 mod curve;
 pub mod draw;
+pub mod editor;
 mod extract;
 pub mod managed;
 mod model;

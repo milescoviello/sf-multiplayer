@@ -2073,6 +2073,7 @@ name = "sf-maps"
 version = "1.0.0"
 dependencies = [
  "flate2",
+ "glam 0.33.12",
  "lewton",
  "serde",
  "serde_json",

@@ -11,8 +11,9 @@ use std::path::Path;
 
 use crate::model::{GameMap, Makes, MapPack, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
-use hierarchy::Hierarchy;
-use tree::TreeReader;
+pub(crate) use hierarchy::Hierarchy;
+pub(crate) use tree::TreeReader;
+pub(crate) use weapons::drop_by_index;
 
 pub(crate) const MAIN_SCENE: &str = "level0";
 const WORLDS: [&str; 10] =
@@ -59,7 +60,6 @@ pub fn makes(game_data: &Path) -> Result<Makes> {
     Ok(everything_made(&GameFiles::open(game_data)?)?.makes)
 }
 
-/// The numbers of effects are only good within one reading, so everything that can be made is read together.
 pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
     let main = Hierarchy::scene(files, MAIN_SCENE)?;
     let prefabs = prefabs(files, &main)?;
@@ -92,7 +92,6 @@ pub fn dropped_weapons(game_data: &Path) -> Result<Vec<Option<Tree>>> {
     weapons::drops(&mut TreeReader::new(&files, &nothing_spawns), &prefabs.character)
 }
 
-/// Weapons in hand are part of the character too, switched off until held.
 fn player_mass(character: &Hierarchy) -> Result<f32> {
     let active = character.active_descendants(0).into_iter();
     let bodies =
@@ -103,20 +102,23 @@ fn player_mass(character: &Hierarchy) -> Result<f32> {
 pub(crate) struct Prefabs {
     pub(crate) character: Pointer,
     pub(crate) spawnable: Vec<(String, Pointer)>,
+    pub(crate) placeable: Vec<(String, Pointer)>,
+    pub(crate) themes: Vec<(String, Vec<Pointer>)>,
 }
 
 pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
     let (_, resources) = main.find_script("ResourcesManager")?;
     let (_, mut data) = scripts::open(resources.at.read()?)?;
     let character = data.pointer()?;
-    data.list(Reader::pointer)?;
-    data.list(|data| {
-        data.string()?;
+    let placeable = data.list(Reader::pointer)?;
+    let themes = data.list(|data| {
+        let name = data.string()?;
         data.script_bool()?;
         for _ in 0..3 {
             data.pointer()?;
         }
-        data.list(Reader::pointer)
+        let vegetation = data.list(Reader::pointer)?;
+        Ok((name, vegetation))
     })?;
     let spawnable = data.list(Reader::pointer)?;
     data.finish()?;
@@ -127,7 +129,19 @@ pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
         let prefab = resolve(prefab)?;
         Ok((components::game_object(prefab.read()?)?.name, prefab))
     };
-    Ok(Prefabs { character: resolve(character)?, spawnable: spawnable.into_iter().map(named).collect::<Result<_>>()? })
+    let themes = themes
+        .into_iter()
+        .map(|(name, vegetation)| {
+            let vegetation = vegetation.into_iter().map(&resolve).collect::<Result<_>>()?;
+            Ok((name, vegetation))
+        })
+        .collect::<Result<_>>()?;
+    Ok(Prefabs {
+        character: resolve(character)?,
+        spawnable: spawnable.into_iter().map(named).collect::<Result<_>>()?,
+        placeable: placeable.into_iter().map(named).collect::<Result<_>>()?,
+        themes,
+    })
 }
 
 fn worlds(main: &Hierarchy) -> Result<Vec<(&'static str, Vec<u32>)>> {
@@ -160,7 +174,16 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
     let tree = reader.tree(&level, &hierarchy)?;
     reader.files.close(&level);
     let name = format!("{world}{number}");
-    Ok(GameMap { scene, name, world: world.to_owned(), spawn_points, no_weapon_drops, extra_weapon_delay, tree })
+    Ok(GameMap {
+        scene,
+        name,
+        world: world.to_owned(),
+        spawn_points,
+        no_weapon_drops,
+        extra_weapon_delay,
+        tree,
+        source: None,
+    })
 }
 
 pub fn scripts_of(files: &GameFiles, level: &str) -> Result<Vec<(String, Vec<String>)>> {

@@ -223,6 +223,22 @@ impl Art {
         scene
     }
 
+    pub fn custom_scene(&mut self, level: &crate::editor::CustomLevel) -> Result<Scene> {
+        let custom = crate::editor::custom_hierarchy(&self.files, level)?;
+        let mut scene = self.read(&custom.hierarchy)?;
+        scene.spawn_points = level.spawn_points.iter().map(|[x, y]| [-1.0, *y, *x]).collect();
+        for (start, end, network_id) in custom.networked {
+            let index = u16::try_from(network_id)
+                .map_err(|_| FormatError(format!("network id {network_id} does not fit in a synced index")))?;
+            for node in &mut scene.nodes[start..end] {
+                if node.network_index.is_some() {
+                    node.network_index = Some(index);
+                }
+            }
+        }
+        Ok(scene)
+    }
+
     fn spawn_points(&self, hierarchy: &Hierarchy) -> Result<Vec<[f32; 3]>> {
         let Ok((_, info)) = hierarchy.find_script("MapInfo") else { return Ok(vec![]) };
         let settings = self.settings.read(&self.files, &info.at)?.values;
