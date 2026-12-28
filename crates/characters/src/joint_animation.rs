@@ -1,16 +1,17 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::fail;
 use sf_maps::managed::Record;
 
 use super::{FromScript, records};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Push {
     TurnsAroundItsRight,
     FollowsTheHip,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Swing {
     pub push: Push,
     pub forward: f32,
@@ -18,7 +19,7 @@ pub struct Swing {
     pub is_left: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct JointAnimation {
     pub swings: Vec<Swing>,
 }

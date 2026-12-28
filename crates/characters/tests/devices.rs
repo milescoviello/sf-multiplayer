@@ -43,8 +43,16 @@ fn tree(nodes: Vec<Node>) -> Tree {
 fn ball(mass: f32) -> [Part; 2] {
     let shape = Shape::Sphere { center: [0.0; 3], radius: 0.2 };
     let surface = Surface::default();
-    let body =
-        Body { file_order: 0, mass, drag: 0.0, angular_drag: 0.05, gravity: true, kinematic: false, constraints: 2 };
+    let body = Body {
+        file_order: 0,
+        mass,
+        drag: 0.0,
+        angular_drag: 0.05,
+        gravity: true,
+        kinematic: false,
+        is_smoothed: false,
+        constraints: 2,
+    };
     [
         Part::Body(body),
         Part::Collider(Collider { file_order: 0, shape, trigger: false, enabled: true, surface, hazard: None }),

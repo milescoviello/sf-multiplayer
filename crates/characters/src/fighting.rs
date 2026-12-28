@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
 use super::{FromScript, curve, records};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MoveTheseAsWell {
     pub body: Option<usize>,
     pub multiplier: f32,
@@ -15,7 +16,7 @@ impl MoveTheseAsWell {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Fighting {
     pub use_this_rig: Option<usize>,
     pub move_these_as_well: Vec<MoveTheseAsWell>,

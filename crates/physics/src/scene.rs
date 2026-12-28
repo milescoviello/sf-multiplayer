@@ -260,6 +260,7 @@ impl Scene {
         let held = self.locked_centers();
         let mut poses = self.poses();
         let misplaced = self.places_from_the_center_before();
+        self.new_shapes.sort_unstable();
         let created = std::mem::take(&mut self.new_shapes);
         let early = std::mem::take(&mut self.met_early);
         self.find_pairs(&poses, &created, early);

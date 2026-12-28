@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
 use super::FromScript;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Rotation {
     pub looking_right: bool,
     pub rotation_force: f32,

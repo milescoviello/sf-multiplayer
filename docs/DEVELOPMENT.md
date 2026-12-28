@@ -38,13 +38,15 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   SCENES_DIR OUT_DIR`, and the tests name the first step, body and number that differ. To compare a folder of new
   scenes, put them in its `scenes/`, the recordings in its `recordings/`, and run `SF_RECORDINGS=FOLDER cargo test
   --release -p sf-physics --test reference -- --ignored`. A scene file with `map 12` records that level of the game;
-  such recordings hold game data and stay local. `cargo run --release -p sf-stage --example compare_maps -- PACK
-  RECORDINGS [MAP...]` compares them with a map pack (`sf-server extract-maps`). The game's scripts run in them, so
-  record them with `frames 60`, which fixes the frame rate. With an `objects` line the recording also holds the place,
-  size and switch of every object, for `cargo run --release -p sf-stage --example compare_objects -- PACK RECORDINGS
-  [MAP...]`. If the scene threw something into the map, put its scene file beside the recording under the same name. `cargo run -p sf-maps --example scripts -- "<game
+  such recordings hold game data and stay local. `cargo run --release -p sf-world --example compare_maps -- GAME_DATA
+  RECORDINGS [MAP...]` compares them with the same map here. The game's scripts run in them, so record them with
+  `frames 60`, which fixes the frame rate. With `arrives` and `objects` lines the game's own scripts bring the map in as
+  at the start of a round (load, hide, slide in, let go, countdown), and the recording holds the place, size and switch
+  of every object, also of those the map throws in, for `cargo run --release -p sf-world --example compare_objects --
+  GAME_DATA RECORDINGS [MAP...]`. If the scene threw something into the map, put its scene file beside the recording
+  under the same name. `cargo run -p sf-maps --example scripts -- "<game
   folder>/StickFight_Data" LEVEL...` lists the scripts on every object of a level. `events` also writes which contacts the engine found first;
-  the order changes the last digits. `at 40 remove NAME`, `at 40 part NAME`, `at 40 kinematic NAME on|off` and `at 40` before any other line change the
+  the order changes the last digits. `at 40 remove NAME`, `at 40 show NAME`, `at 40 part NAME`, `at 40 kinematic NAME on|off` and `at 40` before any other line change the
   scene after that step. `hull NAME MATERIAL X Y Z...` makes a shape from points. `shove` or `twist NAME MODE X Y Z`
   pushes a body once, as a script would, and `blast NAME MODE STRENGTH X Y Z RADIUS UP` as an explosion does.
   `zone NAME X Y Z SX SY SZ` gives a body a box trigger, and the recording lists who is inside after each step. `ray` and

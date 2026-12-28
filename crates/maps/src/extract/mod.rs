@@ -21,6 +21,7 @@ const WORLDS: [&str; 10] =
 
 pub struct Extracted {
     pub pack: MapPack,
+    pub makes: Makes,
     pub ignored: Vec<String>,
 }
 
@@ -34,20 +35,17 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     let prefabs = prefabs(&files, &main)?;
     let names = spawnable_names(&prefabs);
     let mut reader = TreeReader::new(&files, &names);
-    let mut pack = MapPack { physics: settings::physics(&files)?, ..MapPack::default() };
-    for (name, prefab) in &prefabs.spawnable {
-        pack.spawnables.push(reader.tree(name, &Hierarchy::prefab(&files, prefab)?)?);
-    }
-    pack.physics.player_mass = player_mass(&Hierarchy::prefab(&files, &prefabs.character)?)?;
-    pack.weapons = weapons::weapons(&mut reader, &main, &prefabs.character)?;
+    let mut makes = what_is_made(&mut reader, &prefabs)?;
+    let weapons = weapons::weapons(&files, &main, &prefabs.character)?;
+    let mut pack = MapPack { physics: settings::physics(&files)?, weapons, maps: vec![] };
     for (world, scenes) in worlds(&main)? {
         for (index, scene) in scenes.into_iter().enumerate() {
             let map = map(&mut reader, scene, world, index + 1)?;
             pack.maps.push(map);
         }
     }
-    pack.effects = std::mem::take(&mut reader.effects);
-    Ok(Extracted { pack, ignored: reader.ignored.into_iter().collect() })
+    makes.effects = std::mem::take(&mut reader.effects);
+    Ok(Extracted { pack, makes, ignored: reader.ignored.into_iter().collect() })
 }
 
 pub(crate) struct Made {
@@ -60,17 +58,22 @@ pub fn makes(game_data: &Path) -> Result<Makes> {
     Ok(everything_made(&GameFiles::open(game_data)?)?.makes)
 }
 
+/// Effects are numbered as they are met, so every reading starts with these to give them the same numbers.
+fn what_is_made(reader: &mut TreeReader, prefabs: &Prefabs) -> Result<Makes> {
+    let mut makes = Makes::default();
+    for (name, prefab) in &prefabs.spawnable {
+        makes.spawnables.push(reader.tree(name, &Hierarchy::prefab(reader.files, prefab)?)?);
+    }
+    makes.shots = weapons::shots(reader, &prefabs.character)?;
+    Ok(makes)
+}
+
 pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
     let main = Hierarchy::scene(files, MAIN_SCENE)?;
     let prefabs = prefabs(files, &main)?;
     let names = spawnable_names(&prefabs);
     let mut reader = TreeReader::new(files, &names);
-    reader.keeps_mere_looks = true;
-    let mut makes = Makes::default();
-    for (name, prefab) in &prefabs.spawnable {
-        makes.spawnables.push(reader.tree(name, &Hierarchy::prefab(files, prefab)?)?);
-    }
-    makes.shots = weapons::shots(&mut reader, &prefabs.character)?;
+    let mut makes = what_is_made(&mut reader, &prefabs)?;
     makes.effects = reader.effects;
     let spawnables = prefabs.spawnable.into_iter().map(|(_, prefab)| prefab).collect();
     Ok(Made { makes, effects: reader.effect_prefabs, spawnables })
@@ -90,13 +93,6 @@ pub fn dropped_weapons(game_data: &Path) -> Result<Vec<Option<Tree>>> {
     let prefabs = prefabs(&files, &main)?;
     let nothing_spawns = HashMap::new();
     weapons::drops(&mut TreeReader::new(&files, &nothing_spawns), &prefabs.character)
-}
-
-fn player_mass(character: &Hierarchy) -> Result<f32> {
-    let active = character.active_descendants(0).into_iter();
-    let bodies =
-        active.flat_map(|node| &character.nodes[node].components).filter(|part| part.class == components::BODY);
-    bodies.map(|body| Ok(components::body(&body.at)?.mass)).sum()
 }
 
 pub(crate) struct Prefabs {

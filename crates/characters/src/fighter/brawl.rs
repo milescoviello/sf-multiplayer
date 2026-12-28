@@ -4,7 +4,7 @@ use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, Push, Scene, ShapeId, Touched};
-use sf_stage::Stage;
+use sf_stage::{Frame, Level, Stage};
 
 use super::ground::Footing;
 use super::punch::Piece;
@@ -14,6 +14,7 @@ use crate::PunchForce;
 use crate::anatomy::{Anatomy, Limb};
 use crate::blast::Blast;
 use crate::devices::{Bump, Device, Scorch};
+use crate::levels::News;
 use crate::loose::Loose;
 use crate::shaking::Camera;
 use crate::shots::{Burst, Facet, Volley};
@@ -48,6 +49,8 @@ pub struct Brawl {
     pub random: fastrand::Rng,
     pub clock: f64,
     pub devices: BTreeMap<u64, Device>,
+    pub levels: BTreeMap<u64, Level>,
+    pub news: Vec<News>,
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
@@ -56,6 +59,7 @@ pub struct Brawl {
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) devices_made: u64,
+    pub(crate) levels_spawned: u64,
     pub(crate) is_in_a_step: bool,
     pub(crate) is_in_a_frame: bool,
     pub(crate) yet_to_begin: Vec<u64>,
@@ -87,6 +91,8 @@ impl Brawl {
             random: fastrand::Rng::with_seed(0),
             clock: 0.0,
             devices: BTreeMap::new(),
+            levels: BTreeMap::new(),
+            news: vec![],
             blasts: vec![],
             scorches: vec![],
             shakes: vec![],
@@ -95,6 +101,7 @@ impl Brawl {
             makes_shared_things: true,
             device_bodies: BTreeMap::new(),
             devices_made: 0,
+            levels_spawned: 0,
             is_in_a_step: false,
             is_in_a_frame: false,
             yet_to_begin: vec![],
@@ -156,6 +163,8 @@ impl Brawl {
     pub fn move_bodies(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         stage.push();
+        self.prepare_the_levels();
+        self.levels.values_mut().for_each(|level| level.before_the_step(stage));
         for fighter in present(&mut self.fighters) {
             fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds);
         }
@@ -189,6 +198,8 @@ impl Brawl {
         for bump in bumps {
             self.bump(stage, bump);
         }
+        self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
+        self.hear_the_levels(stage);
     }
 
     pub fn swing(&mut self, stage: &mut Stage) {
@@ -202,6 +213,7 @@ impl Brawl {
         self.is_in_a_frame = true;
         self.clock += f64::from(moment.seconds);
         let acts = self.is_fight_on;
+        self.pass_the_levels(stage, Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds });
         for fighter in present(&mut self.fighters) {
             fighter.every_frame(&self.anatomy, stage, moment, acts);
         }

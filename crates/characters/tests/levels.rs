@@ -1,0 +1,87 @@
+use sf_characters::puppet::puppet;
+use sf_characters::{Brawl, MAP, Moment};
+use sf_maps::{Body, Collider, Destructible, Explosion, Node, Part, PhysicsSettings, Shape, Surface, Tree};
+use sf_physics::math::vec3;
+use sf_stage::Stage;
+
+const MOMENT: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
+
+fn node(parent: Option<u32>, [y, z]: [f32; 2], scale: [f32; 3], parts: Vec<Part>) -> Node {
+    let (position, rotation) = ([0.0, y, z], [0.0, 0.0, 0.0, 1.0]);
+    Node { name: "Thing".into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+}
+
+fn solid() -> Part {
+    let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
+    let (trigger, enabled, surface, hazard) = (false, true, Surface::default(), None);
+    Part::Collider(Collider { file_order: 0, shape, trigger, enabled, surface, hazard })
+}
+
+fn body(kinematic: bool) -> Part {
+    let (drag, angular_drag, gravity, is_smoothed) = (0.0, 0.05, true, false);
+    Part::Body(Body { file_order: 0, mass: 100.0, drag, angular_drag, gravity, kinematic, is_smoothed, constraints: 0 })
+}
+
+fn ice() -> Part {
+    let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
+    Part::Destructible(Destructible { index, threshold, simple: false, event: false, middle, calls: vec![] })
+}
+
+fn field() -> (Stage, Brawl) {
+    let nodes = vec![
+        node(None, [0.0, -40.0], [1.0; 3], vec![]),
+        node(Some(0), [0.0, 0.0], [10.0, 1.0, 60.0], vec![solid()]),
+        node(Some(0), [2.0, 3.0], [1.0; 3], vec![solid(), body(false)]),
+        node(Some(0), [6.0, -6.0], [1.0; 3], vec![solid(), body(true), ice()]),
+    ];
+    let physics = PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() };
+    let mut stage = Stage::new(&physics);
+    let mut brawl = Brawl::new(puppet());
+    brawl.enter(&mut stage, &Tree { name: "Map".into(), nodes });
+    brawl.bring_the_map_in(&mut stage);
+    brawl.join(&mut stage, vec3(0.0, 2.0, 1.0));
+    (stage, brawl)
+}
+
+fn pass(stage: &mut Stage, brawl: &mut Brawl, steps: usize) {
+    for _ in 0..steps {
+        brawl.step(stage);
+        brawl.every_frame(stage, MOMENT);
+    }
+}
+
+#[test]
+fn a_copied_fight_goes_on_exactly_like_the_first() {
+    let (mut stage, mut brawl) = field();
+    pass(&mut stage, &mut brawl, 40);
+    brawl.fighters[0].input.movement = [1.0, 0.0];
+    let (mut other_stage, mut other_brawl) = (stage.clone(), brawl.clone());
+    pass(&mut stage, &mut brawl, 120);
+    pass(&mut other_stage, &mut other_brawl, 120);
+    let poses = |stage: &Stage| stage.scene.bodies.iter().map(sf_physics::Body::pose).collect::<Vec<_>>();
+    assert_eq!(poses(&stage), poses(&other_stage));
+}
+
+#[test]
+fn an_explosion_breaks_the_ice_and_moves_it() {
+    let (mut stage, mut brawl) = field();
+    let explosion = Explosion {
+        radius: 3.0,
+        force: 800.0,
+        object_force: 10_000.0,
+        object_velocity: 1.0,
+        damage: 50.0,
+        at_start: true,
+        repeats_for: 0.0,
+        stops_motion: false,
+        knocks_down_for: 0.0,
+        shake: 0.0,
+    };
+    pass(&mut stage, &mut brawl, 30);
+    let ice = |brawl: &Brawl| brawl.levels[&MAP].place_of(3).position;
+    let before = ice(&brawl);
+    assert_eq!(before.to_array(), [0.0, 6.0, -6.0], "held ice stays up");
+    brawl.blast(&mut stage, vec3(0.0, 6.0, -7.0), &explosion, None, None);
+    pass(&mut stage, &mut brawl, 60);
+    assert!(ice(&brawl).y < 2.0, "{:?}", ice(&brawl));
+}

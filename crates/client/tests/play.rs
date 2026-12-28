@@ -17,6 +17,7 @@ use sf_client::weapons::Weapons;
 use sf_maps::draw::{Pictures, Scene};
 use sf_maps::{GameMap, MapPack, PhysicsSettings, Tree};
 use sf_server::{Config, Server};
+use sf_world::GameFiles;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
@@ -63,7 +64,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
     let config: Config = toml::from_str(config).expect("a valid config");
     let map = GameMap { scene: LEVEL, tree: Tree { name: "level6".into(), nodes: vec![] }, ..GameMap::default() };
     let pack = MapPack { maps: vec![map], ..MapPack::default() };
-    let server = Server::start(&config, pack).expect("a server");
+    let server = Server::start(&config, GameFiles { pack, anatomy: puppet() }).expect("a server");
     let listening: Arc<Server> = server.clone();
     let thread = std::thread::spawn(move || listening.run());
 

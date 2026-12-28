@@ -46,7 +46,7 @@ fn the_pool_follows_the_settings_and_the_chat() {
     assert_eq!(chat(&bench.says(player(0), "/weapons 0, god pistol"))[0], "Weapons set to: PISTOL, GOD PISTOL");
     assert_eq!(chat(&bench.says(player(0), "/weapons banana"))[0], "There is no weapon banana.");
     let unknown = Settings { weapons: vec!["banana".into()], ..settings() };
-    let error = sf_lobby::Lobby::new(unknown, std::sync::Arc::default(), 1).err();
+    let error = sf_lobby::Lobby::new(unknown, std::sync::Arc::new(crate::bench::files()), 1).err();
     assert!(error.is_some());
 }
 

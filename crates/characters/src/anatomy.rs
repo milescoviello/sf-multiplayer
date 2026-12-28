@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
 use sf_maps::{CharacterPart, Makes, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 
@@ -80,7 +81,7 @@ const NAMES: [&str; 14] = [
     "Knee_Right",
 ];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Anatomy {
     pub tree: Tree,
     pub nodes: Vec<usize>,

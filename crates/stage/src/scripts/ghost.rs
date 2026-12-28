@@ -3,13 +3,14 @@ use sf_physics::math::{Vec3, vec3};
 
 use super::animation::{base_of, write};
 use super::{LONGEST_FRAME, Script};
-use crate::level::Moment;
+use crate::level::{Moment, State};
 use crate::vector;
 
 const SILENT_AT_FIRST_FOR_SECONDS: f32 = 1.0;
 const COUNTER_AFTER_A_CHANGE: f32 = -3.0;
 const ASIDE_WHEN_OFF: f32 = 2.0;
 
+#[derive(Clone)]
 pub struct Times {
     pub on_seconds: f32,
     pub off_seconds: f32,
@@ -17,6 +18,7 @@ pub struct Times {
     pub start_on: bool,
 }
 
+#[derive(Clone)]
 pub struct Ghost {
     times: Times,
     blink: Blink,
@@ -107,11 +109,16 @@ impl Script for Ghost {
         }
     }
 
+    fn state(&self) -> Option<State> {
+        Some(State::Ghost { is_on: self.is_on })
+    }
+
     fn end_of_frame(&mut self, moment: &mut Moment) {
         self.blink.go_on(moment);
     }
 }
 
+#[derive(Clone)]
 struct Blink {
     motion: StateAnimation,
     base: Vec3,

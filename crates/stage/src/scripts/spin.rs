@@ -7,6 +7,7 @@ use super::{LONGEST_FRAME, Script};
 use crate::level::Moment;
 use crate::vector;
 
+#[derive(Clone)]
 pub struct Spin {
     degrees_per_second: Vec3,
     delay: f32,

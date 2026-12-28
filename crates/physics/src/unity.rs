@@ -1,5 +1,7 @@
 //! Unity's own order of evaluation, measured on every body of the game's 120 maps: another order gives other last bits.
 
+use serde::{Deserialize, Serialize};
+
 use crate::body::UNIT;
 use crate::capsule::Capsule;
 use crate::joint::Freedom;
@@ -11,7 +13,7 @@ use crate::sse::reciprocal_estimate;
 
 const LEAST_HEIGHT: f32 = 1e-5;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Local {
     pub position: Vec3,
     pub rotation: Quat,

@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
 use super::FromScript;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CharacterInformation {
     pub since_wall: f32,
     pub since_fallen: f32,

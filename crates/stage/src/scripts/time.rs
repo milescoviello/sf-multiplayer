@@ -1,8 +1,10 @@
 use sf_maps::{Call, CallAction};
+use sf_physics::math::Vec3;
 
 use super::{LONGEST_FRAME, Script};
 use crate::level::Moment;
 
+#[derive(Clone)]
 pub struct Timer {
     pub seconds: f32,
     pub calls: Vec<Call>,
@@ -47,6 +49,7 @@ impl Script for Timer {
     }
 }
 
+#[derive(Clone)]
 pub struct Expiry {
     pub seconds_left: f32,
 }
@@ -55,6 +58,23 @@ impl Script for Expiry {
     fn update(&mut self, moment: &mut Moment) {
         self.seconds_left -= moment.seconds;
         if self.seconds_left < 0.0 {
+            moment.destroy(moment.node);
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Shrinking {
+    pub seconds: f32,
+    pub left: f32,
+    pub start: Vec3,
+}
+
+impl Script for Shrinking {
+    fn update(&mut self, moment: &mut Moment) {
+        self.left -= moment.seconds / self.seconds;
+        moment.set_scale(moment.node, self.start * self.left);
+        if self.left < 0.0 {
             moment.destroy(moment.node);
         }
     }

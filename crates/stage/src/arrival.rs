@@ -1,0 +1,133 @@
+use sf_maps::Part;
+use sf_physics::math::{Quat, Transform, Vec3};
+use sf_physics::unity::stored_rotation;
+
+use crate::level::{Frame, Level};
+use crate::{Stage, local};
+
+const MAP: usize = 0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cue {
+    Hide { share_of_a_step: f32 },
+    SlideIn,
+    LetGo,
+}
+
+impl Level {
+    /// The numbers of frames are those of the game at sixty frames a second.
+    pub fn arrive(&mut self, stage: &mut Stage) {
+        const FRAMES_BESIDE_THE_SCREEN: usize = 2;
+        const FRAMES_HIDDEN: usize = 67;
+        const FRAMES_SLIDING: usize = 62;
+        if self.tree.nodes.is_empty() {
+            return;
+        }
+        let frame = Frame::of(stage.scene.settings.step_seconds);
+        for (frames, cue) in [
+            (FRAMES_BESIDE_THE_SCREEN, Some(Cue::Hide { share_of_a_step: 0.5 })),
+            (FRAMES_HIDDEN, Some(Cue::SlideIn)),
+            (FRAMES_SLIDING, Some(Cue::LetGo)),
+            (1, None),
+        ] {
+            for left in (0..frames).rev() {
+                self.step(stage);
+                self.cues.extend(cue.filter(|_| left == 0));
+                self.update(stage, frame);
+            }
+            if cue == Some(Cue::SlideIn) {
+                self.slides_to = Some(Vec3::ZERO);
+            }
+        }
+    }
+
+    pub(crate) fn slide(&mut self, stage: &mut Stage) {
+        if let Some(position) = self.slides_to.take() {
+            self.stand_where_the_bodies_are(stage);
+            let place = crate::Local { position, ..local(&self.tree.nodes[MAP]) };
+            stage.put(&mut self.tree, None, &self.added, (MAP, place));
+        }
+    }
+
+    pub(crate) fn follow_the_cues(&mut self, stage: &mut Stage, seconds: f32) {
+        for cue in std::mem::take(&mut self.cues) {
+            match cue {
+                Cue::Hide { share_of_a_step } => {
+                    self.stop_between_two_steps(stage, share_of_a_step);
+                    self.set_active(stage, MAP, false, seconds);
+                }
+                Cue::SlideIn => {
+                    self.set_active(stage, MAP, true, seconds);
+                    self.hold_everything(stage);
+                    self.show_what_is_tied(stage, false, seconds);
+                }
+                Cue::LetGo => {
+                    self.show_what_is_tied(stage, true, seconds);
+                    self.let_go(stage);
+                }
+            }
+        }
+    }
+
+    /// A smoothed body is shown between its last two places, and where it is shown when the map goes is where it stays.
+    fn stop_between_two_steps(&mut self, stage: &mut Stage, share: f32) {
+        for node in 0..self.tree.nodes.len() {
+            let Some(body) = self.added.bodies[node].map(|body| &stage.scene.bodies[body]) else { continue };
+            if let Some(before) = self.poses_before.get(node).copied().flatten()
+                && self.is_smoothed(node)
+                && !body.is_kinematic
+            {
+                let there = between(&before, &body.pose(), share);
+                self.stand_at(node, &there);
+            }
+        }
+    }
+
+    /// The engine takes smoothed objects back to their bodies before a step, which rounds their places while they slide.
+    fn stand_where_the_bodies_are(&mut self, stage: &Stage) {
+        for node in (0..self.tree.nodes.len()).filter(|node| self.is_smoothed(*node)).collect::<Vec<_>>() {
+            if let Some(body) = self.added.bodies[node] {
+                self.stand_at(node, &stage.scene.bodies[body].pose());
+            }
+        }
+    }
+
+    fn is_smoothed(&self, node: usize) -> bool {
+        self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Body(own) if own.is_smoothed))
+    }
+
+    fn hold_everything(&mut self, stage: &mut Stage) {
+        for node in 0..self.tree.nodes.len() {
+            stage.set_kinematic(&mut self.tree, None, &mut self.added, (node, true));
+        }
+    }
+
+    fn show_what_is_tied(&mut self, stage: &mut Stage, on: bool, seconds: f32) {
+        for node in 0..self.tree.nodes.len() {
+            if self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Joint(_))) {
+                self.set_active(stage, node, on, seconds);
+            }
+        }
+    }
+
+    fn let_go(&mut self, stage: &mut Stage) {
+        let stays = |part: &Part| match part {
+            Part::StaysKinematic => true,
+            Part::Destructible(piece) => !piece.simple && !piece.event,
+            _ => false,
+        };
+        for node in 0..self.tree.nodes.len() {
+            if !self.tree.nodes[node].parts.iter().any(stays) {
+                stage.set_kinematic(&mut self.tree, None, &mut self.added, (node, false));
+            }
+        }
+    }
+}
+
+fn between(from: &Transform, to: &Transform, share: f32) -> Transform {
+    let turned = from.rotation + (to.rotation + from.rotation * -1.0) * share;
+    let Quat { x, y, z, w } = turned;
+    let length = turned.magnitude_squared().sqrt();
+    let rotation = stored_rotation(Quat { x: x / length, y: y / length, z: z / length, w: w / length });
+    Transform { position: from.position * (1.0 - share) + to.position * share, rotation }
+}

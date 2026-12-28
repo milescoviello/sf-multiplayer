@@ -4,8 +4,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use sf_maps::MapPack;
 use sf_server::{Config, Created, Server};
+use sf_world::GameFiles;
 
 use crate::keys::Bindings;
 use crate::own::{GamepadChoice, OwnSettings};
@@ -90,11 +90,10 @@ pub struct Local {
 
 impl Local {
     pub fn start(game_data: &Path) -> Result<(Self, SocketAddr), Box<dyn Error>> {
-        let pack = sf_maps::extract(game_data)?.pack;
-        Self::with_pack(game_data, pack)
+        Self::with_files(game_data, GameFiles::read(game_data)?)
     }
 
-    pub fn with_pack(game_data: &Path, pack: MapPack) -> Result<(Self, SocketAddr), Box<dyn Error>> {
+    pub fn with_files(game_data: &Path, files: GameFiles) -> Result<(Self, SocketAddr), Box<dyn Error>> {
         let config = Config {
             listen: "127.0.0.1:0".parse()?,
             maps: game_data.to_path_buf(),
@@ -110,7 +109,7 @@ impl Local {
                 ..Default::default()
             }],
         };
-        let server = Server::start(&config, pack).map_err(|error| -> Box<dyn Error> { error.into() })?;
+        let server = Server::start(&config, files).map_err(|error| -> Box<dyn Error> { error.into() })?;
         let address = server.address()?;
         let listening = server.clone();
         let thread = std::thread::spawn(move || listening.run());

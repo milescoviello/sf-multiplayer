@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
+mod arrival;
 mod level;
 mod scripts;
 
-pub use level::{Frame, Happening, Level, Luck};
+pub use arrival::Cue;
+pub use level::{Frame, Happening, Level, Luck, State};
 pub use scripts::twist_into_the_motion;
 
 use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
@@ -16,8 +18,9 @@ use sf_physics::{
 };
 
 /// The engine numbers bodies and shapes as they are made. Unity makes what it loads in the order of its file, and what
-/// it only switches on in the order of the tree. Each time it weighs a body it rounds its place, so how often it does
-/// that shows as well: the numbers are measured in the game. A body that comes back goes on from the state it had.
+/// it only switches on in the order of the tree, the shapes of bodies first. Each time it weighs a body it rounds its
+/// place, so how often it does that shows as well: the numbers are measured in the game. A body that comes back goes on
+/// from the state it had.
 #[derive(Clone, Copy, PartialEq)]
 enum Making {
     Loaded,
@@ -422,10 +425,14 @@ impl<'a> Builder<'a> {
                 self.add_body(node, body);
             }
         }
-        for (node, collider) in self.making.in_order(nodes, |part| match part {
+        let mut colliders = self.making.in_order(nodes, |part| match part {
             Part::Collider(collider) => Some((collider.file_order, collider)),
             _ => None,
-        }) {
+        });
+        if self.making == Making::SwitchedOn {
+            colliders.sort_by_key(|(node, _)| self.holder(*node).is_none());
+        }
+        for (node, collider) in colliders {
             if is_here(node) {
                 self.add_collider(node, collider);
             }

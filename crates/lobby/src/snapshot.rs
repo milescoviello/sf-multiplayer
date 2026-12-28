@@ -1,13 +1,11 @@
 use std::net::SocketAddr;
 
-use sf_protocol::wire::{Reader, Writer};
+use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, Packet};
-use sf_world::Shot;
 
 use crate::lobby::Lobby;
 
 const FULL_EVERY: f64 = 2.0;
-const HUNDREDTHS: f32 = 100.0;
 
 #[derive(Default)]
 pub struct SnapshotClock {
@@ -22,35 +20,6 @@ impl SnapshotClock {
         self.next_full = now + 1.0;
         self.world_time = Some(now);
     }
-}
-
-pub fn reported_position(update: &[u8]) -> Option<[f32; 2]> {
-    let mut reader = Reader::new(update);
-    let (y, z) = (reader.i16()?, reader.i16()?);
-    Some([f32::from(y) / HUNDREDTHS, f32::from(z) / HUNDREDTHS])
-}
-
-pub struct Fight {
-    pub shots: Vec<Shot>,
-    pub weapon_after: Option<u8>,
-}
-
-pub fn reported_fight(update: &[u8]) -> Option<Fight> {
-    const SHOOTING: u8 = 1;
-    const BEFORE_FIGHT: usize = 8;
-    let mut reader = Reader::new(update.get(BEFORE_FIGHT..)?);
-    let (state, count) = (reader.u8()?, reader.u16()?);
-    let mut shots = Vec::new();
-    for _ in 0..count {
-        let from = [reader.i16()?, reader.i16()?].map(|value| f32::from(value) / HUNDREDTHS);
-        let toward = [reader.i8()?, reader.i8()?].map(|value| f32::from(value) / HUNDREDTHS);
-        shots.push(Shot { from, toward, object: reader.u16()? });
-    }
-    let weapon_after = reader.u8()?.checked_sub(1);
-    if state != SHOOTING {
-        shots.clear();
-    }
-    Some(Fight { shots, weapon_after })
 }
 
 impl Lobby {

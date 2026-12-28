@@ -2,11 +2,12 @@ use sf_physics::math::vec3;
 
 use super::follower::clamp;
 use super::{Script, Touch};
-use crate::level::Moment;
+use crate::level::{Moment, State};
 
 const TOP: f32 = 5.5;
 const STOOD_ON_FOR_SECONDS: f32 = 0.1;
 
+#[derive(Clone)]
 pub struct Pillar {
     value: f32,
     lowest: f32,
@@ -42,6 +43,10 @@ impl Script for Pillar {
         if self.lowest != 0.0 {
             self.value = clamp(self.value, self.lowest, 100.0);
         }
+    }
+
+    fn state(&self) -> Option<State> {
+        Some(State::Pillar { value: self.value })
     }
 
     fn touched(&mut self, moment: &mut Moment, touch: &Touch) {

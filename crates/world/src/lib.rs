@@ -1,14 +1,14 @@
-mod behaviour;
-mod creatures;
+mod files;
 mod ids;
-mod outline;
-mod pieces;
-mod place;
+mod objects;
 mod players;
-mod scene;
-mod shots;
+mod track;
+mod update;
 mod weapons;
 mod world;
 
-pub use shots::Shot;
-pub use world::{Event, ObjectState, PlatformState, World};
+pub use files::GameFiles;
+pub use objects::{ObjectState, PlatformState};
+pub use track::Track;
+pub use update::{PlayerUpdate, Shot};
+pub use world::{Event, World};

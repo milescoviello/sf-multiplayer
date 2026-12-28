@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Curve, Result};
 
 use super::curve;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RigidbodyMovement {
     pub body: Option<usize>,
     pub force_multiplier: f32,

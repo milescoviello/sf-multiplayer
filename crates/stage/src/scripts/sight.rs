@@ -7,6 +7,7 @@ use crate::level::Moment;
 const FARTHEST: f32 = 50.0;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
+#[derive(Clone)]
 pub struct Sight {
     pub layers: u32,
     pub carries: Option<usize>,

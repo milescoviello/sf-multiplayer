@@ -4,7 +4,7 @@ use crate::groups::Hold;
 use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
-use crate::scene::{BodyId, Pair, Scene, Shape};
+use crate::scene::{BodyId, Key, Pair, Scene, Shape};
 
 pub type ShapeId = usize;
 
@@ -174,7 +174,7 @@ impl Scene {
                 self.pair_ids.give_back(id);
             }
         }
-        let mut lost: Vec<(u64, (usize, usize))> = self
+        let mut lost: Vec<(u64, Key)> = self
             .pairs
             .iter()
             .filter(|(key, _)| key.0 == shape || key.1 == shape)
@@ -220,6 +220,7 @@ impl Scene {
         for body in std::mem::take(&mut self.leaving_bodies) {
             self.body_ids.give_back(body);
         }
+        self.leaving_shapes.sort_unstable();
         for shape in std::mem::take(&mut self.leaving_shapes) {
             self.shape_ids.give_back(shape);
         }

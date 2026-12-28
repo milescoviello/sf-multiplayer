@@ -7,9 +7,7 @@ pub type EffectId = u16;
 pub struct MapPack {
     pub physics: PhysicsSettings,
     pub maps: Vec<GameMap>,
-    pub spawnables: Vec<Tree>,
     pub weapons: Vec<Weapon>,
-    pub effects: Vec<Tree>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -17,12 +15,11 @@ pub struct PhysicsSettings {
     pub gravity: f32,
     pub step_seconds: f32,
     pub layer_masks: Vec<u32>,
-    pub player_mass: f32,
 }
 
 impl Default for PhysicsSettings {
     fn default() -> Self {
-        Self { gravity: -20.0, step_seconds: 1.0 / 60.0, layer_masks: vec![], player_mass: 162.0 }
+        Self { gravity: -20.0, step_seconds: 1.0 / 60.0, layer_masks: vec![] }
     }
 }
 
@@ -52,12 +49,9 @@ pub struct Weapon {
     pub category: String,
     pub rarity: u8,
     pub selected: bool,
-    pub drop: Tree,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub server_shot: Option<Tree>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Makes {
     pub shots: Vec<Option<Tree>>,
     pub effects: Vec<Tree>,
@@ -196,18 +190,6 @@ pub enum Part {
         rotation: f32,
     },
     KillingFloor,
-    Flight {
-        speed: f32,
-        friction: f32,
-        hard_friction: bool,
-    },
-    Falls {
-        acceleration: f32,
-        speed: f32,
-    },
-    Bounces {
-        times: i32,
-    },
     Impact(Impact),
     Sticks {
         makes: EffectId,
@@ -301,6 +283,8 @@ pub struct Body {
     pub angular_drag: f32,
     pub gravity: bool,
     pub kinematic: bool,
+    #[serde(default)]
+    pub is_smoothed: bool,
     pub constraints: u8,
 }
 

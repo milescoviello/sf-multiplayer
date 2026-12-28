@@ -1,196 +1,144 @@
-use glam::{Quat, Vec2, Vec3};
-use rapier2d::prelude::{QueryFilter, Ray};
-use sf_maps::{Part, Tree};
+use sf_characters::{Loose, MAP, Toss};
+use sf_physics::math::{Quat, Vec3, vec3};
+use sf_physics::unity::look_along;
 use sf_protocol::wire::{Reader, Writer};
-use sf_protocol::{MsgType, channel};
 
-use crate::behaviour::{Behaviour, accelerate};
-use crate::place::Place;
-use crate::scene::NodeId;
-use crate::world::{Event, World};
+use crate::objects::Thing;
+use crate::world::World;
 
-const UPDATES_PER_SECOND: f32 = 5.0;
 const HUNDREDTHS: f32 = 100.0;
-const NEVER: f32 = f32::MAX;
-const HOVER_HEIGHT: f32 = 1.0;
+const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
-pub struct MapWeapon {
-    y: f32,
-    z: f32,
-    weapon: u16,
-    object: u16,
+pub(crate) struct OnGround {
+    pub thing: Option<Thing>,
     stays: bool,
+    on_map: Option<([f32; 2], u16)>,
 }
 
-pub struct WeaponCopy {
-    node: NodeId,
-    weapon: Option<u16>,
-    up_force: f32,
-    since_update: f32,
-    was_moving: bool,
-}
-
-impl WeaponCopy {
-    pub fn plain(node: NodeId) -> Self {
-        Self { node, weapon: None, up_force: 0.0, since_update: 0.0, was_moving: true }
+impl OnGround {
+    pub fn of(thing: Option<Thing>) -> Self {
+        Self { thing, stays: false, on_map: None }
     }
+}
+
+fn direction(reader: &mut Reader) -> Option<Vec3> {
+    let toward = vec3(0.0, f32::from(reader.i8()?) / HUNDREDTHS, f32::from(reader.i8()?) / HUNDREDTHS);
+    Some(if toward == Vec3::ZERO { FORWARD } else { toward })
 }
 
 impl World {
-    pub(crate) fn register_map_weapons(&mut self, tree: &Tree) {
-        for (node, parts) in tree.nodes.iter().map(|node| &node.parts).enumerate() {
-            for part in parts {
-                if let Part::WeaponPickup { fly_up_after, unending, .. } = part
-                    && *fly_up_after >= NEVER
-                {
-                    let (weapon, object) = (self.weapon_ids.next(), self.object_ids.next_from_the_end());
-                    let at = self.scene.place(node).position;
-                    self.weapons_on_ground.insert(weapon);
-                    self.map_weapons.push(MapWeapon { y: at.y, z: at.z, weapon, object, stays: *unending });
-                }
-            }
-        }
+    pub(crate) fn register_a_map_weapon(&mut self, node: usize, stays: bool, at: Vec3) {
+        let (weapon, object) = (self.weapon_ids.next(), self.object_ids.next_from_the_end());
+        let thing = Thing::Node { level: MAP, node };
+        self.follow(object, thing);
+        self.weapons.insert(weapon, OnGround { thing: Some(thing), stays, on_map: Some(([at.y, at.z], object)) });
     }
 
     pub fn ground_weapons(&self) -> Option<Vec<u8>> {
-        let left: Vec<_> =
-            self.map_weapons.iter().filter(|weapon| self.weapons_on_ground.contains(&weapon.weapon)).collect();
+        let left = self.weapons.iter().filter_map(|(weapon, own)| Some((*weapon, own.on_map?)));
+        let left: Vec<_> = left.collect();
         if left.is_empty() {
             return None;
         }
         let mut out = Writer::with_capacity(2 + left.len() * 12);
         out.u16(left.len() as u16);
-        for weapon in left {
-            out.f32(weapon.y).f32(weapon.z).u16(weapon.weapon).u16(weapon.object);
+        for (weapon, ([y, z], object)) in left {
+            out.f32(y).f32(z).u16(weapon).u16(object);
         }
         Some(out.finish())
     }
 
-    fn new_weapon(&mut self) -> (u16, u16) {
+    pub(crate) fn is_a_weapon(&self, thing: Thing) -> bool {
+        self.weapons.values().any(|own| own.thing == Some(thing))
+    }
+
+    pub(crate) fn is_in_the_air(&self, thing: Thing) -> bool {
+        matches!(thing, Thing::Loose(body) if self.brawl.loose.get(&body).is_some_and(Loose::is_thrown))
+    }
+
+    /// Weapons also drop before the first map comes in, where nothing simulates them.
+    fn lay(&mut self, weapon: u8, at: Vec3, rotation: Quat, toss: Toss) -> (u16, u16) {
+        let (number, object) = self.register_a_weapon();
+        if self.map.is_some()
+            && let Some(body) = self.brawl.lay(&mut self.stage, usize::from(weapon), at, rotation, toss)
+        {
+            let thing = Thing::Loose(body);
+            self.follow(object, thing);
+            self.weapons.insert(number, OnGround::of(Some(thing)));
+        }
+        (number, object)
+    }
+
+    fn register_a_weapon(&mut self) -> (u16, u16) {
         let (weapon, object) = (self.weapon_ids.next(), self.object_ids.next());
-        self.weapons_on_ground.insert(weapon);
+        self.weapons.insert(weapon, OnGround::of(None));
         (weapon, object)
     }
 
     pub fn spawn_weapon(&mut self, id: u8, [y, z]: [f32; 2], as_present: bool) -> Vec<u8> {
-        let (weapon, object) = self.new_weapon();
         let (y, z) = (y as i8, z as i8);
-        self.copy_weapon(id, Vec3::new(0.0, y.into(), z.into()), Quat::IDENTITY, weapon, object);
+        let (weapon, object) = self.lay(id, vec3(0.0, y.into(), z.into()), Quat::IDENTITY, Toss::Falls);
+        if as_present && let Some(OnGround { thing: Some(Thing::Loose(body)), .. }) = self.weapons.get(&weapon) {
+            self.stage.stop_constant_forces(*body);
+        }
         let mut out = Writer::with_capacity(8);
         out.u8(id).i8(y).i8(z).u16(weapon).u16(object).u8(u8::from(as_present));
         out.finish()
     }
 
-    fn copy_weapon(&mut self, id: u8, at: Vec3, rotation: Quat, weapon: u16, object: u16) -> Option<NodeId> {
-        let pack = self.pack.clone();
-        let tree = &pack.weapons.iter().find(|weapon| weapon.id == id)?.drop;
-        let original = Place::of(tree.nodes.first()?);
-        let turned = rotation * original.rotation.inverse();
-        let root = Place { position: at - turned * original.position, rotation: turned, scale: Vec3::ONE };
-        let first = self.add_tree(tree, root, Vec3::ZERO);
-        self.release(first);
-        let up_force = tree.nodes[0].parts.iter().find_map(|part| match part {
-            Part::WeaponPickup { up_force, .. } => Some(*up_force),
-            _ => None,
-        });
-        let copy = WeaponCopy { weapon: Some(weapon), up_force: up_force.unwrap_or(0.0), ..WeaponCopy::plain(first) };
-        self.weapon_copies.insert(object, copy);
-        Some(first)
-    }
-
     pub fn take_weapon(&mut self, weapon: u16) -> bool {
-        if self.map_weapons.iter().any(|on_map| on_map.weapon == weapon && on_map.stays) {
+        let Some(own) = self.weapons.get(&weapon) else { return false };
+        if own.stays {
             return true;
         }
-        if !self.weapons_on_ground.remove(&weapon) {
-            return false;
-        }
-        let taken = self.weapon_copies.extract_if(|_, copy| copy.weapon == Some(weapon));
-        for (_, copy) in taken.collect::<Vec<_>>() {
-            self.scene.remove(copy.node);
+        let thing = own.thing;
+        self.weapons.remove(&weapon);
+        match thing {
+            Some(Thing::Loose(body)) if !self.brawl.loose.contains_key(&body) => return false,
+            Some(Thing::Loose(body)) => self.brawl.take_away(&mut self.stage, body),
+            Some(Thing::Node { level, node }) => {
+                if let Some(level) = self.brawl.levels.get_mut(&level) {
+                    level.destroy(node);
+                }
+            }
+            Some(Thing::Device(_)) | None => {}
         }
         true
     }
 
-    pub fn drop_weapon(&mut self, _slot: u8, request: &[u8]) -> Vec<u8> {
-        const LEAP: f32 = 25.0;
-        const TUMBLE: f32 = 50.0;
-        const TOP_SPIN: f32 = 100.0;
-        let (weapon, object) = self.new_weapon();
+    pub fn drop_weapon(&mut self, request: &[u8]) -> Vec<u8> {
+        const LEAPS: f32 = 25.0;
         let mut reader = Reader::new(request);
-        let fields = (reader.u8(), reader.i16(), reader.i16(), reader.i8(), reader.i8());
-        if let (Some(number), Some(y), Some(z), Some(toward_y), Some(toward_z)) = fields {
-            let at = Vec3::new(0.0, f32::from(y), f32::from(z)) / HUNDREDTHS;
-            let toward = Vec3::new(0.0, f32::from(toward_y), f32::from(toward_z)).normalize_or(Vec3::Z);
-            let rotation = Quat::from_rotation_arc(Vec3::Z, toward);
-            let copy = self.copy_weapon(number.wrapping_sub(1), at, rotation, weapon, object);
-            if let Some(node) = copy {
-                let hangs = |kind: &Behaviour| matches!(kind, Behaviour::ConstantForce { .. });
-                self.behaviours.retain(|attached| attached.node != node || !hangs(&attached.kind));
-                self.scene.nodes[node].top_spin = TOP_SPIN;
-                accelerate(&mut self.scene, node, Vec2::Y * LEAP);
-                if let Some(body) = self.scene.body_mut(node) {
-                    body.set_angvel(-TUMBLE, true);
-                }
-            }
-        }
-        with_ids(request, weapon, object)
+        let ids = self.held_weapon(&mut reader).and_then(|(weapon, at)| {
+            let turn = look_along(direction(&mut reader)?);
+            Some(self.lay(weapon, at, turn, Toss::Drops { by: None, leaps: LEAPS, spins: true }))
+        });
+        self.with_ids(request, ids)
     }
 
-    /// Without a copy here: a throw is a hit attempt in the thrower's own game, and a copy that starts one ping later
-    /// would drag it off its line.
-    pub fn throw_weapon(&mut self, _slot: u8, request: &[u8]) -> Vec<u8> {
-        let (weapon, object) = self.new_weapon();
-        with_ids(request, weapon, object)
+    pub fn throw_weapon(&mut self, slot: u8, request: &[u8]) -> Vec<u8> {
+        let mut reader = Reader::new(request);
+        let is_empty = reader.u8() != Some(0);
+        let by = self.seats.get(&slot).map(|seat| seat.fighter);
+        let thrown = self.held_weapon(&mut reader).zip(by).filter(|_| !is_empty);
+        let ids = thrown.and_then(|((weapon, at), by)| {
+            let (turn, aim) = (look_along(direction(&mut reader)?), direction(&mut reader)?);
+            Some(self.lay(weapon, at, turn, Toss::Flies { by, aim }))
+        });
+        self.with_ids(request, ids)
     }
 
-    pub(crate) fn tick_weapon_copies(&mut self, seconds: f32) {
-        self.weapon_copies.retain(|_, copy| !self.scene.nodes[copy.node].gone);
-        let mut copies = std::mem::take(&mut self.weapon_copies);
-        for (object, copy) in &mut copies {
-            self.hover(copy, seconds);
-            copy.since_update += seconds;
-            if copy.since_update < 1.0 / UPDATES_PER_SECOND {
-                continue;
-            }
-            copy.since_update = 0.0;
-            let moving = self.scene.body(copy.node).is_some_and(|body| body.is_dynamic() && body.is_moving());
-            let is_snake = self
-                .behaviours
-                .iter()
-                .any(|attached| attached.node == copy.node && matches!(attached.kind, Behaviour::Snake(_)));
-            if (moving || copy.was_moving) && !is_snake {
-                let (place, angle) = self.scene.pose(copy.node);
-                let mut body = Writer::with_capacity(10);
-                body.u16(*object);
-                for value in [place.y, place.x, angle.cos(), -angle.sin()] {
-                    body.i16((value * HUNDREDTHS) as i16);
-                }
-                let kind = MsgType::OBJECT_UPDATE;
-                self.events.push(Event { kind, channel: channel::OBJECT_UPDATE, body: body.finish() });
-            }
-            copy.was_moving = moving;
-        }
-        self.weapon_copies = copies;
+    fn held_weapon(&self, reader: &mut Reader) -> Option<(u8, Vec3)> {
+        let weapon = reader.u8()?.checked_sub(1)?;
+        let at = vec3(0.0, f32::from(reader.i16()?) / HUNDREDTHS, f32::from(reader.i16()?) / HUNDREDTHS);
+        self.brawl.anatomy.armory.get(usize::from(weapon))?;
+        Some((weapon, at))
     }
 
-    fn hover(&mut self, copy: &WeaponCopy, seconds: f32) {
-        if copy.up_force == 0.0 || !self.scene.is_loose(copy.node) {
-            return;
-        }
-        let (place, _) = self.scene.pose(copy.node);
-        let body = self.scene.nodes[copy.node].body;
-        let filter = body.map_or(QueryFilter::default(), |body| QueryFilter::default().exclude_rigid_body(body));
-        let below = self.scene.physics.cast_ray(&Ray::new(place, -Vec2::Y), HOVER_HEIGHT, true, filter);
-        if let Some((_, distance)) = below {
-            let lift = 60.0 * copy.up_force / distance.max(0.05) * seconds * seconds;
-            accelerate(&mut self.scene, copy.node, Vec2::Y * lift);
-        }
+    fn with_ids(&mut self, request: &[u8], ids: Option<(u16, u16)>) -> Vec<u8> {
+        let (weapon, object) = ids.unwrap_or_else(|| self.register_a_weapon());
+        let mut out = Writer::with_capacity(request.len() + 4);
+        out.bytes(request).u16(weapon).u16(object);
+        out.finish()
     }
-}
-
-fn with_ids(request: &[u8], weapon: u16, object: u16) -> Vec<u8> {
-    let mut out = Writer::with_capacity(request.len() + 4);
-    out.bytes(request).u16(weapon).u16(object);
-    out.finish()
 }

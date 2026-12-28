@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::{Call, CallAction, DelayedSpawn, Explosion, Faces, Node, Part, Shake, Tree};
 use sf_physics::casts::{self, Hit, ray, thick_ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
@@ -11,6 +12,7 @@ use crate::devices::{Source, Stuck, shakes};
 use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
 
 const SECONDS_PER_MOVE: f32 = 0.0166;
+const WEAK: f32 = 15.0;
 const HARD_FRICTION: f32 = 0.01;
 const SQUARE_FRICTION: f32 = 0.001;
 const THICKNESS: f32 = 0.3;
@@ -18,7 +20,7 @@ pub(crate) const MOST_DAMAGE: f32 = 101.0;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Flight {
     pub own_and_parents: Vec<Local>,
     pub settings: sf_maps::draw::Flight,
@@ -27,7 +29,7 @@ pub struct Flight {
     pub opens_after: Option<(f32, Opening)>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Opening {
     pub makes: usize,
     pub rotation: Option<Quat>,
@@ -48,7 +50,7 @@ impl Opening {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct OnHit {
     pub makes: Option<usize>,
     pub faces: Faces,
@@ -90,7 +92,7 @@ impl OnHit {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Shot {
     pub flights: Vec<Flight>,
     pub seconds: f32,
@@ -161,7 +163,7 @@ impl Shot {
             own_and_parents: own_and_parents(flight.node),
             settings: *flight,
             on_hit: OnHit::default(),
-            lasts_seconds: f32::INFINITY,
+            lasts_seconds: f32::MAX,
             opens_after: None,
         });
         Self { flights: flights.collect(), seconds: shot.seconds, shakes_at_start: vec![] }
@@ -509,6 +511,12 @@ impl Brawl {
             }
             bullet.end(flight, &hit, &holder);
         } else {
+            if let Some(body) =
+                body.filter(|_| volley.shooter.is_some_and(|by| !self.fighters[by].is_moved_elsewhere()))
+            {
+                let weak_shots_count_twice = if flight.damage < WEAK { 2.0 } else { 1.0 };
+                self.dent(stage, body, bullet.toward() * flight.damage * weak_shots_count_twice);
+            }
             if let Some(body) = body.filter(|body| !stage.scene.bodies[*body].is_kinematic) {
                 let heft = weight(&stage.scene, body);
                 impulse *= heft;

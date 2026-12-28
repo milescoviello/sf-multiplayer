@@ -159,9 +159,9 @@ impl Lobby {
         true
     }
 
-    pub(crate) fn drop_requested(&mut self, from: SocketAddr, slot: u8, body: &[u8]) {
+    pub(crate) fn drop_requested(&mut self, from: SocketAddr, body: &[u8]) {
         if body.len() >= 7 && self.may_release(from) {
-            let dropped = self.world.drop_weapon(slot, body);
+            let dropped = self.world.drop_weapon(body);
             self.broadcast(Packet::new(MsgType::WEAPON_DROPPED, &dropped));
         }
     }

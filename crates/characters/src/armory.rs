@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::{CharacterPart, Node, Part, Result, Shape, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
@@ -8,7 +9,7 @@ use crate::{BowHandler, KeepUpUsingDot, PunchForce, Spin, Weapon, read};
 
 const RACK: &str = "Weapons";
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Armament {
     pub name: String,
     pub tree: Tree,

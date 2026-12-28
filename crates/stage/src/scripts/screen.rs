@@ -6,6 +6,7 @@ use crate::level::Moment;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
+#[derive(Clone)]
 pub struct HiddenBelow {
     pub layer: u8,
 }
@@ -19,7 +20,7 @@ impl Script for HiddenBelow {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct GoneOffScreen {
     age: f32,
 }
@@ -37,6 +38,7 @@ impl Script for GoneOffScreen {
     }
 }
 
+#[derive(Clone)]
 pub struct SteadyMove {
     pub speed: f32,
 }

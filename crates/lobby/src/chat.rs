@@ -76,7 +76,7 @@ impl Lobby {
             "/weapons" => self.weapons_command(argument),
             "/tickrate" | "/tick" => format!(
                 "Server physics: {:.0}Hz (stock). Snapshot broadcast: {:.0}Hz.",
-                1.0 / self.pack.physics.step_seconds,
+                1.0 / self.files.pack.physics.step_seconds,
                 self.settings.snapshots_per_second
             ),
             "/help" => {

@@ -1,9 +1,11 @@
+use serde::{Deserialize, Serialize};
+
 use super::{Art, Scene};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Record, Value};
 use crate::unity::{Pointer, Result, fail};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Flight {
     pub node: usize,
     pub meets_layers: u32,
@@ -57,7 +59,7 @@ impl Art {
             flights.extend(self.flight(node, raw)?);
         }
         let seconds = self.enabled_script(&hierarchy.nodes[0], "RemoveAfterSeconds")?;
-        let seconds = seconds.map_or(Ok(f32::INFINITY), |script| script.number("time"))?;
+        let seconds = seconds.map_or(Ok(f32::MAX), |script| script.number("time"))?;
         Ok(Shot { scene: self.read(&hierarchy)?.copy_of(0), flights, seconds })
     }
 

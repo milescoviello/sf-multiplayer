@@ -4,7 +4,7 @@ use sf_maps::{
 };
 use sf_physics::Push;
 use sf_physics::math::vec3;
-use sf_stage::{Frame, Level, Stage};
+use sf_stage::{Frame, Level, Luck, Stage};
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
@@ -15,7 +15,16 @@ fn node(name: &str, at: [f32; 3], parts: Vec<Part>) -> Node {
 
 fn body(gravity: bool) -> Part {
     let (drag, angular_drag, constraints) = (0.0, 0.0, 0);
-    Part::Body(Body { file_order: 0, mass: 10.0, drag, angular_drag, gravity, kinematic: false, constraints })
+    Part::Body(Body {
+        file_order: 0,
+        mass: 10.0,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic: false,
+        is_smoothed: false,
+        constraints,
+    })
 }
 
 fn block(size: [f32; 3], enabled: bool) -> Part {
@@ -27,10 +36,9 @@ fn block(size: [f32; 3], enabled: bool) -> Part {
 }
 
 fn level(nodes: Vec<Node>) -> (Stage, Level) {
-    let settings =
-        PhysicsSettings { gravity: -20.0, step_seconds: 0.01666, layer_masks: vec![u32::MAX; 32], player_mass: 1.0 };
+    let settings = PhysicsSettings { gravity: -20.0, step_seconds: 0.01666, layer_masks: vec![u32::MAX; 32] };
     let mut stage = Stage::new(&settings);
-    let level = Level::new(&mut stage, &Tree { name: "Level".into(), nodes }, None, Box::new(|_, [least, _]| least));
+    let level = Level::new(&mut stage, &Tree { name: "Level".into(), nodes }, Luck::of(|_, [least, _]| least));
     (stage, level)
 }
 

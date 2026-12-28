@@ -111,7 +111,7 @@ impl Lobby {
             return;
         }
         client.dead = Some(now - client.one_way_seconds());
-        self.world.remove_player(slot);
+        self.world.kill_player(slot);
         if self.round.match_on {
             self.end_round_if_decided();
         } else {
@@ -232,7 +232,8 @@ impl Lobby {
     }
 
     fn log_map_change(&mut self, winner: u8) {
-        let map = self.pack.maps.iter().find(|map| map.scene == self.round.scene).map_or("?", |map| map.name.as_str());
+        let map =
+            self.files.pack.maps.iter().find(|map| map.scene == self.round.scene).map_or("?", |map| map.name.as_str());
         let result = if winner == NOBODY { String::new() } else { format!("{} won, ", color(winner)) };
         self.log.push(format!("{result}next map {map}"));
     }

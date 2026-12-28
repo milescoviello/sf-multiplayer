@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sf_lobby::{Lobby, Moment, Settings};
-use sf_maps::MapPack;
+use sf_world::GameFiles;
 
 const TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
 const WAITING_PACKETS: usize = 4096;
@@ -39,7 +39,7 @@ pub struct Room {
 }
 
 pub struct Surroundings {
-    pub pack: Arc<MapPack>,
+    pub files: Arc<GameFiles>,
     pub socket: Arc<UdpSocket>,
     pub started: Instant,
 }
@@ -66,7 +66,7 @@ impl Room {
         closes_when_empty_for: Option<Duration>,
         on_close: impl FnOnce() + Send + 'static,
     ) -> Result<Self, String> {
-        let lobby = Lobby::new(settings.clone(), around.pack.clone(), fastrand::u64(..))?;
+        let lobby = Lobby::new(settings.clone(), around.files.clone(), fastrand::u64(..))?;
         let (orders, inbox) = sync_channel(WAITING_PACKETS);
         let gauges = Arc::new(Gauges::default());
         let created = closes_when_empty_for.is_some();
@@ -121,7 +121,7 @@ impl Host {
                 }
             }
             self.gauges.players.store(0, Ordering::Relaxed);
-            match Lobby::new(self.settings.clone(), self.around.pack.clone(), fastrand::u64(..)) {
+            match Lobby::new(self.settings.clone(), self.around.files.clone(), fastrand::u64(..)) {
                 Ok(fresh) => lobby = fresh,
                 Err(error) => {
                     eprintln!("lobby {}: {error}", self.settings.code);

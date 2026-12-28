@@ -5,6 +5,7 @@ use sf_physics::math::vec3;
 use super::{Script, Touch};
 use crate::level::Moment;
 
+#[derive(Clone)]
 pub struct WhenTouched {
     pub calls: Vec<Call>,
     pub ignores_for_seconds: f32,

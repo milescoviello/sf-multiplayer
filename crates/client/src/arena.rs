@@ -9,6 +9,7 @@ use sf_physics::math::{self, Transform, vec3};
 use sf_physics::unity::Local;
 use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
+use sf_world::Track;
 
 use crate::devices::{Lit, Made};
 use crate::gestures::Gesture;
@@ -16,7 +17,6 @@ use crate::net::{PlayerState, Push};
 use crate::place::facing;
 use crate::shots::Fired;
 use crate::spawned::Numbered;
-use crate::track::Track;
 use crate::walls::{Block, Walls};
 use crate::weapons::Thing;
 

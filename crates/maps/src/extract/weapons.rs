@@ -1,6 +1,6 @@
 use super::hierarchy::{Component, Hierarchy};
 use super::scripts;
-use super::tree::{TreeReader, needs_the_server};
+use super::tree::TreeReader;
 use crate::model::{Tree, Weapon};
 use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
@@ -12,8 +12,8 @@ struct HeldWeapon {
     projectile: Option<Pointer>,
 }
 
-pub fn weapons(reader: &mut TreeReader, main: &Hierarchy, character: &Pointer) -> Result<Vec<Weapon>> {
-    let held = held_weapons(reader.files, character)?;
+pub fn weapons(files: &GameFiles, main: &Hierarchy, character: &Pointer) -> Result<Vec<Weapon>> {
+    let held = held_weapons(files, character)?;
     let (menu, _) = main.find_script("WeaponSelectionHandler")?;
     let mut found = Vec::new();
     for node in main.active_descendants(menu) {
@@ -30,15 +30,11 @@ pub fn weapons(reader: &mut TreeReader, main: &Hierarchy, character: &Pointer) -
             let Some(weapon) = held.iter().find(|weapon| weapon.key == normal(&name)) else {
                 return fail(format!("the player holds no weapon named {name}"));
             };
-            let Some(drop) = &weapon.drop else { return fail(format!("{name} has no drop")) };
-            let shot = weapon.projectile.as_ref().map(|shot| shot_tree(reader, &name, shot)).transpose()?;
             found.push(Weapon {
                 id: weapon.id,
                 category: category.clone(),
                 rarity: weapon.rarity,
                 selected: category_on && is_on(toggle)?,
-                drop: reader.tree(&name, &Hierarchy::prefab(reader.files, drop)?)?,
-                server_shot: shot.filter(needs_the_server),
                 name,
             });
         }

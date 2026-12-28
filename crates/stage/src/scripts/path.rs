@@ -4,12 +4,13 @@ use sf_physics::math::Vec3;
 use sf_physics::script::{direction, distance, length};
 
 use super::Script;
-use crate::level::Moment;
+use crate::level::{Moment, State};
 use crate::vector;
 
 const FARTHEST_PULL: f32 = 5.0;
 const ARRIVED: f32 = 1.0;
 
+#[derive(Clone)]
 pub struct Path {
     mover: PathMover,
     stops: Vec<Vec3>,
@@ -32,6 +33,10 @@ impl Path {
 }
 
 impl Script for Path {
+    fn state(&self) -> Option<State> {
+        Some(State::Path { target: self.target })
+    }
+
     fn update(&mut self, moment: &mut Moment) {
         let (Some(body), seconds) = (moment.body(), moment.seconds) else { return };
         if std::mem::take(&mut self.are_local) {

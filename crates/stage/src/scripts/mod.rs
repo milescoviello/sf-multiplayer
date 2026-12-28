@@ -23,7 +23,7 @@ use sf_physics::BodyId;
 use sf_physics::math::Vec3;
 use sf_physics::unity::from_euler_degrees;
 
-use crate::level::Moment;
+use crate::level::{Moment, State};
 
 pub use forces::twist_into_the_motion;
 
@@ -42,7 +42,23 @@ impl Touch {
     }
 }
 
-pub trait Script: Send {
+pub trait Copied {
+    fn copy(&self) -> Box<dyn Script>;
+}
+
+impl<S: Script + Clone + 'static> Copied for S {
+    fn copy(&self) -> Box<dyn Script> {
+        Box::new(self.clone())
+    }
+}
+
+impl Clone for Box<dyn Script> {
+    fn clone(&self) -> Self {
+        (**self).copy()
+    }
+}
+
+pub trait Script: Copied + Send {
     fn before_the_step(&mut self, _: &mut Moment) {}
     fn touched(&mut self, _: &mut Moment, _: &Touch) {}
     fn update(&mut self, _: &mut Moment) {}
@@ -54,6 +70,9 @@ pub trait Script: Send {
     fn called(&mut self, _: CallAction, _: &mut Moment) {}
     fn struck(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
     fn broken(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
+    fn state(&self) -> Option<State> {
+        None
+    }
 }
 
 pub fn script_of(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
@@ -140,6 +159,9 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             has_fired: false,
         }),
         Part::RemoveAfter { seconds } => Box::new(time::Expiry { seconds_left: *seconds }),
+        Part::Shrinks { seconds } => {
+            Box::new(time::Shrinking { seconds: *seconds, left: 1.0, start: moment.local().scale })
+        }
         Part::RemovedOffScreen => Box::new(screen::GoneOffScreen::default()),
         Part::GathersWhatIsBelow => {
             gathering::gather(moment);
