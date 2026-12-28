@@ -18,6 +18,7 @@ const NO_SNAKE: u16 = u16::MAX;
 const HUNDREDTHS: f32 = 100.0;
 const ATTACKING: u8 = 1;
 const PLAYERS_AT_THIS_PC: u8 = 1;
+const PLAYERS_READY: u8 = 1;
 const SEND_TIME_FOLLOWS: u8 = 0x5f;
 const KILLING_BLOW: f32 = 666.666;
 const PLACE_BYTES: usize = 24;
@@ -113,6 +114,7 @@ pub struct Connection {
     opened: Instant,
     next_send: Instant,
     spawned: bool,
+    scene: u32,
     buffer: Vec<u8>,
 }
 
@@ -134,6 +136,7 @@ impl Connection {
             opened: Instant::now(),
             next_send: Instant::now(),
             spawned: false,
+            scene: 0,
             buffer: vec![0; LARGEST_DATAGRAM],
         })
     }
@@ -185,10 +188,12 @@ impl Connection {
         self.send(&update.from_user(self.steam_id).on(channel::player_update(slot)))
     }
 
-    pub fn map_is_loaded(&self) -> io::Result<()> {
-        const PLAYERS_READY: u8 = 1;
+    pub fn map_is_loaded(&mut self, scene: u32) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
-        self.send(&Packet::new(MsgType::CLIENT_READY_UP, &[PLAYERS_READY, slot]).from_user(self.steam_id))
+        self.scene = scene;
+        let mut body = vec![PLAYERS_READY, slot];
+        body.extend(scene.to_le_bytes());
+        self.send(&Packet::new(MsgType::CLIENT_READY_UP, &body).from_user(self.steam_id))
     }
 
     pub fn pick_up(&self, weapon: u16) -> io::Result<()> {
@@ -302,7 +307,11 @@ impl Connection {
                 body.u64(self.steam_id).bytes(&NO_KEY_PRESSED);
                 self.send(&Packet::new(MsgType::VIEWER_HELLO, &body.finish()))
             }
-            Phase::Joined { .. } => Ok(()),
+            Phase::Joined { slot } => {
+                let mut body = vec![PLAYERS_READY, *slot];
+                body.extend(self.scene.to_le_bytes());
+                self.send(&Packet::new(MsgType::CLIENT_READY_UP, &body).from_user(self.steam_id))
+            }
         }
     }
 
@@ -580,6 +589,20 @@ mod tests {
             told.u16(41).u8(slot);
             assert_eq!(snake_target(&told.finish()), Some(Event::SnakeChases { object: 41, slot: wanted }));
         }
+    }
+
+    #[test]
+    fn ready_messages_carry_the_loaded_scene() {
+        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
+        let address = server.local_addr().expect("an address");
+        let mut client = Connection::open(address, "MAIN", 1001, Role::Plays).expect("a client");
+        client.phase = super::Phase::Joined { slot: 0 };
+        client.map_is_loaded(42).expect("ready sent");
+        let mut buffer = [0; 64];
+        let (count, _) = server.recv_from(&mut buffer).expect("ready received");
+        let packet = Packet::parse(&buffer[..count]).expect("a ready packet");
+        assert_eq!(packet.kind, MsgType::CLIENT_READY_UP);
+        assert_eq!(packet.body, [1, 0, 42, 0, 0, 0]);
     }
 
     fn snapshot(objects: u16) -> Vec<u8> {

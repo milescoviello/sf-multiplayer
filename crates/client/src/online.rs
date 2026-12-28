@@ -53,6 +53,7 @@ pub struct Online {
     round: Round,
     level: u32,
     next_level: u32,
+    pending_map: Option<u32>,
     spawn_points: Vec<Vec2>,
     places: HashMap<u8, u8>,
     players: HashMap<u8, PlayerState>,
@@ -129,6 +130,7 @@ impl Online {
             round: Round::default(),
             level: WAITING_ROOM,
             next_level: WAITING_ROOM,
+            pending_map: None,
             spawn_points: Vec::new(),
             places: HashMap::new(),
             players: HashMap::new(),
@@ -212,10 +214,15 @@ impl Online {
     }
 
     pub fn receive(&mut self) -> Result<(), Box<dyn Error>> {
-        for event in self.connection.poll()? {
-            self.handle(event)?;
+        self.receive_with_events().map(|_| ())
+    }
+
+    pub fn receive_with_events(&mut self) -> Result<Vec<crate::net::Event>, Box<dyn Error>> {
+        let events = self.connection.poll()?;
+        for event in &events {
+            self.handle(event.clone())?;
         }
-        Ok(())
+        Ok(events)
     }
 
     fn handle(&mut self, event: News) -> Result<(), Box<dyn Error>> {
@@ -232,6 +239,10 @@ impl Online {
             }
             News::PlacesGiven(places) => self.places = places.into_iter().collect(),
             News::MapChanged { scene, winner } => {
+                if self.pending_map == Some(scene) {
+                    return Ok(());
+                }
+                self.pending_map = Some(scene);
                 self.praise(winner);
                 self.next_level = scene;
                 self.moved.clear();
@@ -468,7 +479,10 @@ impl Online {
     pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
         let cue = self.round.pass(seconds);
         if cue == Some(Cue::BeReady) {
-            self.connection.map_is_loaded()?;
+            self.connection.map_is_loaded(self.level)?;
+            if self.pending_map == Some(self.level) {
+                self.pending_map = None;
+            }
         }
         let pace = self.round.pace();
         self.arena.let_them_fight(self.round.is_fight_on());

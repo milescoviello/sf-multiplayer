@@ -195,7 +195,7 @@ impl Lobby {
         match packet.kind {
             MsgType::PING_RESPONSE => return self.ping_response(from, packet.body),
             MsgType::CLIENT_REQUESTING_TO_SPAWN => return self.requesting_to_spawn(from, packet.body),
-            MsgType::CLIENT_READY_UP => return self.ready_up(from),
+            MsgType::CLIENT_READY_UP => return self.ready_up(from, packet.body),
             MsgType::PLAYER_TALKED => return self.talked(from, packet),
             MsgType::CLIENT_LEFT => return self.client_left(from),
             _ if client.spectator => return,
@@ -277,8 +277,6 @@ impl Lobby {
         if let Some(update) = PlayerUpdate::parse(packet.body) {
             let [y, z] = update.place;
             client.reported = Some(crate::clients::Reported { at: self.now, y, z });
-            // An update names the weapon held after its shots, so an emptied gun reads as bare hands: the shots belong
-            // to the weapon from the update before.
             let weapon = client.weapon.or(update.report.weapon);
             client.weapon = update.report.weapon;
             if client.dead.is_none() {

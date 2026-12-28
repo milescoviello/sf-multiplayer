@@ -129,7 +129,7 @@ fn players_and_a_spectator_see_the_same_match() {
     for client in [&mut first, &mut second, &mut watcher] {
         let change = wait_for(client, |event| matches!(event, Event::MapChanged { .. }));
         assert_eq!(change, Event::MapChanged { scene: SCENE, winner: None });
-        client.map_is_loaded().expect("sent");
+        client.map_is_loaded(SCENE).expect("sent");
         let on_map = wait_for(client, |event| matches!(event, Event::MapWeapons(_)));
         let Event::MapWeapons(on_map) = on_map else { unreachable!() };
         assert_eq!(on_map.iter().map(|weapon| weapon.at).collect::<Vec<_>>(), [Vec2::new(WEAPON_AT, 0.0)]);
