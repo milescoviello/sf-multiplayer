@@ -23,9 +23,9 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - The client reads the BinaryFormatter level files the editor saves, with bounded counts and clear errors for unknown
   data. Placed objects and weapons become map trees in file order, with the loader's transforms, spawn points and
-  network ids, and `--custom FOLDER NAME` draws such a map in the client window. Custom maps keep their folder or
-  workshop identity instead of an invented level number, and objects with a vegetation seed grow their plants with the
-  game's own random sequence.
+  network ids, and `--custom FOLDER NAME` draws such a map in the client window. `--workshop FOLDER ITEM` opens a map
+  from a Steam workshop content folder. Custom maps keep their folder or workshop identity instead of an invented level
+  number, and objects with a vegetation seed grow their plants with the game's own random sequence.
 
 ## 2026-12-27: the first piece of a client without Unity
 
