@@ -1,11 +1,13 @@
 use super::Art;
 use crate::extract::MAIN_SCENE;
 use crate::extract::hierarchy::{Hierarchy, RawNode};
+use crate::extract::scripts;
 use crate::managed::Value;
 use crate::sound::{Bus, SoundId};
 use crate::unity::{Pointer, Reader, Result, fail};
 
 const AUDIO_SOURCE: i32 = 82;
+const AUDIO_LOW_PASS_FILTER: i32 = 169;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Voice {
@@ -13,6 +15,7 @@ pub struct Voice {
     pub sounds: Vec<SoundId>,
     pub loops: bool,
     pub volume: f32,
+    pub cutoff: f32,
     pub pitch: f32,
     pub pitch_varies: [f32; 2],
     pub pan: f32,
@@ -26,9 +29,27 @@ pub(crate) struct AudioSource {
     pub bus: Bus,
     pub plays_at_once: bool,
     pub volume: f32,
+    pub cutoff: f32,
     pub pitch: f32,
     pub loops: bool,
     pub pan: f32,
+}
+
+fn low_pass_cutoff(raw: &RawNode) -> Result<f32> {
+    let Some(filter) = raw.components.iter().find(|part| part.class == AUDIO_LOW_PASS_FILTER) else {
+        return Ok(f32::INFINITY);
+    };
+    let mut data = filter.at.read()?;
+    data.pointer()?;
+    let enabled = data.script_bool()?;
+    let _resonance = data.f32()?;
+    let curve = scripts::curve(&mut data)?;
+    data.finish()?;
+    if !enabled {
+        return Ok(f32::INFINITY);
+    }
+    let Some(key) = curve.keys.first() else { return fail("audio filter without a cutoff curve") };
+    Ok(key.value * 22000.0)
 }
 
 impl AudioSource {
@@ -45,12 +66,14 @@ impl AudioSource {
         data.i32()?;
         let [_, _, _, pan] = data.floats()?;
         let bus = group.map(|group| Bus::of(&group.read().and_then(|mut group| Reader::string(&mut group))?));
+        let cutoff = low_pass_cutoff(raw)?;
         Ok(Some(Self {
             enabled: enabled && !is_mute,
             sound,
             bus: bus.transpose()?.unwrap_or_default(),
             plays_at_once,
             volume,
+            cutoff,
             pitch,
             loops,
             pan,
@@ -89,8 +112,8 @@ impl Art {
             }
             None => None,
         };
-        let AudioSource { volume, pitch, pan, bus, .. } = source;
-        let voice = Voice { node, sounds, loops, volume, pitch, pitch_varies, pan, bus, grows_with_speed };
+        let AudioSource { volume, cutoff, pitch, pan, bus, .. } = source;
+        let voice = Voice { node, sounds, loops, volume, cutoff, pitch, pitch_varies, pan, bus, grows_with_speed };
         Ok((!voice.sounds.is_empty()).then_some(voice))
     }
 

@@ -15,8 +15,19 @@ use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
 
 #[derive(Clone, Debug)]
+pub struct Saw {
+    pub locals: HashMap<usize, Affine3A>,
+    pub particle: usize,
+    pub voice: usize,
+    pub volume: f32,
+    pub cutoff: f32,
+    pub hits: Vec<(Vec3, Vec3)>,
+}
+
+#[derive(Clone, Debug)]
 pub struct Made {
     pub id: u64,
+    pub saw: Option<Saw>,
     pub thing: Thing,
     pub root: Affine3A,
     pub bodies: Vec<Option<Affine3A>>,
@@ -40,6 +51,7 @@ pub struct Lit {
 
 struct Kind {
     sight: Sight,
+    sources: Vec<usize>,
     bodies: Vec<usize>,
     drawn: Vec<usize>,
     lines: Vec<(usize, LineLook)>,
@@ -57,6 +69,7 @@ struct Kind {
 
 struct Shown {
     thing: Thing,
+    saw: Option<Saw>,
     world: Vec<Affine3A>,
     seen: Seen,
     is_hurting: bool,
@@ -110,7 +123,10 @@ impl Kind {
         let sight = Sight::new(scene, first_spark);
         let nodes = || 0..scene.nodes.len();
         let runs = |node: &usize, script: &str| scene.nodes[*node].scripts.iter().any(|name| &**name == script);
+        let flash = scene.particles.iter().map(|own| own.node).find(|node| sight.placed.shown[*node]);
         Self {
+            sight,
+            sources: scene.sources.clone(),
             bodies: nodes().filter(|node| scene.nodes[*node].mass.is_some()).collect(),
             drawn: nodes().filter(|node| is_drawn(scene, *node)).collect(),
             lines: scene.lines.clone(),
@@ -119,12 +135,11 @@ impl Kind {
             beams: nodes().filter(|node| runs(node, "SetScaleByRayCast")).collect(),
             beam_ends: scene.beam_ends.clone(),
             hole: nodes().find(|node| runs(node, "BlackHole")),
-            flash: scene.particles.iter().map(|own| own.node).find(|node| sight.placed.shown[*node]),
+            flash,
             glows: scene.glows.clone(),
             is_fire: nodes().any(|node| runs(&node, "AddFire")),
             follows: scene.follows.clone(),
             sprays: scene.sprays.clone(),
-            sight,
         }
     }
 
@@ -152,6 +167,11 @@ impl Kind {
 
     fn world(&self, made: &Made) -> Vec<Affine3A> {
         let mut world = self.sight.placed.changed(|node, placed| {
+            if let Some(saw) = &made.saw
+                && let Some(local) = self.sources.get(node).and_then(|source| saw.locals.get(source))
+            {
+                return made.root * *local;
+            }
             let body = self.bodies.iter().position(|body| *body == node);
             let moved = body.and_then(|body| made.bodies.get(body).copied().flatten());
             if let Some((_, local)) = made.on_the_root.iter().find(|(own, _)| *own == node) {
@@ -193,6 +213,7 @@ impl Devices {
             self.fire_began |= kind.is_fire && !self.shown.contains_key(&made.id);
             let shown = self.shown.entry(made.id).or_insert_with(|| Shown {
                 thing: made.thing,
+                saw: None,
                 seen: kind.sight.begin(&world, self.gravity, &mut self.random),
                 world: vec![],
                 is_hurting: false,
@@ -202,6 +223,7 @@ impl Devices {
                 hole: None,
             });
             shown.age += seconds;
+            shown.saw.clone_from(&made.saw);
             shown.switched_on.clone_from(&made.switched_on);
             if made.flashes > shown.flashes {
                 let is_flash = |node: usize| kind.flash.is_some_and(|flash| kind.sight.is_under(node, flash));
@@ -211,6 +233,13 @@ impl Devices {
             for node in &kind.glows {
                 if let Some(emitter) = shown.seen.emitter(&kind.sight, *node) {
                     emitter.let_emit(made.glows);
+                }
+            }
+            if let Some(saw) = &made.saw
+                && let Some(particle) = kind.sources.iter().position(|source| *source == saw.particle)
+            {
+                for _ in &saw.hits {
+                    shown.seen.spray(&kind.sight, particle, world[particle], 1);
                 }
             }
             shown.seen.step(&kind.sight, &world, seconds);
@@ -252,10 +281,20 @@ impl Devices {
         self.shown.iter().flat_map(|(id, shown)| {
             let kind = self.kinds.get(&shown.thing);
             kind.into_iter().flat_map(move |kind| {
+                let saw = shown.saw.as_ref().and_then(|saw| {
+                    kind.sources.iter().position(|source| *source == saw.voice).map(|voice| (voice, saw))
+                });
                 let hums = kind.sight.hums(&shown.seen, *id, |node| kind.is_shown(node, shown));
-                hums.map(move |(node, hum)| match shown.hole.filter(|_| kind.holds_the_hole(node)) {
-                    Some(size) => Hum { tone: Tone { volume: size / 2.0, ..hum.tone }, ..hum },
-                    None => hum,
+                hums.map(move |(node, mut hum)| {
+                    hum = match shown.hole.filter(|_| kind.holds_the_hole(node)) {
+                        Some(size) => Hum { tone: Tone { volume: size / 2.0, ..hum.tone }, ..hum },
+                        None => hum,
+                    };
+                    if let Some((_, saw)) = saw.filter(|(voice, _)| *voice == node) {
+                        hum.tone.volume = saw.volume;
+                        hum.tone.cutoff = saw.cutoff;
+                    }
+                    hum
                 })
             })
         })

@@ -18,6 +18,7 @@ pub enum Origin {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tone {
     pub volume: f32,
+    pub cutoff: f32,
     pub pitch: f32,
     pub pan: f32,
 }
@@ -32,6 +33,7 @@ pub struct Voice {
     repeats: bool,
     pub origin: Origin,
     bus: Bus,
+    filters: [f32; SIDES],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -61,7 +63,7 @@ pub struct Mixer {
 
 impl Default for Tone {
     fn default() -> Self {
-        Self { volume: 1.0, pitch: 1.0, pan: 0.0 }
+        Self { volume: 1.0, cutoff: f32::INFINITY, pitch: 1.0, pan: 0.0 }
     }
 }
 
@@ -84,7 +86,7 @@ impl Tone {
 impl Voice {
     pub fn new(sound: Arc<Sound>, volume: f32) -> Self {
         let (origin, bus) = (Origin::Game, Bus::Effects);
-        Self { sound, at: 0.0, waits: 0.0, volume, pitch: 1.0, repeats: false, origin, bus }
+        Self { sound, at: 0.0, waits: 0.0, volume, pitch: 1.0, repeats: false, origin, bus, filters: [0.0; SIDES] }
     }
 
     #[must_use]
@@ -133,6 +135,11 @@ impl Voice {
         self.waits -= late as f32 / rate as f32;
         let step = f64::from(self.pitch * tone.pitch) * f64::from(self.sound.rate) / f64::from(rate);
         let sides = tone.sides();
+        let coefficient = if tone.cutoff.is_finite() {
+            (1.0 - (-std::f32::consts::TAU * tone.cutoff / rate as f32).exp()).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
         for frame in &mut out[late..] {
             if self.is_over() {
                 return;
@@ -140,7 +147,13 @@ impl Voice {
             let (whole, part) = (self.at as usize, self.at.fract() as f32);
             for (side, value) in frame.iter_mut().enumerate() {
                 let (now, next) = (self.sample(whole, side), self.sample(whole + 1, side));
-                *value += (now + (next - now) * part) * self.volume * sides[side];
+                let mut sample = now + (next - now) * part;
+                if coefficient < 1.0 {
+                    let filter = &mut self.filters[side];
+                    *filter += (sample - *filter) * coefficient;
+                    sample = *filter;
+                }
+                *value += sample * self.volume * sides[side];
             }
             self.at += step;
         }
@@ -268,12 +281,25 @@ mod tests {
         let mut out = [[0.0; 2]; 20];
         mixer.fill(&mut out, 1000);
         assert_eq!((out[9], out[10]), ([0.0; 2], [0.5; 2]));
-        mixer.tones.insert(Origin::Player(1), Tone { volume: 0.5, pitch: 1.0, pan: 1.0 });
+        mixer.tones.insert(Origin::Player(1), Tone { volume: 0.5, cutoff: f32::INFINITY, pitch: 1.0, pan: 1.0 });
         mixer.fill(&mut out, 1000);
         assert_eq!(out[0], [0.0, 0.25]);
         mixer.silence(|origin| *origin == Origin::Player(1));
         mixer.fill(&mut out, 1000);
         assert_eq!(out[0], [0.0; 2]);
+    }
+
+    #[test]
+    fn a_low_pass_filter_smooths_only_where_it_is_enabled() {
+        let voice = || Voice::new(steady(16_384), 1.0).from(Origin::Player(1));
+        let mut filtered = Mixer { voices: vec![voice()], ..Mixer::default() };
+        filtered.tones.insert(Origin::Player(1), Tone { volume: 1.0, cutoff: 100.0, pitch: 1.0, pan: 0.0 });
+        let mut out = [[0.0; 2]; 32];
+        filtered.fill(&mut out, 1000);
+        assert!(out[0][0] < 0.5 && out[31][0] > out[0][0], "{out:?}");
+        let mut open = Mixer { voices: vec![voice()], ..Mixer::default() };
+        open.fill(&mut out, 1000);
+        assert_eq!(out[31], [0.5; 2]);
     }
 
     #[test]

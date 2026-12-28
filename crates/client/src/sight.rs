@@ -75,7 +75,7 @@ impl Sight {
     ) -> impl Iterator<Item = (usize, Hum)> + 'a {
         let voices = self.voices.iter().zip(&seen.says).enumerate();
         voices.filter(move |(_, (voice, _))| is_heard(voice.node)).map(move |(index, (voice, (sound, pitch)))| {
-            let tone = Tone { volume: voice.volume, pitch: voice.pitch * pitch, pan: voice.pan };
+            let tone = Tone { volume: voice.volume, cutoff: voice.cutoff, pitch: voice.pitch * pitch, pan: voice.pan };
             let origin = Origin::Thing(thing, index as u16);
             (voice.node, Hum { origin, sound: sound.clone(), loops: voice.loops, bus: voice.bus, tone })
         })

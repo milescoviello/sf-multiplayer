@@ -30,6 +30,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
   fan, the laser and the golden sword still hold inside. 138 of 152 recorded fights are exact to their last step.
 - A shield that is picked up from the ground no longer leaves an invisible body behind.
 
+## 2026-12-28: saw sparks, sound and shake
+
+- The Halloween saw casts a ray from every tooth, emits a spark at each hit, shakes the camera, and eases its looping
+  sound and low-pass filter as hits arrive.
+
 ## 2026-12-28: snakes, chains and glue to the last digit
 
 - Bodies that touch, chains that are pulled apart, snakes that hatch and things stuck with glue now go through the

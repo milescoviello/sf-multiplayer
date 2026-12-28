@@ -133,7 +133,12 @@ impl Figure {
 }
 
 pub fn in_hand(character: &Scene) -> Vec<Scene> {
-    held_weapons(character).map(|node| character.copy_of(node)).collect()
+    held_weapons(character)
+        .map(|node| {
+            let needed = character.needed_objects.get(&node).cloned().unwrap_or_default();
+            character.copy_of_with_needed(node, &needed)
+        })
+        .collect()
 }
 
 pub fn held_weapons(scene: &Scene) -> impl Iterator<Item = usize> {

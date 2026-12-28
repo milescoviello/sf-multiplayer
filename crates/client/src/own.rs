@@ -178,6 +178,7 @@ impl Own {
             | Event::Swung(_)
             | Event::Reached { .. }
             | Event::Deflected { .. }
+            | Event::SawHit { .. }
             | Event::BlockStarted => Ok(()),
         }
     }

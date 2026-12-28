@@ -3,6 +3,7 @@ use sf_maps::{CharacterPart, Node, Part, Result, Shape, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
 
+use crate::saw::Saw;
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
 use crate::{BowHandler, KeepUpUsingDot, PunchForce, Spin, Weapon, read};
@@ -29,6 +30,7 @@ pub struct Armament {
     pub bow: Option<BowHandler>,
     pub drop: Option<Tree>,
     pub shot: Option<Shot>,
+    pub saw: Option<Saw>,
 }
 
 /// Four weapons for the hand still hold the one that lies on the ground. Nothing can touch it, but until it is gone it
@@ -108,6 +110,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         bow,
         drop: None,
         shot: None,
+        saw: Saw::of(parts)?,
         endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,
     })
 }

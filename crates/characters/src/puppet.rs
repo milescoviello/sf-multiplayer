@@ -154,6 +154,7 @@ fn weapon(is_gun: bool) -> Weapon {
         is_lost_on_reload: false,
         turns_into: None,
         rests_seconds_once_lost: 0.0,
+        needed_objects: vec![],
     }
 }
 
@@ -238,6 +239,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         bow: None,
         shot: is_gun.then(shot),
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(None, lies), bar(0)] }),
+        saw: None,
     }
 }
 

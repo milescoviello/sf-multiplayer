@@ -12,6 +12,7 @@ use crate::anatomy::{Anatomy, Limb};
 use crate::armory::{Armament, Leftover};
 use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay, lay_empty};
+use crate::saw::SawState;
 use crate::zones::{Reach, Trigger};
 
 const SHAKE_OF_A_THROW: f32 = 0.3;
@@ -39,6 +40,7 @@ pub struct Held {
     pub reach: Option<Reach>,
     pub shots_fired: u32,
     leftover: Option<Leftover>,
+    pub saw: Option<SawState>,
 }
 
 impl Held {
@@ -78,6 +80,7 @@ impl Held {
             reach: None,
             shots_fired: 0,
             leftover: armament.leftover,
+            saw: armament.saw.as_ref().map(SawState::new),
         }
     }
 
@@ -198,7 +201,6 @@ impl Fighter {
         Some([held.object(&self.holder, armament.node), zone])
     }
 
-    /// Scripts turn the sight, place it and stretch it in every frame, and the engine weighs the weapon after each change.
     pub(crate) fn aim_the_sight(&mut self, anatomy: &Anatomy, stage: &mut Stage) -> Option<Transform> {
         let held = self.held.as_ref()?;
         let armament = &anatomy.armory[held.weapon];

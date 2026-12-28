@@ -1,11 +1,18 @@
 use std::path::Path;
 
+use crate::draw::AudioSource;
 use crate::extract::components::{self, RawJoint};
 use crate::extract::hierarchy::Hierarchy;
 use crate::extract::{MAIN_SCENE, prefabs};
 use crate::managed::{ScriptSettings, Settings};
 use crate::model::{Body, Collider, ConstantForce, Joint};
 use crate::unity::{GameFiles, Result};
+
+#[derive(Clone, Debug)]
+pub struct CharacterAudio {
+    pub volume: f32,
+    pub cutoff: f32,
+}
 
 pub struct CharacterPart {
     pub name: String,
@@ -20,6 +27,8 @@ pub struct CharacterPart {
     pub joints: Vec<PartJoint>,
     pub constant_force: Option<ConstantForce>,
     pub scripts: Vec<ScriptSettings>,
+    pub audio: Option<CharacterAudio>,
+    pub particle: bool,
 }
 
 pub struct PartJoint {
@@ -53,8 +62,17 @@ pub fn character(game_data: &Path) -> Result<Vec<CharacterPart>> {
                 joints: Vec::new(),
                 constant_force: None,
                 scripts: Vec::new(),
+                audio: None,
+                particle: false,
             };
             for component in &node.components {
+                if component.class == 82 {
+                    part.audio = AudioSource::of(&files, node)?
+                        .map(|source| CharacterAudio { volume: source.volume, cutoff: source.cutoff });
+                }
+                if component.class == 198 {
+                    part.particle = true;
+                }
                 match component.class {
                     components::BODY => part.body = Some(components::body(&component.at)?),
                     class @ (components::BOX_COLLIDER

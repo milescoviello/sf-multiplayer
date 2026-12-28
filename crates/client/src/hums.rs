@@ -85,8 +85,8 @@ impl MapHums {
 
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
         self.hummers.iter().enumerate().map(|(index, hummer)| {
-            let Voice { pitch, pan, loops, bus, .. } = hummer.voice;
-            let tone = Tone { volume: hummer.volume.min(1.0), pitch, pan };
+            let Voice { pitch, pan, loops, bus, cutoff, .. } = hummer.voice;
+            let tone = Tone { volume: hummer.volume.min(1.0), cutoff, pitch, pan };
             Hum {
                 origin: Origin::Thing(OF_A_MAP | self.map, index as u16),
                 sound: hummer.sound.clone(),
@@ -116,8 +116,8 @@ impl Fire {
     }
 
     pub fn hum(&self) -> Hum {
-        let Voice { pitch, pan, loops, bus, ref sounds, .. } = self.voice;
-        let tone = Tone { volume: self.volume, pitch, pan };
+        let Voice { pitch, pan, loops, bus, cutoff, ref sounds, .. } = self.voice;
+        let tone = Tone { volume: self.volume, cutoff, pitch, pan };
         Hum { origin: Origin::Thing(OF_THE_FIRE, 0), sound: sounds[0].clone(), loops, bus, tone }
     }
 }
@@ -133,7 +133,18 @@ mod tests {
     fn voice(grows_with_speed: Option<[f32; 2]>) -> Voice {
         let sounds = vec![SoundId::default()];
         let (volume, pitch, pitch_varies, pan, bus) = (0.7, 1.0, [1.0; 2], 0.0, Bus::Effects);
-        Voice { node: 0, sounds, loops: true, volume, pitch, pitch_varies, pan, bus, grows_with_speed }
+        Voice {
+            node: 0,
+            sounds,
+            loops: true,
+            volume,
+            cutoff: f32::INFINITY,
+            pitch,
+            pitch_varies,
+            pan,
+            bus,
+            grows_with_speed,
+        }
     }
 
     fn volumes(hums: &MapHums) -> Vec<f32> {

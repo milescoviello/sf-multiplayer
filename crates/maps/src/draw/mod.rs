@@ -63,6 +63,8 @@ pub struct Node {
 #[derive(Default)]
 pub struct Scene {
     pub nodes: Vec<Node>,
+    pub needed_objects: HashMap<usize, Vec<usize>>,
+    pub sources: Vec<usize>,
     pub drawables: Vec<Drawable>,
     pub particles: Vec<Particles>,
     pub lines: Vec<(usize, LineLook)>,
@@ -139,7 +141,114 @@ impl Scene {
             sprays.iter().filter_map(|spray| Some(Spray { node: new(spray.node)?, ..*spray })).collect()
         };
         copy.sprays = self.sprays.iter().map(sprays).collect();
+        copy.needed_objects = self
+            .needed_objects
+            .iter()
+            .filter_map(|(node, roots)| {
+                let node = new(*node)?;
+                let roots = roots.iter().filter_map(|root| new(*root)).collect();
+                Some((node, roots))
+            })
+            .collect();
+        let mut sources = vec![0; copy.nodes.len()];
+        for (old, new) in new_places.iter().enumerate() {
+            if let Some(new) = new {
+                sources[*new] = old;
+            }
+        }
+        copy.sources = sources;
         copy
+    }
+
+    #[must_use]
+    pub fn copy_of_ordered(&self, ordered: &[(usize, Option<usize>)]) -> Self {
+        let mut new_places = vec![None; self.nodes.len()];
+        let mut copy = Self::default();
+        for (index, (old, parent)) in ordered.iter().enumerate() {
+            let mut node = self.nodes[*old].clone();
+            node.parent = parent.and_then(|parent| new_places[parent]);
+            if index == 0 {
+                (node.position, node.rotation, node.active) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], true);
+            } else if node.parent.is_none() {
+                continue;
+            }
+            new_places[*old] = Some(copy.nodes.len());
+            copy.sources.push(*old);
+            copy.nodes.push(node);
+        }
+        let new = |node: usize| new_places[node];
+        copy.drawables =
+            self.drawables.iter().filter_map(|old| Some(Drawable { node: new(old.node)?, ..old.clone() })).collect();
+        copy.particles = self
+            .particles
+            .iter()
+            .filter_map(|old| {
+                let mut copy = Particles { node: new(old.node)?, ..old.clone() };
+                let others = &mut copy.system.others;
+                *others =
+                    others.iter().filter_map(|other| Some(Offspring { node: new(other.node)?, ..*other })).collect();
+                Some(copy)
+            })
+            .collect();
+        copy.trails = self.trails.iter().filter_map(|(node, trail)| Some((new(*node)?, trail.clone()))).collect();
+        copy.lines = self
+            .lines
+            .iter()
+            .filter_map(|(node, line)| {
+                let through = line.through.iter().map(|node| new(*node)).collect::<Option<_>>()?;
+                Some((new(*node)?, LineLook { through, ..line.clone() }))
+            })
+            .collect();
+        copy.follows = self.follows.iter().filter_map(|(node, other)| Some((new(*node)?, new(*other)?))).collect();
+        copy.beam_ends = self.beam_ends.iter().filter_map(|(beam, end)| Some((new(*beam)?, new(*end)?))).collect();
+        copy.voices =
+            self.voices.iter().filter_map(|own| Some(Voice { node: new(own.node)?, ..own.clone() })).collect();
+        copy.glows = self.glows.iter().filter_map(|node| new(*node)).collect();
+        copy.enabled_after =
+            self.enabled_after.iter().filter_map(|(node, seconds)| Some((new(*node)?, *seconds))).collect();
+        let sprays = |sprays: &Vec<Spray>| {
+            sprays.iter().filter_map(|spray| Some(Spray { node: new(spray.node)?, ..*spray })).collect()
+        };
+        copy.sprays = self.sprays.iter().map(sprays).collect();
+        copy.needed_objects = self
+            .needed_objects
+            .iter()
+            .filter_map(|(node, roots)| {
+                let node = new(*node)?;
+                let roots = roots.iter().filter_map(|root| new(*root)).collect();
+                Some((node, roots))
+            })
+            .collect();
+        copy
+    }
+
+    #[must_use]
+    pub fn copy_of_with_needed(&self, part: usize, needed: &[usize]) -> Self {
+        let mut included = vec![false; self.nodes.len()];
+        let mut ordered = Vec::new();
+        ordered_subtree(&self.nodes, part, None, &mut included, &mut ordered);
+        for root in needed {
+            ordered_subtree(&self.nodes, *root, Some(part), &mut included, &mut ordered);
+        }
+        self.copy_of_ordered(&ordered)
+    }
+}
+
+fn ordered_subtree(
+    nodes: &[Node],
+    root: usize,
+    parent: Option<usize>,
+    included: &mut [bool],
+    ordered: &mut Vec<(usize, Option<usize>)>,
+) {
+    for old in root..nodes.len() {
+        let is_under = std::iter::successors(Some(old), |node| nodes[*node].parent).any(|above| above == root);
+        if !is_under || included[old] {
+            continue;
+        }
+        included[old] = true;
+        let parent = if old == root { parent } else { nodes[old].parent.filter(|parent| included[*parent]) };
+        ordered.push((old, parent));
     }
 }
 
@@ -253,8 +362,29 @@ impl Art {
         points.iter().map(place).collect()
     }
 
+    fn needed_objects(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Vec<usize>> {
+        let Some(weapon) = raw.components.iter().find(|part| part.script.as_deref() == Some("Weapon")) else {
+            return Ok(vec![]);
+        };
+        let settings = self.settings.read(&self.files, &weapon.at)?;
+        let Value::List(objects) = settings.values.get("neededObjects")? else {
+            return fail("a weapon without needed objects");
+        };
+        objects
+            .iter()
+            .map(|object| {
+                let Value::Reference(target) = object else { return fail("a needed object that is not a reference") };
+                let Some(node) = hierarchy.owner(&self.files, &weapon.at, *target)? else {
+                    return fail("a needed object outside the character");
+                };
+                Ok(node)
+            })
+            .collect()
+    }
+
     fn read(&mut self, hierarchy: &Hierarchy) -> Result<Scene> {
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
+        let mut needed_objects = HashMap::new();
         let mut drawables = Vec::new();
         let mut particles = Vec::new();
         let mut lines = Vec::new();
@@ -263,6 +393,10 @@ impl Art {
         let (mut enabled_after, mut beam_ends) = (Vec::new(), Vec::new());
         let (mut glows, mut voices) = (Vec::new(), Vec::new());
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
+            let needed = self.needed_objects(hierarchy, raw)?;
+            if !needed.is_empty() {
+                needed_objects.insert(index, needed);
+            }
             nodes.push(Node {
                 name: raw.object.name.clone(),
                 parent: raw.parent,
@@ -299,8 +433,11 @@ impl Art {
                 particles.push(Particles { node: index, system, look });
             }
         }
+        let sources = (0..nodes.len()).collect();
         Ok(Scene {
             nodes,
+            needed_objects,
+            sources,
             drawables,
             particles,
             lines,

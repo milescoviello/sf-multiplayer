@@ -35,6 +35,8 @@ pub struct Weapon {
     pub is_lost_on_reload: bool,
     pub turns_into: Option<usize>,
     pub rests_seconds_once_lost: f32,
+    #[serde(default)]
+    pub needed_objects: Vec<usize>,
 }
 
 impl FromScript for Weapon {
@@ -75,6 +77,7 @@ impl FromScript for Weapon {
             is_lost_on_reload: values.flag("loseWeaponOnReload")?,
             turns_into: usize::try_from(values.integer("switchToWeaponOnDisable")?).ok(),
             rests_seconds_once_lost: values.number("cantShootNextFor")?,
+            needed_objects: values.parts("neededObjects")?.into_iter().flatten().collect(),
         })
     }
 }
