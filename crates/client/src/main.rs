@@ -17,6 +17,7 @@ usage: sf-client GAME_DATA [LEVEL] [--silent]
        sf-client GAME_DATA --shot FILE [LEVEL]
        sf-client GAME_DATA --watch HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --play HOST:PORT [LOBBY] [--silent]
+       sf-client GAME_DATA --local [--silent]
 
 GAME_DATA is the StickFight_Data folder of the installed game.
 Without --pictures, --watch or --play a window opens: arrow keys change the level, drag and scroll to look around,
@@ -29,6 +30,10 @@ SF_CLIENT_OPTIONS overrides the options file path.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
 LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
+--local starts a match on this computer with the server in the same process. The first player uses A and D to run, W to
+jump, S to duck, the mouse to aim, its left button to punch, F to throw and its right button to block. The second player
+uses the arrow keys to move and jump, Right Shift to punch, Right Control to throw and Right Alt to block, and aims in
+the direction they run.
 --silent plays no music.";
 
 fn render(painter: &mut Painter, target: &wgpu::Texture, with_effects: bool) -> Result<Vec<u8>, Box<dyn Error>> {
@@ -86,6 +91,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let role = if how == "--play" { Role::Plays } else { Role::OnlyWatches };
             window::go_online(Path::new(data), lobby, no_steam_account, role, speaker(data, silent))
         }
+        [data, "--local"] => window::go_local(Path::new(data), speaker(data, silent)),
         [data, "--shot", file, ref level @ ..] if level.len() <= 1 => {
             let level = if let Some(level) = level.first() { level.parse()? } else { 1 };
             shot(open(data)?, Path::new(file), level)

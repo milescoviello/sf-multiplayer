@@ -2045,6 +2045,7 @@ dependencies = [
  "pollster",
  "serde_json",
  "sf-characters",
+ "sf-lobby",
  "sf-maps",
  "sf-physics",
  "sf-protocol",

@@ -10,6 +10,7 @@ pub mod hums;
 pub mod journey;
 pub mod keys;
 pub mod letters;
+pub mod local;
 pub mod menus;
 pub mod mixer;
 pub mod music;
