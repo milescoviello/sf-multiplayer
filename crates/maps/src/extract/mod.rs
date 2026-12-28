@@ -11,8 +11,8 @@ use std::path::Path;
 
 use crate::model::{GameMap, Makes, MapPack, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
-use hierarchy::Hierarchy;
-use tree::TreeReader;
+pub(crate) use hierarchy::Hierarchy;
+pub(crate) use tree::TreeReader;
 
 pub(crate) const MAIN_SCENE: &str = "level0";
 const WORLDS: [&str; 10] =
@@ -59,7 +59,6 @@ pub fn makes(game_data: &Path) -> Result<Makes> {
     Ok(everything_made(&GameFiles::open(game_data)?)?.makes)
 }
 
-/// The numbers of effects are only good within one reading, so everything that can be made is read together.
 pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
     let main = Hierarchy::scene(files, MAIN_SCENE)?;
     let prefabs = prefabs(files, &main)?;
@@ -92,7 +91,6 @@ pub fn dropped_weapons(game_data: &Path) -> Result<Vec<Option<Tree>>> {
     weapons::drops(&mut TreeReader::new(&files, &nothing_spawns), &prefabs.character)
 }
 
-/// Weapons in hand are part of the character too, switched off until held.
 fn player_mass(character: &Hierarchy) -> Result<f32> {
     let active = character.active_descendants(0).into_iter();
     let bodies =
