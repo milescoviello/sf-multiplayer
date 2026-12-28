@@ -145,6 +145,10 @@ impl Body {
 
     pub fn weigh(&mut self, balance: &Balance, object: &Transform) {
         self.set_balance(balance);
+        if self.locks.rotation.contains(&true) && !self.is_kinematic {
+            let turn = self.pose().rotation * self.center_in_body.rotation;
+            self.spin = turn.rotate(self.locks.turning(turn.rotate_inverse(self.spin)));
+        }
         if self.locks != Locks::default() {
             self.keep_locked(object.point(self.center_in_body.position));
         }

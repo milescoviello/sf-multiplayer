@@ -20,6 +20,7 @@ Playable with fists so far ([#72](https://github.com/milescoviello/sf-multiplaye
   as in the game to the last bit, over whole recorded plays; two players who push each other are in many of them. So are
   bullets that hit, grenades, the flamethrower, the fan and dying.
 - Beams and other zones hurt and push in the same step as in the game.
+- Rockets, needles, the shield and the bouncing weapon are the same as in the game too, and nobody can stand on a snake.
 - `--play HOST:PORT LOBBY` plays in it, with keyboard and mouse: run, jump, duck, punch, block. The own character is
   calculated on this PC, and everyone gets its hits, pushes and death as from the game. Lava burns, spikes and the edge of
   the screen kill. A lobby starts in the game's waiting room, and rounds slow down, change the map and count down for as
@@ -79,13 +80,13 @@ Not used by the server yet ([#51](https://github.com/milescoviello/sf-multiplaye
   between the same two bodies is solved together. Bodies fall asleep and wake each other in the same step as in the game.
 - Bodies, colliders and joints can be added and removed while it runs, which breaking pieces and picked-up weapons need.
   What rested on a removed crate wakes up and falls as in the game; when a new crate takes the place of a removed one, a
-  pile still drifts in the last digits.
-- Whole maps load into it. Of the 69 maps with moving bodies, 54 match in every bit over 2 s: every castle door, all
+  pile can still drift in the last digits.
+- Whole maps load into it. Of the 69 maps with moving bodies, 59 match in every bit over 2 s: every castle door, all
   crate towers (Desert2 to Desert10, up to 162 crates that fall over each other), bridges and chains of up to 104 links
-  (Castle17, Xmas7), guns that hover over the ground, and platforms that follow a path. The other 15 are lasers, a few
-  chains and barrels, and scripts that still have to move over
-  ([#56](https://github.com/milescoviello/sf-multiplayer/issues/56)). Where several piles in one map break up, the last
-  digits can still drift ([#147](https://github.com/milescoviello/sf-multiplayer/issues/147)).
+  (Castle17, Xmas7), guns that hover over the ground, and platforms that follow a path. The other 10 are a few chains and
+  barrels, and scripts that still have to move over
+  ([#56](https://github.com/milescoviello/sf-multiplayer/issues/56)).
+- Piles that break up match too: groups of touching bodies get their numbers as in the game when a contact is lost.
 - Unity's arithmetic for nested, scaled and mirrored objects is rebuilt: 2,985 bodies in the 120 maps start exactly where
   the game puts them, and mass, centre and inertia come out the same for boxes, balls and capsules of any size. A capsule
   takes its height from the object's y scale whichever way it points, as in the game. The falling platforms of two

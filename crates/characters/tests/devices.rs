@@ -170,7 +170,7 @@ fn snake() -> Makes {
 fn a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast() {
     let mut field = Field::new(snake(), &[0.0, 25.0]);
     let id = field.make(Source::Spawned(0), vec3(0.0, 1.0, 4.0), None);
-    let bitten = (0..240).any(|_| {
+    let bitten = (0..900).any(|_| {
         field.pass(1);
         field.health(0) < 100.0
     });

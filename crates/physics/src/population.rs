@@ -175,7 +175,6 @@ impl Scene {
 
     pub(crate) fn free_what_left(&mut self) {
         for body in std::mem::take(&mut self.leaving_bodies) {
-            self.groups.remove_body(body);
             self.body_ids.give_back(body);
         }
         for shape in std::mem::take(&mut self.leaving_shapes) {

@@ -511,7 +511,9 @@ impl<'a> Builder<'a> {
 
     fn move_colliders(&mut self, under: usize) {
         let is_moved = |collider: &Attached| is_under(self.nodes, collider.node, under);
-        for Attached { node, solid } in self.added.colliders.iter().copied().filter(is_moved).collect::<Vec<_>>() {
+        let mut moved: Vec<Attached> = self.added.colliders.iter().copied().filter(is_moved).collect();
+        moved.sort_by_key(|collider| collider.node);
+        for Attached { node, solid } in moved {
             if let Some((shape, center, outline)) = solid {
                 self.stage.scene.shapes[shape].place = self.collider_place(node, center, outline);
             }

@@ -91,6 +91,7 @@ pub struct Volley {
     pub shooter: Option<usize>,
     pub root: Transform,
     pub age: f32,
+    age_before_this_frame: Option<f32>,
     pub bullets: Vec<Bullet>,
 }
 
@@ -241,16 +242,14 @@ impl Bullet {
 }
 
 impl Volley {
+    /// The game works out the share in each frame before it lets the bullet age, and starts with a full share.
     fn damage_share(&self, flight: &sf_maps::draw::Flight) -> f32 {
         const BEFORE_IT_GROWS: f32 = 0.1;
-        if flight.full_damage_after == 0.0 {
-            1.0
-        } else if !flight.grows_at_once {
-            (self.age / flight.full_damage_after).clamp(0.0, 1.0)
-        } else if self.age > flight.full_damage_after {
-            1.0
-        } else {
-            BEFORE_IT_GROWS
+        let Some(age) = self.age_before_this_frame.filter(|_| flight.full_damage_after != 0.0) else { return 1.0 };
+        match flight.grows_at_once {
+            false => (age / flight.full_damage_after).clamp(0.0, 1.0),
+            true if age > flight.full_damage_after => 1.0,
+            true => BEFORE_IT_GROWS,
         }
     }
 }
@@ -292,7 +291,15 @@ impl Brawl {
         self.random = random;
         let Some(bullets) = bullets.filter(|bullets: &Vec<_>| !bullets.is_empty()) else { return false };
         self.volleys_fired += 1;
-        self.volleys.push(Volley { id: self.volleys_fired, source, shooter, root, age: 0.0, bullets });
+        self.volleys.push(Volley {
+            id: self.volleys_fired,
+            source,
+            shooter,
+            root,
+            age: 0.0,
+            age_before_this_frame: None,
+            bullets,
+        });
         true
     }
 
@@ -508,6 +515,7 @@ impl Brawl {
 
     pub(crate) fn pass_the_shots(&mut self, seconds: f32) {
         for mut volley in std::mem::take(&mut self.volleys) {
+            volley.age_before_this_frame = Some(volley.age);
             volley.age += seconds;
             let shot = self.shot_of(volley.source);
             let flights = shot.iter().flat_map(|shot| &shot.flights);
