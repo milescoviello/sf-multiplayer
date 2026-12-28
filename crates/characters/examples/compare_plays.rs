@@ -239,6 +239,11 @@ fn bullet_astray(brawl: &Brawl, step: &Step) -> Option<String> {
     })
 }
 
+/// An open black hole shakes the camera by chance, and no recording can be compared with that.
+fn is_shaken_by_chance(brawl: &Brawl) -> bool {
+    brawl.devices.values().any(|device| device.hole.is_some())
+}
+
 /// In the game the camera has already swung in the menu when a play begins, and does not rest where it was made.
 fn rest_the_camera(brawl: &Brawl, stage: &mut Stage, steps: &[Step]) {
     let things = steps.first().map(|step| &step.things);
@@ -292,6 +297,10 @@ fn compare(
                 continue;
             };
             let now = turned_like(state(&stage, body), recorded);
+            if name == CAMERA && is_shaken_by_chance(&brawl) {
+                put(&mut stage, body, &now, recorded);
+                continue;
+            }
             for (part, (now, recorded)) in now.iter().zip(recorded).enumerate() {
                 let off = (now - recorded).abs();
                 if off > furthest.0 {
