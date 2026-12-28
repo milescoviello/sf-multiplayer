@@ -29,6 +29,7 @@ namespace ValueRecorder
                     Turns();
                     Places();
                     Curves();
+                    Guns();
                 }
             }
             File.WriteAllText(output + ".done", "");
@@ -117,6 +118,44 @@ namespace ValueRecorder
             Note("curve", at);
             foreach (Keyframe key in keys) Add(key.time).Add(key.value).Add(key.inTangent).Add(key.outTangent);
             Gives(new AnimationCurve(keys).Evaluate(at));
+        }
+
+        private void Guns()
+        {
+            var root = new GameObject("root").transform;
+            root.position = new Vector3(0f, 8f, 0f);
+            var gun = new GameObject("gun");
+            gun.SetActive(false);
+            gun.transform.SetParent(root, false);
+            var body = gun.AddComponent<Rigidbody>();
+            body.mass = 5f;
+            string boxes = "";
+            int count = 1 + _random.Next(4);
+            for (int i = 0; i < count; i++)
+            {
+                Transform box = new GameObject("box").transform;
+                box.gameObject.AddComponent<BoxCollider>();
+                box.SetParent(gun.transform, false);
+                box.localPosition = Vector(0.4f);
+                box.localRotation = Turn();
+                box.localScale = Scale();
+                Note("", box.localPosition, box.localRotation, box.localScale);
+                boxes += _line;
+            }
+            gun.SetActive(true);
+            NoteGun("gun_switched_on", boxes, body);
+            gun.transform.position = Vector(5f);
+            gun.transform.rotation = Turn();
+            Note("", gun.transform.localPosition, gun.transform.localRotation);
+            NoteGun("gun_put", _line + boxes, body);
+            DestroyImmediate(root.gameObject);
+        }
+
+        private void NoteGun(string name, string given, Rigidbody body)
+        {
+            _line.Length = 0;
+            _line.Append(name).Append(given);
+            Arrow().Add(body.position).Add(body.rotation).Add(body.centerOfMass).Add(body.inertiaTensorRotation).End();
         }
 
         private float Number(float most)

@@ -58,7 +58,7 @@ pub fn euler_degrees(q: Quat) -> Vec3 {
     })
 }
 
-fn of_matrix(m: &Mat33) -> Quat {
+pub fn of_matrix(m: &Mat33) -> Quat {
     let at = |column: usize, row: usize| m.columns[column].to_array()[row];
     let trace = (at(0, 0) + at(1, 1)) + at(2, 2);
     let found = if trace > 0.0 {

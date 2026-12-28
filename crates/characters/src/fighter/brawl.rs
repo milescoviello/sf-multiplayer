@@ -164,6 +164,9 @@ impl Brawl {
         let reached = self.what_the_zones_reach(&stage.scene);
         self.shake_the_camera(&mut stage.scene);
         stage.scene.step();
+        for fighter in present(&mut self.fighters) {
+            fighter.let_the_weapon_follow(&stage.scene);
+        }
         for made in std::mem::take(&mut self.yet_to_begin) {
             self.begin(stage, made);
         }

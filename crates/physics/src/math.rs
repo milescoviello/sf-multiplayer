@@ -233,6 +233,14 @@ impl Transform {
     }
 
     #[must_use]
+    pub fn within(&self, other: &Self) -> Self {
+        Self {
+            rotation: self.rotation.conjugate() * other.rotation,
+            position: self.rotation.rotate_inverse(other.position - self.position),
+        }
+    }
+
+    #[must_use]
     pub fn inverse(&self) -> Self {
         Self { rotation: self.rotation.conjugate(), position: self.rotation.rotate_inverse(-self.position) }
     }

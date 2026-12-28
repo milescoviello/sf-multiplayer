@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use sf_maps::{Curve, Key};
+use sf_maps::{Body, Collider, Curve, Key, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script;
 use sf_physics::unity::{self, Local, Object, stored_rotation};
+use sf_stage::Stage;
 
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
@@ -52,11 +53,67 @@ fn turned_only(turn: Quat) -> Object {
     Object::new(Local { position: Vec3::ZERO, rotation: turn, scale: UNIT }, [])
 }
 
+const GUN: usize = 1;
+
+fn gun(given: &mut Given) -> Tree {
+    let node =
+        |parent: Option<u32>, Local { position, rotation: Quat { x, y, z, w }, scale }: Local, part: Option<Part>| {
+            let (position, rotation, scale) = (position.to_array(), [x, y, z, w], scale.to_array());
+            Node {
+                name: String::new(),
+                parent,
+                active: true,
+                layer: 0,
+                position,
+                rotation,
+                scale,
+                parts: part.into_iter().collect(),
+            }
+        };
+    let body = Body {
+        file_order: 0,
+        mass: 5.0,
+        drag: 0.0,
+        angular_drag: 0.05,
+        gravity: true,
+        kinematic: false,
+        constraints: 0,
+    };
+    let still = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: UNIT };
+    let mut nodes = vec![node(None, still, None), node(Some(0), still, Some(Part::Body(body)))];
+    while !given.0.is_empty() {
+        let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
+        let surface = Surface::default();
+        let collider = Collider { file_order: 0, shape, trigger: false, enabled: true, surface, hazard: None };
+        nodes.push(node(Some(GUN as u32), given.local(), Some(Part::Collider(collider))));
+    }
+    Tree { name: String::new(), nodes }
+}
+
+fn held(given: &mut Given, is_put: bool) -> Vec<f32> {
+    let root = Transform { position: vec3(0.0, 8.0, 0.0), rotation: Quat::IDENTITY };
+    let there = is_put.then(|| Local { position: given.vector(), rotation: given.turn(), scale: UNIT });
+    let mut gun = gun(given);
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let added = stage.switch_on(&gun, root);
+    if let Some(there) = there {
+        stage.put(&mut gun, root, &added, (GUN, there));
+    }
+    let body = &stage.scene.bodies[added.bodies[GUN].expect("a body")];
+    let bits = |place: Transform| {
+        let Quat { x, y, z, w } = place.rotation;
+        place.position.to_array().into_iter().chain([x, y, z, w])
+    };
+    bits(body.pose()).chain(bits(body.center_in_body)).collect()
+}
+
 fn ours(name: &str, given: &mut Given) -> Option<Vec<f32>> {
     let turn = |q: Quat| vec![q.x, q.y, q.z, q.w];
     let vector = |v: Vec3| v.to_array().to_vec();
     Some(match name {
         "cos" => vec![script::cos(given.number())],
+        "gun_switched_on" => held(given, false),
+        "gun_put" => held(given, true),
         "length" => vec![script::length(given.vector())],
         "direction" => vector(script::direction(given.vector())),
         "angle" => vec![script::angle_degrees(given.vector(), given.vector())],

@@ -481,8 +481,7 @@ impl Scene {
         };
         found.sort_by_cached_key(|touching| (turn(&touching.bodies), touching.id));
         let asleep = |joint: usize| held[joint].iter().flatten().all(|body| self.bodies[*body].sleep.asleep);
-        let mut joints: Vec<usize> = (0..self.joints.len()).rev().filter(|joint| !asleep(*joint)).collect();
-        joints.sort_by_key(|joint| turn(&held[*joint]).map(|((group, _), _)| group));
+        let joints: Vec<usize> = (0..self.joints.len()).rev().filter(|joint| !asleep(*joint)).collect();
         let group_of = |bodies: &Bodies| bodies.iter().flatten().next().and_then(|body| self.groups.of(*body));
         let constrained = joints.iter().map(|joint| &held[*joint]).chain(found.iter().map(|touching| &touching.bodies));
         let constrained: BTreeSet<usize> = constrained.filter_map(group_of).collect();
@@ -501,12 +500,17 @@ impl Scene {
                 for alike in round.chunk_by(|one, other| (*one < joints.len()) == (*other < joints.len())) {
                     for batch in alike.chunks(BATCH) {
                         if batch[0] < joints.len() {
-                            ordered.extend(batch.iter().map(|index| {
+                            let rows = batch.iter().map(|index| {
                                 let own = joints[*index];
                                 let (bodies, joint) = (held[own], &self.joints[own]);
                                 let sides = joint.bodies.map(|body| body.map_or(&ground, |body| &movers[body]));
-                                Task::Joint(joint.rows(bodies, sides, step_seconds).batched(batch.len() == BATCH), own)
-                            }));
+                                (own, joint.rows(bodies, sides, step_seconds))
+                            });
+                            let rows: Vec<_> = rows.collect();
+                            // The engine calculates four at once only when all of them have something to solve.
+                            let is_batched = batch.len() == BATCH && rows.iter().all(|(_, rows)| !rows.are_none());
+                            let tasks = rows.into_iter().map(|(own, rows)| Task::Joint(rows.batched(is_batched), own));
+                            ordered.extend(tasks);
                         } else {
                             let touching: Vec<&Touching> =
                                 batch.iter().map(|index| found[*index - joints.len()]).collect();

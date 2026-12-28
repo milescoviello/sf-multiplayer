@@ -66,9 +66,9 @@ impl Scene {
         hits.min_by(|(_, one), (_, other)| one.distance.total_cmp(&other.distance))
     }
 
-    pub fn weigh_again(&mut self, body: BodyId, balance: &Balance) {
+    pub fn weigh(&mut self, body: BodyId, balance: &Balance, object: &Transform) {
         let before = self.bodies[body].center_in_body;
-        self.bodies[body].set_balance(balance);
+        self.bodies[body].weigh(balance, object);
         let moved = self.bodies[body].center_in_body.inverse().child(&before);
         for joint in &mut self.joints {
             for (own, frame) in joint.bodies.iter().zip(&mut joint.frames_in_center) {

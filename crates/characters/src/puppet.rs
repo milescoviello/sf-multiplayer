@@ -185,8 +185,9 @@ fn shot() -> Shot {
 }
 
 fn armament(number: usize, is_gun: bool) -> Armament {
-    let whole = |parts| node("Weapon", None, [0.0; 3], [1.0; 3], parts);
-    let bar = |file_order| node("bar", Some(0), [0.0, 0.0, 0.5], [0.1, 0.1, 1.2], vec![cube(file_order)]);
+    let whole = |holder, parts| node("Weapon", holder, [0.0; 3], [1.0; 3], parts);
+    let bar = |weapon| node("bar", Some(weapon), [0.0, 0.0, 0.5], [0.1, 0.1, 1.2], vec![cube(1)]);
+    let holder = node("Puppet", None, [0.0; 3], [1.0; 3], vec![]);
     let place = |z: f32| Local { position: vec3(0.0, 0.0, z), rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
     let lies = vec![
         body(60.0, FROZEN_ACROSS),
@@ -196,8 +197,8 @@ fn armament(number: usize, is_gun: bool) -> Armament {
     let blade = PunchForce { damage_multiplier: 3.0, force_multiplier: 1.0, unblockable: true };
     Armament {
         name: "Weapon".into(),
-        tree: Tree { name: "Weapon".into(), nodes: vec![whole(vec![body(5.0, 0)]), bar(1)] },
-        node: 0,
+        tree: Tree { name: "Weapon".into(), nodes: vec![holder, whole(Some(0), vec![body(5.0, 0)]), bar(1)] },
+        node: 1,
         grip: place(0.0),
         muzzle: vec![place(1.2)],
         settings: weapon(is_gun),
@@ -209,7 +210,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         parts: vec![],
         spin: None,
         shot: is_gun.then(shot),
-        drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(lies), bar(1)] }),
+        drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(None, lies), bar(0)] }),
     }
 }
 
