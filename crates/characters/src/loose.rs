@@ -6,7 +6,8 @@ use sf_stage::Stage;
 use crate::anatomy::{Anatomy, Limb};
 use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
 
-const LAYER_OF_LYING_WEAPONS: u8 = 29;
+pub const HOLLOW_LAYER: u8 = 20;
+pub const LAYER_OF_LYING_WEAPONS: u8 = 29;
 const TOP_SPIN_IN_THE_AIR: f32 = 100.0;
 const DRAG_IN_THE_AIR: f32 = 0.3;
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
@@ -74,14 +75,13 @@ impl Loose {
 
     fn hover(&self, scene: &mut Scene, seconds: f32) {
         const HOVERS_WITHIN: f32 = 1.0;
-        const HOLLOW: u8 = 20;
         if self.hover_force == 0.0 {
             return;
         }
         let from = scene.bodies[self.body].pose().position;
         let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.body != Some(self.body));
         if let Some((shape, hit)) = below
-            && scene.shapes[shape].layer != HOLLOW
+            && scene.shapes[shape].layer != HOLLOW_LAYER
         {
             push(scene, self.body, UP * seconds * 60.0 * self.hover_force * (1.0 / hit.distance));
         }

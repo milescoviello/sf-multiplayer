@@ -13,6 +13,7 @@ pub(crate) const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 pub struct Body {
     pub center_to_world: Transform,
     pub center_in_body: Transform,
+    pub center_before: Option<Transform>,
     pub velocity: Vec3,
     pub spin: Vec3,
     pub mass: f32,
@@ -88,6 +89,7 @@ impl Body {
 
     /// Unity does this after every weighing and every step of a body with locks. Each write rounds the place again.
     pub fn keep_locked(&mut self, held: Vec3) {
+        self.center_before = None;
         self.set_pose(&self.pose());
         let own = self.center_to_world.position;
         self.center_to_world.position = self.locks.moving(own) + (held - self.locks.moving(held));
@@ -137,6 +139,7 @@ impl Body {
 
     pub fn set_balance(&mut self, balance: &Balance) {
         let pose = self.pose();
+        self.center_before = Some(self.center_in_body);
         let (center, inertia) =
             if self.is_kinematic { (Transform::IDENTITY, UNIT) } else { (balance.center, balance.inertia) };
         self.center_in_body = center;

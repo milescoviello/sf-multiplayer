@@ -15,6 +15,7 @@ use crate::anatomy::{Anatomy, Limb};
 use crate::blast::Blast;
 use crate::devices::{Bump, Device, Scorch};
 use crate::loose::Loose;
+use crate::shaking::Camera;
 use crate::shots::{Burst, Facet, Volley};
 
 pub(super) const FIRST_LAYER: u8 = 8;
@@ -48,12 +49,13 @@ pub struct Brawl {
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
-    pub camera: Option<BodyId>,
+    pub camera: Option<Camera>,
     pub is_slow: bool,
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) devices_made: u64,
     pub(crate) is_in_a_step: bool,
+    pub(crate) is_in_a_frame: bool,
     pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
@@ -90,6 +92,7 @@ impl Brawl {
             device_bodies: BTreeMap::new(),
             devices_made: 0,
             is_in_a_step: false,
+            is_in_a_frame: false,
             yet_to_begin: vec![],
             owners: BTreeMap::new(),
         }
@@ -190,6 +193,7 @@ impl Brawl {
     }
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
+        self.is_in_a_frame = true;
         let acts = self.is_fight_on;
         for fighter in present(&mut self.fighters) {
             fighter.every_frame(&self.anatomy, stage, moment, acts);
@@ -206,6 +210,8 @@ impl Brawl {
         }
         self.note_the_weapons();
         self.aim_the_zones(stage);
+        self.follow_the_ball(&stage.scene);
+        self.is_in_a_frame = false;
     }
 
     fn note_the_weapons(&mut self) {

@@ -1,8 +1,10 @@
 #![allow(clippy::float_cmp)]
 
+use std::sync::Arc;
+
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
-use sf_characters::{Brawl, Event, Input, Limb, Moment, Piece, Toss};
-use sf_maps::{Hazard, PhysicsSettings};
+use sf_characters::{BowHandler, Brawl, Event, Input, Limb, Moment, Piece, Toss};
+use sf_maps::{Hazard, Node, PhysicsSettings};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_stage::Stage;
 
@@ -198,6 +200,39 @@ fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
     assert_eq!(shots.len(), 3, "{events:?}");
     assert!(shots.iter().all(|along| *along < -0.9), "{shots:?}");
     assert!(arena.brawl.fighters[0].held.is_none() && matches!(events.last(), Some(Event::ThrewAway { .. })));
+}
+
+#[test]
+fn a_held_gun_keeps_its_hollow_collider_on_its_own_layer() {
+    const HOLLOW: u8 = 20;
+    let mut arena = Arena::new(&[0.0]);
+    let gun = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].tree;
+    let hollow = Node { layer: HOLLOW, ..gun.nodes[2].clone() };
+    gun.nodes.push(hollow);
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(2);
+    let held = arena.brawl.fighters[0].held.as_ref().expect("a gun");
+    let own =
+        arena.stage.scene.shapes.iter().filter(|shape| shape.body.is_some_and(|body| held.bodies.contains(&body)));
+    let mut layers: Vec<u8> = own.map(|shape| shape.layer).collect();
+    layers.sort_unstable();
+    assert_eq!(layers, [8, HOLLOW]);
+}
+
+#[test]
+fn a_bow_is_held_in_the_shape_its_script_gives_it() {
+    let mut arena = Arena::new(&[0.0]);
+    let bow = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN];
+    let limb = bow.tree.nodes[2].clone();
+    bow.tree.nodes.extend([limb.clone(), limb.clone(), limb]);
+    bow.bow = Some(BowHandler { limbs: [(2, 90.0), (3, 0.0), (4, -90.0), (5, 0.0)], string: 0 });
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(3);
+    let held = arena.brawl.fighters[0].held.as_ref().expect("a bow");
+    let own =
+        arena.stage.scene.shapes.iter().filter(|shape| shape.body.is_some_and(|body| held.bodies.contains(&body)));
+    let turns: Vec<i32> = own.map(|shape| (shape.place.rotation.x * 1000.0).round() as i32).collect();
+    assert_eq!(turns, [707, 0, -707, 0]);
 }
 
 #[test]

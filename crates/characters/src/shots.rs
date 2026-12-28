@@ -1,4 +1,4 @@
-use sf_maps::{CallAction, Explosion, Faces, Part, Tree};
+use sf_maps::{CallAction, Explosion, Faces, Node, Part, Shake, Tree};
 use sf_physics::casts::{self, Hit, ray, thick_ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{direction, dot, length, turn_vector};
@@ -7,7 +7,7 @@ use sf_physics::{BodyId, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
-use crate::devices::{Source, Stuck};
+use crate::devices::{Source, Stuck, shakes};
 use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
 
 const SECONDS_PER_MOVE: f32 = 0.0166;
@@ -18,9 +18,9 @@ pub(crate) const MOST_DAMAGE: f32 = 101.0;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Flight {
-    pub starts_at: Transform,
+    pub own_and_parents: Vec<Local>,
     pub settings: sf_maps::draw::Flight,
     pub on_hit: OnHit,
 }
@@ -31,6 +31,7 @@ pub struct OnHit {
     pub faces: Faces,
     pub sticks: Option<usize>,
     pub explodes: Option<Explosion>,
+    pub shakes: Option<Shake>,
 }
 
 impl OnHit {
@@ -43,6 +44,12 @@ impl OnHit {
                     found.makes = impact.makes.map(usize::from);
                     found.faces = impact.faces;
                     let explodes = impact.calls.iter().find(|call| call.action == CallAction::Explode);
+                    let shakes = impact.calls.iter().filter(|call| call.action == CallAction::Shake);
+                    let mut shakes = shakes.flat_map(|call| &tree.nodes[call.node as usize].parts);
+                    found.shakes = shakes.find_map(|part| match part {
+                        Part::ShakesTheCamera(shake) => Some(*shake),
+                        _ => None,
+                    });
                     found.explodes = explodes.and_then(|call| {
                         tree.nodes[call.node as usize].parts.iter().find_map(|part| match part {
                             Part::Explosion(explosion) => Some(*explosion),
@@ -62,6 +69,7 @@ impl OnHit {
 pub struct Shot {
     pub flights: Vec<Flight>,
     pub seconds: f32,
+    pub(crate) shakes_at_start: Vec<(Transform, Shake)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -119,17 +127,35 @@ impl Shot {
             let (position, scale) = (Vec3::from_array(nodes[node].position), Vec3::from_array(nodes[node].scale));
             Local { position, rotation: Quat { x, y, z, w }, scale }
         };
-        let place = |node: usize| {
-            let above = std::iter::successors(nodes[node].parent, |parent| nodes[*parent].parent);
-            Object::new(local(node), above.map(local)).place()
-        };
+        let own_and_parents =
+            |node: usize| std::iter::successors(Some(node), |node| nodes[*node].parent).map(local).collect();
         let flights = shot.flights.iter().map(|flight| Flight {
-            starts_at: place(flight.node),
+            own_and_parents: own_and_parents(flight.node),
             settings: *flight,
             on_hit: OnHit::default(),
         });
-        Self { flights: flights.collect(), seconds: shot.seconds }
+        Self { flights: flights.collect(), seconds: shot.seconds, shakes_at_start: vec![] }
     }
+
+    pub(crate) fn act_as(&mut self, tree: &Tree) {
+        let on_hit = OnHit::of(tree);
+        self.flights.iter_mut().for_each(|flight| flight.on_hit = on_hit);
+        let at_start = |node: usize| {
+            shakes(tree, node).filter(|shake| shake.at_start).map(move |shake| (place_in(tree, node), *shake))
+        };
+        self.shakes_at_start = (0..tree.nodes.len()).flat_map(at_start).collect();
+    }
+}
+
+fn place_in(tree: &Tree, node: usize) -> Transform {
+    let above = std::iter::successors(Some(node), |node| tree.nodes[*node].parent.map(|parent| parent as usize));
+    let locals = above.filter(|node| tree.nodes[*node].parent.is_some()).map(|node| {
+        let Node { position, rotation: [x, y, z, w], scale, .. } = &tree.nodes[node];
+        let (position, scale) = (Vec3::from_array(*position), Vec3::from_array(*scale));
+        Local { position, rotation: Quat { x: *x, y: *y, z: *z, w: *w }, scale }
+    });
+    let mut locals = locals.collect::<Vec<_>>().into_iter();
+    locals.next().map_or(Transform::IDENTITY, |own| Object::new(own, locals).place())
 }
 
 impl Facet {
@@ -156,12 +182,7 @@ fn ray_facet([a, b, c]: [Vec3; 3], from: Vec3, along: Vec3, reach: f32) -> Optio
 fn scattered(turn: Quat, degrees: f32, random: &mut fastrand::Rng) -> Quat {
     let mut off = |angle: f32| angle + (random.f32() * 2.0 - 1.0) * degrees;
     let Vec3 { x, y, z } = euler_degrees(turn);
-    stored_rotation(from_euler_degrees([off(x), off(y), off(z)]))
-}
-
-fn levelled(turn: Quat) -> Quat {
-    let Vec3 { y, z, .. } = turn_vector(turn, FORWARD);
-    stored_rotation(look_along(vec3(0.0, y, z)))
+    from_euler_degrees([off(x), off(y), off(z)])
 }
 
 struct Way {
@@ -170,13 +191,48 @@ struct Way {
     reach: f32,
 }
 
+/// Unity keeps the place of a pellet relative to the shot that holds it, so everything a script writes comes back with
+/// other last bits.
+struct Holder(Object);
+
+impl Holder {
+    fn new(flight: &Flight, root: &Transform) -> Self {
+        let mut above = flight.own_and_parents.iter().skip(1).copied().collect::<Vec<_>>();
+        if let Some(shot) = above.last_mut() {
+            (shot.position, shot.rotation) = (root.position, root.rotation);
+        }
+        let mut above = above.into_iter();
+        Self(above.next().map_or_else(Object::world, |nearest| Object::new(nearest, above)))
+    }
+
+    fn moved(&self, position: Vec3) -> Vec3 {
+        self.0.point(self.0.inverse_point(position))
+    }
+
+    fn turned(&self, rotation: Quat) -> Quat {
+        self.0.kept(&Transform { position: Vec3::ZERO, rotation }).rotation
+    }
+
+    fn levelled(&self, turn: Quat) -> Quat {
+        let Vec3 { y, z, .. } = turn_vector(turn, FORWARD);
+        self.turned(look_along(vec3(0.0, y, z)))
+    }
+}
+
+fn falls(flight: &sf_maps::draw::Flight) -> bool {
+    flight.fall_acceleration != 0.0 || flight.fall_speed != 0.0
+}
+
 impl Bullet {
     fn new(flight: &Flight, root: &Transform, meets_layers: u32, random: &mut fastrand::Rng) -> Self {
-        let Transform { position, rotation } = root.child(&flight.starts_at);
+        let holder = Holder::new(flight, root);
+        let is_held = flight.own_and_parents.len() > 1;
+        let Transform { position, rotation } =
+            if is_held { holder.0.holding(flight.own_and_parents[0]).place() } else { *root };
         let settings = &flight.settings;
-        let position = position + turn_vector(rotation, FORWARD) * settings.starts_ahead;
-        let at = vec3(0.0, position.y, position.z);
-        let turn = levelled(scattered(rotation, settings.spread_degrees, random));
+        let position = holder.moved(position + turn_vector(rotation, FORWARD) * settings.starts_ahead);
+        let at = holder.moved(vec3(0.0, position.y, position.z));
+        let turn = holder.levelled(holder.turned(scattered(rotation, settings.spread_degrees, random)));
         Self {
             at,
             last: at,
@@ -192,9 +248,9 @@ impl Bullet {
 
     /// After a bounce the next line starts behind the wall, where the bullet had already been moved to. The game does
     /// the same, and as it never hits a wall from inside, nothing comes of it.
-    fn advance(&mut self, flight: &sf_maps::draw::Flight) -> Way {
-        self.turn = levelled(self.turn);
-        self.at += self.toward() * (SECONDS_PER_MOVE * self.speed);
+    fn advance(&mut self, flight: &sf_maps::draw::Flight, holder: &Holder) -> Way {
+        self.turn = holder.levelled(self.turn);
+        self.at = holder.moved(self.at + self.toward() * (SECONDS_PER_MOVE * self.speed));
         let [speed, friction] = [self.speed, flight.friction].map(f64::from);
         let lost = if flight.hard_friction {
             speed * f64::from(HARD_FRICTION) * friction
@@ -206,9 +262,9 @@ impl Bullet {
         Way { from, along: casts::direction(self.at - from), reach: length(self.at - from) }
     }
 
-    fn fall(&mut self, flight: &sf_maps::draw::Flight, seconds: f32) {
+    fn fall(&mut self, flight: &sf_maps::draw::Flight, holder: &Holder, seconds: f32) {
         self.fall += flight.fall_acceleration * seconds;
-        self.at += DOWN * self.fall * seconds;
+        self.at = holder.moved(self.at + DOWN * self.fall * seconds);
     }
 
     pub fn toward(&self) -> Vec3 {
@@ -216,26 +272,26 @@ impl Bullet {
     }
 
     fn travels(&self, flight: &sf_maps::draw::Flight) -> Vec3 {
-        if flight.fall_acceleration == 0.0 && flight.fall_speed == 0.0 {
+        if !falls(flight) {
             return self.toward();
         }
         direction(self.toward() * self.speed + DOWN * self.fall)
     }
 
-    fn bounce(&mut self, hit: &Hit) {
+    fn bounce(&mut self, hit: &Hit, holder: &Holder) {
         self.bounces -= 1;
         let toward = self.toward();
         let back = hit.normal * (-2.0 * dot(hit.normal, toward)) + toward;
-        self.turn = levelled(stored_rotation(look_along(back)));
+        self.turn = holder.levelled(holder.turned(look_along(back)));
         self.meets_layers = u32::MAX;
-        self.at = hit.point;
+        self.at = holder.moved(hit.point);
         self.burst_toward = Some(hit.normal);
     }
 
-    fn end(&mut self, flight: &sf_maps::draw::Flight, hit: &Hit) {
+    fn end(&mut self, flight: &sf_maps::draw::Flight, hit: &Hit, holder: &Holder) {
         self.burst_toward = Some(hit.normal);
         if !flight.never_stops {
-            self.at = hit.point;
+            self.at = holder.moved(hit.point);
             self.state = BulletState::Sits { seconds_left: flight.stays_after_a_hit };
         }
     }
@@ -267,7 +323,7 @@ impl Brawl {
         let root = Transform { position: vec3(0.0, from.y, from.z), rotation: stored_rotation(look_along(toward)) };
         let shot = self.anatomy.armory.get(weapon)?.shot.as_ref();
         if shot.is_some_and(|shot| !shot.flights.is_empty()) {
-            self.fire_bullets(Source::Shot(weapon), root, Some(shooter));
+            self.fire_bullets(&stage.scene, Source::Shot(weapon), root, Some(shooter));
             return None;
         }
         self.make_from(stage, Source::Shot(weapon), (from, root), Some(shooter), None)
@@ -281,7 +337,13 @@ impl Brawl {
         }
     }
 
-    pub(crate) fn fire_bullets(&mut self, source: Source, root: Transform, shooter: Option<usize>) -> bool {
+    pub(crate) fn fire_bullets(
+        &mut self,
+        scene: &Scene,
+        source: Source,
+        root: Transform,
+        shooter: Option<usize>,
+    ) -> bool {
         let spared = shooter.map(|shooter| self.fighters[shooter].layer);
         let mut random = self.random.clone();
         let bullets = self.shot_of(source).map(|shot| {
@@ -290,6 +352,10 @@ impl Brawl {
         });
         self.random = random;
         let Some(bullets) = bullets.filter(|bullets: &Vec<_>| !bullets.is_empty()) else { return false };
+        let shakes = self.shot_of(source).map(|shot| shot.shakes_at_start.clone()).unwrap_or_default();
+        for (place, shake) in shakes {
+            self.shake_at_start(scene, &shake, &root.child(&place));
+        }
         self.volleys_fired += 1;
         self.volleys.push(Volley {
             id: self.volleys_fired,
@@ -351,9 +417,10 @@ impl Brawl {
         volley: &Volley,
         index: usize,
         bullet: &mut Bullet,
-        Flight { settings: flight, on_hit, .. }: &Flight,
+        whole @ Flight { settings: flight, on_hit, .. }: &Flight,
     ) {
-        let way = bullet.advance(flight);
+        let holder = Holder::new(whole, &volley.root);
+        let way = bullet.advance(flight, &holder);
         let Some((shape, hit)) = self.first_hit(&stage.scene, &way, bullet, flight.passes_players) else { return };
         let body = shape.and_then(|shape| stage.scene.shapes[shape].body);
         let struck = body.and_then(|body| self.owners.get(&body).copied());
@@ -364,13 +431,13 @@ impl Brawl {
             if self.turns_it_back(target, travels) {
                 let blocker = &self.fighters[target];
                 (bullet.turn, bullet.meets_layers, bullet.fall) =
-                    (stored_rotation(look_along(blocker.aim.forward)), all_but(blocker.layer), 0.0);
+                    (holder.turned(look_along(blocker.aim.forward)), all_but(blocker.layer), 0.0);
                 let noted_by = volley.shooter.unwrap_or(target);
                 self.fighters[noted_by].events.push(Event::Deflected { target });
                 return;
             }
             self.bullet_hits(&mut stage.scene, volley.shooter, (target, piece), &impact);
-            bullet.end(flight, &hit);
+            bullet.end(flight, &hit, &holder);
         } else if let Some(body) = body.filter(|body| self.snake_with(*body).is_some()) {
             let damage = flight.damage * strength;
             if volley.shooter.is_none_or(|shooter| !self.fighters[shooter].is_moved_elsewhere()) {
@@ -378,7 +445,7 @@ impl Brawl {
                 let push_back = impulse * weight(&stage.scene, body) * strength;
                 push(&mut stage.scene, body, push_back);
             }
-            bullet.end(flight, &hit);
+            bullet.end(flight, &hit, &holder);
         } else {
             if let Some(body) = body.filter(|body| !stage.scene.bodies[*body].is_kinematic) {
                 let heft = weight(&stage.scene, body);
@@ -387,9 +454,12 @@ impl Brawl {
                     push(&mut stage.scene, body, impulse * (heft * strength));
                 }
             }
-            if bullet.bounces > 0 { bullet.bounce(&hit) } else { bullet.end(flight, &hit) }
+            if bullet.bounces > 0 { bullet.bounce(&hit, &holder) } else { bullet.end(flight, &hit, &holder) }
         }
         if bullet.state != BulletState::Flies {
+            if let Some(shake) = on_hit.shakes.filter(|shake| volley.age >= shake.after_seconds) {
+                self.shake_by(&shake, &Transform { position: bullet.at, rotation: bullet.turn });
+            }
             self.come_down(stage, body, (volley.shooter, bullet), on_hit);
         }
         let (volley, source, after_seconds) = (volley.id, volley.source, volley.age);
@@ -520,8 +590,8 @@ impl Brawl {
             let shot = self.shot_of(volley.source);
             let flights = shot.iter().flat_map(|shot| &shot.flights);
             for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
-                if bullet.state == BulletState::Flies {
-                    bullet.fall(&flight.settings, seconds);
+                if bullet.state == BulletState::Flies && falls(&flight.settings) {
+                    bullet.fall(&flight.settings, &Holder::new(flight, &volley.root), seconds);
                 }
             }
             for bullet in &mut volley.bullets {
@@ -550,4 +620,38 @@ fn weight(scene: &Scene, body: BodyId) -> f32 {
 
 fn push(scene: &mut Scene, body: BodyId, impulse: Vec3) {
     scene.bodies[body].shove(impulse, Push::Impulse);
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_physics::math::{Quat, Transform, Vec3, vec3};
+    use sf_physics::unity::Local;
+
+    use super::{Bullet, Flight, Holder};
+    use crate::puppet::{GUN, puppet};
+
+    const RECORDED_PLACES_AND_DIRECTIONS: [[u32; 4]; 6] = [
+        [0x3fc5_4f95, 0x407d_681c, 0x3da7_6dc7, 0xbf7f_24a0],
+        [0x3fcf_bbba, 0x403d_e046, 0x3da7_6dc8, 0xbf7f_24a0],
+        [0x3fda_27df, 0x3ffc_b0e2, 0x3da7_6dc9, 0xbf7f_24a0],
+        [0x3fe4_9404, 0x3f7b_4270, 0x3da7_6dca, 0xbf7f_24a0],
+        [0x3fef_002a, 0xbc37_3600, 0x3da7_6dcb, 0xbf7f_24a0],
+        [0x3ff9_6c50, 0xbf80_7e14, 0x3da7_6dcc, 0xbf7f_24a0],
+    ];
+
+    #[test]
+    fn a_pellet_that_a_shot_holds_flies_as_in_the_game() {
+        let still = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
+        let shot = puppet().armory[GUN].shot.clone().expect("the gun shoots");
+        let mut flight = Flight { own_and_parents: vec![still; 2], ..shot.flights[0].clone() };
+        flight.settings.speed = 60.0;
+        let [y, z, turn_y, turn_z] = [0x3fba_e370, 0x409e_77f9, 0x3f7f_c922, 0x3d27_91d9].map(f32::from_bits);
+        let root = Transform { position: vec3(0.0, y, z), rotation: Quat { x: 0.0, y: turn_y, z: turn_z, w: 0.0 } };
+        let mut bullet = Bullet::new(&flight, &root, 0, &mut fastrand::Rng::with_seed(0));
+        for wanted in RECORDED_PLACES_AND_DIRECTIONS {
+            bullet.advance(&flight.settings, &Holder::new(&flight, &root));
+            let toward = bullet.toward();
+            assert_eq!([bullet.at.y, bullet.at.z, toward.y, toward.z].map(f32::to_bits), wanted);
+        }
+    }
 }

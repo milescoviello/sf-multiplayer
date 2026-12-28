@@ -1,5 +1,5 @@
 use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
-use sf_physics::math::{Quat, Transform, vec3};
+use sf_physics::math::{Quat, vec3};
 use sf_physics::unity::Local;
 
 use crate::{
@@ -182,7 +182,8 @@ fn shot() -> Shot {
         freezes: false,
         counts_for_its_victim: false,
     };
-    Shot { flights: vec![Flight { starts_at: Transform::IDENTITY, settings, on_hit: OnHit::default() }], seconds: 5.0 }
+    let flight = Flight { own_and_parents: vec![], settings, on_hit: OnHit::default() };
+    Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![] }
 }
 
 fn armament(number: usize, is_gun: bool) -> Armament {
@@ -210,6 +211,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         zone: None,
         parts: vec![],
         spin: None,
+        bow: None,
         shot: is_gun.then(shot),
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(None, lies), bar(0)] }),
     }

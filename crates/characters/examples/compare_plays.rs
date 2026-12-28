@@ -4,12 +4,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sf_characters::{Anatomy, Brawl, Fighter, Input, Limb, Moment};
-use sf_maps::draw::Art;
+use sf_maps::draw::{Art, ShakingCamera};
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
 const NUMBERS: usize = 13;
+const CAMERA: &str = "ScreenShakeBase/ScreenShakeBase";
 const WHERE_PLAYERS_ARE_MADE: Vec3 = vec3(0.0, 8.0, 0.0);
 
 #[derive(Default)]
@@ -191,6 +192,7 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
             found.extend(body.filter(|_| format!("{root}/{own}") == name));
         }
     }
+    found.extend(brawl.camera.filter(|_| name == CAMERA).map(|camera| camera.ball));
     let away = |body: &usize| {
         let at = stage.scene.bodies[*body].pose().position;
         (at - vec3(recorded[0], recorded[1], recorded[2])).magnitude()
@@ -198,8 +200,18 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
     found.into_iter().min_by(|one, other| away(one).total_cmp(&away(other)))
 }
 
+/// In the game the camera has already swung in the menu when a play begins, and does not rest where it was made.
+fn rest_the_camera(brawl: &Brawl, stage: &mut Stage, steps: &[Step]) {
+    let things = steps.first().map(|step| &step.things);
+    let recorded = things.and_then(|things| things.iter().find(|(name, _)| name == CAMERA));
+    if let (Some(camera), Some((_, [x, y, z, qx, qy, qz, qw, ..]))) = (brawl.camera, recorded) {
+        let rotation = Quat { x: *qx, y: *qy, z: *qz, w: *qw };
+        stage.scene.bodies[camera.ball].set_pose(&Transform { position: vec3(*x, *y, *z), rotation });
+    }
+}
+
 fn compare(
-    (anatomy, camera): (&Anatomy, &Tree),
+    (anatomy, camera): (&Anatomy, &ShakingCamera),
     settings: &PhysicsSettings,
     play: &Play,
     steps: &[Step],
@@ -208,6 +220,7 @@ fn compare(
     let mut stage = Stage::new(settings);
     let mut brawl = Brawl::new(anatomy.clone());
     brawl.hang_the_camera(&mut stage, camera);
+    rest_the_camera(&brawl, &mut stage, steps);
     stage.add(&play.grounds, None);
     for place in &play.players {
         brawl.join_from(&mut stage, WHERE_PLAYERS_ARE_MADE, *place);
@@ -289,7 +302,7 @@ fn plays_in(folder: &Path) -> std::io::Result<Vec<PathBuf>> {
 
 fn told(
     file: &Path,
-    world: (&Anatomy, &Tree),
+    world: (&Anatomy, &ShakingCamera),
     settings: &PhysicsSettings,
     with_details: bool,
 ) -> Result<String, Box<dyn std::error::Error>> {
@@ -315,7 +328,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let paths: Vec<PathBuf> = words.iter().filter(|word| *word != "--details").map(PathBuf::from).collect();
     let [data, folders @ ..] = &paths[..] else { return Err(USAGE.into()) };
     let mut art = Art::open(data)?;
-    let (shots, (makes, pictures), camera) = (art.shots()?, art.makes()?, art.shaking_camera()?.base);
+    let (shots, (makes, pictures), camera) = (art.shots()?, art.makes()?, art.shaking_camera()?);
     let anatomy = Anatomy::read(&sf_maps::character(data)?)?.with_shots(&shots).with_makes(makes);
     let mut anatomy = anatomy.with_bursts(&pictures.effects);
     for armament in Arc::make_mut(&mut anatomy.armory) {

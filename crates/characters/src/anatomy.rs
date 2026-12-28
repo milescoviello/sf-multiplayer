@@ -4,7 +4,7 @@ use sf_maps::{CharacterPart, Makes, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 
 use crate::armory::{Armament, armory};
-use crate::shots::{OnHit, Shot};
+use crate::shots::Shot;
 use crate::{
     Balance, CharacterInformation, Fighting, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
     RigidbodySettings, Rotation, Standing, StepController, read,
@@ -189,8 +189,9 @@ impl Anatomy {
     #[must_use]
     pub fn with_makes(mut self, makes: Makes) -> Self {
         for (armament, tree) in Arc::make_mut(&mut self.armory).iter_mut().zip(&makes.shots) {
-            let on_hit = tree.as_ref().map(OnHit::of).unwrap_or_default();
-            armament.shot.iter_mut().flat_map(|shot| &mut shot.flights).for_each(|flight| flight.on_hit = on_hit);
+            if let (Some(shot), Some(tree)) = (&mut armament.shot, tree) {
+                shot.act_as(tree);
+            }
         }
         self.makes = Arc::new(makes);
         self
@@ -198,7 +199,9 @@ impl Anatomy {
 
     #[must_use]
     pub fn with_bursts(mut self, effects: &[sf_maps::draw::Shot]) -> Self {
-        self.bursts = Arc::new(effects.iter().map(Shot::of).collect());
+        let mut bursts: Vec<Shot> = effects.iter().map(Shot::of).collect();
+        bursts.iter_mut().zip(&self.makes.effects).for_each(|(shot, tree)| shot.act_as(tree));
+        self.bursts = Arc::new(bursts);
         self
     }
 

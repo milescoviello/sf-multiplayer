@@ -4,7 +4,7 @@ use sf_physics::unity::Local;
 
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
-use crate::{KeepUpUsingDot, PunchForce, Spin, Weapon, read};
+use crate::{BowHandler, KeepUpUsingDot, PunchForce, Spin, Weapon, read};
 
 const RACK: &str = "Weapons";
 
@@ -23,6 +23,7 @@ pub struct Armament {
     pub blinks: bool,
     pub zone: Option<Zone>,
     pub spin: Option<(usize, Spin)>,
+    pub bow: Option<BowHandler>,
     pub drop: Option<Tree>,
     pub shot: Option<Shot>,
 }
@@ -71,6 +72,12 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
     let spins = kept.iter().enumerate().skip(node).filter(|(_, part)| parts[**part].parent == Some(weapon));
     let spins =
         spins.filter_map(|(node, part)| Some(read::<Spin>(&parts[*part]).transpose()?.map(|spin| (node, spin))));
+    let place = |part: usize| kept.iter().position(|kept| *kept == part).unwrap_or_default();
+    let bow = kept.iter().find_map(|part| read::<BowHandler>(&parts[*part]).transpose()).transpose()?;
+    let bow = bow.map(|BowHandler { limbs, string }| BowHandler {
+        limbs: limbs.map(|(part, degrees)| (place(part), degrees)),
+        string: place(string),
+    });
     Ok(Armament {
         name: part.name.clone(),
         tree,
@@ -84,6 +91,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         blinks: carries(part, "Blink"),
         zone: zone(parts, weapon)?,
         spin: spins.collect::<Result<Vec<_>>>()?.first().copied(),
+        bow,
         drop: None,
         shot: None,
         endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,

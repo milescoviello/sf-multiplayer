@@ -197,6 +197,7 @@ impl Builder {
         let mut body = Body {
             center_to_world: Transform::IDENTITY,
             center_in_body: Transform::IDENTITY,
+            center_before: None,
             velocity: Vec3::ZERO,
             spin: Vec3::ZERO,
             mass: line.number(10),
