@@ -27,6 +27,7 @@ struct Step {
 struct Recording {
     objects: Vec<(Option<usize>, String)>,
     there_from_the_start: usize,
+    fillers: usize,
     steps: Vec<Step>,
     drawn: HashMap<(usize, String), f32>,
 }
@@ -38,6 +39,10 @@ fn recording(path: &Path) -> Result<Recording, Box<dyn std::error::Error>> {
     for line in std::fs::read_to_string(path)?.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
         let sight = match words[..] {
+            ["settings", .., "fillers", count] => {
+                found.fillers = count.parse()?;
+                continue;
+            }
             ["frame", scaled, unscaled, share] => {
                 told_share = number(share)?;
                 Some(Sight::Frame(Frame { seconds: number(scaled)?, unscaled_seconds: number(unscaled)? }))
@@ -553,6 +558,7 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
     let mut brawl = Brawl::new(files.anatomy.clone());
     brawl.is_fight_on = false;
     let objects = matched(&map.tree.nodes, recorded);
+    stage.scene.count_bodies_elsewhere(recorded.fillers);
     stage.add(&what_the_recorder_adds(), None);
     let Draws { of_spawners, of_things } = draws_of(files, map, recorded);
     brawl.lucks = of_things;

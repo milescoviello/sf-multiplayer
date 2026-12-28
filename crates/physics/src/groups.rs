@@ -6,6 +6,7 @@ use crate::rounds::Bodies;
 
 const UNPLACED: usize = usize::MAX;
 const GONE: usize = usize::MAX - 1;
+const PLACES_AT_FIRST: usize = 1024;
 
 #[derive(Clone, Debug, Default)]
 pub struct Ids {
@@ -27,6 +28,13 @@ impl Ids {
 
     pub fn give_back(&mut self, id: usize) {
         self.freed.push(id);
+    }
+
+    /// The engine hands these out before the ids that were free already.
+    fn grow(&mut self, places: std::ops::Range<usize>) {
+        self.freed.splice(0..0, (self.next..places.start).rev());
+        self.next = places.end;
+        self.freed.extend(places.rev());
     }
 }
 
@@ -97,6 +105,8 @@ pub struct Groups {
     ids: Ids,
     of_body: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
+    pub(crate) bodies_elsewhere: usize,
+    times_doubled: u32,
 }
 
 impl Groups {
@@ -105,6 +115,17 @@ impl Groups {
             self.of_body.resize(body + 1, GONE);
         }
         self.wait_for_a_place(body);
+    }
+
+    /// A body that is held or let go takes a second place until the next step, and one that leaves keeps its own as long.
+    pub fn make_room(&mut self) {
+        let here = self.of_body.iter().filter(|group| **group != GONE).count();
+        let taken = self.bodies_elsewhere + here + self.switched.len();
+        while taken > PLACES_AT_FIRST << self.times_doubled {
+            let places = PLACES_AT_FIRST << self.times_doubled;
+            self.ids.grow(places..2 * places);
+            self.times_doubled += 1;
+        }
     }
 
     fn wait_for_a_place(&mut self, body: usize) {

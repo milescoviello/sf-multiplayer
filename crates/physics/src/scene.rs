@@ -719,6 +719,7 @@ impl Scene {
         let has_gone = |link: &Link| matches!(link.hold, Hold::Joint(_)) && lost.contains(&link.hold);
         let (passing, links): (Vec<Link>, Vec<Link>) = joined.chain(touching).partition(has_gone);
         self.groups.meet_at_the_held();
+        self.groups.make_room();
         let mut changed = self.groups.drop_links(&lost);
         changed.extend(passing.iter().flat_map(|link| link.bodies).flatten());
         self.groups.remove_bodies(&self.leaving_bodies);
