@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use glam::{Affine3A, Quat, Vec2, Vec3};
+use glam::{Affine3A, Mat4, Quat, Vec2, Vec3};
 use sf_maps::draw::{Art, Element, Filling, Font, Frame, Label, Motion, Picture, Screen, Sprite, Switch};
 use sf_maps::{Animated, StateCurve, evaluate};
 
@@ -20,6 +20,7 @@ pub struct Sheet {
     pub color: [f32; 4],
     pub quads: Vec<[(Vec3, Vec2); 4]>,
     pub world_space: bool,
+    pub element: usize,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -188,6 +189,12 @@ fn quad([low, high]: [Vec2; 2], [uv_low, uv_high]: [Vec2; 2]) -> [Corner; 4] {
         corner(high.x, low.y, uv_high.x, uv_low.y),
         corner(low.x, low.y, uv_low.x, uv_low.y),
     ]
+}
+
+fn in_triangle(point: Vec2, [a, b, c]: [Vec2; 3]) -> bool {
+    let side = |a: Vec2, b: Vec2, c: Vec2| (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    let sides = [side(a, b, point), side(b, c, point), side(c, a, point)];
+    !sides.iter().any(|value| *value < 0.0) || !sides.iter().any(|value| *value > 0.0)
 }
 
 fn sliced(cutout: &Cutout, [low, high]: [Vec2; 2], has_middle: bool) -> Vec<[Corner; 4]> {
@@ -376,13 +383,34 @@ impl Board {
                                 .then_some(normal.x.abs() > normal.y.abs() && normal.x.abs() > normal.z.abs())
                         })
                         .unwrap_or(false);
-                    let sheet = Sheet { image, ink, color, quads, world_space };
+                    let sheet = Sheet { image, ink, color, quads, world_space, element: index };
                     if is_solid { solid.push(sheet) } else { sheets.push(sheet) }
                 }
             }
         }
         solid.append(&mut sheets);
         solid
+    }
+
+    pub fn hit_test(&self, cursor: Vec2, clip_from_world: Mat4, size: [u32; 2]) -> Option<usize> {
+        if size[0] == 0 || size[1] == 0 {
+            return None;
+        }
+        for sheet in self.sheets() {
+            for quad in sheet.quads {
+                let points = quad.map(|(at, _)| {
+                    let world = if sheet.world_space { at } else { Vec3::new(at.z, at.y, -at.x) };
+                    let clip = clip_from_world.project_point3(world);
+                    Vec2::new((clip.x * 0.5 + 0.5) * size[0] as f32, (0.5 - clip.y * 0.5) * size[1] as f32)
+                });
+                if in_triangle(cursor, [points[0], points[1], points[2]])
+                    || in_triangle(cursor, [points[0], points[2], points[3]])
+                {
+                    return Some(sheet.element);
+                }
+            }
+        }
+        None
     }
 
     pub fn images(&self) -> impl Iterator<Item = usize> {

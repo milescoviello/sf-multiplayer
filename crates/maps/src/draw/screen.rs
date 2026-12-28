@@ -108,6 +108,15 @@ pub struct Screen {
     pub elements: Vec<Element>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OptionButton {
+    pub row: String,
+    pub parent: usize,
+    pub button: usize,
+    pub text: usize,
+    pub values: Vec<String>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ChatRules {
     pub rude: Vec<Vec<String>>,
@@ -411,6 +420,40 @@ impl Art {
             frame.position = position;
         }
         Ok(())
+    }
+
+    pub fn option_buttons(&mut self, name: &str) -> Result<Vec<OptionButton>> {
+        let branch = Hierarchy::scene(&self.files, MAIN_SCENE)?.branch(&self.files, name)?;
+        let mut buttons = Vec::new();
+        for (index, raw) in branch.nodes.iter().enumerate() {
+            let Some(part) = raw.components.iter().find(|part| part.script.as_deref() == Some("OptionsButton")) else {
+                continue;
+            };
+            let Some(parent) = raw.parent else { continue };
+            let Some(text) = raw.children.iter().copied().find(|child| branch.nodes[*child].object.name == "Text")
+            else {
+                return fail(format!("option button {} has no text", raw.object.name));
+            };
+            let settings = self.settings.read(&self.files, &part.at)?.values;
+            let Value::List(values) = settings.get("values")? else {
+                return fail(format!("option button {} has no values", raw.object.name));
+            };
+            let values = values
+                .iter()
+                .map(|value| match value {
+                    Value::Text(text) => Ok(text.clone()),
+                    other => fail(format!("option value is {other:?}, not text")),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            buttons.push(OptionButton {
+                row: branch.nodes[parent].object.name.clone(),
+                parent,
+                button: index,
+                text,
+                values,
+            });
+        }
+        Ok(buttons)
     }
 
     pub fn screen(&mut self, name: &str) -> Result<Screen> {

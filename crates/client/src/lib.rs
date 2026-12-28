@@ -17,6 +17,7 @@ pub mod net;
 pub mod noise;
 pub mod noises;
 pub mod online;
+pub mod options;
 pub mod own;
 pub mod painter;
 pub mod particles;

@@ -20,7 +20,9 @@ usage: sf-client GAME_DATA [LEVEL] [--silent]
 
 GAME_DATA is the StickFight_Data folder of the installed game.
 Without --pictures, --watch or --play a window opens: arrow keys change the level, drag and scroll to look around,
-R resets the view, E switches the effects, M toggles the menu, O shows options, F11 fills the screen, Escape closes it or goes back from options.
+R resets the view, E switches the effects, M toggles the menu, O shows options. In options, arrow keys select a row and
+change its value, or click a row. F11 toggles fullscreen, Escape closes it or goes back from options.
+SF_CLIENT_OPTIONS overrides the options file path.
 --pictures saves LEVEL-plain.png and LEVEL-final.png per level, without and with the effects, and opens no window.
 --shot saves one final frame to FILE, defaulting to level 1, and opens no window.
 --watch joins a lobby on a server (default MAIN) and follows it, with a stick figure per player.
