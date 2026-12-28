@@ -457,7 +457,7 @@ impl<'a> Builder<'a> {
         if self.making != Making::Loaded {
             colliders.sort_by_cached_key(|(node, _)| {
                 let holder = self.holder(*node);
-                (holder.is_none(), holder.map(|holder| leaves_first(nodes, holder)))
+                (holder.map_or((true, vec![]), |holder| (false, leaves_first(nodes, holder))), *node)
             });
         }
         for (node, collider) in colliders {
