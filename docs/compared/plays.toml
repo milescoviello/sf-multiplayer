@@ -1,4 +1,4 @@
-code = "e60ddac9d0088cfe"
+code = "31e3e942b4ba25bc"
 
 [results]
 "arms/w00" = [230, 230]
@@ -132,14 +132,14 @@ code = "e60ddac9d0088cfe"
 "touch/touch-02" = [170, 170]
 "touch/touch-03" = [170, 170]
 "touch/touch-04" = [170, 170]
-"touch/touch-05" = [165, 170]
+"touch/touch-05" = [170, 170]
 "touch/touch-06" = [170, 170]
 "touch/touch-07" = [170, 170]
 "touch/touch-08" = [170, 170]
 "touch/touch-09" = [170, 170]
-"touch/touch-10" = [139, 170]
+"touch/touch-10" = [170, 170]
 "touch/touch-11" = [170, 170]
-"touch/touch-12" = [159, 170]
+"touch/touch-12" = [170, 170]
 "touch/touch-13" = [170, 170]
 "touch/touch-14" = [170, 170]
 "touch/touch-15" = [170, 170]
