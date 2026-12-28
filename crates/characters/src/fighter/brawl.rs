@@ -61,7 +61,7 @@ pub struct Brawl {
     pub(crate) devices_made: u64,
     pub(crate) levels_spawned: u64,
     pub(crate) is_in_a_step: bool,
-    pub(crate) is_in_a_frame: bool,
+    pub(crate) frame_seconds: Option<f32>,
     pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
@@ -103,7 +103,7 @@ impl Brawl {
             devices_made: 0,
             levels_spawned: 0,
             is_in_a_step: false,
-            is_in_a_frame: false,
+            frame_seconds: None,
             yet_to_begin: vec![],
             owners: BTreeMap::new(),
         }
@@ -210,7 +210,7 @@ impl Brawl {
     }
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
-        self.is_in_a_frame = true;
+        self.frame_seconds = Some(moment.seconds);
         self.clock += f64::from(moment.seconds);
         let acts = self.is_fight_on;
         self.pass_the_levels(stage, Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds });
@@ -230,7 +230,7 @@ impl Brawl {
         self.note_the_weapons();
         self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
-        self.is_in_a_frame = false;
+        self.frame_seconds = None;
     }
 
     pub(crate) fn hurt_the_weapon_of(&mut self, stage: &mut Stage, target: usize, damage: f32) {

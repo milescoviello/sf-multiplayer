@@ -163,7 +163,7 @@ impl Device {
             waiting: vec![],
             sights: vec![],
             blob: None,
-            hole: Hole::of(tree),
+            hole: None,
             has_bumped: false,
             is_gone: false,
         };
@@ -284,6 +284,7 @@ impl Brawl {
         self.devices_made += 1;
         let mut device = Device::new(self.devices_made, source, tree, root, by);
         device.stuck = stuck;
+        device.hole = Hole::of(tree, self.frame_seconds.unwrap_or(stage.scene.settings.step_seconds));
         device.bodies = stage.add_and_move(tree, Transform { position: born_at, ..root }, root.position);
         if let (Source::Shot(_), Some(by)) = (source, by) {
             for body in device.bodies.iter().copied().flatten() {

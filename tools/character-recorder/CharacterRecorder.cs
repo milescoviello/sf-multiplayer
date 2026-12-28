@@ -247,12 +247,24 @@ namespace CharacterRecorder
             {
                 yield return null;
                 _frame++;
+                KeepTheFillersOut();
                 Act();
                 _out.WriteLine("frame " + _frame + " " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime) + " " + Bits.Of(Time.time));
             }
         }
 
         private readonly List<SnakeAI> _calmed = new List<SnakeAI>();
+
+        // A black hole wakes every body there is, and with the fillers awake the engine splits its work differently.
+        private static void KeepTheFillersOut()
+        {
+            FieldInfo pulled = typeof(BlackHole).GetField("objects", BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (BlackHole hole in UnityEngine.Object.FindObjectsOfType<BlackHole>())
+            {
+                var all = (Rigidbody[])pulled.GetValue(hole);
+                if (all != null) pulled.SetValue(hole, Array.FindAll(all, body => body && !body.name.StartsWith("filler")));
+            }
+        }
 
         // Every snake draws its own rhythm and pace.
         private void CalmTheSnakes()

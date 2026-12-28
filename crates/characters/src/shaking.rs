@@ -62,7 +62,8 @@ impl Brawl {
 
     /// The main camera follows the ball at the end of a frame, and what is made in a frame starts only after that.
     pub(crate) fn shake_at_start(&mut self, scene: &Scene, shake: &Shake, own: &Object) {
-        let camera = self.camera.map(|camera| if self.is_in_a_frame { camera.place(scene) } else { camera.at });
+        let camera =
+            self.camera.map(|camera| if self.frame_seconds.is_some() { camera.place(scene) } else { camera.at });
         self.shake_toward(camera, shake, own);
     }
 

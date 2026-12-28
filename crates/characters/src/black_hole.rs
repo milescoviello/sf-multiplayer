@@ -21,11 +21,11 @@ impl Hole {
         (-strength * seconds * harder + size * -strength * seconds * harder) as f32
     }
 
-    pub(crate) fn of(tree: &Tree) -> Option<Self> {
-        const FIRST_FRAME: f32 = 1.0 / 60.0;
+    /// A script's coroutine runs once at birth already, and in the middle of a step it counts that step and no frame.
+    pub(crate) fn of(tree: &Tree, seconds_at_birth: f32) -> Option<Self> {
         let mut parts = tree.nodes.iter().flat_map(|node| &node.parts);
         let mut hole = parts.any(|part| matches!(part, Part::BlackHole)).then(Self::default)?;
-        hole.grow(tree, FIRST_FRAME);
+        hole.grow(tree, seconds_at_birth);
         Some(hole)
     }
 
