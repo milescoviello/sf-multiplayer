@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: picture comparisons recorded
+
+- The progress map now records real-game and client picture comparisons with per-map results. No map is fully alike yet,
+  so the look sections stay open until the pictures match.
+
 ## 2026-12-28: every recorded fight is the game's to the last bit
 
 - All 152 fights recorded from the real game now run the same in the Rust version in every body, bullet and weapon to
