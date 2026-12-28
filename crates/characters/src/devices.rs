@@ -3,7 +3,7 @@ use std::sync::Arc;
 use sf_maps::{Accepts, Call, CallAction, Direction, Explosion, Makes, Part, Shake, Tree};
 use sf_physics::casts::{self, ray};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::script::{length, turn_vector};
+use sf_physics::script::{length, turn_turn, turn_vector};
 use sf_physics::unity::{Local, Object, between, from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
@@ -175,7 +175,7 @@ impl Device {
                     seconds: spawn.seconds,
                     is_burning: !spawn.waits_for_start,
                     removes_self: spawn.removes_self,
-                    rotation: spawn.turned.map(from_euler_degrees),
+                    rotation: spawn.turned.map(from_euler_degrees).map(stored_rotation),
                     makes: spawn.makes.map(usize::from),
                 }),
                 Part::Shrinks { seconds } if node == 0 => {
@@ -322,14 +322,19 @@ impl Brawl {
 
     pub(crate) fn object_of(&self, scene: &Scene, body: BodyId) -> Option<Object> {
         let pose = scene.is_here(body).then(|| scene.bodies[body].pose())?;
-        let limb = self.owners.get(&body).and_then(|(fighter, piece)| match piece {
-            Piece::Limb(limb) => Some((&self.fighters[*fighter], self.anatomy.nodes[*limb as usize])),
-            Piece::Weapon => None,
-        });
-        Some(match limb {
-            Some((fighter, node)) => fighter.holder.holding_at(&pose, vector(self.anatomy.tree.nodes[node].scale)),
-            None => Object::world().holding_at(&pose, vector([1.0; 3])),
-        })
+        match self.owners.get(&body) {
+            Some((fighter, Piece::Limb(limb))) => {
+                let scale = vector(self.anatomy.tree.nodes[self.anatomy.nodes[*limb as usize]].scale);
+                return Some(self.fighters[*fighter].holder.holding_at(&pose, scale));
+            }
+            Some((fighter, Piece::Weapon)) => return self.fighters[*fighter].weapon_object(&self.anatomy),
+            None => {}
+        }
+        if let Some(device) = self.device_bodies.get(&body).and_then(|device| self.devices.get(device)) {
+            let node = device.bodies.iter().position(|own| *own == Some(body))?;
+            return Some(device.object(self.device_tree(device.source)?, node, scene));
+        }
+        Some(Object::world().holding_at(&pose, vector([1.0; 3])))
     }
 
     pub fn unmake(&mut self, stage: &mut Stage, id: u64) {
@@ -502,7 +507,7 @@ impl Brawl {
             for spawn in spawns {
                 let place = Transform {
                     position: root.position + vector(spawn.position),
-                    rotation: root.rotation * from_euler_degrees(spawn.rotation),
+                    rotation: stored_rotation(turn_turn(root.rotation, from_euler_degrees(spawn.rotation))),
                 };
                 if self.makes_shared_things {
                     self.make(stage, Source::Spawned(usize::from(spawn.spawnable)), place, by);

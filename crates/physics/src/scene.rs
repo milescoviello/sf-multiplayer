@@ -622,7 +622,11 @@ impl Scene {
     }
 
     fn moving_first(&self, (first, second): (usize, usize)) -> (usize, usize) {
-        if self.shapes[first].body.is_none() { (second, first) } else { (first, second) }
+        match [first, second].map(|shape| self.shapes[shape].body) {
+            [None, Some(_)] => (second, first),
+            [Some(one), Some(other)] if one > other => (second, first),
+            _ => (first, second),
+        }
     }
 
     fn leave(&mut self, lost: &[Key]) {

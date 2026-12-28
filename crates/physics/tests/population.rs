@@ -199,3 +199,19 @@ fn numbers_of_shapes_that_left_together_come_back_highest_first() {
         || scene.add_shape(Shape { body: None, layer: 0, place: at(0.0, 9.0), form: form(), surface: SURFACE });
     assert_eq!([again(), again(), again(), again(), again()], [4, 3, 2, 1, 5]);
 }
+
+#[test]
+fn a_pair_starts_with_the_older_body_whichever_shape_came_first() {
+    let mut scene = floor();
+    let [older, newer] = [crate_at(&mut scene, 0.0, 5.0), crate_at(&mut scene, 0.6, 5.6)];
+    let own = scene.shapes.iter().position(|shape| shape.body == Some(older)).expect("a crate");
+    let shape = scene.shapes[own].clone();
+    scene.remove_shape(own);
+    run(&mut scene, 1);
+    scene.add_shape(Shape { layer: 1, ..shape.clone() });
+    scene.add_shape(shape);
+    run(&mut scene, 1);
+    let owners = |shape: usize| scene.shapes[shape].body;
+    let pairs: Vec<_> = scene.touches().iter().map(|touch| [owners(touch.shapes.0), owners(touch.shapes.1)]).collect();
+    assert!(!pairs.is_empty() && pairs.iter().all(|pair| *pair == [Some(older), Some(newer)]), "{pairs:?}");
+}
