@@ -1,11 +1,12 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec4;
+use sf_maps::UnityRandom;
+use sf_maps::draw::Image;
 
 use super::{Gpu, SCENE_FORMAT, view_of};
 use crate::grading::{Grading, SLICES};
 
 const DEEPEST: usize = 16;
-const NOISE_SIZE: f32 = 64.0;
 
 pub struct Look {
     pub bloom_intensity: f32,
@@ -32,13 +33,21 @@ struct Targets {
     grown: Vec<wgpu::Texture>,
 }
 
+struct Noise {
+    texture: wgpu::Texture,
+    size: [u32; 2],
+}
+
 pub struct Effects {
     look: Look,
     layout: wgpu::BindGroupLayout,
     smooth_sampler: wgpu::Sampler,
     noise_sampler: wgpu::Sampler,
     grading: wgpu::Texture,
-    noise: wgpu::Texture,
+    noise: Vec<Noise>,
+    noise_index: usize,
+    random: UnityRandom,
+    random_seed: Option<i32>,
     settings: wgpu::Buffer,
     prefilter: wgpu::RenderPipeline,
     shrink: wgpu::RenderPipeline,
@@ -129,7 +138,8 @@ fn write(gpu: &Gpu, [width, height]: [u32; 2], format: wgpu::TextureFormat, texe
 }
 
 impl Effects {
-    pub fn new(gpu: &Gpu, output: wgpu::TextureFormat, look: Look, noise: Option<&[u8]>) -> Self {
+    pub fn new(gpu: &Gpu, output: wgpu::TextureFormat, look: Look, noise: &[Image], random_seed: Option<i32>) -> Self {
+        assert!(!noise.is_empty(), "dither textures are required");
         let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("effects"),
             entries: &[
@@ -193,11 +203,19 @@ impl Effects {
                 ..wgpu::SamplerDescriptor::default()
             })
         };
-        let even = vec![128; (NOISE_SIZE * NOISE_SIZE) as usize];
-        let noise_size = [NOISE_SIZE as u32; 2];
+        let noise = noise
+            .iter()
+            .map(|image| Noise {
+                texture: write(gpu, [image.width, image.height], wgpu::TextureFormat::R8Unorm, 1, &image.levels[0]),
+                size: [image.width, image.height],
+            })
+            .collect();
         Self {
             grading: grading_table(gpu, &look.grading.table()),
-            noise: write(gpu, noise_size, wgpu::TextureFormat::R8Unorm, 1, noise.unwrap_or(&even)),
+            noise,
+            noise_index: 0,
+            random: UnityRandom::new(random_seed.unwrap_or(1234)),
+            random_seed,
             settings: gpu.buffer(wgpu::BufferUsages::UNIFORM, bytemuck::bytes_of(&Settings::zeroed())),
             smooth_sampler: sampler(wgpu::AddressMode::ClampToEdge, wgpu::FilterMode::Linear),
             noise_sampler: sampler(wgpu::AddressMode::Repeat, wgpu::FilterMode::Nearest),
@@ -233,7 +251,7 @@ impl Effects {
                 texture(2, &view_of(source)),
                 texture(3, &view_of(other)),
                 texture(4, &view_of(&self.grading)),
-                texture(5, &view_of(&self.noise)),
+                texture(5, &view_of(&self.noise[self.noise_index].texture)),
                 sampler(6, &self.noise_sampler),
             ],
         });
@@ -253,12 +271,13 @@ impl Effects {
     }
 
     pub fn copy(
-        &self,
+        &mut self,
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         scene: &wgpu::Texture,
         target: &wgpu::TextureView,
     ) {
+        self.noise_index = 0;
         self.pass(gpu, encoder, &self.copy, [scene, scene], target);
     }
 
@@ -267,7 +286,6 @@ impl Effects {
         gpu: &Gpu,
         encoder: &mut wgpu::CommandEncoder,
         scene: &wgpu::Texture,
-        dither_offset: [f32; 2],
         target: &wgpu::TextureView,
     ) {
         let size = [scene.width(), scene.height()];
@@ -275,12 +293,18 @@ impl Effects {
             self.targets = Some((size, Targets::new(gpu, &self.look, size)));
         }
         let Some((_, targets)) = &self.targets else { return };
+        if let Some(seed) = self.random_seed {
+            self.random = UnityRandom::new(seed);
+        }
+        self.noise_index = (self.noise_index + 1) % self.noise.len();
+        let noise = &self.noise[self.noise_index];
+        let dither_offset = [self.random.value(), self.random.value()];
         let settings = Settings {
             threshold: self.look.bloom_threshold,
             sample_scale: steps_and_scale(&self.look, size[1]).1,
             bloom: self.look.bloom_intensity,
             exposure: self.look.exposure_stops.exp2(),
-            dither_scale: size.map(|side| side as f32 / NOISE_SIZE),
+            dither_scale: [size[0] as f32 / noise.size[0] as f32, size[1] as f32 / noise.size[1] as f32],
             dither_offset,
         };
         gpu.queue.write_buffer(&self.settings, 0, bytemuck::bytes_of(&settings));

@@ -10,6 +10,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - A ghost platform that appears starts to grow one frame later, as in the game.
 - Halloween1, 3, 4, 6, 7, 9 and 10 are the game's to the last bit from their arrival on: 84 of 120 maps.
 
+## 2026-12-28: final-pass dithering and filtering
+
+- The client now uses the game's 64 blue-noise textures and Unity's random sequence, with repeatable seeded picture captures.
+  Maps 102 and 103 are fully alike, and 99.7% of all 514,252,800 plain and final pixel comparisons are within one step.
+  Anisotropic filtering is enabled for smoothly filtered textures; the remaining sprite-edge differences stay open.
+
 ## 2026-12-28: crates get the game's numbers when a map is let go
 
 - The crates of the desert write their layer in every frame, and each time the game filters their contacts again. Those
@@ -19,8 +25,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 ## 2026-12-28: picture comparisons recorded
 
-- The progress map now records real-game and client picture comparisons with per-map results. No map is fully alike yet,
-  so the look sections stay open until the pictures match.
+- The progress map now records real-game and client picture comparisons with per-map results. Maps 102 and 103 are fully
+  alike; the other look sections stay open until their pictures match.
 
 ## 2026-12-28: every recorded fight is the game's to the last bit
 

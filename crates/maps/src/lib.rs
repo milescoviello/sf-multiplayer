@@ -7,6 +7,7 @@ mod extract;
 pub mod managed;
 mod model;
 mod pack;
+mod random;
 pub mod sound;
 mod unity;
 
@@ -15,6 +16,7 @@ pub use curve::evaluate;
 pub use extract::{Extracted, dropped_weapons, extract, makes, physics_settings};
 pub use model::*;
 pub use pack::{PackError, load, save};
+pub use random::UnityRandom;
 pub use unity::{FormatError, LocalPointer, Result, fail};
 
 use crate::unity::GameFiles;

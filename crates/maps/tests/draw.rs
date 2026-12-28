@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use sf_maps::draw::Art;
+use sf_maps::draw::{Art, PixelFormat};
 
 const SCENES: u32 = 125;
 
@@ -80,4 +80,18 @@ fn every_shot_has_its_flight_and_trail() {
     assert_eq!(shots[10].as_ref().map(|shotgun| shotgun.flights.len()), Some(5));
     let trails = flying.iter().flat_map(|shot| &shot.scene.trails);
     assert!(trails.map(|(_, trail)| trail.material).all(|material| material.is_some()));
+}
+
+#[test]
+#[ignore = "needs the game's files in SF_GAME_DATA"]
+fn dithering_uses_all_sixty_four_game_textures() {
+    let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
+    let mut art = Art::open(&data).expect("the game's files");
+    let images = art.dither_images().expect("the dither textures");
+    assert_eq!(images.len(), 64);
+    for (index, image) in images.iter().enumerate() {
+        assert_eq!(image.name, format!("LDR_LLL1_{index}"));
+        assert_eq!((image.width, image.height, image.format, image.levels.len()), (64, 64, PixelFormat::Alpha8, 1));
+        assert!(!image.smooth && image.repeats);
+    }
 }

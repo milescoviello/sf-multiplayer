@@ -145,7 +145,7 @@ pub fn run_custom(art: Art, name: &str, level: CustomLevel, speaker: Option<Spea
 }
 
 impl Open {
-    fn new(events: &ActiveEventLoop) -> Result<Self, Box<dyn Error>> {
+    fn new(events: &ActiveEventLoop, art: &mut Art) -> Result<Self, Box<dyn Error>> {
         let window = Arc::new(events.create_window(Window::default_attributes().with_title("Stick Fight"))?);
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
         let surface = instance.create_surface(window.clone())?;
@@ -162,7 +162,7 @@ impl Open {
             window,
             surface,
             adapter,
-            painter: Painter::new(gpu, config.format),
+            painter: Painter::new(gpu, config.format, &art.dither_images()?, None),
             config,
             last_frame: Instant::now(),
         })
@@ -564,7 +564,7 @@ impl ApplicationHandler for Viewer {
         if self.open.is_some() {
             return;
         }
-        let opened = Open::new(events).and_then(|open| {
+        let opened = Open::new(events, &mut self.art).and_then(|open| {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
             let (crown, (_, pictures)) = (self.art.crown()?, self.art.makes()?);

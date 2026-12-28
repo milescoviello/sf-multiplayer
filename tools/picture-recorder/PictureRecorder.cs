@@ -51,6 +51,7 @@ namespace PictureRecorder
                 effects.enabled = false;
                 Shoot(shown, map + "-plain.png");
                 effects.enabled = true;
+                UnityEngine.Random.InitState(1234);
                 Shoot(shown, map + "-final.png");
                 if (map == maps[0]) SaveGrading(effects);
                 yield return SceneManager.UnloadSceneAsync(map);

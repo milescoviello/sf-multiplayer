@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use glam::{Affine3A, Vec3};
-use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
+use sf_maps::draw::{Art, DroppedWeapon, Image, Pictures, Scene, Shot};
 
 use crate::board::{Board, Sheet};
 use crate::devices::{self, things};
@@ -91,12 +91,12 @@ pub struct Painter {
 }
 
 impl Painter {
-    pub fn new(gpu: Gpu, output: wgpu::TextureFormat) -> Self {
+    pub fn new(gpu: Gpu, output: wgpu::TextureFormat, noise: &[Image], random_seed: Option<i32>) -> Self {
         let surfaces = Surfaces::new(&gpu);
         Self {
             camera: Camera::new(&gpu, &surfaces),
             surfaces,
-            effects: Effects::new(&gpu, output, GAME_LOOK, None),
+            effects: Effects::new(&gpu, output, GAME_LOOK, noise, random_seed),
             map: None,
             next_map: None,
             shot_sparks: None,
@@ -247,7 +247,7 @@ impl Painter {
             }
         }
         if self.with_effects && !loose.hide_world {
-            self.effects.apply(&self.gpu, &mut encoder, color, [0.0; 2], target);
+            self.effects.apply(&self.gpu, &mut encoder, color, target);
         } else {
             self.effects.copy(&self.gpu, &mut encoder, color, target);
         }

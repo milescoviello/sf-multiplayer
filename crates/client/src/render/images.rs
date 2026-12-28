@@ -113,7 +113,8 @@ fn bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, image: &Image) -> wgpu::BindG
         address_mode_v: wrap,
         mag_filter: filter,
         min_filter: filter,
-        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+        mipmap_filter: if image.smooth { wgpu::MipmapFilterMode::Linear } else { wgpu::MipmapFilterMode::Nearest },
+        anisotropy_clamp: if image.smooth { 16 } else { 1 },
         ..wgpu::SamplerDescriptor::default()
     });
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {

@@ -313,6 +313,12 @@ impl Art {
         &self.images.items
     }
 
+    pub fn dither_images(&mut self) -> Result<Vec<Image>> {
+        let images = image::dither_images(&self.files);
+        self.files.close("resources.assets");
+        images
+    }
+
     pub fn sprites(&self) -> &[Sprite] {
         &self.sprites.items
     }
