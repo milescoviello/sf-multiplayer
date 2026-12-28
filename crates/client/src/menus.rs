@@ -3,6 +3,7 @@ use std::error::Error;
 use sf_maps::draw::{Art, Screen};
 
 use crate::board::{Board, Sheet};
+use crate::painter::Loose;
 
 pub struct Menus {
     pub board: Board,
@@ -24,6 +25,13 @@ impl Menus {
     }
 }
 
+pub fn with_menu<'a>(menus: Option<&Menus>, visible: bool, mut loose: Loose<'a>) -> Loose<'a> {
+    if visible && let Some(menus) = menus {
+        loose.sheets.extend(menus.sheets());
+    }
+    loose
+}
+
 fn hidden_boards(screen: &Screen) -> Vec<usize> {
     screen
         .elements
@@ -40,7 +48,8 @@ mod tests {
 
     use sf_maps::draw::{Filling, Frame, Picture, Screen};
 
-    use super::{Board, hidden_boards};
+    use super::{Board, Menus, hidden_boards, with_menu};
+    use crate::painter::Loose;
 
     fn element(name: &str, parent: Option<usize>) -> sf_maps::draw::Element {
         sf_maps::draw::Element {
@@ -76,5 +85,16 @@ mod tests {
             board.show(index, false);
         }
         assert_eq!(board.sheets().len(), 2);
+    }
+
+    #[test]
+    fn menu_sheets_follow_visibility() {
+        let mut screen = Screen { elements: vec![element("Menu", None), element("Mask", Some(0))] };
+        screen.elements[0].picture = None;
+        let menus = Menus { board: Board::with(screen, &[], HashMap::new()) };
+        let shown = with_menu(Some(&menus), true, Loose::default());
+        assert_eq!(shown.sheets.len(), 1);
+        let hidden = with_menu(Some(&menus), false, Loose::default());
+        assert_eq!(hidden.sheets.len(), 0);
     }
 }

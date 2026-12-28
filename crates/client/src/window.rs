@@ -13,6 +13,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::keys::Key;
+use crate::menus::{Menus, with_menu};
 use crate::net::Role;
 use crate::online::{MapTurn, Online};
 use crate::painter::{Loose, Painter, Weaponry};
@@ -36,6 +37,8 @@ struct Viewer {
     art: Art,
     level: u32,
     online: Option<Online>,
+    menus: Option<Menus>,
+    menu_visible: bool,
     speaker: Option<Speaker>,
     open: Option<Open>,
     dragging: bool,
@@ -45,7 +48,18 @@ struct Viewer {
 
 impl Viewer {
     fn new(art: Art, level: u32, online: Option<Online>, speaker: Option<Speaker>) -> Self {
-        Self { art, level, online, speaker, open: None, dragging: false, cursor: Vec2::ZERO, error: None }
+        Self {
+            art,
+            level,
+            online,
+            menus: None,
+            menu_visible: true,
+            speaker,
+            open: None,
+            dragging: false,
+            cursor: Vec2::ZERO,
+            error: None,
+        }
     }
 }
 
@@ -172,7 +186,9 @@ impl Viewer {
             None => {}
         }
         let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
-            self.open.iter_mut().for_each(|open| open.paint(&[], Loose::default()));
+            self.open
+                .iter_mut()
+                .for_each(|open| open.paint(&[], with_menu(self.menus.as_ref(), self.menu_visible, Loose::default())));
             return Ok(());
         };
         let moved = online.take_moved();
@@ -185,7 +201,8 @@ impl Viewer {
         self.speaker.iter().for_each(|speaker| speaker.hum(online.hums()));
         open.painter.slide(online.map_slid_to());
         open.painter.view.shaken_by = online.shaken_by;
-        open.paint(&online.players_shown(), online.loose());
+        let loose = with_menu(self.menus.as_ref(), self.menu_visible, online.loose());
+        open.paint(&online.players_shown(), loose);
         Ok(())
     }
 
@@ -234,6 +251,7 @@ impl Viewer {
                 self.level = (self.level + step) % LEVELS + 1;
                 self.load()?;
             }
+            KeyCode::KeyM => self.menu_visible = !self.menu_visible,
             KeyCode::KeyE if !plays => open.painter.with_effects = !open.painter.with_effects,
             KeyCode::KeyR if !plays => open.painter.view = crate::view::View::default(),
             KeyCode::F11 => {
@@ -265,14 +283,20 @@ impl ApplicationHandler for Viewer {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
             let (crown, (_, pictures)) = (self.art.crown()?, self.art.makes()?);
+            self.menus = Some(Menus::new(&mut self.art)?);
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
             painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures });
+            let menus = self.menus.as_ref().expect("menus");
+            let mut boards = vec![&menus.board];
             if let Some(announcer) = self.online.as_ref().and_then(|online| online.props.announcer.as_ref()) {
                 let talk = self.online.as_ref().and_then(|online| online.props.talk.as_ref());
-                let boards: Vec<_> = talk.iter().flat_map(|talk| talk.boards()).chain([&announcer.board]).collect();
-                painter.meet_screens(&self.art, &boards);
+                if let Some(talk) = talk {
+                    boards.extend(talk.boards());
+                }
+                boards.push(&announcer.board);
             }
+            painter.meet_screens(&self.art, &boards);
             self.load()
         });
         self.stop_on(opened, events);
