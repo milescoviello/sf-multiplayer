@@ -79,6 +79,16 @@ pub(crate) fn apply_circular_dead_zone(x: f32, y: f32, lower_dead_zone: f32, upp
     }
 }
 
+pub(crate) fn apply_snapping(value: f32, threshold: f32) -> f32 {
+    if value < -threshold {
+        -1.0
+    } else if value > threshold {
+        1.0
+    } else {
+        0.0
+    }
+}
+
 pub(crate) fn value_from_sides(negative_side: f32, positive_side: f32) -> f32 {
     let (negative, positive) = (negative_side.abs(), positive_side.abs());
     if approximately(negative, positive) {

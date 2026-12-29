@@ -45,8 +45,16 @@ impl Default for TwoAxisInputControl {
 }
 
 impl TwoAxisInputControl {
+    pub(crate) fn raw() -> Self {
+        Self { raw: true, ..Self::default() }
+    }
+
     pub fn update_tick(&self) -> u64 {
         self.update_tick
+    }
+
+    pub(crate) fn set_update_tick(&mut self, update_tick: u64) {
+        self.update_tick = update_tick;
     }
 
     pub fn has_changed(&self) -> bool {

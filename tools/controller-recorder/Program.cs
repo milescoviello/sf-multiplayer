@@ -17,6 +17,8 @@ static class Program
             Matching.Record(matching);
         using (var devices = new Recording(arguments[0], "devices.tsv"))
             Devices.Record(devices);
+        using (var actions = new Recording(arguments[0], "actions.tsv"))
+            Actions.Record(actions);
         Environment.Exit(0);
         return 0;
     }

@@ -65,9 +65,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   program inside the game's own Mono, without starting the game: the runner stands in for the few engine calls the program
   needs. Any script of the game that only calculates can be asked this way, and the answers have the game's bits. This one
   asks the game's controller library for a fingerprint of every profile, of the values it maps, of the profile that each
-  controller name gets, and of every control during 6,000 frames of random input. They are the files in
-  `crates/incontrol/tests`; `SF_TEXTS=FOLDER` also writes the texts behind the fingerprints. It needs Wine, mingw-w64 and
-  the .NET SDK.
+  controller name gets, of every control during 6,000 frames of random input, and of the actions of a player while keys
+  are bound anew. They are the files in `crates/incontrol/tests`; `SF_TEXTS=FOLDER` also writes the texts behind the
+  fingerprints. It needs Wine, mingw-w64 and the .NET SDK.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,

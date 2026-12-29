@@ -1,54 +1,29 @@
-use crate::utility::{is_zero, mathf_max, mathf_min, target_is_alias};
-use crate::{DeviceId, Input, InputControlType, InputDevice, Tick, UnityInputDeviceProfile};
+use crate::utility::{apply_snapping, is_zero, mathf_max, mathf_min, target_is_alias};
+use crate::{
+    DeviceId, Input, InputControlType, InputDevice, InputRange, Tick, UnityInputDeviceProfile, UnknownDeviceControl,
+};
 
-const UNKNOWN_BUTTONS: [InputControlType; 20] = [
-    InputControlType::Button0,
-    InputControlType::Button1,
-    InputControlType::Button2,
-    InputControlType::Button3,
-    InputControlType::Button4,
-    InputControlType::Button5,
-    InputControlType::Button6,
-    InputControlType::Button7,
-    InputControlType::Button8,
-    InputControlType::Button9,
-    InputControlType::Button10,
-    InputControlType::Button11,
-    InputControlType::Button12,
-    InputControlType::Button13,
-    InputControlType::Button14,
-    InputControlType::Button15,
-    InputControlType::Button16,
-    InputControlType::Button17,
-    InputControlType::Button18,
-    InputControlType::Button19,
-];
-const UNKNOWN_ANALOGS: [InputControlType; 20] = [
-    InputControlType::Analog0,
-    InputControlType::Analog1,
-    InputControlType::Analog2,
-    InputControlType::Analog3,
-    InputControlType::Analog4,
-    InputControlType::Analog5,
-    InputControlType::Analog6,
-    InputControlType::Analog7,
-    InputControlType::Analog8,
-    InputControlType::Analog9,
-    InputControlType::Analog10,
-    InputControlType::Analog11,
-    InputControlType::Analog12,
-    InputControlType::Analog13,
-    InputControlType::Analog14,
-    InputControlType::Analog15,
-    InputControlType::Analog16,
-    InputControlType::Analog17,
-    InputControlType::Analog18,
-    InputControlType::Analog19,
-];
+const UNKNOWN_CONTROLS: usize = 20;
+
+fn unknown_buttons() -> impl Iterator<Item = (usize, InputControlType)> {
+    InputControlType::numbered(InputControlType::Button0, UNKNOWN_CONTROLS).enumerate()
+}
+
+fn unknown_analogs() -> impl Iterator<Item = (usize, InputControlType)> {
+    InputControlType::numbered(InputControlType::Analog0, UNKNOWN_CONTROLS).enumerate()
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct AnalogSnapshotEntry {
+    value: f32,
+    max_value: f32,
+    min_value: f32,
+}
 
 #[derive(Clone, Debug)]
 pub struct UnityInputDevice {
     pub device: InputDevice,
+    analog_snapshot: Option<[AnalogSnapshotEntry; UNKNOWN_CONTROLS]>,
     profile: Option<UnityInputDeviceProfile>,
     pub joystick_id: usize,
 }
@@ -68,15 +43,15 @@ impl UnityInputDevice {
             Some(profile) => add_the_controls_of(profile, &mut device),
             None => add_unknown_controls(&mut device, joystick_name),
         }
-        Self { device, profile, joystick_id }
+        Self { device, analog_snapshot: None, profile, joystick_id }
     }
 
     pub(crate) fn update(&mut self, input: &impl Input, tick: Tick) {
         let Some(profile) = &self.profile else {
-            for (button, target) in UNKNOWN_BUTTONS.into_iter().enumerate() {
+            for (button, target) in unknown_buttons() {
                 self.device.update_with_state(target, self.read_raw_button_state(input, button), tick);
             }
-            for (analog, target) in UNKNOWN_ANALOGS.into_iter().enumerate() {
+            for (analog, target) in unknown_analogs() {
                 self.device.update_with_value(target, self.read_raw_analog_value(input, analog), tick);
             }
             return;
@@ -99,6 +74,55 @@ impl UnityInputDevice {
 
     pub(crate) fn read_raw_analog_value(&self, input: &impl Input, index: usize) -> f32 {
         input.joystick_analog(self.joystick_id, index)
+    }
+
+    pub(crate) fn take_snapshot(&mut self, input: &impl Input) {
+        let mut snapshot = self.analog_snapshot.unwrap_or_default();
+        for (analog, entry) in snapshot.iter_mut().enumerate() {
+            entry.value = apply_snapping(self.read_raw_analog_value(input, analog), 0.5);
+        }
+        self.analog_snapshot = Some(snapshot);
+    }
+
+    pub(crate) fn get_first_pressed_analog(&mut self, input: &impl Input) -> Option<UnknownDeviceControl> {
+        let mut snapshot = self.analog_snapshot?;
+        let pressed = snapshot.iter_mut().zip(unknown_analogs()).find_map(|(entry, (analog, control))| {
+            let source_range = entry.track(apply_snapping(self.read_raw_analog_value(input, analog), 0.5))?;
+            Some(UnknownDeviceControl { control, source_range })
+        });
+        self.analog_snapshot = Some(snapshot);
+        pressed
+    }
+
+    pub(crate) fn get_first_pressed_button(&self, input: &impl Input) -> Option<UnknownDeviceControl> {
+        let mut buttons = unknown_buttons();
+        let (_, control) = buttons.find(|(button, _)| self.read_raw_button_state(input, *button))?;
+        Some(UnknownDeviceControl { control, source_range: InputRange::ZERO_TO_ONE })
+    }
+}
+
+impl AnalogSnapshotEntry {
+    fn track(&mut self, value: f32) -> Option<InputRange> {
+        let mut moved = value - self.value;
+        self.track_min_max_value(value);
+        if moved > 0.1 {
+            moved = self.max_value - self.value;
+        }
+        if moved < -0.1 {
+            moved = self.min_value - self.value;
+        }
+        if moved > 1.9 {
+            Some(InputRange::MINUS_ONE_TO_ONE)
+        } else if moved < -0.9 {
+            Some(InputRange::ZERO_TO_MINUS_ONE)
+        } else {
+            (moved > 0.9).then_some(InputRange::ZERO_TO_ONE)
+        }
+    }
+
+    fn track_min_max_value(&mut self, current_value: f32) {
+        self.max_value = mathf_max(self.max_value, current_value);
+        self.min_value = mathf_min(self.min_value, current_value);
     }
 }
 
@@ -124,10 +148,10 @@ fn add_the_controls_of(own: &UnityInputDeviceProfile, device: &mut InputDevice) 
 fn add_unknown_controls(device: &mut InputDevice, joystick_name: &str) {
     device.is_known = false;
     device.meta = format!("\"{joystick_name}\"");
-    for (button, target) in UNKNOWN_BUTTONS.into_iter().enumerate() {
+    for (button, target) in unknown_buttons() {
         device.add_control(target, format!("Button {button}"));
     }
-    for (analog, target) in UNKNOWN_ANALOGS.into_iter().enumerate() {
+    for (analog, target) in unknown_analogs() {
         device.add_analog(target, format!("Analog {analog}"), [0.2, 0.9]);
     }
 }

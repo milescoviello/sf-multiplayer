@@ -1,6 +1,17 @@
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum InputControlType {
-    #[default]
+macro_rules! control_types {
+    ($($name:ident = $number:literal,)*) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        pub enum InputControlType {
+            $($name = $number,)*
+        }
+
+        impl InputControlType {
+            pub const ALL: &[Self] = &[$(Self::$name),*];
+        }
+    };
+}
+
+control_types! {
     None = 0,
     LeftStickUp = 1,
     LeftStickDown = 2,
@@ -115,4 +126,10 @@ pub enum InputControlType {
     Button18 = 518,
     Button19 = 519,
     Count = 520,
+}
+
+impl InputControlType {
+    pub fn numbered(first: Self, count: usize) -> impl Iterator<Item = Self> {
+        Self::ALL.iter().copied().skip_while(move |own| *own != first).take(count)
+    }
 }

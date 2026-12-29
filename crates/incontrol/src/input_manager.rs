@@ -1,6 +1,13 @@
+use crate::binding_source_listener::BindingSourceListeners;
 use crate::utility::mathf_max;
 use crate::x_input_device_manager::HIDDEN_PROFILES;
-use crate::{DeviceId, Input, InputDevice, Platform, Tick, UnityInputDeviceManager, XInputDeviceManager};
+use crate::{
+    ActionIndex, BindingListenOptions, BindingSource, DeviceId, Input, InputDevice, KeyCombo, Platform,
+    PlayerActionSet, Tick, UnityInputDevice, UnityInputDeviceManager, XInputDeviceManager,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PlayerActionSetId(u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceChange {
@@ -37,6 +44,9 @@ pub struct InputManager {
     x_input_device_manager: Option<XInputDeviceManager>,
     unity_input_device_manager: UnityInputDeviceManager,
     attached: AttachedDevices,
+    player_action_sets: Vec<(PlayerActionSetId, PlayerActionSet)>,
+    next_player_action_set: u32,
+    binding_source_listeners: BindingSourceListeners,
     pub invert_y_axis: bool,
     pub suspend_in_background: bool,
     command_was_pressed: bool,
@@ -55,6 +65,9 @@ impl InputManager {
             unity_input_device_manager: UnityInputDeviceManager::new(&platform),
             platform,
             attached: AttachedDevices::default(),
+            player_action_sets: vec![],
+            next_player_action_set: 0,
+            binding_source_listeners: BindingSourceListeners::default(),
             invert_y_axis: false,
             suspend_in_background: false,
             command_was_pressed: false,
@@ -90,6 +103,7 @@ impl InputManager {
             }
         }
         self.attached = AttachedDevices::default();
+        self.player_action_sets.clear();
     }
 
     pub fn devices(&self) -> impl Iterator<Item = &InputDevice> {
@@ -98,7 +112,8 @@ impl InputManager {
 
     pub fn device(&self, id: DeviceId) -> Option<&InputDevice> {
         let x_input = self.x_input_device_manager.iter().flat_map(|own| own.devices.iter().map(|own| &own.device));
-        let unity = self.unity_input_device_manager.devices.iter().map(|own| &own.device);
+        let UnityInputDeviceManager { devices, detached_devices, .. } = &self.unity_input_device_manager;
+        let unity = devices.iter().chain(detached_devices).map(|own| &own.device);
         x_input.chain(unity).find(|device| device.id == id)
     }
 
@@ -150,6 +165,7 @@ impl InputManager {
         self.update_devices(input, tick);
         self.commit_devices(tick);
         self.update_active_device();
+        self.update_player_action_sets(input, tick);
         self.last_update_time = self.current_time;
     }
 
@@ -203,7 +219,80 @@ impl InputManager {
 
     pub fn clear_input_state(&mut self) {
         self.devices_mut().for_each(InputDevice::clear_input_state);
+        self.player_action_sets.iter_mut().for_each(|(_, set)| set.clear_input_state());
         self.attached.active_device = None;
+    }
+
+    pub fn attach_player_action_set(&mut self, set: PlayerActionSet) -> PlayerActionSetId {
+        let id = PlayerActionSetId(self.next_player_action_set);
+        self.next_player_action_set += 1;
+        self.player_action_sets.push((id, set));
+        id
+    }
+
+    pub fn detach_player_action_set(&mut self, id: PlayerActionSetId) {
+        self.player_action_sets.retain(|(own, _)| *own != id);
+    }
+
+    pub fn player_action_set(&self, id: PlayerActionSetId) -> Option<&PlayerActionSet> {
+        self.player_action_sets.iter().find(|(own, _)| *own == id).map(|(_, set)| set)
+    }
+
+    pub fn player_action_set_mut(&mut self, id: PlayerActionSetId) -> Option<&mut PlayerActionSet> {
+        self.player_action_sets.iter_mut().find(|(own, _)| *own == id).map(|(_, set)| set)
+    }
+
+    pub fn any_key_is_pressed(&self, input: &impl Input) -> bool {
+        KeyCombo::detect(true, input).include_count() > 0
+    }
+
+    pub fn listen_for_binding(
+        &mut self,
+        id: PlayerActionSetId,
+        action: ActionIndex,
+        replaced: Option<BindingSource>,
+        input: &impl Input,
+    ) {
+        if let Some(set) = self.player_action_set_mut(id) {
+            set.start_listening_for_binding(action, replaced);
+        }
+        let mut listeners = self.binding_source_listeners;
+        listeners.reset(self, input);
+        self.binding_source_listeners = listeners;
+    }
+
+    pub(crate) fn listen(
+        &mut self,
+        options: &BindingListenOptions,
+        device: Option<DeviceId>,
+        input: &impl Input,
+    ) -> Option<BindingSource> {
+        let mut listeners = self.binding_source_listeners;
+        let found = listeners.listen(options, device, self, input);
+        self.binding_source_listeners = listeners;
+        found
+    }
+
+    pub(crate) fn unity_device_mut(&mut self, id: DeviceId) -> Option<&mut UnityInputDevice> {
+        let UnityInputDeviceManager { devices, detached_devices, .. } = &mut self.unity_input_device_manager;
+        devices.iter_mut().chain(detached_devices).find(|own| own.device.id == id)
+    }
+
+    pub(crate) fn take_snapshot_on_unknown_devices(&mut self, input: &impl Input) {
+        let devices = self.unity_input_device_manager.devices.iter_mut();
+        for own in devices.filter(|own| !own.device.is_known) {
+            own.take_snapshot(input);
+        }
+    }
+
+    fn update_player_action_sets(&mut self, input: &impl Input, tick: Tick) {
+        let mut sets = std::mem::take(&mut self.player_action_sets);
+        for (_, set) in &mut sets {
+            set.update(self, input, tick);
+        }
+        let in_use = |id: DeviceId| sets.iter().any(|(_, set)| set.device == Some(id));
+        self.unity_input_device_manager.detached_devices.retain(|own| in_use(own.device.id));
+        self.player_action_sets = sets;
     }
 
     pub fn on_application_focus(&mut self, focus_state: bool) {

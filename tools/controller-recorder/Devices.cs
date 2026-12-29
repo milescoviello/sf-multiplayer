@@ -4,48 +4,24 @@ using System.Reflection;
 using System.Threading;
 using InControl;
 using UnityEngine;
-using XInputDotNetPure;
 
 /// The library's manager as the game sets it up, with controllers that change at random.
 static class Devices
 {
     const int Frames = 6000;
     const int FramesInARow = 60;
-    const int Pads = 4;
-    const int Joysticks = 4;
 
-    static readonly string[][] Attached =
-    {
-        new[] { "Controller (XBOX 360 For Windows)", "Wireless Controller", "", "Some Pad of 2031" },
-        new[] { "Wireless Controller", "SAILI Simulator --- XTR5.5+G2+FMS Controller" },
-        new string[0],
-        new[] { "My Webcam", "MotioninJoy Virtual Game Controller", "USB 2-axis 8-button gamepad  ", "Controller (Gamepad F310)" },
-        new[] { "Generic   USB  Joystick  ", "Controller (Xbox One For Windows)", "Wireless Controller", "Wireless Controller" },
-    };
-
-    static uint dice = 2463534242;
-
-    static uint Next()
-    {
-        dice ^= dice << 13;
-        dice ^= dice >> 17;
-        dice ^= dice << 5;
-        return dice;
-    }
-
-    static object Call(string name, params object[] arguments) =>
+    public static object Call(string name, params object[] arguments) =>
         typeof(InputManager).GetMethod(name, Recording.All).Invoke(null, arguments);
 
-    static object Buffers() =>
-        typeof(XInputDeviceManager).GetField("gamePadState", Recording.All).GetValue(InputManager.GetDeviceManager<XInputDeviceManager>());
-
-    static void Set(string name, object value) => typeof(InputManager).GetProperty(name).SetValue(null, value, null);
+    public static void Set(string name, object value) => typeof(InputManager).GetProperty(name).SetValue(null, value, null);
 
     public static void Record(Recording recording)
     {
         const float LetsTheThreadAskOnlyOnce = 1e6f;
         Engine.SetNumber("fixedDeltaTime", LetsTheThreadAskOnlyOnce);
         Engine.SetNumber("timeScale", 1f);
+        Desk.Clear(2463534242);
         Set("EnableXInput", true);
         Call("SetupInternal");
         Thread.Sleep(200);
@@ -53,7 +29,7 @@ static class Devices
         recording.Row("platform", typeof(InputManager).GetProperty("Platform", Recording.All).GetValue(null, null), Utility.GetSystemBuildNumber());
         for (int frame = 0; frame < Frames; frame++)
         {
-            Change(frame);
+            Desk.Change(frame);
             InputManager.InvertYAxis = frame >= 5000;
             Set("SuspendInBackground", frame >= 4000);
             if (frame == 3000)
@@ -95,75 +71,10 @@ static class Devices
 
     static void ReloadWithoutPads(Recording recording)
     {
-        for (int pad = 0; pad < Pads; pad++)
-        {
-            connected[pad] = false;
-            Engine.SetPad(pad, 0, 0, 0, 0, 0);
-        }
+        Desk.UnplugPads();
         InputManager.Reload();
         Thread.Sleep(200);
         Listen(recording);
-    }
-
-    static readonly bool[] connected = new bool[Pads];
-    static readonly uint[] buttons = new uint[Pads], triggers = new uint[Pads], left = new uint[Pads], right = new uint[Pads];
-    static readonly bool[] switches = new bool[256];
-
-    static void Switch(int place, string name)
-    {
-        switches[place] = !switches[place];
-        Engine.SetNumber(name, switches[place] ? 1f : 0f);
-    }
-
-    static void Change(int frame)
-    {
-        Engine.SetNumber("realtimeSinceStartup", (frame + 1) / 60f);
-        if (frame % 150 == 0)
-            Engine.SetText("joystickNames", string.Concat(Attached[frame / 150 % Attached.Length].Select(name => name + "\n").ToArray()));
-        for (int pad = 0; pad < Pads; pad++)
-            ChangeAPad(pad);
-        for (int joystick = 0; joystick < Joysticks; joystick++)
-        {
-            uint what = Next();
-            if (what % 3 == 0)
-            {
-                int button = (int)(Next() % 20);
-                Switch(joystick * 20 + button, $"joystick {joystick + 1} button {button}");
-            }
-            if ((what >> 8) % 2 == 0)
-            {
-                uint axis = Next() % 20, value = Next();
-                float[] ends = { 0f, 1f, -1f };
-                Engine.SetNumber($"joystick {joystick + 1} analog {axis}", value % 5 < 3 ? ends[value % 5] : ((int)((value >> 8) % 2001) - 1000) / 1000f);
-            }
-        }
-        uint other = Next();
-        if (other % 9 == 0)
-            Switch(200, $"key {(int)KeyCode.Escape}");
-        if ((other >> 8) % 9 == 0)
-            Switch(201, $"key {(int)KeyCode.Menu}");
-        if ((other >> 16) % 5 == 0)
-            Engine.SetNumber("mouse x", ((int)(Next() % 201) - 100) / 50f);
-    }
-
-    static void ChangeAPad(int pad)
-    {
-        uint what = Next();
-        if (what % 89 == 0)
-            connected[pad] = !connected[pad];
-        if ((what >> 8) % 4 == 0)
-            buttons[pad] ^= 1u << (int)(Next() % 16);
-        if ((what >> 12) % 6 == 0)
-            triggers[pad] = Next() & 0xffff;
-        if ((what >> 16) % 3 == 0)
-            left[pad] = Next();
-        if ((what >> 20) % 3 == 0)
-            right[pad] = Next();
-        if ((what >> 24) % 40 == 0)
-            buttons[pad] = triggers[pad] = left[pad] = right[pad] = 0;
-        Engine.SetPad(pad, connected[pad] ? 1 : 0, (int)buttons[pad], (int)triggers[pad], (int)left[pad], (int)right[pad]);
-        object buffer = ((Array)Buffers()).GetValue(pad);
-        buffer.GetType().GetMethod("Enqueue").Invoke(buffer, new object[] { GamePad.GetState((PlayerIndex)pad) });
     }
 
     static void Note(Recording recording, int frame)
