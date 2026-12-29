@@ -77,13 +77,13 @@ pub fn presses_of(button: gilrs::Button) -> Presses {
 pub fn settings_for(device: LocalDevice) -> OwnSettings {
     match device {
         LocalDevice::Keyboard => {
-            OwnSettings { bindings: Bindings::local_first(), gamepad: GamepadChoice::None, aim_from_movement: false }
+            OwnSettings { bindings: Bindings::local_first(), gamepad: GamepadChoice::None, has_mouse: true }
         }
         LocalDevice::KeyboardSecond => {
-            OwnSettings { bindings: Bindings::local_second(), gamepad: GamepadChoice::None, aim_from_movement: true }
+            OwnSettings { bindings: Bindings::local_second(), gamepad: GamepadChoice::None, has_mouse: false }
         }
         LocalDevice::Pad(id) => {
-            OwnSettings { bindings: Bindings::none(), gamepad: GamepadChoice::Device(id), aim_from_movement: false }
+            OwnSettings { bindings: Bindings::none(), gamepad: GamepadChoice::Device(id), has_mouse: false }
         }
     }
 }

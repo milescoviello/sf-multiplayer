@@ -123,9 +123,11 @@ impl LocalMatch {
     }
 
     pub fn look_at(&mut self, place: Vec2) {
-        for player in self.players.iter_mut().filter(|player| player.device == LocalDevice::Keyboard) {
-            player.hands.looks_at = place;
-        }
+        self.players.iter_mut().for_each(|player| player.hands.point_at(place));
+    }
+
+    pub fn move_the_mouse(&mut self, pixels: Vec2) {
+        self.players.iter_mut().for_each(|player| player.hands.move_the_mouse(pixels));
     }
 
     pub fn pause(&mut self, pause_time: f32, is_paused: bool) {
@@ -181,14 +183,7 @@ impl LocalMatch {
     }
 
     fn controls_of_the_players(&mut self) -> Controls {
-        let necks: Vec<_> = {
-            let fight = self.fight();
-            let handler = &self.game.controller_handler;
-            let slot_of = |device: Device| Some(handler.player_using_device(device)?.player_id as u8);
-            self.players.iter().map(|player| fight.neck(slot_of(device_of(player.device))?)).collect()
-        };
-        let inputs = self.players.iter_mut().zip(necks);
-        let inputs = inputs.map(|(player, neck)| (device_of(player.device), player.hands.act(neck))).collect();
+        let inputs = self.players.iter_mut().map(|player| (device_of(player.device), player.hands.act())).collect();
         Controls { pressed: std::mem::take(&mut self.pressed), inputs }
     }
 

@@ -4,11 +4,11 @@ use sf_physics::{BodyId, Push, Scene, Shape};
 use sf_stage::Stage;
 
 use super::brawl::knock;
-use super::rig::{accelerate, change_velocity, direction};
+use super::rig::{accelerate, change_velocity};
 use super::{Fighter, weigh};
-use crate::Fighting;
 use crate::anatomy::{Anatomy, Limb};
 use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS};
+use crate::{Controller, Fighting};
 
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
@@ -64,11 +64,7 @@ impl Fighter {
     }
 
     pub fn hear(&mut self, report: Report) {
-        let [up, across] = report.aim;
-        let toward = direction(vec3(0.0, up, across));
-        if toward.magnitude_squared() > 0.0 {
-            self.aim.turn_to(toward);
-        }
+        Controller::set_new_look_rotation(self, report.aim);
         self.told = Some(report.stance);
         let weapon = report.weapon.map(usize::from);
         let is_told = report.stance == Stance::Idle || (report.stance == Stance::Attacks && weapon.is_some());

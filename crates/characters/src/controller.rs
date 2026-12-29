@@ -5,6 +5,7 @@ use sf_stage::Stage;
 use super::anatomy::Anatomy;
 use super::animations::Animations;
 use super::block_handler::BlockHandler;
+use super::fighter::rig::FORWARD;
 use super::fighter::{Fighter, Input};
 use super::fighting::Fighting;
 use super::grab_handler::GrabHandler;
@@ -31,6 +32,11 @@ impl Default for Controller {
     }
 }
 
+fn is_moved([x, y]: [f32; 2]) -> bool {
+    const MOVED: f64 = 0.1_f32 as f64;
+    f64::from(x).hypot(f64::from(y)) > MOVED
+}
+
 impl Controller {
     pub fn movement_state(&mut self) -> u8 {
         std::mem::take(&mut self.movement_state)
@@ -54,7 +60,7 @@ impl Controller {
         let input = fighter.input;
         (fighter.input.jump_pressed, fighter.input.punch_pressed, fighter.input.throw_pressed) = (false, false, false);
         fighter.info.pace_state = 0;
-        fighter.take_aim(anatomy, &input, seconds);
+        Self::user_aim(fighter, anatomy, &input, seconds);
         Self::use_hands(fighter, anatomy, stage, &input);
         let [across, up] = input.movement;
         if fighter.controller.can_fly {
@@ -76,6 +82,31 @@ impl Controller {
                 Fighting::throw_weapon(fighter, anatomy, stage, seconds);
             }
         }
+    }
+
+    fn user_aim(fighter: &mut Fighter, anatomy: &Anatomy, input: &Input, seconds: f32) {
+        const TURNS_AT_ONCE: f32 = 10_000.0;
+        let gradual_rotation_speed = fighter.armament(anatomy).map(|own| own.settings.gradual_rotation_speed);
+        let stick = if input.is_keyboard { Some(input.aim) } else { None };
+        let stick = stick.or_else(|| [input.aim, input.movement].into_iter().find(|stick| is_moved(*stick)));
+        if let Some([across, up]) = stick {
+            let mouse = input.mouse.filter(|_| input.is_keyboard);
+            let toward = mouse.map_or(vec3(0.0, up, -across), |mouse| fighter.aim.away_to(mouse));
+            match gradual_rotation_speed {
+                Some(speed) if speed <= TURNS_AT_ONCE => {
+                    let toward = if toward == Vec3::ZERO { FORWARD } else { toward };
+                    fighter.aim.turn_toward(toward, speed * seconds);
+                }
+                _ if toward != Vec3::ZERO => fighter.aim.look_along(toward),
+                _ => {}
+            }
+        }
+        fighter.aim.stay_in_the_plane();
+    }
+
+    pub(crate) fn set_new_look_rotation(fighter: &mut Fighter, [y, z]: [f32; 2]) {
+        let toward = vec3(0.0, y, z);
+        fighter.aim.look_along(if toward == Vec3::ZERO { FORWARD } else { toward });
     }
 
     fn use_hands(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, input: &Input) {
@@ -164,5 +195,41 @@ impl Controller {
         if has_flag(RIGHT) {
             Self::right(fighter, anatomy, scene, seconds);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_physics::math::Vec3;
+
+    use super::Controller;
+    use crate::Input;
+    use crate::puppet::two_players;
+
+    fn aims_along(input: &Input) -> [f32; 2] {
+        let (_, mut brawl) = two_players(false);
+        let own = &mut brawl.fighters[0];
+        let mouse = input.mouse.map(|[y, z]| {
+            let from = Vec3::ZERO - own.aim.away_to([0.0, 0.0]);
+            [from.y + y, from.z + z]
+        });
+        Controller::user_aim(own, &brawl.anatomy, &Input { mouse, ..*input }, 0.02);
+        [own.aim.forward.y, own.aim.forward.z].map(|part| (part * 100.0).round() / 100.0)
+    }
+
+    #[test]
+    fn the_mouse_aims_from_the_place_of_the_aim_however_near_it_is() {
+        let mouse = Input { is_keyboard: true, movement: [1.0, 0.0], mouse: Some([0.03, 0.0]), ..Input::default() };
+        assert_eq!(aims_along(&mouse), [1.0, 0.0]);
+        let keys = Input { aim: [0.0, -1.0], mouse: None, ..mouse };
+        assert_eq!(aims_along(&keys), [-1.0, 0.0]);
+        assert_eq!(aims_along(&Input { aim: [0.0, 0.0], ..keys }), [0.0, 1.0], "it stays where it was");
+    }
+
+    #[test]
+    fn a_stick_aims_and_the_other_one_only_while_that_rests() {
+        let sticks = Input { movement: [1.0, 0.0], aim: [0.0, 1.0], mouse: Some([-1.0, 0.0]), ..Input::default() };
+        assert_eq!(aims_along(&sticks), [1.0, 0.0]);
+        assert_eq!(aims_along(&Input { aim: [0.05, 0.05], ..sticks }), [0.0, -1.0]);
     }
 }

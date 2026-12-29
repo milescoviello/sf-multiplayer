@@ -41,6 +41,8 @@ pub struct Input {
     pub punch_held: bool,
     pub throw_pressed: bool,
     pub block_held: bool,
+    pub is_keyboard: bool,
+    pub mouse: Option<[f32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

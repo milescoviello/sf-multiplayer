@@ -290,7 +290,7 @@ impl Open {
     fn place_under(&self, cursor: Vec2) -> Vec2 {
         let middle = Vec2::new(self.config.width as f32, self.config.height as f32) / 2.0;
         let away = (cursor - middle) * self.units_per_pixel();
-        let center = self.painter.view.center;
+        let center = self.painter.view.center + self.painter.view.shaken_by;
         Vec2::new(center.y - away.y, center.x - away.x)
     }
 
@@ -323,6 +323,11 @@ impl Viewer {
     fn look_at(&mut self, place: Vec2) {
         self.online.iter_mut().for_each(|online| online.look_at(place));
         self.local_match.iter_mut().for_each(|local_match| local_match.look_at(place));
+    }
+
+    fn move_the_mouse(&mut self, pixels: Vec2) {
+        self.online.iter_mut().for_each(|online| online.move_the_mouse(pixels));
+        self.local_match.iter_mut().for_each(|local_match| local_match.move_the_mouse(pixels));
     }
 
     fn let_go_of_all_keys(&mut self) {
@@ -403,6 +408,8 @@ impl Viewer {
                 }
             }
         }
+        let under_the_mouse = open.place_under(self.cursor);
+        self.look_at(under_the_mouse);
         let online_turn = self.online.as_mut().map(|online| online.step(seconds)).transpose()?.flatten();
         let turn = online_turn.or_else(|| self.local_match.as_mut()?.step(seconds));
         match turn {
@@ -828,14 +835,11 @@ impl ApplicationHandler for Viewer {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 let cursor = Vec2::new(position.x as f32, position.y as f32);
-                if let Some(open) = &mut self.open {
-                    if self.dragging {
-                        open.painter.view.center += (cursor - self.cursor) * open.units_per_pixel();
-                        open.window.request_redraw();
-                    }
-                    let place = open.place_under(cursor);
-                    self.look_at(place);
+                if let Some(open) = self.open.as_mut().filter(|_| self.dragging) {
+                    open.painter.view.center += (cursor - self.cursor) * open.units_per_pixel();
+                    open.window.request_redraw();
                 }
+                self.move_the_mouse(cursor - self.cursor);
                 self.cursor = cursor;
                 self.point_at_the_menu();
             }

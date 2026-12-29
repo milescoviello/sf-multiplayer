@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 
-use glam::Vec2;
 use sf_characters::Input;
 use winit::event::MouseButton;
 
@@ -126,11 +125,24 @@ impl Keys {
         [stick(self.bindings.right, self.bindings.left), stick(self.bindings.up, self.bindings.down)]
     }
 
-    pub fn input(&mut self, aim: Vec2) -> Input {
-        self.input_with_gamepad(aim, GamepadInput::default())
+    pub fn was_used(&self) -> bool {
+        !self.pressed.is_empty()
     }
 
-    pub fn input_with_gamepad(&mut self, aim: Vec2, gamepad: GamepadInput) -> Input {
+    pub fn has_punched_without_the_mouse(&self) -> bool {
+        self.pressed.contains(&Key::Board(KeyCode::KeyC))
+    }
+
+    pub fn aim(&self) -> [f32; 2] {
+        let part = |key: KeyCode| f32::from(u8::from(self.held.contains(&Key::Board(key))));
+        [part(KeyCode::KeyD) - part(KeyCode::KeyA), part(KeyCode::KeyW) - part(KeyCode::KeyS)]
+    }
+
+    pub fn input(&mut self) -> Input {
+        self.input_with_gamepad(GamepadInput::default())
+    }
+
+    pub fn input_with_gamepad(&mut self, gamepad: GamepadInput) -> Input {
         let pressed = std::mem::take(&mut self.pressed);
         let is_held = |keys: &[Key]| keys.iter().any(|key| self.held.contains(key) || pressed.contains(key));
         let was_pressed = |keys: &[Key]| keys.iter().any(|key| pressed.contains(key));
@@ -140,19 +152,20 @@ impl Keys {
         let movement = [stick(bindings.right, bindings.left), stick(bindings.up, bindings.down)];
         Input {
             movement: if is_zero(gamepad.movement) { movement } else { gamepad.movement },
-            aim: if is_zero(gamepad.aim) { aim.to_array() } else { gamepad.aim },
+            aim: gamepad.aim,
             jump_pressed: was_pressed(bindings.up) || gamepad.jump_pressed,
             punch_pressed: was_pressed(bindings.punch) || gamepad.punch_pressed,
             punch_held: is_held(bindings.punch) || gamepad.punch_held,
             throw_pressed: was_pressed(bindings.throw) || gamepad.throw_pressed,
             block_held: is_held(bindings.block) || gamepad.block_held,
+            is_keyboard: false,
+            mouse: None,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use glam::Vec2;
     use sf_characters::Input;
     use winit::event::MouseButton;
     use winit::keyboard::KeyCode;
@@ -167,14 +180,14 @@ mod tests {
             keys.change(key, true);
             keys.change(key, true);
         }
-        let first = keys.input(Vec2::X);
+        let first = keys.input();
         assert_eq!(first.movement, [1.0, 1.0]);
         assert!(first.jump_pressed && first.punch_pressed && !first.block_held);
-        assert_eq!(keys.input(Vec2::X), Input { jump_pressed: false, punch_pressed: false, ..first });
+        assert_eq!(keys.input(), Input { jump_pressed: false, punch_pressed: false, ..first });
         keys.change(Key::Board(KeyCode::KeyA), true);
-        assert_eq!(keys.input(Vec2::X).movement, [0.0, 1.0]);
+        assert_eq!(keys.input().movement, [0.0, 1.0]);
         keys.let_go();
-        assert_eq!(keys.input(Vec2::ZERO), Input::default());
+        assert_eq!(keys.input(), Input::default());
     }
 
     #[test]
@@ -182,8 +195,8 @@ mod tests {
         let mut keys = Keys::default();
         keys.change(Key::Mouse(MouseButton::Left), true);
         keys.change(Key::Mouse(MouseButton::Left), false);
-        assert!(keys.input(Vec2::X).punch_pressed);
-        assert!(!keys.input(Vec2::X).punch_pressed);
+        assert!(keys.input().punch_pressed);
+        assert!(!keys.input().punch_pressed);
     }
 
     #[test]
@@ -192,16 +205,16 @@ mod tests {
         let mut second = Keys::with_bindings(Bindings::local_second());
         first.change(Key::Board(KeyCode::ArrowRight), true);
         second.change(Key::Board(KeyCode::ArrowRight), true);
-        assert_eq!(first.input(Vec2::X).movement, [0.0, 0.0]);
-        assert_eq!(second.input(Vec2::X).movement, [1.0, 0.0]);
+        assert_eq!(first.input().movement, [0.0, 0.0]);
+        assert_eq!(second.input().movement, [1.0, 0.0]);
         first.change(Key::Board(KeyCode::KeyD), true);
         second.change(Key::Board(KeyCode::KeyD), true);
-        assert_eq!(first.input(Vec2::X).movement, [1.0, 0.0]);
+        assert_eq!(first.input().movement, [1.0, 0.0]);
         second.change(Key::Board(KeyCode::ArrowRight), false);
-        assert_eq!(second.input(Vec2::X).movement, [0.0, 0.0]);
+        assert_eq!(second.input().movement, [0.0, 0.0]);
         second.change(Key::Board(KeyCode::ShiftRight), true);
-        assert!(second.input(Vec2::X).punch_pressed);
-        assert!(!first.input(Vec2::X).punch_pressed);
+        assert!(second.input().punch_pressed);
+        assert!(!first.input().punch_pressed);
     }
 
     #[test]
@@ -209,23 +222,19 @@ mod tests {
         let mut keys = Keys::default();
         keys.change(Key::Board(KeyCode::KeyD), true);
         keys.change(Key::Mouse(MouseButton::Left), true);
-        let input = keys.input_with_gamepad(
-            Vec2::X,
-            GamepadInput {
-                movement: [-0.5, 0.25],
-                aim: [0.75, -0.5],
-                jump_pressed: true,
-                punch_pressed: true,
-                punch_held: true,
-                throw_pressed: true,
-                block_held: true,
-            },
-        );
+        let input = keys.input_with_gamepad(GamepadInput {
+            movement: [-0.5, 0.25],
+            aim: [0.75, -0.5],
+            jump_pressed: true,
+            punch_pressed: true,
+            punch_held: true,
+            throw_pressed: true,
+            block_held: true,
+        });
         assert_eq!(input.movement, [-0.5, 0.25]);
         assert_eq!(input.aim, [0.75, -0.5]);
         assert!(input.jump_pressed && input.punch_pressed && input.throw_pressed && input.block_held);
-        let fallback = keys.input_with_gamepad(Vec2::X, GamepadInput::default());
+        let fallback = keys.input();
         assert_eq!(fallback.movement, [1.0, 0.0]);
-        assert_eq!(fallback.aim, [1.0, 0.0]);
     }
 }
