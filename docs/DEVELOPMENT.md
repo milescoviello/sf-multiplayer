@@ -95,8 +95,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   counts, then four 160-float player blocks, 64 eight-float projectile blocks and 64 seven-float loose-weapon blocks.
   Player position, velocity, projectiles and loose weapons are relative to the observing hip; limbs stay relative to their
   own hip. A projectile block is position, velocity, shooter-present and shooter index; empty blocks are zeroed. Ground
-  rays are cached once per player per step and shifted per observer. `step_many` writes observations and rewards into
-  caller-provided buffers. A fingerprint stays the same as long as no bit of a body changes. Compare them
+  rays are cached once per player for each observed step, reused across observers and invalidated when the game changes.
+  `step_many` writes observations and rewards into caller-provided buffers. A fingerprint stays the same as long as no bit
+  of a body changes. Compare them
   before and after a change that must not change the game: rare cases show in them that no recording has.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data"` starts the game in its join room;
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close

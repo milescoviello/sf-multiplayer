@@ -128,7 +128,7 @@ impl TrainingMatch {
         let controls = self.controls(inputs)?;
         let seconds = self.game.files.pack.physics.step_seconds;
         self.advance(Passed { seconds, unscaled_seconds: seconds, realtime_seconds: seconds }, &controls);
-        self.ground_cache = observation::cache_ground_rays(&mut self.game);
+        self.ground_cache.clear();
         Ok(())
     }
 
@@ -138,7 +138,7 @@ impl TrainingMatch {
         let controls = self.controls(inputs)?;
         let passed = self.game.passed_in(unscaled_seconds);
         self.advance(passed, &controls);
-        self.ground_cache = observation::cache_ground_rays(&mut self.game);
+        self.ground_cache.clear();
         Ok(())
     }
 
@@ -161,6 +161,7 @@ impl TrainingMatch {
 
     pub fn end_of_frame(&mut self) {
         self.game.end_of_frame();
+        self.ground_cache.clear();
     }
 
     pub fn game(&self) -> &Game {
@@ -168,12 +169,13 @@ impl TrainingMatch {
     }
 
     pub fn game_mut(&mut self) -> &mut Game {
+        self.ground_cache.clear();
         &mut self.game
     }
 
     fn ensure_ground_cache(&mut self) {
         if self.ground_cache.len() != self.game.controller_handler.players.len() {
-            self.ground_cache = observation::cache_ground_rays(&mut self.game);
+            observation::cache_ground_rays(&mut self.game, &mut self.ground_cache);
         }
     }
 

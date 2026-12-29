@@ -288,37 +288,35 @@ impl<'a> BufferWriter<'a> {
     }
 }
 
-pub(crate) fn cache_ground_rays(game: &mut Game) -> Vec<[GroundObservation; OBSERVATION_GROUND_RAYS]> {
+pub(crate) fn cache_ground_rays(game: &mut Game, cache: &mut Vec<[GroundObservation; OBSERVATION_GROUND_RAYS]>) {
     let game = &mut *game;
     let scene = &mut game.stage.scene;
     let brawl = &game.brawl;
     let controllers = &game.controller_handler.players;
-    controllers
-        .iter()
-        .map(|player| {
-            let fighter = &brawl.fighters[player.fighter];
-            let hip = fighter.bodies[Limb::Hip as usize];
-            let hip_position = scene.bodies[hip].center_to_world.position;
-            std::array::from_fn(|ray| {
-                let angle = ray as f32 * std::f32::consts::TAU / OBSERVATION_GROUND_RAYS as f32;
-                let along = vec3(0.0, angle.cos(), angle.sin());
-                let cast = Cast { from: hip_position, along, reach: GROUND_RAY_REACH, radius: 0.0 };
-                let (distance, point, lava, deadly) = match scene.nearest(&cast, |shape| include_shape(brawl, shape)) {
-                    Some((shape, hit)) => {
-                        let hazard = brawl.hazards.get(&shape);
-                        (
-                            hit.distance,
-                            hit.point,
-                            matches!(hazard, Some(Hazard::Lava)),
-                            matches!(hazard, Some(Hazard::Kill | Hazard::Edge)),
-                        )
-                    }
-                    None => (GROUND_RAY_REACH, hip_position + along * GROUND_RAY_REACH, false, false),
-                };
-                GroundObservation { distance, lava, deadly, position: point.to_array() }
-            })
+    cache.clear();
+    cache.extend(controllers.iter().map(|player| {
+        let fighter = &brawl.fighters[player.fighter];
+        let hip = fighter.bodies[Limb::Hip as usize];
+        let hip_position = scene.bodies[hip].center_to_world.position;
+        std::array::from_fn(|ray| {
+            let angle = ray as f32 * std::f32::consts::TAU / OBSERVATION_GROUND_RAYS as f32;
+            let along = vec3(0.0, angle.cos(), angle.sin());
+            let cast = Cast { from: hip_position, along, reach: GROUND_RAY_REACH, radius: 0.0 };
+            let (distance, point, lava, deadly) = match scene.nearest(&cast, |shape| include_shape(brawl, shape)) {
+                Some((shape, hit)) => {
+                    let hazard = brawl.hazards.get(&shape);
+                    (
+                        hit.distance,
+                        hit.point,
+                        matches!(hazard, Some(Hazard::Lava)),
+                        matches!(hazard, Some(Hazard::Kill | Hazard::Edge)),
+                    )
+                }
+                None => (GROUND_RAY_REACH, hip_position + along * GROUND_RAY_REACH, false, false),
+            };
+            GroundObservation { distance, lava, deadly, position: point.to_array() }
         })
-        .collect()
+    }));
 }
 
 fn include_shape(brawl: &Brawl, shape: &Shape) -> bool {
