@@ -1,0 +1,173 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+
+typedef void Mono;
+
+static void (*mono_set_dirs)(const char *, const char *);
+static void (*mono_set_assemblies_path)(const char *);
+static Mono *(*mono_jit_init_version)(const char *, const char *);
+static void (*mono_add_internal_call)(const char *, const void *);
+static Mono *(*mono_domain_assembly_open)(Mono *, const char *);
+static int (*mono_jit_exec)(Mono *, Mono *, int, char **);
+static char *(*mono_string_to_utf8)(Mono *);
+static Mono *(*mono_string_new)(Mono *, const char *);
+static Mono *(*mono_domain_get)(void);
+static Mono *(*mono_array_new)(Mono *, Mono *, uintptr_t);
+static Mono *(*mono_get_string_class)(void);
+static char *(*mono_array_addr_with_size)(Mono *, int, uintptr_t);
+static void (*g_free)(void *);
+
+#define MOST_ANSWERS 4096
+
+static struct {
+    char name[64];
+    float number;
+    char text[1024];
+} answers[MOST_ANSWERS];
+static int answer_count;
+
+static int named(const char *name) {
+    for (int i = 0; i < answer_count; i++)
+        if (!strcmp(answers[i].name, name)) return i;
+    if (answer_count == MOST_ANSWERS || strlen(name) >= sizeof answers[0].name) {
+        fprintf(stderr, "no room for the answer %s\n", name);
+        exit(1);
+    }
+    strcpy(answers[answer_count].name, name);
+    return answer_count++;
+}
+
+static int asked(Mono *name) {
+    char *text = mono_string_to_utf8(name);
+    int found = named(text);
+    g_free(text);
+    return found;
+}
+
+static int asked_by_number(const char *kind, int number) {
+    char name[64];
+    snprintf(name, sizeof name, "%s %d", kind, number);
+    return named(name);
+}
+
+static void set_number(Mono *name, float value) { answers[asked(name)].number = value; }
+
+static void set_text(Mono *name, Mono *value) {
+    char *text = mono_string_to_utf8(value);
+    snprintf(answers[asked(name)].text, sizeof answers[0].text, "%s", text);
+    g_free(text);
+}
+
+static float realtime_since_startup(void) { return answers[named("realtimeSinceStartup")].number; }
+static float fixed_delta_time(void) { return answers[named("fixedDeltaTime")].number; }
+static float time_scale(void) { return answers[named("timeScale")].number; }
+static float axis_raw(Mono *name) { return answers[asked(name)].number; }
+static uint8_t key_named(Mono *name) { return answers[asked(name)].number != 0; }
+static uint8_t key(int code) { return answers[asked_by_number("key", code)].number != 0; }
+static uint8_t mouse_button(int button) { return answers[asked_by_number("mouse button", button)].number != 0; }
+static int platform(void) { return (int)answers[named("platform")].number; }
+static Mono *unity_version(void) { return mono_string_new(mono_domain_get(), answers[named("unityVersion")].text); }
+static void log_message(int level, Mono *message, Mono *about) {
+    char *text = mono_string_to_utf8(message);
+    if (level != 3) fprintf(stderr, "%s\n", text);
+    g_free(text);
+}
+
+static Mono *joystick_names(void) {
+    char all[sizeof answers[0].text];
+    strcpy(all, answers[named("joystickNames")].text);
+    int count = 0;
+    for (char *at = all; *at; at++) count += *at == '\n';
+    Mono *names = mono_array_new(mono_domain_get(), mono_get_string_class(), count);
+    char *name = all;
+    for (int i = 0; i < count; i++) {
+        char *end = strchr(name, '\n');
+        *end = 0;
+        *(Mono **)mono_array_addr_with_size(names, sizeof(void *), i) = mono_string_new(mono_domain_get(), name);
+        name = end + 1;
+    }
+    return names;
+}
+
+struct pad {
+    uint32_t packet;
+    uint16_t buttons;
+    uint8_t left_trigger, right_trigger;
+    int16_t left_x, left_y, right_x, right_y;
+};
+static struct pad pads[4];
+static int is_connected[4];
+
+static void set_pad(int index, int connected, int buttons, int triggers, int left, int right) {
+    is_connected[index] = connected;
+    pads[index] = (struct pad){0, buttons, triggers & 255, triggers >> 8 & 255, left & 0xffff, left >> 16, right & 0xffff, right >> 16};
+}
+
+__declspec(dllexport) uint32_t XInputGamePadGetState(uint32_t index, struct pad *state) {
+    *state = pads[index];
+    return is_connected[index] ? 0 : ERROR_DEVICE_NOT_CONNECTED;
+}
+
+__declspec(dllexport) void XInputGamePadSetState(uint32_t index, float left, float right) {}
+
+static const struct { const char *name; const void *call; } calls[] = {
+    {"Engine::SetNumber", set_number},
+    {"Engine::SetText", set_text},
+    {"Engine::SetPad", set_pad},
+    {"UnityEngine.Time::get_realtimeSinceStartup", realtime_since_startup},
+    {"UnityEngine.Time::get_fixedDeltaTime", fixed_delta_time},
+    {"UnityEngine.Time::get_timeScale", time_scale},
+    {"UnityEngine.Input::GetAxisRaw", axis_raw},
+    {"UnityEngine.Input::GetKeyString", key_named},
+    {"UnityEngine.Input::GetKeyInt", key},
+    {"UnityEngine.Input::GetMouseButton", mouse_button},
+    {"UnityEngine.Input::GetJoystickNames", joystick_names},
+    {"UnityEngine.Application::get_platform", platform},
+    {"UnityEngine.Application::get_unityVersion", unity_version},
+    {"UnityEngine.DebugLogHandler::Internal_Log", log_message},
+};
+
+int main(int count, char **arguments) {
+    if (count < 3) {
+        fprintf(stderr, "usage: runner GAME_DATA PROGRAM.exe [ARGUMENT...]\n");
+        return 2;
+    }
+    char data[MAX_PATH], program[MAX_PATH], library[2 * MAX_PATH], managed[2 * MAX_PATH], settings[2 * MAX_PATH];
+    if (!GetFullPathNameA(arguments[1], MAX_PATH, data, NULL) || !GetFullPathNameA(arguments[2], MAX_PATH, program, NULL)) return 1;
+    snprintf(library, sizeof library, "%s\\Mono\\mono.dll", data);
+    snprintf(managed, sizeof managed, "%s\\Managed", data);
+    snprintf(settings, sizeof settings, "%s\\Mono\\etc", data);
+    HMODULE mono = LoadLibraryA(library);
+    if (!mono) {
+        fprintf(stderr, "cannot load %s\n", library);
+        return 1;
+    }
+#define FIND(function) \
+    if (!(*(void **)&function = (void *)GetProcAddress(mono, #function))) return fprintf(stderr, "no " #function "\n"), 1
+    FIND(mono_set_dirs);
+    FIND(mono_set_assemblies_path);
+    FIND(mono_jit_init_version);
+    FIND(mono_add_internal_call);
+    FIND(mono_domain_assembly_open);
+    FIND(mono_jit_exec);
+    FIND(mono_string_to_utf8);
+    FIND(mono_string_new);
+    FIND(mono_domain_get);
+    FIND(mono_array_new);
+    FIND(mono_get_string_class);
+    FIND(mono_array_addr_with_size);
+    FIND(g_free);
+    mono_set_dirs(managed, settings);
+    mono_set_assemblies_path(managed);
+    Mono *domain = mono_jit_init_version("runner", "v2.0.50727");
+    for (size_t i = 0; i < sizeof calls / sizeof *calls; i++) mono_add_internal_call(calls[i].name, calls[i].call);
+    Mono *assembly = mono_domain_assembly_open(domain, program);
+    if (!assembly) {
+        fprintf(stderr, "cannot open %s\n", program);
+        return 1;
+    }
+    return mono_jit_exec(domain, assembly, count - 2, arguments + 2);
+}

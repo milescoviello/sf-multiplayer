@@ -1,0 +1,4 @@
+LIBRARY XInputInterface64
+EXPORTS
+    XInputGamePadGetState = runner.exe.XInputGamePadGetState
+    XInputGamePadSetState = runner.exe.XInputGamePadSetState

@@ -1,17 +1,23 @@
-using System.Reflection;
+using System;
 
-if (args.Length != 2)
+static class Program
 {
-    Console.Error.WriteLine("usage: ControllerRecorder GAME_DATA/Managed OUT_FOLDER");
-    return 1;
+    static int Main(string[] arguments)
+    {
+        if (arguments.Length != 1)
+        {
+            Console.Error.WriteLine("usage: ControllerRecorder OUT_FOLDER");
+            return 2;
+        }
+        Engine.SetText("unityVersion", "5.6.7f1");
+        Engine.SetNumber("platform", (float)UnityEngine.RuntimePlatform.WindowsPlayer);
+        using (var profiles = new Recording(arguments[0], "profiles.tsv"))
+            Profiles.Record(profiles);
+        using (var matching = new Recording(arguments[0], "matching.tsv"))
+            Matching.Record(matching);
+        using (var devices = new Recording(arguments[0], "devices.tsv"))
+            Devices.Record(devices);
+        Environment.Exit(0);
+        return 0;
+    }
 }
-string managed = Path.GetFullPath(args[0]);
-AppDomain.CurrentDomain.AssemblyResolve += (_, wanted) =>
-{
-    string path = Path.Combine(managed, new AssemblyName(wanted.Name).Name + ".dll");
-    return File.Exists(path) ? Assembly.LoadFrom(path) : null;
-};
-var library = new Library(Assembly.LoadFrom(Path.Combine(managed, "Assembly-CSharp.dll")));
-File.WriteAllLines(Path.Combine(args[1], "profiles.tsv"), Profiles.Record(library));
-File.WriteAllLines(Path.Combine(args[1], "matching.tsv"), Matching.Record(library));
-return 0;

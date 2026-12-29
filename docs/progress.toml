@@ -700,10 +700,11 @@ name = "Playing"
 parts = ["bullets", "characters", "keyboard and mouse", "local matches", "punches", "lava and falling out",
   "picking up weapons", "shooting", "swords and throwing", "bullet hits", "ricochets", "explosions",
   "grenades and rockets", "snakes", "beams", "glue", "needles", "black holes", "planted blades", "time bubbles",
-  "controller profiles"]
+  "controller profiles", "controller sticks and buttons"]
 open = ["controllers", "boss weapons"]
 [section.group.proofs]
 "controller profiles" = "test:a_controller_finds_the_profile_that_the_library_finds"
+"controller sticks and buttons" = "test:controllers_give_the_input_that_they_give_in_the_game"
 "bullets" = "test:a_bullet_flies_as_fast_as_in_the_game_and_stays_at_the_nearest_wall"
 "characters" = "test:a_fighter_stands_and_walks_to_both_sides"
 "keyboard and mouse" = "test:a_held_key_jumps_and_punches_once"
