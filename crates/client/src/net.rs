@@ -444,6 +444,14 @@ impl Connection {
         }
     }
 
+    fn note_session_token(&mut self, body: &mut Reader) {
+        if let Some(token) = body.u32() {
+            self.token = Some(token);
+            self.next_version = Instant::now();
+            self.next_hello = Instant::now();
+        }
+    }
+
     fn handle(&mut self, datagram: &[u8], events: &mut Vec<Event>) {
         if let Some(accepted) = accepted_select_ack(datagram) {
             match self.phase {
@@ -463,13 +471,7 @@ impl Connection {
                     events.push(Event::Joined { slot, scene });
                 }
             }
-            MsgType::SESSION_TOKEN => {
-                if let Some(token) = body.u32() {
-                    self.token = Some(token);
-                    self.next_version = Instant::now();
-                    self.next_hello = Instant::now();
-                }
-            }
+            MsgType::SESSION_TOKEN => self.note_session_token(&mut body),
             MsgType::SESSION_UNKNOWN => self.token = None,
             MsgType::ANNOUNCE if matches!(self.phase, Phase::Indexing) => events.push(Event::NoSeat),
             MsgType::CLIENT_SPAWNED => {
@@ -765,7 +767,7 @@ mod tests {
         assert_eq!(body.f32(), Some(0.25));
         assert_eq!(body.f32(), Some(-0.5));
         assert_eq!(body.u32(), Some(0b1011));
-        assert!(body.rest().is_empty());
+        assert_eq!(body.rest(), []);
     }
 
     #[test]
@@ -777,7 +779,7 @@ mod tests {
         client.next_input = Instant::now() + Duration::from_secs(60);
         client.player_input(0, Input::default()).expect("first input pending");
         client.player_input(0, Input { jump_pressed: true, ..Input::default() }).expect("second input pending");
-        client.next_input = Instant::now() - Duration::from_millis(1);
+        client.next_input = Instant::now().checked_sub(Duration::from_millis(1)).unwrap();
         client.player_input(0, Input::default()).expect("pending input sent");
         let mut buffer = [0; 128];
         let (count, _) = server.recv_from(&mut buffer).expect("input received");
@@ -789,7 +791,7 @@ mod tests {
             assert_eq!(body.f32(), Some(0.0));
         }
         assert_eq!(body.u32(), Some(1));
-        assert!(body.rest().is_empty());
+        assert_eq!(body.rest(), []);
     }
 
     #[test]
