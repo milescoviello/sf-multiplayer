@@ -22,6 +22,8 @@ use crate::render::Player;
 use crate::show::{Played, Props, Show};
 use crate::weapons::Model;
 
+const MAP_INFO_HIDE_AFTER_123_FRAMES: f32 = 123.0 / 60.0;
+
 enum Drawn {
     Room { first_node: usize },
     Map { places_in_file: Vec<NodeId> },
@@ -57,11 +59,11 @@ pub struct LocalMatch {
     script: Option<Script>,
     shown: Drawn,
     coming: Option<Drawn>,
+    coming_map_name: Option<String>,
     held_before: [Option<u8>; sf_game::MAX_PLAYERS],
     pub map_hums: MapHums,
 }
 
-/// The game knows one keyboard. A second player on it counts as a gamepad that nobody can plug in.
 fn device_of(device: LocalDevice) -> Device {
     const SECOND_ON_THE_KEYBOARD: usize = usize::MAX;
     match device {
@@ -89,6 +91,7 @@ impl LocalMatch {
             script: None,
             shown: Drawn::Room { first_node },
             coming: None,
+            coming_map_name: None,
             held_before: [None; sf_game::MAX_PLAYERS],
             map_hums: MapHums::default(),
         })
@@ -153,11 +156,11 @@ impl LocalMatch {
         if let Some(script) = &mut self.script {
             let passed = script.step(&mut self.game)?;
             script.end_the_frame(&mut self.game);
-            return self.show_the_frame(passed.seconds, passed.unscaled_seconds);
+            return self.show_the_frame(passed.seconds, passed.unscaled_seconds, passed.realtime_seconds);
         }
         let controls = self.controls_of_the_players();
         self.game.frame(unscaled_seconds, &controls);
-        self.show_the_frame(unscaled_seconds * self.game.time.time_scale, unscaled_seconds)
+        self.show_the_frame(unscaled_seconds * self.game.time.time_scale, unscaled_seconds, unscaled_seconds)
     }
 
     fn controls_of_the_players(&mut self) -> Controls {
@@ -172,7 +175,7 @@ impl LocalMatch {
         Controls { pressed: std::mem::take(&mut self.pressed), inputs }
     }
 
-    fn show_the_frame(&mut self, seconds: f32, unscaled_seconds: f32) -> Option<MapTurn> {
+    fn show_the_frame(&mut self, seconds: f32, unscaled_seconds: f32, realtime_seconds: f32) -> Option<MapTurn> {
         self.seconds_passed = seconds;
         self.tell_the_events();
         let fight = fight(&self.game);
@@ -181,6 +184,7 @@ impl LocalMatch {
         self.map_hums.step(seconds);
         let turn = self.tell_what_happened();
         if let Some(announcer) = &mut self.show.props.announcer {
+            announcer.step_map_info(realtime_seconds);
             announcer.step(unscaled_seconds, seconds);
         }
         turn
@@ -206,6 +210,7 @@ impl LocalMatch {
                 None
             }
             Happening::MapLoads => {
+                self.coming_map_name = None;
                 self.show.props.announcer.iter_mut().for_each(Announcer::stop_praising);
                 None
             }
@@ -213,13 +218,26 @@ impl LocalMatch {
                 let files = &self.game.files.pack;
                 let maps = files.maps.iter().chain(files.start.iter().map(|start| &start.statistics));
                 let map = maps.into_iter().find(|map| map.scene == scene);
+                self.coming_map_name = map.filter(|map| map.source.is_none()).map(|map| map.name.clone());
                 self.coming = map.map(|map| Drawn::Map { places_in_file: map.places_in_file.clone() });
                 Some(MapTurn::Load(scene))
             }
-            Happening::OldMapLeaves => Some(MapTurn::Leave),
+            Happening::OldMapLeaves => {
+                if let Some(name) = self.coming_map_name.take()
+                    && let Some(announcer) = &mut self.show.props.announcer
+                {
+                    announcer.assign_new_map(&name, "Landfall");
+                }
+                Some(MapTurn::Leave)
+            }
             Happening::MapComes => {
                 self.shown = self.coming.take().unwrap_or(Drawn::Map { places_in_file: vec![] });
                 self.map_hums.arrive();
+                self.show
+                    .props
+                    .announcer
+                    .iter_mut()
+                    .for_each(|announcer| announcer.hide_map_info_after(MAP_INFO_HIDE_AFTER_123_FRAMES));
                 Some(MapTurn::Show)
             }
             Happening::LeftATrail { .. } => None,

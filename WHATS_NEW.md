@@ -27,7 +27,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Found and fixed that way: a hit turns a player red; the camera shook to the wrong side; the text of the room lies behind
   the players; heads run ahead of their bodies on the way to the next map, and the crown follows a frame later; only the
   sprite behind a map fades in and out, at the game's moments; letters and sprites keep their colors in bytes.
-- Still different: the map's name is missing.
+- The map's name and author now appear when the old map leaves and fade at the game's timing. Custom map author lookup
+  remains open.
 
 ## 2026-12-29: local matches without a server
 

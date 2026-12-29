@@ -52,6 +52,7 @@ pub struct Online {
     counts_down: bool,
     left_behind: Vec<(Model, Affine3A, Vec3)>,
     leaves_a_level: bool,
+    leave_in_frames: u8,
     underway: Option<Underway>,
     own_settings: OwnSettings,
     forgotten: HashSet<u8>,
@@ -121,6 +122,7 @@ impl Online {
             counts_down: false,
             left_behind: Vec::new(),
             leaves_a_level: false,
+            leave_in_frames: 0,
             underway: None,
             own_settings: OwnSettings::default(),
             forgotten: HashSet::new(),
@@ -478,11 +480,25 @@ impl Online {
         self.show_the_shots(seconds * pace)?;
         self.announce(seconds);
         self.travel(cue);
-        Ok(match cue {
+        if cue == Some(Cue::EnterMap) {
+            self.leave_in_frames = 2;
+        } else if cue == Some(Cue::MapComes) {
+            self.leave_in_frames = 0;
+        }
+        let turn = match cue {
             Some(Cue::EnterMap) => Some(MapTurn::Load(self.next_level)),
             Some(Cue::MapComes) => Some(MapTurn::Show),
             _ => None,
-        })
+        };
+        if turn.is_some() || self.leave_in_frames == 0 {
+            return Ok(turn);
+        }
+        self.leave_in_frames -= 1;
+        if self.leave_in_frames != 0 {
+            return Ok(None);
+        }
+        self.assign_map_info();
+        Ok(Some(MapTurn::Leave))
     }
 
     fn announce(&mut self, seconds: f32) {
@@ -493,14 +509,26 @@ impl Online {
         let fight = self.arena.fight();
         let Some(announcer) = &mut self.show.props.announcer else { return };
         if starts_to_count {
+            announcer.hide_map_info();
             announcer.count_down();
         }
         announcer.tell_someone_loads(self.round.waits_since().is_some_and(|since| since > PATIENCE));
         announcer.follow_the_names(seconds, |slot| fight.torso(slot));
         announcer.show_what_is_typed(self.show.props.talk.as_ref().and_then(Talk::typed), seconds);
+        announcer.step_map_info(seconds);
         announcer.step(seconds, seconds * pace);
         if let Some(talk) = &mut self.show.props.talk {
             talk.step(seconds, seconds * pace, |slot| fight.head(slot));
+        }
+    }
+
+    fn assign_map_info(&mut self) {
+        let Some(map) = self.maps.iter().find(|map| map.scene == self.next_level && map.source.is_none()) else {
+            return;
+        };
+        let name = map.name.clone();
+        if let Some(announcer) = &mut self.show.props.announcer {
+            announcer.assign_new_map(&name, "Landfall");
         }
     }
 
