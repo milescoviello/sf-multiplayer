@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
-use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Report, Thing, Toss};
+use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Report, Stance, Thing, Toss};
 use sf_maps::{Hazard, Makes, Node, Part, PhysicsSettings};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
@@ -329,7 +329,7 @@ fn a_weapon_of_the_boss_turns_into_the_next_one_after_a_shot() {
     arena.play(2);
     let fighter = &arena.brawl.fighters[0];
     assert_eq!(fighter.held.as_ref().map(|held| held.weapon), Some(SWORD));
-    assert!(fighter.fists.since_attack < -1.9 && arena.brawl.loose.is_empty());
+    assert!(fighter.fighting.counter < -1.9 && arena.brawl.loose.is_empty());
 }
 
 #[test]
@@ -382,6 +382,34 @@ fn a_bow_is_held_in_the_shape_its_script_gives_it() {
         arena.stage.scene.shapes.iter().filter(|shape| shape.body.is_some_and(|body| held.bodies.contains(&body)));
     let turns: Vec<i32> = own.map(|shape| (shape.place.rotation.x * 1000.0).round() as i32).collect();
     assert_eq!(turns, [707, 0, -707, 0]);
+}
+
+#[test]
+fn a_block_needs_empty_hands() {
+    let mut arena = Arena::new(&[0.0]);
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(30);
+    (arena.inputs[0].block_held, arena.inputs[0].punch_pressed) = (true, true);
+    arena.play(2);
+    assert!(!arena.brawl.fighters[0].block_handler.is_blocking);
+    assert!(arena.events(0).iter().any(|event| matches!(event, Event::Shot { .. })), "it still shoots");
+    arena.inputs[0].throw_pressed = true;
+    arena.play(40);
+    assert!(arena.brawl.fighters[0].held.is_none() && arena.brawl.fighters[0].block_handler.is_blocking);
+}
+
+#[test]
+fn an_energy_weapon_runs_for_someone_elsewhere_while_they_attack() {
+    let mut arena = Arena::new(&[0.0]);
+    Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings.is_energy_based = true;
+    let mut runs = |stance: Stance| {
+        arena.brawl.fighters[0].hear(Report { stance, weapon: Some(GUN as u8), ..Report::default() });
+        arena.play(2);
+        arena.brawl.fighters[0].hear(Report { stance, weapon: Some(GUN as u8), ..Report::default() });
+        arena.play(1);
+        arena.brawl.fighters[0].held.as_ref().is_some_and(|held| held.is_active)
+    };
+    assert_eq!([Stance::Idle, Stance::Attacks, Stance::Idle].map(&mut runs), [false, true, false]);
 }
 
 #[test]

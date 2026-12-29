@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: punching, hitting and blocking are the game's own classes
+
+- `Fighting`, `PunchForce`, `BlockHandler` and `BlockAnimation` are ported one to one, the second part of #302. All
+  recorded fights, maps and the recorded match stay exact.
+- Found on the way: a player with a weapon who held the block button raised the hands and could not shoot; in the game a
+  block needs empty hands. Flame throwers and other energy weapons did not run for players on other computers. The time
+  between two hits did not pass for someone who was lying down.
+
 ## 2026-12-29: matches run almost twice as fast
 
 - A frame of a match takes 124 instead of 227 microseconds on one core, and 24 matches at once make 135,000 instead of

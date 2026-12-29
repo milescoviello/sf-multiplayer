@@ -4,7 +4,9 @@ use sf_stage::Stage;
 
 use super::anatomy::Anatomy;
 use super::animations::Animations;
-use super::fighter::Fighter;
+use super::block_handler::BlockHandler;
+use super::fighter::{Fighter, Input};
+use super::fighting::Fighting;
 use super::grab_handler::GrabHandler;
 use super::movement::Movement;
 
@@ -42,7 +44,7 @@ impl Controller {
             Self::follow_the_player_actions(fighter, anatomy, stage, seconds);
         }
         if fighter.info.since_fallen < 0.0 {
-            fighter.block.lower();
+            fighter.block_handler.end_block();
         }
     }
 
@@ -52,7 +54,7 @@ impl Controller {
         (fighter.input.jump_pressed, fighter.input.punch_pressed, fighter.input.throw_pressed) = (false, false, false);
         fighter.info.pace_state = 0;
         fighter.take_aim(anatomy, &input, seconds);
-        fighter.use_hands(anatomy, &input, stage);
+        Self::use_hands(fighter, anatomy, stage, &input);
         let [across, up] = input.movement;
         if fighter.controller.can_fly {
             Self::fly(fighter, anatomy, &mut stage.scene, vec3(0.0, up, -across), seconds);
@@ -72,6 +74,29 @@ impl Controller {
             if input.throw_pressed {
                 fighter.throw(anatomy, stage);
             }
+        }
+    }
+
+    fn use_hands(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, input: &Input) {
+        let settings = fighter.armament(anatomy).map(|armament| &armament.settings);
+        if settings.is_some_and(|settings| settings.is_energy_based) {
+            Fighting::activate_weapon(fighter, input.punch_held);
+            return;
+        }
+        let is_full_auto = settings.map_or(fighter.fighting.full_auto, |settings| settings.full_auto);
+        if input.punch_pressed || (is_full_auto && input.punch_held) {
+            Fighting::attack(fighter, anatomy, stage);
+        }
+        if input.block_held {
+            Self::start_block(fighter);
+        } else {
+            fighter.block_handler.end_block();
+        }
+    }
+
+    fn start_block(fighter: &mut Fighter) {
+        if fighter.held.is_none() && fighter.info.since_fallen > 0.0 {
+            BlockHandler::start_block(fighter);
         }
     }
 

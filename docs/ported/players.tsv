@@ -78,3 +78,50 @@ Controller.get_MovementState	port	crates/characters/src/controller.rs::Controlle
 Controller.get_HasControl	inline	crates/characters/src/fighter/remote.rs::Fighter::is_moved_elsewhere	a field	alike in moves/*
 Controller.Move	missing		only computer players call it (#346)
 GrabHandler.EndGrab	port	crates/characters/src/grab_handler.rs::GrabHandler::end_grab	missing: what the grip switched off and who was held
+Fighting..ctor	inline	crates/characters/src/fighting.rs::Fighting::from_values	the values a script starts with	alike in moves/*
+Fighting.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+Fighting.FixedUpdate	port	crates/characters/src/fighting.rs::Fighting::fixed_update		alike in moves/*
+Fighting.Update	port	crates/characters/src/fighting.rs::Fighting::update		alike in arms/*
+Fighting.Attack	port	crates/characters/src/fighting.rs::Fighting::attack	the client plays the sound; the statistics are missing	alike in arms/*
+Fighting.HoldWeaponPosition	port	crates/characters/src/fighting.rs::Fighting::hold_weapon_position		alike in arms/*
+Fighting.HoldWeaponRotation	port	crates/characters/src/fighting.rs::Fighting::hold_weapon_rotation		alike in arms/*
+Fighting.ActivateWeapon	port	crates/characters/src/fighting.rs::Fighting::activate_weapon		alike in arms/*
+Fighting.Punch	port	crates/characters/src/fighting.rs::Fighting::punch		alike in moves/*
+Fighting.DoPunch	inline	crates/characters/src/fighting.rs::Fighting::start_do_punch	starts the coroutine	alike in moves/*
+Fighting.<DoPunch>c__Iterator1..ctor	inline	crates/characters/src/fighting.rs::Fighting::start_do_punch	the compiler wrote this part of the coroutine	alike in moves/*
+Fighting.<DoPunch>c__Iterator1.MoveNext	port	crates/characters/src/fighting.rs::Fighting::do_punch	the client plays the sound; no weapon moves other bodies along (moveTheseAsWelk is empty for all)	alike in moves/*
+Fighting.<DoPunch>c__Iterator1.Dispose	inline	crates/characters/src/fighting.rs::Fighting::go_on_or_stop	the compiler wrote this part of the coroutine	alike in moves/*
+Fighting.<DoPunch>c__Iterator1.Reset	inline	crates/characters/src/fighting.rs::Fighting::start_do_punch	the compiler wrote this part of the coroutine; the game never calls it	alike in moves/*
+Fighting.<DoPunch>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_punching	the compiler wrote this part of the coroutine	alike in moves/*
+Fighting.<DoPunch>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_punching	the compiler wrote this part of the coroutine	alike in moves/*
+Fighting.SetFightState	port	crates/characters/src/fighting.rs::Fighting::set_fight_state	players elsewhere are not in the recorded fights
+Fighting.get_FightState	port	crates/characters/src/fighting.rs::Fighting::fight_state
+Fighting.DoFirstThings	inline	crates/characters/src/fighter/mod.rs::Fighter::new	empty in the game	alike in moves/*
+Fighting.MoveTheseAsWell..ctor	inline	crates/characters/src/fighting.rs::MoveTheseAsWell::from_values	the values a script starts with	alike in moves/*
+Fighting.DropWeapon	own	crates/characters/src/fighter/arms.rs::Fighter::drop_the_weapon	same results, not yet in the shape of the game
+Fighting.ThrowWeapon	own	crates/characters/src/fighter/arms.rs::Fighter::throw	same results, not yet in the shape of the game; dropping an empty weapon is throw_the_empty_weapon_away
+Fighting.Dissarm	own	crates/characters/src/fighter/arms.rs::Fighter::let_go	same results, not yet in the shape of the game
+Fighting.PickUpWeapon	own	crates/characters/src/fighter/arms.rs::Fighter::take_what_it_wants	same results, not yet in the shape of the game
+Fighting.SetWeapon	own	crates/characters/src/fighter/arms.rs::Fighter::draw	same results, not yet in the shape of the game
+Fighting.GrabWeapon	own	crates/characters/src/fighter/arms.rs::Fighter::go_on_grasping	same results, not yet in the shape of the game
+Fighting.AttachHand	own	crates/characters/src/fighter/arms.rs::Fighter::grasp_the_weapon	same results, not yet in the shape of the game
+PunchForce..ctor	inline	crates/characters/src/punch_force.rs::PunchForce::default	the values a script starts with	alike in moves/*
+PunchForce.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+PunchForce.Update	port	crates/characters/src/punch_force.rs::PunchForce::update	finds its own parts again in every frame, which changes nothing	alike in moves/*
+PunchForce.SetPunch	port	crates/characters/src/punch_force.rs::PunchForce::set_punch	the client shows the particles	alike in moves/*
+PunchForce.OnCollisionEnter	port	crates/characters/src/punch_force.rs::PunchForce::on_collision_enter	missing: what a hit on the ground sets off (no weapon has it), statistics and achievements	alike in moves/*
+PunchForce.PlayPunchSound	missing		only messages of other players call it
+PunchForce.HitStop	missing		nothing calls it
+BlockHandler..ctor	inline	crates/characters/src/block_handler.rs::BlockHandler::default	the values a script starts with	alike in moves/*
+BlockHandler.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+BlockHandler.Update	port	crates/characters/src/block_handler.rs::BlockHandler::update		alike in moves/*
+BlockHandler.StartBlock	port	crates/characters/src/block_handler.rs::BlockHandler::start_block	the client plays the sound	alike in moves/*
+BlockHandler.EndBlock	port	crates/characters/src/block_handler.rs::BlockHandler::end_block		alike in moves/*
+BlockHandler.DoBlock	own	crates/client/src/show.rs::Show::block	missing: the time of the block for the achievement
+BlockAnimation..ctor	inline	crates/characters/src/block_animation.rs::BlockAnimation::default	the values a script starts with	alike in moves/*
+BlockAnimation.Update	own	crates/characters/src/block_animation.rs::BlockAnimation::update	missing: the two arcs beside the player
+Controller.Attack	inline	crates/characters/src/fighting.rs::Fighting::attack	calls Fighting.Attack	alike in moves/*
+Controller.StartBlock	port	crates/characters/src/controller.rs::Controller::start_block		alike in moves/*
+Controller.EndBlock	inline	crates/characters/src/block_handler.rs::BlockHandler::end_block	calls BlockHandler.EndBlock	alike in moves/*
+Controller.ActivateEnergy	inline	crates/characters/src/fighting.rs::Fighting::activate_weapon	calls Fighting.ActivateWeapon	alike in arms/*
+Controller.Throw	own	crates/characters/src/fighter/arms.rs::Fighter::throw	the throw itself is not yet in the shape of the game

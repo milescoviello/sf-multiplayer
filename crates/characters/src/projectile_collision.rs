@@ -172,8 +172,8 @@ impl ProjectileCollision {
 impl Brawl {
     fn blocks(&self, target: usize, normalized: Vec3) -> bool {
         const FRESH: f32 = 0.3;
-        let block = &self.fighters[target].block;
-        self.fighters[target].guards_against(normalized) && block.is_up && block.since_start < FRESH
+        let block = &self.fighters[target].block_handler;
+        block.guards_against(normalized) && block.is_blocking && block.since_block_start < FRESH
     }
 
     fn damage_a_body_part(

@@ -5,13 +5,14 @@ use sf_physics::{Body, BodyId, JointId, Scene, Shape, Shown, script};
 use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
-use super::punch::Piece;
 use super::rig::{FORWARD, accelerate, accelerate_spin, change_velocity, direction, length, position};
 use super::{Event, Fighter};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::{Armament, Leftover};
 use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
+use crate::fighting::{Fighting, Rig};
 use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay, lay_empty};
+use crate::punch_force::PunchForce;
 use crate::saw::SawState;
 use crate::zones::{Reach, Trigger};
 
@@ -32,16 +33,17 @@ pub struct Held {
     tree: Tree,
     added: Added,
     spins_at: f32,
-    pub(super) bullets_left: i64,
+    bullets_left: i64,
     shots: i64,
     empties_itself: bool,
     seconds_left: f32,
     pub lasted: f32,
-    pub(super) shoots_in: Option<f32>,
+    shoots_in: Option<f32>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
     leftover: Option<Leftover>,
     pub saw: Option<SawState>,
+    pub(crate) punch_forces: Vec<(usize, PunchForce)>,
 }
 
 impl Held {
@@ -83,10 +85,16 @@ impl Held {
             shots_fired: 0,
             leftover: armament.leftover,
             saw: armament.saw.as_ref().map(SawState::new),
+            punch_forces: armament.punch_forces.clone(),
         }
     }
 
-    fn object(&self, holder: &Object, node: usize) -> Object {
+    pub(crate) fn punch_force_of(&mut self, body: BodyId) -> Option<&mut PunchForce> {
+        let node = self.added.bodies.iter().position(|own| *own == Some(body))?;
+        self.punch_forces.iter_mut().find(|(own, _)| *own == node).map(|(_, punch_force)| punch_force)
+    }
+
+    pub(crate) fn object(&self, holder: &Object, node: usize) -> Object {
         match self.tree.nodes[node].parent {
             Some(parent) => self.object(holder, parent as usize).holding(self.place_of(node)),
             None => holder.clone(),
@@ -251,7 +259,7 @@ impl Fighter {
         let Some(held) = &mut self.held else { return };
         let Some((node, spin)) = anatomy.armory[held.weapon].spin else { return };
         let seconds = seconds.clamp(0.0, LONGEST);
-        let wanted = if self.fists.since_attack < JUST_SHOT || held.is_active { 1.0 } else { 0.0 };
+        let wanted = if self.fighting.counter < JUST_SHOT || held.is_active { 1.0 } else { 0.0 };
         let share = f64::from(seconds * CHANGES_PER_SECOND);
         let before = f64::from(held.spins_at);
         held.spins_at = if spin.only_when_shooting { (before + (wanted - before) * share) as f32 } else { 0.0 };
@@ -280,7 +288,7 @@ impl Fighter {
         held.tree.nodes[string].position = STRING_BEHIND_THE_BOW;
     }
 
-    pub(super) fn throw_the_empty_weapon_away(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+    pub(crate) fn throw_the_empty_weapon_away(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.3;
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
@@ -299,7 +307,7 @@ impl Fighter {
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
         let (weapon, at, toward) = (held.weapon, vec3(0.0, at.y, at.z), self.aim.forward);
-        let aim = self.throws_toward;
+        let aim = self.fighting.aiming_vector;
         self.events.push(Event::Threw { weapon, at, toward, aim });
         let toss = Toss::Flies { by: usize::from(self.layer - FIRST_LAYER), aim };
         self.toss(anatomy, stage, weapon, &Transform { position: at, rotation: look_along(toward) }, toss);
@@ -310,8 +318,8 @@ impl Fighter {
 
     pub fn throw_as_told(&mut self, stage: &mut Stage) {
         self.let_go(stage);
-        self.start_a_swing(Piece::Limb(Limb::RightHand), None, 1.0);
-        self.fists.since_attack = 0.0;
+        Fighting::start_do_punch(self, Rig::Limb(Limb::RightHand), None, 1.0);
+        self.fighting.counter = 0.0;
         self.shakes.push(self.aim.forward * SHAKE_OF_A_THROW);
     }
 
@@ -322,7 +330,7 @@ impl Fighter {
         };
         Leftover::pass(&mut held.leftover, &mut held.tree, &mut held.added, stage, seconds);
         held.bodies.retain(|body| held.added.bodies.contains(&Some(*body)));
-        if settings.lasts_seconds != 0.0 && self.fists.since_attack > 0.0 {
+        if settings.lasts_seconds != 0.0 && self.fighting.counter > 0.0 {
             held.lasted += seconds;
         }
         let is_over = settings.lasts_seconds != 0.0 && held.lasted > settings.lasts_seconds;
@@ -333,9 +341,9 @@ impl Fighter {
             self.shakes.push((forward + in_a_ball(&mut self.random)) * (seconds * settings.shake));
         }
         let is_used_up = held.seconds_left < 0.0;
-        let goes_on = held.empties_itself && self.fists.since_attack > settings.cooldown;
+        let goes_on = held.empties_itself && self.fighting.counter > settings.cooldown;
         if goes_on {
-            self.fists.since_attack = 0.0;
+            self.fighting.counter = 0.0;
             self.shoot(anatomy, stage);
         }
         if is_over {
@@ -358,7 +366,7 @@ impl Fighter {
         self.shoot(anatomy, stage);
     }
 
-    pub(super) fn armament<'a>(&self, anatomy: &'a Anatomy) -> Option<&'a Armament> {
+    pub(crate) fn armament<'a>(&self, anatomy: &'a Anatomy) -> Option<&'a Armament> {
         self.held.as_ref().map(|held| &anatomy.armory[held.weapon])
     }
 
@@ -383,17 +391,20 @@ impl Fighter {
         }
     }
 
-    pub(super) fn hold_the_weapon(&self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
-        const AHEAD_OF_THE_AIM: f32 = 0.05;
-        let Some((armament, held)) = self.armament(anatomy).zip(self.held.as_ref()) else { return };
-        let (body, settings) = (held.body(), &armament.settings);
-        let place = self.aim.at() + self.aim.forward * AHEAD_OF_THE_AIM;
-        let own = &scene.bodies[body];
-        let away = place - own.pose().point(own.center_in_body.position);
-        accelerate(scene, body, away * settings.position_force * seconds);
-        let forward = script::turn_vector(held.object(&self.holder, armament.node).place().rotation, FORWARD);
-        let turn = script::cross(forward, self.aim.forward) * script::angle_degrees(forward, self.aim.forward);
-        accelerate_spin(scene, body, turn * settings.rotation_force * seconds);
+    pub(crate) fn use_up_a_bullet(&mut self) -> bool {
+        let Some(held) = &mut self.held else { return false };
+        held.bullets_left -= 1;
+        held.bullets_left <= 0
+    }
+
+    pub(crate) fn call_swing_event(&mut self, anatomy: &Anatomy, scene: &mut Scene) {
+        const BLINKS_BY: f32 = 3.0;
+        let Some(held) = &mut self.held else { return };
+        let armament = &anatomy.armory[held.weapon];
+        held.shoots_in = armament.settings.shoots_when_swung.then_some(armament.settings.shoot_delay);
+        if armament.blinks {
+            self.blink(scene, self.aim.forward * BLINKS_BY);
+        }
     }
 
     pub fn let_go(&mut self, stage: &mut Stage) {
@@ -410,7 +421,7 @@ impl Fighter {
         let Some(armament) = self.armament(anatomy) else { return };
         let settings = &armament.settings;
         if settings.rests_seconds_once_lost != 0.0 {
-            self.fists.since_attack = -settings.rests_seconds_once_lost;
+            self.fighting.counter = -settings.rests_seconds_once_lost;
         }
         self.let_go(stage);
         self.takes = settings.turns_into;
@@ -531,7 +542,7 @@ impl Fighter {
         }
     }
 
-    pub(super) fn shoot(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+    pub(crate) fn shoot(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(armament) = self.armament(anatomy) else { return };
         let settings = &armament.settings;
         let Some(held) = &mut self.held else { return };
@@ -540,7 +551,7 @@ impl Fighter {
         if settings.shots_before_reload != 0 {
             held.shots += 1;
             if held.shots >= settings.shots_before_reload {
-                self.fists.since_attack = -settings.reload_time;
+                self.fighting.counter = -settings.reload_time;
                 (held.shots, held.empties_itself, is_lost) = (0, false, settings.is_lost_on_reload);
             }
         }

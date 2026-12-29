@@ -4,7 +4,6 @@ use sf_physics::{Scene, script};
 
 use super::rig::{FORWARD, RIGHT};
 use super::{Fighter, Input};
-use crate::Weapon;
 use crate::anatomy::{Anatomy, Limb};
 
 const STICK_AIMS: f32 = 0.1;
@@ -14,7 +13,7 @@ const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 pub struct Aim {
     pub forward: Vec3,
     pub wanted: Vec3,
-    helper: Vec3,
+    pub(crate) helper: Vec3,
     holder: Object,
     from: Vec3,
     at: Vec3,
@@ -45,15 +44,6 @@ impl Aim {
 
     pub fn at(&self) -> Vec3 {
         self.at
-    }
-
-    pub(super) fn throws_toward(&self, weapon: Option<&Weapon>) -> Vec3 {
-        const HEAVY_UP_TO: f32 = 1000.0;
-        if weapon.is_some_and(|weapon| weapon.gradual_rotation_speed <= HEAVY_UP_TO) {
-            self.helper
-        } else {
-            self.forward
-        }
     }
 
     pub(super) fn turn_to(&mut self, wanted: Vec3) {
