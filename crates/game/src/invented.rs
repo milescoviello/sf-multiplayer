@@ -1,13 +1,14 @@
 use sf_characters::puppet::puppet;
 use sf_maps::{
     Animated, Body, Collider, Curve, GameMap, Key, MapPack, Node, NodeId, Part, PhysicsSettings, Shape, StartScene,
-    StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
+    StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
 };
 use sf_world::GameFiles;
 
 pub const ROOM: NodeId = 2;
 pub const DOOR: NodeId = 4;
 pub const EDGE: NodeId = 0;
+pub const STATISTICS: u32 = 102;
 pub const WEAPON_ON_THE_MAP: [f32; 3] = [0.0, 6.0, 1.0];
 
 fn line(from: f32, to: f32) -> Curve {
@@ -47,6 +48,26 @@ fn node(name: &str, parent: Option<NodeId>, position: [f32; 3], scale: [f32; 3],
     Node { name, parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
 }
 
+fn words_for_statistics() -> StatWords {
+    const CHECKS: [&str; 10] = [
+        "CheckForBestKiller",
+        "CheckForWorstKiller",
+        "CheckForFallOut",
+        "CheckForBulletHits",
+        "CheckForPickups",
+        "CheckForBulletFired",
+        "CheckForPunches",
+        "CheckForBlocks",
+        "CheckForBulletMissed",
+        "CheckForCrownSteals",
+    ];
+    let wording = |check: &str| vec![vec![StatPiece::Player, StatPiece::Text(format!(" {check} ")), StatPiece::Number]];
+    StatWords {
+        colors: ["ONE", "TWO", "THREE", "FOUR"].map(String::from).into(),
+        wordings: CHECKS.iter().map(|check| ((*check).to_owned(), wording(check))).collect(),
+    }
+}
+
 fn start_scene() -> StartScene {
     let one = [1.0; 3];
     let edge = Node { active: false, ..node("Death", None, [0.0, -40.0, 0.0], [10.0, 1.0, 60.0], vec![solid()]) };
@@ -72,10 +93,20 @@ fn start_scene() -> StartScene {
             players_seconds: 2.0,
         },
         words_for_winners: vec!["WON".into(), "GOT IT".into()],
+        words_for_statistics: words_for_statistics(),
         sounds_for_winners: 3,
-        statistics: GameMap::default(),
+        statistics: statistics(),
         camera: None,
     }
+}
+
+fn statistics() -> GameMap {
+    let mut own = map(STATISTICS, 0.0);
+    let stat_level = own.tree.nodes.len() as NodeId;
+    own.tree.nodes[0].parts.push(Part::Enables { node: stat_level, seconds: 3.0 });
+    own.tree.nodes.push(Node { active: false, ..node("StatLevel", Some(0), [0.0; 3], [1.0; 3], vec![]) });
+    own.places_in_file.push(2);
+    own
 }
 
 fn map_with_a_gun(scene: u32, height: f32) -> GameMap {

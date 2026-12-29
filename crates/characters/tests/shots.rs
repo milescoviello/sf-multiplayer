@@ -67,6 +67,23 @@ fn a_bullet_flies_as_fast_as_in_the_game_and_stays_at_the_nearest_wall() {
     let bullet = range.brawl.volleys[0].bullets[0];
     assert!(is_near(bullet.at, ALONG * 10.0) && bullet.state != BulletState::Flies, "{bullet:?}");
     assert_eq!(range.brawl.bursts.len(), 1);
+    let counts = range.brawl.fighters[0].stats;
+    assert_eq!((counts.bullets_missed, counts.bullets_hit), (1, 0));
+}
+
+#[test]
+fn a_bullet_that_hits_someone_counts_for_the_shooter_and_a_bounce_does_not() {
+    let mut range = Range::new(|_| (), &[]);
+    range.brawl.join(&mut range.stage, vec3(0.0, -0.5, 5.0));
+    range.fire(Vec3::ZERO, 10);
+    let stats = range.brawl.fighters[0].stats;
+    assert_eq!((stats.bullets_hit, stats.bullets_missed), (1, 0));
+    let bounces = |flight: &mut Flight| {
+        flight.bounce = Some(ProjectileBounce { bounces: 3, lose_team_on_bounce: false });
+    };
+    let mut bouncy = Range::new(bounces, &[([0.0, 0.0, 5.5], [1.0, 50.0, 1.0])]);
+    bouncy.fire(Vec3::ZERO, 8);
+    assert_eq!(bouncy.brawl.fighters[0].stats.bullets_missed, 0);
 }
 
 #[test]

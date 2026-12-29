@@ -102,11 +102,15 @@ impl ProjectileCollision {
                     brawl.damage_a_body_part(stage, volley, bullet, rigidbody, hit);
                 } else if let Some(bounce) = bullet.bounce {
                     return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+                } else if let Some(damager) = volley.shooter {
+                    brawl.fighters[damager].stats.bullets_missed += 1;
                 }
                 force_added = Self::add_force(brawl, stage, volley, bullet, rigidbody);
             }
         } else if let Some(bounce) = bullet.bounce {
             return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+        } else if let Some(damager) = volley.shooter {
+            brawl.fighters[damager].stats.bullets_missed += 1;
         }
         if !own.never_stop {
             bullet.state =
@@ -184,6 +188,9 @@ impl Brawl {
         rigidbody: BodyId,
         hit: &RaycastHit,
     ) {
+        if let Some(damager) = volley.shooter {
+            self.fighters[damager].stats.bullets_hit += 1;
+        }
         let own = bullet.collision.own;
         let has_control = |fighter: usize| self.fighters[fighter].controller.has_control;
         let owner = self.owners.get(&rigidbody).copied();

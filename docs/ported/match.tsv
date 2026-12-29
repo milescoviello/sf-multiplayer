@@ -56,3 +56,23 @@ GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start
 GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down; has tests
 GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby	only the maps of the game have a number
 OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missing: what it switches on and off, the camera
+StatLevel..ctor	inline	crates/game/src/stat_level.rs::StatLevel::start_stat_level	
+StatLevel.Start	inline	crates/game/src/stat_level.rs::Game::update_the_stat_level	the level switches its text on after three seconds
+StatLevel.Update	missing		adds up a time that nothing reads
+StatLevel.StartStatLevel	port	crates/game/src/stat_level.rs::StatLevel::start_stat_level	has tests
+StatLevel.PlayStats	port	crates/game/src/stat_level.rs::Game::update_the_stat_level	has tests
+StatLevel.<PlayStats>c__Iterator0.MoveNext	port	crates/game/src/stat_level.rs::Game::update_the_stat_level	has tests
+StatLevel.PlayText	port	crates/game/src/stat_level.rs::PlayText::pass	has tests
+StatLevel.<PlayText>c__Iterator1.MoveNext	port	crates/game/src/stat_level.rs::PlayText::pass	has tests
+StatLevel.PlayerIDToColor	inline	crates/game/src/stat_level.rs#say	the words come from the installed game
+StatLevel.CheckForThrows	missing		the game never calls it
+StatLevel.CheckForBestKiller	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForWorstKiller	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForFallOut	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForBulletHits	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForPickups	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForBulletFired	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForPunches	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForBlocks	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForBulletMissed	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+StatLevel.CheckForCrownSteals	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game

@@ -6,7 +6,7 @@ CharacterInformation.Fall	missing		nothing calls it
 CheckForGroundCollision..ctor	inline	crates/characters/src/character_information.rs::CharacterInformation::start	the values a script starts with	alike in moves/*
 CheckForGroundCollision.Start	inline	crates/characters/src/check_for_ground_collision.rs::Limb::is_vital	finds its own parts	alike in moves/*
 CheckForGroundCollision.FixedUpdate	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::fixed_update		alike in moves/*
-CheckForGroundCollision.Collide	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::collide	missing: the statistics and achievements of a fall
+CheckForGroundCollision.Collide	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::collide	missing: the achievements of a fall
 CheckForGroundCollision.OnCollisionEnter	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
 CheckForGroundCollision.OnCollisionStay	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
 Movement..ctor	inline	crates/characters/src/movement.rs::Movement::from_values	the values a script starts with	alike in moves/*
@@ -82,7 +82,7 @@ Fighting..ctor	inline	crates/characters/src/fighting.rs::Fighting::from_values	t
 Fighting.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 Fighting.FixedUpdate	port	crates/characters/src/fighting.rs::Fighting::fixed_update		alike in moves/*
 Fighting.Update	port	crates/characters/src/fighting.rs::Fighting::update		alike in arms/*
-Fighting.Attack	port	crates/characters/src/fighting.rs::Fighting::attack	the client plays the sound; the statistics are missing	alike in arms/*
+Fighting.Attack	port	crates/characters/src/fighting.rs::Fighting::attack	the client plays the sound	alike in arms/*
 Fighting.HoldWeaponPosition	port	crates/characters/src/fighting.rs::Fighting::hold_weapon_position		alike in arms/*
 Fighting.HoldWeaponRotation	port	crates/characters/src/fighting.rs::Fighting::hold_weapon_rotation		alike in arms/*
 Fighting.ActivateWeapon	port	crates/characters/src/fighting.rs::Fighting::activate_weapon		alike in arms/*
@@ -109,7 +109,7 @@ PunchForce..ctor	inline	crates/characters/src/punch_force.rs::PunchForce::defaul
 PunchForce.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 PunchForce.Update	port	crates/characters/src/punch_force.rs::PunchForce::update	finds its own parts again in every frame, which changes nothing	alike in moves/*
 PunchForce.SetPunch	port	crates/characters/src/punch_force.rs::PunchForce::set_punch	the client shows the particles	alike in moves/*
-PunchForce.OnCollisionEnter	port	crates/characters/src/punch_force.rs::PunchForce::on_collision_enter	missing: what a hit on the ground sets off (no weapon has it), statistics and achievements	alike in moves/*
+PunchForce.OnCollisionEnter	port	crates/characters/src/punch_force.rs::PunchForce::on_collision_enter	missing: what a hit on the ground sets off (no weapon has it), achievements	alike in moves/*
 PunchForce.PlayPunchSound	missing		only messages of other players call it
 PunchForce.HitStop	missing		nothing calls it
 BlockHandler..ctor	inline	crates/characters/src/block_handler.rs::BlockHandler::default	the values a script starts with	alike in moves/*
@@ -169,7 +169,7 @@ BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_upda
 BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		alike in blasts/*
 BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	alike in hits/*
 BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle	missing: the achievements for a blow
-BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start; missing: what makes a player fly, computer players, the count of weapons picked up
+BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start; missing: what makes a player fly, computer players
 BodyPart.KineticEnergy	missing		the game throws its result away
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay	no recording has someone below a heavy piece
 GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
@@ -287,3 +287,7 @@ Torso.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb
 Weapons..ctor	inline	crates/characters/src/armory.rs#armory	marks the weapons of a player, empty in the game	alike in moves/*
 Weapons.Start	inline	crates/characters/src/armory.rs#armory	marks the weapons of a player, empty in the game	alike in moves/*
 Weapons.Update	inline	crates/characters/src/armory.rs#armory	marks the weapons of a player, empty in the game	alike in moves/*
+CharacterStats..ctor	inline	crates/characters/src/fighter/mod.rs::Fighter::new	everything starts at zero
+CharacterStats.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	empty in the game
+CharacterStats.GetString	missing		the game never calls it
+CharacterStats.SetRandomStats	missing		the game never calls it

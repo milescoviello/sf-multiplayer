@@ -18,7 +18,7 @@ pub(super) fn body(file: &[u8], address: usize) -> Result<&[u8]> {
     data.bytes(size)
 }
 
-fn text(strings: &[u8], token: u32) -> Result<String> {
+pub(super) fn text(strings: &[u8], token: u32) -> Result<String> {
     let mut data = Reader::new(strings.get((token & 0x00ff_ffff) as usize..).unwrap_or_default());
     let length = compressed(&mut data)?;
     let (pairs, _) = data.bytes(length)?.as_chunks();

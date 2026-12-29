@@ -333,7 +333,7 @@ all_compared_in = ["arms/*"]
 
 [[section.group]]
 name = "Posing"
-scripts = ["JointAnimation", "Animations", "RigidWobble", "StatLevel"]
+scripts = ["JointAnimation", "Animations", "RigidWobble"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
 "Animations" = "crates/characters/src/animations.rs#fn run"
@@ -441,8 +441,9 @@ name = "Match and network"
 scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "MultiplayerManager",
   "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData", "Crown",
   "DisableIfPlayed", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder", "HostLeverHandler",
-  "OnlineBox", "OnlineRoom"]
+  "OnlineBox", "OnlineRoom", "StatLevel"]
 [section.group.proofs]
+"StatLevel" = "test:the_statistics_name_who_did_the_most_and_who_the_least"
 "MultiplayerManager" = "crates/lobby/src/lobby.rs#impl Lobby"
 "P2PPackageHandler" = "crates/protocol/src/msg.rs#PLAYER_UPDATE"
 "SyncableObjectManager" = "crates/lobby/src/snapshot.rs#fn "

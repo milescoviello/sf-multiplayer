@@ -34,6 +34,7 @@ use crate::pictures::{NOISE_SEED, recorded_numbers};
 use crate::render::{Gpu, Player};
 use crate::replay::Replay;
 use crate::speaker::Speaker;
+use crate::stat_level::StatLevel;
 use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
 use crate::view::View;
@@ -70,6 +71,7 @@ struct Viewer {
     replay_sink: Option<std::net::UdpSocket>,
     pause_manager: Option<PauseManager>,
     online_room: Option<OnlineRoom>,
+    stat_level: Option<StatLevel>,
     speaker: Option<Speaker>,
     options: Options,
     weapon_choices: WeaponChoices,
@@ -97,6 +99,7 @@ impl Viewer {
             replay_sink: None,
             pause_manager: None,
             online_room: None,
+            stat_level: None,
             speaker,
             options: Options::default(),
             weapon_choices: WeaponChoices::default(),
@@ -444,6 +447,13 @@ impl Viewer {
             own.update(Frame::of(seconds), &playing.game.online_room);
             room = Some(own.board.sheets(None));
         }
+        let mut statistics = None;
+        if let (Some((_, game)), Some(own)) = (played(&mut self.online, &mut self.local_match), &mut self.stat_level)
+            && let Some(level) = &game.stat_level
+        {
+            own.update(Frame::of(seconds), level);
+            statistics = Some(own.board.sheets(None));
+        }
         let (Some(open), Some((view, game))) = (&mut self.open, played(&mut self.online, &mut self.local_match)) else {
             if let Some(open) = &mut self.open {
                 open.paint(&[], Loose { menu, sheets: room.into_iter().collect(), ..Loose::default() });
@@ -462,7 +472,7 @@ impl Viewer {
         open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
         let loose = || {
             let mut loose = Loose { menu: menu.clone(), ..view.loose(game) };
-            loose.sheets.extend(room.clone());
+            loose.sheets.extend(room.clone().into_iter().chain(statistics.clone()));
             loose
         };
         self.frames_drawn += 1;
@@ -478,6 +488,7 @@ impl Viewer {
     fn end_of_frame(&mut self) {
         self.pause_manager.iter_mut().for_each(|own| own.board.end_of_frame());
         self.online_room.iter_mut().for_each(|own| own.board.end_of_frame());
+        self.stat_level.iter_mut().for_each(|own| own.board.end_of_frame());
     }
 
     fn type_or_press(
@@ -735,7 +746,8 @@ impl ApplicationHandler for Viewer {
             painter.meet_players(&self.art, &character);
             painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures });
             let online_room = self.online_room.insert(OnlineRoom::new(&mut self.art)?);
-            let mut boards = vec![&*menu, &online_room.board];
+            let stat_level = self.stat_level.insert(StatLevel::new(&mut self.art)?);
+            let mut boards = vec![&*menu, &online_room.board, &stat_level.board];
             if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
                 let show = &view.show;
                 boards.extend(show.props.talk.iter().flat_map(Talk::boards));

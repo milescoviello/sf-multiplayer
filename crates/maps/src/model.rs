@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::draw::ShakingCamera;
@@ -24,9 +26,23 @@ pub struct StartScene {
     pub disabled_on_start: Vec<NodeId>,
     pub travel: Travel,
     pub words_for_winners: Vec<String>,
+    pub words_for_statistics: StatWords,
     pub sounds_for_winners: usize,
     pub statistics: GameMap,
     pub camera: Option<ShakingCamera>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StatPiece {
+    Text(String),
+    Player,
+    Number,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct StatWords {
+    pub colors: Vec<String>,
+    pub wordings: BTreeMap<String, Vec<Vec<StatPiece>>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -558,6 +574,7 @@ pub struct Key {
 }
 
 mod slope {
+
     use serde::{Deserialize, Deserializer, Serializer};
 
     #[allow(clippy::trivially_copy_pass_by_ref)]

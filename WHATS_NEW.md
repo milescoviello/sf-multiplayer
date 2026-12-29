@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: the statistics after thirty maps
+
+- The level that comes after thirty maps says who has the most and the fewest kills, falls, hits, weapons, shots,
+  punches, blocks, misses and stolen crowns, letter by letter as in the game. It was empty before, and most of it was not
+  counted. The words are read from the installed game.
+
 ## 2026-12-29: online matches run in the ported game
 
 - An online match runs in the same `sf-game::Game` as a local one: rounds, the countdown, the travel to the next map,

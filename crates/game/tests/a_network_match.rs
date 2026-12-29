@@ -92,7 +92,7 @@ fn a_guest_waits_for_the_host_to_end_a_round_and_to_start_the_next() {
     assert!(!game.manager.in_fight);
     run(&mut game, 3);
     assert!(game.manager.in_fight && game.time.manager_time > 0.99);
-    assert_eq!(game.controller_handler.player_with_id(OWN).expect("a player").stats.wins, 1);
+    assert_eq!(game.brawl.fighters[own].stats.wins, 1);
     for (player_id, along) in [(OWN, 5.0), (OTHER, -5.0)] {
         assert!((hip(&game, player_id).z - along).abs() < 0.5, "{player_id} at {:?}", hip(&game, player_id));
         assert!(!game.brawl.fighters[fighter(&game, player_id)].info.is_dead);

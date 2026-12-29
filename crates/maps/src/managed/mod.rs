@@ -2,6 +2,7 @@ mod layout;
 mod metadata;
 mod methods;
 mod value;
+mod wordings;
 mod words;
 
 use std::path::Path;
@@ -10,6 +11,7 @@ use std::rc::Rc;
 pub use methods::Methods;
 pub use value::{Record, Value};
 
+use crate::model::StatWords;
 pub use crate::unity::Script;
 use crate::unity::{GameFiles, Pointer, Result, fail};
 use layout::Layouts;
@@ -50,6 +52,10 @@ impl Settings {
 
 pub(crate) fn lists_of_a_new(files: &GameFiles, class: &str) -> Result<Vec<Vec<String>>> {
     words::lists_of_a_new(&std::fs::read(files.directory.join(LIBRARIES).join(GAME_CODE))?, class)
+}
+
+pub(crate) fn words_for_statistics(files: &GameFiles) -> Result<StatWords> {
+    wordings::words_for_statistics(&std::fs::read(files.directory.join(LIBRARIES).join(GAME_CODE))?)
 }
 
 pub fn methods_of_the_game(game_data: &Path) -> Result<Methods> {

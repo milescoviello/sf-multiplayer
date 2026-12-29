@@ -23,6 +23,7 @@ use crate::anatomy::{Anatomy, Limb};
 use crate::block_animation::BlockAnimation;
 use crate::block_handler::BlockHandler;
 use crate::body_part::BodyPart;
+use crate::character_stats::CharacterStats;
 use crate::controller::Controller;
 use crate::fighting::Rig;
 use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
@@ -126,6 +127,7 @@ pub struct Fighter {
     block_animation: BlockAnimation,
     punch_forces: Vec<Option<PunchForce>>,
     pub health_handler: HealthHandler,
+    pub stats: CharacterStats,
     pub(crate) body_parts: Vec<BodyPart>,
     pub events: Vec<Event>,
     pub shakes: Vec<Vec3>,
@@ -172,6 +174,7 @@ impl Fighter {
             block_animation: BlockAnimation::default(),
             punch_forces: anatomy.punch_forces.clone(),
             health_handler: anatomy.health_handler.clone(),
+            stats: CharacterStats::default(),
             body_parts: anatomy.body_parts.clone(),
             events: vec![],
             shakes: vec![],

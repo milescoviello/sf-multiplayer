@@ -169,6 +169,7 @@ impl PunchForce {
                     let force = -toward * force * 1000.0;
                     knock(&mut stage.scene, me.body(Limb::Torso), force);
                     me.events.push(Event::Blocked { target, force });
+                    other.stats.blocks += 1;
                 }
             } else if !self.unblockable && other.fighting.clashes_with(&me.fighting) {
                 me.events.push(Event::Clashed { target, at, with: piece });
@@ -178,6 +179,7 @@ impl PunchForce {
                 let Some(part) = part else { return brawl.push_all(&mut stage.scene, index, pushes) };
                 let torso = Piece::Limb(Limb::Torso);
                 me.fighting.counter = COUNTER_AFTER_A_HIT;
+                me.stats.punches_landed += 1;
                 if acts {
                     me.shakes.push(toward * force * 0.02);
                     me.events.push(Event::Struck { with: piece });
@@ -212,6 +214,7 @@ impl PunchForce {
         };
         own.effect_cd = 0.0;
         me.fighting.counter = COUNTER_AFTER_A_HIT;
+        me.stats.punches_landed += 1;
         (me.info.since_grounded, me.standing.gravity) = (0.0, 0.0);
         me.shakes.push(toward * FORCE * 0.01);
         if acts {

@@ -168,7 +168,7 @@ fn compare_frame(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
     }
     let players = &game.controller_handler.players;
     let stats = players.iter().map(|player| {
-        let own = player.stats;
+        let own = game.brawl.fighters[player.fighter].stats;
         vec![player.player_id as u32, own.wins, own.kills, own.deaths, own.suicides, own.crown_steals]
     });
     let stats: Vec<_> = stats.collect();

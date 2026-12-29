@@ -70,7 +70,8 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     for (player, along) in [(0, 5.0), (1, -5.0)] {
         assert!((place(&game, player, Limb::Hip).z - along).abs() < 0.5);
     }
-    let stats: Vec<_> = game.controller_handler.players.iter().map(|player| player.stats).collect();
+    let stats: Vec<_> =
+        game.controller_handler.players.iter().map(|player| game.brawl.fighters[player.fighter].stats).collect();
     assert_eq!([stats[0].deaths, stats[1].kills, stats[1].wins, stats[0].suicides], [1, 1, 1, 0]);
     assert_eq!(game.crown.crown_barrer, Some(1));
 }

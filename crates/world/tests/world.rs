@@ -4,8 +4,8 @@ use sf_characters::puppet::{GUN, puppet};
 use sf_characters::{Report, Stance};
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, Collider, Curve, DelayedSpawn, Destructible, EffectId, Explosion,
-    GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene, StateAnimation, StateCurve,
-    Surface, Synced, Travel, Tree,
+    GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene, StatWords, StateAnimation,
+    StateCurve, Surface, Synced, Travel, Tree,
 };
 use sf_protocol::{MsgType, channel};
 use sf_world::{GameFiles, ObjectState, PlayerUpdate, Shot, World};
@@ -113,6 +113,7 @@ fn start_scene() -> StartScene {
         enabled_on_start: vec![],
         disabled_on_start: vec![],
         travel,
+        words_for_statistics: StatWords::default(),
         words_for_winners: vec![],
         sounds_for_winners: 0,
         statistics: GameMap::default(),

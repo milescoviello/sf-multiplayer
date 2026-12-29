@@ -2,7 +2,7 @@ use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::RECT_TRANSFORM;
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
-use crate::extract::start_scene::{self, axes, reference, state_animation};
+use crate::extract::start_scene::{self, STATISTICS_SCENE, axes, reference, state_animation};
 use crate::managed::{Record, Value, lists_of_a_new};
 use crate::model::{Animated, CodeAnimation, StateAnimation};
 use crate::unity::{Pointer, Reader, Result, fail};
@@ -469,10 +469,22 @@ impl Art {
 
     pub fn screen(&mut self, name: &str) -> Result<Screen> {
         let branch = Hierarchy::scene(&self.files, MAIN_SCENE)?.branch(&self.files, name)?;
+        self.screen_of(&branch)
+    }
+
+    pub fn screen_of_the_statistics(&mut self) -> Result<Screen> {
+        let level = format!("level{STATISTICS_SCENE}");
+        let branch = Hierarchy::scene(&self.files, &level)?.branch(&self.files, "StatLevel")?;
+        let screen = self.screen_of(&branch);
+        self.files.close(&level);
+        screen
+    }
+
+    fn screen_of(&mut self, branch: &Hierarchy) -> Result<Screen> {
         let mut elements: Vec<_> = branch.nodes.iter().map(|raw| self.element(raw)).collect::<Result<_>>()?;
-        self.vertical_layouts(&branch, &mut elements)?;
+        self.vertical_layouts(branch, &mut elements)?;
         for (index, (raw, element)) in branch.nodes.iter().zip(&mut elements).enumerate() {
-            element.button = self.button(&branch, raw, index)?;
+            element.button = self.button(branch, raw, index)?;
         }
         Ok(Screen { elements })
     }
