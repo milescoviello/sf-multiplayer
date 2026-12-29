@@ -183,6 +183,13 @@ fn buffer_blocks_have_fixed_offsets() {
     assert_eq!(structured[player_start + 63].to_bits(), (held.bullets_left as f32).to_bits());
     let expected_limbs: Vec<f32> = observation.players[0].unwrap().limbs.into_iter().flatten().collect();
     assert_eq!(&structured[player_start + 8..player_start + 50], expected_limbs.as_slice());
+    played.game_mut().brawl.volleys[0].shooter = None;
+    let without_shooter = played.observe(0).expect("observation without shooter");
+    played.write_observation(0, &mut direct).expect("direct buffer without shooter");
+    without_shooter.write_into(&mut structured).expect("structured buffer without shooter");
+    assert_eq!(direct.map(f32::to_bits), structured.map(f32::to_bits));
+    assert_eq!(structured[projectile_start + 6].to_bits(), 0);
+    assert_eq!(structured[projectile_start + 7].to_bits(), 0);
 }
 
 #[test]

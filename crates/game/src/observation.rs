@@ -253,7 +253,7 @@ impl<'a> BufferWriter<'a> {
     fn put_projectile_parts(&mut self, position: [f32; 3], velocity: [f32; 3], shooter: Option<usize>) {
         self.put_array(position);
         self.put_array(velocity);
-        self.put(1.0);
+        self.put(shooter.is_some() as u8 as f32);
         self.put(shooter.map_or(0.0, |shooter| shooter as f32));
     }
 
