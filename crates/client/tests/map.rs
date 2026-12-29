@@ -89,8 +89,10 @@ fn map_updates_at_the_same_clock_stay_finite() {
     for told in [3.0, 1.0] {
         arena.move_objects([MovedObject { index: CRATE, position: [told, 8.0], up: [1.0, 0.0] }]);
     }
-    (0..12).for_each(|_| arena.step(FRAME, 1.0));
-    assert!(arena.map_places().values().all(Affine3A::is_finite));
+    for _ in 0..12 {
+        arena.step(FRAME, 1.0);
+        assert!(arena.map_places().values().all(Affine3A::is_finite));
+    }
 }
 
 #[test]

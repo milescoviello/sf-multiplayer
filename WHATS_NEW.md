@@ -29,6 +29,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
   menu.
 - A line break at the end of a text no longer makes it smaller.
 
+## 2026-12-29: map updates survive a network burst
+
+- Several world updates can arrive between two client steps. They no longer divide by zero or leave a moving object with
+  an invalid place; a regression covers repeated updates at the same clock.
+
 ## 2026-12-29: maps look exactly like the game's
 
 - The client has the second camera of the game now, with its own effects over the whole picture. That is the darker,
