@@ -37,6 +37,26 @@ pub struct PlayerState {
     pub weapon: u8,
 }
 
+pub fn network_position_package_size() -> usize {
+    8
+}
+
+pub fn network_weapon_package_size(projectile_count: usize) -> usize {
+    2 + (6 + 2 * projectile_count)
+}
+
+pub fn client_state_package_size(projectile_count: usize) -> usize {
+    network_position_package_size() + network_weapon_package_size(projectile_count) + 2
+}
+
+pub fn encode_player_state(state: &PlayerState, shots: &[Fired]) -> Vec<u8> {
+    state.encode(shots)
+}
+
+pub fn decode_player_state(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Option<u16>)> {
+    player_update(body)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BrokenPiece {
     pub index: u16,
@@ -700,9 +720,49 @@ mod tests {
     use sf_protocol::{MsgType, Packet};
 
     use super::{
-        Connection, Event, Fired, MovedObject, PlayerState, Role, SpawnedObject, Vec2, Writer, player_update,
-        snake_target, spawned_object,
+        Connection, Event, Fired, MovedObject, PlayerState, Role, SEND_TIME_FOLLOWS, SpawnedObject, Vec2, Writer,
+        client_state_package_size, decode_player_state, encode_player_state, network_position_package_size,
+        network_weapon_package_size, player_update, snake_target, spawned_object,
     };
+
+    #[test]
+    fn network_package_sizes_match_the_game() {
+        assert_eq!(network_position_package_size(), 8);
+        assert_eq!(network_weapon_package_size(0), 8);
+        assert_eq!(network_weapon_package_size(1), 10);
+        assert_eq!(network_weapon_package_size(2), 12);
+        assert_eq!(client_state_package_size(0), 18);
+        assert_eq!(client_state_package_size(1), 20);
+        assert_eq!(client_state_package_size(2), 22);
+    }
+
+    #[test]
+    fn player_state_bytes_match_the_game_field_order() {
+        let state = PlayerState {
+            position: [1.5, -3.2],
+            aim: [0.1, -0.05],
+            stick_up: 100,
+            movement: 1,
+            fighting: 1,
+            weapon: 7,
+        };
+        let shots = vec![Fired { from: Vec2::new(0.5, -1.0), toward: Vec2::new(0.25, -0.5), snake: Some(6) }];
+        let expected = vec![
+            0x96, 0x00, 0xc0, 0xfe, 0x0a, 0xfb, 0x64, 0x01, 0x01, 0x01, 0x00, 0x32, 0x00, 0x9c, 0xff, 0x19, 0xce, 0x06,
+            0x00, 0x07,
+        ];
+        let bytes = encode_player_state(&state, &shots);
+        assert_eq!(bytes, expected);
+        let (decoded_shots, decoded, sent) = decode_player_state(&bytes).expect("a player state");
+        assert_eq!(decoded, state);
+        assert_eq!(decoded_shots, shots);
+        assert_eq!(sent, None);
+        let mut with_sent = bytes;
+        with_sent.extend(42u16.to_le_bytes());
+        with_sent.push(SEND_TIME_FOLLOWS);
+        let (_, _, sent) = decode_player_state(&with_sent).expect("a player state with send time");
+        assert_eq!(sent, Some(42));
+    }
 
     #[test]
     fn an_update_carries_the_shots_and_then_the_weapon() {
