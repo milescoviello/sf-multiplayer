@@ -321,3 +321,24 @@ fn matches_step_in_parallel_with_independent_actions() {
     assert_eq!(rewards[0].players.len(), 1);
     assert_eq!(rewards[1].players.len(), 1);
 }
+
+#[test]
+fn ground_cache_reuses_views_and_tracks_geometry() {
+    let mut played = TrainingMatch::new(Arc::new(files()), 5, 2).expect("a training match");
+    played.step(&[Input::default(), Input::default()]).expect("players join");
+    let mut first = [0.0; OBSERVATION_FLOATS];
+    played.write_observation(0, &mut first).expect("first observation");
+    let mut second = [0.0; OBSERVATION_FLOATS];
+    played.write_observation(0, &mut second).expect("second observation");
+    assert_eq!(first.map(f32::to_bits), second.map(f32::to_bits));
+    let shape = {
+        let game = played.game();
+        game.stage.scene.shapes.iter().position(|shape| {
+            shape.body.is_none() && shape.place.position.y.abs() < 2.0
+        })
+    }
+    .expect("a map shape");
+    played.game_mut().stage.scene.shapes[shape].place.position.y += 5.0;
+    played.write_observation(0, &mut second).expect("observation after geometry change");
+    assert_ne!(first.map(f32::to_bits), second.map(f32::to_bits));
+}
