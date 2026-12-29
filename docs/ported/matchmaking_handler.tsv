@@ -1,0 +1,11 @@
+MatchmakingHandler.OnRandomServerJoinFailed	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::on_random_server_join_failed	distance retry and create-lobby fallback have tests
+MatchmakingHandler.JoinRandomServer	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::join_random_server	socket and Steam request selection have tests
+MatchmakingHandler.OnRandomServerJoined	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::on_random_server_joined	version, banned-lobby and random selection have tests
+MatchmakingHandler.JoinServer	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::join_server	join callback and tried-joining state have tests
+MatchmakingHandler.Disconnect	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::disconnect	lobby clearing and show-screen result have tests
+MatchmakingHandler.OnLobbyCreated	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::on_lobby_created	lobby assignment has tests
+MatchmakingHandler.ClientInitLobbyAndOwner	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::client_init_lobby_and_owner	lobby and owner initialization have tests
+MatchmakingHandler.get_IsInsideLobby	port	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::is_inside_lobby	lobby validity has tests
+MatchmakingHandler.CreateSteamLobby	own	crates/client/src/matchmaking_handler.rs::MatchmakingHandler::on_random_server_join_failed	Steam lobby creation remains in #304
+MatchmakingHandler.Awake	missing		Unity and Steam initialization remains in #304
+MatchmakingHandler.OnEnable	missing		Steam callbacks remain in #304
