@@ -5,9 +5,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use glam::{Quat, Vec2, Vec3};
 use sf_characters::{Input, Limb, Means, PushKind};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
+use sf_protocol::packet::timestamp_of;
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
+use crate::network_player::{
+    NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackage, client_state_package_written_len,
+    create_network_weapon_package, send_new_client_state_package,
+};
 use crate::place::facing;
 use crate::shots::Fired;
 use crate::weapons::{MapWeapon, NewWeapon, drop_request, put_away_request, throw_request};
@@ -55,6 +60,43 @@ pub fn encode_player_state(state: &PlayerState, shots: &[Fired]) -> Vec<u8> {
 
 pub fn decode_player_state(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Option<u16>)> {
     player_update(body)
+}
+
+fn state_packages(state: &PlayerState, shots: &[Fired]) -> (NetworkPositionPackage, NetworkWeaponPackage) {
+    let position = NetworkPositionPackage {
+        position: state.position.map(|part| (part * HUNDREDTHS) as i16),
+        rotation: state.aim.map(|part| (part * HUNDREDTHS) as i8),
+        y_value: state.stick_up,
+        movement_type: state.movement,
+    };
+    let projectiles: Vec<ProjectilePackage> = shots
+        .iter()
+        .map(|shot| {
+            let [up, across] = (shot.from * HUNDREDTHS).to_array().map(|part| part as i16);
+            let [toward_up, toward_across] = (shot.toward * HUNDREDTHS).to_array().map(|part| part as i8);
+            ProjectilePackage {
+                shoot_position: [up, across],
+                shoot_vector: [toward_up, toward_across],
+                sync_index: shot.snake.unwrap_or(NO_SNAKE),
+            }
+        })
+        .collect();
+    let weapon = create_network_weapon_package(state.fighting, projectiles, state.weapon);
+    (position, weapon)
+}
+
+fn report_body(state: &PlayerState, shots: &[Fired], sent: u16) -> Result<Vec<u8>, PackageOverflow> {
+    let (position, weapon) = state_packages(state, shots);
+    let mut body = send_new_client_state_package(&position, &weapon)?;
+    let written = client_state_package_written_len(&weapon);
+    let mut extension = sent.to_le_bytes().to_vec();
+    extension.push(SEND_TIME_FOLLOWS);
+    if written + extension.len() <= body.len() {
+        body.splice(written..written, extension);
+    } else {
+        body.extend(extension);
+    }
+    Ok(body)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -170,6 +212,7 @@ pub struct Connection {
     spawned: bool,
     scene: u32,
     round_id: Option<u32>,
+    last_timestamp: u32,
     buffer: Vec<u8>,
 }
 
@@ -199,6 +242,7 @@ impl Connection {
             spawned: false,
             scene: 0,
             round_id: None,
+            last_timestamp: 0,
             buffer: vec![0; LARGEST_DATAGRAM],
         })
     }
@@ -277,9 +321,14 @@ impl Connection {
 
     pub fn report(&self, state: &PlayerState, shots: &[Fired]) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
-        let mut body = state.encode(shots);
         let sent = self.opened.elapsed().as_millis() as u16;
-        body.extend(sent.to_le_bytes().into_iter().chain([SEND_TIME_FOLLOWS]));
+        let body = match report_body(state, shots, sent) {
+            Ok(body) => body,
+            Err(error) => {
+                eprintln!("{error}");
+                return Ok(());
+            }
+        };
         let update = Packet::new(MsgType::PLAYER_UPDATE, &body);
         self.send(&update.from_user(self.steam_id).on(channel::player_update(slot)))
     }
@@ -482,12 +531,14 @@ impl Connection {
             return;
         }
         let Some(packet) = Packet::parse(datagram) else { return };
+        let timestamp = timestamp_of(datagram);
         let mut body = Reader::new(packet.body);
         match packet.kind {
             MsgType::CLIENT_ACCEPTED if matches!(self.phase, Phase::Accepting) => self.phase = Phase::Indexing,
             MsgType::CLIENT_INIT if matches!(self.phase, Phase::Indexing) => {
                 if let Some((slot, scene)) = welcome(packet.body) {
                     self.phase = Phase::Joined { slot };
+                    self.last_timestamp = timestamp.unwrap_or_else(unix_seconds);
                     events.push(Event::Joined { slot, scene });
                 }
             }
@@ -502,19 +553,12 @@ impl Connection {
                 }
             }
             MsgType::MAP_CHANGE => {
-                events.extend(map_change(packet.body));
-            }
-            MsgType::PLAYER_UPDATE => {
-                let Some((slot, (shots, state, sent))) =
-                    channel::slot_of(packet.channel).zip(player_update(packet.body))
-                else {
-                    return;
-                };
-                if !shots.is_empty() {
-                    events.push(Event::PlayerFired { slot, shots });
+                if let Some(change) = map_change(packet.body) {
+                    self.last_timestamp = timestamp.unwrap_or_else(unix_seconds);
+                    events.push(change);
                 }
-                events.push(Event::PlayerMoved { slot, state, sent });
             }
+            MsgType::PLAYER_UPDATE => self.listen_for_position_packages(packet, timestamp, events),
             MsgType::PLAYER_TOOK_DAMAGE => {
                 let hurt = channel::slot_of(packet.channel).zip(body.u8().zip(body.f32()));
                 let toward = body.u8().filter(|has| *has != 0).and_then(|_| Some(Vec2::new(body.f32()?, body.f32()?)));
@@ -572,6 +616,20 @@ impl Connection {
             }
             _ => {}
         }
+    }
+
+    fn listen_for_position_packages(&mut self, packet: Packet<'_>, timestamp: Option<u32>, events: &mut Vec<Event>) {
+        if timestamp.is_some_and(|timestamp| timestamp < self.last_timestamp) {
+            return;
+        }
+        let Some((slot, (shots, state, sent))) = channel::slot_of(packet.channel).zip(player_update(packet.body))
+        else {
+            return;
+        };
+        if !shots.is_empty() {
+            events.push(Event::PlayerFired { slot, shots });
+        }
+        events.push(Event::PlayerMoved { slot, state, sent });
     }
 }
 
@@ -711,190 +769,4 @@ impl PlayerState {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::net::UdpSocket;
-    use std::time::{Duration, Instant};
-
-    use sf_characters::Input;
-    use sf_protocol::wire::Reader;
-    use sf_protocol::{MsgType, Packet};
-
-    use super::{
-        Connection, Event, Fired, MovedObject, PlayerState, Role, SEND_TIME_FOLLOWS, SpawnedObject, Vec2, Writer,
-        client_state_package_size, decode_player_state, encode_player_state, network_position_package_size,
-        network_weapon_package_size, player_update, snake_target, spawned_object,
-    };
-
-    #[test]
-    fn network_package_sizes_match_the_game() {
-        assert_eq!(network_position_package_size(), 8);
-        assert_eq!(network_weapon_package_size(0), 8);
-        assert_eq!(network_weapon_package_size(1), 10);
-        assert_eq!(network_weapon_package_size(2), 12);
-        assert_eq!(client_state_package_size(0), 18);
-        assert_eq!(client_state_package_size(1), 20);
-        assert_eq!(client_state_package_size(2), 22);
-    }
-
-    #[test]
-    fn player_state_bytes_match_the_game_field_order() {
-        let state = PlayerState {
-            position: [1.5, -3.2],
-            aim: [0.1, -0.05],
-            stick_up: 100,
-            movement: 1,
-            fighting: 1,
-            weapon: 7,
-        };
-        let shots = vec![Fired { from: Vec2::new(0.5, -1.0), toward: Vec2::new(0.25, -0.5), snake: Some(6) }];
-        let expected = vec![
-            0x96, 0x00, 0xc0, 0xfe, 0x0a, 0xfb, 0x64, 0x01, 0x01, 0x01, 0x00, 0x32, 0x00, 0x9c, 0xff, 0x19, 0xce, 0x06,
-            0x00, 0x07,
-        ];
-        let bytes = encode_player_state(&state, &shots);
-        assert_eq!(bytes, expected);
-        let (decoded_shots, decoded, sent) = decode_player_state(&bytes).expect("a player state");
-        assert_eq!(decoded, state);
-        assert_eq!(decoded_shots, shots);
-        assert_eq!(sent, None);
-        let mut with_sent = bytes;
-        with_sent.extend(42u16.to_le_bytes());
-        with_sent.push(SEND_TIME_FOLLOWS);
-        let (_, _, sent) = decode_player_state(&with_sent).expect("a player state with send time");
-        assert_eq!(sent, Some(42));
-    }
-
-    #[test]
-    fn an_update_carries_the_shots_and_then_the_weapon() {
-        let state = PlayerState {
-            position: [1.5, -3.2],
-            aim: [0.1, -0.05],
-            stick_up: 100,
-            movement: 1,
-            fighting: 1,
-            weapon: 7,
-        };
-        let shots = vec![Fired { from: Vec2::new(1.5, -2.5), toward: Vec2::new(0.5, -0.25), snake: Some(7) }; 2];
-        assert_eq!(player_update(&state.encode(&shots)), Some((shots.clone(), state, None)));
-        let waits = PlayerState { fighting: 0, ..state };
-        assert_eq!(player_update(&waits.encode(&shots)), Some((vec![], waits, None)), "only an attack fires");
-    }
-
-    #[test]
-    fn a_spawned_snake_has_a_number_and_the_server_says_whom_it_chases() {
-        let mut spawned = Writer::default();
-        spawned.u16(3).f32(5.0).f32(-2.0).f32(0.0).f32(90.0).f32(0.0).u8(3).u16(41).u16(6);
-        let expected = SpawnedObject {
-            spawnable: 3,
-            at: Vec2::new(5.0, -2.0),
-            degrees: [0.0, 90.0, 0.0],
-            object: Some(41),
-            weapon: Some(6),
-        };
-        assert_eq!(spawned_object(&spawned.finish()), Some(expected));
-        for (slot, wanted) in [(1, Some(1)), (u8::MAX, None)] {
-            let mut told = Writer::default();
-            told.u16(41).u8(slot);
-            assert_eq!(snake_target(&told.finish()), Some(Event::SnakeChases { object: 41, slot: wanted }));
-        }
-    }
-
-    #[test]
-    fn player_input_carries_axes_buttons_and_sequence() {
-        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
-        let address = server.local_addr().expect("an address");
-        let mut client = Connection::open(address, "MAIN", 1001, Role::Plays).expect("a client");
-        client.phase = super::Phase::Joined { slot: 1 };
-        let input = Input {
-            movement: [2.0, -2.0],
-            aim: [0.25, -0.5],
-            jump_pressed: true,
-            punch_pressed: true,
-            throw_pressed: true,
-            ..Input::default()
-        };
-        client.player_input(1, input).expect("input sent");
-        let mut buffer = [0; 128];
-        let (count, _) = server.recv_from(&mut buffer).expect("input received");
-        let packet = Packet::parse(&buffer[..count]).expect("an input packet");
-        assert_eq!(packet.kind, MsgType::PLAYER_INPUT);
-        assert_eq!(packet.steam_id, 0);
-        let mut body = Reader::new(packet.body);
-        assert_eq!(body.u32(), Some(1));
-        assert_eq!(body.u8(), Some(1));
-        assert_eq!(body.f32(), Some(1.0));
-        assert_eq!(body.f32(), Some(-1.0));
-        assert_eq!(body.f32(), Some(0.25));
-        assert_eq!(body.f32(), Some(-0.5));
-        assert_eq!(body.u32(), Some(0b1011));
-        assert_eq!(body.rest(), &[] as &[u8]);
-    }
-
-    #[test]
-    fn input_that_arrives_during_the_rate_cap_is_not_lost() {
-        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
-        let address = server.local_addr().expect("an address");
-        let mut client = Connection::open(address, "MAIN", 1001, Role::Plays).expect("a client");
-        client.phase = super::Phase::Joined { slot: 0 };
-        client.next_input = Instant::now() + Duration::from_secs(60);
-        client.player_input(0, Input::default()).expect("first input pending");
-        client.player_input(0, Input { jump_pressed: true, ..Input::default() }).expect("second input pending");
-        client.next_input = Instant::now().checked_sub(Duration::from_millis(1)).unwrap();
-        client.player_input(0, Input::default()).expect("pending input sent");
-        let mut buffer = [0; 128];
-        let (count, _) = server.recv_from(&mut buffer).expect("input received");
-        let packet = Packet::parse(&buffer[..count]).expect("an input packet");
-        let mut body = Reader::new(packet.body);
-        assert_eq!(body.u32(), Some(1));
-        assert_eq!(body.u8(), Some(0));
-        for _ in 0..4 {
-            assert_eq!(body.f32(), Some(0.0));
-        }
-        assert_eq!(body.u32(), Some(1));
-        assert_eq!(body.rest(), &[] as &[u8]);
-    }
-
-    #[test]
-    fn ready_messages_carry_the_loaded_scene() {
-        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
-        let address = server.local_addr().expect("an address");
-        let mut client = Connection::open(address, "MAIN", 1001, Role::Plays).expect("a client");
-        client.phase = super::Phase::Joined { slot: 0 };
-        client.map_is_loaded(42).expect("ready sent");
-        let mut buffer = [0; 64];
-        let (count, _) = server.recv_from(&mut buffer).expect("ready received");
-        let packet = Packet::parse(&buffer[..count]).expect("a ready packet");
-        assert_eq!(packet.kind, MsgType::CLIENT_READY_UP);
-        assert_eq!(packet.body, [1, 0, 42, 0, 0, 0]);
-    }
-
-    fn snapshot(objects: u16) -> Vec<u8> {
-        let mut body = Writer::default();
-        body.u32(5).u8(1).bytes(&[0; 17]).u16(objects);
-        for index in 0..objects {
-            body.u16(index).f32(0.0).f32(f32::from(index)).f32(-2.0).f32(0.0);
-        }
-        body.u16(0).u16(1).bytes(&[0; 20]).u16(1).bytes(&[0; 8]).u8(1).u8(1).u16(objects);
-        for index in 0..objects {
-            body.u16(index).f32(0.0).f32(1.0);
-        }
-        body.finish()
-    }
-
-    #[test]
-    fn a_map_full_of_crates_fits_into_one_update() {
-        const CRATES_ON_THE_FULLEST_MAP: u16 = 162;
-        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
-        let address = server.local_addr().expect("an address");
-        let mut client = Connection::open(address, "MAIN", 1001, Role::OnlyWatches).expect("a client");
-        client.poll().expect("asks for the lobby");
-        let (_, from) = server.recv_from(&mut [0; 64]).expect("the question");
-        let body = snapshot(CRATES_ON_THE_FULLEST_MAP);
-        server.send_to(&Packet::new(MsgType::WORLD_STATE_SNAPSHOT, &body).encode(0), from).expect("sent");
-        std::thread::sleep(Duration::from_millis(50));
-        let events = client.poll().expect("a working socket");
-        let [Event::ObjectsMoved { tick: 5, objects, .. }] = &events[..] else { panic!("got {events:?}") };
-        assert_eq!(objects.len(), usize::from(CRATES_ON_THE_FULLEST_MAP));
-        assert_eq!(objects[161], MovedObject { index: 161, position: [161.0, -2.0], up: [0.0, 1.0] });
-    }
-}
+mod tests;

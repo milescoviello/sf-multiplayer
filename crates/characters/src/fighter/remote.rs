@@ -110,7 +110,6 @@ impl Fighter {
         }
     }
 
-    /// The game sends the place a twentieth of a second ahead, and every movement since the last update once.
     pub fn tell(&mut self, scene: &Scene) -> (Vec3, Report) {
         const AHEAD_SECONDS: f32 = 0.05;
         let hip = scene.bodies[self.body(Limb::Hip)].velocity;
@@ -142,6 +141,15 @@ impl Fighter {
         sum * (1.0 / self.bodies.len() as f32)
     }
 
+    pub fn rig_average(&self, scene: &Scene) -> Vec3 {
+        let mut sum = Vec3::ZERO;
+        for body in &self.bodies {
+            sum += scene.bodies[*body].pose().position;
+        }
+        let count = self.bodies.len() as f32;
+        vec3(sum.x / count, sum.y / count, sum.z / count)
+    }
+
     pub fn shift(&mut self, scene: &mut Scene, by: Vec3) {
         for body in &self.bodies {
             let pose = scene.bodies[*body].pose();
@@ -150,7 +158,6 @@ impl Fighter {
         self.aim.move_by(by);
     }
 
-    /// The engine makes the colliders of a limb again whenever it is held or let go, at the place it has then.
     pub fn hold(&self, anatomy: &Anatomy, stage: &mut Stage, on: bool) {
         for (body, node) in self.bodies.iter().zip(&anatomy.nodes) {
             if stage.scene.bodies[*body].is_kinematic == on {
@@ -191,7 +198,6 @@ impl Fighter {
         self.bodies.iter().chain(self.held.iter().flat_map(|held| &held.bodies)).copied()
     }
 
-    /// A script moves each limb by its place in the world, and the engine keeps that place relative to the parent.
     pub fn carry_by(&mut self, scene: &mut Scene, by: Vec3) {
         for body in &self.bodies {
             let pose = scene.bodies[*body].pose();

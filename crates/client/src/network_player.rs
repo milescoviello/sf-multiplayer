@@ -156,6 +156,10 @@ pub fn send_new_client_state_package(
     Ok(buffer.bytes)
 }
 
+pub fn client_state_package_written_len(weapon: &NetworkWeaponPackage) -> usize {
+    12 + 8 * weapon.projectile_packages.len()
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LerpState {
     pub is_lerping: bool,
