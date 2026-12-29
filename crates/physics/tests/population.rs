@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::unity::pose_rotation;
 use sf_physics::{
     Balance, Body, BodyId, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape, Sleep,
     Surface,
@@ -350,4 +351,31 @@ fn objects_show_between_two_steps_while_their_bodies_stay_true() {
     assert!(is_near(along(&scene), 5.0 + step * 0.25), "an object stays where it was shown until the next step");
     run(&mut scene, 1);
     assert!(is_near(along(&scene), 5.0 + step * 2.0));
+}
+
+#[test]
+fn a_held_body_that_is_led_turns_by_what_rounding_makes_of_its_rotation() {
+    const IN_TURN: [[u32; 4]; 2] =
+        [[0x3dff_0b0d, 0x3ed2_7bab, 0xbf46_1120, 0xbeee_7087], [0x3dff_0b0f, 0x3ed2_7bad, 0xbf46_1122, 0xbeee_7089]];
+    const SPINS: [[u32; 3]; 2] = [[0, 0xb570_1899, 0xb670_1899], [0, 0x3570_1899, 0x3670_1899]];
+    let step_seconds = f32::from_bits(0x3c88_7a8d);
+    let mut scene = Scene::new(Settings { step_seconds, ..Settings::default() });
+    let own = crate_at(&mut scene, 0.0, 0.0);
+    scene.set_kinematic(own, true);
+    let [x, y, z, w] = IN_TURN[0].map(f32::from_bits);
+    scene.place(own, &Transform { rotation: Quat { x, y, z, w }, position: Vec3::ZERO });
+    for step in 1..5 {
+        let there = vec3(0.0, 0.0, step as f32);
+        let rotation = pose_rotation(scene.bodies[own].pose().rotation);
+        scene.place(own, &Transform { rotation, position: there });
+        scene.lead(own, there);
+        scene.step();
+        let Body { velocity, spin, .. } = scene.bodies[own];
+        let Transform { rotation: Quat { x, y, z, w }, position } = scene.bodies[own].pose();
+        assert_eq!([x, y, z, w].map(f32::to_bits), IN_TURN[step % 2], "step {step}");
+        assert_eq!(spin.to_array().map(|part| (part + 0.0).to_bits()), SPINS[step % 2], "step {step}");
+        assert_eq!((velocity, position), (Vec3::ZERO, there));
+    }
+    scene.step();
+    assert_eq!(scene.bodies[own].spin, Vec3::ZERO);
 }

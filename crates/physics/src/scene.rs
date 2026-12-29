@@ -141,6 +141,7 @@ pub struct Scene {
     pub hangs_from: BTreeMap<BodyId, BodyId>,
     pub stored_places: BTreeMap<BodyId, Local>,
     pub(crate) smoothing: Smoothing,
+    pub(crate) targets: BTreeMap<BodyId, Transform>,
     pub shapes: Vec<Shape>,
     pub joints: Vec<Joint>,
     pub(crate) joint_ids: Vec<JointId>,
@@ -237,6 +238,7 @@ impl Scene {
             hangs_from: BTreeMap::new(),
             stored_places: BTreeMap::new(),
             smoothing: Smoothing::default(),
+            targets: BTreeMap::new(),
             shapes: vec![],
             joints: vec![],
             joint_ids: vec![],
@@ -318,6 +320,7 @@ impl Scene {
                 body.apply_forces(gravity, step_seconds);
             }
         }
+        self.speed_up_the_led();
         self.list_who_woke_or_fell_asleep(&slept);
         let movers: Vec<Mover> = self.bodies.iter().map(mover).collect();
         let mut constraints = self.constraints(&movers);
@@ -346,6 +349,7 @@ impl Scene {
             body.sleep.count_down(&moving, &body.center_to_world, self.settings.sleep_threshold, step_seconds);
         }
         self.project_joints();
+        self.reach_the_targets();
         self.index_after_a_step();
         self.note_touches();
         self.find_pairs_after_the_step();

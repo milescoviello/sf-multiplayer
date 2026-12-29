@@ -256,8 +256,7 @@ impl Stage {
         self.write(tree, root, added, (top, Change::Size), |_, _, object| object);
     }
 
-    /// The engine writes a held body twice when its parent moves, unless it has frozen axes. Each time its rotation goes
-    /// through the centre of mass and back.
+    /// The engine also leads a held body to its new place when its parent moves, unless it has frozen axes.
     fn write(
         &mut self,
         tree: &Tree,
@@ -273,8 +272,7 @@ impl Stage {
                 self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
                 let now = &self.scene.bodies[body];
                 if node != top && now.is_kinematic && now.locks == Locks::default() {
-                    let rotation = now.pose().rotation.normalized();
-                    self.scene.place(body, &Transform { rotation, ..place });
+                    self.scene.lead(body, place.position);
                 }
                 self.scene.stored_places.insert(body, own.own());
                 if let Some(parent) = tree.nodes[node].parent {

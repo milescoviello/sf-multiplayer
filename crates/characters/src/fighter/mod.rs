@@ -136,7 +136,6 @@ pub struct Fighter {
     has_fallen: bool,
     knees_push: bool,
     drags: Vec<Drag>,
-    carried: Vec<(BodyId, Transform)>,
 }
 
 fn weigh(scene: &mut Scene, body: BodyId) {
@@ -206,7 +205,6 @@ impl Fighter {
             holder,
             bodies,
             drags,
-            carried: vec![],
         };
         fighter.keep_the_hip_in_line(scene);
         fighter
@@ -237,7 +235,6 @@ impl Fighter {
 
     pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32, time_scale: f32) {
         const STANDS_FROM_TIME_SCALE: f32 = 0.1;
-        self.reach_where_it_was_carried(scene);
         if self.knees_push {
             for (body, force) in &anatomy.knee_forces {
                 scene.bodies[self.bodies[*body]].shove(*force, Push::Force);

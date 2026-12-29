@@ -209,17 +209,10 @@ impl Fighter {
             }
             let place = self.holder.point(position);
             scene.place(*body, &Transform { position: place, rotation: pose_rotation(pose.rotation) });
-            let rotation = scene.bodies[*body].pose().rotation.normalized();
-            self.carried.push((*body, Transform { position: place, rotation }));
+            scene.lead(*body, place);
             scene.stored_places.insert(*body, Local { position, ..stored });
         }
         self.aim.move_by(by);
-    }
-
-    pub(super) fn reach_where_it_was_carried(&mut self, scene: &mut Scene) {
-        for (body, target) in std::mem::take(&mut self.carried) {
-            scene.bodies[body].set_pose(&target);
-        }
     }
 
     pub fn stop_acting(&mut self) {

@@ -87,6 +87,7 @@ fn a_held_body_whose_parent_moves_goes_through_its_center_of_mass_twice() {
     let own = stage.scene.bodies[body];
     let there = Local { position: vec3(0.0, 0.0, 2.0), rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
     stage.put(&mut tree, None, &added, (0, there));
+    stage.step();
 
     let through_the_center = |rotation: Quat| {
         let mut body = own;
