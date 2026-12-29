@@ -18,7 +18,17 @@ const STEP: f64 = 1.0 / 60.0;
 
 fn node(name: &str, [y, z]: [f32; 2], scale: [f32; 3], parts: Vec<Part>) -> Node {
     let (position, rotation) = ([0.0, y, z], [0.0, 0.0, 0.0, 1.0]);
-    Node { name: name.into(), parent: Some(0), active: true, layer: 0, position, rotation, scale, parts }
+    Node {
+        name: name.into(),
+        parent: Some(0),
+        active: true,
+        layer: 0,
+        position,
+        rotation,
+        scale,
+        parts,
+        file_orders: vec![],
+    }
 }
 
 fn alone(name: &str, parts: Vec<Part>) -> Tree {
@@ -81,21 +91,17 @@ fn world() -> World {
         first: curve(),
         second: curve(),
         starts_in_first: true,
+        rect_scale: true,
+        scale_with_time_scale: false,
+        dont_play_for: 0.0,
     });
     let trips = Part::CollisionEvent {
         calls: vec![Call { node: 5, action: CallAction::RockFall }],
         ignore_seconds: 0.0,
         accepts: Accepts::Player,
     };
-    let rains = Part::ObjectSpawner {
-        file_order: 0,
-        spawnable: 0,
-        start_delay: 0.0,
-        rate: 0.5,
-        random: 0.0,
-        limit: 1,
-        sync_position: false,
-    };
+    let rains =
+        Part::ObjectSpawner { spawnable: 0, start_delay: 0.0, rate: 0.5, random: 0.0, limit: 1, sync_position: false };
     let root = Node { parent: None, position: [0.0, 0.0, -40.0], ..node("Map", [0.0; 2], [1.0; 3], vec![]) };
     let nodes = vec![
         root,

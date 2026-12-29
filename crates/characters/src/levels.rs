@@ -118,6 +118,7 @@ impl Brawl {
                     Happening::Make { effect, place, .. } => {
                         self.make(stage, Source::Effect(usize::from(effect)), place, None);
                     }
+                    Happening::Shake(toward) => self.shakes.push(toward),
                     what => {
                         if id != MAP && matches!(what, Happening::Gone { node: 0 }) {
                             self.levels.remove(&id);

@@ -96,7 +96,7 @@ impl Brawl {
             let Some(tree) = self.device_tree(device.source) else { continue };
             for (index, (node, _)) in device.sights.iter().enumerate() {
                 let layers = tree.nodes[*node].parts.iter().find_map(|part| match part {
-                    Part::ReachesAsFarAsItSees { layers } => Some(*layers),
+                    Part::RayCast { mask } => Some(*mask),
                     _ => None,
                 });
                 let own = device.place(tree, *node, scene);

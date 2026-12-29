@@ -3,7 +3,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{distance, length, turn_vector};
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::{Added, Stage, twist_into_the_motion};
+use sf_stage::{Added, Stage, torque_into_the_velocity};
 
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::{Armament, Leftover};
@@ -116,7 +116,7 @@ impl Loose {
         if self.turns_into_its_motion {
             let forward = turn_vector(self.place(&stage.scene).rotation, FORWARD);
             let own = &mut stage.scene.bodies[body];
-            own.twist(twist_into_the_motion(forward, own.velocity, seconds), Push::Acceleration);
+            own.twist(torque_into_the_velocity(forward, own.velocity, seconds), Push::Acceleration);
         }
         if self.stays_when_taken {
             let away = self.starts_at - stage.scene.bodies[body].pose().position;

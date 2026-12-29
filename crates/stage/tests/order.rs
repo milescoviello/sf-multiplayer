@@ -23,6 +23,7 @@ fn node(parent: Option<u32>, constraints: u8) -> Node {
         rotation,
         scale,
         parts: vec![Part::Body(body)],
+        file_orders: vec![],
     }
 }
 

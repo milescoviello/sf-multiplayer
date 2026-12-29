@@ -68,6 +68,7 @@ fn gun(given: &mut Given) -> (Tree, usize) {
                 rotation,
                 scale,
                 parts: part.into_iter().collect(),
+                file_orders: vec![],
             }
         };
     let body = Body {

@@ -42,12 +42,13 @@ impl<'a> TreeReader<'a> {
         let hierarchy = &expanded;
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
         for raw in &hierarchy.nodes {
-            let mut parts = Vec::new();
+            let (mut parts, mut file_orders) = (Vec::new(), Vec::new());
             for component in &raw.components {
                 let found = self.parts(hierarchy, component).map_err(|error| {
                     let what = component.script.as_deref().unwrap_or("component");
                     FormatError(format!("{name}: {what} (class {}) on {}: {error}", component.class, raw.object.name))
                 })?;
+                file_orders.resize(parts.len() + found.len(), component.at.path);
                 parts.extend(found);
             }
             for part in &mut parts {
@@ -64,6 +65,7 @@ impl<'a> TreeReader<'a> {
                 rotation: raw.transform.rotation,
                 scale: raw.transform.scale,
                 parts,
+                file_orders,
             });
         }
         let (nodes, places) = if self.keep_all {
@@ -119,7 +121,7 @@ impl<'a> TreeReader<'a> {
             "ObjectSpawner" | "SpawnObjectInRandomRange" | "SnakeSpawner" | "SpawnObjectAfterDelay" => {
                 self.spawner(at, &mut data, script)?
             }
-            "IgnorePlayerWhenOffScreen" => Some(Part::HiddenBelowScreen { file_order: at.path }),
+            "IgnorePlayerWhenOffScreen" => Some(Part::HiddenBelowScreen),
             _ => match standalone_part(&mut data, script)? {
                 Some(part) => Some(part),
                 None => self.linked_part(hierarchy, at, &mut data, script)?,
@@ -242,7 +244,7 @@ impl<'a> TreeReader<'a> {
                 let seconds = data.f32()?;
                 owner(data.pointer()?)?.map(|node| Part::Enables { node, seconds })
             }
-            "SetPositionByRayCast" => owner(data.pointer()?)?.map(|node| Part::CarriesToWhatItSees { node }),
+            "SetPositionByRayCast" => owner(data.pointer()?)?.map(|node| Part::SetPositionByRayCast { target: node }),
             "BlinkObject" => {
                 let node = owner(data.pointer()?)?;
                 let [on_seconds, off_seconds] = data.floats()?;
@@ -300,7 +302,7 @@ impl<'a> TreeReader<'a> {
                 let limit = data.i32()?;
                 let sync_position = data.script_bool()?;
                 let Some(spawnable) = self.spawnable(at, object)? else { return Ok(None) };
-                Part::ObjectSpawner { file_order: at.path, spawnable, start_delay, rate, random, limit, sync_position }
+                Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position }
             }
             "SpawnObjectInRandomRange" => {
                 let object = data.pointer()?;
@@ -313,7 +315,6 @@ impl<'a> TreeReader<'a> {
                 let always = data.script_bool()?;
                 let Some(spawnable) = self.spawnable(at, object)? else { return Ok(None) };
                 Part::AreaSpawner(AreaSpawner {
-                    file_order: at.path,
                     spawnable,
                     center,
                     spread,
@@ -506,6 +507,7 @@ impl<'a> TreeReader<'a> {
                 (Some("AddShake"), "Shake") => CallAction::Shake,
                 (Some("TimeEvent"), "Go") => CallAction::FireTimeEvent,
                 (Some("TimeEvent"), "Stop") => CallAction::StopTimeEvent,
+                (Some("TimeEvent"), "StopAndHide") => CallAction::StopAndHideTimeEvent,
                 (script, method) => {
                     self.ignored.insert(format!("calling {}.{method}", script.unwrap_or("engine")));
                     continue;
@@ -629,10 +631,11 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
         "RandomScale" => Part::RandomSize { between: data.floats()?, curve: scripts::curve(data)? },
         "RayCast" => {
             data.f32()?;
-            let layers = data.u32()?;
+            let mask = data.u32()?;
             data.script_bool()?;
-            Part::ReachesAsFarAsItSees { layers }
+            Part::RayCast { mask }
         }
+        "SetScaleByRayCast" => Part::SetScaleByRayCast,
         "TriggerDamage" => Part::BurnsInside { damage_per_second: data.f32()?, push_per_second: data.f32()? },
         "DamagerHolder" => {
             data.pointer()?;
@@ -688,11 +691,20 @@ fn synced(data: &mut Reader) -> Result<Synced> {
 fn state_animation(data: &mut Reader) -> Result<Part> {
     let animates = scripts::animated(data.i32()?, Animated::Position, Animated::Scale)?;
     let starts_in_first = data.script_bool()?;
-    skip_flags(data, 3)?;
+    let (rect_scale, scale_with_time_scale) = (data.script_bool()?, data.script_bool()?);
+    let _is_animating = data.script_bool()?;
     let axes = scripts::axes(data)?;
     let (first, second) = (scripts::state_curve(data)?, scripts::state_curve(data)?);
-    data.f32()?;
-    Ok(Part::StateAnimation(StateAnimation { animates, starts_in_first, axes, first, second }))
+    Ok(Part::StateAnimation(StateAnimation {
+        animates,
+        starts_in_first,
+        rect_scale,
+        scale_with_time_scale,
+        dont_play_for: data.f32()?,
+        axes,
+        first,
+        second,
+    }))
 }
 
 fn weapon_pickup(data: &mut Reader) -> Result<Part> {
@@ -752,7 +764,7 @@ fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {
 fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
     match part {
         Part::Enables { node, .. }
-        | Part::CarriesToWhatItSees { node }
+        | Part::SetPositionByRayCast { target: node }
         | Part::Blinks { node, .. }
         | Part::Follows { node, .. } => vec![node],
         Part::Beam { from, to, explosion, .. } => vec![from, to, explosion],
@@ -799,7 +811,17 @@ mod tests {
 
     fn node(parent: Option<NodeId>, parts: Vec<Part>) -> Node {
         let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
-        Node { name: String::new(), parent, active: true, layer: 0, position, rotation, scale, parts }
+        Node {
+            name: String::new(),
+            parent,
+            active: true,
+            layer: 0,
+            position,
+            rotation,
+            scale,
+            parts,
+            file_orders: vec![],
+        }
     }
 
     #[test]

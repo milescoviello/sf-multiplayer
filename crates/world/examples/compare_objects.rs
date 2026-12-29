@@ -504,6 +504,7 @@ fn thrown_in(scene: &Path) -> Option<(Tree, [f32; 3])> {
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0; 3],
                     parts: vec![Part::Body(body)],
+                    file_orders: vec![],
                 });
             }
             ["box", _, _, ref rest @ ..] => {
@@ -589,8 +590,17 @@ fn what_the_recorder_adds() -> Tree {
     let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
     let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
     let parts = vec![Part::Body(body)];
-    let node =
-        Node { name: "stand-ins".into(), parent: None, active: true, layer: 0, position, rotation, scale, parts };
+    let node = Node {
+        name: "stand-ins".into(),
+        parent: None,
+        active: true,
+        layer: 0,
+        position,
+        rotation,
+        scale,
+        parts,
+        file_orders: vec![],
+    };
     Tree { name: "stand-ins".into(), nodes: vec![node] }
 }
 
@@ -604,7 +614,8 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
     let Draws { of_spawners, of_things } = draws_of(files, map, recorded);
     brawl.lucks = of_things;
     let luck = luck(map, &objects, recorded, of_spawners, &stage.scene.settings);
-    let level = Level::new(&mut stage, &map.tree, luck);
+    let mut level = Level::new(&mut stage, &map.tree, luck);
+    level.update(&mut stage, Frame::of(0.0));
     brawl.levels.insert(MAP, level);
     if let Some((tree, [x, y, z])) = thrown_in(scene) {
         for body in stage.add(&tree, None).into_iter().flatten() {

@@ -1,13 +1,13 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 
-use sf_maps::{AreaSpawner, Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
+use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Touched};
 
 use crate::arrival::Cue;
-use crate::scripts::{Script, Touch, act_on_an_object, script_of};
+use crate::scripts::{Script, Touch, act_on_an_object, execution_order, script_of};
 use crate::{Added, Stage, is_active, is_under, local, object, vector};
 
 pub trait Draw: Send {
@@ -64,6 +64,7 @@ pub enum Happening {
     Break { node: usize, force: Vec3, multiplier: f32 },
     Gone { node: usize },
     Choose { node: usize, chosen: Vec<usize> },
+    Shake(Vec3),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,12 +75,12 @@ pub enum State {
     Animation { seconds: f32 },
 }
 
-/// The scripts that write a layer in every frame run from the last one in the file to the first. That shows in the
-/// numbers of the contacts.
+/// The engine starts scripts in the order of the file and then runs them from the last one to the first. That shows in the
+/// numbers of the contacts, the frame in which a ghost platform starts to grow, and where the lava on a pillar ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Turn {
-    OfTheLatest(Reverse<i64>),
-    InTheTree(usize),
+struct Turn {
+    execution_order: i32,
+    latest_first: Reverse<(i64, usize)>,
 }
 
 #[derive(Clone)]
@@ -98,12 +99,13 @@ pub struct Level {
     pub(crate) has_just_slid: bool,
     pub(crate) copies: Vec<usize>,
     pub(crate) poses_before: Vec<Option<Transform>>,
-    pub(crate) scripts: Vec<(usize, Option<Box<dyn Script>>)>,
+    scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
     turns: BTreeMap<Turn, usize>,
     has_been_on: Vec<bool>,
     ranks: Vec<usize>,
-    stretches: BTreeMap<usize, f32>,
+    random_values: BTreeMap<usize, f32>,
+    distances_to_hit: BTreeMap<usize, f32>,
     leaving: Vec<usize>,
     frame: Frame,
     seconds_now: f32,
@@ -131,8 +133,10 @@ pub struct Moment<'a> {
     pub seconds: f32,
     pub unscaled_seconds: f32,
     pub asked: Vec<Call>,
+    pub distances_to_hit: &'a mut BTreeMap<usize, f32>,
+    state1: Option<bool>,
     ranks: &'a mut Vec<usize>,
-    stretches: &'a mut BTreeMap<usize, f32>,
+    random_values: &'a mut BTreeMap<usize, f32>,
     luck: &'a mut Luck,
 }
 
@@ -176,7 +180,8 @@ impl Level {
             turns: BTreeMap::new(),
             has_been_on: vec![false; nodes],
             ranks: (0..nodes).collect(),
-            stretches: BTreeMap::new(),
+            random_values: BTreeMap::new(),
+            distances_to_hit: BTreeMap::new(),
             leaving: vec![],
             frame: Frame::of(0.0),
             seconds_now: 0.0,
@@ -205,7 +210,7 @@ impl Level {
             let poses = self.added.bodies.iter().map(|body| Some(stage.scene.bodies[(*body)?].pose()));
             self.poses_before = poses.collect();
         }
-        self.run(stage, self.seconds_now, |script, moment| script.before_the_step(moment));
+        self.run(stage, self.seconds_now, |script, moment| script.fixed_update(moment));
     }
 
     pub fn after_the_step(&mut self, stage: &mut Stage, velocities_before: &[Vec3]) {
@@ -214,7 +219,7 @@ impl Level {
     }
 
     pub fn states(&self) -> impl Iterator<Item = (usize, State)> {
-        self.scripts.iter().filter_map(|(node, script)| Some((*node, script.as_ref()?.state()?)))
+        self.scripts.iter().filter_map(|(node, script)| Some((*node, script.as_ref()?.get_data()?)))
     }
 
     pub fn place_of(&self, node: usize) -> Transform {
@@ -267,11 +272,13 @@ impl Level {
     }
 
     pub fn strike(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
-        self.run_at(stage, node, self.seconds_now, |script, moment| script.struck(moment, force, multiplier));
+        self.run_at(stage, node, self.seconds_now, |script, moment| script.collide(moment, force, multiplier));
     }
 
     pub fn break_at(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
-        self.run_at(stage, node, self.seconds_now, |script, moment| script.broken(moment, force, multiplier));
+        self.run_at(stage, node, self.seconds_now, |script, moment| {
+            script.network_force_destruction(moment, force, multiplier);
+        });
     }
 
     fn follow_the_bodies(&mut self, stage: &Stage) {
@@ -330,23 +337,24 @@ impl Level {
                 continue;
             }
             if std::mem::replace(&mut self.has_been_on[node], true) {
-                self.run_at(stage, node, seconds, |script, moment| script.enabled(moment));
+                self.run_at(stage, node, seconds, |script, moment| script.on_enable(moment));
                 continue;
             }
             let is_awake_first = |part: &Part| matches!(part, Part::RandomSize { .. });
-            let mut parts = self.tree.nodes[node].parts.clone();
-            parts.sort_by_key(|part| !is_awake_first(part));
-            for part in parts {
+            let mut places: Vec<usize> = (0..self.tree.nodes[node].parts.len()).collect();
+            places.sort_by_key(|place| !is_awake_first(&self.tree.nodes[node].parts[*place]));
+            for place in places {
+                let part = self.tree.nodes[node].parts[place].clone();
                 let mut moment = self.moment(stage, node, seconds);
-                let script = script_of(&part, &mut moment);
+                let mut script = script_of(&part, &mut moment);
+                if let Some(script) = &mut script {
+                    script.on_enable(&mut moment);
+                }
                 let asked = moment.asked;
                 if let Some(script) = script {
-                    let turn = match part {
-                        Part::HiddenBelowScreen { file_order }
-                        | Part::ObjectSpawner { file_order, .. }
-                        | Part::AreaSpawner(AreaSpawner { file_order, .. }) => Turn::OfTheLatest(Reverse(file_order)),
-                        _ => Turn::InTheTree(self.scripts.len()),
-                    };
+                    let file_order = self.tree.nodes[node].file_orders.get(place).copied().unwrap_or_default();
+                    let latest_first = Reverse((file_order, self.scripts.len()));
+                    let turn = Turn { execution_order: execution_order(&part), latest_first };
                     self.turns.insert(turn, self.scripts.len());
                     self.scripts_at[node].push(self.scripts.len());
                     self.scripts.push((node, Some(script)));
@@ -367,7 +375,13 @@ impl Level {
                 let [own, by] = [own, other].map(|shape| stage.scene.shapes[shape].body);
                 let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| velocities[body]);
                 let touch = Touch { by, at, rush: speed(by) - speed(own), is_new };
-                self.run_at(stage, *node, step_seconds, |script, moment| script.touched(moment, &touch));
+                self.run_at(stage, *node, step_seconds, |script, moment| {
+                    if touch.is_new {
+                        script.on_collision_enter(moment, &touch);
+                    } else {
+                        script.on_collision_stay(moment, &touch);
+                    }
+                });
             }
         }
     }
@@ -407,7 +421,7 @@ impl Level {
         }
         for below in node..self.tree.nodes.len() {
             if is_under(&self.tree.nodes, below, node) {
-                self.run_at(stage, below, seconds, |script, moment| script.disabled(moment));
+                self.run_at(stage, below, seconds, |script, moment| script.on_disable(moment));
             }
         }
         stage.set_active(&mut self.tree, None, &mut self.added, (node, on));
@@ -429,8 +443,10 @@ impl Level {
             seconds,
             unscaled_seconds: self.frame.unscaled_seconds,
             asked: vec![],
+            state1: None,
+            distances_to_hit: &mut self.distances_to_hit,
             ranks: &mut self.ranks,
-            stretches: &mut self.stretches,
+            random_values: &mut self.random_values,
             luck: &mut self.luck,
         }
     }
@@ -441,7 +457,13 @@ impl Level {
         }
     }
 
-    fn run_at(&mut self, stage: &mut Stage, node: usize, seconds: f32, act: impl Fn(&mut dyn Script, &mut Moment)) {
+    pub(crate) fn run_at(
+        &mut self,
+        stage: &mut Stage,
+        node: usize,
+        seconds: f32,
+        act: impl Fn(&mut dyn Script, &mut Moment),
+    ) {
         for index in self.scripts_at[node].clone() {
             self.run_one(stage, index, seconds, &act);
         }
@@ -455,8 +477,13 @@ impl Level {
         let Some(mut script) = self.scripts[index].1.take() else { return };
         let mut moment = self.moment(stage, node, seconds);
         act(&mut *script, &mut moment);
-        let asked = moment.asked;
+        let (asked, state1) = (moment.asked, moment.state1);
         self.scripts[index].1 = Some(script);
+        if let Some(on) = state1 {
+            for index in &self.scripts_at[node] {
+                self.scripts[*index].1.iter_mut().for_each(|script| script.set_state1(on));
+            }
+        }
         self.act(stage, seconds, asked);
     }
 }
@@ -577,17 +604,29 @@ impl Moment<'_> {
         self.luck.0.draw(self.node, between)
     }
 
-    pub fn stretch(&mut self) -> f32 {
-        if let Some(known) = self.stretches.get(&self.node) {
+    pub fn draw_whole(&mut self, [low, high]: [i32; 2]) -> f32 {
+        self.draw([low as f32, high as f32]).floor().min((high - 1) as f32)
+    }
+
+    pub fn random_value(&mut self) -> f32 {
+        if let Some(known) = self.random_values.get(&self.node) {
             return *known;
         }
         let range = self.own().parts.iter().find_map(|part| match part {
             Part::RandomValue { min, max } => Some([*min, *max]),
             _ => None,
         });
-        let stretch = range.map_or(1.0, |range| self.draw(range));
-        self.stretches.insert(self.node, stretch);
-        stretch
+        let value = range.map_or(1.0, |range| self.draw(range));
+        self.random_values.insert(self.node, value);
+        value
+    }
+
+    pub fn frame(&self) -> Frame {
+        Frame { seconds: self.seconds, unscaled_seconds: self.unscaled_seconds }
+    }
+
+    pub fn set_state1(&mut self, on: bool) {
+        self.state1 = Some(on);
     }
 }
 

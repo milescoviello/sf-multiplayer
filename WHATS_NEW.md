@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: map scripts, class by class
+
+- The scripts of the maps are ports of the game's classes now, one file for each class. They start in the order of the
+  level file and run from the last one to the first, as in the engine. That makes Lava3 and Lava4 exact: 114 of 120 maps
+  from their arrival on, up from 112.
+- The camera shakes when a piece breaks others loose.
+
 ## 2026-12-28: the maps live in the client
 
 - The client computes the whole map on every machine, as the game does. Before, only what the server moved was in

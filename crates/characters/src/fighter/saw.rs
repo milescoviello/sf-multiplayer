@@ -128,6 +128,7 @@ mod tests {
                     surface: Surface::default(),
                     hazard: None,
                 })],
+                file_orders: vec![],
             }],
         };
         stage.add(&wall, None);

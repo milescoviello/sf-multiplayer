@@ -193,6 +193,7 @@ fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
             rotation: part.rotation,
             scale: part.scale,
             parts: held,
+            file_orders: vec![],
         }
     };
     (Tree { name: parts[weapon].name.clone(), nodes: kept.iter().enumerate().map(node).collect() }, kept)

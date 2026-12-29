@@ -1,35 +1,95 @@
-mod animation;
-mod blinker;
-mod chance;
+mod add_force;
+mod add_force_over_time;
+mod add_force_to_all_rigidbody_children;
+mod animation_target;
+mod billboard;
+mod blink_object;
 mod clip;
-mod countdown;
-mod follower;
-mod forces;
-mod gathering;
-mod ghost;
-mod lava;
-mod path;
-mod pickup;
-mod piece;
-mod pillar;
-mod rock;
-mod screen;
-mod sight;
-mod spawner;
+mod code_animation;
+mod code_state_animation;
+mod collision_event;
+mod coroutines;
+mod count_down;
+mod destructible_piece;
+mod destruction_group;
+mod enable_objects_per_player;
+mod falling_rock;
+mod follow_transform;
+mod ghost_platform;
+mod help_up;
+mod ignore_player_when_off_screen;
+mod lava_flow;
+mod look_at_velocity;
+mod move_along_path_using_force;
+mod move_object;
+mod object_spawner;
+mod pillar_handler;
+mod random_scale;
+mod random_variation;
+mod ray_cast;
+mod remove_after_seconds;
+mod remove_off_screen;
+mod set_position_by_ray_cast;
+mod set_scale_by_ray_cast;
+mod shrink_over_time;
+mod spawn_object_after_delay;
+mod spawn_object_in_random_range;
 mod spin;
-mod time;
-mod treadmill;
+mod time_event;
+mod tread_mill;
+mod weapon_pick_up;
 
 use sf_maps::{CallAction, Part};
 use sf_physics::BodyId;
-use sf_physics::math::Vec3;
-use sf_physics::unity::from_euler_degrees;
+use sf_physics::math::{Vec3, vec3};
+
+use add_force::AddForce;
+use add_force_over_time::AddForceOverTime;
+use add_force_to_all_rigidbody_children::AddForceToAllRigidbodyChildren;
+use billboard::Billboard;
+use blink_object::BlinkObject;
+use collision_event::CollisionEvent;
+use count_down::CountDown;
+use destructible_piece::DestructiblePiece;
+use destruction_group::DestructionGroup;
+use falling_rock::FallingRock;
+use follow_transform::FollowTransform;
+use ghost_platform::GhostPlatform;
+use help_up::HelpUp;
+use ignore_player_when_off_screen::IgnorePlayerWhenOffScreen;
+use lava_flow::LavaFlow;
+use look_at_velocity::LookAtVelocity;
+use move_along_path_using_force::MoveAlongPathUsingForce;
+use move_object::MoveObject;
+use object_spawner::ObjectSpawner;
+use pillar_handler::PillarHandler;
+use random_scale::RandomScale;
+use random_variation::RandomVariation;
+use ray_cast::RayCast;
+use remove_after_seconds::RemoveAfterSeconds;
+use remove_off_screen::RemoveOffScreen;
+use set_position_by_ray_cast::SetPositionByRayCast;
+use set_scale_by_ray_cast::SetScaleByRayCast;
+use shrink_over_time::ShrinkOverTime;
+use spawn_object_after_delay::SpawnObjectAfterDelay;
+use spawn_object_in_random_range::SpawnObjectInRandomRange;
+use spin::Spin;
+use time_event::TimeEvent;
+use tread_mill::TreadMill;
+use weapon_pick_up::WeaponPickUp;
 
 use crate::level::{Moment, State};
 
-pub use forces::twist_into_the_motion;
+pub use animation_target::{AnimationTarget, Property};
+pub use code_animation::CodeAnimation;
+pub use code_state_animation::CodeStateAnimation;
+pub(crate) use enable_objects_per_player::EnableObjectsPerPlayer;
+pub use look_at_velocity::torque_into_the_velocity;
 
 const LONGEST_FRAME: f32 = 0.02;
+const RIGHT: Vec3 = vec3(1.0, 0.0, 0.0);
+const UP: Vec3 = vec3(0.0, 1.0, 0.0);
+const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
 
 pub struct Touch {
     pub by: Option<BodyId>,
@@ -61,23 +121,34 @@ impl Clone for Box<dyn Script> {
 }
 
 pub trait Script: Copied + Send {
-    fn before_the_step(&mut self, _: &mut Moment) {}
-    fn touched(&mut self, _: &mut Moment, _: &Touch) {}
+    fn fixed_update(&mut self, _: &mut Moment) {}
+    fn on_collision_enter(&mut self, _: &mut Moment, _: &Touch) {}
+    fn on_collision_stay(&mut self, _: &mut Moment, _: &Touch) {}
     fn update(&mut self, _: &mut Moment) {}
     fn after_the_updates(&mut self, _: &mut Moment) {}
     fn play_clips(&mut self, _: &mut Moment) {}
     fn late_update(&mut self, _: &mut Moment) {}
     fn end_of_frame(&mut self, _: &mut Moment) {}
-    fn enabled(&mut self, _: &mut Moment) {}
-    fn disabled(&mut self, _: &mut Moment) {}
+    fn on_enable(&mut self, _: &mut Moment) {}
+    fn on_disable(&mut self, _: &mut Moment) {}
     fn called(&mut self, _: CallAction, _: &mut Moment) {}
-    fn struck(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
-    fn broken(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
-    fn state(&self) -> Option<State> {
+    fn collide(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
+    fn network_force_destruction(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
+    fn set_state1(&mut self, _: bool) {}
+    fn get_data(&self) -> Option<State> {
         None
     }
 
-    fn follow_the_host(&mut self, _: State) {}
+    fn set_data(&mut self, _: State, _: &mut Moment) {}
+}
+
+pub fn execution_order(part: &Part) -> i32 {
+    match part {
+        Part::RayCast { .. } => 100,
+        Part::SetPositionByRayCast { .. } => 200,
+        Part::SetScaleByRayCast => 300,
+        _ => 0,
+    }
 }
 
 pub fn script_of(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
@@ -85,37 +156,41 @@ pub fn script_of(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
 }
 
 fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
-    let own = moment.own();
     Some(match part {
-        Part::CodeAnimation(motion) => Box::new(animation::Animation::new(motion, moment)),
+        Part::CodeAnimation(own) => Box::new(CodeAnimation::awake(own, moment)),
+        Part::StateAnimation(own) => Box::new(CodeStateAnimation::start(own, moment)),
         Part::Clip(clip) => Box::new(clip::Player::new(clip, moment)),
-        Part::FacesTheCamera => Box::new(screen::FacesTheCamera),
+        Part::FacesTheCamera => Box::new(Billboard),
         Part::Spin { degrees_per_second, start_seconds, delay, curve } => {
-            Box::new(spin::Spin::new(*degrees_per_second, *start_seconds, *delay, curve))
+            Box::new(Spin::start(*degrees_per_second, [*start_seconds, *delay], curve))
         }
         Part::WeaponPickup { up_force, unending, .. } => {
-            Box::new(pickup::Pickup::new(*up_force, unending.then_some(own.position)))
+            Box::new(WeaponPickUp::new(*up_force, unending.then_some(moment.own().position)))
         }
-        Part::PathMover(mover) => Box::new(path::Path::new(mover, &moment.tree.nodes)),
+        Part::PathMover(own) => Box::new(MoveAlongPathUsingForce::start(own, moment)),
         Part::SteadyForce { direction, amount } => {
-            Box::new(forces::SteadyPush { direction: *direction, amount: *amount })
+            Box::new(AddForceOverTime { direction: *direction, amount: *amount })
         }
-        Part::TurnsIntoItsMotion => Box::new(forces::TurnsIntoItsMotion),
-        Part::LiftsMoreWhenRising => Box::new(forces::Lift::of(own)),
-        Part::Follows { node, sets_local_place, lowest, highest, multiplier } => Box::new(follower::Follower {
-            node: *node as usize,
-            sets_local_place: *sets_local_place,
-            lowest: *lowest,
-            highest: *highest,
+        Part::TurnsIntoItsMotion => Box::new(LookAtVelocity),
+        Part::LiftsMoreWhenRising => Box::new(HelpUp::start(moment)),
+        Part::Follows { node, sets_local_place, lowest, highest, multiplier } => Box::new(FollowTransform {
+            target: *node as usize,
+            local: *sets_local_place,
+            cap: *lowest,
+            cap_top: *highest,
             multiplier: *multiplier,
         }),
         Part::Pillar { value, value_cap, is_stood_on, multiplier, .. } => {
-            Box::new(pillar::Pillar::new(*value, *value_cap, *is_stood_on, *multiplier, moment))
+            Box::new(PillarHandler::start(*value, *value_cap, *is_stood_on, *multiplier, moment))
         }
-        Part::SteadyMove { speed } => Box::new(screen::SteadyMove { speed: *speed }),
-        Part::Treadmill => Box::new(treadmill::Treadmill::default()),
+        Part::SteadyMove { speed } => Box::new(MoveObject { speed: *speed }),
+        Part::Treadmill => Box::new(TreadMill::default()),
         Part::LaunchForce { velocity, whole_tree, own_forward } => {
-            forces::launch(*velocity, *whole_tree, *own_forward, moment);
+            if *whole_tree {
+                AddForceToAllRigidbodyChildren::start(*velocity, *own_forward, moment);
+            } else {
+                AddForce::start(*velocity, moment);
+            }
             return None;
         }
         _ => return None,
@@ -123,58 +198,42 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
 }
 
 fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
-    let own = moment.own();
     Some(match part {
-        Part::CollisionEvent { calls, ignore_seconds, accepts } => Box::new(rock::WhenTouched {
-            calls: calls.clone(),
-            ignores_for_seconds: *ignore_seconds,
-            accepts: *accepts,
-            is_done: false,
+        Part::CollisionEvent { calls, ignore_seconds, accepts } => Box::new(CollisionEvent {
+            event: calls.clone(),
+            must_life_for_seconds_before_collision: *ignore_seconds,
+            accepted_collisions: *accepts,
+            done: false,
         }),
         Part::GhostPlatform { on_seconds, off_seconds, start_after, start_on, .. } => {
-            let blink = own.parts.iter().find_map(|part| match part {
-                Part::StateAnimation(blink) => Some(blink.clone()),
-                _ => None,
-            })?;
-            let (on_seconds, off_seconds, start_after, start_on) = (*on_seconds, *off_seconds, *start_after, *start_on);
-            Box::new(ghost::Ghost::new(ghost::Times { on_seconds, off_seconds, start_after, start_on }, &blink, moment))
+            Box::new(GhostPlatform::start([*on_seconds, *off_seconds, *start_after], *start_on, moment))
         }
-        Part::ReachesAsFarAsItSees { layers } => {
-            let carries = own.parts.iter().find_map(|part| match part {
-                Part::CarriesToWhatItSees { node } => Some(*node as usize),
-                _ => None,
-            });
-            Box::new(sight::Sight { layers: *layers, carries })
-        }
+        Part::RayCast { mask } => Box::new(RayCast { mask: *mask }),
+        Part::SetPositionByRayCast { target } => Box::new(SetPositionByRayCast { target: *target as usize }),
+        Part::SetScaleByRayCast => Box::new(SetScaleByRayCast),
         Part::CountsDown { shows, seconds_each } => {
-            Box::new(countdown::CountDown::new(shows.map(|node| node as usize), *seconds_each))
+            Box::new(CountDown::new(shows.map(|node| node as usize), *seconds_each))
         }
-        Part::Blinks { node, on_seconds, off_seconds } => Box::new(blinker::Blinker {
-            node: *node as usize,
-            on_seconds: *on_seconds,
-            off_seconds: *off_seconds,
-            counter: 0.0,
-            is_on: false,
-        }),
-        Part::LavaFlow(flow) => Box::new(lava::Lava::new(flow)),
-        Part::HiddenBelowScreen { .. } => Box::new(screen::HiddenBelow { layer: own.layer }),
-        Part::TimeEvent { seconds, calls, repeat, disable_after, once, enabled } => Box::new(time::Timer {
-            seconds: *seconds,
-            calls: calls.clone(),
-            repeats: *repeat,
-            ends_after: *disable_after,
-            fires_once: *once,
-            is_on: *enabled,
-            counter: 0.0,
-            has_fired: false,
-        }),
-        Part::RemoveAfter { seconds } => Box::new(time::Expiry { seconds_left: *seconds }),
-        Part::Shrinks { seconds } => {
-            Box::new(time::Shrinking { seconds: *seconds, left: 1.0, start: moment.local().scale })
+        Part::Blinks { node, on_seconds, off_seconds } => {
+            Box::new(BlinkObject::new(*node as usize, *on_seconds, *off_seconds))
         }
-        Part::RemovedOffScreen => Box::new(screen::GoneOffScreen::default()),
+        Part::LavaFlow(own) => Box::new(LavaFlow::start(own)),
+        Part::HiddenBelowScreen => Box::new(IgnorePlayerWhenOffScreen::start(moment)),
+        Part::TimeEvent { seconds, calls, repeat, disable_after, once, enabled } => Box::new(TimeEvent {
+            time: *seconds,
+            event: calls.clone(),
+            repeat: *repeat,
+            counter: 0.0,
+            disable_after: *disable_after,
+            can_only_be_called_once: *once,
+            called: false,
+            enabled: *enabled,
+        }),
+        Part::RemoveAfter { seconds } => Box::new(RemoveAfterSeconds { time: *seconds }),
+        Part::Shrinks { seconds } => Box::new(ShrinkOverTime::start(*seconds, moment)),
+        Part::RemovedOffScreen => Box::new(RemoveOffScreen::default()),
         Part::GathersWhatIsBelow => {
-            gathering::gather(moment);
+            DestructionGroup::awake(moment);
             return None;
         }
         _ => return None,
@@ -184,36 +243,29 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
 fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
     Some(match part {
         Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position, .. } => {
-            Box::new(spawner::Spawner {
-                spawnable: *spawnable,
+            Box::new(ObjectSpawner {
+                object_to_spawn: *spawnable,
                 start_delay: *start_delay,
                 rate: *rate,
-                random: *random,
+                added_random: *random,
                 counter: -moment.draw([0.0, *random]),
-                left: *limit,
-                is_shared: *sync_position,
+                allowed_spawns: *limit,
+                sync_position: *sync_position,
             })
         }
-        Part::AreaSpawner(own) => Box::new(spawner::Area { spawner: own.clone(), age: 0.0, counter: 0.0 }),
-        Part::DelayedSpawn(own) => Box::new(spawner::Fuse {
-            seconds_left: own.seconds * moment.stretch(),
-            is_burning: !own.waits_for_start,
-            is_done: false,
-            removes_self: own.removes_self,
-            rotation: own.turned.map(from_euler_degrees),
-            makes: own.makes,
-        }),
-        Part::Destructible(makeup) => Box::new(piece::Piece { makeup: makeup.clone(), is_reported: false }),
+        Part::AreaSpawner(own) => Box::new(SpawnObjectInRandomRange::new(own)),
+        Part::DelayedSpawn(own) => Box::new(SpawnObjectAfterDelay::start(own, moment)),
+        Part::Destructible(own) => Box::new(DestructiblePiece::awake(own)),
         Part::RandomSize { between, curve } => {
-            chance::resize(*between, curve, moment);
+            RandomScale::awake(*between, curve, moment);
             return None;
         }
         Part::RandomVariation { scale, position, rotation } => {
-            chance::vary(*scale, *position, *rotation, moment);
+            RandomVariation::start([*scale, *position, *rotation], moment);
             return None;
         }
         Part::RandomObjects { nodes } => {
-            chance::choose(nodes, moment);
+            EnableObjectsPerPlayer::start(nodes, moment);
             return None;
         }
         _ => return None,
@@ -222,7 +274,7 @@ fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
 
 pub fn act_on_an_object(action: CallAction, moment: &mut Moment) {
     match action {
-        CallAction::RockFall => rock::fall(moment),
+        CallAction::RockFall => FallingRock::fall(moment),
         CallAction::SetKinematic { on } => moment.set_kinematic(moment.node, on),
         CallAction::EnableCollider { on } => moment.switch_colliders(on),
         _ => {}

@@ -238,6 +238,7 @@ fn tree(parts: &[CharacterPart], holder: usize) -> Tree {
             rotation: part.rotation,
             scale: part.scale,
             parts: held,
+            file_orders: vec![],
         }
     };
     Tree { name: "Character".into(), nodes: parts.iter().enumerate().map(node).collect() }

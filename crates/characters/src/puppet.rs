@@ -39,7 +39,17 @@ const PIECES: [Piece; 14] = [
 ];
 
 fn node(name: &str, parent: Option<u32>, position: [f32; 3], scale: [f32; 3], parts: Vec<Part>) -> Node {
-    Node { name: name.into(), parent, active: true, layer: 0, position, rotation: [0.0, 0.0, 0.0, 1.0], scale, parts }
+    Node {
+        name: name.into(),
+        parent,
+        active: true,
+        layer: 0,
+        position,
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale,
+        parts,
+        file_orders: vec![],
+    }
 }
 
 fn cube(file_order: i64) -> Part {

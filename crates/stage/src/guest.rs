@@ -4,6 +4,7 @@ use sf_physics::script::{angle_degrees, direction, length, turn_vector};
 use sf_physics::unity::Object;
 
 use crate::level::{Level, State};
+use crate::scripts::EnableObjectsPerPlayer;
 use crate::{Stage, is_under, local, object};
 
 const NO_INDEX: u16 = u16::MAX;
@@ -87,13 +88,12 @@ impl Level {
         platforms.map(|(node, _)| (node, rounded_key(self.place_of(node).position))).collect()
     }
 
-    pub fn follow_the_host(&mut self, platform: usize, told: &[u8]) {
-        for (_, script) in self.scripts.iter_mut().filter(|(node, _)| *node == platform) {
-            let Some(script) = script else { continue };
-            if let Some(state) = script.state().and_then(|state| state.read_like(told)) {
-                script.follow_the_host(state);
+    pub fn follow_the_host(&mut self, stage: &mut Stage, platform: usize, told: &[u8]) {
+        self.run_at(stage, platform, 0.0, |script, moment| {
+            if let Some(state) = script.get_data().and_then(|state| state.read_like(told)) {
+                script.set_data(state, moment);
             }
-        }
+        });
     }
 
     /// The game finds the object that is meant by the length of its name.
@@ -102,15 +102,10 @@ impl Level {
         let is_meant = |own: &Node| own.name.encode_utf16().count() == usize::from(*length);
         let meant: Vec<usize> = (0..self.tree.nodes.len()).filter(|node| is_meant(&self.tree.nodes[*node])).collect();
         for node in meant {
-            let choices = self.tree.nodes[node].parts.iter().find_map(|part| match part {
-                Part::RandomObjects { nodes } => Some(nodes),
-                _ => None,
-            });
-            let chosen = choices.into_iter().flat_map(|nodes| told.iter().filter_map(|at| nodes.get(usize::from(*at))));
-            for chosen in chosen.map(|node| *node as usize).collect::<Vec<_>>() {
+            for chosen in EnableObjectsPerPlayer::recieve_map_info(&self.tree.nodes[node], told) {
                 self.set_active(stage, chosen, true, 0.0);
             }
-            self.follow_the_host(node, told);
+            self.follow_the_host(stage, node, told);
         }
     }
 

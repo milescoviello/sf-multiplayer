@@ -46,6 +46,7 @@ mod tests {
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0; 3],
             parts: vec![Part::Body(body)],
+            file_orders: vec![],
         };
         let base = Tree { name: "Base".into(), nodes: vec![node] };
         let mut arena = Arena::new(puppet(), PhysicsSettings::default());

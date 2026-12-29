@@ -476,7 +476,7 @@ impl Brawl {
                 continue;
             }
             own.active |= node == awake;
-            if own.parts.iter().any(|part| matches!(part, Part::ReachesAsFarAsItSees { .. })) {
+            if own.parts.iter().any(|part| matches!(part, Part::SetScaleByRayCast)) {
                 device.sights.push((node, own.scale[2]));
             }
         }

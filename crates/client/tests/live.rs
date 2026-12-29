@@ -20,7 +20,7 @@ const WEAPON_AT: f32 = -6.5;
 
 fn node(name: &str, parent: Option<u32>, height: f32, parts: Vec<Part>) -> Node {
     let (position, rotation, scale) = ([0.0, height, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
-    Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+    Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
 }
 
 fn level_with_a_crate_and_a_weapon() -> MapPack {

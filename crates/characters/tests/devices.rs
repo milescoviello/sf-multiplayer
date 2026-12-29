@@ -33,6 +33,7 @@ fn node(parent: Option<u32>, at: [f32; 3], parts: Vec<Part>) -> Node {
         rotation: [0.0, 0.0, 0.0, 1.0],
         scale: [1.0; 3],
         parts,
+        file_orders: vec![],
     }
 }
 

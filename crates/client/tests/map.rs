@@ -16,7 +16,7 @@ const PLACES_IN_FILE: [u32; 5] = [0, 2, 5, 6, 9];
 fn node(name: &str, along: f32, up: f32, parts: Vec<Part>) -> Node {
     let (rotation, scale, position) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3], [0.0, up, along]);
     let parent = (name != "Map").then_some(0);
-    Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+    Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
 }
 
 fn block(size: [f32; 3]) -> Part {

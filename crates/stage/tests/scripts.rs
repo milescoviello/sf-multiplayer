@@ -10,7 +10,17 @@ const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
 fn node(name: &str, at: [f32; 3], parts: Vec<Part>) -> Node {
     let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
-    Node { name: name.into(), parent: None, active: true, layer: 0, position: at, rotation, scale, parts }
+    Node {
+        name: name.into(),
+        parent: None,
+        active: true,
+        layer: 0,
+        position: at,
+        rotation,
+        scale,
+        parts,
+        file_orders: vec![],
+    }
 }
 
 fn body(gravity: bool) -> Part {
@@ -201,6 +211,9 @@ fn ghost(start_on: bool, seconds: f32) -> (Stage, Level) {
     let blink = StateAnimation {
         animates: Animated::Scale,
         starts_in_first: true,
+        rect_scale: true,
+        scale_with_time_scale: false,
+        dont_play_for: 0.0,
         axes: [false, true, false],
         first: state(),
         second: state(),
@@ -227,6 +240,14 @@ fn changes_of_a_ghost((mut stage, mut level): (Stage, Level)) -> Vec<(usize, usi
 fn a_ghost_platform_steps_aside_and_comes_back_in_the_frames_of_the_game() {
     assert_eq!(changes_of_a_ghost(ghost(true, 4.0)), [(0, 1, 0.0), (421, 1, 2.0), (427, 0, 2.0)]);
     assert_eq!(changes_of_a_ghost(ghost(false, 2.0))[..2], [(0, 0, 2.0), (241, 1, 0.0)]);
+}
+
+#[test]
+fn a_ghost_platform_without_an_animation_stays_where_it_is() {
+    let (on_seconds, off_seconds, start_after, send_rate) = (1.0, 1.0, 0.0, 5.0);
+    let ghost = Part::GhostPlatform { on_seconds, off_seconds, start_after, start_on: false, send_rate };
+    let platform = level(vec![node("Ghost", [0.0; 3], vec![ghost, block([2.0, 1.0, 2.0], true)])]);
+    assert_eq!(changes_of_a_ghost(platform), [(0, 1, 0.0)]);
 }
 
 #[test]
@@ -279,8 +300,8 @@ fn a_blinking_object_takes_its_colliders_and_its_scripts_with_it() {
 
 #[test]
 fn a_laser_reaches_to_the_first_thing_it_sees() {
-    let mut laser = node("Laser", [0.0; 3], vec![Part::ReachesAsFarAsItSees { layers: 1 }]);
-    laser.parts.push(Part::CarriesToWhatItSees { node: 1 });
+    let sees = vec![Part::SetScaleByRayCast, Part::SetPositionByRayCast { target: 1 }, Part::RayCast { mask: 1 }];
+    let laser = node("Laser", [0.0; 3], sees);
     let spark = node("Spark", [0.0; 3], vec![]);
     let wall = node("Wall", [0.0, 0.0, 7.5], vec![block([4.0, 4.0, 1.0], true)]);
     let (_, level) = level(vec![laser, spark, wall]);
