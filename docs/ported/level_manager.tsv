@@ -1,0 +1,7 @@
+LevelManager..ctor	inline	crates/client/src/level_manager.rs::LevelManager::new	the values a script starts with
+LevelManager.get_GetSaveableLevelObjects	port	crates/client/src/level_manager.rs::LevelManager::get_saveable_level_objects
+LevelManager.get_GetSaveableLevelWeaponObjects	port	crates/client/src/level_manager.rs::LevelManager::get_saveable_level_weapon_objects
+LevelObject..ctor	inline	crates/client/src/level_manager.rs::LevelObject::new	the values a script starts with
+LevelObject.GetSaveableObject	port	crates/client/src/level_manager.rs::LevelObject::get_saveable_object	network counter passed explicitly
+WeaponObject..ctor	inline	crates/client/src/level_manager.rs::WeaponObject::new	the values a script starts with
+WeaponObject.GetSaveableObject	port	crates/client/src/level_manager.rs::WeaponObject::get_saveable_object	network counter passed explicitly
