@@ -1,0 +1,75 @@
+MapSelectionHandler..ctor	own	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	constructor composition remains open
+MapSelectionHandler.<GetMaps>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<InitListeners>m__1	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.Activate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::activate		
+MapSelectionHandler.AddNewCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_category		
+MapSelectionHandler.AddNewMap	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_map		
+MapSelectionHandler.AddNewMap#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_map		
+MapSelectionHandler.AddRuntimeListenersForCategoryToggle	missing		Unity listener setup remains open
+MapSelectionHandler.AddRuntimeListenersForSingleMapToggle	missing		Unity listener setup remains open
+MapSelectionHandler.ApplyNewPreviewTexture	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::apply_new_preview_texture		
+MapSelectionHandler.Awake	own	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	constructor composition remains open
+MapSelectionHandler.CheckMaxPages	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::check_max_pages		
+MapSelectionHandler.ClearPage	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::populate_page		
+MapSelectionHandler.CustomMapsWasLoaded	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::custom_maps_was_loaded		
+MapSelectionHandler.DeActivate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::deactivate		
+MapSelectionHandler.DecrementIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::decrement_index		
+MapSelectionHandler.DisableCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::disable_category		
+MapSelectionHandler.FindCategoryByName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_category_by_name		
+MapSelectionHandler.FindIndexOfMapIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_index_of_map_index		
+MapSelectionHandler.FindIndexOfMapIndex#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_index_of_map_index_by_name		
+MapSelectionHandler.FindSavedCategoryByName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_saved_category_by_name		
+MapSelectionHandler.FindSingleMapByIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_single_map_by_index		
+MapSelectionHandler.GetMaps	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_maps		
+MapSelectionHandler.GetPresetMapCategoryFromName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_preset_map_category_from_name		
+MapSelectionHandler.GetSavedData	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_saved_data		
+MapSelectionHandler.IncrementIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::increment_index		
+MapSelectionHandler.IndexWasUpdated	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::index_was_updated		
+MapSelectionHandler.InitInstances	missing		Unity singleton setup remains open
+MapSelectionHandler.InitListeners	missing		Unity listener setup remains open
+MapSelectionHandler.InitReferences	missing		Unity component references remain open
+MapSelectionHandler.InjectCustomMaps	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::inject_custom_maps		
+MapSelectionHandler.ListenForControllerInput	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input		
+MapSelectionHandler.OnDeselect	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_deselect		
+MapSelectionHandler.OnLeftArrowClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_left_arrow_clicked		
+MapSelectionHandler.OnMapCategoryToggle	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_map_category_toggle		
+MapSelectionHandler.OnPreview	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		
+MapSelectionHandler.OnPreview#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		
+MapSelectionHandler.OnRandomOrderMapsToggleClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_random_order_maps_toggle_clicked		
+MapSelectionHandler.OnRightArrowClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_right_arrow_clicked		
+MapSelectionHandler.OnSelect	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_select		
+MapSelectionHandler.OnSingleMapToggle	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_single_map_toggle		
+MapSelectionHandler.PopulatePage	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::populate_page		
+MapSelectionHandler.SelectUI	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::select_map		
+MapSelectionHandler.Start	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::start		
+MapSelectionHandler.ToggleCategoryActive	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::toggle_category_active		
+MapSelectionHandler.ToggleMapActive	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::toggle_map_active		
+MapSelectionHandler.Update	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update		
+MapSelectionHandler.UpdateCategoryColor	missing		Unity color setup remains open
+MapSelectionHandler.UpdateSavedData	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_saved_data		
+MapSelectionHandler.UpdateUINavigation	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_ui_navigation		
+MapSelectionHandler.get_Active	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::is_active		
+MapSelectionHandler.get_Instance	missing		Unity singleton accessor remains open
+MapSelectionHandler.set_Instance	missing		Unity singleton setter remains open
+MapSelectionHandler.<AddRuntimeListenersForCategoryToggle>c__AnonStorey2..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<AddRuntimeListenersForCategoryToggle>c__AnonStorey2.<>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<AddRuntimeListenersForSingleMapToggle>c__AnonStorey1..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<AddRuntimeListenersForSingleMapToggle>c__AnonStorey1.<>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<DisableCategory>c__AnonStorey6..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<DisableCategory>c__AnonStorey6.<>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<GetMaps>c__AnonStorey0..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<GetMaps>c__AnonStorey0.<>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey3..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey3.<>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey3.<>m__1	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey4..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey4.<>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<SelectUI>c__AnonStorey5..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.<SelectUI>c__AnonStorey5.<>m__0	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.MapCategoryUI..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.MapCategoryUI.AddMapToCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_map_to_category		
+MapSelectionHandler.MapCategoryUI.ChangeName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::change_category_name		
+MapSelectionHandler.MapCategoryUI.GetMapsForPage	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_maps_for_page		
+MapSelectionHandler.PresetMapCategoryUI..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.SaveableCategory..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler.SavedMaps..ctor	missing		Unity-only or compiler-generated setup remains open

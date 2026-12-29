@@ -32,9 +32,9 @@ ControllerHandler.OnDeviceDetached	port	crates/game/src/controller_handler.rs::G
 ControllerHandler.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::detach_device
 ControllerHandler.Update	port	crates/game/src/controller_handler.rs::Game::let_players_join		alike in matches/three-maps-manager
 LevelSelection.GetNextLevel	own	crates/game/src/level_selection.rs::LevelSelection::get_next_level	missing: maps a network match leaves out
-MapSelectionHandler.GetRandomLevel	own	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_random_level	missing: custom maps, maps a network match leaves out
-MapSelectionHandler.InitMapList	own	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	missing: what was saved, custom maps
-MapSelectionHandler.FindFreeWorldEnum	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	the order of the worlds	alike in matches/three-maps-manager
+MapSelectionHandler.GetRandomLevel	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_random_next_level	custom maps and network filtering have tests	alike in matches/three-maps-manager
+MapSelectionHandler.InitMapList	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	saved categories, custom maps and saved choices have tests	alike in matches/three-maps-manager
+MapSelectionHandler.FindFreeWorldEnum	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_free_world_enum	the order of the worlds	alike in matches/three-maps-manager
 WeaponSelectionHandler.GenerateWeaponRarityArray	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarities
 WeaponSelectionHandler.GetRandomWeaponIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_random_weapon_index
 WeaponSelectionHandler.GetActiveStateForWeapon	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarities
