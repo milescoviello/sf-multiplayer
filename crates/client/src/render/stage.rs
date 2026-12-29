@@ -7,7 +7,7 @@ use sf_stage::{Look, Materials};
 use super::forward_shader_render_loop::RuntimeNumbers;
 use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
-use super::surfaces::{Instance, Surfaces};
+use super::surfaces::{Instance, Surfaces, in_a_byte};
 use super::{Gpu, view_of};
 use crate::place::Placed;
 
@@ -27,6 +27,7 @@ struct Kept {
     flip: Vec3,
     instance: Instance,
     is_background: bool,
+    fades: bool,
     alpha: f32,
 }
 
@@ -96,12 +97,16 @@ impl Stage {
             |item: &&Item| item.shown_with.is_none_or(|switched| materials(switched.ghost) == switched.materials);
         let mut items: Vec<Item> = self.items.iter().filter(is_shown).cloned().collect();
         sort(&mut items);
-        let kept = items.iter().map(|item| Kept {
-            node: item.node,
-            flip: item.flip,
-            instance: item.instance,
-            is_background: self.placed.is_background(item.node),
-            alpha: item.instance.color[3],
+        let kept = items.iter().map(|item| {
+            let is_background = self.placed.is_background(item.node);
+            Kept {
+                node: item.node,
+                flip: item.flip,
+                instance: item.instance,
+                is_background,
+                fades: is_background && item.is_a_sprite(),
+                alpha: item.instance.color[3],
+            }
         });
         self.kept = kept.collect();
         self.batches = self.images.batches(gpu, surfaces, &items);
@@ -151,7 +156,9 @@ impl Stage {
             if let Some(offset) = self.texture_offsets.get(&kept.node) {
                 kept.instance.uv_scale_offset[2..].copy_from_slice(&[*offset, 0.0]);
             }
-            kept.instance.color[3] = kept.alpha * if kept.is_background { self.background } else { 1.0 };
+            if kept.fades {
+                kept.instance.color[3] = in_a_byte(kept.alpha * self.background);
+            }
         }
         let instances: Vec<Instance> = self.kept.iter().map(|kept| kept.instance).collect();
         gpu.queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));

@@ -2,11 +2,16 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using HarmonyLib;
 using InControl;
+using PictureRecorder;
 using UnityEngine;
+using UnityEngine.PostProcessing;
+using UnityEngine.SceneManagement;
+using Random = UnityEngine.Random;
 
 namespace CharacterRecorder
 {
@@ -18,7 +23,19 @@ namespace CharacterRecorder
         private static readonly List<string> Drawn = new List<string>();
         private static readonly Dictionary<WaitForSecondsRealtime, int> Until = new Dictionary<WaitForSecondsRealtime, int>();
 
-        public Match(string file, string output) : base(file, output) {}
+        private readonly HashSet<int> _pictures = new HashSet<int>();
+        private readonly string _output;
+        private int _frames;
+
+        public Match(string file, string output) : base(file, output)
+        {
+            _output = Path.ChangeExtension(output, null);
+            foreach (string line in File.ReadAllLines(file))
+            {
+                string[] words = line.Split(' ');
+                if (words[0] == "pictures") foreach (string frame in words.Skip(1)) _pictures.Add(int.Parse(frame));
+            }
+        }
 
         public static void Patch(Harmony harmony)
         {
@@ -49,7 +66,7 @@ namespace CharacterRecorder
 
         private static void NoteTheDraw(MethodBase __originalMethod)
         {
-            string state = JsonUtility.ToJson(UnityEngine.Random.state);
+            string state = JsonUtility.ToJson(Random.state);
             foreach (string mark in new[] { "{", "}", "\"", "s0:", "s1:", "s2:", "s3:" }) state = state.Replace(mark, "");
             Drawn.Add("draws " + __originalMethod.Name + " " + state.Replace(',', ' '));
         }
@@ -63,7 +80,7 @@ namespace CharacterRecorder
 
         protected override void Prepare()
         {
-            UnityEngine.Random.InitState(Seed);
+            Random.InitState(Seed);
             NoteTheClock();
             // The game sets this right after it asks Steam for the player's number, which fails without Steam.
             typeof(GameManager).GetField("m_AnalyticsTrigger", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, AnalytcisTrigger.Instance);
@@ -88,6 +105,29 @@ namespace CharacterRecorder
                 NextFrame();
                 yield return new WaitForEndOfFrame();
                 NoteTheMatch();
+                if (_pictures.Contains(++_frames)) TakeAPicture();
+            }
+        }
+
+        private void TakeAPicture()
+        {
+            Random.State random = Random.state;
+            // Particles have random numbers of their own.
+            foreach (ParticleSystem particles in UnityEngine.Object.FindObjectsOfType<ParticleSystem>()) particles.Clear(false);
+            Camera view = null;
+            foreach (GameObject root in SceneManager.GetSceneAt(0).GetRootGameObjects())
+            {
+                if (root.name == "RigidCam") view = root.GetComponentInChildren<Camera>();
+            }
+            Camera menu = GameManager.Instance.transform.Find("Camera_Pause").GetComponent<Camera>();
+            view.orthographicSize = Shot.HalfHeight;
+            Shot.StartNoiseAgain(view.GetComponent<PostProcessingBehaviour>(), menu.GetComponent<PostProcessingBehaviour>());
+            Shot.Save(_output + "-" + _frames + ".png", view, menu);
+            Random.state = random;
+            for (int i = 1; i < SceneManager.sceneCount; i++)
+            {
+                Scene map = SceneManager.GetSceneAt(i);
+                RuntimeNumbers.Write(_output + "-" + map.buildIndex + "-numbers.tsv", map);
             }
         }
 

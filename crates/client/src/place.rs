@@ -70,7 +70,7 @@ impl Placed {
     }
 
     pub fn with(&self, places: &HashMap<usize, Affine3A>) -> Vec<Affine3A> {
-        let place = |node: usize| places.get(&node).filter(|_| !self.steps[node].is_background).copied();
+        let place = |node: usize| places.get(&node).filter(|_| !self.is_background(node)).copied();
         self.changed(|node, placed| place(node).unwrap_or(placed))
     }
 

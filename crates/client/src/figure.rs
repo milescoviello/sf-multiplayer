@@ -1,6 +1,6 @@
 use std::f32::consts::TAU;
 
-use glam::{Affine3A, Vec2};
+use glam::{Affine3A, Vec2, Vec3};
 use sf_maps::Curve;
 use sf_maps::draw::{Look, Scene};
 use sf_maps::evaluate;
@@ -18,13 +18,13 @@ struct Limb {
 
 struct Head {
     node: usize,
-    follows: usize,
     sprite: usize,
 }
 
 pub struct Figure {
     placed: Placed,
     limbs: Vec<Limb>,
+    hurt_material: Option<usize>,
     head: Option<Head>,
     bodies: Vec<usize>,
 }
@@ -88,13 +88,14 @@ impl Figure {
         let head = named(scene, "headRenderer").and_then(|node| {
             let drawable = scene.drawables.iter().find(|drawable| drawable.node == node)?;
             let Look::Sprite(look) = &drawable.look else { return None };
-            Some(Head { node, follows: named(scene, "Head")?, sprite: look.sprite? })
+            Some(Head { node, sprite: look.sprite? })
         });
         let bodies = named(scene, "Rigidbodies").map_or_else(Vec::new, |parent| {
             (0..scene.nodes.len()).filter(|node| scene.nodes[*node].parent == Some(parent)).collect()
         });
         let limbs = limbs.collect();
-        Self { placed, limbs, head, bodies }
+        let hurt_material = scene.lines.iter().find_map(|(_, look)| look.hurt_material);
+        Self { placed, limbs, hurt_material, head, bodies }
     }
 
     pub fn posed(&self, limbs: &Limbs) -> Vec<Affine3A> {
@@ -124,10 +125,13 @@ impl Figure {
         self.head.as_ref().map(|head| head.sprite)
     }
 
-    pub fn head(&self, pose: &[Affine3A]) -> Option<Affine3A> {
-        let head = self.head.as_ref()?;
-        let mut placed = pose[head.node];
-        placed.translation = pose[head.follows].translation;
+    pub fn hurt_material(&self) -> Option<usize> {
+        self.hurt_material
+    }
+
+    pub fn head(&self, pose: &[Affine3A], at: Vec3) -> Option<Affine3A> {
+        let mut placed = pose[self.head.as_ref()?.node];
+        placed.translation = at.into();
         Some(placed)
     }
 }

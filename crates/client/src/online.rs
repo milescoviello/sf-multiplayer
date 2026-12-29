@@ -60,6 +60,7 @@ pub struct Online {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MapTurn {
     Load(u32),
+    Leave,
     Show,
 }
 
@@ -543,7 +544,9 @@ impl Online {
             }
         }
         let lit = self.arena.take_lit();
-        self.show.follow(&self.arena.fight(), &bursts, &lit, seconds);
+        let fight = self.arena.fight();
+        self.show.follow(&fight, &bursts, &lit, seconds);
+        self.show.crown(&fight, self.show.king);
         Ok(())
     }
 
@@ -592,7 +595,7 @@ impl Played for Online {
     }
 
     fn loose(&self) -> Loose<'_> {
-        self.show.loose(&self.arena.fight(), self.show.props.weapons.shown().chain(self.shrinking()))
+        self.show.loose(self.show.props.weapons.shown().chain(self.shrinking()))
     }
 
     fn players_shown(&self) -> Vec<Player> {

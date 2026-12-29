@@ -1,8 +1,8 @@
-use glam::{Affine3A, Mat4};
+use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Mesh, Scene};
 
 use super::Gpu;
-use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex, in_a_byte};
 use crate::fight::Limbs;
 use crate::figure::Figure;
 
@@ -10,12 +10,16 @@ const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
 
 pub struct Player {
     pub limbs: Limbs,
+    pub head: Vec3,
     pub color: [f32; 4],
+    pub is_hurt: bool,
 }
 
 pub struct Posed {
     pose: Vec<Affine3A>,
-    color: [f32; 4],
+    head: Vec3,
+    line_color: [f32; 4],
+    head_color: [f32; 4],
 }
 
 struct HeadShape {
@@ -27,6 +31,7 @@ struct HeadShape {
 
 pub struct Figures {
     figure: Figure,
+    hurt_line_color: Option<[f32; 4]>,
     head: Option<HeadShape>,
     plain: wgpu::BindGroup,
 }
@@ -69,15 +74,23 @@ impl Figures {
                 image: surfaces.images.group(gpu, data.image.map(|image| &art.images()[image])),
             }
         });
-        Self { figure, head, plain: surfaces.images.group(gpu, None) }
+        let hurt_line_color = figure.hurt_material().and_then(|material| art.materials()[material].color("_Color"));
+        Self { figure, hurt_line_color, head, plain: surfaces.images.group(gpu, None) }
     }
 
     pub fn pose(&self, player: &Player) -> Posed {
-        Posed { pose: self.figure.posed(&player.limbs), color: player.color }
+        const HURT_HEAD_COLOR: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+        let Player { limbs, head, color, is_hurt } = player;
+        Posed {
+            pose: self.figure.posed(limbs),
+            head: *head,
+            line_color: self.hurt_line_color.filter(|_| *is_hurt).unwrap_or(*color),
+            head_color: if *is_hurt { HURT_HEAD_COLOR } else { color.map(in_a_byte) },
+        }
     }
 
     pub fn draw(&self, gpu: &Gpu, surfaces: &Surfaces, pass: &mut wgpu::RenderPass<'_>, players: &[Posed]) {
-        for Posed { pose, color } in players {
+        for Posed { pose, head, line_color, head_color } in players {
             let outline = self.figure.outline(pose);
             let vertices: Vec<Vertex> = outline
                 .corners
@@ -91,7 +104,7 @@ impl Figures {
                 .collect();
             let vertices = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices));
             let indices = gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&outline.triangles));
-            let place = instance(Affine3A::IDENTITY, *color);
+            let place = instance(Affine3A::IDENTITY, *line_color);
             let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
             pass.set_pipeline(surfaces.of(FLAT));
             pass.set_bind_group(1, &self.plain, &[]);
@@ -99,8 +112,8 @@ impl Figures {
             pass.set_vertex_buffer(1, place.slice(..));
             pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..outline.triangles.len() as u32 * 3, 0, 0..1);
-            if let Some((shape, world)) = self.head.as_ref().zip(self.figure.head(pose)) {
-                let place = instance(world, *color);
+            if let Some((shape, world)) = self.head.as_ref().zip(self.figure.head(pose, *head)) {
+                let place = instance(world, *head_color);
                 let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
                 pass.set_bind_group(1, &shape.image, &[]);
                 pass.set_vertex_buffer(0, shape.vertices.slice(..));

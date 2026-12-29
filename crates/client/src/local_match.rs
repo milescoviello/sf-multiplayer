@@ -9,7 +9,8 @@ use sf_maps::draw::Art;
 use sf_stage::Happening as Heard;
 use sf_world::GameFiles;
 
-use crate::fight::{Fight, Seat};
+use crate::announcer::Announcer;
+use crate::fight::{Fight, Seat, placed};
 use crate::hums::MapHums;
 use crate::keys::Key;
 use crate::local::{LocalDevice, settings_for};
@@ -52,6 +53,7 @@ pub struct LocalMatch {
     pub show: Show,
     players: Vec<Held>,
     pressed: Vec<Device>,
+    seconds_passed: f32,
     script: Option<Script>,
     shown: Drawn,
     coming: Option<Drawn>,
@@ -83,6 +85,7 @@ impl LocalMatch {
             show: Show::new(props),
             players: vec![],
             pressed: vec![],
+            seconds_passed: 0.0,
             script: None,
             shown: Drawn::Room { first_node },
             coming: None,
@@ -129,6 +132,10 @@ impl LocalMatch {
         self.game.time.time_scale
     }
 
+    pub fn seconds_passed(&self) -> f32 {
+        self.seconds_passed
+    }
+
     pub fn is_in_the_room(&self) -> bool {
         self.game.manager.still_in_menu
     }
@@ -138,19 +145,19 @@ impl LocalMatch {
     }
 
     pub fn follow_a_script(&mut self, script: Script) {
+        script.begin(&mut self.game);
         self.script = Some(script);
     }
 
     pub fn step(&mut self, unscaled_seconds: f32) -> Option<MapTurn> {
-        let controls = match &mut self.script {
-            Some(script) => script.controls(),
-            None => self.controls_of_the_players(),
-        };
-        self.game.frame(unscaled_seconds, &controls);
         if let Some(script) = &mut self.script {
+            let passed = script.step(&mut self.game)?;
             script.end_the_frame(&mut self.game);
+            return self.show_the_frame(passed.seconds, passed.unscaled_seconds);
         }
-        self.show_what_happened(unscaled_seconds)
+        let controls = self.controls_of_the_players();
+        self.game.frame(unscaled_seconds, &controls);
+        self.show_the_frame(unscaled_seconds * self.game.time.time_scale, unscaled_seconds)
     }
 
     fn controls_of_the_players(&mut self) -> Controls {
@@ -165,61 +172,76 @@ impl LocalMatch {
         Controls { pressed: std::mem::take(&mut self.pressed), inputs }
     }
 
-    fn show_what_happened(&mut self, unscaled_seconds: f32) -> Option<MapTurn> {
-        let seconds = unscaled_seconds * self.game.time.time_scale;
+    fn show_the_frame(&mut self, seconds: f32, unscaled_seconds: f32) -> Option<MapTurn> {
+        self.seconds_passed = seconds;
         self.tell_the_events();
         let fight = fight(&self.game);
         self.show.follow(&fight, &self.game.brawl.bursts, &fight.lit(), seconds);
-        self.show.king = self.game.crown.crown_barrer.and_then(|king| fight.slot_of(king));
+        self.show.crown(&fight, self.game.crown.crown_barrer.and_then(|king| fight.slot_of(king)));
         self.map_hums.step(seconds);
-        let mut turn = None;
-        for happening in &self.game.happened {
-            match happening {
-                Happening::Won { winner, text, sound } => {
-                    self.show.make(Sounding { by: None, noise: Noise::Won { choice: Some(*sound) } });
-                    let color = winner.and_then(|winner| fight.slot_of(winner)).map(|slot| self.show.color(slot));
-                    if let Some(announcer) = &mut self.show.props.announcer {
-                        announcer.praise(color, Some(*text));
-                    }
-                }
-                Happening::MapLoads => {
-                    self.show.props.announcer.iter_mut().for_each(crate::announcer::Announcer::stop_praising);
-                }
-                Happening::MapIsThere { scene } => {
-                    let files = &self.game.files.pack;
-                    let maps = files.maps.iter().chain(files.start.iter().map(|start| &start.statistics));
-                    let map = maps.into_iter().find(|map| map.scene == *scene);
-                    self.coming = map.map(|map| Drawn::Map { places_in_file: map.places_in_file.clone() });
-                    turn = Some(MapTurn::Load(*scene));
-                }
-                Happening::MapComes => {
-                    self.shown = self.coming.take().unwrap_or(Drawn::Map { places_in_file: vec![] });
-                    self.map_hums.arrive();
-                    turn = Some(MapTurn::Show);
-                }
-                Happening::LeftATrail { .. } => {}
-            }
-        }
+        let turn = self.tell_what_happened();
         if let Some(announcer) = &mut self.show.props.announcer {
             announcer.step(unscaled_seconds, seconds);
         }
         turn
     }
 
+    fn tell_what_happened(&mut self) -> Option<MapTurn> {
+        let mut turn = None;
+        for happening in std::mem::take(&mut self.game.happened) {
+            turn = self.tell(happening).or(turn);
+        }
+        turn
+    }
+
+    fn tell(&mut self, happening: Happening) -> Option<MapTurn> {
+        match happening {
+            Happening::Won { winner, text, sound } => {
+                self.show.make(Sounding { by: None, noise: Noise::Won { choice: Some(sound) } });
+                let slot = winner.and_then(|winner| fight(&self.game).slot_of(winner));
+                let color = slot.map(|slot| self.show.color(slot));
+                if let Some(announcer) = &mut self.show.props.announcer {
+                    announcer.praise(color, Some(text));
+                }
+                None
+            }
+            Happening::MapLoads => {
+                self.show.props.announcer.iter_mut().for_each(Announcer::stop_praising);
+                None
+            }
+            Happening::MapIsThere { scene } => {
+                let files = &self.game.files.pack;
+                let maps = files.maps.iter().chain(files.start.iter().map(|start| &start.statistics));
+                let map = maps.into_iter().find(|map| map.scene == scene);
+                self.coming = map.map(|map| Drawn::Map { places_in_file: map.places_in_file.clone() });
+                Some(MapTurn::Load(scene))
+            }
+            Happening::OldMapLeaves => Some(MapTurn::Leave),
+            Happening::MapComes => {
+                self.shown = self.coming.take().unwrap_or(Drawn::Map { places_in_file: vec![] });
+                self.map_hums.arrive();
+                Some(MapTurn::Show)
+            }
+            Happening::LeftATrail { .. } => None,
+        }
+    }
+
     fn tell_the_events(&mut self) {
+        let events = std::mem::take(&mut self.game.events);
+        let news = std::mem::take(&mut self.game.brawl.news);
         let fight = fight(&self.game);
-        for (fighter, event) in &self.game.events {
-            let Some(slot) = fight.slot_of(*fighter) else { continue };
-            self.show.tell(&fight, slot, event);
+        for (fighter, event) in events {
+            let Some(slot) = fight.slot_of(fighter) else { continue };
+            self.show.tell(&fight, slot, &event);
             match event {
-                Event::Shot { weapon, .. } => self.show.sound(slot, Noise::Shot { weapon: *weapon as u8 }),
+                Event::Shot { weapon, .. } => self.show.sound(slot, Noise::Shot { weapon: weapon as u8 }),
                 Event::Threw { .. } => self.show.sound(slot, Noise::Thrown),
                 _ => {}
             }
         }
-        for news in &self.game.brawl.news {
+        for news in news {
             if let News::Happened { level: MAP, what: Heard::Heard(sound) } = news {
-                self.show.make(Sounding { by: None, noise: (*sound).into() });
+                self.show.make(Sounding { by: None, noise: sound.into() });
             }
         }
         for seat in &fight.seats {
@@ -282,10 +304,17 @@ impl Played for LocalMatch {
             let is_present = presents.contains(&body);
             (if is_present { Model::Present } else { model }, place)
         });
-        self.show.loose(&fight, lying)
+        self.show.loose(lying)
     }
 
     fn players_shown(&self) -> Vec<Player> {
-        self.show.players(&self.fight())
+        let mut players = self.show.players(&self.fight());
+        for (fighter, places) in &self.game.places_before_the_flight {
+            let index = self.game.controller_handler.players.iter().position(|player| player.fighter == *fighter);
+            if let Some(player) = index.and_then(|index| players.get_mut(index)) {
+                player.limbs = places.map(placed);
+            }
+        }
+        players
     }
 }

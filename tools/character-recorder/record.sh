@@ -45,7 +45,7 @@ record() {
         runner=$!
         while [ ! -e "$own/out/done" ] && kill -0 "$runner" 2>/dev/null; do sleep 1; done
         close "$(windows_path "$own/out")"
-        [ -e "$own/out/done" ] && mv "$own"/out/*.steps "$out/" && return
+        [ -e "$own/out/done" ] && rm "$own/out/done" && mv "$own"/out/* "$out/" && return
     done
     echo "the game stopped early on $1: see $game/BepInEx/LogOutput.log" >&2
     return 1

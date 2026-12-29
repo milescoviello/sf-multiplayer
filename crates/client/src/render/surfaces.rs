@@ -5,6 +5,11 @@ use bytemuck::{Pod, Zeroable};
 use super::images::Images;
 use super::{DEPTH_FORMAT, Gpu, SCENE_FORMAT};
 
+/// The engine keeps the color of a sprite in the bytes of its corners.
+pub fn in_a_byte(color: f32) -> f32 {
+    (color.clamp(0.0, 1.0) * 255.0 + 0.5).floor() / 255.0
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Vertex {

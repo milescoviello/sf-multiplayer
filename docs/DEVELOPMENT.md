@@ -87,7 +87,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   no server: the client plays it with `sf-game`. Settings persist in `sf-client/options.json` under the user config directory;
   `SF_CLIENT_OPTIONS` overrides that path.
   `--pictures FOLDER LEVEL...` draws the frozen first moment of each level in a window and saves three pictures: without
-  effects, with those of the main camera, and with those of the menu camera as well, as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, 60 frames a second, and saves a picture of each FRAME. The pictures to compare them with come from the real game:
+  effects, with those of the main camera, and with those of the menu camera as well, as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, frame by frame like the recording FILE.steps, and saves a picture of each FRAME. The pictures to compare them with come from the real game:
   `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. Both start the noise
   again with seed 1234 for each picture and leave particles out, which are random. The recorder also writes
   `LEVEL-numbers.tsv` with the numbers the engine hands out while it runs: at equal depth it draws by them, so the same
@@ -97,6 +97,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   count. It prints one `pictures/MAP EXACT ALL` line per map for `cargo run -p sf-progress -- note pictures`, names the
   first difference of each picture on stderr and saves amplified difference pictures in `CLIENT_FOLDER/diffs/`. Record and
   draw on the same graphics card: another one rounds differently.
+  Frames of a running match are compared as well. A match of `character-recorder` with the line `pictures FRAME...` saves
+  `NAME-FRAME.png` and the engine's numbers beside its `.steps`, again without particles and with seed 1234. With the
+  `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the same frames, and
+  `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME` prints one
+  `frames/NAME-FRAME EXACT ALL` line per frame for `cargo run -p sf-progress -- note frames`.
   On Linux the client needs the ALSA and libudev headers to build (`libasound2-dev`, `libudev-dev`, `alsa-lib-devel`,
   `libudev-devel`); `--silent` starts it without sound.
 - **Progress map:** counted from the code by `sf-progress` and published after every push to `main`; every pull request
@@ -105,7 +110,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   - a script runs when code uses it, anything else names its proof, `file#words` or `test:name`, and `check.sh` fails
     when a proof is gone;
   - game parts turn green through `plays.toml`, `maps.toml` and `matches.toml` in `docs/compared`, and what can be seen
-    through `pictures.toml`.
+    through `pictures.toml` and `frames.toml`.
     Only the comparing tools write those files, and their results count for the code they were made with: after a change
     to it the parts are orange until the comparison ran again;
   - the rest is green when its test passes;

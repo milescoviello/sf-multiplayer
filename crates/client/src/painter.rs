@@ -177,6 +177,9 @@ impl Painter {
     pub fn prepare(&mut self, art: &Art, scene: &Scene, gravity: f32) {
         let next = self.map(art, scene, gravity);
         self.next_map = Some(Map { background: 0.0, ..next });
+    }
+
+    pub fn let_the_map_leave(&mut self) {
         self.map.iter_mut().for_each(|map| map.leaves = true);
     }
 
@@ -294,6 +297,8 @@ impl Painter {
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         let (props, shot_sparks, ribbons, sheets) = (&self.props, &self.shot_sparks, &self.ribbons, &self.sheets);
+        let is_behind = |sheet: &Sheet| sheet.quads.iter().flatten().any(|(at, _)| at.x > 0.0);
+        let (behind, in_front): (Vec<Sheet>, Vec<Sheet>) = loose.sheets.into_iter().partition(is_behind);
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         {
             let mut pass = self.camera.begin(gpu, frame, &mut encoder);
@@ -301,23 +306,28 @@ impl Painter {
             if let Some(map) = &self.map {
                 map.stage.draw(surfaces, pass);
             }
+            if let Some(sheets) = sheets {
+                sheets.draw(gpu, surfaces, pass, &behind, (clip_from_world, size));
+            }
             if let Some(props) = props {
                 props.draw(gpu, surfaces, pass, loose.models);
             }
             if let Some(ribbons) = ribbons {
                 ribbons.draw(gpu, surfaces, pass, loose.ribbons);
             }
-            if let Some(Map { sparks, swarm, .. }) = &self.map {
+            // Particles have random numbers of their own, so the pictures of the game leave them out.
+            let draws_particles = self.random_seed.is_none();
+            if let Some(Map { sparks, swarm, .. }) = self.map.as_ref().filter(|_| draws_particles) {
                 sparks.draw(gpu, surfaces, pass, swarm.emitters.iter().enumerate());
             }
-            if let Some(sparks) = shot_sparks {
+            if let Some(sparks) = shot_sparks.as_ref().filter(|_| draws_particles) {
                 sparks.draw(gpu, surfaces, pass, loose.emitters);
             }
             if let Some(figures) = figures {
                 figures.draw(gpu, surfaces, pass, &players);
             }
             if let Some(sheets) = sheets {
-                sheets.draw(gpu, surfaces, pass, &loose.sheets, (clip_from_world, size));
+                sheets.draw(gpu, surfaces, pass, &in_front, (clip_from_world, size));
             }
         }
         if self.shown != Shown::Scene {

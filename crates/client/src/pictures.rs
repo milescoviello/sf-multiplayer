@@ -15,7 +15,7 @@ use crate::window::Screen;
 
 const SIZE: [u32; 2] = [1920, 1080];
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-const NOISE_SEED: i32 = 1234;
+pub const NOISE_SEED: i32 = 1234;
 const STAGES: [(&str, Shown); 3] = [("plain", Shown::Scene), ("final", Shown::MainCamera), ("screen", Shown::Screen)];
 
 struct Open {
@@ -40,7 +40,7 @@ pub fn save(art: Art, folder: PathBuf, levels: Vec<u32>) -> Result<(), Box<dyn E
     pictures.result
 }
 
-fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<RuntimeNumbers, Box<dyn Error>> {
+pub fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<RuntimeNumbers, Box<dyn Error>> {
     let mut numbers = RuntimeNumbers::default();
     let lines: Vec<Vec<&str>> = table.lines().map(|line| line.split('\t').collect()).collect();
     if lines.len() != scene.drawables.len() {

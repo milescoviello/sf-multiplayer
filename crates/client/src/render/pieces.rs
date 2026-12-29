@@ -46,6 +46,12 @@ pub struct Item {
     sprite: Option<SpriteBatching>,
 }
 
+impl Item {
+    pub fn is_a_sprite(&self) -> bool {
+        self.sprite.is_some()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Switched {
     pub ghost: usize,
