@@ -29,6 +29,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Bombs and other things with a special material bounced and slid with the wrong friction. Two of the four ways to mix the
   friction of two things were swapped when the game's files were read.
 - What is woken by a touch, and what grows while it lies on something, moves on as in the game.
+- Players that are carried to the next map, and the held parts of a sliding map, get the same tiny spin from rounding as
+  in the game.
 
 ## 2026-12-29: a match without a server
 
