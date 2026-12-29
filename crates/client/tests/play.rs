@@ -11,15 +11,24 @@ use sf_client::net::{Connection, Role};
 use sf_client::online::Online;
 use sf_client::shots::Shots;
 use sf_client::show::Props;
-use sf_game::invented::files;
+use sf_game::invented::{DOOR, files};
+use sf_maps::Part;
 use sf_maps::draw::{Pictures, Scene};
 use sf_server::{Config, Server};
+use sf_world::GameFiles;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
 const GRAVITY: f32 = -20.0;
 const FRAME: f32 = 1.0 / 60.0;
 const TIMES_REAL_TIME: f32 = 3.0;
+
+fn files_without_a_wall_between_the_players() -> GameFiles {
+    let mut files = files();
+    let start = files.pack.start.as_mut().expect("a start scene");
+    start.tree.nodes[DOOR as usize].parts.retain(|part| !matches!(part, Part::Collider(_)));
+    files
+}
 
 fn player(server: &Server, steam_id: u64) -> Online {
     let address = server.address().expect("a bound port");
@@ -34,7 +43,12 @@ fn player(server: &Server, steam_id: u64) -> Online {
         crown: Affine3A::IDENTITY,
         fire: None,
     };
-    Online::new(connection, Role::Plays, Arena::new(Arc::new(files())).expect("a start scene"), props)
+    Online::new(
+        connection,
+        Role::Plays,
+        Arena::new(Arc::new(files_without_a_wall_between_the_players())).expect("a start scene"),
+        props,
+    )
 }
 
 fn attack(player: &mut Online, slot: u8, frame: u32) {
@@ -52,7 +66,7 @@ fn attack(player: &mut Online, slot: u8, frame: u32) {
 fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both() {
     let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', players = 2, record = false }]";
     let config: Config = toml::from_str(config).expect("a valid config");
-    let server = Server::start(&config, files()).expect("a server");
+    let server = Server::start(&config, files_without_a_wall_between_the_players()).expect("a server");
     let listening: Arc<Server> = server.clone();
     let thread = std::thread::spawn(move || listening.run());
 
