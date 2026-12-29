@@ -3,16 +3,16 @@ P2PPackageHandler.Awake	missing		not ported yet
 P2PPackageHandler.Init	missing		not ported yet
 P2PPackageHandler.OnEnable	missing		not ported yet
 P2PPackageHandler.Update	missing		not ported yet
-P2PPackageHandler.CheckForPackagesOnChannelInMainMenu	missing		not ported yet
+P2PPackageHandler.CheckForPackagesOnChannelInMainMenu	port	crates/protocol/src/p2p.rs#check_for_packages_on_channel_in_main_menu	main-menu handler bypass has tests
 P2PPackageHandler.ReadSocketMessages	missing		not ported yet
-P2PPackageHandler.CheckForPackagesOnChannel	own	crates/protocol/src/p2p.rs#should_accept_message	initialization gate has tests; socket polling remains in #304
-P2PPackageHandler.ReadMessageBuffer	port	crates/protocol/src/p2p.rs#read_message	timestamp, type and payload parsing have tests
-P2PPackageHandler.CheckMessageType	own	crates/client/src/net.rs::Connection::handle	dispatch remains in #304
-P2PPackageHandler.SendP2PPacketToServer	own	crates/protocol/src/p2p.rs#write_message	framing has tests; socket send remains in #304
+P2PPackageHandler.CheckForPackagesOnChannel	port	crates/protocol/src/p2p.rs#check_for_packages_on_channel	channel reads, dispatch and initialization, pause and handler gates have tests; Lidgren status messages remain in #304
+P2PPackageHandler.ReadMessageBuffer	port	crates/protocol/src/p2p.rs#read_message_buffer	initialization, obsolete timestamp and payload parsing have tests
+P2PPackageHandler.CheckMessageType	port	crates/protocol/src/p2p.rs#check_message_type	all game switch branches and responses have tests
+P2PPackageHandler.SendP2PPacketToServer	own	crates/protocol/src/p2p.rs#send_p2p_packet_to_server	channel selection and framing have tests; socket send and ping tracking remain in #304
 P2PPackageHandler.GetChannelForMsgType	port	crates/protocol/src/p2p.rs#channel_for_msg_type	all game mappings have tests
-P2PPackageHandler.SendSocketP2PPacketToUser	own	crates/protocol/src/p2p.rs#write_message	socket framing remains in #304
+P2PPackageHandler.SendSocketP2PPacketToUser	own	crates/protocol/src/p2p.rs#send_socket_p2p_packet_to_user	u32::MAX timestamp framing has tests; socket send remains in #304
 P2PPackageHandler.WriteMessageBuffer	port	crates/protocol/src/p2p.rs#write_message	timestamp, type and payload layout have tests
-P2PPackageHandler.SendP2PPacketToUser	own	crates/protocol/src/p2p.rs#write_message	both overloads share framing; socket send remains in #304
+P2PPackageHandler.SendP2PPacketToUser	own	crates/protocol/src/p2p.rs#send_p2p_packet_to_user	both overloads share framing; socket send and ping tracking remain in #304
 P2PPackageHandler.SendSocketMessage	missing		not ported yet
 P2PPackageHandler.SendSocketMessage#2	missing		not ported yet
 P2PPackageHandler.ResumeNetworkTraffic	missing		not ported yet
