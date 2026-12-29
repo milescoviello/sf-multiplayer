@@ -14,6 +14,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The client now checks overwrite and publish states, creates the custom-level folder, deletes levels and tracks the loaded
   map and touched flag with filesystem tests.
 
+## 2026-12-29: editor snapping follows the game's axes
+
+- `SnapPosition` now clamps face snaps, applies axis-specific differences and uses the game's corner and face threshold
+  rules, with vector tests.
+
 ## 2026-12-29: custom levels can be written
 
 - The client can serialize `CustomLevel` data with the game's BinaryFormatter layout, including object IDs, list capacities
