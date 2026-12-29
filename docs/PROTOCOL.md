@@ -34,7 +34,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 6  | ClientRequestingIndex | client → server | `u64 steamID, byte playersAtThatPc, byte watchOnly?` | Asks for a slot. The stock game sends the first 9 bytes. `watchOnly` = 1 asks for a spectator seat; if none is free the answer is an `Announce` (42) with the reason. |
 | 7  | ClientRequestingToSpawn | client → server | `byte slot, 6×f32 pos+euler` | Asks for spawn |
 | 8  | ClientSpawned | server → all | `byte slot, 6×f32 pos+euler, bool flag, i32 colorCount` | flag=0 revive, flag=1 forced die |
-| 9  | ClientReadyUp | client → server | `byte count, byte[count] slots` | Ready handshake |
+| 9  | ClientReadyUp | client → server | `byte count, byte[count] slots, optional u32 scene, optional u32 round ID` | Ready handshake; older two-byte and scene-only forms remain valid |
 | 10 | PlayerUpdate | both | `i16 posY/100, i16 posZ/100, …` | 60Hz client→server, relayed to others |
 | 11 | PlayerTookDamage | client → server | `byte attackerIdx, f32 dmg, bool playFx, …, byte dmgType` | Broadcast to all (sender too, for killing-blow signal) |
 | 12 | PlayerTalked | client → server | UTF-8 string (raw, no length prefix) | Channel = `slot*2+3`. Relayed; also parsed for `/`-prefixed admin commands. |
@@ -43,7 +43,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 15 | PlayerLavaForceAdded | client → server | impulse | Relay to others |
 | 16 | PlayerFallOut | client → server | fall data | Relay to others |
 | 17 | PlayerWonWithRicochet | client → server | win data | Relay to all |
-| 18 | MapChange | server → all | `byte winnerIdx, byte mapType, …` | Triggers scene load |
+| 18 | MapChange | server → all | `byte winnerIdx, byte mapType, u32 scene, optional u32 round ID` | Triggers scene load; the round ID distinguishes retransmissions from same-map restarts |
 | 19 | WeaponSpawned | server → all | `u8 weapon, i8 posY, i8 posZ, u16 weaponId, u16 object, u8 asPresent` | A weapon falls from the sky. `asPresent` = 1 draws it as a holiday present |
 | 20 | WeaponThrown | server → all | the request of 21, then `u16 weaponId, u16 object` | Channel = `slot*2+3` |
 | 21 | RequestingWeaponThrow | client → server | `u8 isEmpty, u8 weapon+1, i16 posY/100, i16 posZ/100, i8 facingY/100, i8 facingZ/100`, and unless empty `i8 aimY/100, i8 aimZ/100` | Server appends IDs + broadcasts as WeaponThrown. An empty weapon falls through the map and nobody can take it; its facing is in degrees |

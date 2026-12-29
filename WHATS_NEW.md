@@ -71,8 +71,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 ## 2026-12-28: two players receive the same world snapshots
 
 - The Rust client now sends the game's input and session packets, so the server can route world snapshots to both players
-  through delayed and lossy connections. The two-client harness records snapshot ticks and map changes, with regressions
-  for input encoding and snapshot delivery.
+  through delayed and lossy connections. Round IDs keep delayed map changes from restarting a loaded map, while same-map
+  restarts still reload. Regressions cover input encoding, snapshot delivery, and map acknowledgement.
 
 ## 2026-12-28: the progress map counts every function of the game
 

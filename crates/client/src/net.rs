@@ -97,7 +97,7 @@ pub enum Event {
     Joined { slot: u8, scene: u32 },
     Refused,
     NoSeat,
-    MapChanged { scene: u32, winner: Option<u8> },
+    MapChanged { scene: u32, winner: Option<u8>, round_id: Option<u32> },
     PlayerMoved { slot: u8, state: PlayerState, sent: Option<u16> },
     PlayerPushed { slot: u8, push: Push },
     PlayerHurt { slot: u8, attacker: u8, damage: f32, is_deadly: bool, toward: Option<Vec2> },
@@ -149,6 +149,7 @@ pub struct Connection {
     token: Option<u32>,
     spawned: bool,
     scene: u32,
+    round_id: Option<u32>,
     buffer: Vec<u8>,
 }
 
@@ -177,6 +178,7 @@ impl Connection {
             token: None,
             spawned: false,
             scene: 0,
+            round_id: None,
             buffer: vec![0; LARGEST_DATAGRAM],
         })
     }
@@ -296,10 +298,19 @@ impl Connection {
     }
 
     pub fn map_is_loaded(&mut self, scene: u32) -> io::Result<()> {
+        let round_id = self.round_id;
+        self.map_is_loaded_with_round(scene, round_id)
+    }
+
+    pub fn map_is_loaded_with_round(&mut self, scene: u32, round_id: Option<u32>) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
         self.scene = scene;
+        self.round_id = round_id;
         let mut body = vec![PLAYERS_READY, slot];
         body.extend(scene.to_le_bytes());
+        if let Some(round_id) = round_id {
+            body.extend(round_id.to_le_bytes());
+        }
         self.send(&Packet::new(MsgType::CLIENT_READY_UP, &body).from_user(self.steam_id))
     }
 
@@ -425,6 +436,9 @@ impl Connection {
             Phase::Joined { slot } => {
                 let mut body = vec![PLAYERS_READY, *slot];
                 body.extend(self.scene.to_le_bytes());
+                if let Some(round_id) = self.round_id {
+                    body.extend(round_id.to_le_bytes());
+                }
                 self.send(&Packet::new(MsgType::CLIENT_READY_UP, &body).from_user(self.steam_id))
             }
         }
@@ -619,7 +633,9 @@ fn map_change(body: &[u8]) -> Option<Event> {
     let mut data = Reader::new(body);
     let winner = Some(data.u8()?).filter(|winner| *winner != NOBODY);
     data.u8()?;
-    Some(Event::MapChanged { scene: data.u32()?, winner })
+    let scene = data.u32()?;
+    let round_id = data.u32();
+    Some(Event::MapChanged { scene, winner, round_id })
 }
 
 fn push(kind: MsgType, body: &[u8]) -> Option<Push> {

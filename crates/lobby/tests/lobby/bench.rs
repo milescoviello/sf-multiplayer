@@ -137,6 +137,13 @@ impl Bench {
         self.send(player.game, Packet::new(MsgType::CLIENT_READY_UP, &body))
     }
 
+    pub fn ready_round(&mut self, player: Player, scene: u32, round_id: u32) -> Vec<Heard> {
+        let mut body = vec![1, player.slot];
+        body.extend(scene.to_le_bytes());
+        body.extend(round_id.to_le_bytes());
+        self.send(player.game, Packet::new(MsgType::CLIENT_READY_UP, &body))
+    }
+
     pub fn dies(&mut self, player: Player) -> Vec<Heard> {
         let packet = Packet::new(MsgType::PLAYER_FALL_OUT, &[1]);
         self.send(player.game, packet.on(channel::player_event(player.slot)))

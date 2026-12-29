@@ -55,7 +55,8 @@ pub struct Online {
     round: Round,
     level: u32,
     next_level: u32,
-    pending_map: Option<u32>,
+    pending_map: Option<MapChange>,
+    last_map_change: Option<MapChange>,
     spawn_points: Vec<Vec2>,
     places: HashMap<u8, u8>,
     players: HashMap<u8, PlayerState>,
@@ -80,6 +81,22 @@ pub struct Online {
 pub enum MapTurn {
     Load(u32),
     Show,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MapChange {
+    scene: u32,
+    round_id: Option<u32>,
+}
+
+impl MapChange {
+    fn is_duplicate(self, pending: Option<Self>, last: Option<Self>) -> bool {
+        if pending == Some(self) {
+            return true;
+        }
+        let (Some(round_id), Some(last)) = (self.round_id, last) else { return false };
+        last.round_id.is_some_and(|last_round| round_id <= last_round)
+    }
 }
 
 fn held(state: &PlayerState) -> Option<u8> {
@@ -129,6 +146,7 @@ impl Online {
             level: WAITING_ROOM,
             next_level: WAITING_ROOM,
             pending_map: None,
+            last_map_change: None,
             spawn_points: Vec::new(),
             places: HashMap::new(),
             players: HashMap::new(),
@@ -237,11 +255,15 @@ impl Online {
                 }
             }
             News::PlacesGiven(places) => self.places = places.into_iter().collect(),
-            News::MapChanged { scene, winner } => {
-                if self.pending_map == Some(scene) {
+            News::MapChanged { scene, winner, round_id } => {
+                let change = MapChange { scene, round_id };
+                if change.is_duplicate(self.pending_map, self.last_map_change) {
                     return Ok(());
                 }
-                self.pending_map = Some(scene);
+                self.pending_map = Some(change);
+                if round_id.is_some() {
+                    self.last_map_change = Some(change);
+                }
                 self.praise(winner);
                 self.next_level = scene;
                 self.round.leave_the_map();
@@ -482,8 +504,9 @@ impl Online {
     pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
         let cue = self.round.pass(seconds);
         if cue == Some(Cue::BeReady) {
-            self.connection.map_is_loaded(self.level)?;
-            if self.pending_map == Some(self.level) {
+            let round_id = self.pending_map.and_then(|change| change.round_id);
+            self.connection.map_is_loaded_with_round(self.level, round_id)?;
+            if self.pending_map.is_some_and(|change| change.scene == self.level) {
                 self.pending_map = None;
             }
         }
@@ -691,5 +714,24 @@ impl Online {
             .keys()
             .filter_map(|slot| Some(Player { limbs: self.arena.limbs(*slot)?, color: self.color(*slot) }));
         shown.collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MapChange;
+
+    #[test]
+    fn delayed_map_changes_are_ignored_but_a_new_round_is_not() {
+        let first = MapChange { scene: 6, round_id: Some(1) };
+        let duplicate = MapChange { scene: 6, round_id: Some(1) };
+        assert!(duplicate.is_duplicate(None, Some(first)));
+        let restart = MapChange { scene: 6, round_id: Some(2) };
+        assert!(!restart.is_duplicate(Some(first), Some(first)));
+        let stale = MapChange { scene: 7, round_id: Some(1) };
+        assert!(stale.is_duplicate(None, Some(restart)));
+        let legacy = MapChange { scene: 6, round_id: None };
+        assert!(!legacy.is_duplicate(None, Some(first)));
+        assert!(legacy.is_duplicate(Some(legacy), None));
     }
 }
