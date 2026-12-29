@@ -484,6 +484,19 @@ impl Viewer {
         if let Some(menu) = &mut self.pause_manager {
             self.options.write_labels(&mut menu.board);
         }
+        let show_wins = self.options.show_wins();
+        if let Some(playing) = &mut self.local_match {
+            let wins = playing.win_counts();
+            if let Some(announcer) = &mut playing.show.props.announcer {
+                announcer.toggle_win_counter_visibility(show_wins, wins);
+            }
+        }
+        if let Some(online) = &mut self.online {
+            let wins = online.win_counts();
+            if let Some(announcer) = &mut online.show.props.announcer {
+                announcer.toggle_win_counter_visibility(show_wins, wins);
+            }
+        }
         open.window.request_redraw();
     }
 
@@ -572,7 +585,9 @@ impl Viewer {
         let mut pause_manager = PauseManager::new(Board::new(&self.art, menu.screen.clone()), &menu);
         self.options.write_labels(&mut pause_manager.board);
         self.pause_manager = Some(pause_manager);
-        self.load()
+        self.load()?;
+        self.apply_options();
+        Ok(())
     }
 
     fn stop_on(&mut self, result: Result<(), Box<dyn Error>>, events: &ActiveEventLoop) {

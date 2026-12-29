@@ -43,6 +43,7 @@ pub struct Online {
     spawn_points: Vec<Vec2>,
     places: HashMap<u8, u8>,
     players: HashMap<u8, PlayerState>,
+    wins: [u32; 4],
     pub show: Show,
     walls: Walls,
     pub arena: Arena,
@@ -85,6 +86,12 @@ fn held(state: &PlayerState) -> Option<u8> {
     state.weapon.checked_sub(1)
 }
 
+fn add_win(wins: &mut [u32; 4], winner: Option<u8>) {
+    if let Some(winner) = winner.filter(|winner| (*winner as usize) < wins.len()) {
+        wins[winner as usize] += 1;
+    }
+}
+
 impl Online {
     pub fn open(
         art: &mut Art,
@@ -113,6 +120,7 @@ impl Online {
             spawn_points: Vec::new(),
             places: HashMap::new(),
             players: HashMap::new(),
+            wins: [0; 4],
             show: Show::new(props),
             walls: Walls::default(),
             arena,
@@ -133,6 +141,7 @@ impl Online {
         self.players.remove(&slot);
         self.arena.leave(slot);
         self.forgotten.insert(slot);
+        self.refresh_win_counter();
     }
 
     pub fn set_own_settings(&mut self, settings: OwnSettings) {
@@ -141,6 +150,17 @@ impl Online {
 
     pub fn plays(&self) -> bool {
         self.role == Role::Plays
+    }
+
+    pub fn win_counts(&self) -> [Option<u32>; 4] {
+        std::array::from_fn(|index| self.players.contains_key(&(index as u8)).then_some(self.wins[index]))
+    }
+
+    fn refresh_win_counter(&mut self) {
+        let wins = self.win_counts();
+        if let Some(announcer) = &mut self.show.props.announcer {
+            announcer.increment_win_counter(wins);
+        }
     }
 
     pub fn change_key(&mut self, key: Key, is_down: bool) {
@@ -225,6 +245,7 @@ impl Online {
                 if round_id.is_some() {
                     self.last_map_change = Some(change);
                 }
+                add_win(&mut self.wins, winner);
                 self.praise(winner);
                 self.next_level = scene;
                 self.round.leave_the_map();
@@ -271,6 +292,7 @@ impl Online {
                 self.players.remove(&slot);
                 self.arena.leave(slot);
                 self.forgotten.remove(&slot);
+                self.refresh_win_counter();
             }
             News::ObjectsMoved { objects, platforms, .. } => {
                 self.move_on_the_map(objects);
@@ -334,7 +356,10 @@ impl Online {
         let Some(winner) = winner else { return };
         let color = self.show.color(winner);
         self.show.king = Some(winner);
-        self.show.props.announcer.iter_mut().for_each(|announcer| announcer.praise(Some(color), None));
+        if let Some(announcer) = &mut self.show.props.announcer {
+            announcer.praise(Some(color), None);
+        }
+        self.refresh_win_counter();
     }
 
     fn pass_the_crown(&mut self, dead: u8, killer: Option<u8>) {
@@ -401,6 +426,7 @@ impl Online {
         if waits {
             self.arena.start_dead(slot);
         }
+        self.refresh_win_counter();
     }
 
     fn hurt(&mut self, slot: u8, attacker: u8, damage: f32, is_deadly: bool) {
@@ -633,7 +659,7 @@ impl Played for Online {
 
 #[cfg(test)]
 mod tests {
-    use super::MapChange;
+    use super::{MapChange, add_win};
 
     #[test]
     fn delayed_map_changes_are_ignored_but_a_new_round_is_not() {
@@ -647,5 +673,15 @@ mod tests {
         let legacy = MapChange { scene: 6, round_id: None };
         assert!(!legacy.is_duplicate(None, Some(first)));
         assert!(legacy.is_duplicate(Some(legacy), None));
+    }
+
+    #[test]
+    fn winner_events_increment_only_valid_slots() {
+        let mut wins = [0; 4];
+        add_win(&mut wins, Some(2));
+        add_win(&mut wins, Some(2));
+        add_win(&mut wins, Some(4));
+        add_win(&mut wins, None);
+        assert_eq!(wins, [0, 0, 2, 0]);
     }
 }

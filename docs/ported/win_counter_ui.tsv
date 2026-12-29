@@ -1,0 +1,5 @@
+WinCounterUI..ctor	missing		constructor composition remains in Announcer::new
+WinCounterUI.IncrementWinCounter	own	crates/client/src/win_counter.rs::WinCounter::increment	local stats are authoritative; online history remains in #304
+WinCounterUI.RefreshWinTexts	port	crates/client/src/win_counter.rs::WinCounter::refresh	player slots and missing players have tests
+WinCounterUI.Start	own	crates/client/src/win_counter.rs::WinCounter::new	colors and Show Wins option are applied by the viewer
+WinCounterUI.ToggleWinCounterVisibility	port	crates/client/src/win_counter.rs::WinCounter::toggle	visibility and missing-player behavior have tests
