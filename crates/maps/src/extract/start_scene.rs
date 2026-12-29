@@ -20,13 +20,17 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
     let holder = solid.nodes.len() - 1;
     let mut under_the_manager = Vec::new();
     for name in UNDER_THE_MANAGER {
-        under_the_manager.push(solid.hang(main.branch(files, name)?, holder) as NodeId);
+        under_the_manager.push(solid.hang(main.branch(files, name)?, holder));
     }
-    let tree = reader.tree(MAIN_SCENE, &solid)?;
+    let (tree, places) = reader.tree_and_places(MAIN_SCENE, &solid)?;
+    let in_the_tree = |nodes: Vec<usize>| -> Vec<NodeId> {
+        let kept = |node: usize| places.iter().position(|place| *place as usize == node);
+        nodes.into_iter().filter_map(kept).map(|node| node as NodeId).collect()
+    };
     let game = settings.read(files, &manager.at)?.values;
     let switched = |name: &str| -> Result<Vec<NodeId>> {
         let objects = pointers(files, &manager.at, list(&game, name)?)?;
-        Ok(objects.iter().filter_map(|object| solid.node_of(object)).map(|node| node as NodeId).collect())
+        Ok(in_the_tree(objects.iter().filter_map(|object| solid.node_of(object)).collect()))
     };
     let named = |name: &str| {
         let node = tree.nodes.iter().position(|node| node.name == name);
@@ -35,7 +39,7 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
     Ok(StartScene {
         room: named("Map")?,
         door: named("Door")?,
-        under_the_manager,
+        under_the_manager: in_the_tree(under_the_manager),
         enabled_on_start: switched("enableOnStart")?,
         disabled_on_start: switched("disableOnStart")?,
         travel: travel(files, &settings, main)?,

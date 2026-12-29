@@ -103,6 +103,7 @@ impl Online {
         let GameFiles { pack, anatomy } = GameFiles::read(game_data)?;
         let props = Props::of(art)?;
         let mut arena = Arena::new(anatomy, pack.physics.clone());
+        arena.start = pack.start;
         arena.hang_the_camera(&art.shaking_camera()?);
         let connection = Connection::open(server, lobby, steam_id, role)?;
         Ok(Self { maps: pack.maps, ..Self::new(connection, role, arena, props) })
@@ -193,9 +194,8 @@ impl Online {
         self.map_hums.enter(scene);
         self.arena.numbers_taken = scene.nodes.iter().filter_map(|node| node.network_index).max().unwrap_or_default();
         self.spawn_points = scene.spawn_points.iter().map(|[_, up, along]| Vec2::new(*up, *along)).collect();
-        let nothing = Walls::default();
         let map = self.maps.iter().find(|map| map.scene == level);
-        self.arena.enter(&self.walls, if level == WAITING_ROOM { &nothing } else { &self.show.props.edges }, map);
+        self.arena.enter(&self.walls, map, level != WAITING_ROOM);
         let (points, places) = (&self.spawn_points, &self.places);
         self.arena.begin_at(|slot| {
             let place = places.get(&slot).copied().unwrap_or(slot);

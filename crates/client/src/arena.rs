@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Moment, Report, Stance, Toss, Volley};
-use sf_maps::{GameMap, PhysicsSettings};
+use sf_characters::{Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Moment, Report, START, Stance, Toss, Volley};
+use sf_maps::{GameMap, PhysicsSettings, StartScene};
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
@@ -39,7 +39,7 @@ pub struct Arena {
     blocks: Vec<(usize, ShapeId)>,
     map: map::LiveMap,
     clock: f64,
-    edges: Vec<ShapeId>,
+    pub start: Option<StartScene>,
     seats: BTreeMap<u8, Seated>,
     pub(crate) now: f64,
     ahead: f32,
@@ -53,7 +53,7 @@ impl Arena {
         let stage = Stage::new(&settings);
         let mut brawl = Brawl::new(anatomy);
         (brawl.hands_weapons_over, brawl.makes_shared_things, brawl.plays_as_guest) = (false, false, true);
-        let (blocks, edges, seats) = (Vec::new(), Vec::new(), BTreeMap::new());
+        let (blocks, seats) = (Vec::new(), BTreeMap::new());
         Self {
             settings,
             stage,
@@ -63,7 +63,7 @@ impl Arena {
             blocks,
             map: map::LiveMap::default(),
             clock: 0.0,
-            edges,
+            start: None,
             seats,
             now: 0.0,
             ahead: 0.0,
@@ -82,7 +82,7 @@ impl Arena {
         Fight { stage: &self.stage, brawl: &self.brawl, seats: self.seats.iter().map(seat).collect() }
     }
 
-    pub fn enter(&mut self, walls: &Walls, edges: &Walls, map: Option<&GameMap>) {
+    pub fn enter(&mut self, walls: &Walls, map: Option<&GameMap>, has_begun: bool) {
         self.now = 0.0;
         self.ahead = 0.0;
         for own in self.seats.values_mut() {
@@ -91,15 +91,15 @@ impl Arena {
         for (_, shape) in self.blocks.drain(..) {
             self.stage.scene.remove_shape(shape);
         }
-        for shape in std::mem::take(&mut self.edges) {
-            self.stage.scene.remove_shape(shape);
-        }
         self.brawl.hazards_of_the_edges.clear();
         self.brawl.leave_the_map(&mut self.stage);
         self.map = map::LiveMap::default();
         let walls_only = walls.blocks().filter(|_| map.is_none());
         self.blocks = walls_only.map(|(solid, block)| (solid, self.build(&block))).collect();
-        self.edges = edges.blocks().map(|(_, block)| self.build(&block)).collect();
+        self.brawl.unload(&mut self.stage, START);
+        if let Some(start) = &self.start {
+            self.brawl.open_the_start_scene_without_its_room(&mut self.stage, start, has_begun);
+        }
         if let Some(map) = map {
             self.bring_in(map);
         }
@@ -421,7 +421,7 @@ mod clock_tests {
         let state = PlayerState::default();
         arena.seats.get_mut(&0).expect("seat").lerp.sync_client_state(&state, [0.0; 3], [0.0; 3]);
         assert!(arena.seats[&0].lerp.is_lerping);
-        arena.enter(&Walls::default(), &Walls::default(), None);
+        arena.enter(&Walls::default(), None, true);
         assert_eq!(arena.now, 0.0);
         assert_eq!(arena.ahead, 0.0);
         assert_eq!(arena.seats[&0].lerp, LerpState::default());

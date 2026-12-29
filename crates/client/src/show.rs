@@ -15,11 +15,9 @@ use crate::hums::Fire;
 use crate::journey::Journey;
 use crate::noises::{Hum, Noise, Sounding};
 use crate::painter::{Loose, MapNow};
-use crate::place::Placed;
 use crate::render::Player;
 use crate::shots::Shots;
 use crate::talk::Talk;
-use crate::walls::Walls;
 use crate::weapons::{Model, Weapons};
 
 pub struct Props {
@@ -28,7 +26,6 @@ pub struct Props {
     pub shots: Shots,
     pub devices: Devices,
     pub gestures: Gestures,
-    pub edges: Walls,
     pub announcer: Option<Announcer>,
     pub talk: Option<Talk>,
     pub journey: Option<Journey>,
@@ -38,7 +35,7 @@ pub struct Props {
 
 impl Props {
     pub fn of(art: &mut Art) -> Result<Self, Box<dyn Error>> {
-        let (gravity, edges) = (art.gravity()?, art.edges()?);
+        let gravity = art.gravity()?;
         let shots = art.shots()?;
         let (_, pictures) = art.makes()?;
         let drawn = Shots::new(&shots, &pictures, gravity);
@@ -50,7 +47,6 @@ impl Props {
             gestures: Gestures::new(&character, devices.sparks, gravity),
             devices,
             shots: drawn,
-            edges: Walls::of(&edges, &Placed::of(&edges)),
             announcer: Some(Announcer::new(art)?),
             talk: Some(Talk::new(art)?),
             journey: Some(Journey::new(art.travel()?)),

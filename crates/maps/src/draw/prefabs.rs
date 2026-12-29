@@ -25,14 +25,6 @@ impl Art {
         self.read(&hierarchy)
     }
 
-    /// The game keeps these walls switched off until the first fight.
-    pub fn edges(&mut self) -> Result<Scene> {
-        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let mut edges = main.branch(&self.files, "Death")?;
-        edges.nodes[0].object.active = true;
-        self.read(&edges)
-    }
-
     pub fn room_or_map(&mut self, level: u32) -> Result<Scene> {
         if level == 0 { self.waiting_room() } else { self.scene(level) }
     }

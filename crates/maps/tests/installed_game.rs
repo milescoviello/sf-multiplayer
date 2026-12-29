@@ -20,3 +20,20 @@ fn every_map_script_is_read_to_its_last_byte() {
     std::fs::remove_file(&path).expect("the pack is removed");
     assert_eq!(serde_json::to_string(&loaded).unwrap(), serde_json::to_string(&pack).unwrap());
 }
+
+#[test]
+#[ignore = "needs an installed copy of the game: SF_GAME_DATA=.../StickFight_Data"]
+fn the_lists_of_the_start_scene_name_what_the_game_switches() {
+    let game = std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA is set");
+    let sf_maps::Extracted { pack, .. } = sf_maps::extract(game.as_ref()).expect("the game's files are read");
+    let start = pack.start.expect("a start scene");
+    let names = |nodes: &[sf_maps::NodeId]| -> Vec<String> {
+        nodes.iter().map(|node| start.tree.nodes[*node as usize].name.clone()).collect()
+    };
+    assert_eq!(names(&start.under_the_manager), ["LocalCanvas", "blocks", "Map"]);
+    assert_eq!(
+        (names(&start.enabled_on_start), names(&[start.room, start.door])),
+        (vec!["Death".into()], vec!["Map".into(), "Door".into()])
+    );
+    assert_eq!(names(&start.disabled_on_start), ["Right"]);
+}

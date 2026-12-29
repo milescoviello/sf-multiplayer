@@ -1,4 +1,4 @@
-use sf_maps::Tree;
+use sf_maps::{NodeId, StartScene, Tree};
 use sf_physics::math::Vec3;
 use sf_stage::{Level, ShrinkOverTime, Stage};
 
@@ -11,6 +11,23 @@ impl Brawl {
     pub fn open_the_start_scene(&mut self, stage: &mut Stage, scene: &Tree) {
         let level = Level::new(stage, scene, self.luck());
         self.levels.insert(START, level);
+    }
+
+    /// The first map blows the room away. The walls beside the plane of the fight stay for the whole game, and those at
+    /// its edges are off until the first fight.
+    pub fn open_the_start_scene_without_its_room(&mut self, stage: &mut Stage, start: &StartScene, has_begun: bool) {
+        let mut scene = start.tree.clone();
+        let mut switch = |nodes: &[NodeId], on: bool| {
+            for node in nodes {
+                scene.nodes[*node as usize].active = on;
+            }
+        };
+        switch(&start.under_the_manager, false);
+        if has_begun {
+            switch(&start.enabled_on_start, true);
+            switch(&start.disabled_on_start, false);
+        }
+        self.open_the_start_scene(stage, &scene);
     }
 
     pub fn set_the_map_aside(&mut self) -> Option<u64> {

@@ -13,7 +13,6 @@ use sf_client::net::{Connection, Role};
 use sf_client::online::{MapTurn, Online};
 use sf_client::shots::Shots;
 use sf_client::show::Props;
-use sf_client::walls::Walls;
 use sf_client::weapons::Weapons;
 use sf_maps::draw::{Pictures, Scene};
 use sf_maps::{GameMap, MapPack, PhysicsSettings, Tree};
@@ -43,7 +42,6 @@ fn player(server: &Server, steam_id: u64) -> Online {
         journey: None,
         crown: Affine3A::IDENTITY,
         fire: None,
-        edges: Walls::default(),
     };
     let mut player = Online::new(connection, Role::Plays, Arena::new(puppet(), PhysicsSettings::default()), props);
     player.enter(0, &mut floor(-1.5));
