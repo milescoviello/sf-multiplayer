@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: pair lists reuse their workspace
+
+- `Scene::find_pairs` reuses its pair vectors and set instead of allocating them on every step. All recorded fights, maps, match fingerprints and pictures stay exact. The release benchmark improves from 96.9 to 95.8 microseconds a frame on one core, and from 137,035 to 141,309 frames a second with 24 matches.
+
 ## 2026-12-29: health and damage are the game's own classes
 
 - `HealthHandler` and `BodyPart` are ported one to one, and every punch, bullet, explosion, beam, flame, fall and throw
