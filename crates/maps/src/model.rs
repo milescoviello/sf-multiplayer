@@ -234,6 +234,7 @@ pub enum Part {
         speed: f32,
     },
     RemovedOffScreen,
+    RemovedOnLevelChange,
     RandomObjects {
         nodes: Vec<NodeId>,
     },

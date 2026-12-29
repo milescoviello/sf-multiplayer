@@ -2,23 +2,27 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use sf_characters::{Limb, MAP};
+use sf_characters::{Limb, recorded};
 use sf_game::{Game, Script};
 use sf_physics::math::{Quat, Transform, vec3};
 use sf_world::GameFiles;
 
-const NUMBERS: usize = 13;
+const NUMBERS: usize = 15;
+const NUMBERS_OF_A_MOTION: usize = 13;
 const SEED: i32 = 1;
 
 type State = [f32; NUMBERS];
+type Motion = [f32; NUMBERS_OF_A_MOTION];
 
 #[derive(Default)]
 struct Frame {
     limbs: HashMap<(usize, String), State>,
-    loose_weapons: Vec<(String, State)>,
+    loose_weapons: Vec<(String, Motion)>,
     manager: Vec<String>,
     stats: Vec<Vec<u32>>,
     parts: Vec<(String, bool, [f32; 7])>,
+    states: Vec<(usize, Vec<f32>)>,
+    camera: Option<Motion>,
 }
 
 fn bits(word: &str) -> f32 {
@@ -36,8 +40,15 @@ fn recorded_frames(steps: &str) -> Vec<Frame> {
         let words: Vec<&str> = line.split_whitespace().collect();
         let last: Option<&mut Frame> = frames.last_mut();
         match (words.as_slice(), last) {
-            (["info", index, ..], _) => player = index.parse().unwrap_or(0),
             (["frame", ..], _) => frames.push(Frame::default()),
+            (["info", index, states @ ..], Some(frame)) => {
+                player = index.parse().unwrap_or(0);
+                frame.states.push((player, recorded::read_info(states)));
+            }
+            (["fight", _, states @ ..], Some(frame)) => {
+                let own = frame.states.last_mut().into_iter();
+                own.for_each(|(_, own)| own.extend(recorded::read_fight(states)));
+            }
             (["draws", ..], _) => {}
             (["match", manager @ ..], Some(frame)) => {
                 frame.manager = manager.iter().map(ToString::to_string).collect();
@@ -48,9 +59,10 @@ fn recorded_frames(steps: &str) -> Vec<Frame> {
             (["part", name, is_active, place @ ..], Some(frame)) => {
                 frame.parts.extend(all_bits(place).map(|place| ((*name).to_owned(), *is_active == "1", place)));
             }
+            (["thing", "ScreenShakeBase", _, state @ ..], Some(frame)) => frame.camera = all_bits(state),
             (["thing", name, _, state @ ..], Some(frame)) => {
                 let weapon = all_bits(state).filter(|_| name.starts_with("Gun"));
-                frame.loose_weapons.extend(weapon.map(|state| ((*name).to_owned(), state)));
+                frame.loose_weapons.extend(weapon.map(|motion| ((*name).to_owned(), motion)));
             }
             ([name, state @ ..], Some(frame)) => {
                 frame.limbs.extend(all_bits(state).map(|state| ((player, (*name).to_owned()), state)));
@@ -65,10 +77,11 @@ fn state(game: &Game, body: usize) -> State {
     let body = &game.stage.scene.bodies[body];
     let Transform { position: p, rotation: q } = body.pose();
     let (v, s) = (body.velocity, body.spin);
-    [p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, s.x, s.y, s.z]
+    let (drag, spin_drag) = (body.drag, body.spin_drag);
+    [p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, s.x, s.y, s.z, drag, spin_drag]
 }
 
-fn turned_like(mut now: State, recorded: &State) -> State {
+fn turned_like(mut now: State, recorded: &[f32]) -> State {
     let is_opposite = (3..7).map(|part| now[part] * recorded[part]).sum::<f32>() < 0.0;
     if is_opposite {
         now[3..7].iter_mut().for_each(|part| *part = -*part);
@@ -92,12 +105,15 @@ fn manager_of(game: &Game) -> Vec<String> {
     ]
 }
 
+#[derive(Default)]
 struct Comparison {
     first: Vec<(String, String)>,
     frames: [usize; 2],
     limbs: [usize; 2],
     weapons: [usize; 2],
     parts: [usize; 2],
+    states: [usize; 2],
+    camera: [usize; 2],
 }
 
 impl Comparison {
@@ -125,9 +141,36 @@ fn compare_limbs(game: &Game, frame: usize, limbs: &HashMap<(usize, String), Sta
     found.limbs[1] += 1;
 }
 
-fn compare_weapons(game: &Game, frame: usize, recorded: &[(String, State)], found: &mut Comparison) {
+fn compare_states(game: &Game, frame: usize, recorded: &Frame, found: &mut Comparison) {
+    let mut is_alike = true;
+    for (player, states) in &recorded.states {
+        let Some(own) = game.controller_handler.players.get(*player) else { continue };
+        let own = recorded::state_of(&game.brawl.fighters[own.fighter]);
+        for (name, (now, then)) in recorded::STATES.iter().zip(own.iter().zip(states)) {
+            if (now - then).abs() > 0.0 {
+                is_alike = false;
+                found.note("scripts", || format!("frame {frame}: {name} of {player}: {now} for {then}"));
+            }
+        }
+    }
+    found.states[0] += usize::from(is_alike);
+    found.states[1] += 1;
+}
+
+fn compare_the_camera(game: &Game, frame: usize, recorded: &Frame, found: &mut Comparison) {
+    let Some((camera, then)) = game.brawl.camera.zip(recorded.camera) else { return };
+    let now = turned_like(state(game, camera.ball), &then);
+    found.camera[1] += 1;
+    if now.iter().zip(&then).all(|(now, then)| (now - then).abs() <= 0.0) {
+        found.camera[0] += 1;
+    } else {
+        found.note("camera", || format!("frame {frame}: {now:?} for {then:?}"));
+    }
+}
+
+fn compare_weapons(game: &Game, frame: usize, recorded: &[(String, Motion)], found: &mut Comparison) {
     let own: Vec<State> = game.brawl.loose.keys().map(|body| state(game, *body)).collect();
-    let is_there = |weapon: &State| {
+    let is_there = |weapon: &Motion| {
         own.iter().any(|own| turned_like(*own, weapon).iter().zip(weapon).all(|(now, then)| (now - then).abs() <= 0.0))
     };
     let missing = recorded.iter().find(|(_, weapon)| !is_there(weapon));
@@ -148,13 +191,14 @@ fn body_of(game: &Game, (player, name): &(usize, String)) -> Option<usize> {
 fn stand_as_recorded(game: &mut Game, limbs: &HashMap<(usize, String), State>) {
     for (limb, recorded) in limbs {
         let Some(body) = body_of(game, limb) else { continue };
-        let [x, y, z, qx, qy, qz, qw, vx, vy, vz, sx, sy, sz] = *recorded;
+        let [x, y, z, qx, qy, qz, qw, vx, vy, vz, sx, sy, sz, drag, spin_drag] = *recorded;
         let now = state(game, body);
         let body = &mut game.stage.scene.bodies[body];
         if now[..7] != recorded[..7] {
             body.set_pose(&Transform { position: vec3(x, y, z), rotation: Quat { x: qx, y: qy, z: qz, w: qw } });
         }
         (body.velocity, body.spin) = (vec3(vx, vy, vz), vec3(sx, sy, sz));
+        (body.drag, body.spin_drag) = (drag, spin_drag);
     }
 }
 
@@ -178,7 +222,7 @@ fn compare_frame(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
 }
 
 fn compare_parts(game: &Game, frame: usize, recorded: &Frame, found: &mut Comparison) {
-    let Some(level) = game.brawl.levels.get(&MAP) else { return };
+    let Some(level) = game.current_map_info().and_then(|map| game.brawl.levels.get(&map)) else { return };
     let nodes = level.tree.nodes.iter().enumerate();
     let own: Vec<_> = nodes.filter(|(node, _)| level.added.bodies[*node].is_some()).collect();
     for (name, _, place) in recorded.parts.iter().filter(|(_, is_active, _)| *is_active) {
@@ -199,7 +243,7 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
     let mut game = Game::new(files.clone(), SEED)?;
     let mut script = Script::read(play)?.with_the_frames_of(steps)?;
     script.begin(&mut game);
-    let mut found = Comparison { first: vec![], frames: [0; 2], limbs: [0; 2], weapons: [0; 2], parts: [0; 2] };
+    let mut found = Comparison::default();
     for (index, recorded) in recorded_frames(steps).iter().enumerate() {
         let frame = index + 1;
         script.step(&mut game).ok_or("the recording is over")?;
@@ -207,7 +251,9 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
         game.end_of_frame();
         compare_frame(&game, frame, recorded, &mut found);
         compare_limbs(&game, frame, &recorded.limbs, &mut found);
+        compare_states(&game, frame, recorded, &mut found);
         compare_weapons(&game, frame, &recorded.loose_weapons, &mut found);
+        compare_the_camera(&game, frame, recorded, &mut found);
         if is_followed {
             stand_as_recorded(&mut game, &recorded.limbs);
         }
@@ -234,8 +280,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let results = [
                 ("manager", found.frames),
                 ("players", found.limbs),
+                ("scripts", found.states),
                 ("weapons", found.weapons),
                 ("map-parts", found.parts),
+                ("camera", found.camera),
             ];
             for (what, [alike, all]) in results.into_iter().filter(|(_, [_, all])| *all > 0) {
                 if is_followed {

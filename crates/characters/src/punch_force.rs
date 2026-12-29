@@ -70,7 +70,7 @@ fn slow_down(scene: &mut Scene, body: BodyId) {
     const LIGHT: f32 = 300.0;
     const KEPT_BY_LIGHT_THINGS: f32 = 0.3;
     if 1.0 / scene.bodies[body].inverse_mass < LIGHT {
-        scene.bodies[body].velocity *= KEPT_BY_LIGHT_THINGS;
+        scene.slow_down(body, KEPT_BY_LIGHT_THINGS);
     }
 }
 

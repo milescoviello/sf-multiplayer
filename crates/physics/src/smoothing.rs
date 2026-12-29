@@ -13,6 +13,10 @@ pub(crate) struct Smoothing {
 }
 
 impl Smoothing {
+    pub fn has(&self, body: BodyId) -> bool {
+        self.before.contains_key(&body)
+    }
+
     pub fn forget(&mut self, body: BodyId) {
         self.before.remove(&body);
     }
@@ -53,7 +57,7 @@ impl Scene {
     pub fn place_shown(&self, body: BodyId, shown: Shown) -> Option<Transform> {
         let before = (*self.smoothing.before.get(&body)?)?;
         let own = &self.bodies[body];
-        (!own.sleep.asleep).then(|| match shown {
+        (!self.sleeps(body)).then(|| match shown {
             Shown::BetweenSteps { share } => between(&before, &own.pose(), share),
             Shown::WhereTheBodyIs => own.pose(),
         })
@@ -70,10 +74,9 @@ impl Scene {
     }
 
     pub fn put_objects_back_to_their_bodies(&mut self) {
-        for body in self.smoothing.before.keys() {
-            if !self.bodies[*body].sleep.asleep {
-                self.stored_places.remove(body);
-            }
+        let awake: Vec<BodyId> = self.smoothing.before.keys().filter(|body| !self.sleeps(**body)).copied().collect();
+        for body in awake {
+            self.stored_places.remove(&body);
         }
     }
 

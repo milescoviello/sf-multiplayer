@@ -149,10 +149,16 @@ pub struct Level {
     ranks: Vec<usize>,
     random_values: BTreeMap<usize, f32>,
     distances_to_hit: BTreeMap<usize, f32>,
+    trigger_damages: Arc<[usize]>,
     leaving: Vec<usize>,
     frame: Frame,
     seconds_now: f32,
     luck: Luck,
+}
+
+fn trigger_damages(tree: &Tree) -> Arc<[usize]> {
+    let burns = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::BurnsInside { .. }));
+    (0..tree.nodes.len()).filter(|node| burns(&tree.nodes[*node])).collect()
 }
 
 impl std::fmt::Debug for Level {
@@ -187,20 +193,22 @@ pub struct Moment<'a> {
 impl Level {
     pub fn new_at(stage: &mut Stage, tree: &Tree, place: &Transform, luck: Luck, frame: Frame) -> Self {
         let mut level = Self::build(stage, &placed(tree, place), luck);
-        level.begin(stage, frame);
+        level.start(stage, frame);
+        level.update(stage, Frame::of(0.0));
         level.frame = frame;
         level
     }
 
-    pub fn new_as_guest(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        let mut level = Self { is_guest: true, ..Self::build(stage, tree, luck) };
-        level.begin(stage, Frame::of(0.0));
+    pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
+        let mut level = Self::load(stage, tree, luck, false);
+        level.update(stage, Frame::of(0.0));
         level
     }
 
-    pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        let mut level = Self::build(stage, tree, luck);
-        level.begin(stage, Frame::of(0.0));
+    /// The game loads a map before the steps of a frame and updates its scripts for the first time after them.
+    pub fn load(stage: &mut Stage, tree: &Tree, luck: Luck, is_guest: bool) -> Self {
+        let mut level = Self { is_guest, ..Self::build(stage, tree, luck) };
+        level.start(stage, Frame::of(0.0));
         level
     }
 
@@ -233,16 +241,12 @@ impl Level {
             ranks: (0..nodes).collect(),
             random_values: BTreeMap::new(),
             distances_to_hit: BTreeMap::new(),
+            trigger_damages: trigger_damages(tree),
             leaving: vec![],
             frame: Frame::of(0.0),
             seconds_now: 0.0,
             luck,
         }
-    }
-
-    fn begin(&mut self, stage: &mut Stage, frame: Frame) {
-        self.start(stage, frame);
-        self.update(stage, Frame::of(0.0));
     }
 
     pub fn start(&mut self, stage: &mut Stage, frame: Frame) {
@@ -287,6 +291,19 @@ impl Level {
 
     pub fn is_active(&self, node: usize) -> bool {
         is_active(&self.tree.nodes, node)
+    }
+
+    pub fn has_trigger_damages(&self) -> bool {
+        !self.trigger_damages.is_empty()
+    }
+
+    pub fn active_trigger_damages(&self) -> impl Iterator<Item = usize> {
+        self.trigger_damages.iter().copied().filter(|node| self.is_active(*node))
+    }
+
+    pub fn body_with(&self, node: usize) -> Option<(usize, BodyId)> {
+        let mut above = std::iter::successors(Some(node), |node| Some(self.tree.nodes[*node].parent? as usize));
+        above.find_map(|node| Some((node, self.added.bodies[node]?)))
     }
 
     pub fn object_of(&self, node: usize) -> Object {
@@ -346,6 +363,16 @@ impl Level {
 
     pub fn shrink(&mut self) {
         self.add_script(0, AFTER_ALL_OF_THE_FILE, Box::new(ShrinkOverTime::default()));
+    }
+
+    pub fn shrink_what_goes_with_the_level(&mut self) {
+        let goes = |node: &usize| {
+            let parts = &self.tree.nodes[*node].parts;
+            parts.iter().any(|part| matches!(part, Part::RemovedOnLevelChange)) && self.is_active(*node)
+        };
+        for node in (0..self.tree.nodes.len()).filter(goes).collect::<Vec<_>>() {
+            self.add_script(node, AFTER_ALL_OF_THE_FILE, Box::new(ShrinkOverTime::default()));
+        }
     }
 
     pub fn remove_after(&mut self, node: usize, seconds: f32) {

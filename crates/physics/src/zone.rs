@@ -1,13 +1,14 @@
 use crate::bounds::Bounds;
 use crate::math::{Mat33, Transform, Vec3, vec3};
 use crate::population::ShapeId;
-use crate::scene::{BodyId, Form, Scene};
+use crate::scene::{BodyId, Form, Scene, Shape};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Zone {
     pub body: Option<BodyId>,
     pub place: Transform,
     pub half: Vec3,
+    pub layer: u8,
 }
 
 struct Boxed {
@@ -59,9 +60,12 @@ impl Boxed {
 impl Scene {
     pub fn shapes_inside(&self, zone: &Zone) -> Vec<ShapeId> {
         let boxed = Boxed { place: self.place_of_the_zone(zone), half: zone.half };
-        let movable =
-            self.shapes.iter().enumerate().filter(|(_, shape)| shape.body.is_some() && shape.body != zone.body);
-        movable.filter(|(_, shape)| boxed.overlaps(&shape.form, &self.pose_of(shape))).map(|(id, _)| id).collect()
+        let meets = |shape: &Shape| {
+            let is_another = shape.body.is_some() && shape.body != zone.body;
+            is_another && self.do_layers_meet(zone.layer, shape.layer)
+        };
+        let met = self.shapes.iter().enumerate().filter(|(_, shape)| meets(shape));
+        met.filter(|(_, shape)| boxed.overlaps(&shape.form, &self.pose_of(shape))).map(|(id, _)| id).collect()
     }
 
     /// The game reports what is inside a trigger at the start of a step, unless the bounds have parted by its end.

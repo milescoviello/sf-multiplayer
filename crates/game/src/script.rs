@@ -16,11 +16,13 @@ struct Act {
 #[derive(Clone, Copy, Debug)]
 struct Recorded {
     passed: Passed,
+    unscaled_time: Option<f64>,
     random: Option<[u32; 4]>,
 }
 
 pub struct Script {
     acts: Vec<Act>,
+    maps: Vec<String>,
     clock: Option<[f64; 2]>,
     recorded: Vec<Recorded>,
     frame: usize,
@@ -52,9 +54,12 @@ fn act(input: &mut Input, words: &[&str]) -> bool {
 
 impl Script {
     pub fn read(text: &str) -> Result<Self, String> {
-        let mut acts = Vec::new();
+        let (mut acts, mut maps) = (Vec::new(), Vec::new());
         for line in text.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
+            if let ["maps", ref chosen @ ..] = words[..] {
+                maps.extend(chosen.iter().map(ToString::to_string));
+            }
             if let ["at", frame, player, ref words @ ..] = words[..] {
                 let (frame, player) =
                     frame.parse().ok().zip(player.parse().ok()).ok_or(format!("not an act: {line}"))?;
@@ -65,7 +70,7 @@ impl Script {
                 acts.push(Act { frame, player, words: words.iter().map(ToString::to_string).collect() });
             }
         }
-        Ok(Self { acts, clock: None, recorded: vec![], frame: 0, controls: Controls::default() })
+        Ok(Self { acts, maps, clock: None, recorded: vec![], frame: 0, controls: Controls::default() })
     }
 
     /// The real game runs as fast as it can while it is recorded, and parts of it follow the wall clock.
@@ -81,7 +86,12 @@ impl Script {
                     let times = bits(seconds).zip(bits(unscaled_seconds)).ok_or(format!("not a frame: {line}"))?;
                     let (seconds, unscaled_seconds) = times;
                     let passed = Passed { seconds, unscaled_seconds, realtime_seconds: FRAME_SECONDS };
-                    self.recorded.push(Recorded { passed, random: None });
+                    self.recorded.push(Recorded { passed, unscaled_time: None, random: None });
+                }
+                ["unscaled", time] => {
+                    if let Some(frame) = self.recorded.last_mut() {
+                        frame.unscaled_time = u64::from_str_radix(time, 16).ok().map(f64::from_bits);
+                    }
                 }
                 ["draws", _, ref state @ ..] => {
                     let state = state.iter().filter_map(|word| word.parse::<i64>().ok()).map(|word| word as u32);
@@ -98,6 +108,7 @@ impl Script {
     pub fn begin(&self, game: &mut Game) {
         const FRAMES_IN_THE_ROOM_BEFORE: usize = 300;
         const CLOSE_ENOUGH_IN_STEPS: f32 = 0.000_05;
+        self.choose_the_maps(game);
         let Some([time, fixed_time]) = self.clock else { return };
         game.stage.scene.settings.shapes_elsewhere = BODIES_OF_THE_RECORDER;
         game.stage.scene.count_bodies_elsewhere(BODIES_OF_THE_RECORDER);
@@ -113,6 +124,16 @@ impl Script {
         game.clock = clock;
     }
 
+    fn choose_the_maps(&self, game: &mut Game) {
+        if self.maps.is_empty() {
+            return;
+        }
+        let all = game.map_selection_handler.categories.iter_mut().flat_map(|category| &mut category.maps);
+        for map in all {
+            map.is_locally_active = self.maps.contains(&map.index);
+        }
+    }
+
     pub fn has_ended(&self) -> bool {
         self.clock.is_some() && self.frame >= self.recorded.len()
     }
@@ -124,6 +145,9 @@ impl Script {
         }
         if let Some([x, y, z, w]) = recorded.and_then(|recorded| recorded.random) {
             game.random = UnityRandom::from_state([x, y, z, w]);
+        }
+        if let Some(Recorded { passed, unscaled_time: Some(unscaled_time), .. }) = recorded {
+            game.clock.unscaled_time = unscaled_time - f64::from(passed.unscaled_seconds);
         }
         let passed = recorded.map_or_else(|| game.passed_in(FRAME_SECONDS), |recorded| recorded.passed);
         let controls = self.controls();

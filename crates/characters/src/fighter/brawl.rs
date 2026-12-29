@@ -70,6 +70,7 @@ pub struct Brawl {
     pub(crate) people: Arc<BTreeMap<BodyId, usize>>,
     pub(crate) devices_made: u64,
     pub(crate) levels_spawned: u64,
+    pub(crate) killing_floors: Vec<usize>,
     pub lucks: VecDeque<Luck>,
     pub(crate) is_in_a_step: bool,
     pub(crate) frame_seconds: Option<f32>,
@@ -118,6 +119,7 @@ impl Brawl {
             devices_made: 0,
             lucks: VecDeque::new(),
             levels_spawned: 0,
+            killing_floors: vec![],
             is_in_a_step: false,
             frame_seconds: None,
             delta_time: 0.0,
@@ -204,6 +206,9 @@ impl Brawl {
             .collect();
         stage.scene.step();
         self.let_the_devices_follow(stage);
+        for level in self.levels.values_mut().filter(|level| level.has_trigger_damages()) {
+            level.follow_the_bodies(stage);
+        }
         for fighter in present(&mut self.fighters) {
             fighter.let_the_weapon_follow(&stage.scene, Shown::WhereTheBodyIs);
         }
@@ -283,6 +288,7 @@ impl Brawl {
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
         self.pass_the_levels(stage, frame);
+        self.pass_the_killing_floors(stage);
         for index in 0..self.fighters.len() {
             let statics = self.statics();
             if !self.fighters[index].bodies.is_empty() {

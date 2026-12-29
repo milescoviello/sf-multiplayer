@@ -12,6 +12,7 @@ use crate::weapon_pick_up::WeaponPickUp;
 
 pub const HOLLOW_LAYER: u8 = 20;
 pub const LAYER_OF_LYING_WEAPONS: u8 = 29;
+pub const KEPT_LAYERS: [u8; 2] = [HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS];
 const TOP_SPIN_IN_THE_AIR: f32 = 100.0;
 const DRAG_IN_THE_AIR: f32 = 0.3;
 const FREEZE_X: u8 = 2;

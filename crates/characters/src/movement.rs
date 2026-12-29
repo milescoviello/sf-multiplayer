@@ -132,7 +132,8 @@ impl Movement {
         let (jump, wall) = (movement.jump_force_multiplier, info.wall_normal);
         let is_a_wall_jump = !force && wall != Vec3::ZERO;
         for body in bodies.iter() {
-            scene.bodies[*body].velocity.y = 0.0;
+            let falling = scene.bodies[*body].velocity;
+            scene.set_velocity(*body, Vec3 { y: 0.0, ..falling });
             if !force {
                 if is_a_wall_jump {
                     change_velocity(scene, *body, wall * jump * FROM_THE_WALL);

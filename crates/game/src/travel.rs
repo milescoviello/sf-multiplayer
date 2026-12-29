@@ -124,11 +124,16 @@ impl Game {
         self.manager.maps.old.or(self.manager.still_in_menu.then_some(START))
     }
 
+    pub fn current_map_info(&self) -> Option<u64> {
+        if self.is_loading() { self.map_that_leaves() } else { Some(MAP) }
+    }
+
     pub(crate) fn update_the_maps(&mut self, seconds: f32) {
         let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
         let maps = &mut self.manager.maps;
         maps.global_position = maps.holder.position;
         maps.animation.update(frame, &mut maps.holder);
+        let started_in_this_frame = self.manager.routines.split_off(self.manager.routines_to_resume);
         for routine in std::mem::take(&mut self.manager.routines) {
             match routine {
                 Routine::StartMapSequence { next, move_players, at } => {
@@ -143,6 +148,7 @@ impl Game {
                 Routine::CountDown { until } => self.count_down(until),
             }
         }
+        self.manager.routines.extend(started_in_this_frame);
     }
 
     pub(crate) fn end_the_frame_of_the_maps(&mut self, seconds: f32) {
@@ -244,7 +250,7 @@ impl Game {
         }
         let files = self.files.clone();
         if let Some(map) = map_of(&files.pack, &self.map_selection_handler.workshop_maps, next) {
-            self.brawl.enter(&mut self.stage, &map.tree);
+            self.brawl.load(&mut self.stage, &map.tree);
             self.happened.push(Happening::MapIsThere { scene: map.scene });
             self.note_what_the_map_shares();
             self.note_the_stat_level(next, set_aside);

@@ -576,6 +576,7 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
         }
         "MoveObject" => Part::SteadyMove { speed: data.f32()? },
         "RemoveOffScreen" => Part::RemovedOffScreen,
+        "RemoveOnLevelChange" => Part::RemovedOnLevelChange,
         "WeaponPickUp" => weapon_pickup(data)?,
         "RemoveAfterSeconds" => Part::RemoveAfter { seconds: data.f32()? },
         "RandomVariation" => {

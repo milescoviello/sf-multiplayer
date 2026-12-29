@@ -24,6 +24,7 @@ namespace CharacterRecorder
         private static readonly Dictionary<WaitForSecondsRealtime, int> Until = new Dictionary<WaitForSecondsRealtime, int>();
 
         private readonly HashSet<int> _pictures = new HashSet<int>();
+        private readonly HashSet<string> _maps = new HashSet<string>();
         private readonly string _output;
         private int _frames;
 
@@ -33,6 +34,7 @@ namespace CharacterRecorder
             foreach (string line in File.ReadAllLines(file))
             {
                 string[] words = line.Split(' ');
+                if (words[0] == "maps") _maps.UnionWith(words.Skip(1));
                 if (words[0] == "pictures") foreach (string frame in words.Skip(1)) _pictures.Add(int.Parse(frame));
             }
         }
@@ -82,17 +84,38 @@ namespace CharacterRecorder
         {
             Screen.SetResolution(Shot.Width, Shot.Height, false);
             Random.InitState(Seed);
+            if (_maps.Count > 0) ChooseTheMaps();
             NoteTheClock();
             // The game sets this right after it asks Steam for the player's number, which fails without Steam.
             typeof(GameManager).GetField("m_AnalyticsTrigger", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, AnalytcisTrigger.Instance);
         }
 
+        private void ChooseTheMaps()
+        {
+            var handler = UnityEngine.Object.FindObjectOfType<MapSelectionHandler>();
+            for (MapWorldsEnum world = MapWorldsEnum.Woods; world < MapWorldsEnum.CustomLocal; world++)
+            {
+                foreach (SingleMapUI map in handler.GetMaps(world, true)) map.IsLocallyActive = _maps.Contains(map.MapIndex);
+            }
+        }
+
         // Scripts only get the time as a float, too coarse to tell where the engine shows a smoothed object.
         private void NoteTheClock()
         {
-            const int Managers = 0x142e8e0, TimeManager = 7, Now = 0x60, Fixed = 0x30;
-            IntPtr clock = Marshal.ReadIntPtr(new IntPtr(GetModuleHandle(null).ToInt64() + Managers + IntPtr.Size * TimeManager));
-            Out.WriteLine("clock " + Marshal.ReadInt64(clock, Now).ToString("x16") + " " + Marshal.ReadInt64(clock, Fixed).ToString("x16"));
+            const int Now = 0x60, Fixed = 0x30;
+            Out.WriteLine("clock " + Marshal.ReadInt64(Clock(), Now).ToString("x16") + " " + Marshal.ReadInt64(Clock(), Fixed).ToString("x16"));
+        }
+
+        private void NoteTheUnscaledTime()
+        {
+            const int Unscaled = 0x70;
+            Out.WriteLine("unscaled " + Marshal.ReadInt64(Clock(), Unscaled).ToString("x16"));
+        }
+
+        private static IntPtr Clock()
+        {
+            const int Managers = 0x142e8e0, TimeManager = 7;
+            return Marshal.ReadIntPtr(new IntPtr(GetModuleHandle(null).ToInt64() + Managers + IntPtr.Size * TimeManager));
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -104,6 +127,7 @@ namespace CharacterRecorder
             {
                 yield return null;
                 NextFrame();
+                NoteTheUnscaledTime();
                 Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(Cameras()) : null;
                 yield return new WaitForEndOfFrame();
                 NoteTheMatch();

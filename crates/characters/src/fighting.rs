@@ -12,7 +12,7 @@ use super::anatomy::{Anatomy, Limb};
 use super::block_handler::BlockHandler;
 use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direction, length, position};
 use super::fighter::{Event, FIRST_LAYER, Fighter, Held, Piece, Stance};
-use super::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay_empty};
+use super::loose::{KEPT_LAYERS, Toss, lay_empty};
 use super::punch_force::PunchForce;
 use super::{FromScript, Weapon, curve, records};
 
@@ -133,7 +133,7 @@ impl Fighting {
         const STILL_GROUNDED: f32 = 0.2;
         let Fighter { held, block_handler, info, .. } = fighter;
         if held.is_none() && block_handler.is_blocking && info.since_grounded < STILL_GROUNDED {
-            scene.bodies[fighter.body(Limb::Hip)].velocity *= 0.5;
+            scene.slow_down(fighter.body(Limb::Hip), 0.5);
         }
     }
 
@@ -295,7 +295,7 @@ impl Fighting {
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
         let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));
         for shape in stage.scene.shapes.iter_mut().filter(is_own) {
-            if ![HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS].contains(&shape.layer) {
+            if !KEPT_LAYERS.contains(&shape.layer) {
                 shape.layer = fighter.layer;
             }
         }
@@ -473,7 +473,7 @@ impl Fighting {
         let force = toward * seconds * punch.multiplier * punch_force * TORSO_SHARE * strength;
         accelerate(scene, fighter.body(Limb::Torso), force);
         if let Some(rig) = rig {
-            scene.bodies[rig].velocity *= KEPT_SPEED;
+            scene.slow_down(rig, KEPT_SPEED);
         }
     }
 
