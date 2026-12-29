@@ -170,13 +170,6 @@ impl Tree {
         found
     }
 
-    pub fn along(&self, along: Vec3, way: &Span) -> Vec<ShapeId> {
-        let mut found = Vec::new();
-        let mut waiting = vec![0];
-        self.along_into(along, way, &mut found, &mut waiting);
-        found
-    }
-
     pub(crate) fn along_into(&self, along: Vec3, way: &Span, found: &mut Vec<ShapeId>, waiting: &mut Vec<usize>) {
         found.clear();
         waiting.clear();
