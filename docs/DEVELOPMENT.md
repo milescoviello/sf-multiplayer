@@ -61,6 +61,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `tools/value-recorder/record.sh GAME_DIR OUT_FILE` asks the game for 2,000 answers of each function; a selection is in
   `crates/characters/tests/engine_values.txt`, and `SF_VALUES=OUT_FILE cargo test --release -p sf-characters --test
   engine_values` checks all of them.
+- **Controllers:** `dotnet run --project tools/controller-recorder -- "<game folder>/StickFight_Data/Managed" OUT_DIR` asks the
+  game's own controller library, without starting the game, and writes a fingerprint of every profile, of the values it
+  maps, and of the profile that each controller name gets. They are the files in `crates/incontrol/tests`.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,
@@ -124,8 +127,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     methods. No method is skipped. A function in Rust stands for a method when it has the same name, in a file or on a
     type named after the class: `create_player` in `controller_handler.rs` for `ControllerHandler.CreatePlayer`. New code
     takes these names. For other names the remaining files in `docs/ported` hold tab-separated rows:
-    `Class.method`, `port` or `inline`, `path#function` or `path::Type::function`, a note, and optional bit-for-bit proof
-    in the form `alike in COMPARISON`. `own` names an own version and stays open; `missing` stays open. There is no `skip`
+    `Class.method`, `port` or `inline`, `path#function` or `path::Type::function`, a note, and optional bit-for-bit proof:
+    `alike in COMPARISON`, or `recorded in FILE#ROW` for a test that compares its file, row by row, with what the
+    game's own code gave. `own` names an own version and stays open; `missing` stays open. There is no `skip`
     verdict. `cargo run -p sf-progress -- todo [CLASS]` lists every unfinished method, the largest first.
 
   `cargo run -p sf-progress -- site OUT_DIR` makes the pages locally. Parts of the game that are missing from the list

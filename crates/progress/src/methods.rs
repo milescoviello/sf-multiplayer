@@ -101,7 +101,9 @@ impl Methods {
                         if !place.contains('#') && !place.contains("::") {
                             return Err(format!("no function in {line}").into());
                         }
-                        if !proof.is_empty() && !proof.starts_with("alike in ") {
+                        if !proof.is_empty()
+                            && !["alike in ", "recorded in "].iter().any(|kind| proof.starts_with(kind))
+                        {
                             return Err(format!("unknown proof in {line}").into());
                         }
                         let port = Port {
