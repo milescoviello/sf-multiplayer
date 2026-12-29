@@ -46,5 +46,5 @@ MapInfo.FixedUpdate	inline	crates/game/src/travel.rs::Game::move_the_maps
 OnlineRoom.Start	port	crates/game/src/online_room.rs::OnlineRoom::new
 OnlineRoom.Update	own	crates/game/src/online_room.rs::Game::update_the_online_room	missing: the camera follows to the other side
 OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room
-OnlineRoom.CheckDoor	own	crates/game/src/online_room.rs::Game::check_door	missing: the trail of who changes sides, the camera
+OnlineRoom.CheckDoor	own	crates/game/src/online_room.rs::Game::check_door	missing: the camera
 RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around

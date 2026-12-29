@@ -481,3 +481,17 @@ fn a_bullet_hurts_and_a_fresh_block_sends_it_back() {
         assert_eq!(deflected, blocks);
     }
 }
+
+#[test]
+fn who_blinks_with_a_weapon_leaves_a_trail() {
+    let mut arena = Arena::new(&[0.0]);
+    Arc::make_mut(&mut arena.brawl.anatomy.armory)[SWORD].blinks = true;
+    arena.brawl.fighters[0].take(SWORD);
+    arena.inputs[0].aim = RIGHT;
+    arena.play(60);
+    arena.inputs[0].punch_pressed = true;
+    let before = arena.place(0, Limb::Torso);
+    arena.play(3);
+    assert!(arena.events(0).contains(&Event::LeftATrail));
+    assert!((arena.place(0, Limb::Torso).z - before.z + 3.0).abs() < 0.5);
+}

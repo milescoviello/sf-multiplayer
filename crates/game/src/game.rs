@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START};
 use sf_maps::{StartScene, UnityRandom};
-use sf_physics::math::Transform;
+use sf_physics::math::{Transform, Vec3};
 use sf_stage::Stage;
 use sf_world::GameFiles;
 
@@ -30,14 +30,14 @@ pub struct Passed {
     pub realtime_seconds: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Happening {
     Won { winner: Option<usize>, text: usize, sound: usize },
     MapLoads,
     MapIsThere { scene: u32 },
     OldMapLeaves,
     MapComes,
-    LeftATrail { player: usize },
+    LeftATrail { player: usize, moved_by: Vec3 },
 }
 
 #[derive(Clone)]

@@ -203,6 +203,7 @@ impl Own {
             | Event::Stepped
             | Event::Stamped(_)
             | Event::Swung(_)
+            | Event::LeftATrail
             | Event::Reached { .. }
             | Event::Deflected { .. }
             | Event::SawHit { .. }

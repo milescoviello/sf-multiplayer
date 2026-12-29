@@ -14,6 +14,7 @@ use sf_client::show::{Played, Props};
 use sf_client::weapons::{Model, Weapons};
 use sf_game::invented::files;
 use sf_maps::draw::{Pictures, Scene};
+use sf_physics::math::vec3;
 use winit::keyboard::KeyCode;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -80,4 +81,23 @@ fn whoever_unplugs_a_gamepad_leaves() {
     playing.step(FRAME);
     assert_eq!(playing.players_shown().len(), 1);
     assert!(playing.has(LocalDevice::Keyboard) && !playing.has(LocalDevice::KeyboardSecond));
+}
+
+#[test]
+fn whoever_changes_sides_in_the_room_leaves_a_fading_copy_behind() {
+    const AWAY: f32 = -30.0;
+    let mut playing = local_match();
+    playing.join(LocalDevice::Keyboard);
+    (0..60).for_each(|_| assert_eq!(playing.step(FRAME), None));
+    let game = &mut playing.game;
+    game.brawl.fighters[0].carry_by(&mut game.stage.scene, vec3(0.0, 0.0, AWAY));
+    playing.step(FRAME);
+    let shown = playing.players_shown();
+    let [player, copy] = &shown[..] else { panic!("{} are shown", shown.len()) };
+    assert!((copy.head.z - AWAY).abs() < 1.0 && (player.head.z - copy.head.z).abs() > 5.0);
+    assert_eq!((player.opacity, copy.opacity), (1.0, 1.0));
+    (0..15).for_each(|_| assert_eq!(playing.step(FRAME), None));
+    assert!((playing.players_shown()[1].opacity - 0.5).abs() < 0.01);
+    (0..16).for_each(|_| assert_eq!(playing.step(FRAME), None));
+    assert_eq!(playing.players_shown().len(), 1);
 }

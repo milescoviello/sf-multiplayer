@@ -75,6 +75,7 @@ pub enum Event {
     Stepped,
     Stamped(Vec3),
     Swung(Piece),
+    LeftATrail,
     Shot { weapon: usize, from: Vec3, toward: Vec3 },
     SawHit { at: Vec3, normal: Vec3 },
     Dropped { weapon: usize, at: Vec3 },

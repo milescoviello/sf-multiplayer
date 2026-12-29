@@ -8,11 +8,13 @@ use crate::figure::Figure;
 
 const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
 
+#[derive(Clone, Debug)]
 pub struct Player {
     pub limbs: Limbs,
     pub head: Vec3,
     pub color: [f32; 4],
     pub is_hurt: bool,
+    pub opacity: f32,
 }
 
 pub struct Posed {
@@ -80,12 +82,13 @@ impl Figures {
 
     pub fn pose(&self, player: &Player) -> Posed {
         const HURT_HEAD_COLOR: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-        let Player { limbs, head, color, is_hurt } = player;
+        let Player { limbs, head, color, is_hurt, opacity } = player;
+        let faded = |[red, green, blue, alpha]: [f32; 4]| [red, green, blue, alpha * opacity];
         Posed {
             pose: self.figure.posed(limbs),
             head: *head,
-            line_color: self.hurt_line_color.filter(|_| *is_hurt).unwrap_or(*color),
-            head_color: if *is_hurt { HURT_HEAD_COLOR } else { color.map(in_a_byte) },
+            line_color: faded(self.hurt_line_color.filter(|_| *is_hurt).unwrap_or(*color)),
+            head_color: faded(if *is_hurt { HURT_HEAD_COLOR } else { *color }).map(in_a_byte),
         }
     }
 

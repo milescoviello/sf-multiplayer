@@ -10,7 +10,7 @@ use sf_stage::Happening as Heard;
 use sf_world::GameFiles;
 
 use crate::announcer::Announcer;
-use crate::fight::{Fight, Seat, placed};
+use crate::fight::{Fight, Seat, drawn, placed};
 use crate::hums::MapHums;
 use crate::keys::Key;
 use crate::local::{LocalDevice, settings_for};
@@ -254,7 +254,13 @@ impl LocalMatch {
                     .for_each(|announcer| announcer.hide_map_info_after(MAP_INFO_HIDE_AFTER_123_FRAMES));
                 Some(MapTurn::Show)
             }
-            Happening::LeftATrail { .. } => None,
+            Happening::LeftATrail { player, moved_by } => {
+                let fight = fight(&self.game);
+                if let Some(slot) = fight.slot_of(player) {
+                    self.show.leave_a_trail(&fight, slot, drawn(moved_by), 0);
+                }
+                None
+            }
         }
     }
 

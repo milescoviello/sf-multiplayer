@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
 
-use glam::{Affine3A, Quat, Vec2, Vec3};
+use glam::{Affine3A, Quat, Vec2, Vec3, Vec3A};
 use sf_characters::{Burst, Event, Piece};
 use sf_maps::draw::Art;
 
@@ -67,6 +67,11 @@ pub trait Played {
     fn players_shown(&self) -> Vec<Player>;
 }
 
+struct FadingCopy {
+    player: Player,
+    whole_for_frames: u8,
+}
+
 pub struct Show {
     pub props: Props,
     pub king: Option<u8>,
@@ -74,11 +79,20 @@ pub struct Show {
     heads: HashMap<u8, Vec3>,
     noises: Vec<Sounding>,
     saw_hits: Vec<SawHit>,
+    copies: Vec<FadingCopy>,
 }
 
 impl Show {
     pub fn new(props: Props) -> Self {
-        Self { props, king: None, crown_at: None, heads: HashMap::new(), noises: vec![], saw_hits: vec![] }
+        Self {
+            props,
+            king: None,
+            crown_at: None,
+            heads: HashMap::new(),
+            noises: vec![],
+            saw_hits: vec![],
+            copies: vec![],
+        }
     }
 
     pub fn color(&self, slot: u8) -> [f32; 4] {
@@ -105,6 +119,25 @@ impl Show {
         }
     }
 
+    pub fn leave_a_trail(&mut self, fight: &Fight, slot: u8, moved_by: Vec3, whole_for_frames: u8) {
+        if let Some(mut player) = self.player(fight, slot) {
+            player.limbs.iter_mut().for_each(|limb| limb.translation -= Vec3A::from(moved_by));
+            player.head -= moved_by;
+            self.copies.push(FadingCopy { player, whole_for_frames });
+        }
+    }
+
+    fn fade_the_copies(&mut self, seconds: f32) {
+        const FADES_PER_SECOND: f32 = 2.0;
+        for FadingCopy { player, whole_for_frames } in &mut self.copies {
+            match whole_for_frames.checked_sub(1) {
+                Some(left) => *whole_for_frames = left,
+                None => player.opacity -= seconds * FADES_PER_SECOND,
+            }
+        }
+        self.copies.retain(|copy| copy.player.opacity >= 0.0);
+    }
+
     pub fn tell(&mut self, fight: &Fight, slot: u8, event: &Event) {
         if let Some(noise) = noise_of(fight, slot, event) {
             self.sound(slot, noise);
@@ -113,6 +146,7 @@ impl Show {
             Event::Blocked { target, .. } | Event::Deflected { target } => {
                 fight.slot_of(*target).into_iter().for_each(|slot| self.block(fight, slot));
             }
+            Event::LeftATrail => self.leave_a_trail(fight, slot, Vec3::ZERO, 1),
             Event::SawHit { at, normal } => {
                 self.saw_hits.push(SawHit { slot, at: drawn(*at), normal: drawn(*normal) });
             }
@@ -125,6 +159,7 @@ impl Show {
     }
 
     pub fn follow(&mut self, fight: &Fight, bursts: &[Burst], lit: &[Lit], seconds: f32) {
+        self.fade_the_copies(seconds);
         self.props.shots.follow(&fight.brawl.volleys, bursts, seconds);
         let hits = std::mem::take(&mut self.saw_hits);
         let things: Vec<_> = fight.made().chain(fight.in_hands(&hits)).collect();
@@ -179,15 +214,18 @@ impl Show {
     }
 
     pub fn players(&self, fight: &Fight) -> Vec<Player> {
-        let player = |slot: u8| {
-            Some(Player {
-                limbs: fight.limbs(slot)?,
-                head: fight.head(slot)?,
-                color: self.color(slot),
-                is_hurt: fight.is_hurt(slot),
-            })
-        };
-        fight.seats.iter().filter_map(|seat| player(seat.slot)).collect()
+        let copies = self.copies.iter().map(|copy| copy.player.clone());
+        fight.seats.iter().filter_map(|seat| self.player(fight, seat.slot)).chain(copies).collect()
+    }
+
+    fn player(&self, fight: &Fight, slot: u8) -> Option<Player> {
+        Some(Player {
+            limbs: fight.limbs(slot)?,
+            head: fight.head(slot)?,
+            color: self.color(slot),
+            is_hurt: fight.is_hurt(slot),
+            opacity: 1.0,
+        })
     }
 }
 
