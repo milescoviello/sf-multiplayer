@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
 use sf_maps::draw::Scene;
+use sf_physics::math::{self, vec3};
+use sf_physics::unity::{Local, Object};
 
 const BACKGROUND_AT: Vec3 = Vec3::new(15.0, 0.0, 0.0);
 
@@ -13,6 +15,7 @@ struct Step {
 
 pub struct Placed {
     steps: Vec<Step>,
+    stored: Vec<Affine3A>,
     pub world: Vec<Affine3A>,
     pub shown: Vec<bool>,
 }
@@ -28,19 +31,36 @@ pub fn facing(toward: Vec2) -> Quat {
     Quat::from_mat3a(&Mat3A::from_cols(right.into(), forward.cross(right).into(), forward.into()))
 }
 
+pub fn matrix_of(object: &Object) -> Affine3A {
+    let (turn, at) = object.matrix_of_looks();
+    let [x, y, z] = turn.columns.map(|side| Vec3::from_array(side.to_array()));
+    Affine3A {
+        matrix3: Mat3A::from_cols(x.into(), y.into(), z.into()),
+        translation: Vec3::from_array(at.to_array()).into(),
+    }
+}
+
 impl Placed {
     pub fn of(scene: &Scene) -> Self {
         let mut steps = Vec::with_capacity(scene.nodes.len());
         let mut shown: Vec<bool> = Vec::with_capacity(scene.nodes.len());
+        let mut objects: Vec<Object> = Vec::with_capacity(scene.nodes.len());
         for node in &scene.nodes {
             let has = |script: &str| node.scripts.iter().any(|name| &**name == script);
             let position = if has("MapInfo") { Vec3::ZERO } else { Vec3::from(node.position) };
             let turn = Quat::from_array(node.rotation);
             let local = Affine3A::from_scale_rotation_translation(node.scale.into(), turn, position);
+            let above = node.parent.map_or_else(Object::world, |parent| objects[parent].clone());
+            objects.push(above.holding(Local {
+                position: vec3(position.x, position.y, position.z),
+                rotation: math::Quat { x: turn.x, y: turn.y, z: turn.z, w: turn.w },
+                scale: vec3(node.scale[0], node.scale[1], node.scale[2]),
+            }));
             steps.push(Step { parent: node.parent, local, is_background: has("BackGround") });
             shown.push(node.active && node.parent.is_none_or(|parent| shown[parent]));
         }
-        let mut placed = Self { steps, world: Vec::new(), shown };
+        let stored = objects.iter().map(matrix_of).collect();
+        let mut placed = Self { steps, stored, world: Vec::new(), shown };
         placed.world = placed.with(&HashMap::new());
         placed
     }
@@ -56,12 +76,18 @@ impl Placed {
 
     pub fn changed(&self, change: impl Fn(usize, Affine3A) -> Affine3A) -> Vec<Affine3A> {
         let mut world: Vec<Affine3A> = Vec::with_capacity(self.steps.len());
+        let mut is_as_stored: Vec<bool> = Vec::with_capacity(self.steps.len());
         for (index, step) in self.steps.iter().enumerate() {
-            let mut placed = step.parent.map_or(step.local, |parent| world[parent] * step.local);
+            let mut placed = match step.parent.filter(|parent| !is_as_stored[*parent]) {
+                Some(parent) => world[parent] * step.local,
+                None => self.stored[index],
+            };
             if step.is_background {
                 placed.translation = BACKGROUND_AT.into();
             }
-            world.push(change(index, placed));
+            let changed = change(index, placed);
+            is_as_stored.push(changed == self.stored[index]);
+            world.push(changed);
         }
         world
     }
@@ -79,7 +105,8 @@ mod tests {
     fn what_hangs_on_a_moved_object_moves_and_turns_with_it() {
         let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
         let steps = vec![step(None, Vec3::new(-1.0, 5.0, 5.0)), step(Some(0), Vec3::Y * 2.0)];
-        let placed = Placed { steps, world: Vec::new(), shown: Vec::new() };
+        let stored = [5.0, 7.0].map(|height| Affine3A::from_translation(Vec3::new(-1.0, height, 5.0))).to_vec();
+        let placed = Placed { steps, stored, world: Vec::new(), shown: Vec::new() };
         let moved_to = Affine3A { matrix3: turned([0.0, 1.0]), translation: Vec3::new(-1.0, 1.0, 3.0).into() };
         let moved = HashMap::from([(0, moved_to)]);
         let world = placed.with(&moved);

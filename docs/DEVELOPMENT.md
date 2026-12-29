@@ -73,19 +73,17 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   touches `characters`, `physics` or `stage`.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data" 12` opens level 12; without arguments
   it prints its usage. M toggles the title menu, O shows the options screen and Escape returns to the title. In options, arrow keys select a row and change its value, or click a row. Settings persist in `sf-client/options.json` under the user config directory; `SF_CLIENT_OPTIONS` overrides that path. Controller input uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump, LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch. `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it. `--local` starts a match on one computer with the server in the same process. The keyboard player joins with W, A, S, D, C, V, B, F or a mouse button and plays with A and D to run, W to jump, S to duck, the mouse to aim, its left button to punch, F to throw and its right button to block; each gamepad joins by pressing any button, up to four players. Without a gamepad the arrow keys join a second keyboard player as a fallback, with Right Shift to punch, Right Control to throw and Right Alt to block, aiming in the running direction.
-  `--pictures FOLDER LEVEL...` saves pictures of the frozen first moment without opening a window. `--shot FILE [LEVEL]`
-  saves one final frame to FILE, defaulting to level 1. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window; local matches record into the system temporary directory's `sf-client-replays` folder. The pictures to compare them with come from the real game:
-  `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. The recorder resets
-  Unity's dither seed to 1234 before each final picture, and `--pictures` and `--shot` do the same, so repeated comparisons
-  use the same noise.
+  `--pictures FOLDER LEVEL...` draws the frozen first moment of each level in a window and saves three pictures: without
+  effects, with those of the main camera, and with those of the menu camera as well, as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window; local matches record into the system temporary directory's `sf-client-replays` folder. The pictures to compare them with come from the real game:
+  `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. Both start the noise
+  again with seed 1234 for each picture and leave particles out, which are random. The recorder also writes
+  `LEVEL-numbers.tsv` with the numbers the engine hands out while it runs: at equal depth it draws by them, so the same
+  level looks different after other levels. Copy these files into the folder of `--pictures` and the client draws by them.
   `cargo run --release -p sf-client --example compare_pictures -- GAME_DATA REFERENCE_FOLDER CLIENT_FOLDER
-  [LEVEL...]` compares
-  both pictures of each level pixel by pixel. It prints one `pictures/MAP ALIKE ALL` line per map for
-  `cargo run -p sf-progress -- note pictures`; a pixel is alike when every channel differs by at most 1. Exact equality is
-  reported separately, along with largest channel differences on stderr; amplified difference pictures go to `CLIENT_FOLDER/diffs/`. Plain is
-  compared before final. The recorder has no graphics card, so the game draws in software (Mesa's llvmpipe). Draw the
-  client's pictures with the same renderer, by pointing `VK_DRIVER_FILES` at Mesa's `lvp_icd.json`: a graphics card rounds
-  differently in up to a third of all pixels. With no levels it compares every picture in the reference folder.
+  [LEVEL...]` compares the three pictures of each level, without levels all of the reference folder. Only identical pixels
+  count. It prints one `pictures/MAP EXACT ALL` line per map for `cargo run -p sf-progress -- note pictures`, names the
+  first difference of each picture on stderr and saves amplified difference pictures in `CLIENT_FOLDER/diffs/`. Record and
+  draw on the same graphics card: another one rounds differently.
   On Linux the client needs the ALSA and libudev headers to build (`libasound2-dev`, `libudev-dev`, `alsa-lib-devel`,
   `libudev-devel`); `--silent` starts it without sound.
 - **Progress map:** counted from the code by `sf-progress` and published after every push to `main`; every pull request

@@ -676,7 +676,7 @@ impl Online {
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
             sheets: texts.collect(),
-            hide_world: false,
+            menu: Vec::new(),
         }
     }
 

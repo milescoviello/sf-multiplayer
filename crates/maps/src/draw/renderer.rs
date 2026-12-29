@@ -84,6 +84,7 @@ pub struct Drawable {
     pub materials: Vec<Option<usize>>,
     pub layer: i16,
     pub order: i16,
+    pub place_in_file: i64,
 }
 
 struct Renderer {
@@ -141,7 +142,8 @@ impl Art {
             data.finish()?;
             let materials = self.materials_of(&component.at, renderer.materials)?;
             let Renderer { enabled, layer, order, .. } = Renderer { materials: Vec::new(), ..renderer };
-            return Ok(Some(Drawable { node, enabled, look, materials, layer, order }));
+            let place_in_file = component.at.path;
+            return Ok(Some(Drawable { node, enabled, look, materials, layer, order, place_in_file }));
         }
         Ok(None)
     }

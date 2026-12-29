@@ -1,8 +1,12 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using BepInEx;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.PostProcessing;
 using UnityEngine.SceneManagement;
@@ -43,28 +47,64 @@ namespace PictureRecorder
                 foreach (Renderer part in root.GetComponentsInChildren<Renderer>(true)) part.enabled = false;
             }
             var effects = shown.GetComponent<PostProcessingBehaviour>();
+            Camera menu = GameManager.Instance.transform.Find("Camera_Pause").GetComponent<Camera>();
             WriteFacts(shown, effects);
+            WriteGradingFacts("main", effects);
+            WriteGradingFacts("menu", menu.GetComponent<PostProcessingBehaviour>());
+            HoldBack(typeof(DestructionGroup));
+            HoldBack(typeof(RandomScale));
+            // A physics step writes the places of the bodies back with other last bits.
+            Time.timeScale = 0f;
             SceneManager.sceneLoaded += Freeze;
             foreach (int map in maps)
             {
                 yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Additive);
+                WriteNumbers(map, SceneManager.GetSceneByBuildIndex(map));
                 effects.enabled = false;
-                Shoot(shown, map + "-plain.png");
-                effects.enabled = true;
-                UnityEngine.Random.InitState(1234);
-                Shoot(shown, map + "-final.png");
-                if (map == maps[0]) SaveGrading(effects);
+                Shoot(map + "-plain.png", shown);
+                StartNoiseAgain(effects);
+                // The first picture after a level loads ends in other last bits on two levels. In play the effects run in
+                // every frame, so a later one counts.
+                Shoot(map + "-final.png", shown);
+                StartNoiseAgain(effects);
+                Shoot(map + "-final.png", shown);
+                StartNoiseAgain(effects, menu.GetComponent<PostProcessingBehaviour>());
+                Shoot(map + "-screen.png", shown, menu);
+                if (map == maps[0])
+                {
+                    SaveGrading(effects, "grading.rgba16f");
+                    SaveGrading(menu.GetComponent<PostProcessingBehaviour>(), "menu-grading.rgba16f");
+                }
                 yield return SceneManager.UnloadSceneAsync(map);
             }
             File.WriteAllText(Path.Combine(folder, "done"), "");
             Application.Quit();
         }
 
+        // These two change places and sizes while the level loads, before anything can freeze it.
+        private static void HoldBack(Type script)
+        {
+            var never = new HarmonyMethod(typeof(Recorder).GetMethod("Never", BindingFlags.NonPublic | BindingFlags.Static));
+            new Harmony("sf-multiplayer.picture-recorder").Patch(AccessTools.Method(script, "Awake"), never);
+        }
+
+        private static bool Never() { return false; }
+
         // Runs before any script of the level starts, so the picture shows the level as it is stored.
         private static void Freeze(Scene level, LoadSceneMode mode)
         {
             foreach (GameObject root in level.GetRootGameObjects())
             {
+                // Particles are random even in the first frame. Their renderers stay on: the engine fills the place of one
+                // that is turned off with the last renderer, which changes what lies on top at equal depth.
+                foreach (ParticleSystem particles in root.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    ParticleSystem.EmissionModule emission = particles.emission;
+                    emission.enabled = false;
+                    particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+                foreach (Animator animator in root.GetComponentsInChildren<Animator>(true)) animator.enabled = false;
+                foreach (Animation animation in root.GetComponentsInChildren<Animation>(true)) animation.enabled = false;
                 foreach (Rigidbody body in root.GetComponentsInChildren<Rigidbody>(true)) body.isKinematic = true;
                 foreach (MonoBehaviour script in root.GetComponentsInChildren<MonoBehaviour>(true))
                 {
@@ -79,24 +119,92 @@ namespace PictureRecorder
             }
         }
 
-        private void Shoot(Camera view, string name)
+        // The engine draws objects at equal depth in the order of numbers it hands out while it runs, so they differ
+        // from run to run. Objects get theirs in the order of the level's file.
+        private void WriteNumbers(int map, Scene level)
+        {
+            var renderers = new List<Renderer>();
+            foreach (GameObject root in level.GetRootGameObjects())
+            {
+                foreach (Renderer part in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    bool isFromTheFile = part.GetInstanceID() > 0;
+                    if (isFromTheFile && (part is MeshRenderer || part is SpriteRenderer)) renderers.Add(part);
+                }
+            }
+            renderers.Sort((a, b) => a.GetInstanceID().CompareTo(b.GetInstanceID()));
+            using (var numbers = new StreamWriter(Path.Combine(folder, map + "-numbers.tsv")))
+            {
+                foreach (Renderer part in renderers)
+                {
+                    var sprite = part as SpriteRenderer;
+                    MeshFilter filter = part.GetComponent<MeshFilter>();
+                    Mesh mesh = filter == null ? null : filter.sharedMesh;
+                    string materials = string.Join(",", Array.ConvertAll(part.sharedMaterials,
+                        material => material == null ? "-" : material.shader.GetInstanceID() + " " + material.GetInstanceID()));
+                    numbers.WriteLine(string.Join("\t", new[]
+                    {
+                        part.name, materials,
+                        mesh == null ? "-" : Marshal.ReadInt32(EngineObject(mesh), MeshNumber).ToString(),
+                        sprite == null || sprite.sprite == null ? "-\t-" : TextureNumber(sprite)
+                    }));
+                }
+            }
+        }
+
+        private const int MeshNumber = 0x174;
+        private const int RendererProperties = 0x108;
+        private const int PropertyValues = 0x68;
+        private const int PropertyHash = 0x88;
+
+        private static IntPtr EngineObject(UnityEngine.Object of)
+        {
+            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+            return (IntPtr)typeof(UnityEngine.Object).GetField("m_CachedPtr", hidden).GetValue(of);
+        }
+
+        private static string TextureNumber(Renderer of)
+        {
+            IntPtr sheet = Marshal.ReadIntPtr(EngineObject(of), RendererProperties);
+            if (sheet == IntPtr.Zero) return "-\t-";
+            int number = Marshal.ReadInt32(Marshal.ReadIntPtr(sheet, PropertyValues));
+            return number + "\t" + (uint)Marshal.ReadInt32(sheet, PropertyHash);
+        }
+
+        private static void StartNoiseAgain(params PostProcessingBehaviour[] cameras)
+        {
+            foreach (PostProcessingBehaviour effects in cameras)
+            {
+                effects.enabled = false;
+                effects.enabled = true;
+            }
+            UnityEngine.Random.InitState(1234);
+        }
+
+        private void Shoot(string name, Camera view, Camera menu = null)
         {
             var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
-            view.targetTexture = target;
-            view.aspect = (float)Width / Height;
-            view.orthographicSize = WidestAspect * HalfHeight / view.aspect;
+            view.orthographicSize = WidestAspect * HalfHeight * Height / Width;
             view.transform.position = new Vector3(view.transform.position.x, 0f, 0f);
-            view.Render();
+            Render(view, target);
+            if (menu != null) Render(menu, target);
             File.WriteAllBytes(Path.Combine(folder, name), Read(target, TextureFormat.RGB24).EncodeToPNG());
-            view.targetTexture = null;
             Destroy(target);
         }
 
-        private void SaveGrading(PostProcessingBehaviour effects)
+        private static void Render(Camera view, RenderTexture target)
+        {
+            view.targetTexture = target;
+            view.aspect = (float)Width / Height;
+            view.Render();
+            view.targetTexture = null;
+        }
+
+        private void SaveGrading(PostProcessingBehaviour effects, string name)
         {
             RenderTexture table = effects.profile.colorGrading.bakedLut;
             Texture2D pixels = Read(table, TextureFormat.RGBAHalf);
-            File.WriteAllBytes(Path.Combine(folder, "grading.rgba16f"), pixels.GetRawTextureData());
+            File.WriteAllBytes(Path.Combine(folder, name), pixels.GetRawTextureData());
         }
 
         private static Texture2D Read(RenderTexture from, TextureFormat format)
@@ -120,6 +228,11 @@ namespace PictureRecorder
             Fact("camera hdr", view.allowHDR);
             Fact("camera at", view.transform.position.ToString("R"));
             Fact("camera size", view.orthographicSize);
+            view.aspect = (float)Width / Height;
+            view.orthographicSize = WidestAspect * HalfHeight * Height / Width;
+            for (int cell = 0; cell < 16; cell++) Fact("camera from world " + cell, view.worldToCameraMatrix[cell]);
+            Matrix4x4 clip = GL.GetGPUProjectionMatrix(view.projectionMatrix, true);
+            for (int cell = 0; cell < 16; cell++) Fact("clip from camera " + cell, clip[cell]);
             Fact("camera background", view.backgroundColor.ToString("R"));
             Fact("rendering path", view.actualRenderingPath);
             Fact("profile", effects.profile.name);
@@ -132,6 +245,28 @@ namespace PictureRecorder
             {
                 for (int part = 0; part < 9; part++) Fact("ambient " + color + " " + part, RenderSettings.ambientProbe[color, part]);
             }
+        }
+
+        private void WriteGradingFacts(string camera, PostProcessingBehaviour effects)
+        {
+            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+            var component = typeof(PostProcessingBehaviour).GetField("m_ColorGrading", hidden).GetValue(effects);
+            var balance = typeof(ColorGradingComponent).GetMethod("CalculateColorBalance", hidden);
+            var settings = effects.profile.colorGrading.settings;
+            var basic = settings.basic;
+            var wheels = settings.colorWheels;
+            Fact(camera + " balance", (Vector3)balance.Invoke(component, new object[] { basic.temperature, basic.tint }));
+            Fact(camera + " lift", ColorGradingComponent.GetLiftValue(wheels.linear.lift));
+            Fact(camera + " inverse gamma", ColorGradingComponent.GetGammaValue(wheels.linear.gamma));
+            Fact(camera + " gain", ColorGradingComponent.GetGainValue(wheels.linear.gain));
+            Fact(camera + " slope", ColorGradingComponent.GetSlopeValue(wheels.log.slope));
+            Fact(camera + " power", ColorGradingComponent.GetPowerValue(wheels.log.power));
+            Fact(camera + " offset", ColorGradingComponent.GetOffsetValue(wheels.log.offset));
+        }
+
+        private void Fact(string name, Vector3 value)
+        {
+            for (int axis = 0; axis < 3; axis++) Fact(name + " " + axis, value[axis]);
         }
 
         private void Fact(string name, object value)

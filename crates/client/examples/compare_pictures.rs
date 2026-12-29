@@ -5,6 +5,7 @@ use std::path::Path;
 use sf_client::picture::{Comparison, compare, load, save};
 
 const USAGE: &str = "usage: compare_pictures GAME_DATA REFERENCE_FOLDER CLIENT_FOLDER [LEVEL...]";
+const STAGES: [&str; 3] = ["plain", "final", "screen"];
 
 fn levels(folder: &Path, requested: &[String]) -> Result<Vec<u32>, Box<dyn Error>> {
     if !requested.is_empty() {
@@ -14,10 +15,7 @@ fn levels(folder: &Path, requested: &[String]) -> Result<Vec<u32>, Box<dyn Error
     for entry in std::fs::read_dir(folder)? {
         let path = entry?.path();
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else { continue };
-        let Some(level) = name.strip_suffix("-plain.png").or_else(|| name.strip_suffix("-final.png")) else {
-            continue;
-        };
-        let Ok(level) = level.parse() else { continue };
+        let Some(level) = name.strip_suffix("-screen.png").and_then(|level| level.parse().ok()) else { continue };
         found.insert(level);
     }
     if found.is_empty() {
@@ -30,9 +28,9 @@ fn compare_one(
     reference_folder: &Path,
     client_folder: &Path,
     level: u32,
-    kind: &str,
+    stage: &str,
 ) -> Result<Comparison, Box<dyn Error>> {
-    let file = format!("{level}-{kind}.png");
+    let file = format!("{level}-{stage}.png");
     let reference_path = reference_folder.join(&file);
     let client_path = client_folder.join(&file);
     let reference = load(&reference_path).map_err(|error| format!("{}: {error}", reference_path.display()))?;
@@ -45,29 +43,18 @@ fn compare_one(
     Ok(comparison)
 }
 
-fn report(name: &str, plain: &Comparison, final_picture: &Comparison) {
-    let exact = plain.exact + final_picture.exact;
-    let within_one = plain.within_one + final_picture.within_one;
-    let all = plain.all + final_picture.all;
-    let largest = plain.largest_channel_difference.max(final_picture.largest_channel_difference);
-    println!("pictures/{name} {within_one} {all}");
-    eprintln!(
-        "pictures/{name}: exact {exact} of {all}; within one {within_one} of {all}; largest channel difference {largest}"
-    );
-    for (kind, comparison) in [("plain", plain), ("final", final_picture)] {
-        eprintln!(
-            "pictures/{name}/{kind}: exact {} of {}; within one {} of {}; largest channel difference {}",
-            comparison.exact,
-            comparison.all,
-            comparison.within_one,
-            comparison.all,
-            comparison.largest_channel_difference
-        );
+fn report(name: &str, stages: &[(&str, Comparison)]) {
+    let [exact, all] = [|one: &Comparison| one.exact, |one: &Comparison| one.all]
+        .map(|count| stages.iter().map(|(_, comparison)| count(comparison)).sum::<usize>());
+    println!("pictures/{name} {exact} {all}");
+    for (stage, comparison) in stages {
         if let Some((x, y)) = comparison.first_difference {
-            eprintln!("pictures/{name}/{kind}: first exact difference at {x},{y}");
-        }
-        if let Some((x, y)) = comparison.first_outside_tolerance {
-            eprintln!("pictures/{name}/{kind}: first pixel outside tolerance at {x},{y}");
+            eprintln!(
+                "pictures/{name}/{stage}: {} of {} pixels differ, the first at {x},{y}, a channel by at most {}",
+                comparison.all - comparison.exact,
+                comparison.all,
+                comparison.largest_channel_difference
+            );
         }
     }
 }
@@ -81,10 +68,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let maps = sf_maps::extract(game_data.as_ref())?.pack.maps;
     let names: HashMap<u32, String> = maps.into_iter().map(|map| (map.scene, map.name.to_lowercase())).collect();
     for level in levels(reference, requested)? {
-        let plain = compare_one(reference, client, level, "plain")?;
-        let final_picture = compare_one(reference, client, level, "final")?;
+        let stages = STAGES
+            .into_iter()
+            .map(|stage| Ok((stage, compare_one(reference, client, level, stage)?)))
+            .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
         let name = names.get(&level).cloned().unwrap_or_else(|| format!("level{level}"));
-        report(&name, &plain, &final_picture);
+        report(&name, &stages);
     }
     Ok(())
 }

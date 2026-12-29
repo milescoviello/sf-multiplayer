@@ -33,7 +33,11 @@ impl Art {
         self.read(&edges)
     }
 
-    pub fn waiting_room(&mut self) -> Result<Scene> {
+    pub fn room_or_map(&mut self, level: u32) -> Result<Scene> {
+        if level == 0 { self.waiting_room() } else { self.scene(level) }
+    }
+
+    fn waiting_room(&mut self) -> Result<Scene> {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
         let room = main.branch(&self.files, "Map")?;
         self.read(&room)

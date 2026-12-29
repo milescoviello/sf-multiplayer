@@ -4,6 +4,7 @@ mod made;
 mod material;
 mod mesh;
 mod particles;
+mod post_processing_profile;
 mod prefabs;
 mod renderer;
 mod screen;
@@ -25,6 +26,9 @@ pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
 pub use particles::{
     Amount, Burst, Gradient, Limit, Moment, Noise, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Tint,
+};
+pub use post_processing_profile::{
+    Bloom, ChromaticAberration, ColorGrading, ColorGradingCurve, Curves, PostProcessingProfile, Tonemapping, Vignette,
 };
 pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook, TrailLook};
 pub use screen::{
@@ -440,6 +444,7 @@ impl Art {
             }
         }
         let sources = (0..nodes.len()).collect();
+        drawables.sort_by_key(|own| own.place_in_file);
         Ok(Scene {
             nodes,
             needed_objects,

@@ -17,10 +17,8 @@ pub struct Picture {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Comparison {
     pub exact: usize,
-    pub within_one: usize,
     pub all: usize,
     pub first_difference: Option<(u32, u32)>,
-    pub first_outside_tolerance: Option<(u32, u32)>,
     pub largest_channel_difference: u8,
     pub difference: Picture,
 }
@@ -101,10 +99,8 @@ pub fn compare(reference: &Picture, actual: &Picture) -> Result<Comparison, Box<
     }
     let mut comparison = Comparison {
         exact: 0,
-        within_one: 0,
         all,
         first_difference: None,
-        first_outside_tolerance: None,
         largest_channel_difference: 0,
         difference: Picture { size: reference.size, pixels: vec![0; bytes] },
     };
@@ -114,21 +110,12 @@ pub fn compare(reference: &Picture, actual: &Picture) -> Result<Comparison, Box<
         let output = &mut comparison.difference.pixels[index * 4..index * 4 + 4];
         if expected == actual {
             comparison.exact += 1;
-            comparison.within_one += 1;
             output.copy_from_slice(&[0, 0, 0, 255]);
             continue;
         }
         if width != 0 {
             let at = (u32::try_from(index % width)?, u32::try_from(index / width)?);
             comparison.first_difference.get_or_insert(at);
-        }
-        let within_one = expected.iter().zip(actual).all(|(expected, actual)| expected.abs_diff(*actual) <= 1);
-        if within_one {
-            comparison.within_one += 1;
-        } else if width != 0 {
-            comparison
-                .first_outside_tolerance
-                .get_or_insert((u32::try_from(index % width)?, u32::try_from(index / width)?));
         }
         let mut channels = [0; 3];
         for channel in 0..3 {
@@ -158,21 +145,10 @@ mod tests {
     fn identical_pictures_are_alike() {
         let picture = picture([2, 1], &[1, 2, 3, 255, 4, 5, 6, 255]);
         let result = compare(&picture, &picture).expect("comparison");
-        assert_eq!((result.exact, result.within_one, result.all), (2, 2, 2));
+        assert_eq!((result.exact, result.all), (2, 2));
         assert_eq!(result.first_difference, None);
         assert_eq!(result.largest_channel_difference, 0);
         assert_eq!(result.difference.pixels, [0, 0, 0, 255, 0, 0, 0, 255]);
-    }
-
-    #[test]
-    fn pixels_within_one_count_as_alike() {
-        let reference = picture([1, 1], &[10, 20, 30, 255]);
-        let actual = picture([1, 1], &[11, 19, 31, 254]);
-        let result = compare(&reference, &actual).expect("comparison");
-        assert_eq!((result.exact, result.within_one, result.all), (0, 1, 1));
-        assert_eq!(result.first_outside_tolerance, None);
-        assert_eq!(result.largest_channel_difference, 1);
-        assert_eq!(result.difference.pixels, [8, 8, 8, 255]);
     }
 
     #[test]
@@ -180,9 +156,8 @@ mod tests {
         let reference = picture([2, 1], &[0, 0, 0, 255, 10, 20, 30, 255]);
         let actual = picture([2, 1], &[0, 0, 0, 255, 10, 22, 30, 254]);
         let result = compare(&reference, &actual).expect("comparison");
-        assert_eq!((result.exact, result.within_one, result.all), (1, 1, 2));
+        assert_eq!((result.exact, result.all), (1, 2));
         assert_eq!(result.first_difference, Some((1, 0)));
-        assert_eq!(result.first_outside_tolerance, Some((1, 0)));
         assert_eq!(result.largest_channel_difference, 2);
         assert_eq!(result.difference.pixels[4..], [0, 16, 0, 255]);
     }

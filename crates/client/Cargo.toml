@@ -25,6 +25,7 @@ sf-stage.workspace = true
 sf-world.workspace = true
 wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "metal", "dx12", "wgsl"] }
 winit = "0.30"
+xxhash-rust = { version = "0.8", features = ["xxh32"] }
 
 [dev-dependencies]
 sf-characters = { workspace = true, features = ["puppet"] }

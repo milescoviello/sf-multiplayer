@@ -11,7 +11,7 @@ use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Fullscreen, Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::keys::Key;
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LOBBY, Local, LocalDevice, MAX_PLAYERS, settings_for};
@@ -19,7 +19,7 @@ use crate::menus::{MenuPage, Menus, with_menu};
 use crate::net::Role;
 use crate::online::{MapTurn, Online};
 use crate::options::{Options, Setting};
-use crate::painter::{Loose, Painter, Weaponry};
+use crate::painter::{Loose, Painter, Shown, Weaponry};
 use crate::render::{Gpu, Player, view_of};
 use crate::replay::Replay;
 use crate::speaker::Speaker;
@@ -144,9 +144,16 @@ pub fn run_custom(art: Art, name: &str, level: CustomLevel, speaker: Option<Spea
     viewer.error.map_or(Ok(()), Err)
 }
 
-impl Open {
-    fn new(events: &ActiveEventLoop, art: &mut Art) -> Result<Self, Box<dyn Error>> {
-        let window = Arc::new(events.create_window(Window::default_attributes().with_title("Stick Fight"))?);
+pub(crate) struct Screen {
+    pub window: Arc<Window>,
+    pub surface: wgpu::Surface<'static>,
+    pub adapter: wgpu::Adapter,
+    pub config: wgpu::SurfaceConfiguration,
+}
+
+impl Screen {
+    pub fn open(events: &ActiveEventLoop, look: WindowAttributes) -> Result<(Self, Gpu), Box<dyn Error>> {
+        let window = Arc::new(events.create_window(look)?);
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
         let surface = instance.create_surface(window.clone())?;
         let (gpu, adapter) = Gpu::open(&instance, Some(&surface))?;
@@ -158,14 +165,16 @@ impl Open {
         config.format =
             formats.into_iter().find(|format| format.remove_srgb_suffix() == *format).unwrap_or(config.format);
         surface.configure(&gpu.device, &config);
-        Ok(Self {
-            window,
-            surface,
-            adapter,
-            painter: Painter::new(gpu, config.format, &art.dither_images()?, None),
-            config,
-            last_frame: Instant::now(),
-        })
+        Ok((Self { window, surface, adapter, config }, gpu))
+    }
+}
+
+impl Open {
+    fn new(events: &ActiveEventLoop, art: &mut Art) -> Result<Self, Box<dyn Error>> {
+        let (screen, gpu) = Screen::open(events, Window::default_attributes().with_title("Stick Fight"))?;
+        let Screen { window, surface, adapter, config } = screen;
+        let painter = Painter::new(gpu, config.format, art, None)?;
+        Ok(Self { window, surface, adapter, config, painter, last_frame: Instant::now() })
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -195,7 +204,7 @@ impl Open {
             .or_else(|| capabilities.present_modes.first().copied())
             .unwrap_or(wgpu::PresentMode::Fifo);
         self.surface.configure(&self.painter.gpu.device, &self.config);
-        self.painter.with_effects = options.antialiasing();
+        self.painter.enable_antialiasing(options.antialiasing());
         self.window.request_redraw();
     }
 
@@ -236,10 +245,7 @@ impl Viewer {
         self.local_ids += 1;
         let mut online = Online::open(&mut self.art, &self.game_data, (address, LOBBY), steam_id, Role::Plays)?;
         online.set_own_settings(settings_for(device));
-        let mut scene = match self.level {
-            0 => self.art.waiting_room()?,
-            level => self.art.scene(level)?,
-        };
+        let mut scene = self.art.room_or_map(self.level)?;
         online.enter(self.level, &mut scene);
         let mut boards = Vec::new();
         if let Some(menus) = &self.menus {
@@ -356,18 +362,12 @@ impl Viewer {
             }
             return Ok(());
         }
-        let mut scene = match self.level {
-            0 => self.art.waiting_room()?,
-            level => self.art.scene(level)?,
-        };
+        let mut scene = self.art.room_or_map(self.level)?;
         if let Some(online) = &mut self.online {
             online.enter(self.level, &mut scene);
         }
         for other in &mut self.others {
-            let mut other_scene = match self.level {
-                0 => self.art.waiting_room()?,
-                level => self.art.scene(level)?,
-            };
+            let mut other_scene = self.art.room_or_map(self.level)?;
             other.enter(self.level, &mut other_scene);
         }
         let gravity = self.art.gravity()?;
@@ -422,6 +422,9 @@ impl Viewer {
             other.take_noises();
         }
         let shake = self.options.shake();
+        if let (Some(open), Some(menus)) = (&self.open, &mut self.menus) {
+            menus.board.fill_the_view(open.config.width as f32 / open.config.height as f32);
+        }
         let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
             self.open
                 .iter_mut()
@@ -531,7 +534,7 @@ impl Viewer {
             }
             KeyCode::KeyE if !plays => {
                 if let Some(open) = &mut self.open {
-                    open.painter.with_effects = !open.painter.with_effects;
+                    open.painter.shown = if open.painter.shown == Shown::Screen { Shown::Scene } else { Shown::Screen };
                 }
             }
             KeyCode::KeyR if !plays => {

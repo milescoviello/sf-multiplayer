@@ -1,0 +1,36 @@
+UnityEngine.PostProcessing.ColorGradingComponent.StandardIlluminantY	port	crates/client/src/post_processing/color_grading_component.rs#standard_illuminant_y		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.CIExyToLMS	port	crates/client/src/post_processing/color_grading_component.rs#cie_xy_to_lms		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.CalculateColorBalance	port	crates/client/src/post_processing/color_grading_component.rs#calculate_color_balance		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.NormalizeColor	port	crates/client/src/post_processing/color_grading_component.rs#normalize_color		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.ClampVector	port	crates/client/src/post_processing/color_grading_component.rs#clamp_vector		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GetLiftValue	port	crates/client/src/post_processing/color_grading_component.rs#get_lift_value		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GetGammaValue	port	crates/client/src/post_processing/color_grading_component.rs#get_gamma_value		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GetGainValue	port	crates/client/src/post_processing/color_grading_component.rs#get_gain_value		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GetSlopeValue	port	crates/client/src/post_processing/color_grading_component.rs#get_slope_value		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GetPowerValue	port	crates/client/src/post_processing/color_grading_component.rs#get_power_value		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GetOffsetValue	port	crates/client/src/post_processing/color_grading_component.rs#get_offset_value		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GetCurveTexture	port	crates/client/src/post_processing/color_grading_component.rs#get_curve_texture		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.CalculateLiftGammaGain	inline	crates/client/src/post_processing/color_grading_component.rs#generate_lut		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.CalculateSlopePowerOffset	inline	crates/client/src/post_processing/color_grading_component.rs#generate_lut		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingComponent.GenerateLut	own	crates/client/src/post_processing/color_grading_component.rs#generate_lut	missing: the filmic tone mapper and the log view, which no profile of the game switches on
+UnityEngine.PostProcessing.ColorGradingComponent.Prepare	own	crates/client/src/post_processing/color_grading_component.rs::ColorGradingComponent::prepare	missing: a new table when the settings change, and the debug views
+UnityEngine.PostProcessing.ColorGradingComponent..ctor	inline	crates/client/src/post_processing/color_grading_component.rs::ColorGradingComponent::new		alike in pictures/*
+UnityEngine.PostProcessing.ColorGradingCurve.Evaluate	own	crates/client/src/post_processing/color_grading_component.rs#evaluate	missing: curves that loop, which no profile of the game has
+UnityEngine.PostProcessing.BloomComponent.Prepare	own	crates/client/src/post_processing/bloom_component.rs::BloomComponent::prepare	missing: dirt on the lens and the filter against flicker, which no profile of the game switches on
+UnityEngine.PostProcessing.BloomComponent..ctor	inline	crates/client/src/post_processing/bloom_component.rs::BloomComponent::new		alike in pictures/*
+UnityEngine.PostProcessing.BloomModel.BloomSettings.get_thresholdLinear	port	crates/client/src/post_processing/bloom_component.rs#threshold_linear		alike in pictures/*
+UnityEngine.PostProcessing.ChromaticAberrationComponent.Prepare	own	crates/client/src/post_processing/chromatic_aberration_component.rs::ChromaticAberrationComponent::prepare	missing: the texture the game builds when a profile has none
+UnityEngine.PostProcessing.DitheringComponent.Prepare	port	crates/client/src/post_processing/dithering_component.rs::DitheringComponent::prepare		alike in pictures/*
+UnityEngine.PostProcessing.DitheringComponent.LoadNoiseTextures	inline	crates/client/src/post_processing/dithering_component.rs::DitheringComponent::new		alike in pictures/*
+UnityEngine.PostProcessing.DitheringComponent.OnDisable	inline	crates/client/src/post_processing/dithering_component.rs::DitheringComponent::start_again		alike in pictures/*
+UnityEngine.PostProcessing.FxaaComponent.Render	port	crates/client/src/post_processing/fxaa_component.rs::FxaaComponent::render		alike in pictures/*
+UnityEngine.PostProcessing.VignetteComponent.Prepare	own	crates/client/src/post_processing/vignette_component.rs#prepare	missing: a vignette from a picture, which no profile of the game uses
+UnityEngine.PostProcessing.PostProcessingBehaviour.OnRenderImage	own	crates/client/src/post_processing/post_processing_behaviour.rs::PostProcessingBehaviour::on_render_image	missing: smoothing over time, depth of field, motion blur, eye adaptation, grain and the user table
+UnityEngine.PostProcessing.PostProcessingBehaviour.OnEnable	inline	crates/client/src/post_processing/post_processing_behaviour.rs::PostProcessingBehaviour::new	
+UnityEngine.PostProcessing.GraphicsUtils.Blit	own	crates/client/src/post_processing/graphics_utils.rs::GraphicsUtils::blit	the engine's Graphics.Blit; the version for several targets is missing
+UnityEngine.PostProcessing.GraphicsUtils.get_whiteTexture	inline	crates/client/src/post_processing/graphics_utils.rs::GraphicsUtils::new		alike in pictures/*
+UnityEngine.PostProcessing.MaterialFactory.Get	inline	crates/client/src/post_processing/graphics_utils.rs::GraphicsUtils::material		alike in pictures/*
+UnityEngine.PostProcessing.RenderTextureFactory.Get#2	port	crates/client/src/post_processing/render_texture_factory.rs::RenderTextureFactory::get		alike in pictures/*
+UnityEngine.PostProcessing.RenderTextureFactory.Get	inline	crates/client/src/post_processing/render_texture_factory.rs::RenderTextureFactory::get	every texture has the size and format it asks for	alike in pictures/*
+UnityEngine.PostProcessing.RenderTextureFactory.ReleaseAll	port	crates/client/src/post_processing/render_texture_factory.rs::RenderTextureFactory::release_all		alike in pictures/*
+UnityEngine.PostProcessing.RenderTextureFactory..ctor	inline	crates/client/src/post_processing/render_texture_factory.rs::RenderTextureFactory::release_all	an empty pool	alike in pictures/*

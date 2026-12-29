@@ -4,6 +4,7 @@ use glam::{Affine3A, Mat3A, Vec4};
 use sf_maps::draw::{Art, Scene};
 
 use super::Gpu;
+use super::forward_shader_render_loop::RuntimeNumbers;
 use super::pieces::{Batch, Builder, batches, rows, sort};
 use super::surfaces::{Instance, Surfaces};
 use crate::place::Placed;
@@ -29,7 +30,8 @@ fn place_of(instance: &Instance) -> Affine3A {
 
 impl Props {
     pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, models: &[(Model, Scene)]) -> Self {
-        let mut builder = Builder::new(art);
+        let numbers = RuntimeNumbers::in_our_order(art);
+        let mut builder = Builder::new(art, &numbers);
         let mut by_model = HashMap::new();
         for (model, scene) in models {
             let placed = Placed::of(scene);

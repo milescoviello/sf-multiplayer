@@ -13,6 +13,8 @@ struct Vertex {
     @location(3) uv: vec2f,
 }
 
+const BATCHED = 2u;
+
 struct Instance {
     @location(4) row_x: vec4f,
     @location(5) row_y: vec4f,
@@ -21,6 +23,7 @@ struct Instance {
     @location(8) emission: vec4f,
     @location(9) uv_scale_offset: vec4f,
     @location(10) metallic_cutoff: vec2f,
+    @location(11) is_batched: u32,
 }
 
 struct Fragment {
@@ -31,12 +34,36 @@ struct Fragment {
     @location(3) @interpolate(flat) metallic_cutoff: vec2f,
 }
 
+// The card joins a product and the sum after it into one rounding unless it cannot tell what is between them; the
+// processor rounds both.
+fn kept(value: vec3f, zero: u32) -> vec3f {
+    return bitcast<vec3f>(bitcast<vec3u>(value) ^ vec3u(zero));
+}
+
+// The order of the game's shaders: another one ends in other last bits. The engine places the corners of sprites it draws
+// together on the processor.
+fn placed(position: vec3f, instance: Instance) -> vec3f {
+    let x = vec3f(instance.row_x.x, instance.row_y.x, instance.row_z.x);
+    let y = vec3f(instance.row_x.y, instance.row_y.y, instance.row_z.y);
+    let z = vec3f(instance.row_x.z, instance.row_y.z, instance.row_z.z);
+    let origin = vec3f(instance.row_x.w, instance.row_y.w, instance.row_z.w);
+    if instance.is_batched != 0u {
+        let zero = instance.is_batched - BATCHED;
+        let flat = kept(kept(x * position.x, zero) + kept(y * position.y, zero), zero);
+        return kept(flat + kept(z * position.z, zero), zero) + origin;
+    }
+    return fma(z, position.zzz, fma(x, position.xxx, y * position.y)) + origin;
+}
+
+fn on_screen(world: vec3f) -> vec4f {
+    let clip = camera.clip_from_world;
+    return fma(clip[2], world.zzzz, fma(clip[0], world.xxxx, clip[1] * world.y)) + clip[3];
+}
+
 @vertex
 fn place(vertex: Vertex, instance: Instance) -> Fragment {
-    let local = vec4f(vertex.position, 1.0);
-    let world = vec3f(dot(instance.row_x, local), dot(instance.row_y, local), dot(instance.row_z, local));
     var out: Fragment;
-    out.position = camera.clip_from_world * vec4f(world, 1.0);
+    out.position = on_screen(placed(vertex.position, instance));
     out.color = vertex.color * instance.color;
     out.uv = vertex.uv * instance.uv_scale_offset.xy + instance.uv_scale_offset.zw;
     out.emission = instance.emission;
@@ -46,10 +73,9 @@ fn place(vertex: Vertex, instance: Instance) -> Fragment {
 
 @vertex
 fn place_sheet(vertex: Vertex, instance: Instance) -> Fragment {
-    let local = vec4f(vertex.position, 1.0);
-    let world = vec3f(dot(instance.row_z, local), dot(instance.row_y, local), -dot(instance.row_x, local));
+    let world = placed(vertex.position, instance);
     var out: Fragment;
-    out.position = camera.clip_from_world * vec4f(world, 1.0);
+    out.position = on_screen(vec3f(world.z, world.y, -world.x));
     out.color = vertex.color * instance.color;
     out.uv = vertex.uv * instance.uv_scale_offset.xy + instance.uv_scale_offset.zw;
     out.emission = instance.emission;

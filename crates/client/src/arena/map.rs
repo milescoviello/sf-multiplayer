@@ -3,12 +3,14 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::{MAP, News};
 use sf_maps::{GameMap, Node, NodeId, Part};
-use sf_physics::math::vec3;
+use sf_physics::math::{Quat, vec3};
+use sf_physics::unity::{Local, Object};
 use sf_physics::{Body, BodyId, ShapeId};
 use sf_stage::{Guided, Happening, Level};
 
 use super::Arena;
 use crate::net::{BrokenPiece, MovedObject, Platform};
+use crate::place::matrix_of;
 
 const NO_INDEX: u16 = u16::MAX;
 
@@ -19,9 +21,10 @@ pub(super) struct LiveMap {
     platforms: Vec<(usize, [f32; 2])>,
 }
 
-fn local(node: &Node) -> Affine3A {
-    let turn = glam::Quat::from_array(node.rotation);
-    Affine3A::from_scale_rotation_translation(node.scale.into(), turn, node.position.into())
+fn local(node: &Node) -> Local {
+    let [x, y, z, w] = node.rotation;
+    let at = |[x, y, z]: [f32; 3]| vec3(x, y, z);
+    Local { position: at(node.position), rotation: Quat { x, y, z, w }, scale: at(node.scale) }
 }
 
 fn index_of(node: &Node) -> Option<u16> {
@@ -34,7 +37,6 @@ fn index_of(node: &Node) -> Option<u16> {
 }
 
 impl Arena {
-    /// The weapons that lie on a map are kept with all the others.
     pub(super) fn bring_in(&mut self, map: &GameMap) {
         let mut tree = map.tree.clone();
         for node in &mut tree.nodes {
@@ -121,11 +123,10 @@ impl Arena {
         let Some(level) = self.brawl.levels.get(&MAP) else { return HashMap::new() };
         let nodes = &level.tree.nodes;
         let place = |node: usize| {
-            let above = std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize));
-            above.fold(Affine3A::IDENTITY, |place, node| {
-                let shown = if nodes[node].active { Vec3::ONE } else { Vec3::ZERO };
-                local(&nodes[node]) * Affine3A::from_scale(shown) * place
-            })
+            let above = || std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize));
+            let shown = if above().all(|node| nodes[node].active) { Vec3::ONE } else { Vec3::ZERO };
+            let object = Object::new(local(&nodes[node]), above().skip(1).map(|node| local(&nodes[node])));
+            matrix_of(&object) * Affine3A::from_scale(shown)
         };
         self.map.places_in_file.iter().enumerate().map(|(node, in_file)| (*in_file as usize, place(node))).collect()
     }

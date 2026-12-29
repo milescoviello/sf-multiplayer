@@ -22,12 +22,14 @@ pub struct Instance {
     pub emission: [f32; 4],
     pub uv_scale_offset: [f32; 4],
     pub metallic_cutoff: [f32; 2],
+    pub is_batched: u32,
 }
 
 const VERTEX_PARTS: [wgpu::VertexAttribute; 4] =
     wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 3 => Float32x2];
-const INSTANCE_PARTS: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
-    4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x2
+const INSTANCE_PARTS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+    4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x2,
+    11 => Uint32
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -167,7 +169,7 @@ impl Surfaces {
     }
 
     fn pipeline(&self, gpu: &Gpu, Surface { shading, mirrored }: Surface) -> wgpu::RenderPipeline {
-        let front_face = if mirrored { wgpu::FrontFace::Ccw } else { wgpu::FrontFace::Cw };
+        let front_face = if mirrored { wgpu::FrontFace::Cw } else { wgpu::FrontFace::Ccw };
         let buffers = [
             Some(wgpu::VertexBufferLayout {
                 array_stride: size_of::<Vertex>() as u64,

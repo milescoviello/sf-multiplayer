@@ -45,8 +45,14 @@ impl Ribbons {
             let vertices = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices));
             let indices = gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&outline.triangles));
             let Paint { color, emission, uv_scale_offset, metallic_cutoff, .. } = *paint;
-            let place =
-                Instance { rows: [rows[0], rows[1], rows[2]], color, emission, uv_scale_offset, metallic_cutoff };
+            let place = Instance {
+                rows: [rows[0], rows[1], rows[2]],
+                color,
+                emission,
+                uv_scale_offset,
+                metallic_cutoff,
+                is_batched: 0,
+            };
             let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
             pass.set_pipeline(surfaces.of(Surface { shading: paint.shading, mirrored: false }));
             pass.set_bind_group(1, image, &[]);

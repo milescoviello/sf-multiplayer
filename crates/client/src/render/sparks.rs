@@ -82,7 +82,7 @@ impl Kind {
                 let rows = Mat4::from(self.placed(emitter, particle)).transpose();
                 let color = if coloured { tinted(emitter.color(particle)) } else { self.paint.color };
                 let rows = [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()];
-                Instance { rows, color, emission, uv_scale_offset, metallic_cutoff }
+                Instance { rows, color, emission, uv_scale_offset, metallic_cutoff, is_batched: 0 }
             })
             .collect()
     }

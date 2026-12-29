@@ -115,7 +115,7 @@ impl Client {
     fn new(game_data: &Path, server: SocketAddr, steam_id: u64) -> Result<Self> {
         let mut art = Art::open(game_data)?;
         let mut online = Online::open(&mut art, game_data, (server, "MAIN"), steam_id, Role::Plays)?;
-        let mut scene = art.waiting_room()?;
+        let mut scene = art.room_or_map(0)?;
         online.enter(0, &mut scene);
         Ok(Self {
             online,
@@ -168,7 +168,7 @@ impl Client {
             match turn {
                 MapTurn::Load(level) => {
                     self.level = level;
-                    let mut scene = if level == 0 { self.art.waiting_room()? } else { self.art.scene(level)? };
+                    let mut scene = self.art.room_or_map(level)?;
                     self.online.enter(level, &mut scene);
                 }
                 MapTurn::Show => {}
