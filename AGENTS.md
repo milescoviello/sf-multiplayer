@@ -43,18 +43,57 @@ never committed. Anything bots and tests cannot judge becomes a `needs-players` 
 - No dead or commented-out code. No TODOs: open an issue.
 - Few dependencies.
 
-## Port ledger and progress
+## Progress map, port ledger and docs
+
+The map in the README, the ledger and the docs change in the same pull request as the code. One that leaves any of them
+stale is not ready to merge.
+
+**Progress map.** `sf-progress` counts it from the code, and CI publishes the picture in the README after every push to
+`main`. Nobody edits or commits that picture.
+
+- A comparison counts only for the exact code it ran with: `docs/compared/plays.toml` for `characters`, `physics` and
+  `stage`, `maps.toml` for those and `world`, `pictures.toml` for `client` and `maps`. A pull request that changes `src/`
+  of one of these crates runs the comparison again on its final, rebased code and commits the result, written by
+  `sf-progress note`, never by hand. [DEVELOPMENT.md](docs/DEVELOPMENT.md) has the commands.
+- Read the progress comment on the pull request before the merge. Nothing may stand under "Worse than before" except
+  what the pull request makes worse on purpose and explains. "Drawn, not the same picture yet" for every map means the
+  comparison did not run again.
+- A part of the game that is missing from `docs/progress.toml` is added by whoever finds it, and a renamed test or file
+  that proves a part is renamed there as well.
+- After the merge the `Progress` workflow on `main` has to pass: when it fails, the README keeps showing the old map.
+- The text above the map in the README and "Progress map" in DEVELOPMENT.md explain the colors and the rules. They change
+  together with them.
+
+**Port ledger.**
 
 - `docs/ported/methods.tsv` is generated from `Assembly-CSharp.dll` and lists every class and method, including abstract,
   trivial, empty, and compiler-generated methods. No class or method is omitted or skipped.
 - `docs/ported/*.tsv` verdict rows are `Class.method`, `verdict`, `where`, `note`, and optional `proof`, separated by tabs.
   Verdicts are `port`, `inline`, `missing`, and `own`. `port` and `inline` name an existing Rust function; `own` names an
   own version and remains open; `missing` remains open. There is no `skip` verdict and no `left_out` exclusion.
+- Whoever ports, renames, moves or deletes a function changes its rows in the same commit. Afterwards
+  `sf-progress todo CLASS` lists only what is really open.
 - Automatic same-name matches are candidates, not bit-for-bit proof. `Done` requires a bit-for-bit comparison; `Runs` means
   a port, inline version, or name match without that proof; `Open` means missing, own, or unmatched. Every unfinished method
   stays open. The final goal is every game method ported one-to-one and bit for bit.
 - The tool reports methods without verdicts, stale function rows, and the next methods to port. The progress map and history
   use the same rules.
+
+**Docs.** Search them for every name, command, option and number a change touches (`git grep NAME -- '*.md'`), and fix
+each line it makes wrong.
+
+| What changes | Where it is written |
+|---|---|
+| What players or server owners notice | `WHATS_NEW.md`, a few lines per change |
+| What the project is, installing, playing, the folders | `README.md` |
+| Commands, tools, recorders, comparisons, the progress map | `docs/DEVELOPMENT.md` |
+| Which crates and programs there are and how they work together | `docs/ARCHITECTURE.md` |
+| Messages and their layout | `docs/PROTOCOL.md`, `docs/OBJECT_SYNC.md` |
+| Running a server, its settings | `docs/DEPLOY.md`, `server.example.toml` |
+| Replays | `docs/REPLAY.md` |
+| Rules for working here | `AGENTS.md`, `.github/CONTRIBUTING.md` |
+
+Few, short markdown files: notes, reports and logs go in the pull request or the issue.
 
 ## Tests
 
@@ -70,9 +109,8 @@ never committed. Anything bots and tests cannot judge becomes a `needs-players` 
 - Label every issue and PR (type, area, priority p0-p2), assign it and put it in a milestone; keep them current.
 - Conventional Commits for commits and PR titles. A commit states what changed and its measured result.
 - PR body: What, Tested (commands and numbers), checklist.
-- Merge your own PR once CI passes and the diff review is clean. GitHub refuses a merge into `main` before both test jobs
-  passed on a branch that is up to date with it, also for PRs that only change docs.
-- Docs change in the same commit as the code: whoever changes something also fixes every line about it that went stale.
-  Few, short markdown files; notes, reports and logs go in the PR or issue. WHATS_NEW gets a few lines per change, for
-  players and server owners.
+- Merge your own PR once CI passes, the progress comment shows nothing worse without a reason, and the diff review is
+  clean. GitHub refuses a merge into `main` before both test jobs passed on a branch that is up to date with it, also
+  for PRs that only change docs.
+- Docs, ledger rows and comparison results change in the same commit as the code, as described above.
 - Author `milescoviello`. No emojis.
