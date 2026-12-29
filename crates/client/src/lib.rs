@@ -1,5 +1,6 @@
 pub mod announcer;
 pub mod arena;
+pub mod audio_manager;
 pub mod board;
 pub mod devices;
 pub mod event_system;

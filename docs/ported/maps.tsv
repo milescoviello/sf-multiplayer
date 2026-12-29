@@ -6,6 +6,10 @@ AddForceOverTime.Start	inline	crates/stage/src/scripts/add_force_over_time.rs::A
 AddForceToAllRigidbodyChildren..ctor	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	the values a script starts with
 AddForceToAllRigidbodyChildren.Start	port	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	
 AddForceToAllRigidbodyChildren.Update	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	empty in the game
+AudioManager..ctor	inline	crates/client/src/audio_manager.rs::AudioManager::new	the values a script starts with
+AudioManager.SetMixers	port	crates/client/src/audio_manager.rs::AudioManager::set_mixers
+AudioManager.Start	inline	crates/client/src/audio_manager.rs::AudioManager::start	empty in the game
+AudioManager.Update	port	crates/client/src/audio_manager.rs::AudioManager::update
 Billboard..ctor	inline	crates/stage/src/scripts/billboard.rs::Billboard::late_update	the values a script starts with	alike in scripts/Billboard
 Billboard.LateUpdate	port	crates/stage/src/scripts/billboard.rs::Billboard::late_update		alike in scripts/Billboard
 Billboard.Start	inline	crates/stage/src/scripts/billboard.rs::Billboard::late_update	empty in the game	alike in scripts/Billboard

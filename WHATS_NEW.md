@@ -10,6 +10,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The picture of a snake's head follows its body, and a laser's length comes from the game's own ray. Western6, Western7
   and Western8 are exact with every part of their snakes: 116 of 120.
 
+## 2026-12-29: the audio manager follows the volume curve
+
+- The client’s audio manager now follows the game’s volume curve and smooths master, music, effects and black-hole levels
+  over unscaled time.
+
 ## 2026-12-29: snakes on maps, to the last digit
 
 - The snake's script is a port of the game's class now. A thing that a map throws in starts to live one frame after it was

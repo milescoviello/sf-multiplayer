@@ -4,6 +4,8 @@ use std::sync::Arc;
 use sf_maps::evaluate;
 use sf_maps::sound::{Bus, Buses, Duck, Sound};
 
+use crate::audio_manager::AudioManager;
+
 const SIDES: usize = 2;
 
 pub type Frame = [f32; SIDES];
@@ -43,6 +45,14 @@ pub struct Volumes {
     pub effects: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AudioLevels {
+    pub master: f32,
+    pub music: f32,
+    pub effects: f32,
+    pub black_hole: f32,
+}
+
 #[derive(Default)]
 struct Ducking {
     level: f32,
@@ -58,6 +68,7 @@ pub struct Mixer {
     pub volumes: Volumes,
     music_ducking: Ducking,
     effects_ducking: Ducking,
+    audio: AudioManager,
     mixed: [Vec<Frame>; 4],
 }
 
@@ -214,15 +225,56 @@ impl Mixer {
         self.voices = voices;
     }
 
+    fn configure_audio(&mut self) {
+        if !self.audio.configured() {
+            let current = [
+                self.decibels(self.volumes.master),
+                self.decibels(self.volumes.music),
+                self.decibels(self.volumes.effects),
+            ];
+            self.audio.initialize(current);
+        }
+        let curve = self.buses.decibels_of_an_option.clone();
+        self.audio.set_mixers(&curve, self.volumes);
+    }
+
+    pub fn set_buses(&mut self, buses: Buses) {
+        self.buses = buses;
+        self.audio.start();
+        self.configure_audio();
+    }
+
+    pub fn set_volumes(&mut self, volumes: Volumes) {
+        self.volumes = volumes;
+        self.configure_audio();
+    }
+
     pub fn fill(&mut self, out: &mut [Frame], rate: u32) {
+        if self.audio.configured() {
+            let seconds = out.len() as f32 / rate as f32;
+            let levels = self.audio.update(seconds);
+            self.fill_with_levels(out, rate, levels);
+        } else {
+            let levels = AudioLevels {
+                master: self.decibels(self.volumes.master),
+                music: self.decibels(self.volumes.music),
+                effects: self.decibels(self.volumes.effects),
+                black_hole: self.decibels(self.volumes.effects),
+            };
+            self.fill_with_levels(out, rate, levels);
+        }
+    }
+
+    fn fill_with_levels(&mut self, out: &mut [Frame], rate: u32, levels: AudioLevels) {
         self.mix_the_voices(out.len(), rate);
-        let master = factor(self.decibels(self.volumes.master));
-        let effects = factor(self.decibels(self.volumes.effects));
-        let music = factor(self.decibels(self.volumes.music));
+        let master = factor(levels.master);
+        let effects = factor(levels.effects);
+        let music = factor(levels.music);
+        let black_hole = factor(levels.black_hole);
         let rate = rate as f32;
         for (index, out) in out.iter_mut().enumerate() {
             let on = |bus: Bus| self.mixed[bus as usize][index];
-            let hole = on(Bus::BlackHole).map(|side| side * effects);
+            let hole = on(Bus::BlackHole).map(|side| side * black_hole);
             let quiet_music = self.music_ducking.quieter(&self.buses.music_ducks, hole, rate) * music;
             let quiet_effects = self.effects_ducking.quieter(&self.buses.effects_duck, hole, rate) * effects;
             for (side, value) in out.iter_mut().enumerate() {
