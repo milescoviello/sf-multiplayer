@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: matches can be cloned, reset and stepped for bot training
+
+- `sf-game::TrainingMatch` owns a match value with its own seeded random state and per-player inputs. A fixed-delta `step`, normal time-scale `frame`, explicit frame end, reset and deterministic fingerprints make many combat-bot matches reproducible. The `match_speed` example uses the same wrapper without changing its output format.
+
 ## 2026-12-29: pair lists reuse their workspace
 
 - `Scene::find_pairs` and `Scene::step` reuse their pair and step vectors and sets instead of allocating them on every step. All recorded fights, maps, match fingerprints and pictures stay exact. The release benchmark improves from 96.9 to 96.2 microseconds a frame on one core, and from 137,035 to 142,460 frames a second with 24 matches.
