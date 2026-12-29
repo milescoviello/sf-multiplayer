@@ -80,6 +80,7 @@ pub struct Painter {
     pub gpu: Gpu,
     surfaces: Surfaces,
     main_effects: PostProcessingBehaviour,
+    blurred_effects: PostProcessingBehaviour,
     menu_effects: PostProcessingBehaviour,
     random: UnityRandom,
     random_seed: Option<i32>,
@@ -96,6 +97,7 @@ pub struct Painter {
     targets: Option<Targets>,
     pub view: View,
     pub shown: Shown,
+    pub is_blurred: bool,
     pub recorded_numbers: Option<RuntimeNumbers>,
 }
 
@@ -107,12 +109,14 @@ impl Painter {
         random_seed: Option<i32>,
     ) -> Result<Self, FormatError> {
         let surfaces = Surfaces::new(&gpu);
-        let (noise, main, menu) = (art.dither_images()?, art.main_camera_profile()?, art.menu_camera_profile()?);
+        let (main, blurred, menu) = (art.main_camera_profile()?, art.blurred_profile()?, art.menu_camera_profile()?);
+        let noise = art.dither_images()?;
         Ok(Self {
             camera: Camera::new(&gpu, &surfaces),
             menu_camera: Camera::new(&gpu, &surfaces),
             surfaces,
             main_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, main, &noise, art.images()),
+            blurred_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, blurred, &noise, art.images()),
             menu_effects: PostProcessingBehaviour::new(&gpu, output, menu, &noise, art.images()),
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
@@ -127,6 +131,7 @@ impl Painter {
             targets: None,
             view: View::default(),
             shown: Shown::Screen,
+            is_blurred: false,
             recorded_numbers: None,
             gpu,
         })
@@ -278,22 +283,24 @@ impl Painter {
                 figures.draw(gpu, surfaces, pass, &players);
             }
             if let Some(sheets) = sheets {
-                sheets.draw(gpu, surfaces, pass, &loose.sheets);
+                sheets.draw(gpu, surfaces, pass, &loose.sheets, (clip_from_world, size));
             }
         }
         if self.shown != Shown::Scene {
-            self.main_effects.on_render_image(gpu, &mut encoder, scene, screen, &mut self.random);
+            let effects = if self.is_blurred { &mut self.blurred_effects } else { &mut self.main_effects };
+            effects.on_render_image(gpu, &mut encoder, scene, screen, &mut self.random);
         }
         if self.shown == Shown::Screen {
             self.menu_effects.copy(gpu, &mut encoder, screen, screen_with_menu);
             if let Some(sheets) = sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
+                let clip_from_menu = turned_over(View::clip_from_menu(aspect));
                 let frame = Frame {
-                    clip_from_world: turned_over(View::clip_from_menu(aspect)),
+                    clip_from_world: clip_from_menu,
                     background: wgpu::LoadOp::Load,
                     targets: [screen_with_menu, depth],
                 };
                 let mut pass = self.menu_camera.begin(gpu, frame, &mut encoder);
-                sheets.draw(gpu, surfaces, &mut pass, &loose.menu);
+                sheets.draw(gpu, surfaces, &mut pass, &loose.menu, (clip_from_menu, size));
             }
             self.menu_effects.on_render_image(gpu, &mut encoder, screen_with_menu, finished, &mut self.random);
         }

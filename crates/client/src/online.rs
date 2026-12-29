@@ -680,6 +680,10 @@ impl Online {
         }
     }
 
+    pub fn torsos(&self) -> Vec<Vec3> {
+        self.players.keys().filter_map(|slot| self.arena.torso(*slot)).collect()
+    }
+
     pub fn players_shown(&self) -> Vec<Player> {
         let shown = self
             .players

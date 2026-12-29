@@ -71,18 +71,6 @@ fn place(vertex: Vertex, instance: Instance) -> Fragment {
     return out;
 }
 
-@vertex
-fn place_sheet(vertex: Vertex, instance: Instance) -> Fragment {
-    let world = placed(vertex.position, instance);
-    var out: Fragment;
-    out.position = on_screen(vec3f(world.z, world.y, -world.x));
-    out.color = vertex.color * instance.color;
-    out.uv = vertex.uv * instance.uv_scale_offset.xy + instance.uv_scale_offset.zw;
-    out.emission = instance.emission;
-    out.metallic_cutoff = instance.metallic_cutoff;
-    return out;
-}
-
 @fragment
 fn unlit(in: Fragment) -> @location(0) vec4f {
     return vec4f(in.color.rgb, 1.0);

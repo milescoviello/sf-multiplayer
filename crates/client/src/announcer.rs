@@ -3,6 +3,7 @@ use std::error::Error;
 use fastrand::Rng;
 use glam::Vec3;
 use sf_maps::draw::Art;
+use sf_stage::Frame;
 
 use crate::board::{Board, Sheet};
 
@@ -138,7 +139,7 @@ impl Announcer {
 
     pub fn step(&mut self, real_seconds: f32, seconds: f32) {
         self.count(real_seconds);
-        self.board.step(real_seconds, seconds);
+        self.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
     }
 
     pub fn sheets(&self) -> Vec<Sheet> {
@@ -168,8 +169,12 @@ mod tests {
             scale: [1.0; 3],
             label: None,
             picture: Some(Picture { sprite: None, color: [1.0; 4], filling: Filling::Solid, keeps_its_shape: false }),
-            motion: None,
-            switch: None,
+            code_animation: None,
+            state_animation: None,
+            is_mask: false,
+            stays_at_origin: false,
+            selects_itself: false,
+            button: None,
         };
         let board = Board::with(Screen { elements: vec![element] }, &[], HashMap::new());
         let mut announcer = Announcer {

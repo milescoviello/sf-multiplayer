@@ -8,19 +8,24 @@ use sf_client::window;
 use sf_maps::draw::Art;
 
 const USAGE: &str = "\
-usage: sf-client GAME_DATA [LEVEL] [--silent]
+usage: sf-client GAME_DATA [--silent]
+       sf-client GAME_DATA LEVEL [--silent]
        sf-client GAME_DATA --pictures FOLDER LEVEL...
        sf-client GAME_DATA --watch HOST:PORT [LOBBY] [--silent]
        sf-client GAME_DATA --play HOST:PORT [LOBBY] [--silent]
-       sf-client GAME_DATA --local [--silent]
        sf-client GAME_DATA --custom FOLDER NAME [--silent]
        sf-client GAME_DATA --workshop FOLDER ITEM [--silent]
        sf-client GAME_DATA --replay FILE [--silent]
 
-GAME_DATA is the StickFight_Data folder of the installed game.
-Without --pictures, --watch or --play a window opens: arrow keys change the level, drag and scroll to look around,
-R resets the view, E switches the effects, M toggles the menu, O shows options. In options, arrow keys select a row and
-change its value, or click a row. F11 toggles fullscreen, Escape closes it or goes back from options.
+GAME_DATA is the StickFight_Data folder of the installed game. Alone it starts the game: everyone who presses a key or a
+button joins, up to four players, and the match starts when one is left. The keyboard player joins with W, A, S, D, C, V,
+B or F and uses A and D to run, W to jump, S to duck, the mouse to aim, its left button to punch, F to throw and its
+right button to block. Each gamepad joins by pressing any of its buttons. Without a gamepad, the arrow keys join a second
+keyboard player: it moves and jumps with the arrows, punches with Right Shift, throws with Right Control, blocks with
+Right Alt and aims in the direction it runs.
+Escape opens and closes the menu, F11 toggles fullscreen.
+LEVEL opens one level to look at: arrow keys change the level, drag and scroll to look around, R resets the view and E
+switches the effects.
 SF_CLIENT_OPTIONS overrides the options file path.
 --pictures saves LEVEL-plain.png, LEVEL-final.png and LEVEL-screen.png per level, without effects, with those of the main
 camera and with those of the menu camera as well, and shows each one in a window.
@@ -28,12 +33,6 @@ camera and with those of the menu camera as well, and shows each one in a window
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,
 LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
---local starts a match on this computer with the server in the same process. Players join by pressing a key: the
-keyboard player joins with W, A, S, D, C, V, B, F or a mouse button and uses A and D to run, W to jump, S to duck, the
-mouse to aim, its left button to punch, F to throw and its right button to block. Each gamepad joins by pressing any of
-its buttons. Up to four players. Without a gamepad, the arrow keys join a second keyboard player as a fallback: it moves
-and jumps with the arrows, punches with Right Shift, throws with Right Control, blocks with Right Alt and aims in the
-direction it runs.
 --custom opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder, and draws it like a level.
 --workshop opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder.
 --replay FILE plays a recorded .sfrp match back in the client window.
@@ -50,7 +49,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let silent = arguments.iter().any(|word| word == "--silent");
     let words: Vec<&str> = arguments.iter().map(String::as_str).filter(|word| *word != "--silent").collect();
-    let open = |data: &str| Art::open(Path::new(data));
     match words[..] {
         [data, how @ ("--watch" | "--play"), server, ref lobby @ ..] if lobby.len() < 2 => {
             let no_steam_account = u64::from(fastrand::u32(1..));
@@ -58,24 +56,23 @@ fn main() -> Result<(), Box<dyn Error>> {
             let role = if how == "--play" { Role::Plays } else { Role::OnlyWatches };
             window::go_online(Path::new(data), lobby, no_steam_account, role, speaker(data, silent))
         }
-        [data, "--local"] => window::go_local(Path::new(data), speaker(data, silent)),
         [data, "--custom", folder, name] => {
             let path = Path::new(folder).join(name).join("Level.bin");
             let level = sf_maps::editor::read_custom_level(&std::fs::read(path)?)?;
-            window::run_custom(open(data)?, name, level, speaker(data, silent))
+            window::run_custom(Path::new(data), name, level, speaker(data, silent))
         }
         [data, "--workshop", folder, item] => {
             let item_number = item.parse()?;
             let level = sf_maps::editor::read_workshop_level(Path::new(folder), item_number)?;
-            window::run_custom(open(data)?, item, level, speaker(data, silent))
+            window::run_custom(Path::new(data), item, level, speaker(data, silent))
         }
         [data, "--replay", file] => window::go_replay(Path::new(data), Path::new(file), speaker(data, silent)),
         [data, "--pictures", folder, ref levels @ ..] if !levels.is_empty() => {
             let levels = levels.iter().map(|level| level.parse()).collect::<Result<Vec<u32>, _>>()?;
-            pictures::save(open(data)?, folder.into(), levels)
+            pictures::save(Art::open(Path::new(data))?, folder.into(), levels)
         }
-        [data] if !data.starts_with("--") => window::run(open(data)?, 1, speaker(data, silent)),
-        [data, level] => window::run(open(data)?, level.parse()?, speaker(data, silent)),
+        [data] if !data.starts_with("--") => window::go_local(Path::new(data), speaker(data, silent)),
+        [data, level] => window::run(Path::new(data), level.parse()?, speaker(data, silent)),
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);

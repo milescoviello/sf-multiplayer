@@ -1,9 +1,9 @@
-use super::{Art, Drawable, Look};
+use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::RECT_TRANSFORM;
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::managed::{Record, Value, lists_of_a_new};
-use crate::model::{Animated, Curve, StateCurve};
+use crate::model::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve};
 use crate::unity::{LocalPointer, Pointer, Reader, Result, fail};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -64,28 +64,28 @@ pub struct Picture {
 }
 
 #[derive(Clone, Debug)]
-pub struct Motion {
-    pub animates: Animated,
-    pub loops: bool,
-    pub plays_at_once: bool,
-    pub hides_at_the_end: bool,
-    pub in_real_time: bool,
-    pub axes: [bool; 3],
-    pub curve: Curve,
-    pub seconds: f32,
-    pub multiplier: f32,
-    pub delay: f32,
+pub struct Button {
+    pub normal: [f32; 4],
+    pub highlighted: [f32; 4],
+    pub pressed: [f32; 4],
+    pub graphic: usize,
+    pub neighbours: Neighbours,
+    pub on_click: Vec<Click>,
 }
 
-#[derive(Clone, Debug)]
-pub struct Switch {
-    pub animates: Animated,
-    pub is_on: bool,
-    pub stretches_the_frame: bool,
-    pub in_real_time: bool,
-    pub axes: [bool; 3],
-    pub on: StateCurve,
-    pub off: StateCurve,
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Neighbours {
+    pub up: Option<usize>,
+    pub down: Option<usize>,
+    pub left: Option<usize>,
+    pub right: Option<usize>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Click {
+    pub element: Option<usize>,
+    pub method: String,
+    pub flag: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -99,8 +99,12 @@ pub struct Element {
     pub scale: [f32; 3],
     pub label: Option<Label>,
     pub picture: Option<Picture>,
-    pub motion: Option<Motion>,
-    pub switch: Option<Switch>,
+    pub code_animation: Option<CodeAnimation>,
+    pub state_animation: Option<StateAnimation>,
+    pub is_mask: bool,
+    pub stays_at_origin: bool,
+    pub selects_itself: bool,
+    pub button: Option<Button>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -131,9 +135,27 @@ impl ChatRules {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Panel {
+    pub menu: usize,
+    pub animation: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct PauseMenu {
+    pub screen: Screen,
+    pub pause: Panel,
+    pub options: Panel,
+    pub game_settings: Panel,
+    pub keybindings: Panel,
+    pub weapon_selection: Panel,
+    pub map_selection: Panel,
+    pub hidden_on_unpause: Option<usize>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Travel {
-    pub map: Switch,
+    pub map: StateAnimation,
     pub starts_at: [f32; 3],
     pub players: Curve,
     pub players_seconds: f32,
@@ -177,31 +199,53 @@ fn state(settings: &Record, number: &str) -> Result<StateCurve> {
     })
 }
 
-fn switch(settings: &Record) -> Result<Switch> {
-    Ok(Switch {
+fn state_animation(settings: &Record) -> Result<StateAnimation> {
+    Ok(StateAnimation {
         animates: if settings.integer("animationType")? == 0 { Animated::Position } else { Animated::Scale },
-        is_on: settings.flag("state1")?,
-        stretches_the_frame: settings.flag("rectScale")?,
-        in_real_time: !settings.flag("scaleWithTimeScale")?,
+        starts_in_first: settings.flag("state1")?,
+        rect_scale: settings.flag("rectScale")?,
+        scale_with_time_scale: settings.flag("scaleWithTimeScale")?,
+        dont_play_for: settings.number("dontPlayFor")?,
         axes: axes(settings)?,
-        on: state(settings, "")?,
-        off: state(settings, "2")?,
+        first: state(settings, "")?,
+        second: state(settings, "2")?,
     })
 }
 
-fn motion(settings: &Record) -> Result<Motion> {
-    Ok(Motion {
+fn code_animation(settings: &Record) -> Result<CodeAnimation> {
+    if !calls(settings, "EndEvent")?.is_empty() {
+        return fail("an animation on the screen that calls something at its end");
+    }
+    Ok(CodeAnimation {
         animates: if settings.integer("animationType")? == 0 { Animated::Scale } else { Animated::Position },
-        loops: settings.flag("looping")?,
-        plays_at_once: settings.flag("playOnAwake")?,
-        hides_at_the_end: settings.flag("disableObjectAfterAnimation")?,
+        looping: settings.flag("looping")?,
+        play_on_awake: settings.flag("playOnAwake")?,
+        disables_object: settings.flag("disableObjectAfterAnimation")?,
         in_real_time: settings.flag("ignoreTimeScale")?,
         axes: axes(settings)?,
         curve: settings.curve("curve")?.clone(),
-        seconds: settings.number("duration")?,
+        duration: settings.number("duration")?,
+        random_duration: settings.number("aditionalRandomDuration")?,
         multiplier: settings.number("multiplier")?,
-        delay: settings.number("firstDelay")?,
+        first_delay: settings.number("firstDelay")?,
+        loops: settings.integer("loops")? as i32,
+        on_end: Vec::new(),
+        synced: false,
     })
+}
+
+fn record<'a>(settings: &'a Record, name: &str) -> Result<&'a Record> {
+    match settings.get(name)? {
+        Value::Record(inner) => Ok(inner),
+        _ => fail(format!("{name} has no parts")),
+    }
+}
+
+fn calls<'a>(settings: &'a Record, event: &str) -> Result<&'a [Value]> {
+    match record(record(settings, event)?, "m_PersistentCalls")?.get("m_Calls")? {
+        Value::List(calls) => Ok(calls),
+        _ => fail(format!("{event} has no list of calls")),
+    }
 }
 
 fn alignment(settings: &Record) -> Result<(Along, Upward)> {
@@ -358,8 +402,8 @@ impl Art {
         const POINTS_PER_UNIT_IN_THE_WORLD: f32 = 10.0;
         let script = |name: &str| raw.components.iter().find(|part| part.script.as_deref() == Some(name));
         let settings = |part: &Component| -> Result<Record> { Ok(self.settings.read(&self.files, &part.at)?.values) };
-        let motion = script("CodeAnimation").map(|part| motion(&settings(part)?)).transpose()?;
-        let switch = script("CodeStateAnimation").map(|part| switch(&settings(part)?)).transpose()?;
+        let code_animation = script("CodeAnimation").map(|part| code_animation(&settings(part)?)).transpose()?;
+        let state_animation = script("CodeStateAnimation").map(|part| state_animation(&settings(part)?)).transpose()?;
         let frame = raw.components.iter().find(|part| part.class == RECT_TRANSFORM);
         let mask_shows_graphic =
             script("Mask").map(|part| settings(part)?.flag("m_ShowMaskGraphic")).transpose()?.unwrap_or(true);
@@ -379,8 +423,12 @@ impl Art {
             scale: raw.transform.scale,
             label,
             picture,
-            motion,
-            switch,
+            code_animation,
+            state_animation,
+            is_mask: script("Mask").is_some(),
+            stays_at_origin: script("OrigoMeBro").is_some(),
+            selects_itself: script("SelectMe").is_some(),
+            button: None,
         };
         Ok(match self.plane(raw)? {
             Some(picture) if element.picture.is_none() && mask_shows_graphic => lying_down(element, picture),
@@ -460,7 +508,95 @@ impl Art {
         let branch = Hierarchy::scene(&self.files, MAIN_SCENE)?.branch(&self.files, name)?;
         let mut elements: Vec<_> = branch.nodes.iter().map(|raw| self.element(raw)).collect::<Result<_>>()?;
         self.vertical_layouts(&branch, &mut elements)?;
+        for (raw, element) in branch.nodes.iter().zip(&mut elements) {
+            element.button = self.button(&branch, raw)?;
+        }
         Ok(Screen { elements })
+    }
+
+    fn button(&self, branch: &Hierarchy, raw: &RawNode) -> Result<Option<Button>> {
+        const EXPLICIT: i64 = 4;
+        let Some(part) = raw.components.iter().find(|part| part.script.as_deref() == Some("Button")) else {
+            return Ok(None);
+        };
+        let settings = self.settings.read(&self.files, &part.at)?.values;
+        let element = |settings: &Record, name: &str| branch.owner(&self.files, &part.at, reference(settings, name)?);
+        let Some(graphic) = element(&settings, "m_TargetGraphic")? else {
+            return fail(format!("button {} has no picture", raw.object.name));
+        };
+        let colors = record(&settings, "m_Colors")?;
+        let color = |name: &str| -> Result<[f32; 4]> {
+            let multiplier = colors.number("m_ColorMultiplier")?;
+            Ok(colors.vector(name)?.map(|part: f32| part * multiplier))
+        };
+        let navigation = record(&settings, "m_Navigation")?;
+        let neighbours = if navigation.integer("m_Mode")? == EXPLICIT {
+            Neighbours {
+                up: element(navigation, "m_SelectOnUp")?,
+                down: element(navigation, "m_SelectOnDown")?,
+                left: element(navigation, "m_SelectOnLeft")?,
+                right: element(navigation, "m_SelectOnRight")?,
+            }
+        } else {
+            Neighbours::default()
+        };
+        let click = |call: &Value| -> Result<Click> {
+            let Value::Record(call) = call else { return fail("a click that calls nothing") };
+            Ok(Click {
+                element: element(call, "m_Target")?,
+                method: text(call, "m_MethodName")?,
+                flag: record(call, "m_Arguments")?.flag("m_BoolArgument")?,
+            })
+        };
+        Ok(Some(Button {
+            normal: color("m_NormalColor")?,
+            highlighted: color("m_HighlightedColor")?,
+            pressed: color("m_PressedColor")?,
+            graphic,
+            neighbours,
+            on_click: calls(&settings, "m_OnClick")?.iter().map(click).collect::<Result<_>>()?,
+        }))
+    }
+
+    pub fn pause_menu(&mut self) -> Result<PauseMenu> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let at = main.find_script("PauseManager")?.1.at.clone();
+        let settings = self.settings.read(&self.files, &at)?.values;
+        let branch = main.branch(&self.files, "Menu")?;
+        let element = |name: &str| {
+            let owner = branch.owner(&self.files, &at, reference(&settings, name)?)?;
+            owner.map_or_else(|| fail(format!("{name} is not in the menu")), Ok)
+        };
+        let panel = |menu: &str, animation: &str| -> Result<Panel> {
+            Ok(Panel { menu: element(menu)?, animation: element(animation)? })
+        };
+        let pause = panel("pauseMenu", "pauseAnim")?;
+        let options = panel("optionsMenu", "optionsAnim")?;
+        let game_settings = panel("gameOptionsMenu", "gameSettingsAnim")?;
+        let keybindings = panel("keybindingMenu", "keybindingAnim")?;
+        let weapon_selection = panel("weaponSelection", "weaponSelection")?;
+        let map_selection = panel("mapSelection", "mapSelection")?;
+        let hidden_on_unpause = branch.owner(&self.files, &at, reference(&settings, "HideOnUnpause")?)?;
+        Ok(PauseMenu {
+            screen: self.screen("Menu")?,
+            pause,
+            options,
+            game_settings,
+            keybindings,
+            weapon_selection,
+            map_selection,
+            hidden_on_unpause,
+        })
+    }
+
+    pub fn blurred_profile(&mut self) -> Result<PostProcessingProfile> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let at = main.find_script("PauseManager")?.1.at.clone();
+        let settings = self.settings.read(&self.files, &at)?.values;
+        match self.files.follow(&at, reference(&settings, "blur")?)? {
+            Some(profile) => self.profile_at(&profile),
+            None => fail("the pause has no effects"),
+        }
     }
 
     pub fn travel(&self) -> Result<Travel> {
@@ -473,7 +609,7 @@ impl Art {
             return fail("nothing slides the maps");
         };
         Ok(Travel {
-            map: switch(&self.settings.read(&self.files, &animation)?.values)?,
+            map: state_animation(&self.settings.read(&self.files, &animation)?.values)?,
             starts_at: main.nodes[holder].transform.position,
             players: game.curve("movePlayerCurve")?.clone(),
             players_seconds: game.number("movePlayerTime")?,
@@ -533,8 +669,12 @@ mod tests {
             scale: [1.0; 3],
             label: None,
             picture: None,
-            motion: None,
-            switch: None,
+            code_animation: None,
+            state_animation: None,
+            is_mask: false,
+            stays_at_origin: false,
+            selects_itself: false,
+            button: None,
         }
     }
 

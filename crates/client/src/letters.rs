@@ -66,7 +66,7 @@ impl Writing<'_> {
     fn lines(&self, text: &str) -> (Vec<Line>, bool) {
         let mut lines = Vec::new();
         let mut all_fit = true;
-        for paragraph in text.split('\n') {
+        for paragraph in text.strip_suffix('\n').unwrap_or(text).split('\n') {
             let mut rest = paragraph;
             loop {
                 let (line, fits) = self.line(rest);
@@ -266,6 +266,16 @@ mod tests {
         assert_eq!(starts[4], Vec2::new(-18.0, -4.0));
         (label.along, label.upward) = (Along::Right, Upward::Bottom);
         assert_eq!(top_left(&lay(&font(), &label, ROOM))[5], Vec2::new(32.0, -28.0));
+    }
+
+    #[test]
+    fn a_line_break_at_the_end_starts_no_line() {
+        let starts = |text: &str| {
+            let label = Label { upward: Upward::Middle, ..label(text) };
+            top_left(&lay(&font(), &label, ROOM))
+        };
+        assert_eq!(starts("AB\n"), starts("AB"));
+        assert_ne!(starts("AB\n\n"), starts("AB"));
     }
 
     #[test]

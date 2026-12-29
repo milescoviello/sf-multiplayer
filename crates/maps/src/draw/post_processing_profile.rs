@@ -68,7 +68,7 @@ pub struct ColorGrading {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChromaticAberration {
     pub intensity: f32,
-    pub spectrum: usize,
+    pub spectrum: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -214,7 +214,7 @@ impl Art {
         self.profile_at(&profile)
     }
 
-    fn profile_at(&mut self, at: &Pointer) -> Result<PostProcessingProfile> {
+    pub(super) fn profile_at(&mut self, at: &Pointer) -> Result<PostProcessingProfile> {
         let profile = self.settings.read(&self.files, at)?.values;
         let (Some(glow), Some(colors)) = (enabled(&profile, "bloom")?, enabled(&profile, "colorGrading")?) else {
             return fail("a camera without bloom or color grading");
@@ -222,9 +222,7 @@ impl Art {
         let chromatic_aberration = match enabled(&profile, "chromaticAberration")? {
             Some(settings) => {
                 let Value::Reference(spectrum) = settings.get("spectralTexture")? else { return fail("no spectrum") };
-                let Some(spectrum) = self.image(at, *spectrum)? else {
-                    return fail("color fringes without a spectrum");
-                };
+                let spectrum = self.image(at, *spectrum)?;
                 Some(ChromaticAberration { intensity: settings.number("intensity")?, spectrum })
             }
             None => None,
