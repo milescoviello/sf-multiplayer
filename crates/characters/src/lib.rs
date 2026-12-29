@@ -19,6 +19,7 @@ mod black_hole;
 mod blast;
 mod block_animation;
 mod block_handler;
+mod body_part;
 mod bow_handler;
 mod character_information;
 mod check_for_ground_collision;
@@ -57,9 +58,7 @@ mod zones;
 
 pub use anatomy::{Anatomy, Limb};
 pub use armory::{Armament, Leftover};
-pub use fighter::{
-    Aim, Brawl, Event, Fighter, HealthOptions, Held, Input, Means, Moment, Piece, PushKind, Report, Stance,
-};
+pub use fighter::{Aim, Brawl, Event, Fighter, Held, Input, Moment, Piece, PushKind, Report, Stance};
 
 pub use add_circular_force::AddCircularForce;
 pub use add_force_by_wobble::AddForceByWobble;
@@ -70,6 +69,7 @@ pub use black_hole::Hole;
 pub use blast::Blast;
 pub use block_animation::BlockAnimation;
 pub use block_handler::BlockHandler;
+pub use body_part::BodyPart;
 pub use bow_handler::BowHandler;
 pub use character_information::CharacterInformation;
 pub use check_for_ground_collision::CheckForGroundCollision;
@@ -79,7 +79,7 @@ pub use drag_handler::DragHandler;
 pub use fighting::{Fighting, MoveTheseAsWell};
 pub use force_rotation::ForceRotation;
 pub use grab_handler::GrabHandler;
-pub use health_handler::HealthHandler;
+pub use health_handler::{Damage, DamageType, HealthHandler, HealthOptions, KILLING_BLOW};
 pub use joint_animation::JointAnimation;
 pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 pub use levels::{MAP, News, Thing};

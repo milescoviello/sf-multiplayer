@@ -47,7 +47,7 @@ pub struct World {
 impl World {
     pub fn new(files: Arc<GameFiles>, random: fastrand::Rng) -> Self {
         let mut brawl = Brawl::new(files.anatomy.clone());
-        (brawl.is_fight_on, brawl.hands_weapons_over, brawl.random) = (false, false, random);
+        (brawl.is_fight_on, brawl.is_network_match, brawl.random) = (false, true, random);
         Self {
             stage: Stage::new(&files.pack.physics),
             files,

@@ -6,9 +6,11 @@ use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
-use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
+use crate::body_part::{BodyPart, Wound};
+use crate::fighter::{Brawl, Event, Piece, PushKind};
+use crate::health_handler::DamageType;
 use crate::ray_cast_forward::RaycastHit;
-use crate::shots::{Bullet, BulletState, Burst, Flight, Holder, MOST_DAMAGE, Volley};
+use crate::shots::{Bullet, BulletState, Burst, Flight, Holder, Volley};
 
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 
@@ -73,16 +75,19 @@ impl ProjectileCollision {
                 let twice_when_weak = if own.damage < 15.0 { 2.0 } else { 1.0 };
                 brawl.dent(stage, rigidbody, bullet.toward() * own.damage * twice_when_weak);
             }
-            let body_part = brawl.owners.get(&rigidbody).copied();
+            if volley.shooter.is_some() {
+                brawl.note_who_struck(rigidbody, volley.shooter);
+            }
             if stage.scene.bodies[rigidbody].is_kinematic {
                 if let Some(bounce) = bullet.bounce {
                     return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
                 }
                 force_added = damager_has_control.then(|| bullet.toward() * own.force);
             } else {
-                let is_snake = brawl.snake_with(rigidbody).is_some();
+                let has_body_part = brawl.body_part(rigidbody).is_some();
                 let normalized = bullet.travels();
-                if let Some((target, _)) = body_part
+                if has_body_part
+                    && let Some((target, _)) = brawl.owners.get(&rigidbody).copied()
                     && brawl.blocks(target, normalized)
                 {
                     let blocker = &mut brawl.fighters[target];
@@ -93,13 +98,8 @@ impl ProjectileCollision {
                     bullet.remove_particles(flight);
                     return true;
                 }
-                if let Some(body_part) = body_part {
-                    brawl.damage_a_body_part(stage, volley, bullet, body_part, hit);
-                } else if is_snake {
-                    let damage = (own.damage * bullet.collision.damage_scale).min(MOST_DAMAGE);
-                    if volley.shooter.is_none() || damager_has_control {
-                        brawl.hurt_the_snake(rigidbody, |softness| damage * softness);
-                    }
+                if has_body_part {
+                    brawl.damage_a_body_part(stage, volley, bullet, rigidbody, hit);
                 } else if let Some(bounce) = bullet.bounce {
                     return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
                 }
@@ -181,40 +181,25 @@ impl Brawl {
         stage: &mut Stage,
         volley: &Volley,
         bullet: &Bullet,
-        (target, piece): (usize, Piece),
+        rigidbody: BodyId,
         hit: &RaycastHit,
     ) {
         let own = bullet.collision.own;
-        let has_control = |fighter: usize| !self.fighters[fighter].is_moved_elsewhere();
-        let damager_has_control = volley.shooter.is_some_and(has_control);
-        let mut times = 0;
-        if damager_has_control && !own.give_local_damage_only || own.give_local_damage_only && has_control(target) {
-            times += 1;
-        }
-        if volley.shooter.is_none() && has_control(target) {
-            times += 1;
-        }
-        let damage = (own.damage * bullet.collision.damage_scale).clamp(0.0, MOST_DAMAGE);
-        let by = volley.shooter.filter(|_| !own.give_local_damage_only);
-        for _ in 0..times {
-            match piece {
-                Piece::Limb(limb) => {
-                    if own.freezes {
-                        self.fighters[target].freeze(limb);
-                    }
-                    let damage = damage * self.anatomy.softness[limb as usize];
-                    match by {
-                        Some(by) => {
-                            let spatter = Some((hit.at.point, bullet.toward()));
-                            self.wound(by, target, damage, Means::Shot, spatter);
-                        }
-                        None => self.hurt_by_nobody(target, damage),
-                    }
-                }
-                Piece::Weapon if !self.fighters[target].is_moved_elsewhere() => {
-                    self.hurt_the_weapon_of(stage, target, damage);
-                }
-                Piece::Weapon => {}
+        let has_control = |fighter: usize| self.fighters[fighter].controller.has_control;
+        let owner = self.owners.get(&rigidbody).copied();
+        let by_the_damager = volley.shooter.is_some_and(has_control) && !own.give_local_damage_only;
+        let to_those_here = own.give_local_damage_only && owner.is_some_and(|(target, _)| has_control(target));
+        let types = [
+            by_the_damager.then_some(DamageType::Other),
+            (!by_the_damager && to_those_here).then_some(DamageType::LocalDamage),
+            volley.shooter.is_none().then_some(DamageType::Other),
+        ];
+        let damage = own.damage * bullet.collision.damage_scale;
+        for dmg_type in types.into_iter().flatten() {
+            let wound = Wound { damage, position: hit.at.point, direction: bullet.toward(), damager: volley.shooter };
+            BodyPart::take_damage_with_particle(self, stage, rigidbody, wound, dmg_type);
+            if let Some((target, Piece::Limb(limb))) = owner.filter(|_| own.freezes) {
+                self.fighters[target].freeze(limb);
             }
         }
     }

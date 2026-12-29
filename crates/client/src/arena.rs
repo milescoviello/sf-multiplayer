@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::{
-    Anatomy, Brawl, Burst, Event, Fighter, Fighting, Input, Limb, Moment, Report, START, Stance, Toss, Volley,
+    Anatomy, Brawl, Burst, Event, Fighter, Fighting, HealthHandler, Input, Limb, Moment, Report, START, Stance, Toss,
+    Volley,
 };
 use sf_maps::{GameMap, PhysicsSettings, StartScene};
 use sf_physics::math::{self, Transform, vec3};
@@ -54,7 +55,7 @@ impl Arena {
     pub fn new(anatomy: Anatomy, settings: PhysicsSettings) -> Self {
         let stage = Stage::new(&settings);
         let mut brawl = Brawl::new(anatomy);
-        (brawl.hands_weapons_over, brawl.makes_shared_things, brawl.plays_as_guest) = (false, false, true);
+        (brawl.is_network_match, brawl.makes_shared_things, brawl.plays_as_guest) = (true, false, true);
         let (blocks, seats) = (Vec::new(), BTreeMap::new());
         Self {
             settings,
@@ -139,7 +140,7 @@ impl Arena {
             let hip = fighter.bodies[Limb::Hip as usize];
             let from = self.stage.scene.bodies[hip].pose().position;
             fighter.carry_to(&mut self.stage.scene, vec3(0.0, place.x, place.y));
-            fighter.revive(&self.brawl.anatomy);
+            fighter.revive();
             fighter.stop_acting();
             Fighting::dissarm(fighter, &mut self.stage);
             let flown = from - self.stage.scene.bodies[hip].pose().position;
@@ -325,26 +326,26 @@ impl Arena {
         self.seats.get(&slot).map(|own| own.fighter)
     }
 
-    pub fn hurt(&mut self, slot: u8, damage: f32) {
-        if let Some(own) = self.seats.get(&slot) {
-            self.brawl.fighters[own.fighter].hurt_from_afar(damage);
+    pub fn hurt(&mut self, slot: u8, damage: f32, attacker: u8) {
+        if let Some(fighter) = self.fighter_of(slot) {
+            let attacker = self.fighter_of(attacker);
+            HealthHandler::take_damage_from_network(&mut self.brawl, &mut self.stage, fighter, damage, attacker);
         }
     }
 
+    pub fn damager_of(&self, slot: u8) -> Option<u8> {
+        let fight = self.fight();
+        fight.slot_of(fight.fighter(slot)?.controller.damager?)
+    }
+
     pub fn start_dead(&mut self, slot: u8) {
-        if let Some(own) = self.seats.get(&slot) {
-            self.brawl.fighters[own.fighter].start_dead();
+        if let Some(fighter) = self.fighter_of(slot) {
+            HealthHandler::forced_die(&mut self.brawl.fighters[fighter], &mut self.stage);
         }
     }
 
     pub fn take_events(&mut self) -> Vec<(u8, Event)> {
         std::mem::take(&mut self.events)
-    }
-
-    pub fn kill(&mut self, slot: u8) {
-        if let Some(own) = self.seats.get(&slot) {
-            self.brawl.fighters[own.fighter].kill();
-        }
     }
 
     pub fn leave(&mut self, slot: u8) {

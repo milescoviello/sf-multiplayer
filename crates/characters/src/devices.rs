@@ -8,9 +8,10 @@ use sf_stage::{Frame, Happening, Level, Stage};
 use crate::anatomy::Limb;
 use crate::beam::Beam;
 use crate::black_hole::Hole;
-use crate::fighter::{Brawl, Means, Piece};
+use crate::body_part::{BodyPart, Wound};
+use crate::fighter::{Brawl, Piece};
 use crate::glue::Glue;
-use crate::shots::MOST_DAMAGE;
+use crate::health_handler::{Damage, DamageType, HealthHandler};
 use crate::snake::Mind;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
@@ -163,7 +164,7 @@ impl Brawl {
             source,
             by,
             snake,
-            hole: Hole::of(&level),
+            hole: Hole::of(&level, by),
             glue: None,
             beams: Beam::all_of(&level),
             size_at_birth: tree.nodes.first()?.scale[0],
@@ -376,16 +377,10 @@ impl Brawl {
         let forward = turn_vector(own.rotation, FORWARD);
         let struck = self.owners.get(&body).copied();
         match *part {
-            Part::WoundsWhatItSticksTo { damage, from_behind } if !self.fighters[by].is_moved_elsewhere() => {
+            Part::WoundsWhatItSticksTo { damage, from_behind } => {
                 let toward = if from_behind { -forward } else { forward };
-                match struck {
-                    Some((target, Piece::Limb(limb))) => {
-                        let damage = damage.min(MOST_DAMAGE) * self.anatomy.softness[limb as usize];
-                        self.wound(by, target, damage, Means::Shot, Some((own.position, toward)));
-                    }
-                    Some((target, Piece::Weapon)) => self.hurt_the_weapon_of(stage, target, damage),
-                    None => self.hurt_the_snake(body, |softness| damage.min(MOST_DAMAGE) * softness),
-                }
+                let wound = Wound { damage, position: own.position, direction: toward, damager: Some(by) };
+                BodyPart::take_damage_with_particle(self, stage, body, wound, DamageType::Other);
             }
             Part::ShovesWhatItSticksTo { force, torso_force } => {
                 let torso = struck.map(|(target, _)| self.fighters[target].bodies[Limb::Torso as usize]);
@@ -408,12 +403,12 @@ impl Brawl {
             _ => None,
         });
         for ((damage, push, recoil), (target, _)) in hurts.collect::<Vec<_>>().into_iter().zip(struck) {
+            HealthHandler::take_damage(self, stage, target, Damage::by_nobody(damage));
             let torso = self.fighters[target].bodies[Limb::Torso as usize];
             let away = stage.scene.bodies[torso].pose().position - stage.scene.bodies[body].pose().position;
             let toward = away * (1.0 / away.magnitude().max(f32::MIN_POSITIVE));
             stage.scene.bodies[torso].shove(toward * push, Push::Velocity);
             stage.scene.bodies[body].shove(-toward * recoil, Push::Velocity);
-            self.hurt_by_nobody(target, damage);
         }
         if let Some(other) = other {
             self.glue_to(stage, id, other);

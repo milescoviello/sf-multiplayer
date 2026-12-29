@@ -155,6 +155,22 @@ impl Tree {
         }
     }
 
+    pub fn inside(&self, room: &Span) -> Vec<ShapeId> {
+        let mut found = Vec::new();
+        let mut waiting = vec![0];
+        while let Some(node) = waiting.pop() {
+            let node = &self.nodes[node];
+            if !node.around.meets(room) {
+                continue;
+            }
+            match node.children {
+                Some(near) => waiting.extend([near + 1, near]),
+                None => found.extend(self.shape_at(node)),
+            }
+        }
+        found
+    }
+
     pub fn along(&self, along: Vec3, way: &Span) -> Vec<ShapeId> {
         let mut found = Vec::new();
         let mut waiting = vec![0];
@@ -172,5 +188,25 @@ impl Tree {
             }
         }
         found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Span, Tree};
+    use crate::math::{Vec3, vec3};
+
+    fn span(z: f32) -> Span {
+        let half = vec3(0.5, 0.5, 0.5);
+        Span { low: vec3(0.0, 0.0, z) - half, high: vec3(0.0, 0.0, z) + half }
+    }
+
+    #[test]
+    fn what_is_near_comes_in_the_order_of_the_tree() {
+        let mut tree = Tree::of([-5.0, 0.0, 5.0].map(span).into_iter().enumerate().map(|(id, span)| (Some(id), span)));
+        tree.grow(usize::MAX);
+        let everything = Span { low: Vec3::ZERO - vec3(9.0, 9.0, 9.0), high: vec3(9.0, 9.0, 9.0) };
+        assert_eq!(tree.inside(&everything), [2, 1, 0]);
+        assert_eq!(tree.inside(&span(4.5)), [2]);
     }
 }

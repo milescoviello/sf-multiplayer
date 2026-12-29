@@ -3,6 +3,18 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: health and damage are the game's own classes
+
+- `HealthHandler` and `BodyPart` are ported one to one, and every punch, bullet, explosion, beam, flame, fall and throw
+  goes through them. The recorded fights are now also compared in each player's health, block, weapon, aim and timers:
+  all 152 are the same to the last bit in every step.
+- Online the player's own death waits for the server's answer, as in the game, and every client reports the damage that
+  nobody caused.
+- Found on the way: 13 weapons of the boss protected their owner from hits on them; a shield was lost when a bullet met
+  its inner part; a thrown weapon that hit a weapon pushed the wrong things; someone killed by a flame counted for its
+  owner; explosions drew blood and throws did not; a heavy piece did not crush someone who lay below it; the strength of
+  a block was one frame ahead; an explosion added up its damage in another order.
+
 ## 2026-12-29: game options use the game's mappings
 
 - OptionsHolder now maps saved preferences, display settings, health, regeneration and weapon spawn modes, and reads and writes the four-byte network options payload. Unknown network values remain visible instead of being silently replaced.

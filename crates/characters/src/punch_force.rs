@@ -7,8 +7,9 @@ use sf_stage::Stage;
 
 use super::FromScript;
 use super::anatomy::Limb;
+use super::body_part::{BodyPart, Wound};
 use super::fighter::brawl::knock;
-use super::fighter::{Brawl, Event, Fighter, Means, Piece};
+use super::fighter::{Brawl, Event, Fighter, Piece};
 
 const FORCE: f32 = 15.0;
 const BETWEEN_HITS: f32 = 0.2;
@@ -105,7 +106,7 @@ impl PunchForce {
         }
         let struck = brawl.owners.get(&hit).copied();
         if struck.is_none() && brawl.snake_with(hit).is_some() {
-            return own.hit_a_snake(brawl, &mut stage.scene, collision, hit);
+            return own.hit_a_snake(brawl, stage, collision, hit);
         }
         if !brawl.fighters[index].fighting.is_first_hit(struck.map(|(target, _)| target), hit) {
             return;
@@ -148,6 +149,7 @@ impl PunchForce {
         const PARRIED_FOR: f32 = 1.5;
         const GUARDED: f32 = 0.5;
         let Collision { own: (index, piece), own_body, at, .. } = *collision;
+        let part = brawl.body_part(hit).map(|(_, part)| *part);
         let Ok([me, other]) = brawl.fighters.get_disjoint_mut([index, target]) else { return };
         let (toward, acts) = (me.aim.forward, me.controller.has_control);
         let blocks = other.block_handler;
@@ -171,51 +173,39 @@ impl PunchForce {
             } else if !self.unblockable && other.fighting.clashes_with(&me.fighting) {
                 me.events.push(Event::Clashed { target, at, with: piece });
                 knock(&mut stage.scene, me.body(Limb::Torso), toward * (force * -self.force_multiplier) * 200.0);
-            } else {
+            } else if let Some(own) = me.punch_force_of(own_body) {
+                own.effect_cd = 0.0;
+                let Some(part) = part else { return brawl.push_all(&mut stage.scene, index, pushes) };
                 let torso = Piece::Limb(Limb::Torso);
-                if let Some(own) = me.punch_force_of(own_body) {
-                    own.effect_cd = 0.0;
-                }
                 me.fighting.counter = COUNTER_AFTER_A_HIT;
                 if acts {
                     me.shakes.push(toward * force * 0.02);
                     me.events.push(Event::Struck { with: piece });
                 }
                 (me.info.since_grounded, me.standing.gravity, other.standing.gravity) = (0.0, 0.0, 0.0);
-                pushes.push((target, torso, toward * (force * self.force_multiplier * other.weakness) * 200.0));
+                pushes.push((target, torso, toward * (force * self.force_multiplier * part.weakness) * 200.0));
                 pushes.push((index, torso, toward * force * 100.0));
-                let damage = self.damage_of(force);
-                if struck == Piece::Weapon {
-                    brawl.hurt_the_weapon_of(stage, target, damage);
-                } else if acts {
-                    brawl.wound(index, target, damage, Means::Punch, Some((at, toward)));
-                }
+                let damage = force * 1.5 * self.damage_multiplier;
+                let wound = Wound { damage, position: at, direction: toward, damager: Some(index) };
+                BodyPart::take_physical_damage_with_particle(brawl, stage, hit, wound);
             }
         }
-        if acts {
-            for (fighter, piece, force) in pushes {
-                brawl.push(&mut stage.scene, index, (fighter, piece), force);
-            }
-        }
+        brawl.push_all(&mut stage.scene, index, pushes);
     }
 
-    fn damage_of(self, force: f32) -> f32 {
-        const MOST: f32 = 101.0;
-        (force * 1.5 * self.damage_multiplier).clamp(0.0, MOST)
-    }
-
-    fn hit_a_snake(self, brawl: &mut Brawl, scene: &mut Scene, collision: &Collision, hit: BodyId) {
+    fn hit_a_snake(self, brawl: &mut Brawl, stage: &mut Stage, collision: &Collision, hit: BodyId) {
         let index = collision.own.0;
-        let Some((snake, _)) = brawl.snake_with(hit) else { return };
-        let (Some(torso), weakness) = (snake.torso, snake.weakness) else { return };
+        let Some((owner, part)) = brawl.body_part(hit) else { return };
+        let weakness = part.weakness;
+        let Some(torso) = brawl.torso_of(owner) else { return };
         let me = &mut brawl.fighters[index];
         if !me.fighting.is_first_hit(None, torso) {
             return;
         }
         let (toward, acts) = (me.aim.forward, me.controller.has_control);
-        slow_down(scene, hit);
+        slow_down(&mut stage.scene, hit);
         if acts {
-            knock(scene, hit, toward * (FORCE * self.force_multiplier) * 100.0);
+            knock(&mut stage.scene, hit, toward * (FORCE * self.force_multiplier) * 100.0);
         }
         let Some(own) = me.punch_force_of(collision.own_body).filter(|own| own.effect_cd > BETWEEN_HITS) else {
             return;
@@ -226,7 +216,10 @@ impl PunchForce {
         me.shakes.push(toward * FORCE * 0.01);
         if acts {
             me.shakes.push(toward * FORCE * 0.02);
-            brawl.hurt_the_snake(hit, |_| self.damage_of(FORCE));
+            let damage = FORCE * 1.5 * self.damage_multiplier;
+            let wound = Wound { damage, position: collision.at, direction: toward, damager: Some(index) };
+            BodyPart::take_physical_damage_with_particle(brawl, stage, hit, wound);
+            let scene = &mut stage.scene;
             knock(scene, torso, toward * (FORCE * self.force_multiplier * weakness) * 200.0);
             brawl.push(scene, index, (index, Piece::Limb(Limb::Torso)), toward * FORCE * 100.0);
         }

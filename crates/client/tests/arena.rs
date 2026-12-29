@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use glam::{Vec2, Vec3};
 use sf_characters::puppet::{SWORD, puppet};
-use sf_characters::{Input, Limb, PushKind};
+use sf_characters::{Input, KILLING_BLOW, Limb, PushKind};
 use sf_client::arena::Arena;
 use sf_client::fight::Limbs;
 use sf_client::net::Push;
@@ -114,7 +114,7 @@ fn a_push_moves_a_copy_and_the_dead_fall() {
     }
     assert!(state(&mut arena).position[1] > before + 1.0);
     assert!(is_upright(&arena.fight().limbs(1).expect("limbs")));
-    arena.kill(1);
+    arena.hurt(1, KILLING_BLOW, US);
     for _ in 0..90 {
         arena.step(FRAME, 1.0);
     }

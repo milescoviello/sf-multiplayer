@@ -42,7 +42,7 @@ pub struct Fighting {
     #[serde(skip)]
     pub counter: f32,
     #[serde(skip)]
-    pub(crate) since_punch: f32,
+    pub since_punch: f32,
     #[serde(skip)]
     pub(crate) punch_cd: f32,
     #[serde(skip)]
@@ -246,7 +246,7 @@ impl Fighting {
         let turn = euler_degrees(held.object(&fighter.holder, anatomy.armory[held.weapon].node).place().rotation);
         let (weapon, at, degrees) = (held.weapon, vec3(0.0, at.y, at.z), [turn.y, turn.z]);
         fighter.events.push(Event::ThrewAway { weapon, at, degrees });
-        if fighter.lays_weapons_down {
+        if !fighter.is_network_match {
             let own = (weapon, &held.tree, held.leftover);
             fighter.emptied = lay_empty(stage, &anatomy.armory[weapon], own, at, degrees);
         }

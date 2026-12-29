@@ -99,7 +99,7 @@ impl Field {
     }
 
     fn health(&self, player: usize) -> f32 {
-        self.brawl.fighters[player].health
+        self.brawl.fighters[player].health_handler.health
     }
 }
 
@@ -128,7 +128,7 @@ fn a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near() {
     assert!(!field.brawl.devices.contains_key(&grenade));
     assert!(field.health(0) < 80.0 && field.is_unhurt(1), "{} {}", field.health(0), field.health(1));
     assert!(field.torso(0).z < before.z - 0.05, "{:?} from {before:?}", field.torso(0));
-    assert!(field.brawl.fighters[0].events.iter().any(|event| matches!(event, Event::Hurt { by: None, .. })));
+    assert_eq!(field.brawl.fighters[0].controller.damager, None);
     field.pass(40);
     assert!(field.brawl.devices.is_empty(), "the explosion goes as well");
 }
@@ -185,7 +185,11 @@ fn snake() -> Makes {
         bite: 1.0,
     };
     let head = ball(100.0).into_iter().chain([Part::Flesh { softness: 1.0 }, Part::Torso]).collect();
-    let root = node(None, [0.0; 3], vec![Part::Snake(mind), Part::Lives { health: 30.0 }]);
+    let root = node(
+        None,
+        [0.0; 3],
+        vec![Part::Snake(mind), Part::Lives { health: 30.0, since_damage: 0.0, has_weakness: true }],
+    );
     Makes { spawnables: vec![tree(vec![root, node(Some(0), [0.0; 3], head)])], ..Makes::default() }
 }
 
@@ -371,5 +375,5 @@ fn needles_fly_out_of_the_place_a_shot_hit_and_belong_to_nobody() {
     assert_eq!(field.brawl.make(&mut field.stage, Source::Effect(0), place, None), None);
     field.pass(10);
     assert!(field.health(0) < 99.0, "{}", field.health(0));
-    assert!(field.brawl.fighters[0].events.iter().any(|event| matches!(event, Event::Hurt { by: None, .. })));
+    assert_eq!(field.brawl.fighters[0].controller.damager, None);
 }

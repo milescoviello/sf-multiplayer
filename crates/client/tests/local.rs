@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use glam::{Affine3A, Vec3};
+use sf_characters::{Damage, HealthHandler};
 use sf_client::devices::Devices;
 use sf_client::gestures::Gestures;
 use sf_client::keys::Key;
@@ -53,7 +54,9 @@ fn two_players_on_one_computer_fight_and_the_next_map_comes() {
     assert!((players[0].limbs[0].translation - before).length() > 0.5, "the first one walks");
     playing.take_noises();
     let head_before = playing.players_shown()[1].head;
-    assert!(playing.game.brawl.fighters[0].hurt(500.0, None) && !playing.players_shown()[1].is_hurt);
+    let game = &mut playing.game;
+    assert!(HealthHandler::take_damage(&mut game.brawl, &mut game.stage, 0, Damage::by_nobody(500.0)));
+    assert!(!playing.players_shown()[1].is_hurt);
     assert!(playing.players_shown()[0].is_hurt, "a hit turns a player red");
     playing.step(FRAME);
     let crown =

@@ -8,10 +8,12 @@ use sf_stage::{Level, Stage};
 
 use crate::devices::parts;
 use crate::fighter::{Brawl, in_a_ball};
+use crate::health_handler::{Damage, HealthHandler};
 
 #[derive(Clone, Debug)]
 pub struct Hole {
     pub size: f32,
+    damager: Option<usize>,
     node: usize,
     known: BTreeSet<BodyId>,
 }
@@ -22,9 +24,9 @@ impl Hole {
         (-strength * seconds * harder + size * -strength * seconds * harder) as f32
     }
 
-    pub(crate) fn of(level: &Level) -> Option<Self> {
+    pub(crate) fn of(level: &Level, damager: Option<usize>) -> Option<Self> {
         let node = parts(&level.tree).find(|(_, part)| matches!(part, Part::BlackHole))?.0;
-        let mut hole = Self { size: 0.0, node, known: BTreeSet::new() };
+        let mut hole = Self { size: 0.0, damager, node, known: BTreeSet::new() };
         hole.measure(level);
         Some(hole)
     }
@@ -80,7 +82,11 @@ impl Brawl {
                 }
             }
             if is_inside {
-                self.hurt_by_nobody(index, DEADLY);
+                let own = &self.fighters[index];
+                if own.health_handler.health > 0.0 && own.controller.has_control {
+                    let damage = Damage { damager: hole.damager, ..Damage::by_nobody(DEADLY) };
+                    HealthHandler::take_damage(self, stage, index, damage);
+                }
             }
         }
     }

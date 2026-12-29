@@ -24,6 +24,7 @@ struct Sorted {
     settled: Vec<(ShapeId, Span)>,
     gone: Vec<ShapeId>,
     ways: [Option<Vec<ShapeId>>; WAYS],
+    unordered: Option<Vec<ShapeId>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -66,9 +67,13 @@ impl Newcomers {
             return;
         }
         self.sorted.gone.clear();
-        self.sorted.ways = Default::default();
+        (self.sorted.ways, self.sorted.unordered) = Default::default();
         self.sorted.settled.clear();
         self.sorted.settled.extend(self.settled.iter().map(|shape| (*shape, spans[*shape])));
+    }
+
+    pub fn all(&mut self) -> impl Iterator<Item = ShapeId> {
+        self.loose.iter().chain(self.sorted.unordered()).copied()
     }
 
     pub fn along(&mut self, along: Vec3) -> impl Iterator<Item = ShapeId> {
@@ -80,7 +85,7 @@ impl Newcomers {
 impl Sorted {
     fn remove(&mut self, shape: ShapeId) {
         self.gone.push(shape);
-        for order in self.ways.iter_mut().flatten() {
+        for order in self.ways.iter_mut().chain([&mut self.unordered]).flatten() {
             order.retain(|known| *known != shape);
         }
     }
@@ -88,12 +93,19 @@ impl Sorted {
     fn along(&mut self, way: usize) -> &[ShapeId] {
         let way = if self.settled.len() < SORTED_ALONG_THE_WAY_FROM { 0 } else { way };
         if self.ways[way].is_none() {
-            self.ways[way] = Some(self.laid_out(way));
+            self.ways[way] = Some(self.laid_out(Some(direction(way))));
         }
         self.ways[way].as_deref().unwrap_or_default()
     }
 
-    fn laid_out(&self, way: usize) -> Vec<ShapeId> {
+    fn unordered(&mut self) -> &[ShapeId] {
+        if self.unordered.is_none() {
+            self.unordered = Some(self.laid_out(None));
+        }
+        self.unordered.as_deref().unwrap_or_default()
+    }
+
+    fn laid_out(&self, way: Option<Vec3>) -> Vec<ShapeId> {
         let around = self.settled.iter().fold(Span::NOTHING, |around, (_, span)| around.with(*span));
         let extents = (around.high - around.low) * 0.5;
         let axis = if extents.y.abs() < extents.z.abs() { 1 } else { 2 };
@@ -103,7 +115,7 @@ impl Sorted {
         let items: Vec<Item> = settled.into_iter().map(item).collect();
         let whole = Bucket { middle: (around.high + around.low) * 0.5, is_across: false };
         let mut found = Vec::with_capacity(items.len());
-        lay_out(&items, whole, LEVELS, 3 - axis, direction(way), &mut found);
+        lay_out(&items, whole, LEVELS, 3 - axis, way, &mut found);
         found.retain(|shape| !self.gone.contains(shape));
         found
     }
@@ -131,7 +143,14 @@ fn bucket_of(span: &Span, bucket: &Bucket, other_axis: usize) -> usize {
     sides.into_iter().position(|is_there| is_there).unwrap_or(ACROSS)
 }
 
-fn lay_out(items: &[Item], bucket: Bucket, levels: usize, other_axis: usize, way: Vec3, found: &mut Vec<ShapeId>) {
+fn lay_out(
+    items: &[Item],
+    bucket: Bucket,
+    levels: usize,
+    other_axis: usize,
+    way: Option<Vec3>,
+    found: &mut Vec<ShapeId>,
+) {
     if levels == 0 {
         found.extend(items.iter().map(|item| item.shape));
         return;
@@ -144,7 +163,7 @@ fn lay_out(items: &[Item], bucket: Bucket, levels: usize, other_axis: usize, way
         *around = around.with(span);
     }
     let mut order = [0, 1, 2, 3, 4];
-    if items.len() >= SORTED_ALONG_THE_WAY_FROM {
+    if let Some(way) = way.filter(|_| items.len() >= SORTED_ALONG_THE_WAY_FROM) {
         order.sort_by_key(|index| {
             let (own, around) = &buckets[*index];
             let far = if own.is_empty() { f32::MAX } else { sse::dot(around.middle(), way) };

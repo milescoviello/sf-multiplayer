@@ -4,8 +4,9 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
 
 use crate::{
-    Anatomy, Armament, Balance, CharacterInformation, Fighting, Flight, GrabHandler, Limb, Movement, OnHit, PunchForce,
-    RigidbodyMovement, RigidbodySettings, Rotation, Shot, Standing, StepController, Weapon,
+    Anatomy, Armament, Balance, BodyPart, CharacterInformation, Fighting, Flight, GrabHandler, HealthHandler, Limb,
+    Movement, OnHit, PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, Shot, Standing, StepController,
+    Weapon,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -248,7 +249,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         settings: weapon(is_gun),
         upright: None,
         punch_forces: if is_gun { vec![] } else { vec![(1, blade)] },
-        endures_damage: 1.0,
+        body_part: Some(BodyPart { is_gun: true, ..BodyPart::of_flesh(0.5) }),
         blinks: false,
         zone: None,
         parts: vec![],
@@ -315,12 +316,12 @@ pub fn puppet() -> Anatomy {
         punch_forces: Limb::ALL
             .map(|limb| (!matches!(limb, Limb::Head | Limb::Neck | Limb::Torso | Limb::Hip)).then(PunchForce::default))
             .into(),
-        health: 100.0,
+        health_handler: HealthHandler::start(100.0, 5.0, true),
         makes: std::sync::Arc::default(),
         bursts: std::sync::Arc::default(),
         armory: [armament(GUN, true), armament(SWORD, false)].into(),
         hand_scale: vec3(0.2, 0.2, 0.2),
-        softness: vec![1.0; PIECES.len()],
+        body_parts: vec![BodyPart::of_flesh(1.0); PIECES.len()],
         aim_distance: 0.7,
         aim_starts_at: Quat::IDENTITY,
         joint_animations: vec![],
@@ -329,4 +330,16 @@ pub fn puppet() -> Anatomy {
             (Limb::RightKnee as usize, vec3(0.0, -600.0, 0.0)),
         ],
     }
+}
+
+#[cfg(test)]
+pub(crate) fn two_players(is_network_match: bool) -> (sf_stage::Stage, crate::Brawl) {
+    let mut stage = sf_stage::Stage::new(&sf_maps::PhysicsSettings::default());
+    let mut brawl = crate::Brawl::new(puppet());
+    (brawl.is_network_match, brawl.clock) = (is_network_match, 1.0);
+    for along in [5.0, -5.0] {
+        brawl.join(&mut stage, vec3(0.0, 0.0, along));
+    }
+    brawl.fighters.iter_mut().for_each(|own| own.health_handler.since_spawn = 1.0);
+    (stage, brawl)
 }

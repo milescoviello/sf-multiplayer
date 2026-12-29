@@ -70,7 +70,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `take WEAPON` or `hurt DAMAGE`. `forces` also writes every push of the game's scripts, in order and with the script
   that made it; `only SCRIPT...` turns all other scripts off. The recordings stay local.
   `cargo run --release -p sf-characters --example compare_plays -- "<game folder>/StickFight_Data" FOLDER...` plays
-  every `.play` of the folders and prints how many steps are the same bits as in the `.steps` beside it; `--details`
+  every `.play` of the folders and prints how many steps are the same bits as in the `.steps` beside it, in every body and
+  bullet, and in the health, block, weapon, aim and timers of each player; `--details`
   shows the first difference, once from start to end and once with every step started from the recorded one. With
   `| cargo run -p sf-progress -- note plays` the result goes to `docs/compared/plays.toml`. Run it before a merge that
   touches `characters`, `physics` or `stage`.

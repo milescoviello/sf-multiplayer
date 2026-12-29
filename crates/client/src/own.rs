@@ -1,8 +1,7 @@
-use std::collections::HashMap;
 use std::io;
 
 use glam::Vec2;
-use sf_characters::{Event, Input, Limb, Means, PushKind};
+use sf_characters::{DamageType, Event, Fighter, Input, Limb, PushKind};
 
 use crate::arena::Arena;
 use crate::fight::flat;
@@ -12,8 +11,7 @@ use crate::net::{Blow, Connection, PlayerState, Push};
 use crate::shots::Fired;
 
 const BETWEEN_UPDATES: f32 = 0.02;
-const BETWEEN_DEATH_NOTES: f32 = 2.0;
-const BETWEEN_DAMAGE_NOTES: f32 = 0.2;
+const BETWEEN_DEATH_NOTES: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GamepadChoice {
@@ -82,11 +80,9 @@ pub struct Own {
     pub slot: u8,
     pub hands: Hands,
     pub has_spawned: bool,
-    pub killer: Option<u8>,
     now: f32,
     updated: f32,
     noted_death: f32,
-    noted_damage: HashMap<u8, f32>,
     shots: Vec<Fired>,
 }
 
@@ -96,11 +92,9 @@ impl Own {
             slot,
             hands: Hands::new(settings),
             has_spawned: false,
-            killer: None,
             now: 0.0,
             updated: 0.0,
             noted_death: 0.0,
-            noted_damage: HashMap::new(),
             shots: Vec::new(),
         }
     }
@@ -113,10 +107,8 @@ impl Own {
 
     pub fn tell(&mut self, seconds: f32, arena: &mut Arena, to: &Connection) -> io::Result<Option<PlayerState>> {
         self.now += seconds;
+        self.insist_on_the_death(arena, to)?;
         if arena.fight().fighter(self.slot).is_some_and(|own| own.info.is_dead) {
-            if self.now - self.noted_death >= BETWEEN_DEATH_NOTES {
-                self.note_the_death(to)?;
-            }
             return Ok(None);
         }
         if self.now - self.updated < BETWEEN_UPDATES {
@@ -128,34 +120,23 @@ impl Own {
         Ok(state)
     }
 
-    fn note_the_death(&mut self, to: &Connection) -> io::Result<()> {
-        self.noted_death = self.now;
-        let attacker = self.killer.unwrap_or(self.slot);
-        to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None, means: Means::Throw })
+    /// The network may lose the killing blow, and without its echo from the server nobody dies.
+    fn insist_on_the_death(&mut self, arena: &Arena, to: &Connection) -> io::Result<()> {
+        let is_dying = |own: &Fighter| own.health_handler.health <= 0.0 && !own.info.is_dead;
+        if !arena.fight().fighter(self.slot).is_some_and(is_dying) {
+            self.noted_death = self.now;
+        } else if self.now - self.noted_death >= BETWEEN_DEATH_NOTES {
+            self.noted_death = self.now;
+            let attacker = arena.damager_of(self.slot).unwrap_or(self.slot);
+            let dmg_type = DamageType::Other;
+            to.hurt(&Blow { attacker, target: self.slot, damage: 0.0, kills: true, toward: None, dmg_type })?;
+        }
+        Ok(())
     }
 
     pub fn pass_on(&mut self, event: &Event, arena: &mut Arena, to: &Connection) -> io::Result<()> {
         let slot = self.slot;
         match event {
-            Event::Hit { target, damage, kills, means, spatter } => {
-                let Some(target) = arena.fight().slot_of(*target) else { return Ok(()) };
-                let toward = spatter.filter(|_| *means == Means::Punch).map(|(_, toward)| flat(toward));
-                self.note_damage(
-                    &Blow { attacker: slot, target, damage: *damage, kills: *kills, toward, means: *means },
-                    to,
-                )
-            }
-            Event::Hurt { damage, kills: false, .. } => self.note_damage(
-                &Blow {
-                    attacker: slot,
-                    target: slot,
-                    damage: *damage,
-                    kills: false,
-                    toward: None,
-                    means: Means::Throw,
-                },
-                to,
-            ),
             Event::Burned { force } => {
                 to.push(slot, &Push { limb: Limb::Hip, force: flat(*force), kind: PushKind::VelocityChange })
             }
@@ -182,8 +163,9 @@ impl Own {
             Event::Opened { spawnable, at, degrees } => {
                 to.spawn(*spawnable as u16, flat(*at), glam::Vec3::from_array(degrees.to_array()))
             }
-            Event::Died => self.note_the_death(to),
-            Event::Hurt { kills: true, .. }
+            Event::Died
+            | Event::Bled { .. }
+            | Event::UnitWasDamaged { .. }
             | Event::Struck { .. }
             | Event::Clashed { .. }
             | Event::Jumped { .. }
@@ -196,14 +178,5 @@ impl Own {
             | Event::SawHit { .. }
             | Event::BlockStarted => Ok(()),
         }
-    }
-
-    fn note_damage(&mut self, blow: &Blow, to: &Connection) -> io::Result<()> {
-        let noted = self.noted_damage.get(&blow.target);
-        if !blow.kills && noted.is_some_and(|noted| self.now - noted <= BETWEEN_DAMAGE_NOTES) {
-            return Ok(());
-        }
-        self.noted_damage.insert(blow.target, self.now);
-        to.hurt(blow)
     }
 }

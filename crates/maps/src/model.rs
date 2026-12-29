@@ -269,6 +269,8 @@ pub enum Part {
     SparesItsMaker,
     Lives {
         health: f32,
+        since_damage: f32,
+        has_weakness: bool,
     },
     Flesh {
         softness: f32,

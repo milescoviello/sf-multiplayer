@@ -60,7 +60,6 @@ impl Game {
             return None;
         }
         let fighter = self.brawl.join(&mut self.stage, BORN_AT)?;
-        self.brawl.fighters[fighter].health_options = self.options.health;
         let player_id = self.controller_handler.free_player_id();
         let (input, stats) = (Input::default(), CharacterStats::default());
         self.controller_handler.players.push(Controller { fighter, player_id, device, input, stats });

@@ -8,7 +8,7 @@ use super::fighter::{Event, Fighter};
 pub struct BlockHandler {
     pub since_block_start: f32,
     pub is_blocking: bool,
-    block_force: f32,
+    pub block_force: f32,
     block_angle: Vec3,
     since_a_block: f32,
 }
@@ -31,8 +31,8 @@ impl BlockHandler {
         self.since_block_start += seconds;
         self.block_angle = aim;
         animation.is_blocking = self.is_blocking;
-        animation.update(seconds);
         self.block_force = animation.block_power;
+        animation.update(seconds);
     }
 
     pub(crate) fn start_block(fighter: &mut Fighter) {
@@ -53,5 +53,23 @@ impl BlockHandler {
     pub(crate) fn guards_against(&self, toward: Vec3) -> bool {
         const DEGREES_PER_FORCE: f32 = 40.0;
         angle_degrees(-self.block_angle, toward) < self.block_force * DEGREES_PER_FORCE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_physics::math::Vec3;
+
+    use super::{BlockAnimation, BlockHandler};
+
+    #[test]
+    fn the_force_of_a_block_is_the_power_of_the_frame_before() {
+        let mut animation = BlockAnimation::default();
+        let mut own = BlockHandler { is_blocking: true, ..BlockHandler::default() };
+        let forces = [(); 3].map(|()| {
+            own.update(&mut animation, Vec3::ZERO, 0.25);
+            own.block_force
+        });
+        assert_eq!(forces, [1.0, 0.875, 0.75]);
     }
 }

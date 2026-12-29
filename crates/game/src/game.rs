@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sf_characters::{Brawl, Event, Input, Limb, Moment, START};
+use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START};
 use sf_maps::{StartScene, UnityRandom};
 use sf_physics::math::Transform;
 use sf_stage::Stage;
@@ -150,9 +150,9 @@ impl Game {
 
     pub fn hurt(&mut self, player: usize, damage: f32, damager: Option<usize>) {
         self.tell_the_fight_what_is_on();
-        if self.brawl.takes_damage() && self.brawl.hurt(&mut self.stage, player, damage, damager) {
-            self.hear_the_events();
-        }
+        let damage = Damage { damager, ..Damage::by_nobody(damage) };
+        HealthHandler::take_damage(&mut self.brawl, &mut self.stage, player, damage);
+        self.hear_the_events();
     }
 
     pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {
@@ -205,6 +205,7 @@ impl Game {
         self.brawl.is_fight_on = self.manager.in_fight;
         self.brawl.is_in_the_menu = self.manager.still_in_menu;
         self.brawl.is_paused = self.is_paused;
+        self.brawl.health_options = self.options.health;
         self.brawl.time_scale = self.time.time_scale;
         for level in self.brawl.levels.values_mut() {
             level.is_in_the_menu = self.manager.still_in_menu;

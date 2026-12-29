@@ -5,8 +5,10 @@ use sf_physics::script::{length, turn_vector};
 use sf_physics::unity::Object;
 use sf_stage::{Level, Stage};
 
+use crate::body_part::{BodyPart, Wound};
 use crate::devices::{Scorch, explosions, parts};
-use crate::fighter::{Brawl, Means, Piece};
+use crate::fighter::Brawl;
+use crate::health_handler::DamageType;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
@@ -79,16 +81,9 @@ impl Brawl {
             for explosion in &explosions {
                 self.blast(stage, there, explosion, None, None);
             }
-            if by.is_some_and(|by| self.fighters[by].is_moved_elsewhere()) {
-                continue;
-            }
-            match struck.zip(by) {
-                Some(((target, Piece::Limb(limb)), by)) => {
-                    let damage = beam.damage * self.anatomy.softness[limb as usize];
-                    self.wound(by, target, damage, Means::Shot, Some((hit.point, along)));
-                }
-                Some(((target, Piece::Weapon), _)) => self.hurt_the_weapon_of(stage, target, beam.damage),
-                None => body.into_iter().for_each(|body| self.hurt_the_snake(body, |softness| beam.damage * softness)),
+            if let Some(body) = body {
+                let wound = Wound { damage: beam.damage, position: hit.point, direction: along, damager: by };
+                BodyPart::take_damage_with_particle(self, stage, body, wound, DamageType::Other);
             }
         }
     }

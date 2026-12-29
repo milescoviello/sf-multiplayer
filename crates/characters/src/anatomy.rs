@@ -7,8 +7,8 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use crate::armory::{Armament, armory};
 use crate::shots::Shot;
 use crate::{
-    Balance, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement, PunchForce,
-    RigidbodyMovement, RigidbodySettings, Rotation, Standing, StepController, read,
+    Balance, BodyPart, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement,
+    PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, Standing, StepController, read,
 };
 
 const BODIES: &str = "Rigidbodies";
@@ -91,22 +91,22 @@ pub struct Anatomy {
     pub balance: Balance,
     pub fighting: Fighting,
     pub punch_forces: Vec<Option<PunchForce>>,
-    pub health: f32,
+    pub health_handler: HealthHandler,
     pub armory: Arc<[Armament]>,
     pub makes: Arc<Makes>,
     pub bursts: Arc<Vec<Shot>>,
     pub hand_scale: Vec3,
     pub hip_scale: Vec3,
-    pub softness: Vec<f32>,
+    pub body_parts: Vec<BodyPart>,
     pub aim_distance: f32,
     pub aim_starts_at: Quat,
     pub joint_animations: Vec<(usize, JointAnimation)>,
     pub knee_forces: Vec<(usize, Vec3)>,
 }
 
-fn softness(limb: &CharacterPart) -> Result<f32> {
-    let body_part = limb.scripts.iter().find(|own| own.script.name.as_ref() == "BodyPart");
-    body_part.map_or(Ok(1.0), |own| own.values.number("multiplier"))
+fn flesh(limb: &CharacterPart) -> Result<BodyPart> {
+    let own = needed::<BodyPart>(limb)?;
+    Ok(BodyPart { is_gun: false, ..own })
 }
 
 fn needed<S: crate::FromScript>(root: &CharacterPart) -> Result<S> {
@@ -158,13 +158,13 @@ impl Anatomy {
             balance: needed(root)?,
             fighting,
             punch_forces: nodes.iter().map(|node| read(&parts[*node])).collect::<Result<_>>()?,
-            health: needed::<HealthHandler>(root)?.health,
+            health_handler: needed(root)?,
             armory: armory(parts)?.into(),
             makes: Arc::default(),
             bursts: Arc::default(),
             hand_scale: scale(Limb::RightHand),
             hip_scale: scale(Limb::Hip),
-            softness: nodes.iter().map(|node| softness(&parts[*node])).collect::<Result<_>>()?,
+            body_parts: nodes.iter().map(|node| flesh(&parts[*node])).collect::<Result<_>>()?,
             aim_distance: target.position[2],
             aim_starts_at,
             standing,

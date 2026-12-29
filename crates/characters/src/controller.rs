@@ -19,6 +19,7 @@ const GROUND_JUMP: u8 = 8;
 pub struct Controller {
     pub is_ai: bool,
     pub has_control: bool,
+    pub damager: Option<usize>,
     pub can_fly: bool,
     pub fly_speed: f32,
     movement_state: u8,
@@ -26,7 +27,7 @@ pub struct Controller {
 
 impl Default for Controller {
     fn default() -> Self {
-        Self { is_ai: false, has_control: true, can_fly: false, fly_speed: 1.0, movement_state: 0 }
+        Self { is_ai: false, has_control: true, damager: None, can_fly: false, fly_speed: 1.0, movement_state: 0 }
     }
 }
 

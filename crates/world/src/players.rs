@@ -1,4 +1,5 @@
 use glam::Vec2;
+use sf_characters::{HealthHandler, KILLING_BLOW};
 use sf_physics::math::{Vec3, vec3};
 
 use crate::objects::Thing;
@@ -60,8 +61,8 @@ impl World {
     }
 
     pub fn kill_player(&mut self, slot: u8) {
-        if let Some(seat) = self.seats.get(&slot) {
-            self.brawl.fighters[seat.fighter].kill();
+        if let Some(fighter) = self.seats.get(&slot).map(|seat| seat.fighter) {
+            HealthHandler::take_damage_from_network(&mut self.brawl, &mut self.stage, fighter, KILLING_BLOW, None);
         }
     }
 

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use glam::Vec2;
 use serde_json::json;
-use sf_characters::Limb;
 use sf_characters::puppet::SWORD;
+use sf_characters::{KILLING_BLOW, Limb};
 use sf_client::keys::Key;
 use sf_client::net::Role;
 use sf_client::online::{MapTurn, Online};
@@ -156,9 +156,9 @@ impl Client {
                 }
                 sf_client::net::Event::FightStarts => self.fight_starts += 1,
                 sf_client::net::Event::PlayerFired { .. } => self.shots += 1,
-                sf_client::net::Event::PlayerHurt { is_deadly, .. } => {
+                sf_client::net::Event::PlayerHurt { damage, .. } => {
                     self.hits += 1;
-                    if is_deadly {
+                    if damage == KILLING_BLOW {
                         self.deaths += 1;
                     }
                 }
@@ -290,7 +290,7 @@ fn combat_step(clients: &mut [Client], step: usize) {
         }
     }
     if step == 600 {
-        clients[0].online.arena.kill(0);
+        clients[0].online.arena.hurt(0, KILLING_BLOW, 0);
     }
 }
 

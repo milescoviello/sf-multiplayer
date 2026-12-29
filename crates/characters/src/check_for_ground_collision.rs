@@ -1,13 +1,14 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Hazard, Result};
-use sf_physics::Scene;
 use sf_physics::math::Vec3;
+use sf_stage::Stage;
 
 use super::FromScript;
 use super::anatomy::Limb;
 use super::fighter::rig::{UP, angle_degrees, direction};
-use super::fighter::{Event, Fighter};
+use super::fighter::{Brawl, Event};
+use super::health_handler::{Damage, HealthHandler};
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct CheckForGroundCollision {
@@ -45,20 +46,24 @@ impl CheckForGroundCollision {
     }
 
     fn touch_what_kills(
-        fighter: &mut Fighter,
-        scene: &Scene,
+        brawl: &mut Brawl,
+        stage: &mut Stage,
+        index: usize,
         hazard: Hazard,
         Collision { limb, normal, point, .. }: &Collision,
-        takes_damage: bool,
     ) {
         const DEADLY: f32 = 500.0;
         let is_the_edge = hazard == Hazard::Edge;
-        let was_dead = fighter.info.is_dead;
-        if !was_dead && (limb.is_vital() || is_the_edge) {
-            fighter.suffer(DEADLY, takes_damage);
+        if brawl.fighters[index].info.is_dead {
+            return;
         }
-        if fighter.info.is_dead && !was_dead {
-            let at = scene.place_of_the_object(fighter.body(*limb)).position;
+        let was_alive = brawl.fighters[index].health_handler.health > 0.0;
+        if limb.is_vital() || is_the_edge {
+            HealthHandler::take_damage(brawl, stage, index, Damage::by_nobody(DEADLY));
+        }
+        let fighter = &mut brawl.fighters[index];
+        if was_alive && fighter.health_handler.health <= 0.0 {
+            let at = stage.scene.place_of_the_object(fighter.body(*limb)).position;
             fighter.shakes.push(direction(-at));
             if is_the_edge {
                 fighter.events.push(Event::FellOut { normal: *normal, at: *point });
@@ -66,18 +71,19 @@ impl CheckForGroundCollision {
         }
     }
 
-    pub(crate) fn collide(fighter: &mut Fighter, scene: &mut Scene, collision: &Collision, takes_damage: bool) {
+    pub(crate) fn collide(brawl: &mut Brawl, stage: &mut Stage, index: usize, collision: &Collision) {
         const STEEPEST_GROUND_DEGREES: f32 = 75.0;
         const STEEPEST_WALL_DEGREES: f32 = 95.0;
         const NO_GROUND: [u8; 2] = [26, 27];
         let Collision { limb, hazard, normal, point, .. } = *collision;
-        if fighter.controller.has_control {
+        if brawl.fighters[index].controller.has_control {
             match hazard {
-                Some(Hazard::Lava) => fighter.deal_lava_damage(scene, normal, takes_damage),
-                Some(deadly) => Self::touch_what_kills(fighter, scene, deadly, collision, takes_damage),
+                Some(Hazard::Lava) => HealthHandler::deal_lava_damage(brawl, stage, index, normal),
+                Some(deadly) => Self::touch_what_kills(brawl, stage, index, deadly, collision),
                 None => {}
             }
         }
+        let fighter = &mut brawl.fighters[index];
         let steep = angle_degrees(UP, normal);
         if collision.belongs_to_a_controller || NO_GROUND.contains(&collision.layer) || steep > STEEPEST_WALL_DEGREES {
             return;
