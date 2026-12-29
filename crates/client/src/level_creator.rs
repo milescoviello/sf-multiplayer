@@ -134,6 +134,10 @@ impl SnapPosition {
         Self { corner_point: point, face, difference: Vec3::ZERO, axis, snap_type: SnapType::Face }
     }
 
+    pub fn copy(other: &Self) -> Self {
+        *other
+    }
+
     pub fn point(&self) -> Vec3 {
         self.corner_point
     }
@@ -144,6 +148,14 @@ impl SnapPosition {
 
     pub fn snap_type(&self) -> SnapType {
         self.snap_type
+    }
+
+    pub fn set_axis(&mut self, axis: SnapAxis) {
+        self.axis = axis;
+    }
+
+    pub fn set_type(&mut self, snap_type: SnapType) {
+        self.snap_type = snap_type;
     }
 
     pub fn set_new_diff(&mut self, diff: Vec3) {
@@ -221,6 +233,21 @@ mod tests {
         snap_face.set_mask(SnapMask::Corner);
         assert_eq!(snap_face.face(), other);
         assert_eq!(snap_face.mask(), SnapMask::Corner);
+    }
+
+    #[test]
+    fn snap_position_copy_and_property_setters_match_the_game() {
+        let face = Vector2Pair { vec_a: Vec2::new(1.0, 2.0), vec_b: Vec2::new(3.0, 4.0) };
+        let mut snap = SnapPosition::on_face(face, Vec3::new(1.0, 2.0, 3.0), SnapAxis::XAxis);
+        snap.set_new_diff(Vec3::new(4.0, 5.0, 6.0));
+        snap.set_axis(SnapAxis::YAxis);
+        snap.set_type(SnapType::Corner);
+        let copied = SnapPosition::copy(&snap);
+        assert_eq!(copied, snap);
+        assert_eq!(copied.axis(), SnapAxis::YAxis);
+        assert_eq!(copied.snap_type(), SnapType::Corner);
+        snap.set_new_point(Vec3::ZERO);
+        assert_eq!(copied.point(), Vec3::new(1.0, 2.0, 3.0));
     }
 
     #[test]
