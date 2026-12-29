@@ -86,6 +86,7 @@ fn ground(place: &[f32]) -> Node {
         rotation: [0.0, 0.0, 0.0, 1.0],
         scale: [place[3], place[4], place[5]],
         parts: vec![Part::Collider(collider)],
+        file_orders: vec![],
     }
 }
 

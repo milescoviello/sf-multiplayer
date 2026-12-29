@@ -92,7 +92,7 @@ fn a_bouncing_bullet_comes_back_and_a_heavy_one_falls_and_slows_down() {
 
 fn node(parent: Option<u32>, parts: Vec<Part>) -> Node {
     let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
-    Node { name: "part".into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+    Node { name: "part".into(), parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
 }
 
 #[test]

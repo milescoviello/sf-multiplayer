@@ -1,19 +1,23 @@
 use sf_physics::math::{Transform, Vec3};
 use sf_physics::script::turn_vector;
+use sf_physics::unity::pose_rotation;
 use sf_physics::{BodyId, Push};
 
-use super::{Script, Touch};
+use super::{FORWARD, Script, Touch};
 use crate::level::Moment;
 
-const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
-const CARRIES_ON_FOR_SECONDS: f32 = 0.3;
-
 #[derive(Clone, Default)]
-pub struct Treadmill {
-    people: Vec<(usize, f32)>,
+pub struct TreadMill {
+    treadmill_people: Vec<TreadmillPerson>,
 }
 
-impl Treadmill {
+#[derive(Clone)]
+struct TreadmillPerson {
+    info: usize,
+    time: f32,
+}
+
+impl TreadMill {
     fn way(moment: &Moment, at: Vec3) -> f32 {
         if moment.object().inverse_point(at).y < 0.0 { -1.0 } else { 1.0 }
     }
@@ -26,28 +30,28 @@ impl Treadmill {
     }
 }
 
-impl Script for Treadmill {
+impl Script for TreadMill {
     fn update(&mut self, moment: &mut Moment) {
-        for (person, seconds) in std::mem::take(&mut self.people) {
-            let bodies: Vec<BodyId> =
-                moment.people.iter().filter(|(_, owner)| **owner == person).map(|(body, _)| *body).collect();
-            let Some(first) = bodies.first() else { continue };
+        for TreadmillPerson { info, time } in std::mem::take(&mut self.treadmill_people) {
+            let rigs: Vec<BodyId> =
+                moment.people.iter().filter(|(_, owner)| **owner == info).map(|(body, _)| *body).collect();
+            let Some(first) = rigs.first() else { continue };
             let way = Self::way(moment, moment.stage.scene.bodies[*first].pose().position);
-            for body in bodies {
-                Self::push(moment, body, way);
+            for rig in rigs {
+                Self::push(moment, rig, way);
             }
-            if seconds <= CARRIES_ON_FOR_SECONDS {
-                self.people.push((person, seconds + moment.seconds));
+            if time <= 0.3 {
+                self.treadmill_people.push(TreadmillPerson { info, time: time + moment.seconds });
             }
         }
     }
 
-    fn touched(&mut self, moment: &mut Moment, touch: &Touch) {
+    fn on_collision_stay(&mut self, moment: &mut Moment, touch: &Touch) {
         let Some(body) = touch.by else { return };
         let way = Self::way(moment, touch.at);
-        if let Some(person) = touch.by_a_person(moment) {
-            if !self.people.iter().any(|(known, _)| *known == person) {
-                self.people.push((person, 0.0));
+        if let Some(info) = touch.by_a_person(moment) {
+            if !self.treadmill_people.iter().any(|known| known.info == info) {
+                self.treadmill_people.push(TreadmillPerson { info, time: 0.0 });
             }
         } else {
             let forward = turn_vector(moment.object().place().rotation, FORWARD);
@@ -56,7 +60,8 @@ impl Script for Treadmill {
                 moment.set_position(node, moment.position(node) + further);
             } else {
                 let pose = moment.stage.scene.bodies[body].pose();
-                moment.stage.scene.place(body, &Transform { position: pose.position + further, ..pose });
+                let rotation = pose_rotation(pose.rotation);
+                moment.stage.scene.place(body, &Transform { position: pose.position + further, rotation });
             }
         }
         Self::push(moment, body, way);

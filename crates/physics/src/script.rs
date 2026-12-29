@@ -45,6 +45,17 @@ pub fn angle_degrees(from: Vec3, to: Vec3) -> f32 {
     f64::from(along).acos() as f32 * TO_DEGREES
 }
 
+/// Unity's own clamp takes any two limits, also when the lower one is above the higher one.
+pub fn clamp(value: f32, low: f32, high: f32) -> f32 {
+    if value < low {
+        low
+    } else if value > high {
+        high
+    } else {
+        value
+    }
+}
+
 pub fn lerp(from: f32, to: f32, share: f32) -> f32 {
     let [from, to, share] = [from, to, share.clamp(0.0, 1.0)].map(f64::from);
     (from + (to - from) * share) as f32

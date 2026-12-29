@@ -1,0 +1,36 @@
+use super::Script;
+use crate::level::{Happening, Moment};
+
+#[derive(Clone)]
+pub struct ObjectSpawner {
+    pub object_to_spawn: u16,
+    pub start_delay: f32,
+    pub rate: f32,
+    pub added_random: f32,
+    pub counter: f32,
+    pub allowed_spawns: i32,
+    pub sync_position: bool,
+}
+
+impl Script for ObjectSpawner {
+    fn update(&mut self, moment: &mut Moment) {
+        if !moment.is_fight_on && !moment.is_in_the_menu {
+            return;
+        }
+        self.start_delay -= moment.seconds;
+        if self.start_delay > 0.0 {
+            return;
+        }
+        self.counter += moment.seconds;
+        if self.counter <= self.rate || self.allowed_spawns <= 0 {
+            return;
+        }
+        self.allowed_spawns -= 1;
+        self.counter = -moment.draw([0.0, self.added_random]);
+        moment.happened.push(Happening::Spawn {
+            spawnable: self.object_to_spawn,
+            place: moment.object().place(),
+            is_shared: self.sync_position,
+        });
+    }
+}

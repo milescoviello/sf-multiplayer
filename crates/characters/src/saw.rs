@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{CharacterPart, Curve, FormatError, Result};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::script::turn_turn;
+use sf_physics::script::{clamp, turn_turn};
 use sf_physics::unity::{Local, Object, stored_rotation};
 
 use super::anatomy::Limb;
@@ -70,16 +70,6 @@ pub fn local(anatomy: &crate::Anatomy, node: usize) -> Local {
         position: Vec3::from_array(node.position),
         rotation: Quat { x, y, z, w },
         scale: Vec3::from_array(node.scale),
-    }
-}
-
-fn clamp(value: f32, low: f32, high: f32) -> f32 {
-    if value < low {
-        low
-    } else if value > high {
-        high
-    } else {
-        value
     }
 }
 

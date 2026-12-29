@@ -236,8 +236,17 @@ mod tests {
         };
         let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
         let parts = vec![Part::Lives { health: HEALTH }];
-        let root =
-            Node { name: "snake".into(), parent: None, active: true, layer: 0, position, rotation, scale, parts };
+        let root = Node {
+            name: "snake".into(),
+            parent: None,
+            active: true,
+            layer: 0,
+            position,
+            rotation,
+            scale,
+            parts,
+            file_orders: vec![],
+        };
         let tree = Tree { name: "snake".into(), nodes: vec![root] };
         let mut mind = Mind::new(&snake, &tree, &[None], &mut fastrand::Rng::with_seed(0));
         let mut weakness_at = |health: f32| {

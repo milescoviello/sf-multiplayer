@@ -75,7 +75,7 @@ impl Arena {
         for Platform { key, state } in told {
             for (node, _) in self.map.platforms.iter().filter(|(_, own)| own.map(f32::to_bits) == key.map(f32::to_bits))
             {
-                level.follow_the_host(*node, state);
+                level.follow_the_host(&mut self.stage, *node, state);
             }
         }
     }

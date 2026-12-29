@@ -5,7 +5,7 @@ const FALLS_WHILE_LOADING: f32 = 0.03;
 
 fn node(name: &str, parent: Option<u32>, position: [f32; 3], parts: Vec<Part>) -> Node {
     let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
-    Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+    Node { name: name.into(), parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
 }
 
 fn body(is_smoothed: bool) -> [Part; 2] {

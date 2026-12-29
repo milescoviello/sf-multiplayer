@@ -8,7 +8,7 @@ const MOMENT: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
 
 fn node(parent: Option<u32>, [y, z]: [f32; 2], scale: [f32; 3], parts: Vec<Part>) -> Node {
     let (position, rotation) = ([0.0, y, z], [0.0, 0.0, 0.0, 1.0]);
-    Node { name: "Thing".into(), parent, active: true, layer: 0, position, rotation, scale, parts }
+    Node { name: "Thing".into(), parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
 }
 
 fn solid() -> Part {

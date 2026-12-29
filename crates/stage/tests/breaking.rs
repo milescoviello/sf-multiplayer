@@ -7,7 +7,17 @@ use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
 fn node(name: &str, parent: Option<u32>, at: [f32; 3], parts: Vec<Part>) -> Node {
     let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
-    Node { name: name.into(), parent, active: true, layer: 0, position: at, rotation, scale, parts }
+    Node {
+        name: name.into(),
+        parent,
+        active: true,
+        layer: 0,
+        position: at,
+        rotation,
+        scale,
+        parts,
+        file_orders: vec![],
+    }
 }
 
 fn body(kinematic: bool) -> Part {
@@ -98,8 +108,7 @@ fn a_timer_lights_a_fuse_that_goes_off_once_and_takes_its_object_along() {
 #[test]
 fn a_spawner_waits_for_the_fight_and_stops_at_its_limit() {
     let (spawnable, start_delay, rate, random, limit) = (7, 0.5, 0.5, 0.0, 2);
-    let spawner =
-        Part::ObjectSpawner { file_order: 0, spawnable, start_delay, rate, random, limit, sync_position: true };
+    let spawner = Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position: true };
     let (mut stage, mut level) = level(vec![node("Hatch", None, [0.0, 9.0, 0.0], vec![spawner])]);
     play(&mut stage, &mut level, 120);
     assert!(level.happened.is_empty());
@@ -124,17 +133,12 @@ fn a_belt_carries_what_lies_on_it_and_keeps_it_awake() {
 
 #[test]
 fn the_spawner_that_comes_last_in_the_file_throws_first() {
-    let spawner = |file_order: i64, spawnable: u16| Part::ObjectSpawner {
-        file_order,
-        spawnable,
-        start_delay: 0.0,
-        rate: 0.5,
-        random: 0.0,
-        limit: 1,
-        sync_position: false,
+    let hatch = |file_order: i64, spawnable: u16| {
+        let (start_delay, rate, random, limit, sync_position) = (0.0, 0.5, 0.0, 1, false);
+        let spawner = Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position };
+        Node { file_orders: vec![file_order], ..node("Hatch", None, [0.0; 3], vec![spawner]) }
     };
-    let hatch = |spawner: Part| node("Hatch", None, [0.0; 3], vec![spawner]);
-    let (mut stage, mut level) = level(vec![hatch(spawner(20, 1)), hatch(spawner(30, 2)), hatch(spawner(10, 3))]);
+    let (mut stage, mut level) = level(vec![hatch(20, 1), hatch(30, 2), hatch(10, 3)]);
     level.is_in_the_menu = true;
     play(&mut stage, &mut level, 40);
     let thrown = level.happened.iter().filter_map(|happening| match happening {

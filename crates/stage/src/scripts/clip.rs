@@ -46,7 +46,7 @@ impl Player {
 }
 
 impl Script for Player {
-    fn enabled(&mut self, _: &mut Moment) {
+    fn on_enable(&mut self, _: &mut Moment) {
         self.rounds = 0.0;
     }
 

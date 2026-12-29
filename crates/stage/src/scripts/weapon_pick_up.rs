@@ -14,20 +14,20 @@ const SPRING: f32 = 5000.0;
 const HOLLOW_FOR_SECONDS: f32 = 0.3;
 
 #[derive(Clone)]
-pub struct Pickup {
+pub struct WeaponPickUp {
     up_force: f32,
     returns_to: Option<Vec3>,
     age: f32,
     is_solid: bool,
 }
 
-impl Pickup {
+impl WeaponPickUp {
     pub fn new(up_force: f32, returns_to: Option<[f32; 3]>) -> Self {
         Self { up_force, returns_to: returns_to.map(vector), age: 0.0, is_solid: false }
     }
 }
 
-impl Script for Pickup {
+impl Script for WeaponPickUp {
     fn update(&mut self, moment: &mut Moment) {
         let (Some(body), seconds) = (moment.body(), moment.seconds) else { return };
         let from = moment.position(moment.node);

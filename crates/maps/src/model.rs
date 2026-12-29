@@ -77,6 +77,8 @@ pub struct Node {
     pub scale: [f32; 3],
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<Part>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub file_orders: Vec<i64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -93,9 +95,7 @@ pub enum Part {
     MaxAngularVelocity {
         radians_per_second: f32,
     },
-    HiddenBelowScreen {
-        file_order: i64,
-    },
+    HiddenBelowScreen,
     CollisionEvent {
         calls: Vec<Call>,
         ignore_seconds: f32,
@@ -155,7 +155,6 @@ pub enum Part {
         max: f32,
     },
     ObjectSpawner {
-        file_order: i64,
         spawnable: u16,
         start_delay: f32,
         rate: f32,
@@ -245,12 +244,13 @@ pub enum Part {
         node: NodeId,
         seconds: f32,
     },
-    ReachesAsFarAsItSees {
-        layers: u32,
+    RayCast {
+        mask: u32,
     },
-    CarriesToWhatItSees {
-        node: NodeId,
+    SetPositionByRayCast {
+        target: NodeId,
     },
+    SetScaleByRayCast,
     Blinks {
         node: NodeId,
         on_seconds: f32,
@@ -466,6 +466,7 @@ pub enum CallAction {
     PlayMoves,
     FireTimeEvent,
     StopTimeEvent,
+    StopAndHideTimeEvent,
     EnableCollider { on: bool },
     Wound,
     Shove,
@@ -553,6 +554,9 @@ pub struct CodeAnimation {
 pub struct StateAnimation {
     pub animates: Animated,
     pub starts_in_first: bool,
+    pub rect_scale: bool,
+    pub scale_with_time_scale: bool,
+    pub dont_play_for: f32,
     pub axes: [bool; 3],
     pub first: StateCurve,
     pub second: StateCurve,
@@ -653,7 +657,6 @@ pub struct Snake {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AreaSpawner {
-    pub file_order: i64,
     pub spawnable: u16,
     pub center: [f32; 3],
     pub spread: [f32; 3],
