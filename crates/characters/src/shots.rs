@@ -189,8 +189,6 @@ fn place_in(tree: &Tree, node: usize) -> Transform {
     locals.next().map_or(Transform::IDENTITY, |own| Object::new(own, locals).place())
 }
 
-/// Unity keeps the place of a pellet relative to the shot that holds it, so everything a script writes comes back with
-/// other last bits.
 pub(crate) struct Holder(Object);
 
 impl Holder {
@@ -245,6 +243,10 @@ impl Bullet {
 
     pub fn toward(&self) -> Vec3 {
         turn_vector(self.turn, FORWARD)
+    }
+
+    pub fn velocity(&self) -> Vec3 {
+        self.toward() * self.forward.speed
     }
 }
 
@@ -369,7 +371,6 @@ impl Brawl {
         }
     }
 
-    /// Online a black hole comes from the server, for everyone at once.
     fn shared_twin(&self, effect: usize) -> Option<usize> {
         let makes = &self.anatomy.makes;
         let own = makes.effects.get(effect)?;

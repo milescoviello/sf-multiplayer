@@ -10,6 +10,10 @@ Rust server are shortened; the full text is in the [history of this file](https:
   the next map. Weapons that only hurt a boss pass through the others while one is alive. Three recorded fights with a
   boss are the same as in the game to the last bit. Its look, the bar of its health and its music are still missing.
 
+## 2026-12-29: bots get observations, fair actions and rewards
+
+- `TrainingMatch` queues actions per player, limits aim by angle, and returns damage, kills, deaths and round wins per player. Observations include limbs, projectiles, loose weapons and ground rays in fixed arrays, with a fixed-size buffer relative to the observing player. `step_many` advances matches on all cores, and `match_speed observations` measures the buffer cost.
+
 ## 2026-12-29: the statistics after thirty maps
 
 - The level that comes after thirty maps says who has the most and the fewest kills, falls, hits, weapons, shots,

@@ -90,7 +90,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` plays 16 fixed
   matches of 20,000 frames with players that move at random and prints a fingerprint of each, then how long a frame
   takes on one core and how many frames a second one match on each core makes. With `fingerprints` behind the folder it
-  stops after those, in a few seconds. A fingerprint stays the same as long as no bit of a body changes. Compare them
+  stops after those, in a few seconds. With `observations` behind the folder it also writes the fixed observation buffer
+  on every frame to measure its cost. A fingerprint stays the same as long as no bit of a body changes. Compare them
   before and after a change that must not change the game: rare cases show in them that no recording has.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data"` starts the game in its join room;
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close

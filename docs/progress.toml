@@ -771,16 +771,22 @@ kind = "extra"
 
 [[section.group]]
 name = "Base"
-parts = ["a match as one value", "clone and reset", "same bits on every run"]
-open = ["many matches at once", "speed benchmark"]
+parts = ["a match as one value", "clone and reset", "same bits on every run", "many matches at once"]
+open = ["speed benchmark"]
 [section.group.proofs]
 "a match as one value" = "test:each_step_advances_exactly_one_physics_step"
 "clone and reset" = "test:a_copy_continues_and_reset_restores_the_initial_match"
 "same bits on every run" = "test:the_same_seed_and_inputs_produce_the_same_bits"
+"many matches at once" = "test:matches_step_in_parallel_with_independent_actions"
 
 [[section.group]]
 name = "For the bots"
-open = ["what a bot sees", "what a bot can do", "rewards", "reaction time and aim limits"]
+parts = ["what a bot sees", "what a bot can do", "rewards", "reaction time and aim limits"]
+[section.group.proofs]
+"what a bot sees" = "test:observations_and_fixed_buffer_cover_players_and_ground"
+"what a bot can do" = "test:actions_wait_for_their_queue_delay"
+"rewards" = "test:rewards_are_per_player"
+"reaction time and aim limits" = "test:actions_limit_aim_turn_by_angle"
 
 [[section.group]]
 name = "Bots"

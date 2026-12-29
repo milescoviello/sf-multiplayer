@@ -59,6 +59,10 @@ impl Held {
         self.bodies[0]
     }
 
+    pub fn bullets_left(&self) -> i64 {
+        self.bullets_left
+    }
+
     pub(crate) fn new(weapon: usize, armament: &Armament) -> Self {
         Self {
             weapon,
@@ -231,8 +235,6 @@ impl Fighter {
         self.held.as_ref().map(|held| &anatomy.armory[held.weapon])
     }
 
-    /// Only a step makes the game's objects follow their bodies, whose places are rounded. Until then they stand exactly
-    /// where a script put them.
     pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene, shown: Shown) {
         let Some(held) = &mut self.held else { return };
         let bodies: Vec<_> = held.added.bodies.iter().copied().enumerate().collect();
@@ -252,7 +254,6 @@ impl Fighter {
         }
     }
 
-    /// The hand goes to the first child of the weapon, and with some weapons of the boss that is what shows the aim.
     pub(super) fn turn_the_grip(&mut self, anatomy: &Anatomy) {
         let rotation = self.aim.rotation();
         if let Some((held, weapon)) = self.held_with_a_grip_that_follows(anatomy) {
@@ -280,7 +281,6 @@ impl Fighter {
         stage.put(&mut held.tree, self.holder.pose(), &held.added, (node, self.holder.local(place, UNIT)));
     }
 
-    /// The game writes the position first and then the rotation, and the engine takes what it isn't given from the body.
     pub(crate) fn put(
         &self,
         stage: &mut Stage,
@@ -298,7 +298,6 @@ impl Fighter {
         object
     }
 
-    /// The engine moves the bodies at once, but until its next step the game's objects stand where they were.
     pub(crate) fn blink(&self, scene: &mut Scene, by: Vec3) {
         let held = self.held.iter().flat_map(|held| &held.bodies);
         for body in self.bodies.iter().chain(held) {

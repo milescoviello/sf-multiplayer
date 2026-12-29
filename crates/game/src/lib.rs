@@ -32,7 +32,11 @@ pub use script::Script;
 pub use stat_level::StatLevel;
 pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;
-pub use training::TrainingMatch;
+pub use training::{
+    Action, GroundObservation, HeldObservation, LooseObservation, OBSERVATION_FLOATS, OBSERVATION_FLOATS_PER_PLAYER,
+    OBSERVATION_GROUND_RAYS, OBSERVATION_LOOSE_WEAPONS, OBSERVATION_PLAYERS, OBSERVATION_PROJECTILES, Observation,
+    PlayerObservation, PlayerReward, ProjectileObservation, Reward, TrainingMatch,
+};
 pub use weapon_selection_handler::{
     SavedWeapons, SelectableWeapon, SingleWeaponUI, WeaponCategoryUI, WeaponSelectionHandler,
 };

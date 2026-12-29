@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use sf_characters::Input;
-use sf_game::TrainingMatch;
+use sf_characters::{Event, Input};
 use sf_game::invented::files;
+use sf_game::{Action, Happening, OBSERVATION_FLOATS, OBSERVATION_GROUND_RAYS, TrainingMatch};
 
 fn inputs() -> Vec<[Input; 2]> {
     (0..12)
@@ -103,4 +103,136 @@ fn every_player_must_supply_an_input() {
     let mut played = TrainingMatch::new(Arc::new(files()), 5, 2).expect("a training match");
     assert!(played.step(&[]).is_err());
     assert_eq!(played.game().controller_handler.players.len(), 0);
+}
+
+#[test]
+fn observations_and_fixed_buffer_cover_players_and_ground() {
+    let mut played = TrainingMatch::new(Arc::new(files()), 5, 2).expect("a training match");
+    played.step(&[Input::default(), Input::default()]).expect("players join");
+    let observation = played.observe(0).expect("observation");
+    assert_eq!(observation.player_count, 2);
+    assert_eq!(observation.projectile_count, 0);
+    assert_eq!(observation.map, 0);
+    assert!(observation.players[0].is_some());
+    assert!(observation.players[1].is_some());
+    assert!(observation.players[2].is_none());
+    let observed = observation.players[0].unwrap();
+    assert_eq!(observed.ground.len(), OBSERVATION_GROUND_RAYS);
+    assert_eq!(observed.position, [0.0; 3]);
+    let mut output = [0.0; OBSERVATION_FLOATS];
+    played.write_observation(0, &mut output).expect("observation buffer");
+    assert_eq!(output.len(), OBSERVATION_FLOATS);
+    assert_eq!(output[0], 0.0);
+    assert_eq!(output[1], 2.0);
+    assert_eq!(output[4], 0.0);
+    assert_eq!(output[5], observed.health);
+    assert!(output[6..9].iter().all(|value| *value == 0.0));
+    assert!(played.write_observation(0, &mut output[..10]).is_err());
+}
+
+#[test]
+fn actions_wait_for_their_queue_delay() {
+    let files = Arc::new(files());
+    let step = files.pack.physics.step_seconds;
+    let mut played = TrainingMatch::new(files, 5, 2).expect("a training match");
+    let action = Action {
+        input: Input { movement: [1.0, 0.0], ..Input::default() },
+        reaction_seconds: step * 2.0,
+        max_aim_turn: 90.0,
+    };
+    let actions = [action, action];
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        played.act(&actions).expect("queued action");
+        seen.push(played.game().controller_handler.players[0].input.movement);
+    }
+    assert_eq!(seen[0], [0.0; 2]);
+    assert_eq!(seen[1], [0.0; 2]);
+    assert_eq!(seen[2], [1.0, 0.0]);
+    assert_eq!(seen[3], [1.0, 0.0]);
+}
+
+#[test]
+fn actions_limit_aim_turn_by_angle() {
+    let files = Arc::new(files());
+    let step = files.pack.physics.step_seconds;
+    let mut played = TrainingMatch::new(files, 5, 2).expect("a training match");
+    let first =
+        Action { input: Input { aim: [1.0, 0.0], ..Input::default() }, reaction_seconds: 0.0, max_aim_turn: 1000.0 };
+    played.act(&[first, first]).expect("initial aim");
+    let second =
+        Action { input: Input { aim: [1.0, -1.0], ..Input::default() }, reaction_seconds: 0.0, max_aim_turn: 90.0 };
+    played.act(&[second, second]).expect("limited aim");
+    let aim = played.game().controller_handler.players[0].input.aim;
+    let angle = aim[1].atan2(aim[0]).abs();
+    let maximum = 90.0_f32.to_radians() * step;
+    assert!(angle <= maximum + 1e-5, "{angle} > {maximum}");
+    let invalid = Action { reaction_seconds: -1.0, ..second };
+    assert!(played.act(&[invalid, second]).is_err());
+}
+
+#[test]
+fn rewards_are_per_player() {
+    let mut played = TrainingMatch::new(Arc::new(files()), 5, 2).expect("a training match");
+    let inputs = [Input::default(), Input::default()];
+    played.step(&inputs).expect("players join");
+    played.step(&inputs).expect("second step");
+    {
+        let game = played.game_mut();
+        game.brawl.fighters[0].health_handler.health = 80.0;
+        game.brawl.fighters[1].health_handler.health = 70.0;
+        game.brawl.fighters[0].stats.kills = 1;
+        game.brawl.fighters[0].stats.bullets_hit = 2;
+        game.brawl.fighters[0].stats.bullets_missed = 1;
+        game.brawl.fighters[0].stats.bullets_shot = 3;
+        game.brawl.fighters[0].stats.blocks = 1;
+        game.brawl.fighters[0].stats.punches_landed = 2;
+        game.brawl.fighters[0].stats.weapons_picked_up = 1;
+        game.brawl.fighters[1].stats.deaths = 1;
+        game.brawl.fighters[1].stats.falls = 1;
+        game.brawl.fighters[1].controller.damager = Some(0);
+        game.events = vec![(1, Event::Died)];
+        game.happened = vec![Happening::Won { winner: Some(0), text: None, sound: 0 }];
+    }
+    let reward = played.reward();
+    assert_eq!(reward.players.len(), 2);
+    assert_eq!(reward.players[0].damage_taken, 20.0);
+    assert_eq!(reward.players[0].damage_dealt, 30.0);
+    assert_eq!(reward.players[0].kills, 1);
+    assert_eq!(reward.players[0].deaths, 0);
+    assert_eq!(reward.players[0].bullets_hit, 2);
+    assert_eq!(reward.players[0].bullets_missed, 1);
+    assert_eq!(reward.players[0].bullets_shot, 3);
+    assert_eq!(reward.players[0].blocks, 1);
+    assert_eq!(reward.players[0].punches_landed, 2);
+    assert_eq!(reward.players[0].weapons_picked_up, 1);
+    assert!(!reward.players[0].died);
+    assert!(reward.players[0].round_won);
+    assert_eq!(reward.players[1].damage_taken, 30.0);
+    assert_eq!(reward.players[1].damage_dealt, 0.0);
+    assert_eq!(reward.players[1].deaths, 1);
+    assert_eq!(reward.players[1].falls, 1);
+    assert!(reward.players[1].died);
+    assert!(!reward.players[1].round_won);
+}
+
+#[test]
+fn matches_step_in_parallel_with_independent_actions() {
+    let files = Arc::new(files());
+    let mut matches = vec![
+        TrainingMatch::new(files.clone(), 1, 1).expect("first match"),
+        TrainingMatch::new(files, 2, 1).expect("second match"),
+    ];
+    let action = |movement| Action {
+        input: Input { movement: [movement, 0.0], ..Input::default() },
+        reaction_seconds: 0.0,
+        max_aim_turn: 90.0,
+    };
+    let actions = vec![vec![action(1.0)], vec![action(-1.0)]];
+    let result = TrainingMatch::step_many(&mut matches, &actions, &[0, 0]).expect("parallel matches");
+    assert_eq!(result.len(), 2);
+    assert_eq!(result[0].0.player_count, 1);
+    assert_eq!(result[1].0.player_count, 1);
+    assert_eq!(result[0].1.players.len(), 1);
+    assert_eq!(result[1].1.players.len(), 1);
 }
