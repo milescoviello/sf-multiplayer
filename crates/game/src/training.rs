@@ -4,13 +4,12 @@ use std::sync::Arc;
 use std::thread::available_parallelism;
 
 use sf_characters::{CharacterStats, Input};
-use sf_physics::Cast;
 use sf_physics::math::Vec3;
 use sf_world::GameFiles;
 
 use crate::controller_handler::{Device, MAX_PLAYERS};
 use crate::game::{Controls, Game, Passed};
-use crate::observation::{self, GroundObservation, OBSERVATION_FLOATS, OBSERVATION_GROUND_RAYS};
+use crate::observation::{self, GroundCache, OBSERVATION_FLOATS};
 use crate::reward::{self, Reward};
 
 const DEVICES: [Device; 4] = [Device::Keyboard, Device::Gamepad(0), Device::Gamepad(1), Device::Gamepad(2)];
@@ -45,9 +44,7 @@ pub struct TrainingMatch {
     step: u64,
     health_before: Vec<f32>,
     stats_before: Vec<CharacterStats>,
-    ground_cache: Vec<[GroundObservation; OBSERVATION_GROUND_RAYS]>,
-    ray_casts: Vec<Cast>,
-    excluded_bodies: Vec<bool>,
+    ground_cache: GroundCache,
     reaction_steps: Vec<usize>,
     max_aim_turn_degrees_per_second: Vec<f32>,
 }
@@ -104,9 +101,7 @@ impl TrainingMatch {
             step: 0,
             health_before,
             stats_before,
-            ground_cache: Vec::new(),
-            ray_casts: Vec::new(),
-            excluded_bodies: Vec::new(),
+            ground_cache: GroundCache::new(),
             reaction_steps,
             max_aim_turn_degrees_per_second,
         })
@@ -124,7 +119,7 @@ impl TrainingMatch {
         self.step = 0;
         self.health_before = self.game.brawl.fighters.iter().map(|fighter| fighter.health_handler.health).collect();
         self.stats_before = self.game.brawl.fighters.iter().map(|fighter| fighter.stats).collect();
-        self.ground_cache.clear();
+        self.ground_cache = GroundCache::new();
     }
 
     pub fn step(&mut self, inputs: &[Input]) -> Result<(), String> {
@@ -133,7 +128,7 @@ impl TrainingMatch {
         let controls = self.controls(inputs)?;
         let seconds = self.game.files.pack.physics.step_seconds;
         self.advance(Passed { seconds, unscaled_seconds: seconds, realtime_seconds: seconds }, &controls);
-        self.ground_cache.clear();
+        self.ground_cache.invalidate();
         Ok(())
     }
 
@@ -143,7 +138,7 @@ impl TrainingMatch {
         let controls = self.controls(inputs)?;
         let passed = self.game.passed_in(unscaled_seconds);
         self.advance(passed, &controls);
-        self.ground_cache.clear();
+        self.ground_cache.invalidate();
         Ok(())
     }
 
@@ -166,7 +161,7 @@ impl TrainingMatch {
 
     pub fn end_of_frame(&mut self) {
         self.game.end_of_frame();
-        self.ground_cache.clear();
+        self.ground_cache.invalidate();
     }
 
     pub fn game(&self) -> &Game {
@@ -174,24 +169,17 @@ impl TrainingMatch {
     }
 
     pub fn game_mut(&mut self) -> &mut Game {
-        self.ground_cache.clear();
+        self.ground_cache.invalidate();
         &mut self.game
     }
 
     fn ensure_ground_cache(&mut self) {
-        if self.ground_cache.len() != self.game.controller_handler.players.len() {
-            observation::cache_ground_rays(
-                &mut self.game,
-                &mut self.ground_cache,
-                &mut self.ray_casts,
-                &mut self.excluded_bodies,
-            );
-        }
+        self.ground_cache.ensure(&mut self.game);
     }
 
     pub fn write_observation(&mut self, observer: usize, output: &mut [f32]) -> Result<(), String> {
         self.ensure_ground_cache();
-        observation::write_observation(&mut self.game, observer, &self.ground_cache, output)
+        observation::write_observation(&mut self.game, observer, self.ground_cache.players(), output)
     }
 
     pub fn act(&mut self, actions: &[Action]) -> Result<Reward, String> {
