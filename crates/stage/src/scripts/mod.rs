@@ -82,7 +82,7 @@ use spawn_object_in_random_range::SpawnObjectInRandomRange;
 use spin::Spin;
 use time_event::TimeEvent;
 use tread_mill::TreadMill;
-use weapon_pick_up::WeaponPickUp;
+pub use weapon_pick_up::WeaponPickUp;
 
 use crate::level::{Happening, Moment, State};
 
@@ -143,6 +143,10 @@ pub trait Script: Copied + Send {
     fn collide(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
     fn network_force_destruction(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
     fn set_state1(&mut self, _: bool) {}
+    fn weapon_pick_up(&mut self) -> Option<&mut WeaponPickUp> {
+        None
+    }
+
     fn get_data(&self) -> Option<State> {
         None
     }

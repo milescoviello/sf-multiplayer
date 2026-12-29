@@ -9,7 +9,8 @@ use sf_physics::{BodyId, ShapeId};
 
 use crate::arrival::Cue;
 use crate::scripts::{
-    RemoveAfterSeconds, RemoveOffScreen, Script, ShrinkOverTime, Touch, act_on_an_object, execution_order, script_of,
+    RemoveAfterSeconds, RemoveOffScreen, Script, ShrinkOverTime, Touch, WeaponPickUp, act_on_an_object,
+    execution_order, script_of,
 };
 use crate::{Added, Stage, is_active, is_under, local, object, vector};
 
@@ -395,6 +396,10 @@ impl Level {
     pub(crate) fn scripts_on(&mut self, node: usize) -> impl Iterator<Item = &mut Box<dyn Script>> {
         let on_the_node = self.scripts.iter_mut().filter(move |(own, _)| *own == node);
         on_the_node.filter_map(|(_, script)| script.as_mut())
+    }
+
+    pub fn weapon_lying_at(&mut self, node: usize) -> Option<&mut WeaponPickUp> {
+        self.scripts_on(node).find_map(|script| script.weapon_pick_up())
     }
 
     pub fn follow_the_bodies(&mut self, stage: &Stage) {

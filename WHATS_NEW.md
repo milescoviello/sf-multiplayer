@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: weapons that lie on a map can be picked up
+
+- In a match on one computer, the weapons that lie on a map from the start could not be picked up. Now they can, one
+  second after the map starts, and one that never runs out stays there and can be taken again after two seconds.
+
 ## 2026-12-29: a fading copy stays behind
 
 - Who blinks with the dagger, or changes sides in the start room, leaves a copy that fades within half a second.
