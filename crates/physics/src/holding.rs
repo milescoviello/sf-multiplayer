@@ -3,17 +3,22 @@ use crate::lists::Owner;
 use crate::math::{Quat, Transform, Vec3};
 use crate::scene::{BodyId, Key, Pair, Scene};
 use crate::sleep::Sleep;
+use crate::unity::pose_rotation;
+
+/// A held body that reached its last target or was woken stays awake for two more steps.
+const SETTLES_FOR_STEPS: u8 = 2;
 
 #[derive(Clone)]
 pub(crate) struct Early {
     pub(crate) key: Key,
     pub(crate) id: Option<usize>,
     pub(crate) has_met_before: bool,
+    was_a_pair: bool,
 }
 
 impl Early {
     pub(crate) fn new(key: Key) -> Self {
-        Self { key, id: None, has_met_before: false }
+        Self { key, id: None, has_met_before: false, was_a_pair: false }
     }
 }
 
@@ -39,7 +44,31 @@ impl Scene {
         let own = &self.bodies[body];
         let from = self.targets.get(&body).unwrap_or(&own.center_to_world);
         let rotation = from.child(&own.center_in_body.inverse()).rotation.normalized();
-        self.targets.insert(body, Transform { rotation, position }.child(&own.center_in_body));
+        self.lead_to(body, &Transform { rotation, position });
+    }
+
+    fn lead_to(&mut self, body: BodyId, place: &Transform) {
+        self.targets.insert(body, place.child(&self.bodies[body].center_in_body));
+        self.led_by_their_objects.insert(body);
+    }
+
+    /// After a step the engine puts the objects of all bodies that are awake where the bodies are. A held body hears of it
+    /// as if a script had moved its object, and takes the place back as the object stores it. Of an object that is there
+    /// already it hears only while objects are smoothed.
+    pub(crate) fn show_who_was_woken(&mut self) {
+        let is_led = |body: &BodyId| self.led_by_their_objects.contains(body);
+        let woken: Vec<BodyId> = self.settling.keys().filter(|body| !is_led(body)).copied().collect();
+        for body in woken {
+            let own = self.local_of(body, &self.bodies[body].pose());
+            if own == self.local_of_the_object(body) && !self.smoothing.has(body) {
+                continue;
+            }
+            self.stored_places.insert(body, own);
+            let Transform { position, rotation } = self.place_of_the_object(body);
+            self.place(body, &Transform { position, rotation: pose_rotation(rotation) });
+            self.lead_to(body, &Transform { position, rotation: rotation.normalized() });
+            self.stored_places.insert(body, own);
+        }
     }
 
     pub(crate) fn speed_up_the_led(&mut self) {
@@ -50,9 +79,7 @@ impl Scene {
         }
     }
 
-    /// A led body stays awake for two more steps after it has reached its last target.
     pub(crate) fn reach_the_targets(&mut self) {
-        const SETTLES_FOR_STEPS: u8 = 2;
         self.settling.retain(|_, steps_left| {
             *steps_left -= 1;
             *steps_left > 0
@@ -69,16 +96,21 @@ impl Scene {
             return;
         }
         let mut is_met = false;
-        let is_early = |key: &Key| self.met_early.iter().any(|early| early.key == *key);
-        let listed = self.lists.of(Owner::Body(body)).into_iter().filter(|key| !is_early(key)).collect::<Vec<_>>();
-        for listed in listed {
-            let key = self.moving_first(listed);
-            let early = match self.pairs.remove(&key) {
-                Some(pair) => self.filtered_anew(body, key, &pair),
-                None => Early::new(listed),
-            };
-            is_met |= early.id.is_some() && self.is_awake(&key);
-            self.met_early.push(early);
+        for listed in self.lists.of(Owner::Body(body)) {
+            let known = self.met_early.iter().position(|early| early.key == listed);
+            let at = known.unwrap_or_else(|| {
+                let key = self.moving_first(listed);
+                let early = match self.pairs.remove(&key) {
+                    Some(pair) => self.filtered_anew(body, key, &pair),
+                    None => Early::new(listed),
+                };
+                is_met |= early.id.is_some() && self.is_awake(&key);
+                self.met_early.push(early);
+                self.met_early.len() - 1
+            });
+            if on {
+                self.let_go_if_held(at, body);
+            }
         }
         if is_met && !on {
             self.filtered_bodies.push(body);
@@ -86,27 +118,57 @@ impl Scene {
         self.groups.hold(body, on);
         self.targets.remove(&body);
         self.settling.remove(&body);
+        self.led_by_their_objects.remove(&body);
         let changed = &mut self.bodies[body];
         changed.is_kinematic = on;
         (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);
         (changed.push, changed.spin_push) = (Vec3::ZERO, Vec3::ZERO);
         (changed.kick, changed.spin_kick) = (Vec3::ZERO, Vec3::ZERO);
         changed.sleep = if on { Sleep::RESTING } else { Sleep::default() };
-        self.part_the_held();
     }
 
-    fn part_the_held(&mut self) {
-        let is_held = |shape: usize| self.movable(shape).is_none();
-        let parted: Vec<usize> = (0..self.met_early.len())
-            .filter(|at| {
-                let Early { key, has_met_before, .. } = self.met_early[*at];
-                has_met_before && is_held(key.0) && is_held(key.1)
-            })
-            .collect();
-        for at in parted {
-            self.met_early[at].has_met_before = false;
-            let key = self.moving_first(self.met_early[at].key);
-            self.lost.push(Hold::Touch(key));
+    /// A held body falls asleep at once, and then the engine gives up what it shares with others that do not move.
+    fn let_go_if_held(&mut self, at: usize, body: BodyId) {
+        let moves = |shape: usize| self.movable(shape).is_some_and(|other| other != body);
+        let key = self.met_early[at].key;
+        if moves(key.0) || moves(key.1) {
+            return;
+        }
+        let early = &mut self.met_early[at];
+        if let Some(id) = early.id.take() {
+            self.pair_ids.give_back(id);
+        }
+        if std::mem::take(&mut early.has_met_before) {
+            self.lost.push(Hold::Touch(self.moving_first(key)));
+        }
+    }
+
+    pub(crate) fn sleeps(&self, body: BodyId) -> bool {
+        self.bodies[body].sleep.asleep && !self.settling.contains_key(&body)
+    }
+
+    /// The engine also wakes a held body when a script sets its speed.
+    pub fn set_velocity(&mut self, body: BodyId, velocity: Vec3) {
+        self.bodies[body].velocity = velocity;
+        if self.bodies[body].is_kinematic {
+            self.wake_the_held(body);
+        } else {
+            self.bodies[body].sleep.disturb();
+        }
+    }
+
+    pub fn slow_down(&mut self, body: BodyId, kept: f32) {
+        self.set_velocity(body, self.bodies[body].velocity * kept);
+    }
+
+    /// The engine wakes a held body when a script changes its size, and until the next step its old pairs count again.
+    pub(crate) fn wake_the_held(&mut self, body: BodyId) {
+        self.settling.insert(body, SETTLES_FOR_STEPS);
+        for key in self.lists.of(Owner::Body(body)) {
+            let early = self.met_early.iter_mut().find(|early| early.key == key);
+            if let Some(early) = early.filter(|early| early.was_a_pair && early.id.is_none()) {
+                early.id = Some(self.pair_ids.take());
+            }
         }
     }
 
@@ -117,6 +179,6 @@ impl Scene {
             self.let_go(key, pair);
         }
         let key = (key.0.min(key.1), key.0.max(key.1));
-        Early { key, id: pair.id, has_met_before }
+        Early { key, id: pair.id, has_met_before, was_a_pair: true }
     }
 }

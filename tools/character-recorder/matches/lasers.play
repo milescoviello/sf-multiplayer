@@ -1,0 +1,13 @@
+match
+steps 1160
+maps 59 60 61
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 hurt 500 1
+at 330 0 move 1 0
+at 330 1 move 1 0
+at 900 0 move -1 0

@@ -97,8 +97,9 @@ impl Brawl {
             stage.scene.push_away(body, &center, explosion.force * weight, Push::Impulse);
             let is_weapon = matches!(self.owners.get(&body), Some((_, Piece::Weapon)));
             if explosion.stops_motion && !is_weapon {
+                stage.scene.set_velocity(body, Vec3::ZERO);
                 let body = &mut stage.scene.bodies[body];
-                (body.velocity, body.spin) = (Vec3::ZERO, Vec3::ZERO);
+                body.spin = Vec3::ZERO;
                 (body.drag, body.spin_drag) = (STOPPING_DRAG, STOPPING_DRAG);
             }
             let away = direction(stage.scene.bodies[body].pose().position - at);

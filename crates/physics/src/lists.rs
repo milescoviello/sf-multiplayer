@@ -12,11 +12,11 @@ pub(crate) enum Owner {
 #[derive(Clone, Debug, Default)]
 struct List {
     keys: Vec<Key>,
-    awake: usize,
+    of_moving_bodies: usize,
 }
 
-/// The engine keeps a list of pairs for every body, those that are awake in front. Where one leaves, the last one of its
-/// part takes the place, so the order in which a body gives its pairs up depends on what left before.
+/// The engine keeps a list of pairs for every body, those of two moving bodies in front. Where one leaves, the last one of
+/// its part takes the place, so the order in which a body gives its pairs up depends on what left before.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Lists {
     of: BTreeMap<Owner, List>,
@@ -27,24 +27,22 @@ fn sorted((one, other): Key) -> Key {
 }
 
 impl List {
-    fn add(&mut self, key: Key, is_awake: bool) {
+    fn add(&mut self, key: Key, is_of_moving_bodies: bool) {
         self.keys.push(key);
-        self.set_awake(self.keys.len() - 1, is_awake);
-    }
-
-    fn remove(&mut self, at: usize) {
-        let at = self.set_awake(at, false);
-        self.keys.swap_remove(at);
-    }
-
-    fn set_awake(&mut self, at: usize, is_awake: bool) -> usize {
-        if (at < self.awake) == is_awake {
-            return at;
+        if is_of_moving_bodies {
+            let last = self.keys.len() - 1;
+            self.keys.swap(self.of_moving_bodies, last);
+            self.of_moving_bodies += 1;
         }
-        self.awake = if is_awake { self.awake + 1 } else { self.awake - 1 };
-        let border = if is_awake { self.awake - 1 } else { self.awake };
-        self.keys.swap(at, border);
-        border
+    }
+
+    fn remove(&mut self, mut at: usize) {
+        if at < self.of_moving_bodies {
+            self.of_moving_bodies -= 1;
+            self.keys.swap(at, self.of_moving_bodies);
+            at = self.of_moving_bodies;
+        }
+        self.keys.swap_remove(at);
     }
 }
 
@@ -53,26 +51,18 @@ impl Lists {
         self.of.get(&owner).map(|list| list.keys.clone()).unwrap_or_default()
     }
 
-    pub(crate) fn add(&mut self, owners: [Owner; 2], key: Key, is_awake: bool) {
+    pub(crate) fn add(&mut self, owners: [Owner; 2], key: Key, is_of_moving_bodies: bool) {
         for owner in owners {
-            self.of.entry(owner).or_default().add(sorted(key), is_awake);
+            self.of.entry(owner).or_default().add(sorted(key), is_of_moving_bodies);
         }
     }
 
     pub(crate) fn remove(&mut self, owners: [Owner; 2], key: Key) {
-        self.at(owners, key, List::remove);
-    }
-
-    pub(crate) fn set_awake(&mut self, owners: [Owner; 2], key: Key, is_awake: bool) {
-        self.at(owners, key, |list, at| _ = list.set_awake(at, is_awake));
-    }
-
-    fn at(&mut self, owners: [Owner; 2], key: Key, change: impl Fn(&mut List, usize)) {
         for owner in owners {
             if let Some(list) = self.of.get_mut(&owner)
                 && let Some(at) = list.keys.iter().position(|own| *own == sorted(key))
             {
-                change(list, at);
+                list.remove(at);
                 if list.keys.is_empty() {
                     self.of.remove(&owner);
                 }
@@ -95,32 +85,17 @@ impl Scene {
         listed.filter(|key| key.0 == shape || key.1 == shape).collect()
     }
 
-    /// A new pair with the ground is listed as if it were asleep, and wakes only when all new pairs are listed.
     pub(crate) fn list(&mut self, new: &[Key]) {
-        let mut late = Vec::new();
         for key in new {
-            let (owners, is_awake) = (self.owners(*key), self.is_awake(key));
-            let is_on_the_ground = owners.iter().any(|owner| matches!(owner, Owner::Ground(_)));
+            let owners = self.owners(*key);
+            let is_of_moving_bodies = [key.0, key.1].iter().all(|shape| self.movable(*shape).is_some());
             self.lists.remove(owners, *key);
-            self.lists.add(owners, *key, is_awake && !is_on_the_ground);
-            late.extend((is_awake && is_on_the_ground).then_some((owners, *key)));
-        }
-        for (owners, key) in late {
-            self.lists.set_awake(owners, key, true);
+            self.lists.add(owners, *key, is_of_moving_bodies);
         }
     }
 
     pub(crate) fn unlist(&mut self, key: Key) {
         self.lists.remove(self.owners(key), key);
-    }
-
-    pub(crate) fn list_who_woke_or_fell_asleep(&mut self, before: &[bool]) {
-        let changed = |body: &BodyId| self.bodies[*body].sleep.asleep != before[*body];
-        for body in (0..self.bodies.len()).filter(changed).collect::<Vec<_>>() {
-            for key in self.lists.of(Owner::Body(body)) {
-                self.lists.set_awake(self.owners(key), key, self.is_awake(&key));
-            }
-        }
     }
 
     pub(crate) fn is_awake(&self, key: &Key) -> bool {
@@ -134,11 +109,11 @@ mod tests {
 
     const OWN: Owner = Owner::Body(0);
 
-    fn list_of(awake: &[usize], asleep: &[usize]) -> Lists {
+    fn list_of(moving: &[usize], ground: &[usize]) -> Lists {
         let mut lists = Lists::default();
-        for (others, is_awake) in [(asleep, false), (awake, true)] {
+        for (others, is_of_moving_bodies) in [(ground, false), (moving, true)] {
             for other in others {
-                lists.add([OWN, Owner::Ground(*other)], (*other, 0), is_awake);
+                lists.add([OWN, Owner::Ground(*other)], (*other, 0), is_of_moving_bodies);
             }
         }
         lists
@@ -156,12 +131,10 @@ mod tests {
     }
 
     #[test]
-    fn pairs_that_are_awake_stay_in_front() {
+    fn pairs_of_two_moving_bodies_stay_in_front() {
         let mut lists = list_of(&[1, 2], &[3, 4, 5]);
         assert_eq!(others(&lists), [1, 2, 5, 3, 4]);
-        lists.set_awake([OWN, Owner::Ground(1)], (0, 1), false);
-        assert_eq!(others(&lists), [2, 1, 5, 3, 4]);
-        lists.remove([OWN, Owner::Ground(2)], (0, 2));
-        assert_eq!(others(&lists), [4, 1, 5, 3]);
+        lists.remove([OWN, Owner::Ground(1)], (0, 1));
+        assert_eq!(others(&lists), [2, 4, 5, 3]);
     }
 }

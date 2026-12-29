@@ -76,9 +76,8 @@ impl Brawl {
                 }
                 is_inside |= away < size * 2.5;
                 stage.scene.push_away(body, &near, hole.pull(10_000.0, seconds, 1.0), Push::Force);
-                let body = &mut stage.scene.bodies[body];
-                if body.drag < STANDS_FAST {
-                    body.velocity *= KEPT_BY_THE_LOOSE;
+                if stage.scene.bodies[body].drag < STANDS_FAST {
+                    stage.scene.slow_down(body, KEPT_BY_THE_LOOSE);
                 }
             }
             if is_inside {
@@ -103,12 +102,12 @@ impl Brawl {
             let harder = if self.tear_a_piece_off(stage, *body, size, at) { PIECES_ARE_PULLED_HARDER } else { 1.0 };
             let near = BlastCenter { at, radius: size * 30.0 * harder, from_below: 0.0 };
             stage.scene.push_away(*body, &near, hole.pull(500.0, seconds, harder), Push::Acceleration);
-            stage.scene.bodies[*body].velocity *= KEPT;
+            stage.scene.slow_down(*body, KEPT);
         }
         let near = BlastCenter { at, radius: size * 30.0, from_below: 0.0 };
         for body in self.loose.keys() {
             stage.scene.push_away(*body, &near, hole.pull(500.0, seconds, 1.0), Push::Acceleration);
-            stage.scene.bodies[*body].velocity *= KEPT;
+            stage.scene.slow_down(*body, KEPT);
         }
     }
 

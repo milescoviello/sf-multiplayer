@@ -132,10 +132,11 @@ impl Game {
     pub fn fixed_update(&mut self, passed: &Passed) {
         self.forget_the_last_frame();
         self.end_of_frame();
+        self.manager.routines_to_resume = self.manager.routines.len();
         self.realtime += f64::from(passed.realtime_seconds);
-        self.unscaled_seconds = passed.unscaled_seconds;
         self.load_the_scene_asked_for();
-        self.pass_the_fixed_steps(passed.seconds);
+        self.pass_the_fixed_steps(passed);
+        self.unscaled_seconds = passed.unscaled_seconds;
     }
 
     fn forget_the_last_frame(&mut self) {
@@ -148,9 +149,10 @@ impl Game {
         self.brawl.news.clear();
     }
 
-    fn pass_the_fixed_steps(&mut self, seconds: f32) {
-        self.clock.pass(seconds);
-        while self.clock.step_fixed_time() {
+    fn pass_the_fixed_steps(&mut self, passed: &Passed) {
+        self.clock.pass(passed.seconds, passed.unscaled_seconds);
+        while self.clock.step_fixed_time(self.time.time_scale) {
+            self.unscaled_seconds = self.clock.fixed_unscaled_delta_time;
             self.brawl.put_objects_back_to_their_bodies(&mut self.stage);
             self.move_the_maps();
             self.tell_the_fight_what_is_on();

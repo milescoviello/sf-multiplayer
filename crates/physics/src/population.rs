@@ -129,6 +129,9 @@ impl Scene {
     pub fn resize_shape(&mut self, shape: ShapeId, form: Form) {
         self.shapes[shape].form = form;
         self.reach.forget(shape);
+        if let Some(body) = self.shapes[shape].body.filter(|body| self.bodies[*body].is_kinematic) {
+            self.wake_the_held(body);
+        }
     }
 
     /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of
@@ -151,7 +154,11 @@ impl Scene {
         for key in known.iter().filter(|key| !minded.contains(key)) {
             self.end_a_pair(*key);
         }
-        self.met_early.extend(minded.into_iter().filter(|key| !known.contains(key)).map(Early::new));
+        for key in minded.into_iter().filter(|key| !known.contains(key)) {
+            if !self.met_early.iter().any(|early| self.moving_first(early.key) == key) {
+                self.met_early.push(Early::new(key));
+            }
+        }
     }
 
     pub fn shapes_of(&self, body: BodyId) -> impl Iterator<Item = ShapeId> {
@@ -180,6 +187,7 @@ impl Scene {
         self.smoothing.forget(body);
         self.targets.remove(&body);
         self.settling.remove(&body);
+        self.led_by_their_objects.remove(&body);
         self.are_bodies_here[body] = false;
         self.leaving_bodies.push(body);
         self.leaving_numbers.extend(self.body_numbers[body].take());
@@ -240,6 +248,7 @@ impl Scene {
     fn end_a_pair(&mut self, key: (usize, usize)) {
         self.unlist(key);
         if let Some(pair) = self.pairs.remove(&key) {
+            self.lasting.end(&key);
             if let Some(id) = pair.id {
                 self.pair_ids.give_back(id);
             }

@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: lasers of the maps hurt
+
+- The beams of the ten laser maps burn and hold whoever touches them, as in the game: 1,000 damage a second. Players
+  walked through them before.
+- What a map marks for it shrinks away when the map leaves, on 25 maps. It slid out with the map before.
+- The camera shakes in slow motion as strongly as in the game.
+- A recorded match of the game over the first three laser maps plays the same here in all 1,435 frames, bit for bit.
+
 ## 2026-12-29: the boss of the Halloween maps
 
 - Whoever takes the boss's weapon on Halloween2, 5, 8 and 11 becomes the boss: they fly with beating wings instead of

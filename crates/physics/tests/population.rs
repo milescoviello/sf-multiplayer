@@ -390,3 +390,19 @@ fn a_held_body_that_is_led_turns_by_what_rounding_makes_of_its_rotation() {
     scene.step();
     assert_eq!(scene.bodies[own].spin, Vec3::ZERO);
 }
+
+#[test]
+fn a_script_that_sets_the_speed_of_a_held_body_brings_its_object_back() {
+    let mut scene = floor();
+    let own = crate_at(&mut scene, 0.0, 0.5);
+    run(&mut scene, 1);
+    scene.set_kinematic(own, true);
+    let shown = scene.local_of(own, &at(0.0, 0.75));
+    scene.stored_places.insert(own, shown);
+    let height = |scene: &Scene| scene.place_of_the_object(own).position.y;
+    run(&mut scene, 2);
+    assert_eq!(height(&scene), 0.75, "it sleeps, so its object stays where it was shown last");
+    scene.slow_down(own, 0.0);
+    run(&mut scene, 1);
+    assert!((height(&scene) - scene.bodies[own].pose().position.y).abs() < 1e-5);
+}

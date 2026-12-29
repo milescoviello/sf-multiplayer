@@ -8,6 +8,7 @@ use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
 use crate::devices::Source;
 use crate::fighter::Brawl;
+use crate::killing_floor;
 use crate::loose::Toss;
 
 pub const MAP: u64 = 0;
@@ -27,11 +28,15 @@ pub enum News {
 
 impl Brawl {
     pub fn enter(&mut self, stage: &mut Stage, map: &Tree) {
-        let level = if self.plays_as_guest {
-            Level::new_as_guest(stage, map, self.luck())
-        } else {
-            Level::new(stage, map, self.luck())
-        };
+        self.load(stage, map);
+        if let Some(level) = self.levels.get_mut(&MAP) {
+            level.update(stage, Frame::of(0.0));
+        }
+    }
+
+    pub fn load(&mut self, stage: &mut Stage, map: &Tree) {
+        let level = Level::load(stage, map, self.luck(), self.plays_as_guest);
+        self.killing_floors = killing_floor::all_of(&level);
         self.levels.insert(MAP, level);
     }
 

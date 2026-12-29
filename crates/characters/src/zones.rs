@@ -1,13 +1,14 @@
 use serde::{Deserialize, Serialize};
-use sf_maps::Part;
-use sf_physics::math::Vec3;
+use sf_maps::{Part, Shape};
+use sf_physics::math::{Quat, Vec3};
 use sf_physics::script::{distance, turn_vector};
 use sf_physics::unity::{self, Local, Object, Outline};
 use sf_physics::{BodyId, Cast, Form, Push, Scene, ShapeId};
-use sf_stage::Stage;
+use sf_stage::{Level, Stage};
 
 use crate::body_part::BodyPart;
 use crate::fighter::Brawl;
+use crate::loose::KEPT_LAYERS;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const FARTHEST: f32 = 50.0;
@@ -41,8 +42,15 @@ pub struct Reach {
     pub is_on: bool,
 }
 
+#[derive(Clone, Copy)]
+enum Carrier {
+    Fighter(usize),
+    Level { id: u64, node: usize },
+    Device { id: u64, node: usize },
+}
+
 pub(crate) struct Volume {
-    by: Option<usize>,
+    carrier: Carrier,
     effect: Effect,
     pub zone: sf_physics::Zone,
 }
@@ -88,63 +96,85 @@ impl Brawl {
         }
     }
 
-    fn planted_beams(&self) -> Vec<Volume> {
-        let mut found = Vec::new();
-        for level in self.devices.values().map(|device| &device.level) {
-            for (node, own) in level.tree.nodes.iter().enumerate().filter(|(node, _)| level.is_active(*node)) {
-                let burns = own.parts.iter().find_map(|part| match *part {
-                    Part::BurnsInside { damage_per_second, push_per_second } => {
-                        Some(Effect::Burns { damage_per_second, push_per_second })
-                    }
-                    _ => None,
-                });
-                let shape = own.parts.iter().find_map(|part| match part {
-                    Part::Collider(collider) if collider.trigger => Some(&collider.shape),
-                    _ => None,
-                });
-                let (Some(effect), Some(sf_maps::Shape::Box { center, size })) = (burns, shape) else { continue };
-                let (center, size) = (Vec3::from_array(*center), Vec3::from_array(*size));
-                let object = level.object_of(node);
-                let outline = Outline::Box { size };
-                let place = unity::place_in_world(&object, center, outline);
-                let zone = sf_physics::Zone { body: None, place, half: half(&object, outline) };
-                found.push(Volume { by: None, effect, zone });
-            }
-        }
-        found
+    fn volumes_of(level: &Level, carried_by: impl Fn(usize) -> Carrier) -> impl Iterator<Item = Volume> {
+        level.active_trigger_damages().filter_map(move |node| {
+            let parts = &level.tree.nodes[node].parts;
+            let effect = parts.iter().find_map(|part| match *part {
+                Part::BurnsInside { damage_per_second, push_per_second } => {
+                    Some(Effect::Burns { damage_per_second, push_per_second })
+                }
+                _ => None,
+            })?;
+            let (center, size) = parts.iter().find_map(|part| match part {
+                Part::Collider(sf_maps::Collider { trigger: true, shape: Shape::Box { center, size }, .. }) => {
+                    Some((Vec3::from_array(*center), Vec3::from_array(*size)))
+                }
+                _ => None,
+            })?;
+            let (object, outline) = (level.object_of(node), Outline::Box { size });
+            let carrier = level.body_with(node);
+            let place = match carrier {
+                Some((above, _)) => unity::place_in_body(&level.object_of(above), &object, center, outline),
+                None => unity::place_in_world(&object, center, outline),
+            };
+            let body = carrier.map(|(_, body)| body);
+            let layer = level.tree.nodes[node].layer;
+            let zone = sf_physics::Zone { body, place, half: half(&object, outline), layer };
+            Some(Volume { carrier: carried_by(node), effect, zone })
+        })
     }
 
     pub(crate) fn volumes(&self) -> Vec<Volume> {
         let mut found = Vec::new();
         for (index, fighter) in self.fighters.iter().enumerate() {
             let Some(held) = &fighter.held else { continue };
-            let trigger = self.anatomy.armory[held.weapon].zone.and_then(|zone| zone.trigger);
+            let armament = &self.anatomy.armory[held.weapon];
+            let trigger = armament.zone.and_then(|zone| zone.trigger);
             let Some(trigger) = trigger.filter(|_| held.reach.is_some_and(|reach| reach.is_on)) else { continue };
             let Some([weapon, object]) = fighter.weapon_and_zone(&self.anatomy, &trigger) else { continue };
             let outline = Outline::Box { size: trigger.size };
             let place = unity::place_in_body(&weapon, &object, trigger.center, outline);
-            let zone = sf_physics::Zone { body: Some(held.body()), place, half: half(&object, outline) };
-            found.push(Volume { by: Some(index), effect: trigger.effect, zone });
+            let is_a_trigger = |part: &Part| matches!(part, Part::Collider(own) if own.trigger);
+            let own_layer = armament.tree.nodes.iter().find(|node| node.parts.iter().any(is_a_trigger));
+            let kept = own_layer.map(|node| node.layer).filter(|layer| KEPT_LAYERS.contains(layer));
+            let (body, half, layer) = (Some(held.body()), half(&object, outline), kept.unwrap_or(fighter.layer));
+            let zone = sf_physics::Zone { body, place, half, layer };
+            found.push(Volume { carrier: Carrier::Fighter(index), effect: trigger.effect, zone });
         }
-        found.extend(self.planted_beams());
+        for (id, level) in &self.levels {
+            found.extend(Self::volumes_of(level, |node| Carrier::Level { id: *id, node }));
+        }
+        for (id, device) in &self.devices {
+            found.extend(Self::volumes_of(&device.level, |node| Carrier::Device { id: *id, node }));
+        }
         found
     }
 
     pub(crate) fn what_the_volumes_reach(&self, scene: &Scene, volumes: &[(Volume, Vec<ShapeId>)]) -> Vec<Reached> {
         let mut found = Vec::new();
-        for (Volume { by, effect, zone }, inside) in volumes {
-            let rotation = by.map_or(Some(zone.place.rotation), |index| {
-                let fighter = &self.fighters[index];
-                let trigger = self.anatomy.armory[fighter.held.as_ref()?.weapon].zone?.trigger?;
-                Some(fighter.weapon_and_zone(&self.anatomy, &trigger)?[1].place().rotation)
-            });
-            let Some(toward) = rotation.map(|rotation| turn_vector(rotation, FORWARD)) else { continue };
+        for (Volume { carrier, effect, zone }, inside) in volumes {
+            let Some(rotation) = self.rotation_of(*carrier) else { continue };
+            let toward = turn_vector(rotation, FORWARD);
+            let by = if let Carrier::Fighter(index) = carrier { Some(*index) } else { None };
             for shape in inside.iter().filter(|shape| scene.still_meets(zone, **shape)) {
                 let Some(body) = scene.shapes[*shape].body else { continue };
-                found.push(Reached { by: *by, body, effect: *effect, toward });
+                found.push(Reached { by, body, effect: *effect, toward });
             }
         }
         found
+    }
+
+    fn rotation_of(&self, carrier: Carrier) -> Option<Quat> {
+        let place = match carrier {
+            Carrier::Fighter(index) => {
+                let fighter = &self.fighters[index];
+                let trigger = self.anatomy.armory[fighter.held.as_ref()?.weapon].zone?.trigger?;
+                fighter.weapon_and_zone(&self.anatomy, &trigger)?[1].place()
+            }
+            Carrier::Level { id, node } => self.levels.get(&id)?.place_of(node),
+            Carrier::Device { id, node } => self.devices.get(&id)?.level.place_of(node),
+        };
+        Some(place.rotation)
     }
 
     pub(crate) fn feel(&mut self, stage: &mut Stage, Reached { by, body, effect, toward }: Reached) {
@@ -162,9 +192,8 @@ impl Brawl {
                 let seconds = stage.scene.settings.step_seconds;
                 BodyPart::take_damage(self, stage, body, damage_per_second * seconds, None);
                 self.shakes.push(toward * seconds);
-                let body = &mut stage.scene.bodies[body];
-                body.shove(toward * seconds * push_per_second, Push::Acceleration);
-                body.velocity *= 0.0;
+                stage.scene.bodies[body].shove(toward * seconds * push_per_second, Push::Acceleration);
+                stage.scene.slow_down(body, 0.0);
             }
             Effect::Blows { force, range } => {
                 let held = by.and_then(|by| self.fighters[by].held.as_ref());
@@ -183,6 +212,7 @@ impl Brawl {
 
 #[cfg(test)]
 mod tests {
+    use sf_maps::{Collider, Node, Part, Shape, Surface, Tree};
     use sf_physics::math::vec3;
 
     use super::{Effect, Reached};
@@ -196,5 +226,36 @@ mod tests {
         brawl.feel(&mut stage, Reached { by: Some(0), body, effect, toward: vec3(0.0, 0.0, 1.0) });
         let own = &brawl.fighters[1];
         assert!(own.health_handler.health < 100.0 && own.controller.damager.is_none());
+    }
+
+    #[test]
+    fn a_laser_of_the_map_burns_who_stands_in_it_and_spares_who_travels() {
+        let (mut stage, mut brawl) = two_players(false);
+        let shape = Shape::Box { center: [0.0; 3], size: [4.0, 40.0, 4.0] };
+        let surface = Surface::default();
+        let collider = Collider { file_order: 0, shape, trigger: true, enabled: true, surface, hazard: None };
+        let burns = Part::BurnsInside { damage_per_second: 100.0, push_per_second: 0.0 };
+        let laser = Node {
+            name: "Laser".into(),
+            parent: None,
+            active: true,
+            layer: 0,
+            position: [0.0, 0.0, -5.0],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            parts: vec![Part::Collider(collider), burns],
+            file_orders: vec![],
+        };
+        brawl.enter(&mut stage, &Tree { name: "Map".into(), nodes: vec![laser] });
+        let health =
+            |brawl: &crate::Brawl| brawl.fighters.iter().map(|own| own.health_handler.health).collect::<Vec<_>>();
+        stage.scene.layers_met.iter_mut().for_each(|met| *met &= !(1 << 18));
+        brawl.fighters[1].set_collision(&mut stage.scene, false);
+        brawl.step(&mut stage);
+        assert_eq!(health(&brawl), [100.0, 100.0]);
+        brawl.fighters[1].set_collision(&mut stage.scene, true);
+        brawl.step(&mut stage);
+        let [outside, inside] = [0, 1].map(|index| health(&brawl)[index]);
+        assert!(outside > 99.0 && inside < 99.0, "{outside} and {inside}");
     }
 }

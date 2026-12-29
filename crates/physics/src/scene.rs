@@ -145,7 +145,6 @@ struct PairWork {
 struct StepWork {
     poses: Vec<Transform>,
     sleepers: Vec<usize>,
-    slept: Vec<bool>,
     movers: Vec<Mover>,
     neighbours: Vec<u32>,
 }
@@ -161,6 +160,7 @@ pub struct Scene {
     pub(crate) smoothing: Smoothing,
     pub(crate) targets: BTreeMap<BodyId, Transform>,
     pub(crate) settling: BTreeMap<BodyId, u8>,
+    pub(crate) led_by_their_objects: BTreeSet<BodyId>,
     pub(crate) bodies_elsewhere: usize,
     pub(crate) are_held_elsewhere: bool,
     pub shapes: Vec<Shape>,
@@ -218,6 +218,7 @@ impl Scene {
             smoothing: Smoothing::default(),
             targets: BTreeMap::new(),
             settling: BTreeMap::new(),
+            led_by_their_objects: BTreeSet::new(),
             bodies_elsewhere: 0,
             are_held_elsewhere: false,
             shapes: vec![],
@@ -267,7 +268,6 @@ impl Scene {
         let mut work = std::mem::take(&mut self.step_work);
         work.poses.clear();
         work.sleepers.clear();
-        work.slept.clear();
         work.movers.clear();
         work.neighbours.clear();
         work
@@ -278,7 +278,7 @@ impl Scene {
     }
 
     pub fn step(&mut self) {
-        let StepWork { mut poses, mut sleepers, mut slept, mut movers, mut neighbours } = self.take_step_work();
+        let StepWork { mut poses, mut sleepers, mut movers, mut neighbours } = self.take_step_work();
         self.note_where_everyone_was();
         let hanging = self.hanging();
         let held = self.locked_centers();
@@ -299,7 +299,6 @@ impl Scene {
         self.groups.note_who_woke(sleepers.iter().copied().filter(|body| !resting[*body]));
         let Settings { gravity, step_seconds, .. } = self.settings;
         self.give_back_ids_of_sleepers(&resting);
-        slept.extend(self.bodies.iter().map(|body| body.sleep.asleep));
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
             if resting {
@@ -309,7 +308,6 @@ impl Scene {
             }
         }
         self.speed_up_the_led();
-        self.list_who_woke_or_fell_asleep(&slept);
         movers.extend(self.bodies.iter().map(mover));
         let mut constraints = self.constraints(&movers);
         let mut motions = std::mem::take(&mut constraints.motions);
@@ -348,6 +346,7 @@ impl Scene {
             }
         }
         self.follow_what_they_hang_from(hanging);
+        self.show_who_was_woken();
         for _ in 0..velocity_iterations {
             constraints.solver.solve(&mut motions, true);
         }
@@ -371,7 +370,7 @@ impl Scene {
         }
         constraints.motions = motions;
         self.workspace = Some(constraints);
-        self.restore_step_work(StepWork { poses, sleepers, slept, movers, neighbours });
+        self.restore_step_work(StepWork { poses, sleepers, movers, neighbours });
     }
 
     fn project_joints(&mut self, frames_in_centers: &[[Transform; 2]]) {
@@ -497,7 +496,7 @@ impl Scene {
         near.extend(met.into_iter().map(Early::new));
         keys.extend(near.iter().map(|early| early.key));
         minded.extend(self.minded(&keys));
-        for Early { key, id, has_met_before } in near.iter().cloned() {
+        for Early { key, id, has_met_before, .. } in near.iter().cloned() {
             self.pairs_made += 1;
             let born = self.pairs_made;
             let is_moving = self.movable(key.0).or(self.movable(key.1)).is_some();
@@ -676,6 +675,10 @@ impl Scene {
         }
     }
 
+    pub(crate) fn do_layers_meet(&self, one: u8, other: u8) -> bool {
+        self.layers_met[one as usize % 32] >> (other % 32) & 1 == 1
+    }
+
     pub(crate) fn minded(&self, near: &[(usize, usize)]) -> Vec<(usize, usize)> {
         let are_kept_apart = |a: usize, b: usize| {
             let joins = |joint: &Joint| joint.bodies == [Some(a), Some(b)] || joint.bodies == [Some(b), Some(a)];
@@ -683,7 +686,7 @@ impl Scene {
         };
         let minded = |(first, second): &&(usize, usize)| {
             let (one, other) = (&self.shapes[*first], &self.shapes[*second]);
-            self.layers_met[one.layer as usize % 32] >> (other.layer % 32) & 1 == 1
+            self.do_layers_meet(one.layer, other.layer)
                 && !one.body.zip(other.body).is_some_and(|(a, b)| are_kept_apart(a, b))
         };
         near.iter().filter(minded).map(|key| self.moving_first(*key)).collect()
@@ -702,6 +705,7 @@ impl Scene {
             let key = self.moving_first(*key);
             self.unlist(key);
             let Some(pair) = self.pairs.remove(&key) else { continue };
+            self.lasting.end(&key);
             if let Some(id) = pair.id {
                 self.pair_ids.give_back(id);
             }

@@ -339,7 +339,7 @@ impl Builder {
             Some(_) => place_in_body(&own, &own, line.vector(2), outline),
             None => place_in_world(&own, line.vector(2), outline),
         };
-        self.zones.insert(name.into(), Zone { body, place, half });
+        self.zones.insert(name.into(), Zone { body, place, half, layer: 0 });
     }
 }
 

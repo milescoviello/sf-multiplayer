@@ -364,6 +364,7 @@ DamageEvent = ["arms/*", "blasts/*"]
 DamagerHolder = ["arms/*", "blasts/*"]
 Explosion = ["arms/*", "blasts/*"]
 LaserRaycast = ["arms/*", "blasts/*"]
+TriggerDamage = ["matches/lasers-*"]
 
 [[section.group]]
 name = "Moving parts"
@@ -652,15 +653,38 @@ kind = "game"
 
 [[section.group]]
 name = "A recorded match over three maps"
-parts = ["time, map changes, wins and deaths", "every limb of both players", "every weapon that lies around"]
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "the camera when it shakes"]
 [section.group.proofs]
 "time, map changes, wins and deaths" = "test:the_next_map_replaces_the_last_one_and_only_one_death_counts_in_a_step"
 "every limb of both players" = "crates/game/src/game.rs#pub fn fixed_update"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
 "every weapon that lies around" = "test:a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
 [section.group.compared_in]
 "time, map changes, wins and deaths" = ["matches/three-maps-manager"]
 "every limb of both players" = ["matches/three-maps-players"]
+"what the scripts of both players know" = ["matches/three-maps-scripts"]
 "every weapon that lies around" = ["matches/three-maps-weapons"]
+"the camera when it shakes" = ["matches/three-maps-camera"]
+
+[[section.group]]
+name = "A recorded match over three maps with lasers"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the maps", "the camera when it shakes"]
+open = ["the other seven maps with lasers"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_laser_of_the_map_burns_who_stands_in_it_and_spares_who_travels"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the maps" = "crates/stage/src/level.rs#fn follow_the_bodies"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/lasers-manager"]
+"every limb of both players" = ["matches/lasers-players"]
+"what the scripts of both players know" = ["matches/lasers-scripts"]
+"every body of the maps" = ["matches/lasers-map-parts"]
+"the camera when it shakes" = ["matches/lasers-camera"]
 
 [[section]]
 title = "A match as it looks"

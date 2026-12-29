@@ -7,7 +7,7 @@ use super::brawl::knock;
 use super::rig::{accelerate, change_velocity};
 use super::{Fighter, weigh};
 use crate::anatomy::{Anatomy, Limb};
-use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS};
+use crate::loose::KEPT_LAYERS;
 use crate::{Controller, Fighting};
 
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
@@ -126,17 +126,16 @@ impl Fighter {
             if stage.scene.bodies[*body].is_kinematic == on {
                 continue;
             }
-            if on {
-                stage.scene.set_kinematic(*body, on);
-            }
-            let node = &anatomy.tree.nodes[*node];
-            let pose = stage.scene.bodies[*body].pose();
-            let stored = stage.scene.stored_places.get(body).copied();
-            let stored = stored.unwrap_or_else(|| self.holder.local(&pose, UNIT));
-            let own = Local { scale: Vec3::from_array(node.scale), ..stored };
-            stage.make_colliders_again(*body, node, &self.holder.holding(own));
             if !on {
-                stage.scene.set_kinematic(*body, on);
+                let node = &anatomy.tree.nodes[*node];
+                let pose = stage.scene.bodies[*body].pose();
+                let stored = stage.scene.stored_places.get(body).copied();
+                let stored = stored.unwrap_or_else(|| self.holder.local(&pose, UNIT));
+                let own = Local { scale: Vec3::from_array(node.scale), ..stored };
+                stage.place_colliders(*body, node, &self.holder.holding(own));
+            }
+            stage.scene.set_kinematic(*body, on);
+            if !on {
                 weigh(&mut stage.scene, *body);
             }
         }
@@ -150,7 +149,7 @@ impl Fighter {
         let own: Vec<BodyId> = self.all_bodies().collect();
         for shape in 0..scene.shapes.len() {
             let Shape { body, layer, .. } = scene.shapes[shape];
-            let keeps_its_own = [HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS].contains(&layer);
+            let keeps_its_own = KEPT_LAYERS.contains(&layer);
             if !keeps_its_own && body.is_some_and(|body| own.contains(&body)) {
                 scene.set_layer(shape, if is_on { self.layer } else { MEETS_NOBODY });
             }

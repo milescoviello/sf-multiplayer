@@ -81,11 +81,13 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `| cargo run -p sf-progress -- note plays` the result goes to `docs/compared/plays.toml`. Run it before a merge that
   touches `characters`, `physics` or `stage`.
 - **Matches:** a play with the line `match` starts in the game's own join room and leaves the match to the game: players
-  join with `press`, `hurt DAMAGE BY` is a hit by another player, and the match goes on over its maps. The recorder waits
-  as long as the game does at 60 frames a second. The matches are in `tools/character-recorder/matches`.
+  join with `press`, `hurt DAMAGE BY` is a hit by another player, and the match goes on over its maps. `maps NUMBER...`
+  names the scenes it goes over instead of random ones. The recorder waits as long as the game does at 60 frames a
+  second. The matches are in `tools/character-recorder/matches`.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
-  the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights,
-  the weapons that lie around and the parts of its maps. With `| cargo run -p sf-progress -- note matches` the result goes to
+  the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
+  and what their scripts know, the weapons that lie around, the parts of its maps and the camera. With
+  `| cargo run -p sf-progress -- note matches` the result goes to
   `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
   `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` plays 16 fixed
   matches of 20,000 frames with players that move at random and prints a fingerprint of each, then how long a frame

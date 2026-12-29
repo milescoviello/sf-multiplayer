@@ -45,6 +45,7 @@ impl Brawl {
             *shrinks = Some(ShrinkOverTime::default());
         }
         self.devices.values_mut().for_each(|device| device.level.shrink());
+        self.levels.values_mut().for_each(Level::shrink_what_goes_with_the_level);
     }
 
     pub fn lets_them_act(&self) -> bool {
