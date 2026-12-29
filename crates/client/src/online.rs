@@ -8,6 +8,7 @@ use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::{Event, Piece};
 use sf_maps::GameMap;
 use sf_maps::draw::{Art, Scene};
+use sf_stage::MapSound;
 use sf_world::GameFiles;
 use winit::keyboard::KeyCode;
 
@@ -523,6 +524,13 @@ impl Online {
         for piece in self.arena.take_broken_pieces() {
             self.connection.break_a_piece(piece)?;
         }
+        for sound in self.arena.take_sounds_of_the_map() {
+            let noise = match sound {
+                MapSound::GhostPlatform => Noise::GhostPlatform,
+                MapSound::BreakingIce => Noise::BreakingIce,
+            };
+            self.noises.push(Sounding { by: None, noise });
+        }
         let events = self.arena.take_events();
         self.show_what_they_do(&events);
         if let Some(own) = &mut self.own {
@@ -557,6 +565,9 @@ impl Online {
             }
         }
         self.props.weapons.step(seconds * pace, &mut self.arena);
+        let looks = self.arena.map_looks();
+        self.map_hums.set_looks(&looks);
+        self.map_hums.step(seconds * pace);
         self.show_the_shots(seconds * pace)?;
         for slot in self.players.keys() {
             let color = self.props.colors[usize::from(*slot) % self.props.colors.len()];
@@ -641,7 +652,6 @@ impl Online {
         let hands = self.arena.in_hands();
         let things: Vec<_> = made.into_iter().chain(hands).collect();
         self.props.devices.follow(&things, &lit, seconds);
-        self.map_hums.step(seconds);
         let is_new = self.props.devices.take_new_fire();
         if let Some(fire) = &mut self.props.fire {
             if is_new {

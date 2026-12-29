@@ -3,7 +3,7 @@ use sf_maps::{
     Shape, Surface, Tree,
 };
 use sf_physics::math::vec3;
-use sf_stage::{Frame, Happening, Level, Luck, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, MapSound, Stage};
 
 fn node(name: &str, parent: Option<u32>, at: [f32; 3], parts: Vec<Part>) -> Node {
     let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
@@ -72,9 +72,11 @@ fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
         [1, 2, 3].map(|node: usize| stage.scene.bodies[level.added.bodies[node].expect("a piece")].is_kinematic)
     };
     level.strike(&mut stage, 1, vec3(0.0, -7.0, 0.0), 1.0);
+    assert!(level.happened.is_empty());
     assert_eq!(held(&stage, &level), [true; 3]);
     level.strike(&mut stage, 1, vec3(0.0, -16.0, 0.0), 1.0);
     assert_eq!(held(&stage, &level), [false, false, true]);
+    assert!(matches!(level.happened[0], Happening::Heard(MapSound::BreakingIce)));
     play(&mut stage, &mut level, 1);
     assert!(level.happened.iter().any(|happening| matches!(happening, Happening::Gone { node: 4 })));
     let speed = |node: usize| stage.scene.bodies[level.added.bodies[node].expect("a piece")].velocity.y;

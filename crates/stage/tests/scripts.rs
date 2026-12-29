@@ -6,7 +6,7 @@ use sf_maps::{
 };
 use sf_physics::Push;
 use sf_physics::math::vec3;
-use sf_stage::{Frame, Level, Luck, Materials, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, MapSound, Materials, Stage};
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
@@ -267,6 +267,18 @@ fn a_ghost_platform_is_see_through_while_it_stands_aside() {
         let [on, off] = [(false, Materials::On), (true, Materials::Off)];
         assert_eq!(seen, if start_on { [on, off, on] } else { [off, on, off] });
     }
+}
+
+#[test]
+fn a_ghost_platform_is_heard_when_it_starts_to_fade() {
+    let heard_in = |start_on: bool| {
+        let (mut stage, mut level) = ghost(start_on, 2.0);
+        (1..400).find(|_| {
+            level.update(&mut stage, Frame::of(FRAME_SECONDS));
+            level.happened.iter().any(|what| matches!(what, Happening::Heard(MapSound::GhostPlatform)))
+        })
+    };
+    assert_eq!([true, false].map(heard_in), [Some(181), Some(121)]);
 }
 
 #[test]

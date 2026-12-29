@@ -1,7 +1,10 @@
+use std::collections::HashMap;
+
 use fastrand::Rng;
 use glam::{Affine3A, Vec3};
 use sf_maps::draw::{Scene, Voice};
 use sf_maps::sound::SoundId;
+use sf_stage::Look;
 
 use crate::mixer::{Origin, Tone};
 use crate::noises::Hum;
@@ -14,6 +17,7 @@ struct Hummer {
     voice: Voice,
     sound: SoundId,
     volume: f32,
+    target: Option<f32>,
     at: Vec3,
     moved: f32,
 }
@@ -23,6 +27,7 @@ pub struct MapHums {
     map: u64,
     hummers: Vec<Hummer>,
     coming: Option<Vec<Hummer>>,
+    lava: HashMap<usize, Vec<usize>>,
     since_measured: f32,
 }
 
@@ -36,6 +41,28 @@ fn eased(now: f32, wanted: f32, share: f32) -> f32 {
     now + (wanted - now) * share.clamp(0.0, 1.0)
 }
 
+fn below(scene: &Scene, node: usize, ancestor: usize) -> bool {
+    std::iter::successors(Some(node), |node| scene.nodes[*node].parent).any(|node| node == ancestor)
+}
+
+fn lava_voices(scene: &Scene) -> HashMap<usize, Vec<usize>> {
+    let mut found = HashMap::new();
+    for (node, raw) in scene.nodes.iter().enumerate() {
+        if !raw.scripts.iter().any(|script| &**script == "LavaFlow") {
+            continue;
+        }
+        let Some(pillar) =
+            raw.parent.and_then(|parent| scene.nodes[parent].parent).and_then(|parent| scene.nodes[parent].parent)
+        else {
+            continue;
+        };
+        if let Some(voice) = scene.voices.iter().find(|voice| below(scene, voice.node, pillar)) {
+            found.entry(voice.node).or_insert_with(Vec::new).push(node);
+        }
+    }
+    found
+}
+
 impl MapHums {
     pub fn enter(&mut self, scene: &Scene) {
         let placed = Placed::of(scene);
@@ -44,10 +71,12 @@ impl MapHums {
         let hummer = |voice: &Voice| Hummer {
             sound: voice.sounds[random.usize(..voice.sounds.len())].clone(),
             volume: if voice.grows_with_speed.is_some() { 0.0 } else { voice.volume },
+            target: None,
             at: placed.world[voice.node].translation.into(),
             moved: 0.0,
             voice: voice.clone(),
         };
+        self.lava = lava_voices(scene);
         self.coming = Some(heard.map(hummer).collect());
     }
 
@@ -55,6 +84,15 @@ impl MapHums {
         if let Some(coming) = self.coming.take() {
             self.hummers = coming;
             self.map += 1;
+        }
+    }
+
+    pub fn set_looks(&mut self, looks: &HashMap<usize, Look>) {
+        let lava = &self.lava;
+        for hummer in self.coming.as_mut().unwrap_or(&mut self.hummers) {
+            let Some(nodes) = lava.get(&hummer.voice.node) else { continue };
+            hummer.target =
+                nodes.iter().filter_map(|node| looks.get(node).and_then(|look| look.fades_to_volume)).next_back();
         }
     }
 
@@ -66,9 +104,13 @@ impl MapHums {
         }
     }
 
-    /// Places come from the server a few times a second, so the speed is taken over several frames.
     pub fn step(&mut self, seconds: f32) {
         const MEASURED_OVER: f32 = 0.1;
+        for hummer in &mut self.hummers {
+            if let Some(wanted) = hummer.target {
+                hummer.volume = eased(hummer.volume, wanted, seconds * 3.0);
+            }
+        }
         self.since_measured += seconds;
         if self.since_measured < MEASURED_OVER {
             return;
@@ -124,9 +166,13 @@ impl Fire {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+    use std::rc::Rc;
+
     use glam::{Affine3A, Vec3};
     use sf_maps::draw::{Node, Scene, Voice};
     use sf_maps::sound::{Bus, SoundId};
+    use sf_stage::Look;
 
     use super::{Fire, MapHums};
 
@@ -178,6 +224,45 @@ mod tests {
         assert!((volumes(&hums)[1] - 0.16).abs() < 1e-5, "{:?}", volumes(&hums));
         hums.step(0.1);
         assert_eq!(volumes(&hums), [0.7, 0.0]);
+    }
+
+    #[test]
+    fn lava_volume_follows_its_pillar_audio() {
+        let node = |name: &str, parent: Option<usize>, scripts: &[&str]| Node {
+            name: name.into(),
+            parent,
+            active: true,
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            scripts: scripts.iter().map(|script| Rc::from(*script)).collect(),
+            network_index: None,
+            weapon: None,
+            layer: 0,
+            mass: None,
+            colliders: vec![],
+        };
+        let nodes = vec![
+            node("Map", None, &[]),
+            node("Lava_Pillar", Some(0), &[]),
+            node("LavaEffect", Some(1), &[]),
+            node("Mesh", Some(2), &["LavaFlow"]),
+            node("PillarAudio", Some(1), &[]),
+        ];
+        let mut audio = voice(None);
+        audio.node = 4;
+        audio.volume = 0.0;
+        let mut hums = MapHums::default();
+        hums.enter(&Scene { nodes, voices: vec![audio], ..Scene::default() });
+        hums.arrive();
+        let looks = HashMap::from([(3, Look { fades_to_volume: Some(0.5), ..Look::default() })]);
+        hums.set_looks(&looks);
+        hums.step(0.1);
+        assert!((volumes(&hums)[0] - 0.15).abs() < 1e-6);
+        let looks = HashMap::from([(3, Look { fades_to_volume: Some(0.0), ..Look::default() })]);
+        hums.set_looks(&looks);
+        hums.step(0.1);
+        assert!((volumes(&hums)[0] - 0.105).abs() < 1e-6);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 mod buses;
 mod fighter;
+mod map;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -10,14 +11,13 @@ use lewton::samples::InterleavedSamples;
 
 pub use buses::{Bus, Buses, Duck};
 pub use fighter::{FighterSounds, WeaponSounds};
+pub use map::MapSounds;
 
 use crate::extract::MAIN_SCENE;
 use crate::extract::hierarchy::Hierarchy;
 use crate::managed::{Settings, Value};
 use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
-/// FMOD leaves a stream's setup data out and names it by checksum. These are the ten the game's sounds use, taken from
-/// the table of the fsbex project.
 const SETUPS: &[u8] = include_bytes!("vorbis-setups.bin");
 const AUDIO_CLIP: i32 = 83;
 const VORBIS: u32 = 15;

@@ -688,8 +688,8 @@ open = ["two players in sync on fast and slow connections", "replays"]
 name = "Sound"
 scripts = ["AudioManager", "ChainSounds", "FlameAudioHandler", "GhostPlatformSound", "IceDestructionAudio",
   "LaserAudioHandler", "LevelEditorSoundHandler", "MusicHandler", "PlayRandomClip", "RandomPitch", "SoundPan"]
-parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer", "volume options"]
-open = ["lava", "lasers", "ghost platforms"]
+parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer", "lava", "volume options"]
+open = ["lasers"]
 [section.group.proofs]
 "reading every sound" = "crates/maps/src/sound/mod.rs#pub fn decode"
 "volume options" = "crates/client/src/options.rs#fn volumes"
@@ -701,6 +701,9 @@ open = ["lava", "lasers", "ghost platforms"]
 "mixer" = "test:the_black_hole_drowns_everything_else"
 "ChainSounds" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
 "FlameAudioHandler" = "test:a_fire_is_heard_for_three_seconds"
+"GhostPlatformSound" = "test:map_sound_cooldowns_match_the_game"
+"IceDestructionAudio" = "test:map_sound_cooldowns_match_the_game"
+"lava" = "test:lava_volume_follows_its_pillar_audio"
 
 [[section]]
 title = "Bot training"

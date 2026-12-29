@@ -80,6 +80,13 @@ pub enum Happening {
     Shake(Vec3),
     Carry { body: BodyId, by: Vec3 },
     Called { node: usize, action: CallAction },
+    Heard(MapSound),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapSound {
+    GhostPlatform,
+    BreakingIce,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -102,6 +109,7 @@ pub enum Materials {
 pub struct Look {
     pub materials: Materials,
     pub texture_offset: Option<f32>,
+    pub fades_to_volume: Option<f32>,
 }
 
 /// The engine starts scripts in the order of the file and then runs them from the last one to the first. That shows in the
