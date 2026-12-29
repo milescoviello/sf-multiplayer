@@ -8,7 +8,9 @@ mod scripts;
 pub use arrival::Cue;
 pub use guest::Guided;
 pub use level::{Frame, Happening, Level, Look, Luck, MapSound, Materials, State};
-pub use scripts::{AnimationTarget, CodeAnimation, CodeStateAnimation, Property, torque_into_the_velocity};
+pub use scripts::{
+    AnimationTarget, CodeAnimation, CodeStateAnimation, Property, ShrinkOverTime, torque_into_the_velocity,
+};
 
 use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
 use sf_physics::cook::Convex;

@@ -3,7 +3,7 @@ use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::angle_degrees;
 
 use super::Fighter;
-use super::rig::{UP, accelerate};
+use super::rig::{UP, accelerate, turned};
 use crate::anatomy::{Anatomy, Limb};
 
 impl Fighter {
@@ -13,7 +13,7 @@ impl Fighter {
         if self.since_fallen <= 0.0 || !self.footing.is_grounded {
             return;
         }
-        let [left, right] = [Limb::LeftLeg, Limb::RightLeg].map(|leg| self.turned(scene, self.body(leg), UP));
+        let [left, right] = [Limb::LeftLeg, Limb::RightLeg].map(|leg| turned(scene, self.body(leg), UP));
         let left_is_straighter = angle_degrees(left, UP) < angle_degrees(right, UP);
         let knee = self.body(if left_is_straighter { Limb::LeftKnee } else { Limb::RightKnee });
         let lean: Vec3 = left + right;

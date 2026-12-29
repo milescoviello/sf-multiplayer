@@ -24,7 +24,7 @@ struct Script {
 
 #[derive(Default)]
 struct Recording {
-    share_of_a_step: f32,
+    clock: [f64; 2],
     frames: Vec<Frame>,
 }
 
@@ -33,6 +33,7 @@ struct Frame {
     seconds: f32,
     unscaled_seconds: f32,
     limbs: HashMap<(usize, String), State>,
+    loose_weapons: Vec<(String, State)>,
     draws: Vec<[u32; 4]>,
     manager: Vec<String>,
     stats: Vec<Vec<u32>>,
@@ -41,6 +42,10 @@ struct Frame {
 
 fn bits(word: &str) -> f32 {
     u32::from_str_radix(word, 16).map_or(f32::NAN, f32::from_bits)
+}
+
+fn long_bits(word: &str) -> f64 {
+    u64::from_str_radix(word, 16).map_or(f64::NAN, f64::from_bits)
 }
 
 fn number(word: &str) -> f32 {
@@ -64,13 +69,13 @@ fn script(path: &Path) -> std::io::Result<Script> {
 }
 
 fn recording(path: &Path) -> std::io::Result<Recording> {
-    let Recording { mut share_of_a_step, mut frames } = Recording::default();
+    let Recording { mut clock, mut frames } = Recording::default();
     let mut player = 0;
     for line in std::fs::read_to_string(path)?.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
         let last: Option<&mut Frame> = frames.last_mut();
         match (words.as_slice(), last) {
-            (["ahead", share], _) => share_of_a_step = bits(share),
+            (["clock", now, fixed], _) => clock = [now, fixed].map(|word| long_bits(word)),
             (["info", index, ..], _) => player = index.parse().unwrap_or(0),
             (["frame", _, seconds, unscaled, ..], _) => {
                 let (seconds, unscaled_seconds) = (bits(seconds), bits(unscaled));
@@ -89,13 +94,17 @@ fn recording(path: &Path) -> std::io::Result<Recording> {
             (["part", name, is_active, place @ ..], Some(frame)) => {
                 frame.parts.extend(all_bits(place).map(|place| ((*name).to_owned(), *is_active == "1", place)));
             }
+            (["thing", name, _, state @ ..], Some(frame)) => {
+                let weapon = all_bits(state).filter(|_| name.starts_with("Gun"));
+                frame.loose_weapons.extend(weapon.map(|state| ((*name).to_owned(), state)));
+            }
             ([name, state @ ..], Some(frame)) => {
                 frame.limbs.extend(all_bits(state).map(|state| ((player, (*name).to_owned()), state)));
             }
             _ => {}
         }
     }
-    Ok(Recording { share_of_a_step, frames })
+    Ok(Recording { clock, frames })
 }
 
 fn state(game: &Game, body: usize) -> State {
@@ -146,6 +155,7 @@ struct Comparison {
     first: Vec<(String, String)>,
     frames: [usize; 2],
     limbs: [usize; 2],
+    weapons: [usize; 2],
     parts: [usize; 2],
 }
 
@@ -172,6 +182,21 @@ fn compare_limbs(game: &Game, frame: usize, limbs: &HashMap<(usize, String), Sta
     }
     found.limbs[0] += usize::from(is_alike);
     found.limbs[1] += 1;
+}
+
+fn compare_weapons(game: &Game, frame: usize, recorded: &[(String, State)], found: &mut Comparison) {
+    let own: Vec<State> = game.brawl.loose.keys().map(|body| state(game, *body)).collect();
+    let is_there = |weapon: &State| {
+        own.iter().any(|own| turned_like(*own, weapon).iter().zip(weapon).all(|(now, then)| (now - then).abs() <= 0.0))
+    };
+    let missing = recorded.iter().find(|(_, weapon)| !is_there(weapon));
+    if let Some((name, weapon)) = missing {
+        found.note("weapons", || format!("frame {frame}: {name} at {:?}, ours: {own:?}", &weapon[..7]));
+    } else if own.len() != recorded.len() {
+        found.note("weapons", || format!("frame {frame}: {} loose weapons for {}", own.len(), recorded.len()));
+    }
+    found.weapons[0] += usize::from(missing.is_none() && own.len() == recorded.len());
+    found.weapons[1] += 1;
 }
 
 fn body_of(game: &Game, (player, name): &(usize, String)) -> Option<usize> {
@@ -237,16 +262,19 @@ fn compare(
 ) -> Result<Comparison, String> {
     let mut game = Game::new(files.clone(), SEED)?;
     game.stage.scene.settings.shapes_elsewhere = SHAPES_OF_THE_RECORDER;
+    let mut clock = game.clock;
+    [clock.time, clock.fixed_time] = recording.clock;
     let mut waited = 0;
     while waited < FRAMES_IN_THE_ROOM_BEFORE
-        || (game.share_of_a_step() - recording.share_of_a_step).abs() > CLOSE_ENOUGH_IN_STEPS
+        || (game.clock.share_of_a_step() - clock.share_of_a_step()).abs() > CLOSE_ENOUGH_IN_STEPS
     {
         game.frame(FRAME_SECONDS, &Controls::default());
         waited += 1;
     }
+    game.clock = clock;
     let mut inputs: Vec<(Device, Input)> = Vec::new();
     let mut pressed = Vec::new();
-    let mut found = Comparison { first: vec![], frames: [0; 2], limbs: [0; 2], parts: [0; 2] };
+    let mut found = Comparison { first: vec![], frames: [0; 2], limbs: [0; 2], weapons: [0; 2], parts: [0; 2] };
     for (index, recorded) in recording.frames.iter().enumerate() {
         let frame = index + 1;
         if let Some([x, y, z, w]) = recorded.draws.first() {
@@ -281,6 +309,7 @@ fn compare(
         }
         compare_frame(&game, frame, recorded, &mut found);
         compare_limbs(&game, frame, &recorded.limbs, &mut found);
+        compare_weapons(&game, frame, &recorded.loose_weapons, &mut found);
         if is_followed {
             stand_as_recorded(&mut game, &recorded.limbs);
         }
@@ -303,7 +332,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (script, recording) = (script(&path.with_extension("play"))?, recording(&path)?);
         for is_followed in [false, true] {
             let found = compare(&files, &script, &recording, is_followed)?;
-            let results = [("manager", found.frames), ("players", found.limbs), ("map-parts", found.parts)];
+            let results = [
+                ("manager", found.frames),
+                ("players", found.limbs),
+                ("weapons", found.weapons),
+                ("map-parts", found.parts),
+            ];
             for (what, [alike, all]) in results.into_iter().filter(|(_, [_, all])| *all > 0) {
                 if is_followed {
                     eprintln!("{name}, {what}, each step from the recorded one: {alike} of {all}");

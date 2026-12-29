@@ -1,7 +1,7 @@
 use sf_maps::{Drive, Give, Joint, Motion, Node, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, pose_rotation, stored_rotation};
-use sf_physics::{Body, BodyId, JointId, Scene, Shape, script};
+use sf_physics::{Body, BodyId, JointId, Scene, Shape, Shown, script};
 use sf_stage::{Added, Stage};
 
 use super::brawl::FIRST_LAYER;
@@ -353,13 +353,14 @@ impl Fighter {
 
     /// Only a step makes the game's objects follow their bodies, whose places are rounded. Until then they stand exactly
     /// where a script put them.
-    pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene) {
+    pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene, shown: Shown) {
         let Some(held) = &mut self.held else { return };
         let bodies: Vec<_> = held.added.bodies.iter().copied().enumerate().collect();
         for (node, body) in bodies {
             let (Some(body), Some(parent)) = (body, held.tree.nodes[node].parent) else { continue };
             let above = held.object(&self.holder, parent as usize);
-            held.put(node, above.local(&scene.bodies[body].pose(), UNIT));
+            let there = scene.place_shown(body, shown).unwrap_or_else(|| scene.bodies[body].pose());
+            held.put(node, above.local(&there, UNIT));
         }
     }
 
@@ -445,7 +446,7 @@ impl Fighter {
         if length(position(&stage.scene, hand) - position(&stage.scene, weapon)) > WITHIN_REACH {
             let rotation = self.aim.rotation();
             self.put_the_weapon(anatomy, stage, &Transform { position: self.aim.at(), rotation });
-            let from = self.holder.kept(&stage.scene.bodies[hand].pose()).position;
+            let from = stage.scene.place_of_the_object(hand).position;
             let toward = position(&stage.scene, weapon) - from;
             accelerate(&mut stage.scene, hand, toward * HAND_FORCE * seconds);
             return;
@@ -502,13 +503,13 @@ impl Fighter {
     }
 
     /// The engine moves the bodies at once, but until its next step the game's objects stand where they were.
-    pub(super) fn blink(&mut self, scene: &mut Scene, by: Vec3) {
+    pub(super) fn blink(&self, scene: &mut Scene, by: Vec3) {
         let held = self.held.iter().flat_map(|held| &held.bodies);
         for body in self.bodies.iter().chain(held) {
-            let pose = scene.bodies[*body].pose();
+            let (pose, object) = (scene.bodies[*body].pose(), scene.local_of_the_object(*body));
             scene.place(*body, &Transform { position: pose.position + by, ..pose });
+            scene.stored_places.insert(*body, object);
         }
-        self.just_blinked_by = by;
     }
 
     pub(super) fn shoot(&mut self, anatomy: &Anatomy, stage: &mut Stage) {

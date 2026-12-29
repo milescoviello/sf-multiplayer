@@ -13,6 +13,7 @@ use crate::map_selection_handler::MapSelectionHandler;
 use crate::online_room::OnlineRoom;
 use crate::options_holder::OptionsHolder;
 use crate::time_handler::TimeHandler;
+use crate::time_manager::TimeManager;
 use crate::weapon_selection_handler::WeaponSelectionHandler;
 
 #[derive(Clone, Debug, Default)]
@@ -56,7 +57,7 @@ pub struct Game {
     pub events: Vec<(usize, Event)>,
     pub(crate) realtime: f64,
     pub(crate) unscaled_seconds: f32,
-    owed: f64,
+    pub clock: TimeManager,
 }
 
 impl Game {
@@ -88,7 +89,7 @@ impl Game {
             events: vec![],
             realtime: 0.0,
             unscaled_seconds: 0.0,
-            owed: 0.0,
+            clock: TimeManager::new(files.pack.physics.step_seconds),
             files,
         })
     }
@@ -123,10 +124,9 @@ impl Game {
     }
 
     fn pass_the_fixed_steps(&mut self, seconds: f32) {
-        let step = f64::from(self.stage.scene.settings.step_seconds);
-        self.owed += f64::from(seconds);
-        while self.owed >= step {
-            self.owed -= step;
+        self.clock.pass(seconds);
+        while self.clock.step_fixed_time() {
+            self.brawl.put_objects_back_to_their_bodies(&mut self.stage);
             self.move_the_maps();
             self.tell_the_fight_what_is_on();
             self.brawl.step(&mut self.stage);
@@ -141,11 +141,8 @@ impl Game {
         }
     }
 
-    pub fn share_of_a_step(&self) -> f32 {
-        self.owed as f32 / self.stage.scene.settings.step_seconds
-    }
-
     pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {
+        self.brawl.show_objects_between_steps(&mut self.stage, self.clock.share_of_a_step());
         for (device, input) in &controls.inputs {
             if let Some(player) = self.controller_handler.players.iter_mut().find(|player| player.device == *device) {
                 player.input = *input;
@@ -155,7 +152,7 @@ impl Game {
         if let Some(door) = self.start_scene().map(|start| start.door as usize) {
             self.update_the_online_room(door, seconds);
         }
-        self.time.update();
+        self.time.update(&mut self.stage.scene);
         self.update_the_maps(seconds);
         for player in &self.controller_handler.players {
             self.brawl.fighters[player.fighter].input = player.input;

@@ -211,6 +211,21 @@ fn weapons_fall_as_often_as_the_option_says() {
 }
 
 #[test]
+fn a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes() {
+    let mut game = with_two_players();
+    game.options.weapons_spawn = WeaponsSpawn::Often;
+    game.hurt(0, 500.0, Some(1));
+    run(&mut game, 355);
+    assert!(!game.brawl.loose.is_empty());
+    game.hurt(0, 500.0, Some(1));
+    assert!((0..200).any(|_| run(&mut game, 1).contains(&Happening::MapLoads)));
+    run(&mut game, 60);
+    assert!(!game.brawl.loose.is_empty());
+    run(&mut game, 2);
+    assert!(game.brawl.loose.is_empty());
+}
+
+#[test]
 fn the_door_opens_when_everyone_stands_at_it() {
     let mut game = with_two_players();
     let height = |game: &Game| game.brawl.levels[&START].place_of(DOOR as usize).position.y;

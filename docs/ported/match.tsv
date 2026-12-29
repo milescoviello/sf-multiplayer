@@ -20,8 +20,8 @@ GameManager.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::det
 GameManager.ReviveAllPlayers	port	crates/game/src/game_manager.rs::Game::revive_all_players		alike in matches/three-maps-manager
 GameManager.RevivePlayer	own	crates/game/src/game_manager.rs::Game::revive_player	missing: who died just before a network match goes on
 GameManager.SpawnRandomWeapon	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: a network match
-GameManager.StartMapSequence	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: a network match, things that shrink
-GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: a network match, things that shrink
+GameManager.StartMapSequence	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: a network match
+GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: a network match
 GameManager.StartMatch	own	crates/game/src/game_manager.rs::Game::start_match	missing: achievements
 ControllerHandler..ctor	inline	crates/game/src/controller_handler.rs::ControllerHandler::player	an empty list of players
 ControllerHandler.CreatePlayer	port	crates/game/src/controller_handler.rs::Game::create_player		alike in matches/three-maps-manager
@@ -38,7 +38,7 @@ MapSelectionHandler.FindFreeWorldEnum	inline	crates/game/src/map_selection_handl
 WeaponSelectionHandler.GenerateWeaponRarityArray	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarities
 WeaponSelectionHandler.GetRandomWeaponIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_random_weapon_index
 WeaponSelectionHandler.GetActiveStateForWeapon	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarities
-TimeHandler.Update	own	crates/game/src/time_handler.rs::TimeHandler::update	missing: slow motion smooths all bodies
+TimeHandler.Update	port	crates/game/src/time_handler.rs::TimeHandler::update		alike in matches/three-maps-manager
 Crown.SetNewKing	port	crates/game/src/crown.rs::Crown::set_new_king		alike in matches/three-maps-manager
 Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 Maps.Update	inline	crates/game/src/travel.rs::Game::update_the_maps		alike in matches/three-maps-manager
@@ -48,3 +48,4 @@ OnlineRoom.Update	own	crates/game/src/online_room.rs::Game::update_the_online_ro
 OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room
 OnlineRoom.CheckDoor	own	crates/game/src/online_room.rs::Game::check_door	missing: the trail of who changes sides, the camera
 HealthHandler.Die	inline	crates/characters/src/fighter/health.rs::Fighter::die
+RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around

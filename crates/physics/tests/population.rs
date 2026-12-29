@@ -324,3 +324,30 @@ fn a_held_body_forgets_the_forces_it_got_before() {
     run(&mut scene, 2);
     assert_eq!((scene.bodies[own].velocity, scene.bodies[own].spin), (Vec3::ZERO, Vec3::ZERO));
 }
+
+#[test]
+fn objects_show_between_two_steps_while_their_bodies_stay_true() {
+    let mut scene = Scene::new(Settings { gravity: Vec3::ZERO, ..Settings::default() });
+    let own = crate_at(&mut scene, 0.0, 0.0);
+    scene.bodies[own].velocity = vec3(1.0, 0.0, 0.0);
+    let along = |scene: &Scene| scene.place_of_the_object(own).position.x;
+    let is_near = |found: f32, wanted: f32| (found - wanted).abs() < 1e-6;
+    scene.smooth_every_object();
+    scene.show_objects_between_steps(0.25);
+    assert!(is_near(along(&scene), 0.0), "nothing is known before the first step");
+    run(&mut scene, 1);
+    let step = scene.bodies[own].pose().position.x;
+    scene.show_objects_between_steps(0.25);
+    assert!(is_near(along(&scene), step * 0.25) && is_near(scene.bodies[own].pose().position.x, step));
+    scene.put_objects_back_to_their_bodies();
+    assert!(is_near(along(&scene), step));
+    scene.place(own, &at(5.0, 0.0));
+    scene.show_objects_between_steps(0.25);
+    assert!(is_near(along(&scene), 5.0), "what a script moves starts over");
+    run(&mut scene, 1);
+    scene.show_objects_between_steps(0.25);
+    scene.stop_smoothing();
+    assert!(is_near(along(&scene), 5.0 + step * 0.25), "an object stays where it was shown until the next step");
+    run(&mut scene, 1);
+    assert!(is_near(along(&scene), 5.0 + step * 2.0));
+}

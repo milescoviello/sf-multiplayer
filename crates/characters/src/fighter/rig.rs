@@ -1,4 +1,5 @@
 use sf_physics::math::{Vec3, vec3};
+use sf_physics::script::turn_vector;
 pub use sf_physics::script::{angle_degrees, direction, length};
 use sf_physics::{BodyId, Push, Scene};
 
@@ -21,4 +22,8 @@ pub fn change_velocity(scene: &mut Scene, body: BodyId, by: Vec3) {
 
 pub fn position(scene: &Scene, body: BodyId) -> Vec3 {
     scene.bodies[body].pose().position
+}
+
+pub fn turned(scene: &Scene, body: BodyId, direction: Vec3) -> Vec3 {
+    turn_vector(scene.place_of_the_object(body).rotation, direction)
 }

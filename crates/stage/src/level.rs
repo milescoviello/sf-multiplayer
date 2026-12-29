@@ -8,7 +8,7 @@ use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Touched};
 
 use crate::arrival::Cue;
-use crate::scripts::{RemoveOffScreen, Script, Touch, act_on_an_object, execution_order, script_of};
+use crate::scripts::{RemoveOffScreen, Script, ShrinkOverTime, Touch, act_on_an_object, execution_order, script_of};
 use crate::{Added, Stage, is_active, is_under, local, object, vector};
 
 pub trait Draw: Send {
@@ -340,10 +340,19 @@ impl Level {
     }
 
     pub fn remove_off_screen(&mut self) {
-        let script = self.scripts.len();
-        self.turns.insert(Turn { execution_order: 0, latest_first: Reverse((0, script)) }, script);
-        self.scripts_at[0].push(script);
-        self.scripts.push((0, Some(Box::new(RemoveOffScreen::default()))));
+        self.add_to_the_root(0, Box::new(RemoveOffScreen::default()));
+    }
+
+    pub fn shrink(&mut self) {
+        const AFTER_ALL_OF_THE_FILE: i64 = i64::MAX;
+        self.add_to_the_root(AFTER_ALL_OF_THE_FILE, Box::new(ShrinkOverTime::default()));
+    }
+
+    fn add_to_the_root(&mut self, file_order: i64, script: Box<dyn Script>) {
+        let index = self.scripts.len();
+        self.turns.insert(Turn { execution_order: 0, latest_first: Reverse((file_order, index)) }, index);
+        self.scripts_at[0].push(index);
+        self.scripts.push((0, Some(script)));
     }
 
     pub fn shift(&mut self, stage: &mut Stage, node: usize, by: Vec3) {

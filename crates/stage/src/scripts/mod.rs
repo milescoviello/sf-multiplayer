@@ -76,7 +76,7 @@ use ray_cast::RayCast;
 use remove_after_seconds::RemoveAfterSeconds;
 use set_position_by_ray_cast::SetPositionByRayCast;
 use set_scale_by_ray_cast::SetScaleByRayCast;
-use shrink_over_time::ShrinkOverTime;
+pub use shrink_over_time::ShrinkOverTime;
 use snake_spawner::SnakeSpawner;
 use spawn_object_after_delay::SpawnObjectAfterDelay;
 use spawn_object_in_random_range::SpawnObjectInRandomRange;
@@ -243,7 +243,7 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             enabled: *enabled,
         }),
         Part::RemoveAfter { seconds } => Box::new(RemoveAfterSeconds { time: *seconds }),
-        Part::Shrinks { seconds } => Box::new(ShrinkOverTime::start(*seconds, moment)),
+        Part::Shrinks { seconds } => Box::new(ShrinkOverTime::new(*seconds)),
         Part::RemovedOffScreen => Box::new(RemoveOffScreen::default()),
         Part::GathersWhatIsBelow => {
             DestructionGroup::awake(moment);

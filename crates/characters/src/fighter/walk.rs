@@ -2,7 +2,7 @@ use sf_physics::Scene;
 use sf_physics::math::Vec3;
 use sf_physics::script::{angle_degrees, direction};
 
-use super::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin};
+use super::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, turned};
 use super::{Event, Fighter, Input};
 use crate::anatomy::{Anatomy, Limb};
 use crate::joint_animation::Push;
@@ -65,7 +65,7 @@ impl Fighter {
                 let force = -if backward { swing.back } else { swing.forward };
                 match swing.push {
                     Push::TurnsAroundItsRight => {
-                        let axis = self.turned(scene, body, RIGHT);
+                        let axis = turned(scene, body, RIGHT);
                         accelerate_spin(scene, body, axis * seconds * strength * force);
                     }
                     Push::FollowsTheHip => accelerate(scene, body, direction(hip) * seconds * strength * force),
@@ -77,7 +77,7 @@ impl Fighter {
     pub(super) fn pace_the_legs(&mut self, anatomy: &Anatomy, scene: &Scene, seconds: f32) {
         const ON_THE_GROUND: f32 = 0.1;
         self.pace.since_a_step += seconds;
-        let [right, left] = [Limb::RightLeg, Limb::LeftLeg].map(|leg| self.turned(scene, self.body(leg), UP));
+        let [right, left] = [Limb::RightLeg, Limb::LeftLeg].map(|leg| turned(scene, self.body(leg), UP));
         let steps = &anatomy.steps;
         let wide = angle_degrees(right, left) > steps.leg_angle && self.pace.since_a_step > steps.switch_time;
         if wide && self.footing.since_grounded < ON_THE_GROUND && self.pace.is_walking {

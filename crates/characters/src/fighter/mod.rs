@@ -16,7 +16,7 @@ mod walk;
 use std::collections::BTreeMap;
 
 use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::unity::Object;
+use sf_physics::unity::{Local, Object};
 use sf_physics::{Balance, BodyId, Push, Scene, script};
 use sf_stage::Stage;
 
@@ -30,7 +30,7 @@ pub use ground::Footing;
 pub use health::HealthOptions;
 pub use punch::{Fists, Piece};
 pub use remote::{PushKind, Report, Stance};
-use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
+use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length, position};
 pub use walk::Pace;
 
 use crate::anatomy::{Anatomy, Limb};
@@ -104,7 +104,6 @@ pub struct Fighter {
     is_told_to_attack: bool,
     is_disarmed: bool,
     takes: Option<usize>,
-    just_blinked_by: Vec3,
     pub(crate) tossed: Option<Loose>,
     pub(crate) emptied: Option<(BodyId, Empty)>,
     pub(crate) lays_weapons_down: bool,
@@ -174,7 +173,6 @@ impl Fighter {
             is_told_to_attack: false,
             is_disarmed: false,
             takes: None,
-            just_blinked_by: Vec3::ZERO,
             tossed: None,
             emptied: None,
             lays_weapons_down: true,
@@ -216,24 +214,25 @@ impl Fighter {
 
     /// The game writes the hip's place anew each frame, and the engine takes no notice unless that changes it.
     fn keep_the_hip_in_line(&self, scene: &mut Scene) {
-        let hip = &mut scene.bodies[self.body(Limb::Hip)];
-        let Transform { position, rotation } = hip.pose();
-        let local = self.holder.inverse_point(position);
+        let hip = self.body(Limb::Hip);
+        let local = scene.local_of_the_object(hip).position;
         let Vec3 { y, z, .. } = self.holder.point(local);
         let kept = self.holder.inverse_point(vec3(0.0, y, z));
         if kept != local {
-            hip.set_pose(&Transform { position: self.holder.point(kept), rotation: rotation.normalized() });
-            hip.sleep.disturb();
-            scene.body_was_placed(self.body(Limb::Hip));
+            let body = &mut scene.bodies[hip];
+            let rotation = body.pose().rotation.normalized();
+            body.set_pose(&Transform { position: self.holder.point(kept), rotation });
+            body.sleep.disturb();
+            scene.start_smoothing_over(hip);
+            scene.body_was_placed(hip);
+            if let Some(object) = scene.stored_places.get_mut(&hip) {
+                object.position = kept;
+            }
         }
     }
 
     fn body(&self, limb: Limb) -> BodyId {
         self.bodies[limb as usize]
-    }
-
-    fn turned(&self, scene: &Scene, body: BodyId, direction: Vec3) -> Vec3 {
-        script::turn_vector(self.holder.kept(&scene.bodies[body].pose()).rotation, direction)
     }
 
     pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32, time_scale: f32) {
@@ -248,8 +247,7 @@ impl Fighter {
             const FOR_GOOD: f32 = -10.0;
             self.since_fallen = FOR_GOOD;
         }
-        let head = self.holder.kept(&scene.bodies[self.body(Limb::Head)].pose()).position;
-        let head = head - std::mem::replace(&mut self.just_blinked_by, Vec3::ZERO);
+        let head = scene.place_of_the_object(self.body(Limb::Head)).position;
         if let Some(at) = self.footing.fixed_step(head, seconds) {
             self.events.push(Event::Landed(at));
             self.shakes.push(DOWN * 0.01);
@@ -377,10 +375,8 @@ impl Fighter {
         const FAR_AHEAD: f32 = 10.0;
         let hip = self.body(Limb::Hip);
         let ahead = if self.looking_right { FORWARD * FAR_AHEAD } else { -(FORWARD * FAR_AHEAD) };
-        let at = scene.bodies[hip].pose();
-        let stands_at = at.position - self.just_blinked_by;
-        let own = self.holder.holding_at(&Transform { position: stands_at, ..at }, anatomy.hip_scale);
-        let across = own.inverse_point(at.position + ahead).x;
+        let object = Local { scale: anatomy.hip_scale, ..scene.local_of_the_object(hip) };
+        let across = self.holder.holding(object).inverse_point(position(scene, hip) + ahead).x;
         accelerate_spin(scene, hip, UP * seconds * anatomy.rotation.rotation_force * -across);
     }
 

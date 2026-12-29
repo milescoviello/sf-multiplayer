@@ -1,5 +1,6 @@
 use sf_maps::Part;
-use sf_physics::math::{Quat, Transform, Vec3};
+use sf_physics::math::Vec3;
+use sf_physics::{Scene, Shown, between};
 
 use crate::level::{Frame, Level};
 use crate::{Stage, local};
@@ -94,6 +95,15 @@ impl Level {
         }
     }
 
+    pub fn show(&mut self, scene: &Scene, shown: Shown) {
+        for node in 0..self.tree.nodes.len() {
+            let there = self.added.bodies[node].and_then(|body| scene.place_shown(body, shown));
+            if let Some(there) = there {
+                self.stand_at(node, &there);
+            }
+        }
+    }
+
     fn is_smoothed(&self, node: usize) -> bool {
         self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Body(own) if own.is_smoothed))
     }
@@ -156,12 +166,4 @@ impl Level {
             }
         }
     }
-}
-
-fn between(from: &Transform, to: &Transform, share: f32) -> Transform {
-    let turned = from.rotation + (to.rotation + from.rotation * -1.0) * share;
-    let Quat { x, y, z, w } = turned;
-    let length = turned.magnitude_squared().sqrt();
-    let rotation = Quat { x: x / length, y: y / length, z: z / length, w: w / length };
-    Transform { position: from.position * (1.0 - share) + to.position * share, rotation }
 }

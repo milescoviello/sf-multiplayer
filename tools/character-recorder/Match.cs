@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using HarmonyLib;
 using InControl;
 using UnityEngine;
@@ -14,20 +15,15 @@ namespace CharacterRecorder
         private const int Seed = 1;
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private static readonly FieldInfo Counter = typeof(GameManager).GetField("randomWeaponCounter", Hidden);
-        private static bool _isSmoothed = true;
         private static readonly List<string> Drawn = new List<string>();
         private static readonly Dictionary<WaitForSecondsRealtime, int> Until = new Dictionary<WaitForSecondsRealtime, int>();
 
-        public Match(string file, string output) : base(file, output)
-        {
-            _isSmoothed = Array.IndexOf(File.ReadAllLines(file), "unsmoothed") < 0;
-        }
+        public Match(string file, string output) : base(file, output) {}
 
         public static void Patch(Harmony harmony)
         {
             harmony.Patch(typeof(WaitForSecondsRealtime).GetConstructor(new[] { typeof(float) }), null, Own("CountInFrames"));
             harmony.Patch(typeof(WaitForSecondsRealtime).GetProperty("keepWaiting").GetGetMethod(), Own("KeepWaiting"));
-            harmony.Patch(typeof(TimeHandler).GetMethod("Update", Hidden), Own("OnlySetTheTimeScale"));
             foreach (string name in new[] { "AllButOnePlayersDied", "SpawnRandomWeapon" })
             {
                 harmony.Patch(typeof(GameManager).GetMethod(name, Hidden), Own("NoteTheDraw"));
@@ -37,12 +33,6 @@ namespace CharacterRecorder
         private static HarmonyMethod Own(string name)
         {
             return new HarmonyMethod(typeof(Match).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic));
-        }
-
-        private static bool OnlySetTheTimeScale()
-        {
-            if (!_isSmoothed) Time.timeScale = TimeHandler.pauseTime != 1f ? TimeHandler.pauseTime : TimeHandler.managerTime;
-            return _isSmoothed;
         }
 
         // These waits follow the wall clock, while the recording runs as fast as it can: they last as long as at 60 frames a second.
@@ -74,10 +64,21 @@ namespace CharacterRecorder
         protected override void Prepare()
         {
             UnityEngine.Random.InitState(Seed);
-            Out.WriteLine("ahead " + Bits.Of((Time.time - Time.fixedTime) / Time.fixedDeltaTime));
+            NoteTheClock();
             // The game sets this right after it asks Steam for the player's number, which fails without Steam.
             typeof(GameManager).GetField("m_AnalyticsTrigger", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, AnalytcisTrigger.Instance);
         }
+
+        // Scripts only get the time as a float, too coarse to tell where the engine shows a smoothed object.
+        private void NoteTheClock()
+        {
+            const int Managers = 0x142e8e0, TimeManager = 7, Now = 0x60, Fixed = 0x30;
+            IntPtr clock = Marshal.ReadIntPtr(new IntPtr(GetModuleHandle(null).ToInt64() + Managers + IntPtr.Size * TimeManager));
+            Out.WriteLine("clock " + Marshal.ReadInt64(clock, Now).ToString("x16") + " " + Marshal.ReadInt64(clock, Fixed).ToString("x16"));
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr GetModuleHandle(string name);
 
         public override IEnumerator NoteFrames()
         {

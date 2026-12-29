@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: slow motion is exact
+
+- During slow motion the game shows every object between its last two steps, and the scripts read those places. `sf-game`
+  does the same, with the engine's own clock. A recorded match is now the same to the last digit from the join room
+  through the first kill and its slow motion.
+- Weapons and devices that lie around shrink for a second when the map changes instead of vanishing at once, and bullets
+  fly on. Every loose weapon of the recorded match is the same in every frame.
+- `character-recorder` notes the exact clock and all loose weapons of a match.
+
 ## 2026-12-29: the music handler follows the game
 
 - Music now has two special sources with independent fades, explicit start and stop, fade-out, and menu or pause

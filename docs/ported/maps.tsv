@@ -173,8 +173,8 @@ SetPositionByRayCast.Start	inline	crates/stage/src/scripts/set_position_by_ray_c
 SetScaleByRayCast..ctor	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update	the values a script starts with	alike in scripts/SetScaleByRayCast
 SetScaleByRayCast.LateUpdate	port	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update		alike in scripts/SetScaleByRayCast
 SetScaleByRayCast.Start	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update	finds its own parts	alike in scripts/SetScaleByRayCast
-ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::start	the values a script starts with
-ShrinkOverTime.Start	port	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::start	
+ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::new	the values a script starts with
+ShrinkOverTime.Start	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::shrink	
 ShrinkOverTime.Update	port	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::update	
 SpawnObjectAfterDelay..ctor	inline	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	the values a script starts with
 SpawnObjectAfterDelay.Spawn	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::spawn	
