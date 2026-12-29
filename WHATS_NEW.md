@@ -32,6 +32,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The screen shows these copies too: hanging lasers came in only once the map stood still.
 - A recorded match over all ten laser maps plays the same here in all 3,643 frames, bit for bit.
 
+## 2026-12-29: the parts of a shot answer a hit and a bounce
+
+- Parts of a shot appear, vanish, grow and give off sparks when the shot hits or bounces, as in the game: the needles of
+  the boss's bullets grow and pulse, and the blocks of its walls vanish where they hit.
+- Sparks and trails of the boss's bullets have their full size. They were drawn half as big.
+
 ## 2026-12-29: the look and the music of the boss
 
 - The boss wears its pumpkin and two wings of glowing particles that beat, in the color of its weapon.

@@ -94,12 +94,23 @@ impl Placed {
     }
 
     pub fn changed(&self, change: impl Fn(usize, Affine3A) -> Affine3A) -> Vec<Affine3A> {
+        self.changed_with_locals(&[], change)
+    }
+
+    pub fn changed_with_locals(
+        &self,
+        locals: &[Affine3A],
+        change: impl Fn(usize, Affine3A) -> Affine3A,
+    ) -> Vec<Affine3A> {
         let mut world: Vec<Affine3A> = Vec::with_capacity(self.steps.len());
         let mut is_as_stored: Vec<bool> = Vec::with_capacity(self.steps.len());
         for (index, step) in self.steps.iter().enumerate() {
-            let mut placed = match step.parent.filter(|parent| !is_as_stored[*parent]) {
-                Some(parent) => world[parent] * step.local,
-                None => self.stored[index],
+            let local = locals.get(index).unwrap_or(&step.local);
+            let has_moved = *local != step.local || step.parent.is_some_and(|parent| !is_as_stored[parent]);
+            let mut placed = match step.parent {
+                _ if !has_moved => self.stored[index],
+                Some(parent) => world[parent] * *local,
+                None => *local,
             };
             if step.is_background {
                 placed.translation = BACKGROUND_AT.into();
@@ -116,9 +127,24 @@ impl Placed {
 mod tests {
     use std::collections::HashMap;
 
-    use glam::{Affine3A, Vec3};
+    use glam::{Affine3A, Vec3, vec3};
 
     use super::{Placed, Step, turned};
+
+    #[test]
+    fn a_child_with_a_place_of_its_own_still_hangs_from_its_parent() {
+        let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
+        let steps = vec![step(None, Vec3::X), step(Some(0), Vec3::Y), step(Some(1), Vec3::Z)];
+        let stored = [Vec3::X, Vec3::X + Vec3::Y, Vec3::ONE].map(Affine3A::from_translation).to_vec();
+        let whole = Placed { steps, world: stored.clone(), stored, shown: vec![true; 3] };
+        let locals = [Vec3::X, Vec3::Y * 5.0, Vec3::Z].map(Affine3A::from_translation);
+        let moved = |index, placed| if index == 0 { Affine3A::from_translation(Vec3::X * 9.0) } else { placed };
+        let at = |world: Vec<Affine3A>| world.iter().map(|placed| Vec3::from(placed.translation)).collect::<Vec<_>>();
+        let resting = whole.changed_with_locals(&locals, |_, placed| placed);
+        assert_eq!(at(resting), [Vec3::X, vec3(1.0, 5.0, 0.0), vec3(1.0, 5.0, 1.0)]);
+        let flying = whole.changed_with_locals(&locals, moved);
+        assert_eq!(at(flying), [vec3(9.0, 0.0, 0.0), vec3(9.0, 5.0, 0.0), vec3(9.0, 5.0, 1.0)]);
+    }
 
     #[test]
     fn a_part_of_a_scene_is_placed_like_the_whole() {

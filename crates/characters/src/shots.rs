@@ -125,6 +125,13 @@ pub struct Volley {
     pub only_bosses: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BurstKind {
+    Hit,
+    Bounce,
+    Neither,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Burst {
     pub volley: u64,
@@ -133,6 +140,7 @@ pub struct Burst {
     pub after_seconds: f32,
     pub struck: Option<ShapeId>,
     pub force_added: Option<Vec3>,
+    pub kind: BurstKind,
 }
 
 impl Shot {

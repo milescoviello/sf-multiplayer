@@ -18,7 +18,7 @@ use crate::render::{
     Camera, DEPTH_FORMAT, Figures, Finisher, Frame, Gpu, Player, Props, Recording, Ribbons, RuntimeNumbers,
     SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
 };
-use crate::shots::volleys;
+use crate::shots::{shot_part_models, volleys};
 use crate::swarm::Swarm;
 use crate::view::{self, View};
 use crate::weapons::Model;
@@ -32,7 +32,6 @@ pub enum Shown {
     Screen,
 }
 
-/// The game draws into its buffers upside down, which decides who gets a pixel whose middle lies on an edge.
 fn turned_over(clip_from_world: Mat4) -> Mat4 {
     Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0)) * clip_from_world
 }
@@ -223,10 +222,9 @@ impl Painter {
         let mut looks = Vec::new();
         let mut materials = Vec::new();
         for (source, shot) in volleys(&weaponry.shots, &weaponry.pictures) {
-            let bullets = (0..).zip(&shot.flights);
-            models.extend(
-                bullets.map(|(flight, bullet)| (Model::Shot { source, flight }, shot.scene.copy_of(bullet.node))),
-            );
+            for flight in 0..shot.flights.len() {
+                models.extend(shot_part_models(source, shot, flight));
+            }
             looks.extend(shot.scene.particles.iter().map(|particles| &particles.look));
             materials.extend(shot.scene.trails.iter().filter_map(|(_, trail)| trail.material));
         }
@@ -328,7 +326,6 @@ impl Painter {
             if let Some(ribbons) = ribbons {
                 ribbons.draw(drawing, loose.ribbons);
             }
-            // Particles have random numbers of their own, so the pictures of the game leave them out.
             let draws_particles = self.random_seed.is_none();
             if let Some(Map { sparks, swarm, .. }) = self.map.as_ref().filter(|_| draws_particles) {
                 sparks.draw(drawing, swarm.emitters.iter().enumerate());

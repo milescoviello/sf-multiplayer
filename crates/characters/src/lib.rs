@@ -113,7 +113,7 @@ pub use saw::{Saw, SawState};
 pub use scenes::START;
 pub use set_color_when_damaged::SetColorWhenDamaged;
 pub use set_movement_ability::{MovementAbility, SetMovementAbility};
-pub use shots::{Bullet, BulletState, Burst, Flight, OnHit, Shot, Volley};
+pub use shots::{Bullet, BulletState, Burst, BurstKind, Flight, OnHit, Shot, Volley};
 pub use snake::Mind;
 pub use snake_ai::SnakeAI;
 pub use spin::Spin;
