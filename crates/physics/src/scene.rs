@@ -133,6 +133,23 @@ pub struct Touched {
     pub is_new: bool,
 }
 
+#[derive(Clone, Default)]
+struct PairWork {
+    near: Vec<Early>,
+    keys: Vec<Key>,
+    minded: BTreeSet<Key>,
+    listed: Vec<Key>,
+}
+
+#[derive(Clone, Default)]
+struct StepWork {
+    poses: Vec<Transform>,
+    sleepers: Vec<usize>,
+    slept: Vec<bool>,
+    movers: Vec<Mover>,
+    neighbours: Vec<u32>,
+}
+
 #[derive(Clone)]
 pub struct Scene {
     pub settings: Settings,
@@ -180,11 +197,12 @@ pub struct Scene {
     pub(crate) queries: Queries,
     chains: Chains,
     pub(crate) workspace: Option<Box<Workspace>>,
+    pair_work: PairWork,
+    step_work: StepWork,
 }
 
 pub(crate) type Key = (ShapeId, ShapeId);
 
-/// Measured before the first map: the start of the game has given back this many, and the engine takes the last one first.
 const NUMBERS_GIVEN_BACK: usize = 1418;
 const FRICTION_ITERATIONS: u8 = 3;
 
@@ -236,6 +254,8 @@ impl Scene {
             queries: Queries::default(),
             chains: Chains::default(),
             workspace: None,
+            pair_work: PairWork::default(),
+            step_work: StepWork::default(),
         }
     }
 
@@ -243,7 +263,22 @@ impl Scene {
         &self.touched
     }
 
+    fn take_step_work(&mut self) -> StepWork {
+        let mut work = std::mem::take(&mut self.step_work);
+        work.poses.clear();
+        work.sleepers.clear();
+        work.slept.clear();
+        work.movers.clear();
+        work.neighbours.clear();
+        work
+    }
+
+    fn restore_step_work(&mut self, work: StepWork) {
+        self.step_work = work;
+    }
+
     pub fn step(&mut self) {
+        let StepWork { mut poses, mut sleepers, mut slept, mut movers, mut neighbours } = self.take_step_work();
         self.note_where_everyone_was();
         let hanging = self.hanging();
         let held = self.locked_centers();
@@ -252,19 +287,19 @@ impl Scene {
         let created = std::mem::take(&mut self.new_shapes);
         let early = std::mem::take(&mut self.met_early);
         self.find_pairs(&created, early);
-        let mut poses = self.reach.poses().to_vec();
+        poses.extend_from_slice(self.reach.poses());
         for (shape, place) in misplaced {
             poses[shape] = place;
         }
         let rested = self.resting();
         let is_in_a_sleeping_group = |body: &usize| self.bodies[*body].sleep.asleep && rested[*body];
-        let sleepers: Vec<usize> = (0..self.bodies.len()).filter(is_in_a_sleeping_group).collect();
+        sleepers.extend((0..self.bodies.len()).filter(is_in_a_sleeping_group));
         let idle = self.find_contacts(&poses);
         let resting = self.wake(idle, &poses);
-        self.groups.note_who_woke(sleepers.into_iter().filter(|body| !resting[*body]));
+        self.groups.note_who_woke(sleepers.iter().copied().filter(|body| !resting[*body]));
         let Settings { gravity, step_seconds, .. } = self.settings;
         self.give_back_ids_of_sleepers(&resting);
-        let slept: Vec<bool> = self.bodies.iter().map(|body| body.sleep.asleep).collect();
+        slept.extend(self.bodies.iter().map(|body| body.sleep.asleep));
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
             if resting {
@@ -275,7 +310,7 @@ impl Scene {
         }
         self.speed_up_the_led();
         self.list_who_woke_or_fell_asleep(&slept);
-        let movers: Vec<Mover> = self.bodies.iter().map(mover).collect();
+        movers.extend(self.bodies.iter().map(mover));
         let mut constraints = self.constraints(&movers);
         let mut motions = std::mem::take(&mut constraints.motions);
         motions.follow(self.bodies.iter().map(|body| Motion { velocity: body.velocity, spin: body.spin }));
@@ -284,8 +319,8 @@ impl Scene {
             constraints.solver.solve(&mut motions, left <= FRICTION_ITERATIONS);
         }
         constraints.solver.drop_bias();
-        let neighbours = self.neighbours();
-        for ((id, body), neighbours) in self.bodies.iter_mut().enumerate().zip(neighbours) {
+        self.neighbours(&mut neighbours);
+        for ((id, body), neighbours) in self.bodies.iter_mut().enumerate().zip(neighbours.iter().copied()) {
             if body.sleep.asleep || body.is_kinematic {
                 continue;
             }
@@ -336,6 +371,7 @@ impl Scene {
         }
         constraints.motions = motions;
         self.workspace = Some(constraints);
+        self.restore_step_work(StepWork { poses, sleepers, slept, movers, neighbours });
     }
 
     fn project_joints(&mut self, frames_in_centers: &[[Transform; 2]]) {
@@ -357,8 +393,6 @@ impl Scene {
         }
     }
 
-    /// Unity writes the place of every awake body with locks after a step, and the engine forgets the contacts of a body
-    /// that is moved from outside.
     fn locked_centers(&mut self) -> Vec<(BodyId, Vec3)> {
         let is_locked = |body: &Body| body.locks != Locks::default();
         let center = |(id, body): (BodyId, &Body)| {
@@ -386,8 +420,6 @@ impl Scene {
         self.hangs_from.iter().map(|(body, above)| (*body, *above, place(body))).collect()
     }
 
-    /// Unity moves the objects from the top down after a step. What hangs below a body is carried along, and its locked
-    /// part stays where that brings it.
     fn follow_what_they_hang_from(&mut self, hanging: Vec<(BodyId, BodyId, Local)>) {
         for (body, above, local) in hanging {
             let moved = self.parents[&body].moved_to(&self.bodies[above].pose());
@@ -399,7 +431,6 @@ impl Scene {
         }
     }
 
-    /// The engine forgets the contacts of a body that was moved from outside.
     pub fn place(&mut self, body: BodyId, pose: &Transform) {
         self.bodies[body].set_pose(pose);
         self.bodies[body].center_before = None;
@@ -414,8 +445,9 @@ impl Scene {
         }
     }
 
-    fn neighbours(&self) -> Vec<u32> {
-        let mut count = vec![0; self.bodies.len()];
+    fn neighbours(&self, count: &mut Vec<u32>) {
+        count.clear();
+        count.resize(self.bodies.len(), 0);
         for (first, second) in self.pairs.keys() {
             let bodies = [first, second].into_iter().filter_map(|shape| self.movable(*shape));
             for body in bodies {
@@ -425,7 +457,6 @@ impl Scene {
         for body in self.joints.iter().flat_map(|joint| joint.bodies).flatten() {
             count[body] += 1;
         }
-        count
     }
 
     pub(crate) fn movable(&self, shape: usize) -> Option<BodyId> {
@@ -440,8 +471,6 @@ impl Scene {
         shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place))
     }
 
-    /// The engine sweeps again after every step, for its continuous collisions, and Unity puts the bodies with locks
-    /// back in place only after that. A pair that meets in one place and not in the other starts anew in every step.
     fn find_pairs_after_the_step(&mut self) {
         self.find_pairs(&[], vec![]);
     }
@@ -449,18 +478,26 @@ impl Scene {
     fn find_pairs(&mut self, created: &[usize], mut early: Vec<Early>) {
         let has_moved = self.reach.follow(&self.bodies, &self.shapes, self.settings.contact_offset);
         let body_of = |shape: usize| self.shapes[shape].body;
-        let Changes { met: near, lost } = if has_moved || !created.is_empty() {
+        let Changes { met, lost } = if has_moved || !created.is_empty() {
             self.sweep.update(self.reach.bounds(), body_of, created)
         } else {
             Changes::default()
         };
         let filtered_first = std::mem::take(&mut self.filtered_first);
         early.sort_by_key(|early| filtered_first.get(&early.key).copied().unwrap_or(usize::MAX));
-        let near: Vec<Early> = early.into_iter().chain(near.into_iter().map(Early::new)).collect();
-        let keys: Vec<Key> = near.iter().map(|early| early.key).collect();
-        let minded: BTreeSet<Key> = self.minded(&keys).into_iter().collect();
-        let mut listed = Vec::new();
-        for Early { key, id, has_met_before } in near {
+        let mut near = std::mem::take(&mut self.pair_work.near);
+        let mut keys = std::mem::take(&mut self.pair_work.keys);
+        let mut minded = std::mem::take(&mut self.pair_work.minded);
+        let mut listed = std::mem::take(&mut self.pair_work.listed);
+        near.clear();
+        keys.clear();
+        minded.clear();
+        listed.clear();
+        near.extend(early);
+        near.extend(met.into_iter().map(Early::new));
+        keys.extend(near.iter().map(|early| early.key));
+        minded.extend(self.minded(&keys));
+        for Early { key, id, has_met_before } in near.iter().cloned() {
             self.pairs_made += 1;
             let born = self.pairs_made;
             let is_moving = self.movable(key.0).or(self.movable(key.1)).is_some();
@@ -486,10 +523,12 @@ impl Scene {
         }
         self.list(&listed);
         self.leave(&lost);
+        self.pair_work.near = near;
+        self.pair_work.keys = keys;
+        self.pair_work.minded = minded;
+        self.pair_work.listed = listed;
     }
 
-    /// When a body is weighed again, the engine moves its center first and places the shapes that have a pair with it
-    /// before it knows where the center now is in the body. They stay there for the contacts of the next step.
     fn places_from_the_center_before(&mut self) -> Vec<(usize, Transform)> {
         let filtered_anew = std::mem::take(&mut self.filtered_bodies);
         if self.bodies.iter().all(|body| body.center_before.is_none()) {
@@ -553,7 +592,6 @@ impl Scene {
         }
     }
 
-    /// The engine looks at no pair whose bodies sleep, and another pair can have its number.
     fn give_back_ids_of_sleepers(&mut self, resting: &[bool]) {
         let bodies = |key: &Key| [key.0, key.1].into_iter().filter_map(|shape| self.movable(shape));
         let rests = |key: &Key| bodies(key).all(|body| resting[body]);
@@ -627,7 +665,6 @@ impl Scene {
         }
     }
 
-    /// When two bodies part and only one of them falls asleep in that step, the engine wakes both for the next.
     fn wake_who_was_left(&mut self) {
         for bodies in std::mem::take(&mut self.parted) {
             let [is_asleep, other_is_asleep] = bodies.map(|body| self.bodies[body].sleep.asleep);
