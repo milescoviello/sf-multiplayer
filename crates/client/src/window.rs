@@ -403,9 +403,13 @@ impl Viewer {
     }
 
     fn draw(&mut self) -> Result<(), Box<dyn Error>> {
+        let in_menu = self.level == 0 && self.custom.is_none();
+        let paused = self.is_paused();
+        let pace = self.online.as_ref().map_or(1.0, Online::pace);
         let Some(open) = &mut self.open else { return Ok(()) };
         let seconds = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
         open.last_frame = Instant::now();
+        self.speaker.iter().for_each(|speaker| speaker.music_state(in_menu, paused, pace));
         if let Some(replay) = &mut self.replay {
             for datagram in replay.step() {
                 if let Some(online) = &mut self.online {

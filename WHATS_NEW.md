@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: the music handler follows the game
+
+- Music now has two special sources with independent fades, explicit start and stop, fade-out, and menu or pause
+  low-pass filtering, with regression tests.
+
 ## 2026-12-29: map sound events reach the audio mixer
 
 - Ghost platform switches, breaking ice and flowing lava now use the game's own clips. Ghost and ice sounds keep their
