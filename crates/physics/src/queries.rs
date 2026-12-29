@@ -284,6 +284,7 @@ impl Scene {
 
     fn update_who_was_placed(&mut self) {
         for shape in std::mem::take(&mut self.queries.placed) {
+            self.queries.bump_revision();
             self.update_a_shape(shape);
         }
     }
