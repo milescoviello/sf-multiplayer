@@ -1,8 +1,8 @@
 use glam::Vec3;
 use sf_characters::{Event, MAP, News, START};
 use sf_game::{Game, Happening, Passed};
-use sf_maps::NodeId;
-use sf_stage::Happening as Heard;
+use sf_maps::{GameMap, NodeId, Part};
+use sf_stage::{Frame, Happening as Heard};
 
 use crate::announcer::Announcer;
 use crate::fight::{Fight, drawn, placed};
@@ -48,6 +48,15 @@ pub struct MatchView {
     coming: Option<Drawn>,
     coming_map_name: Option<String>,
     held_before: [Option<u8>; sf_game::MAX_PLAYERS],
+    lost_boss_weapons: Vec<u32>,
+}
+
+fn level_with_the_boss_weapon(maps: &[GameMap], ability: usize) -> Option<u32> {
+    let gives_it = |part: &Part| match part {
+        Part::WeaponPickup { send_the_movement_ability, .. } => *send_the_movement_ability == Some(ability),
+        _ => false,
+    };
+    maps.iter().find(|map| map.tree.nodes.iter().flat_map(|node| &node.parts).any(gives_it)).map(|map| map.scene)
 }
 
 impl MatchView {
@@ -60,6 +69,7 @@ impl MatchView {
             coming: None,
             coming_map_name: None,
             held_before: [None; sf_game::MAX_PLAYERS],
+            lost_boss_weapons: vec![],
         }
     }
 
@@ -83,7 +93,8 @@ impl MatchView {
     }
 
     pub fn show_the_frame(&mut self, game: &mut Game, passed: &Passed) -> Option<MapTurn> {
-        let Passed { seconds, unscaled_seconds, .. } = *passed;
+        let Passed { seconds, unscaled_seconds, realtime_seconds } = *passed;
+        let frame = Frame { seconds, unscaled_seconds };
         self.tell_the_events(game);
         let fight = Fight::of(game);
         self.show.follow(&fight, &game.brawl.bursts, &fight.lit(), seconds);
@@ -95,7 +106,10 @@ impl MatchView {
         }
         self.refresh_win_counter(game);
         if let Some(announcer) = &mut self.show.props.announcer {
-            announcer.step(unscaled_seconds, seconds);
+            announcer.step(frame, realtime_seconds);
+        }
+        if let Some(bars) = &mut self.show.props.boss_bars {
+            bars.follow(&Fight::of(game), frame, realtime_seconds);
         }
         turn
     }
@@ -172,8 +186,14 @@ impl MatchView {
             }
         }
         for news in news {
-            if let News::Happened { level: MAP, what: Heard::Heard(sound) } = news {
-                self.show.make(Sounding { by: None, noise: sound.into() });
+            match news {
+                News::Happened { level: MAP, what: Heard::Heard(sound) } => {
+                    self.show.make(Sounding { by: None, noise: sound.into() });
+                }
+                News::BossWeaponIsGone { ability } => {
+                    self.lost_boss_weapons.extend(level_with_the_boss_weapon(&game.files.pack.maps, ability));
+                }
+                _ => {}
             }
         }
         for seat in &fight.seats {
@@ -202,6 +222,10 @@ impl MatchView {
     pub fn map_slid_to(&self, game: &Game) -> Option<Vec3> {
         let is_gone = self.coming.is_some() && game.map_that_leaves().is_none();
         (!is_gone).then_some(Vec3::ZERO)
+    }
+
+    pub fn take_lost_boss_weapons(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.lost_boss_weapons)
     }
 
     pub fn take_noises(&mut self) -> Vec<Sounding> {

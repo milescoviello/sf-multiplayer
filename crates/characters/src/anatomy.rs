@@ -5,6 +5,7 @@ use sf_maps::{CharacterPart, Makes, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 
 use crate::armory::{Armament, armory};
+use crate::boss_health::BossHealth;
 use crate::shots::Shot;
 use crate::{
     Balance, BodyPart, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement,
@@ -141,6 +142,8 @@ impl Anatomy {
         standing.duck_rig = limb(standing.duck_rig);
         let mut movement_ability = needed::<SetMovementAbility>(root)?;
         movement_ability.wings = Wings::read(parts)?;
+        let bar = parts.iter().find_map(|part| read::<BossHealth>(part).transpose());
+        movement_ability.boss_health = bar.transpose()?.unwrap_or_default();
         let rig = &mut movement_ability.wings.add_force_by_wobble.rig;
         *rig = limb(*rig);
         let mut joint_animations = Vec::new();

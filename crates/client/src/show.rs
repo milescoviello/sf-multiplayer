@@ -7,7 +7,8 @@ use sf_characters::{Burst, Event, Piece};
 use sf_maps::draw::Art;
 
 use crate::announcer::Announcer;
-use crate::devices::{Devices, Lit};
+use crate::boss_bars::BossBars;
+use crate::devices::{Devices, Lit, things};
 use crate::fight::{Fight, SawHit, drawn};
 use crate::figure::in_hand;
 use crate::gestures::{Gesture, Gestures};
@@ -26,6 +27,7 @@ pub struct Props {
     pub gestures: Gestures,
     pub announcer: Option<Announcer>,
     pub talk: Option<Talk>,
+    pub boss_bars: Option<BossBars>,
     pub crown: Affine3A,
     pub fire: Option<Fire>,
 }
@@ -37,7 +39,8 @@ impl Props {
         let (_, pictures) = art.makes()?;
         let drawn = Shots::new(&shots, &pictures, gravity);
         let character = art.character()?;
-        let devices = Devices::new(&shots, &pictures, &in_hand(&character), drawn.sparks, gravity);
+        let (held, wings) = (in_hand(&character), art.wings()?);
+        let devices = Devices::new(things(&shots, &pictures, &held, &wings), drawn.sparks, gravity);
         Ok(Self {
             colors: art.player_colors()?,
             gestures: Gestures::new(&character, devices.sparks, gravity),
@@ -45,6 +48,7 @@ impl Props {
             shots: drawn,
             announcer: Some(Announcer::new(art)?),
             talk: Some(Talk::new(art)?),
+            boss_bars: Some(BossBars::new(art)?),
             fire: Some(Fire::new(art.fire()?)),
             crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
         })
@@ -117,6 +121,7 @@ impl Show {
         if let Some(noise) = noise_of(fight, slot, event) {
             self.sound(slot, noise);
         }
+        self.props.boss_bars.iter_mut().for_each(|bars| bars.tell(slot, event));
         match event {
             Event::Blocked { target, .. } | Event::Deflected { target } => {
                 fight.slot_of(*target).into_iter().for_each(|slot| self.block(fight, slot));
@@ -137,7 +142,7 @@ impl Show {
         self.fade_the_copies(seconds);
         self.props.shots.follow(&fight.brawl.volleys, bursts, seconds);
         let hits = std::mem::take(&mut self.saw_hits);
-        let things: Vec<_> = fight.made().chain(fight.in_hands(&hits)).collect();
+        let things: Vec<_> = fight.made().chain(fight.in_hands(&hits)).chain(fight.wings()).collect();
         self.props.devices.follow(&things, lit, seconds);
         let is_new = self.props.devices.take_new_fire();
         if let Some(fire) = &mut self.props.fire {
@@ -157,6 +162,7 @@ impl Show {
     pub fn end_of_frame(&mut self) {
         self.props.announcer.iter_mut().for_each(Announcer::end_of_frame);
         self.props.talk.iter_mut().for_each(Talk::end_of_frame);
+        self.props.boss_bars.iter_mut().for_each(BossBars::end_of_frame);
     }
 
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
@@ -175,8 +181,9 @@ impl Show {
     }
 
     pub fn loose(&self, lying: impl Iterator<Item = (Model, Affine3A)>) -> Loose<'_> {
-        let Props { shots, devices, gestures, announcer, talk, .. } = &self.props;
+        let Props { shots, devices, gestures, announcer, talk, boss_bars, .. } = &self.props;
         let texts = announcer.iter().map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
+        let texts = boss_bars.iter().flat_map(BossBars::sheets).chain(texts);
         let crown = self.crown_at.map(|at| (Model::Crown, Affine3A { translation: at.into(), ..self.props.crown }));
         Loose {
             models: lying.chain(shots.models()).chain(devices.models()).chain(crown).collect(),

@@ -7,6 +7,7 @@ use crate::body_part::{BodyPart, Wound};
 use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::fighting::Fighting;
 use crate::health_handler::DamageType;
+use crate::levels::News;
 use crate::loose::{LAYER_OF_LYING_WEAPONS, Loose, hover, push};
 use crate::set_movement_ability::SetMovementAbility;
 
@@ -250,6 +251,7 @@ impl Brawl {
         let (un_ending, ability) = (own.un_ending(), own.send_the_movement_ability);
         if !un_ending {
             level.destroy(node);
+            self.news.extend(ability.map(|ability| News::BossWeaponIsGone { ability }));
         }
         Some(PickedUp { weapon, ability })
     }
@@ -315,6 +317,7 @@ impl BodyPart {
         if let Some(ability) = ability {
             SetMovementAbility::set_ability(brawl, index, ability);
         }
+        brawl.news.extend(ability.filter(|_| !un_ending).map(|ability| News::BossWeaponIsGone { ability }));
         brawl.take_what_lies(body, lying, un_ending);
         let fighter = &mut brawl.fighters[index];
         Fighting::pick_up_weapon(fighter, &brawl.anatomy, stage, weapon);
@@ -326,7 +329,7 @@ impl BodyPart {
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::{Node, Tree};
+    use sf_maps::{Node, Part, Tree};
     use sf_physics::BodyId;
     use sf_physics::math::{Quat, Vec3, vec3};
     use sf_stage::Stage;
@@ -334,7 +337,7 @@ mod tests {
     use super::WeaponPickUp;
     use crate::body_part::BodyPart;
     use crate::puppet::{GUN, SWORD, puppet, two_players};
-    use crate::{Brawl, Event, Limb, MAP, Moment, Toss};
+    use crate::{Brawl, Event, Limb, MAP, Moment, News, Toss};
 
     const FAST: Vec3 = vec3(0.0, 0.0, -30.0);
 
@@ -367,6 +370,27 @@ mod tests {
         assert_eq!([held_after(4, 0), held_after(1, 0), held_after(0, 1)], [None, Some(GUN), None]);
         brawl.every_frame(&mut stage, FRAME);
         assert!(!brawl.is_a_weapon_to_pick_up(body), "it is gone from the map");
+    }
+
+    #[test]
+    fn the_music_of_the_boss_starts_when_its_weapon_is_taken_or_leaves_with_the_map() {
+        let mut map = map_with_a_gun();
+        for part in &mut map.nodes[1].parts {
+            if let Part::WeaponPickup { send_the_movement_ability, .. } = part {
+                *send_the_movement_ability = Some(2);
+            }
+        }
+        for is_taken in [true, false] {
+            let (mut stage, mut brawl) = two_players(false);
+            brawl.enter(&mut stage, &map);
+            if is_taken {
+                let body = brawl.levels[&MAP].added.bodies[1].expect("a gun");
+                brawl.on_weapon_was_picked_up(&mut stage, body);
+            } else {
+                brawl.unload(&mut stage, MAP);
+            }
+            assert!(matches!(brawl.news[..], [News::BossWeaponIsGone { ability: 2 }]), "{:?}", brawl.news);
+        }
     }
 
     fn holds(brawl: &Brawl, player: usize) -> Option<usize> {

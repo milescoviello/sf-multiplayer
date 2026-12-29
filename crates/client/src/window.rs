@@ -18,6 +18,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::board::Board;
+use crate::boss_bars::BossBars;
 use crate::fight::Fight;
 use crate::keys::Key;
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice, presses_of};
@@ -467,6 +468,9 @@ impl Viewer {
         for noise in view.take_noises() {
             self.speaker.iter().for_each(|speaker| speaker.make(noise));
         }
+        for level in view.take_lost_boss_weapons() {
+            self.speaker.iter().for_each(|speaker| speaker.boss_weapon_is_gone(level));
+        }
         self.speaker.iter().for_each(|speaker| speaker.hum(view.hums()));
         open.painter.slide(view.map_slid_to(game));
         open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
@@ -716,7 +720,7 @@ impl ApplicationHandler for Viewer {
         let opened = Open::new(events, &mut self.art, self.album.as_ref().map(|_| NOISE_SEED)).and_then(|open| {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
-            let (crown, (_, pictures)) = (self.art.crown()?, self.art.makes()?);
+            let (crown, (_, pictures), wings) = (self.art.crown()?, self.art.makes()?, self.art.wings()?);
             let mut resolutions = open
                 .window
                 .current_monitor()
@@ -744,13 +748,14 @@ impl ApplicationHandler for Viewer {
             let menu = &mut self.pause_manager.insert(pause_manager).board;
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
-            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures });
+            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures, wings });
             let online_room = self.online_room.insert(OnlineRoom::new(&mut self.art)?);
             let stat_level = self.stat_level.insert(StatLevel::new(&mut self.art)?);
             let mut boards = vec![&*menu, &online_room.board, &stat_level.board];
             if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
                 let show = &view.show;
                 boards.extend(show.props.talk.iter().flat_map(Talk::boards));
+                boards.extend(show.props.boss_bars.iter().flat_map(BossBars::boards));
                 boards.extend(show.props.announcer.iter().map(|announcer| &announcer.board));
             }
             painter.meet_screens(&self.art, &boards);

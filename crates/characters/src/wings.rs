@@ -4,24 +4,38 @@ use sf_physics::{Push, Scene};
 
 use crate::add_force_by_wobble::AddForceByWobble;
 use crate::anatomy::Limb;
+use crate::armory::carries;
 use crate::fighter::Fighter;
-use crate::read;
 use crate::value_animation::ValueAnimation;
 use crate::wobble::Wobble;
+use crate::wobble_rotation::WobbleRotation;
+use crate::{FromScript, read};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Wings {
+    pub root: usize,
+    pub on_the_head: Option<usize>,
     pub add_force_by_wobble: AddForceByWobble,
     pub wobble: Wobble,
     pub value_animation: ValueAnimation,
+    pub wobble_rotations: Vec<WobbleRotation>,
 }
 
 impl Wings {
     pub(crate) fn read(parts: &[CharacterPart]) -> Result<Self> {
-        fn first<S: crate::FromScript>(parts: &[CharacterPart]) -> Result<Option<S>> {
+        fn first<S: FromScript>(parts: &[CharacterPart]) -> Result<Option<S>> {
             parts.iter().find_map(|part| read::<S>(part).transpose()).transpose()
         }
+        let root = parts.iter().position(|part| carries(part, AddForceByWobble::SCRIPT)).unwrap_or_default();
+        let is_on_the_head = |part: &CharacterPart| part.parent == Some(root) && carries(part, "FollowTransform");
+        let wobble_rotations = parts.iter().enumerate().filter_map(|(index, part)| {
+            let rotation = read::<WobbleRotation>(part).transpose()?;
+            Some(rotation.map(|rotation| rotation.start(index, part)))
+        });
         Ok(Self {
+            root,
+            on_the_head: parts.iter().position(is_on_the_head),
+            wobble_rotations: wobble_rotations.collect::<Result<_>>()?,
             add_force_by_wobble: first(parts)?.unwrap_or_default(),
             wobble: first(parts)?.unwrap_or_default(),
             value_animation: first(parts)?.unwrap_or_default(),
@@ -48,5 +62,6 @@ impl Wings {
         let wings = &mut fighter.movement_ability.wings;
         wings.value_animation.update(&mut wings.wobble, seconds);
         wings.value_animation.set_by_velocity(upward);
+        wings.wobble_rotations.iter_mut().for_each(|rotation| rotation.update(&wings.wobble, seconds));
     }
 }

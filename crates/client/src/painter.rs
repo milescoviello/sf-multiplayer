@@ -7,7 +7,7 @@ use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Pictures, Scene, Shot};
 use sf_stage::Look;
 
-use crate::board::{Board, Sheet};
+use crate::board::{Board, Sheet, middle_of};
 use crate::devices::{self, things};
 use crate::figure::{Outline, in_hand};
 use crate::gestures::effects;
@@ -20,9 +20,10 @@ use crate::render::{
 };
 use crate::shots::volleys;
 use crate::swarm::Swarm;
-use crate::view::View;
+use crate::view::{self, View};
 use crate::weapons::Model;
 
+const ORDER_OF_THE_PLAYERS: i16 = 0;
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +80,7 @@ pub struct Weaponry {
     pub crown: Scene,
     pub shots: Vec<Option<Shot>>,
     pub pictures: Pictures,
+    pub wings: Vec<Scene>,
 }
 
 struct Targets {
@@ -228,7 +230,7 @@ impl Painter {
             looks.extend(shot.scene.particles.iter().map(|particles| &particles.look));
             materials.extend(shot.scene.trails.iter().filter_map(|(_, trail)| trail.material));
         }
-        for (thing, scene) in things(&weaponry.shots, &weaponry.pictures, &in_hand) {
+        for (thing, scene) in things(&weaponry.shots, &weaponry.pictures, &in_hand, &weaponry.wings) {
             models.extend(devices::models(thing, scene));
             looks.extend(scene.particles.iter().map(|particles| &particles.look));
             materials.extend(scene.trails.iter().filter_map(|(_, trail)| trail.material));
@@ -299,20 +301,29 @@ impl Painter {
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         let (props, shot_sparks, ribbons, sheets) = (&self.props, &self.shot_sparks, &self.ribbons, &self.sheets);
-        let is_behind = |sheet: &&Sheet| sheet.quads.iter().flatten().any(|(at, _)| at.x > 0.0);
-        let (behind, in_front): (Vec<&Sheet>, Vec<&Sheet>) =
-            loose.sheets.iter().flat_map(|sheets| &**sheets).partition(is_behind);
+        let canvases = loose.sheets.iter().filter(|canvas| !canvas.is_empty());
+        let (mut behind, in_front): (Vec<_>, Vec<_>) =
+            canvases.map(|canvas| (middle_of(canvas), canvas)).partition(|(middle, _)| middle.x > 0.0);
+        behind.sort_by(|(a, _), (b, _)| view::depth(*b).total_cmp(&view::depth(*a)));
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         {
             let drawing = &mut self.camera.begin((gpu, surfaces), frame, &mut recording);
-            if let Some(map) = &self.map {
-                map.stage.draw(drawing);
+            let mut drawn = 0;
+            for (middle, canvas) in behind {
+                if let Some(map) = &self.map {
+                    let next = map.stage.first_drawn_after_a_canvas(-view::depth(middle));
+                    map.stage.draw(drawing, drawn..next);
+                    drawn = next;
+                }
+                if let Some(sheets) = sheets {
+                    sheets.draw(drawing, canvas, (clip_from_world, size));
+                }
             }
-            if let Some(sheets) = sheets {
-                sheets.draw(drawing, &behind, (clip_from_world, size));
+            if let Some(map) = &self.map {
+                map.stage.draw(drawing, drawn..u32::MAX);
             }
             if let Some(props) = props {
-                props.draw(drawing, loose.models);
+                props.draw(drawing, &loose.models, |order| order <= ORDER_OF_THE_PLAYERS);
             }
             if let Some(ribbons) = ribbons {
                 ribbons.draw(drawing, loose.ribbons);
@@ -328,8 +339,13 @@ impl Painter {
             if let Some(figures) = figures {
                 figures.draw(drawing, &players);
             }
+            if let Some(props) = props {
+                props.draw(drawing, &loose.models, |order| order > ORDER_OF_THE_PLAYERS);
+            }
             if let Some(sheets) = sheets {
-                sheets.draw(drawing, &in_front, (clip_from_world, size));
+                for (_, canvas) in in_front {
+                    sheets.draw(drawing, canvas, (clip_from_world, size));
+                }
             }
         }
         if self.shown == Shown::Screen {
@@ -340,7 +356,7 @@ impl Painter {
                 let frame =
                     Frame { clip_from_world: clip_from_menu, background: wgpu::LoadOp::Load, targets: [screen, depth] };
                 let mut drawing = self.menu_camera.begin((gpu, surfaces), frame, &mut recording);
-                sheets.draw(&mut drawing, &loose.menu.iter().collect::<Vec<_>>(), (clip_from_menu, size));
+                sheets.draw(&mut drawing, &loose.menu, (clip_from_menu, size));
             }
             self.menu_effects.on_render_image(gpu, &mut recording, screen, finished, &mut self.random);
         }

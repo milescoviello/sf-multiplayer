@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: the look and the music of the boss
+
+- The boss wears its pumpkin and two wings of glowing particles that beat, in the color of its weapon.
+- Its health bar, the name of its phase, the ring that fills until the next phase and the countdown show as in the game,
+  and its music starts when somebody takes its weapon. As in the game, the music also starts when the map leaves with
+  the weapon still on it. A recorded match with two bosses plays the same here in all 1,624 frames, bit for bit.
+- A player who is hit turns red in the same frame as in the game, one frame later than before.
+- Bars and texts lie behind the things of a map that are nearer, and the guns of the boss point where it aims.
+
 ## 2026-12-29: lasers of the maps hurt
 
 - The beams of the ten laser maps burn and hold whoever touches them, as in the game: 1,000 damage a second. Players
@@ -16,7 +25,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Whoever takes the boss's weapon on Halloween2, 5, 8 and 11 becomes the boss: they fly with beating wings instead of
   walking, have 250 or 500 health and as much again for each other player, wake everyone who is dead, and lose it all at
   the next map. Weapons that only hurt a boss pass through the others while one is alive. Three recorded fights with a
-  boss are the same as in the game to the last bit. Its look, the bar of its health and its music are still missing.
+  boss are the same as in the game to the last bit.
 
 ## 2026-12-29: bots get observations, fair actions and rewards
 

@@ -5,16 +5,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use sf_maps::sound::{MapSounds, Sounds};
+use sf_maps::sound::{MapSounds, SoundId, Sounds};
 
-use crate::mixer::{Mixer, Origin, Volumes};
+use crate::mixer::{Mixer, Origin, Voice, Volumes};
 use crate::music::Music;
 use crate::noises::{Hum, Noises, Sounding};
 
 const TICK: Duration = Duration::from_millis(20);
+const SOUND_OF_THE_BOSS_WEAPON: f32 = 0.6;
 
 enum Order {
     EnterLevel(u32),
+    BossWeaponIsGone { level: u32 },
     MusicState { in_menu: bool, paused: bool, pace: f32 },
     Make(Sounding),
     Hum(Vec<Hum>),
@@ -95,6 +97,17 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
                     music.stop_playing_special_song();
                 }
             }
+            Ok(Order::BossWeaponIsGone { level }) => {
+                let load = |sound: Option<SoundId>| sound.map(|sound| sounds.load(&sound).map(Arc::new)).transpose();
+                let [song, sound] = sounds.song_and_sound_of_the_boss_weapon(level)?.map(load);
+                let (song, sound) = (song?, sound?);
+                let mut mixer = held();
+                if let Some(song) = song {
+                    music.play_special(&mut mixer, song, 0, 1);
+                }
+                let sound = sound.map(|sound| Voice::new(sound, SOUND_OF_THE_BOSS_WEAPON).from_the_special_song());
+                mixer.voices.extend(sound);
+            }
             Ok(Order::MusicState { in_menu, paused, pace }) => music_state = (in_menu, paused, pace),
             Err(RecvTimeoutError::Timeout) => {
                 noises.load_next(&sounds, &map_sounds)?;
@@ -137,6 +150,10 @@ impl Speaker {
 
     pub fn enter_level(&self, level: u32) {
         self.order(Order::EnterLevel(level));
+    }
+
+    pub fn boss_weapon_is_gone(&self, level: u32) {
+        self.order(Order::BossWeaponIsGone { level });
     }
 
     pub fn music_state(&self, in_menu: bool, paused: bool, pace: f32) {

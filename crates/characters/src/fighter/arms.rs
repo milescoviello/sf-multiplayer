@@ -27,7 +27,7 @@ pub struct Held {
     pub(crate) body_part: Option<BodyPart>,
     pub(crate) grasp: Option<JointId>,
     pub(crate) waits_for_the_next_frame: bool,
-    pub(crate) grip: Local,
+    pub grip: Local,
     pub(crate) tree: Tree,
     pub(crate) added: Added,
     pub(crate) spins_at: f32,
@@ -276,7 +276,7 @@ impl Fighter {
     fn held_with_a_grip_that_follows(&mut self, anatomy: &Anatomy) -> Option<(&mut Held, Object)> {
         let held = self.held.as_mut()?;
         let armament = &anatomy.armory[held.weapon];
-        let weapon = armament.grip_follows_the_aim.then(|| held.object(&self.holder, armament.node))?;
+        let weapon = armament.grip_follows_the_aim.map(|_| held.object(&self.holder, armament.node))?;
         Some((held, weapon))
     }
 

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use fastrand::Rng;
 use sf_maps::sound::Sound;
 
-use crate::mixer::{Mixer, Voice};
+use crate::mixer::{Mixer, Origin, Tone, Voice};
 
 const PITCH_PER_SECOND: f32 = 0.5;
 const VOLUME_PER_SECOND: f32 = 1.0;
@@ -99,6 +99,8 @@ impl Music {
                 voice.volume = (voice.volume + towards * VOLUME_PER_SECOND * seconds).clamp(0.0, 1.0);
             }
         }
+        let volume = mixer.special2.as_ref().map_or(0.0, |voice| voice.volume);
+        mixer.tones.insert(Origin::SpecialSong, Tone { volume, ..Tone::default() });
         let any_special = self.special.into_iter().any(|playing| playing);
         if let Some(song) = &mut mixer.song {
             if any_special && self.fade_out_type == 0 {
@@ -137,7 +139,7 @@ mod tests {
     use sf_maps::sound::Sound;
 
     use super::{GAME_CUTOFF, MENU_CUTOFF, Music};
-    use crate::mixer::{Mixer, Voice};
+    use crate::mixer::{Mixer, Origin, Voice};
 
     fn sound() -> Arc<Sound> {
         Arc::new(Sound { name: String::new(), channels: 1, rate: 100, samples: vec![1; 100] })
@@ -192,6 +194,7 @@ mod tests {
         music.update(&mut mixer, 1.0, 1.0, false, false);
         assert_eq!(mixer.special.as_ref().unwrap().volume, 0.0);
         assert_eq!(mixer.special2.as_ref().unwrap().volume, 1.0);
+        assert_eq!(mixer.tones[&Origin::SpecialSong].volume, 1.0);
         assert_eq!(mixer.song.as_ref().unwrap().pitch, 0.5);
         music.update(&mut mixer, 0.0, 1.0, true, false);
         assert_eq!(mixer.music_cutoff, Some(MENU_CUTOFF));

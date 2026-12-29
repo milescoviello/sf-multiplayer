@@ -25,10 +25,11 @@ fn local_match() -> LocalMatch {
     let props = Props {
         colors: vec![[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]],
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
-        devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
+        devices: Devices::new(std::iter::empty(), 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
         announcer: None,
         talk: None,
+        boss_bars: None,
         crown: Affine3A::IDENTITY,
         fire: None,
     };
@@ -56,9 +57,9 @@ fn two_players_on_one_computer_fight_and_the_next_map_comes() {
     let head_before = playing.view.players_shown(&playing.game)[1].head;
     let Game { brawl, stage, .. } = &mut playing.game;
     assert!(HealthHandler::take_damage(brawl, stage, 0, Damage::by_nobody(500.0)));
-    assert!(!playing.view.players_shown(&playing.game)[1].is_hurt);
-    assert!(playing.view.players_shown(&playing.game)[0].is_hurt, "a hit turns a player red");
     playing.step(FRAME);
+    let is_hurt = playing.view.players_shown(&playing.game).iter().map(|player| player.is_hurt).collect::<Vec<_>>();
+    assert_eq!(is_hurt, [true, false], "a hit turns a player red with the next frame");
     let crown = playing
         .view
         .loose(&playing.game)

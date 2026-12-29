@@ -200,6 +200,22 @@ impl Sounds {
         song
     }
 
+    pub fn song_and_sound_of_the_boss_weapon(&self, number: u32) -> Result<[Option<SoundId>; 2]> {
+        let level = format!("level{number}");
+        let scene = Hierarchy::scene(&self.files, &level)?;
+        let mut found = [None, None];
+        for pick_up in (0..scene.nodes.len()).filter_map(|node| scene.script(node, "WeaponPickUp")) {
+            let settings = self.settings.read(&self.files, &pick_up.at)?.values;
+            if settings.integer("sendTheMovementAbility")? >= 0 {
+                let [song, sound] =
+                    ["specialMusic", "soundEffect"].map(|name| self.sound_of(&pick_up.at, settings.get(name)?));
+                found = [song?, sound?];
+            }
+        }
+        self.files.close(&level);
+        Ok(found)
+    }
+
     pub fn load(&self, sound: &SoundId) -> Result<Sound> {
         clip(&self.files, self.files.file(&sound.file)?.object(sound.path)?)
     }

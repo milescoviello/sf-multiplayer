@@ -12,7 +12,9 @@ const TEXTURE_2D: u32 = 2;
 const VECTOR_AT: u32 = 0x10_0020;
 const TEXTURE_AT: u32 = 0x10_0000;
 
-#[derive(Clone, Debug)]
+pub const LAST_OPAQUE_QUEUE: u32 = 2500;
+
+#[derive(Clone, Copy, Debug)]
 pub struct RenderObjectData {
     pub node: usize,
     pub material_index: usize,
@@ -22,6 +24,15 @@ pub struct RenderObjectData {
     pub shader: i32,
     pub material: u32,
     pub mesh: u32,
+}
+
+impl RenderObjectData {
+    pub fn is_drawn_after_a_canvas(&self, distance: f32) -> bool {
+        const LAYER: (i16, i16) = (0, 0);
+        const QUEUE: u32 = 3000;
+        let place = (self.layer, self.queue).cmp(&(LAYER, QUEUE)).then(self.distance.total_cmp(&distance));
+        self.queue > LAST_OPAQUE_QUEUE && place.is_gt()
+    }
 }
 
 // The engine hands these out as it loads things and draws by them at equal depth, so what lies on top there depends on
@@ -101,6 +112,15 @@ mod tests {
         material: 60 << 20,
         mesh: 0,
     };
+
+    #[test]
+    fn a_canvas_is_drawn_after_what_is_behind_its_middle_and_before_what_is_nearer() {
+        let mud = RenderObjectData { queue: 2000, ..SPRITE };
+        let bush_in_front = RenderObjectData { layer: (0, 1), distance: -20.0, ..SPRITE };
+        let after = |data: RenderObjectData, canvas: f32| data.is_drawn_after_a_canvas(canvas);
+        assert_eq!([after(SPRITE, -12.6), after(SPRITE, -9.0), after(mud, -12.6)], [true, false, false]);
+        assert!(after(bush_in_front, -12.6), "a higher order counts more than the distance");
+    }
 
     #[test]
     fn a_sprite_has_the_hash_the_engine_stores() {

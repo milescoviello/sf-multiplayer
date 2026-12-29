@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::saw::{Saw as SawData, object_for, root_transform};
-use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece};
+use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece, SetMovementAbility};
 use sf_game::Game;
 use sf_maps::{Node, Part};
 use sf_physics::BodyId;
@@ -16,8 +16,6 @@ use crate::place::{facing, matrix_of};
 use crate::weapons::{Model, Thing};
 
 pub type Limbs = [Affine3A; Limb::ALL.len()];
-
-const SHOWS_A_HIT_FOR: f32 = 0.1;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Seat {
@@ -98,7 +96,7 @@ impl<'a> Fight<'a> {
     }
 
     pub fn is_hurt(&self, slot: u8) -> bool {
-        self.fighter(slot).is_some_and(|own| own.health_handler.since_damage < SHOWS_A_HIT_FOR)
+        self.fighter(slot).is_some_and(|own| own.set_color_when_damaged.is_red)
     }
 
     pub fn torso(&self, slot: u8) -> Option<Vec3> {
@@ -195,6 +193,15 @@ impl<'a> Fight<'a> {
         let armament = &self.brawl.anatomy.armory[held.weapon];
         let below = |part: usize| part - armament.parts[armament.node];
         let spun = armament.spin.map(|(node, _)| (below(armament.parts[node]), scaled(held.place_of(node))));
+        let weapon =
+            Object::world().holding_at(&self.stage.scene.place_of_the_object(held.body()), vec3(1.0, 1.0, 1.0));
+        let toward = Transform { rotation: fighter.aim.rotation(), ..Transform::IDENTITY };
+        let rotation = weapon.local(&toward, vec3(1.0, 1.0, 1.0)).rotation;
+        let aimed = armament.aimers.iter().map(|part| {
+            let own = local(&self.brawl.anatomy.tree.nodes[*part]);
+            let is_grip = armament.grip_follows_the_aim == Some(*part);
+            (below(*part), scaled(if is_grip { held.grip } else { Local { rotation, ..own } }))
+        });
         let zone = armament.zone.as_ref().zip(held.reach);
         let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), scaled(reach.now)));
         Some(Made {
@@ -207,10 +214,52 @@ impl<'a> Fight<'a> {
             size: 1.0,
             hole: None,
             beams: vec![],
-            on_the_root: spun.into_iter().chain(reached).collect(),
+            on_the_root: spun.into_iter().chain(reached).chain(aimed).collect(),
             switched_on: zone.filter(|(_, reach)| reach.is_on).map(|(zone, _)| below(zone.part)).into_iter().collect(),
             flashes: held.shots_fired,
             glows: held.is_active,
+        })
+    }
+
+    pub fn wings(&self) -> impl Iterator<Item = Made> {
+        self.seats.iter().filter_map(|seat| self.wings_of(*seat))
+    }
+
+    fn wings_of(&self, Seat { slot, fighter }: Seat) -> Option<Made> {
+        const WINGS: u64 = 1 << 62;
+        let SetMovementAbility { ability, wings, .. } = &self.brawl.fighters[fighter].movement_ability;
+        let ability = (*ability)?;
+        let (torso, head) = (self.torso(slot)?, self.head(slot)?);
+        let nodes = &self.brawl.anatomy.tree.nodes;
+        let turned = |part: usize| {
+            let own = wings.wobble_rotations.iter().find(|own| own.part == part);
+            let stored = local(&nodes[part]);
+            own.map_or(stored, |own| Local { rotation: own.local_rotation(), ..stored })
+        };
+        let above = |part: usize| nodes[part].parent.map(|parent| parent as usize).filter(|part| *part != wings.root);
+        let feathers = wings.wobble_rotations.iter().map(|own| {
+            let parents = std::iter::successors(above(own.part), |part| above(*part)).map(turned);
+            (own.part - wings.root, matrix_of(&Object::new(turned(own.part), parents)))
+        });
+        let mask = wings.on_the_head.map(|part| {
+            let mut mask = scaled(local(&nodes[part]));
+            mask.translation = (head - torso).into();
+            (part - wings.root, mask)
+        });
+        Some(Made {
+            id: WINGS | u64::from(slot) << 32 | ability as u64,
+            saw: None,
+            thing: Thing::Wings(ability as u8),
+            root: Affine3A::from_translation(torso),
+            bodies: vec![],
+            is_hurting: false,
+            size: 1.0,
+            hole: None,
+            beams: vec![],
+            on_the_root: feathers.chain(mask).collect(),
+            switched_on: vec![],
+            flashes: 0,
+            glows: false,
         })
     }
 

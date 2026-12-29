@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use sf_characters::{Limb, recorded};
+use sf_characters::{Limb, PhaseText, SetMovementAbility, recorded};
 use sf_game::{Game, Script};
 use sf_physics::math::{Quat, Transform, vec3};
 use sf_world::GameFiles;
@@ -20,6 +20,7 @@ struct Frame {
     loose_weapons: Vec<(String, Motion)>,
     manager: Vec<String>,
     stats: Vec<Vec<u32>>,
+    bars: Vec<(Vec<String>, String)>,
     parts: Vec<(String, bool, [f32; 7])>,
     states: Vec<(usize, Vec<f32>)>,
     camera: Option<Motion>,
@@ -55,6 +56,10 @@ fn recorded_frames(steps: &str) -> Vec<Frame> {
             }
             (["stats", stats @ ..], Some(frame)) => {
                 frame.stats.push(stats.iter().filter_map(|word| word.parse().ok()).collect());
+            }
+            (["bar", _, red, white, ring, text @ ..], Some(frame)) => {
+                let fills = [red, white, ring].map(ToString::to_string).into();
+                frame.bars.push((fills, text.join(" ")));
             }
             (["part", name, is_active, place @ ..], Some(frame)) => {
                 frame.parts.extend(all_bits(place).map(|place| ((*name).to_owned(), *is_active == "1", place)));
@@ -114,6 +119,7 @@ struct Comparison {
     parts: [usize; 2],
     states: [usize; 2],
     camera: [usize; 2],
+    bars: [usize; 2],
 }
 
 impl Comparison {
@@ -184,8 +190,11 @@ fn compare_weapons(game: &Game, frame: usize, recorded: &[(String, Motion)], fou
 }
 
 fn body_of(game: &Game, (player, name): &(usize, String)) -> Option<usize> {
-    let (limb, own) = Limb::named(name).zip(game.controller_handler.players.get(*player))?;
-    game.brawl.fighters[own.fighter].bodies.get(limb as usize).copied()
+    let own = &game.brawl.fighters[game.controller_handler.players.get(*player)?.fighter];
+    match name.strip_prefix("weapon") {
+        Some(number) => own.held.as_ref()?.bodies.get(number.parse::<usize>().ok()?).copied(),
+        None => own.bodies.get(Limb::named(name)? as usize).copied(),
+    }
 }
 
 fn stand_as_recorded(game: &mut Game, limbs: &HashMap<(usize, String), State>) {
@@ -221,6 +230,32 @@ fn compare_frame(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
     }
 }
 
+fn compare_bars(game: &Game, frame: usize, recorded: &[(Vec<String>, String)], found: &mut Comparison) {
+    const STORED: &str = "PHASE 1: PEW PEW";
+    let bits = |value: f32| format!("{:08x}", value.to_bits());
+    let own = game.controller_handler.players.iter().map(|player| {
+        let SetMovementAbility { boss_health, boss_timer, .. } = &game.brawl.fighters[player.fighter].movement_ability;
+        let text = match boss_timer.text {
+            None => STORED,
+            Some(PhaseText::Wait) => "WAIT...",
+            Some(PhaseText::Name { weapon }) => {
+                game.brawl.anatomy.armory[weapon].settings.phase_name.as_deref().unwrap_or_default()
+            }
+        };
+        ([boss_health.red, boss_health.white, boss_timer.phase_ring].map(bits).into(), text.to_owned())
+    });
+    let own: Vec<_> = own.collect();
+    if recorded.is_empty() {
+        return;
+    }
+    found.bars[1] += 1;
+    if own == recorded {
+        found.bars[0] += 1;
+    } else {
+        found.note("bars", || format!("frame {frame}: {own:?} for {recorded:?}"));
+    }
+}
+
 fn compare_parts(game: &Game, frame: usize, recorded: &Frame, found: &mut Comparison) {
     let Some(level) = game.current_map_info().and_then(|map| game.brawl.levels.get(&map)) else { return };
     let nodes = level.tree.nodes.iter().enumerate();
@@ -252,6 +287,7 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
         compare_frame(&game, frame, recorded, &mut found);
         compare_limbs(&game, frame, &recorded.limbs, &mut found);
         compare_states(&game, frame, recorded, &mut found);
+        compare_bars(&game, frame, &recorded.bars, &mut found);
         compare_weapons(&game, frame, &recorded.loose_weapons, &mut found);
         compare_the_camera(&game, frame, recorded, &mut found);
         if is_followed {
@@ -284,6 +320,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ("weapons", found.weapons),
                 ("map-parts", found.parts),
                 ("camera", found.camera),
+                ("bars", found.bars),
             ];
             for (what, [alike, all]) in results.into_iter().filter(|(_, [_, all])| *all > 0) {
                 if is_followed {

@@ -412,7 +412,8 @@ scripts = ["DestructiblePiece", "Prop", "DestructibleObject", "DestructionGroup"
 name = "Bosses"
 scripts = ["BossHealth", "BossTimer", "HoardHandler"]
 [section.group.compared_in]
-BossTimer = ["boss/*"]
+BossHealth = ["matches/boss-bars"]
+BossTimer = ["matches/boss-bars"]
 
 [[section.group]]
 name = "Timers and switches"
@@ -423,7 +424,7 @@ scripts = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "Enab
 compared_as = "scripts/"
 [section.group.proofs]
 "TimeHandler" = "crates/game/src/time_handler.rs#fn update"
-"CountDown" = "crates/client/src/announcer.rs#fn count_down"
+"CountDown" = "crates/client/src/count_down.rs#fn count_down"
 "RemoveOnLevelChange" = "crates/characters/src/scenes.rs#fn shrink_what_goes_with_the_level"
 [section.group.compared_in]
 EnableAfterFrame = ["arms/*"]

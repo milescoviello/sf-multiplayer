@@ -14,6 +14,8 @@
     <Reference Include="0Harmony"><HintPath>refs\0Harmony.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>refs\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="BepInEx"><HintPath>refs\BepInEx.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="TextMeshPro"><HintPath>refs\TextMeshPro-1.0.55.56.0b9.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>refs\UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>refs\UnityEngine.UI.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
 </Project>

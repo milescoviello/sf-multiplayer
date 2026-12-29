@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START};
+use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START, SetMovementAbility};
 use sf_maps::{StartScene, UnityRandom};
 use sf_physics::math::{Transform, Vec3};
 use sf_stage::Stage;
@@ -166,6 +166,12 @@ impl Game {
         self.tell_the_fight_what_is_on();
         let damage = Damage { damager, ..Damage::by_nobody(damage) };
         HealthHandler::take_damage(&mut self.brawl, &mut self.stage, player, damage);
+        self.hear_the_events();
+    }
+
+    pub fn fly(&mut self, player: usize, ability: usize) {
+        self.tell_the_fight_what_is_on();
+        SetMovementAbility::set_ability(&mut self.brawl, player, ability);
         self.hear_the_events();
     }
 

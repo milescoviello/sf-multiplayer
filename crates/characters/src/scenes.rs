@@ -3,7 +3,7 @@ use sf_physics::math::Vec3;
 use sf_stage::{Level, ShrinkOverTime, Stage};
 
 use crate::fighter::Brawl;
-use crate::levels::MAP;
+use crate::levels::{MAP, News};
 
 pub const START: u64 = u64::MAX;
 
@@ -34,7 +34,10 @@ impl Brawl {
     }
 
     pub fn unload(&mut self, stage: &mut Stage, level: u64) {
-        if let Some(level) = self.levels.remove(&level) {
+        if let Some(mut level) = self.levels.remove(&level) {
+            let abilities =
+                (0..level.tree.nodes.len()).filter_map(|node| level.weapon_lying_at(node)?.send_the_movement_ability);
+            self.news.extend(abilities.map(|ability| News::BossWeaponIsGone { ability }));
             level.leave(stage);
         }
     }

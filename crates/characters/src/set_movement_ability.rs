@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
+use crate::boss_health::BossHealth;
+use crate::boss_timer::BossTimer;
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::wings::Wings;
 use crate::{FromScript, records};
@@ -21,6 +23,8 @@ pub struct SetMovementAbility {
     pub abilities: Vec<MovementAbility>,
     pub ability: Option<usize>,
     pub wings: Wings,
+    pub boss_health: BossHealth,
+    pub boss_timer: BossTimer,
 }
 
 impl FromScript for SetMovementAbility {
@@ -50,6 +54,10 @@ impl SetMovementAbility {
         fighter.health_handler.boss_health_z = own.max_hp + own.max_hp * others;
         brawl.fighters.iter_mut().filter(|fighter| !fighter.bodies.is_empty()).for_each(Fighter::revive);
         brawl.fighters[index].events.push(Event::BecameTheBoss);
+    }
+
+    pub fn shows_the_bar(&self) -> bool {
+        self.ability.is_some_and(|ability| self.abilities[ability].show_hp_bar)
     }
 
     pub fn reset(fighter: &mut Fighter) {

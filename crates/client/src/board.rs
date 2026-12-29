@@ -9,8 +9,10 @@ use sf_stage::Frame;
 
 use crate::letters::{Corner, end_of, lay, tail};
 
+mod filled;
 mod live;
 
+use filled::Fill;
 use live::{Live, Rect};
 
 type Corners = [Vec3; 4];
@@ -47,6 +49,13 @@ pub(crate) struct Cutout {
     border: [Vec2; 2],
     units_per_pixel: f32,
     border_uv: [Vec2; 2],
+}
+
+pub fn middle_of(canvas: &[Sheet]) -> Vec3 {
+    let corners = || canvas.iter().flat_map(|sheet| &sheet.quads).flatten().map(|(at, _)| *at);
+    let low = corners().fold(Vec3::INFINITY, Vec3::min);
+    let high = corners().fold(Vec3::NEG_INFINITY, Vec3::max);
+    (low + high) * 0.5
 }
 
 fn cut_to_a_byte(color: f32) -> f32 {
@@ -272,6 +281,25 @@ impl Board {
         None
     }
 
+    pub fn color_by_id(&mut self, id: usize) {
+        for element in &mut self.screen.elements {
+            let Some(color) = element.colors_by_id.and_then(|colors| colors.get(id).copied()) else { continue };
+            element.picture.iter_mut().for_each(|picture| picture.color = color);
+            element.label.iter_mut().for_each(|label| label.color = color);
+            self.changes += 1;
+        }
+    }
+
+    pub fn fill(&mut self, element: usize, amount: f32) {
+        let picture = self.screen.elements[element].picture.as_mut();
+        if let Some(Picture { filling: Filling::Partly { share, .. }, .. }) = picture
+            && share.to_bits() != amount.to_bits()
+        {
+            *share = amount;
+            self.changes += 1;
+        }
+    }
+
     pub fn show(&mut self, element: usize, is_active: bool) {
         self.states[element].rect.is_active = is_active;
     }
@@ -395,6 +423,10 @@ impl Board {
         };
         let quads = match picture.filling {
             Filling::Sliced { has_middle } if cutout.border != [Vec2::ZERO; 2] => sliced(cutout, rect, has_middle),
+            Filling::Partly { method, origin, share, clockwise } => {
+                let rect = if picture.keeps_its_shape { fitted(cutout, rect, pivot) } else { rect };
+                Fill { method, origin: origin as usize, amount: share, clockwise }.quads(rect, cutout.uv)
+            }
             _ if picture.keeps_its_shape => vec![quad(fitted(cutout, rect, pivot), cutout.uv)],
             _ => vec![quad(rect, cutout.uv)],
         };
@@ -430,7 +462,8 @@ impl Board {
             let pivot = element.frame.map_or(Vec2::ZERO, |frame| frame.pivot.into());
             let tint = self.states[index].tint;
             let tinted = |color: [f32; 4]| std::array::from_fn(|part| color[part] * tint[part]);
-            let picture = element.picture.iter().map(|own| (tinted(own.color), self.image(own, *rect, pivot)));
+            let picture = element.picture.iter();
+            let picture = picture.map(|own| (tinted(own.color.map(cut_to_a_byte)), self.image(own, *rect, pivot)));
             let shown = element.label.as_ref().map(|own| self.what_fits(index, own, *rect));
             let label = shown.iter().map(|own| (own.color.map(cut_to_a_byte), self.letters(own, *rect)));
             let caret = shown.iter().filter_map(|own| self.caret(index, own, *rect));
@@ -507,6 +540,7 @@ mod tests {
             stays_at_origin: false,
             selects_itself: false,
             button: None,
+            colors_by_id: None,
         }
     }
 

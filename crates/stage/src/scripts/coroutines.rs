@@ -5,14 +5,14 @@ pub enum Yield {
     WaitForEndOfFrame,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 enum Until {
     AfterTheUpdates,
     Time(f64),
     EndOfFrame,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Coroutines<R> {
     waiting: Vec<(Until, R)>,
     time: f64,

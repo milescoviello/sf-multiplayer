@@ -10,6 +10,28 @@ impl Art {
         self.read(&character)
     }
 
+    pub fn wings(&mut self) -> Result<Vec<Scene>> {
+        let character = self.character_prefab()?;
+        let whole = self.read(&character)?;
+        let (_, script) = character.find_script("SetMovementAbility")?;
+        let settings = self.settings.read(&self.files, &script.at)?.values;
+        let Value::List(abilities) = settings.get("abilities")? else { return fail("no list of abilities") };
+        let wings = abilities.iter().map(|ability| {
+            let Value::Record(ability) = ability else { return fail("an ability without settings") };
+            let (Value::List(objects), Value::Reference(material)) = (ability.get("objects")?, ability.get("wingMat")?)
+            else {
+                return fail("an ability without wings");
+            };
+            let [Value::Reference(object)] = objects[..] else { return fail("wings that are not one object") };
+            let Some(root) = character.owner(&self.files, &script.at, object)? else { return fail("no wings") };
+            let material = self.material(&script.at, *material)?;
+            let mut wings = whole.copy_of(root);
+            wings.particles.iter_mut().for_each(|particles| particles.look.material = material);
+            Ok(wings)
+        });
+        wings.collect()
+    }
+
     pub(super) fn character_prefab(&self) -> Result<Hierarchy> {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
         Hierarchy::prefab(&self.files, &prefabs(&self.files, &main)?.character)

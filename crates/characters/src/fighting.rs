@@ -272,6 +272,7 @@ impl Fighting {
         held.bodies.clear();
         stage.switch_off(&held.tree, &held.added);
         held.added = Added::default();
+        fighter.movement_ability.boss_timer.connect_weapon(None);
         fighter.put_away.insert(held.weapon, held);
     }
 
@@ -301,6 +302,10 @@ impl Fighting {
         }
         let held = Held { bodies, added, bullets_left: armament.settings.start_bullets, ..kept };
         fighter.held = Some(Weapon::on_enable(held, armament));
+        if armament.settings.phase_name.is_some() {
+            fighter.movement_ability.boss_timer.connect_weapon(Some(&armament.settings));
+            fighter.events.push(Event::PhaseBegan);
+        }
     }
 
     /// Unity runs a coroutine up to its first pause at once, and goes on with it only in the next frame.

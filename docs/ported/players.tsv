@@ -179,7 +179,7 @@ WeaponPickUp.InitGroundWeapon	inline	crates/stage/src/scripts/weapon_pick_up.rs:
 WeaponPickUp.InitNetwork	inline	crates/client/src/weapons.rs::Weapons::add	missing: the number is kept beside the weapon
 WeaponPickUp.InsertIntoBlackHole	own	crates/characters/src/black_hole.rs::Brawl::swallow_the_rest	an open hole takes every weapon that lies around
 WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
-WeaponPickUp.OnDestroy	missing		the music and the sound of what makes a player fly
+WeaponPickUp.OnDestroy	port	crates/client/src/speaker.rs::Speaker::boss_weapon_is_gone	told by News::BossWeaponIsGone, also when the map leaves with the weapon
 WeaponPickUp.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::on_collision_enter	with deal_damage; no recording has a thrown weapon that hits someone
 WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::enable_colliders_for_thrower		alike in arms/*
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
@@ -293,8 +293,8 @@ CharacterStats.GetString	missing		the game never calls it
 CharacterStats.SetRandomStats	missing		the game never calls it
 SetMovementAbility..ctor	inline	crates/characters/src/set_movement_ability.rs::SetMovementAbility::from_values	the values come from the character of the game	alike in boss/ability-*
 SetMovementAbility.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds the other parts of the player	alike in boss/ability-*
-SetMovementAbility.SetAbility	own	crates/characters/src/set_movement_ability.rs::SetMovementAbility::set_ability	missing: the look of the wings and the bar of the health
-SetMovementAbility.Reset	own	crates/characters/src/set_movement_ability.rs::SetMovementAbility::reset	missing: the look of the wings and the bar of the health
+SetMovementAbility.SetAbility	port	crates/characters/src/set_movement_ability.rs::SetMovementAbility::set_ability	Art::wings gives the wings the material of the ability	alike in matches/boss-*
+SetMovementAbility.Reset	port	crates/characters/src/set_movement_ability.rs::SetMovementAbility::reset		alike in matches/boss-*
 MovementAbility..ctor	inline	crates/characters/src/set_movement_ability.rs::SetMovementAbility::from_values	the values come from the character of the game	alike in boss/ability-*
 Wobble..ctor	inline	crates/characters/src/wobble.rs::Wobble::from_values	the values come from the character of the game	alike in boss/ability-*
 Wobble.Start	inline	crates/characters/src/wobble.rs::Wobble::from_values	empty in the game	alike in boss/ability-*
@@ -309,3 +309,45 @@ SetValueAnimationByValocity.Update	port	crates/characters/src/value_animation.rs
 AddForceByWobble..ctor	inline	crates/characters/src/add_force_by_wobble.rs::AddForceByWobble::from_values		alike in boss/ability-*
 AddForceByWobble.Start	inline	crates/characters/src/wings.rs::Wings::read	finds the wobble below it	alike in boss/ability-*
 AddForceByWobble.FixedUpdate	port	crates/characters/src/add_force_by_wobble.rs::AddForceByWobble::force	with Wings::fixed_update	alike in boss/ability-*
+BossHealth..ctor	inline	crates/characters/src/boss_health.rs::BossHealth::from_values	the values come from the character of the game	alike in matches/boss-bars
+BossHealth.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	takes the player as its boss	alike in matches/boss-bars
+BossHealth.AttachBoss	port	crates/characters/src/boss_health.rs::BossHealth::attach_boss		alike in matches/boss-bars
+BossHealth.Update	port	crates/characters/src/boss_health.rs::BossHealth::update		alike in matches/boss-bars
+BossHealth.ShowDamage	inline	crates/characters/src/boss_health.rs::BossHealth::show_damage	starts the coroutine	alike in matches/boss-bars
+BossHealth.<ShowDamage>c__Iterator0.MoveNext	port	crates/characters/src/boss_health.rs::BossHealth::show_damage	one part of it a frame	alike in matches/boss-bars
+BossHealth.<ShowDamage>c__Iterator0..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in matches/boss-bars
+BossHealth.<ShowDamage>c__Iterator0.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in matches/boss-bars
+BossHealth.<ShowDamage>c__Iterator0.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in matches/boss-bars
+BossHealth.<ShowDamage>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in matches/boss-bars
+BossHealth.<ShowDamage>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in matches/boss-bars
+BossTimer..ctor	inline	crates/characters/src/boss_timer.rs::BossTimer::connect_weapon	the values a script starts with	alike in matches/boss-bars
+BossTimer.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::update_the_bar	finds the fighting of its player	alike in matches/boss-bars
+BossTimer.ConnectWeapon	port	crates/characters/src/boss_timer.rs::BossTimer::connect_weapon		alike in matches/boss-bars
+BossTimer.Update	port	crates/characters/src/boss_timer.rs::BossTimer::update		alike in matches/boss-bars
+CountDown..ctor	inline	crates/client/src/count_down.rs::CountDown::new	the seconds of a message are a constant
+CountDown.Countdown	port	crates/client/src/count_down.rs::CountDown::count_down
+CountDown.Count	inline	crates/client/src/count_down.rs::CountDown::count	starts the coroutine
+CountDown.<Count>c__Iterator0.MoveNext	port	crates/client/src/count_down.rs::CountDown::count	one part of it a frame
+CountDown.<Count>c__Iterator0..ctor	inline	crates/client/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
+CountDown.<Count>c__Iterator0.Dispose	inline	crates/client/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
+CountDown.<Count>c__Iterator0.Reset	inline	crates/client/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
+CountDown.<Count>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/client/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
+CountDown.<Count>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/client/src/count_down.rs::CountDown::count	the compiler wrote this part of the coroutine
+SetImageColorByID..ctor	inline	crates/client/src/board.rs::Board::color_by_id	the colors come from the game
+SetImageColorByID.Start	port	crates/client/src/board.rs::Board::color_by_id
+SetImageColorByID.Update	inline	crates/client/src/board.rs::Board::color_by_id	empty in the game
+OrigoMeBro..ctor	inline	crates/client/src/board.rs::Board::lay_out	has no values
+OrigoMeBro.Start	inline	crates/client/src/board.rs::Board::lay_out	empty in the game
+OrigoMeBro.LateUpdate	inline	crates/client/src/board.rs::Board::lay_out	what stays at the origin is laid out there
+SetColorWhenDamaged..ctor	inline	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	has no values
+SetColorWhenDamaged.Start	inline	crates/client/src/render/figures.rs::Figures::new	finds the colors
+SetColorWhenDamaged.Update	port	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	Figures::pose takes the color
+SetLinePositions..ctor	inline	crates/client/src/figure.rs::Figure::new	has no values
+SetLinePositions.Start	inline	crates/client/src/figure.rs::Figure::new	finds the line and its material
+SetLinePositions.Update	inline	crates/client/src/figure.rs::Figure::outline	with Figures::pose for the material
+WobbleRotation..ctor	inline	crates/characters/src/wobble_rotation.rs::WobbleRotation::from_values	the values come from the character of the game
+WobbleRotation.Start	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::start
+WobbleRotation.Update	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::update	with local_rotation
+FollowRotation..ctor	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	has no values
+FollowRotation.Start	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	empty in the game
+FollowRotation.Update	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	the parts of a weapon that turn with the aim

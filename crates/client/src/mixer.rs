@@ -15,6 +15,7 @@ pub enum Origin {
     Game,
     Player(u8),
     Thing(u64, u16),
+    SpecialSong,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,6 +101,11 @@ impl Voice {
     pub fn new(sound: Arc<Sound>, volume: f32) -> Self {
         let (origin, bus) = (Origin::Game, Bus::Effects);
         Self { sound, at: 0.0, waits: 0.0, volume, pitch: 1.0, repeats: false, origin, bus, filters: [0.0; SIDES] }
+    }
+
+    #[must_use]
+    pub fn from_the_special_song(self) -> Self {
+        Self { origin: Origin::SpecialSong, bus: Bus::Music, ..self }
     }
 
     #[must_use]

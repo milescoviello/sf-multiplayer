@@ -7,12 +7,11 @@ use sf_stage::Materials;
 
 use super::Gpu;
 use super::forward_shader_render_loop::{
-    RenderObjectData, RuntimeNumbers, back_to_front, front_to_back, sprite_properties_hash,
+    LAST_OPAQUE_QUEUE, RenderObjectData, RuntimeNumbers, back_to_front, front_to_back, sprite_properties_hash,
 };
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use crate::view::depth;
 
-const LAST_OPAQUE_QUEUE: u32 = 2500;
 const MOST_BATCHED_VERTICES: usize = 300;
 const BATCHED: u32 = 2;
 
@@ -42,7 +41,7 @@ pub struct Item {
     pub image: Option<usize>,
     pub part: Part,
     pub instance: Instance,
-    data: RenderObjectData,
+    pub data: RenderObjectData,
     sprite: Option<SpriteBatching>,
 }
 

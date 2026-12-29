@@ -6,20 +6,12 @@ use sf_maps::draw::Art;
 use sf_stage::Frame;
 
 use crate::board::{Board, Sheet};
+use crate::count_down::CountDown;
 use crate::win_counter::WinCounter;
 
-const COUNTED: [&str; 4] = ["3", "2", "1", "Fight"];
-const SECONDS_PER_COUNT: f32 = 0.3;
-const FRAMES_BEFORE_THE_COUNT: u8 = 3;
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
 const CARET: [f32; 4] = [0.196, 0.196, 0.196, 1.0];
 const BLINKS_PER_SECOND: f32 = 0.85;
-
-struct Count {
-    waits_frames: u8,
-    since: f32,
-    said: usize,
-}
 
 #[derive(Default)]
 struct MapInfo {
@@ -39,7 +31,6 @@ pub struct Announcer {
     pub board: Board,
     winner: usize,
     color: [f32; 4],
-    counted: Vec<usize>,
     loading: usize,
     field: usize,
     typed: usize,
@@ -49,7 +40,7 @@ pub struct Announcer {
     names_for: Option<f32>,
     map_info: MapInfo,
     win_counter: WinCounter,
-    count: Option<Count>,
+    count_down: CountDown,
 }
 
 impl Announcer {
@@ -60,7 +51,7 @@ impl Announcer {
         let (winner, loading) = (find("Wintext")?, find("CodeState")?);
         let (field, typed) = (find("TextMeshPro - InputField")?, find("Text")?);
         let map_info = MapInfo::new(&board)?;
-        let counted = COUNTED.into_iter().map(find).collect::<Result<_, _>>()?;
+        let count_down = CountDown::new(&board)?;
         let names = NAMES.into_iter().map(find).collect::<Result<Vec<_>, _>>()?;
         for ((name, color), number) in names.iter().zip(art.colors_of_the_names()?).zip(1..) {
             board.write(*name, &format!("PLAYER {number}"), color);
@@ -72,7 +63,6 @@ impl Announcer {
             board,
             winner,
             color: [1.0; 4],
-            counted,
             loading,
             field,
             typed,
@@ -82,7 +72,7 @@ impl Announcer {
             names_for: None,
             map_info,
             win_counter,
-            count: None,
+            count_down,
         })
     }
 
@@ -151,7 +141,7 @@ impl Announcer {
     }
 
     pub fn count_down(&mut self) {
-        self.count = Some(Count { waits_frames: FRAMES_BEFORE_THE_COUNT, since: 0.0, said: 0 });
+        self.count_down.count_down();
     }
 
     pub fn tell_someone_loads(&mut self, is_loading: bool) {
@@ -171,26 +161,9 @@ impl Announcer {
         self.board.type_text(self.typed, text, is_lit.then_some(CARET));
     }
 
-    fn count(&mut self, seconds: f32) {
-        let Some(count) = &mut self.count else { return };
-        if count.waits_frames > 0 {
-            count.waits_frames -= 1;
-            return;
-        }
-        while count.since >= count.said as f32 * SECONDS_PER_COUNT {
-            let Some(element) = self.counted.get(count.said) else {
-                self.count = None;
-                return;
-            };
-            self.board.show(*element, true);
-            count.said += 1;
-        }
-        count.since += seconds;
-    }
-
-    pub fn step(&mut self, real_seconds: f32, seconds: f32) {
-        self.count(real_seconds);
-        self.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
+    pub fn step(&mut self, frame: Frame, realtime_seconds: f32) {
+        self.count_down.count(&mut self.board, realtime_seconds);
+        self.board.step(frame, false);
     }
 
     pub fn end_of_frame(&mut self) {
@@ -211,6 +184,7 @@ mod tests {
 
     use super::{Announcer, MapInfo};
     use crate::board::Board;
+    use crate::count_down::CountDown;
     use crate::win_counter::WinCounter;
 
     fn element(name: &str) -> Element {
@@ -230,6 +204,7 @@ mod tests {
             stays_at_origin: false,
             selects_itself: false,
             button: None,
+            colors_by_id: None,
         }
     }
 
@@ -238,7 +213,6 @@ mod tests {
             board,
             winner: 0,
             color: [1.0; 4],
-            counted: Vec::new(),
             loading: 0,
             field: 0,
             typed: 0,
@@ -248,7 +222,7 @@ mod tests {
             names_for: None,
             map_info: MapInfo::default(),
             win_counter: WinCounter::default(),
-            count: None,
+            count_down: CountDown::default(),
         }
     }
 
