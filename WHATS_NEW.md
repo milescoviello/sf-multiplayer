@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: saved pictures keep their colors on X11
+
+- Offscreen BGRA textures are converted to RGBA before PNG output, so saved pictures no longer swap red and blue in an X11 window. A channel-order regression test covers both formats.
+
 ## 2026-12-29: weapons that lie around are the game's own class
 
 - `WeaponPickUp` is ported one to one: lying, falling, flying, hitting and being picked up. All recorded fights, maps
