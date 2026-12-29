@@ -18,7 +18,7 @@ pub struct Round {
     pub start_window: Option<(f64, f64)>,
     pub advance_at: Option<f64>,
     pub scene: u32,
-    pub round_id: u32,
+    pub map_round_id: u32,
     pub winner: Option<u8>,
     pub fought_by: Vec<u8>,
     pub placed: Vec<u8>,
@@ -103,7 +103,7 @@ impl Lobby {
             Some((scene, round_id))
         })();
         let current = self.round.scene;
-        let current_round = self.round.round_id;
+        let current_round = self.round.map_round_id;
         let reported_round = reported.and_then(|(_, round_id)| round_id);
         let current_ready = reported.is_none_or(|(scene, round_id)| {
             scene == current && round_id.is_none_or(|round_id| round_id == current_round)
@@ -250,7 +250,7 @@ impl Lobby {
     }
 
     fn change_map(&mut self, winner: u8, start_after: f64) {
-        self.round.round_id = self.round.round_id.wrapping_add(1);
+        self.round.map_round_id = self.round.map_round_id.wrapping_add(1);
         self.round.winner = (winner != NOBODY).then_some(winner);
         for client in self.clients.iter_mut() {
             client.dead = None;
@@ -260,7 +260,7 @@ impl Lobby {
         self.log_map_change(winner);
         self.send_spawns();
         let mut body = Writer::default();
-        body.u8(winner).u8(0).u32(self.round.scene).u32(self.round.round_id);
+        body.u8(winner).u8(0).u32(self.round.scene).u32(self.round.map_round_id);
         self.broadcast(Packet::new(MsgType::MAP_CHANGE, &body.finish()));
         self.world.load(self.round.scene);
         self.drops.next = None;
@@ -277,8 +277,8 @@ impl Lobby {
 
     pub(crate) fn reset_match(&mut self) {
         self.recorder.stop();
-        let round_id = self.round.round_id;
-        self.round = Round { round_id, ..Round::default() };
+        let map_round_id = self.round.map_round_id;
+        self.round = Round { map_round_id, ..Round::default() };
         self.score = crate::comp::Score::default();
         self.drops.next = None;
         self.world.unload();
