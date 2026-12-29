@@ -51,6 +51,8 @@ pub struct LineLook {
     pub through: Vec<usize>,
     pub width: f32,
     pub width_along: Curve,
+    pub corner_vertices: i32,
+    pub cap_vertices: i32,
     pub layer: i16,
     pub order: i16,
 }
@@ -157,7 +159,11 @@ impl Art {
         let points = data.list(Reader::floats)?;
         let (width, width_along) = (data.f32()?, scripts::curve(&mut data)?);
         super::particles::gradient(&mut data)?;
-        data.floats::<4>()?;
+        let (corner_vertices, cap_vertices) = (data.i32()?, data.i32()?);
+        let (alignment, texture_mode) = (data.i32()?, data.i32()?);
+        if (alignment, texture_mode) != (0, 0) {
+            return fail(format!("a line with alignment {alignment} and texture mode {texture_mode}"));
+        }
         data.script_bool()?;
         data.finish()?;
         let mut through = Vec::new();
@@ -178,7 +184,19 @@ impl Art {
         let material = renderer.materials.first().copied().unwrap_or_default();
         let material = self.material(&component.at, material)?;
         let Renderer { layer, order, .. } = renderer;
-        Ok(Some(LineLook { material, hurt_material, points, through, width, width_along, layer, order }))
+        let (corner_vertices, cap_vertices) = (corner_vertices.max(0), cap_vertices.max(0));
+        Ok(Some(LineLook {
+            material,
+            hurt_material,
+            points,
+            through,
+            width,
+            width_along,
+            corner_vertices,
+            cap_vertices,
+            layer,
+            order,
+        }))
     }
 
     pub(super) fn trail_look(&mut self, raw: &RawNode) -> Result<Option<TrailLook>> {

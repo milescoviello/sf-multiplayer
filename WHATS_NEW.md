@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: lines have the engine's shape
+
+- Limbs, strings and trails are built the way the engine builds a line: one strip with its own corners and round ends.
+  35% fewer pixels of the start room with two players differ from the real game, and in a punch none is more than 5 of
+  255 steps off.
+
 ## 2026-12-29: a match looks like the game's, frame by frame
 
 - `character-recorder` saves pictures of a recorded match in the real game, `sf-client --match` draws the same frames, and
@@ -11,7 +17,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Found and fixed that way: a hit turns a player red; the camera shook to the wrong side; the text of the room lies behind
   the players; heads run ahead of their bodies on the way to the next map, and the crown follows a frame later; only the
   sprite behind a map fades in and out, at the game's moments; letters and sprites keep their colors in bytes.
-- Still different: the map's name is missing, the corners of the lines, and where players are after a fight on a map.
+- Still different: the map's name is missing, and players stand elsewhere after a fight on a map.
 
 ## 2026-12-29: local matches without a server
 

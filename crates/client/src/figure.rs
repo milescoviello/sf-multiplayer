@@ -1,19 +1,18 @@
-use std::f32::consts::TAU;
-
 use glam::{Affine3A, Vec2, Vec3};
 use sf_maps::Curve;
 use sf_maps::draw::{Look, Scene};
 use sf_maps::evaluate;
 
 use crate::fight::Limbs;
+use crate::line::Line;
 use crate::place::Placed;
-
-const ROUNDING: usize = 20;
 
 struct Limb {
     through: Vec<usize>,
     width: f32,
     width_along: Curve,
+    corner_vertices: i32,
+    cap_vertices: i32,
 }
 
 struct Head {
@@ -36,39 +35,10 @@ pub struct Outline {
 }
 
 impl Outline {
-    fn add(&mut self, corners: &[Vec2], triangles: impl IntoIterator<Item = [u32; 3]>) {
+    pub fn add(&mut self, other: Self) {
         let first = self.corners.len() as u32;
-        self.corners.extend(corners);
-        self.triangles.extend(triangles.into_iter().map(|corner| corner.map(|index| index + first)));
-    }
-
-    fn disc(&mut self, center: Vec2, radius: f32) {
-        let mut corners = vec![center];
-        corners
-            .extend((0..ROUNDING).map(|step| center + Vec2::from_angle(step as f32 / ROUNDING as f32 * TAU) * radius));
-        let last = ROUNDING as u32;
-        self.add(&corners, (1..=last).map(|corner| [0, corner, corner % last + 1]));
-    }
-
-    fn band(&mut self, [from, to]: [Vec2; 2], [start, end]: [f32; 2]) {
-        let side = (to - from).normalize_or_zero().perp();
-        let corners = [from + side * start, from - side * start, to - side * end, to + side * end];
-        self.add(&corners, [[0, 1, 2], [0, 2, 3]]);
-    }
-
-    pub fn line(&mut self, points: &[Vec2], round: bool, half_width: impl Fn(f32) -> f32) {
-        let whole: f32 = points.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
-        let mut gone = 0.0;
-        for pair in points.windows(2) {
-            let next = gone + pair[0].distance(pair[1]);
-            let widths = [gone, next].map(|way| half_width(if whole > 0.0 { way / whole } else { 0.0 }));
-            self.band([pair[0], pair[1]], widths);
-            if round {
-                self.disc(pair[0], widths[0]);
-                self.disc(pair[1], widths[1]);
-            }
-            gone = next;
-        }
+        self.corners.extend(other.corners);
+        self.triangles.extend(other.triangles.into_iter().map(|corner| corner.map(|index| index + first)));
     }
 }
 
@@ -84,6 +54,8 @@ impl Figure {
             through: look.through.clone(),
             width: look.width,
             width_along: look.width_along.clone(),
+            corner_vertices: look.corner_vertices,
+            cap_vertices: look.cap_vertices,
         });
         let head = named(scene, "headRenderer").and_then(|node| {
             let drawable = scene.drawables.iter().find(|drawable| drawable.node == node)?;
@@ -116,7 +88,9 @@ impl Figure {
                 .iter()
                 .map(|node| Vec2::new(pose[*node].translation.z, pose[*node].translation.y))
                 .collect();
-            outline.line(&points, true, |way| limb.width * evaluate(&limb.width_along, way) / 2.0);
+            let Limb { corner_vertices, cap_vertices, .. } = *limb;
+            let line = Line { points: &points, corner_vertices, cap_vertices };
+            outline.add(line.outline(|way| limb.width * evaluate(&limb.width_along, way) / 2.0));
         }
         outline
     }
@@ -148,21 +122,4 @@ pub fn in_hand(character: &Scene) -> Vec<Scene> {
 pub fn held_weapons(scene: &Scene) -> impl Iterator<Item = usize> {
     let rack = named(scene, "Weapons");
     (0..scene.nodes.len()).filter(move |node| rack.is_some() && scene.nodes[*node].parent == rack)
-}
-
-#[cfg(test)]
-mod tests {
-    use glam::Vec2;
-
-    use super::Outline;
-
-    #[test]
-    fn a_line_is_as_wide_as_its_curve_and_round_at_the_ends() {
-        let mut outline = Outline::default();
-        outline.line(&[Vec2::ZERO, Vec2::X * 4.0], true, |way| 0.5 + way / 2.0);
-        let reach = |along: Vec2| outline.corners.iter().map(|corner| corner.dot(along)).fold(f32::MIN, f32::max);
-        assert!((reach(Vec2::NEG_X) - 0.5).abs() < 1e-5 && (reach(Vec2::X) - 5.0).abs() < 1e-5);
-        assert!((reach(Vec2::Y) - 1.0).abs() < 1e-5);
-        assert!(outline.triangles.iter().flatten().all(|corner| (*corner as usize) < outline.corners.len()));
-    }
 }

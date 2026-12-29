@@ -598,7 +598,7 @@ scripts = ["AddFire", "AddShake", "BackGround", "Billboard", "BlockAnimation", "
 "Renderers" = "crates/client/src/figure.rs#pub struct Figure"
 "ScreenshakeHandler" = "crates/characters/src/shaking.rs#fn pull_back"
 "PostProcessingBehaviour" = "crates/client/src/post_processing/post_processing_behaviour.rs#pub fn on_render_image"
-"SetLinePositions" = "crates/client/src/figure.rs#fn line"
+"SetLinePositions" = "crates/client/src/figure.rs#pub fn outline"
 
 [[section]]
 title = "Client: screens and menus"

@@ -7,6 +7,7 @@ use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
 use sf_maps::evaluate;
 
 use crate::figure::Outline;
+use crate::line::Line;
 use crate::mixer::Tone;
 use crate::noises::Hum;
 use crate::particles::Emitter;
@@ -311,8 +312,9 @@ impl Devices {
                 let hurt = look.hurt_material.filter(|_| shown.is_hurting);
                 let at = |node: &usize| shown.world[*node].translation;
                 let points: Vec<Vec2> = look.through.iter().map(|node| Vec2::new(at(node).z, at(node).y)).collect();
-                let mut outline = Outline::default();
-                outline.line(&points, true, |way| look.width * evaluate(&look.width_along, way) / 2.0);
+                let LineLook { corner_vertices, cap_vertices, .. } = *look;
+                let line = Line { points: &points, corner_vertices, cap_vertices };
+                let outline = line.outline(|way| look.width * evaluate(&look.width_along, way) / 2.0);
                 Some((hurt.or(look.material)?, outline))
             });
             kind.sight.ribbons(&shown.seen, |_| true).chain(lines)
