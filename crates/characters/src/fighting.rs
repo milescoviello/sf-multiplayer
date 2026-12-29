@@ -193,6 +193,7 @@ impl Fighting {
         (fighter.fighting.counter, fighter.fighting.just_attacked) = (0.0, true);
         if settings.is_gun {
             Weapon::shoot(fighter, anatomy, stage);
+            fighter.stats.bullets_shot += 1;
         } else {
             let (own, torso) = (Rig::Weapon(weapon), Rig::Limb(Limb::Torso));
             Self::start_do_punch(fighter, own, Some(weapon), WEAPON_SHARE * settings.swing_force_multiplier);

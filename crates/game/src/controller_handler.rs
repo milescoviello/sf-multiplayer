@@ -1,7 +1,6 @@
 use sf_characters::Input;
 use sf_physics::math::{Vec3, vec3};
 
-use crate::character_stats::CharacterStats;
 use crate::game::Game;
 use crate::network_player::NetworkPlayer;
 
@@ -20,7 +19,6 @@ pub struct Controller {
     pub player_id: usize,
     pub device: Device,
     pub input: Input,
-    pub stats: CharacterStats,
     pub network: Option<NetworkPlayer>,
 }
 
@@ -47,13 +45,12 @@ impl ControllerHandler {
     }
 
     pub(crate) fn seat(&mut self, fighter: usize, player_id: usize, device: Device, network: Option<NetworkPlayer>) {
-        let (input, stats) = (Input::default(), CharacterStats::default());
         let place = if network.is_some() {
             self.players.partition_point(|player| player.player_id < player_id)
         } else {
             self.players.len()
         };
-        self.players.insert(place, Controller { fighter, player_id, device, input, stats, network });
+        self.players.insert(place, Controller { fighter, player_id, device, input: Input::default(), network });
     }
 
     pub fn player_using_device(&self, device: Device) -> Option<&Controller> {
@@ -111,7 +108,7 @@ impl Game {
 mod tests {
     use sf_characters::Input;
 
-    use super::{CharacterStats, Controller, ControllerHandler, Device};
+    use super::{Controller, ControllerHandler, Device};
 
     fn handler(ids: &[usize]) -> ControllerHandler {
         let player = |(fighter, id): (usize, &usize)| Controller {
@@ -119,7 +116,6 @@ mod tests {
             player_id: *id,
             device: Device::Gamepad(fighter),
             input: Input::default(),
-            stats: CharacterStats::default(),
             network: None,
         };
         ControllerHandler { players: ids.iter().enumerate().map(player).collect() }

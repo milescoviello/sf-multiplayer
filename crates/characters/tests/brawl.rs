@@ -100,6 +100,7 @@ fn a_punch_hurts() {
     arena.inputs[0].punch_pressed = true;
     arena.play(30);
     assert_eq!(arena.brawl.fighters[1].health_handler.health, 77.5);
+    assert_eq!([0, 1].map(|player| arena.brawl.fighters[player].stats.punches_landed), [1, 0]);
     let events = arena.events(0);
     let [Event::Swung(Piece::Limb(Limb::RightHand)), Event::Struck { with: Piece::Limb(_) }, ref pushes @ ..] =
         events[..]
@@ -131,6 +132,8 @@ fn a_block_in_time_stuns_the_attacker() {
     arena.play(20);
     assert_eq!(arena.brawl.fighters[1].health_handler.health, 100.0);
     assert!(arena.events(0).iter().any(|event| matches!(event, Event::Blocked { target: 1, .. })));
+    assert_eq!([0, 1].map(|player| arena.brawl.fighters[player].stats.blocks), [0, 1]);
+    assert_eq!(arena.brawl.fighters[0].stats.punches_landed, 0);
     arena.inputs[1].block_held = false;
     arena.inputs[0].punch_pressed = true;
     arena.play(20);
@@ -169,7 +172,7 @@ fn lava_burns_edges_kill_and_nothing_does_between_fights() {
     let [Event::Died, Event::FellOut { normal, .. }] = events[..] else {
         panic!("{events:?}");
     };
-    assert_eq!(normal, vec3(0.0, 1.0, 0.0));
+    assert_eq!((normal, arena.brawl.fighters[0].stats.falls), (vec3(0.0, 1.0, 0.0), 1));
     let Arena { brawl, .. } = &mut arena;
     brawl.fighters[0].revive();
     brawl.hazards.clear();
@@ -349,7 +352,7 @@ fn a_burst_that_was_cut_short_goes_on_with_the_next_gun_of_its_kind() {
         arena.play(if takes.is_some() { 30 } else { 2 });
         *shots = arena.events(0).iter().filter(|event| matches!(event, Event::Shot { .. })).count();
     }
-    assert_eq!(shots, [1, 0, 2]);
+    assert_eq!((shots, arena.brawl.fighters[0].stats.bullets_shot), ([1, 0, 2], 1), "a burst counts once");
 }
 
 #[test]

@@ -22,6 +22,7 @@ mod block_handler;
 mod body_part;
 mod bow_handler;
 mod character_information;
+mod character_stats;
 mod check_for_ground_collision;
 mod controller;
 mod devices;
@@ -59,6 +60,7 @@ mod zones;
 
 pub use anatomy::{Anatomy, Limb};
 pub use armory::{Armament, Leftover};
+pub use character_stats::CharacterStats;
 pub use fighter::{Aim, Brawl, Event, Fighter, Held, Input, Moment, Piece, PushKind, Report, Stance};
 
 pub use add_circular_force::AddCircularForce;

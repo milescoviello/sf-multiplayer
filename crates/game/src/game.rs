@@ -14,6 +14,7 @@ use crate::map_selection_handler::MapSelectionHandler;
 use crate::multiplayer_manager::MultiplayerManager;
 use crate::online_room::OnlineRoom;
 use crate::options_holder::OptionsHolder;
+use crate::stat_level::StatLevel;
 use crate::time_handler::TimeHandler;
 use crate::time_manager::TimeManager;
 use crate::weapon_selection_handler::WeaponSelectionHandler;
@@ -60,6 +61,8 @@ pub struct Game {
     pub online_room: OnlineRoom,
     pub multiplayer_manager: MultiplayerManager,
     pub crown: Crown,
+    pub stat_level: Option<StatLevel>,
+    pub(crate) stat_level_at: Option<(u64, usize)>,
     pub is_paused: bool,
     pub happened: Vec<Happening>,
     pub events: Vec<(usize, Event)>,
@@ -96,6 +99,8 @@ impl Game {
             controller_handler: ControllerHandler::default(),
             level_selection: LevelSelection::default(),
             crown: Crown::default(),
+            stat_level: None,
+            stat_level_at: None,
             is_paused: false,
             happened: vec![],
             events: vec![],
@@ -186,6 +191,7 @@ impl Game {
         self.let_players_join(&controls.pressed);
         self.note_the_places_before_the_flight();
         self.move_the_players(seconds);
+        self.update_the_stat_level(seconds);
         self.unfinished_seconds = Some(seconds);
     }
 

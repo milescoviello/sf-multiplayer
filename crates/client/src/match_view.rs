@@ -71,7 +71,7 @@ impl MatchView {
             } else {
                 players.get(index)
             };
-            player.map(|player| player.stats.wins)
+            player.map(|player| game.brawl.fighters[player.fighter].stats.wins)
         })
     }
 

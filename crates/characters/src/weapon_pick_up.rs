@@ -300,6 +300,7 @@ impl BodyPart {
         Fighting::pick_up_weapon(fighter, &brawl.anatomy, stage, weapon);
         Fighting::grab_weapon(fighter, &brawl.anatomy, stage, stage.scene.settings.step_seconds);
         fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = true);
+        fighter.stats.weapons_picked_up += 1;
     }
 }
 

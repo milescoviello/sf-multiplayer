@@ -152,22 +152,20 @@ impl Game {
     pub(crate) fn kill_player(&mut self, player: usize) {
         self.manager.players_alive.retain(|alive| *alive != player);
         let damager = self.brawl.fighters[player].controller.damager;
-        if let Some(damager) = damager.and_then(|damager| self.controller_handler.player_mut(damager)) {
-            damager.stats.kills += 1;
+        if let Some(damager) = damager.filter(|damager| self.controller_handler.player(*damager).is_some()) {
             if self.crown.crown_barrer == Some(player) {
-                damager.stats.crown_steals += 1;
-                self.crown.set_new_king(damager.fighter);
+                self.crown.set_new_king(damager);
+                self.brawl.fighters[damager].stats.crown_steals += 1;
             }
-        } else if let Some(own) = self.controller_handler.player_mut(player) {
-            own.stats.suicides += 1;
+            self.brawl.fighters[damager].stats.kills += 1;
+        } else {
+            self.brawl.fighters[player].stats.suicides += 1;
         }
         let is_left = |alive: &&usize| !self.brawl.fighters[**alive].info.is_dead;
         if self.manager.players_alive.iter().filter(is_left).count() <= 1 && !self.is_network_match() {
             self.all_but_one_players_died();
         }
-        if let Some(own) = self.controller_handler.player_mut(player) {
-            own.stats.deaths += 1;
-        }
+        self.brawl.fighters[player].stats.deaths += 1;
     }
 
     fn all_but_one_players_died(&mut self) {
@@ -221,9 +219,8 @@ impl Game {
     }
 
     pub fn start_match(&mut self, next: Option<NextLevel>, move_players: bool) {
-        let winner = self.manager.last_winner;
-        if let Some(winner) = winner.and_then(|winner| self.controller_handler.player_mut(winner)) {
-            winner.stats.wins += 1;
+        if let Some(winner) = self.manager.last_winner {
+            self.brawl.fighters[winner].stats.wins += 1;
         }
         self.enable_objects();
         self.manager.in_fight = false;

@@ -1,12 +1,12 @@
 use super::hierarchy::Hierarchy;
 use super::{MAIN_SCENE, TreeReader};
-use crate::managed::{Record, Settings, Value};
+use crate::managed::{Record, Settings, Value, words_for_statistics};
 use crate::model::{Animated, NodeId, StartScene, StateAnimation, StateCurve, Travel};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
 const UNDER_THE_MANAGER: [&str; 3] = ["LocalCanvas", "blocks", "Map"];
-const STATISTICS_SCENE: u32 = 102;
+pub(crate) const STATISTICS_SCENE: u32 = 102;
 
 pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<StartScene> {
     let files = reader.files;
@@ -44,6 +44,7 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
         disabled_on_start: switched("disableOnStart")?,
         travel: travel(files, &settings, main)?,
         words_for_winners: words_for_winners(files, &settings, main)?,
+        words_for_statistics: words_for_statistics(files)?,
         sounds_for_winners: list(&game, "winClips")?.len(),
         statistics: super::map(reader, STATISTICS_SCENE, "Statistics", 1)?,
         camera: None,

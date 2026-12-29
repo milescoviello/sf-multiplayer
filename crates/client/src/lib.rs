@@ -44,6 +44,7 @@ pub mod show;
 pub mod sight;
 pub mod spawned;
 pub mod speaker;
+pub mod stat_level;
 pub mod stopwatch;
 pub mod swarm;
 pub mod syncable;

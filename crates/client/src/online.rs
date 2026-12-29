@@ -184,6 +184,9 @@ impl Online {
             }
             News::PlayerBlocked { slot } => self.view.show.block(&self.arena.fight(), slot),
             News::PlayerFellOut { slot, at, turn } => {
+                if let Some(fighter) = self.arena.fighter_of(slot) {
+                    self.arena.game.brawl.fighters[fighter].stats.falls += 1;
+                }
                 self.view.show.sound(slot, Noise::FellOut);
                 self.view.show.gesture(slot, Gesture::FallsOut { at, turn });
             }
@@ -211,6 +214,9 @@ impl Online {
             News::WeaponAppeared { weapon, by } => self.show_a_weapon(&weapon, by),
             News::WeaponTaken { slot, weapon } => {
                 let taken = self.weapons.take(weapon, &mut self.arena);
+                if let Some(fighter) = self.arena.fighter_of(slot) {
+                    self.arena.game.brawl.fighters[fighter].stats.weapons_picked_up += 1;
+                }
                 if let Some(weapon) = taken.filter(|_| self.is_own(slot)) {
                     self.arena.arm(slot, weapon);
                 }

@@ -232,8 +232,10 @@ impl Game {
 
     pub(crate) fn load_the_scene_asked_for(&mut self) {
         let Some(next) = self.manager.maps.asked_for.take() else { return };
+        let mut set_aside = None;
         if std::mem::replace(&mut self.manager.maps.has_come, false) {
-            self.manager.maps.old = self.brawl.set_the_map_aside();
+            set_aside = self.brawl.set_the_map_aside();
+            self.manager.maps.old = set_aside;
         } else {
             self.brawl.unload(&mut self.stage, MAP);
         }
@@ -245,6 +247,7 @@ impl Game {
             self.brawl.enter(&mut self.stage, &map.tree);
             self.happened.push(Happening::MapIsThere { scene: map.scene });
             self.note_what_the_map_shares();
+            self.note_the_stat_level(next, set_aside);
         }
     }
 
