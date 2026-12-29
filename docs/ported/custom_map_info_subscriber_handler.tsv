@@ -7,7 +7,7 @@ CustomMapInfoSubscriberHandler.Awake	own	crates/client/src/announcer.rs::Announc
 CustomMapInfoSubscriberHandler.DoPunch	missing		subscription punches remain in #304
 CustomMapInfoSubscriberHandler.HideMapInfo	port	crates/client/src/announcer.rs::Announcer::hide_map_info	the existing state animation is switched back
 CustomMapInfoSubscriberHandler.HideSubscribe	missing		subscription visibility remains in #304
-CustomMapInfoSubscriberHandler.InitReferences	own	crates/client/src/announcer.rs::Announcer::new	canvas references are resolved with the other announcer elements
+CustomMapInfoSubscriberHandler.InitReferences	port	crates/client/src/announcer.rs::MapInfo::new	canvas references are resolved with a direct test
 CustomMapInfoSubscriberHandler.ListenForPunches	missing		subscription input remains in #304
 CustomMapInfoSubscriberHandler.OnSteamUGCQueryCompleted	missing		Steam UGC author lookup remains in #304
 CustomMapInfoSubscriberHandler.ResetAllPunches	missing		subscription state remains in #304

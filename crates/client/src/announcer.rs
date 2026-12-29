@@ -22,6 +22,20 @@ struct Count {
     said: usize,
 }
 
+#[derive(Default)]
+struct MapInfo {
+    animation: usize,
+    name: usize,
+    author: usize,
+}
+
+impl MapInfo {
+    fn new(board: &Board) -> Result<Self, Box<dyn Error>> {
+        let find = |name: &str| board.find(name).ok_or_else(|| format!("the game's canvas has no {name}"));
+        Ok(Self { animation: find("MapInfo")?, name: find("CurrentMapText")?, author: find("By")? })
+    }
+}
+
 pub struct Announcer {
     pub board: Board,
     winner: usize,
@@ -34,9 +48,7 @@ pub struct Announcer {
     words: Vec<String>,
     names: Vec<usize>,
     names_for: Option<f32>,
-    map_info: usize,
-    map_name: usize,
-    map_author: usize,
+    map_info: MapInfo,
     map_info_hide_in: Option<f32>,
     win_counter: WinCounter,
     count: Option<Count>,
@@ -50,7 +62,7 @@ impl Announcer {
         let find = |name: &str| board.find(name).ok_or_else(|| format!("the game's canvas has no {name}"));
         let (winner, loading) = (find("Wintext")?, find("CodeState")?);
         let (field, typed) = (find("TextMeshPro - InputField")?, find("Text")?);
-        let (map_info, map_name, map_author) = (find("MapInfo")?, find("CurrentMapText")?, find("By")?);
+        let map_info = MapInfo::new(&board)?;
         let counted = COUNTED.into_iter().map(find).collect::<Result<_, _>>()?;
         let names = NAMES.into_iter().map(find).collect::<Result<Vec<_>, _>>()?;
         for ((name, color), number) in names.iter().zip(art.colors_of_the_names()?).zip(1..) {
@@ -72,8 +84,6 @@ impl Announcer {
             names,
             names_for: None,
             map_info,
-            map_name,
-            map_author,
             map_info_hide_in: None,
             win_counter,
             count: None,
@@ -115,21 +125,21 @@ impl Announcer {
     }
 
     pub fn assign_map_text(&mut self, name: &str) {
-        self.board.write_text(self.map_name, name);
+        self.board.write_text(self.map_info.name, name);
     }
 
     pub fn assign_author_text(&mut self, author: &str) {
-        self.board.write_text(self.map_author, author);
+        self.board.write_text(self.map_info.author, author);
     }
 
     pub fn show_map_info(&mut self) {
         self.map_info_hide_in = None;
-        self.board.switch(self.map_info, false);
+        self.board.switch(self.map_info.animation, false);
     }
 
     pub fn hide_map_info(&mut self) {
         self.map_info_hide_in = None;
-        self.board.switch(self.map_info, true);
+        self.board.switch(self.map_info.animation, true);
     }
 
     pub fn hide_map_info_after(&mut self, seconds: f32) {
@@ -224,7 +234,7 @@ mod tests {
     use sf_maps::draw::{Element, Filling, Frame, Picture, Screen};
     use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve};
 
-    use super::Announcer;
+    use super::{Announcer, MapInfo};
     use crate::board::Board;
     use crate::win_counter::WinCounter;
 
@@ -261,9 +271,7 @@ mod tests {
             words: Vec::new(),
             names: Vec::new(),
             names_for: None,
-            map_info: 0,
-            map_name: 0,
-            map_author: 0,
+            map_info: MapInfo::default(),
             map_info_hide_in: None,
             win_counter: WinCounter::default(),
             count: None,
@@ -285,6 +293,14 @@ mod tests {
             first: state.clone(),
             second: state,
         }
+    }
+
+    #[test]
+    fn map_info_references_are_resolved_from_the_canvas() {
+        let elements = ["MapInfo", "CurrentMapText", "By"].map(element).to_vec();
+        let board = Board::with(Screen { elements }, &[], HashMap::new());
+        let info = MapInfo::new(&board).expect("the map-info references exist");
+        assert_eq!((info.animation, info.name, info.author), (0, 1, 2));
     }
 
     #[test]
