@@ -27,7 +27,11 @@ pub enum News {
 
 impl Brawl {
     pub fn enter(&mut self, stage: &mut Stage, map: &Tree) {
-        let level = Level::new(stage, map, self.luck());
+        let level = if self.plays_as_guest {
+            Level::new_as_guest(stage, map, self.luck())
+        } else {
+            Level::new(stage, map, self.luck())
+        };
         self.levels.insert(MAP, level);
     }
 

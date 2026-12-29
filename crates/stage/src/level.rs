@@ -143,14 +143,18 @@ impl Level {
             let Quat { x, y, z, w } = place.rotation;
             (root.position, root.rotation) = (place.position.to_array(), [x, y, z, w]);
         }
-        Self::new_in(stage, &tree, luck, frame)
+        Self::new_in(stage, &tree, luck, frame, false)
+    }
+
+    pub fn new_as_guest(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
+        Self::new_in(stage, tree, luck, Frame::of(0.0), true)
     }
 
     pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        Self::new_in(stage, tree, luck, Frame::of(0.0))
+        Self::new_in(stage, tree, luck, Frame::of(0.0), false)
     }
 
-    fn new_in(stage: &mut Stage, tree: &Tree, luck: Luck, frame: Frame) -> Self {
+    fn new_in(stage: &mut Stage, tree: &Tree, luck: Luck, frame: Frame, is_guest: bool) -> Self {
         let nodes = tree.nodes.len();
         let mut level = Self {
             tree: tree.clone(),
@@ -159,7 +163,7 @@ impl Level {
             is_fight_on: false,
             is_in_the_menu: false,
             is_online: false,
-            is_guest: false,
+            is_guest,
             plays_here: None,
             happened: vec![],
             cues: vec![],

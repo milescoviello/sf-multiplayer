@@ -108,6 +108,7 @@ pub enum Event {
     ObjectsMoved { tick: u32, objects: Vec<MovedObject>, platforms: Vec<Platform> },
     ObjectUpdated(MovedObject),
     PieceBroke(BrokenPiece),
+    MapInfo(Vec<u8>),
     ObjectSpawned(SpawnedObject),
     SnakeChases { object: u16, slot: Option<u8> },
     WeaponAppeared { weapon: NewWeapon, by: Option<u8> },
@@ -424,6 +425,7 @@ impl Connection {
                 let object = updated_object(packet.body).map(Event::ObjectUpdated);
                 events.extend(object.or_else(|| snake_target(packet.body)));
             }
+            MsgType::MAP_INFO => events.push(Event::MapInfo(packet.body.to_vec())),
             MsgType::OBJECT_DESTRUCTION_COLLISION => {
                 events.extend(BrokenPiece::read(packet.body).map(Event::PieceBroke));
             }

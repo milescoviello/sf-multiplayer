@@ -28,6 +28,9 @@ pub fn choose(nodes: &[sf_maps::NodeId], moment: &mut Moment) {
     for node in nodes {
         moment.set_active(*node as usize, false);
     }
+    if moment.is_guest {
+        return;
+    }
     let chosen: Vec<usize> =
         (0..SWITCHED_ON).map(|_| (moment.draw([0.0, nodes.len() as f32]) as usize).min(nodes.len() - 1)).collect();
     for place in &chosen {

@@ -1,4 +1,4 @@
-use sf_maps::Part;
+use sf_maps::{Node, Part};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{angle_degrees, direction, length, turn_vector};
 use sf_physics::unity::Object;
@@ -70,7 +70,7 @@ impl State {
             Self::Ghost { .. } => Self::Ghost { is_on: *told.first()? == 1 },
             Self::Path { .. } => Self::Path { target: usize::from(*told.first()?) },
             Self::Pillar { .. } => Self::Pillar { value: f32::from_le_bytes(told.try_into().ok()?) },
-            Self::Animation { .. } => return None,
+            Self::Animation { .. } => Self::Animation { seconds: f32::from_le_bytes(told.try_into().ok()?) },
         })
     }
 }
@@ -93,6 +93,24 @@ impl Level {
             if let Some(state) = script.state().and_then(|state| state.read_like(told)) {
                 script.follow_the_host(state);
             }
+        }
+    }
+
+    /// The game finds the object that is meant by the length of its name.
+    pub fn hear_a_map_info(&mut self, stage: &mut Stage, info: &[u8]) {
+        let Some((length, told)) = info.split_first() else { return };
+        let is_meant = |own: &Node| own.name.encode_utf16().count() == usize::from(*length);
+        let meant: Vec<usize> = (0..self.tree.nodes.len()).filter(|node| is_meant(&self.tree.nodes[*node])).collect();
+        for node in meant {
+            let choices = self.tree.nodes[node].parts.iter().find_map(|part| match part {
+                Part::RandomObjects { nodes } => Some(nodes),
+                _ => None,
+            });
+            let chosen = choices.into_iter().flat_map(|nodes| told.iter().filter_map(|at| nodes.get(usize::from(*at))));
+            for chosen in chosen.map(|node| *node as usize).collect::<Vec<_>>() {
+                self.set_active(stage, chosen, true, 0.0);
+            }
+            self.follow_the_host(node, told);
         }
     }
 

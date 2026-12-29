@@ -297,6 +297,7 @@ impl Online {
                     self.move_on_the_map([object]);
                 }
             }
+            News::MapInfo(info) => self.arena.hear_a_map_info(&info),
             News::PieceBroke(piece) => self.arena.break_a_piece(piece),
             News::ObjectSpawned(spawned) => self.spawn_an_object(&spawned),
             News::SnakeChases { object, slot } => self.arena.let_the_snake_chase(object, slot),

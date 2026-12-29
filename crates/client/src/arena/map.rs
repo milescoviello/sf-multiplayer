@@ -3,8 +3,8 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::{MAP, News};
 use sf_maps::{GameMap, Node, NodeId, Part};
-use sf_physics::{Body, BodyId, ShapeId};
 use sf_physics::math::vec3;
+use sf_physics::{Body, BodyId, ShapeId};
 use sf_stage::{Guided, Happening, Level};
 
 use super::Arena;
@@ -49,10 +49,7 @@ impl Arena {
             self.stage.scene.place(id, &body.pose());
             self.stage.scene.bodies[id] = body;
         }
-        let guided = self.brawl.levels.get_mut(&MAP).map(|level| {
-            level.is_guest = true;
-            level.hold_what_the_host_moves(&mut self.stage)
-        });
+        let guided = self.brawl.levels.get_mut(&MAP).map(|level| level.hold_what_the_host_moves(&mut self.stage));
         let places_in_file = map.places_in_file.clone();
         self.map = LiveMap { places_in_file, guided: guided.unwrap_or_default(), platforms };
     }
@@ -80,6 +77,12 @@ impl Arena {
             {
                 level.follow_the_host(*node, state);
             }
+        }
+    }
+
+    pub fn hear_a_map_info(&mut self, info: &[u8]) {
+        if let Some(level) = self.brawl.levels.get_mut(&MAP) {
+            level.hear_a_map_info(&mut self.stage, info);
         }
     }
 

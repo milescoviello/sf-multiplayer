@@ -102,7 +102,7 @@ impl Arena {
     pub fn new(anatomy: Anatomy, settings: PhysicsSettings) -> Self {
         let stage = Stage::new(&settings);
         let mut brawl = Brawl::new(anatomy);
-        (brawl.hands_weapons_over, brawl.makes_shared_things) = (false, false);
+        (brawl.hands_weapons_over, brawl.makes_shared_things, brawl.plays_as_guest) = (false, false, true);
         let (blocks, edges, seats) = (Vec::new(), Vec::new(), BTreeMap::new());
         Self {
             settings,
