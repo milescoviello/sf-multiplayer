@@ -116,6 +116,7 @@ impl Weapon {
         const BLINKS_BY: f32 = 3.0;
         if fighter.armament(anatomy).is_some_and(|armament| armament.blinks) {
             fighter.blink(scene, fighter.aim.forward * BLINKS_BY);
+            fighter.events.push(Event::LeftATrail);
         }
     }
 

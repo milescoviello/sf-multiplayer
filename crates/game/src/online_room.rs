@@ -75,7 +75,7 @@ impl Game {
             let up = HEIGHT + self.random.between(-1.0, 1.0);
             let along = side + self.random.between(-1.0, 1.0);
             let by = vec3(0.0, up, along) - self.torso(player);
-            self.happened.push(Happening::LeftATrail { player });
+            self.happened.push(Happening::LeftATrail { player, moved_by: by });
             self.brawl.fighters[player].carry_by(&mut self.stage.scene, by);
         }
     }

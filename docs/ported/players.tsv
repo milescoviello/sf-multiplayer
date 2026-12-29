@@ -200,3 +200,90 @@ Controller.CheckForInput	missing		nobody is kicked: it always says yes
 Controller.IncrementKickTimer	missing		nobody is kicked: CheckForInput always says yes
 Controller.KickMySelf	missing		nobody is kicked: CheckForInput always says yes
 Controller.ResetKickTimer	missing		nobody is kicked: CheckForInput always says yes
+Blink..ctor	inline	crates/characters/src/armory.rs#armament	a part of the dagger	alike in arms/*
+Blink.Start	inline	crates/characters/src/armory.rs#armament	finds its own parts	alike in arms/*
+Blink.Update	inline	crates/characters/src/armory.rs#armament	empty in the game	alike in arms/*
+Blink.DoBlink	inline	crates/characters/src/fighter/arms.rs::Fighter::blink	the client draws the copy	alike in arms/*
+Blink.LeaveTrail	inline	crates/client/src/show.rs::Show::leave_a_trail	no recording shows the copy
+Blink.Go	missing		a thrown weapon that takes its thrower along
+FadeSprite..ctor	inline	crates/client/src/show.rs::Show::leave_a_trail	the values a script starts with
+FadeSprite.Start	inline	crates/client/src/show.rs::Show::leave_a_trail	finds its own parts
+FadeSprite.Update	port	crates/client/src/show.rs::Show::fade_the_copies	no recording shows the copy
+AimTarget..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where the aim points, empty in the game	alike in moves/*
+AimTarget.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where the aim points, empty in the game	alike in moves/*
+AimTarget.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where the aim points, empty in the game	alike in moves/*
+AimTargetHelper..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where a slow aim points, empty in the game	alike in moves/*
+AimTargetHelper.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where a slow aim points, empty in the game	alike in moves/*
+AimTargetHelper.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks where a slow aim points, empty in the game	alike in moves/*
+BlockParticle..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+BlockParticle.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+BlockParticle.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+DamageParticle..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+DamageParticle.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+DamageParticle.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+FallOutPart..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+FallOutPart.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+FallOutPart.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+FootParticle..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+FootParticle.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+FootParticle.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+Head..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+Head.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+Head.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+HeadRenderer..ctor	inline	crates/client/src/figure.rs::Figure::new	marks the head, empty in the game	alike in moves/*
+HeadRenderer.Start	inline	crates/client/src/figure.rs::Figure::new	marks the head, empty in the game	alike in moves/*
+HeadRenderer.Update	inline	crates/client/src/figure.rs::Figure::new	marks the head, empty in the game	alike in moves/*
+JumpParticle..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+JumpParticle.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+JumpParticle.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+LandParticle..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+LandParticle.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+LandParticle.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+LeftArm..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftArm.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftArm.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftElbow..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftElbow.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftElbow.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftHand..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftHand.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftHand.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftKnee..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftKnee.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftKnee.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftLeg..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftLeg.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+LeftLeg.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+ParryParticle..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+ParryParticle.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+ParryParticle.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+PunchParticle..ctor	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+PunchParticle.Start	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+PunchParticle.Update	inline	crates/client/src/gestures.rs::Gestures::show	marks a particle system, empty in the game	alike in moves/*
+Renderers..ctor	inline	crates/client/src/figure.rs::Figure::new	marks what draws a player, empty in the game	alike in moves/*
+Renderers.Start	inline	crates/client/src/figure.rs::Figure::new	marks what draws a player, empty in the game	alike in moves/*
+Renderers.Update	inline	crates/client/src/figure.rs::Figure::new	marks what draws a player, empty in the game	alike in moves/*
+RightArm..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightArm.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightArm.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightElbow..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightElbow.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightElbow.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightHand..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightHand.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightHand.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightKnee..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightKnee.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightKnee.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightLeg..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightLeg.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+RightLeg.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+Shoot..ctor	inline	crates/characters/src/armory.rs#armament	marks the muzzle, empty in the game	alike in moves/*
+Shoot.Start	inline	crates/characters/src/armory.rs#armament	marks the muzzle, empty in the game	alike in moves/*
+Shoot.Update	inline	crates/characters/src/armory.rs#armament	marks the muzzle, empty in the game	alike in moves/*
+Torso..ctor	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+Torso.Start	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+Torso.Update	inline	crates/characters/src/anatomy.rs::Anatomy::read	marks a limb, empty in the game	alike in moves/*
+Weapons..ctor	inline	crates/characters/src/armory.rs#armory	marks the weapons of a player, empty in the game	alike in moves/*
+Weapons.Start	inline	crates/characters/src/armory.rs#armory	marks the weapons of a player, empty in the game	alike in moves/*
+Weapons.Update	inline	crates/characters/src/armory.rs#armory	marks the weapons of a player, empty in the game	alike in moves/*
