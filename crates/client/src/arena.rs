@@ -10,11 +10,11 @@ use sf_physics::math::{self, Transform, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Surface};
 use sf_stage::Stage;
-use sf_world::Track;
 
 use crate::devices::{Lit, Made, Saw as ClientSaw};
 use crate::gestures::Gesture;
 use crate::net::{PlayerState, Push};
+use crate::network_player::LerpState;
 use crate::place::facing;
 use crate::shots::Fired;
 use crate::spawned::Numbered;
@@ -29,8 +29,7 @@ pub type Limbs = [Affine3A; LIMBS];
 
 struct Seated {
     fighter: usize,
-    track: Track,
-    waits: u32,
+    lerp: LerpState,
     pressed: Input,
     before: Vec<Transform>,
     flies_from: Vec3,
@@ -38,14 +37,7 @@ struct Seated {
 
 impl Seated {
     fn new(fighter: usize) -> Self {
-        Self {
-            fighter,
-            track: Track::default(),
-            waits: 0,
-            pressed: Input::default(),
-            before: vec![],
-            flies_from: Vec3::ZERO,
-        }
+        Self { fighter, lerp: LerpState::default(), pressed: Input::default(), before: vec![], flies_from: Vec3::ZERO }
     }
 }
 
@@ -128,8 +120,7 @@ impl Arena {
         self.now = 0.0;
         self.ahead = 0.0;
         for own in self.seats.values_mut() {
-            own.track = Track::default();
-            own.waits = 0;
+            own.lerp = LerpState::default();
         }
         for (_, shape) in self.blocks.drain(..) {
             self.stage.scene.remove_shape(shape);
@@ -203,22 +194,32 @@ impl Arena {
         self.brawl.facets = walls.facets();
     }
 
-    pub fn hear(&mut self, slot: u8, state: &PlayerState, sent: Option<u16>) {
+    pub fn hear(&mut self, slot: u8, state: &PlayerState, _sent: Option<u16>) {
         let place = Vec2::from(state.position);
-        if !self.seats.contains_key(&slot) {
+        let is_new = !self.seats.contains_key(&slot);
+        if is_new {
             let Some(fighter) = self.brawl.join(&mut self.stage, vec3(0.0, place.x, place.y)) else { return };
             self.seats.insert(slot, Seated::new(fighter));
             self.put(slot, place);
         }
+        let Some(own) = self.seats.get(&slot) else { return };
+        let fighter_index = own.fighter;
+        let (current, average) = {
+            let fighter = &self.brawl.fighters[fighter_index];
+            (fighter.middle(&self.stage.scene).to_array(), fighter.rig_average(&self.stage.scene).to_array())
+        };
         let Some(own) = self.seats.get_mut(&slot) else { return };
-        own.track.hear(place, sent, self.now);
+        if is_new {
+            own.lerp.last_package_position = current;
+        }
+        own.lerp.sync_client_state(state, average, current);
         let stance = match state.fighting {
             1 => Stance::Attacks,
             2 => Stance::Blocks,
             _ => Stance::Idle,
         };
         let stick_up = f32::from(state.stick_up) / 100.0;
-        self.brawl.fighters[own.fighter].hear(Report {
+        self.brawl.fighters[fighter_index].hear(Report {
             aim: state.aim,
             stick_up,
             movement: state.movement,
@@ -273,7 +274,7 @@ impl Arena {
         let Some(own) = self.seats.get_mut(&slot) else { return };
         let force = vec3(0.0, push.force.x, push.force.y);
         self.brawl.fighters[own.fighter].push(&mut self.stage.scene, push.limb, force, push.kind);
-        own.waits = 1;
+        own.lerp.dont_sync_for_frames = 1;
     }
 
     pub fn fire(&mut self, slot: u8, weapon: u8, fired: Fired) {
@@ -540,7 +541,6 @@ impl Arena {
         }
     }
 
-    /// The game's fixed steps still see the keys of the frame before.
     pub fn step(&mut self, real_seconds: f32, pace: f32) {
         let (seconds, step) = (real_seconds * pace, self.settings.step_seconds);
         self.ahead += seconds;
@@ -568,23 +568,22 @@ impl Arena {
     }
 
     fn correct(&mut self) {
+        let now = self.now as f32;
+        let step = self.settings.step_seconds;
         for own in self.seats.values_mut() {
+            if !own.lerp.is_lerping {
+                continue;
+            }
             let fighter = &mut self.brawl.fighters[own.fighter];
-            if fighter.is_dead || !fighter.is_moved_elsewhere() {
-                continue;
-            }
-            if own.waits > 0 {
-                own.waits -= 1;
-                continue;
-            }
-            let by = own.track.correction(flat(fighter.middle(&self.stage.scene)), self.now);
-            if by != Vec2::ZERO {
-                fighter.shift(&mut self.stage.scene, vec3(0.0, by.x, by.y));
+            let current = fighter.middle(&self.stage.scene);
+            let next = own.lerp.lerp_local_dummy(current.to_array(), now, step);
+            let by = math::Vec3::from_array(next) - current;
+            if by != math::Vec3::ZERO {
+                fighter.shift(&mut self.stage.scene, by);
             }
         }
     }
 
-    /// The game smooths what moves between two steps only while time runs slower.
     pub fn limbs(&self, slot: u8) -> Option<Limbs> {
         let own = self.seats.get(&slot)?;
         let now = poses(&self.brawl.fighters[own.fighter], &self.stage);
@@ -615,10 +614,30 @@ mod clock_tests {
         arena.now = 10.0;
         arena.ahead = 0.5;
         arena.seats.insert(0, Seated::new(0));
-        arena.seats.get_mut(&0).expect("seat").track.hear(Vec2::ZERO, Some(1), 10.0);
+        let state = PlayerState::default();
+        arena.seats.get_mut(&0).expect("seat").lerp.sync_client_state(&state, [0.0; 3], [0.0; 3]);
+        assert!(arena.seats[&0].lerp.is_lerping);
         arena.enter(&Walls::default(), &Walls::default(), None);
         assert_eq!(arena.now, 0.0);
         assert_eq!(arena.ahead, 0.0);
-        assert_eq!(arena.seats[&0].track.correction(Vec2::ZERO, 0.0), Vec2::ZERO);
+        assert_eq!(arena.seats[&0].lerp, LerpState::default());
+    }
+
+    #[test]
+    fn remote_lerp_moves_the_fighter_in_fixed_steps() {
+        let mut arena = Arena::new(puppet(), PhysicsSettings::default());
+        let fighter = arena.brawl.join(&mut arena.stage, vec3(0.0, 0.0, 0.0)).expect("a fighter");
+        arena.seats.insert(0, Seated::new(fighter));
+        let current = arena.brawl.fighters[fighter].middle(&arena.stage.scene).to_array();
+        {
+            let own = arena.seats.get_mut(&0).expect("seat");
+            own.lerp.is_lerping = true;
+            own.lerp.end_pos = [current[0] + 1.0, current[1], current[2]];
+            own.lerp.time_taken_during_lerp = 1.0;
+        }
+        let before = arena.brawl.fighters[fighter].middle(&arena.stage.scene);
+        arena.correct();
+        let after = arena.brawl.fighters[fighter].middle(&arena.stage.scene);
+        assert!(after.x > before.x);
     }
 }

@@ -44,6 +44,11 @@ impl<'a> Packet<'a> {
     }
 }
 
+pub fn timestamp_of(datagram: &[u8]) -> Option<u32> {
+    let mut reader = Reader::new(datagram);
+    reader.u32()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,6 +60,7 @@ mod tests {
         let expected = [4, 3, 2, 1, 18, 255, 0, 6, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0x10, 1, 1];
         assert_eq!(bytes, expected);
         assert_eq!(Packet::parse(&bytes), Some(packet));
+        assert_eq!(timestamp_of(&bytes), Some(0x0102_0304));
     }
 
     #[test]
