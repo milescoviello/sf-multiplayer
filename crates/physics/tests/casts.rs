@@ -48,13 +48,26 @@ fn compare(name: &str) -> Vec<String> {
     (0..steps.unwrap_or(0)).for_each(|_| scene.step());
     let casts: Vec<Line> = text.lines().filter(|line| line.contains("ray ")).map(Line::new).collect();
     assert_eq!((casts.len(), answers.len()), (CASTS_PER_SCENE, CASTS_PER_SCENE), "{name}");
+    let cast_objects: Vec<Cast> = casts
+        .iter()
+        .map(|line| {
+            let radius = if line.word(0) == "ray" { 0.0 } else { line.number(8) };
+            Cast { from: line.vector(1), along: direction(line.vector(4)), reach: line.number(7), radius }
+        })
+        .collect();
+    let mut batched = Vec::new();
+    scene.nearest_many(&cast_objects, |_| true, |_, hit| batched.push(hit));
+    assert_eq!(batched.len(), cast_objects.len());
     let mut wrong = Vec::new();
     for (index, (line, wanted)) in casts.iter().zip(&answers).enumerate() {
-        let radius = if line.word(0) == "ray" { 0.0 } else { line.number(8) };
-        let cast = Cast { from: line.vector(1), along: direction(line.vector(4)), reach: line.number(7), radius };
-        let got = scene.nearest(&cast, |_| true).map(|(_, hit)| hit);
-        if got.as_ref().map(bits) != wanted.as_ref().map(bits) {
+        let got = scene.nearest(&cast_objects[index], |_| true);
+        let batch = batched[index];
+        assert_eq!(got.as_ref().map(|(id, _)| *id), batch.as_ref().map(|(id, _)| *id), "{name} {index}");
+        if got.as_ref().map(|(_, hit)| bits(hit)) != wanted.as_ref().map(bits) {
             wrong.push(format!("{name} {index} {}: {got:?}, the game has {wanted:?}", line.word(0)));
+        }
+        if batch.as_ref().map(|(_, hit)| bits(hit)) != wanted.as_ref().map(bits) {
+            wrong.push(format!("{name} {index} batch: {batch:?}, the game has {wanted:?}"));
         }
     }
     wrong

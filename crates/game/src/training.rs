@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::thread::available_parallelism;
 
 use sf_characters::{CharacterStats, Input};
+use sf_physics::Cast;
 use sf_physics::math::Vec3;
 use sf_world::GameFiles;
 
@@ -45,6 +46,7 @@ pub struct TrainingMatch {
     health_before: Vec<f32>,
     stats_before: Vec<CharacterStats>,
     ground_cache: Vec<[GroundObservation; OBSERVATION_GROUND_RAYS]>,
+    ray_casts: Vec<Cast>,
     reaction_steps: Vec<usize>,
     max_aim_turn: Vec<f32>,
 }
@@ -102,6 +104,7 @@ impl TrainingMatch {
             health_before,
             stats_before,
             ground_cache: Vec::new(),
+            ray_casts: Vec::new(),
             reaction_steps,
             max_aim_turn,
         })
@@ -175,7 +178,7 @@ impl TrainingMatch {
 
     fn ensure_ground_cache(&mut self) {
         if self.ground_cache.len() != self.game.controller_handler.players.len() {
-            observation::cache_ground_rays(&mut self.game, &mut self.ground_cache);
+            observation::cache_ground_rays(&mut self.game, &mut self.ground_cache, &mut self.ray_casts);
         }
     }
 
