@@ -3,6 +3,7 @@ pub mod arena;
 pub mod audio_manager;
 pub mod board;
 pub mod devices;
+pub mod editor_load_save;
 pub mod event_system;
 pub mod figure;
 pub mod gamepad;
