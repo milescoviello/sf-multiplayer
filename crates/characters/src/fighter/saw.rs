@@ -52,7 +52,7 @@ fn ray(scene: &mut Scene, from: Vec3, along: Vec3, mask: u32) -> Option<Hit> {
 
 impl Fighter {
     pub(super) fn update_saw(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
-        let since_attack = self.fists.since_attack;
+        let since_attack = self.fighting.counter;
         let Fighter { held, random, shakes, events, bodies, .. } = self;
         let Some(held) = held.as_mut() else { return };
         let Some(saw) = anatomy.armory[held.weapon].saw.clone() else { return };

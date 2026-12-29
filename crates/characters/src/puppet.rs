@@ -155,6 +155,8 @@ fn weapon(is_gun: bool) -> Weapon {
         swing_force_multiplier: 7.0,
         gradual_rotation_speed: 10_001.0,
         swing_time: 0.3,
+        swing_torque: 0.0,
+        inverse_direction_during_windup: false,
         curve: curve(&[(0.0, 0.0), (0.2, 1.0), (1.0, 0.0)]),
         seconds_of_use: 5.0,
         shoot_delay: 0.0,
@@ -234,7 +236,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         Part::WeaponPickup { id: number as i32, up_force: 0.0, fly_up_after: 7.0, unending: false },
         Part::RemoveAfter { seconds: 60.0 },
     ];
-    let blade = PunchForce { damage_multiplier: 3.0, force_multiplier: 1.0, unblockable: true };
+    let blade = PunchForce { damage_multiplier: 3.0, unblockable: true, ..PunchForce::default() };
     Armament {
         leftover: None,
         name: "Weapon".into(),
@@ -245,7 +247,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         muzzle: vec![place(1.2)],
         settings: weapon(is_gun),
         upright: None,
-        blade: (!is_gun).then_some(blade),
+        punch_forces: if is_gun { vec![] } else { vec![(1, blade)] },
         endures_damage: 1.0,
         blinks: false,
         zone: None,
@@ -304,16 +306,15 @@ pub fn puppet() -> Anatomy {
         step_controller: StepController { leg_angle: 40.0, switch_time: 0.2, counter: 0.0 },
         balance: Balance { balance_force: 1.0 },
         fighting: Fighting {
-            use_this_rig: None,
-            move_these_as_well: vec![],
             punch_force: 100_000.0,
-            up_force_when_winding: 0.0,
             punch_curve: curve(&[(0.0, 0.0), (0.2, 1.0), (1.0, 0.0)]),
             punch_time: 0.15,
-            full_auto: false,
-            extra_hit_cooldown: 0.0,
             movement_multiplier: 1.0,
+            ..Fighting::default()
         },
+        punch_forces: Limb::ALL
+            .map(|limb| (!matches!(limb, Limb::Head | Limb::Neck | Limb::Torso | Limb::Hip)).then(PunchForce::default))
+            .into(),
         health: 100.0,
         makes: std::sync::Arc::default(),
         bursts: std::sync::Arc::default(),

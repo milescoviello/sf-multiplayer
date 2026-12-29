@@ -7,29 +7,20 @@ use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, Push, Scene, ShapeId, Shown, Touched};
 use sf_stage::{Frame, Level, Luck, Stage};
 
-use super::punch::Piece;
 use super::rig::{UP, angle_degrees, length};
-use super::{Event, Fighter, Means, Moment, PushKind, Statics};
-use crate::PunchForce;
+use super::{Event, Fighter, Means, Moment, Piece, PushKind, Statics};
+use crate::Fighting;
 use crate::anatomy::{Anatomy, Limb};
 use crate::blast::Blast;
 use crate::check_for_ground_collision::{CheckForGroundCollision, Collision};
 use crate::devices::{Bump, Device, Scorch};
 use crate::levels::News;
 use crate::loose::{Empty, Loose};
+use crate::punch_force::{self, PunchForce};
 use crate::shaking::Camera;
 use crate::shots::{Burst, Facet, Volley};
 
 pub(crate) const FIRST_LAYER: u8 = 8;
-const FORCE: f32 = 15.0;
-const GUARDED: f32 = 0.5;
-const DAMAGE: f32 = 1.5;
-const BARE_HANDS: PunchForce = PunchForce { damage_multiplier: 1.0, force_multiplier: 1.0, unblockable: false };
-const MOST_DAMAGE: f32 = 101.0;
-const BETWEEN_HITS: f32 = 0.2;
-const PARRY_FOR: f32 = 0.3;
-const STUNNED_FOR: f32 = 1.5;
-const SOONER_AFTER_A_HIT: f32 = 0.1;
 const FLAT_ENOUGH: f32 = 70.0;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
@@ -80,13 +71,6 @@ pub struct Brawl {
     unfinished: Option<Unfinished>,
     pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
-}
-
-struct Touch {
-    own: (usize, Piece),
-    other: Option<BodyId>,
-    speed: f32,
-    at: Vec3,
 }
 
 impl Brawl {
@@ -257,7 +241,7 @@ impl Brawl {
     pub fn swing(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         for fighter in present(&mut self.fighters) {
-            fighter.swing(&self.anatomy, &mut stage.scene, seconds);
+            Fighting::go_on_punching(fighter, &self.anatomy, &mut stage.scene, seconds);
         }
     }
 
@@ -365,13 +349,21 @@ impl Brawl {
             }
             let speed = length(rush);
             for (own, other, normal) in [(0, 1, normal), (1, 0, -normal)] {
-                let Some(own) = bodies[own].and_then(|body| self.owners.get(&body).copied()) else { continue };
+                let Some(own_body) = bodies[own] else { continue };
+                let Some(own) = self.owners.get(&own_body).copied() else { continue };
                 let owner_of_other = bodies[other].and_then(|body| self.owners.get(&body));
                 if owner_of_other.is_some_and(|(fighter, _)| *fighter == own.0) {
                     continue;
                 }
                 if *is_new {
-                    new.push(Touch { own, other: bodies[other], speed, at: contact.point });
+                    new.push(punch_force::Collision {
+                        own,
+                        own_body,
+                        other: bodies[other],
+                        other_layer: scene.shapes[shapes[other]].layer,
+                        relative_velocity: speed,
+                        at: contact.point,
+                    });
                 }
                 let shape = shapes[other];
                 let (index, Piece::Limb(limb)) = own else { continue };
@@ -398,113 +390,12 @@ impl Brawl {
             if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
                 self.reach_for(stage, touch.own.0, thing);
             }
-            self.strike(stage, &touch);
+            PunchForce::on_collision_enter(self, stage, &touch);
         }
         for (body, other, rush) in rushes {
             self.hit_with_the_loose(stage, body, other, rush);
         }
         bumps
-    }
-
-    fn strike(&mut self, stage: &mut Stage, touch: &Touch) {
-        const LEAST_SPEED: f32 = 5.0;
-        let (index, piece) = touch.own;
-        let Some(hit) = touch.other else { return };
-        let me = &mut self.fighters[index];
-        let blow = match piece {
-            Piece::Limb(limb) => limb.can_hit().then_some(BARE_HANDS),
-            Piece::Weapon => me.armament(&self.anatomy).and_then(|armament| armament.blade),
-        };
-        let Some(blow) = blow.filter(|_| touch.speed >= LEAST_SPEED && me.is_hitting()) else { return };
-        let struck = self.owners.get(&hit).copied();
-        if struck.is_none() && self.snake_with(hit).is_some() {
-            return self.strike_a_snake(&mut stage.scene, touch.own, hit, blow);
-        }
-        let me = &mut self.fighters[index];
-        if !me.fists.is_first_hit(struck.map(|(target, _)| target), hit) {
-            return;
-        }
-        let toward = me.aim.forward;
-        let acts = !me.is_moved_elsewhere();
-        let Some((target, struck)) = struck else {
-            slow_down(&mut stage.scene, hit);
-            if acts {
-                knock(&mut stage.scene, hit, toward * FORCE * blow.force_multiplier * 100.0);
-            }
-            return;
-        };
-        let Ok([me, other]) = self.fighters.get_disjoint_mut([index, target]) else { return };
-        let is_guarded = other.block.is_up && !blow.unblockable && other.guards_against(toward);
-        let force = if is_guarded { FORCE * GUARDED } else { FORCE };
-        let mut pushes = Vec::new();
-        if blow.unblockable || !other.block.is_up && other.block.since_start > PARRY_FOR {
-            slow_down(&mut stage.scene, hit);
-            pushes.push((target, struck, toward * force * blow.force_multiplier * 100.0));
-        }
-        if *me.fists.since_hit(piece) > BETWEEN_HITS {
-            me.shakes.push(toward * force * 0.01);
-            if is_guarded && other.block.since_start < PARRY_FOR {
-                me.fists.since_attack = -STUNNED_FOR;
-                if acts {
-                    let force = -toward * force * 1000.0;
-                    knock(&mut stage.scene, me.body(Limb::Torso), force);
-                    me.events.push(Event::Blocked { target, force });
-                }
-            } else if !blow.unblockable && other.clashes_with(me) {
-                me.events.push(Event::Clashed { target, at: touch.at, with: piece });
-                knock(&mut stage.scene, me.body(Limb::Torso), toward * -force * blow.force_multiplier * 200.0);
-            } else {
-                *me.fists.since_hit(piece) = 0.0;
-                me.fists.since_attack = SOONER_AFTER_A_HIT;
-                if acts {
-                    me.shakes.push(toward * force * 0.02);
-                    me.events.push(Event::Struck { with: piece });
-                }
-                (me.info.since_grounded, me.standing.gravity, other.standing.gravity) = (0.0, 0.0, 0.0);
-                let torso = Piece::Limb(Limb::Torso);
-                pushes.push((target, torso, toward * force * blow.force_multiplier * other.weakness * 200.0));
-                pushes.push((index, torso, toward * force * 100.0));
-                let damage = (force * DAMAGE * blow.damage_multiplier).min(MOST_DAMAGE);
-                if struck == Piece::Weapon {
-                    self.hurt_the_weapon_of(stage, target, damage);
-                } else if acts {
-                    self.wound(index, target, damage, Means::Punch, Some((touch.at, toward)));
-                }
-            }
-        }
-        if acts {
-            for (fighter, piece, force) in pushes {
-                self.push(&mut stage.scene, index, (fighter, piece), force);
-            }
-        }
-    }
-
-    fn strike_a_snake(&mut self, scene: &mut Scene, (index, piece): (usize, Piece), hit: BodyId, blow: PunchForce) {
-        let Some((snake, _)) = self.snake_with(hit) else { return };
-        let (Some(torso), weakness) = (snake.torso, snake.weakness) else { return };
-        let me = &mut self.fighters[index];
-        if !me.fists.is_first_hit(None, torso) {
-            return;
-        }
-        let (toward, acts) = (me.aim.forward, !me.is_moved_elsewhere());
-        slow_down(scene, hit);
-        if acts {
-            knock(scene, hit, toward * FORCE * blow.force_multiplier * 100.0);
-        }
-        if *me.fists.since_hit(piece) <= BETWEEN_HITS {
-            return;
-        }
-        *me.fists.since_hit(piece) = 0.0;
-        me.fists.since_attack = SOONER_AFTER_A_HIT;
-        (me.info.since_grounded, me.standing.gravity) = (0.0, 0.0);
-        me.shakes.push(toward * FORCE * 0.01);
-        if acts {
-            me.shakes.push(toward * FORCE * 0.02);
-            let damage = (FORCE * DAMAGE * blow.damage_multiplier).min(MOST_DAMAGE);
-            self.hurt_the_snake(hit, |_| damage);
-            knock(scene, torso, toward * FORCE * blow.force_multiplier * weakness * 200.0);
-            self.push(scene, index, (index, Piece::Limb(Limb::Torso)), toward * FORCE * 100.0);
-        }
     }
 
     pub(crate) fn wound(&mut self, by: usize, target: usize, damage: f32, means: Means, spatter: Option<(Vec3, Vec3)>) {
@@ -514,7 +405,7 @@ impl Brawl {
         }
     }
 
-    fn push(&mut self, scene: &mut Scene, by: usize, (fighter, piece): (usize, Piece), force: Vec3) {
+    pub(crate) fn push(&mut self, scene: &mut Scene, by: usize, (fighter, piece): (usize, Piece), force: Vec3) {
         match piece {
             Piece::Limb(limb) => {
                 knock(scene, self.fighters[fighter].body(limb), force);
@@ -534,14 +425,6 @@ fn present(fighters: &mut [Fighter]) -> impl Iterator<Item = &mut Fighter> {
     fighters.iter_mut().filter(|fighter| !fighter.bodies.is_empty())
 }
 
-pub(super) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
+pub(crate) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
     scene.bodies[body].shove(impulse, Push::Impulse);
-}
-
-fn slow_down(scene: &mut Scene, body: BodyId) {
-    const LIGHT: f32 = 300.0;
-    const KEPT_BY_LIGHT_THINGS: f32 = 0.3;
-    if 1.0 / scene.bodies[body].inverse_mass < LIGHT {
-        scene.bodies[body].velocity *= KEPT_BY_LIGHT_THINGS;
-    }
 }

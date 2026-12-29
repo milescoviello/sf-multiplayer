@@ -1,10 +1,8 @@
 mod aim;
 mod arms;
-mod block;
-mod brawl;
+pub(crate) mod brawl;
 mod hazard;
 mod health;
-mod punch;
 mod remote;
 pub(crate) mod rig;
 mod saw;
@@ -19,20 +17,20 @@ use sf_stage::Stage;
 pub use aim::Aim;
 pub use arms::Held;
 pub(crate) use arms::in_a_ball;
-pub use block::Block;
 pub use brawl::Brawl;
 pub(crate) use brawl::FIRST_LAYER;
 pub use health::HealthOptions;
-pub use punch::{Fists, Piece};
 pub use remote::{PushKind, Report, Stance};
-use rig::FORWARD;
 
 use crate::anatomy::{Anatomy, Limb};
+use crate::block_animation::BlockAnimation;
+use crate::block_handler::BlockHandler;
 use crate::controller::Controller;
+use crate::fighting::Rig;
 use crate::loose::{Empty, Loose};
 use crate::{
-    CharacterInformation, CheckForGroundCollision, GrabHandler, Movement, RigidbodySettings, Rotation, Standing,
-    StepController,
+    CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RigidbodySettings,
+    Rotation, Standing, StepController,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -44,6 +42,12 @@ pub struct Input {
     pub punch_held: bool,
     pub throw_pressed: bool,
     pub block_held: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Piece {
+    Limb(Limb),
+    Weapon,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -105,8 +109,7 @@ pub struct Fighter {
     pub rotation: Rotation,
     pub step_controller: StepController,
     pub rigidbody_settings: RigidbodySettings,
-    has_attacked: bool,
-    is_told_to_attack: bool,
+    told: Option<Stance>,
     is_disarmed: bool,
     takes: Option<usize>,
     pub(crate) tossed: Option<Loose>,
@@ -116,12 +119,13 @@ pub struct Fighter {
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
     put_away: BTreeMap<usize, Held>,
-    throws_toward: Vec3,
     random: fastrand::Rng,
     pub(crate) layer: u8,
     pub aim: Aim,
-    pub block: Block,
-    pub fists: Fists,
+    pub fighting: Fighting,
+    pub block_handler: BlockHandler,
+    block_animation: BlockAnimation,
+    punch_forces: Vec<Option<PunchForce>>,
     pub health: f32,
     pub health_options: HealthOptions,
     pub damager: Option<usize>,
@@ -156,8 +160,7 @@ impl Fighter {
             rotation: anatomy.rotation.clone(),
             step_controller: anatomy.step_controller.clone(),
             rigidbody_settings,
-            has_attacked: false,
-            is_told_to_attack: false,
+            told: None,
             is_disarmed: false,
             takes: None,
             tossed: None,
@@ -167,12 +170,13 @@ impl Fighter {
             asks_before_throwing: false,
             held: None,
             put_away: BTreeMap::new(),
-            throws_toward: FORWARD,
             random: fastrand::Rng::with_seed(u64::from(layer)),
             layer,
             aim: Aim::new(anatomy, holder.clone(), scene.bodies[bodies[Limb::Neck as usize]].pose().position),
-            block: Block::default(),
-            fists: Fists::default(),
+            fighting: anatomy.fighting.clone(),
+            block_handler: BlockHandler::default(),
+            block_animation: BlockAnimation::default(),
+            punch_forces: anatomy.punch_forces.clone(),
             health: anatomy.health,
             health_options: HealthOptions::default(),
             damager: None,
@@ -227,7 +231,7 @@ impl Fighter {
         Movement::fixed_update(self, anatomy, scene, seconds);
         Standing::fixed_update(self, scene, seconds, statics);
         self.keep_the_weapon_upright(anatomy, scene);
-        self.slow_down_behind_the_block(scene);
+        Fighting::fixed_update(self, scene);
         self.info.ground_checkers.iter_mut().for_each(CheckForGroundCollision::fixed_update);
     }
 
@@ -243,17 +247,13 @@ impl Fighter {
         if self.is_disarmed {
             self.drop_the_weapon(anatomy, stage);
         }
-        if self.info.since_fallen >= 0.0 {
-            self.fists.pass(seconds);
-            self.hold_the_hands_up(&mut stage.scene, seconds);
-            self.hold_the_weapon(anatomy, &mut stage.scene, seconds);
-            self.throws_toward = self.aim.throws_toward(self.armament(anatomy).map(|armament| &armament.settings));
-        }
-
+        Fighting::update(self, anatomy, &mut stage.scene, seconds);
+        self.punch_forces.iter_mut().flatten().for_each(|own| own.update(seconds));
+        self.held.iter_mut().flat_map(|held| &mut held.punch_forces).for_each(|(_, own)| own.update(seconds));
         Rotation::update(self, anatomy, &mut stage.scene, seconds);
         RigidbodySettings::update(self);
+        self.do_as_told(anatomy, stage, acts);
         if acts && !self.info.is_dead {
-            self.attack_as_told(anatomy, stage);
             Controller::update(self, anatomy, stage, seconds, is_typing);
         }
         self.pass_the_weapon(anatomy, stage, seconds);
@@ -266,7 +266,7 @@ impl Fighter {
         StepController::update(self, scene, seconds);
         anatomy.balance.update(self, scene, seconds);
         self.pass_the_health(anatomy, scene, seconds, acts);
-        self.block.pass(seconds);
+        self.block_handler.update(&mut self.block_animation, self.aim.forward, seconds);
         for (drag, body) in self.rigidbody_settings.drag_handlers.iter_mut().zip(&self.bodies) {
             drag.update(&mut scene.bodies[*body], seconds, real_seconds);
         }
@@ -277,17 +277,22 @@ impl Fighter {
         self.move_the_grip(anatomy);
     }
 
-    pub(crate) fn use_hands(&mut self, anatomy: &Anatomy, input: &Input, stage: &mut Stage) {
-        let settings = self.armament(anatomy).map(|armament| &armament.settings);
-        if let Some(held) = self.held.as_mut().filter(|_| settings.is_some_and(|settings| settings.is_energy_based)) {
-            held.is_active = input.punch_held;
-            self.has_attacked = input.punch_held;
-            return;
+    pub(crate) fn body_of(&self, rig: Rig) -> Option<BodyId> {
+        match rig {
+            Rig::Limb(limb) => Some(self.body(limb)),
+            Rig::Weapon(weapon) => self.held.as_ref().filter(|held| held.weapon == weapon).map(Held::body),
         }
-        if input.punch_pressed || (input.punch_held && settings.is_some_and(|settings| settings.full_auto)) {
-            self.attack(anatomy, stage);
+    }
+
+    pub(crate) fn punch_force_of(&mut self, body: BodyId) -> Option<&mut PunchForce> {
+        if let Some(limb) = self.bodies.iter().position(|own| *own == body) {
+            return self.punch_forces[limb].as_mut();
         }
-        self.guard(input);
+        self.held.as_mut()?.punch_force_of(body)
+    }
+
+    pub(crate) fn random_between(&mut self, low: f32, high: f32) -> f32 {
+        low + self.random.f32() * (high - low)
     }
 
     pub(crate) fn freeze(&mut self, limb: Limb) {

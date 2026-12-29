@@ -6,6 +6,7 @@ use sf_stage::Stage;
 use super::brawl::knock;
 use super::rig::{accelerate, change_velocity, direction};
 use super::{Fighter, weigh};
+use crate::Fighting;
 use crate::anatomy::{Anatomy, Limb};
 use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS};
 
@@ -68,14 +69,7 @@ impl Fighter {
         if toward.magnitude_squared() > 0.0 {
             self.aim.turn_to(toward);
         }
-        match report.stance {
-            Stance::Idle => self.block.lower(),
-            Stance::Attacks => {
-                self.block.lower();
-                self.is_told_to_attack = true;
-            }
-            Stance::Blocks => self.raise_the_block(),
-        }
+        self.told = Some(report.stance);
         let weapon = report.weapon.map(usize::from);
         let is_told = report.stance == Stance::Idle || (report.stance == Stance::Attacks && weapon.is_some());
         if is_told && weapon != self.held.as_ref().map(|held| held.weapon) {
@@ -86,21 +80,19 @@ impl Fighter {
         self.standing.set_new_left_stick_y_value(report.stick_up);
     }
 
-    pub(super) fn attack_as_told(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+    pub(super) fn do_as_told(&mut self, anatomy: &Anatomy, stage: &mut Stage, acts: bool) {
+        let Some(stance) = self.told.take() else { return };
+        Fighting::set_fight_state(self, anatomy, stance);
         let holds_a_gun = self.armament(anatomy).is_some_and(|armament| armament.settings.is_gun);
-        if std::mem::take(&mut self.is_told_to_attack) && !holds_a_gun {
-            self.attack(anatomy, stage);
+        if stance == Stance::Attacks && !holds_a_gun && acts && !self.info.is_dead {
+            Fighting::attack(self, anatomy, stage);
         }
     }
 
     pub fn tell(&mut self, scene: &Scene) -> (Vec3, Report) {
         const AHEAD_SECONDS: f32 = 0.05;
         let hip = scene.bodies[self.body(Limb::Hip)].velocity;
-        let stance = match (self.block.is_up, std::mem::take(&mut self.has_attacked)) {
-            (true, _) => Stance::Blocks,
-            (false, true) => Stance::Attacks,
-            (false, false) => Stance::Idle,
-        };
+        let stance = self.fighting.fight_state(&self.block_handler);
         let report = Report {
             aim: [self.aim.forward.y, self.aim.forward.z],
             stick_up: self.input.movement[1],
@@ -191,7 +183,8 @@ impl Fighter {
     }
 
     pub fn stop_acting(&mut self) {
-        self.block.lower();
+        self.block_handler.end_block();
+        self.told = None;
         if self.is_moved_elsewhere() {
             self.controller.set_new_movement_type(0);
         }

@@ -21,7 +21,7 @@ pub struct Armament {
     pub muzzle: Vec<Local>,
     pub settings: Weapon,
     pub upright: Option<KeepUpUsingDot>,
-    pub blade: Option<PunchForce>,
+    pub punch_forces: Vec<(usize, PunchForce)>,
     pub endures_damage: f32,
     pub blinks: bool,
     pub leftover: Option<Leftover>,
@@ -93,6 +93,9 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         string: place(string),
     });
     let saw = Saw::of(parts, &settings.needed_objects)?;
+    let punch_forces = kept.iter().enumerate();
+    let punch_forces = punch_forces
+        .filter_map(|(node, part)| read::<PunchForce>(&parts[*part]).transpose().map(|own| Ok((node, own?))));
     Ok(Armament {
         name: part.name.clone(),
         leftover: leftover(parts, &kept)?,
@@ -104,7 +107,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         muzzle: muzzle.map(Iterator::collect).unwrap_or_default(),
         settings,
         upright: read(part)?,
-        blade: read(part)?,
+        punch_forces: punch_forces.collect::<Result<_>>()?,
         blinks: carries(part, "Blink"),
         zone: zone(parts, weapon)?,
         spin: spins.collect::<Result<Vec<_>>>()?.first().copied(),

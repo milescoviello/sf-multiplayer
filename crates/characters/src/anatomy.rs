@@ -7,8 +7,8 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use crate::armory::{Armament, armory};
 use crate::shots::Shot;
 use crate::{
-    Balance, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
-    RigidbodySettings, Rotation, Standing, StepController, read,
+    Balance, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement, PunchForce,
+    RigidbodyMovement, RigidbodySettings, Rotation, Standing, StepController, read,
 };
 
 const BODIES: &str = "Rigidbodies";
@@ -58,10 +58,6 @@ impl Limb {
     pub fn is_a_knee(self) -> bool {
         matches!(self, Self::LeftKnee | Self::RightKnee)
     }
-
-    pub fn can_hit(self) -> bool {
-        !matches!(self, Self::Head | Self::Neck | Self::Torso | Self::Hip)
-    }
 }
 
 const NAMES: [&str; 14] = [
@@ -94,6 +90,7 @@ pub struct Anatomy {
     pub step_controller: StepController,
     pub balance: Balance,
     pub fighting: Fighting,
+    pub punch_forces: Vec<Option<PunchForce>>,
     pub health: f32,
     pub armory: Arc<[Armament]>,
     pub makes: Arc<Makes>,
@@ -134,6 +131,9 @@ impl Anatomy {
         let limb = |part: Option<usize>| part.and_then(|part| nodes.iter().position(|node| *node == part));
         let to_limbs = |rigs: &mut Vec<RigidbodyMovement>| rigs.iter_mut().for_each(|rig| rig.body = limb(rig.body));
         let (mut standing, mut movement) = (needed::<Standing>(root)?, needed::<Movement>(root)?);
+        let mut fighting = needed::<Fighting>(root)?;
+        fighting.use_this_rig = limb(fighting.use_this_rig);
+        fighting.move_these_as_well.iter_mut().for_each(|own| own.body = limb(own.body));
         to_limbs(&mut standing.rigs_to_lift);
         to_limbs(&mut movement.rigs_to_move);
         standing.duck_rig = limb(standing.duck_rig);
@@ -156,7 +156,8 @@ impl Anatomy {
             grab_handler: needed(root)?,
             step_controller: needed(root)?,
             balance: needed(root)?,
-            fighting: needed(root)?,
+            fighting,
+            punch_forces: nodes.iter().map(|node| read(&parts[*node])).collect::<Result<_>>()?,
             health: needed::<HealthHandler>(root)?.health,
             armory: armory(parts)?.into(),
             makes: Arc::default(),

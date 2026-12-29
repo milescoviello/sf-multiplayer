@@ -1,14 +1,53 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
+use sf_physics::math::Vec3;
+use sf_physics::{BodyId, Scene};
+use sf_stage::Stage;
 
 use super::FromScript;
+use super::anatomy::Limb;
+use super::fighter::brawl::knock;
+use super::fighter::{Brawl, Event, Fighter, Means, Piece};
+
+const FORCE: f32 = 15.0;
+const BETWEEN_HITS: f32 = 0.2;
+const COUNTER_AFTER_A_HIT: f32 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PunchForce {
     pub damage_multiplier: f32,
     pub force_multiplier: f32,
     pub unblockable: bool,
+    pub only_me: bool,
+    pub stop_hit_on_ground_collision: bool,
+    pub(crate) me_counter: f32,
+    pub(crate) effect_cd: f32,
+    pub(crate) has_hit_ground_yet: bool,
+}
+
+impl Default for PunchForce {
+    fn default() -> Self {
+        Self {
+            damage_multiplier: 1.0,
+            force_multiplier: 1.0,
+            unblockable: false,
+            only_me: false,
+            stop_hit_on_ground_collision: false,
+            me_counter: 0.0,
+            effect_cd: 0.0,
+            has_hit_ground_yet: false,
+        }
+    }
+}
+
+pub(crate) struct Collision {
+    pub own: (usize, Piece),
+    pub own_body: BodyId,
+    pub other: Option<BodyId>,
+    pub other_layer: u8,
+    pub relative_velocity: f32,
+    pub at: Vec3,
 }
 
 impl FromScript for PunchForce {
@@ -19,6 +58,199 @@ impl FromScript for PunchForce {
             damage_multiplier: values.number("damageMultiplier")?,
             force_multiplier: values.number("forceMultiplier")?,
             unblockable: values.flag("unblockable")?,
+            only_me: values.flag("onlyMe")?,
+            stop_hit_on_ground_collision: values.flag("stopHitOnGroundCollision")?,
+            ..Self::default()
         })
+    }
+}
+
+fn slow_down(scene: &mut Scene, body: BodyId) {
+    const LIGHT: f32 = 300.0;
+    const KEPT_BY_LIGHT_THINGS: f32 = 0.3;
+    if 1.0 / scene.bodies[body].inverse_mass < LIGHT {
+        scene.bodies[body].velocity *= KEPT_BY_LIGHT_THINGS;
+    }
+}
+
+impl PunchForce {
+    pub(crate) fn update(&mut self, seconds: f32) {
+        self.me_counter += seconds;
+        self.effect_cd += seconds;
+    }
+
+    pub(crate) fn set_punch(fighter: &mut Fighter, body: BodyId) {
+        let Some(own) = fighter.punch_force_of(body) else { return };
+        (own.me_counter, own.has_hit_ground_yet) = (0.0, false);
+        fighter.fighting.attacked_targets.clear();
+        fighter.fighting.attacked_non_target_rigs.clear();
+    }
+
+    pub(crate) fn on_collision_enter(brawl: &mut Brawl, stage: &mut Stage, collision: &Collision) {
+        const LEAST_SPEED: f32 = 5.0;
+        const HITS_FOR: f32 = 0.2;
+        const LONG_PUNCH: f32 = 1.0;
+        let Collision { own: (index, _), own_body, other, .. } = *collision;
+        let punch_time = brawl.anatomy.fighting.punch_time;
+        let me = &mut brawl.fighters[index];
+        let Some(own) = me.punch_force_of(own_body).copied() else { return };
+        let is_late = me.fighting.since_punch > HITS_FOR && punch_time < LONG_PUNCH;
+        let is_over = punch_time > LONG_PUNCH && !me.fighting.is_swinging;
+        if collision.relative_velocity < LEAST_SPEED || is_late || is_over {
+            return;
+        }
+        let Some(hit) = other else { return Self::hit_the_ground(me, collision) };
+        if me.info.is_dead || (own.only_me && own.me_counter > punch_time) {
+            return;
+        }
+        let struck = brawl.owners.get(&hit).copied();
+        if struck.is_none() && brawl.snake_with(hit).is_some() {
+            return own.hit_a_snake(brawl, &mut stage.scene, collision, hit);
+        }
+        if !brawl.fighters[index].fighting.is_first_hit(struck.map(|(target, _)| target), hit) {
+            return;
+        }
+        match struck {
+            Some(struck) => own.hit_a_player(brawl, stage, collision, hit, struck),
+            None => own.push_a_thing(brawl, &mut stage.scene, index, hit),
+        }
+    }
+
+    fn hit_the_ground(fighter: &mut Fighter, collision: &Collision) {
+        const NO_GROUND: [u8; 2] = [26, 27];
+        let Some(own) = fighter.punch_force_of(collision.own_body) else { return };
+        if own.has_hit_ground_yet || NO_GROUND.contains(&collision.other_layer) {
+            return;
+        }
+        own.has_hit_ground_yet = true;
+        if own.stop_hit_on_ground_collision {
+            fighter.fighting.stop_hit = true;
+        }
+    }
+
+    fn push_a_thing(self, brawl: &Brawl, scene: &mut Scene, index: usize, hit: BodyId) {
+        let me = &brawl.fighters[index];
+        slow_down(scene, hit);
+        if me.controller.has_control {
+            knock(scene, hit, me.aim.forward * (FORCE * self.force_multiplier) * 100.0);
+        }
+    }
+
+    fn hit_a_player(
+        self,
+        brawl: &mut Brawl,
+        stage: &mut Stage,
+        collision: &Collision,
+        hit: BodyId,
+        (target, struck): (usize, Piece),
+    ) {
+        const PARRY_FOR: f32 = 0.3;
+        const PARRIED_FOR: f32 = 1.5;
+        const GUARDED: f32 = 0.5;
+        let Collision { own: (index, piece), own_body, at, .. } = *collision;
+        let Ok([me, other]) = brawl.fighters.get_disjoint_mut([index, target]) else { return };
+        let (toward, acts) = (me.aim.forward, me.controller.has_control);
+        let blocks = other.block_handler;
+        let is_guarded = blocks.is_blocking && !self.unblockable && blocks.guards_against(toward);
+        let force = if is_guarded { FORCE * GUARDED } else { FORCE };
+        let mut pushes = Vec::new();
+        if self.unblockable || !blocks.is_blocking && blocks.since_block_start > PARRY_FOR {
+            slow_down(&mut stage.scene, hit);
+            pushes.push((target, struck, toward * (force * self.force_multiplier) * 100.0));
+        }
+        let effect_cd = me.punch_force_of(own_body).map_or(0.0, |own| own.effect_cd);
+        if effect_cd > BETWEEN_HITS {
+            me.shakes.push(toward * force * 0.01);
+            if is_guarded && blocks.since_block_start < PARRY_FOR {
+                me.fighting.counter = -PARRIED_FOR;
+                if acts {
+                    let force = -toward * force * 1000.0;
+                    knock(&mut stage.scene, me.body(Limb::Torso), force);
+                    me.events.push(Event::Blocked { target, force });
+                }
+            } else if !self.unblockable && other.fighting.clashes_with(&me.fighting) {
+                me.events.push(Event::Clashed { target, at, with: piece });
+                knock(&mut stage.scene, me.body(Limb::Torso), toward * (force * -self.force_multiplier) * 200.0);
+            } else {
+                let torso = Piece::Limb(Limb::Torso);
+                if let Some(own) = me.punch_force_of(own_body) {
+                    own.effect_cd = 0.0;
+                }
+                me.fighting.counter = COUNTER_AFTER_A_HIT;
+                if acts {
+                    me.shakes.push(toward * force * 0.02);
+                    me.events.push(Event::Struck { with: piece });
+                }
+                (me.info.since_grounded, me.standing.gravity, other.standing.gravity) = (0.0, 0.0, 0.0);
+                pushes.push((target, torso, toward * (force * self.force_multiplier * other.weakness) * 200.0));
+                pushes.push((index, torso, toward * force * 100.0));
+                let damage = self.damage_of(force);
+                if struck == Piece::Weapon {
+                    brawl.hurt_the_weapon_of(stage, target, damage);
+                } else if acts {
+                    brawl.wound(index, target, damage, Means::Punch, Some((at, toward)));
+                }
+            }
+        }
+        if acts {
+            for (fighter, piece, force) in pushes {
+                brawl.push(&mut stage.scene, index, (fighter, piece), force);
+            }
+        }
+    }
+
+    fn damage_of(self, force: f32) -> f32 {
+        const MOST: f32 = 101.0;
+        (force * 1.5 * self.damage_multiplier).clamp(0.0, MOST)
+    }
+
+    fn hit_a_snake(self, brawl: &mut Brawl, scene: &mut Scene, collision: &Collision, hit: BodyId) {
+        let index = collision.own.0;
+        let Some((snake, _)) = brawl.snake_with(hit) else { return };
+        let (Some(torso), weakness) = (snake.torso, snake.weakness) else { return };
+        let me = &mut brawl.fighters[index];
+        if !me.fighting.is_first_hit(None, torso) {
+            return;
+        }
+        let (toward, acts) = (me.aim.forward, me.controller.has_control);
+        slow_down(scene, hit);
+        if acts {
+            knock(scene, hit, toward * (FORCE * self.force_multiplier) * 100.0);
+        }
+        let Some(own) = me.punch_force_of(collision.own_body).filter(|own| own.effect_cd > BETWEEN_HITS) else {
+            return;
+        };
+        own.effect_cd = 0.0;
+        me.fighting.counter = COUNTER_AFTER_A_HIT;
+        (me.info.since_grounded, me.standing.gravity) = (0.0, 0.0);
+        me.shakes.push(toward * FORCE * 0.01);
+        if acts {
+            me.shakes.push(toward * FORCE * 0.02);
+            brawl.hurt_the_snake(hit, |_| self.damage_of(FORCE));
+            knock(scene, torso, toward * (FORCE * self.force_multiplier * weakness) * 200.0);
+            brawl.push(scene, index, (index, Piece::Limb(Limb::Torso)), toward * FORCE * 100.0);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::PhysicsSettings;
+    use sf_physics::math::Vec3;
+    use sf_stage::Stage;
+
+    use crate::puppet::puppet;
+    use crate::{Brawl, Limb, Moment};
+
+    #[test]
+    fn the_time_between_hits_passes_for_someone_who_lies_down() {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut brawl = Brawl::new(puppet());
+        brawl.join(&mut stage, Vec3::ZERO);
+        brawl.fighters[0].info.since_fallen = -1.0;
+        brawl.every_frame(&mut stage, Moment { seconds: 0.5, real_seconds: 0.5 });
+        let hand = brawl.fighters[0].bodies[Limb::LeftHand as usize];
+        let own = *brawl.fighters[0].punch_force_of(hand).expect("a hand can hit");
+        assert_eq!((own.effect_cd, brawl.fighters[0].fighting.counter), (0.5, 0.0));
     }
 }
