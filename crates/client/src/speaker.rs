@@ -53,7 +53,7 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
     let mut music = Music::new(songs.iter().map(|song| song.volume).collect(), fastrand::u64(..));
     let mut noises = Noises::new(sounds.fighter()?);
     let mut last = Instant::now();
-    mixer.lock().unwrap_or_else(PoisonError::into_inner).buses = sounds.buses()?;
+    mixer.lock().unwrap_or_else(PoisonError::into_inner).set_buses(sounds.buses()?);
     let held = || mixer.lock().unwrap_or_else(PoisonError::into_inner);
     loop {
         match orders.recv_timeout(TICK) {
@@ -76,7 +76,7 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
             }
             Ok(Order::Volumes(volumes)) => {
                 let mut mixer = held();
-                mixer.volumes = volumes;
+                mixer.set_volumes(volumes);
             }
             Ok(Order::EnterLevel(level)) => {
                 let song = sounds.song_of_level(level)?.map(|song| sounds.load(&song)).transpose()?;
