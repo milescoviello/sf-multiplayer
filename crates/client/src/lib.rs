@@ -42,6 +42,7 @@ pub mod sight;
 pub mod spawned;
 pub mod speaker;
 pub mod swarm;
+pub mod syncable;
 pub mod talk;
 pub mod trail;
 pub mod view;
