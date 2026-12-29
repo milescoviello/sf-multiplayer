@@ -1,9 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::{MAP, News};
 use sf_maps::{GameMap, Node, NodeId, Part};
-use sf_physics::ShapeId;
+use sf_physics::{Body, BodyId, ShapeId};
 use sf_physics::math::vec3;
 use sf_stage::{Guided, Happening, Level};
 
@@ -43,13 +43,25 @@ impl Arena {
         }
         self.brawl.enter(&mut self.stage, &tree);
         let platforms = self.brawl.levels.get(&MAP).map(Level::keys_of_the_platforms).unwrap_or_default();
+        let others = self.bodies_of_others();
         self.brawl.bring_the_map_in(&mut self.stage);
+        for (id, body) in others {
+            self.stage.scene.place(id, &body.pose());
+            self.stage.scene.bodies[id] = body;
+        }
         let guided = self.brawl.levels.get_mut(&MAP).map(|level| {
             level.is_guest = true;
             level.hold_what_the_host_moves(&mut self.stage)
         });
         let places_in_file = map.places_in_file.clone();
         self.map = LiveMap { places_in_file, guided: guided.unwrap_or_default(), platforms };
+    }
+
+    fn bodies_of_others(&self) -> Vec<(BodyId, Body)> {
+        let bodies = &self.stage.scene.bodies;
+        let of_the_map: BTreeSet<BodyId> = self.brawl.levels.values().flat_map(Level::bodies).collect();
+        let is_other = |id: &BodyId| self.stage.scene.is_here(*id) && !of_the_map.contains(id);
+        (0..bodies.len()).filter(is_other).map(|id| (id, bodies[id])).collect()
     }
 
     pub fn move_objects(&mut self, objects: impl IntoIterator<Item = MovedObject>) {
