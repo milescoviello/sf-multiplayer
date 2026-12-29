@@ -45,7 +45,7 @@ impl Brawl {
 
     fn is_decided(&self) -> bool {
         let present = || self.fighters.iter().filter(|fighter| !fighter.bodies.is_empty());
-        present().any(|fighter| fighter.is_dead) && present().filter(|fighter| !fighter.is_dead).count() <= 1
+        present().any(|fighter| fighter.info.is_dead) && present().filter(|fighter| !fighter.info.is_dead).count() <= 1
     }
 
     pub fn place_of_the_level(&self, level: u64, node: usize) -> Option<Vec3> {

@@ -65,7 +65,7 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     assert!(game.brawl.levels[&START].tree.nodes[EDGE as usize].active, "the edges come with the first fight");
     assert_eq!(run(&mut game, 45), [Happening::MapComes]);
     run(&mut game, 70);
-    assert!(game.manager.in_fight && !game.brawl.fighters[0].is_dead);
+    assert!(game.manager.in_fight && !game.brawl.fighters[0].info.is_dead);
     assert_eq!((game.manager.last_map_number, game.manager.players_alive.len()), (1, 2));
     for (player, along) in [(0, 5.0), (1, -5.0)] {
         assert!((place(&game, player, Limb::Hip).z - along).abs() < 0.5);
@@ -83,7 +83,7 @@ fn the_next_map_replaces_the_last_one_and_only_one_death_counts_in_a_step() {
     assert!(game.manager.in_fight);
     game.hurt(1, 500.0, Some(0));
     game.hurt(0, 500.0, Some(1));
-    assert!(game.brawl.fighters[1].is_dead && !game.brawl.fighters[0].is_dead);
+    assert!(game.brawl.fighters[1].info.is_dead && !game.brawl.fighters[0].info.is_dead);
     run(&mut game, 300);
     assert_eq!((game.manager.last_map_number, game.manager.in_fight), (2, true));
     let maps: Vec<u64> = game.brawl.levels.keys().copied().collect();
@@ -176,6 +176,6 @@ fn a_script_plays_a_match_and_refuses_what_no_player_can_do() {
         }
     }
     assert!((place(&game, 1, Limb::Hip).z - walked).abs() > 1.0);
-    assert!(game.brawl.fighters[0].is_dead && game.crown.crown_barrer == Some(1));
+    assert!(game.brawl.fighters[0].info.is_dead && game.crown.crown_barrer == Some(1));
     assert!(Script::read("at 5 0 dance").is_err());
 }

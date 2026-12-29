@@ -387,7 +387,7 @@ impl Brawl {
     pub(crate) fn reach_for(&mut self, stage: &mut Stage, index: usize, body: BodyId) {
         const ASKS_AGAIN_AFTER: f32 = 0.5;
         let fighter = &mut self.fighters[index];
-        if fighter.is_dead || fighter.is_moved_elsewhere() || fighter.held.is_some() {
+        if fighter.info.is_dead || fighter.is_moved_elsewhere() || fighter.held.is_some() {
             return;
         }
         if let Some(loose) = self.loose.get_mut(&body).filter(|loose| loose.can_be_taken()) {

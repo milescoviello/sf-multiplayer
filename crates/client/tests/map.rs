@@ -128,7 +128,7 @@ fn two_players_go_through_every_map_in_a_row() {
         arena.enter(&Walls::default(), &Walls::default(), Some(map));
         let point = |slot: u8| map.spawn_points.get(usize::from(slot)).unwrap_or(&map.spawn_points[0]);
         arena.begin_at(|slot| Vec2::new(point(slot)[1], point(slot)[2]));
-        arena.let_them_fight(true);
+        arena.let_them_fight(true, false);
         (0..240).for_each(|_| arena.step(FRAME, 1.0));
         assert!(arena.map_places().values().all(Affine3A::is_finite), "{}", map.name);
     }

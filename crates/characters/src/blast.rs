@@ -72,7 +72,7 @@ impl Brawl {
                 self.scorch(stage, by, (target, piece), damage, at);
                 let depth = (radius - script::distance(at, stage.scene.bodies[body].pose().position)) / radius;
                 if explosion.knocks_down_for != 0.0 && !std::mem::replace(&mut knocked[target], true) {
-                    self.fighters[target].since_fallen = -explosion.knocks_down_for * depth;
+                    self.fighters[target].info.since_fallen = -explosion.knocks_down_for * depth;
                     for limb in self.fighters[target].bodies.clone() {
                         let limb = &mut stage.scene.bodies[limb];
                         (limb.drag, limb.spin_drag) = (DRAG_OF_THE_BLOWN_AWAY, DRAG_OF_THE_BLOWN_AWAY);

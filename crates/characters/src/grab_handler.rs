@@ -1,13 +1,16 @@
+use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
 
-use super::{FromScript, curve};
+use super::FromScript;
+use super::fighter::Fighter;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct GrabHandler {
-    pub animation_length: f32,
-    pub animation_curve: sf_maps::Curve,
-    pub grab_strength: f32,
+    pub is_grabbing: bool,
+    pub is_holding_something: bool,
+    pub is_holding_something_anchored: bool,
+    pub is_carrying_something: bool,
 }
 
 impl FromScript for GrabHandler {
@@ -15,9 +18,19 @@ impl FromScript for GrabHandler {
 
     fn from_values(values: &Record) -> Result<Self> {
         Ok(Self {
-            animation_length: values.number("animationLength")?,
-            animation_curve: curve(values, "animationCurve")?,
-            grab_strength: values.number("grabStrength")?,
+            is_grabbing: values.flag("isGrabbing")?,
+            is_holding_something: values.flag("isHoldingSomething")?,
+            is_holding_something_anchored: values.flag("isHoldingSomethingAnchored")?,
+            is_carrying_something: values.flag("isCarryingSomething")?,
         })
+    }
+}
+
+impl GrabHandler {
+    pub(crate) fn end_grab(fighter: &mut Fighter) {
+        let own = std::mem::take(&mut fighter.grab_handler);
+        if own.is_holding_something_anchored {
+            fighter.info.since_wall = 0.0;
+        }
     }
 }

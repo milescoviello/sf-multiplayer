@@ -452,7 +452,7 @@ impl Online {
             }
         }
         let pace = self.round.pace();
-        self.arena.let_them_fight(self.round.is_fight_on());
+        self.arena.let_them_fight(self.round.is_fight_on(), self.is_typing());
         if let Some(own) = &mut self.own {
             self.arena.plays_here(own.slot);
             let input = own.act(&mut self.arena);

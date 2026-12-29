@@ -75,7 +75,7 @@ impl SnakeAI {
             accelerate(scene, *rig, UP * (cos(phase as f32) - 0.3) * seconds * 3000.0);
             accelerate(scene, *rig, DOWN * own.own.gravity);
         }
-        let is_alive = |target: &usize| brawl.fighters.get(*target).is_some_and(|own| !own.is_dead);
+        let is_alive = |target: &usize| brawl.fighters.get(*target).is_some_and(|own| !own.info.is_dead);
         if let Some(target) = own.target.filter(is_alive) {
             own.snake_counter += seconds;
             return own.chase(brawl, stage, (main_rig, target), seconds);
@@ -92,7 +92,7 @@ impl SnakeAI {
     fn nearest_player(&self, brawl: &Brawl, scene: &Scene, main_rig: BodyId) -> Option<usize> {
         let from = scene.bodies[main_rig].pose().position;
         let (mut nearest, mut found) = (100.0, None);
-        let alive = brawl.fighters.iter().enumerate().filter(|(_, own)| !own.is_dead && !own.bodies.is_empty());
+        let alive = brawl.fighters.iter().enumerate().filter(|(_, own)| !own.info.is_dead && !own.bodies.is_empty());
         for (index, player) in alive {
             let away = distance(from, scene.bodies[player.bodies[Limb::Hip as usize]].pose().position);
             if away < nearest && away < self.own.sight {

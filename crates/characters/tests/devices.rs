@@ -345,7 +345,7 @@ fn a_black_hole_grows_pulls_and_kills_whom_it_reaches() {
     field.pass(120);
     assert!(field.torso(0).z > before.z + 0.2, "{:?} from {before:?}", field.torso(0));
     field.pass(60);
-    assert!(field.brawl.fighters[0].is_dead && field.is_unhurt(1));
+    assert!(field.brawl.fighters[0].info.is_dead && field.is_unhurt(1));
 }
 
 #[test]

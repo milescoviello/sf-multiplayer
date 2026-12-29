@@ -294,7 +294,7 @@ impl Fighter {
         self.let_go(stage);
     }
 
-    pub(super) fn throw(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+    pub(crate) fn throw(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         const BEHIND_THE_AIM: f32 = 0.5;
         let Some(held) = &self.held else { return };
         let at = self.aim.at() - self.aim.forward * BEHIND_THE_AIM;
@@ -571,6 +571,6 @@ impl Fighter {
         change_velocity(scene, held.body(), -toward * settings.recoil);
         change_velocity(scene, self.body(Limb::Torso), -toward * settings.torso_recoil);
         let lift = (-toward.y * LIFTS * settings.torso_recoil).clamp(0.0, 100.0);
-        self.gravity = (self.gravity - lift).clamp(0.0, 1000.0);
+        self.standing.gravity = (self.standing.gravity - lift).clamp(0.0, 1000.0);
     }
 }

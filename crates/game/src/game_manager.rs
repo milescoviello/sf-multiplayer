@@ -134,7 +134,7 @@ impl Game {
         } else if let Some(own) = self.controller_handler.player_mut(player) {
             own.stats.suicides += 1;
         }
-        let is_left = |alive: &&usize| !self.brawl.fighters[**alive].is_dead;
+        let is_left = |alive: &&usize| !self.brawl.fighters[**alive].info.is_dead;
         if self.manager.players_alive.iter().filter(is_left).count() <= 1 {
             self.all_but_one_players_died();
         }

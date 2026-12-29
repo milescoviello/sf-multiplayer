@@ -111,7 +111,7 @@ fn is_moved([x, y]: [f32; 2]) -> bool {
 }
 
 impl Fighter {
-    pub(super) fn take_aim(&mut self, anatomy: &Anatomy, input: &Input, seconds: f32) {
+    pub(crate) fn take_aim(&mut self, anatomy: &Anatomy, input: &Input, seconds: f32) {
         const AT_ONCE: f32 = 10_000.0;
         let stick = [input.aim, input.movement].into_iter().find(|stick| is_moved(*stick));
         if let Some([across, up]) = stick {

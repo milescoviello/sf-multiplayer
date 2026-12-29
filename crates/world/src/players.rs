@@ -31,7 +31,7 @@ impl World {
         }
         let Some(seat) = self.seats.get_mut(&slot) else { return };
         let fighter = &mut self.brawl.fighters[seat.fighter];
-        if fighter.is_dead {
+        if fighter.info.is_dead {
             return;
         }
         seat.track.hear(update.place.into(), update.sent, self.now);
@@ -74,7 +74,7 @@ impl World {
     pub(crate) fn correct_the_players(&mut self) {
         for seat in self.seats.values() {
             let fighter = &mut self.brawl.fighters[seat.fighter];
-            if fighter.is_dead {
+            if fighter.info.is_dead {
                 continue;
             }
             let by = seat.track.correction(flat(fighter.middle(&self.stage.scene)), self.now);

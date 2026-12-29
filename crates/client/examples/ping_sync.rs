@@ -199,7 +199,7 @@ impl Client {
         let weapons =
             self.online.show.props.weapons.shown().map(|(_, place)| place.translation.to_array()).collect::<Vec<_>>();
         let deaths = (0..2)
-            .filter(|slot| self.online.arena.fight().fighter(*slot).is_some_and(|fighter| fighter.is_dead))
+            .filter(|slot| self.online.arena.fight().fighter(*slot).is_some_and(|fighter| fighter.info.is_dead))
             .collect::<Vec<_>>();
         json!({
             "tick": self.last_tick,

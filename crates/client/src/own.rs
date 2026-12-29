@@ -113,7 +113,7 @@ impl Own {
 
     pub fn tell(&mut self, seconds: f32, arena: &mut Arena, to: &Connection) -> io::Result<Option<PlayerState>> {
         self.now += seconds;
-        if arena.fight().fighter(self.slot).is_some_and(|own| own.is_dead) {
+        if arena.fight().fighter(self.slot).is_some_and(|own| own.info.is_dead) {
             if self.now - self.noted_death >= BETWEEN_DEATH_NOTES {
                 self.note_the_death(to)?;
             }

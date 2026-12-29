@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
-use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Thing, Toss};
+use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Report, Thing, Toss};
 use sf_maps::{Hazard, Makes, Node, Part, PhysicsSettings};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
@@ -57,7 +57,7 @@ impl Arena {
 #[test]
 fn a_fighter_stands_and_walks_to_both_sides() {
     let mut arena = Arena::new(&[0.0]);
-    assert!(arena.brawl.fighters[0].footing.is_grounded);
+    assert!(arena.brawl.fighters[0].info.is_grounded);
     assert!(arena.place(0, Limb::Head).y > 1.6, "it lies down: {:?}", arena.place(0, Limb::Head));
     for (way, toward) in [(RIGHT, -1.0), (LEFT, 1.0)] {
         let from = arena.place(0, Limb::Hip).z;
@@ -172,7 +172,35 @@ fn lava_burns_edges_kill_and_nothing_does_between_fights() {
     brawl.fighters[0].revive(&brawl.anatomy);
     brawl.hazards.clear();
     arena.play(120);
-    assert!(!arena.brawl.fighters[0].is_dead && arena.place(0, Limb::Head).y > 1.6);
+    assert!(!arena.brawl.fighters[0].info.is_dead && arena.place(0, Limb::Head).y > 1.6);
+}
+
+#[test]
+fn only_what_kills_shakes_the_camera() {
+    let dies_on = |hazard: Hazard| {
+        let mut arena = Arena::new(&[0.0]);
+        arena.brawl.hazards.insert(0, hazard);
+        arena.brawl.fighters[0].health = 1.0;
+        arena.play(1);
+        assert!(arena.brawl.fighters[0].info.is_dead, "{hazard:?}");
+        arena.brawl.fighters[0].shakes.iter().any(|shake| (shake.magnitude() - 1.0).abs() < 1e-3)
+    };
+    assert_eq!([Hazard::Lava, Hazard::Edge].map(dies_on), [false, true]);
+}
+
+#[test]
+fn someone_elsewhere_only_jumps_on_after_the_first_frame_of_a_jump() {
+    const LEFT: u8 = 1;
+    const WALL_JUMP: u8 = 4;
+    const GROUND_JUMP: u8 = 8;
+    let mut arena = Arena::new(&[0.0]);
+    arena.brawl.fighters[0].hear(Report { movement: LEFT | WALL_JUMP, ..Report::default() });
+    arena.play(1);
+    let jumps = arena.events(0).iter().filter(|event| matches!(event, Event::Jumped { .. })).count();
+    assert_eq!(jumps, 1);
+    arena.play(1);
+    assert!(matches!(arena.events(0)[..], [Event::Jumped { off_a_wall: false }]));
+    assert_eq!(arena.brawl.fighters[0].controller.movement_state(), GROUND_JUMP);
 }
 
 #[test]

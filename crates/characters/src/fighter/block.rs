@@ -23,7 +23,7 @@ impl Default for Block {
 }
 
 impl Block {
-    pub(super) fn lower(&mut self) {
+    pub(crate) fn lower(&mut self) {
         self.is_up = false;
     }
 
@@ -56,11 +56,8 @@ impl Fighter {
     pub(super) fn guard(&mut self, input: &Input) {
         if !input.block_held {
             self.block.lower();
-        } else if self.since_fallen > 0.0 {
+        } else if self.info.since_fallen > 0.0 {
             self.raise_the_block();
-        }
-        if self.since_fallen < 0.0 {
-            self.block.lower();
         }
     }
 
@@ -88,7 +85,7 @@ impl Fighter {
 
     pub(super) fn slow_down_behind_the_block(&self, scene: &mut Scene) {
         const STILL_GROUNDED: f32 = 0.2;
-        if self.block.is_up && self.held.is_none() && self.footing.since_grounded < STILL_GROUNDED {
+        if self.block.is_up && self.held.is_none() && self.info.since_grounded < STILL_GROUNDED {
             scene.bodies[self.body(Limb::Hip)].velocity *= 0.5;
         }
     }

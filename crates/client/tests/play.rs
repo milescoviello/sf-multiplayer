@@ -91,7 +91,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
                 let fight = player.arena.fight();
                 let Some(fighter) = fight.fighter(slot) else { continue };
                 healths[index][usize::from(slot)] = fighter.health;
-                died[index] |= fighter.is_dead;
+                died[index] |= fighter.info.is_dead;
             }
         }
         if entered == [true; 2] && players.iter().all(Online::is_fight_on) {

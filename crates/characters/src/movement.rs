@@ -1,7 +1,12 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
+use sf_physics::Scene;
+use sf_physics::math::{Vec3, vec3};
 
+use super::anatomy::{Anatomy, Limb};
+use super::fighter::rig::{DOWN, FORWARD, UP, accelerate, change_velocity};
+use super::fighter::{Event, Fighter};
 use super::rigidbody_movement::RigidbodyMovement;
 use super::{FromScript, records};
 
@@ -11,13 +16,14 @@ pub struct Movement {
     pub force_multiplier: f32,
     pub jump_force_multiplier: f32,
     pub jump_time: f32,
-    pub fly_velocity: [f32; 3],
+    pub fly_velocity: Vec3,
 }
 
 impl FromScript for Movement {
     const SCRIPT: &'static str = "Movement";
 
     fn from_values(values: &Record) -> Result<Self> {
+        let [x, y, z] = values.vector("flyVelocity")?;
         Ok(Self {
             rigs_to_move: records(values, "rigsToMove")?
                 .into_iter()
@@ -26,7 +32,122 @@ impl FromScript for Movement {
             force_multiplier: values.number("forceMultiplier")?,
             jump_force_multiplier: values.number("jumpForceMultiplier")?,
             jump_time: values.number("jumpTime")?,
-            fly_velocity: values.vector("flyVelocity")?,
+            fly_velocity: vec3(x, y, z),
         })
+    }
+}
+
+impl Movement {
+    pub(crate) fn fixed_update(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+        const KEPT_IN_A_STEP: f32 = 0.95;
+        const HOLDS_ITSELF_UP: f32 = 0.37;
+        const HAND_FORCE: f32 = 2000.0;
+        fighter.movement.fly_velocity *= KEPT_IN_A_STEP;
+        if !fighter.controller.can_fly {
+            return;
+        }
+        Self::move_fly(fighter, anatomy, scene, fighter.movement.fly_velocity, seconds);
+        Self::move_fly(fighter, anatomy, scene, UP * HOLDS_ITSELF_UP, seconds);
+        for (hand, outward) in [(Limb::LeftHand, HAND_FORCE), (Limb::RightHand, -HAND_FORCE)] {
+            let force = DOWN * HAND_FORCE * seconds + FORWARD * outward * seconds;
+            accelerate(scene, fighter.body(hand), force);
+        }
+    }
+
+    fn move_fly(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, direction: Vec3, seconds: f32) {
+        if fighter.info.since_fallen >= 0.0 {
+            Self::add_force_to_all(fighter, anatomy, scene, direction, None, seconds);
+        }
+    }
+
+    fn add_force_to_all(
+        fighter: &Fighter,
+        anatomy: &Anatomy,
+        scene: &mut Scene,
+        direction: Vec3,
+        stick: Option<f32>,
+        seconds: f32,
+    ) {
+        let movement_multiplier = fighter.movement_multiplier(anatomy);
+        let force = |multiplier: f32| {
+            let force = direction * multiplier * movement_multiplier;
+            stick.map_or(force, |stick| force * stick) * seconds
+        };
+        for body in &fighter.bodies {
+            accelerate(scene, *body, force(fighter.movement.force_multiplier));
+        }
+        for rig in &fighter.movement.rigs_to_move {
+            if let Some(body) = rig.body {
+                accelerate(scene, fighter.bodies[body], force(rig.force_multiplier));
+            }
+        }
+    }
+
+    pub(crate) fn fly(&mut self, direction: Vec3, seconds: f32) {
+        self.fly_velocity += direction * seconds * 10.0;
+    }
+
+    pub(crate) fn move_right(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+        Self::move_along(fighter, anatomy, scene, -FORWARD, seconds);
+    }
+
+    pub(crate) fn move_left(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+        Self::move_along(fighter, anatomy, scene, FORWARD, seconds);
+    }
+
+    fn move_along(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, direction: Vec3, seconds: f32) {
+        const DUCKS: f32 = -0.5;
+        const STICK_OF_SOMEONE_ELSEWHERE: f32 = 0.6;
+        const SLOWED_BY_A_GRIP: f32 = 0.1;
+        if fighter.info.since_fallen < 0.0 {
+            return;
+        }
+        let mut stick = if fighter.controller.is_ai {
+            1.0
+        } else if fighter.controller.has_control {
+            fighter.input.movement[0].abs()
+        } else if fighter.standing.left_stick_y_value < DUCKS {
+            0.0
+        } else {
+            STICK_OF_SOMEONE_ELSEWHERE
+        };
+        if fighter.grab_handler.is_holding_something {
+            stick *= SLOWED_BY_A_GRIP;
+        }
+        Self::add_force_to_all(fighter, anatomy, scene, direction, Some(stick), seconds);
+    }
+
+    pub(crate) fn jump(fighter: &mut Fighter, scene: &mut Scene, force: bool, force_wall_jump: bool) -> bool {
+        let is_a_wall_jump = Self::do_jump(fighter, scene, force, force_wall_jump);
+        fighter.events.push(Event::Jumped { off_a_wall: is_a_wall_jump });
+        is_a_wall_jump
+    }
+
+    fn do_jump(fighter: &mut Fighter, scene: &mut Scene, force: bool, force_wall_jump: bool) -> bool {
+        const FROM_THE_WALL: f32 = 0.75;
+        const UP_FROM_THE_WALL: f32 = 0.85;
+        const SHARE_OF_A_FORCED_JUMP: f32 = 0.3;
+        let Fighter { standing, movement, info, bodies, shakes, .. } = fighter;
+        standing.gravity = movement.jump_time * 0.5;
+        let (jump, wall) = (movement.jump_force_multiplier, info.wall_normal);
+        let is_a_wall_jump = !force && wall != Vec3::ZERO;
+        for body in bodies.iter() {
+            scene.bodies[*body].velocity.y = 0.0;
+            if !force {
+                if is_a_wall_jump {
+                    change_velocity(scene, *body, wall * jump * FROM_THE_WALL);
+                    change_velocity(scene, *body, UP * jump * UP_FROM_THE_WALL);
+                } else {
+                    change_velocity(scene, *body, UP * jump);
+                }
+            } else if force_wall_jump {
+                change_velocity(scene, *body, wall * SHARE_OF_A_FORCED_JUMP * jump * FROM_THE_WALL);
+                change_velocity(scene, *body, UP * SHARE_OF_A_FORCED_JUMP * jump * UP_FROM_THE_WALL);
+            } else {
+                change_velocity(scene, *body, UP * SHARE_OF_A_FORCED_JUMP * jump);
+            }
+        }
+        shakes.push(UP * 0.01);
+        is_a_wall_jump
     }
 }
