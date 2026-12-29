@@ -215,7 +215,7 @@ impl Game {
             self.manager.maps.following.iter_mut().filter(|map| **map == MAP).for_each(|map| *map = old);
         }
         let files = self.files.clone();
-        if let Some(map) = map_of(&files.pack, next) {
+        if let Some(map) = map_of(&files.pack, &self.map_selection_handler.workshop_maps, next) {
             self.brawl.enter(&mut self.stage, &map.tree);
             self.happened.push(Happening::MapIsThere { scene: map.scene });
         }
@@ -234,7 +234,7 @@ impl Game {
 
     fn send_the_players_to_the_map(&mut self, next: NextLevel) {
         let files = self.files.clone();
-        let Some(map) = map_of(&files.pack, next) else { return };
+        let Some(map) = map_of(&files.pack, &self.map_selection_handler.workshop_maps, next).cloned() else { return };
         self.manager.dont_spawn_items = map.no_weapon_drops;
         self.manager.extra_spawn_weapon_time = map.extra_weapon_delay;
         for (place, player) in self.players().into_iter().enumerate() {
@@ -284,7 +284,7 @@ impl Game {
 
     fn let_the_map_come(&mut self, next: NextLevel) {
         const TIED_FOR: f64 = 1.0;
-        let scene = map_of(&self.files.pack, next).map(|map| map.scene);
+        let scene = map_of(&self.files.pack, &self.map_selection_handler.workshop_maps, next).map(|map| map.scene);
         self.manager.maps.animation.state1 = false;
         self.manager.maps.following.push(MAP);
         if let Some(map) = self.brawl.levels.get_mut(&MAP) {
@@ -351,9 +351,15 @@ impl Game {
     }
 }
 
-fn map_of(pack: &sf_maps::MapPack, next: NextLevel) -> Option<&GameMap> {
+fn map_of<'a>(
+    pack: &'a sf_maps::MapPack,
+    workshop_maps: &'a [crate::map_selection_handler::SingleMap],
+    next: NextLevel,
+) -> Option<&'a GameMap> {
     match next {
         NextLevel::Statistics => pack.start.as_ref().map(|start| &start.statistics),
         NextLevel::Map(scene) => pack.maps.iter().find(|map| map.scene == scene),
+        NextLevel::CustomMap(index) => pack.maps.get(index),
+        NextLevel::WorkshopMap(index) => workshop_maps.get(index).map(|map| &map.game_map),
     }
 }

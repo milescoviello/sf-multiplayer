@@ -13,6 +13,8 @@ pub struct LevelSelection {
 pub enum NextLevel {
     Statistics,
     Map(u32),
+    CustomMap(usize),
+    WorkshopMap(usize),
 }
 
 impl LevelSelection {

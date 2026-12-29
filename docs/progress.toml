@@ -627,6 +627,7 @@ scripts = ["AnimationSequence", "AspectFix", "BarsHandler", "Button", "CanvasSca
   "WinCounterUI", "WinText"]
 [section.group.proofs]
 "Maps" = "crates/client/src/journey.rs#fn after"
+"MapSelectionHandler" = "crates/game/src/map_selection_handler.rs#fn get_random_next_level"
 "CustomMapInfoSubscriberHandler" = "crates/client/src/announcer.rs#fn assign_new_map"
 "WinCounterUI" = "crates/client/src/win_counter.rs#fn refresh"
 "WinText" = "crates/client/src/announcer.rs#Wintext"
