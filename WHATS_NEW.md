@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: players move with the game's own classes
+
+- Standing, walking, jumping, balance and drag are one file per class of the game now, with its names and steps. All
+  recorded fights, maps and the recorded match stay exact. This is the first part of #302.
+- Found on the way: someone who jumps on another computer kept running and jumping off a wall until the next message; in
+  the game only a small jump is left after the first frame. The camera no longer shakes for a death in lava, and for one
+  at the edge it shakes away from the limb that touched it. While a chat message is typed, a player stands still.
+
 ## 2026-12-29: pictures are compared with what players see
 
 - The recorders keep the frame the game draws itself, at 1920x1080, instead of drawing it again after its end. All 123

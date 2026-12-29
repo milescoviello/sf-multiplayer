@@ -149,8 +149,8 @@ impl Arena {
         self.way_to_go = 1.0 - share;
     }
 
-    pub fn let_them_fight(&mut self, is_fight_on: bool) {
-        self.brawl.is_fight_on = is_fight_on;
+    pub fn let_them_fight(&mut self, is_fight_on: bool, is_typing: bool) {
+        (self.brawl.is_fight_on, self.brawl.is_typing) = (is_fight_on, is_typing);
     }
 
     pub fn follow(&mut self, walls: &Walls) {

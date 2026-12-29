@@ -2,6 +2,7 @@ use sf_maps::managed::{Record, ScriptSettings};
 use sf_maps::{CharacterPart, Curve, Result, fail};
 
 mod anatomy;
+mod animations;
 mod armory;
 mod fighter;
 mod glue;
@@ -19,7 +20,9 @@ mod blast;
 mod bow_handler;
 mod character_information;
 mod check_for_ground_collision;
+mod controller;
 mod devices;
+mod drag_handler;
 mod fighting;
 mod force_rotation;
 mod grab_handler;
@@ -53,8 +56,8 @@ mod zones;
 pub use anatomy::{Anatomy, Limb};
 pub use armory::{Armament, Leftover};
 pub use fighter::{
-    Aim, Block, Brawl, Event, Fighter, Fists, Footing, HealthOptions, Held, Input, Means, Moment, Pace, Piece,
-    PushKind, Report, Stance,
+    Aim, Block, Brawl, Event, Fighter, Fists, HealthOptions, Held, Input, Means, Moment, Piece, PushKind, Report,
+    Stance,
 };
 
 pub use add_circular_force::AddCircularForce;
@@ -67,7 +70,9 @@ pub use blast::Blast;
 pub use bow_handler::BowHandler;
 pub use character_information::CharacterInformation;
 pub use check_for_ground_collision::CheckForGroundCollision;
+pub use controller::Controller;
 pub use devices::{Device, Scorch, Source, Stuck};
+pub use drag_handler::DragHandler;
 pub use fighting::{Fighting, MoveTheseAsWell};
 pub use force_rotation::ForceRotation;
 pub use grab_handler::GrabHandler;

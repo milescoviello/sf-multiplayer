@@ -313,11 +313,11 @@ scripts = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "
 open = ["ControllerHandler"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
-"DragHandler" = "crates/characters/src/fighter/mod.rs#fn settle_drags"
+"DragHandler" = "crates/characters/src/drag_handler.rs#fn update"
 "RigidbodyMovement" = "crates/characters/src/anatomy.rs#rigs_to_move"
-"CheckForGroundCollision" = "crates/characters/src/fighter/ground.rs#struct GroundCheck"
+"CheckForGroundCollision" = "crates/characters/src/check_for_ground_collision.rs#fn collide"
 "StayInDimension" = "crates/stage/src/lib.rs#Locks::from_flags"
-"Controller" = "crates/characters/src/fighter/mod.rs#pub struct Input"
+"Controller" = "crates/characters/src/controller.rs#fn update"
 
 [[section.group]]
 name = "Fighting"
@@ -336,7 +336,7 @@ name = "Posing"
 scripts = ["JointAnimation", "Animations", "RigidWobble", "StatLevel"]
 all_compared_in = ["plays/*", "moves/*", "touch/*"]
 [section.group.proofs]
-"Animations" = "crates/characters/src/fighter/walk.rs#anatomy.swings"
+"Animations" = "crates/characters/src/animations.rs#fn run"
 
 [[section.group]]
 name = "Enemies"

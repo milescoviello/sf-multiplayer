@@ -9,10 +9,6 @@ use super::{Fighter, weigh};
 use crate::anatomy::{Anatomy, Limb};
 use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS};
 
-const LEFT: u8 = 1;
-const RIGHT: u8 = 2;
-const WALL_JUMP: u8 = 4;
-const GROUND_JUMP: u8 = 8;
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,7 +59,7 @@ impl PushKind {
 
 impl Fighter {
     pub fn is_moved_elsewhere(&self) -> bool {
-        self.report.is_some()
+        !self.controller.has_control
     }
 
     pub fn hear(&mut self, report: Report) {
@@ -85,28 +81,15 @@ impl Fighter {
         if is_told && weapon != self.held.as_ref().map(|held| held.weapon) {
             (self.takes, self.is_disarmed) = (weapon, weapon.is_none());
         }
-        self.report = Some(report);
+        self.controller.has_control = false;
+        self.controller.set_new_movement_type(report.movement);
+        self.standing.set_new_left_stick_y_value(report.stick_up);
     }
 
-    pub(super) fn act_as_told(&mut self, anatomy: &Anatomy, report: &Report, stage: &mut Stage, seconds: f32) {
-        const PUSH: f32 = 0.6;
-        const DUCKS: f32 = -0.5;
+    pub(super) fn attack_as_told(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let holds_a_gun = self.armament(anatomy).is_some_and(|armament| armament.settings.is_gun);
         if std::mem::take(&mut self.is_told_to_attack) && !holds_a_gun {
             self.attack(anatomy, stage);
-        }
-        let scene = &mut stage.scene;
-        let is_told = |flag: u8| report.movement & flag != 0;
-        for (flag, off_a_wall) in [(WALL_JUMP, true), (GROUND_JUMP, false)] {
-            if is_told(flag) {
-                self.jump_as_told(anatomy, scene, off_a_wall);
-            }
-        }
-        let push = if report.stick_up < DUCKS { 0.0 } else { PUSH };
-        for (flag, to_the_right) in [(LEFT, false), (RIGHT, true)] {
-            if is_told(flag) {
-                self.go(anatomy, scene, to_the_right, [push, 1.0], seconds);
-            }
         }
     }
 
@@ -121,19 +104,11 @@ impl Fighter {
         let report = Report {
             aim: [self.aim.forward.y, self.aim.forward.z],
             stick_up: self.input.movement[1],
-            movement: std::mem::take(&mut self.moved),
+            movement: self.controller.movement_state(),
             stance,
             weapon: self.held.as_ref().map(|held| held.weapon as u8),
         };
         (self.middle(scene) + hip * AHEAD_SECONDS, report)
-    }
-
-    pub(super) fn note_a_walk(&mut self, to_the_right: bool) {
-        self.moved |= if to_the_right { RIGHT } else { LEFT };
-    }
-
-    pub(super) fn note_a_jump(&mut self, off_a_wall: bool) {
-        self.moved = if off_a_wall { WALL_JUMP } else { GROUND_JUMP };
     }
 
     pub fn middle(&self, scene: &Scene) -> Vec3 {
@@ -217,8 +192,8 @@ impl Fighter {
 
     pub fn stop_acting(&mut self) {
         self.block.lower();
-        if let Some(report) = &mut self.report {
-            (report.movement, report.stance) = (0, Stance::Idle);
+        if self.is_moved_elsewhere() {
+            self.controller.set_new_movement_type(0);
         }
     }
 

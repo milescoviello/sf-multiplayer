@@ -73,7 +73,7 @@ impl Fists {
 impl Fighter {
     pub(super) fn is_hitting(&self) -> bool {
         const HITS_FOR: f32 = 0.2;
-        self.fists.since_swing <= HITS_FOR && !self.is_dead
+        self.fists.since_swing <= HITS_FOR && !self.info.is_dead
     }
 
     pub(super) fn clashes_with(&self, other: &Self) -> bool {
@@ -121,7 +121,7 @@ impl Fighter {
     }
 
     pub(super) fn start_a_swing(&mut self, piece: Piece, with: Option<usize>, multiplier: f32) {
-        if !self.is_dead {
+        if !self.info.is_dead {
             self.fists.swings.push(Swing { piece, with, multiplier, progress: 0.0, is_out: false });
         }
     }
@@ -131,7 +131,7 @@ impl Fighter {
         const JUST_JUMPED: f32 = 0.4;
         const PUNCH: f32 = 1.5;
         const KICK: f32 = 3.0;
-        let is_flying = self.footing.since_grounded > IN_THE_AIR || self.footing.since_jumped < JUST_JUMPED;
+        let is_flying = self.info.since_grounded > IN_THE_AIR || self.info.since_jumped < JUST_JUMPED;
         let (limb, multiplier) = if is_flying {
             (Limb::LeftKnee, KICK)
         } else {
@@ -175,7 +175,7 @@ impl Fighter {
             if let Some(body) = body {
                 scene.bodies[body].velocity *= KEPT_SPEED;
             }
-            if swing.progress < 1.0 && !self.is_dead {
+            if swing.progress < 1.0 && !self.info.is_dead {
                 self.fists.swings.push(swing);
             }
         }

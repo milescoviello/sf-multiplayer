@@ -7,7 +7,7 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use crate::armory::{Armament, armory};
 use crate::shots::Shot;
 use crate::{
-    Balance, CharacterInformation, Fighting, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
+    Balance, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement, RigidbodyMovement,
     RigidbodySettings, Rotation, Standing, StepController, read,
 };
 
@@ -89,8 +89,9 @@ pub struct Anatomy {
     pub standing: Standing,
     pub movement: Movement,
     pub rotation: Rotation,
-    pub body_settings: RigidbodySettings,
-    pub steps: StepController,
+    pub rigidbody_settings: RigidbodySettings,
+    pub grab_handler: GrabHandler,
+    pub step_controller: StepController,
     pub balance: Balance,
     pub fighting: Fighting,
     pub health: f32,
@@ -102,10 +103,7 @@ pub struct Anatomy {
     pub softness: Vec<f32>,
     pub aim_distance: f32,
     pub aim_starts_at: Quat,
-    pub duck_limb: Option<usize>,
-    pub lifted: Vec<(usize, f32)>,
-    pub moved: Vec<(usize, f32)>,
-    pub swings: Vec<(usize, JointAnimation)>,
+    pub joint_animations: Vec<(usize, JointAnimation)>,
     pub knee_forces: Vec<(usize, Vec3)>,
 }
 
@@ -134,14 +132,15 @@ impl Anatomy {
         let [x, y, z, w] = base.rotation;
         let aim_starts_at = Quat { x, y, z, w };
         let limb = |part: Option<usize>| part.and_then(|part| nodes.iter().position(|node| *node == part));
-        let limbs = |bodies: &[RigidbodyMovement]| {
-            bodies.iter().filter_map(|body| Some((limb(body.body)?, body.force_multiplier))).collect()
-        };
-        let (standing, movement) = (needed::<Standing>(root)?, needed::<Movement>(root)?);
-        let mut swings = Vec::new();
+        let to_limbs = |rigs: &mut Vec<RigidbodyMovement>| rigs.iter_mut().for_each(|rig| rig.body = limb(rig.body));
+        let (mut standing, mut movement) = (needed::<Standing>(root)?, needed::<Movement>(root)?);
+        to_limbs(&mut standing.rigs_to_lift);
+        to_limbs(&mut movement.rigs_to_move);
+        standing.duck_rig = limb(standing.duck_rig);
+        let mut joint_animations = Vec::new();
         let mut knee_forces = Vec::new();
         for (index, node) in nodes.iter().enumerate() {
-            swings.extend(read::<JointAnimation>(&parts[*node])?.map(|animation| (index, animation)));
+            joint_animations.extend(read::<JointAnimation>(&parts[*node])?.map(|animation| (index, animation)));
             let force = parts[*node].constant_force.map(|force| force.force);
             knee_forces.extend(force.map(|[x, y, z]| (index, vec3(x, y, z))));
         }
@@ -153,8 +152,9 @@ impl Anatomy {
             tree: tree(parts, holder),
             information: needed(root)?,
             rotation: needed(root)?,
-            body_settings: needed(root)?,
-            steps: needed(root)?,
+            rigidbody_settings: needed(root)?,
+            grab_handler: needed(root)?,
+            step_controller: needed(root)?,
             balance: needed(root)?,
             fighting: needed(root)?,
             health: needed::<HealthHandler>(root)?.health,
@@ -166,12 +166,9 @@ impl Anatomy {
             softness: nodes.iter().map(|node| softness(&parts[*node])).collect::<Result<_>>()?,
             aim_distance: target.position[2],
             aim_starts_at,
-            duck_limb: limb(standing.duck_rig),
-            lifted: limbs(&standing.rigs_to_lift),
-            moved: limbs(&movement.rigs_to_move),
             standing,
             movement,
-            swings,
+            joint_animations,
             knee_forces,
             nodes,
         })

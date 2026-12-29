@@ -1,11 +1,11 @@
 use sf_maps::draw::{ProjectileCollision, RayCastForward};
 use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
-use sf_physics::math::{Quat, vec3};
+use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
 
 use crate::{
-    Anatomy, Armament, Balance, CharacterInformation, Fighting, Flight, Limb, Movement, OnHit, PunchForce,
-    RigidbodySettings, Rotation, Shot, Standing, StepController, Weapon,
+    Anatomy, Armament, Balance, CharacterInformation, Fighting, Flight, GrabHandler, Limb, Movement, OnHit, PunchForce,
+    RigidbodyMovement, RigidbodySettings, Rotation, Shot, Standing, StepController, Weapon,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -258,6 +258,10 @@ fn armament(number: usize, is_gun: bool) -> Armament {
     }
 }
 
+fn rig(limb: Limb, force_multiplier: f32) -> RigidbodyMovement {
+    RigidbodyMovement { body: Some(limb as usize), force_multiplier, movement_curve: curve(&[]) }
+}
+
 pub fn puppet() -> Anatomy {
     let stand_force_curve = curve(&[(1.0, 1.0), (1.7, 0.4), (2.0, 0.0)]);
     Anatomy {
@@ -268,28 +272,36 @@ pub fn puppet() -> Anatomy {
             since_wall: 1.0,
             since_fallen: 2.0,
             since_thrown: 1.0,
-            pace_state: 0,
-            always_stand: false,
+            ..CharacterInformation::default()
         },
         standing: Standing {
-            rigs_to_lift: vec![],
+            rigs_to_lift: [Limb::Head, Limb::Torso, Limb::Hip].map(|limb| rig(limb, 1.0)).into(),
             stand_force_curve,
             get_up_curve: curve(&[(0.0, 0.0), (1.0, 1.0)]),
             stand_force_multiplier: 6000.0,
             gravity_force_multiplier: 3000.0,
             gravity: 0.0,
-            duck_rig: None,
+            duck_rig: Some(Limb::Torso as usize),
+            are_knee_forces_enabled: true,
+            left_stick_y_value: 0.0,
         },
         movement: Movement {
-            rigs_to_move: vec![],
+            rigs_to_move: vec![rig(Limb::Torso, 700.0)],
             force_multiplier: 3000.0,
             jump_force_multiplier: 20.0,
             jump_time: 0.0,
-            fly_velocity: [0.0; 3],
+            fly_velocity: Vec3::ZERO,
         },
         rotation: Rotation { looking_right: true, rotation_force: 5000.0 },
-        body_settings: RigidbodySettings { drag: 5.0, max_angular_velocity: 1000.0, weight_multiplier: 1.0 },
-        steps: StepController { leg_angle: 40.0, switch_time: 0.2 },
+        rigidbody_settings: RigidbodySettings {
+            drag: 5.0,
+            max_angular_velocity: 1000.0,
+            weight_multiplier: 1.0,
+            drag_handlers: vec![],
+            fallen: false,
+        },
+        grab_handler: GrabHandler::default(),
+        step_controller: StepController { leg_angle: 40.0, switch_time: 0.2, counter: 0.0 },
         balance: Balance { balance_force: 1.0 },
         fighting: Fighting {
             use_this_rig: None,
@@ -310,10 +322,7 @@ pub fn puppet() -> Anatomy {
         softness: vec![1.0; PIECES.len()],
         aim_distance: 0.7,
         aim_starts_at: Quat::IDENTITY,
-        duck_limb: Some(Limb::Torso as usize),
-        lifted: vec![(Limb::Head as usize, 1.0), (Limb::Torso as usize, 1.0), (Limb::Hip as usize, 1.0)],
-        moved: vec![(Limb::Torso as usize, 700.0)],
-        swings: vec![],
+        joint_animations: vec![],
         knee_forces: vec![
             (Limb::LeftKnee as usize, vec3(0.0, -600.0, 0.0)),
             (Limb::RightKnee as usize, vec3(0.0, -600.0, 0.0)),

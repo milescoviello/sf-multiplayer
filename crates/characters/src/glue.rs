@@ -84,7 +84,7 @@ impl Brawl {
             glue.joint = glue.joint.filter(|(_, other)| stage.scene.is_here(*other));
             device.level.switch_colliders(stage, glue.node, glue.joint.is_none());
             if let Some((fighter, _)) = glue.joint.and_then(|(_, other)| self.owners.get(&other)) {
-                self.fighters[*fighter].gravity = 0.0;
+                self.fighters[*fighter].standing.gravity = 0.0;
             }
         }
     }

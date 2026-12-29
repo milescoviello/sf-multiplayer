@@ -43,7 +43,7 @@ impl Fighter {
 
     fn can_die(&self) -> bool {
         const SAFE_AFTER_SPAWNING: f32 = 0.5;
-        !self.is_dead && self.since_spawn >= SAFE_AFTER_SPAWNING
+        !self.info.is_dead && self.since_spawn >= SAFE_AFTER_SPAWNING
     }
 
     pub fn kill(&mut self) {
@@ -60,12 +60,13 @@ impl Fighter {
 
     pub fn revive(&mut self, anatomy: &Anatomy) {
         const UP_ALREADY: f32 = 2.0;
-        (self.health, self.is_dead, self.since_spawn, self.since_fallen) = (anatomy.health, false, 0.0, UP_ALREADY);
+        (self.health, self.info.is_dead, self.since_spawn, self.info.since_fallen) =
+            (anatomy.health, false, 0.0, UP_ALREADY);
         self.damager = None;
     }
 
     fn die(&mut self) {
-        self.is_dead = true;
+        self.info.is_dead = true;
         self.is_disarmed |= self.lays_weapons_down && !self.is_moved_elsewhere();
         self.events.push(Event::Died);
     }

@@ -183,7 +183,7 @@ impl Brawl {
                 let share = (((range - away) / range) as f32).clamp(0.0, 1.0);
                 scene.bodies[body].shove(toward * force * share, Push::Force);
                 if let Some((target, _)) = struck {
-                    self.fighters[target].gravity = 0.0;
+                    self.fighters[target].standing.gravity = 0.0;
                 }
             }
         }

@@ -1,0 +1,80 @@
+CharacterInformation..ctor	inline	crates/characters/src/character_information.rs::CharacterInformation::from_values	the values a script starts with	alike in moves/*
+CharacterInformation.Start	inline	crates/characters/src/character_information.rs::CharacterInformation::start	gives every limb its ground checker; the rest finds its own parts	alike in moves/*
+CharacterInformation.FixedUpdate	port	crates/characters/src/character_information.rs::CharacterInformation::fixed_update	the client plays the sound	alike in moves/*
+CharacterInformation.CheckIfGrounded	port	crates/characters/src/character_information.rs::CharacterInformation::check_if_grounded		alike in moves/*
+CharacterInformation.Fall	missing		nothing calls it
+CheckForGroundCollision..ctor	inline	crates/characters/src/character_information.rs::CharacterInformation::start	the values a script starts with	alike in moves/*
+CheckForGroundCollision.Start	inline	crates/characters/src/check_for_ground_collision.rs::Limb::is_vital	finds its own parts	alike in moves/*
+CheckForGroundCollision.FixedUpdate	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::fixed_update		alike in moves/*
+CheckForGroundCollision.Collide	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::collide	missing: the statistics and achievements of a fall
+CheckForGroundCollision.OnCollisionEnter	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
+CheckForGroundCollision.OnCollisionStay	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
+Movement..ctor	inline	crates/characters/src/movement.rs::Movement::from_values	the values a script starts with	alike in moves/*
+Movement.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+Movement.FixedUpdate	port	crates/characters/src/movement.rs::Movement::fixed_update	flying is not compared yet (#252)
+Movement.MoveFly	port	crates/characters/src/movement.rs::Movement::move_fly	flying is not compared yet (#252)
+Movement.Fly	port	crates/characters/src/movement.rs::Movement::fly	flying is not compared yet (#252)
+Movement.MoveRight	port	crates/characters/src/movement.rs::Movement::move_right		alike in moves/*
+Movement.MoveLeft	port	crates/characters/src/movement.rs::Movement::move_left		alike in moves/*
+Movement.Move	missing		only computer players call it (#346)
+Movement.Jump	port	crates/characters/src/movement.rs::Movement::jump	the client plays the sound	alike in moves/*
+Movement.DoJump	port	crates/characters/src/movement.rs::Movement::do_jump		alike in moves/*
+Standing..ctor	inline	crates/characters/src/standing.rs::Standing::from_values	the values a script starts with	alike in moves/*
+Standing.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+Standing.FixedUpdate	port	crates/characters/src/standing.rs::Standing::fixed_update		alike in moves/*
+Standing.ApplyGravity	port	crates/characters/src/standing.rs::Standing::apply_gravity		alike in moves/*
+Standing.Stand	port	crates/characters/src/standing.rs::Standing::stand		alike in moves/*
+Standing.SetNewLeftStickYValue	port	crates/characters/src/standing.rs::Standing::set_new_left_stick_y_value	
+Standing.get_LeftStickYValue	inline	crates/characters/src/movement.rs::Movement::move_along	a field
+Standing.TakeLocalControl	inline	crates/characters/src/fighter/remote.rs::Fighter::hear	Controller::has_control is the same for both scripts
+Standing.StartGravity	missing		nothing calls it
+Standing.StopGravity	missing		nothing calls it
+Rotation..ctor	inline	crates/characters/src/rotation.rs::Rotation::from_values	the values a script starts with	alike in moves/*
+Rotation.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+Rotation.Update	port	crates/characters/src/rotation.rs::Rotation::update		alike in moves/*
+Balance..ctor	inline	crates/characters/src/balance.rs::Balance::from_values	the values a script starts with	alike in moves/*
+Balance.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+Balance.Update	port	crates/characters/src/balance.rs::Balance::update		alike in moves/*
+Balance.StayBalanced	port	crates/characters/src/balance.rs::Balance::stay_balanced		alike in moves/*
+StepController..ctor	inline	crates/characters/src/step_controller.rs::StepController::from_values	the values a script starts with	alike in moves/*
+StepController.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+StepController.Update	port	crates/characters/src/step_controller.rs::StepController::update		alike in moves/*
+StepController.PlayStepSound	own	crates/client/src/show.rs#noise_of	missing: the sound comes a tenth of a second after the step
+JointAnimation..ctor	inline	crates/characters/src/joint_animation.rs::JointAnimation::from_values	the values a script starts with	alike in moves/*
+JointAnimation.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
+JointAnimation.Update	inline	crates/characters/src/joint_animation.rs::JointAnimation::animate	empty in the game	alike in moves/*
+JointAnimation.Animate	port	crates/characters/src/joint_animation.rs::JointAnimation::animate		alike in moves/*
+Animations..ctor	inline	crates/characters/src/animations.rs::Animations::run	holds nothing	alike in moves/*
+Animations.Start	inline	crates/characters/src/animations.rs::Animations::run	finds its own parts	alike in moves/*
+Animations.Update	inline	crates/characters/src/animations.rs::Animations::run	empty in the game	alike in moves/*
+Animations.Run	port	crates/characters/src/animations.rs::Animations::run		alike in moves/*
+AnimationInfo..ctor	inline	crates/characters/src/joint_animation.rs::JointAnimation::from_values	the values a script starts with	alike in moves/*
+RigidbodyMovement..ctor	inline	crates/characters/src/rigidbody_movement.rs::RigidbodyMovement::from_values	the values a script starts with	alike in moves/*
+RigidbodySettings..ctor	inline	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::from_values	the values a script starts with	alike in blasts/*
+RigidbodySettings.Start	port	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::start		alike in blasts/*
+RigidbodySettings.Update	port	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::update		alike in blasts/*
+RigidbodySettings.Fall	port	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::fall		alike in blasts/*
+RigidbodySettings.GetUp	port	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::get_up		alike in blasts/*
+DragHandler..ctor	inline	crates/characters/src/drag_handler.rs::DragHandler::of	the values a script starts with	alike in blasts/*
+DragHandler.Start	inline	crates/characters/src/drag_handler.rs::DragHandler::of	finds its own body	alike in blasts/*
+DragHandler.Update	port	crates/characters/src/drag_handler.rs::DragHandler::update		alike in blasts/*
+DragHandler.SetFallenDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_fallen_drag		alike in blasts/*
+DragHandler.SetStandingDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_standing_drag		alike in blasts/*
+DragHandler.setDragNow	inline	crates/characters/src/blast.rs::Brawl::blast	an explosion sets both drags to 2	alike in blasts/*
+DragHandler.SetDrag	missing		nothing calls it
+DragHandler.SetFallenDragNow	missing		nothing calls it
+Controller..ctor	inline	crates/characters/src/controller.rs::Controller::default	the values a script starts with	alike in moves/*
+Controller.Update	port	crates/characters/src/controller.rs::Controller::update		alike in moves/*
+Controller.Left	port	crates/characters/src/controller.rs::Controller::left		alike in moves/*
+Controller.Right	port	crates/characters/src/controller.rs::Controller::right		alike in moves/*
+Controller.Fly	port	crates/characters/src/controller.rs::Controller::fly	flying is not compared yet (#252)
+Controller.Jump	port	crates/characters/src/controller.rs::Controller::jump		alike in moves/*
+Controller.Down	inline	crates/characters/src/controller.rs::Controller::update	empty in the game	alike in moves/*
+Controller.OnDisabled	inline	crates/characters/src/controller.rs::Controller::update	empty in the game	alike in moves/*
+Controller.SetNewMovementType	port	crates/characters/src/controller.rs::Controller::set_new_movement_type	
+Controller.ApplyMovementState	port	crates/characters/src/controller.rs::Controller::apply_movement_state	players elsewhere are not in the recorded fights
+Controller.HasFlag	inline	crates/characters/src/controller.rs::Controller::apply_movement_state	
+Controller.get_MovementState	port	crates/characters/src/controller.rs::Controller::movement_state	
+Controller.get_HasControl	inline	crates/characters/src/fighter/remote.rs::Fighter::is_moved_elsewhere	a field	alike in moves/*
+Controller.Move	missing		only computer players call it (#346)
+GrabHandler.EndGrab	port	crates/characters/src/grab_handler.rs::GrabHandler::end_grab	missing: what the grip switched off and who was held

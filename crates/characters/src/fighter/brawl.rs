@@ -7,13 +7,13 @@ use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, Push, Scene, ShapeId, Shown, Touched};
 use sf_stage::{Frame, Level, Luck, Stage};
 
-use super::ground::Footing;
 use super::punch::Piece;
 use super::rig::{UP, angle_degrees, length};
-use super::{Event, Fighter, Means, Moment, PushKind};
+use super::{Event, Fighter, Means, Moment, PushKind, Statics};
 use crate::PunchForce;
 use crate::anatomy::{Anatomy, Limb};
 use crate::blast::Blast;
+use crate::check_for_ground_collision::{CheckForGroundCollision, Collision};
 use crate::devices::{Bump, Device, Scorch};
 use crate::levels::News;
 use crate::loose::{Empty, Loose};
@@ -46,6 +46,7 @@ pub struct Brawl {
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_paused: bool,
+    pub is_typing: bool,
     pub ends_with_the_last_one: bool,
     pub hands_weapons_over: bool,
     pub plays_as_guest: bool,
@@ -96,6 +97,7 @@ impl Brawl {
             is_fight_on: true,
             is_in_the_menu: false,
             is_paused: false,
+            is_typing: false,
             ends_with_the_last_one: false,
             hands_weapons_over: true,
             plays_as_guest: false,
@@ -188,8 +190,10 @@ impl Brawl {
         stage.push();
         self.prepare_the_levels();
         self.levels.values_mut().for_each(|level| level.before_the_step(stage));
+        let Self { time_scale, is_paused, is_typing, .. } = *self;
         for fighter in present(&mut self.fighters) {
-            fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds, self.time_scale);
+            let statics = Statics { time_scale, is_paused, is_typing };
+            fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds, statics);
         }
         self.turn_the_empties_upright(&mut stage.scene);
         self.is_in_a_step = true;
@@ -287,7 +291,7 @@ impl Brawl {
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
         self.pass_the_levels(stage, frame);
         for fighter in present(&mut self.fighters) {
-            fighter.every_frame(&self.anatomy, stage, moment, acts);
+            fighter.every_frame(&self.anatomy, stage, moment, acts, self.is_typing);
         }
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
@@ -340,7 +344,7 @@ impl Brawl {
         let scene = &mut stage.scene;
         let mut bumps = Vec::new();
         let mut new = Vec::new();
-        let mut dangers = Vec::new();
+        let mut collisions = Vec::new();
         let mut rushes = Vec::new();
         for Touched { shapes: (first, second), contacts, is_new } in scene.touches() {
             let mut shapes = [*first, *second];
@@ -371,22 +375,24 @@ impl Brawl {
                 }
                 let shape = shapes[other];
                 let (index, Piece::Limb(limb)) = own else { continue };
-                if let Some(hazard) = self.hazards.get(&shape) {
-                    dangers.push((index, limb, *hazard, [normal, contact.point]));
-                }
                 if *is_new && owner_of_other.is_none() && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
                     self.fighters[index].events.push(Event::Stamped(contact.point));
                 }
-                let is_alive =
-                    owner_of_other.is_some() || bodies[other].is_some_and(|body| self.snake_with(body).is_some());
-                if !is_alive && Footing::can_stand_on(scene.shapes[shape].layer) {
-                    self.fighters[index].footing.touch(limb as usize, normal, contact.point);
-                }
+                let collision = Collision {
+                    limb,
+                    hazard: self.hazards.get(&shape).copied(),
+                    belongs_to_a_controller: owner_of_other.is_some()
+                        || bodies[other].is_some_and(|body| self.snake_with(body).is_some()),
+                    layer: scene.shapes[shape].layer,
+                    normal,
+                    point: contact.point,
+                };
+                collisions.push((index, collision));
             }
         }
-        for (fighter, limb, hazard, at) in dangers {
-            let takes_damage = self.takes_damage();
-            self.fighters[fighter].touch_hazard(scene, hazard, limb, at, takes_damage);
+        let takes_damage = self.takes_damage();
+        for (fighter, collision) in collisions {
+            CheckForGroundCollision::collide(&mut self.fighters[fighter], scene, &collision, takes_damage);
         }
         for touch in new {
             if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
@@ -454,7 +460,7 @@ impl Brawl {
                     me.shakes.push(toward * force * 0.02);
                     me.events.push(Event::Struck { with: piece });
                 }
-                (me.footing.since_grounded, me.gravity, other.gravity) = (0.0, 0.0, 0.0);
+                (me.info.since_grounded, me.standing.gravity, other.standing.gravity) = (0.0, 0.0, 0.0);
                 let torso = Piece::Limb(Limb::Torso);
                 pushes.push((target, torso, toward * force * blow.force_multiplier * other.weakness * 200.0));
                 pushes.push((index, torso, toward * force * 100.0));
@@ -490,7 +496,7 @@ impl Brawl {
         }
         *me.fists.since_hit(piece) = 0.0;
         me.fists.since_attack = SOONER_AFTER_A_HIT;
-        (me.footing.since_grounded, me.gravity) = (0.0, 0.0);
+        (me.info.since_grounded, me.standing.gravity) = (0.0, 0.0);
         me.shakes.push(toward * FORCE * 0.01);
         if acts {
             me.shakes.push(toward * FORCE * 0.02);
