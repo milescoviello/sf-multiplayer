@@ -8,6 +8,9 @@ use crate::extract::{Hierarchy, TreeReader, drop_by_index, prefabs};
 use crate::model::{GameMap, Part, Source};
 use crate::unity::{FormatError, GameFiles, Pointer, Result, fail};
 
+mod write;
+pub use write::write_custom_level;
+
 const MAX_MEMBERS: i32 = 64;
 const MAX_ITEMS: i32 = 4096;
 const MAX_STRING: usize = 1 << 20;
