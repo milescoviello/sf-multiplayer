@@ -10,7 +10,7 @@ use sf_world::GameFiles;
 
 use crate::controller_handler::{Device, MAX_PLAYERS};
 use crate::game::{Controls, Game, Passed};
-use crate::observation::{self, GroundObservation, OBSERVATION_GROUND_RAYS, Observation};
+use crate::observation::{self, GroundObservation, OBSERVATION_FLOATS, OBSERVATION_GROUND_RAYS};
 use crate::reward::{self, Reward};
 
 const DEVICES: [Device; 4] = [Device::Keyboard, Device::Gamepad(0), Device::Gamepad(1), Device::Gamepad(2)];
@@ -23,12 +23,12 @@ pub struct Action {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ActionLimits {
     pub reaction_seconds: f32,
-    pub max_aim_turn: f32,
+    pub max_aim_turn_degrees_per_second: f32,
 }
 
 impl Default for ActionLimits {
     fn default() -> Self {
-        Self { reaction_seconds: 0.0, max_aim_turn: 1000.0 }
+        Self { reaction_seconds: 0.0, max_aim_turn_degrees_per_second: 1000.0 }
     }
 }
 
@@ -47,8 +47,9 @@ pub struct TrainingMatch {
     stats_before: Vec<CharacterStats>,
     ground_cache: Vec<[GroundObservation; OBSERVATION_GROUND_RAYS]>,
     ray_casts: Vec<Cast>,
+    excluded_bodies: Vec<bool>,
     reaction_steps: Vec<usize>,
-    max_aim_turn: Vec<f32>,
+    max_aim_turn_degrees_per_second: Vec<f32>,
 }
 
 impl TrainingMatch {
@@ -72,19 +73,19 @@ impl TrainingMatch {
         let seconds = game.files.pack.physics.step_seconds;
         let mut reaction_steps = Vec::with_capacity(players);
         let mut action_queues = Vec::with_capacity(players);
-        let mut max_aim_turn = Vec::with_capacity(players);
+        let mut max_aim_turn_degrees_per_second = Vec::with_capacity(players);
         for limit in limits {
             if !limit.reaction_seconds.is_finite()
                 || limit.reaction_seconds < 0.0
-                || !limit.max_aim_turn.is_finite()
-                || limit.max_aim_turn < 0.0
+                || !limit.max_aim_turn_degrees_per_second.is_finite()
+                || limit.max_aim_turn_degrees_per_second < 0.0
             {
                 return Err("action limits must be finite and nonnegative".into());
             }
             let delay = (limit.reaction_seconds / seconds).ceil().max(0.0) as usize;
             reaction_steps.push(delay);
             action_queues.push(vec![Input::default(); delay + 1]);
-            max_aim_turn.push(limit.max_aim_turn);
+            max_aim_turn_degrees_per_second.push(limit.max_aim_turn_degrees_per_second);
         }
         let devices = DEVICES[..players].to_vec();
         let last_inputs = vec![Input::default(); players];
@@ -105,8 +106,9 @@ impl TrainingMatch {
             stats_before,
             ground_cache: Vec::new(),
             ray_casts: Vec::new(),
+            excluded_bodies: Vec::new(),
             reaction_steps,
-            max_aim_turn,
+            max_aim_turn_degrees_per_second,
         })
     }
 
@@ -178,13 +180,13 @@ impl TrainingMatch {
 
     fn ensure_ground_cache(&mut self) {
         if self.ground_cache.len() != self.game.controller_handler.players.len() {
-            observation::cache_ground_rays(&mut self.game, &mut self.ground_cache, &mut self.ray_casts);
+            observation::cache_ground_rays(
+                &mut self.game,
+                &mut self.ground_cache,
+                &mut self.ray_casts,
+                &mut self.excluded_bodies,
+            );
         }
-    }
-
-    pub fn observe(&mut self, observer: usize) -> Result<Observation, String> {
-        self.ensure_ground_cache();
-        observation::observe(&mut self.game, observer, &self.ground_cache)
     }
 
     pub fn write_observation(&mut self, observer: usize, output: &mut [f32]) -> Result<(), String> {
@@ -207,7 +209,11 @@ impl TrainingMatch {
             queue[write] = action.input;
             let mut input = queue[read];
             if input.aim[0].abs() > 1e-6 || input.aim[1].abs() > 1e-6 {
-                input.aim = turn_aim(self.last_aim[index], input.aim, self.max_aim_turn[index].to_radians() * seconds);
+                input.aim = turn_aim(
+                    self.last_aim[index],
+                    input.aim,
+                    self.max_aim_turn_degrees_per_second[index].to_radians() * seconds,
+                );
                 self.last_aim[index] = input.aim;
             }
             self.last_inputs[index] = input;
@@ -226,15 +232,15 @@ impl TrainingMatch {
         matches: &mut [TrainingMatch],
         actions: &[Vec<Action>],
         observer_ids: &[usize],
-        observations: &mut [Observation],
+        observations: &mut [f32],
         rewards: &mut [Reward],
     ) -> Result<(), String> {
         if matches.len() != actions.len()
             || matches.len() != rewards.len()
             || observer_ids.is_empty()
-            || observations.len() != matches.len() * observer_ids.len()
+            || observations.len() != matches.len() * observer_ids.len() * OBSERVATION_FLOATS
         {
-            return Err("each match needs its own actions, observer, observation and reward".into());
+            return Err("each match needs its own actions, observer, observation buffer and reward".into());
         }
         if matches.is_empty() {
             return Ok(());
@@ -242,7 +248,7 @@ impl TrainingMatch {
         let match_count = matches.len();
         let workers = available_parallelism().map_err(|error| error.to_string())?.get().min(match_count);
         let chunk_size = match_count.div_ceil(workers);
-        let mut observation_chunks = observations.chunks_mut(chunk_size * observer_ids.len());
+        let mut observation_chunks = observations.chunks_mut(chunk_size * observer_ids.len() * OBSERVATION_FLOATS);
         let mut reward_chunks = rewards.chunks_mut(chunk_size);
         std::thread::scope(|scope| {
             let mut handles = Vec::new();
@@ -256,8 +262,11 @@ impl TrainingMatch {
                     for (index, match_) in match_chunk.iter_mut().enumerate() {
                         rewards_chunk[index] = match_.act(&actions_chunk[index])?;
                         for (observer_index, observer) in observer_ids.iter().enumerate() {
-                            observations_chunk[index * observer_ids.len() + observer_index] =
-                                match_.observe(*observer)?;
+                            let start = (index * observer_ids.len() + observer_index) * OBSERVATION_FLOATS;
+                            match_.write_observation(
+                                *observer,
+                                &mut observations_chunk[start..start + OBSERVATION_FLOATS],
+                            )?;
                         }
                     }
                     Ok(())
@@ -317,7 +326,7 @@ impl TrainingMatch {
             for steps in &self.reaction_steps {
                 steps.hash(hasher);
             }
-            for limit in &self.max_aim_turn {
+            for limit in &self.max_aim_turn_degrees_per_second {
                 limit.to_bits().hash(hasher);
             }
         }

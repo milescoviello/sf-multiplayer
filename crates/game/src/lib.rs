@@ -29,9 +29,8 @@ pub use map_selection_handler::{MapCategory, MapSelectionHandler, SingleMap};
 pub use multiplayer_manager::MultiplayerManager;
 pub use network_player::NetworkPlayer;
 pub use observation::{
-    GroundObservation, HeldObservation, LooseObservation, OBSERVATION_FLOATS, OBSERVATION_FLOATS_PER_PLAYER,
-    OBSERVATION_GROUND_RAYS, OBSERVATION_LOOSE_WEAPONS, OBSERVATION_PLAYERS, OBSERVATION_PROJECTILES, Observation,
-    PlayerObservation, ProjectileObservation,
+    OBSERVATION_FLOATS, OBSERVATION_FLOATS_PER_PLAYER, OBSERVATION_GROUND_RAYS, OBSERVATION_LOOSE_WEAPONS,
+    OBSERVATION_PLAYERS, OBSERVATION_PROJECTILES,
 };
 pub use online_room::OnlineRoom;
 pub use options_holder::{AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, WeaponsSpawn};

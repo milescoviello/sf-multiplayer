@@ -5,7 +5,7 @@ use std::thread::available_parallelism;
 use std::time::{Duration, Instant};
 
 use sf_characters::Input;
-use sf_game::{Action, OBSERVATION_FLOATS, Observation, Reward, TrainingMatch};
+use sf_game::{Action, OBSERVATION_FLOATS, Reward, TrainingMatch};
 use sf_maps::UnityRandom;
 use sf_world::GameFiles;
 
@@ -43,7 +43,7 @@ struct Match {
 
 impl Match {
     fn new(files: &Arc<GameFiles>, number: usize, observers: usize) -> Result<Self, String> {
-        let (seed, players) = (number as i32, if observers == 4 || number.is_multiple_of(4) { 4 } else { 2 });
+        let (seed, players) = (number as i32, if observers >= 3 || number.is_multiple_of(4) { 4 } else { 2 });
         let played = TrainingMatch::new(files.clone(), seed, players)?;
         let inputs = vec![Input::default(); players];
         Ok(Self { played, random: UnityRandom::new(seed), inputs, frames: 0, observers })
@@ -112,20 +112,21 @@ fn all_at_once<T: Send>(matches: usize, play: impl Fn(usize) -> Result<T, String
 }
 
 fn parallel_benchmark(files: &Arc<GameFiles>, count: usize, observers: usize) -> Result<(), String> {
-    let players = if observers == 4 { 4 } else { 2 };
+    let players = if observers >= 3 { 4 } else { 2 };
     let mut matches = Vec::with_capacity(count);
     for number in 1..=count {
         matches.push(TrainingMatch::new(files.clone(), number as i32, players)?);
     }
     let actions = vec![
-        vec![
-            Action { input: Input { movement: [1.0, 0.0], ..Input::default() } },
-            Action { input: Input { movement: [-1.0, 0.0], ..Input::default() } },
-        ];
+        (0..players)
+            .map(|player| Action {
+                input: Input { movement: [if player % 2 == 0 { 1.0 } else { -1.0 }, 0.0], ..Input::default() },
+            })
+            .collect();
         count
     ];
     let observer_ids: Vec<usize> = (0..observers).collect();
-    let mut observations = vec![Observation::new(0, 0); count * observers];
+    let mut observations = vec![0.0; count * observers * OBSERVATION_FLOATS];
     let mut rewards = vec![Reward::default(); count];
     let started = Instant::now();
     let mut completed = 0;
@@ -138,22 +139,45 @@ fn parallel_benchmark(files: &Arc<GameFiles>, count: usize, observers: usize) ->
     Ok(())
 }
 
+fn positive_usize(text: &str, name: &str) -> Result<usize, String> {
+    let value = text.parse::<usize>().map_err(|_| format!("{name} must be a positive integer"))?;
+    if value == 0 {
+        return Err(format!("{name} must be a positive integer"));
+    }
+    Ok(value)
+}
+
+fn observer_count(text: &str) -> Result<usize, String> {
+    let count = positive_usize(text, "observers")?;
+    if count > 4 {
+        return Err("observers must be between 1 and 4".into());
+    }
+    Ok(count)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let (data, times, observers, parallel) = match &arguments[..] {
         [data] => (data, true, 0, None),
         [data, only] if only == "fingerprints" => (data, false, 0, None),
-        [data, only] if only == "observations" => (data, true, 1, None),
-        [data, only] if only == "observations2" => (data, true, 2, None),
-        [data, only] if only == "observations4" => (data, true, 4, None),
-        [data, only] if only == "parallel24" => (data, false, 0, Some(24)),
-        [data, only] if only == "parallel96" => (data, false, 0, Some(96)),
-        [data, only] if only == "parallel384" => (data, false, 0, Some(384)),
-        _ => return Err("usage: match_speed GAME_DATA [fingerprints|observations|observations2|observations4|parallel24|parallel96|parallel384]".into()),
+        [data, only, count] if only == "observations" => {
+            let count = observer_count(count)?;
+            (data, true, count, None)
+        }
+        [data, only, matches, observers] if only == "parallel" => {
+            let count = positive_usize(matches, "matches")?;
+            let observers = observer_count(observers)?;
+            (data, false, observers, Some(count))
+        }
+        _ => {
+            return Err(
+                "usage: match_speed GAME_DATA [fingerprints|observations COUNT|parallel MATCHES OBSERVERS]".into()
+            );
+        }
     };
     let files = Arc::new(GameFiles::read(Path::new(data))?);
     if let Some(count) = parallel {
-        return Ok(parallel_benchmark(&files, count, 2)?);
+        return Ok(parallel_benchmark(&files, count, observers)?);
     }
     for (index, bits) in all_at_once(FIXED_MATCHES, |number| fingerprint(&files, number, observers))?.iter().enumerate()
     {
