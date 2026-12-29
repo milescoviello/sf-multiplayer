@@ -682,7 +682,7 @@ pub fn custom_map_with_source(files: &GameFiles, level: &CustomLevel, name: &str
     let custom = custom_hierarchy(files, level)?;
     let mut reader = TreeReader::new(files, &custom.spawnables);
     reader.keep_all = true;
-    let mut tree = reader.tree(name, &custom.hierarchy)?;
+    let (mut tree, places_in_file) = reader.tree_and_places(name, &custom.hierarchy)?;
     for (start, end, network_id) in custom.networked {
         let index = u16::try_from(network_id)
             .map_err(|_| FormatError(format!("network id {network_id} does not fit in a synced index")))?;
@@ -703,6 +703,7 @@ pub fn custom_map_with_source(files: &GameFiles, level: &CustomLevel, name: &str
         no_weapon_drops: false,
         extra_weapon_delay: 0.0,
         tree,
+        places_in_file,
         source: Some(source),
     })
 }

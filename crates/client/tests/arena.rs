@@ -21,7 +21,7 @@ const US: u8 = 0;
 fn arena() -> Arena {
     let mut arena = Arena::new(puppet(), PhysicsSettings::default());
     let floor = floor(0.0);
-    arena.enter(&Walls::of(&floor, &Placed::of(&floor)), &Walls::default());
+    arena.enter(&Walls::of(&floor, &Placed::of(&floor)), &Walls::default(), None);
     arena
 }
 

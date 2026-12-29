@@ -251,3 +251,35 @@ fn a_body_whose_layer_was_written_while_it_was_held_gets_the_first_numbers() {
     };
     assert_eq!([order_after(None), order_after(Some(2))], [[1, 2], [2, 1]]);
 }
+
+#[test]
+fn contacts_end_in_whatever_way_a_held_body_goes_before_the_next_step() {
+    type Goes = fn(&mut Scene, BodyId, BodyId);
+    let ways: [Goes; 4] = [
+        |scene, below, _| scene.remove(below),
+        |scene, below, above| {
+            scene.place(below, &at(9.0, 9.0));
+            scene.bodies[above].sleep.disturb();
+        },
+        |scene, below, above| {
+            scene.set_kinematic(above, true);
+            scene.remove(below);
+        },
+        |scene, _, above| {
+            scene.set_kinematic(above, true);
+            scene.step();
+            scene.set_kinematic(above, false);
+        },
+    ];
+    for (way, goes) in ways.into_iter().enumerate() {
+        let mut scene = floor();
+        let [below, above] = [0.5, 1.5].map(|up| crate_at(&mut scene, 0.0, up));
+        run(&mut scene, 30);
+        scene.set_kinematic(below, true);
+        goes(&mut scene, below, above);
+        run(&mut scene, 200);
+        let up = scene.bodies[above].pose().position.y;
+        let lies_at = if way == 3 || scene.bodies[above].is_kinematic { 1.5 } else { 0.5 };
+        assert!((up - lies_at).abs() < 0.05 && scene.bodies[above].sleep.asleep, "way {way}: {up}");
+    }
+}

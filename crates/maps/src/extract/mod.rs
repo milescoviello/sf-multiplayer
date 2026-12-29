@@ -167,7 +167,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
         let Some(node) = hierarchy.owner(reader.files, &info.at, spawn)? else { return fail("missing spawn point") };
         spawn_points.push(hierarchy.nodes[node].transform.position);
     }
-    let tree = reader.tree(&level, &hierarchy)?;
+    let (tree, places_in_file) = reader.tree_and_places(&level, &hierarchy)?;
     reader.files.close(&level);
     let name = format!("{world}{number}");
     Ok(GameMap {
@@ -178,6 +178,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
         no_weapon_drops,
         extra_weapon_delay,
         tree,
+        places_in_file,
         source: None,
     })
 }

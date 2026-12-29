@@ -33,7 +33,9 @@ impl Piece {
         if yields_at_once || self.is_too_much(force, f64::from(multiplier)) {
             self.is_reported = true;
             moment.happened.push(Happening::Break { node: moment.node, force, multiplier });
-            self.broken(moment, force, multiplier);
+            if !moment.is_guest {
+                self.broken(moment, force, multiplier);
+            }
         }
     }
 
@@ -70,7 +72,8 @@ impl Script for Piece {
     fn touched(&mut self, moment: &mut Moment, touch: &Touch) {
         const HEAVY: f32 = 300.0;
         const VERY_HEAVY: f32 = 1000.0;
-        if !touch.is_new || moment.is_online && touch.by_a_person(moment).is_some() {
+        let by_someone_elsewhere = touch.by_a_person(moment).is_some_and(|person| Some(person) != moment.plays_here);
+        if !touch.is_new || moment.is_online && by_someone_elsewhere {
             return;
         }
         let mass = touch.by.map_or(0.0, |body| moment.stage.scene.bodies[body].mass);

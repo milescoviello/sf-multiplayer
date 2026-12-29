@@ -34,6 +34,28 @@ pub struct PlayerState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BrokenPiece {
+    pub index: u16,
+    pub force: Vec2,
+    pub multiplier: f32,
+}
+
+impl BrokenPiece {
+    fn read(body: &[u8]) -> Option<Self> {
+        let mut data = Reader::new(body);
+        let index = data.u16()?;
+        let force = Vec2::new(f32::from(data.i16()?), f32::from(data.i16()?)) / HUNDREDTHS;
+        Some(Self { index, force, multiplier: data.f32()? })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Platform {
+    pub key: [f32; 2],
+    pub state: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MovedObject {
     pub index: u16,
     pub position: [f32; 2],
@@ -83,8 +105,10 @@ pub enum Event {
     PlayerFired { slot: u8, shots: Vec<Fired> },
     PlayerLeft { slot: u8 },
     PlayerTalked { slot: u8, text: String },
-    ObjectsMoved { tick: u32, objects: Vec<MovedObject> },
+    ObjectsMoved { tick: u32, objects: Vec<MovedObject>, platforms: Vec<Platform> },
     ObjectUpdated(MovedObject),
+    PieceBroke(BrokenPiece),
+    MapInfo(Vec<u8>),
     ObjectSpawned(SpawnedObject),
     SnakeChases { object: u16, slot: Option<u8> },
     WeaponAppeared { weapon: NewWeapon, by: Option<u8> },
@@ -244,6 +268,14 @@ impl Connection {
         self.tell_of(target, MsgType::PLAYER_FORCE_ADDED, &body.finish())
     }
 
+    pub fn break_a_piece(&self, BrokenPiece { index, force, multiplier }: BrokenPiece) -> io::Result<()> {
+        let [up, across] = (force * HUNDREDTHS).to_array().map(|part| part as i16);
+        let mut body = Writer::default();
+        body.u16(index).i16(up).i16(across).f32(multiplier);
+        let kind = MsgType::OBJECT_DESTRUCTION_COLLISION;
+        self.send(&Packet::new(kind, &body.finish()).from_user(self.steam_id).on(channel::OBJECT_EVENT))
+    }
+
     pub fn push_a_thing(&self, index: u16, impulse: Vec2) -> io::Result<()> {
         const WHOLE_THING: u8 = 0;
         let [up, across] = (impulse / HUNDREDTHS).to_array().map(|part| part as i8);
@@ -393,6 +425,10 @@ impl Connection {
                 let object = updated_object(packet.body).map(Event::ObjectUpdated);
                 events.extend(object.or_else(|| snake_target(packet.body)));
             }
+            MsgType::MAP_INFO => events.push(Event::MapInfo(packet.body.to_vec())),
+            MsgType::OBJECT_DESTRUCTION_COLLISION => {
+                events.extend(BrokenPiece::read(packet.body).map(Event::PieceBroke));
+            }
             MsgType::OBJECT_SPAWNED => events.extend(spawned_object(packet.body).map(Event::ObjectSpawned)),
             MsgType::WEAPON_SPAWNED | MsgType::WEAPON_DROPPED | MsgType::WEAPON_THROWN => {
                 let (weapon, by) = match packet.kind {
@@ -462,19 +498,20 @@ fn moved_objects(body: &[u8]) -> Option<Event> {
         objects.push(MovedObject { index, position, up: [1.0, 0.0] });
     }
     data.u16()?;
-    let platforms = usize::from(data.u16()?);
-    data.bytes(platforms * PLATFORM_BYTES)?;
+    let places = usize::from(data.u16()?);
+    data.bytes(places * PLATFORM_BYTES)?;
+    let mut platforms = Vec::new();
     for _ in 0..data.u16()? {
-        data.bytes(8)?;
-        let state = usize::from(data.u8()?);
-        data.bytes(state)?;
+        let key = [data.f32()?, data.f32()?];
+        let length = usize::from(data.u8()?);
+        platforms.push(Platform { key, state: data.bytes(length)?.to_vec() });
     }
     for _ in 0..data.u16()? {
         let index = data.u16()?;
         let up = [data.f32()?, data.f32()?];
         objects.iter_mut().filter(|object| object.index == index).for_each(|object| object.up = up);
     }
-    Some(Event::ObjectsMoved { tick, objects })
+    Some(Event::ObjectsMoved { tick, objects, platforms })
 }
 
 fn welcome(body: &[u8]) -> Option<(u8, u32)> {
@@ -630,7 +667,7 @@ mod tests {
         server.send_to(&Packet::new(MsgType::WORLD_STATE_SNAPSHOT, &body).encode(0), from).expect("sent");
         std::thread::sleep(Duration::from_millis(50));
         let events = client.poll().expect("a working socket");
-        let [Event::ObjectsMoved { tick: 5, objects }] = &events[..] else { panic!("got {events:?}") };
+        let [Event::ObjectsMoved { tick: 5, objects, .. }] = &events[..] else { panic!("got {events:?}") };
         assert_eq!(objects.len(), usize::from(CRATES_ON_THE_FULLEST_MAP));
         assert_eq!(objects[161], MovedObject { index: 161, position: [161.0, -2.0], up: [0.0, 1.0] });
     }

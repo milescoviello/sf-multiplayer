@@ -90,13 +90,15 @@ pub struct Level {
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_online: bool,
+    pub is_guest: bool,
+    pub plays_here: Option<usize>,
     pub happened: Vec<Happening>,
     pub cues: Vec<Cue>,
     pub slides_to: Option<Vec3>,
     pub(crate) has_just_slid: bool,
     pub(crate) copies: Vec<usize>,
     pub(crate) poses_before: Vec<Option<Transform>>,
-    scripts: Vec<(usize, Option<Box<dyn Script>>)>,
+    pub(crate) scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
     turns: BTreeMap<Turn, usize>,
     has_been_on: Vec<bool>,
@@ -122,6 +124,8 @@ pub struct Moment<'a> {
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_online: bool,
+    pub is_guest: bool,
+    pub plays_here: Option<usize>,
     pub happened: &'a mut Vec<Happening>,
     pub node: usize,
     pub seconds: f32,
@@ -139,14 +143,18 @@ impl Level {
             let Quat { x, y, z, w } = place.rotation;
             (root.position, root.rotation) = (place.position.to_array(), [x, y, z, w]);
         }
-        Self::new_in(stage, &tree, luck, frame)
+        Self::new_in(stage, &tree, luck, frame, false)
+    }
+
+    pub fn new_as_guest(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
+        Self::new_in(stage, tree, luck, Frame::of(0.0), true)
     }
 
     pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        Self::new_in(stage, tree, luck, Frame::of(0.0))
+        Self::new_in(stage, tree, luck, Frame::of(0.0), false)
     }
 
-    fn new_in(stage: &mut Stage, tree: &Tree, luck: Luck, frame: Frame) -> Self {
+    fn new_in(stage: &mut Stage, tree: &Tree, luck: Luck, frame: Frame, is_guest: bool) -> Self {
         let nodes = tree.nodes.len();
         let mut level = Self {
             tree: tree.clone(),
@@ -155,6 +163,8 @@ impl Level {
             is_fight_on: false,
             is_in_the_menu: false,
             is_online: false,
+            is_guest,
+            plays_here: None,
             happened: vec![],
             cues: vec![],
             slides_to: None,
@@ -412,6 +422,8 @@ impl Level {
             is_fight_on: self.is_fight_on,
             is_in_the_menu: self.is_in_the_menu,
             is_online: self.is_online,
+            is_guest: self.is_guest,
+            plays_here: self.plays_here,
             happened: &mut self.happened,
             node,
             seconds,

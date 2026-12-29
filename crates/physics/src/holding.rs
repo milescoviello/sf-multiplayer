@@ -1,3 +1,4 @@
+use crate::groups::Hold;
 use crate::lists::Owner;
 use crate::math::Vec3;
 use crate::scene::{BodyId, Key, Pair, Scene};
@@ -41,6 +42,22 @@ impl Scene {
         changed.is_kinematic = on;
         (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);
         changed.sleep = if on { Sleep::RESTING } else { Sleep::default() };
+        self.part_the_held();
+    }
+
+    fn part_the_held(&mut self) {
+        let is_held = |shape: usize| self.movable(shape).is_none();
+        let parted: Vec<usize> = (0..self.met_early.len())
+            .filter(|at| {
+                let Early { key, has_met_before, .. } = self.met_early[*at];
+                has_met_before && is_held(key.0) && is_held(key.1)
+            })
+            .collect();
+        for at in parted {
+            self.met_early[at].has_met_before = false;
+            let key = self.moving_first(self.met_early[at].key);
+            self.lost.push(Hold::Touch(key));
+        }
     }
 
     fn filtered_anew(&mut self, body: BodyId, key: Key, pair: &Pair) -> Early {

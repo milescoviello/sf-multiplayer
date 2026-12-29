@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
 mod arrival;
+mod guest;
 mod level;
 mod scripts;
 
 pub use arrival::Cue;
+pub use guest::Guided;
 pub use level::{Frame, Happening, Level, Luck, State};
 pub use scripts::twist_into_the_motion;
 

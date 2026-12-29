@@ -76,6 +76,12 @@ impl Script for Animation {
         self.motion.synced.then_some(State::Animation { seconds: self.motion.duration })
     }
 
+    fn follow_the_host(&mut self, state: State) {
+        if let State::Animation { seconds } = state {
+            self.motion.duration = seconds;
+        }
+    }
+
     fn after_the_updates(&mut self, moment: &mut Moment) {
         for play in std::mem::take(&mut self.plays) {
             if !play.waits {

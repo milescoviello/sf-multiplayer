@@ -200,9 +200,14 @@ impl Scene {
         if !self.gone_shapes.insert(shape) {
             return;
         }
-        for early in self.met_early.extract_if(.., |early| early.key.0 == shape || early.key.1 == shape) {
+        let is_its_own = |early: &mut Early| early.key.0 == shape || early.key.1 == shape;
+        for early in self.met_early.extract_if(.., is_its_own).collect::<Vec<_>>() {
             if let Some(id) = early.id {
                 self.pair_ids.give_back(id);
+            }
+            if early.has_met_before {
+                self.lost.push(Hold::Touch(self.moving_first(early.key)));
+                self.disturb(early.key);
             }
         }
         for key in self.listed_with(shape).into_iter().rev() {
@@ -230,7 +235,7 @@ impl Scene {
     }
 
     pub(crate) fn let_go(&mut self, key: (usize, usize), pair: &Pair) {
-        if pair.contacts.is_empty() {
+        if pair.contacts.is_empty() && !pair.has_met_before {
             return;
         }
         self.lost.push(Hold::Touch(key));

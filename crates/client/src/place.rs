@@ -17,12 +17,6 @@ pub struct Placed {
     pub shown: Vec<bool>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Moved {
-    pub position: [f32; 2],
-    pub up: [f32; 2],
-}
-
 pub fn turned(up: [f32; 2]) -> Mat3A {
     let up = Vec3::new(0.0, up[0], up[1]).normalize_or(Vec3::Y);
     Mat3A::from_cols(Vec3::X.into(), up.into(), Vec3::X.cross(up).into())
@@ -55,16 +49,9 @@ impl Placed {
         std::iter::successors(Some(node), |node| self.steps[*node].parent).any(|node| self.steps[node].is_background)
     }
 
-    pub fn with(&self, moved: &HashMap<usize, Moved>) -> Vec<Affine3A> {
-        self.changed(|index, mut placed| {
-            if let Some(moved) = moved.get(&index) {
-                let scale = placed.to_scale_rotation_translation().0;
-                placed.matrix3 = turned(moved.up) * Mat3A::from_diagonal(scale);
-                placed.translation.y = moved.position[0];
-                placed.translation.z = moved.position[1];
-            }
-            placed
-        })
+    pub fn with(&self, places: &HashMap<usize, Affine3A>) -> Vec<Affine3A> {
+        let place = |node: usize| places.get(&node).filter(|_| !self.steps[node].is_background).copied();
+        self.changed(|node, placed| place(node).unwrap_or(placed))
     }
 
     pub fn changed(&self, change: impl Fn(usize, Affine3A) -> Affine3A) -> Vec<Affine3A> {
@@ -86,14 +73,15 @@ mod tests {
 
     use glam::{Affine3A, Vec3};
 
-    use super::{Moved, Placed, Step};
+    use super::{Placed, Step, turned};
 
     #[test]
     fn what_hangs_on_a_moved_object_moves_and_turns_with_it() {
         let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
         let steps = vec![step(None, Vec3::new(-1.0, 5.0, 5.0)), step(Some(0), Vec3::Y * 2.0)];
         let placed = Placed { steps, world: Vec::new(), shown: Vec::new() };
-        let moved = HashMap::from([(0, Moved { position: [1.0, 3.0], up: [0.0, 1.0] })]);
+        let moved_to = Affine3A { matrix3: turned([0.0, 1.0]), translation: Vec3::new(-1.0, 1.0, 3.0).into() };
+        let moved = HashMap::from([(0, moved_to)]);
         let world = placed.with(&moved);
         assert!(Vec3::from(world[0].translation).abs_diff_eq(Vec3::new(-1.0, 1.0, 3.0), 1e-6));
         assert!(Vec3::from(world[1].translation).abs_diff_eq(Vec3::new(-1.0, 1.0, 5.0), 1e-6));

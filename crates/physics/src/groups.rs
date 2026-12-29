@@ -201,6 +201,8 @@ impl Groups {
                 let_go.remove(&body);
             } else if !on && self.is_lent(body) {
                 let_go.insert(body);
+            } else if !on && self.of_body[body] == UNPLACED && !self.unplaced.contains(&body) {
+                self.unplaced.push(body);
             }
         }
         for body in let_go {

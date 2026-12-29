@@ -49,6 +49,12 @@ impl Script for Pillar {
         Some(State::Pillar { value: self.value })
     }
 
+    fn follow_the_host(&mut self, state: State) {
+        if let State::Pillar { value } = state {
+            self.value = value;
+        }
+    }
+
     fn touched(&mut self, moment: &mut Moment, touch: &Touch) {
         if touch.by_a_person(moment).is_some() && touch.at.y > moment.position(moment.node).y + TOP {
             self.since_stood_on = 0.0;

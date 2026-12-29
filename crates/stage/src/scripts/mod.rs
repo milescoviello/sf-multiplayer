@@ -76,6 +76,8 @@ pub trait Script: Copied + Send {
     fn state(&self) -> Option<State> {
         None
     }
+
+    fn follow_the_host(&mut self, _: State) {}
 }
 
 pub fn script_of(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {

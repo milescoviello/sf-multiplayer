@@ -19,7 +19,6 @@ struct Solid {
     node: usize,
     layer: u8,
     hazard: Option<Hazard>,
-    thing: Option<Thing>,
     shape: Shape,
     body: Body,
 }
@@ -77,13 +76,6 @@ fn body(shape: &Shape, world: &Affine3A) -> Body {
     }
 }
 
-fn thing(scene: &Scene, node: usize) -> Option<Thing> {
-    let mut above = std::iter::successors(Some(node), |node| scene.nodes[*node].parent);
-    let index = above.find_map(|node| scene.nodes[node].network_index)?;
-    let mut above = std::iter::successors(Some(node), |node| scene.nodes[*node].parent);
-    Some(Thing { index, mass: above.find_map(|node| scene.nodes[node].mass) })
-}
-
 impl Walls {
     pub fn of(scene: &Scene, placed: &Placed) -> Self {
         let mut solids = Vec::new();
@@ -91,8 +83,7 @@ impl Walls {
             for collider in data.colliders.iter().filter(|collider| collider.enabled && !collider.trigger) {
                 let body = body(&collider.shape, &placed.world[node]);
                 let (layer, hazard) = (data.layer, collider.hazard);
-                let thing = thing(scene, node);
-                solids.push(Solid { node, layer, hazard, thing, shape: collider.shape.clone(), body });
+                solids.push(Solid { node, layer, hazard, shape: collider.shape.clone(), body });
             }
         }
         Self { solids }
@@ -114,10 +105,6 @@ impl Walls {
         });
         let facet = |layer: u8, corners: &[Vec3; 3]| Facet { layer, corners: corners.map(to_physics) };
         meshes.flat_map(|(layer, triangles)| triangles.iter().map(move |corners| facet(layer, corners))).collect()
-    }
-
-    pub fn thing(&self, solid: usize) -> Option<Thing> {
-        self.solids[solid].thing
     }
 
     pub fn follow(&mut self, world: &[Affine3A]) {

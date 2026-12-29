@@ -34,6 +34,10 @@ impl<'a> TreeReader<'a> {
     }
 
     pub fn tree(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<Tree> {
+        Ok(self.tree_and_places(name, hierarchy)?.0)
+    }
+
+    pub fn tree_and_places(&mut self, name: &str, hierarchy: &Hierarchy) -> Result<(Tree, Vec<NodeId>)> {
         let expanded = hierarchy.with_references(self.files)?;
         let hierarchy = &expanded;
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
@@ -62,8 +66,13 @@ impl<'a> TreeReader<'a> {
                 parts,
             });
         }
-        let nodes = if self.keep_all { nodes } else { prune(nodes) };
-        Ok(Tree { name: name.to_owned(), nodes })
+        let (nodes, places) = if self.keep_all {
+            let places = (0..nodes.len()).map(|place| place as NodeId).collect();
+            (nodes, places)
+        } else {
+            prune(nodes)
+        };
+        Ok((Tree { name: name.to_owned(), nodes }, places))
     }
 
     fn middle_of_looks(&self, raw: &RawNode) -> Result<[f32; 3]> {
@@ -698,7 +707,7 @@ fn weapon_pickup(data: &mut Reader) -> Result<Part> {
     Ok(Part::WeaponPickup { id, up_force, fly_up_after: fly_up_after.min(f32::MAX), unending })
 }
 
-fn prune(mut nodes: Vec<Node>) -> Vec<Node> {
+fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {
     let mut keep: Vec<bool> = nodes.iter().map(|node| !node.parts.is_empty()).collect();
     for part in nodes.iter_mut().flat_map(|node| &mut node.parts) {
         let moved = match part {
@@ -726,7 +735,8 @@ fn prune(mut nodes: Vec<Node>) -> Vec<Node> {
         })
         .collect();
     let new_id = |node: NodeId| new_ids[node as usize];
-    nodes
+    let places = (0..).zip(&keep).filter(|(_, kept)| **kept).map(|(place, _)| place).collect();
+    let nodes = nodes
         .into_iter()
         .zip(&keep)
         .filter(|(_, kept)| **kept)
@@ -735,7 +745,8 @@ fn prune(mut nodes: Vec<Node>) -> Vec<Node> {
             node.parts.iter_mut().for_each(|part| renumber(part, &new_id));
             node
         })
-        .collect()
+        .collect();
+    (nodes, places)
 }
 
 fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
@@ -802,7 +813,7 @@ mod tests {
             once: false,
             enabled: true,
         };
-        let nodes = prune(vec![
+        let (nodes, places) = prune(vec![
             node(None, vec![event]),
             node(Some(0), vec![]),
             node(Some(0), vec![]),
@@ -811,6 +822,7 @@ mod tests {
         ]);
         let parents: Vec<_> = nodes.iter().map(|node| node.parent).collect();
         assert_eq!(parents, [None, Some(0), Some(1), Some(2)]);
+        assert_eq!(places, [0, 2, 3, 4]);
         let Part::TimeEvent { calls, .. } = &nodes[0].parts[0] else { panic!("the event is gone") };
         assert_eq!(calls, &[call(3)]);
     }
