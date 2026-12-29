@@ -1,10 +1,11 @@
 use std::collections::{BTreeSet, HashMap};
+use std::ops::Range;
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Scene};
 use sf_stage::{Look, Materials};
 
-use super::forward_shader_render_loop::RuntimeNumbers;
+use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers};
 use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
@@ -23,6 +24,7 @@ pub struct Camera {
 }
 
 struct Kept {
+    data: RenderObjectData,
     node: usize,
     flip: Vec3,
     instance: Instance,
@@ -99,6 +101,7 @@ impl Stage {
         let kept = items.iter().map(|item| {
             let is_background = self.placed.is_background(item.node);
             Kept {
+                data: item.data,
                 node: item.node,
                 flip: item.flip,
                 instance: item.instance,
@@ -163,16 +166,24 @@ impl Stage {
         self.instances.extend(self.kept.iter().map(|kept| kept.instance));
     }
 
-    pub fn draw(&self, drawing: &mut Drawing<'_>) {
+    pub fn first_drawn_after_a_canvas(&self, distance: f32) -> u32 {
+        self.kept.partition_point(|kept| !kept.data.is_drawn_after_a_canvas(distance)) as u32
+    }
+
+    pub fn draw(&self, drawing: &mut Drawing<'_>, meant: Range<u32>) {
         let instances = drawing.upload(&self.instances);
         let Drawing { surfaces, pass, .. } = drawing;
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_vertex_buffer(1, instances.slice());
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         for batch in &self.batches {
+            let instances = batch.instances.start.max(meant.start)..batch.instances.end.min(meant.end);
+            if instances.is_empty() {
+                continue;
+            }
             pass.set_pipeline(surfaces.of(batch.surface));
             pass.set_bind_group(1, &batch.image, &[]);
-            pass.draw_indexed(batch.part.indices.clone(), batch.part.base_vertex, batch.instances.clone());
+            pass.draw_indexed(batch.part.indices.clone(), batch.part.base_vertex, instances);
         }
     }
 }

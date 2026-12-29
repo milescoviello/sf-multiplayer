@@ -25,7 +25,7 @@ impl Sheets {
         Self { images: groups }
     }
 
-    pub fn draw(&self, drawing: &mut Drawing<'_>, sheets: &[&Sheet], (clip_from_world, size): (Mat4, [u32; 2])) {
+    pub fn draw(&self, drawing: &mut Drawing<'_>, sheets: &[Sheet], (clip_from_world, size): (Mat4, [u32; 2])) {
         let quads = sheets.iter().flat_map(|sheet| &sheet.quads);
         let corner = |(at, uv): &(Vec3, Vec2)| Vertex {
             position: at.to_array(),
@@ -38,7 +38,7 @@ impl Sheets {
         if vertices.is_empty() {
             return;
         }
-        let instances: Vec<Instance> = sheets.iter().copied().map(instance).collect();
+        let instances: Vec<Instance> = sheets.iter().map(instance).collect();
         let (vertices, instances) = (drawing.upload(&vertices), drawing.upload(&instances));
         let pass = &mut drawing.pass;
         pass.set_vertex_buffer(0, vertices.slice());

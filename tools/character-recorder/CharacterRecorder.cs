@@ -253,7 +253,7 @@ namespace CharacterRecorder
 
         private void Fly(Controller player, int ability)
         {
-            ControllerHandler.Instance.players = Players;
+            if (ControllerHandler.Instance.players.Count == 0) ControllerHandler.Instance.players = Players;
             player.GetComponent<SetMovementAbility>().SetAbility(ability);
         }
 

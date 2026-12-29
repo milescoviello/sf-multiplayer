@@ -51,6 +51,13 @@ impl Record {
         }
     }
 
+    pub fn text(&self, name: &str) -> Result<&str> {
+        match self.get(name)? {
+            Value::Text(value) => Ok(value),
+            other => fail(format!("{name} is {other:?}, not a text")),
+        }
+    }
+
     pub fn flag(&self, name: &str) -> Result<bool> {
         match self.get(name)? {
             Value::Flag(value) => Ok(*value),

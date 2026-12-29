@@ -352,6 +352,7 @@ mod tests {
             stays_at_origin: false,
             selects_itself: false,
             button: None,
+            colors_by_id: None,
         }
     }
 

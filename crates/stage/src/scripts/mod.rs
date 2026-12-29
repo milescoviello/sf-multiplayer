@@ -89,6 +89,7 @@ use crate::level::{Happening, Moment, State};
 pub use animation_target::{AnimationTarget, Property};
 pub use code_animation::CodeAnimation;
 pub use code_state_animation::CodeStateAnimation;
+pub use coroutines::{Coroutines, Yield};
 pub(crate) use enable_objects_per_player::EnableObjectsPerPlayer;
 pub use look_at_velocity::torque_into_the_velocity;
 pub(crate) use remove_after_seconds::RemoveAfterSeconds;

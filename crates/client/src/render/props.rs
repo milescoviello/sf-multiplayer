@@ -11,6 +11,7 @@ use crate::place::Placed;
 use crate::weapons::Model;
 
 struct Prop {
+    order: i16,
     pieces: Vec<Instance>,
     batches: Vec<Batch>,
 }
@@ -44,7 +45,8 @@ impl Props {
             sort(&mut items);
             let pieces = items.iter().map(|item| item.instance).collect();
             let batches = ImageGroups::of(gpu, surfaces, art, &items).batches(gpu, surfaces, &items);
-            by_model.insert(*model, Prop { pieces, batches });
+            let order = scene.drawables.iter().map(|drawable| drawable.order).max().unwrap_or_default();
+            by_model.insert(*model, Prop { order, pieces, batches });
         }
         let Builder { shapes, not_drawn, .. } = builder;
         Self {
@@ -55,9 +57,9 @@ impl Props {
         }
     }
 
-    pub fn draw(&self, drawing: &mut Drawing<'_>, shown: impl IntoIterator<Item = (Model, Affine3A)>) {
-        let shown: Vec<(&Prop, Affine3A)> =
-            shown.into_iter().filter_map(|(model, world)| Some((self.by_model.get(&model)?, world))).collect();
+    pub fn draw(&self, drawing: &mut Drawing<'_>, shown: &[(Model, Affine3A)], is_meant: impl Fn(i16) -> bool) {
+        let shown = shown.iter().filter_map(|(model, world)| Some((self.by_model.get(model)?, *world)));
+        let shown: Vec<_> = shown.filter(|(prop, _)| is_meant(prop.order)).collect();
         let instances: Vec<Instance> = shown
             .iter()
             .flat_map(|(prop, world)| {

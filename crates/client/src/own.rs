@@ -197,6 +197,8 @@ impl Own {
             | Event::Swung(_)
             | Event::LeftATrail
             | Event::BecameTheBoss
+            | Event::PhaseBegan
+            | Event::PhaseEnds
             | Event::Reached { .. }
             | Event::Deflected { .. }
             | Event::SawHit { .. }

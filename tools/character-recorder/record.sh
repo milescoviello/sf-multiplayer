@@ -5,7 +5,8 @@ if [ $# -ne 3 ]; then
 Runs every *.play file with real characters in the game and writes one *.steps file each to OUT_DIR. The games open on
 the screen of DISPLAY and draw with its graphics card.
 GAME_DIR is a copy of the game with BepInEx. SF_PROTON names Proton's proton script. The plugin's refs/ needs
-BepInEx.dll, 0Harmony.dll and the game's UnityEngine.dll and Assembly-CSharp.dll."
+BepInEx.dll, 0Harmony.dll and the game's UnityEngine.dll, UnityEngine.UI.dll, Assembly-CSharp.dll and
+TextMeshPro-1.0.55.56.0b9.dll."
     exit 1
 fi
 here=$(cd "$(dirname "$0")" && pwd)

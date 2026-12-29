@@ -36,10 +36,11 @@ fn player(server: &Server, steam_id: u64) -> Online {
     let props = Props {
         colors: vec![[1.0; 4]],
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
-        devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
+        devices: Devices::new(std::iter::empty(), 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
         announcer: None,
         talk: None,
+        boss_bars: None,
         crown: Affine3A::IDENTITY,
         fire: None,
     };

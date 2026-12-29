@@ -2,6 +2,8 @@ pub mod announcer;
 pub mod arena;
 pub mod audio_manager;
 pub mod board;
+pub mod boss_bars;
+pub mod count_down;
 pub mod devices;
 pub mod editor_load_save;
 pub mod editor_load_save_ui;

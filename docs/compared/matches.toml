@@ -1,6 +1,12 @@
-code = "1ad2000f272abe50"
+code = "d2df860dce468ac3"
 
 [results]
+"matches/boss-bars" = [1619, 1619]
+"matches/boss-camera" = [1624, 1624]
+"matches/boss-manager" = [1624, 1624]
+"matches/boss-players" = [1624, 1624]
+"matches/boss-scripts" = [1624, 1624]
+"matches/boss-weapons" = [1624, 1624]
 "matches/lasers-camera" = [1435, 1435]
 "matches/lasers-manager" = [1435, 1435]
 "matches/lasers-map-parts" = [763, 763]

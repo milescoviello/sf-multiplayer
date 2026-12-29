@@ -28,6 +28,7 @@ pub enum Model {
 pub enum Thing {
     Made(Source),
     InHand(u8),
+    Wings(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -93,6 +93,7 @@ pub fn things<'a>(
     shots: &'a [Option<Shot>],
     pictures: &'a Pictures,
     held: &'a [Scene],
+    wings: &'a [Scene],
 ) -> impl Iterator<Item = (Thing, &'a Scene)> {
     let shots = shots.iter().enumerate().filter_map(|(weapon, shot)| Some((weapon, shot.as_ref()?)));
     let shots = shots.filter(|(_, shot)| shot.flights.is_empty());
@@ -101,7 +102,8 @@ pub fn things<'a>(
     let effects = effects.map(|(effect, shot)| (Source::Effect(effect), &shot.scene));
     let spawned = pictures.spawnables.iter().enumerate().map(|(object, scene)| (Source::Spawned(object), scene));
     let made = shots.chain(effects).chain(spawned).map(|(source, scene)| (Thing::Made(source), scene));
-    made.chain((0..).zip(held).map(|(weapon, scene)| (Thing::InHand(weapon), scene)))
+    let held = (0..).zip(held).map(|(weapon, scene)| (Thing::InHand(weapon), scene));
+    made.chain(held).chain((0..).zip(wings).map(|(ability, scene)| (Thing::Wings(ability), scene)))
 }
 
 fn is_drawn(scene: &Scene, node: usize) -> bool {
@@ -195,9 +197,9 @@ impl Kind {
 }
 
 impl Devices {
-    pub fn new(shots: &[Option<Shot>], pictures: &Pictures, held: &[Scene], first_spark: usize, gravity: f32) -> Self {
+    pub fn new<'a>(things: impl Iterator<Item = (Thing, &'a Scene)>, first_spark: usize, gravity: f32) -> Self {
         let mut sparks = first_spark;
-        let kinds = things(shots, pictures, held).map(|(thing, scene)| {
+        let kinds = things.map(|(thing, scene)| {
             let kind = Kind::new(scene, sparks);
             sparks += scene.particles.len();
             (thing, kind)

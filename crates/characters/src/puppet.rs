@@ -169,6 +169,7 @@ fn weapon(is_gun: bool) -> Weapon {
         is_lost_on_reload: false,
         turns_into: None,
         rests_seconds_once_lost: 0.0,
+        phase_name: None,
         needed_objects: vec![],
     }
 }
@@ -251,7 +252,8 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         tree: Tree { name: "Weapon".into(), nodes: vec![holder, whole(Some(0), vec![body(5.0, 0)]), bar(1)] },
         node: 1,
         grip: place(0.0),
-        grip_follows_the_aim: false,
+        grip_follows_the_aim: None,
+        aimers: vec![],
         muzzle: vec![place(1.2)],
         settings: weapon(is_gun),
         upright: None,

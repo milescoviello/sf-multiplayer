@@ -17,7 +17,8 @@ pub struct Armament {
     pub node: usize,
     pub parts: Vec<usize>,
     pub grip: Local,
-    pub grip_follows_the_aim: bool,
+    pub grip_follows_the_aim: Option<usize>,
+    pub aimers: Vec<usize>,
     pub muzzle: Vec<Local>,
     pub settings: Weapon,
     pub upright: Option<KeepUpUsingDot>,
@@ -58,7 +59,7 @@ fn local(part: &CharacterPart) -> Local {
     Local { position: vector(part.position), rotation: Quat { x, y, z, w }, scale: vector(part.scale) }
 }
 
-fn carries(part: &CharacterPart, script: &str) -> bool {
+pub(crate) fn carries(part: &CharacterPart, script: &str) -> bool {
     part.scripts.iter().any(|own| own.script.name.as_ref() == script)
 }
 
@@ -73,9 +74,10 @@ pub fn armory(parts: &[CharacterPart]) -> Result<Vec<Armament>> {
 fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
     let part = &parts[weapon];
     let Some(settings) = read::<Weapon>(part)? else { return fail(format!("{} is no weapon", part.name)) };
-    let Some(grip) = parts.iter().find(|child| child.parent == Some(weapon)) else {
+    let Some(grip_part) = parts.iter().position(|child| child.parent == Some(weapon)) else {
         return fail(format!("{} has no place for the hand", part.name));
     };
+    let grip = &parts[grip_part];
     let above = |start: usize| std::iter::successors(Some(start), |part| parts[*part].parent);
     let within = |part: usize| above(part).any(|above| above == weapon);
     let muzzle = (weapon..parts.len()).find(|part| within(*part) && carries(&parts[*part], "Shoot"));
@@ -102,7 +104,8 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         node,
         parts: kept.clone(),
         grip: local(grip),
-        grip_follows_the_aim: carries(grip, "FollowTransform"),
+        grip_follows_the_aim: carries(grip, "FollowTransform").then_some(grip_part),
+        aimers: kept.iter().copied().filter(|part| within(*part) && carries(&parts[*part], "FollowRotation")).collect(),
         muzzle: muzzle.map(Iterator::collect).unwrap_or_default(),
         settings,
         upright: read(part)?,

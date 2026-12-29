@@ -163,6 +163,14 @@ namespace CharacterRecorder
             CountTheStep();
         }
 
+        private void NoteTheBar(Controller player)
+        {
+            BossHealth bar = player.GetComponent<SetMovementAbility>().bossHealth;
+            var timer = player.GetComponentInChildren<BossTimer>(true);
+            Out.WriteLine("bar " + player.playerID + " " + Bits.Of(bar.red.fillAmount) + " " + Bits.Of(bar.white.fillAmount)
+                + " " + Bits.Of(timer.phaseRing.fillAmount) + " " + timer.text.text);
+        }
+
         private void NoteTheMatch()
         {
             NoteThePlayers();
@@ -180,6 +188,7 @@ namespace CharacterRecorder
                 var stats = player.GetComponent<CharacterStats>();
                 Out.WriteLine("stats " + player.playerID + " " + stats.wins + " " + stats.kills + " " + stats.deaths + " " + stats.suicides
                     + " " + stats.crownSteals);
+                NoteTheBar(player);
             }
             if (manager.currentMapInfo == null) return;
             foreach (Transform part in manager.currentMapInfo.GetComponentsInChildren<Transform>(true))

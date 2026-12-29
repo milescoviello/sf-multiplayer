@@ -182,6 +182,19 @@ fn a_script_plays_a_match_and_refuses_what_no_player_can_do() {
 }
 
 #[test]
+fn who_is_hit_turns_red_with_the_next_frame_for_a_tenth_of_a_second() {
+    let mut game = with_two_players();
+    game.brawl.fighters[0].health_handler.since_damage = 5.0;
+    let is_red = |game: &Game| game.brawl.fighters[0].set_color_when_damaged.is_red;
+    game.hurt(0, 10.0, None);
+    assert!(!is_red(&game));
+    run(&mut game, 1);
+    assert!(is_red(&game));
+    run(&mut game, 7);
+    assert!(!is_red(&game));
+}
+
+#[test]
 fn a_new_boss_wakes_the_dead_and_is_a_player_again_on_the_next_map() {
     let mut game = game();
     game.frame(FRAME, &press(&[FIRST, SECOND, Device::Gamepad(1)]));

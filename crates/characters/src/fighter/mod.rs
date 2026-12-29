@@ -28,6 +28,7 @@ use crate::controller::Controller;
 use crate::fighting::Rig;
 use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
 use crate::loose::{Empty, Loose};
+use crate::set_color_when_damaged::SetColorWhenDamaged;
 use crate::set_movement_ability::SetMovementAbility;
 use crate::wings::Wings;
 use crate::{
@@ -98,6 +99,8 @@ pub enum Event {
     Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind },
     Died,
     BecameTheBoss,
+    PhaseBegan,
+    PhaseEnds,
 }
 
 #[derive(Clone, Debug)]
@@ -132,6 +135,7 @@ pub struct Fighter {
     pub health_handler: HealthHandler,
     pub stats: CharacterStats,
     pub movement_ability: SetMovementAbility,
+    pub set_color_when_damaged: SetColorWhenDamaged,
     pub(crate) body_parts: Vec<BodyPart>,
     pub events: Vec<Event>,
     pub shakes: Vec<Vec3>,
@@ -150,7 +154,7 @@ impl Fighter {
         rigidbody_settings.start(&bodies, scene);
         let mut info = anatomy.information.clone();
         info.start(bodies.len());
-        let fighter = Self {
+        let mut fighter = Self {
             input: Input::default(),
             controller: Controller::default(),
             grab_handler: anatomy.grab_handler.clone(),
@@ -180,12 +184,14 @@ impl Fighter {
             health_handler: anatomy.health_handler.clone(),
             stats: CharacterStats::default(),
             movement_ability: anatomy.movement_ability.clone(),
+            set_color_when_damaged: SetColorWhenDamaged::default(),
             body_parts: anatomy.body_parts.clone(),
             events: vec![],
             shakes: vec![],
             holder,
             bodies,
         };
+        fighter.movement_ability.boss_health.attach_boss(&fighter.health_handler);
         fighter.keep_the_hip_in_line(scene);
         fighter
     }
@@ -268,6 +274,8 @@ impl Fighter {
         for (drag, body) in self.rigidbody_settings.drag_handlers.iter_mut().zip(&self.bodies) {
             drag.update(&mut stage.scene.bodies[*body], seconds, real_seconds);
         }
+        self.set_color_when_damaged.update(&self.health_handler);
+        self.update_the_bar(anatomy, seconds);
         Weapon::shoot_after_delay(self, anatomy, stage, seconds);
         Wings::update(self, &stage.scene, seconds);
         if let Some(weapon) = self.takes.take() {
@@ -276,6 +284,17 @@ impl Fighter {
         Fighting::go_on_grabbing(self, anatomy, stage, seconds);
         self.keep_the_hip_in_line(&mut stage.scene);
         self.move_the_grip(anatomy);
+    }
+
+    fn update_the_bar(&mut self, anatomy: &Anatomy, seconds: f32) {
+        let is_shown = self.movement_ability.shows_the_bar();
+        let SetMovementAbility { boss_health, boss_timer, .. } = &mut self.movement_ability;
+        boss_health.update(&self.health_handler, is_shown, seconds);
+        let Some(held) = self.held.as_ref().filter(|_| boss_timer.is_active) else { return };
+        let is_ending = boss_timer.update(&anatomy.armory[held.weapon].settings, held, self.fighting.counter);
+        if is_ending {
+            self.events.push(Event::PhaseEnds);
+        }
     }
 
     pub(super) fn late_update(&mut self, scene: &Scene) {

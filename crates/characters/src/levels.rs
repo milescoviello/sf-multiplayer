@@ -24,6 +24,7 @@ pub enum Thing {
 pub enum News {
     Spawned { thing: Thing, spawnable: usize, place: Transform, is_shared: bool },
     Happened { level: u64, what: Happening },
+    BossWeaponIsGone { ability: usize },
 }
 
 impl Brawl {

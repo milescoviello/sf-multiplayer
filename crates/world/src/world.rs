@@ -172,7 +172,7 @@ impl World {
                     let name = self.brawl.levels.get(&MAP).map_or(0, |level| level.tree.nodes[node].name.len());
                     self.map_infos.push(std::iter::once(name).chain(chosen).map(|part| part as u8).collect());
                 }
-                News::Happened { .. } => {}
+                News::Happened { .. } | News::BossWeaponIsGone { .. } => {}
             }
         }
     }

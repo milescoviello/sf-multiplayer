@@ -63,7 +63,8 @@ impl Script {
             if let ["at", frame, player, ref words @ ..] = words[..] {
                 let (frame, player) =
                     frame.parse().ok().zip(player.parse().ok()).ok_or(format!("not an act: {line}"))?;
-                let is_known = matches!(words, ["hurt", _] | ["hurt", _, _]) || act(&mut Input::default(), words);
+                let is_known =
+                    matches!(words, ["hurt" | "fly" | "take", _] | ["hurt", _, _]) || act(&mut Input::default(), words);
                 if !is_known {
                     return Err(format!("no player can do this: {line}"));
                 }
@@ -152,8 +153,21 @@ impl Script {
         let passed = recorded.map_or_else(|| game.passed_in(FRAME_SECONDS), |recorded| recorded.passed);
         let controls = self.controls();
         game.fixed_update(&passed);
+        self.take(game);
         game.update(&passed, &controls);
         Some(passed)
+    }
+
+    fn take(&self, game: &mut Game) {
+        for Act { player, words, .. } in self.acts.iter().filter(|act| act.frame == self.frame + 1) {
+            if let [what, weapon] = &words[..]
+                && what == "take"
+                && let Some(fighter) = game.controller_handler.players.get(*player).map(|player| player.fighter)
+                && let Ok(weapon) = weapon.parse()
+            {
+                game.brawl.fighters[fighter].take(weapon);
+            }
+        }
     }
 
     fn controls(&mut self) -> Controls {
@@ -176,12 +190,21 @@ impl Script {
         for Act { player, words, .. } in self.acts.iter().filter(|act| act.frame == self.frame) {
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
             let device = Device::Gamepad(*player);
+            let fighter = |player: usize| Some(game.controller_handler.players.get(player)?.fighter);
+            if let ["fly", ability] = words[..] {
+                if let Some((player, ability)) = fighter(*player).zip(ability.parse().ok()) {
+                    game.fly(player, ability);
+                }
+                continue;
+            }
             if let ["hurt", damage, ref by @ ..] = words[..] {
-                let fighter = |player: usize| Some(game.controller_handler.players.get(player)?.fighter);
                 let by = by.first().and_then(|by| fighter(by.parse().ok()?));
                 if let Some(player) = fighter(*player) {
                     game.hurt(player, number(damage), by);
                 }
+                continue;
+            }
+            if words[0] == "take" {
                 continue;
             }
             if words[0] == "press" {

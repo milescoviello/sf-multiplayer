@@ -108,6 +108,7 @@ pub struct Element {
     pub stays_at_origin: bool,
     pub selects_itself: bool,
     pub button: Option<Button>,
+    pub colors_by_id: Option<[[f32; 4]; 4]>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -298,6 +299,11 @@ fn vertical_positions(
     Ok(positions)
 }
 
+fn colors_by_id(settings: &Record) -> Result<[[f32; 4]; 4]> {
+    let [first, second, third, fourth] = ["orang", "blu", "rad", "gren"].map(|name| settings.vector(name));
+    Ok([first?, second?, third?, fourth?])
+}
+
 impl Art {
     fn label(&mut self, at: &Pointer, units_per_point: f32) -> Result<Option<Label>> {
         const TRUNCATES: i64 = 3;
@@ -367,6 +373,7 @@ impl Art {
         let settings = |part: &Component| -> Result<Record> { Ok(self.settings.read(&self.files, &part.at)?.values) };
         let code_animation = script("CodeAnimation").map(|part| code_animation(&settings(part)?)).transpose()?;
         let state_animation = script("CodeStateAnimation").map(|part| state_animation(&settings(part)?)).transpose()?;
+        let colors_by_id = script("SetImageColorByID").map(|part| colors_by_id(&settings(part)?)).transpose()?;
         let frame = raw.components.iter().find(|part| part.class == RECT_TRANSFORM);
         let mask_shows_graphic =
             script("Mask").map(|part| settings(part)?.flag("m_ShowMaskGraphic")).transpose()?.unwrap_or(true);
@@ -392,6 +399,7 @@ impl Art {
             stays_at_origin: script("OrigoMeBro").is_some(),
             selects_itself: script("SelectMe").is_some(),
             button: None,
+            colors_by_id,
         };
         Ok(match self.plane(raw)? {
             Some(picture) if element.picture.is_none() && mask_shows_graphic => lying_down(element, picture),
@@ -668,6 +676,7 @@ mod tests {
             stays_at_origin: false,
             selects_itself: false,
             button: None,
+            colors_by_id: None,
         }
     }
 
