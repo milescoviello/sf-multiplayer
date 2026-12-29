@@ -124,6 +124,11 @@ impl Fighter {
         self.takes = Some(weapon);
     }
 
+    pub fn holds_body(&self, body: BodyId) -> bool {
+        self.held.as_ref().is_some_and(|held| held.bodies.contains(&body))
+            || self.put_away.values().any(|held| held.bodies.contains(&body))
+    }
+
     pub(crate) fn toss(
         &mut self,
         anatomy: &Anatomy,

@@ -91,7 +91,12 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   matches of 20,000 frames with players that move at random and prints a fingerprint of each, then how long a frame
   takes on one core and how many frames a second one match on each core makes. With `fingerprints` behind the folder it
   stops after those, in a few seconds. With `observations` behind the folder it also writes the fixed observation buffer
-  on every frame to measure its cost. A fingerprint stays the same as long as no bit of a body changes. Compare them
+  on every frame to measure its cost. The buffer starts with four floats for the map, player, projectile and loose-weapon
+  counts, then four 160-float player blocks, 64 eight-float projectile blocks and 64 seven-float loose-weapon blocks.
+  Player position, velocity, projectiles and loose weapons are relative to the observing hip; limbs stay relative to their
+  own hip. A projectile block is position, velocity, shooter-present and shooter index; empty blocks are zeroed. Ground
+  rays are cached once per player per step and shifted per observer. `step_many` writes observations and rewards into
+  caller-provided buffers. A fingerprint stays the same as long as no bit of a body changes. Compare them
   before and after a change that must not change the game: rare cases show in them that no recording has.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data"` starts the game in its join room;
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close

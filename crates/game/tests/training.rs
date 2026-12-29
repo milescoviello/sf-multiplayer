@@ -1,8 +1,15 @@
 use std::sync::Arc;
 
-use sf_characters::{Event, Input};
+use sf_characters::{Event, Input, Toss};
 use sf_game::invented::files;
-use sf_game::{Action, Happening, OBSERVATION_FLOATS, OBSERVATION_GROUND_RAYS, TrainingMatch};
+use sf_game::{
+    Action, ActionLimits, Happening, OBSERVATION_FLOATS, OBSERVATION_GROUND_RAYS, Observation, Reward, TrainingMatch,
+};
+use sf_physics::math::{Quat, vec3};
+
+fn float_bits<const N: usize>(values: [f32; N]) -> [u32; N] {
+    values.map(f32::to_bits)
+}
 
 fn inputs() -> Vec<[Input; 2]> {
     (0..12)
@@ -41,6 +48,10 @@ fn played(seed: i32, inputs: &[[Input; 2]]) -> TrainingMatch {
         played.end_of_frame();
     }
     played
+}
+
+fn action(movement: f32) -> Action {
+    Action { input: Input { movement: [movement, 0.0], ..Input::default() } }
 }
 
 #[test]
@@ -118,57 +129,96 @@ fn observations_and_fixed_buffer_cover_players_and_ground() {
     assert!(observation.players[2].is_none());
     let observed = observation.players[0].unwrap();
     assert_eq!(observed.ground.len(), OBSERVATION_GROUND_RAYS);
-    assert_eq!(observed.position, [0.0; 3]);
+    assert_eq!(float_bits(observed.position), [0; 3]);
     let mut output = [0.0; OBSERVATION_FLOATS];
     played.write_observation(0, &mut output).expect("observation buffer");
     assert_eq!(output.len(), OBSERVATION_FLOATS);
-    assert_eq!(output[0], 0.0);
-    assert_eq!(output[1], 2.0);
-    assert_eq!(output[4], 0.0);
-    assert_eq!(output[5], observed.health);
+    assert_eq!(output[0].to_bits(), 0);
+    assert_eq!(output[1].to_bits(), 2.0_f32.to_bits());
+    assert_eq!(output[4].to_bits(), 0);
+    assert_eq!(output[5].to_bits(), observed.health.to_bits());
     assert!(output[6..9].iter().all(|value| *value == 0.0));
     assert!(played.write_observation(0, &mut output[..10]).is_err());
+}
+
+#[test]
+fn buffer_blocks_have_fixed_offsets() {
+    let mut played = TrainingMatch::new(Arc::new(files()), 5, 2).expect("a training match");
+    played.step(&[Input::default(), Input::default()]).expect("players join");
+    played.game_mut().brawl.fighters[0].take(0);
+    played.step(&[Input::default(), Input::default()]).expect("weapon joins");
+    {
+        let game = played.game_mut();
+        game.brawl.fire(&mut game.stage, 0, 0, vec3(1.0, 2.0, 3.0), vec3(0.0, 0.0, 1.0));
+        game.brawl.lay(&mut game.stage, 0, vec3(7.0, 8.0, 9.0), Quat::IDENTITY, Toss::Falls);
+    }
+    let observation = played.observe(0).expect("observation");
+    assert_eq!(observation.projectile_count, 1);
+    assert_eq!(observation.loose_count, 1);
+    let projectile = observation.projectiles[0].unwrap();
+    let loose = observation.loose_weapons[0].unwrap();
+    let held = observation.players[0].unwrap().held_weapon.unwrap();
+    let mut direct = [0.0; OBSERVATION_FLOATS];
+    played.write_observation(0, &mut direct).expect("direct buffer");
+    let mut structured = [0.0; OBSERVATION_FLOATS];
+    observation.write_into(&mut structured).expect("structured buffer");
+    assert_eq!(direct.map(f32::to_bits), structured.map(f32::to_bits));
+    let player_start = 4;
+    let projectile_start = player_start + 4 * 160;
+    let loose_start = projectile_start + 64 * 8;
+    assert_eq!(&structured[projectile_start..projectile_start + 3], &projectile.position);
+    assert_eq!(&structured[projectile_start + 3..projectile_start + 6], &projectile.velocity);
+    assert_eq!(structured[projectile_start + 6].to_bits(), 1.0_f32.to_bits());
+    assert_eq!(
+        structured[projectile_start + 7].to_bits(),
+        projectile.shooter.map_or(0.0, |shooter| shooter as f32).to_bits()
+    );
+    assert!(structured[projectile_start + 8..projectile_start + 16].iter().all(|value| *value == 0.0));
+    assert_eq!(&structured[loose_start..loose_start + 3], &loose.position);
+    assert_eq!(&structured[loose_start + 3..loose_start + 6], &loose.velocity);
+    assert_eq!(structured[loose_start + 6].to_bits(), (loose.weapon as f32).to_bits());
+    assert!(structured[loose_start + 7..loose_start + 14].iter().all(|value| *value == 0.0));
+    assert_eq!(structured[player_start + 61].to_bits(), 1.0_f32.to_bits());
+    assert_eq!(structured[player_start + 62].to_bits(), (held.weapon as f32).to_bits());
+    assert_eq!(structured[player_start + 63].to_bits(), (held.bullets_left as f32).to_bits());
+    let expected_limbs: Vec<f32> = observation.players[0].unwrap().limbs.into_iter().flatten().collect();
+    assert_eq!(&structured[player_start + 8..player_start + 50], expected_limbs.as_slice());
 }
 
 #[test]
 fn actions_wait_for_their_queue_delay() {
     let files = Arc::new(files());
     let step = files.pack.physics.step_seconds;
-    let mut played = TrainingMatch::new(files, 5, 2).expect("a training match");
-    let action = Action {
-        input: Input { movement: [1.0, 0.0], ..Input::default() },
-        reaction_seconds: step * 2.0,
-        max_aim_turn: 90.0,
-    };
-    let actions = [action, action];
+    let limits = [ActionLimits { reaction_seconds: step * 2.0, max_aim_turn: 90.0 }, ActionLimits::default()];
+    let mut played = TrainingMatch::new_with_limits(files.clone(), 5, 2, &limits).expect("a training match");
+    let actions = [action(1.0), action(1.0)];
     let mut seen = Vec::new();
     for _ in 0..4 {
         played.act(&actions).expect("queued action");
         seen.push(played.game().controller_handler.players[0].input.movement);
     }
-    assert_eq!(seen[0], [0.0; 2]);
-    assert_eq!(seen[1], [0.0; 2]);
-    assert_eq!(seen[2], [1.0, 0.0]);
-    assert_eq!(seen[3], [1.0, 0.0]);
+    assert_eq!(float_bits(seen[0]), [0; 2]);
+    assert_eq!(float_bits(seen[1]), [0; 2]);
+    assert_eq!(float_bits(seen[2]), [1.0_f32.to_bits(), 0]);
+    assert_eq!(float_bits(seen[3]), [1.0_f32.to_bits(), 0]);
 }
 
 #[test]
 fn actions_limit_aim_turn_by_angle() {
     let files = Arc::new(files());
     let step = files.pack.physics.step_seconds;
-    let mut played = TrainingMatch::new(files, 5, 2).expect("a training match");
-    let first =
-        Action { input: Input { aim: [1.0, 0.0], ..Input::default() }, reaction_seconds: 0.0, max_aim_turn: 1000.0 };
+    let limits = [ActionLimits { reaction_seconds: 0.0, max_aim_turn: 90.0 }, ActionLimits::default()];
+    let mut played = TrainingMatch::new_with_limits(files.clone(), 5, 2, &limits).expect("a training match");
+    let first = Action { input: Input { aim: [1.0, 0.0], ..Input::default() } };
     played.act(&[first, first]).expect("initial aim");
-    let second =
-        Action { input: Input { aim: [1.0, -1.0], ..Input::default() }, reaction_seconds: 0.0, max_aim_turn: 90.0 };
+    let second = Action { input: Input { aim: [1.0, -1.0], ..Input::default() } };
     played.act(&[second, second]).expect("limited aim");
     let aim = played.game().controller_handler.players[0].input.aim;
     let angle = aim[1].atan2(aim[0]).abs();
     let maximum = 90.0_f32.to_radians() * step;
     assert!(angle <= maximum + 1e-5, "{angle} > {maximum}");
-    let invalid = Action { reaction_seconds: -1.0, ..second };
-    assert!(played.act(&[invalid, second]).is_err());
+    let invalid = [ActionLimits { reaction_seconds: -1.0, max_aim_turn: 90.0 }, ActionLimits::default()];
+    assert!(TrainingMatch::new_with_limits(files, 5, 2, &invalid).is_err());
 }
 
 #[test]
@@ -196,8 +246,8 @@ fn rewards_are_per_player() {
     }
     let reward = played.reward();
     assert_eq!(reward.players.len(), 2);
-    assert_eq!(reward.players[0].damage_taken, 20.0);
-    assert_eq!(reward.players[0].damage_dealt, 30.0);
+    assert_eq!(reward.players[0].damage_taken.to_bits(), 20.0_f32.to_bits());
+    assert_eq!(reward.players[0].damage_dealt.to_bits(), 30.0_f32.to_bits());
     assert_eq!(reward.players[0].kills, 1);
     assert_eq!(reward.players[0].deaths, 0);
     assert_eq!(reward.players[0].bullets_hit, 2);
@@ -206,13 +256,12 @@ fn rewards_are_per_player() {
     assert_eq!(reward.players[0].blocks, 1);
     assert_eq!(reward.players[0].punches_landed, 2);
     assert_eq!(reward.players[0].weapons_picked_up, 1);
-    assert!(!reward.players[0].died);
     assert!(reward.players[0].round_won);
-    assert_eq!(reward.players[1].damage_taken, 30.0);
-    assert_eq!(reward.players[1].damage_dealt, 0.0);
+    assert_eq!(reward.players[1].damage_taken.to_bits(), 30.0_f32.to_bits());
+    assert_eq!(reward.players[1].damage_dealt.to_bits(), 0);
     assert_eq!(reward.players[1].deaths, 1);
     assert_eq!(reward.players[1].falls, 1);
-    assert!(reward.players[1].died);
+    assert!(reward.players[1].deaths > 0);
     assert!(!reward.players[1].round_won);
 }
 
@@ -223,16 +272,14 @@ fn matches_step_in_parallel_with_independent_actions() {
         TrainingMatch::new(files.clone(), 1, 1).expect("first match"),
         TrainingMatch::new(files, 2, 1).expect("second match"),
     ];
-    let action = |movement| Action {
-        input: Input { movement: [movement, 0.0], ..Input::default() },
-        reaction_seconds: 0.0,
-        max_aim_turn: 90.0,
-    };
     let actions = vec![vec![action(1.0)], vec![action(-1.0)]];
-    let result = TrainingMatch::step_many(&mut matches, &actions, &[0, 0]).expect("parallel matches");
-    assert_eq!(result.len(), 2);
-    assert_eq!(result[0].0.player_count, 1);
-    assert_eq!(result[1].0.player_count, 1);
-    assert_eq!(result[0].1.players.len(), 1);
-    assert_eq!(result[1].1.players.len(), 1);
+    let observer_ids = [0];
+    let mut observations: [Observation; 2] = std::array::from_fn(|_| Observation::new(0, 0));
+    let mut rewards: [Reward; 2] = std::array::from_fn(|_| Reward::default());
+    TrainingMatch::step_many(&mut matches, &actions, &observer_ids, &mut observations, &mut rewards)
+        .expect("parallel matches");
+    assert_eq!(observations[0].player_count, 1);
+    assert_eq!(observations[1].player_count, 1);
+    assert_eq!(rewards[0].players.len(), 1);
+    assert_eq!(rewards[1].players.len(), 1);
 }

@@ -781,9 +781,10 @@ open = ["speed benchmark"]
 
 [[section.group]]
 name = "For the bots"
-parts = ["what a bot sees", "what a bot can do", "rewards", "reaction time and aim limits"]
+parts = ["what a bot sees", "fixed observation offsets", "what a bot can do", "rewards", "reaction time and aim limits"]
 [section.group.proofs]
 "what a bot sees" = "test:observations_and_fixed_buffer_cover_players_and_ground"
+"fixed observation offsets" = "test:buffer_blocks_have_fixed_offsets"
 "what a bot can do" = "test:actions_wait_for_their_queue_delay"
 "rewards" = "test:rewards_are_per_player"
 "reaction time and aim limits" = "test:actions_limit_aim_turn_by_angle"

@@ -12,7 +12,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 ## 2026-12-29: bots get observations, fair actions and rewards
 
-- `TrainingMatch` queues actions per player, limits aim by angle, and returns damage, kills, deaths and round wins per player. Observations include limbs, projectiles, loose weapons and ground rays in fixed arrays, with a fixed-size buffer relative to the observing player. `step_many` advances matches on all cores, and `match_speed observations` measures the buffer cost.
+- `TrainingMatch` queues actions per player, limits aim by angle, and returns damage, kills, deaths and round wins per player. Observations include limbs, projectiles, loose weapons and ground rays in fixed arrays, with a fixed-size buffer relative to the observing player. Projectile and loose-weapon blocks keep fixed offsets in both structured and direct buffers. `step_many` advances matches on all cores, and `match_speed observations` measures the buffer cost.
 
 ## 2026-12-29: the statistics after thirty maps
 
