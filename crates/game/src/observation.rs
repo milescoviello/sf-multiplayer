@@ -3,8 +3,8 @@ use std::hash::{Hash, Hasher};
 
 use sf_characters::{Brawl, BulletState, Limb};
 use sf_maps::Hazard;
-use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::{Cast, Form, Scene, Shape};
+use sf_physics::math::{Vec3, vec3};
+use sf_physics::{Cast, Scene, Shape};
 
 use crate::controller_handler::Controller;
 use crate::game::Game;
@@ -35,7 +35,8 @@ pub(crate) struct GroundCache {
     valid: Vec<bool>,
     excluded: Vec<bool>,
     excluded_signature: u64,
-    scene_signature: u64,
+    scene_revision: u64,
+    hazard_signature: u64,
     controller_signature: u64,
     casts: Vec<Cast>,
     cast_owners: Vec<usize>,
@@ -50,7 +51,8 @@ impl GroundCache {
             valid: Vec::new(),
             excluded: Vec::new(),
             excluded_signature: 0,
-            scene_signature: 0,
+            scene_revision: 0,
+            hazard_signature: 0,
             controller_signature: 0,
             casts: Vec::new(),
             cast_owners: Vec::new(),
@@ -90,7 +92,8 @@ impl GroundCache {
             valid,
             excluded,
             excluded_signature,
-            scene_signature,
+            scene_revision,
+            hazard_signature,
             controller_signature,
             casts,
             cast_owners,
@@ -112,9 +115,14 @@ impl GroundCache {
             *controller_signature = next_controller_signature;
             valid.fill(false);
         }
-        let next_scene_signature = compute_scene_signature(scene, brawl, excluded);
-        if *scene_signature != next_scene_signature {
-            *scene_signature = next_scene_signature;
+        let next_scene_revision = scene.geometry_revision();
+        if *scene_revision != next_scene_revision {
+            *scene_revision = next_scene_revision;
+            valid.fill(false);
+        }
+        let next_hazard_signature = compute_hazard_signature(brawl);
+        if *hazard_signature != next_hazard_signature {
+            *hazard_signature = next_hazard_signature;
             valid.fill(false);
         }
         players.resize_with(controllers.len(), || std::array::from_fn(|_| GroundObservation::default()));
@@ -195,86 +203,21 @@ fn compute_controller_signature(controllers: &[Controller]) -> u64 {
     hasher.finish()
 }
 
-fn compute_scene_signature(scene: &Scene, brawl: &Brawl, excluded: &[bool]) -> u64 {
+fn compute_hazard_signature(brawl: &Brawl) -> u64 {
     let mut hasher = DefaultHasher::new();
-    scene.shapes.len().hash(&mut hasher);
-    for (id, shape) in scene.shapes.iter().enumerate() {
-        if !include_shape(excluded, shape) {
-            continue;
-        }
-        id.hash(&mut hasher);
-        shape.body.hash(&mut hasher);
-        hash_transform(shape.place, &mut hasher);
-        hash_form(&shape.form, &mut hasher);
-        if let Some(body) = shape.body {
-            hash_transform(scene.bodies[body].center_to_world, &mut hasher);
-        }
-        hazard_signature(brawl.hazards.get(&id).copied()).hash(&mut hasher);
+    brawl.hazards.len().hash(&mut hasher);
+    for (shape, hazard) in &brawl.hazards {
+        shape.hash(&mut hasher);
+        hazard_kind(*hazard).hash(&mut hasher);
     }
     hasher.finish()
 }
 
-fn hash_vec3(vector: Vec3, hasher: &mut impl Hasher) {
-    for part in vector.to_array() {
-        part.to_bits().hash(hasher);
-    }
-}
-
-fn hash_transform(transform: Transform, hasher: &mut impl Hasher) {
-    hash_vec3(transform.position, hasher);
-    for part in [transform.rotation.x, transform.rotation.y, transform.rotation.z, transform.rotation.w] {
-        part.to_bits().hash(hasher);
-    }
-}
-
-fn hash_form(form: &Form, hasher: &mut impl Hasher) {
-    form_signature(form).hash(hasher);
-    match form {
-        Form::Sphere { radius } => {
-            (*radius).to_bits().hash(hasher);
-        }
-        Form::Capsule(capsule) => {
-            capsule.radius.to_bits().hash(hasher);
-            capsule.half_height.to_bits().hash(hasher);
-        }
-        Form::Box { half } => hash_vec3(*half, hasher),
-        Form::Hull(solid) => {
-            hash_vec3(solid.scale, hasher);
-            hash_vec3(solid.center, hasher);
-            hash_vec3(solid.inner_half, hasher);
-            let convex = &solid.convex;
-            hash_vec3(convex.lowest, hasher);
-            hash_vec3(convex.highest, hasher);
-            hash_vec3(convex.center, hasher);
-            convex.mass.to_bits().hash(hasher);
-            for column in convex.inertia.columns {
-                hash_vec3(column, hasher);
-            }
-            convex.inner_radius.to_bits().hash(hasher);
-            hash_vec3(convex.inner_half, hasher);
-            for corner in &convex.hull.corners {
-                hash_vec3(*corner, hasher);
-            }
-            convex.hull.faces.len().hash(hasher);
-        }
-    }
-}
-
-fn form_signature(form: &Form) -> u8 {
-    match form {
-        Form::Sphere { .. } => 0,
-        Form::Capsule(..) => 1,
-        Form::Box { .. } => 2,
-        Form::Hull(..) => 3,
-    }
-}
-
-fn hazard_signature(hazard: Option<Hazard>) -> u8 {
+fn hazard_kind(hazard: Hazard) -> u8 {
     match hazard {
-        Some(Hazard::Lava) => 1,
-        Some(Hazard::Kill) => 2,
-        Some(Hazard::Edge) => 3,
-        None => 0,
+        Hazard::Lava => 1,
+        Hazard::Kill => 2,
+        Hazard::Edge => 3,
     }
 }
 

@@ -205,11 +205,16 @@ pub struct Queries {
     placed: Vec<ShapeId>,
     owned: BTreeMap<BodyId, Vec<ShapeId>>,
     active: Vec<BodyId>,
+    revision: u64,
 }
 
 impl Queries {
     fn index_of(&mut self, is_movable: bool) -> &mut Index {
         if is_movable { &mut self.movable } else { &mut self.still }
+    }
+
+    fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
     }
 }
 
@@ -239,6 +244,7 @@ impl Scene {
             self.queries.owned.entry(body).or_default().push(shape);
         }
         self.queries.index_of(body.is_some()).add(shape);
+        self.queries.bump_revision();
     }
 
     pub(crate) fn drop_a_shape(&mut self, shape: ShapeId) {
@@ -250,9 +256,11 @@ impl Scene {
         {
             own.swap_remove(place);
         }
+        self.queries.bump_revision();
     }
 
     pub(crate) fn shape_was_placed(&mut self, shape: ShapeId) {
+        self.queries.bump_revision();
         if !self.queries.placed.contains(&shape) {
             self.queries.placed.push(shape);
         }
@@ -265,8 +273,13 @@ impl Scene {
     }
 
     fn update_a_shape(&mut self, shape: ShapeId) {
-        self.queries.spans[shape] = self.span_of(shape);
+        let old = self.queries.spans[shape];
+        let new = self.span_of(shape);
+        self.queries.spans[shape] = new;
         self.queries.index_of(self.shapes[shape].body.is_some()).update(shape);
+        if old.low != new.low || old.high != new.high {
+            self.queries.bump_revision();
+        }
     }
 
     fn update_who_was_placed(&mut self) {
@@ -310,6 +323,10 @@ impl Scene {
         for index in [still, movable] {
             *index = index.with_everything(spans, self.settings.shapes_elsewhere);
         }
+    }
+
+    pub fn geometry_revision(&self) -> u64 {
+        self.queries.revision
     }
 
     pub fn near(&mut self, at: Vec3, radius: f32) -> Vec<ShapeId> {
