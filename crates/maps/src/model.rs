@@ -664,6 +664,7 @@ pub struct AreaSpawner {
     pub random_cooldown: f32,
     pub at_node: bool,
     pub turns: bool,
+    pub removed_off_screen: bool,
     pub always: bool,
     pub sync_position: bool,
 }

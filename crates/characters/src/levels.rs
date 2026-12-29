@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use sf_maps::{Part, Tree};
 use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
-use sf_physics::unity::stored_rotation;
+use sf_physics::unity::{pose_rotation, stored_rotation};
 use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
 use crate::devices::Source;
@@ -109,9 +109,12 @@ impl Brawl {
         while let Some((id, happened)) = self.what_happened_first() {
             for what in happened {
                 match what {
-                    Happening::Spawn { spawnable, place, is_shared } => {
+                    Happening::Spawn { spawnable, place, is_shared, removed_off_screen } => {
                         let spawnable = usize::from(spawnable);
                         let thing = self.makes_shared_things.then(|| self.spawn(stage, spawnable, place)).flatten();
+                        if removed_off_screen && let Some(Thing::Level(id)) = thing {
+                            self.levels.get_mut(&id).into_iter().for_each(Level::remove_off_screen);
+                        }
                         let spawned = thing.map(|thing| News::Spawned { thing, spawnable, place, is_shared });
                         self.news.extend(spawned);
                     }
@@ -119,6 +122,7 @@ impl Brawl {
                         self.make(stage, Source::Effect(usize::from(effect)), place, None);
                     }
                     Happening::Shake(toward) => self.shakes.push(toward),
+                    Happening::Carry { body, by } => self.carry(stage, body, by),
                     what => {
                         if id != MAP && matches!(what, Happening::Gone { node: 0 }) {
                             self.levels.remove(&id);
@@ -127,6 +131,18 @@ impl Brawl {
                     }
                 }
             }
+        }
+    }
+
+    fn carry(&mut self, stage: &mut Stage, body: BodyId, by: Vec3) {
+        let holder = self.levels.values_mut().find_map(|level| Some((level.node_of(body)?, level)));
+        if let Some((node, level)) = holder {
+            level.shift(stage, node, by);
+        } else if let Some(loose) = self.loose.get(&body) {
+            loose.shift(stage, by);
+        } else {
+            let Transform { position, rotation } = stage.scene.bodies[body].pose();
+            stage.scene.place(body, &Transform { position: position + by, rotation: pose_rotation(rotation) });
         }
     }
 

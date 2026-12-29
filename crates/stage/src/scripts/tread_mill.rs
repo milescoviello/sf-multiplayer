@@ -1,10 +1,9 @@
-use sf_physics::math::{Transform, Vec3};
+use sf_physics::math::Vec3;
 use sf_physics::script::turn_vector;
-use sf_physics::unity::pose_rotation;
 use sf_physics::{BodyId, Push};
 
 use super::{FORWARD, Script, Touch};
-use crate::level::Moment;
+use crate::level::{Happening, Moment};
 
 #[derive(Clone, Default)]
 pub struct TreadMill {
@@ -59,9 +58,7 @@ impl Script for TreadMill {
             if let Some(node) = moment.added.bodies.iter().position(|own| *own == Some(body)) {
                 moment.set_position(node, moment.position(node) + further);
             } else {
-                let pose = moment.stage.scene.bodies[body].pose();
-                let rotation = pose_rotation(pose.rotation);
-                moment.stage.scene.place(body, &Transform { position: pose.position + further, rotation });
+                moment.happened.push(Happening::Carry { body, by: further });
             }
         }
         Self::push(moment, body, way);

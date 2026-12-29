@@ -1,7 +1,7 @@
 use sf_maps::{Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{distance, length, turn_vector};
-use sf_physics::unity::{from_euler_degrees, stored_rotation};
+use sf_physics::unity::{from_euler_degrees, pose_rotation, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Added, Stage, torque_into_the_velocity};
 
@@ -97,6 +97,14 @@ impl Loose {
     fn place(&self, scene: &Scene) -> Transform {
         let Transform { position, rotation } = scene.bodies[self.body].pose();
         Transform { position, rotation: stored_rotation(rotation) }
+    }
+
+    pub(crate) fn shift(&self, stage: &mut Stage, by: Vec3) {
+        let place = self.place(&stage.scene);
+        let there = Transform { position: place.position + by, ..place };
+        let pose = stage.scene.bodies[self.body].pose();
+        stage.scene.place(self.body, &Transform { rotation: pose_rotation(pose.rotation), ..there });
+        stage.move_colliders(&self.tree, there, &self.added, 0);
     }
 
     fn set_layer(&mut self, stage: &mut Stage, layer: u8) {
