@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use glam::Affine3A;
+use glam::{Affine3A, Vec3};
 use sf_client::devices::Devices;
 use sf_client::gestures::Gestures;
 use sf_client::keys::Key;
@@ -11,7 +11,7 @@ use sf_client::online::MapTurn;
 use sf_client::shots::Shots;
 use sf_client::show::{Played, Props};
 use sf_client::walls::Walls;
-use sf_client::weapons::Weapons;
+use sf_client::weapons::{Model, Weapons};
 use sf_game::invented::files;
 use sf_maps::draw::{Pictures, Scene};
 use winit::keyboard::KeyCode;
@@ -54,9 +54,15 @@ fn two_players_on_one_computer_fight_and_the_next_map_comes() {
     let players = playing.players_shown();
     assert!((players[0].limbs[0].translation - before).length() > 0.5, "the first one walks");
     playing.take_noises();
-    playing.game.brawl.fighters[0].kill();
+    let head_before = playing.players_shown()[1].head;
+    assert!(playing.game.brawl.fighters[0].hurt(500.0, None) && !playing.players_shown()[1].is_hurt);
+    assert!(playing.players_shown()[0].is_hurt, "a hit turns a player red");
+    playing.step(FRAME);
+    let crown =
+        playing.loose().models.iter().find(|(model, _)| *model == Model::Crown).map(|(_, place)| place.translation);
+    assert_eq!(crown.map(Vec3::from), Some(head_before), "the crown goes where the head was in the frame before");
     let turns: Vec<MapTurn> = (0..400).filter_map(|_| playing.step(FRAME)).collect();
-    assert_eq!(turns, [MapTurn::Load(1), MapTurn::Show]);
+    assert_eq!(turns, [MapTurn::Load(1), MapTurn::Leave, MapTurn::Show]);
     assert!(playing.take_noises().iter().any(|made| matches!(made.noise, Noise::Won { choice: Some(_) })));
     let [leaving, map] = playing.maps();
     assert!(leaving.is_none() && !playing.is_in_the_room());

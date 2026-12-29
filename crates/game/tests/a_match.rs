@@ -60,7 +60,7 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     assert!(!game.manager.in_fight && game.manager.still_in_menu && game.time.manager_time < 1.0);
     let happened = run(&mut game, 85);
     assert!(happened.is_empty() && game.time.time_scale < 0.02, "time slows down first");
-    assert_eq!(run(&mut game, 30), [Happening::MapLoads, Happening::MapIsThere { scene: 1 }]);
+    assert_eq!(run(&mut game, 30), [Happening::MapLoads, Happening::MapIsThere { scene: 1 }, Happening::OldMapLeaves]);
     assert!(!game.manager.still_in_menu && !game.brawl.levels[&START].tree.nodes[ROOM as usize].active);
     assert!(game.brawl.levels[&START].tree.nodes[EDGE as usize].active, "the edges come with the first fight");
     assert_eq!(run(&mut game, 45), [Happening::MapComes]);
@@ -154,12 +154,10 @@ fn a_script_plays_a_match_and_refuses_what_no_player_can_do() {
     let lines =
         "match\nat 1 0 press throw\nat 3 1 press throw\nat 100 0 hurt 500 1\nat 60 1 move 1 0\nat 90 1 move 0 0";
     let mut script = Script::read(lines).expect("a script");
-    assert_eq!(script.last_frame(), 100);
     let mut game = game();
     let mut walked = 0.0;
     for frame in 1..=100 {
-        let controls = script.controls();
-        game.frame(FRAME, &controls);
+        script.step(&mut game).expect("a script without a recording never ends");
         script.end_the_frame(&mut game);
         let has_joined = game.controller_handler.players.len();
         assert_eq!(has_joined, usize::from(frame > 1) + usize::from(frame > 3), "frame {frame}");

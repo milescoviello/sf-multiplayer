@@ -40,6 +40,11 @@ pub(crate) struct Cutout {
     border_uv: [Vec2; 2],
 }
 
+/// Letters keep their color in the bytes of their corners, and scripts turn a color into bytes without rounding it.
+fn cut_to_a_byte(color: f32) -> f32 {
+    (color.clamp(0.0, 1.0) * 255.0).floor() / 255.0
+}
+
 #[derive(Clone)]
 pub struct Board {
     screen: Screen,
@@ -324,7 +329,7 @@ impl Board {
             let tinted = |color: [f32; 4]| std::array::from_fn(|part| color[part] * tint[part]);
             let picture = element.picture.iter().map(|own| (tinted(own.color), self.image(own, *rect, pivot)));
             let shown = element.label.as_ref().map(|own| self.what_fits(index, own, *rect));
-            let label = shown.iter().map(|own| (own.color, self.letters(own, *rect)));
+            let label = shown.iter().map(|own| (own.color.map(cut_to_a_byte), self.letters(own, *rect)));
             let caret = shown.iter().filter_map(|own| self.caret(index, own, *rect));
             let caret = caret.map(|(color, quad)| (color, (None, Ink::Image, vec![quad])));
             let is_solid = element.picture.is_some_and(|own| own.filling == Filling::Solid);

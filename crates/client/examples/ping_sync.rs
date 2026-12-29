@@ -177,7 +177,7 @@ impl Client {
                     let mut scene = self.art.room_or_map(level)?;
                     self.online.enter(level, &mut scene);
                 }
-                MapTurn::Show => {}
+                MapTurn::Leave | MapTurn::Show => {}
             }
         }
         Ok(())

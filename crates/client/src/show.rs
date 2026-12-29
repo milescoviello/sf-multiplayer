@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::error::Error;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
@@ -72,13 +73,15 @@ pub trait Played {
 pub struct Show {
     pub props: Props,
     pub king: Option<u8>,
+    crown_at: Option<Vec3>,
+    heads: HashMap<u8, Vec3>,
     noises: Vec<Sounding>,
     saw_hits: Vec<SawHit>,
 }
 
 impl Show {
     pub fn new(props: Props) -> Self {
-        Self { props, king: None, noises: vec![], saw_hits: vec![] }
+        Self { props, king: None, crown_at: None, heads: HashMap::new(), noises: vec![], saw_hits: vec![] }
     }
 
     pub fn color(&self, slot: u8) -> [f32; 4] {
@@ -153,16 +156,19 @@ impl Show {
         std::mem::take(&mut self.noises)
     }
 
-    fn crown(&self, fight: &Fight) -> Option<(Model, Affine3A)> {
-        let head = fight.head(self.king?)?;
-        Some((Model::Crown, Affine3A { translation: head.into(), ..self.props.crown }))
+    /// The crown goes to the head in `Update`, and the head to its body only after that, in `LateUpdate`.
+    pub fn crown(&mut self, fight: &Fight, king: Option<u8>) {
+        self.king = king;
+        self.crown_at = king.and_then(|king| self.heads.get(&king).copied());
+        self.heads = fight.seats.iter().filter_map(|seat| Some((seat.slot, fight.head(seat.slot)?))).collect();
     }
 
-    pub fn loose(&self, fight: &Fight, lying: impl Iterator<Item = (Model, Affine3A)>) -> Loose<'_> {
+    pub fn loose(&self, lying: impl Iterator<Item = (Model, Affine3A)>) -> Loose<'_> {
         let Props { shots, devices, gestures, announcer, talk, .. } = &self.props;
         let texts = announcer.iter().flat_map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
+        let crown = self.crown_at.map(|at| (Model::Crown, Affine3A { translation: at.into(), ..self.props.crown }));
         Loose {
-            models: lying.chain(shots.models()).chain(devices.models()).chain(self.crown(fight)).collect(),
+            models: lying.chain(shots.models()).chain(devices.models()).chain(crown).collect(),
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
             sheets: texts.collect(),
@@ -171,11 +177,15 @@ impl Show {
     }
 
     pub fn players(&self, fight: &Fight) -> Vec<Player> {
-        let shown = fight
-            .seats
-            .iter()
-            .filter_map(|seat| Some(Player { limbs: fight.limbs(seat.slot)?, color: self.color(seat.slot) }));
-        shown.collect()
+        let player = |slot: u8| {
+            Some(Player {
+                limbs: fight.limbs(slot)?,
+                head: fight.head(slot)?,
+                color: self.color(slot),
+                is_hurt: fight.is_hurt(slot),
+            })
+        };
+        fight.seats.iter().filter_map(|seat| player(seat.slot)).collect()
     }
 }
 

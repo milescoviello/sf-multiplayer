@@ -38,7 +38,8 @@ LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
 --custom opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder, and draws it like a level.
 --workshop opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder.
 --replay FILE plays a recorded .sfrp match back in the client window.
---match plays a match by the lines of a .play file, 60 frames a second, and saves FRAME.png in FOLDER for each FRAME.
+--match plays a match by the lines of PLAY.play, frame by frame like the recording PLAY.steps, and saves FRAME.png in
+FOLDER for each FRAME.
 --silent plays no music.";
 
 fn speaker(data: &str, silent: bool) -> Option<Speaker> {
@@ -75,10 +76,16 @@ fn main() -> Result<(), Box<dyn Error>> {
             pictures::save(Art::open(Path::new(data))?, folder.into(), levels)
         }
         [data, "--match", play, folder, ref frames @ ..] if !frames.is_empty() => {
-            let script = Script::read(&std::fs::read_to_string(play)?)?;
+            let [lines, steps] =
+                ["play", "steps"].map(|kind| std::fs::read_to_string(Path::new(play).with_extension(kind)));
+            let script = Script::read(&lines?)?.with_the_frames_of(&steps?)?;
             let frames = frames.iter().map(|frame| frame.parse()).collect::<Result<_, _>>()?;
             std::fs::create_dir_all(folder)?;
-            window::go_through_a_match(Path::new(data), script, Album { folder: folder.into(), frames })
+            window::go_through_a_match(
+                Path::new(data),
+                script,
+                Album { recording: play.into(), folder: folder.into(), frames },
+            )
         }
         [data] if !data.starts_with("--") => window::go_local(Path::new(data), speaker(data, silent)),
         [data, level] => window::run(Path::new(data), level.parse()?, speaker(data, silent)),

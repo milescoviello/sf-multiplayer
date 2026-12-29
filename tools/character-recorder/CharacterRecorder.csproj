@@ -6,6 +6,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\picture-recorder\RuntimeNumbers.cs" />
+    <Compile Include="..\picture-recorder\Shot.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="0Harmony"><HintPath>refs\0Harmony.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>refs\Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="BepInEx"><HintPath>refs\BepInEx.dll</HintPath><Private>False</Private></Reference>

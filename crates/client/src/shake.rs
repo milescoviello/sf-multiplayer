@@ -55,5 +55,8 @@ mod tests {
         let (first, second) = (kick(), kick());
         assert!(first.x == 0.0 && first.y > 0.0, "{first}");
         assert!(second.y > first.y && second.y < first.y * 1.5, "{second} after {first}");
+        arena.shake(Vec2::Y);
+        arena.step(step, 1.0);
+        assert!(arena.fight().shaken_by().x < 0.0, "what lies ahead along z is on the left of the screen");
     }
 }

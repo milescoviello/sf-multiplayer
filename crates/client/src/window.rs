@@ -28,6 +28,7 @@ use crate::options::{Options, Setting};
 use crate::painter::{Loose, Painter, Shown, Weaponry};
 use crate::pause_manager::{PauseManager, Request};
 use crate::picture;
+use crate::pictures::{NOISE_SEED, recorded_numbers};
 use crate::render::{Gpu, Player, view_of};
 use crate::replay::Replay;
 use crate::show::Played;
@@ -145,6 +146,7 @@ pub fn go_local(game_data: &Path, speaker: Option<Speaker>) -> Result<(), Box<dy
 }
 
 pub struct Album {
+    pub recording: PathBuf,
     pub folder: PathBuf,
     pub frames: Vec<usize>,
 }
@@ -201,10 +203,10 @@ impl Screen {
 }
 
 impl Open {
-    fn new(events: &ActiveEventLoop, art: &mut Art) -> Result<Self, Box<dyn Error>> {
+    fn new(events: &ActiveEventLoop, art: &mut Art, noise_seed: Option<i32>) -> Result<Self, Box<dyn Error>> {
         let (screen, gpu) = Screen::open(events, Window::default_attributes().with_title("Stick Fight"))?;
         let Screen { window, surface, adapter, config } = screen;
-        let painter = Painter::new(gpu, config.format, art, None)?;
+        let painter = Painter::new(gpu, config.format, art, noise_seed)?;
         Ok(Self { window, surface, adapter, config, painter, last_frame: Instant::now() })
     }
 
@@ -326,6 +328,14 @@ impl Viewer {
         if let Some(online) = &mut self.online {
             online.enter(self.level, &mut scene);
         }
+        if let Some(album) = &self.album {
+            let name = album.recording.file_stem().unwrap_or_default().to_string_lossy();
+            let numbers = album.recording.with_file_name(format!("{name}-{}-numbers.tsv", self.level));
+            if numbers.exists() {
+                let numbers = std::fs::read_to_string(numbers)?;
+                open.painter.recorded_numbers = Some(recorded_numbers(&numbers, &self.art, &scene)?);
+            }
+        }
         if let Some(local_match) = &mut self.local_match {
             local_match.map_hums.enter(&scene);
         }
@@ -369,20 +379,25 @@ impl Viewer {
                 }
             }
         }
-        open.painter.step(seconds * pace);
         let online_turn = self.online.as_mut().map(|online| online.step(seconds)).transpose()?.flatten();
         let turn = online_turn.or_else(|| self.local_match.as_mut()?.step(seconds));
         match turn {
             Some(MapTurn::Load(level)) => {
                 self.level = level;
                 self.read_level(true)?;
+                if self.online.is_some() {
+                    self.open.iter_mut().for_each(|open| open.painter.let_the_map_leave());
+                }
             }
+            Some(MapTurn::Leave) => self.open.iter_mut().for_each(|open| open.painter.let_the_map_leave()),
             Some(MapTurn::Show) => {
                 self.open.iter_mut().for_each(|open| open.painter.change_maps());
                 self.show_level();
             }
             None => {}
         }
+        let seconds_passed = self.local_match.as_ref().map_or(seconds * pace, LocalMatch::seconds_passed);
+        self.open.iter_mut().for_each(|open| open.painter.step(seconds_passed));
         let shake = self.options.shake();
         let mut menu = Vec::new();
         if let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) {
@@ -573,7 +588,7 @@ impl ApplicationHandler for Viewer {
         if self.open.is_some() {
             return;
         }
-        let opened = Open::new(events, &mut self.art).and_then(|open| {
+        let opened = Open::new(events, &mut self.art, self.album.as_ref().map(|_| NOISE_SEED)).and_then(|open| {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
             let (crown, (_, pictures)) = (self.art.crown()?, self.art.makes()?);

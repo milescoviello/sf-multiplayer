@@ -16,6 +16,8 @@ use crate::weapons::{Model, Thing};
 
 pub type Limbs = [Affine3A; Limb::ALL.len()];
 
+const SHOWS_A_HIT_FOR: f32 = 0.1;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Seat {
     pub slot: u8,
@@ -44,7 +46,7 @@ pub fn drawn(place: math::Vec3) -> Vec3 {
     Vec3::from_array(place.to_array())
 }
 
-fn placed(Transform { position, rotation: q }: Transform) -> Affine3A {
+pub fn placed(Transform { position, rotation: q }: Transform) -> Affine3A {
     Affine3A::from_rotation_translation(Quat::from_xyzw(q.x, q.y, q.z, q.w), drawn(position))
 }
 
@@ -88,6 +90,10 @@ impl Fight<'_> {
         let Seat { fighter, away, .. } = *self.seat(slot)?;
         let bodies = &self.brawl.fighters[fighter].bodies;
         Some(Limb::ALL.map(|limb| Affine3A::from_translation(away) * self.place_of(bodies[limb as usize])))
+    }
+
+    pub fn is_hurt(&self, slot: u8) -> bool {
+        self.fighter(slot).is_some_and(|own| own.since_damage < SHOWS_A_HIT_FOR)
     }
 
     pub fn torso(&self, slot: u8) -> Option<Vec3> {
@@ -263,7 +269,7 @@ impl Fight<'_> {
     pub fn shaken_by(&self) -> Vec2 {
         self.brawl.camera.map_or(Vec2::ZERO, |camera| {
             let place = camera.place(&self.stage.scene);
-            Vec2::new(place.z, place.y)
+            Vec2::new(-place.z, place.y)
         })
     }
 }

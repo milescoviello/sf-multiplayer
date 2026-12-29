@@ -12,6 +12,8 @@ const PLAYS: (&str, &[&str]) = ("docs/compared/plays.toml", &["characters", "phy
 const MAPS: (&str, &[&str]) = ("docs/compared/maps.toml", &["characters", "physics", "stage", "world"]);
 const MATCHES: (&str, &[&str]) = ("docs/compared/matches.toml", &["characters", "game", "physics", "stage"]);
 const PICTURES: (&str, &[&str]) = ("docs/compared/pictures.toml", &["client", "maps"]);
+const FRAMES: (&str, &[&str]) =
+    ("docs/compared/frames.toml", &["characters", "client", "game", "maps", "physics", "stage"]);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -170,6 +172,7 @@ pub fn note_results(root: &Path, of: &str, lines: &str) -> Result<(), Box<dyn Er
         "maps" => MAPS,
         "matches" => MATCHES,
         "pictures" => PICTURES,
+        "frames" => FRAMES,
         other => return Err(format!("nothing is compared as {other}").into()),
     };
     let result = |line: &str| -> Result<(String, [u32; 2]), Box<dyn Error>> {
@@ -279,7 +282,8 @@ impl List {
         let mut game = Compared::read(root, PLAYS, &code)?;
         game.extend(Compared::read(root, MAPS, &code)?);
         game.extend(Compared::read(root, MATCHES, &code)?);
-        let pictures = Compared::read(root, PICTURES, &code)?;
+        let mut pictures = Compared::read(root, PICTURES, &code)?;
+        pictures.extend(Compared::read(root, FRAMES, &code)?);
         let mut sections = Vec::new();
         for section in &self.section {
             let Section { title, kind, recordings, group } = section;

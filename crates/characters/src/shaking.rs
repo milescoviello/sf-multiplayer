@@ -1,6 +1,6 @@
 use sf_maps::Shake;
 use sf_maps::draw::ShakingCamera;
-use sf_physics::math::{Transform, Vec3, vec3};
+use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, Object, stored_rotation};
 use sf_physics::{
     BodyId, Push, Scene, Sleep,
@@ -24,8 +24,7 @@ pub struct Camera {
 
 impl Camera {
     pub fn place(&self, scene: &Scene) -> Vec3 {
-        let Transform { position, rotation } = scene.bodies[self.ball].pose();
-        let local = Local { position, rotation: stored_rotation(rotation), scale: vec3(1.0, 1.0, 1.0) };
+        let local = Local { scale: vec3(1.0, 1.0, 1.0), ..scene.local_of_the_object(self.ball) };
         Object::new(local, []).point(self.from_the_ball) * self.multiplier + self.stand
     }
 }

@@ -1,7 +1,10 @@
 use sf_characters::Input;
+use sf_maps::UnityRandom;
 
 use crate::controller_handler::Device;
-use crate::game::{Controls, Game};
+use crate::game::{Controls, Game, Passed};
+
+const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
 struct Act {
     frame: usize,
@@ -9,10 +12,22 @@ struct Act {
     words: Vec<String>,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Recorded {
+    passed: Passed,
+    random: Option<[u32; 4]>,
+}
+
 pub struct Script {
     acts: Vec<Act>,
+    clock: Option<[f64; 2]>,
+    recorded: Vec<Recorded>,
     frame: usize,
     controls: Controls,
+}
+
+fn bits(word: &str) -> Option<f32> {
+    u32::from_str_radix(word, 16).ok().map(f32::from_bits)
 }
 
 fn number(word: &str) -> f32 {
@@ -49,14 +64,70 @@ impl Script {
                 acts.push(Act { frame, player, words: words.iter().map(ToString::to_string).collect() });
             }
         }
-        Ok(Self { acts, frame: 0, controls: Controls::default() })
+        Ok(Self { acts, clock: None, recorded: vec![], frame: 0, controls: Controls::default() })
     }
 
-    pub fn last_frame(&self) -> usize {
-        self.acts.iter().map(|act| act.frame).max().unwrap_or(0)
+    /// The real game runs as fast as it can while it is recorded, and parts of it follow the wall clock.
+    pub fn with_the_frames_of(mut self, steps: &str) -> Result<Self, String> {
+        for line in steps.lines() {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            match words[..] {
+                ["clock", now, fixed] => {
+                    let [now, fixed] = [now, fixed].map(|word| u64::from_str_radix(word, 16).ok().map(f64::from_bits));
+                    self.clock = now.zip(fixed).map(<[f64; 2]>::from);
+                }
+                ["frame", _, seconds, unscaled_seconds, ..] => {
+                    let times = bits(seconds).zip(bits(unscaled_seconds)).ok_or(format!("not a frame: {line}"))?;
+                    let (seconds, unscaled_seconds) = times;
+                    let passed = Passed { seconds, unscaled_seconds, realtime_seconds: FRAME_SECONDS };
+                    self.recorded.push(Recorded { passed, random: None });
+                }
+                ["draws", _, ref state @ ..] => {
+                    let state = state.iter().filter_map(|word| word.parse::<i64>().ok()).map(|word| word as u32);
+                    if let Some(frame) = self.recorded.last_mut() {
+                        frame.random = frame.random.or(<[u32; 4]>::try_from(state.collect::<Vec<_>>()).ok());
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.clock.map(|_| self).ok_or("the recording has no clock".to_owned())
     }
 
-    pub fn controls(&mut self) -> Controls {
+    pub fn begin(&self, game: &mut Game) {
+        const SHAPES_OF_THE_RECORDER: usize = 400;
+        const FRAMES_IN_THE_ROOM_BEFORE: usize = 300;
+        const CLOSE_ENOUGH_IN_STEPS: f32 = 0.000_05;
+        let Some([time, fixed_time]) = self.clock else { return };
+        game.stage.scene.settings.shapes_elsewhere = SHAPES_OF_THE_RECORDER;
+        let mut clock = game.clock;
+        (clock.time, clock.fixed_time) = (time, fixed_time);
+        let mut waited = 0;
+        while waited < FRAMES_IN_THE_ROOM_BEFORE
+            || (game.clock.share_of_a_step() - clock.share_of_a_step()).abs() > CLOSE_ENOUGH_IN_STEPS
+        {
+            game.frame(FRAME_SECONDS, &Controls::default());
+            waited += 1;
+        }
+        game.clock = clock;
+    }
+
+    pub fn step(&mut self, game: &mut Game) -> Option<Passed> {
+        let recorded = self.recorded.get(self.frame).copied();
+        if recorded.is_none() && self.clock.is_some() {
+            return None;
+        }
+        if let Some([x, y, z, w]) = recorded.and_then(|recorded| recorded.random) {
+            game.random = UnityRandom::from_state([x, y, z, w]);
+        }
+        let passed = recorded.map_or_else(|| game.passed_in(FRAME_SECONDS), |recorded| recorded.passed);
+        let controls = self.controls();
+        game.fixed_update(&passed);
+        game.update(&passed, &controls);
+        Some(passed)
+    }
+
+    fn controls(&mut self) -> Controls {
         let now = self.controls.clone();
         self.controls.pressed.clear();
         for (_, input) in &mut self.controls.inputs {

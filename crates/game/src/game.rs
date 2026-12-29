@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
-use sf_characters::{Brawl, Event, Input, Moment, START};
+use sf_characters::{Brawl, Event, Input, Limb, Moment, START};
 use sf_maps::{StartScene, UnityRandom};
+use sf_physics::math::Transform;
 use sf_stage::Stage;
 use sf_world::GameFiles;
 
@@ -34,6 +35,7 @@ pub enum Happening {
     Won { winner: Option<usize>, text: usize, sound: usize },
     MapLoads,
     MapIsThere { scene: u32 },
+    OldMapLeaves,
     MapComes,
     LeftATrail { player: usize },
 }
@@ -56,6 +58,8 @@ pub struct Game {
     pub is_paused: bool,
     pub happened: Vec<Happening>,
     pub events: Vec<(usize, Event)>,
+    /// The game sets the lines of a player before it moves them to the next map in the same frame.
+    pub places_before_the_flight: Vec<(usize, [Transform; Limb::ALL.len()])>,
     pub(crate) realtime: f64,
     pub(crate) unscaled_seconds: f32,
     pub clock: TimeManager,
@@ -88,6 +92,7 @@ impl Game {
             is_paused: false,
             happened: vec![],
             events: vec![],
+            places_before_the_flight: vec![],
             realtime: 0.0,
             unscaled_seconds: 0.0,
             clock: TimeManager::new(files.pack.physics.step_seconds),
@@ -99,9 +104,13 @@ impl Game {
         self.files.pack.start.as_ref()
     }
 
-    pub fn frame(&mut self, unscaled_seconds: f32, controls: &Controls) {
+    pub(crate) fn passed_in(&self, unscaled_seconds: f32) -> Passed {
         let seconds = unscaled_seconds * self.time.time_scale;
-        let passed = Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds };
+        Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds }
+    }
+
+    pub fn frame(&mut self, unscaled_seconds: f32, controls: &Controls) {
+        let passed = self.passed_in(unscaled_seconds);
         self.fixed_update(&passed);
         self.update(&passed, controls);
     }
@@ -117,6 +126,7 @@ impl Game {
     fn forget_the_last_frame(&mut self) {
         self.happened.clear();
         self.events.clear();
+        self.places_before_the_flight.clear();
         self.brawl.bursts.clear();
         self.brawl.blasts.clear();
         self.brawl.scorches.clear();
@@ -163,8 +173,17 @@ impl Game {
         self.brawl.every_frame(&mut self.stage, moment);
         self.hear_the_events();
         self.let_players_join(&controls.pressed);
+        self.note_the_places_before_the_flight();
         self.move_the_players(seconds);
         self.end_the_frame_of_the_maps(seconds);
+    }
+
+    fn note_the_places_before_the_flight(&mut self) {
+        let place = |player: usize| {
+            let bodies = &self.brawl.fighters[player].bodies;
+            (player, Limb::ALL.map(|limb| self.stage.scene.place_of_the_object(bodies[limb as usize])))
+        };
+        self.places_before_the_flight = self.manager.moving.iter().map(|moving| place(moving.player)).collect();
     }
 
     fn tell_the_fight_what_is_on(&mut self) {

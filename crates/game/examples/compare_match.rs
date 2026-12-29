@@ -1,35 +1,21 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use sf_characters::{Limb, MAP};
-use sf_game::{Controls, Game, Passed, Script};
-use sf_maps::UnityRandom;
+use sf_game::{Game, Script};
 use sf_physics::math::{Quat, Transform, vec3};
 use sf_world::GameFiles;
 
-const FRAME_SECONDS: f32 = 1.0 / 60.0;
-const FRAMES_IN_THE_ROOM_BEFORE: usize = 300;
-const CLOSE_ENOUGH_IN_STEPS: f32 = 0.000_05;
-const SHAPES_OF_THE_RECORDER: usize = 400;
 const NUMBERS: usize = 13;
 const SEED: i32 = 1;
 
 type State = [f32; NUMBERS];
 
 #[derive(Default)]
-struct Recording {
-    clock: [f64; 2],
-    frames: Vec<Frame>,
-}
-
-#[derive(Default)]
 struct Frame {
-    seconds: f32,
-    unscaled_seconds: f32,
     limbs: HashMap<(usize, String), State>,
     loose_weapons: Vec<(String, State)>,
-    draws: Vec<[u32; 4]>,
     manager: Vec<String>,
     stats: Vec<Vec<u32>>,
     parts: Vec<(String, bool, [f32; 7])>,
@@ -39,31 +25,20 @@ fn bits(word: &str) -> f32 {
     u32::from_str_radix(word, 16).map_or(f32::NAN, f32::from_bits)
 }
 
-fn long_bits(word: &str) -> f64 {
-    u64::from_str_radix(word, 16).map_or(f64::NAN, f64::from_bits)
-}
-
 fn all_bits<const N: usize>(words: &[&str]) -> Option<[f32; N]> {
     words.iter().take(N).map(|word| bits(word)).collect::<Vec<_>>().try_into().ok()
 }
 
-fn recording(path: &Path) -> std::io::Result<Recording> {
-    let Recording { mut clock, mut frames } = Recording::default();
+fn recorded_frames(steps: &str) -> Vec<Frame> {
+    let mut frames: Vec<Frame> = Vec::new();
     let mut player = 0;
-    for line in std::fs::read_to_string(path)?.lines() {
+    for line in steps.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
         let last: Option<&mut Frame> = frames.last_mut();
         match (words.as_slice(), last) {
-            (["clock", now, fixed], _) => clock = [now, fixed].map(|word| long_bits(word)),
             (["info", index, ..], _) => player = index.parse().unwrap_or(0),
-            (["frame", _, seconds, unscaled, ..], _) => {
-                let (seconds, unscaled_seconds) = (bits(seconds), bits(unscaled));
-                frames.push(Frame { seconds, unscaled_seconds, ..Frame::default() });
-            }
-            (["draws", _, state @ ..], Some(frame)) => {
-                let state = state.iter().filter_map(|word| word.parse::<i64>().ok()).map(|word| word as u32);
-                frame.draws.extend(<[u32; 4]>::try_from(state.collect::<Vec<_>>()));
-            }
+            (["frame", ..], _) => frames.push(Frame::default()),
+            (["draws", ..], _) => {}
             (["match", manager @ ..], Some(frame)) => {
                 frame.manager = manager.iter().map(ToString::to_string).collect();
             }
@@ -83,7 +58,7 @@ fn recording(path: &Path) -> std::io::Result<Recording> {
             _ => {}
         }
     }
-    Ok(Recording { clock, frames })
+    frames
 }
 
 fn state(game: &Game, body: usize) -> State {
@@ -220,38 +195,14 @@ fn compare_parts(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
     }
 }
 
-fn compare(
-    files: &Arc<GameFiles>,
-    script: &str,
-    recording: &Recording,
-    is_followed: bool,
-) -> Result<Comparison, String> {
+fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) -> Result<Comparison, String> {
     let mut game = Game::new(files.clone(), SEED)?;
-    game.stage.scene.settings.shapes_elsewhere = SHAPES_OF_THE_RECORDER;
-    let mut clock = game.clock;
-    [clock.time, clock.fixed_time] = recording.clock;
-    let mut waited = 0;
-    while waited < FRAMES_IN_THE_ROOM_BEFORE
-        || (game.clock.share_of_a_step() - clock.share_of_a_step()).abs() > CLOSE_ENOUGH_IN_STEPS
-    {
-        game.frame(FRAME_SECONDS, &Controls::default());
-        waited += 1;
-    }
-    game.clock = clock;
-    let mut script = Script::read(script)?;
+    let mut script = Script::read(play)?.with_the_frames_of(steps)?;
+    script.begin(&mut game);
     let mut found = Comparison { first: vec![], frames: [0; 2], limbs: [0; 2], weapons: [0; 2], parts: [0; 2] };
-    for (index, recorded) in recording.frames.iter().enumerate() {
+    for (index, recorded) in recorded_frames(steps).iter().enumerate() {
         let frame = index + 1;
-        if let Some([x, y, z, w]) = recorded.draws.first() {
-            game.random = UnityRandom::from_state([*x, *y, *z, *w]);
-        }
-        let passed = Passed {
-            seconds: recorded.seconds,
-            unscaled_seconds: recorded.unscaled_seconds,
-            realtime_seconds: FRAME_SECONDS,
-        };
-        game.fixed_update(&passed);
-        game.update(&passed, &script.controls());
+        script.step(&mut game).ok_or("the recording is over")?;
         script.end_the_frame(&mut game);
         compare_frame(&game, frame, recorded, &mut found);
         compare_limbs(&game, frame, &recorded.limbs, &mut found);
@@ -275,9 +226,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     recordings.sort();
     for path in recordings {
         let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let (script, recording) = (std::fs::read_to_string(path.with_extension("play"))?, recording(&path)?);
+        let [play, steps] = [path.with_extension("play"), path].map(std::fs::read_to_string);
+        let (play, steps) = (play?, steps?);
         for is_followed in [false, true] {
-            let found = compare(&files, &script, &recording, is_followed)?;
+            let found = compare(&files, [&play, &steps], is_followed)?;
             let results = [
                 ("manager", found.frames),
                 ("players", found.limbs),

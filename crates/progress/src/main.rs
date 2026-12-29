@@ -19,7 +19,7 @@ const USAGE: &str = "usage:
   sf-progress site OUT_DIR [ROOT]    writes the picture, the page, the history and progress.json
   sf-progress json [ROOT]            prints progress.json
   sf-progress todo [CLASS]           lists the functions of the game without a counterpart, the largest first
-  sf-progress note plays|maps|matches|pictures    reads `NAME ALIKE ALL` lines and writes them to docs/compared
+  sf-progress note plays|maps|matches|pictures|frames    reads `NAME ALIKE ALL` lines and writes them to docs/compared
   sf-progress compare BASE HEAD      prints what differs between two progress.json files, as Markdown";
 const SOURCE: &str = "https://github.com/milescoviello/sf-multiplayer/blob/main";
 

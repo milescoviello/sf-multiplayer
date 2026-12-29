@@ -166,6 +166,7 @@ impl Game {
             Sequence::IsLoading if self.is_loading() => Sequence::IsLoading,
             Sequence::IsLoading => Sequence::HasLoaded,
             Sequence::HasLoaded => {
+                self.happened.push(Happening::OldMapLeaves);
                 self.send_the_players_to_the_map(next);
                 self.remove_the_old_map();
                 Sequence::Waits { until: self.realtime + NEW_MAP_COMES_AFTER }
