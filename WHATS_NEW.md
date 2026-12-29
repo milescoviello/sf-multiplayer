@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: weapons in the hand are the game's own classes
+
+- `Weapon` and the rest of `Fighting` are ported one to one: shooting, running out, picking up, grabbing, dropping and
+  throwing. All recorded fights, maps and the recorded match stay exact.
+- Found on the way: a flame thrower or fan that ran out was gone a frame too early, and the last shot of a weapon that is
+  lost with it did not push its owner back.
+
 ## 2026-12-29: online fights stay in their plane
 
 - The two invisible walls in front of and behind a fight are there in online fights as well, in the client and in the

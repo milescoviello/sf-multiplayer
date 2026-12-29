@@ -157,7 +157,7 @@ impl Brawl {
     }
 
     pub fn leave(&mut self, stage: &mut Stage, index: usize) {
-        self.fighters[index].let_go(stage);
+        Fighting::dissarm(&mut self.fighters[index], stage);
         for body in std::mem::take(&mut self.fighters[index].bodies) {
             self.owners.remove(&body);
             stage.remove(body);
@@ -241,7 +241,7 @@ impl Brawl {
     pub fn swing(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         for fighter in present(&mut self.fighters) {
-            Fighting::go_on_punching(fighter, &self.anatomy, &mut stage.scene, seconds);
+            Fighting::go_on_punching(fighter, &self.anatomy, stage, seconds);
         }
     }
 
@@ -305,7 +305,7 @@ impl Brawl {
 
     fn drop_the_weapon_of(&mut self, stage: &mut Stage, target: usize) {
         let fighter = &mut self.fighters[target];
-        fighter.drop_the_weapon(&self.anatomy, stage);
+        Fighting::drop_weapon(fighter, &self.anatomy, stage);
         self.loose.extend(fighter.tossed.take().map(|loose| (loose.body, loose)));
         self.note_the_weapons();
     }

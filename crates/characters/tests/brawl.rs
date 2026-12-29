@@ -385,6 +385,39 @@ fn a_bow_is_held_in_the_shape_its_script_gives_it() {
 }
 
 #[test]
+fn an_energy_weapon_is_gone_one_frame_after_it_ran_out() {
+    let mut arena = Arena::new(&[0.0]);
+    let settings = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings;
+    (settings.is_energy_based, settings.seconds_of_use) = (true, FRAME.seconds * 1.5);
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(30);
+    arena.inputs[0].punch_held = true;
+    let mut is_held = || {
+        arena.play(1);
+        arena.brawl.fighters[0].held.is_some()
+    };
+    assert_eq!([is_held(), is_held(), is_held()], [true, true, false]);
+}
+
+#[test]
+fn the_last_shot_of_a_weapon_that_is_lost_still_pushes_back() {
+    let mut arena = Arena::new(&[0.0]);
+    let settings = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings;
+    (settings.shots_before_reload, settings.is_lost_on_reload, settings.torso_recoil) = (1, true, 5.0);
+    arena.brawl.fighters[0].take(GUN);
+    arena.inputs[0].aim = RIGHT;
+    arena.play(30);
+    arena.events(0);
+    arena.inputs[0].punch_pressed = true;
+    arena.play(1);
+    assert!(arena.brawl.fighters[0].held.is_none());
+    assert!(matches!(arena.events(0)[..], [Event::Shot { .. }]));
+    let torso = arena.brawl.fighters[0].bodies[Limb::Torso as usize];
+    arena.play(1);
+    assert!(arena.stage.scene.bodies[torso].velocity.z > 1.0, "{:?}", arena.stage.scene.bodies[torso].velocity);
+}
+
+#[test]
 fn a_block_needs_empty_hands() {
     let mut arena = Arena::new(&[0.0]);
     arena.brawl.fighters[0].take(GUN);

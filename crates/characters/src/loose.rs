@@ -8,6 +8,7 @@ use sf_stage::{Added, ShrinkOverTime, Stage, torque_into_the_velocity};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::{Armament, Leftover};
 use crate::fighter::{Brawl, Event, FIRST_LAYER, Means, Piece, PushKind};
+use crate::fighting::Fighting;
 
 pub const HOLLOW_LAYER: u8 = 20;
 pub const LAYER_OF_LYING_WEAPONS: u8 = 29;
@@ -394,7 +395,9 @@ impl Brawl {
             loose.asked_for = ASKS_AGAIN_AFTER;
             fighter.events.push(Event::Reached { loose: body, weapon: loose.weapon });
             if self.hands_weapons_over {
-                fighter.pick_up(&self.anatomy, stage, loose.weapon);
+                Fighting::pick_up_weapon(fighter, &self.anatomy, stage, loose.weapon);
+                Fighting::grab_weapon(fighter, &self.anatomy, stage, stage.scene.settings.step_seconds);
+                fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = true);
                 self.taken.extend((!loose.stays_when_taken).then_some(body));
             }
         }

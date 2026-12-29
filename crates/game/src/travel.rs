@@ -1,4 +1,4 @@
-use sf_characters::{Limb, MAP, START};
+use sf_characters::{Fighting, Limb, MAP, START};
 use sf_maps::{Call, ConstantForce, Curve, GameMap, Travel, evaluate};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
@@ -313,7 +313,7 @@ impl Game {
 
     fn disarm_players(&mut self) {
         for player in self.players() {
-            self.brawl.fighters[player].let_go(&mut self.stage);
+            Fighting::dissarm(&mut self.brawl.fighters[player], &mut self.stage);
             self.brawl.fighters[player].thaw();
         }
     }
