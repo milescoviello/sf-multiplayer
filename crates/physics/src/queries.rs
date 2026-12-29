@@ -253,7 +253,7 @@ impl Scene {
     }
 
     pub(crate) fn shape_was_placed(&mut self, shape: ShapeId) {
-        if !self.queries.placed.contains(&shape) {
+        if !self.shapes[shape].is_trigger && !self.queries.placed.contains(&shape) {
             self.queries.placed.push(shape);
         }
     }

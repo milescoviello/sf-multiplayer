@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use sf_characters::{Limb, PhaseText, SetMovementAbility, recorded};
 use sf_game::{Game, Script};
+use sf_maps::{Node, Part};
 use sf_physics::math::{Quat, Transform, vec3};
+use sf_stage::Level;
 use sf_world::GameFiles;
 
 const NUMBERS: usize = 15;
@@ -174,8 +176,15 @@ fn compare_the_camera(game: &Game, frame: usize, recorded: &Frame, found: &mut C
     }
 }
 
+fn weapons_of(level: &Level) -> impl Iterator<Item = usize> {
+    let is_a_weapon = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::WeaponPickup { .. }));
+    let nodes = level.tree.nodes.iter().zip(&level.added.bodies);
+    nodes.filter(move |(node, _)| is_a_weapon(node)).filter_map(|(_, body)| *body)
+}
+
 fn compare_weapons(game: &Game, frame: usize, recorded: &[(String, Motion)], found: &mut Comparison) {
-    let own: Vec<State> = game.brawl.loose.keys().map(|body| state(game, *body)).collect();
+    let of_the_maps = game.brawl.levels.values().flat_map(weapons_of);
+    let own: Vec<State> = game.brawl.loose.keys().copied().chain(of_the_maps).map(|body| state(game, body)).collect();
     let is_there = |weapon: &Motion| {
         own.iter().any(|own| turned_like(*own, weapon).iter().zip(weapon).all(|(now, then)| (now - then).abs() <= 0.0))
     };

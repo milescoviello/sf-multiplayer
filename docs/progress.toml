@@ -670,21 +670,22 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "the camera when it shakes" = ["matches/three-maps-camera"]
 
 [[section.group]]
-name = "A recorded match over three maps with lasers"
+name = "A recorded match over the ten maps with lasers"
 parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
-  "every body of the maps", "the camera when it shakes"]
-open = ["the other seven maps with lasers"]
+  "every body of the maps", "every weapon that lies around", "the camera when it shakes"]
 [section.group.proofs]
 "time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
 "every limb of both players" = "test:a_laser_of_the_map_burns_who_stands_in_it_and_spares_who_travels"
 "what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
 "every body of the maps" = "crates/stage/src/level.rs#fn follow_the_bodies"
+"every weapon that lies around" = "crates/stage/src/lib.rs#fn weigh_the_holder_of"
 "the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
 [section.group.compared_in]
 "time, map changes, wins and deaths" = ["matches/lasers-manager"]
 "every limb of both players" = ["matches/lasers-players"]
 "what the scripts of both players know" = ["matches/lasers-scripts"]
 "every body of the maps" = ["matches/lasers-map-parts"]
+"every weapon that lies around" = ["matches/lasers-weapons"]
 "the camera when it shakes" = ["matches/lasers-camera"]
 
 [[section]]

@@ -45,14 +45,21 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
     };
     body.set_balance(&Balance::of(20.0, [(&form, Transform::IDENTITY)]));
     let body = scene.add(body);
-    scene.add_shape(Shape { body: Some(body), layer: 0, place: Transform::IDENTITY, form, surface: SURFACE });
+    scene.add_shape(Shape {
+        body: Some(body),
+        layer: 0,
+        place: Transform::IDENTITY,
+        form,
+        surface: SURFACE,
+        is_trigger: false,
+    });
     body
 }
 
 fn floor() -> Scene {
     let mut scene = Scene::new(Settings::default());
     let form = Form::Box { half: vec3(20.0, 0.5, 20.0) };
-    scene.add_shape(Shape { body: None, layer: 0, place: at(0.0, -0.5), form, surface: SURFACE });
+    scene.add_shape(Shape { body: None, layer: 0, place: at(0.0, -0.5), form, surface: SURFACE, is_trigger: false });
     scene
 }
 
@@ -188,7 +195,7 @@ fn a_held_body_ignores_what_pushes_it_and_keeps_its_center() {
     let center = scene.bodies[body].center_in_body;
     scene.bodies[body].shove(vec3(0.0, 9000.0, 0.0), Push::Force);
     scene.bodies[body].twist(vec3(0.0, 0.0, 9000.0), Push::Impulse);
-    scene.bodies[body].weigh(&off_center, &at(0.0, 5.0));
+    scene.weigh(body, &off_center, &at(0.0, 5.0));
     assert_eq!(scene.bodies[body].center_in_body, center);
     run(&mut scene, 2);
     scene.set_kinematic(body, false);
@@ -207,8 +214,16 @@ fn numbers_of_shapes_that_left_together_come_back_highest_first() {
     }
     run(&mut scene, 1);
     let form = || Form::Box { half: HALF };
-    let mut again =
-        || scene.add_shape(Shape { body: None, layer: 0, place: at(0.0, 9.0), form: form(), surface: SURFACE });
+    let mut again = || {
+        scene.add_shape(Shape {
+            body: None,
+            layer: 0,
+            place: at(0.0, 9.0),
+            form: form(),
+            surface: SURFACE,
+            is_trigger: false,
+        })
+    };
     assert_eq!([again(), again(), again(), again(), again()], [4, 3, 2, 1, 5]);
 }
 
@@ -405,4 +420,53 @@ fn a_script_that_sets_the_speed_of_a_held_body_brings_its_object_back() {
     scene.slow_down(own, 0.0);
     run(&mut scene, 1);
     assert!((height(&scene) - scene.bodies[own].pose().position.y).abs() < 1e-5);
+}
+
+#[test]
+fn a_trigger_stops_nothing_and_no_ray_finds_it() {
+    let mut scene = floor();
+    let form = Form::Box { half: HALF };
+    let place = at(0.0, 2.0);
+    scene.add_shape(Shape { body: None, layer: 0, place, form, surface: SURFACE, is_trigger: true });
+    let body = crate_at(&mut scene, 0.0, 4.0);
+    assert!(scene.nearest_on_a_ray(vec3(3.0, 2.0, 0.0), vec3(-1.0, 0.0, 0.0), 9.0, |_| true).is_none());
+    run(&mut scene, 90);
+    assert!((height(&scene, body) - 0.5).abs() < 0.05);
+}
+
+#[test]
+fn a_shape_that_leaves_its_layer_and_comes_back_before_a_step_touches_once() {
+    let mut scene = floor();
+    let body = crate_at(&mut scene, 0.0, 0.5);
+    scene.layers_met[1] = 0;
+    run(&mut scene, 2);
+    let own = scene.shapes_of(body).next().expect("a crate");
+    for layer in [1, 0, 1, 0] {
+        scene.set_layer(own, layer);
+    }
+    run(&mut scene, 1);
+    assert_eq!(scene.touches().len(), 1);
+    assert!((height(&scene, body) - 0.5).abs() < 0.05);
+}
+
+#[test]
+fn a_body_that_is_weighed_all_the_time_slips_where_another_holds_on() {
+    let slides = |is_weighed: bool| {
+        let mut scene = floor();
+        let body = crate_at(&mut scene, 0.0, 0.5);
+        let balance = Balance::of(20.0, [(&Form::Box { half: HALF }, Transform::IDENTITY)]);
+        run(&mut scene, 10);
+        let start = scene.bodies[body].pose().position.x;
+        for _ in 0..120 {
+            if is_weighed {
+                let place = scene.bodies[body].pose();
+                scene.weigh(body, &balance, &place);
+            }
+            scene.bodies[body].shove(vec3(60.0, 0.0, 0.0), Push::Force);
+            scene.step();
+        }
+        scene.bodies[body].pose().position.x - start
+    };
+    let [held, slipped] = [slides(false), slides(true)];
+    assert!(held.abs() * 2.0 < slipped, "{held} {slipped}");
 }

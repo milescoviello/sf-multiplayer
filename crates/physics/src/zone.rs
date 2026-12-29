@@ -61,7 +61,7 @@ impl Scene {
     pub fn shapes_inside(&self, zone: &Zone) -> Vec<ShapeId> {
         let boxed = Boxed { place: self.place_of_the_zone(zone), half: zone.half };
         let meets = |shape: &Shape| {
-            let is_another = shape.body.is_some() && shape.body != zone.body;
+            let is_another = shape.body.is_some() && shape.body != zone.body && !shape.is_trigger;
             is_another && self.do_layers_meet(zone.layer, shape.layer)
         };
         let met = self.shapes.iter().enumerate().filter(|(_, shape)| meets(shape));

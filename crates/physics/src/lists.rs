@@ -36,6 +36,15 @@ impl List {
         }
     }
 
+    fn convert(&mut self, key: Key, is_of_moving_bodies: bool) {
+        let Some(mut old) = self.keys.iter().position(|own| *own == key) else { return };
+        if is_of_moving_bodies && old == self.of_moving_bodies {
+            old = self.keys.len();
+        }
+        self.add(key, is_of_moving_bodies);
+        self.remove(old);
+    }
+
     fn remove(&mut self, mut at: usize) {
         if at < self.of_moving_bodies {
             self.of_moving_bodies -= 1;
@@ -49,6 +58,10 @@ impl List {
 impl Lists {
     pub(crate) fn of(&self, owner: Owner) -> Vec<Key> {
         self.of.get(&owner).map(|list| list.keys.clone()).unwrap_or_default()
+    }
+
+    fn has(&self, owner: Owner, key: Key) -> bool {
+        self.of.get(&owner).is_some_and(|list| list.keys.contains(&sorted(key)))
     }
 
     pub(crate) fn add(&mut self, owners: [Owner; 2], key: Key, is_of_moving_bodies: bool) {
@@ -88,9 +101,24 @@ impl Scene {
     pub(crate) fn list(&mut self, new: &[Key]) {
         for key in new {
             let owners = self.owners(*key);
-            let is_of_moving_bodies = [key.0, key.1].iter().all(|shape| self.movable(*shape).is_some());
+            let is_of_two_bodies = [key.0, key.1].iter().all(|shape| self.shapes[*shape].body.is_some());
+            let is_of_moving_bodies = is_of_two_bodies && self.pairs.contains_key(&self.moving_first(*key));
             self.lists.remove(owners, *key);
             self.lists.add(owners, *key, is_of_moving_bodies);
+        }
+    }
+
+    pub(crate) fn is_listed(&self, key: Key) -> bool {
+        self.lists.has(self.owner(key.0), key)
+    }
+
+    /// The engine lists what a pair turns into before it takes the pair off, so the new one often gets the old place.
+    pub(crate) fn convert(&mut self, key: Key, collides: bool) {
+        let is_of_two_bodies = [key.0, key.1].iter().all(|shape| self.shapes[*shape].body.is_some());
+        for owner in self.owners(key) {
+            if let Some(list) = self.lists.of.get_mut(&owner) {
+                list.convert(sorted(key), collides && is_of_two_bodies);
+            }
         }
     }
 
@@ -136,5 +164,15 @@ mod tests {
         assert_eq!(others(&lists), [1, 2, 5, 3, 4]);
         lists.remove([OWN, Owner::Ground(1)], (0, 1));
         assert_eq!(others(&lists), [2, 4, 5, 3]);
+    }
+    #[test]
+    fn a_pair_that_starts_or_ends_to_collide_is_listed_anew_before_it_is_taken_off() {
+        let turned = |other: usize, collides: bool| {
+            let mut lists = list_of(&[1], &[2, 3]);
+            assert_eq!(others(&lists), [1, 3, 2]);
+            lists.of.get_mut(&OWN).expect("a list").convert((0, other), collides);
+            others(&lists)
+        };
+        assert_eq!([turned(3, true), turned(2, true), turned(1, false)], [[1, 3, 2], [1, 2, 3], [1, 3, 2]]);
     }
 }

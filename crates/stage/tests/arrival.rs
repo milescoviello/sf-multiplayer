@@ -1,5 +1,9 @@
-use sf_maps::{Body, Collider, ConstantForce, Destructible, Node, Part, PhysicsSettings, Shape, Surface, Tree};
-use sf_stage::{Level, Luck, Stage};
+use sf_maps::{
+    Body, Collider, ConstantForce, Destructible, Drive, Give, Joint, Motion, Node, Part, PhysicsSettings, Shape,
+    Surface, Tree,
+};
+use sf_physics::math::vec3;
+use sf_stage::{Cue, Frame, Level, Luck, Stage};
 
 const FALLS_WHILE_LOADING: f32 = 0.03;
 
@@ -60,4 +64,53 @@ fn a_smoothed_body_goes_away_between_its_last_two_places() {
     let (_, level) = arrived(beside_the_screen(two));
     let [plain, smoothed] = [1, 2].map(|node| level.place_of(node).position.y);
     assert!(plain < smoothed && smoothed < 5.0, "{plain} {smoothed}");
+}
+
+fn rope() -> Joint {
+    let still = Drive { spring: 0.0, damper: 0.0, max_force: f32::MAX };
+    Joint {
+        file_order: 0,
+        connected: None,
+        anchor: [0.0; 3],
+        connected_anchor: [0.0; 3],
+        finds_connected_anchor: true,
+        axis: [1.0, 0.0, 0.0],
+        secondary_axis: [0.0, 1.0, 0.0],
+        linear: [Motion::Locked; 3],
+        angular: [Motion::Free; 3],
+        linear_limit: 0.0,
+        twist_limits: [0.0; 2],
+        swing_limits: [0.0; 2],
+        linear_give: Give::default(),
+        twist_give: Give::default(),
+        swing_give: Give::default(),
+        linear_drives: [still; 3],
+        twist_drive: still,
+        swing_drive: still,
+        target_position: [0.0; 3],
+        collide_connected: false,
+        projection_distance: None,
+        break_force: None,
+    }
+}
+
+#[test]
+fn a_copy_without_a_body_stands_in_for_what_hangs_while_the_map_slides() {
+    let hanging = body(false).into_iter().chain([Part::Joint(rope())]).collect();
+    let tree = Tree {
+        name: "Map".into(),
+        nodes: vec![node("Map", None, [0.0; 3], vec![]), node("Lamp", Some(0), [0.0, 5.0, 0.0], hanging)],
+    };
+    let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
+    let mut level = Level::new(&mut stage, &tree, Luck::of(|_, [least, _]| least));
+    let frame = Frame::of(stage.scene.settings.step_seconds);
+    let mut bodies_met = |level: &mut Level, cue: Cue| {
+        level.cues.push(cue);
+        level.update(&mut stage, frame);
+        level.step(&mut stage);
+        let met = stage.scene.nearest_on_a_ray(vec3(0.0, 9.0, 0.0), vec3(0.0, -1.0, 0.0), 9.0, |_| true);
+        met.map(|(shape, _)| stage.scene.shapes[shape].body.is_some())
+    };
+    let cues = [Cue::Hide { share_of_a_step: 0.5 }, Cue::SlideIn, Cue::LetGo];
+    assert_eq!(cues.map(|cue| bodies_met(&mut level, cue)), [None, Some(false), Some(true)]);
 }

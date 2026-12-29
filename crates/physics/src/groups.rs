@@ -198,10 +198,11 @@ impl Groups {
 
     /// Before the engine builds the groups it makes room for the stand-ins of held bodies. A body that leaves has its place
     /// until then. The ids of the new places come before all that were free.
-    pub fn make_room(&mut self, held_bodies: usize, new: &[Link]) {
+    pub fn make_room(&mut self, held_bodies: usize, new: &[Link], lost: &[Hold]) {
         const ROUNDED_TO: usize = 32;
         self.switch();
-        let links = self.by_id.values().flat_map(|group| &group.links).chain(new);
+        let old = self.by_id.values().flat_map(|group| &group.links).filter(|link| !lost.contains(&link.hold));
+        let links = old.chain(new);
         let wanted = self.taken + held_bodies + links.map(|link| link.held().count()).sum::<usize>();
         if wanted > self.places {
             self.places = wanted.next_multiple_of(ROUNDED_TO);
@@ -653,10 +654,10 @@ mod tests {
         let mut groups = groups(1, &[]);
         groups.take_places(PLACES_AT_FIRST - 2);
         groups.add_body(1);
-        groups.make_room(0, &[]);
+        groups.make_room(0, &[], &[]);
         groups.connect(&[]);
         groups.hold(1, true);
-        groups.make_room(1, &[]);
+        groups.make_room(1, &[], &[]);
         groups.add_body(2);
         groups.connect(&[]);
         assert_eq!(groups.of_body, [0, 1, PLACES_AT_FIRST]);

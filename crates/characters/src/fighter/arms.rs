@@ -194,10 +194,18 @@ impl Fighter {
     }
 
     fn put_the_sight(&mut self, stage: &mut Stage, node: usize, there: Local) {
-        let Some(held) = self.held.as_mut().filter(|held| held.place_of(node) != there) else { return };
+        let Some(held) = self.held.as_mut() else { return };
+        let before = held.place_of(node);
+        if before == there {
+            return;
+        }
         held.put(node, there);
         held.tree.nodes[node].scale = there.scale.to_array();
-        stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
+        if before.scale == there.scale {
+            stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
+        } else {
+            stage.resize_colliders(&held.tree, self.holder.pose(), &held.added, node);
+        }
     }
 
     pub(super) fn spin_the_barrel(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {

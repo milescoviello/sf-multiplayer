@@ -1,4 +1,4 @@
-code = "bfec25a2e0a5d520"
+code = "ed0db722f4a950a6"
 
 [results]
 "matches/boss-bars" = [1619, 1619]
@@ -7,12 +7,13 @@ code = "bfec25a2e0a5d520"
 "matches/boss-players" = [1624, 1624]
 "matches/boss-scripts" = [1624, 1624]
 "matches/boss-weapons" = [1624, 1624]
-"matches/lasers-camera" = [1435, 1435]
-"matches/lasers-manager" = [1435, 1435]
-"matches/lasers-map-parts" = [763, 763]
-"matches/lasers-players" = [1435, 1435]
-"matches/lasers-scripts" = [1435, 1435]
-"matches/lasers-weapons" = [1435, 1435]
+"matches/lasers-bars" = [3638, 3638]
+"matches/lasers-camera" = [3643, 3643]
+"matches/lasers-manager" = [3643, 3643]
+"matches/lasers-map-parts" = [7750, 7750]
+"matches/lasers-players" = [3643, 3643]
+"matches/lasers-scripts" = [3643, 3643]
+"matches/lasers-weapons" = [3643, 3643]
 "matches/three-maps-camera" = [1818, 1818]
 "matches/three-maps-manager" = [1818, 1818]
 "matches/three-maps-players" = [1818, 1818]
