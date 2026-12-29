@@ -105,6 +105,7 @@ impl Local {
                 code: LOBBY.to_owned(),
                 players: MAX_PLAYERS as u8,
                 record: true,
+                is_local: true,
                 replay_directory: std::env::temp_dir().join("sf-client-replays"),
                 ..Default::default()
             }],
