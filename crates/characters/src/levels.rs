@@ -49,7 +49,7 @@ impl Brawl {
         self.hear_the_levels(stage);
     }
 
-    fn luck(&mut self) -> Luck {
+    pub(crate) fn luck(&mut self) -> Luck {
         if let Some(luck) = self.lucks.pop_front() {
             return luck;
         }

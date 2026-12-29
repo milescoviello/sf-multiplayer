@@ -74,7 +74,7 @@ impl Arena {
         let target = slot.and_then(|slot| self.fighter_of(slot));
         let device = self.numbered.devices.get(&object).and_then(|device| self.brawl.devices.get_mut(device));
         if let Some(snake) = device.and_then(|device| device.snake.as_mut()) {
-            snake.target = target;
+            snake.ai.target = target;
         }
     }
 
