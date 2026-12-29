@@ -1,5 +1,5 @@
 use glam::{Quat, Vec2, Vec3};
-use sf_characters::{Source, Toss};
+use sf_characters::{PickedUp, Source, Toss};
 use sf_physics::BodyId;
 use sf_physics::math::vec3;
 use sf_protocol::wire::{Reader, Writer};
@@ -213,7 +213,7 @@ impl Weapons {
         }
     }
 
-    pub fn take(&mut self, weapon: u16, arena: &mut Arena) -> Option<u8> {
+    pub fn take(&mut self, weapon: u16, arena: &mut Arena) -> Option<PickedUp> {
         let taken = self.numbered.iter().find(|own| own.ids.weapon == weapon)?.body;
         arena.weapon_was_picked_up(taken)
     }
@@ -255,6 +255,7 @@ mod tests {
     use std::sync::Arc;
 
     use glam::{Vec2, Vec3};
+    use sf_characters::PickedUp;
     use sf_game::invented::{WEAPON_ON_THE_MAP, files};
     use sf_game::{Happening, NextLevel};
 
@@ -326,7 +327,7 @@ mod tests {
         pass(&mut weapons, &mut arena, 60);
         let (at, up) = only(&arena);
         assert!(at.abs_diff_eq(Vec3::new(0.0, 6.0, 2.0), 1e-4) && up.abs_diff_eq(Vec3::Z, 1e-4), "{at} {up}");
-        assert_eq!(weapons.take(IDS.weapon, &mut arena), Some(0));
+        assert_eq!(weapons.take(IDS.weapon, &mut arena), Some(PickedUp { weapon: 0, ability: None }));
         assert_eq!(arena.fight().lying().count(), 0);
         pass(&mut weapons, &mut arena, 1);
         assert!(!weapons.follow(&update, &arena), "a crate can have the number now");
@@ -349,7 +350,7 @@ mod tests {
             (Some(IDS.weapon), 1),
             "the server tells it again"
         );
-        assert_eq!(weapons.take(IDS.weapon, &mut arena), Some(0));
+        assert_eq!(weapons.take(IDS.weapon, &mut arena), Some(PickedUp { weapon: 0, ability: None }));
         pass(&mut weapons, &mut arena, 2);
         assert_eq!((weapons.number_of(body), arena.weapons_on_the_map().len()), (None, 0));
     }

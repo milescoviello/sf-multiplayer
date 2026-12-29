@@ -1,0 +1,19 @@
+steps 330
+ground 0 0 0 10 1 60
+player 0 8 6
+player 1 8 0
+player 2 8 -6
+at 70 0 take 45
+at 70 1 aim 1 0
+at 80 0 aim 1 0
+at 100 0 press punch
+at 103 0 release punch
+at 150 2 fly 2
+at 155 2 move 0 0.1
+at 170 0 press punch
+at 173 0 release punch
+at 200 2 move 0 0
+at 220 0 press punch
+at 223 0 release punch
+at 260 0 press punch
+at 263 0 release punch

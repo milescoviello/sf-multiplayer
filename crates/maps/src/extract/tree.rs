@@ -714,11 +714,12 @@ fn weapon_pickup(data: &mut Reader) -> Result<Part> {
     let [up_force, fly_up_after, _] = data.floats()?;
     data.script_bool()?;
     data.floats::<2>()?;
-    data.i32()?;
+    let send_the_movement_ability = usize::try_from(data.i32()?).ok();
     let unending = data.script_bool()?;
     data.pointer()?;
     data.pointer()?;
-    Ok(Part::WeaponPickup { id, up_force, fly_up_after: fly_up_after.min(f32::MAX), unending })
+    let fly_up_after = fly_up_after.min(f32::MAX);
+    Ok(Part::WeaponPickup { id, up_force, fly_up_after, unending, send_the_movement_ability })
 }
 
 fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {

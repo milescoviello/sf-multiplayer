@@ -16,6 +16,6 @@ MultiplayerManager.OnMapDataRecieved	port	crates/game/src/multiplayer_manager.rs
 MultiplayerManager.GetObjectToSync	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_data_recieved	
 MultiplayerManager.OnMapInfoRecieved	port	crates/game/src/multiplayer_manager.rs::Game::on_map_info_recieved	
 MultiplayerManager.OnGroundWeaponsInit	port	crates/client/src/weapons.rs::Weapons::number	has tests
-MultiplayerManager.OnWeaponWasPickedUp	own	crates/client/src/weapons.rs::Weapons::take	missing: the abilities of a boss
+MultiplayerManager.OnWeaponWasPickedUp	port	crates/client/src/weapons.rs::Weapons::take	with Online::handle; has tests
 MultiplayerManager.ClearWeapons	port	crates/client/src/weapons.rs::Weapons::forget_all	
 MultiplayerManager.ClearSyncableObjects	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_changed	

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sf_characters::{Input, Limb, MAP, START};
+use sf_characters::{Input, Limb, MAP, MovementAbility, START, SetMovementAbility};
 use sf_game::invented::{DOOR, EDGE, ROOM, files};
 use sf_game::{Controls, Device, Game, Happening, Script, WeaponsSpawn};
 use sf_physics::math::Vec3;
@@ -179,4 +179,27 @@ fn a_script_plays_a_match_and_refuses_what_no_player_can_do() {
     assert!((place(&game, 1, Limb::Hip).z - walked).abs() > 1.0);
     assert!(game.brawl.fighters[0].info.is_dead && game.crown.crown_barrer == Some(1));
     assert!(Script::read("at 5 0 dance").is_err());
+}
+
+#[test]
+fn a_new_boss_wakes_the_dead_and_is_a_player_again_on_the_next_map() {
+    let mut game = game();
+    game.frame(FRAME, &press(&[FIRST, SECOND, Device::Gamepad(1)]));
+    run(&mut game, 120);
+    game.hurt(1, 500.0, None);
+    assert_eq!(game.manager.players_alive, [0, 2]);
+    let flies = MovementAbility { can_fly: true, fly_speed: 0.4, max_hp: 250.0, show_hp_bar: true };
+    game.brawl.fighters[0].movement_ability.abilities = vec![flies];
+    SetMovementAbility::set_ability(&mut game.brawl, 0, 0);
+    run(&mut game, 1);
+    assert_eq!((game.manager.players_alive.len(), game.brawl.fighters[1].info.is_dead), (3, false));
+    let boss = &game.brawl.fighters[0];
+    assert_eq!((boss.controller.can_fly, boss.health_handler.boss_health_z), (true, 750.0));
+    run(&mut game, 60);
+    game.hurt(1, 500.0, None);
+    game.hurt(2, 500.0, Some(0));
+    run(&mut game, 400);
+    let boss = &game.brawl.fighters[0];
+    assert!(game.manager.in_fight && !boss.controller.can_fly && boss.movement_ability.ability.is_none());
+    assert_eq!(boss.health_handler.boss_health_z, 100.0);
 }

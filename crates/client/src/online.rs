@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use glam::Vec2;
-use sf_characters::{DamageType, Event};
+use sf_characters::{DamageType, Event, PickedUp, SetMovementAbility};
 use sf_game::Happening;
 use sf_maps::draw::Art;
 use sf_world::GameFiles;
@@ -217,8 +217,12 @@ impl Online {
                 if let Some(fighter) = self.arena.fighter_of(slot) {
                     self.arena.game.brawl.fighters[fighter].stats.weapons_picked_up += 1;
                 }
-                if let Some(weapon) = taken.filter(|_| self.is_own(slot)) {
-                    self.arena.arm(slot, weapon);
+                let Some(PickedUp { weapon, ability }) = taken else { return Ok(()) };
+                if self.is_own(slot) {
+                    self.arena.arm(slot, weapon as u8);
+                }
+                if let Some((fighter, ability)) = self.arena.fighter_of(slot).zip(ability) {
+                    SetMovementAbility::set_ability(&mut self.arena.game.brawl, fighter, ability);
                 }
             }
             News::MapWeapons(weapons) => self.weapons.number(&weapons, &mut self.arena),

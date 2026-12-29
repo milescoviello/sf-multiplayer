@@ -196,6 +196,7 @@ impl Own {
             | Event::Stamped(_)
             | Event::Swung(_)
             | Event::LeftATrail
+            | Event::BecameTheBoss
             | Event::Reached { .. }
             | Event::Deflected { .. }
             | Event::SawHit { .. }

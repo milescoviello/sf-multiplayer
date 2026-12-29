@@ -1,0 +1,18 @@
+steps 420
+ground 0 0 0 10 1 60
+player 0 8 2
+player 1 8 -2
+player 2 8 6
+at 80 0 aim -1 0
+at 80 1 aim 1 0
+at 90 1 hurt 500 0
+at 95 2 hurt 30
+at 120 0 fly 1
+at 130 0 move 0 0.6
+at 150 0 move 0 0
+at 160 0 hurt 100 2
+at 190 0 hurt 400 1
+at 230 0 hurt 90
+at 300 0 hurt 3000 2
+at 330 1 fly 3
+at 340 1 move 1 0.4

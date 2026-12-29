@@ -153,10 +153,8 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
     let added = stage.load(tree, Some(*place));
     let body = added.bodies.iter().copied().flatten().next()?;
     let parts = || tree.nodes.iter().flat_map(|node| &node.parts);
-    let (up_force, un_ending) = parts().find_map(|part| match part {
-        Part::WeaponPickup { up_force, unending, .. } => Some((*up_force, *unending)),
-        _ => None,
-    })?;
+    let pick_up = parts().find_map(|part| WeaponPickUp::awake(part, place.position))?;
+    let un_ending = pick_up.un_ending;
     let removed = parts().find_map(|part| match part {
         Part::RemoveAfter { seconds } => Some(*seconds),
         _ => None,
@@ -164,7 +162,7 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
     Some(Loose {
         weapon,
         body,
-        pick_up: WeaponPickUp::awake(up_force, un_ending, place.position),
+        pick_up,
         removed_after: removed.filter(|_| !un_ending),
         tree: tree.clone(),
         added,

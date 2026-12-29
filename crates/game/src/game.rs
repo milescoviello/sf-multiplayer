@@ -6,7 +6,7 @@ use sf_physics::math::{Transform, Vec3};
 use sf_stage::Stage;
 use sf_world::GameFiles;
 
-use crate::controller_handler::{Controller, ControllerHandler, Device};
+use crate::controller_handler::{Controller, ControllerHandler, Device, MAX_PLAYERS};
 use crate::crown::Crown;
 use crate::game_manager::GameManager;
 use crate::level_selection::LevelSelection;
@@ -219,6 +219,7 @@ impl Game {
         self.brawl.is_fight_on = self.manager.in_fight;
         self.brawl.is_in_the_menu = self.manager.still_in_menu;
         self.brawl.is_paused = self.is_paused;
+        self.brawl.seats = if self.is_network_match() { MAX_PLAYERS } else { self.controller_handler.players.len() };
         self.brawl.health_options = self.options.health;
         self.brawl.picks_up_with_full_hands = self.options.pickup == 1;
         self.brawl.time_scale = self.time.time_scale;
@@ -231,12 +232,16 @@ impl Game {
     }
 
     fn hear_the_events(&mut self) {
-        let mut dead = Vec::new();
+        let (mut dead, mut has_a_new_boss) = (Vec::new(), false);
         for (index, fighter) in self.brawl.fighters.iter_mut().enumerate() {
             for event in fighter.events.drain(..) {
                 dead.extend((event == Event::Died).then_some(index));
+                has_a_new_boss |= event == Event::BecameTheBoss;
                 self.events.push((index, event));
             }
+        }
+        if has_a_new_boss {
+            self.count_everyone_as_alive();
         }
         for player in dead {
             self.kill_player(player);

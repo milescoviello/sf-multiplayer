@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use glam::{Affine3A, Quat, Vec2};
-use sf_characters::{Fighting, Input, MAP, News, Report, Stance, Toss};
+use sf_characters::{Fighting, Input, MAP, News, PickedUp, Report, Stance, Toss};
 use sf_game::{Controls, Device, Game};
 use sf_maps::{Node, Part};
 use sf_physics::math::{self, Transform, vec3};
@@ -152,9 +152,9 @@ impl Arena {
         with_a_body.filter(|(body, _)| self.place_of(*body).is_some()).collect()
     }
 
-    pub fn weapon_was_picked_up(&mut self, body: BodyId) -> Option<u8> {
+    pub fn weapon_was_picked_up(&mut self, body: BodyId) -> Option<PickedUp> {
         let Game { brawl, stage, .. } = &mut self.game;
-        brawl.on_weapon_was_picked_up(stage, body).map(|weapon| weapon as u8)
+        brawl.on_weapon_was_picked_up(stage, body)
     }
 
     pub fn place_of(&self, body: BodyId) -> Option<Affine3A> {

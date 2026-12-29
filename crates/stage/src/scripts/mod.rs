@@ -177,8 +177,9 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::Spin { degrees_per_second, start_seconds, delay, curve } => {
             Box::new(Spin::start(*degrees_per_second, [*start_seconds, *delay], curve))
         }
-        Part::WeaponPickup { up_force, unending, .. } => {
-            Box::new(WeaponPickUp::new(*up_force, unending.then_some(moment.own().position)))
+        Part::WeaponPickup { up_force, unending, send_the_movement_ability, .. } => {
+            let returns_to = unending.then_some(moment.own().position);
+            Box::new(WeaponPickUp::new(*up_force, returns_to, *send_the_movement_ability))
         }
         Part::PathMover(own) => Box::new(MoveAlongPathUsingForce::start(own, moment)),
         Part::SteadyForce { direction, amount } => {

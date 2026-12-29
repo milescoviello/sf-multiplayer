@@ -71,8 +71,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,
-  `take WEAPON` or `hurt DAMAGE`. `forces` also writes every push of the game's scripts, in order and with the script
-  that made it; `only SCRIPT...` turns all other scripts off. The recordings stay local.
+  `take WEAPON`, `hurt DAMAGE [BY]` or `fly ABILITY`, which makes a boss of a player. `forces` also writes every push of
+  the game's scripts, in order and with the script that made it; `only SCRIPT...` turns all other scripts off. The
+  recordings stay local.
   `cargo run --release -p sf-characters --example compare_plays -- "<game folder>/StickFight_Data" FOLDER...` plays
   every `.play` of the folders and prints how many steps are the same bits as in the `.steps` beside it, in every body and
   bullet, and in the health, block, weapon, aim and timers of each player; `--details`

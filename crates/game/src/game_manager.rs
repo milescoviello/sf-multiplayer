@@ -138,6 +138,16 @@ impl Game {
         }
     }
 
+    pub(crate) fn count_everyone_as_alive(&mut self) {
+        self.manager.players_alive.clear();
+        for player in self.players() {
+            self.set_active(player, true);
+            if !self.brawl.fighters[player].health_handler.first_death_flag {
+                self.manager.players_alive.push(player);
+            }
+        }
+    }
+
     pub(crate) fn revive_all_players(&mut self) {
         self.manager.players_alive.clear();
         for player in self.players() {

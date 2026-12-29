@@ -93,6 +93,10 @@ impl FromScript for HealthHandler {
     }
 }
 
+fn hundred_out_of(whole: f32) -> f64 {
+    100.0 / f64::from(whole)
+}
+
 impl HealthHandler {
     pub(crate) fn start(health: f32, since_damage: f32, has_weakness: bool) -> Self {
         Self {
@@ -131,8 +135,9 @@ impl HealthHandler {
         }
         if statics.health.regenerates {
             let own = &mut fighter.health_handler;
-            own.health += seconds * REGENERATES_PER_SECOND * (100.0 / own.boss_health_z) * (100.0 / statics.health.hp);
-            own.health = own.health.clamp(0.0, 100.0);
+            let healed = f64::from(seconds) * f64::from(REGENERATES_PER_SECOND);
+            let healed = healed * hundred_out_of(own.boss_health_z) * hundred_out_of(statics.health.hp);
+            own.health = ((f64::from(own.health) + healed) as f32).clamp(0.0, 100.0);
         }
     }
 
@@ -140,7 +145,8 @@ impl HealthHandler {
         if is_dead || self.since_spawn < SAFE_AFTER_SPAWNING || self.health <= 0.0 || !statics.can_die {
             return None;
         }
-        let damage = damage * (100.0 / statics.health.hp) * (100.0 / self.boss_health_z);
+        let damage = (f64::from(damage) * hundred_out_of(statics.health.hp)) as f32;
+        let damage = (f64::from(damage) * hundred_out_of(self.boss_health_z)) as f32;
         self.health -= damage;
         self.wince();
         Some(damage)
