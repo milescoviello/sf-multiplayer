@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use sf_client::mixer::Tone;
 use sf_client::noises::{Noise, Noises, Sounding};
-use sf_maps::sound::Sounds;
+use sf_maps::sound::{MapSounds, Sounds};
 
 #[test]
 #[ignore = "needs the game's files in SF_GAME_DATA"]
@@ -10,8 +10,9 @@ fn a_shot_varies_and_a_hit_right_after_it_is_quieter() {
     let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
     let files = Sounds::open(&data).expect("the game's files");
     let mut noises = Noises::new(files.fighter().expect("the fighter's sounds"));
+    let map = MapSounds::default();
     let mut heard = |noise: Noise| {
-        let voices = noises.voices(Sounding { by: Some(0), noise }, &files).expect("sounds that decode");
+        let voices = noises.voices(Sounding { by: Some(0), noise }, &files, &map).expect("sounds that decode");
         (voices.iter().map(|voice| voice.volume).collect::<Vec<_>>(), noises.tone(noise))
     };
     let shots = (0..50).map(|_| heard(Noise::Shot { weapon: 0 }));

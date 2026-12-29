@@ -54,7 +54,7 @@ CollisionEvent.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in t
 CollisionEvent.Update	port	crates/stage/src/scripts/collision_event.rs::CollisionEvent::update		alike in scripts/CollisionEvent
 DestructiblePiece..ctor	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::awake	the values a script starts with	alike in scripts/DestructiblePiece
 DestructiblePiece.Awake	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::awake		alike in scripts/DestructiblePiece
-DestructiblePiece.Collide	own	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::collide	the part without a network match is network_force_destruction; the sound of breaking ice is missing
+DestructiblePiece.Collide	own	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::collide	the part without a network match is network_force_destruction; breaking-ice audio is a map event
 DestructiblePiece.NetworkForceDestruction	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction		alike in scripts/DestructiblePiece
 DestructiblePiece.NetworkForceEvent	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction	the game never calls it
 DestructiblePiece.NetworkForceSimpleDestruction	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction	the game never calls it
@@ -100,13 +100,13 @@ GhostPlatform.TurnOn	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatf
 GhostPlatform.Update	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::update		alike in scripts/GhostPlatform
 GhostPlatform.<FadeIn>c__Iterator0..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
 GhostPlatform.<FadeIn>c__Iterator0.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeIn>c__Iterator0.MoveNext	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	the sound is missing
+GhostPlatform.<FadeIn>c__Iterator0.MoveNext	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	the sound event is emitted here
 GhostPlatform.<FadeIn>c__Iterator0.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	alike in scripts/GhostPlatform
 GhostPlatform.<FadeIn>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
 GhostPlatform.<FadeIn>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
 GhostPlatform.<FadeOut>c__Iterator1..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
 GhostPlatform.<FadeOut>c__Iterator1.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeOut>c__Iterator1.MoveNext	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	the sound is missing
+GhostPlatform.<FadeOut>c__Iterator1.MoveNext	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	the sound event is emitted here
 GhostPlatform.<FadeOut>c__Iterator1.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	alike in scripts/GhostPlatform
 GhostPlatform.<FadeOut>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
 GhostPlatform.<FadeOut>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
@@ -117,9 +117,9 @@ IgnorePlayerWhenOffScreen..ctor	inline	crates/stage/src/scripts/ignore_player_wh
 IgnorePlayerWhenOffScreen.Start	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::start	
 IgnorePlayerWhenOffScreen.Update	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::update	
 LavaFlow..ctor	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the values a script starts with	alike in scripts/LavaFlow
-LavaFlow.Start	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the sound is missing
+LavaFlow.Start	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the pillar audio is loaded from the scene
 LavaFlow.Sync	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	empty in the game	alike in scripts/LavaFlow
-LavaFlow.Update	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::update	the sound is missing
+LavaFlow.Update	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::update	the volume target is emitted as a look value
 LookAtVelocity..ctor	inline	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update	the values a script starts with	alike in scripts/LookAtVelocity
 LookAtVelocity.Start	inline	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update	finds its own parts	alike in scripts/LookAtVelocity
 LookAtVelocity.Update	port	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update		alike in scripts/LookAtVelocity

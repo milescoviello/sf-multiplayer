@@ -1,0 +1,21 @@
+GhostPlatformSound..ctor	inline	crates/client/src/noises.rs::Noises::new	the values a script starts with
+GhostPlatformSound.Awake	inline	crates/maps/src/sound/map.rs::Sounds::read_sound_scripts	finds the audio source
+GhostPlatformSound.PlaySound	port	crates/client/src/noises.rs::Noises::map_voice	clip choice and cooldown have tests
+GhostPlatformSound.Update	port	crates/client/src/noises.rs::Noises::step
+GhostPlatformSound.get_Instance	inline	crates/maps/src/sound/map.rs::Sounds::map_sounds	the level-zero handler stays available
+IceDestructionAudio..ctor	inline	crates/client/src/noises.rs::Noises::new	the values a script starts with
+IceDestructionAudio.Awake	inline	crates/maps/src/sound/map.rs::Sounds::read_sound_scripts	finds the clips
+IceDestructionAudio.PlayDestruction	port	crates/client/src/noises.rs::Noises::map_voice	clip choice and cooldown have tests
+IceDestructionAudio.Update	port	crates/client/src/noises.rs::Noises::step
+MusicHandler..ctor	inline	crates/client/src/music.rs::Music::new	the values a script starts with
+MusicHandler.Awake	inline	crates/client/src/music.rs::Music::new	finds the songs and shuffles them
+MusicHandler.FadeOutVolume	missing		not ported yet
+MusicHandler.PlayNext	own	crates/client/src/music.rs::Music::start	next-song selection is split with wants
+MusicHandler.PlaySpecialSong	own	crates/client/src/music.rs::Music::play_special	two special sources are still open
+MusicHandler.RandomizeArray	port	crates/client/src/music.rs::Music::shuffle	alike in music tests
+MusicHandler.SpecialSongUpdate	own	crates/client/src/music.rs::Music::step	two special sources are still open
+MusicHandler.Start	inline	crates/client/src/music.rs::Music::new	empty in the game
+MusicHandler.StartMusic	own	crates/client/src/music.rs::Music::start	initial and next song share a function
+MusicHandler.StopPlayingSpecialSong	own	crates/client/src/music.rs::Music::play_special	stopping uses no clip
+MusicHandler.Update	own	crates/client/src/music.rs::Music::step	low-pass filtering is still open
+MusicHandler.get_Instance	missing		not ported yet

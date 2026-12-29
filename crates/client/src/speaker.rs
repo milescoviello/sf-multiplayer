@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use sf_maps::sound::Sounds;
+use sf_maps::sound::{MapSounds, Sounds};
 
 use crate::mixer::{Mixer, Origin, Volumes};
 use crate::music::Music;
@@ -52,13 +52,14 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
     let songs = sounds.songs()?;
     let mut music = Music::new(songs.iter().map(|song| song.volume).collect(), fastrand::u64(..));
     let mut noises = Noises::new(sounds.fighter()?);
+    let mut map_sounds = MapSounds::default();
     let mut last = Instant::now();
     mixer.lock().unwrap_or_else(PoisonError::into_inner).set_buses(sounds.buses()?);
     let held = || mixer.lock().unwrap_or_else(PoisonError::into_inner);
     loop {
         match orders.recv_timeout(TICK) {
             Ok(Order::Make(sounding)) => {
-                let (voices, tone) = (noises.voices(sounding, &sounds)?, noises.tone(sounding.noise));
+                let (voices, tone) = (noises.voices(sounding, &sounds, &map_sounds)?, noises.tone(sounding.noise));
                 let mut mixer = held();
                 mixer.voices.extend(voices);
                 mixer.tones.extend(sounding.by.map(Origin::Player).zip(tone));
@@ -79,20 +80,23 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
                 mixer.set_volumes(volumes);
             }
             Ok(Order::EnterLevel(level)) => {
+                map_sounds = sounds.map_sounds(level)?;
                 let song = sounds.song_of_level(level)?.map(|song| sounds.load(&song)).transpose()?;
                 music.play_special(&mut held(), song.map(Arc::new));
             }
             Err(RecvTimeoutError::Timeout) => {
-                noises.load_next(&sounds)?;
+                noises.load_next(&sounds, &map_sounds)?;
             }
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
         }
+        let elapsed = last.elapsed().as_secs_f32();
+        noises.step(elapsed);
         let wanted = music.wants(&held());
         if let Some(index) = wanted {
             let song = Arc::new(sounds.load(&songs[index].sound)?);
             music.start(&mut held(), song);
         }
-        music.step(&mut held(), last.elapsed().as_secs_f32());
+        music.step(&mut held(), elapsed);
         last = Instant::now();
     }
 }

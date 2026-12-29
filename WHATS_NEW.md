@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: map sound events reach the audio mixer
+
+- Ghost platform switches, breaking ice and flowing lava now use the game's own clips. Ghost and ice sounds keep their
+  cooldowns, and lava volume eases toward the game's target.
+
 ## 2026-12-29: every map is exact
 
 - All 120 maps now move exactly as in the real game, bit for bit, from their arrival on for ten seconds: every crate,
@@ -36,7 +41,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 ## 2026-12-29: ghost platforms and lava look like the game's
 
 - A switched-off platform of the Halloween maps is see-through, and the lava of the Lava maps runs down its pillars. Both
-  were seen beside the real game on Halloween1 and Lava3. The sounds of both are still missing.
+  were seen beside the real game on Halloween1 and Lava3.
 - The particles of a map move with the thing they belong to.
 
 ## 2026-12-29: editor saveable objects keep their network IDs

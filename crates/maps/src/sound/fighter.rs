@@ -18,6 +18,7 @@ pub struct WeaponSounds {
     pub cuts: Vec<SoundId>,
 }
 
+#[derive(Default)]
 pub struct FighterSounds {
     pub weapons: Vec<WeaponSounds>,
     pub throws: Vec<SoundId>,
