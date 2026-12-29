@@ -767,7 +767,7 @@ mod tests {
         assert_eq!(body.f32(), Some(0.25));
         assert_eq!(body.f32(), Some(-0.5));
         assert_eq!(body.u32(), Some(0b1011));
-        assert_eq!(body.rest(), []);
+        assert_eq!(body.rest(), &[] as &[u8]);
     }
 
     #[test]
@@ -791,7 +791,7 @@ mod tests {
             assert_eq!(body.f32(), Some(0.0));
         }
         assert_eq!(body.u32(), Some(1));
-        assert_eq!(body.rest(), []);
+        assert_eq!(body.rest(), &[] as &[u8]);
     }
 
     #[test]
