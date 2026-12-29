@@ -1,4 +1,4 @@
-use sf_characters::{Loose, MAP, Toss};
+use sf_characters::{MAP, Toss};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::look_along;
 use sf_protocol::wire::{Reader, Writer};
@@ -53,7 +53,7 @@ impl World {
     }
 
     pub(crate) fn is_in_the_air(&self, thing: Thing) -> bool {
-        matches!(thing, Thing::Loose(body) if self.brawl.loose.get(&body).is_some_and(Loose::is_thrown))
+        matches!(thing, Thing::Loose(body) if self.brawl.loose.get(&body).is_some_and(|loose| loose.pick_up.is_flying()))
     }
 
     /// Weapons also drop before the first map comes in, where nothing simulates them.

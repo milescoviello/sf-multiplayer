@@ -206,6 +206,7 @@ impl Game {
         self.brawl.is_in_the_menu = self.manager.still_in_menu;
         self.brawl.is_paused = self.is_paused;
         self.brawl.health_options = self.options.health;
+        self.brawl.picks_up_with_full_hands = self.options.pickup == 1;
         self.brawl.time_scale = self.time.time_scale;
         for level in self.brawl.levels.values_mut() {
             level.is_in_the_menu = self.manager.still_in_menu;

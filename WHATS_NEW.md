@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: weapons that lie around are the game's own class
+
+- `WeaponPickUp` is ported one to one: lying, falling, flying, hitting and being picked up. All recorded fights, maps
+  and the recorded match stay exact.
+- Found on the way: a weapon that stays when it is taken could be taken again after half a second instead of two; a
+  thrown weapon spared its thrower one frame too long; the option to pick up with full hands works.
+
 ## 2026-12-29: matches can be cloned, reset and stepped for bot training
 
 - `sf-game::TrainingMatch` owns a match value with its own seeded random state and per-player inputs. A fixed-delta `step`, normal time-scale `frame`, explicit frame end, reset and deterministic fingerprints make many combat-bot matches reproducible. The `match_speed` example uses the same wrapper without changing its output format.

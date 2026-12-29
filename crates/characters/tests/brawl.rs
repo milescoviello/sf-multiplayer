@@ -208,14 +208,13 @@ fn someone_elsewhere_only_jumps_on_after_the_first_frame_of_a_jump() {
 #[test]
 fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
     let mut arena = Arena::new(&[0.0]);
-    let lies = arena.brawl.lay(&mut arena.stage, GUN, vec3(0.0, 11.0, -0.2), Quat::IDENTITY, Toss::Falls);
+    arena.brawl.lay(&mut arena.stage, GUN, vec3(0.0, 11.0, -0.2), Quat::IDENTITY, Toss::Falls).expect("a gun");
     arena.inputs[0].aim = RIGHT;
     arena.play(240);
     let held = arena.brawl.fighters[0].held.as_ref().expect("it fell on them");
     assert_eq!((held.weapon, arena.brawl.loose.len()), (GUN, 0));
     let at = arena.stage.scene.bodies[held.body()].center_to_world.position;
     assert!((at - arena.brawl.fighters[0].aim.at()).magnitude() < 0.6, "held at {at:?}");
-    assert!(arena.events(0).contains(&Event::Reached { loose: lies.expect("a gun"), weapon: GUN }));
 
     arena.inputs[0].punch_held = true;
     arena.play(60);

@@ -21,6 +21,7 @@ use crate::loose::{Empty, Loose};
 use crate::punch_force::{self, PunchForce};
 use crate::shaking::Camera;
 use crate::shots::{Burst, Facet, Volley};
+use crate::weapon_pick_up::WeaponPickUp;
 
 pub(crate) const FIRST_LAYER: u8 = 8;
 const FLAT_ENOUGH: f32 = 70.0;
@@ -43,6 +44,7 @@ pub struct Brawl {
     pub ends_with_the_last_one: bool,
     pub is_network_match: bool,
     pub health_options: HealthOptions,
+    pub picks_up_with_full_hands: bool,
     pub plays_as_guest: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
     pub hazards_of_the_edges: BTreeMap<ShapeId, Hazard>,
@@ -72,6 +74,7 @@ pub struct Brawl {
     pub lucks: VecDeque<Luck>,
     pub(crate) is_in_a_step: bool,
     pub(crate) frame_seconds: Option<f32>,
+    pub(crate) delta_time: f32,
     unfinished: Option<Unfinished>,
     pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
@@ -89,6 +92,7 @@ impl Brawl {
             ends_with_the_last_one: false,
             is_network_match: false,
             health_options: HealthOptions::default(),
+            picks_up_with_full_hands: false,
             plays_as_guest: false,
             hazards: BTreeMap::new(),
             hazards_of_the_edges: BTreeMap::new(),
@@ -118,6 +122,7 @@ impl Brawl {
             levels_spawned: 0,
             is_in_a_step: false,
             frame_seconds: None,
+            delta_time: 0.0,
             unfinished: None,
             yet_to_begin: vec![],
             owners: BTreeMap::new(),
@@ -275,7 +280,7 @@ impl Brawl {
     }
 
     pub fn update(&mut self, stage: &mut Stage, moment: Moment) {
-        self.frame_seconds = Some(moment.seconds);
+        (self.frame_seconds, self.delta_time) = (Some(moment.seconds), moment.seconds);
         self.clock += f64::from(moment.seconds);
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
@@ -392,12 +397,12 @@ impl Brawl {
         }
         for touch in new {
             if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
-                self.reach_for(stage, touch.own.0, thing);
+                BodyPart::on_collision_enter(self, stage, touch.own.0, thing);
             }
             PunchForce::on_collision_enter(self, stage, &touch);
         }
         for (body, other, rush) in rushes {
-            self.hit_with_the_loose(stage, body, other, rush);
+            WeaponPickUp::on_collision_enter(self, stage, body, other, rush);
         }
         bumps
     }

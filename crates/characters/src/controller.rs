@@ -73,7 +73,7 @@ impl Controller {
                 fighter.controller.movement_state |= RIGHT;
             }
             if input.throw_pressed {
-                Fighting::throw_weapon(fighter, anatomy, stage, false);
+                Fighting::throw_weapon(fighter, anatomy, stage, seconds);
             }
         }
     }
