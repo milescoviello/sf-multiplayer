@@ -396,7 +396,7 @@ impl Brawl {
             BodyPart::on_collision_stay(self, stage, body, other);
         }
         for touch in new {
-            if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
+            if let Some(thing) = touch.other.filter(|thing| self.is_a_weapon_to_pick_up(*thing)) {
                 BodyPart::on_collision_enter(self, stage, touch.own.0, thing);
             }
             PunchForce::on_collision_enter(self, stage, &touch);

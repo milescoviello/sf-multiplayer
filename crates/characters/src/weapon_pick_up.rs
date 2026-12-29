@@ -1,3 +1,4 @@
+use sf_maps::Part;
 use sf_physics::math::Vec3;
 use sf_physics::{BodyId, Scene};
 use sf_stage::Stage;
@@ -169,33 +170,95 @@ fn add_force(scene: &mut Scene, body: BodyId, force: Vec3) {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Lying {
+    Loose,
+    OnALevel { level: u64, node: usize },
+}
+
+struct PickUp {
+    lying: Lying,
+    weapon: usize,
+    un_ending: bool,
+    current_dead_time: f32,
+}
+
+impl Brawl {
+    pub(crate) fn is_a_weapon_to_pick_up(&self, body: BodyId) -> bool {
+        self.loose.contains_key(&body) || self.weapon_on_a_level(body).is_some()
+    }
+
+    fn weapon_on_a_level(&self, body: BodyId) -> Option<(u64, usize, usize)> {
+        self.levels.iter().find_map(|(level, own)| {
+            let node = own.node_of(body)?;
+            let weapon = own.tree.nodes[node].parts.iter().find_map(|part| match part {
+                Part::WeaponPickup { id, .. } => usize::try_from(*id).ok(),
+                _ => None,
+            })?;
+            Some((*level, node, weapon))
+        })
+    }
+
+    fn weapon_that_can_be_taken(&mut self, body: BodyId) -> Option<PickUp> {
+        const READY_AFTER: f32 = 0.3;
+        let is_ready = |counter: f32, locked_for: f32| counter > READY_AFTER && locked_for < 0.0;
+        if let Some(Loose { weapon, pick_up, .. }) = self.loose.get(&body) {
+            let WeaponPickUp { counter, cant_be_pickled_up_for, un_ending, current_dead_time, .. } = *pick_up;
+            let found = PickUp { lying: Lying::Loose, weapon: *weapon, un_ending, current_dead_time };
+            return is_ready(counter, cant_be_pickled_up_for).then_some(found);
+        }
+        let (level, node, weapon) = self.weapon_on_a_level(body)?;
+        let own = self.levels.get_mut(&level)?.weapon_lying_at(node)?;
+        let (lying, un_ending) = (Lying::OnALevel { level, node }, own.un_ending());
+        let found = PickUp { lying, weapon, un_ending, current_dead_time: 0.0 };
+        is_ready(own.counter, own.cant_be_pickled_up_for).then_some(found)
+    }
+
+    fn take_what_lies(&mut self, body: BodyId, lying: Lying, un_ending: bool) {
+        const RESTS_WHEN_TAKEN: f32 = 2.0;
+        match lying {
+            Lying::Loose => {
+                if let Some(loose) = self.loose.get_mut(&body) {
+                    loose.pick_up.cant_be_pickled_up_for = RESTS_WHEN_TAKEN;
+                }
+                self.taken.extend((!un_ending).then_some(body));
+            }
+            Lying::OnALevel { level, node } => {
+                let Some(level) = self.levels.get_mut(&level) else { return };
+                if let Some(own) = level.weapon_lying_at(node) {
+                    own.cant_be_pickled_up_for = RESTS_WHEN_TAKEN;
+                }
+                if !un_ending {
+                    level.destroy(node);
+                }
+            }
+        }
+    }
+}
+
 impl BodyPart {
     pub(crate) fn on_collision_enter(brawl: &mut Brawl, stage: &mut Stage, index: usize, body: BodyId) {
-        const READY_AFTER: f32 = 0.3;
         const ASKS_AGAIN_AFTER: f32 = 0.5;
-        const RESTS_WHEN_TAKEN: f32 = 2.0;
-        let (fighter, now) = (&mut brawl.fighters[index], brawl.clock as f32);
+        let (fighter, now) = (&brawl.fighters[index], brawl.clock as f32);
         let is_free = fighter.held.is_none() || brawl.picks_up_with_full_hands;
         if fighter.info.is_dead || !fighter.controller.has_control || fighter.controller.can_fly || !is_free {
             return;
         }
-        let Some(loose) = brawl.loose.get_mut(&body).filter(|_| !brawl.taken.contains(&body)) else { return };
-        let own = &mut loose.pick_up;
-        if own.counter <= READY_AFTER || own.cant_be_pickled_up_for >= 0.0 {
+        let Some(PickUp { lying, weapon, un_ending, current_dead_time }) = brawl.weapon_that_can_be_taken(body) else {
             return;
-        }
+        };
         if brawl.is_network_match {
-            if now > own.current_dead_time {
-                own.delay_by(now, ASKS_AGAIN_AFTER);
-                fighter.events.push(Event::Reached { loose: body, weapon: loose.weapon });
+            if now > current_dead_time {
+                if let Some(loose) = brawl.loose.get_mut(&body) {
+                    loose.pick_up.delay_by(now, ASKS_AGAIN_AFTER);
+                }
+                brawl.fighters[index].events.push(Event::Reached { loose: body, weapon });
             }
             return;
         }
-        own.cant_be_pickled_up_for = RESTS_WHEN_TAKEN;
-        if !own.un_ending {
-            brawl.taken.push(body);
-        }
-        Fighting::pick_up_weapon(fighter, &brawl.anatomy, stage, loose.weapon);
+        brawl.take_what_lies(body, lying, un_ending);
+        let fighter = &mut brawl.fighters[index];
+        Fighting::pick_up_weapon(fighter, &brawl.anatomy, stage, weapon);
         Fighting::grab_weapon(fighter, &brawl.anatomy, stage, stage.scene.settings.step_seconds);
         fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = true);
     }
@@ -203,14 +266,15 @@ impl BodyPart {
 
 #[cfg(test)]
 mod tests {
+    use sf_maps::{Node, Tree};
     use sf_physics::BodyId;
     use sf_physics::math::{Quat, Vec3, vec3};
     use sf_stage::Stage;
 
     use super::WeaponPickUp;
     use crate::body_part::BodyPart;
-    use crate::puppet::{GUN, SWORD, two_players};
-    use crate::{Brawl, Event, Limb, Moment, Toss};
+    use crate::puppet::{GUN, SWORD, puppet, two_players};
+    use crate::{Brawl, Event, Limb, MAP, Moment, Toss};
 
     const FAST: Vec3 = vec3(0.0, 0.0, -30.0);
 
@@ -220,6 +284,29 @@ mod tests {
         let own = &mut brawl.loose.get_mut(&body).expect("a gun").pick_up;
         (own.counter, own.cant_be_pickled_up_for) = (1.0, -1.0);
         (stage, brawl, body)
+    }
+
+    fn map_with_a_gun() -> Tree {
+        let gun = puppet().armory[GUN].drop.as_ref().expect("a gun on the ground").nodes[0].clone();
+        let map = Node { name: "Map".into(), parts: vec![], ..gun.clone() };
+        Tree { name: "Map".into(), nodes: vec![map, Node { parent: Some(0), ..gun }] }
+    }
+
+    #[test]
+    fn a_weapon_that_lies_on_the_map_can_be_picked_up_after_a_second() {
+        const FRAME: Moment = Moment { seconds: 0.25, real_seconds: 0.25 };
+        let (mut stage, mut brawl) = two_players(false);
+        brawl.enter(&mut stage, &map_with_a_gun());
+        let body = brawl.levels[&MAP].added.bodies[1].expect("a gun");
+        assert!(brawl.is_a_weapon_to_pick_up(body));
+        let mut held_after = |frames: usize, player: usize| {
+            (0..frames).for_each(|_| brawl.every_frame(&mut stage, FRAME));
+            BodyPart::on_collision_enter(&mut brawl, &mut stage, player, body);
+            holds(&brawl, player)
+        };
+        assert_eq!([held_after(4, 0), held_after(1, 0), held_after(0, 1)], [None, Some(GUN), None]);
+        brawl.every_frame(&mut stage, FRAME);
+        assert!(!brawl.is_a_weapon_to_pick_up(body), "it is gone from the map");
     }
 
     fn holds(brawl: &Brawl, player: usize) -> Option<usize> {

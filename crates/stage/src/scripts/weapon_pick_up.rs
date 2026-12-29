@@ -2,8 +2,8 @@ use sf_physics::Push;
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::distance;
 
-use super::Script;
-use crate::level::Moment;
+use super::{Script, Touch};
+use crate::level::{Happening, Moment};
 use crate::vector;
 
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
@@ -15,19 +15,35 @@ const HOLLOW_FOR_SECONDS: f32 = 0.3;
 
 #[derive(Clone)]
 pub struct WeaponPickUp {
+    pub counter: f32,
+    pub cant_be_pickled_up_for: f32,
     up_force: f32,
     returns_to: Option<Vec3>,
-    age: f32,
     is_solid: bool,
 }
 
 impl WeaponPickUp {
     pub fn new(up_force: f32, returns_to: Option<[f32; 3]>) -> Self {
-        Self { up_force, returns_to: returns_to.map(vector), age: 0.0, is_solid: false }
+        let returns_to = returns_to.map(vector);
+        Self { counter: 0.0, cant_be_pickled_up_for: 1.0, up_force, returns_to, is_solid: false }
+    }
+
+    pub fn un_ending(&self) -> bool {
+        self.returns_to.is_some()
     }
 }
 
 impl Script for WeaponPickUp {
+    fn weapon_pick_up(&mut self) -> Option<&mut WeaponPickUp> {
+        Some(self)
+    }
+
+    fn on_collision_enter(&mut self, moment: &mut Moment, touch: &Touch) {
+        const SHAKE: f32 = 0.1;
+        const SOFTENED_BY: f32 = 20.0;
+        moment.happened.push(Happening::Shake((touch.rush * SHAKE).map(|part| part / SOFTENED_BY)));
+    }
+
     fn update(&mut self, moment: &mut Moment) {
         let (Some(body), seconds) = (moment.body(), moment.seconds) else { return };
         let from = moment.position(moment.node);
@@ -35,11 +51,12 @@ impl Script for WeaponPickUp {
             let away = home - moment.local().position;
             moment.stage.scene.bodies[body].shove(away * seconds * SPRING, Push::Acceleration);
         }
-        if self.age > HOLLOW_FOR_SECONDS && !self.is_solid {
+        self.cant_be_pickled_up_for -= seconds;
+        if self.counter > HOLLOW_FOR_SECONDS && !self.is_solid {
             self.is_solid = true;
             moment.switch_colliders(true);
         }
-        self.age += seconds;
+        self.counter += seconds;
         let scene = &mut moment.stage.scene;
         let below = scene.nearest_on_a_ray(from, DOWN, REACH, |shape| shape.layer != PASSED_BY_RAYS);
         if let Some((_, hit)) = below.filter(|(shape, _)| scene.shapes[*shape].layer != NOT_GROUND) {
