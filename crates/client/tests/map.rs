@@ -57,7 +57,7 @@ fn map() -> GameMap {
 fn entered() -> Arena {
     let mut arena = Arena::new(puppet(), PhysicsSettings::default());
     arena.play(US, Vec2::ZERO);
-    arena.enter(&Walls::default(), &Walls::default(), Some(&map()));
+    arena.enter(&Walls::default(), Some(&map()), true);
     arena
 }
 
@@ -101,7 +101,7 @@ fn a_map_arrives_without_moving_the_players() {
     arena.play(US, Vec2::ZERO);
     let hip = |arena: &Arena| arena.fight().limbs(US).expect("our fighter")[Limb::Hip as usize].translation;
     let before = hip(&arena);
-    arena.enter(&Walls::default(), &Walls::default(), Some(&map()));
+    arena.enter(&Walls::default(), Some(&map()), true);
     assert!((hip(&arena) - before).length() < 1e-4);
 }
 
@@ -121,11 +121,12 @@ fn two_players_go_through_every_map_in_a_row() {
     let game = std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA is set");
     let files = GameFiles::read(game.as_ref()).expect("the game's files are read");
     let mut arena = Arena::new(files.anatomy.clone(), files.pack.physics.clone());
+    arena.start.clone_from(&files.pack.start);
     for slot in [0, 1] {
         arena.play(slot, Vec2::new(5.0, f32::from(slot)));
     }
     for map in &files.pack.maps {
-        arena.enter(&Walls::default(), &Walls::default(), Some(map));
+        arena.enter(&Walls::default(), Some(map), true);
         let point = |slot: u8| map.spawn_points.get(usize::from(slot)).unwrap_or(&map.spawn_points[0]);
         arena.begin_at(|slot| Vec2::new(point(slot)[1], point(slot)[2]));
         arena.let_them_fight(true, false);

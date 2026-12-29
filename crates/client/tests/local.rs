@@ -10,7 +10,6 @@ use sf_client::noises::Noise;
 use sf_client::online::MapTurn;
 use sf_client::shots::Shots;
 use sf_client::show::{Played, Props};
-use sf_client::walls::Walls;
 use sf_client::weapons::{Model, Weapons};
 use sf_game::invented::files;
 use sf_maps::draw::{Pictures, Scene};
@@ -31,7 +30,6 @@ fn local_match() -> LocalMatch {
         journey: None,
         crown: Affine3A::IDENTITY,
         fire: None,
-        edges: Walls::default(),
     };
     LocalMatch::new(Arc::new(files()), props).expect("a start scene")
 }

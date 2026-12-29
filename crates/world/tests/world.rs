@@ -3,8 +3,9 @@ use std::sync::Arc;
 use sf_characters::puppet::{GUN, puppet};
 use sf_characters::{Report, Stance};
 use sf_maps::{
-    Accepts, Body, Call, CallAction, Collider, DelayedSpawn, Destructible, EffectId, Explosion, GameMap, Impact, Makes,
-    MapPack, Node, Part, PhysicsSettings, Shape, Surface, Synced, Tree,
+    Accepts, Animated, Body, Call, CallAction, Collider, Curve, DelayedSpawn, Destructible, EffectId, Explosion,
+    GameMap, Impact, Makes, MapPack, Node, Part, PhysicsSettings, Shape, StartScene, StateAnimation, StateCurve,
+    Surface, Synced, Travel, Tree,
 };
 use sf_protocol::{MsgType, channel};
 use sf_world::{GameFiles, ObjectState, PlayerUpdate, Shot, World};
@@ -15,6 +16,7 @@ const TRAP: u16 = 7;
 const BARREL: u16 = 9;
 const BLAST: EffectId = 0;
 const STEP: f64 = 1.0 / 60.0;
+const WALL_Z: f32 = -10.0;
 
 fn node(name: &str, [y, z]: [f32; 2], scale: [f32; 3], parts: Vec<Part>) -> Node {
     let (position, rotation) = ([0.0, y, z], [0.0, 0.0, 0.0, 1.0]);
@@ -81,12 +83,10 @@ fn blast() -> Tree {
     alone("Blast", vec![Part::Explosion(explosion), Part::RemoveAfter { seconds: 1.0 }])
 }
 
-fn world() -> World {
-    let platform =
-        Part::GhostPlatform { on_seconds: 9.0, off_seconds: 9.0, start_after: 1.0, start_on: true, send_rate: 1.0 };
-    let curve = || sf_maps::StateCurve { curve: sf_maps::Curve { keys: vec![] }, duration: 1.0, multiplier: 1.0 };
-    let blink = Part::StateAnimation(sf_maps::StateAnimation {
-        animates: sf_maps::Animated::Scale,
+fn stands_still(animates: Animated) -> StateAnimation {
+    let curve = || StateCurve { curve: Curve { keys: vec![] }, duration: 1.0, multiplier: 1.0 };
+    StateAnimation {
+        animates,
         axes: [false; 3],
         first: curve(),
         second: curve(),
@@ -94,7 +94,36 @@ fn world() -> World {
         rect_scale: true,
         scale_with_time_scale: false,
         dont_play_for: 0.0,
-    });
+    }
+}
+
+fn start_scene() -> StartScene {
+    let wall = |name: &str, z: f32| Node { parent: None, ..node(name, [0.0, z], [4.0, 9.0, 1.0], vec![solid()]) };
+    let travel = Travel {
+        map: stands_still(Animated::Position),
+        starts_at: [0.0; 3],
+        players: Curve { keys: vec![] },
+        players_seconds: 1.0,
+    };
+    StartScene {
+        tree: Tree { name: "start".into(), nodes: vec![wall("Barriers", WALL_Z), wall("Map", 1.0)] },
+        room: 1,
+        door: 1,
+        under_the_manager: vec![1],
+        enabled_on_start: vec![],
+        disabled_on_start: vec![],
+        travel,
+        words_for_winners: vec![],
+        sounds_for_winners: 0,
+        statistics: GameMap::default(),
+        camera: None,
+    }
+}
+
+fn world() -> World {
+    let platform =
+        Part::GhostPlatform { on_seconds: 9.0, off_seconds: 9.0, start_after: 1.0, start_on: true, send_rate: 1.0 };
+    let blink = Part::StateAnimation(stands_still(Animated::Scale));
     let trips = Part::CollisionEvent {
         calls: vec![Call { node: 5, action: CallAction::RockFall }],
         ignore_seconds: 0.0,
@@ -122,7 +151,7 @@ fn world() -> World {
     let shots = vec![Some(alone("Shell", vec![Part::Impact(lands)]))];
     let spawnables = vec![alone("Loose barrel", barrel(0))];
     anatomy = anatomy.with_drops(drops).with_makes(Makes { shots, effects: vec![blast()], spawnables });
-    let pack = MapPack { maps: vec![map], physics, ..MapPack::default() };
+    let pack = MapPack { maps: vec![map], physics, start: Some(start_scene()), ..MapPack::default() };
     let mut world = World::new(Arc::new(GameFiles { pack, anatomy }), fastrand::Rng::with_seed(7));
     world.load(SCENE);
     world
@@ -177,6 +206,17 @@ fn a_map_stands_still_until_the_countdown_ends() {
     run(&mut world, 1);
     assert!(crate_z(&mut world) < landed.z - 0.1);
     assert!(world.objects(false).iter().any(|object| object.index == CRATE));
+}
+
+#[test]
+fn the_walls_of_the_start_scene_stay_and_its_room_is_gone() {
+    let mut world = fighting();
+    for _ in 0..10 {
+        world.push(CRATE, 0, [0.0, -1500.0]);
+        run(&mut world, 1);
+    }
+    let z = crate_z(&mut world);
+    assert!((WALL_Z + 0.9..WALL_Z + 1.2).contains(&z), "the crate is at {z}");
 }
 
 #[test]

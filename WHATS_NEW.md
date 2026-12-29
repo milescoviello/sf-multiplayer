@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: online fights stay in their plane
+
+- The two invisible walls in front of and behind a fight are there in online fights as well, in the client and in the
+  server's world. Without them a limb that was thrown sideways got 1.2 units out of the plane; now it stays within 0.8.
+  Both open the game's own start scene for it, without its room.
+- When the first fight of a local match begins, the colliders of the start room go off at once, as in the game. Its list
+  named other objects.
+
 ## 2026-12-29: punching, hitting and blocking are the game's own classes
 
 - `Fighting`, `PunchForce`, `BlockHandler` and `BlockAnimation` are ported one to one, the second part of #302. All
