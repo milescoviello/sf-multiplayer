@@ -1,17 +1,18 @@
 use std::collections::{BTreeSet, HashMap};
 
-use glam::{Affine3A, Vec3};
-use sf_maps::draw::{Art, DroppedWeapon, Image, Pictures, Scene, Shot};
+use glam::{Affine3A, Mat4, Vec3};
+use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
+use sf_maps::{FormatError, UnityRandom};
 
 use crate::board::{Board, Sheet};
 use crate::devices::{self, things};
 use crate::figure::{Outline, in_hand};
 use crate::gestures::effects;
-use crate::grading::{Grading, Neutral};
 use crate::particles::Emitter;
 use crate::place::Placed;
+use crate::post_processing::PostProcessingBehaviour;
 use crate::render::{
-    Camera, DEPTH_FORMAT, Effects, Figures, Frame, Gpu, Look, Player, Props, Ribbons, SCENE_FORMAT, Sheets, Sparks,
+    Camera, DEPTH_FORMAT, Figures, Frame, Gpu, Player, Props, Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks,
     Stage, Surfaces,
 };
 use crate::shots::volleys;
@@ -21,24 +22,19 @@ use crate::weapons::Model;
 
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
 
-pub const GAME_LOOK: Look = Look {
-    bloom_intensity: 0.1,
-    bloom_threshold: 1.233_286_4,
-    bloom_radius: 6.0,
-    exposure_stops: 0.5,
-    grading: Grading {
-        tonemapping: Neutral {
-            black_in: 0.02,
-            white_in: 10.0,
-            black_out: 0.03,
-            white_out: 10.0,
-            white_level: 5.3,
-            white_clip: 10.0,
-        },
-        saturation: 1.0,
-        contrast: 1.45,
-    },
-};
+const SCREEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shown {
+    Scene,
+    MainCamera,
+    Screen,
+}
+
+/// The game draws into its buffers upside down, which decides who gets a pixel whose middle lies on an edge.
+fn turned_over(clip_from_world: Mat4) -> Mat4 {
+    Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0)) * clip_from_world
+}
 
 fn report(not_drawn: &BTreeSet<String>) {
     for missing in not_drawn {
@@ -52,7 +48,7 @@ pub struct Loose<'a> {
     pub emitters: Vec<(usize, &'a Emitter)>,
     pub ribbons: Vec<(usize, Outline)>,
     pub sheets: Vec<Sheet>,
-    pub hide_world: bool,
+    pub menu: Vec<Sheet>,
 }
 
 struct Map {
@@ -72,11 +68,24 @@ pub struct Weaponry {
     pub pictures: Pictures,
 }
 
+struct Targets {
+    scene: wgpu::Texture,
+    depth: wgpu::Texture,
+    screen: wgpu::Texture,
+    screen_with_menu: wgpu::Texture,
+    finished: wgpu::Texture,
+}
+
 pub struct Painter {
     pub gpu: Gpu,
     surfaces: Surfaces,
-    effects: Effects,
+    main_effects: PostProcessingBehaviour,
+    menu_effects: PostProcessingBehaviour,
+    random: UnityRandom,
+    random_seed: Option<i32>,
     camera: Camera,
+    menu_camera: Camera,
+    output: wgpu::TextureFormat,
     map: Option<Map>,
     next_map: Option<Map>,
     shot_sparks: Option<Sparks>,
@@ -84,18 +93,30 @@ pub struct Painter {
     figures: Option<Figures>,
     props: Option<Props>,
     sheets: Option<Sheets>,
-    targets: Option<[wgpu::Texture; 2]>,
+    targets: Option<Targets>,
     pub view: View,
-    pub with_effects: bool,
+    pub shown: Shown,
+    pub recorded_numbers: Option<RuntimeNumbers>,
 }
 
 impl Painter {
-    pub fn new(gpu: Gpu, output: wgpu::TextureFormat, noise: &[Image], random_seed: Option<i32>) -> Self {
+    pub fn new(
+        gpu: Gpu,
+        output: wgpu::TextureFormat,
+        art: &mut Art,
+        random_seed: Option<i32>,
+    ) -> Result<Self, FormatError> {
         let surfaces = Surfaces::new(&gpu);
-        Self {
+        let (noise, main, menu) = (art.dither_images()?, art.main_camera_profile()?, art.menu_camera_profile()?);
+        Ok(Self {
             camera: Camera::new(&gpu, &surfaces),
+            menu_camera: Camera::new(&gpu, &surfaces),
             surfaces,
-            effects: Effects::new(&gpu, output, GAME_LOOK, noise, random_seed),
+            main_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, main, &noise, art.images()),
+            menu_effects: PostProcessingBehaviour::new(&gpu, output, menu, &noise, art.images()),
+            random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
+            random_seed,
+            output,
             map: None,
             next_map: None,
             shot_sparks: None,
@@ -105,13 +126,19 @@ impl Painter {
             sheets: None,
             targets: None,
             view: View::default(),
-            with_effects: true,
+            shown: Shown::Screen,
+            recorded_numbers: None,
             gpu,
-        }
+        })
+    }
+
+    pub fn enable_antialiasing(&mut self, is_enabled: bool) {
+        self.menu_effects.enable_antialiasing(is_enabled);
     }
 
     fn map(&mut self, art: &Art, scene: &Scene, gravity: f32) -> Map {
-        let stage = Stage::new(&self.gpu, &mut self.surfaces, art, scene);
+        let numbers = self.recorded_numbers.take().unwrap_or_else(|| RuntimeNumbers::in_our_order(art));
+        let stage = Stage::new(&self.gpu, &mut self.surfaces, art, &numbers, scene);
         report(&stage.not_drawn);
         let placed = Placed::of(scene);
         let shown: Vec<_> = scene.particles.iter().filter(|particles| placed.shown[particles.node]).collect();
@@ -207,48 +234,75 @@ impl Painter {
     }
 
     pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], players: &[Player], loose: Loose<'_>) {
-        if self.targets.as_ref().is_none_or(|[color, _]| [color.width(), color.height()] != size) {
-            self.targets = Some([self.gpu.target(size, SCENE_FORMAT), self.gpu.target(size, DEPTH_FORMAT)]);
+        if self.targets.as_ref().is_none_or(|held| [held.scene.width(), held.scene.height()] != size) {
+            self.targets = Some(Targets {
+                scene: self.gpu.target(size, SCENE_FORMAT),
+                depth: self.gpu.target(size, DEPTH_FORMAT),
+                screen: self.gpu.target(size, SCREEN_FORMAT),
+                screen_with_menu: self.gpu.target(size, SCENE_FORMAT),
+                finished: self.gpu.target(size, self.output),
+            });
         }
-        let Some([color, depth]) = &self.targets else { return };
-        let clip_from_world = self.view.clip_from_world(size[0] as f32 / size[1] as f32);
+        let Some(Targets { scene, depth, screen, screen_with_menu, finished }) = &self.targets else { return };
+        if let Some(seed) = self.random_seed {
+            self.random = UnityRandom::new(seed);
+            self.main_effects.start_noise_again();
+            self.menu_effects.start_noise_again();
+        }
+        let aspect = size[0] as f32 / size[1] as f32;
+        let clip_from_world = turned_over(self.view.clip_from_world(aspect));
         let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
-        let frame = Frame { clip_from_world, background: BACKGROUND, targets: [color, depth] };
+        let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         let (props, shot_sparks, ribbons, sheets) = (&self.props, &self.shot_sparks, &self.ribbons, &self.sheets);
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         {
             let mut pass = self.camera.begin(gpu, frame, &mut encoder);
             let pass = &mut pass;
-            if !loose.hide_world {
-                if let Some(map) = &self.map {
-                    map.stage.draw(surfaces, pass);
-                }
-                if let Some(props) = props {
-                    props.draw(gpu, surfaces, pass, loose.models);
-                }
-                if let Some(ribbons) = ribbons {
-                    ribbons.draw(gpu, surfaces, pass, loose.ribbons);
-                }
-                if let Some(Map { sparks, swarm, .. }) = &self.map {
-                    sparks.draw(gpu, surfaces, pass, swarm.emitters.iter().enumerate());
-                }
-                if let Some(sparks) = shot_sparks {
-                    sparks.draw(gpu, surfaces, pass, loose.emitters);
-                }
-                if let Some(figures) = figures {
-                    figures.draw(gpu, surfaces, pass, &players);
-                }
+            if let Some(map) = &self.map {
+                map.stage.draw(surfaces, pass);
+            }
+            if let Some(props) = props {
+                props.draw(gpu, surfaces, pass, loose.models);
+            }
+            if let Some(ribbons) = ribbons {
+                ribbons.draw(gpu, surfaces, pass, loose.ribbons);
+            }
+            if let Some(Map { sparks, swarm, .. }) = &self.map {
+                sparks.draw(gpu, surfaces, pass, swarm.emitters.iter().enumerate());
+            }
+            if let Some(sparks) = shot_sparks {
+                sparks.draw(gpu, surfaces, pass, loose.emitters);
+            }
+            if let Some(figures) = figures {
+                figures.draw(gpu, surfaces, pass, &players);
             }
             if let Some(sheets) = sheets {
                 sheets.draw(gpu, surfaces, pass, &loose.sheets);
             }
         }
-        if self.with_effects && !loose.hide_world {
-            self.effects.apply(&self.gpu, &mut encoder, color, target);
-        } else {
-            self.effects.copy(&self.gpu, &mut encoder, color, target);
+        if self.shown != Shown::Scene {
+            self.main_effects.on_render_image(gpu, &mut encoder, scene, screen, &mut self.random);
         }
+        if self.shown == Shown::Screen {
+            self.menu_effects.copy(gpu, &mut encoder, screen, screen_with_menu);
+            if let Some(sheets) = sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
+                let frame = Frame {
+                    clip_from_world: turned_over(View::clip_from_menu(aspect)),
+                    background: wgpu::LoadOp::Load,
+                    targets: [screen_with_menu, depth],
+                };
+                let mut pass = self.menu_camera.begin(gpu, frame, &mut encoder);
+                sheets.draw(gpu, surfaces, &mut pass, &loose.menu);
+            }
+            self.menu_effects.on_render_image(gpu, &mut encoder, screen_with_menu, finished, &mut self.random);
+        }
+        let shown = match self.shown {
+            Shown::Scene => scene,
+            Shown::MainCamera => screen,
+            Shown::Screen => finished,
+        };
+        self.menu_effects.turn_over(gpu, &mut encoder, shown, target);
         self.gpu.queue.submit([encoder.finish()]);
     }
 }

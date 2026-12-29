@@ -131,10 +131,7 @@ impl Object {
     }
 
     fn stretch(&self) -> Mat33 {
-        let shapes = self.own_and_parents.iter().map(|step| {
-            let [x, y, z] = matrix(step.rotation).columns;
-            Mat33 { columns: [x * step.scale.x, y * step.scale.y, z * step.scale.z] }
-        });
+        let shapes = self.own_and_parents.iter().map(stretched);
         let whole = shapes.reduce(|inner, outer| Mat33 { columns: inner.columns.map(|side| through(&outer, side)) });
         whole.unwrap_or(matrix(Quat::IDENTITY))
     }
@@ -142,7 +139,16 @@ impl Object {
     /// Unity places what is drawn by the matrix of its object, which ends in other last bits than [`Self::point`].
     pub fn middle_of_looks(&self, local: Vec3) -> Vec3 {
         let [x, y, z] = self.stretch().columns;
-        ((x * local.x + y * local.y) + z * local.z) + self.place().position
+        ((x * local.x + y * local.y) + z * local.z) + self.matrix_of_looks().1
+    }
+
+    /// The position in the matrix goes through the matrices of the parents, not through their rotations as
+    /// [`Self::place`] does.
+    pub fn matrix_of_looks(&self) -> (Mat33, Vec3) {
+        let mut steps = self.own_and_parents.iter();
+        let own = steps.next().map_or(vec3(0.0, 0.0, 0.0), |own| own.position);
+        let position = steps.fold(own, |position, parent| through(&stretched(parent), position) + parent.position);
+        (self.stretch(), position)
     }
 
     pub fn scale(&self) -> Vec3 {
@@ -240,6 +246,11 @@ pub fn reciprocal(value: f32) -> f32 {
     let estimate = reciprocal_estimate(value);
     let closer = (A_LITTLE_OVER_TWO - estimate * value) * estimate;
     (2.0 - closer * value) * closer
+}
+
+fn stretched(step: &Local) -> Mat33 {
+    let [x, y, z] = matrix(step.rotation).columns;
+    Mat33 { columns: [x * step.scale.x, y * step.scale.y, z * step.scale.z] }
 }
 
 fn through(outer: &Mat33, side: Vec3) -> Vec3 {

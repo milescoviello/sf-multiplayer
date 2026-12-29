@@ -65,9 +65,8 @@ impl Menus {
 }
 
 pub fn with_menu<'a>(menus: Option<&Menus>, visible: bool, mut loose: Loose<'a>) -> Loose<'a> {
-    loose.hide_world = visible && menus.is_some();
     if visible && let Some(menus) = menus {
-        loose.sheets.extend(menus.sheets());
+        loose.menu = menus.sheets();
     }
     loose
 }
@@ -145,11 +144,9 @@ mod tests {
         screen.elements[0].picture = None;
         let menus = menus(screen);
         let shown = with_menu(Some(&menus), true, Loose::default());
-        assert_eq!(shown.sheets.len(), 1);
-        assert!(shown.hide_world);
+        assert_eq!((shown.sheets.len(), shown.menu.len()), (0, 1));
         let hidden = with_menu(Some(&menus), false, Loose::default());
-        assert_eq!(hidden.sheets.len(), 0);
-        assert!(!hidden.hide_world);
+        assert_eq!(hidden.menu.len(), 0);
     }
 
     #[test]

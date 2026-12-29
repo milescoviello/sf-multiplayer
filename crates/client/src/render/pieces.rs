@@ -5,9 +5,15 @@ use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Drawable, Look, Material, Mesh};
 
 use super::Gpu;
+use super::forward_shader_render_loop::{
+    RenderObjectData, RuntimeNumbers, back_to_front, front_to_back, sprite_properties_hash,
+};
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use crate::view::depth;
 
 const LAST_OPAQUE_QUEUE: u32 = 2500;
+const MOST_BATCHED_VERTICES: usize = 300;
+const BATCHED: u32 = 2;
 
 #[derive(Clone, PartialEq)]
 pub struct Part {
@@ -21,6 +27,9 @@ struct Shape {
     center: Vec3,
     tint: [f32; 4],
     image: Option<usize>,
+    material_index: usize,
+    mesh: u32,
+    sprite: Option<SpriteBatching>,
 }
 
 pub struct Item {
@@ -30,9 +39,14 @@ pub struct Item {
     pub image: Option<usize>,
     pub part: Part,
     pub instance: Instance,
-    pub queue: u32,
-    pub layer: (i16, i16),
-    pub distance: f32,
+    data: RenderObjectData,
+    sprite: Option<SpriteBatching>,
+}
+
+#[derive(Clone, Copy)]
+struct SpriteBatching {
+    properties: u32,
+    vertices: usize,
 }
 
 pub struct Batch {
@@ -132,11 +146,12 @@ fn center(mesh: &Mesh) -> Vec3 {
     let points = || mesh.vertices.iter().map(|vertex| Vec3::from(vertex.position));
     let low = points().fold(Vec3::INFINITY, Vec3::min);
     let high = points().fold(Vec3::NEG_INFINITY, Vec3::max);
-    if low.is_finite() { (low + high) / 2.0 } else { Vec3::ZERO }
+    if low.is_finite() { (low + high) * 0.5 } else { Vec3::ZERO }
 }
 
 pub struct Builder<'a> {
     art: &'a Art,
+    numbers: &'a RuntimeNumbers,
     pub shapes: Shapes,
     meshes: Vec<Option<Vec<Part>>>,
     sprites: Vec<Option<Vec<Part>>>,
@@ -145,9 +160,10 @@ pub struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
-    pub fn new(art: &'a Art) -> Self {
+    pub fn new(art: &'a Art, numbers: &'a RuntimeNumbers) -> Self {
         Self {
             art,
+            numbers,
             shapes: Shapes::default(),
             meshes: vec![None; art.meshes().len()],
             sprites: vec![None; art.sprites().len()],
@@ -164,14 +180,20 @@ impl<'a> Builder<'a> {
                 let shapes = &mut self.shapes;
                 let parts = self.meshes[*mesh].get_or_insert_with(|| shapes.add(geometry)).clone();
                 let center = center(geometry);
+                let last = parts.len().saturating_sub(1);
                 for (index, material) in drawable.materials.iter().enumerate() {
-                    if let Some(part) = parts.get(index).or(parts.last()).cloned() {
-                        self.push(
-                            drawable,
-                            *material,
-                            world,
-                            Shape { flip: Vec3::ONE, part, center, tint: WHITE, image: None },
-                        );
+                    if let Some(part) = parts.get(index.min(last)).cloned() {
+                        let shape = Shape {
+                            flip: Vec3::ONE,
+                            part,
+                            center,
+                            tint: WHITE,
+                            image: None,
+                            material_index: index,
+                            mesh: self.numbers.mesh(*mesh) << 16 | index.min(last) as u32,
+                            sprite: None,
+                        };
+                        self.push(drawable, *material, world, shape);
                     }
                 }
             }
@@ -186,10 +208,27 @@ impl<'a> Builder<'a> {
                 let side = |flipped: bool| if flipped { -1.0 } else { 1.0 };
                 let flip = Vec3::new(side(look.flip[0]), side(look.flip[1]), 1.0);
                 let material = drawable.materials.first().copied().flatten();
-                let center = center(&sprite_data.mesh);
+                let [x, y] = sprite_data.center;
+                let center = Vec3::new(x, y, 0.0);
+                let texture_size = sprite_data.image.map_or([0, 0], |image| {
+                    let image = &art.images()[image];
+                    [image.width, image.height]
+                });
+                let texture = sprite_data.image.map_or(0, |image| self.numbers.texture(image));
                 for part in parts {
-                    let shape =
-                        Shape { flip, part, center, tint: look.color.map(in_eight_bits), image: sprite_data.image };
+                    let shape = Shape {
+                        flip,
+                        part,
+                        center,
+                        tint: look.color.map(in_eight_bits),
+                        image: sprite_data.image,
+                        material_index: 0,
+                        mesh: 0,
+                        sprite: Some(SpriteBatching {
+                            properties: sprite_properties_hash(texture, texture_size),
+                            vertices: sprite_data.mesh.vertices.len(),
+                        }),
+                    };
                     self.push(drawable, material, world, shape);
                 }
             }
@@ -202,6 +241,7 @@ impl<'a> Builder<'a> {
             self.not_drawn.insert("a renderer without a material".to_owned());
             return;
         };
+        let (shader, material_number) = self.numbers.material(material);
         let paint = match paint(&self.art.materials()[material]) {
             Ok(paint) => paint,
             Err(shader) => {
@@ -224,23 +264,39 @@ impl<'a> Builder<'a> {
                 emission: paint.emission,
                 uv_scale_offset: paint.uv_scale_offset,
                 metallic_cutoff: paint.metallic_cutoff,
+                is_batched: 0,
             },
-            queue: paint.queue,
-            layer: (drawable.layer, drawable.order),
-            distance: world.transform_point3(shape.center).x,
+            data: RenderObjectData {
+                node: drawable.node,
+                material_index: shape.material_index,
+                layer: (drawable.layer, drawable.order),
+                queue: paint.queue,
+                distance: -depth(world.transform_point3(shape.center)),
+                shader,
+                material: material_number << 20 | shape.sprite.map_or(0, |sprite| sprite.properties & 0xf_ffff),
+                mesh: shape.mesh,
+            },
+            sprite: shape.sprite,
         });
     }
 }
 
 pub fn sort(items: &mut [Item]) {
     items.sort_by(|a, b| {
-        let see_through = |item: &Item| item.queue > LAST_OPAQUE_QUEUE;
-        see_through(a)
-            .cmp(&see_through(b))
-            .then(a.layer.cmp(&b.layer))
-            .then(a.queue.cmp(&b.queue))
-            .then(if see_through(a) { b.distance.total_cmp(&a.distance) } else { a.distance.total_cmp(&b.distance) })
+        let see_through = |item: &Item| item.data.queue > LAST_OPAQUE_QUEUE;
+        see_through(a).cmp(&see_through(b)).then_with(|| {
+            let compare = if see_through(a) { back_to_front } else { front_to_back };
+            compare(&a.data, &b.data)
+        })
     });
+    let kind = |item: &Item| item.sprite.map(|sprite| (item.surface, item.data.material, sprite.properties));
+    for together in items.chunk_by_mut(|a, b| a.sprite.is_some() && kind(a) == kind(b)) {
+        let first =
+            together.iter().position(|item| item.sprite.is_some_and(|own| own.vertices <= MOST_BATCHED_VERTICES));
+        if let (Some(first), 2..) = (first, together.len()) {
+            together[first..].iter_mut().for_each(|item| item.instance.is_batched = BATCHED);
+        }
+    }
 }
 
 pub fn batches(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, items: Vec<Item>) -> Vec<Batch> {

@@ -34,7 +34,14 @@ pub struct Figures {
 fn instance(world: Affine3A, color: [f32; 4]) -> Instance {
     let rows = Mat4::from(world).transpose();
     let rows = [rows.x_axis.into(), rows.y_axis.into(), rows.z_axis.into()];
-    Instance { rows, color, emission: [0.0; 4], uv_scale_offset: [1.0, 1.0, 0.0, 0.0], metallic_cutoff: [0.0; 2] }
+    Instance {
+        rows,
+        color,
+        emission: [0.0; 4],
+        uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
+        metallic_cutoff: [0.0; 2],
+        is_batched: 0,
+    }
 }
 
 fn corners(mesh: &Mesh) -> Vec<Vertex> {

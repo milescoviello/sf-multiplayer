@@ -1,5 +1,5 @@
-mod effects;
 mod figures;
+mod forward_shader_render_loop;
 mod images;
 mod pieces;
 mod props;
@@ -11,8 +11,9 @@ mod surfaces;
 
 use std::error::Error;
 
-pub use effects::{Effects, Look};
 pub use figures::{Figures, Player};
+pub use forward_shader_render_loop::{RuntimeNumbers, sprite_properties_hash};
+pub use images::upload;
 pub use props::Props;
 pub use ribbons::Ribbons;
 pub use sheets::Sheets;
@@ -59,6 +60,25 @@ impl Gpu {
             view_formats: &[],
             texture_binding_view_dimension: None,
         })
+    }
+
+    pub fn texture(&self, [width, height]: [u32; 2], format: wgpu::TextureFormat, bytes: &[u8]) -> wgpu::Texture {
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let bytes_per_row = Some(bytes.len() as u32 / height);
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row, rows_per_image: None };
+        self.queue.write_texture(texture.as_image_copy(), bytes, layout, size);
+        texture
     }
 
     pub fn buffer(&self, usage: wgpu::BufferUsages, bytes: &[u8]) -> wgpu::Buffer {

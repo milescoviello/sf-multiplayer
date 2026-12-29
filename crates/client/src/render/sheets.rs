@@ -79,6 +79,7 @@ fn instance(sheet: &Sheet) -> Instance {
         emission: [0.0; 4],
         uv_scale_offset: [1.0, 1.0, 0.0, 0.0],
         metallic_cutoff: sharpness,
+        is_batched: 0,
     }
 }
 

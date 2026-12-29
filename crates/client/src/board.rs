@@ -233,6 +233,16 @@ impl Board {
         Self { states, screen, fonts: fonts.into(), cutouts, typed: None, caret: None }
     }
 
+    pub fn fill_the_view(&mut self, aspect: f32) {
+        const HEIGHT_IN_PIXELS: f32 = 1080.0;
+        const HEIGHT: f32 = 20.0;
+        let Some(canvas) = self.screen.elements.first_mut() else { return };
+        let frame = canvas.frame.unwrap_or_default();
+        canvas.frame = Some(Frame { size: [HEIGHT_IN_PIXELS * aspect, HEIGHT_IN_PIXELS], ..frame });
+        canvas.position = [0.0; 3];
+        canvas.scale = [HEIGHT / HEIGHT_IN_PIXELS; 3];
+    }
+
     pub fn hold_at(&mut self, element: usize, at: Vec3) {
         self.states[element].held_at = Some(at);
     }

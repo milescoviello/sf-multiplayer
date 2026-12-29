@@ -3,6 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Scene};
 
+use super::forward_shader_render_loop::RuntimeNumbers;
 use super::pieces::{Batch, Builder, batches, rows, sort};
 use super::surfaces::{Instance, Surfaces};
 use super::{Gpu, view_of};
@@ -10,7 +11,7 @@ use crate::place::Placed;
 
 pub struct Frame<'a> {
     pub clip_from_world: Mat4,
-    pub background: wgpu::Color,
+    pub background: wgpu::LoadOp<wgpu::Color>,
     pub targets: [&'a wgpu::Texture; 2],
 }
 
@@ -41,9 +42,9 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, scene: &Scene) -> Self {
+    pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, numbers: &RuntimeNumbers, scene: &Scene) -> Self {
         let placed = Placed::of(scene);
-        let mut builder = Builder::new(art);
+        let mut builder = Builder::new(art, numbers);
         for drawable in &scene.drawables {
             if drawable.enabled && placed.shown[drawable.node] {
                 builder.add(drawable, placed.world[drawable.node]);
@@ -132,7 +133,7 @@ impl Camera {
                 view: &view_of(color),
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(background), store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations { load: background, store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &view_of(depth),
