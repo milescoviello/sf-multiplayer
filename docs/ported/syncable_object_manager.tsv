@@ -1,0 +1,6 @@
+SyncableObjectManager..ctor	inline	crates/client/src/syncable.rs::SyncableObjectManager::new	timestamp initial state
+SyncableObjectManager.Start	inline	crates/client/src/syncable.rs::SyncableObjectManager::start	empty in the game
+SyncableObjectManager.Update	inline	crates/client/src/syncable.rs::SyncableObjectManager::update	empty in the game
+SyncableObjectManager.LateUpdate	port	crates/client/src/syncable.rs::SyncableObjectManager::late_update	both channels and callback order have tests
+SyncableObjectManager.ListenForPackages	port	crates/client/src/syncable.rs::SyncableObjectManager::listen_for_packages	timestamp filtering and update-channel selection have tests
+SyncableObjectManager.ReceivedPackage	port	crates/client/src/syncable.rs::SyncableObjectManager::received_package	recipient, active/default/listening and DontSyncForSeconds gates have tests
