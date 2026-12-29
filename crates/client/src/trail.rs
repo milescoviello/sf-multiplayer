@@ -5,6 +5,7 @@ use sf_maps::draw::TrailLook;
 use sf_maps::evaluate;
 
 use crate::figure::Outline;
+use crate::line::Line;
 
 struct Place {
     at: Vec2,
@@ -57,13 +58,13 @@ impl Trail {
     }
 
     pub fn outline(&self) -> Outline {
-        let mut outline = Outline::default();
-        let round = self.look.corner_vertices > 0 || self.look.cap_vertices > 0;
+        let TrailLook { width, width_along, corner_vertices, cap_vertices, .. } = &self.look;
         let points = self.points();
-        if points.windows(2).any(|pair| pair[0] != pair[1]) {
-            outline.line(&points, round, |way| self.look.width * evaluate(&self.look.width_along, way) / 2.0);
+        if points.windows(2).all(|pair| pair[0] == pair[1]) {
+            return Outline::default();
         }
-        outline
+        let line = Line { points: &points, corner_vertices: *corner_vertices, cap_vertices: *cap_vertices };
+        line.outline(|way| width * evaluate(width_along, way) / 2.0)
     }
 }
 

@@ -16,6 +16,7 @@ pub mod keys;
 pub mod letters;
 pub mod level_creator;
 pub mod level_manager;
+pub mod line;
 pub mod local;
 pub mod local_match;
 pub mod mixer;
