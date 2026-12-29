@@ -5,7 +5,7 @@ use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
 use crate::queries::Cast;
-use crate::scene::{BodyId, Pair, Scene, Shape};
+use crate::scene::{BodyId, Form, Pair, Scene, Shape};
 
 pub type ShapeId = usize;
 
@@ -38,21 +38,23 @@ impl Scene {
 
     pub fn add(&mut self, body: Body) -> BodyId {
         let id = self.body_ids.take();
-        self.gone_bodies.remove(&id);
+        fill(&mut self.are_bodies_here, id, true);
         self.groups.add_body(id);
         fill(&mut self.bodies, id, body);
-        self.body_numbers.insert(id, self.numbers.take());
+        let number = Some(self.numbers.take());
+        fill(&mut self.body_numbers, id, number);
         id
     }
 
     pub fn add_shape(&mut self, shape: Shape) -> ShapeId {
         let id = self.shape_ids.take();
-        self.gone_shapes.remove(&id);
+        fill(&mut self.are_shapes_here, id, true);
         self.new_shapes.push(id);
         if shape.body.is_none() {
             self.fixed_numbers.insert(id, self.numbers.take());
         }
         fill(&mut self.shapes, id, shape);
+        self.reach.forget(id);
         self.index_a_shape(id);
         id
     }
@@ -89,7 +91,7 @@ impl Scene {
     }
 
     pub fn pull_on(&self, id: JointId) -> f32 {
-        self.pulls.get(&id).copied().unwrap_or_default()
+        self.pulls.iter().find(|(joint, _)| *joint == id).map_or(0.0, |(_, pull)| *pull)
     }
 
     pub fn joint(&self, id: JointId) -> Option<&Joint> {
@@ -120,7 +122,13 @@ impl Scene {
 
     pub fn reshape(&mut self, shape: ShapeId, new: Shape) {
         self.shapes[shape] = new;
+        self.reach.forget(shape);
         self.shape_was_placed(shape);
+    }
+
+    pub fn resize_shape(&mut self, shape: ShapeId, form: Form) {
+        self.shapes[shape].form = form;
+        self.reach.forget(shape);
     }
 
     /// Unity filters the pairs of a shape again whenever a script writes its layer, also when it stays the same. Pairs of
@@ -147,12 +155,12 @@ impl Scene {
     }
 
     pub fn shapes_of(&self, body: BodyId) -> impl Iterator<Item = ShapeId> {
-        let is_own = move |shape: &ShapeId| self.shapes[*shape].body == Some(body) && !self.gone_shapes.contains(shape);
+        let is_own = move |shape: &ShapeId| self.shapes[*shape].body == Some(body) && self.are_shapes_here[*shape];
         (0..self.shapes.len()).filter(is_own)
     }
 
     pub fn is_here(&self, body: BodyId) -> bool {
-        body < self.bodies.len() && !self.gone_bodies.contains(&body)
+        self.are_bodies_here.get(body).is_some_and(|is_here| *is_here)
     }
 
     pub fn remove(&mut self, body: BodyId) {
@@ -172,9 +180,9 @@ impl Scene {
         self.smoothing.forget(body);
         self.targets.remove(&body);
         self.settling.remove(&body);
-        self.gone_bodies.insert(body);
+        self.are_bodies_here[body] = false;
         self.leaving_bodies.push(body);
-        self.leaving_numbers.extend(self.body_numbers.remove(&body));
+        self.leaving_numbers.extend(self.body_numbers[body].take());
     }
 
     pub fn remove_joint(&mut self, id: JointId) {
@@ -202,7 +210,7 @@ impl Scene {
     }
 
     pub fn remove_shape(&mut self, shape: ShapeId) {
-        if !self.gone_shapes.insert(shape) {
+        if !std::mem::take(&mut self.are_shapes_here[shape]) {
             return;
         }
         let is_its_own = |early: &mut Early| early.key.0 == shape || early.key.1 == shape;

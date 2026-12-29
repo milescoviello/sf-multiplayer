@@ -56,16 +56,26 @@ pub struct Anchor {
     pub on_b: Vec3,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Anchors([Option<Anchor>; 2]);
+
+impl Anchors {
+    pub fn iter(&self) -> impl Iterator<Item = &Anchor> {
+        self.0.iter().flatten()
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Patch {
     pub normals: [Vec3; 2],
     pub surface: Surface,
-    pub anchors: Vec<Anchor>,
+    pub anchors: Anchors,
     pub broken: bool,
 }
 
 #[derive(Clone, Debug)]
 pub struct Held {
+    normal: Vec3,
     pub points: Vec<Contact>,
     pub patch: Patch,
 }
@@ -73,50 +83,51 @@ pub struct Held {
 /// A bug of the engine: of four constraints solved at once it drops the patches that nothing touches any more from the
 /// lists of points but not from the patches, so points hold on to the anchors of the wrong patch.
 pub fn held(old: &[Patch], points: &[Point], [a, b]: [&Transform; 2], four_at_once: bool) -> Vec<Held> {
-    let mut patches: Vec<Held> = old
-        .iter()
-        .filter(|patch| !patch.broken && !patch.anchors.is_empty() && still_fits(patch, a, b))
-        .map(|patch| Held { points: vec![], patch: patch.clone() })
-        .collect();
-    let mut normals: Vec<Vec3> = patches.iter().map(|held| a.rotation.rotate(held.patch.normals[0])).collect();
-    for stretch in stretches(points) {
+    let mut patches: Vec<Held> = Vec::with_capacity(old.len() + 1);
+    for patch in old {
+        if !patch.broken && patch.anchors.0[0].is_some() && still_fits(patch, a, b) {
+            patches.push(Held { normal: a.rotation.rotate(patch.normals[0]), points: vec![], patch: *patch });
+        }
+    }
+    let mut rest = points;
+    while let Some(stretch) = first_stretch(&mut rest) {
         let normal = stretch[0].contact.normal;
         let surface = stretch[0].surface();
-        let fits =
-            |index: &usize| normal.dot(normals[*index]) >= SAME_NORMAL && patches[*index].patch.surface == surface;
-        let index = (0..patches.len()).find(fits).unwrap_or(patches.len());
+        let fits = |held: &Held| normal.dot(held.normal) >= SAME_NORMAL && held.patch.surface == surface;
+        let index = patches.iter().position(fits).unwrap_or(patches.len());
         if index == patches.len() {
             let own = [a.rotation.rotate_inverse(normal), b.rotation.rotate_inverse(normal)];
-            let patch = Patch { normals: own, surface, anchors: vec![], broken: false };
-            patches.push(Held { points: vec![], patch });
-            normals.push(normal);
+            let patch = Patch { normals: own, surface, anchors: Anchors::default(), broken: false };
+            patches.push(Held { normal, points: vec![], patch });
         }
         patches[index].points.splice(0..0, stretch.iter().map(|point| point.contact));
     }
-    for Held { points, patch } in &mut patches {
+    for Held { points, patch, .. } in &mut patches {
         grow(patch, points, a, b);
     }
     if !four_at_once {
         patches.retain(|held| !held.points.is_empty());
         return patches;
     }
-    let (lists, patches): (Vec<_>, Vec<_>) = patches.into_iter().map(|held| (held.points, held.patch)).unzip();
-    let touched = lists.into_iter().filter(|points| !points.is_empty());
-    touched.zip(patches).map(|(points, patch)| Held { points, patch }).collect()
+    let mut kept = 0;
+    for index in 0..patches.len() {
+        if !patches[index].points.is_empty() {
+            patches[kept].points = std::mem::take(&mut patches[index].points);
+            kept += 1;
+        }
+    }
+    patches.truncate(kept);
+    patches
 }
 
-fn stretches(points: &[Point]) -> Vec<&[Point]> {
-    let mut found = Vec::new();
-    let mut rest = points;
-    while let Some(first) = rest.first() {
-        let is_same = |point: &&Point| {
-            point.surface() == first.surface() && point.contact.normal.dot(first.contact.normal) >= SAME_NORMAL
-        };
-        let (stretch, others) = rest.split_at(rest.iter().take_while(is_same).count().max(1));
-        found.push(stretch);
-        rest = others;
-    }
-    found
+fn first_stretch<'a>(points: &mut &'a [Point]) -> Option<&'a [Point]> {
+    let first = points.first()?;
+    let is_same = |point: &&Point| {
+        point.surface() == first.surface() && point.contact.normal.dot(first.contact.normal) >= SAME_NORMAL
+    };
+    let (stretch, others) = points.split_at(points.iter().take_while(is_same).count().max(1));
+    *points = others;
+    Some(stretch)
 }
 
 fn still_fits(patch: &Patch, a: &Transform, b: &Transform) -> bool {
@@ -133,35 +144,38 @@ fn still_fits(patch: &Patch, a: &Transform, b: &Transform) -> bool {
 }
 
 fn grow(patch: &mut Patch, contacts: &[Contact], a: &Transform, b: &Transform) {
-    if patch.anchors.len() == 2 {
+    let known = patch.anchors.0.map(|anchor| anchor.map(|anchor| a.point(anchor.on_a)));
+    if known[1].is_some() {
         return;
     }
-    let mut places: Vec<Vec3> = patch.anchors.iter().map(|anchor| a.point(anchor.on_a)).collect();
+    let mut places = known;
     let mut apart = 0.0;
     for contact in contacts.iter().filter(|contact| contact.separation < TOUCHING) {
         let away = |from: Vec3| (contact.point - from).magnitude_squared();
-        match places[..] {
-            [] => places.push(contact.point),
-            [first] => {
+        match places {
+            [None, _] => places[0] = Some(contact.point),
+            [Some(first), None] => {
                 apart = away(first);
                 if apart > ANCHOR_SLIP * ANCHOR_SLIP {
-                    places.push(contact.point);
+                    places[1] = Some(contact.point);
                 }
             }
-            [first, second, ..] => {
+            [Some(first), Some(second)] => {
                 let (from_first, from_second) = (away(first), away(second));
                 if from_first > from_second {
                     if from_first > apart {
-                        (places[1], apart) = (contact.point, from_first);
+                        (places[1], apart) = (Some(contact.point), from_first);
                     }
                 } else if from_second > apart {
-                    (places[0], apart) = (contact.point, from_second);
+                    (places[0], apart) = (Some(contact.point), from_second);
                 }
             }
         }
     }
-    for place in &places[patch.anchors.len()..] {
-        patch.anchors.push(Anchor { on_a: into(a, *place), on_b: into(b, *place) });
+    for ((anchor, place), known) in patch.anchors.0.iter_mut().zip(places).zip(known) {
+        if known.is_none() {
+            *anchor = place.map(|place| Anchor { on_a: into(a, place), on_b: into(b, place) });
+        }
     }
 }
 

@@ -1,11 +1,11 @@
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
-use sf_physics::{BodyId, ShapeId, Touched};
+use sf_physics::{BodyId, ShapeId};
 
 use crate::arrival::Cue;
 use crate::scripts::{
@@ -481,17 +481,20 @@ impl Level {
     }
 
     pub fn tell_what_touched(&mut self, stage: &mut Stage, velocities: &[Vec3]) {
-        let touches = stage.scene.touches().to_vec();
+        let touches = stage.scene.touches().iter();
+        let touches: Vec<_> = touches.map(|touch| (touch.shapes, touch.contacts[0].point, touch.is_new)).collect();
+        if touches.is_empty() {
+            return;
+        }
         let nodes = self.nodes_of_shapes(stage);
         let step_seconds = stage.scene.settings.step_seconds;
-        for Touched { shapes: (one, other), contacts, is_new } in touches {
-            let at = contacts[0].point;
+        for ((one, other), at, is_new) in touches {
             for (own, other) in [(one, other), (other, one)] {
-                let Some(node) = nodes.get(&own).filter(|node| !self.scripts_at[**node].is_empty()) else { continue };
+                let Some(node) = nodes[own].filter(|node| !self.scripts_at[*node].is_empty()) else { continue };
                 let [own, by] = [own, other].map(|shape| stage.scene.shapes[shape].body);
                 let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| velocities[body]);
                 let touch = Touch { by, at, rush: speed(by) - speed(own), is_new };
-                self.run_at(stage, *node, step_seconds, |script, moment| {
+                self.run_at(stage, node, step_seconds, |script, moment| {
                     if touch.is_new {
                         script.on_collision_enter(moment, &touch);
                     } else {
@@ -502,14 +505,20 @@ impl Level {
         }
     }
 
-    fn nodes_of_shapes(&self, stage: &Stage) -> HashMap<ShapeId, usize> {
-        let holders: HashMap<BodyId, usize> =
-            self.added.bodies.iter().enumerate().filter_map(|(node, body)| Some(((*body)?, node))).collect();
-        let shapes = self.added.colliders.iter().filter_map(|own| Some((own.solid?.0, own.node)));
-        let told = |(shape, node): (ShapeId, usize)| {
-            (shape, stage.scene.shapes[shape].body.and_then(|body| holders.get(&body).copied()).unwrap_or(node))
-        };
-        shapes.map(told).collect()
+    fn nodes_of_shapes(&self, stage: &Stage) -> Vec<Option<usize>> {
+        let mut holders = vec![None; stage.scene.bodies.len()];
+        for (node, body) in self.added.bodies.iter().enumerate() {
+            if let Some(body) = body {
+                holders[*body] = Some(node);
+            }
+        }
+        let mut nodes = vec![None; stage.scene.shapes.len()];
+        for own in &self.added.colliders {
+            if let Some((shape, ..)) = own.solid {
+                nodes[shape] = stage.scene.shapes[shape].body.and_then(|body| holders[body]).or(Some(own.node));
+            }
+        }
+        nodes
     }
 
     fn act(&mut self, stage: &mut Stage, seconds: f32, asked: Vec<Call>) {

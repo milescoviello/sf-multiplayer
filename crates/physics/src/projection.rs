@@ -2,18 +2,26 @@ use std::collections::VecDeque;
 
 use crate::joint::{Freedom, Joint};
 use crate::math::{Transform, vec3};
+use crate::rounds::Bodies;
 use crate::sse;
 
-#[derive(Clone, Copy)]
-pub struct Link<'a> {
-    pub joint: &'a Joint,
-    pub sides: [Option<usize>; 2],
-    pub frames_in_centers: [Transform; 2],
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hinge {
+    pub bodies: Bodies,
+    pub movable: Bodies,
+    pub is_pulled: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
 struct Branch {
     body: usize,
     joint: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Chains {
+    hinges: Vec<Hinge>,
+    pulled: Vec<Branch>,
 }
 
 const PULLED_TO_AN_ANCHOR: u32 = 1 << 31;
@@ -21,17 +29,17 @@ const ANCHORED: u32 = 1 << 30;
 
 /// Which part of a chain stays where it is and which ones are pulled along depends on the order in which joints joined
 /// the bodies into a group.
-fn groups(links: &[Link], bodies: usize) -> Vec<Vec<usize>> {
+fn groups(hinges: &[Hinge], bodies: usize) -> Vec<Vec<usize>> {
     let mut root_of: Vec<usize> = (0..bodies).collect();
     let mut heights = vec![0u32; bodies];
     let mut members: Vec<Vec<usize>> = vec![vec![]; bodies];
-    for link in links {
-        for body in link.joint.bodies.into_iter().flatten() {
+    for hinge in hinges {
+        for body in hinge.bodies.into_iter().flatten() {
             if root_of[body] == body && members[body].is_empty() {
                 members[body].push(body);
             }
         }
-        let [Some(one), Some(other)] = link.joint.bodies.map(|body| Some(root_of[body?])) else { continue };
+        let [Some(one), Some(other)] = hinge.bodies.map(|body| Some(root_of[body?])) else { continue };
         if one == other {
             continue;
         }
@@ -49,26 +57,26 @@ fn groups(links: &[Link], bodies: usize) -> Vec<Vec<usize>> {
     members
 }
 
-fn branches(links: &[Link], bodies: usize) -> Vec<Branch> {
+fn branches(hinges: &[Hinge], bodies: usize) -> Vec<Branch> {
     let mut held_by = vec![Vec::new(); bodies];
-    for (index, link) in links.iter().enumerate() {
-        for body in link.sides.iter().flatten() {
+    for (index, hinge) in hinges.iter().enumerate() {
+        for body in hinge.movable.iter().flatten() {
             held_by[*body].push(index);
         }
     }
-    let other = |joint: usize, body: usize| links[joint].sides.into_iter().flatten().find(|other| *other != body);
+    let other = |joint: usize, body: usize| hinges[joint].movable.into_iter().flatten().find(|other| *other != body);
     let anchor = |body: usize| held_by[body].iter().copied().find(|joint| other(*joint, body).is_none());
     let rank = |body: usize| {
         let to_bodies = held_by[body].iter().filter(|joint| other(**joint, body).is_some()).count() as u32;
         to_bodies
             + anchor(body).map_or(0, |joint| {
-                let is_pulled = links[joint].joint.projection_distance.is_some();
+                let is_pulled = hinges[joint].is_pulled;
                 ANCHORED + if is_pulled { PULLED_TO_AN_ANCHOR } else { 0 }
             })
     };
     let mut found: Vec<Branch> = Vec::new();
     let mut is_known = vec![false; bodies];
-    for group in groups(links, bodies) {
+    for group in groups(hinges, bodies) {
         let movable = group.into_iter().filter(|body| !held_by[*body].is_empty());
         let mut ranked: Vec<(u32, usize)> = movable.map(|body| (rank(body), body)).collect();
         sort(&mut ranked, |one, other| one.0 > other.0);
@@ -141,14 +149,25 @@ fn sort<T: Copy>(all: &mut [T], is_first: impl Fn(&T, &T) -> bool + Copy) {
     sort(&mut after[1..], is_first);
 }
 
-pub fn project(links: &[Link], places: &mut [Transform]) {
-    for Branch { body, joint } in branches(links, places.len()) {
-        let Link { joint, sides, frames_in_centers } = links[joint];
-        let Some(farthest) = joint.projection_distance else { continue };
-        let at = joint.bodies.map(|body| body.map_or(Transform::IDENTITY, |body| places[body]));
-        let side = usize::from(sides[1] == Some(body));
-        if let Some(place) = pulled(joint, &frames_in_centers, farthest, at, side) {
-            places[body] = place;
+impl Chains {
+    pub fn follow(&mut self, hinges: impl Iterator<Item = Hinge> + Clone, bodies: usize) {
+        if hinges.clone().eq(self.hinges.iter().copied()) {
+            return;
+        }
+        self.hinges = hinges.collect();
+        self.pulled = branches(&self.hinges, bodies);
+        self.pulled.retain(|branch| self.hinges[branch.joint].is_pulled);
+    }
+
+    pub fn project(&self, joints: &[Joint], frames_in_centers: &[[Transform; 2]], places: &mut [Transform]) {
+        for Branch { body, joint } in &self.pulled {
+            let (own, frames) = (&joints[*joint], &frames_in_centers[*joint]);
+            let Some(farthest) = own.projection_distance else { continue };
+            let at = own.bodies.map(|body| body.map_or(Transform::IDENTITY, |body| places[body]));
+            let side = usize::from(self.hinges[*joint].movable[1] == Some(*body));
+            if let Some(place) = pulled(own, frames, farthest, at, side) {
+                places[*body] = place;
+            }
         }
     }
 }
@@ -164,7 +183,7 @@ fn pulled(
     if sse::dot4(a.rotation, b.rotation) < 0.0 {
         b.rotation = b.rotation * -1.0;
     }
-    let (off, rotation) = (a.rotation.rotate_inverse(b.position - a.position), a.rotation.conjugate() * b.rotation);
+    let off = a.rotation.rotate_inverse(b.position - a.position);
     let kept = |axis: usize, part: f32| if joint.linear[axis] == Freedom::Locked { part } else { 0.0 };
     let stretched = vec3(kept(0, off.x), kept(1, off.y), kept(2, off.z));
     let squared = stretched.magnitude_squared();
@@ -172,7 +191,7 @@ fn pulled(
         return None;
     }
     let near = stretched * (1.0 / squared.sqrt()) * farthest;
-    let wanted = Transform { position: near + (off - stretched), rotation };
+    let wanted = Transform { position: near + (off - stretched), rotation: a.rotation.conjugate() * b.rotation };
     let place = if side == 1 {
         a.child(&wanted.child(&own_b.inverse()))
     } else {

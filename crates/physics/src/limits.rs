@@ -1,20 +1,21 @@
 use crate::joint::{Frames, Freedom, Give, Joint};
 use crate::math::{Quat, Vec3, vec3};
-use crate::rows::Row;
+use crate::rows::{Drawn, Row};
 use crate::trig::tangent;
 
 const CLOSE: f32 = 1e-6;
 const TURNING_PAD: f32 = 0.2;
 const MOVING_PAD: f32 = 0.01;
 
-pub fn turning(joint: &Joint, frames: &Frames, rows: &mut Vec<Row>) {
+pub fn turning(joint: &Joint, frames: &Frames, rows: &mut Drawn) {
     let (swing, twist) = swing_and_twist(frames.b_in_a.rotation);
     let (y_is_limited, z_is_limited) = (joint.swing[0] == Freedom::Limited, joint.swing[1] == Freedom::Limited);
     let ([y, z], give) = (joint.swing_limits, joint.swing_give);
     if y_is_limited && z_is_limited {
         let cone = Cone { most: [tangent(z / 4.0), tangent(y / 4.0)], pad: pad(give, TURNING_PAD / 4.0) };
-        let row = |(axis, error)| Row::turning(frames.a.rotation.rotate(axis), error).limit(give);
-        rows.extend(cone.limit(swing).map(row));
+        if let Some((axis, error)) = cone.limit(swing) {
+            rows.limit(Row::turning(frames.a.rotation.rotate(axis), error).limit(give));
+        }
     } else if y_is_limited || z_is_limited {
         let (side, most, sine) = if y_is_limited { (0, y, swing.y) } else { (1, z, swing.z) };
         let axis = frames.axes_a[side + 1];
@@ -41,17 +42,17 @@ fn pad(give: Give, angle: f32) -> f32 {
     if give.is_soft() { 0.0 } else { tangent(angle) }
 }
 
-fn pair(angle: f32, [low, high]: [f32; 2], share: f32, axis: Vec3, give: Give, rows: &mut Vec<Row>) {
+fn pair(angle: f32, [low, high]: [f32; 2], share: f32, axis: Vec3, give: Give, rows: &mut Drawn) {
     let pad = pad(give, TURNING_PAD / share);
     if angle < low + pad {
-        rows.push(Row::turning(-axis, -(low - angle) * share).limit(give));
+        rows.limit(Row::turning(-axis, -(low - angle) * share).limit(give));
     }
     if angle > high - pad {
-        rows.push(Row::turning(axis, (high - angle) * share).limit(give));
+        rows.limit(Row::turning(axis, (high - angle) * share).limit(give));
     }
 }
 
-pub fn moving(joint: &Joint, frames: &Frames, arms: [Vec3; 2], rows: &mut Vec<Row>) {
+pub fn moving(joint: &Joint, frames: &Frames, arms: [Vec3; 2], rows: &mut Drawn) {
     let offset = frames.b_in_a.position;
     let limited = |axis: &usize| joint.linear[*axis] == Freedom::Limited;
     let parts = [offset.x, offset.y, offset.z];
@@ -60,7 +61,7 @@ pub fn moving(joint: &Joint, frames: &Frames, arms: [Vec3; 2], rows: &mut Vec<Ro
     let give = joint.linear_give;
     let pad = if give.is_soft() { 0.0 } else { MOVING_PAD };
     if (0..3).any(|axis| limited(&axis)) && distance > CLOSE && distance + pad > joint.linear_limit {
-        rows.push(Row::moving(away * (1.0 / distance), arms, joint.linear_limit - distance).limit(give));
+        rows.limit(Row::moving(away * (1.0 / distance), arms, joint.linear_limit - distance).limit(give));
     }
 }
 

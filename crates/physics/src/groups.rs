@@ -92,21 +92,44 @@ fn short_and_long(a: End, b: End) -> (End, End) {
     if a.chain < b.chain { (a, b) } else { (b, a) }
 }
 
-fn end_of(joined_to: &BTreeMap<usize, usize>, id: usize) -> End {
-    let chain = std::iter::successors(Some(id), |id| joined_to.get(id).copied());
-    chain.fold(End { id, chain: 0 }, |end, id| End { id, chain: end.chain + 1 })
+#[derive(Clone, Debug, Default)]
+struct Joined {
+    to: Vec<Option<usize>>,
 }
 
-fn joined_by(ends: &[[Option<usize>; 2]]) -> BTreeMap<usize, usize> {
-    let mut joined_to = BTreeMap::new();
-    for [a, b] in ends {
-        let (Some(a), Some(b)) = (*a, *b) else { continue };
-        let (short, long) = short_and_long(end_of(&joined_to, a), end_of(&joined_to, b));
-        if short.id != long.id {
-            joined_to.insert(short.id, long.id);
+impl Joined {
+    fn end_of(&self, id: usize) -> End {
+        let mut end = End { id, chain: 1 };
+        while let Some(next) = self.to.get(end.id).copied().flatten() {
+            end = End { id: next, chain: end.chain + 1 };
+        }
+        end
+    }
+
+    fn join(&mut self, short: usize, long: usize) {
+        if self.to.len() <= short {
+            self.to.resize(short + 1, None);
+        }
+        self.to[short] = Some(long);
+    }
+
+    fn join_all(&mut self, ends: &[[Option<usize>; 2]]) {
+        for [a, b] in ends {
+            let (Some(a), Some(b)) = (*a, *b) else { continue };
+            let (short, long) = short_and_long(self.end_of(a), self.end_of(b));
+            if short.id != long.id {
+                self.join(short.id, long.id);
+            }
         }
     }
-    joined_to
+
+    fn part(&mut self, ids: &[usize]) {
+        for id in ids {
+            if let Some(to) = self.to.get_mut(*id) {
+                *to = None;
+            }
+        }
+    }
 }
 
 /// Which contacts share a batch changes the last bits, and the batches follow the groups' ids and the order of their
@@ -127,6 +150,7 @@ pub struct Groups {
     passing: usize,
     places: usize,
     ids_until: usize,
+    joined: Joined,
 }
 
 impl Default for Groups {
@@ -146,6 +170,7 @@ impl Default for Groups {
             passing: 0,
             places: PLACES_AT_FIRST,
             ids_until: PLACES_AT_FIRST,
+            joined: Joined::default(),
         }
     }
 }
@@ -283,6 +308,10 @@ impl Groups {
         self.by_id.insert(self.of_body[body], Group { members: [body].into(), ..Group::default() });
     }
 
+    pub fn ids_until_now(&self) -> usize {
+        self.ids.next
+    }
+
     pub fn of(&self, body: usize) -> Option<usize> {
         self.with_the_held(body).filter(|_| !self.held.contains(&body))
     }
@@ -311,19 +340,20 @@ impl Groups {
     }
 
     /// The engine hands groups to its threads in packs, and four constraints solved at once always share a pack.
-    pub fn packed(&self, awake: &BTreeSet<usize>, constrained: &BTreeSet<usize>) -> Vec<Vec<usize>> {
+    pub fn packed(&self, awake: &mut Vec<usize>, constrained: &mut [usize]) -> Vec<Vec<usize>> {
         const FULL_FROM: usize = 32;
         let mut packs = vec![vec![]];
         let (mut bodies, mut has_constraints) = (0, false);
-        let mut awake: Vec<usize> = awake.iter().copied().collect();
-        awake.sort_by_key(|group| self.rank(*group));
-        for group in &awake {
+        awake.sort_unstable_by_key(|group| self.rank(*group));
+        awake.dedup();
+        constrained.sort_unstable();
+        for group in &*awake {
             if bodies >= FULL_FROM && has_constraints {
                 packs.push(vec![]);
                 (bodies, has_constraints) = (0, false);
             }
             bodies += self.free_members(*group).count();
-            has_constraints |= constrained.contains(group);
+            has_constraints |= constrained.binary_search(group).is_ok();
             if let Some(pack) = packs.last_mut() {
                 pack.push(*group);
             }
@@ -393,18 +423,18 @@ impl Groups {
     /// The engine solves the groups as they were built. Those with the same held body become one only afterwards: the
     /// held bodies come one after the other, and each joins its groups to the one of its first link.
     pub fn meet_at_the_held(&mut self) {
-        let mut joined_to = BTreeMap::new();
+        let mut joined = Joined::default();
         for (body, groups) in std::mem::take(&mut self.stand_ins_of) {
-            let kept = end_of(&joined_to, groups[0]).id;
+            let kept = joined.end_of(groups[0]).id;
             self.of_body[body] = kept;
             if let Some(group) = self.by_id.get_mut(&kept) {
                 group.members.push_front(body);
             }
             for group in &groups[1..] {
-                let gone = end_of(&joined_to, *group).id;
+                let gone = joined.end_of(*group).id;
                 if gone != kept {
                     self.unite(kept, gone);
-                    joined_to.insert(gone, kept);
+                    joined.join(gone, kept);
                 }
             }
         }
@@ -426,8 +456,9 @@ impl Groups {
             }
         }
         let ends = self.ends_of(&links, &ids_of_stand_ins);
-        let joined_to = joined_by(&ends);
-        let last = |id: usize| end_of(&joined_to, id).id;
+        let mut joined = std::mem::take(&mut self.joined);
+        joined.join_all(&ends);
+        let last = |id: usize| joined.end_of(id).id;
         for (place, id) in places.iter().zip(&own) {
             let group = self.by_id.entry(last(*id)).or_default();
             if let Place::Own(body) = *place {
@@ -444,6 +475,8 @@ impl Groups {
                 group.links.push_front(*link);
             }
         }
+        joined.part(&own);
+        self.joined = joined;
         for id in own {
             if !self.by_id.contains_key(&id) {
                 self.ids.give_back(id);
@@ -507,13 +540,12 @@ mod tests {
         let chain: Vec<[usize; 2]> = (2..FILL_A_PACK + 2).map(|body| [body, body + 1]).collect();
         let mut groups = groups(FILL_A_PACK + 4, &[&[[0, 1]], &chain[..]].concat());
         let [woken, chained, alone] = [0, 2, FILL_A_PACK + 3].map(|body| groups.of(body).expect("a group"));
-        let awake = [woken, chained, alone].into();
-        let constrained = [woken, chained].into();
-        assert_eq!(groups.packed(&awake, &constrained), [vec![woken, chained], vec![alone]]);
+        let packed = |groups: &Groups| groups.packed(&mut vec![woken, chained, alone], &mut [woken, chained]);
+        assert_eq!(packed(&groups), [vec![woken, chained], vec![alone]]);
         groups.note_who_woke([1]);
-        assert_eq!(groups.packed(&awake, &constrained), [vec![chained], vec![alone, woken]]);
+        assert_eq!(packed(&groups), [vec![chained], vec![alone, woken]]);
         groups.note_who_woke([]);
-        assert_eq!(groups.packed(&awake, &constrained), [vec![woken, chained], vec![alone]]);
+        assert_eq!(packed(&groups), [vec![woken, chained], vec![alone]]);
     }
 
     #[test]
