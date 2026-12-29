@@ -5,8 +5,10 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Event, Piece};
+use sf_characters::{Event, Piece};
+use sf_maps::GameMap;
 use sf_maps::draw::{Art, Scene};
+use sf_world::GameFiles;
 use winit::keyboard::KeyCode;
 
 use crate::announcer::Announcer;
@@ -26,7 +28,7 @@ use crate::render::Player;
 use crate::round::{Cue, Round};
 use crate::shots::Shots;
 use crate::talk::{Talk, Typing};
-use crate::walls::{Thing, Walls};
+use crate::walls::Walls;
 use crate::weapons::{Appears, Ids, Model, NewWeapon, Weapons};
 
 const WAITING_ROOM: u32 = 0;
@@ -61,7 +63,7 @@ pub struct Online {
     walls: Walls,
     pub arena: Arena,
     pub own: Option<Own>,
-    moved: HashMap<u16, MovedObject>,
+    maps: Vec<GameMap>,
     noises: Vec<Sounding>,
     pub shaken_by: Vec2,
     map_hums: MapHums,
@@ -92,14 +94,14 @@ impl Online {
         steam_id: u64,
         role: Role,
     ) -> Result<Self, Box<dyn Error>> {
-        let anatomy = Anatomy::read(&sf_maps::character(game_data)?)?;
+        let GameFiles { pack, anatomy } = GameFiles::read(game_data)?;
         let (gravity, edges) = (art.gravity()?, art.edges()?);
         let shots = art.shots()?;
-        let (makes, pictures) = art.makes()?;
+        let (_, pictures) = art.makes()?;
         let drawn = Shots::new(&shots, &pictures, gravity);
         let character = art.character()?;
         let devices = Devices::new(&shots, &pictures, &in_hand(&character), drawn.sparks, gravity);
-        let settings = sf_maps::physics_settings(game_data)?;
+        let settings = pack.physics.clone();
         let props = Props {
             colors: art.player_colors()?,
             weapons: Weapons::new(&art.dropped_weapons()?),
@@ -113,14 +115,10 @@ impl Online {
             fire: Some(Fire::new(art.fire()?)),
             crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
         };
-        let anatomy = anatomy
-            .with_drops(sf_maps::dropped_weapons(game_data)?)
-            .with_shots(&shots)
-            .with_makes(makes)
-            .with_bursts(&pictures.effects);
         let mut arena = Arena::new(anatomy, settings);
         arena.hang_the_camera(&art.shaking_camera()?);
-        Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
+        let connection = Connection::open(server, lobby, steam_id, role)?;
+        Ok(Self { maps: pack.maps, ..Self::new(connection, role, arena, props) })
     }
 
     pub fn new(connection: Connection, role: Role, arena: Arena, props: Props) -> Self {
@@ -138,7 +136,7 @@ impl Online {
             walls: Walls::default(),
             arena,
             own: None,
-            moved: HashMap::new(),
+            maps: Vec::new(),
             noises: Vec::new(),
             shaken_by: Vec2::ZERO,
             map_hums: MapHums::default(),
@@ -197,7 +195,8 @@ impl Online {
         self.arena.numbers_taken = scene.nodes.iter().filter_map(|node| node.network_index).max().unwrap_or_default();
         self.spawn_points = scene.spawn_points.iter().map(|[_, up, along]| Vec2::new(*up, *along)).collect();
         let nothing = Walls::default();
-        self.arena.enter(&self.walls, if level == WAITING_ROOM { &nothing } else { &self.props.edges });
+        let map = self.maps.iter().find(|map| map.scene == level);
+        self.arena.enter(&self.walls, if level == WAITING_ROOM { &nothing } else { &self.props.edges }, map);
         let (points, places) = (&self.spawn_points, &self.places);
         self.arena.begin_at(|slot| {
             let place = places.get(&slot).copied().unwrap_or(slot);
@@ -245,7 +244,6 @@ impl Online {
                 self.pending_map = Some(scene);
                 self.praise(winner);
                 self.next_level = scene;
-                self.moved.clear();
                 self.round.leave_the_map();
             }
             News::FightStarts => self.round.call_to_fight(),
@@ -290,10 +288,10 @@ impl Online {
                 self.arena.leave(slot);
                 self.forgotten.remove(&slot);
             }
-            News::ObjectsMoved { objects, .. } => self.moved.extend(objects.into_iter().map(|one| (one.index, one))),
+            News::ObjectsMoved { objects, .. } => self.move_on_the_map(objects),
             News::ObjectUpdated(object) => {
                 if !self.arena.steer(&object) && !self.props.weapons.follow(&object) {
-                    self.moved.insert(object.index, object);
+                    self.move_on_the_map([object]);
                 }
             }
             News::ObjectSpawned(spawned) => self.spawn_an_object(&spawned),
@@ -599,8 +597,8 @@ impl Online {
         let is_own =
             |id: u64| volleys.iter().any(|volley| volley.id == id && volley.shooter.is_some() && volley.shooter == own);
         for burst in bursts.iter().filter(|burst| is_own(burst.volley)) {
-            let thing = burst.struck.and_then(|shape| self.walls.thing(self.arena.solid_of(shape)?));
-            if let Some(Thing { index, mass }) = thing {
+            let thing = burst.struck.and_then(|shape| self.arena.thing_of(shape));
+            if let Some(crate::walls::Thing { index, mass }) = thing {
                 let share = mass.map_or(1.0, |mass| (mass / 100.0).clamp(0.01, 1.0));
                 self.connection.push_a_thing(index, Vec2::new(burst.impulse.y, burst.impulse.z) * share)?;
             }
@@ -631,8 +629,14 @@ impl Online {
         std::mem::take(&mut self.noises)
     }
 
-    pub fn take_moved(&mut self) -> Vec<MovedObject> {
-        if self.level == self.next_level { self.moved.drain().map(|(_, object)| object).collect() } else { Vec::new() }
+    pub fn take_moved(&self) -> HashMap<usize, Affine3A> {
+        self.arena.map_places()
+    }
+
+    fn move_on_the_map(&mut self, objects: impl IntoIterator<Item = MovedObject>) {
+        if self.level == self.next_level {
+            self.arena.move_objects(objects);
+        }
     }
 
     pub fn follow(&mut self, world: &[Affine3A]) {

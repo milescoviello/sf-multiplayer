@@ -5,7 +5,7 @@ use sf_characters::saw::{Saw as SawData, object_for, root_transform};
 use sf_characters::{
     Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Mind, Moment, Piece, Report, Stance, Toss, Volley,
 };
-use sf_maps::{Node, Part, PhysicsSettings};
+use sf_maps::{GameMap, Node, Part, PhysicsSettings};
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Surface};
@@ -20,6 +20,8 @@ use crate::shots::Fired;
 use crate::spawned::Numbered;
 use crate::walls::{Block, Walls};
 use crate::weapons::Thing;
+
+mod map;
 
 const LIMBS: usize = Limb::ALL.len();
 
@@ -54,6 +56,8 @@ pub struct Arena {
     pub(crate) numbered: Numbered,
     pub numbers_taken: u16,
     blocks: Vec<(usize, ShapeId)>,
+    map: map::LiveMap,
+    clock: f64,
     edges: Vec<ShapeId>,
     seats: BTreeMap<u8, Seated>,
     pub(crate) now: f64,
@@ -107,6 +111,8 @@ impl Arena {
             numbered: Numbered::default(),
             numbers_taken: 0,
             blocks,
+            map: map::LiveMap::default(),
+            clock: 0.0,
             edges,
             seats,
             now: 0.0,
@@ -118,7 +124,7 @@ impl Arena {
         }
     }
 
-    pub fn enter(&mut self, walls: &Walls, edges: &Walls) {
+    pub fn enter(&mut self, walls: &Walls, edges: &Walls, map: Option<&GameMap>) {
         self.now = 0.0;
         self.ahead = 0.0;
         for own in self.seats.values_mut() {
@@ -131,9 +137,15 @@ impl Arena {
         for shape in std::mem::take(&mut self.edges) {
             self.stage.scene.remove_shape(shape);
         }
-        self.brawl.hazards.clear();
-        self.blocks = walls.blocks().map(|(solid, block)| (solid, self.build(&block))).collect();
+        self.brawl.hazards_of_the_edges.clear();
+        self.brawl.leave_the_map(&mut self.stage);
+        self.map = map::LiveMap::default();
+        let walls_only = walls.blocks().filter(|_| map.is_none());
+        self.blocks = walls_only.map(|(solid, block)| (solid, self.build(&block))).collect();
         self.edges = edges.blocks().map(|(_, block)| self.build(&block)).collect();
+        if let Some(map) = map {
+            self.bring_in(map);
+        }
         self.brawl.facets = walls.facets();
         self.brawl.volleys.clear();
         self.numbered.clear();
@@ -158,6 +170,7 @@ impl Arena {
             },
         });
         self.brawl.hazards.extend(hazard.map(|hazard| (shape, hazard)));
+        self.brawl.hazards_of_the_edges.extend(hazard.map(|hazard| (shape, hazard)));
         shape
     }
 
@@ -535,6 +548,7 @@ impl Arena {
     pub fn step(&mut self, real_seconds: f32, pace: f32) {
         let (seconds, step) = (real_seconds * pace, self.settings.step_seconds);
         self.ahead += seconds;
+        self.clock += f64::from(seconds);
         self.brawl.is_slow = pace < 1.0;
         while self.ahead >= step {
             self.ahead -= step;
@@ -548,6 +562,7 @@ impl Arena {
         for own in self.seats.values() {
             self.brawl.fighters[own.fighter].input = own.pressed;
         }
+        self.guide_the_map(seconds);
         self.brawl.every_frame(&mut self.stage, Moment { seconds, real_seconds });
         self.follow_the_courses(seconds);
         for (slot, own) in &self.seats {
@@ -605,7 +620,7 @@ mod clock_tests {
         arena.ahead = 0.5;
         arena.seats.insert(0, Seated::new(0));
         arena.seats.get_mut(&0).expect("seat").track.hear(Vec2::ZERO, Some(1), 10.0);
-        arena.enter(&Walls::default(), &Walls::default());
+        arena.enter(&Walls::default(), &Walls::default(), None);
         assert_eq!(arena.now, 0.0);
         assert_eq!(arena.ahead, 0.0);
         assert_eq!(arena.seats[&0].track.correction(Vec2::ZERO, 0.0), Vec2::ZERO);

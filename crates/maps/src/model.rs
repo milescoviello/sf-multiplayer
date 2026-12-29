@@ -39,6 +39,8 @@ pub struct GameMap {
     pub extra_weapon_delay: f32,
     pub tree: Tree,
     #[serde(default)]
+    pub places_in_file: Vec<NodeId>,
+    #[serde(default)]
     pub source: Option<Source>,
 }
 

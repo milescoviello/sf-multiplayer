@@ -6,7 +6,7 @@ use sf_maps::draw::{Art, Scene};
 use super::pieces::{Batch, Builder, batches, rows, sort};
 use super::surfaces::{Instance, Surfaces};
 use super::{Gpu, view_of};
-use crate::place::{Moved, Placed};
+use crate::place::Placed;
 
 pub struct Frame<'a> {
     pub clip_from_world: Mat4,
@@ -33,8 +33,7 @@ pub struct Stage {
     instances: wgpu::Buffer,
     kept: Vec<Kept>,
     placed: Placed,
-    by_network_index: HashMap<u16, usize>,
-    moved: HashMap<usize, Moved>,
+    lives_at: HashMap<usize, Affine3A>,
     slid: Vec3,
     background: f32,
     batches: Vec<Batch>,
@@ -53,7 +52,6 @@ impl Stage {
         let Builder { shapes, mut items, not_drawn, .. } = builder;
         sort(&mut items);
         let instances: Vec<Instance> = items.iter().map(|item| item.instance).collect();
-        let numbered = scene.nodes.iter().enumerate().filter_map(|(node, data)| Some((data.network_index?, node)));
         Self {
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)),
@@ -68,8 +66,7 @@ impl Stage {
                     alpha: item.instance.color[3],
                 })
                 .collect(),
-            by_network_index: numbered.collect(),
-            moved: HashMap::new(),
+            lives_at: HashMap::new(),
             slid: Vec3::ZERO,
             background: 1.0,
             placed,
@@ -78,10 +75,9 @@ impl Stage {
         }
     }
 
-    pub fn move_objects(&mut self, gpu: &Gpu, objects: impl IntoIterator<Item = (u16, Moved)>) -> Vec<Affine3A> {
-        let known = objects.into_iter().filter_map(|(index, moved)| Some((*self.by_network_index.get(&index)?, moved)));
-        self.moved.extend(known);
-        let world = self.placed.with(&self.moved);
+    pub fn place_nodes(&mut self, gpu: &Gpu, places: HashMap<usize, Affine3A>) -> Vec<Affine3A> {
+        self.lives_at = places;
+        let world = self.placed.with(&self.lives_at);
         self.place(gpu, &world);
         world
     }
@@ -89,7 +85,7 @@ impl Stage {
     pub fn slide(&mut self, gpu: &Gpu, by: Vec3, background: f32) {
         if (self.slid, self.background) != (by, background) {
             (self.slid, self.background) = (by, background);
-            let world = self.placed.with(&self.moved);
+            let world = self.placed.with(&self.lives_at);
             self.place(gpu, &world);
         }
     }

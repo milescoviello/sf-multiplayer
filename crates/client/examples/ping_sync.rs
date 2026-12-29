@@ -183,9 +183,10 @@ impl Client {
             .collect::<Vec<_>>();
         let moved = self
             .online
-            .take_moved()
+            .arena
+            .map_places()
             .into_iter()
-            .map(|object| (object.index, object.position, object.up))
+            .map(|(node, place)| (node, place.translation.to_array(), place.y_axis.to_array()))
             .collect::<Vec<_>>();
         let weapons =
             self.online.props.weapons.shown().map(|(_, place)| place.translation.to_array()).collect::<Vec<_>>();

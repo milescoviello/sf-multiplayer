@@ -31,6 +31,13 @@ impl Brawl {
         self.levels.insert(MAP, level);
     }
 
+    pub fn leave_the_map(&mut self, stage: &mut Stage) {
+        for level in std::mem::take(&mut self.levels).into_values() {
+            level.leave(stage);
+        }
+        self.hazards.clone_from(&self.hazards_of_the_edges);
+    }
+
     pub fn bring_the_map_in(&mut self, stage: &mut Stage) {
         if let Some(map) = self.levels.get_mut(&MAP) {
             map.arrive(stage);
@@ -79,7 +86,8 @@ impl Brawl {
             level.people.clone_from(&people);
             (level.is_fight_on, level.is_online) = (self.is_fight_on, !self.hands_weapons_over);
         }
-        self.hazards = self.levels.values().flat_map(Level::hazards).collect();
+        let of_the_edges = self.hazards_of_the_edges.iter().map(|(shape, hazard)| (*shape, *hazard));
+        self.hazards = self.levels.values().flat_map(Level::hazards).chain(of_the_edges).collect();
     }
 
     pub(crate) fn pass_the_levels(&mut self, stage: &mut Stage, frame: Frame) {

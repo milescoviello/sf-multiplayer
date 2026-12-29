@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use glam::{Affine3A, Vec3};
 use sf_maps::draw::{Art, DroppedWeapon, Image, Pictures, Scene, Shot};
@@ -8,9 +8,8 @@ use crate::devices::{self, things};
 use crate::figure::{Outline, in_hand};
 use crate::gestures::effects;
 use crate::grading::{Grading, Neutral};
-use crate::net::MovedObject;
 use crate::particles::Emitter;
-use crate::place::{Moved, Placed};
+use crate::place::Placed;
 use crate::render::{
     Camera, DEPTH_FORMAT, Effects, Figures, Frame, Gpu, Look, Player, Props, Ribbons, SCENE_FORMAT, Sheets, Sparks,
     Stage, Surfaces,
@@ -192,10 +191,9 @@ impl Painter {
         self.ribbons = Some(Ribbons::new(&self.gpu, &mut self.surfaces, art, &materials));
     }
 
-    pub fn move_objects(&mut self, objects: &[MovedObject]) -> Option<Vec<Affine3A>> {
-        let moved = objects.iter().map(|object| (object.index, Moved { position: object.position, up: object.up }));
+    pub fn move_objects(&mut self, places: &HashMap<usize, Affine3A>) -> Option<Vec<Affine3A>> {
         let map = self.next_map.as_mut().or(self.map.as_mut());
-        map.map(|map| map.stage.move_objects(&self.gpu, moved))
+        map.map(|map| map.stage.place_nodes(&self.gpu, places.clone()))
     }
 
     pub fn step(&mut self, seconds: f32) {
