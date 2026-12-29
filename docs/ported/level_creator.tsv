@@ -1,0 +1,13 @@
+LevelCreator.SnapPosition..ctor	inline	crates/client/src/level_creator.rs::SnapPosition::new	the values a script starts with
+LevelCreator.SnapPosition..ctor#2	inline	crates/client/src/level_creator.rs::SnapPosition::with_axis	the values a script starts with
+LevelCreator.SnapPosition..ctor#3	inline	crates/client/src/level_creator.rs::SnapPosition::on_face	the values a script starts with
+LevelCreator.SnapPosition..ctor#4	missing		not ported yet
+LevelCreator.SnapPosition.GetNewfaceSnapPoint	port	crates/client/src/level_creator.rs::SnapPosition::new_face_snap_point
+LevelCreator.SnapPosition.HasReachedThreshold	port	crates/client/src/level_creator.rs::SnapPosition::has_reached_threshold
+LevelCreator.SnapPosition.SetNewDiff	port	crates/client/src/level_creator.rs::SnapPosition::set_new_diff
+LevelCreator.SnapPosition.SetNewPoint	port	crates/client/src/level_creator.rs::SnapPosition::set_new_point
+LevelCreator.SnapPosition.get_Axis	port	crates/client/src/level_creator.rs::SnapPosition::axis
+LevelCreator.SnapPosition.get_Point	port	crates/client/src/level_creator.rs::SnapPosition::point
+LevelCreator.SnapPosition.get_Type	port	crates/client/src/level_creator.rs::SnapPosition::snap_type
+LevelCreator.SnapPosition.set_Axis	missing		not ported yet
+LevelCreator.SnapPosition.set_Type	missing		not ported yet
