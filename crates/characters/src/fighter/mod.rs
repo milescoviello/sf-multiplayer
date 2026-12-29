@@ -30,7 +30,7 @@ use crate::fighting::Rig;
 use crate::loose::{Empty, Loose};
 use crate::{
     CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RigidbodySettings,
-    Rotation, Standing, StepController,
+    Rotation, Standing, StepController, Weapon,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -110,16 +110,16 @@ pub struct Fighter {
     pub step_controller: StepController,
     pub rigidbody_settings: RigidbodySettings,
     told: Option<Stance>,
-    is_disarmed: bool,
-    takes: Option<usize>,
+    pub(crate) is_disarmed: bool,
+    pub(crate) takes: Option<usize>,
     pub(crate) tossed: Option<Loose>,
     pub(crate) emptied: Option<(BodyId, Empty)>,
     pub(crate) lays_weapons_down: bool,
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
-    put_away: BTreeMap<usize, Held>,
-    random: fastrand::Rng,
+    pub(crate) put_away: BTreeMap<usize, Held>,
+    pub(crate) random: fastrand::Rng,
     pub(crate) layer: u8,
     pub aim: Aim,
     pub fighting: Fighting,
@@ -245,7 +245,7 @@ impl Fighter {
     ) {
         let Moment { seconds, real_seconds } = moment;
         if self.is_disarmed {
-            self.drop_the_weapon(anatomy, stage);
+            Fighting::drop_weapon(self, anatomy, stage);
         }
         Fighting::update(self, anatomy, &mut stage.scene, seconds);
         self.punch_forces.iter_mut().flatten().for_each(|own| own.update(seconds));
@@ -256,7 +256,7 @@ impl Fighter {
         if acts && !self.info.is_dead {
             Controller::update(self, anatomy, stage, seconds, is_typing);
         }
-        self.pass_the_weapon(anatomy, stage, seconds);
+        Weapon::update(self, anatomy, stage, seconds);
         self.switch_the_zone(anatomy, stage);
         self.spin_the_barrel(anatomy, stage, seconds);
         self.update_saw(anatomy, stage, seconds);
@@ -270,9 +270,11 @@ impl Fighter {
         for (drag, body) in self.rigidbody_settings.drag_handlers.iter_mut().zip(&self.bodies) {
             drag.update(&mut scene.bodies[*body], seconds, real_seconds);
         }
-        self.shoot_after_the_delay(anatomy, stage, seconds);
-        self.take_what_it_wants(anatomy, stage);
-        self.go_on_grasping(anatomy, stage, seconds);
+        Weapon::shoot_after_delay(self, anatomy, stage, seconds);
+        if let Some(weapon) = self.takes.take() {
+            Fighting::pick_up_weapon(self, anatomy, stage, weapon);
+        }
+        Fighting::go_on_grabbing(self, anatomy, stage, seconds);
         self.keep_the_hip_in_line(&mut stage.scene);
         self.move_the_grip(anatomy);
     }
@@ -289,6 +291,13 @@ impl Fighter {
             return self.punch_forces[limb].as_mut();
         }
         self.held.as_mut()?.punch_force_of(body)
+    }
+
+    pub(crate) fn own_weapon(&mut self, weapon: usize) -> Option<&mut Held> {
+        match &mut self.held {
+            Some(held) if held.weapon == weapon => Some(held),
+            _ => self.put_away.get_mut(&weapon),
+        }
     }
 
     pub(crate) fn random_between(&mut self, low: f32, high: f32) -> f32 {

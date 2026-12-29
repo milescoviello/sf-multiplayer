@@ -1,7 +1,16 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Curve, Result};
+use sf_physics::Scene;
+use sf_physics::math::vec3;
+use sf_physics::script::turn_vector;
+use sf_stage::Stage;
 
+use super::anatomy::Anatomy;
+use super::armory::{Armament, Leftover};
+use super::fighter::rig::FORWARD;
+use super::fighter::{Event, Fighter, Held, in_a_ball};
+use super::fighting::Fighting;
 use super::{FromScript, curve};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -83,5 +92,123 @@ impl FromScript for Weapon {
             rests_seconds_once_lost: values.number("cantShootNextFor")?,
             needed_objects: values.parts("neededObjects")?.into_iter().flatten().collect(),
         })
+    }
+}
+
+impl Weapon {
+    pub(crate) fn on_enable(held: Held, armament: &Armament) -> Held {
+        Held {
+            has_its_zone_on: true,
+            endures: armament.endures_damage,
+            grasp: None,
+            waits_for_the_next_frame: false,
+            seconds_of_use_left: armament.settings.seconds_of_use,
+            lose_weapon_current_time: 0.0,
+            shoots_after: vec![],
+            reach: None,
+            shots_fired: 0,
+            ..held
+        }
+    }
+
+    pub(crate) fn call_swing_event(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene) {
+        const BLINKS_BY: f32 = 3.0;
+        if fighter.armament(anatomy).is_some_and(|armament| armament.blinks) {
+            fighter.blink(scene, fighter.aim.forward * BLINKS_BY);
+        }
+    }
+
+    fn disarm(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+        let Some(settings) = fighter.armament(anatomy).map(|armament| &armament.settings) else { return };
+        if settings.rests_seconds_once_lost != 0.0 {
+            fighter.fighting.counter = -settings.rests_seconds_once_lost;
+        }
+        Fighting::dissarm(fighter, stage);
+        fighter.takes = settings.turns_into;
+    }
+
+    /// A script goes on to the end of its `Update` when that takes its own object away.
+    pub(crate) fn update(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        let Some(held) = &mut fighter.held else { return };
+        Leftover::pass(&mut held.leftover, &mut held.tree, &mut held.added, stage, seconds);
+        held.bodies.retain(|body| held.added.bodies.contains(&Some(*body)));
+        let (weapon, armament) = (held.weapon, &anatomy.armory[held.weapon]);
+        let settings = &armament.settings;
+        if settings.lasts_seconds != 0.0 && fighter.fighting.counter > 0.0 {
+            held.lose_weapon_current_time += seconds;
+            if held.lose_weapon_current_time > settings.lasts_seconds {
+                Self::disarm(fighter, anatomy, stage);
+            }
+        }
+        if fighter.own_weapon(weapon).is_some_and(|own| own.is_spamming) && fighter.fighting.counter > settings.cooldown
+        {
+            fighter.fighting.counter = 0.0;
+            Self::actually_shoot(fighter, anatomy, stage, weapon);
+        }
+        if fighter.own_weapon(weapon).is_some_and(|own| own.seconds_of_use_left < 0.0) {
+            Fighting::dissarm(fighter, stage);
+        }
+        let holder = fighter.holder.clone();
+        if let Some(own) = fighter.own_weapon(weapon).filter(|own| own.is_active) {
+            own.seconds_of_use_left -= seconds;
+            let forward = turn_vector(own.object(&holder, armament.node).place().rotation, FORWARD);
+            let shake = (forward + in_a_ball(&mut fighter.random)) * (seconds * settings.shake);
+            fighter.shakes.push(shake);
+        }
+    }
+
+    pub(crate) fn shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+        let Some(held) = &mut fighter.held else { return };
+        let (weapon, settings) = (held.weapon, &anatomy.armory[held.weapon].settings);
+        if settings.shoots_all_bullets {
+            held.is_spamming = true;
+        }
+        if settings.shoot_delay == 0.0 {
+            Self::actually_shoot(fighter, anatomy, stage, weapon);
+        } else {
+            held.shoots_after.push(settings.shoot_delay);
+        }
+    }
+
+    pub(crate) fn shoot_after_delay(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        let Some(held) = &mut fighter.held else { return };
+        let weapon = held.weapon;
+        held.shoots_after.iter_mut().for_each(|left| *left -= seconds);
+        let waiting = held.shoots_after.len();
+        held.shoots_after.retain(|left| *left > 0.0);
+        for _ in held.shoots_after.len()..waiting {
+            Self::actually_shoot(fighter, anatomy, stage, weapon);
+        }
+    }
+
+    fn actually_shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
+        let armament = &anatomy.armory[weapon];
+        let settings = &armament.settings;
+        let Some(own) = fighter.own_weapon(weapon) else { return };
+        if settings.shots_before_reload != 0 {
+            own.current_shots += 1;
+            if own.current_shots >= settings.shots_before_reload {
+                (own.current_shots, own.is_spamming) = (0, false);
+                fighter.fighting.counter = 0.0 - settings.reload_time;
+                if settings.is_lost_on_reload {
+                    Self::disarm(fighter, anatomy, stage);
+                }
+            }
+        }
+        Self::call_swing_event(fighter, anatomy, &mut stage.scene);
+        let holder = fighter.holder.clone();
+        let Some(own) = fighter.own_weapon(weapon) else { return };
+        let place = own.object(&holder, armament.node);
+        let from = armament.muzzle.iter().rev().fold(place.clone(), |above, own| above.holding(*own)).place().position;
+        let forward = turn_vector(place.place().rotation, FORWARD);
+        let mut off = || fighter.random_between(-settings.spread, settings.spread);
+        let mut toward = vec3(0.0, forward.y + off(), forward.z + off());
+        if settings.shoots_where_aimed {
+            toward = fighter.aim.forward;
+        }
+        toward.x = 0.0;
+        fighter.recoil_of(anatomy, &mut stage.scene, weapon, toward);
+        fighter.fired.push((weapon, [from, toward]));
+        fighter.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
     }
 }

@@ -1,17 +1,20 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
-use sf_physics::math::Vec3;
+use sf_maps::{Drive, Give, Joint, Motion};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{angle_degrees, cross, turn_vector};
-use sf_physics::{BodyId, Scene};
-use sf_stage::Stage;
+use sf_physics::unity::{Object, euler_degrees, look_along};
+use sf_physics::{BodyId, JointId, Scene, Shape};
+use sf_stage::{Added, Stage};
 
 use super::anatomy::{Anatomy, Limb};
 use super::block_handler::BlockHandler;
-use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direction};
-use super::fighter::{Event, Fighter, Piece, Stance};
+use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direction, length, position};
+use super::fighter::{Event, FIRST_LAYER, Fighter, Held, Piece, Stance};
+use super::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS, Toss, lay_empty};
 use super::punch_force::PunchForce;
-use super::{FromScript, curve, records};
+use super::{FromScript, Weapon, curve, records};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MoveTheseAsWell {
@@ -189,15 +192,173 @@ impl Fighting {
         }
         (fighter.fighting.counter, fighter.fighting.just_attacked) = (0.0, true);
         if settings.is_gun {
-            fighter.shoot(anatomy, stage);
+            Weapon::shoot(fighter, anatomy, stage);
         } else {
             let (own, torso) = (Rig::Weapon(weapon), Rig::Limb(Limb::Torso));
             Self::start_do_punch(fighter, own, Some(weapon), WEAPON_SHARE * settings.swing_force_multiplier);
             Self::start_do_punch(fighter, torso, Some(weapon), TORSO_SHARE * settings.swing_force_multiplier);
         }
-        if fighter.use_up_a_bullet() {
-            fighter.throw_the_empty_weapon_away(anatomy, stage);
+        let is_empty = fighter.held.as_mut().is_some_and(|held| {
+            held.bullets_left -= 1;
+            held.bullets_left <= 0
+        });
+        if is_empty {
+            Self::throw_weapon(fighter, anatomy, stage, true);
         }
+    }
+
+    pub(crate) fn drop_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+        const BEHIND_THE_AIM: f32 = 0.3;
+        const LEAPS: f32 = 10.0;
+        fighter.is_disarmed = false;
+        if let Some(held) = fighter.held.as_ref().filter(|_| fighter.controller.has_control) {
+            let weapon = held.weapon;
+            let at = fighter.aim.at() - fighter.aim.forward * BEHIND_THE_AIM;
+            let at = vec3(0.0, at.y, at.z);
+            fighter.events.push(Event::Dropped { weapon, at });
+            let toss = Toss::Drops { by: Some(usize::from(fighter.layer - FIRST_LAYER)), leaps: LEAPS, spins: true };
+            fighter.toss(anatomy, stage, weapon, &Transform { position: at, rotation: Quat::IDENTITY }, toss);
+        }
+        Self::dissarm(fighter, stage);
+    }
+
+    pub(crate) fn throw_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, just_drop: bool) {
+        const BEHIND_THE_AIM: f32 = 0.5;
+        if just_drop {
+            return Self::throw_the_empty_weapon_away(fighter, anatomy, stage);
+        }
+        let Some(held) = &fighter.held else { return };
+        let (weapon, toward, aim) = (held.weapon, fighter.aim.forward, fighter.fighting.aiming_vector);
+        let at = fighter.aim.at() - toward * BEHIND_THE_AIM;
+        let at = vec3(0.0, at.y, at.z);
+        fighter.events.push(Event::Threw { weapon, at, toward, aim });
+        let toss = Toss::Flies { by: usize::from(fighter.layer - FIRST_LAYER), aim };
+        fighter.toss(anatomy, stage, weapon, &Transform { position: at, rotation: look_along(toward) }, toss);
+        if !fighter.asks_before_throwing {
+            Self::follow_through_a_throw(fighter, stage);
+        }
+    }
+
+    fn throw_the_empty_weapon_away(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+        const BEHIND_THE_AIM: f32 = 0.3;
+        let Some(held) = &fighter.held else { return };
+        let at = fighter.aim.at() - fighter.aim.forward * BEHIND_THE_AIM;
+        let turn = euler_degrees(held.object(&fighter.holder, anatomy.armory[held.weapon].node).place().rotation);
+        let (weapon, at, degrees) = (held.weapon, vec3(0.0, at.y, at.z), [turn.y, turn.z]);
+        fighter.events.push(Event::ThrewAway { weapon, at, degrees });
+        if fighter.lays_weapons_down {
+            let own = (weapon, &held.tree, held.leftover);
+            fighter.emptied = lay_empty(stage, &anatomy.armory[weapon], own, at, degrees);
+        }
+        Self::dissarm(fighter, stage);
+    }
+
+    pub fn follow_through_a_throw(fighter: &mut Fighter, stage: &mut Stage) {
+        const SHAKE: f32 = 0.3;
+        Self::dissarm(fighter, stage);
+        Self::start_do_punch(fighter, Rig::Limb(Limb::RightHand), None, 1.0);
+        fighter.fighting.counter = 0.0;
+        fighter.shakes.push(fighter.aim.forward * SHAKE);
+    }
+
+    pub fn dissarm(fighter: &mut Fighter, stage: &mut Stage) {
+        let Some(mut held) = fighter.held.take() else { return };
+        let bodies = held.added.bodies.iter();
+        held.before = bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect();
+        held.bodies.clear();
+        stage.switch_off(&held.tree, &held.added);
+        held.added = Added::default();
+        fighter.put_away.insert(held.weapon, held);
+    }
+
+    pub(crate) fn pick_up_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
+        if fighter.held.is_some() {
+            Self::drop_weapon(fighter, anatomy, stage);
+        }
+        Self::set_weapon(fighter, anatomy, stage, weapon);
+    }
+
+    fn set_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
+        let armament = &anatomy.armory[weapon];
+        let place = fighter.holder.pose();
+        let (kept, added) = match fighter.put_away.remove(&weapon) {
+            Some(kept) => {
+                let added = stage.switch_on_again(&kept.tree, place, &kept.before);
+                (kept, added)
+            }
+            None => (Held::new(weapon, armament), stage.switch_on(&armament.tree, place)),
+        };
+        let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
+        let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));
+        for shape in stage.scene.shapes.iter_mut().filter(is_own) {
+            if ![HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS].contains(&shape.layer) {
+                shape.layer = fighter.layer;
+            }
+        }
+        let held = Held { bodies, added, bullets_left: armament.settings.start_bullets, ..kept };
+        fighter.held = Some(Weapon::on_enable(held, armament));
+    }
+
+    /// Unity runs a coroutine up to its first pause at once, and goes on with it only in the next frame.
+    pub(crate) fn grab_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        const WITHIN_REACH: f32 = 0.3;
+        const HAND_FORCE: f32 = 50_000.0;
+        let Some(held) = fighter.held.as_ref().filter(|held| held.grasp.is_none()) else { return };
+        let (hand, weapon, kind) = (fighter.body(Limb::RightHand), held.body(), held.weapon);
+        if length(position(&stage.scene, hand) - position(&stage.scene, weapon)) > WITHIN_REACH {
+            let rotation = fighter.aim.rotation();
+            fighter.put_the_weapon(anatomy, stage, &Transform { position: fighter.aim.at(), rotation });
+            let from = stage.scene.place_of_the_object(hand).position;
+            let toward = position(&stage.scene, weapon) - from;
+            accelerate(&mut stage.scene, hand, toward * HAND_FORCE * seconds);
+            return;
+        }
+        let weapon_place = held.object(&fighter.holder, anatomy.armory[kind].node);
+        let grip = weapon_place.holding(held.grip).place();
+        let own = &anatomy.tree.nodes[anatomy.nodes[Limb::RightHand as usize]];
+        let hand_place = fighter.put(stage, (hand, own), &grip, anatomy.hand_scale);
+        let tied = Self::attach_hand(stage, (hand, &hand_place), (weapon, &weapon_place));
+        if let Some(held) = &mut fighter.held {
+            held.grasp = Some(tied);
+        }
+    }
+
+    pub(crate) fn go_on_grabbing(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        let waits = fighter.held.as_mut().is_some_and(|held| std::mem::take(&mut held.waits_for_the_next_frame));
+        if !waits {
+            Self::grab_weapon(fighter, anatomy, stage, seconds);
+        }
+    }
+
+    fn attach_hand(stage: &mut Stage, hand: (BodyId, &Object), weapon: (BodyId, &Object)) -> JointId {
+        const GIVES_WAY_BY_DEGREES: f32 = 30.0;
+        const PROJECTED_FROM: f32 = 0.1;
+        let still = Drive { spring: 0.0, damper: 0.0, max_force: f32::MAX };
+        let joint = Joint {
+            file_order: 0,
+            connected: None,
+            anchor: hand.1.inverse_point(weapon.1.place().position).to_array(),
+            connected_anchor: [0.0; 3],
+            finds_connected_anchor: true,
+            axis: [1.0, 0.0, 0.0],
+            secondary_axis: [0.0, 1.0, 0.0],
+            linear: [Motion::Locked; 3],
+            angular: [Motion::Limited; 3],
+            linear_limit: 0.0,
+            twist_limits: [-GIVES_WAY_BY_DEGREES, GIVES_WAY_BY_DEGREES],
+            swing_limits: [GIVES_WAY_BY_DEGREES; 2],
+            linear_give: Give::default(),
+            twist_give: Give::default(),
+            swing_give: Give::default(),
+            linear_drives: [still; 3],
+            twist_drive: still,
+            swing_drive: still,
+            target_position: [0.0; 3],
+            collide_connected: false,
+            projection_distance: Some(PROJECTED_FROM),
+            break_force: None,
+        };
+        stage.tie(hand, Some(weapon), &joint)
     }
 
     fn hold_weapon_rotation(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, aim: Vec3, seconds: f32) {
@@ -260,16 +421,16 @@ impl Fighting {
         (self.winding_up, self.is_swinging_at_all) = (false, false);
     }
 
-    pub(crate) fn go_on_punching(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+    pub(crate) fn go_on_punching(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         for mut punch in std::mem::take(&mut fighter.fighting.punches) {
-            Self::do_punch(fighter, anatomy, scene, &mut punch, seconds);
+            Self::do_punch(fighter, anatomy, stage, &mut punch, seconds);
             let is_dead = fighter.info.is_dead;
             fighter.fighting.go_on_or_stop(punch, is_dead);
         }
     }
 
     /// Mono divides the step by the time of a punch in 64 bits.
-    fn do_punch(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, punch: &mut DoPunch, seconds: f32) {
+    fn do_punch(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, punch: &mut DoPunch, seconds: f32) {
         const SHAKE_PER_FORCE: f32 = 1e-5;
         const SECONDS_PER_SHAKE: f32 = 0.0166;
         const TORSO_SHARE: f32 = 0.03;
@@ -279,8 +440,9 @@ impl Fighting {
             .map_or((&anatomy.fighting.punch_curve, anatomy.fighting.punch_time), |own| (&own.curve, own.swing_time));
         if !punch.has_set_punch && sf_maps::evaluate(curve, punch.t) > 0.0 {
             punch.has_set_punch = true;
-            Self::come_out(fighter, anatomy, scene, punch.rig);
+            Self::come_out(fighter, anatomy, stage, punch.rig);
         }
+        let scene = &mut stage.scene;
         punch.t = (f64::from(punch.t) + f64::from(seconds) / f64::from(time_to_punch)) as f32;
         let strength = sf_maps::evaluate(curve, punch.t);
         let punch_force = fighter.fighting.punch_force;
@@ -311,7 +473,7 @@ impl Fighting {
         }
     }
 
-    fn come_out(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, rig: Rig) {
+    fn come_out(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, rig: Rig) {
         fighter.fighting.since_punch = 0.0;
         let piece = match rig {
             Rig::Limb(limb) => Piece::Limb(limb),
@@ -322,8 +484,11 @@ impl Fighting {
             PunchForce::set_punch(fighter, body);
         }
         fighter.fighting.is_swinging = true;
-        if matches!(rig, Rig::Weapon(_)) {
-            fighter.call_swing_event(anatomy, scene);
+        if let Rig::Weapon(weapon) = rig {
+            Weapon::call_swing_event(fighter, anatomy, &mut stage.scene);
+            if anatomy.armory[weapon].settings.shoots_when_swung {
+                Weapon::shoot(fighter, anatomy, stage);
+            }
         }
     }
 

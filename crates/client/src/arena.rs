@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{Anatomy, Brawl, Burst, Event, Fighter, Input, Limb, Moment, Report, START, Stance, Toss, Volley};
+use sf_characters::{
+    Anatomy, Brawl, Burst, Event, Fighter, Fighting, Input, Limb, Moment, Report, START, Stance, Toss, Volley,
+};
 use sf_maps::{GameMap, PhysicsSettings, StartScene};
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::{BodyId, ShapeId, Surface};
@@ -139,7 +141,7 @@ impl Arena {
             fighter.carry_to(&mut self.stage.scene, vec3(0.0, place.x, place.y));
             fighter.revive(&self.brawl.anatomy);
             fighter.stop_acting();
-            fighter.let_go(&mut self.stage);
+            Fighting::dissarm(fighter, &mut self.stage);
             let flown = from - self.stage.scene.bodies[hip].pose().position;
             *own = Seated { flies_from: drawn(flown), ..Seated::new(own.fighter) };
         }
@@ -315,7 +317,7 @@ impl Arena {
 
     pub fn throw(&mut self, slot: u8) {
         if let Some(own) = self.seats.get(&slot) {
-            self.brawl.fighters[own.fighter].throw_as_told(&mut self.stage);
+            Fighting::follow_through_a_throw(&mut self.brawl.fighters[own.fighter], &mut self.stage);
         }
     }
 
