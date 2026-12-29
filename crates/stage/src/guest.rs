@@ -10,7 +10,6 @@ use crate::{Stage, is_under, local, object};
 const NO_INDEX: u16 = u16::MAX;
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 
-/// Its place comes from the host a few times a second. In between it goes on as fast as the last two places were apart.
 #[derive(Clone, Debug)]
 pub struct Guided {
     pub index: u16,
@@ -33,9 +32,14 @@ impl Guided {
         let seconds = (now - std::mem::replace(&mut self.heard_at, now)) as f32;
         let place = level.place_of(self.node);
         self.way = vec3(0.0, y, z) - place.position;
-        self.speed = length(self.way) / seconds;
         self.up = vec3(0.0, up_y, up_z);
-        self.turns_by_degrees = angle_degrees(turn_vector(place.rotation, UP), self.up) / seconds;
+        if seconds > 0.0 {
+            self.speed = length(self.way) / seconds;
+            self.turns_by_degrees = angle_degrees(turn_vector(place.rotation, UP), self.up) / seconds;
+        } else {
+            self.speed = 0.0;
+            self.turns_by_degrees = 0.0;
+        }
         self.is_moving = true;
     }
 
@@ -96,7 +100,6 @@ impl Level {
         });
     }
 
-    /// The game finds the object that is meant by the length of its name.
     pub fn hear_a_map_info(&mut self, stage: &mut Stage, info: &[u8]) {
         let Some((length, told)) = info.split_first() else { return };
         let is_meant = |own: &Node| own.name.encode_utf16().count() == usize::from(*length);

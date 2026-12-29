@@ -84,6 +84,16 @@ fn a_loose_thing_falls_by_itself_and_one_the_host_moves_waits_for_word() {
 }
 
 #[test]
+fn map_updates_at_the_same_clock_stay_finite() {
+    let mut arena = entered();
+    for told in [3.0, 1.0] {
+        arena.move_objects([MovedObject { index: CRATE, position: [told, 8.0], up: [1.0, 0.0] }]);
+    }
+    (0..12).for_each(|_| arena.step(FRAME, 1.0));
+    assert!(arena.map_places().values().all(Affine3A::is_finite));
+}
+
+#[test]
 fn a_map_arrives_without_moving_the_players() {
     let mut arena = Arena::new(puppet(), PhysicsSettings::default());
     arena.play(US, Vec2::ZERO);
