@@ -15,7 +15,11 @@ impl Lobby {
     }
 
     pub(crate) fn broadcast(&mut self, packet: Packet) {
-        self.broadcast_where(packet, |_| true);
+        self.recorder.record(self.now, &packet);
+        let targets = self.clients.recipients(false, 0, 0);
+        for to in targets {
+            self.send(to, packet);
+        }
     }
 
     pub(crate) fn broadcast_except(&mut self, sender: SocketAddr, packet: Packet) {
@@ -44,7 +48,6 @@ impl Lobby {
         }
     }
 
-    /// A spectator has no body to hang a chat bubble on, so its messages go to the plugin's banner.
     pub(crate) fn tell(&mut self, to: SocketAddr, text: &str) {
         if to == OPERATOR {
             return self.operator_replies.push(text.to_owned());
