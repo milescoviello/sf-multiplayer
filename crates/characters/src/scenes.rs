@@ -13,9 +13,7 @@ impl Brawl {
         self.levels.insert(START, level);
     }
 
-    /// The first map blows the room away. The walls beside the plane of the fight stay for the whole game, and those at
-    /// its edges are off until the first fight.
-    pub fn open_the_start_scene_without_its_room(&mut self, stage: &mut Stage, start: &StartScene, has_begun: bool) {
+    pub fn open_the_start_scene_without_its_room(&mut self, stage: &mut Stage, start: &StartScene) {
         let mut scene = start.tree.clone();
         let mut switch = |nodes: &[NodeId], on: bool| {
             for node in nodes {
@@ -23,10 +21,8 @@ impl Brawl {
             }
         };
         switch(&start.under_the_manager, false);
-        if has_begun {
-            switch(&start.enabled_on_start, true);
-            switch(&start.disabled_on_start, false);
-        }
+        switch(&start.enabled_on_start, true);
+        switch(&start.disabled_on_start, false);
         self.open_the_start_scene(stage, &scene);
     }
 

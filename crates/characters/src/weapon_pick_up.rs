@@ -184,7 +184,7 @@ struct PickUp {
 }
 
 impl Brawl {
-    pub(crate) fn is_a_weapon_to_pick_up(&self, body: BodyId) -> bool {
+    pub fn is_a_weapon_to_pick_up(&self, body: BodyId) -> bool {
         self.loose.contains_key(&body) || self.weapon_on_a_level(body).is_some()
     }
 
@@ -210,8 +210,49 @@ impl Brawl {
         let (level, node, weapon) = self.weapon_on_a_level(body)?;
         let own = self.levels.get_mut(&level)?.weapon_lying_at(node)?;
         let (lying, un_ending) = (Lying::OnALevel { level, node }, own.un_ending());
-        let found = PickUp { lying, weapon, un_ending, current_dead_time: 0.0 };
+        let found = PickUp { lying, weapon, un_ending, current_dead_time: own.current_dead_time };
         is_ready(own.counter, own.cant_be_pickled_up_for).then_some(found)
+    }
+
+    pub fn remove_weapon(&mut self, stage: &mut Stage, body: BodyId) {
+        self.take_away(stage, body);
+        if let Some((level, node, _)) = self.weapon_on_a_level(body)
+            && let Some(level) = self.levels.get_mut(&level)
+        {
+            level.destroy(node);
+        }
+    }
+
+    pub fn on_weapon_was_picked_up(&mut self, stage: &mut Stage, body: BodyId) -> Option<usize> {
+        if let Some(Loose { weapon, pick_up, .. }) = self.loose.get(&body) {
+            let (weapon, un_ending) = (*weapon, pick_up.un_ending);
+            if !un_ending {
+                self.take_away(stage, body);
+            }
+            return Some(weapon);
+        }
+        let (level, node, weapon) = self.weapon_on_a_level(body)?;
+        let level = self.levels.get_mut(&level)?;
+        if !level.weapon_lying_at(node)?.un_ending() {
+            level.destroy(node);
+        }
+        Some(weapon)
+    }
+
+    fn delay_by(&mut self, body: BodyId, lying: Lying, seconds: f32) {
+        let now = self.clock as f32;
+        match lying {
+            Lying::Loose => {
+                if let Some(loose) = self.loose.get_mut(&body) {
+                    loose.pick_up.delay_by(now, seconds);
+                }
+            }
+            Lying::OnALevel { level, node } => {
+                if let Some(own) = self.levels.get_mut(&level).and_then(|level| level.weapon_lying_at(node)) {
+                    own.current_dead_time = now + seconds;
+                }
+            }
+        }
     }
 
     fn take_what_lies(&mut self, body: BodyId, lying: Lying, un_ending: bool) {
@@ -249,9 +290,7 @@ impl BodyPart {
         };
         if brawl.is_network_match {
             if now > current_dead_time {
-                if let Some(loose) = brawl.loose.get_mut(&body) {
-                    loose.pick_up.delay_by(now, ASKS_AGAIN_AFTER);
-                }
+                brawl.delay_by(body, lying, ASKS_AGAIN_AFTER);
                 brawl.fighters[index].events.push(Event::Reached { loose: body, weapon });
             }
             return;

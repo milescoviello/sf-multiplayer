@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, BulletState, Facet, Moment, Report, Shot};
+use sf_characters::{Brawl, BulletState, Moment, Report, Shot};
 use sf_maps::draw::{Flight, Gravity, ProjectileBounce};
 use sf_maps::{Body, Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
 use sf_physics::math::{Vec3, vec3};
@@ -74,19 +74,6 @@ fn a_bullet_that_only_grazes_still_hits() {
     let wall = [([0.0, 0.0, 5.0], [1.0, 1.0, 1.0])];
     assert_ne!(Range::new(|_| (), &wall).fire(vec3(0.0, 0.7, 0.0), 6).1, BulletState::Flies);
     assert_eq!(Range::new(|_| (), &wall).fire(vec3(0.0, 0.9, 0.0), 6).1, BulletState::Flies);
-}
-
-#[test]
-fn a_mesh_stops_bullets_from_both_sides() {
-    let corners = [vec3(-1.0, -1.0, 5.0), vec3(-1.0, 1.0, 5.0), vec3(2.0, 0.0, 5.0)];
-    let [a, b, c] = corners;
-    for corners in [[a, b, c], [a, c, b]] {
-        let mut range = Range::new(|_| (), &[]);
-        range.brawl.facets.push(Facet { layer: 0, corners });
-        let (at, state) = range.fire(Vec3::ZERO, 6);
-        assert!(is_near(at, ALONG * 5.0) && state != BulletState::Flies, "{at:?}");
-        assert_eq!(range.brawl.volleys[0].bullets[0].burst_toward, Some(-ALONG));
-    }
 }
 
 #[test]

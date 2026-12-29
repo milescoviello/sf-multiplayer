@@ -83,11 +83,8 @@ mod tests {
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0; 3],
             scripts: vec![],
-            network_index: None,
-            weapon: None,
             layer: 0,
             mass: None,
-            colliders: vec![],
         }
     }
 

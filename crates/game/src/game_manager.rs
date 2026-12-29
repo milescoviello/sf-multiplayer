@@ -29,6 +29,8 @@ pub struct GameManager {
     pub presents: BTreeSet<BodyId>,
     spawned_last_weapon_on_left_side: bool,
     has_shown_the_win_text: bool,
+    pub is_wait_text_shown: bool,
+    playing_countdown: bool,
 }
 
 impl GameManager {
@@ -50,6 +52,8 @@ impl GameManager {
             presents: BTreeSet::new(),
             spawned_last_weapon_on_left_side: false,
             has_shown_the_win_text: false,
+            is_wait_text_shown: false,
+            playing_countdown: false,
         }
     }
 
@@ -80,7 +84,8 @@ impl Game {
         const HEIGHT: f32 = 11.0;
         const ANOTHER_ONE_ABOVE: f32 = 0.9;
         loop {
-            if self.manager.dont_spawn_items || self.options.weapons_spawn == WeaponsSpawn::Never {
+            let is_guest = self.is_network_match();
+            if self.manager.dont_spawn_items || self.options.weapons_spawn == WeaponsSpawn::Never || is_guest {
                 return;
             }
             if let Some([soonest, latest]) = self.options.weapons_spawn.next() {
@@ -94,8 +99,7 @@ impl Game {
             let Some(weapon) = self.weapon_selection_handler.get_random_weapon_index(&mut self.random) else { return };
             let made = self.brawl.lay(&mut self.stage, usize::from(weapon), at, Quat::IDENTITY, Toss::Falls);
             if let Some(body) = made.filter(|_| self.spawns_presents()) {
-                self.stage.stop_constant_forces(body);
-                self.manager.presents.insert(body);
+                self.change_to_present(body);
             }
             if self.random.value() <= ANOTHER_ONE_ABOVE {
                 return;
@@ -103,20 +107,41 @@ impl Game {
         }
     }
 
+    pub fn change_to_present(&mut self, body: BodyId) {
+        self.stage.stop_constant_forces(body);
+        self.manager.presents.insert(body);
+    }
+
     pub fn spawns_presents(&self) -> bool {
         const SCENES_WITH_PRESENTS: std::ops::RangeInclusive<u32> = 104..=124;
         SCENES_WITH_PRESENTS.contains(&self.manager.last_map_number)
     }
 
-    pub(crate) fn revive_player(&mut self, player: usize) {
-        self.manager.players_alive.push(player);
+    pub fn is_in_lobby(&self) -> bool {
+        self.manager.last_map_number == FIRST_SCENE
+    }
+
+    pub(crate) fn revive_player(&mut self, player: usize, new_map: bool) {
+        const TOO_SOON: f64 = 1.0;
+        let has_died_first = self.brawl.fighters[player].health_handler.first_death_flag;
         self.brawl.fighters[player].revive();
+        self.set_active(player, true);
+        if !has_died_first {
+            self.manager.players_alive.push(player);
+        } else if new_map {
+            let fighter = &mut self.brawl.fighters[player];
+            if fighter.health_handler.died_within_seconds(self.realtime, TOO_SOON) {
+                fighter.info.is_dead = true;
+            } else {
+                fighter.health_handler.first_death_flag = false;
+            }
+        }
     }
 
     pub(crate) fn revive_all_players(&mut self) {
         self.manager.players_alive.clear();
         for player in self.players() {
-            self.revive_player(player);
+            self.revive_player(player, true);
         }
     }
 
@@ -137,7 +162,7 @@ impl Game {
             own.stats.suicides += 1;
         }
         let is_left = |alive: &&usize| !self.brawl.fighters[**alive].info.is_dead;
-        if self.manager.players_alive.iter().filter(is_left).count() <= 1 {
+        if self.manager.players_alive.iter().filter(is_left).count() <= 1 && !self.is_network_match() {
             self.all_but_one_players_died();
         }
         if let Some(own) = self.controller_handler.player_mut(player) {
@@ -148,18 +173,45 @@ impl Game {
     fn all_but_one_players_died(&mut self) {
         self.online_room.has_started = true;
         let winner = self.manager.players_alive.first().copied();
-        let (texts, sounds) =
-            self.start_scene().map_or((0, 0), |start| (start.words_for_winners.len(), start.sounds_for_winners));
-        let text = self.random.range(0, texts as i32) as usize;
+        let text = Some(self.get_random_win_text());
         self.draw_for_the_animation_of_the_win_text();
-        let sound = self.random.range(0, sounds as i32) as usize;
+        let sound = self.get_random_win_clip();
         self.happened.push(Happening::Won { winner, text, sound });
         self.manager.last_winner = winner.or(self.manager.last_winner);
         let next = self.level_selection.get_next_level(&mut self.map_selection_handler, &mut self.random);
-        self.start_match(next);
+        self.start_match(next, true);
         if let Some(winner) = winner {
             self.crown.set_new_king(winner);
         }
+    }
+
+    pub(crate) fn network_all_players_died_but_one(&mut self, next: NextLevel, winner: Option<usize>) {
+        self.online_room.has_started = true;
+        let winner = winner.and_then(|winner| self.controller_handler.player_with_id(winner));
+        let winner = winner.map(|winner| winner.fighter);
+        let text = winner.map(|winner| {
+            self.crown.set_new_king(winner);
+            self.manager.last_winner = Some(winner);
+            let text = self.get_random_win_text();
+            self.draw_for_the_animation_of_the_win_text();
+            text
+        });
+        let sound = self.get_random_win_clip();
+        self.happened.push(Happening::Won { winner, text, sound });
+        for player in self.players() {
+            self.set_active(player, false);
+        }
+        self.start_match(Some(next), true);
+    }
+
+    fn get_random_win_text(&mut self) -> usize {
+        let texts = self.start_scene().map_or(0, |start| start.words_for_winners.len());
+        self.random.range(0, texts as i32) as usize
+    }
+
+    fn get_random_win_clip(&mut self) -> usize {
+        let sounds = self.start_scene().map_or(0, |start| start.sounds_for_winners);
+        self.random.range(0, sounds as i32) as usize
     }
 
     fn draw_for_the_animation_of_the_win_text(&mut self) {
@@ -168,7 +220,7 @@ impl Game {
         }
     }
 
-    fn start_match(&mut self, next: Option<NextLevel>) {
+    pub fn start_match(&mut self, next: Option<NextLevel>, move_players: bool) {
         let winner = self.manager.last_winner;
         if let Some(winner) = winner.and_then(|winner| self.controller_handler.player_mut(winner)) {
             winner.stats.wins += 1;
@@ -180,8 +232,49 @@ impl Game {
         }
         self.manager.random_weapon_counter += self.manager.extra_spawn_weapon_time;
         if let Some(next) = next {
-            self.start_map_sequence(next);
+            self.start_map_sequence(next, move_players);
         }
+    }
+
+    pub(crate) fn start_countdown_after_seconds(&mut self, timer: f32) {
+        const MAX_SECONDS_UNTIL_AUTO_START: f32 = 3.0;
+        const SHOWS_THE_WAIT_TEXT_AFTER: f32 = 1.0;
+        if timer >= MAX_SECONDS_UNTIL_AUTO_START {
+            return self.start_count_down();
+        }
+        let timer = timer + self.unscaled_seconds;
+        if self.manager.in_fight {
+            self.manager.is_wait_text_shown = false;
+            return;
+        }
+        if timer >= SHOWS_THE_WAIT_TEXT_AFTER && !self.manager.playing_countdown {
+            self.manager.is_wait_text_shown = true;
+        }
+        self.manager.routines.push(Routine::StartCountdownAfterSeconds { timer });
+    }
+
+    pub fn start_count_down(&mut self) {
+        const COUNTS_FOR: f64 = 1.0;
+        self.manager.is_wait_text_shown = false;
+        if std::mem::replace(&mut self.manager.playing_countdown, true) {
+            return;
+        }
+        self.time.manager_time = 0.0;
+        self.happened.extend([Happening::MapInfoHides, Happening::CountsDown]);
+        self.manager.routines.push(Routine::CountDown { until: self.realtime + COUNTS_FOR });
+    }
+
+    pub(crate) fn stop_the_countdown(&mut self) {
+        (self.manager.playing_countdown, self.manager.is_wait_text_shown) = (false, false);
+    }
+
+    pub(crate) fn count_down(&mut self, until: f64) {
+        if self.is_waiting(until) {
+            self.manager.routines.push(Routine::CountDown { until });
+            return;
+        }
+        (self.manager.in_fight, self.manager.playing_countdown) = (true, false);
+        self.time.manager_time = 1.0;
     }
 
     fn enable_objects(&mut self) {

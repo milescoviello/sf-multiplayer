@@ -421,9 +421,9 @@ scripts = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "Enab
   "OutOfBoundsEvent", "SelectMe", "OrigoMeBro"]
 compared_as = "scripts/"
 [section.group.proofs]
-"TimeHandler" = "crates/client/src/round.rs#SLOWS_PER_SECOND"
+"TimeHandler" = "crates/game/src/time_handler.rs#fn update"
 "CountDown" = "crates/client/src/announcer.rs#fn count_down"
-"RemoveOnLevelChange" = "crates/client/src/online.rs#fn shrinking"
+"RemoveOnLevelChange" = "crates/characters/src/scenes.rs#fn shrink_what_goes_with_the_level"
 [section.group.compared_in]
 EnableAfterFrame = ["arms/*"]
 EnableObject = ["arms/*"]
@@ -465,7 +465,7 @@ open = ["health, regeneration and speed options", "boss and enemy maps", "worksh
 "weapon spawns and which weapons are on" = "test:the_pool_follows_the_settings_and_the_chat"
 "joining during a match" = "test:a_newcomer_loads_the_running_map_and_waits_when_two_are_fighting"
 "chat commands" = "test:chat_commands_find_maps_by_name"
-"crown and win screen" = "crates/client/src/online.rs#fn pass_the_crown"
+"crown and win screen" = "crates/game/src/game_manager.rs#fn kill_player"
 
 [[section.group]]
 name = "Lobbies"
@@ -579,7 +579,7 @@ open = ["lines", "sliced sprites", "depth of field and motion blur of the pause 
 "laser sights" = "crates/client/src/fight.rs#on_the_root"
 "dust and wounds" = "crates/client/src/gestures.rs#fn bleed"
 "screen shake" = "crates/characters/src/shaking.rs#fn pull_back"
-"map changes" = "crates/client/src/journey.rs#fn slid"
+"map changes" = "crates/client/src/match_view.rs#fn map_slid_to"
 "text" = "crates/client/src/letters.rs#pub fn lay"
 "winner and crown" = "crates/client/src/show.rs#fn crown"
 "chat bubbles" = "crates/client/src/talk.rs#fn say"
@@ -628,7 +628,7 @@ scripts = ["AnimationSequence", "AspectFix", "BarsHandler", "Button", "CanvasSca
   "TMP_InputField", "TextMeshPro", "TextMeshProUGUI", "Toggle", "VerticalLayoutGroup", "Vicotory", "WhiteTextOnHover",
   "WinCounterUI", "WinText"]
 [section.group.proofs]
-"Maps" = "crates/client/src/journey.rs#fn after"
+"Maps" = "crates/game/src/travel.rs#fn update_the_maps"
 "MapSelectionHandler" = "crates/game/src/map_selection_handler.rs#fn get_random_next_level"
 "OptionsHolder" = "crates/game/src/options_holder.rs#fn get_options_data"
 "CustomMapInfoSubscriberHandler" = "crates/client/src/announcer.rs#fn assign_new_map"
@@ -738,7 +738,7 @@ open = ["two players in sync on fast and slow connections", "replays"]
 "crates from the server" = "test:a_spectator_sees_the_crate_of_the_map"
 "weapons from the server" = "test:a_dropped_weapon_leaps_and_then_follows_the_server_until_it_is_taken"
 "join and play" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
-"rounds and countdown" = "test:a_round_slows_travels_waits_for_the_call_and_counts_down"
+"rounds and countdown" = "test:a_guest_waits_for_the_host_to_end_a_round_and_to_start_the_next"
 "chat" = "test:what_is_typed_is_said_politely"
 "moves at every ping" = "test:a_copy_follows_its_original_at_every_ping"
 

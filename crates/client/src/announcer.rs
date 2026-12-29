@@ -1,7 +1,6 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use fastrand::Rng;
 use glam::Vec3;
 use sf_maps::draw::Art;
 use sf_stage::Frame;
@@ -49,10 +48,8 @@ pub struct Announcer {
     names: Vec<usize>,
     names_for: Option<f32>,
     map_info: MapInfo,
-    map_info_hide_in: Option<f32>,
     win_counter: WinCounter,
     count: Option<Count>,
-    random: Rng,
 }
 
 impl Announcer {
@@ -84,17 +81,14 @@ impl Announcer {
             names,
             names_for: None,
             map_info,
-            map_info_hide_in: None,
             win_counter,
             count: None,
-            random: Rng::new(),
         })
     }
 
-    pub fn praise(&mut self, winner: Option<[f32; 4]>, words: Option<usize>) {
+    pub fn praise(&mut self, winner: Option<[f32; 4]>, words: usize) {
         self.color = winner.unwrap_or(self.color);
-        let words = words.map_or_else(|| self.random.choice(&self.words), |words| self.words.get(words));
-        self.board.write(self.winner, words.map_or("", String::as_str), self.color);
+        self.board.write(self.winner, self.words.get(words).map_or("", String::as_str), self.color);
         self.board.show(self.winner, true);
     }
 
@@ -133,17 +127,11 @@ impl Announcer {
     }
 
     pub fn show_map_info(&mut self) {
-        self.map_info_hide_in = None;
         self.board.switch(self.map_info.animation, false);
     }
 
     pub fn hide_map_info(&mut self) {
-        self.map_info_hide_in = None;
         self.board.switch(self.map_info.animation, true);
-    }
-
-    pub fn hide_map_info_after(&mut self, seconds: f32) {
-        self.map_info_hide_in = Some(seconds);
     }
 
     pub fn follow_the_names(&mut self, seconds: f32, torso_of: impl Fn(u8) -> Option<Vec3>) {
@@ -200,18 +188,6 @@ impl Announcer {
         count.since += seconds;
     }
 
-    pub fn step_map_info(&mut self, real_seconds: f32) {
-        let hide = if let Some(wait) = &mut self.map_info_hide_in {
-            *wait -= real_seconds;
-            *wait <= 0.0
-        } else {
-            false
-        };
-        if hide {
-            self.hide_map_info();
-        }
-    }
-
     pub fn step(&mut self, real_seconds: f32, seconds: f32) {
         self.count(real_seconds);
         self.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
@@ -230,7 +206,6 @@ impl Announcer {
 mod tests {
     use std::collections::HashMap;
 
-    use fastrand::Rng;
     use sf_maps::draw::{Element, Filling, Frame, Picture, Screen};
     use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve};
 
@@ -272,10 +247,8 @@ mod tests {
             names: Vec::new(),
             names_for: None,
             map_info: MapInfo::default(),
-            map_info_hide_in: None,
             win_counter: WinCounter::default(),
             count: None,
-            random: Rng::new(),
         }
     }
 
@@ -316,17 +289,14 @@ mod tests {
     }
 
     #[test]
-    fn map_info_uses_its_animation_and_hides_after_the_delay() {
+    fn map_info_uses_its_animation() {
         let mut map = element("MapInfo");
         map.state_animation = Some(state_animation());
         let board = Board::with(Screen { elements: vec![map] }, &[], HashMap::new());
         let mut announcer = announcer(board);
         announcer.assign_new_map("Woods1", "Landfall");
         assert!(!announcer.board.state1(0));
-        announcer.hide_map_info_after(0.1);
-        announcer.step_map_info(0.05);
-        assert!(!announcer.board.state1(0));
-        announcer.step_map_info(0.05);
+        announcer.hide_map_info();
         assert!(announcer.board.state1(0));
     }
 }

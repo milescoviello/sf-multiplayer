@@ -74,6 +74,8 @@ pub struct HealthHandler {
     pub has_weakness: bool,
     pub since_spawn: f32,
     pub boss_health_z: f32,
+    pub first_death_flag: bool,
+    death_flag_time: f64,
     since_lava_damage: f32,
     last_send: f32,
 }
@@ -100,6 +102,8 @@ impl HealthHandler {
             has_weakness,
             since_spawn: 0.0,
             boss_health_z: 100.0,
+            first_death_flag: false,
+            death_flag_time: 0.0,
             since_lava_damage: 1.0,
             last_send: 0.0,
         }
@@ -217,8 +221,13 @@ impl HealthHandler {
         Self::take_damage(brawl, stage, target, Damage::by_nobody(DAMAGE));
     }
 
-    pub fn forced_die(fighter: &mut Fighter, stage: &mut Stage) {
+    pub fn died_within_seconds(&self, unscaled_time: f64, seconds: f64) -> bool {
+        unscaled_time - self.death_flag_time < seconds
+    }
+
+    pub fn forced_die(fighter: &mut Fighter, stage: &mut Stage, unscaled_time: f64) {
         fighter.info.is_dead = true;
+        (fighter.health_handler.first_death_flag, fighter.health_handler.death_flag_time) = (true, unscaled_time);
         fighter.block_handler.end_block();
         fighter.tell_the_death();
         Fighting::dissarm(fighter, stage);

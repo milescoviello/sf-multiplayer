@@ -1,29 +1,22 @@
-mod ground;
-
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::{Affine3A, Vec2};
-use sf_characters::puppet::puppet;
 use sf_client::arena::Arena;
 use sf_client::devices::Devices;
 use sf_client::gestures::Gestures;
 use sf_client::keys::Key;
+use sf_client::match_view::MapTurn;
 use sf_client::net::{Connection, Role};
-use sf_client::online::{MapTurn, Online};
+use sf_client::online::Online;
 use sf_client::shots::Shots;
 use sf_client::show::Props;
-use sf_client::weapons::Weapons;
+use sf_game::invented::files;
 use sf_maps::draw::{Pictures, Scene};
-use sf_maps::{GameMap, MapPack, PhysicsSettings, Tree};
 use sf_server::{Config, Server};
-use sf_world::GameFiles;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
-use crate::ground::floor;
-
-const LEVEL: u32 = 6;
 const GRAVITY: f32 = -20.0;
 const FRAME: f32 = 1.0 / 60.0;
 const TIMES_REAL_TIME: f32 = 3.0;
@@ -33,19 +26,15 @@ fn player(server: &Server, steam_id: u64) -> Online {
     let connection = Connection::open(address, "MAIN", steam_id, Role::Plays).expect("a socket");
     let props = Props {
         colors: vec![[1.0; 4]],
-        weapons: Weapons::new(&[]),
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
         announcer: None,
         talk: None,
-        journey: None,
         crown: Affine3A::IDENTITY,
         fire: None,
     };
-    let mut player = Online::new(connection, Role::Plays, Arena::new(puppet(), PhysicsSettings::default()), props);
-    player.enter(0, &mut floor(-1.5));
-    player
+    Online::new(connection, Role::Plays, Arena::new(Arc::new(files())).expect("a start scene"), props)
 }
 
 fn attack(player: &mut Online, slot: u8, frame: u32) {
@@ -63,9 +52,7 @@ fn attack(player: &mut Online, slot: u8, frame: u32) {
 fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both() {
     let config = "listen = '127.0.0.1:0'\nmaps = 'x'\nlobby = [{ code = 'MAIN', players = 2, record = false }]";
     let config: Config = toml::from_str(config).expect("a valid config");
-    let map = GameMap { scene: LEVEL, tree: Tree { name: "level6".into(), nodes: vec![] }, ..GameMap::default() };
-    let pack = MapPack { maps: vec![map], ..MapPack::default() };
-    let server = Server::start(&config, GameFiles { pack, anatomy: puppet() }).expect("a server");
+    let server = Server::start(&config, files()).expect("a server");
     let listening: Arc<Server> = server.clone();
     let thread = std::thread::spawn(move || listening.run());
 
@@ -81,8 +68,8 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
                 attack(player, index as u8, frame);
             }
             if let Some(MapTurn::Load(level)) = player.step(FRAME).expect("a working socket") {
-                assert_eq!((level, died), (LEVEL, [true; 2]), "both saw the death before the map changed");
-                player.enter(level, &mut floor(-1.5));
+                assert!([1, 2].contains(&level));
+                assert_eq!(died, [true; 2], "both saw the death before the map changed");
                 entered[index] = true;
             }
             for slot in [0, 1] {
@@ -98,11 +85,20 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
         std::thread::sleep(Duration::from_secs_f32(FRAME / TIMES_REAL_TIME).saturating_sub(started.elapsed()));
     }
     assert_eq!(healths, [[100.0; 2]; 2], "everyone starts afresh");
-    for (index, place) in [(0_u8, 6.0), (1, -6.0)] {
+    for (index, place) in [(0_u8, 5.0), (1, -5.0)] {
         for player in &players {
             let neck = player.arena.fight().neck(index).expect("both are there");
             assert!((neck.y - place).abs() < 1.0, "player {index} starts at {neck}");
         }
+    }
+    let begun = Instant::now();
+    while begun.elapsed() < Duration::from_millis(600) {
+        for player in &mut players {
+            player.receive().expect("a working socket");
+            player.step(FRAME).expect("a working socket");
+            assert!(player.is_fight_on() && player.pace() > 0.99, "nothing counts down again during a fight");
+        }
+        std::thread::sleep(Duration::from_secs_f32(FRAME));
     }
     server.stop();
     assert_eq!(thread.join().expect("the server doesn't panic"), Ok(()));

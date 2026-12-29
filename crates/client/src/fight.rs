@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::saw::{Saw as SawData, object_for, root_transform};
 use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece};
+use sf_game::Game;
 use sf_maps::{Node, Part};
 use sf_physics::BodyId;
 use sf_physics::math::{self, Transform, vec3};
@@ -22,7 +23,6 @@ const SHOWS_A_HIT_FOR: f32 = 0.1;
 pub struct Seat {
     pub slot: u8,
     pub fighter: usize,
-    pub away: Vec3,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -69,7 +69,13 @@ fn saw_nodes(anatomy: &Anatomy, saw: &SawData) -> Vec<usize> {
         .collect()
 }
 
-impl Fight<'_> {
+impl<'a> Fight<'a> {
+    pub fn of(game: &'a Game) -> Self {
+        let players = game.controller_handler.players.iter();
+        let seats = players.map(|player| Seat { slot: player.player_id as u8, fighter: player.fighter });
+        Self { stage: &game.stage, brawl: &game.brawl, seats: seats.collect() }
+    }
+
     pub fn place_of(&self, body: BodyId) -> Affine3A {
         placed(self.stage.scene.place_of_the_object(body))
     }
@@ -87,9 +93,8 @@ impl Fight<'_> {
     }
 
     pub fn limbs(&self, slot: u8) -> Option<Limbs> {
-        let Seat { fighter, away, .. } = *self.seat(slot)?;
-        let bodies = &self.brawl.fighters[fighter].bodies;
-        Some(Limb::ALL.map(|limb| Affine3A::from_translation(away) * self.place_of(bodies[limb as usize])))
+        let bodies = &self.fighter(slot)?.bodies;
+        Some(Limb::ALL.map(|limb| self.place_of(bodies[limb as usize])))
     }
 
     pub fn is_hurt(&self, slot: u8) -> bool {
@@ -183,7 +188,7 @@ impl Fight<'_> {
         self.seats.iter().filter_map(|seat| self.in_the_hand_of(*seat, hits))
     }
 
-    fn in_the_hand_of(&self, Seat { slot, fighter, .. }: Seat, hits: &[SawHit]) -> Option<Made> {
+    fn in_the_hand_of(&self, Seat { slot, fighter }: Seat, hits: &[SawHit]) -> Option<Made> {
         const NOT_A_DEVICE: u64 = 1 << 63;
         let fighter = &self.brawl.fighters[fighter];
         let held = fighter.held.as_ref()?;

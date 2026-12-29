@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::{Call, CallAction, DelayedSpawn, Explosion, Faces, Node, Part, Shake, Tree};
-use sf_physics::casts::Hit;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, stored_rotation};
@@ -137,12 +136,6 @@ pub struct Burst {
     pub force_added: Option<Vec3>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Facet {
-    pub layer: u8,
-    pub corners: [Vec3; 3],
-}
-
 impl Shot {
     pub fn of(shot: &sf_maps::draw::Shot) -> Self {
         let nodes = &shot.scene.nodes;
@@ -193,27 +186,6 @@ fn place_in(tree: &Tree, node: usize) -> Transform {
     });
     let mut locals = locals.collect::<Vec<_>>().into_iter();
     locals.next().map_or(Transform::IDENTITY, |own| Object::new(own, locals).place())
-}
-
-impl Facet {
-    pub(crate) fn meets(&self, from: Vec3, along: Vec3, reach: f32) -> Option<Hit> {
-        ray_facet(self.corners, from, along, reach)
-    }
-}
-
-fn ray_facet([a, b, c]: [Vec3; 3], from: Vec3, along: Vec3, reach: f32) -> Option<Hit> {
-    let (ab, ac) = (b - a, c - a);
-    let normal = ab.cross(ac);
-    let toward = -along.dot(normal);
-    let away = from - a;
-    let distance = away.dot(normal) / toward;
-    let turned = away.cross(along);
-    let shares = [ac.dot(turned) / toward, -ab.dot(turned) / toward];
-    let inside = toward.abs() > f32::EPSILON && shares[0] >= 0.0 && shares[1] >= 0.0 && shares[0] + shares[1] <= 1.0;
-    let facing = if toward > 0.0 { normal } else { -normal };
-    let length = facing.magnitude();
-    let is_hit = inside && distance > 0.0 && distance <= reach && length > 0.0;
-    is_hit.then(|| Hit { distance, point: from + along * distance, normal: facing * (1.0 / length) })
 }
 
 /// Unity keeps the place of a pellet relative to the shot that holds it, so everything a script writes comes back with

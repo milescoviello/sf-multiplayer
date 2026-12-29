@@ -12,11 +12,13 @@ use std::time::{Duration, Instant};
 use glam::Vec2;
 use serde_json::json;
 use sf_characters::puppet::SWORD;
-use sf_characters::{KILLING_BLOW, Limb};
+use sf_characters::{KILLING_BLOW, Limb, MAP};
 use sf_client::keys::Key;
+use sf_client::match_view::MapTurn;
 use sf_client::net::Role;
-use sf_client::online::{MapTurn, Online};
+use sf_client::online::Online;
 use sf_maps::draw::Art;
+use sf_physics::math::vec3;
 use sf_server::{Config, Server};
 use sf_world::GameFiles;
 use winit::keyboard::KeyCode;
@@ -97,7 +99,6 @@ fn proxy(
 
 struct Client {
     online: Online,
-    art: Art,
     level: u32,
     last_tick: Option<u32>,
     winner: Option<u8>,
@@ -116,12 +117,9 @@ struct Client {
 impl Client {
     fn new(game_data: &Path, server: SocketAddr, steam_id: u64) -> Result<Self> {
         let mut art = Art::open(game_data)?;
-        let mut online = Online::open(&mut art, game_data, (server, "MAIN"), steam_id, Role::Plays)?;
-        let mut scene = art.room_or_map(0)?;
-        online.enter(0, &mut scene);
+        let online = Online::open(&mut art, game_data, (server, "MAIN"), steam_id, Role::Plays)?;
         Ok(Self {
             online,
-            art,
             level: 0,
             last_tick: None,
             winner: None,
@@ -174,8 +172,6 @@ impl Client {
                 MapTurn::Load(level) => {
                     self.level = level;
                     self.map_loads += 1;
-                    let mut scene = self.art.room_or_map(level)?;
-                    self.online.enter(level, &mut scene);
                 }
                 MapTurn::Leave | MapTurn::Show => {}
             }
@@ -192,12 +188,13 @@ impl Client {
         let moved = self
             .online
             .arena
-            .map_places()
+            .fight()
+            .places_on(MAP, Some)
             .into_iter()
             .map(|(node, place)| (node, place.translation.to_array(), place.y_axis.to_array()))
             .collect::<Vec<_>>();
         let weapons =
-            self.online.show.props.weapons.shown().map(|(_, place)| place.translation.to_array()).collect::<Vec<_>>();
+            self.online.arena.fight().lying().map(|(_, _, place)| place.translation.to_array()).collect::<Vec<_>>();
         let deaths = (0..2)
             .filter(|slot| self.online.arena.fight().fighter(*slot).is_some_and(|fighter| fighter.info.is_dead))
             .collect::<Vec<_>>();
@@ -244,9 +241,14 @@ fn drive(clients: &mut [Client]) -> Result<()> {
 
 fn combat_step(clients: &mut [Client], step: usize) {
     if step == 120 {
-        for (slot, at) in [(0, Vec2::new(0.0, 0.0)), (1, Vec2::new(0.0, 1.0))] {
+        for (slot, along) in [(0, 0.0), (1, 1.0)] {
             for client in clients.iter_mut() {
-                client.online.arena.play(slot, at);
+                let is_own = client.online.own.as_ref().is_some_and(|own| own.slot == slot);
+                let game = &mut client.online.arena.game;
+                game.spawn_player(usize::from(slot), is_own, false);
+                if let Some(player) = game.controller_handler.player_with_id(usize::from(slot)) {
+                    game.brawl.fighters[player.fighter].carry_by(&mut game.stage.scene, vec3(0.0, 0.0, along));
+                }
             }
         }
         let first_target = clients[1].online.arena.fight().neck(1).unwrap_or(Vec2::ZERO);
@@ -290,7 +292,7 @@ fn combat_step(clients: &mut [Client], step: usize) {
         }
     }
     if step == 600 {
-        clients[0].online.arena.hurt(0, KILLING_BLOW, 0);
+        clients[0].online.arena.game.sync_client_health(0, KILLING_BLOW, 0);
     }
 }
 

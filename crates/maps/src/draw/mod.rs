@@ -39,14 +39,10 @@ pub use shots::{Flight, Gravity, ProjectileBounce, ProjectileCollision, RayCastF
 pub use sprite::Sprite;
 pub(crate) use voice::AudioSource;
 pub use voice::Voice;
-pub use weapons::{DroppedWeapon, LyingWeapon};
 
-use crate::extract::components::{
-    BODY, BOX_COLLIDER, CAPSULE_COLLIDER, MESH_COLLIDER, SPHERE_COLLIDER, body, collider,
-};
+use crate::extract::components::{BODY, body};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Settings, Value};
-use crate::model::Collider;
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result, fail};
 
 #[derive(Clone)]
@@ -58,11 +54,8 @@ pub struct Node {
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
     pub scripts: Vec<Rc<str>>,
-    pub network_index: Option<u16>,
-    pub weapon: Option<LyingWeapon>,
     pub layer: u8,
     pub mass: Option<f32>,
-    pub colliders: Vec<Collider>,
 }
 
 #[derive(Default)]
@@ -355,15 +348,6 @@ impl Art {
         let custom = crate::editor::custom_hierarchy(&self.files, level)?;
         let mut scene = self.read(&custom.hierarchy)?;
         scene.spawn_points = level.spawn_points.iter().map(|[x, y]| [-1.0, *y, *x]).collect();
-        for (start, end, network_id) in custom.networked {
-            let index = u16::try_from(network_id)
-                .map_err(|_| FormatError(format!("network id {network_id} does not fit in a synced index")))?;
-            for node in &mut scene.nodes[start..end] {
-                if node.network_index.is_some() {
-                    node.network_index = Some(index);
-                }
-            }
-        }
         Ok(scene)
     }
 
@@ -424,8 +408,6 @@ impl Art {
                 rotation: raw.transform.rotation,
                 scale: raw.transform.scale,
                 scripts: raw.components.iter().filter_map(|component| component.script.clone()).collect(),
-                network_index: self.network_index(raw)?,
-                weapon: self.lying_weapon(raw)?,
                 layer: raw.object.layer,
                 mass: raw
                     .components
@@ -434,7 +416,6 @@ impl Art {
                     .map(|part| body(&part.at))
                     .transpose()?
                     .map(|body| body.mass),
-                colliders: self.colliders(raw)?,
             });
             drawables.extend(self.drawable(index, raw)?);
             lines.extend(self.line_look(hierarchy, raw)?.map(|look| (index, look)));
@@ -475,26 +456,6 @@ impl Art {
             voices,
             spawn_points: vec![],
         })
-    }
-
-    fn network_index(&self, raw: &RawNode) -> Result<Option<u16>> {
-        const NOT_NUMBERED: i64 = u16::MAX as i64;
-        for component in &raw.components {
-            if !matches!(component.script.as_deref(), Some("NetworkSyncableObject" | "DestructiblePiece")) {
-                continue;
-            }
-            let index = self.settings.read(&self.files, &component.at)?.values.integer("m_Index")?;
-            if index != NOT_NUMBERED {
-                return Ok(Some(index as u16));
-            }
-        }
-        Ok(None)
-    }
-
-    fn colliders(&self, raw: &RawNode) -> Result<Vec<Collider>> {
-        let shapes = [BOX_COLLIDER, SPHERE_COLLIDER, CAPSULE_COLLIDER, MESH_COLLIDER];
-        let colliders = raw.components.iter().filter(|part| shapes.contains(&part.class));
-        colliders.map(|part| collider(&self.files, &part.at, part.class)).collect()
     }
 
     fn mesh(&mut self, from: &Pointer, target: LocalPointer) -> Result<Option<usize>> {

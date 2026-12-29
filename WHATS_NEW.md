@@ -3,10 +3,21 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: online matches run in the ported game
+
+- An online match runs in the same `sf-game::Game` as a local one: rounds, the countdown, the travel to the next map,
+  who joins in the middle, the crown and the wins are the game's own functions. The client's simplified rounds and
+  travel are gone, and one piece of code draws both kinds of match.
+- Weapons that lie on a map come with it instead of hanging in the air before it arrives, and leave with it.
+- Different from the game on purpose: when the server changes the map while a change is under way, the last one counts.
+  The game loads both, and each player could end up on another map.
+- Two clients on a server with 15, 150 and 300 milliseconds and up to 5 percent loss see the same maps, rounds, deaths
+  and winners.
+
 ## 2026-12-29: weapons that lie on a map can be picked up
 
-- In a match on one computer, the weapons that lie on a map from the start could not be picked up. Now they can, one
-  second after the map starts, and one that never runs out stays there and can be taken again after two seconds.
+- In a match on one computer, the weapons that 21 of the maps start with could not be picked up. Now they can, one second
+  after the map starts, and one that never runs out stays there and can be taken again after two seconds.
 
 ## 2026-12-29: a fading copy stays behind
 

@@ -1,5 +1,3 @@
-use crate::net::PlayerState;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NetworkPositionPackage {
     pub position: [i16; 2],
@@ -160,85 +158,6 @@ pub fn client_state_package_written_len(weapon: &NetworkWeaponPackage) -> usize 
     12 + 8 * weapon.projectile_packages.len()
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct LerpState {
-    pub is_lerping: bool,
-    pub time_started_lerping: f32,
-    pub time_taken_during_lerp: f32,
-    pub start_pos: [f32; 3],
-    pub end_pos: [f32; 3],
-    pub dont_sync_for_frames: i32,
-    pub last_package_position: [f32; 3],
-}
-
-impl Default for LerpState {
-    fn default() -> Self {
-        Self {
-            is_lerping: false,
-            time_started_lerping: 0.0,
-            time_taken_during_lerp: 1.0 / 50.0,
-            start_pos: [0.0; 3],
-            end_pos: [0.0; 3],
-            dont_sync_for_frames: 0,
-            last_package_position: [0.0; 3],
-        }
-    }
-}
-
-fn add_vectors(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
-    std::array::from_fn(|axis| left[axis] + right[axis])
-}
-
-fn subtract_vectors(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
-    std::array::from_fn(|axis| left[axis] - right[axis])
-}
-
-fn scale_vector(vector: [f32; 3], scale: f32) -> [f32; 3] {
-    std::array::from_fn(|axis| vector[axis] * scale)
-}
-
-pub fn calculate_difference(vec1: [f32; 3], vec2: [f32; 3]) -> [f32; 3] {
-    subtract_vectors(vec1, vec2)
-}
-
-fn lerp_vectors(from: [f32; 3], to: [f32; 3], amount: f32) -> [f32; 3] {
-    let amount = amount.clamp(0.0, 1.0);
-    std::array::from_fn(|axis| from[axis] + (to[axis] - from[axis]) * amount)
-}
-
-impl LerpState {
-    pub fn sync_client_state(
-        &mut self,
-        state: &PlayerState,
-        rig_average: [f32; 3],
-        current_position: [f32; 3],
-    ) -> [f32; 3] {
-        let package_position = [0.0, state.position[0], state.position[1]];
-        let package_delta = scale_vector(subtract_vectors(package_position, self.last_package_position), 0.5);
-        self.last_package_position = package_position;
-        let difference = calculate_difference(package_position, rig_average);
-        self.is_lerping = true;
-        self.start_pos = current_position;
-        self.end_pos = add_vectors(current_position, difference);
-        package_delta
-    }
-
-    pub fn lerp_local_dummy(&mut self, current_position: [f32; 3], time: f32, delta_time: f32) -> [f32; 3] {
-        let elapsed = time - self.time_started_lerping;
-        let progress = elapsed / self.time_taken_during_lerp;
-        let position = if self.dont_sync_for_frames > 0 {
-            self.dont_sync_for_frames -= 1;
-            current_position
-        } else {
-            lerp_vectors(current_position, self.end_pos, delta_time * 10.0)
-        };
-        if progress >= 1.0 {
-            self.is_lerping = false;
-        }
-        position
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -297,37 +216,5 @@ mod tests {
                 send_new_client_state_package(&position, &weapon_package(count)).expect_err("fixed buffer overflow");
             assert_eq!(error, PackageOverflow { written, capacity });
         }
-    }
-
-    #[test]
-    fn sync_client_state_preserves_package_delta_and_lerp_target() {
-        let mut lerp = LerpState::default();
-        let state = PlayerState { position: [4.0, 5.0], ..PlayerState::default() };
-        let delta = lerp.sync_client_state(&state, [1.0, 2.0, 3.0], [10.0, 20.0, 30.0]);
-        assert_eq!(delta, [0.0, 2.0, 2.5]);
-        assert_eq!(lerp.last_package_position, [0.0, 4.0, 5.0]);
-        assert_eq!(lerp.start_pos, [10.0, 20.0, 30.0]);
-        assert_eq!(lerp.end_pos, [9.0, 22.0, 32.0]);
-        assert!(lerp.is_lerping);
-        assert_eq!(lerp.time_started_lerping, 0.0);
-        assert_eq!(lerp.time_taken_during_lerp, 1.0 / 50.0);
-        let next = PlayerState { position: [6.0, 8.0], ..state };
-        let delta = lerp.sync_client_state(&next, [1.0, 2.0, 3.0], [9.0, 22.0, 32.0]);
-        assert_eq!(delta, [0.0, 1.0, 1.5]);
-        assert_eq!(lerp.end_pos, [8.0, 26.0, 37.0]);
-    }
-
-    #[test]
-    fn lerp_local_dummy_honors_frame_delay_and_completes_after_send_rate() {
-        let mut lerp =
-            LerpState { is_lerping: true, end_pos: [10.0, 0.0, 0.0], dont_sync_for_frames: 1, ..LerpState::default() };
-        assert_eq!(lerp.lerp_local_dummy([0.0; 3], 0.01, 0.05), [0.0; 3]);
-        assert_eq!(lerp.dont_sync_for_frames, 0);
-        assert!(lerp.is_lerping);
-        assert_eq!(lerp.lerp_local_dummy([0.0; 3], 0.01, 0.05), [5.0, 0.0, 0.0]);
-        assert_eq!(lerp.lerp_local_dummy([5.0, 0.0, 0.0], 0.02, 0.05), [7.5, 0.0, 0.0]);
-        assert!(!lerp.is_lerping);
-        let mut clamped = LerpState { end_pos: [10.0, 0.0, 0.0], ..LerpState::default() };
-        assert_eq!(clamped.lerp_local_dummy([0.0; 3], 0.0, 1.0), [10.0, 0.0, 0.0]);
     }
 }

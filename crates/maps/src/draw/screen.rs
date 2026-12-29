@@ -4,7 +4,7 @@ use crate::extract::components::RECT_TRANSFORM;
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
 use crate::extract::start_scene::{self, axes, reference, state_animation};
 use crate::managed::{Record, Value, lists_of_a_new};
-use crate::model::{Animated, CodeAnimation, StateAnimation, Travel};
+use crate::model::{Animated, CodeAnimation, StateAnimation};
 use crate::unity::{Pointer, Reader, Result, fail};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -603,10 +603,6 @@ impl Art {
             Some(profile) => self.profile_at(&profile),
             None => fail("the pause has no effects"),
         }
-    }
-
-    pub fn travel(&self) -> Result<Travel> {
-        start_scene::travel(&self.files, &self.settings, &Hierarchy::scene(&self.files, MAIN_SCENE)?)
     }
 
     pub fn words_for_winners(&self) -> Result<Vec<String>> {

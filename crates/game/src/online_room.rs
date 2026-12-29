@@ -13,6 +13,7 @@ pub struct OnlineRoom {
     pub players_alive: usize,
     pub players_in_online_room: bool,
     pub has_started: bool,
+    is_enabled: bool,
     door_start: Vec3,
     since_switch: f32,
 }
@@ -24,15 +25,20 @@ impl OnlineRoom {
             players_alive: 0,
             players_in_online_room: false,
             has_started: false,
+            is_enabled: true,
             door_start,
             since_switch: 1.0,
         }
+    }
+
+    pub(crate) fn go_back(&mut self) {
+        self.is_enabled = false;
     }
 }
 
 impl Game {
     pub(crate) fn update_the_online_room(&mut self, door: usize, seconds: f32) {
-        if self.online_room.has_started {
+        if self.online_room.has_started || !self.online_room.is_enabled {
             return;
         }
         self.online_room.since_switch += seconds;

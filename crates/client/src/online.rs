@@ -1,72 +1,40 @@
-use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::io;
 use std::net::SocketAddr;
 use std::path::Path;
+use std::sync::Arc;
 
-use glam::{Affine3A, Vec2, Vec3};
+use glam::Vec2;
 use sf_characters::{DamageType, Event};
-use sf_game::OptionsHolder;
-use sf_maps::GameMap;
-use sf_maps::draw::{Art, Scene};
+use sf_game::Happening;
+use sf_maps::draw::Art;
 use sf_world::GameFiles;
 use winit::keyboard::KeyCode;
 
 use crate::arena::Arena;
 use crate::fight::flat;
 use crate::gestures::Gesture;
-use crate::hums::MapHums;
-use crate::journey::Underway;
 use crate::keys::Key;
-use crate::net::{Blow, Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
-use crate::noises::{Hum, Noise, Sounding};
+use crate::match_view::{MapTurn, MatchView};
+use crate::net::{Blow, Connection, Event as News, Role, SpawnedObject};
+use crate::noises::Noise;
 use crate::own::{Own, OwnSettings};
-use crate::painter::{Loose, MapNow};
-use crate::place::Placed;
-use crate::render::Player;
-use crate::round::{Cue, Round};
-use crate::show::{Played, Props, Show};
+use crate::show::Props;
 use crate::talk::{Talk, Typing};
-use crate::walls::Walls;
-use crate::weapons::{Appears, Ids, Model, NewWeapon};
-
-const WAITING_ROOM: u32 = 0;
-const LATE_COMERS_WAIT_AT: Vec2 = Vec2::new(12.0, 0.0);
-const THE_DEAD_WAIT_AT: Vec2 = Vec2::new(-100.0, 0.0);
+use crate::weapons::{Appears, Ids, NewWeapon, Weapons};
 
 pub struct Online {
     connection: Connection,
     role: Role,
-    round: Round,
-    level: u32,
-    next_level: u32,
     pending_map: Option<MapChange>,
     last_map_change: Option<MapChange>,
-    spawn_points: Vec<Vec2>,
-    places: HashMap<u8, u8>,
-    players: HashMap<u8, PlayerState>,
-    wins: [u32; 4],
-    pub show: Show,
-    walls: Walls,
+    is_ready: bool,
+    is_called: bool,
+    pub view: MatchView,
     pub arena: Arena,
+    weapons: Weapons,
     pub own: Option<Own>,
-    maps: Vec<GameMap>,
-    map_hums: MapHums,
-    counts_down: bool,
-    left_behind: Vec<(Model, Affine3A, Vec3)>,
-    leaves_a_level: bool,
-    leave_in_frames: u8,
-    underway: Option<Underway>,
     own_settings: OwnSettings,
-    options: OptionsHolder,
-    forgotten: HashSet<u8>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MapTurn {
-    Load(u32),
-    Leave,
-    Show,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,16 +53,6 @@ impl MapChange {
     }
 }
 
-fn held(state: &PlayerState) -> Option<u8> {
-    state.weapon.checked_sub(1)
-}
-
-fn add_win(wins: &mut [u32; 4], winner: Option<u8>) {
-    if let Some(winner) = winner.filter(|winner| (*winner as usize) < wins.len()) {
-        wins[winner as usize] += 1;
-    }
-}
-
 impl Online {
     pub fn open(
         art: &mut Art,
@@ -103,50 +61,25 @@ impl Online {
         steam_id: u64,
         role: Role,
     ) -> Result<Self, Box<dyn Error>> {
-        let GameFiles { pack, anatomy } = GameFiles::read(game_data)?;
+        let arena = Arena::new(Arc::new(GameFiles::read(game_data)?))?;
         let props = Props::of(art)?;
-        let mut arena = Arena::new(anatomy, pack.physics.clone());
-        arena.start = pack.start;
-        arena.hang_the_camera(&art.shaking_camera()?);
-        let connection = Connection::open(server, lobby, steam_id, role)?;
-        Ok(Self { maps: pack.maps, ..Self::new(connection, role, arena, props) })
+        Ok(Self::new(Connection::open(server, lobby, steam_id, role)?, role, arena, props))
     }
 
     pub fn new(connection: Connection, role: Role, arena: Arena, props: Props) -> Self {
         Self {
             connection,
             role,
-            round: Round::default(),
-            level: WAITING_ROOM,
-            next_level: WAITING_ROOM,
             pending_map: None,
             last_map_change: None,
-            spawn_points: Vec::new(),
-            places: HashMap::new(),
-            players: HashMap::new(),
-            wins: [0; 4],
-            show: Show::new(props),
-            walls: Walls::default(),
+            is_ready: false,
+            is_called: false,
+            view: MatchView::new(props, &arena.game),
             arena,
+            weapons: Weapons::default(),
             own: None,
-            maps: Vec::new(),
-            map_hums: MapHums::default(),
-            counts_down: false,
-            left_behind: Vec::new(),
-            leaves_a_level: false,
-            leave_in_frames: 0,
-            underway: None,
             own_settings: OwnSettings::default(),
-            options: OptionsHolder::default(),
-            forgotten: HashSet::new(),
         }
-    }
-
-    pub fn forget(&mut self, slot: u8) {
-        self.players.remove(&slot);
-        self.arena.leave(slot);
-        self.forgotten.insert(slot);
-        self.refresh_win_counter();
     }
 
     pub fn set_own_settings(&mut self, settings: OwnSettings) {
@@ -155,17 +88,6 @@ impl Online {
 
     pub fn plays(&self) -> bool {
         self.role == Role::Plays
-    }
-
-    pub fn win_counts(&self) -> [Option<u32>; 4] {
-        std::array::from_fn(|index| self.players.contains_key(&(index as u8)).then_some(self.wins[index]))
-    }
-
-    fn refresh_win_counter(&mut self) {
-        let wins = self.win_counts();
-        if let Some(announcer) = &mut self.show.props.announcer {
-            announcer.increment_win_counter(wins);
-        }
     }
 
     pub fn change_key(&mut self, key: Key, is_down: bool) {
@@ -193,27 +115,6 @@ impl Online {
         }
     }
 
-    pub fn enter(&mut self, level: u32, scene: &mut Scene) {
-        let weapons = self.show.props.weapons.shown().map(|(model, place)| (model, place, place.translation.into()));
-        self.left_behind = weapons.chain(self.show.props.devices.models_and_roots()).collect();
-        self.leaves_a_level = self.level != WAITING_ROOM;
-        self.level = level;
-        self.show.props.weapons.lie_on(scene, &mut self.arena);
-        self.show.props.shots.clear();
-        self.walls = Walls::of(scene, &Placed::of(scene));
-        self.map_hums.enter(scene);
-        self.arena.numbers_taken = scene.nodes.iter().filter_map(|node| node.network_index).max().unwrap_or_default();
-        self.spawn_points = scene.spawn_points.iter().map(|[_, up, along]| Vec2::new(*up, *along)).collect();
-        let map = self.maps.iter().find(|map| map.scene == level);
-        self.arena.enter(&self.walls, map, level != WAITING_ROOM);
-        let (points, places) = (&self.spawn_points, &self.places);
-        self.arena.begin_at(|slot| {
-            let place = places.get(&slot).copied().unwrap_or(slot);
-            points.get(usize::from(place)).or(points.first()).copied().unwrap_or_default()
-        });
-        self.players.values_mut().for_each(|player| player.weapon = 0);
-    }
-
     pub fn replay_datagram(&mut self, datagram: &[u8]) -> Result<(), Box<dyn Error>> {
         for event in self.connection.inject(datagram) {
             self.handle(event)?;
@@ -237,15 +138,11 @@ impl Online {
         match event {
             News::Refused => return Err("the server has no such lobby".into()),
             News::NoSeat => return Err("the lobby has no free seat".into()),
-            News::Joined { slot, scene } => {
-                println!("joined as slot {slot}");
-                self.own = self.plays().then(|| Own::new(slot, self.own_settings));
-                if scene != WAITING_ROOM {
-                    self.next_level = scene;
-                    self.round.arrive();
-                }
+            News::Joined { slot, scene, others } => self.join(slot, scene, &others),
+            News::PlacesGiven(places) => {
+                let places = places.into_iter().map(|(slot, place)| (usize::from(slot), usize::from(place)));
+                self.arena.game.multiplayer_manager.places = places.collect();
             }
-            News::PlacesGiven(places) => self.places = places.into_iter().collect(),
             News::MapChanged { scene, winner, round_id } => {
                 let change = MapChange { scene, round_id };
                 if change.is_duplicate(self.pending_map, self.last_map_change) {
@@ -255,108 +152,125 @@ impl Online {
                 if round_id.is_some() {
                     self.last_map_change = Some(change);
                 }
-                add_win(&mut self.wins, winner);
-                self.praise(winner);
-                self.next_level = scene;
-                self.round.leave_the_map();
+                (self.is_ready, self.is_called) = (false, false);
+                self.weapons.forget_all();
+                self.arena.forget_the_numbers();
+                let next = self.arena.game.level_of(scene);
+                self.arena.game.on_map_changed(next, winner.map(usize::from));
             }
-            News::FightStarts => self.round.call_to_fight(),
-            News::PlayerSpawned { slot, waits } => {
-                self.forgotten.remove(&slot);
-                self.spawn(slot, waits);
-            }
-            News::PlayerFired { slot, shots } => {
-                let weapon = self.players.get(&slot).and_then(held);
-                for (weapon, shot) in weapon.into_iter().flat_map(|weapon| shots.iter().map(move |shot| (weapon, shot)))
-                {
-                    self.arena.fire(slot, weapon, *shot);
-                    self.show.sound(slot, Noise::Shot { weapon });
-                }
-            }
-            News::PlayerMoved { slot, state, sent } => {
-                if self.forgotten.contains(&slot) {
+            News::FightStarts => self.start_the_match(),
+            News::PlayerSpawned { slot, waits } => self.spawn(slot, waits),
+            News::PlayerFired { slot, weapon, shots } => {
+                if !self.arena.listens(slot) {
                     return Ok(());
                 }
-                if self.round.has_everyone_in_place() && !self.is_own(slot) {
-                    self.arena.hear(slot, &state, sent);
-                    self.note(slot, state);
+                for shot in shots {
+                    self.arena.fire(slot, weapon, shot);
+                    self.view.show.sound(slot, Noise::Shot { weapon });
                 }
+            }
+            News::PlayerMoved { slot, state, .. } => {
+                if self.is_own(slot) {
+                    return Ok(());
+                }
+                if self.arena.fighter_of(slot).is_none() {
+                    self.arena.game.spawn_player_dummy(usize::from(slot));
+                }
+                self.arena.hear(slot, &state);
             }
             News::PlayerPushed { slot, push } => self.arena.push(slot, &push),
             News::PlayerHurt { slot, attacker, damage, toward, dmg_type } => {
-                if let Some((toward, hip)) = toward.zip(self.arena.fight().hip(slot)) {
-                    self.show.gesture(slot, Gesture::IsPunchedFar { hip, toward });
-                }
-                if dmg_type == DamageType::Punch {
-                    self.show.sound(slot, Noise::Struck { weapon: None });
-                    self.arena.shake_from(slot);
-                }
-                self.arena.hurt(slot, damage, attacker);
+                self.hurt(slot, attacker, damage, (toward, dmg_type));
             }
-            News::PlayerBlocked { slot } => self.show.block(&self.arena.fight(), slot),
+            News::PlayerBlocked { slot } => self.view.show.block(&self.arena.fight(), slot),
             News::PlayerFellOut { slot, at, turn } => {
-                self.show.sound(slot, Noise::FellOut);
-                self.show.gesture(slot, Gesture::FallsOut { at, turn });
+                self.view.show.sound(slot, Noise::FellOut);
+                self.view.show.gesture(slot, Gesture::FallsOut { at, turn });
             }
             News::PlayerTalked { slot, text } => self.talk(slot, &text),
-            News::PlayerLeft { slot } => {
-                self.players.remove(&slot);
-                self.arena.leave(slot);
-                self.forgotten.remove(&slot);
-                self.refresh_win_counter();
-            }
+            News::PlayerLeft { slot } => self.arena.game.remove_client(usize::from(slot)),
             News::ObjectsMoved { objects, platforms, .. } => {
-                self.move_on_the_map(objects);
-                self.arena.hear_the_platforms(&platforms);
+                let game = &mut self.arena.game;
+                for object in objects {
+                    game.on_object_moved(object.index, object.position, object.up);
+                }
+                for platform in platforms {
+                    game.on_map_data_recieved(platform.key, &platform.state);
+                }
             }
             News::ObjectUpdated(object) => {
-                if !self.arena.steer(&object) && !self.show.props.weapons.follow(&object) {
-                    self.move_on_the_map([object]);
+                if !self.arena.steer(&object) && !self.weapons.follow(&object, &self.arena) {
+                    self.arena.game.on_object_moved(object.index, object.position, object.up);
                 }
             }
             News::OptionsChanged(data) => self.options_changed(data)?,
-            News::MapInfo(info) => self.arena.hear_a_map_info(&info),
+            News::MapInfo(info) => self.arena.game.on_map_info_recieved(&info),
             News::PieceBroke(piece) => self.arena.break_a_piece(piece),
             News::ObjectSpawned(spawned) => self.spawn_an_object(&spawned),
             News::SnakeChases { object, slot } => self.arena.let_the_snake_chase(object, slot),
             News::WeaponAppeared { weapon, by } => self.show_a_weapon(&weapon, by),
             News::WeaponTaken { slot, weapon } => {
-                let taken = self.show.props.weapons.take(weapon, &mut self.arena);
+                let taken = self.weapons.take(weapon, &mut self.arena);
                 if let Some(weapon) = taken.filter(|_| self.is_own(slot)) {
                     self.arena.arm(slot, weapon);
                 }
             }
-            News::MapWeapons(weapons) => self.show.props.weapons.number(&weapons, &mut self.arena),
+            News::MapWeapons(weapons) => self.weapons.number(&weapons, &mut self.arena),
         }
         Ok(())
     }
 
+    fn join(&mut self, slot: u8, scene: u32, others: &[u8]) {
+        println!("joined as slot {slot}");
+        self.own = self.plays().then(|| Own::new(slot, self.own_settings));
+        let game = &mut self.arena.game;
+        game.manager.last_map_number = scene;
+        for other in others {
+            game.spawn_player_dummy(usize::from(*other));
+        }
+        if !game.is_in_lobby() {
+            game.start_match(Some(game.level_of(scene)), false);
+        }
+    }
+
+    fn hurt(&mut self, slot: u8, attacker: u8, damage: f32, (toward, dmg_type): (Option<Vec2>, DamageType)) {
+        if !self.arena.listens(slot) {
+            return;
+        }
+        if let Some((toward, hip)) = toward.zip(self.arena.fight().hip(slot)) {
+            self.view.show.gesture(slot, Gesture::IsPunchedFar { hip, toward });
+        }
+        if dmg_type == DamageType::Punch {
+            self.view.show.sound(slot, Noise::Struck { weapon: None });
+            self.arena.shake_from(slot);
+        }
+        self.arena.game.sync_client_health(usize::from(slot), damage, usize::from(attacker));
+    }
+
     fn options_changed(&mut self, data: [u8; 4]) -> Result<(), Box<dyn Error>> {
-        self.options.network_options_changed(&data).map_err(|error| -> Box<dyn Error> { error.into() })?;
-        self.arena.brawl.health_options = self.options.health;
-        Ok(())
+        self.arena.game.options.network_options_changed(&data).map_err(Into::into)
     }
 
     fn talk(&mut self, slot: u8, text: &str) {
         const SHAKE: Vec2 = Vec2::new(0.3, 0.0);
-        let Some(talk) = &mut self.show.props.talk else { return };
+        let Some(talk) = &mut self.view.show.props.talk else { return };
         let noise = if talk.say(slot, text) { Noise::TalksOn } else { Noise::Talks };
-        self.show.sound(slot, noise);
+        self.view.show.sound(slot, noise);
         self.arena.shake(SHAKE);
     }
 
     pub fn press(&mut self, key: KeyCode, letters: Option<&str>) -> io::Result<bool> {
         let Some(slot) = self.own.as_ref().map(|own| own.slot) else { return Ok(false) };
-        let Some(typing) = self.show.props.talk.as_mut().and_then(|talk| talk.press(key, letters)) else {
+        let Some(typing) = self.view.show.props.talk.as_mut().and_then(|talk| talk.press(key, letters)) else {
             return Ok(false);
         };
         match typing {
             Typing::Began => {
                 self.let_go_of_all_keys();
-                self.show.sound(slot, Noise::StartsTyping);
+                self.view.show.sound(slot, Noise::StartsTyping);
             }
             Typing::Changed => self.arena.shake_a_little(),
-            Typing::GaveUp => self.show.sound(slot, Noise::StopsTyping),
+            Typing::GaveUp => self.view.show.sound(slot, Noise::StopsTyping),
             Typing::Said(text) => {
                 self.connection.say(&text)?;
                 self.talk(slot, &text);
@@ -366,31 +280,14 @@ impl Online {
     }
 
     pub fn is_typing(&self) -> bool {
-        self.show.props.talk.as_ref().is_some_and(|talk| talk.typed().is_some())
-    }
-
-    fn praise(&mut self, winner: Option<u8>) {
-        self.show.make(Sounding { by: None, noise: Noise::Won { choice: None } });
-        let Some(winner) = winner else { return };
-        let color = self.show.color(winner);
-        self.show.king = Some(winner);
-        if let Some(announcer) = &mut self.show.props.announcer {
-            announcer.praise(Some(color), None);
-        }
-        self.refresh_win_counter();
-    }
-
-    fn pass_the_crown(&mut self, dead: u8, killer: Option<u8>) {
-        if let Some(killer) = killer.filter(|killer| self.show.king == Some(dead) && *killer != dead) {
-            self.show.king = Some(killer);
-        }
+        self.view.show.props.talk.as_ref().is_some_and(|talk| talk.typed().is_some())
     }
 
     fn spawn_an_object(&mut self, spawned: &SpawnedObject) {
         let ids = spawned.weapon.zip(spawned.object).map(|(weapon, object)| Ids { weapon, object });
         if let Some(weapon) = self.arena.weapon_in(spawned.spawnable) {
             let appears = Appears::Falling { as_present: false };
-            self.show.props.weapons.add(&NewWeapon { ids, weapon, at: spawned.at, appears }, None, &mut self.arena);
+            self.weapons.add(&NewWeapon { ids, weapon, at: spawned.at, appears }, None, &mut self.arena);
         } else {
             self.arena.spawn(spawned);
         }
@@ -398,23 +295,13 @@ impl Online {
 
     fn show_a_weapon(&mut self, weapon: &NewWeapon, by: Option<u8>) {
         if let (Appears::Thrown { .. }, Some(slot)) = (weapon.appears, by) {
-            self.show.sound(slot, Noise::Thrown);
+            self.view.show.sound(slot, Noise::Thrown);
             self.arena.throw(slot);
         }
         let was_seen = matches!(weapon.appears, Appears::PutAway { .. }) && by.is_some_and(|slot| self.is_own(slot));
         if !was_seen {
             let by = by.and_then(|slot| self.arena.fighter_of(slot));
-            self.show.props.weapons.add(weapon, by, &mut self.arena);
-        }
-    }
-
-    fn show_what_they_do(&mut self, events: &[(u8, Event)]) {
-        let fight = self.arena.fight();
-        for (slot, event) in events {
-            self.show.tell(&fight, *slot, event);
-        }
-        for (slot, _) in events.iter().filter(|(_, event)| *event == Event::Died) {
-            self.pass_the_crown(*slot, self.arena.damager_of(*slot));
+            self.weapons.add(weapon, by, &mut self.arena);
         }
     }
 
@@ -422,256 +309,151 @@ impl Online {
         self.own.as_ref().is_some_and(|own| own.slot == slot)
     }
 
-    fn note(&mut self, slot: u8, state: PlayerState) {
-        let (before, now) = (self.players.insert(slot, state).as_ref().and_then(held), held(&state));
-        if before != now {
-            let noises = [before.map(|weapon| Noise::PutAway { weapon }), now.map(|weapon| Noise::Drawn { weapon })];
-            noises.into_iter().flatten().for_each(|noise| self.show.sound(slot, noise));
-        }
-    }
-
     fn spawn(&mut self, slot: u8, waits: bool) {
-        let Some(own) = self.own.as_mut().filter(|own| own.slot == slot && !own.has_spawned) else { return };
-        own.has_spawned = true;
-        let place = match (waits, self.level) {
-            (true, _) => THE_DEAD_WAIT_AT,
-            (false, WAITING_ROOM) => Vec2::ZERO,
-            (false, _) => LATE_COMERS_WAIT_AT,
-        };
-        self.arena.play(slot, place);
-        self.players.insert(slot, PlayerState::default());
-        if waits {
-            self.arena.start_dead(slot);
+        let is_own = self.is_own(slot);
+        if let Some(own) = self.own.as_mut().filter(|_| is_own) {
+            if std::mem::replace(&mut own.has_spawned, true) {
+                return;
+            }
+        } else if self.arena.fighter_of(slot).is_some() {
+            return;
         }
-        self.refresh_win_counter();
+        self.arena.game.spawn_player(usize::from(slot), is_own, waits);
     }
 
     pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
-        self.show.end_of_frame();
-        let cue = self.round.pass(seconds);
-        if cue == Some(Cue::BeReady) {
-            let round_id = self.pending_map.and_then(|change| change.round_id);
-            self.connection.map_is_loaded_with_round(self.level, round_id)?;
-            if self.pending_map.is_some_and(|change| change.scene == self.level) {
-                self.pending_map = None;
-            }
-        }
-        let pace = self.round.pace();
-        self.arena.let_them_fight(self.round.is_fight_on(), self.is_typing());
+        self.view.show.end_of_frame();
+        self.arena.game.brawl.is_typing = self.is_typing();
+        let mut input = None;
         if let Some(own) = &mut self.own {
-            self.arena.plays_here(own.slot);
-            let input = own.act(&mut self.arena);
-            self.connection.player_input(own.slot, input)?;
+            let acts = own.hands.act();
+            self.connection.player_input(own.slot, acts)?;
+            input = Some(acts);
         }
-        if !self.round.holds_everyone() {
-            self.arena.step(seconds, pace);
-        }
-        for piece in self.arena.take_broken_pieces() {
+        self.arena.step(seconds, input);
+        let passed = self.arena.game.passed_in(seconds);
+        for piece in self.arena.broken_pieces() {
             self.connection.break_a_piece(piece)?;
         }
-        for sound in self.arena.take_sounds_of_the_map() {
-            self.show.make(Sounding { by: None, noise: sound.into() });
+        self.pass_the_events_on(seconds)?;
+        self.push_what_was_hit()?;
+        self.weapons.step(passed.seconds, &mut self.arena);
+        if self.arena.game.happened.iter().any(|happening| matches!(happening, Happening::MapIsThere { .. })) {
+            self.arena.note_the_numbers_of_the_map();
         }
-        let events = self.arena.take_events();
-        self.show_what_they_do(&events);
-        if let Some(own) = &mut self.own {
-            for (slot, event) in &events {
-                if let Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } = event {
-                    let attacker = self.arena.damager_of(*slot).unwrap_or(own.slot);
-                    let (target, kills) = (*slot, *killing_blow);
-                    let (toward, dmg_type) = (particles_toward.map(flat), *dmg_type);
-                    self.connection.hurt(&Blow { attacker, target, damage: *damage, kills, toward, dmg_type })?;
-                }
-                if *slot != own.slot {
-                    continue;
-                }
-                own.pass_on(event, &mut self.arena, &self.connection)?;
-                match event {
-                    Event::Reached { loose, .. } => {
-                        if let Some(number) = self.show.props.weapons.number_of(*loose) {
-                            self.connection.pick_up(number)?;
-                        }
-                    }
-                    Event::Shot { weapon, .. } => {
-                        let noise = Noise::Shot { weapon: *weapon as u8 };
-                        self.show.make(Sounding { by: Some(*slot), noise });
-                    }
-                    Event::ThrewAway { weapon, at, degrees } => {
-                        let appears = Appears::PutAway { degrees: Vec2::from(*degrees) };
-                        let at = Vec2::new(at.y, at.z);
-                        let away = NewWeapon { ids: None, weapon: *weapon as u8, at, appears };
-                        self.show.props.weapons.add(&away, None, &mut self.arena);
-                    }
-                    _ => {}
-                }
-            }
-            if self.round.has_everyone_in_place()
-                && let Some(state) = own.tell(seconds, &mut self.arena, &self.connection)?
-            {
-                self.players.insert(own.slot, state);
-            }
+        if self.arena.game.happened.contains(&Happening::ReadyUp) {
+            self.ready_up()?;
         }
-        self.show.props.weapons.step(seconds * pace, &mut self.arena);
-        let looks = self.arena.map_looks();
-        self.map_hums.set_looks(&looks);
-        self.map_hums.step(seconds * pace);
-        self.show_the_shots(seconds * pace)?;
-        self.announce(seconds);
-        self.travel(cue);
-        if cue == Some(Cue::EnterMap) {
-            self.leave_in_frames = 2;
-        } else if cue == Some(Cue::MapComes) {
-            self.leave_in_frames = 0;
-        }
-        let turn = match cue {
-            Some(Cue::EnterMap) => Some(MapTurn::Load(self.next_level)),
-            Some(Cue::MapComes) => Some(MapTurn::Show),
-            _ => None,
-        };
-        if turn.is_some() || self.leave_in_frames == 0 {
-            return Ok(turn);
-        }
-        self.leave_in_frames -= 1;
-        if self.leave_in_frames != 0 {
-            return Ok(None);
-        }
-        self.assign_map_info();
-        Ok(Some(MapTurn::Leave))
+        self.announce(seconds, passed.seconds);
+        Ok(self.view.show_the_frame(&mut self.arena.game, &passed))
     }
 
-    fn announce(&mut self, seconds: f32) {
-        const PATIENCE: f32 = 1.5;
-        let starts_to_count = self.round.counts_down() && !self.counts_down;
-        self.counts_down = self.round.counts_down();
-        let pace = self.round.pace();
+    /// The server answers every repeated message that a player is ready, also during a fight. Spectators are not asked
+    /// whether they are ready, so the call can come before their map.
+    fn start_the_match(&mut self) {
+        if !self.is_ready {
+            self.is_called = !self.plays();
+        } else if !self.arena.game.manager.in_fight {
+            self.arena.game.start_count_down();
+        }
+    }
+
+    fn ready_up(&mut self) -> io::Result<()> {
+        self.is_ready = true;
+        if self.is_called {
+            self.start_the_match();
+        }
+        let scene = self.arena.game.manager.last_map_number;
+        let round_id = self.pending_map.and_then(|change| change.round_id);
+        if self.pending_map.is_some_and(|change| change.scene == scene) {
+            self.pending_map = None;
+        }
+        self.connection.map_is_loaded_with_round(scene, round_id)
+    }
+
+    fn pass_the_events_on(&mut self, seconds: f32) -> io::Result<()> {
+        let events = self.arena.game.events.clone();
+        let Some(mut own) = self.own.take() else { return Ok(()) };
+        let mut is_told = Ok(());
+        for (fighter, event) in &events {
+            if let Some(slot) = self.arena.fight().slot_of(*fighter) {
+                is_told = is_told.and_then(|()| self.pass_on(&mut own, slot, event));
+            }
+        }
+        let is_told = is_told.and_then(|()| own.tell(seconds, &mut self.arena, &self.connection));
+        self.own = Some(own);
+        is_told
+    }
+
+    fn pass_on(&mut self, own: &mut Own, slot: u8, event: &Event) -> io::Result<()> {
+        if let Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } = event {
+            let attacker = self.arena.damager_of(slot).unwrap_or(own.slot);
+            let (toward, dmg_type) = (particles_toward.map(flat), *dmg_type);
+            let blow = Blow { attacker, target: slot, damage: *damage, kills: *killing_blow, toward, dmg_type };
+            self.connection.hurt(&blow)?;
+        }
+        if slot != own.slot {
+            return Ok(());
+        }
+        own.pass_on(event, &mut self.arena, &self.connection)?;
+        match event {
+            Event::Reached { loose, .. } => {
+                self.weapons.number_of(*loose).map_or(Ok(()), |number| self.connection.pick_up(number))
+            }
+            Event::ThrewAway { weapon, at, degrees } => {
+                let appears = Appears::PutAway { degrees: Vec2::from(*degrees) };
+                let away = NewWeapon { ids: None, weapon: *weapon as u8, at: flat(*at), appears };
+                self.weapons.add(&away, None, &mut self.arena);
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn announce(&mut self, unscaled_seconds: f32, seconds: f32) {
+        let game = &self.arena.game;
         let fight = self.arena.fight();
-        let Some(announcer) = &mut self.show.props.announcer else { return };
-        if starts_to_count {
-            announcer.hide_map_info();
-            announcer.count_down();
+        let Props { announcer, talk, .. } = &mut self.view.show.props;
+        if let Some(announcer) = announcer {
+            if game.happened.contains(&Happening::MapLoads) {
+                announcer.show_the_names();
+            }
+            announcer.tell_someone_loads(game.manager.is_wait_text_shown);
+            announcer.follow_the_names(unscaled_seconds, |slot| fight.torso(slot));
+            announcer.show_what_is_typed(talk.as_ref().and_then(Talk::typed), unscaled_seconds);
         }
-        announcer.tell_someone_loads(self.round.waits_since().is_some_and(|since| since > PATIENCE));
-        announcer.follow_the_names(seconds, |slot| fight.torso(slot));
-        announcer.show_what_is_typed(self.show.props.talk.as_ref().and_then(Talk::typed), seconds);
-        announcer.step_map_info(seconds);
-        announcer.step(seconds, seconds * pace);
-        if let Some(talk) = &mut self.show.props.talk {
-            talk.step(seconds, seconds * pace, |slot| fight.head(slot));
-        }
-    }
-
-    fn assign_map_info(&mut self) {
-        let Some(map) = self.maps.iter().find(|map| map.scene == self.next_level && map.source.is_none()) else {
-            return;
-        };
-        let name = map.name.clone();
-        if let Some(announcer) = &mut self.show.props.announcer {
-            announcer.assign_new_map(&name, "Landfall");
-        }
-    }
-
-    fn travel(&mut self, cue: Option<Cue>) {
-        if cue == Some(Cue::EnterMap)
-            && let Some(announcer) = &mut self.show.props.announcer
-        {
-            announcer.stop_praising();
-            announcer.show_the_names();
-        }
-        let since = self.round.travels_since().filter(|_| cue != Some(Cue::EnterMap));
-        let journey = self.show.props.journey.as_ref().zip(since);
-        self.underway = journey.map(|(journey, since)| journey.after(since, self.leaves_a_level));
-        self.arena.let_them_fly(self.underway.map_or(1.0, |underway| underway.players));
-        if cue == Some(Cue::MapComes) {
-            self.map_hums.arrive();
-        }
-        if self.round.has_everyone_in_place() {
-            self.left_behind.clear();
+        if let Some(talk) = talk {
+            talk.step(unscaled_seconds, seconds, |slot| fight.head(slot));
         }
     }
 
     pub fn is_fight_on(&self) -> bool {
-        self.round.is_fight_on()
+        self.arena.game.manager.in_fight
     }
 
     pub fn pace(&self) -> f32 {
-        self.round.pace()
+        self.arena.game.time.time_scale
     }
 
-    fn show_the_shots(&mut self, seconds: f32) -> io::Result<()> {
-        let bursts = self.arena.take_bursts();
+    fn push_what_was_hit(&self) -> io::Result<()> {
         let own = self.own.as_ref().and_then(|own| self.arena.fighter_of(own.slot));
-        let volleys = self.arena.volleys();
-        let is_own =
-            |id: u64| volleys.iter().any(|volley| volley.id == id && volley.shooter.is_some() && volley.shooter == own);
-        for burst in bursts.iter().filter(|burst| is_own(burst.volley)) {
+        let brawl = &self.arena.game.brawl;
+        let is_own = |id: u64| {
+            brawl.volleys.iter().any(|volley| volley.id == id && volley.shooter.is_some() && volley.shooter == own)
+        };
+        for burst in brawl.bursts.iter().filter(|burst| is_own(burst.volley)) {
             let index = burst.struck.and_then(|shape| self.arena.index_of_what_has(shape));
             if let (Some(index), Some(force)) = (index, burst.force_added) {
-                self.connection.push_a_thing(index, Vec2::new(force.y, force.z))?;
+                self.connection.push_a_thing(index, flat(force))?;
             }
         }
-        let lit = self.arena.take_lit();
-        let fight = self.arena.fight();
-        self.show.follow(&fight, &bursts, &lit, seconds);
-        self.show.crown(&fight, self.show.king);
         Ok(())
-    }
-
-    fn move_on_the_map(&mut self, objects: impl IntoIterator<Item = MovedObject>) {
-        if self.level == self.next_level {
-            self.arena.move_objects(objects);
-        }
-    }
-
-    fn shrinking(&self) -> impl Iterator<Item = (Model, Affine3A)> {
-        let size = self.underway.map_or(0.0, |underway| underway.size_of_things);
-        let left = self.left_behind.iter().filter(move |_| size > 0.0);
-        left.map(move |(model, place, root)| {
-            let shrunk = Affine3A::from_translation(*root) * Affine3A::from_scale(Vec3::splat(size));
-            (*model, shrunk * Affine3A::from_translation(-*root) * *place)
-        })
-    }
-}
-
-impl Played for Online {
-    fn maps(&self) -> [Option<MapNow>; 2] {
-        let map = MapNow { places: self.arena.map_places(), looks: self.arena.map_looks() };
-        [None, Some(map).filter(|map| !map.is_empty())]
-    }
-
-    fn map_slid_to(&self) -> Option<Vec3> {
-        self.underway.map_or(Some(Vec3::ZERO), |underway| underway.map)
-    }
-
-    fn follow(&mut self, world: &[Affine3A]) {
-        self.map_hums.follow(world);
-        self.walls.follow(world);
-        self.arena.follow(&self.walls);
-    }
-
-    fn take_noises(&mut self) -> Vec<Sounding> {
-        self.show.take_noises()
-    }
-
-    fn hums(&self) -> Vec<Hum> {
-        self.show.hums().chain(self.map_hums.hums()).collect()
-    }
-
-    fn shaken_by(&self) -> Vec2 {
-        self.arena.fight().shaken_by()
-    }
-
-    fn loose(&self) -> Loose<'_> {
-        self.show.loose(self.show.props.weapons.shown().chain(self.shrinking()))
-    }
-
-    fn players_shown(&self) -> Vec<Player> {
-        self.show.players(&self.arena.fight())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{MapChange, add_win};
+    use super::MapChange;
 
     #[test]
     fn delayed_map_changes_are_ignored_but_a_new_round_is_not() {
@@ -685,15 +467,5 @@ mod tests {
         let legacy = MapChange { scene: 6, round_id: None };
         assert!(!legacy.is_duplicate(None, Some(first)));
         assert!(legacy.is_duplicate(Some(legacy), None));
-    }
-
-    #[test]
-    fn winner_events_increment_only_valid_slots() {
-        let mut wins = [0; 4];
-        add_win(&mut wins, Some(2));
-        add_win(&mut wins, Some(2));
-        add_win(&mut wins, Some(4));
-        add_win(&mut wins, None);
-        assert_eq!(wins, [0, 0, 2, 0]);
     }
 }

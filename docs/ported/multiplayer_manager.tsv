@@ -3,3 +3,19 @@ MultiplayerManager.AddClientToList	port	crates/lobby/src/clients.rs::Clients::ad
 MultiplayerManager.RemoveClientFromList	port	crates/lobby/src/clients.rs::Clients::remove	address removal has tests
 MultiplayerManager.OnPlayerMoved	own	crates/lobby/src/sending.rs::Lobby::broadcast_where	broadcast integration remains in #304
 MultiplayerManager.GetConnectedPlayers	own	crates/lobby/src/clients.rs::Clients::iter	connected-client enumeration remains in #304
+MultiplayerManager.OnSceneStarted	own	crates/game/src/multiplayer_manager.rs::Game::on_scene_started	missing: what a host sets up
+MultiplayerManager.OnPlayerSpawned	port	crates/game/src/multiplayer_manager.rs::Game::on_player_spawned	with spawn_player; has tests
+MultiplayerManager.SpawnPlayerDummy	port	crates/game/src/multiplayer_manager.rs::Game::spawn_player_dummy	has tests
+MultiplayerManager.OnMapChanged	own	crates/game/src/multiplayer_manager.rs::Game::on_map_changed	missing: maps that have to be downloaded
+MultiplayerManager.OnMatchStart	inline	crates/client/src/online.rs::Online::handle	
+MultiplayerManager.ReadyUp	own	crates/client/src/online.rs::Online::ready_up	missing: what a host does
+MultiplayerManager.InitSyncedObjects	port	crates/game/src/multiplayer_manager.rs::Game::init_synced_objects	has tests
+MultiplayerManager.AddPreSpawnedWeapon	inline	crates/game/src/multiplayer_manager.rs::Game::note_what_the_map_shares	
+MultiplayerManager.AddMapDataObject	inline	crates/game/src/multiplayer_manager.rs::Game::note_what_the_map_shares	
+MultiplayerManager.OnMapDataRecieved	port	crates/game/src/multiplayer_manager.rs::Game::on_map_data_recieved	
+MultiplayerManager.GetObjectToSync	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_data_recieved	
+MultiplayerManager.OnMapInfoRecieved	port	crates/game/src/multiplayer_manager.rs::Game::on_map_info_recieved	
+MultiplayerManager.OnGroundWeaponsInit	port	crates/client/src/weapons.rs::Weapons::number	has tests
+MultiplayerManager.OnWeaponWasPickedUp	own	crates/client/src/weapons.rs::Weapons::take	missing: the abilities of a boss, the count of weapons picked up
+MultiplayerManager.ClearWeapons	port	crates/client/src/weapons.rs::Weapons::forget_all	
+MultiplayerManager.ClearSyncableObjects	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_changed	

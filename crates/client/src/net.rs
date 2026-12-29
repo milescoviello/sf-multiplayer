@@ -155,7 +155,7 @@ pub struct Push {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
-    Joined { slot: u8, scene: u32 },
+    Joined { slot: u8, scene: u32, others: Vec<u8> },
     Refused,
     NoSeat,
     MapChanged { scene: u32, winner: Option<u8>, round_id: Option<u32> },
@@ -167,7 +167,7 @@ pub enum Event {
     PlayerSpawned { slot: u8, waits: bool },
     PlacesGiven(Vec<(u8, u8)>),
     FightStarts,
-    PlayerFired { slot: u8, shots: Vec<Fired> },
+    PlayerFired { slot: u8, weapon: u8, shots: Vec<Fired> },
     PlayerLeft { slot: u8 },
     PlayerTalked { slot: u8, text: String },
     ObjectsMoved { tick: u32, objects: Vec<MovedObject>, platforms: Vec<Platform> },
@@ -536,7 +536,7 @@ impl Connection {
                 if let Some((slot, scene)) = welcome(packet.body) {
                     self.phase = Phase::Joined { slot };
                     self.last_timestamp = timestamp.unwrap_or_else(unix_seconds);
-                    events.push(Event::Joined { slot, scene });
+                    events.push(Event::Joined { slot, scene, others: seated_before(packet.body, slot) });
                     if let Some(options) = welcome_options(packet.body) {
                         events.push(Event::OptionsChanged(options));
                     }
@@ -628,8 +628,8 @@ impl Connection {
         else {
             return;
         };
-        if !shots.is_empty() {
-            events.push(Event::PlayerFired { slot, shots });
+        if let Some(weapon) = state.weapon.checked_sub(1).filter(|_| !shots.is_empty()) {
+            events.push(Event::PlayerFired { slot, weapon, shots });
         }
         events.push(Event::PlayerMoved { slot, state, sent });
     }
@@ -710,19 +710,29 @@ fn welcome(body: &[u8]) -> Option<(u8, u32)> {
     Some((slot, data.u32()?))
 }
 
-fn welcome_options(body: &[u8]) -> Option<[u8; 4]> {
+fn seats_taken(data: &mut Reader) -> Option<Vec<u8>> {
+    const BEFORE_THE_SEATS: usize = 12;
     const PLAYER_STATS_BYTES: usize = 13 * 4;
-    let mut data = Reader::new(body);
-    data.u8()?;
-    data.u8()?;
-    data.bytes(6)?;
-    data.u32()?;
-    for _ in 0..4 {
+    data.bytes(BEFORE_THE_SEATS)?;
+    let mut taken = Vec::new();
+    for slot in 0..4 {
         if data.u64()? != 0 {
             data.bytes(PLAYER_STATS_BYTES)?;
             data.u32()?;
+            taken.push(slot);
         }
     }
+    Some(taken)
+}
+
+fn seated_before(body: &[u8], own: u8) -> Vec<u8> {
+    let taken = seats_taken(&mut Reader::new(body)).unwrap_or_default();
+    taken.into_iter().filter(|slot| *slot != own).collect()
+}
+
+fn welcome_options(body: &[u8]) -> Option<[u8; 4]> {
+    let mut data = Reader::new(body);
+    seats_taken(&mut data)?;
     if data.rest().len() != 6 {
         return None;
     }
