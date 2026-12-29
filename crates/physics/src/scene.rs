@@ -141,6 +141,15 @@ struct PairWork {
     listed: Vec<Key>,
 }
 
+#[derive(Clone, Default)]
+struct StepWork {
+    poses: Vec<Transform>,
+    sleepers: Vec<usize>,
+    slept: Vec<bool>,
+    movers: Vec<Mover>,
+    neighbours: Vec<u32>,
+}
+
 #[derive(Clone)]
 pub struct Scene {
     pub settings: Settings,
@@ -189,6 +198,7 @@ pub struct Scene {
     chains: Chains,
     pub(crate) workspace: Option<Box<Workspace>>,
     pair_work: PairWork,
+    step_work: StepWork,
 }
 
 pub(crate) type Key = (ShapeId, ShapeId);
@@ -245,6 +255,7 @@ impl Scene {
             chains: Chains::default(),
             workspace: None,
             pair_work: PairWork::default(),
+            step_work: StepWork::default(),
         }
     }
 
@@ -252,7 +263,22 @@ impl Scene {
         &self.touched
     }
 
+    fn take_step_work(&mut self) -> StepWork {
+        let mut work = std::mem::take(&mut self.step_work);
+        work.poses.clear();
+        work.sleepers.clear();
+        work.slept.clear();
+        work.movers.clear();
+        work.neighbours.clear();
+        work
+    }
+
+    fn restore_step_work(&mut self, work: StepWork) {
+        self.step_work = work;
+    }
+
     pub fn step(&mut self) {
+        let StepWork { mut poses, mut sleepers, mut slept, mut movers, mut neighbours } = self.take_step_work();
         self.note_where_everyone_was();
         let hanging = self.hanging();
         let held = self.locked_centers();
@@ -261,19 +287,19 @@ impl Scene {
         let created = std::mem::take(&mut self.new_shapes);
         let early = std::mem::take(&mut self.met_early);
         self.find_pairs(&created, early);
-        let mut poses = self.reach.poses().to_vec();
+        poses.extend_from_slice(self.reach.poses());
         for (shape, place) in misplaced {
             poses[shape] = place;
         }
         let rested = self.resting();
         let is_in_a_sleeping_group = |body: &usize| self.bodies[*body].sleep.asleep && rested[*body];
-        let sleepers: Vec<usize> = (0..self.bodies.len()).filter(is_in_a_sleeping_group).collect();
+        sleepers.extend((0..self.bodies.len()).filter(is_in_a_sleeping_group));
         let idle = self.find_contacts(&poses);
         let resting = self.wake(idle, &poses);
-        self.groups.note_who_woke(sleepers.into_iter().filter(|body| !resting[*body]));
+        self.groups.note_who_woke(sleepers.iter().copied().filter(|body| !resting[*body]));
         let Settings { gravity, step_seconds, .. } = self.settings;
         self.give_back_ids_of_sleepers(&resting);
-        let slept: Vec<bool> = self.bodies.iter().map(|body| body.sleep.asleep).collect();
+        slept.extend(self.bodies.iter().map(|body| body.sleep.asleep));
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
             if resting {
@@ -284,7 +310,7 @@ impl Scene {
         }
         self.speed_up_the_led();
         self.list_who_woke_or_fell_asleep(&slept);
-        let movers: Vec<Mover> = self.bodies.iter().map(mover).collect();
+        movers.extend(self.bodies.iter().map(mover));
         let mut constraints = self.constraints(&movers);
         let mut motions = std::mem::take(&mut constraints.motions);
         motions.follow(self.bodies.iter().map(|body| Motion { velocity: body.velocity, spin: body.spin }));
@@ -293,8 +319,8 @@ impl Scene {
             constraints.solver.solve(&mut motions, left <= FRICTION_ITERATIONS);
         }
         constraints.solver.drop_bias();
-        let neighbours = self.neighbours();
-        for ((id, body), neighbours) in self.bodies.iter_mut().enumerate().zip(neighbours) {
+        self.neighbours(&mut neighbours);
+        for ((id, body), neighbours) in self.bodies.iter_mut().enumerate().zip(neighbours.iter().copied()) {
             if body.sleep.asleep || body.is_kinematic {
                 continue;
             }
@@ -345,6 +371,7 @@ impl Scene {
         }
         constraints.motions = motions;
         self.workspace = Some(constraints);
+        self.restore_step_work(StepWork { poses, sleepers, slept, movers, neighbours });
     }
 
     fn project_joints(&mut self, frames_in_centers: &[[Transform; 2]]) {
@@ -418,8 +445,9 @@ impl Scene {
         }
     }
 
-    fn neighbours(&self) -> Vec<u32> {
-        let mut count = vec![0; self.bodies.len()];
+    fn neighbours(&self, count: &mut Vec<u32>) {
+        count.clear();
+        count.resize(self.bodies.len(), 0);
         for (first, second) in self.pairs.keys() {
             let bodies = [first, second].into_iter().filter_map(|shape| self.movable(*shape));
             for body in bodies {
@@ -429,7 +457,6 @@ impl Scene {
         for body in self.joints.iter().flat_map(|joint| joint.bodies).flatten() {
             count[body] += 1;
         }
-        count
     }
 
     pub(crate) fn movable(&self, shape: usize) -> Option<BodyId> {

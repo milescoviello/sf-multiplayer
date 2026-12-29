@@ -5,7 +5,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 ## 2026-12-29: pair lists reuse their workspace
 
-- `Scene::find_pairs` reuses its pair vectors and set instead of allocating them on every step. All recorded fights, maps, match fingerprints and pictures stay exact. The release benchmark improves from 96.9 to 95.8 microseconds a frame on one core, and from 137,035 to 141,309 frames a second with 24 matches.
+- `Scene::find_pairs` and `Scene::step` reuse their pair and step vectors and sets instead of allocating them on every step. All recorded fights, maps, match fingerprints and pictures stay exact. The release benchmark improves from 96.9 to 96.2 microseconds a frame on one core, and from 137,035 to 142,460 frames a second with 24 matches.
 
 ## 2026-12-29: health and damage are the game's own classes
 
