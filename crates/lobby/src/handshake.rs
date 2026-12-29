@@ -149,7 +149,7 @@ impl Lobby {
 
     fn greet(&mut self, address: SocketAddr) {
         let Some(client) = self.clients.at_mut(address) else { return };
-        if !std::mem::replace(&mut client.welcomed, true) {
+        if !std::mem::replace(&mut client.welcomed, true) && !self.settings.is_local {
             let text = format!("Welcome to lobby {}. Type /help for commands.", self.settings.code);
             self.tell(address, &text);
         }
