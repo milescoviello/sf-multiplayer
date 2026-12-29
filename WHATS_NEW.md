@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: every map is exact
+
+- All 120 maps now move exactly as in the real game, bit for bit, from their arrival on for ten seconds: every crate,
+  chain, bomb, explosive and snake. Factory5, Western4, Xmas8 and Xmas17 were the last ones.
+- Bombs and other things with a special material bounced and slid with the wrong friction. Two of the four ways to mix the
+  friction of two things were swapped when the game's files were read.
+- What is woken by a touch, and what grows while it lies on something, moves on as in the game.
+
 ## 2026-12-29: a match without a server
 
 - New crate `sf-game`: the game's own `GameManager`, `ControllerHandler`, choice of maps and weapon drops, from the join
