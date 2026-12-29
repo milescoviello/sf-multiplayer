@@ -68,12 +68,13 @@ impl Blob {
 }
 
 impl Brawl {
+    pub(crate) fn is_glue(&self, body: BodyId) -> bool {
+        let owner = self.device_bodies.get(&body).and_then(|device| self.devices.get(device));
+        owner.is_some_and(|device| device.blob.is_some())
+    }
+
     pub(crate) fn glue_to(&mut self, stage: &mut Stage, device_id: u64, other: BodyId) {
-        let is_glue = |body: BodyId| {
-            let owner = self.device_bodies.get(&body).and_then(|device| self.devices.get(device));
-            owner.is_some_and(|device| device.blob.is_some())
-        };
-        if is_glue(other) {
+        if self.is_glue(other) {
             return;
         }
         let blob = self.devices.get(&device_id).and_then(|device| device.blob.as_ref());

@@ -93,9 +93,11 @@ impl Kind {
             if let Some(index) = self.flights.iter().position(|flight| flight.node == node) {
                 placed = place(&bullets[index]);
             }
-            let burst = self.bursts.iter().position(|burst| *burst == Some(node));
-            if let Some(toward) = burst.and_then(|index| bullets[index].burst_toward) {
-                placed.matrix3 = Mat3A::from_quat(facing(flat(toward)));
+            if let Some(index) = self.bursts.iter().position(|burst| *burst == Some(node)) {
+                let (scale, turn, _) = placed.to_scale_rotation_translation();
+                let turn = bullets[index].burst_toward.map_or(turn, |toward| facing(flat(toward)));
+                let scale = bullets[index].collision.scale_of_its_look().map_or(scale, Vec3::splat);
+                placed.matrix3 = Mat3A::from_quat(turn) * Mat3A::from_diagonal(scale);
             }
             placed
         })
@@ -223,7 +225,7 @@ mod tests {
     fn a_needle_keeps_its_recorded_roll_when_drawn() {
         let mut anatomy = puppet();
         let mut shot = anatomy.armory[0].shot.clone().expect("the gun shoots");
-        shot.flights[0].settings.keeps_its_rotation = true;
+        shot.flights[0].settings.forward.ignore_rotation = true;
         anatomy.bursts = Arc::new(vec![shot]);
         let settings = PhysicsSettings::default();
         let mut stage = Stage::new(&settings);

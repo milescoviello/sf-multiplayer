@@ -9,7 +9,6 @@ use sf_stage::{Guided, Happening, Level};
 
 use super::Arena;
 use crate::net::{BrokenPiece, MovedObject, Platform};
-use crate::walls::Thing;
 
 const NO_INDEX: u16 = u16::MAX;
 
@@ -131,13 +130,12 @@ impl Arena {
         self.map.places_in_file.iter().enumerate().map(|(node, in_file)| (*in_file as usize, place(node))).collect()
     }
 
-    pub fn thing_of(&self, shape: ShapeId) -> Option<Thing> {
+    pub fn index_of_what_has(&self, shape: ShapeId) -> Option<u16> {
         let level = self.brawl.levels.get(&MAP)?;
         let body = self.stage.scene.shapes.get(shape)?.body?;
         let nodes = &level.tree.nodes;
         let mut above =
             std::iter::successors(level.node_of(body), |node| nodes[*node].parent.map(|parent| parent as usize));
-        let index = above.find_map(|node| index_of(&nodes[node]))?;
-        Some(Thing { index, mass: Some(self.stage.scene.bodies[body].mass) })
+        above.find_map(|node| index_of(&nodes[node]))
     }
 }

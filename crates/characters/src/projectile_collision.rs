@@ -1,0 +1,256 @@
+use sf_maps::draw;
+use sf_physics::math::Vec3;
+use sf_physics::script::direction;
+use sf_physics::unity::look_along;
+use sf_physics::{BodyId, Push, Scene};
+use sf_stage::Stage;
+
+use crate::anatomy::Limb;
+use crate::fighter::{Brawl, Event, Means, Piece, PushKind};
+use crate::ray_cast_forward::RaycastHit;
+use crate::shots::{Bullet, BulletState, Burst, Flight, Holder, MOST_DAMAGE, Volley};
+
+const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProjectileCollision {
+    pub(crate) own: draw::ProjectileCollision,
+    done: bool,
+    damage_scale: f32,
+    life_counter: f32,
+}
+
+impl ProjectileCollision {
+    pub(crate) fn new(own: draw::ProjectileCollision) -> Self {
+        Self { own, done: false, damage_scale: 1.0, life_counter: 0.0 }
+    }
+
+    pub(crate) fn update(&mut self, seconds: f32) {
+        let full_after = self.own.seconds_to_reach_full_damage;
+        if full_after != 0.0 {
+            self.damage_scale = match self.own.hard_damage_scale {
+                true if self.life_counter > full_after => 1.0,
+                true => 0.1,
+                false => (self.life_counter / full_after).clamp(0.0, 1.0),
+            };
+        }
+        self.life_counter += seconds;
+    }
+
+    pub fn scale_of_its_look(&self) -> Option<f32> {
+        const BEFORE_IT_COUNTS: f32 = 0.3;
+        let is_scaled = self.own.seconds_to_reach_full_damage != 0.0 && self.own.hard_damage_scale;
+        is_scaled.then_some(if self.damage_scale < 1.0 { BEFORE_IT_COUNTS } else { 1.0 })
+    }
+
+    pub(crate) fn hit_object(
+        brawl: &mut Brawl,
+        stage: &mut Stage,
+        volley: &Volley,
+        bullet: &mut Bullet,
+        flight: &Flight,
+        hit: &RaycastHit,
+    ) -> bool {
+        let own = bullet.collision.own;
+        if bullet.collision.done && !own.never_stop {
+            return false;
+        }
+        let holder = Holder::new(flight, &volley.root);
+        if own.stop_moving_when_hit_something {
+            bullet.state = BulletState::Sits { seconds_left: f32::MAX, has_just_hit: true };
+            bullet.at = holder.moved(hit.at.point);
+            return false;
+        }
+        let rigidbody = hit.shape.and_then(|shape| stage.scene.shapes[shape].body);
+        if rigidbody.is_some_and(|rigidbody| brawl.is_glue(rigidbody)) {
+            bullet.remove_particles(flight);
+            return false;
+        }
+        let damager_has_control = volley.shooter.is_some_and(|damager| !brawl.fighters[damager].is_moved_elsewhere());
+        let mut force_added = None;
+        if let Some(rigidbody) = rigidbody {
+            if damager_has_control {
+                let twice_when_weak = if own.damage < 15.0 { 2.0 } else { 1.0 };
+                brawl.dent(stage, rigidbody, bullet.toward() * own.damage * twice_when_weak);
+            }
+            let body_part = brawl.owners.get(&rigidbody).copied();
+            if stage.scene.bodies[rigidbody].is_kinematic {
+                if let Some(bounce) = bullet.bounce {
+                    return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+                }
+                force_added = damager_has_control.then(|| bullet.toward() * own.force);
+            } else {
+                let is_snake = brawl.snake_with(rigidbody).is_some();
+                let normalized = bullet.travels();
+                if let Some((target, _)) = body_part
+                    && brawl.blocks(target, normalized)
+                {
+                    let blocker = &mut brawl.fighters[target];
+                    bullet.turn = holder.turned(look_along(blocker.aim.forward));
+                    bullet.forward.mask = !(1 << (blocker.layer % 32));
+                    let noted_by = volley.shooter.unwrap_or(target);
+                    brawl.fighters[noted_by].events.push(Event::Deflected { target });
+                    bullet.remove_particles(flight);
+                    return true;
+                }
+                if let Some(body_part) = body_part {
+                    brawl.damage_a_body_part(stage, volley, bullet, body_part, hit);
+                } else if is_snake {
+                    let damage = (own.damage * bullet.collision.damage_scale).min(MOST_DAMAGE);
+                    if volley.shooter.is_none() || damager_has_control {
+                        brawl.hurt_the_snake(rigidbody, |softness| damage * softness);
+                    }
+                } else if let Some(bounce) = bullet.bounce {
+                    return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+                }
+                force_added = Self::add_force(brawl, stage, volley, bullet, rigidbody);
+            }
+        } else if let Some(bounce) = bullet.bounce {
+            return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+        }
+        if !own.never_stop {
+            bullet.state =
+                BulletState::Sits { seconds_left: own.seconds_to_destroy_after_collision, has_just_hit: true };
+            bullet.at = holder.moved(hit.at.point);
+        }
+        bullet.collision.done = true;
+        bullet.play_particles(hit.at.normal);
+        bullet.remove_particles(flight);
+        if bullet.state != BulletState::Flies {
+            brawl.invoke_the_hit_event(stage, volley, bullet, &flight.on_hit);
+            brawl.leave_what_a_hit_makes(stage, rigidbody, (volley.shooter, bullet), &flight.on_hit);
+        }
+        brawl.note_the_burst(volley, bullet, hit, force_added);
+        false
+    }
+
+    fn bounces(
+        brawl: &mut Brawl,
+        volley: &Volley,
+        bullet: &mut Bullet,
+        flight: &Flight,
+        (bounce, hit): (crate::projectile_bounce::ProjectileBounce, &RaycastHit),
+    ) -> bool {
+        bounce.bounce(bullet, &hit.at, &Holder::new(flight, &volley.root));
+        bullet.remove_particles(flight);
+        brawl.note_the_burst(volley, bullet, hit, None);
+        false
+    }
+
+    fn add_force(brawl: &mut Brawl, stage: &mut Stage, volley: &Volley, bullet: &Bullet, rig: BodyId) -> Option<Vec3> {
+        let (own, damage_scale) = (bullet.collision.own, bullet.collision.damage_scale);
+        let mut vector = bullet.travels() * own.force;
+        let share = (stage.scene.bodies[rig].mass / 100.0).clamp(0.01, 1.0);
+        let body_part = brawl.owners.get(&rig).copied();
+        if body_part.is_none() && brawl.snake_with(rig).is_none() {
+            vector *= share;
+        }
+        let damager = volley.shooter;
+        if damager.is_some_and(|damager| brawl.fighters[damager].is_moved_elsewhere()) {
+            return None;
+        }
+        push(&mut stage.scene, rig, vector * share * damage_scale);
+        let Some((target, piece)) = body_part else { return damager.map(|_| vector) };
+        if own.torso_force != 0.0 {
+            let torso = brawl.fighters[target].bodies[Limb::Torso as usize];
+            push(&mut stage.scene, torso, bullet.toward() * own.torso_force * damage_scale);
+        }
+        let told = match piece {
+            Piece::Limb(limb) => Some(limb),
+            Piece::Weapon => None,
+        };
+        for limb in told.into_iter().chain((own.torso_force != 0.0).then_some(Limb::Torso)) {
+            if let Some(damager) = damager {
+                let kind = PushKind::Impulse;
+                brawl.fighters[damager].events.push(Event::Pushed { fighter: target, limb, force: vector, kind });
+            }
+        }
+        None
+    }
+}
+
+impl Brawl {
+    fn blocks(&self, target: usize, normalized: Vec3) -> bool {
+        const FRESH: f32 = 0.3;
+        let block = &self.fighters[target].block;
+        self.fighters[target].guards_against(normalized) && block.is_up && block.since_start < FRESH
+    }
+
+    fn damage_a_body_part(
+        &mut self,
+        stage: &mut Stage,
+        volley: &Volley,
+        bullet: &Bullet,
+        (target, piece): (usize, Piece),
+        hit: &RaycastHit,
+    ) {
+        let own = bullet.collision.own;
+        let has_control = |fighter: usize| !self.fighters[fighter].is_moved_elsewhere();
+        let damager_has_control = volley.shooter.is_some_and(has_control);
+        let mut times = 0;
+        if damager_has_control && !own.give_local_damage_only || own.give_local_damage_only && has_control(target) {
+            times += 1;
+        }
+        if volley.shooter.is_none() && has_control(target) {
+            times += 1;
+        }
+        let damage = (own.damage * bullet.collision.damage_scale).clamp(0.0, MOST_DAMAGE);
+        let by = volley.shooter.filter(|_| !own.give_local_damage_only);
+        for _ in 0..times {
+            match piece {
+                Piece::Limb(limb) => {
+                    if own.freezes {
+                        self.fighters[target].freeze(limb);
+                    }
+                    let damage = damage * self.anatomy.softness[limb as usize];
+                    match by {
+                        Some(by) => {
+                            let spatter = Some((hit.at.point, bullet.toward()));
+                            self.wound(by, target, damage, Means::Shot, spatter);
+                        }
+                        None => self.hurt_by_nobody(target, damage),
+                    }
+                }
+                Piece::Weapon if !self.fighters[target].is_moved_elsewhere() => {
+                    self.hurt_the_weapon_of(stage, target, damage);
+                }
+                Piece::Weapon => {}
+            }
+        }
+    }
+
+    fn note_the_burst(&mut self, volley: &Volley, bullet: &Bullet, hit: &RaycastHit, force_added: Option<Vec3>) {
+        self.bursts.push(Burst {
+            volley: volley.id,
+            source: volley.source,
+            bullet: bullet.index,
+            after_seconds: volley.age,
+            struck: hit.shape,
+            force_added,
+        });
+    }
+}
+
+fn push(scene: &mut Scene, body: BodyId, impulse: Vec3) {
+    scene.bodies[body].shove(impulse, Push::Impulse);
+}
+
+impl Bullet {
+    pub(crate) fn travels(&self) -> Vec3 {
+        match self.gravity {
+            Some(gravity) => direction(self.toward() * self.forward.speed + DOWN * gravity.force),
+            None => self.toward(),
+        }
+    }
+
+    pub(crate) fn play_particles(&mut self, toward: Vec3) {
+        self.burst_toward = Some(toward);
+    }
+
+    /// The game takes away every object with sparks at a hit, and for some bullets that is the bullet itself.
+    fn remove_particles(&mut self, flight: &Flight) {
+        if flight.settings.removes_particles {
+            self.state = BulletState::Sits { seconds_left: 0.0, has_just_hit: false };
+        }
+    }
+}

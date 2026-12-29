@@ -76,7 +76,7 @@ fn every_shot_has_its_flight_and_trail() {
     let flying: Vec<_> = shots.iter().flatten().filter(|shot| !shot.flights.is_empty()).collect();
     assert_eq!((shots.len(), flying.len()), (65, 51));
     let pistol = shots[0].as_ref().expect("the pistol shoots");
-    assert_eq!((pistol.flights[0].speed, pistol.seconds, pistol.scene.trails[0].1.seconds), (120.0, 5.0, 0.05));
+    assert_eq!((pistol.flights[0].forward.speed, pistol.seconds, pistol.scene.trails[0].1.seconds), (120.0, 5.0, 0.05));
     assert_eq!(shots[10].as_ref().map(|shotgun| shotgun.flights.len()), Some(5));
     let trails = flying.iter().flat_map(|shot| &shot.scene.trails);
     assert!(trails.map(|(_, trail)| trail.material).all(|material| material.is_some()));

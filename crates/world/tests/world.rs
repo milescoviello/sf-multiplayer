@@ -207,16 +207,15 @@ fn a_barrel_breaks_once_and_blows_the_crate_away() {
 }
 
 #[test]
-fn a_shell_flies_past_its_shooter_and_blows_the_crate_away() {
+fn a_shot_pushes_the_crate_only_when_its_shooter_tells() {
     let mut world = fighting();
     world.hear(0, &stands([1.5, -1.0]));
     world.hear(1, &stands([1.5, -5.0]));
     let before = crate_z(&mut world);
-    let shot = |toward| Shot { from: [0.6, -1.5], toward, object: u16::MAX };
-    world.shoot(0, GUN as u8, &[shot([0.0, -1.0])]);
+    world.shoot(0, GUN as u8, &[Shot { from: [0.6, -1.5], toward: [0.0, 1.0], object: u16::MAX }]);
     run(&mut world, 1);
-    assert!((crate_z(&mut world) - before).abs() < 0.01, "a shell the other way leaves it alone");
-    world.shoot(0, GUN as u8, &[shot([0.0, 1.0])]);
+    assert!((crate_z(&mut world) - before).abs() < 0.01, "{} {before}", crate_z(&mut world));
+    world.push(CRATE, 0, [0.0, 300.0]);
     run(&mut world, 1);
     assert!(crate_z(&mut world) > before + 0.3, "{} {before}", crate_z(&mut world));
 }

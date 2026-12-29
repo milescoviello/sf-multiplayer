@@ -23,12 +23,6 @@ struct Solid {
     body: Body,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Thing {
-    pub index: u16,
-    pub mass: Option<f32>,
-}
-
 pub struct Block {
     pub form: Form,
     pub place: Transform,

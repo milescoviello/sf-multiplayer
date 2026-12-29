@@ -30,7 +30,7 @@ pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, Sprite
 pub use screen::{
     Along, ChatRules, Element, Filling, Frame, Label, Motion, OptionButton, Picture, Screen, Switch, Travel, Upward,
 };
-pub use shots::{Flight, Shot};
+pub use shots::{Flight, Gravity, ProjectileBounce, ProjectileCollision, RayCastForward, Shot};
 pub use sprite::Sprite;
 pub(crate) use voice::AudioSource;
 pub use voice::Voice;
