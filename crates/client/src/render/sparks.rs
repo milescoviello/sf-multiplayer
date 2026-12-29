@@ -3,9 +3,9 @@ use std::ops::Range;
 use glam::{Affine3A, Mat3A, Mat4, Quat, Vec3};
 use sf_maps::draw::{Art, ParticleLook, ParticleShape};
 
-use super::Gpu;
 use super::pieces::{Paint, paint};
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use super::{Drawing, Gpu};
 use crate::particles::{Emitter, Particle};
 
 const TOWARDS_VIEWER: Vec3 = Vec3::NEG_X;
@@ -137,27 +137,22 @@ impl Sparks {
         }
     }
 
-    pub fn draw<'a>(
-        &self,
-        gpu: &Gpu,
-        surfaces: &Surfaces,
-        pass: &mut wgpu::RenderPass<'_>,
-        emitters: impl IntoIterator<Item = (usize, &'a Emitter)>,
-    ) {
+    pub fn draw<'a>(&self, drawing: &mut Drawing<'_>, emitters: impl IntoIterator<Item = (usize, &'a Emitter)>) {
         let mut shown: Vec<(&Kind, &Emitter)> = emitters
             .into_iter()
             .filter(|(_, emitter)| !emitter.particles.is_empty())
             .filter_map(|(kind, emitter)| Some((self.kinds[kind].as_ref()?, emitter)))
             .collect();
         shown.sort_by_key(|(kind, _)| (kind.paint.shading.is_see_through(), kind.paint.queue));
-        pass.set_vertex_buffer(0, self.vertices.slice(..));
-        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        drawing.pass.set_vertex_buffer(0, self.vertices.slice(..));
+        drawing.pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         for (kind, emitter) in shown {
             let instances = kind.instances(emitter);
-            let buffer = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&instances));
-            pass.set_pipeline(surfaces.of(Surface { shading: kind.paint.shading, mirrored: false }));
+            let buffer = drawing.upload(&instances);
+            let pass = &mut drawing.pass;
+            pass.set_pipeline(drawing.surfaces.of(Surface { shading: kind.paint.shading, mirrored: false }));
             pass.set_bind_group(1, &kind.image, &[]);
-            pass.set_vertex_buffer(1, buffer.slice(..));
+            pass.set_vertex_buffer(1, buffer.slice());
             pass.draw_indexed(kind.indices.clone(), kind.base_vertex, 0..instances.len() as u32);
         }
     }

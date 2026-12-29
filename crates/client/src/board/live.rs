@@ -5,7 +5,7 @@ use sf_maps::draw::Element;
 use sf_physics::math;
 use sf_stage::{AnimationTarget, CodeAnimation, CodeStateAnimation, Frame, Property};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Rect {
     pub is_active: bool,
     pub has_frame: bool,

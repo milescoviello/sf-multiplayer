@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
 use sf_maps::draw::Scene;
@@ -69,6 +69,25 @@ impl Placed {
         std::iter::successors(Some(node), |node| self.steps[*node].parent).any(|node| self.steps[node].is_background)
     }
 
+    pub fn with_what_is_above(&self, nodes: impl IntoIterator<Item = usize>) -> Vec<usize> {
+        let above = |node: usize| std::iter::successors(Some(node), |node| self.steps[*node].parent);
+        nodes.into_iter().flat_map(above).collect::<BTreeSet<_>>().into_iter().collect()
+    }
+
+    #[must_use]
+    pub fn only(&self, rising_nodes: &[usize]) -> Self {
+        let step = |node: &usize| {
+            let Step { parent, local, is_background } = self.steps[*node];
+            Step { parent: parent.and_then(|parent| rising_nodes.binary_search(&parent).ok()), local, is_background }
+        };
+        Self {
+            steps: rising_nodes.iter().map(step).collect(),
+            stored: rising_nodes.iter().map(|node| self.stored[*node]).collect(),
+            world: rising_nodes.iter().map(|node| self.world[*node]).collect(),
+            shown: rising_nodes.iter().map(|node| self.shown[*node]).collect(),
+        }
+    }
+
     pub fn with(&self, places: &HashMap<usize, Affine3A>) -> Vec<Affine3A> {
         let place = |node: usize| places.get(&node).filter(|_| !self.is_background(node)).copied();
         self.changed(|node, placed| place(node).unwrap_or(placed))
@@ -100,6 +119,21 @@ mod tests {
     use glam::{Affine3A, Vec3};
 
     use super::{Placed, Step, turned};
+
+    #[test]
+    fn a_part_of_a_scene_is_placed_like_the_whole() {
+        let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
+        let steps = vec![step(None, Vec3::X), step(None, Vec3::Z), step(Some(1), Vec3::Y), step(Some(2), Vec3::Y)];
+        let at = [Vec3::X, Vec3::Z, Vec3::Z + Vec3::Y, Vec3::Z + Vec3::Y * 2.0];
+        let stored = at.map(Affine3A::from_translation).to_vec();
+        let whole = Placed { steps, world: stored.clone(), stored, shown: vec![true; 4] };
+        let nodes = whole.with_what_is_above([3]);
+        assert_eq!(nodes, [1, 2, 3]);
+        let moved = |scene: &Placed, node: usize| {
+            scene.changed(|index, placed| if index == node { Affine3A::from_scale(Vec3::splat(2.0)) } else { placed })
+        };
+        assert_eq!(moved(&whole.only(&nodes), 1), moved(&whole, 2)[1..]);
+    }
 
     #[test]
     fn what_hangs_on_a_moved_object_moves_and_turns_with_it() {

@@ -8,13 +8,13 @@ use super::forward_shader_render_loop::RuntimeNumbers;
 use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
-use super::{Gpu, view_of};
+use super::{Drawing, Gpu, Target};
 use crate::place::Placed;
 
 pub struct Frame<'a> {
     pub clip_from_world: Mat4,
     pub background: wgpu::LoadOp<wgpu::Color>,
-    pub targets: [&'a wgpu::Texture; 2],
+    pub targets: [&'a Target; 2],
 }
 
 pub struct Camera {
@@ -164,7 +164,7 @@ impl Stage {
         gpu.queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));
     }
 
-    pub fn draw(&self, surfaces: &Surfaces, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw(&self, Drawing { surfaces, pass, .. }: &mut Drawing<'_>) {
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_vertex_buffer(1, self.instances.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -192,13 +192,13 @@ impl Camera {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("scene"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &view_of(color),
+                view: &color.view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations { load: background, store: wgpu::StoreOp::Store },
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &view_of(depth),
+                view: &depth.view,
                 depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
                 stencil_ops: None,
             }),

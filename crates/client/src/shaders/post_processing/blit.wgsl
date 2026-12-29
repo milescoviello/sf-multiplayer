@@ -8,7 +8,10 @@
 struct Fragment {
     @builtin(position) position: vec4f,
     @location(0) uv: vec2f,
+    @location(1) @interpolate(flat) zero: u32,
 }
+
+var<private> zero: u32;
 
 const CORNERS = array<vec2f, 6>(
     vec2f(0.0, 0.0), vec2f(0.0, 1.0), vec2f(1.0, 1.0), vec2f(0.0, 0.0), vec2f(1.0, 1.0), vec2f(1.0, 0.0),
@@ -17,21 +20,28 @@ const CORNERS = array<vec2f, 6>(
 @vertex
 fn cover(@builtin(vertex_index) index: u32) -> Fragment {
     let uv = CORNERS[index];
-    return Fragment(vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), uv);
+    return Fragment(vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), uv, index >> 8u);
 }
 
 // The game's shader marks every step as exact. Shaders in this language cannot, and a graphics card merges "add, then
 // multiply" where it can, which rounds differently.
+// The settings go through `kept` as well: once they have stayed the same for some pictures, the driver compiles the
+// shader again with them as constants, and divides more precisely than the card. A zero from the settings would become
+// such a constant too.
 fn kept(value: vec3f) -> vec3f {
-    return bitcast<vec3f>(bitcast<vec3u>(value) ^ vec3u(settings.zero));
+    return bitcast<vec3f>(bitcast<vec3u>(value) ^ vec3u(zero));
 }
 
 fn kept_2(value: vec2f) -> vec2f {
-    return bitcast<vec2f>(bitcast<vec2u>(value) ^ vec2u(settings.zero));
+    return bitcast<vec2f>(bitcast<vec2u>(value) ^ vec2u(zero));
+}
+
+fn kept_4(value: vec4f) -> vec4f {
+    return bitcast<vec4f>(bitcast<vec4u>(value) ^ vec4u(zero));
 }
 
 fn kept_1(value: f32) -> f32 {
-    return bitcast<f32>(bitcast<u32>(value) ^ settings.zero);
+    return bitcast<f32>(bitcast<u32>(value) ^ zero);
 }
 
 fn smooth_at(picture: texture_2d<f32>, uv: vec2f) -> vec3f {

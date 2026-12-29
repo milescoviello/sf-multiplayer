@@ -10,11 +10,29 @@ struct Settings {
     chromatic_aberration: f32,
     has_vignette: u32,
     has_dithering: u32,
-    zero: u32,
 }
 
-@group(0) @binding(0) var<uniform> settings: Settings;
+@group(0) @binding(0) var<uniform> stored: Settings;
 @group(0) @binding(7) var spectrum: texture_2d<f32>;
+
+var<private> settings: Settings;
+
+fn begin(in: Fragment) {
+    zero = in.zero;
+    settings = Settings(
+        kept_4(stored.vignette_color),
+        kept_4(stored.vignette),
+        kept_4(stored.log_lut),
+        kept_4(stored.dithering),
+        kept_2(stored.vignette_center),
+        kept_2(stored.bloom_texel),
+        kept_2(stored.bloom),
+        kept_2(stored.main_size),
+        kept_1(stored.chromatic_aberration),
+        stored.has_vignette,
+        stored.has_dithering,
+    );
+}
 
 fn with_fringes(uv: vec2f) -> vec3f {
     let from_middle = fma(uv, vec2f(2.0), vec2f(-1.0));
@@ -63,6 +81,7 @@ fn gamma_from_linear(color: vec3f) -> vec3f {
 
 @fragment
 fn uber(in: Fragment) -> @location(0) vec4f {
+    begin(in);
     var color = smooth_at(main_texture, in.uv);
     if settings.chromatic_aberration > 0.0 {
         color = with_fringes(in.uv);

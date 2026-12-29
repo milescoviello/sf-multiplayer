@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use crate::letters::{Corner, end_of, lay, tail};
 
 mod live;
 
-use live::Live;
+use live::{Live, Rect};
 
 type Corners = [Vec3; 4];
 
@@ -28,6 +29,14 @@ pub struct Sheet {
     pub quads: Vec<[(Vec3, Vec2); 4]>,
     pub masks: Vec<Corners>,
     pub element: usize,
+}
+
+impl Sheet {
+    fn is_in_view(&self, clip_from_world: Mat4) -> bool {
+        let corners = || self.quads.iter().flatten().map(|(at, _)| clip_from_world.project_point3(*at));
+        let is_beside = |axis: usize| corners().all(|at| at[axis] < -1.0) || corners().all(|at| at[axis] > 1.0);
+        !is_beside(0) && !is_beside(1)
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -53,8 +62,19 @@ pub struct Board {
     typed: Option<usize>,
     caret: Option<(usize, [f32; 4])>,
     cutouts: HashMap<usize, Cutout>,
+    changes: usize,
+    kept: RefCell<Option<Kept>>,
 }
 
+#[derive(Clone)]
+struct Kept {
+    looks: Vec<(Rect, [f32; 4], Option<Vec3>)>,
+    changes: usize,
+    seen_by: Option<Mat4>,
+    sheets: Arc<[Sheet]>,
+}
+
+#[derive(Default)]
 struct Laid {
     world: Affine3A,
     rect: [Vec2; 2],
@@ -140,16 +160,28 @@ impl Board {
 
     pub(crate) fn with(screen: Screen, fonts: &[Font], cutouts: HashMap<usize, Cutout>) -> Self {
         let states = screen.elements.iter().map(Live::of).collect();
-        let mut board = Self { states, screen, fonts: fonts.into(), cutouts, typed: None, caret: None };
+        let mut board = Self {
+            states,
+            screen,
+            fonts: fonts.into(),
+            cutouts,
+            typed: None,
+            caret: None,
+            changes: 0,
+            kept: RefCell::default(),
+        };
         board.wake(Frame { seconds: 0.0, unscaled_seconds: 0.0 });
         board
     }
 
     pub fn fill_the_view(&mut self, aspect: f32) {
         const HEIGHT_IN_PIXELS: f32 = 1080.0;
+        const TOWARDS_THE_CAMERA: [f32; 4] = [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2];
         const HEIGHT: f32 = 20.0;
         let (Some(canvas), Some(state)) = (self.screen.elements.first_mut(), self.states.first_mut()) else { return };
-        canvas.rotation = [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2];
+        if std::mem::replace(&mut canvas.rotation, TOWARDS_THE_CAMERA) != TOWARDS_THE_CAMERA {
+            self.changes += 1;
+        }
         state.rect.size = Vec2::new(HEIGHT_IN_PIXELS * aspect, HEIGHT_IN_PIXELS);
         state.rect.position = Vec3::ZERO;
         state.rect.scale = Vec3::splat(HEIGHT / HEIGHT_IN_PIXELS);
@@ -190,15 +222,19 @@ impl Board {
     }
 
     pub fn write_text(&mut self, element: usize, text: &str) {
-        if let Some(label) = &mut self.screen.elements[element].label {
+        if let Some(label) = self.screen.elements[element].label.as_mut().filter(|label| label.text != text) {
             label.text = text.into();
+            self.changes += 1;
         }
     }
 
     pub fn type_text(&mut self, element: usize, text: &str, caret: Option<[f32; 4]>) {
         self.write_text(element, text);
-        self.typed = Some(element);
-        self.caret = caret.map(|color| (element, color));
+        let (typed, caret) = (Some(element), caret.map(|color| (element, color)));
+        if (self.typed, self.caret) != (typed, caret) {
+            (self.typed, self.caret) = (typed, caret);
+            self.changes += 1;
+        }
     }
 
     pub fn find(&self, name: &str) -> Option<usize> {
@@ -223,8 +259,11 @@ impl Board {
     }
 
     pub fn write(&mut self, element: usize, text: &str, color: [f32; 4]) {
-        if let Some(label) = &mut self.screen.elements[element].label {
-            (label.text, label.color) = (text.into(), color);
+        self.write_text(element, text);
+        if let Some(label) = self.screen.elements[element].label.as_mut().filter(|label| !label.color.iter().eq(&color))
+        {
+            label.color = color;
+            self.changes += 1;
         }
     }
 
@@ -252,9 +291,13 @@ impl Board {
         }
     }
 
-    fn lay_out(&self) -> Vec<Laid> {
+    fn lay_out(&self, seen: &[bool]) -> Vec<Laid> {
         let mut laid: Vec<Laid> = Vec::with_capacity(self.states.len());
-        for (element, state) in self.screen.elements.iter().zip(&self.states) {
+        for ((element, state), is_seen) in self.screen.elements.iter().zip(&self.states).zip(seen) {
+            if !is_seen {
+                laid.push(Laid::default());
+                continue;
+            }
             let above = element.parent.map(|parent| &laid[parent]);
             let frame = element.frame.unwrap_or_default();
             let (rect, pivot) = (&state.rect, Vec2::from(frame.pivot));
@@ -317,8 +360,27 @@ impl Board {
         (cutout.image, Ink::Image, quads)
     }
 
-    pub fn sheets(&self) -> Vec<Sheet> {
-        let (laid, seen) = (self.lay_out(), self.are_seen());
+    pub fn sheets(&self, seen_by: Option<Mat4>) -> Arc<[Sheet]> {
+        let looks_like = |(state, (rect, tint, held_at)): (&Live, &(Rect, [f32; 4], Option<Vec3>))| {
+            (&state.rect, state.tint, state.held_at) == (rect, *tint, *held_at)
+        };
+        let is_the_same = |kept: &&Kept| {
+            (kept.changes, kept.seen_by) == (self.changes, seen_by)
+                && self.states.iter().zip(&kept.looks).all(looks_like)
+        };
+        if let Some(kept) = self.kept.borrow().as_ref().filter(is_the_same) {
+            return kept.sheets.clone();
+        }
+        let is_in_view = |sheet: &Sheet| seen_by.is_none_or(|clip_from_world| sheet.is_in_view(clip_from_world));
+        let sheets: Arc<[Sheet]> = self.all_sheets().into_iter().filter(is_in_view).collect();
+        let looks = self.states.iter().map(|state| (state.rect.clone(), state.tint, state.held_at)).collect();
+        self.kept.replace(Some(Kept { looks, changes: self.changes, seen_by, sheets: sheets.clone() }));
+        sheets
+    }
+
+    fn all_sheets(&self) -> Vec<Sheet> {
+        let seen = self.are_seen();
+        let laid = self.lay_out(&seen);
         let (mut solid, mut sheets) = (Vec::new(), Vec::new());
         for (index, (element, Laid { world, rect, masks })) in self.screen.elements.iter().zip(&laid).enumerate() {
             if !seen[index] {
@@ -362,7 +424,7 @@ impl Board {
             sheet.masks.iter().all(|mask| is_under(*mask))
                 && sheet.quads.iter().any(|quad| is_under(quad.map(|(at, _)| at)))
         };
-        self.sheets().into_iter().rev().find(is_hit).map(|sheet| sheet.element)
+        self.all_sheets().into_iter().rev().find(is_hit).map(|sheet| sheet.element)
     }
 
     pub fn images(&self) -> impl Iterator<Item = usize> {
@@ -418,7 +480,7 @@ mod tests {
     }
 
     fn corners(board: &Board) -> Option<[Vec3; 2]> {
-        let quads = &board.sheets().pop()?.quads;
+        let quads = &board.all_sheets().pop()?.quads;
         Some([quads[0][3].0, quads[0][1].0])
     }
 
@@ -479,6 +541,34 @@ mod tests {
     }
 
     #[test]
+    fn the_kept_sheets_follow_every_change() {
+        let child = Element { state_animation: Some(slides(false)), ..element(Some(0), [10.0, 0.0], [0.0, 0.0]) };
+        let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), child]);
+        let changes: [fn(&mut Board); 6] = [
+            |board| board.tint(1, [0.5; 4]),
+            |board| board.switch(1, true),
+            |board| board.step(STEP, false),
+            |board| board.hold_at(1, Vec3::ONE),
+            |board| board.fill_the_view(2.0),
+            |board| board.show(1, false),
+        ];
+        for change in changes {
+            let before = board.sheets(None);
+            assert!(std::sync::Arc::ptr_eq(&before, &board.sheets(None)));
+            change(&mut board);
+            assert_eq!(*board.sheets(None), *board.all_sheets());
+        }
+    }
+
+    #[test]
+    fn sheets_outside_the_view_are_left_out() {
+        let at = |x: f32| element(Some(0), [x, 0.0], [0.0, 0.0]);
+        let board = board(vec![element(None, [0.0; 2], [1.0, 1.0]), at(0.0), at(1.4), at(1.6), at(-9.0)]);
+        let seen: Vec<usize> = board.sheets(Some(Mat4::IDENTITY)).iter().map(|sheet| sheet.element).collect();
+        assert_eq!(seen, [1, 2]);
+    }
+
+    #[test]
     fn a_switch_before_the_start_counts() {
         let child = Element {
             is_active: false,
@@ -507,7 +597,7 @@ mod tests {
         let child = Element { button: Some(button), ..element(Some(1), [0.0; 2], [1.0, 0.0]) };
         let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), mask, child]);
         let mut events = EventSystem::default();
-        let color = |board: &Board| board.sheets()[0].color;
+        let color = |board: &Board| board.all_sheets()[0].color;
         events.point_at(&mut board, Vec2::new(10.0, 50.0), Mat4::IDENTITY, [100, 100]);
         assert_eq!(color(&board), [1.0; 4]);
         events.point_at(&mut board, Vec2::new(50.0, 50.0), Mat4::IDENTITY, [100, 100]);

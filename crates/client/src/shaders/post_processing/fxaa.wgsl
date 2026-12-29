@@ -2,10 +2,20 @@ struct Settings {
     dithering: vec4f,
     quality: vec3f,
     has_dithering: u32,
-    zero: u32,
 }
 
-@group(0) @binding(0) var<uniform> settings: Settings;
+@group(0) @binding(0) var<uniform> stored: Settings;
+
+var<private> settings: Settings;
+
+fn begin(in: Fragment) {
+    zero = in.zero;
+    settings = Settings(
+        kept_4(stored.dithering),
+        kept(stored.quality),
+        stored.has_dithering,
+    );
+}
 
 fn luma(uv: vec2f) -> f32 {
     return smooth_at(main_texture, uv).g;
@@ -15,7 +25,7 @@ const SEARCH_STEPS = array<f32, 11>(1.0, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 2.0,
 
 // FXAA 3.11 at quality preset 39 with green as its brightness, the way the game compiles it.
 fn smoothed(uv: vec2f) -> vec3f {
-    let texel = 1.0 / vec2f(textureDimensions(main_texture));
+    let texel = 1.0 / kept_2(vec2f(textureDimensions(main_texture)));
     let middle = smooth_at(main_texture, uv);
     let center = middle.g;
     let south = luma(fma(texel, vec2f(0.0, 1.0), uv));
@@ -90,6 +100,7 @@ fn smoothed(uv: vec2f) -> vec3f {
 
 @fragment
 fn fxaa(in: Fragment) -> @location(0) vec4f {
+    begin(in);
     var color = smoothed(in.uv);
     if settings.has_dithering != 0u {
         color = fma(vec3f(dither(in.uv, settings.dithering)), vec3f(0.00392156886), color);

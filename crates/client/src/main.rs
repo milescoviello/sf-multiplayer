@@ -18,6 +18,7 @@ usage: sf-client GAME_DATA [--silent]
        sf-client GAME_DATA --workshop FOLDER ITEM [--silent]
        sf-client GAME_DATA --replay FILE [--silent]
        sf-client GAME_DATA --match PLAY FOLDER FRAME...
+       sf-client GAME_DATA --speed PLAY
 
 GAME_DATA is the StickFight_Data folder of the installed game. Alone it starts the game: everyone who presses a key or a
 button joins, up to four players, and the match starts when one is left. The keyboard player joins with W, A, S, D, C, V,
@@ -40,6 +41,7 @@ LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
 --replay FILE plays a recorded .sfrp match back in the client window.
 --match plays a match by the lines of PLAY.play, frame by frame like the recording PLAY.steps, and saves FRAME.png in
 FOLDER for each FRAME.
+--speed plays the same match without a limit and prints the pictures a second and the slowest picture of each map.
 --silent plays no music.";
 
 fn speaker(data: &str, silent: bool) -> Option<Speaker> {
@@ -47,6 +49,11 @@ fn speaker(data: &str, silent: bool) -> Option<Speaker> {
         return None;
     }
     Speaker::new(PathBuf::from(data)).inspect_err(|error| eprintln!("no sound: {error}")).ok()
+}
+
+fn recorded(play: &Path) -> Result<Script, Box<dyn Error>> {
+    let [lines, steps] = ["play", "steps"].map(|kind| std::fs::read_to_string(play.with_extension(kind)));
+    Ok(Script::read(&lines?)?.with_the_frames_of(&steps?)?)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -75,10 +82,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             let levels = levels.iter().map(|level| level.parse()).collect::<Result<Vec<u32>, _>>()?;
             pictures::save(Art::open(Path::new(data))?, folder.into(), levels)
         }
+        [data, "--speed", play] => window::race_through_a_match(Path::new(data), recorded(Path::new(play))?),
         [data, "--match", play, folder, ref frames @ ..] if !frames.is_empty() => {
-            let [lines, steps] =
-                ["play", "steps"].map(|kind| std::fs::read_to_string(Path::new(play).with_extension(kind)));
-            let script = Script::read(&lines?)?.with_the_frames_of(&steps?)?;
+            let script = recorded(Path::new(play))?;
             let frames = frames.iter().map(|frame| frame.parse()).collect::<Result<_, _>>()?;
             std::fs::create_dir_all(folder)?;
             window::go_through_a_match(

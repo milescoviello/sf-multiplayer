@@ -4,15 +4,28 @@ struct Settings {
     main_texel: vec2f,
     prefilter_offset: f32,
     sample_scale: f32,
-    zero: u32,
 }
 
-@group(0) @binding(0) var<uniform> settings: Settings;
+@group(0) @binding(0) var<uniform> stored: Settings;
+
+var<private> settings: Settings;
+
+fn begin(in: Fragment) {
+    zero = in.zero;
+    settings = Settings(
+        kept(stored.curve),
+        kept_1(stored.threshold),
+        kept_2(stored.main_texel),
+        kept_1(stored.prefilter_offset),
+        kept_1(stored.sample_scale),
+    );
+}
 
 const BRIGHTEST = 65504.0;
 
 @fragment
 fn prefilter(in: Fragment) -> @location(0) vec4f {
+    begin(in);
     let at = fma(settings.main_texel, vec2f(settings.prefilter_offset), in.uv);
     let seen = min(smooth_at(main_texture, at), vec3f(BRIGHTEST));
     let color = seen * over_gamma(seen);
@@ -24,6 +37,7 @@ fn prefilter(in: Fragment) -> @location(0) vec4f {
 
 @fragment
 fn downsample(in: Fragment) -> @location(0) vec4f {
+    begin(in);
     let texel = settings.main_texel;
     var sum = smooth_at(main_texture, fma(texel, vec2f(1.0, -1.0), in.uv))
         + smooth_at(main_texture, fma(texel, vec2f(-1.0), in.uv));
@@ -34,6 +48,7 @@ fn downsample(in: Fragment) -> @location(0) vec4f {
 
 @fragment
 fn upsample(in: Fragment) -> @location(0) vec4f {
+    begin(in);
     let sum = upsampled(main_texture, in.uv, settings.main_texel, settings.sample_scale);
     return vec4f(fma(sum, vec3f(0.0625), smooth_at(second_texture, in.uv)), 0.0);
 }

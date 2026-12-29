@@ -113,6 +113,10 @@ impl Script {
         game.clock = clock;
     }
 
+    pub fn has_ended(&self) -> bool {
+        self.clock.is_some() && self.frame >= self.recorded.len()
+    }
+
     pub fn step(&mut self, game: &mut Game) -> Option<Passed> {
         let recorded = self.recorded.get(self.frame).copied();
         if recorded.is_none() && self.clock.is_some() {

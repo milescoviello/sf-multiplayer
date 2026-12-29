@@ -33,6 +33,7 @@ use crate::render::{Gpu, Player, view_of};
 use crate::replay::Replay;
 use crate::show::Played;
 use crate::speaker::Speaker;
+use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
 use crate::view::View;
 
@@ -61,6 +62,7 @@ struct Viewer {
     custom: Option<CustomLevel>,
     custom_name: String,
     album: Option<Album>,
+    stopwatch: Option<Stopwatch>,
     frames_drawn: usize,
     replay: Option<Replay>,
     replay_sink: Option<std::net::UdpSocket>,
@@ -86,6 +88,7 @@ impl Viewer {
             custom: None,
             custom_name: String::new(),
             album: None,
+            stopwatch: None,
             frames_drawn: 0,
             replay: None,
             replay_sink: None,
@@ -151,7 +154,7 @@ pub struct Album {
     pub frames: Vec<usize>,
 }
 
-pub fn go_through_a_match(game_data: &Path, script: Script, album: Album) -> Result<(), Box<dyn Error>> {
+fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dyn Error>> {
     const SEED: i32 = 1;
     let mut art = Art::open(game_data)?;
     let mut local_match = LocalMatch::open(&mut art, game_data)?;
@@ -159,7 +162,19 @@ pub fn go_through_a_match(game_data: &Path, script: Script, album: Album) -> Res
     local_match.follow_a_script(script);
     let mut viewer = Viewer::new(game_data, art, 0, None, None);
     viewer.local_match = Some(local_match);
+    Ok(viewer)
+}
+
+pub fn go_through_a_match(game_data: &Path, script: Script, album: Album) -> Result<(), Box<dyn Error>> {
+    let mut viewer = viewer_of_a_script(game_data, script)?;
     viewer.album = Some(album);
+    EventLoop::new()?.run_app(&mut viewer)?;
+    viewer.error.map_or(Ok(()), Err)
+}
+
+pub fn race_through_a_match(game_data: &Path, script: Script) -> Result<(), Box<dyn Error>> {
+    let mut viewer = viewer_of_a_script(game_data, script)?;
+    viewer.stopwatch = Some(Stopwatch::default());
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -399,24 +414,25 @@ impl Viewer {
         let seconds_passed = self.local_match.as_ref().map_or(seconds * pace, LocalMatch::seconds_passed);
         self.open.iter_mut().for_each(|open| open.painter.step(seconds_passed));
         let shake = self.options.shake();
-        let mut menu = Vec::new();
+        let mut menu = Arc::default();
         if let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) {
-            own.board.fill_the_view(open.config.width as f32 / open.config.height as f32);
+            let aspect = open.config.width as f32 / open.config.height as f32;
+            own.board.fill_the_view(aspect);
             own.update(Frame { seconds: seconds * own.pause_time, unscaled_seconds: seconds });
-            menu = own.board.sheets();
+            menu = own.board.sheets(Some(View::clip_from_menu(aspect)));
             open.painter.is_blurred = own.is_blurred;
             self.local_match.iter_mut().for_each(|playing| playing.pause(own.pause_time, own.is_paused));
         }
-        let mut room = Vec::new();
+        let mut room = None;
         if let (Some(playing), Some(own)) =
             (self.local_match.as_ref().filter(|playing| playing.is_in_the_room()), &mut self.online_room)
         {
             own.update(Frame::of(seconds), &playing.game.online_room);
-            room = own.board.sheets();
+            room = Some(own.board.sheets(None));
         }
         let (Some(open), Some(played)) = (&mut self.open, played(&mut self.online, &mut self.local_match)) else {
             if let Some(open) = &mut self.open {
-                open.paint(&[], Loose { menu, sheets: room, ..Loose::default() });
+                open.paint(&[], Loose { menu, sheets: room.into_iter().collect(), ..Loose::default() });
             }
             return Ok(());
         };
@@ -431,7 +447,7 @@ impl Viewer {
         open.painter.view.shaken_by = played.shaken_by() * shake;
         let loose = || {
             let mut loose = Loose { menu: menu.clone(), ..played.loose() };
-            loose.sheets.extend(room.iter().cloned());
+            loose.sheets.extend(room.clone());
             loose
         };
         self.frames_drawn += 1;
@@ -644,6 +660,9 @@ impl ApplicationHandler for Viewer {
             }
             painter.meet_screens(&self.art, &boards);
             self.options = Options::load_default(&mut self.art, menu, resolutions)?;
+            if self.stopwatch.is_some() {
+                self.options.lift_the_limits();
+            }
             self.apply_options();
             self.load()
         });
@@ -685,6 +704,14 @@ impl ApplicationHandler for Viewer {
         if matches!(event, WindowEvent::RedrawRequested) {
             let result = self.draw();
             self.stop_on(result, events);
+            if let Some(stopwatch) = &mut self.stopwatch {
+                stopwatch.picture_is_done(self.level);
+                if self.local_match.as_ref().is_none_or(LocalMatch::script_has_ended) {
+                    print!("{stopwatch}");
+                    events.exit();
+                    return;
+                }
+            }
             if self.album.as_ref().is_some_and(|album| album.frames.iter().all(|frame| *frame <= self.frames_drawn)) {
                 events.exit();
             }

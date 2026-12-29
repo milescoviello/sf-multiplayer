@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
 use sf_maps::draw::{Art, ChatRules};
@@ -106,8 +107,8 @@ impl Talk {
         });
     }
 
-    pub fn sheets(&self) -> impl Iterator<Item = Sheet> {
-        self.said.values().flat_map(|bubble| bubble.board.sheets())
+    pub fn sheets(&self) -> impl Iterator<Item = Arc<[Sheet]>> {
+        self.said.values().map(|bubble| bubble.board.sheets(None))
     }
 }
 

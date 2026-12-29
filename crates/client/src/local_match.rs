@@ -164,6 +164,10 @@ impl LocalMatch {
         self.script = Some(script);
     }
 
+    pub fn script_has_ended(&self) -> bool {
+        self.script.as_ref().is_some_and(Script::has_ended)
+    }
+
     pub fn step(&mut self, unscaled_seconds: f32) -> Option<MapTurn> {
         if let Some(script) = &mut self.script {
             let passed = script.step(&mut self.game)?;

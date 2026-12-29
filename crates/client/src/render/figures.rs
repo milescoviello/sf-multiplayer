@@ -1,8 +1,8 @@
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Mesh, Scene};
 
-use super::Gpu;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex, in_a_byte};
+use super::{Drawing, Gpu};
 use crate::fight::Limbs;
 use crate::figure::Figure;
 
@@ -89,7 +89,7 @@ impl Figures {
         }
     }
 
-    pub fn draw(&self, gpu: &Gpu, surfaces: &Surfaces, pass: &mut wgpu::RenderPass<'_>, players: &[Posed]) {
+    pub fn draw(&self, drawing: &mut Drawing<'_>, players: &[Posed]) {
         for Posed { pose, head, line_color, head_color } in players {
             let outline = self.figure.outline(pose);
             let vertices: Vec<Vertex> = outline
@@ -102,22 +102,21 @@ impl Figures {
                     uv: [0.0; 2],
                 })
                 .collect();
-            let vertices = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices));
-            let indices = gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&outline.triangles));
-            let place = instance(Affine3A::IDENTITY, *line_color);
-            let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
+            let (vertices, indices) = (drawing.upload(&vertices), drawing.upload(&outline.triangles));
+            let place = drawing.upload(&[instance(Affine3A::IDENTITY, *line_color)]);
+            let (pass, surfaces) = (&mut drawing.pass, drawing.surfaces);
             pass.set_pipeline(surfaces.of(FLAT));
             pass.set_bind_group(1, &self.plain, &[]);
-            pass.set_vertex_buffer(0, vertices.slice(..));
-            pass.set_vertex_buffer(1, place.slice(..));
-            pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.set_vertex_buffer(0, vertices.slice());
+            pass.set_vertex_buffer(1, place.slice());
+            pass.set_index_buffer(indices.slice(), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..outline.triangles.len() as u32 * 3, 0, 0..1);
             if let Some((shape, world)) = self.head.as_ref().zip(self.figure.head(pose, *head)) {
-                let place = instance(world, *head_color);
-                let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
+                let place = drawing.upload(&[instance(world, *head_color)]);
+                let pass = &mut drawing.pass;
                 pass.set_bind_group(1, &shape.image, &[]);
                 pass.set_vertex_buffer(0, shape.vertices.slice(..));
-                pass.set_vertex_buffer(1, place.slice(..));
+                pass.set_vertex_buffer(1, place.slice());
                 pass.set_index_buffer(shape.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..shape.index_count, 0, 0..1);
             }

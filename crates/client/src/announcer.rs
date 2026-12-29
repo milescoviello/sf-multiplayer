@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::sync::Arc;
 
 use fastrand::Rng;
 use glam::Vec3;
@@ -205,8 +206,8 @@ impl Announcer {
         self.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
     }
 
-    pub fn sheets(&self) -> Vec<Sheet> {
-        self.board.sheets()
+    pub fn sheets(&self) -> Arc<[Sheet]> {
+        self.board.sheets(None)
     }
 }
 
