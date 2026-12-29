@@ -236,13 +236,20 @@ fn write_list(
     Ok(())
 }
 
-pub fn write_custom_level(level: &CustomLevel) -> Result<Vec<u8>> {
+struct ObjectIds {
+    vector_metadata: Option<i32>,
+    placed_array: i32,
+    weapon_array: i32,
+    level_metadata: Option<i32>,
+    weapon_metadata: Option<i32>,
+    level_ids: Vec<i32>,
+    weapon_ids: Vec<i32>,
+    level_strings: Vec<i32>,
+}
+
+fn make_ids(level: &CustomLevel) -> ObjectIds {
     let (spawn_count, object_count, weapon_count) =
         (level.spawn_points.len(), level.objects.len(), level.weapons.len());
-    if spawn_count > MAX_ITEMS as usize || object_count > MAX_ITEMS as usize || weapon_count > MAX_ITEMS as usize {
-        return fail("custom level has too many items");
-    }
-
     let mut next_id = 7;
     let vector_metadata = if spawn_count > 0 {
         let id = next_id;
@@ -272,60 +279,50 @@ pub fn write_custom_level(level: &CustomLevel) -> Result<Vec<u8>> {
     let level_ids: Vec<i32> = level_metadata.map(|id| (id..id + object_count as i32).collect()).unwrap_or_default();
     let weapon_ids: Vec<i32> = weapon_metadata.map(|id| (id..id + weapon_count as i32).collect()).unwrap_or_default();
     let level_strings: Vec<i32> = (0..object_count).map(|index| next_id + index as i32).collect();
+    ObjectIds {
+        vector_metadata,
+        placed_array,
+        weapon_array,
+        level_metadata,
+        weapon_metadata,
+        level_ids,
+        weapon_ids,
+        level_strings,
+    }
+}
 
-    let mut writer = Writer::new();
-    writer.header();
-    writer.library()?;
-    writer.class_header(5, 1, "LevelEditor.CustomLevel", &root_members(), 2)?;
-    writer.reference(3);
-    writer.reference(4);
-    writer.reference(5);
-    writer.f32(level.map_size);
-    writer.i32(level.theme);
-    writer.string_record(6, &level.version)?;
-
-    writer.binary_array_header(3, spawn_count, "LevelEditor.SerializableVector2", 2)?;
-    if let Some(metadata) = vector_metadata {
+fn write_spawn_points(writer: &mut Writer, level: &CustomLevel, ids: &ObjectIds) -> Result<()> {
+    writer.binary_array_header(3, level.spawn_points.len(), "LevelEditor.SerializableVector2", 2)?;
+    if let Some(metadata) = ids.vector_metadata {
         for (index, point) in level.spawn_points.iter().enumerate() {
-            write_vector(&mut writer, metadata + index as i32, metadata, index == 0, *point, &vector_members())?;
+            write_vector(writer, metadata + index as i32, metadata, index == 0, *point, &vector_members())?;
         }
     }
+    Ok(())
+}
 
-    write_list(
-        &mut writer,
-        4,
-        "LevelEditor.SaveableLevelObject",
-        placed_array,
-        object_count,
-        &list_members("SaveableLevelObject"),
-    )?;
-    write_list(
-        &mut writer,
-        5,
-        "LevelEditor.SaveableWeaponObject",
-        weapon_array,
-        weapon_count,
-        &list_members("SaveableWeaponObject"),
-    )?;
-
-    writer.binary_array_header(placed_array, capacity(object_count), "LevelEditor.SaveableLevelObject", 2)?;
-    for id in &level_ids {
+fn write_arrays(writer: &mut Writer, level: &CustomLevel, ids: &ObjectIds) -> Result<()> {
+    let (object_count, weapon_count) = (level.objects.len(), level.weapons.len());
+    writer.binary_array_header(ids.placed_array, capacity(object_count), "LevelEditor.SaveableLevelObject", 2)?;
+    for id in &ids.level_ids {
         writer.reference(*id);
     }
     writer.nulls(capacity(object_count) - object_count);
-
-    writer.binary_array_header(weapon_array, capacity(weapon_count), "LevelEditor.SaveableWeaponObject", 2)?;
-    for id in &weapon_ids {
+    writer.binary_array_header(ids.weapon_array, capacity(weapon_count), "LevelEditor.SaveableWeaponObject", 2)?;
+    for id in &ids.weapon_ids {
         writer.reference(*id);
     }
     writer.nulls(capacity(weapon_count) - weapon_count);
+    Ok(())
+}
 
+fn write_level_objects(writer: &mut Writer, level: &CustomLevel, ids: &ObjectIds) -> Result<()> {
     for (index, object) in level.objects.iter().enumerate() {
-        let id = level_ids[index];
+        let id = ids.level_ids[index];
         if index == 0 {
             writer.class_header(5, id, "LevelEditor.SaveableLevelObject", &level_members(), 2)?;
         } else {
-            writer.class_with_id(id, level_metadata.expect("objects have metadata"));
+            writer.class_with_id(id, ids.level_metadata.expect("objects have metadata"));
         }
         for value in [
             object.position[0],
@@ -337,18 +334,21 @@ pub fn write_custom_level(level: &CustomLevel) -> Result<Vec<u8>> {
         ] {
             writer.f32(value);
         }
-        writer.string_record(level_strings[index], &object.object_id)?;
+        writer.string_record(ids.level_strings[index], &object.object_id)?;
         writer.u8(u8::from(object.has_mirror_object));
         writer.i32(object.props_seed);
         writer.i32(object.network_id);
     }
+    Ok(())
+}
 
+fn write_weapons(writer: &mut Writer, level: &CustomLevel, ids: &ObjectIds) -> Result<()> {
     for (index, weapon) in level.weapons.iter().enumerate() {
-        let id = weapon_ids[index];
+        let id = ids.weapon_ids[index];
         if index == 0 {
             writer.class_header(5, id, "LevelEditor.SaveableWeaponObject", &weapon_members(), 2)?;
         } else {
-            writer.class_with_id(id, weapon_metadata.expect("weapons have metadata"));
+            writer.class_with_id(id, ids.weapon_metadata.expect("weapons have metadata"));
         }
         writer.f32(weapon.position[0]);
         writer.f32(weapon.position[1]);
@@ -356,7 +356,46 @@ pub fn write_custom_level(level: &CustomLevel) -> Result<Vec<u8>> {
         writer.u8(u8::from(weapon.has_mirror_object));
         writer.i32(weapon.network_id);
     }
+    Ok(())
+}
 
+pub fn write_custom_level(level: &CustomLevel) -> Result<Vec<u8>> {
+    let (spawn_count, object_count, weapon_count) =
+        (level.spawn_points.len(), level.objects.len(), level.weapons.len());
+    if spawn_count > MAX_ITEMS as usize || object_count > MAX_ITEMS as usize || weapon_count > MAX_ITEMS as usize {
+        return fail("custom level has too many items");
+    }
+    let ids = make_ids(level);
+    let mut writer = Writer::new();
+    writer.header();
+    writer.library()?;
+    writer.class_header(5, 1, "LevelEditor.CustomLevel", &root_members(), 2)?;
+    writer.reference(3);
+    writer.reference(4);
+    writer.reference(5);
+    writer.f32(level.map_size);
+    writer.i32(level.theme);
+    writer.string_record(6, &level.version)?;
+    write_spawn_points(&mut writer, level, &ids)?;
+    write_list(
+        &mut writer,
+        4,
+        "LevelEditor.SaveableLevelObject",
+        ids.placed_array,
+        object_count,
+        &list_members("SaveableLevelObject"),
+    )?;
+    write_list(
+        &mut writer,
+        5,
+        "LevelEditor.SaveableWeaponObject",
+        ids.weapon_array,
+        weapon_count,
+        &list_members("SaveableWeaponObject"),
+    )?;
+    write_arrays(&mut writer, level, &ids)?;
+    write_level_objects(&mut writer, level, &ids)?;
+    write_weapons(&mut writer, level, &ids)?;
     writer.u8(11);
     Ok(writer.bytes)
 }
