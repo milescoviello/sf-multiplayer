@@ -204,7 +204,7 @@ fn made_body(brawl: &Brawl, stage: &Stage, name: &str, recorded: &[f32; NUMBERS]
     for device in brawl.devices.values() {
         let nodes = &brawl.device_tree(device.source)?.nodes;
         let root = format!("{}(Clone)", nodes[0].name.replace(' ', "_"));
-        for (node, body) in nodes.iter().zip(&device.bodies) {
+        for (node, body) in nodes.iter().zip(device.bodies()) {
             let own = if node.parent.is_none() { root.clone() } else { node.name.replace(' ', "_") };
             found.extend(body.filter(|_| format!("{root}/{own}") == name));
         }

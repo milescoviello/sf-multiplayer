@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
@@ -60,6 +61,7 @@ pub struct Brawl {
     pub is_slow: bool,
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
+    pub(crate) people: Arc<BTreeMap<BodyId, usize>>,
     pub(crate) devices_made: u64,
     pub(crate) levels_spawned: u64,
     pub lucks: VecDeque<Luck>,
@@ -105,6 +107,7 @@ impl Brawl {
             is_slow: false,
             makes_shared_things: true,
             device_bodies: BTreeMap::new(),
+            people: Arc::default(),
             devices_made: 0,
             lucks: VecDeque::new(),
             levels_spawned: 0,
@@ -182,7 +185,7 @@ impl Brawl {
         self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         self.shake_the_camera(&mut stage.scene);
-        let volumes = self.volumes(&stage.scene).into_iter();
+        let volumes = self.volumes().into_iter();
         let volumes: Vec<_> = volumes
             .map(|own| {
                 let inside = stage.scene.shapes_inside(&own.zone);
@@ -190,6 +193,7 @@ impl Brawl {
             })
             .collect();
         stage.scene.step();
+        self.let_the_devices_follow(stage);
         for fighter in present(&mut self.fighters) {
             fighter.let_the_weapon_follow(&stage.scene);
         }
@@ -204,6 +208,7 @@ impl Brawl {
         for bump in bumps {
             self.bump(stage, bump);
         }
+        self.tell_the_devices_what_touched(stage, &before);
         self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
         self.hear_the_levels(stage);
     }
@@ -219,14 +224,15 @@ impl Brawl {
         self.frame_seconds = Some(moment.seconds);
         self.clock += f64::from(moment.seconds);
         let (acts, made_before) = (self.is_fight_on, self.devices_made);
-        self.pass_the_levels(stage, Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds });
+        let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
+        self.pass_the_levels(stage, frame);
         for fighter in present(&mut self.fighters) {
             fighter.every_frame(&self.anatomy, stage, moment, acts);
         }
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(stage, moment.seconds);
-        self.pass_the_devices(stage, moment.seconds, made_before);
+        self.pass_the_devices(stage, frame, made_before);
         self.pass_the_glue(stage);
         for index in 0..self.fighters.len() {
             for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {
@@ -237,6 +243,7 @@ impl Brawl {
         self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
         self.end_the_frame_of_the_levels(stage);
+        self.end_the_frame_of_the_devices(stage, moment.seconds, made_before);
         self.frame_seconds = None;
     }
 

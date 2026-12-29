@@ -96,15 +96,6 @@ impl Scene {
         self.nearest(&Cast { from, along: along.map(|part| part / length), reach, radius: 0.0 }, counts)
     }
 
-    pub fn change_layer(&mut self, body: BodyId, layer: u8) {
-        let own: Vec<ShapeId> = self.shapes_of(body).collect();
-        for id in own {
-            let shape = Shape { layer, ..self.shapes[id].clone() };
-            self.remove_shape(id);
-            self.add_shape(shape);
-        }
-    }
-
     /// The engine forgets what touched the ground when the ground itself is moved.
     pub fn move_shape(&mut self, shape: ShapeId, place: Transform) {
         self.shapes[shape].place = place;

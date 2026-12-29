@@ -87,36 +87,12 @@ impl Brawl {
                 held.reach = Some(reach);
             }
         }
-        self.aim_the_planted_beams(&mut stage.scene);
     }
 
-    fn aim_the_planted_beams(&mut self, scene: &mut Scene) {
-        let mut seen = Vec::new();
-        for device in self.devices.values().filter(|device| !device.sights.is_empty()) {
-            let Some(tree) = self.device_tree(device.source) else { continue };
-            for (index, (node, _)) in device.sights.iter().enumerate() {
-                let layers = tree.nodes[*node].parts.iter().find_map(|part| match part {
-                    Part::RayCast { mask } => Some(*mask),
-                    _ => None,
-                });
-                let own = device.place(tree, *node, scene);
-                let along = turn_vector(own.rotation, FORWARD);
-                let length = self.sees_as_far_as(scene, own.position, along, layers.unwrap_or(u32::MAX));
-                seen.push((device.id, index, length));
-            }
-        }
-        for (id, index, length) in seen {
-            if let Some(device) = self.devices.get_mut(&id) {
-                device.sights[index].1 = length;
-            }
-        }
-    }
-
-    fn planted_beams(&self, scene: &Scene) -> Vec<Volume> {
+    fn planted_beams(&self) -> Vec<Volume> {
         let mut found = Vec::new();
-        for device in self.devices.values().filter(|device| !device.sights.is_empty()) {
-            let Some(tree) = self.device_tree(device.source) else { continue };
-            for (node, own) in tree.nodes.iter().enumerate().filter(|(_, own)| own.active) {
+        for level in self.devices.values().map(|device| &device.level) {
+            for (node, own) in level.tree.nodes.iter().enumerate().filter(|(node, _)| level.is_active(*node)) {
                 let burns = own.parts.iter().find_map(|part| match *part {
                     Part::BurnsInside { damage_per_second, push_per_second } => {
                         Some(Effect::Burns { damage_per_second, push_per_second })
@@ -129,7 +105,7 @@ impl Brawl {
                 });
                 let (Some(effect), Some(sf_maps::Shape::Box { center, size })) = (burns, shape) else { continue };
                 let (center, size) = (Vec3::from_array(*center), Vec3::from_array(*size));
-                let object = device.object(tree, node, scene);
+                let object = level.object_of(node);
                 let outline = Outline::Box { size };
                 let place = unity::place_in_world(&object, center, outline);
                 let zone = sf_physics::Zone { body: None, place, half: half(&object, outline) };
@@ -139,7 +115,7 @@ impl Brawl {
         found
     }
 
-    pub(crate) fn volumes(&self, scene: &Scene) -> Vec<Volume> {
+    pub(crate) fn volumes(&self) -> Vec<Volume> {
         let mut found = Vec::new();
         for (index, fighter) in self.fighters.iter().enumerate() {
             let Some(held) = &fighter.held else { continue };
@@ -151,7 +127,7 @@ impl Brawl {
             let zone = sf_physics::Zone { body: Some(held.body()), place, half: half(&object, outline) };
             found.push(Volume { by: Some(index), effect: trigger.effect, zone });
         }
-        found.extend(self.planted_beams(scene));
+        found.extend(self.planted_beams());
         found
     }
 

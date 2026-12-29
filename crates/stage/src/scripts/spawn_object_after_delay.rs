@@ -1,6 +1,6 @@
 use sf_maps::{CallAction, DelayedSpawn, EffectId};
 use sf_physics::math::{Quat, Transform};
-use sf_physics::unity::from_euler_degrees;
+use sf_physics::unity::{from_euler_degrees, stored_rotation};
 
 use super::Script;
 use crate::level::{Happening, Moment};
@@ -21,7 +21,7 @@ impl SpawnObjectAfterDelay {
             object_to_spawn: own.makes,
             seconds_before_spawn: own.seconds * moment.random_value(),
             remove_self: own.removes_self,
-            spawn_rotation: own.turned.map(from_euler_degrees),
+            spawn_rotation: own.turned.map(from_euler_degrees).map(stored_rotation),
             done: false,
             dont_start_counting: own.waits_for_start,
         }

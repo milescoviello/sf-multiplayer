@@ -362,12 +362,12 @@ impl Arena {
         let made = self.brawl.devices.values().map(|device| {
             let nodes = self.brawl.device_tree(device.source).map_or(&[][..], |tree| &tree.nodes);
             let has_body = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::Body(_)));
-            let bodies = nodes.iter().zip(&device.bodies).filter(|(node, _)| has_body(node));
+            let bodies = nodes.iter().zip(device.bodies()).filter(|(node, _)| has_body(node));
             Made {
                 id: device.id,
                 saw: None,
                 thing: Thing::Made(device.source),
-                root: placed(device.root),
+                root: placed(device.root()),
                 bodies: bodies.map(|(_, body)| Some(placed(self.stage.scene.bodies[(*body)?].pose()))).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),

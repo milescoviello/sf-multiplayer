@@ -197,7 +197,7 @@ fn a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast() {
         field.pass(1);
         field.health(0) < 100.0
     });
-    let head = field.brawl.devices[&id].bodies[1].expect("a head");
+    let head = field.brawl.devices[&id].bodies()[1].expect("a head");
     let away = field.stage.scene.bodies[head].pose().position - field.torso(0);
     assert!(bitten && away.magnitude() < 2.5, "{away:?} {}", field.health(0));
     let at = field.stage.scene.bodies[head].pose().position;
@@ -235,9 +235,28 @@ fn a_snake_first_lives_in_the_frame_after_the_one_that_made_it() {
     let pushed_in = (1..9).find(|_| {
         field.brawl.every_frame(&mut field.stage, frame);
         let snakes = field.brawl.devices.values();
-        snakes.filter_map(|device| device.bodies[1]).any(|head| field.stage.scene.bodies[head].push != Vec3::ZERO)
+        snakes.filter_map(|device| device.bodies()[1]).any(|head| field.stage.scene.bodies[head].push != Vec3::ZERO)
     });
     assert_eq!(pushed_in, Some(4), "made in the second frame, and half a second old two frames later");
+}
+
+#[test]
+fn a_picture_in_a_thrown_in_thing_follows_its_body() {
+    let follows =
+        Part::Follows { node: 1, sets_local_place: false, lowest: [0.0; 2], highest: [0.0; 2], multiplier: 1.0 };
+    let nodes = vec![
+        node(None, [0.0; 3], vec![]),
+        node(Some(0), [0.0, 3.0, 0.0], ball(1.0).into()),
+        node(Some(0), [0.0; 3], vec![follows]),
+    ];
+    let mut field = Field::new(Makes { spawnables: vec![tree(nodes)], ..Makes::default() }, &[]);
+    let id = field.make(Source::Spawned(0), Vec3::ZERO, None);
+    let place = |field: &Field, node| field.brawl.devices[&id].level.place_of(node).position;
+    field.pass(1);
+    assert_eq!(place(&field, 2), place(&field, 1));
+    field.pass(9);
+    assert_eq!(place(&field, 2), place(&field, 1));
+    assert!(place(&field, 2).y < 3.0);
 }
 
 #[test]
@@ -269,7 +288,7 @@ fn glue_holds_what_touches_it_until_it_is_pulled_too_hard() {
     };
     let blob = ball(25.0).into_iter().chain([Part::Glue, Part::Joint(string)]).collect();
     let blob = Node { active: false, ..node(Some(0), [0.0; 3], blob) };
-    let glue = tree(vec![node(None, [0.0; 3], vec![Part::Enables { node: 1, seconds: 0.0 }]), blob]);
+    let glue = tree(vec![node(None, [0.0; 3], vec![Part::EnablesAfterFrame { node: 1 }]), blob]);
     let mut field = Field::new(Makes { effects: vec![glue], ..Makes::default() }, &[0.0]);
     let at = field.torso(0);
     field.make(Source::Effect(0), at + vec3(0.0, 0.3, 0.1), None);

@@ -1,17 +1,18 @@
 use std::collections::BTreeSet;
 
-use sf_maps::{Animated, Part, Tree, evaluate};
+use sf_maps::Part;
 use sf_physics::math::Vec3;
 use sf_physics::script::{direction, distance};
 use sf_physics::{BlastCenter, BodyId, Push};
 use sf_stage::{Level, Stage};
 
+use crate::devices::parts;
 use crate::fighter::{Brawl, in_a_ball};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Hole {
     pub size: f32,
-    age: f32,
+    node: usize,
     known: BTreeSet<BodyId>,
 }
 
@@ -21,25 +22,15 @@ impl Hole {
         (-strength * seconds * harder + size * -strength * seconds * harder) as f32
     }
 
-    /// A script's coroutine runs once at birth already, and in the middle of a step it counts that step and no frame.
-    pub(crate) fn of(tree: &Tree, seconds_at_birth: f32) -> Option<Self> {
-        let mut parts = tree.nodes.iter().flat_map(|node| &node.parts);
-        let mut hole = parts.any(|part| matches!(part, Part::BlackHole)).then(Self::default)?;
-        hole.grow(tree, seconds_at_birth);
+    pub(crate) fn of(level: &Level) -> Option<Self> {
+        let node = parts(&level.tree).find(|(_, part)| matches!(part, Part::BlackHole))?.0;
+        let mut hole = Self { size: 0.0, node, known: BTreeSet::new() };
+        hole.measure(level);
         Some(hole)
     }
 
-    pub(crate) fn grow(&mut self, tree: &Tree, seconds: f32) {
-        const NOTHING: f32 = 0.001;
-        self.age += seconds;
-        for part in tree.nodes.iter().flat_map(|node| &node.parts) {
-            if let Part::CodeAnimation(grows) = part
-                && grows.animates == Animated::Scale
-            {
-                let size = evaluate(&grows.curve, (self.age / grows.duration).min(1.0)) * grows.multiplier;
-                self.size = if size == 0.0 { NOTHING } else { size };
-            }
-        }
+    pub(crate) fn measure(&mut self, level: &Level) {
+        self.size = level.tree.nodes[self.node].scale[0];
     }
 }
 
@@ -49,7 +40,7 @@ impl Brawl {
         for id in self.devices.keys().filter(is_old).copied().collect::<Vec<_>>() {
             let Some(device) = self.devices.get_mut(&id) else { continue };
             let Some(mut hole) = device.hole.take() else { continue };
-            let at = device.root.position;
+            let at = device.root().position;
             if hole.known.is_empty() {
                 let camera = self.camera.map(|camera| camera.ball);
                 let loose = self.loose.keys().chain(self.empties.keys()).chain(self.device_bodies.keys());
@@ -125,7 +116,7 @@ impl Brawl {
             let toward = direction(at - level.place_of(node).position);
             level.strike(stage, node, toward * (threshold + 1.0), 1.0);
         }
-        level.make_hollow(stage, node);
+        level.switch_colliders(stage, node, false);
         true
     }
 }

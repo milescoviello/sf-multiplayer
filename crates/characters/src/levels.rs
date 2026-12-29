@@ -53,6 +53,10 @@ impl Brawl {
         if let Some(luck) = self.lucks.pop_front() {
             return luck;
         }
+        self.luck_of_its_own()
+    }
+
+    pub(crate) fn luck_of_its_own(&mut self) -> Luck {
         let mut random = self.random.fork();
         Luck::of(move |_, [low, high]| low + random.f32() * (high - low))
     }
@@ -81,15 +85,22 @@ impl Brawl {
         Some(Thing::Level(self.levels_spawned))
     }
 
+    pub(crate) fn tell_who_is_who(&self, level: &mut Level) {
+        level.people.clone_from(&self.people);
+        (level.is_fight_on, level.is_online) = (self.is_fight_on, !self.hands_weapons_over);
+    }
+
     pub(crate) fn prepare_the_levels(&mut self) {
+        let people: BTreeMap<BodyId, usize> = self.owners.iter().map(|(body, (index, _))| (*body, *index)).collect();
+        self.people = people.into();
         if self.levels.is_empty() {
             return;
         }
-        let people: BTreeMap<BodyId, usize> = self.owners.iter().map(|(body, (index, _))| (*body, *index)).collect();
-        for level in self.levels.values_mut() {
-            level.people.clone_from(&people);
-            (level.is_fight_on, level.is_online) = (self.is_fight_on, !self.hands_weapons_over);
+        let mut levels = std::mem::take(&mut self.levels);
+        for level in levels.values_mut() {
+            self.tell_who_is_who(level);
         }
+        self.levels = levels;
         let of_the_edges = self.hazards_of_the_edges.iter().map(|(shape, hazard)| (*shape, *hazard));
         self.hazards = self.levels.values().flat_map(Level::hazards).chain(of_the_edges).collect();
     }
@@ -134,8 +145,9 @@ impl Brawl {
         }
     }
 
-    fn carry(&mut self, stage: &mut Stage, body: BodyId, by: Vec3) {
-        let holder = self.levels.values_mut().find_map(|level| Some((level.node_of(body)?, level)));
+    pub(crate) fn carry(&mut self, stage: &mut Stage, body: BodyId, by: Vec3) {
+        let of_devices = self.devices.values_mut().map(|device| &mut device.level);
+        let holder = self.levels.values_mut().chain(of_devices).find_map(|level| Some((level.node_of(body)?, level)));
         if let Some((node, level)) = holder {
             level.shift(stage, node, by);
         } else if let Some(loose) = self.loose.get(&body) {

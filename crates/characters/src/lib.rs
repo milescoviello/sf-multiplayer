@@ -13,6 +13,7 @@ mod add_force_by_wobble;
 mod add_force_over_time;
 mod add_force_when_looking_down;
 mod balance;
+mod beam;
 mod black_hole;
 mod blast;
 mod bow_handler;

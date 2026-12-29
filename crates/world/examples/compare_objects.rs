@@ -5,7 +5,7 @@ use sf_characters::{Brawl, MAP, Moment, News, Thing};
 use sf_maps::{Animated, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
 use sf_physics::Settings;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::unity::{Local, stored_rotation};
+use sf_physics::unity::stored_rotation;
 use sf_stage::{Cue, Frame, Happening, Level, Luck, Stage};
 use sf_world::GameFiles;
 
@@ -601,10 +601,7 @@ impl ThrownIn {
 fn place_of(thing: Thing, brawl: &Brawl, stage: &Stage) -> Option<Transform> {
     match thing {
         Thing::Level(level) => Some(brawl.levels.get(&level)?.place_of(0)),
-        Thing::Device(device) => {
-            let device = brawl.devices.get(&device)?;
-            Some(device.place(brawl.device_tree(device.source)?, 0, &stage.scene))
-        }
+        Thing::Device(device) => Some(brawl.devices.get(&device)?.root()),
         Thing::Loose(body) => brawl.loose.contains_key(&body).then(|| {
             let Transform { position, rotation } = stage.scene.bodies[body].pose();
             Transform { position, rotation: stored_rotation(rotation) }
@@ -711,11 +708,7 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
             found.now.extend(step.changes.get(object).map(|change| (*object, *change)));
             let Some(wanted) = found.now.get(object).copied() else { continue };
             let Some(device) = brawl.devices.get(device) else { continue };
-            let Some(tree) = brawl.device_tree(device.source) else { continue };
-            let Local { position, rotation: Quat { x, y, z, w }, scale } = device.local(tree, *node, &stage.scene);
-            let mut got = [u32::from(tree.nodes[*node].active); 11];
-            let numbers = position.to_array().into_iter().chain([x, y, z, w]).chain(scale.to_array());
-            got[1..].iter_mut().zip(numbers).for_each(|(got, number)| *got = bits(number));
+            let got = state(&device.level.tree.nodes[*node]);
             found.note(format!("{} ({object})", recorded.objects[*object].1), index, &got, &wanted);
         }
     }

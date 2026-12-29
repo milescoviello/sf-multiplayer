@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Destructible, Direction, Key,
     Node, Part, PathMover, PhysicsSettings, Shape, StateAnimation, StateCurve, Surface, Tree,
@@ -199,7 +201,7 @@ fn a_platform_that_is_touched_shakes_and_then_falls_without_colliders() {
     play(&mut stage, &mut level, 40);
     assert_eq!(level.tree.nodes[0].position[1], 0.0, "only a player sets it off");
     let foot = level.added.bodies[1].expect("a foot");
-    level.people.insert(foot, 0);
+    level.people = Arc::new([(foot, 0)].into());
     stage.scene.bodies[foot].shove(vec3(0.0, 4.0, 0.0), Push::Velocity);
     play(&mut stage, &mut level, 120);
     assert_eq!(level.added.colliders_of(0), 0);
@@ -307,4 +309,18 @@ fn a_laser_reaches_to_the_first_thing_it_sees() {
     let (_, level) = level(vec![laser, spark, wall]);
     assert_eq!(level.tree.nodes[0].scale[2], 7.0);
     assert_eq!(level.tree.nodes[1].position, [0.0, 0.0, 7.0]);
+}
+
+#[test]
+fn an_object_comes_after_its_delay_or_at_the_end_of_the_first_frame() {
+    let hidden = |name: &str| Node { active: false, ..node(name, [0.0; 3], vec![]) };
+    let after_a_delay = node("Later", [0.0; 3], vec![Part::Enables { node: 1, seconds: FRAME_SECONDS * 2.5 }]);
+    let after_a_frame = node("Soon", [0.0; 3], vec![Part::EnablesAfterFrame { node: 3 }]);
+    let (mut stage, mut level) = level(vec![after_a_delay, hidden("Slow"), after_a_frame, hidden("Quick")]);
+    let is_on = |level: &Level| [1, 3].map(|node| level.is_active(node));
+    assert_eq!(is_on(&level), [false, true]);
+    play(&mut stage, &mut level, 2);
+    assert_eq!(is_on(&level), [false, true]);
+    play(&mut stage, &mut level, 1);
+    assert_eq!(is_on(&level), [true, true]);
 }
