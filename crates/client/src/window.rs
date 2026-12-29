@@ -551,8 +551,19 @@ impl Viewer {
         }
     }
 
+    fn apply_game_options(&mut self) {
+        let mut preferences = self.options.preferences();
+        let resolutions = self.options.resolutions().to_vec();
+        if let Some(playing) = &mut self.local_match {
+            let _ = playing.game.options.check_options(&mut preferences, &resolutions);
+            for fighter in &mut playing.game.brawl.fighters {
+                fighter.health_options = playing.game.options.health;
+            }
+        }
+    }
+
     fn apply_options(&mut self) {
-        let Some(open) = &mut self.open else { return };
+        let Some(open) = &mut self.open else { return self.apply_game_options() };
         open.apply_options(&self.options);
         if let Some(speaker) = &self.speaker {
             speaker.set_volumes(self.options.volumes());
@@ -574,6 +585,7 @@ impl Viewer {
             }
         }
         open.window.request_redraw();
+        self.apply_game_options();
     }
 
     fn plays(&self) -> bool {

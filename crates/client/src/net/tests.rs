@@ -8,7 +8,8 @@ use sf_protocol::{MsgType, Packet, channel};
 use super::{
     Connection, Event, Fired, MovedObject, PlayerState, Role, SEND_TIME_FOLLOWS, SpawnedObject, Vec2, Writer,
     client_state_package_size, decode_player_state, encode_player_state, network_position_package_size,
-    network_weapon_package_size, player_update, report_body, snake_target, spawned_object,
+    network_weapon_package_size, options_from_bytes, player_update, report_body, snake_target, spawned_object,
+    welcome_options,
 };
 
 #[test]
@@ -217,4 +218,23 @@ fn a_map_full_of_crates_fits_into_one_update() {
     let [Event::ObjectsMoved { tick: 5, objects, .. }] = &events[..] else { panic!("got {events:?}") };
     assert_eq!(objects.len(), usize::from(CRATES_ON_THE_FULLEST_MAP));
     assert_eq!(objects[161], MovedObject { index: 161, position: [161.0, -2.0], up: [0.0, 1.0] });
+}
+
+#[test]
+fn options_are_read_from_init_and_standalone_packets() {
+    let mut init = Writer::default();
+    init.u8(1).u8(2).u8(4).u8(0).u32(4).u32(7);
+    for id in [0, 1, 0, 0] {
+        init.u64(id);
+        if id != 0 {
+            init.bytes(&[0; 52]).u32(0);
+        }
+    }
+    let without_options = init.finish();
+    let mut with_options = Writer::default();
+    with_options.bytes(&without_options).u16(0).bytes(&[2, 3, 1, 1]);
+    assert_eq!(welcome_options(&with_options.finish()), Some([2, 3, 1, 1]));
+    assert_eq!(welcome_options(&without_options), None);
+    assert_eq!(options_from_bytes(&[2, 3, 1, 1]), Some([2, 3, 1, 1]));
+    assert_eq!(options_from_bytes(&[1, 2]), None);
 }

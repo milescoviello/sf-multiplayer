@@ -23,7 +23,7 @@ pub use game_manager::GameManager;
 pub use level_selection::{LevelSelection, NextLevel};
 pub use map_selection_handler::{MapCategory, MapSelectionHandler, SingleMap};
 pub use online_room::OnlineRoom;
-pub use options_holder::{OptionsHolder, WeaponsSpawn};
+pub use options_holder::{AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, WeaponsSpawn};
 pub use script::Script;
 pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;

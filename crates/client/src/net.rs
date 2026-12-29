@@ -175,6 +175,7 @@ pub enum Event {
     ObjectUpdated(MovedObject),
     PieceBroke(BrokenPiece),
     MapInfo(Vec<u8>),
+    OptionsChanged([u8; 4]),
     ObjectSpawned(SpawnedObject),
     SnakeChases { object: u16, slot: Option<u8> },
     WeaponAppeared { weapon: NewWeapon, by: Option<u8> },
@@ -540,8 +541,12 @@ impl Connection {
                     self.phase = Phase::Joined { slot };
                     self.last_timestamp = timestamp.unwrap_or_else(unix_seconds);
                     events.push(Event::Joined { slot, scene });
+                    if let Some(options) = welcome_options(packet.body) {
+                        events.push(Event::OptionsChanged(options));
+                    }
                 }
             }
+            MsgType::OPTIONS_CHANGED => events.extend(options_from_bytes(packet.body).map(Event::OptionsChanged)),
             MsgType::SESSION_TOKEN => self.note_session_token(&mut body),
             MsgType::SESSION_UNKNOWN => self.token = None,
             MsgType::ANNOUNCE if matches!(self.phase, Phase::Indexing) => events.push(Event::NoSeat),
@@ -706,6 +711,30 @@ fn welcome(body: &[u8]) -> Option<(u8, u32)> {
     let slot = data.u8()?;
     data.bytes(AFTER_THE_SLOT)?;
     Some((slot, data.u32()?))
+}
+
+fn welcome_options(body: &[u8]) -> Option<[u8; 4]> {
+    const PLAYER_STATS_BYTES: usize = 13 * 4;
+    let mut data = Reader::new(body);
+    data.u8()?;
+    data.u8()?;
+    data.bytes(6)?;
+    data.u32()?;
+    for _ in 0..4 {
+        if data.u64()? != 0 {
+            data.bytes(PLAYER_STATS_BYTES)?;
+            data.u32()?;
+        }
+    }
+    if data.rest().len() != 6 {
+        return None;
+    }
+    data.u16()?;
+    data.array()
+}
+
+fn options_from_bytes(body: &[u8]) -> Option<[u8; 4]> {
+    Reader::new(body).array()
 }
 
 fn map_change(body: &[u8]) -> Option<Event> {

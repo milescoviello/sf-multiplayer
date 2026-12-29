@@ -6,6 +6,7 @@ use std::path::Path;
 
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::Event;
+use sf_game::OptionsHolder;
 use sf_maps::GameMap;
 use sf_maps::draw::{Art, Scene};
 use sf_world::GameFiles;
@@ -56,6 +57,7 @@ pub struct Online {
     leave_in_frames: u8,
     underway: Option<Underway>,
     own_settings: OwnSettings,
+    options: OptionsHolder,
     forgotten: HashSet<u8>,
 }
 
@@ -134,6 +136,7 @@ impl Online {
             leave_in_frames: 0,
             underway: None,
             own_settings: OwnSettings::default(),
+            options: OptionsHolder::default(),
             forgotten: HashSet::new(),
         }
     }
@@ -303,6 +306,7 @@ impl Online {
                     self.move_on_the_map([object]);
                 }
             }
+            News::OptionsChanged(data) => self.options_changed(data)?,
             News::MapInfo(info) => self.arena.hear_a_map_info(&info),
             News::PieceBroke(piece) => self.arena.break_a_piece(piece),
             News::ObjectSpawned(spawned) => self.spawn_an_object(&spawned),
@@ -317,6 +321,18 @@ impl Online {
             News::MapWeapons(weapons) => self.show.props.weapons.number(&weapons, &mut self.arena),
         }
         Ok(())
+    }
+
+    fn options_changed(&mut self, data: [u8; 4]) -> Result<(), Box<dyn Error>> {
+        self.options.network_options_changed(&data).map_err(|error| -> Box<dyn Error> { error.into() })?;
+        self.apply_health_options();
+        Ok(())
+    }
+
+    fn apply_health_options(&mut self) {
+        for fighter in &mut self.arena.brawl.fighters {
+            fighter.health_options = self.options.health;
+        }
     }
 
     fn talk(&mut self, slot: u8, text: &str) {
@@ -422,6 +438,7 @@ impl Online {
             (false, _) => LATE_COMERS_WAIT_AT,
         };
         self.arena.play(slot, place);
+        self.apply_health_options();
         self.players.insert(slot, PlayerState::default());
         if waits {
             self.arena.start_dead(slot);
