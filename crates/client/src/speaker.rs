@@ -15,6 +15,7 @@ const TICK: Duration = Duration::from_millis(20);
 
 enum Order {
     EnterLevel(u32),
+    MusicState { in_menu: bool, paused: bool, pace: f32 },
     Make(Sounding),
     Hum(Vec<Hum>),
     Volumes(Volumes),
@@ -23,6 +24,7 @@ enum Order {
 pub struct Speaker {
     orders: Sender<Order>,
     _stream: cpal::Stream,
+    last_music_state: Mutex<(bool, bool, f32)>,
 }
 
 fn stream(mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, Box<dyn Error>> {
@@ -53,9 +55,14 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
     let mut music = Music::new(songs.iter().map(|song| song.volume).collect(), fastrand::u64(..));
     let mut noises = Noises::new(sounds.fighter()?);
     let mut map_sounds = MapSounds::default();
+    let mut music_state = (true, false, 1.0);
     let mut last = Instant::now();
     mixer.lock().unwrap_or_else(PoisonError::into_inner).set_buses(sounds.buses()?);
     let held = || mixer.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(song) = songs.first() {
+        let song = Arc::new(sounds.load(&song.sound)?);
+        music.start_music(&mut held(), song);
+    }
     loop {
         match orders.recv_timeout(TICK) {
             Ok(Order::Make(sounding)) => {
@@ -82,8 +89,13 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
             Ok(Order::EnterLevel(level)) => {
                 map_sounds = sounds.map_sounds(level)?;
                 let song = sounds.song_of_level(level)?.map(|song| sounds.load(&song)).transpose()?;
-                music.play_special(&mut held(), song.map(Arc::new));
+                if let Some(song) = song {
+                    music.play_special(&mut held(), Arc::new(song), 0, 0);
+                } else {
+                    music.stop_playing_special_song();
+                }
             }
+            Ok(Order::MusicState { in_menu, paused, pace }) => music_state = (in_menu, paused, pace),
             Err(RecvTimeoutError::Timeout) => {
                 noises.load_next(&sounds, &map_sounds)?;
             }
@@ -94,9 +106,10 @@ fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps:
         let wanted = music.wants(&held());
         if let Some(index) = wanted {
             let song = Arc::new(sounds.load(&songs[index].sound)?);
-            music.start(&mut held(), song);
+            music.play_next(&mut held(), song);
         }
-        music.step(&mut held(), elapsed);
+        let (in_menu, paused, pace) = music_state;
+        music.update(&mut held(), elapsed * pace, elapsed, in_menu, paused);
         last = Instant::now();
     }
 }
@@ -111,7 +124,7 @@ impl Speaker {
                 eprintln!("the sound stops: {error}");
             }
         })?;
-        Ok(Self { orders, _stream: stream })
+        Ok(Self { orders, _stream: stream, last_music_state: Mutex::new((true, false, 1.0)) })
     }
 
     fn order(&self, order: Order) {
@@ -124,6 +137,16 @@ impl Speaker {
 
     pub fn enter_level(&self, level: u32) {
         self.order(Order::EnterLevel(level));
+    }
+
+    pub fn music_state(&self, in_menu: bool, paused: bool, pace: f32) {
+        let state = (in_menu, paused, pace);
+        let mut last = self.last_music_state.lock().unwrap_or_else(PoisonError::into_inner);
+        if *last == state {
+            return;
+        }
+        *last = state;
+        self.order(Order::MusicState { in_menu, paused, pace });
     }
 
     pub fn make(&self, sounding: Sounding) {

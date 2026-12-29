@@ -701,6 +701,7 @@ open = ["lasers"]
 "mixer" = "test:the_black_hole_drowns_everything_else"
 "ChainSounds" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
 "FlameAudioHandler" = "test:a_fire_is_heard_for_three_seconds"
+"MusicHandler" = "test:two_special_sources_and_menu_filter_follow_the_game"
 "GhostPlatformSound" = "test:map_sound_cooldowns_match_the_game"
 "IceDestructionAudio" = "test:map_sound_cooldowns_match_the_game"
 "lava" = "test:lava_volume_follows_its_pillar_audio"

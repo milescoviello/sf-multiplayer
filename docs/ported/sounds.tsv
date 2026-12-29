@@ -9,13 +9,13 @@ IceDestructionAudio.PlayDestruction	port	crates/client/src/noises.rs::Noises::ma
 IceDestructionAudio.Update	port	crates/client/src/noises.rs::Noises::step
 MusicHandler..ctor	inline	crates/client/src/music.rs::Music::new	the values a script starts with
 MusicHandler.Awake	inline	crates/client/src/music.rs::Music::new	finds the songs and shuffles them
-MusicHandler.FadeOutVolume	missing		not ported yet
-MusicHandler.PlayNext	own	crates/client/src/music.rs::Music::start	next-song selection is split with wants
-MusicHandler.PlaySpecialSong	own	crates/client/src/music.rs::Music::play_special	two special sources are still open
+MusicHandler.FadeOutVolume	port	crates/client/src/music.rs::Music::fade_out_volume	all three voices have a regression test
+MusicHandler.PlayNext	port	crates/client/src/music.rs::Music::play_next	increment and wrap have song-order tests
+MusicHandler.PlaySpecialSong	port	crates/client/src/music.rs::Music::play_special	two sources and fade types have tests
 MusicHandler.RandomizeArray	port	crates/client/src/music.rs::Music::shuffle	alike in music tests
-MusicHandler.SpecialSongUpdate	own	crates/client/src/music.rs::Music::step	two special sources are still open
+MusicHandler.SpecialSongUpdate	port	crates/client/src/music.rs::Music::special_song_update	two sources and pitch fades have tests
 MusicHandler.Start	inline	crates/client/src/music.rs::Music::new	empty in the game
-MusicHandler.StartMusic	own	crates/client/src/music.rs::Music::start	initial and next song share a function
-MusicHandler.StopPlayingSpecialSong	own	crates/client/src/music.rs::Music::play_special	stopping uses no clip
-MusicHandler.Update	own	crates/client/src/music.rs::Music::step	low-pass filtering is still open
+MusicHandler.StartMusic	port	crates/client/src/music.rs::Music::start_music	the first song starts explicitly
+MusicHandler.StopPlayingSpecialSong	port	crates/client/src/music.rs::Music::stop_playing_special_song	both special sources stop fading in
+MusicHandler.Update	port	crates/client/src/music.rs::Music::update	menu and pause filtering have tests
 MusicHandler.get_Instance	missing		not ported yet

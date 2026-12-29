@@ -62,6 +62,8 @@ struct Ducking {
 pub struct Mixer {
     pub song: Option<Voice>,
     pub special: Option<Voice>,
+    pub special2: Option<Voice>,
+    pub music_cutoff: Option<f32>,
     pub voices: Vec<Voice>,
     pub tones: HashMap<Origin, Tone>,
     pub buses: Buses,
@@ -211,11 +213,18 @@ impl Mixer {
             bus.clear();
             bus.resize(length, [0.0; SIDES]);
         }
-        let mut songs = [self.song.take(), self.special.take()];
-        for song in songs.iter_mut().flatten() {
-            song.add_to(self.mixed_on(Bus::Music), rate, Tone::default());
+        let mut songs = [self.song.take(), self.special.take(), self.special2.take()];
+        for (index, song) in songs.iter_mut().enumerate() {
+            if let Some(song) = song {
+                let tone = if index == 0 {
+                    Tone { cutoff: self.music_cutoff.unwrap_or(f32::INFINITY), ..Tone::default() }
+                } else {
+                    Tone::default()
+                };
+                song.add_to(self.mixed_on(Bus::Music), rate, tone);
+            }
         }
-        [self.song, self.special] = songs;
+        [self.song, self.special, self.special2] = songs;
         let mut voices = std::mem::take(&mut self.voices);
         for voice in &mut voices {
             let tone = self.tones.get(&voice.origin).copied().unwrap_or_default();
