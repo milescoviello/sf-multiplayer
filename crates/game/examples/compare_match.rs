@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use sf_characters::{Limb, PhaseText, SetMovementAbility, recorded};
+use sf_characters::{BulletState, Limb, PhaseText, SetMovementAbility, recorded};
 use sf_game::{Game, Script};
 use sf_maps::{Node, Part};
 use sf_physics::math::{Quat, Transform, vec3};
@@ -23,6 +23,8 @@ struct Frame {
     manager: Vec<String>,
     stats: Vec<Vec<u32>>,
     bars: Vec<(Vec<String>, String)>,
+    guns: Vec<Vec<String>>,
+    bullets: Vec<[u32; 5]>,
     parts: Vec<(String, bool, [f32; 7])>,
     states: Vec<(usize, Vec<f32>)>,
     camera: Option<Motion>,
@@ -34,6 +36,10 @@ fn bits(word: &str) -> f32 {
 
 fn all_bits<const N: usize>(words: &[&str]) -> Option<[f32; N]> {
     words.iter().take(N).map(|word| bits(word)).collect::<Vec<_>>().try_into().ok()
+}
+
+fn without_a_sign_of_zero(number: f32) -> u32 {
+    (number + 0.0).to_bits()
 }
 
 fn recorded_frames(steps: &str) -> Vec<Frame> {
@@ -59,9 +65,13 @@ fn recorded_frames(steps: &str) -> Vec<Frame> {
             (["stats", stats @ ..], Some(frame)) => {
                 frame.stats.push(stats.iter().filter_map(|word| word.parse().ok()).collect());
             }
+            (["gun", gun @ ..], Some(frame)) => frame.guns.push(gun.iter().map(ToString::to_string).collect()),
             (["bar", _, red, white, ring, text @ ..], Some(frame)) => {
                 let fills = [red, white, ring].map(ToString::to_string).into();
                 frame.bars.push((fills, text.join(" ")));
+            }
+            (["shot", _, x, y, z, _, up, across, ..], Some(frame)) => {
+                frame.bullets.push([x, y, z, up, across].map(|word| without_a_sign_of_zero(bits(word))));
             }
             (["part", name, is_active, place @ ..], Some(frame)) => {
                 frame.parts.extend(all_bits(place).map(|place| ((*name).to_owned(), *is_active == "1", place)));
@@ -122,6 +132,8 @@ struct Comparison {
     states: [usize; 2],
     camera: [usize; 2],
     bars: [usize; 2],
+    guns: [usize; 2],
+    bullets: [usize; 2],
 }
 
 impl Comparison {
@@ -239,6 +251,52 @@ fn compare_frame(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
     }
 }
 
+fn compare_guns(game: &Game, frame: usize, recorded: &[Vec<String>], found: &mut Comparison) {
+    let own = game.controller_handler.players.iter().filter_map(|player| {
+        let part = game.brawl.fighters[player.fighter].held.as_ref()?.parts.iter().find(|part| part.is_animated())?;
+        let scale = part.scale.to_array().map(|side| format!("{:08x}", side.to_bits()));
+        let start = [player.player_id.to_string(), u8::from(part.is_active).to_string()];
+        Some(start.into_iter().chain(scale).collect::<Vec<_>>())
+    });
+    let own: Vec<_> = own.collect();
+    let is_ever_animated = |gun: &&Vec<String>| own.iter().any(|own| own[0] == gun[0]);
+    let recorded: Vec<_> = recorded.iter().filter(is_ever_animated).cloned().collect();
+    if own.is_empty() {
+        return;
+    }
+    found.guns[1] += 1;
+    if own == recorded {
+        found.guns[0] += 1;
+    } else {
+        found.note("guns", || format!("frame {frame}: {own:?} for {recorded:?}"));
+    }
+}
+
+fn compare_bullets(game: &Game, frame: usize, recorded: &[[u32; 5]], found: &mut Comparison) {
+    let flying = game.brawl.volleys.iter().flat_map(|volley| &volley.bullets);
+    let own = flying.filter(|bullet| bullet.state != BulletState::Gone).map(|bullet| {
+        let (at, toward) = (bullet.at, bullet.toward());
+        [at.x, at.y, at.z, toward.y, toward.z].map(without_a_sign_of_zero)
+    });
+    let (mut own, mut recorded): (Vec<_>, _) = (own.collect(), recorded.to_vec());
+    if recorded.is_empty() && own.is_empty() {
+        return;
+    }
+    own.sort_unstable();
+    recorded.sort_unstable();
+    found.bullets[1] += 1;
+    if own == recorded {
+        found.bullets[0] += 1;
+    } else {
+        found.note("bullets", || {
+            let show = |bullet: Option<&[u32; 5]>| bullet.map(|bullet| bullet.map(f32::from_bits));
+            let extra = show(own.iter().find(|bullet| !recorded.contains(bullet)));
+            let missing = show(recorded.iter().find(|bullet| !own.contains(bullet)));
+            format!("frame {frame}: {} for {}, {extra:?} for {missing:?}", own.len(), recorded.len())
+        });
+    }
+}
+
 fn compare_bars(game: &Game, frame: usize, recorded: &[(Vec<String>, String)], found: &mut Comparison) {
     const STORED: &str = "PHASE 1: PEW PEW";
     let bits = |value: f32| format!("{:08x}", value.to_bits());
@@ -297,6 +355,8 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
         compare_limbs(&game, frame, &recorded.limbs, &mut found);
         compare_states(&game, frame, recorded, &mut found);
         compare_bars(&game, frame, &recorded.bars, &mut found);
+        compare_guns(&game, frame, &recorded.guns, &mut found);
+        compare_bullets(&game, frame, &recorded.bullets, &mut found);
         compare_weapons(&game, frame, &recorded.loose_weapons, &mut found);
         compare_the_camera(&game, frame, recorded, &mut found);
         if is_followed {
@@ -330,6 +390,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ("map-parts", found.parts),
                 ("camera", found.camera),
                 ("bars", found.bars),
+                ("guns", found.guns),
+                ("bullets", found.bullets),
             ];
             for (what, [alike, all]) in results.into_iter().filter(|(_, [_, all])| *all > 0) {
                 if is_followed {

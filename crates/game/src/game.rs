@@ -78,6 +78,7 @@ impl Game {
     pub fn new(files: Arc<GameFiles>, seed: i32) -> Result<Self, String> {
         let start = files.pack.start.as_ref().ok_or("the game files have no start scene")?;
         let mut stage = Stage::new(&files.pack.physics);
+        stage.scene.number_from_zero();
         let mut brawl = Brawl::new(files.anatomy.clone());
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
         if let Some(camera) = &start.camera {

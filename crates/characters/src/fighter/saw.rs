@@ -9,7 +9,7 @@ use sf_stage::Stage;
 use super::{Fighter, in_a_ball};
 use crate::Event;
 use crate::anatomy::Anatomy;
-use crate::saw::{Saw, SawState, local, object_for, root_transform};
+use crate::saw::{MutlipleRaycastParticles, Saw, SawState, local, object_for};
 
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 const RAY_LENGTH: f32 = 0.8;
@@ -53,23 +53,23 @@ fn ray(scene: &mut Scene, from: Vec3, along: Vec3, mask: u32) -> Option<Hit> {
 impl Fighter {
     pub(super) fn update_saw(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let since_attack = self.fighting.counter;
-        let Fighter { held, random, shakes, events, bodies, .. } = self;
+        let Fighter { held, random, shakes, events, .. } = self;
         let Some(held) = held.as_mut() else { return };
         let Some(saw) = anatomy.armory[held.weapon].saw.clone() else { return };
         let is_active = held.is_active;
         let Some(saw_state) = held.saw.as_mut() else { return };
         let seconds = seconds.max(0.0);
+        update_spin(saw_state, &saw, since_attack, is_active, seconds.clamp(0.0, LONGEST_FRAME));
+        let Some(MutlipleRaycastParticles { teeth, mask }) = &saw.sparks else { return };
         saw_state.hit_value = lerp(saw_state.hit_value, 0.1, seconds * 15.0);
         saw_state.cutoff = lerp(saw_state.cutoff, 22000.0 * saw_state.hit_value, seconds * 25.0);
         saw_state.volume = lerp(saw_state.volume, saw_state.hit_value * 0.8, seconds * 25.0);
-        update_spin(saw_state, &saw, since_attack, is_active, seconds.clamp(0.0, LONGEST_FRAME));
-        let root = root_transform(&saw, stage.scene.bodies[bodies[saw.follow]].pose());
-        let root_object = Object::world().holding_at(&root, UNIT);
-        for tooth in &saw.teeth {
-            let place = object_for(anatomy, &saw, saw_state, root, *tooth).place();
+        let root_object = Object::world().holding_at(&saw_state.place, UNIT);
+        for tooth in teeth {
+            let place = object_for(anatomy, &saw, saw_state, *tooth).place();
             let up = turn_vector(place.rotation, UP);
             let from = place.position - up * 0.5;
-            let Some(hit) = ray(&mut stage.scene, from, up, saw.mask) else { continue };
+            let Some(hit) = ray(&mut stage.scene, from, up, *mask) else { continue };
             let particle_place = Transform { position: hit.point, rotation: look_along(hit.normal) };
             saw_state.particle = Some(root_object.local(&particle_place, local(anatomy, saw.particle).scale));
             saw_state.hit_value += (1.0 - saw_state.hit_value) * seconds * 8.0;

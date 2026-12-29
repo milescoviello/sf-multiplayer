@@ -1,5 +1,6 @@
 use sf_maps::{Explosion, Part};
-use sf_physics::casts::{self, ray};
+use sf_physics::Cast;
+use sf_physics::casts;
 use sf_physics::math::Vec3;
 use sf_physics::script::{length, turn_vector};
 use sf_physics::unity::Object;
@@ -21,6 +22,7 @@ pub(crate) struct Beam {
     damage: f32,
     shake: f32,
     is_spent: bool,
+    comes_back: bool,
 }
 
 impl Beam {
@@ -28,7 +30,8 @@ impl Beam {
         let beam = |(node, part): (usize, &Part)| match *part {
             Part::Beam { seconds, from, to, explosion, damage, shake } => {
                 let ends = [from, to].map(|end| level.place_of(end as usize).position);
-                Some(Self { seconds, node, ends, explosion: explosion as usize, damage, shake, is_spent: false })
+                let explosion = explosion as usize;
+                Some(Self { seconds, node, ends, explosion, damage, shake, is_spent: false, comes_back: false })
             }
             _ => None,
         };
@@ -43,10 +46,23 @@ impl Brawl {
         for (index, beam) in device.beams.iter_mut().enumerate().filter(|(_, beam)| !beam.is_spent) {
             beam.seconds -= seconds;
             if beam.seconds < 0.0 {
-                beam.is_spent = true;
-                self.shakes.push(turn_vector(device.level.place_of(0).rotation, FORWARD) * beam.shake);
+                (beam.is_spent, beam.comes_back) = (true, true);
+                self.shakes.push(turn_vector(device.level.place_of(beam.node).rotation, FORWARD) * beam.shake);
+                lit.push((index, *beam));
+            }
+        }
+        for (index, beam) in lit {
+            self.light_a_beam(stage, id, index, &beam);
+        }
+    }
+
+    pub(crate) fn send_the_beams_back(&mut self, stage: &mut Stage, id: u64) {
+        let Some(device) = self.devices.get_mut(&id) else { return };
+        let mut lit = Vec::new();
+        for (index, beam) in device.beams.iter_mut().enumerate() {
+            if std::mem::take(&mut beam.comes_back) {
                 let [from, to] = beam.ends;
-                lit.extend([(index, *beam), (index, Beam { ends: [to, from], ..*beam })]);
+                lit.push((index, Beam { ends: [to, from], ..*beam }));
             }
         }
         for (index, beam) in lit {
@@ -58,20 +74,18 @@ impl Brawl {
         const SPARES_THE_MUZZLE: f32 = 0.6;
         let Some(device) = self.devices.get(&id) else { return };
         let (by, level) = (device.by, &device.level);
-        let muzzle = level.place_of(beam.node).position;
+        let own = level.place_of(beam.node);
+        let forward = turn_vector(own.rotation, FORWARD);
         let holder = level.tree.nodes[beam.explosion].parent;
         let holder = holder.map_or_else(Object::world, |holder| level.object_of(holder as usize));
         let explosions: Vec<Explosion> = explosions(&level.tree, beam.explosion).copied().collect();
         let [from, to] = beam.ends;
         let (reach, along) = (length(to - from), casts::direction(to - from));
-        let shapes = stage.scene.shapes.iter().filter(|shape| !shape.is_trigger).filter_map(|own| {
-            let place = own.body.map_or(own.place, |body| stage.scene.bodies[body].pose().child(&own.place));
-            Some((own.body, ray(&own.form, &place, from, along, reach)?))
-        });
-        for (body, hit) in shapes.collect::<Vec<_>>() {
+        for (shape, hit) in stage.scene.all_in_the_way(&Cast { from, along, reach, radius: 0.0 }, |_| true) {
+            let body = stage.scene.shapes[shape].body;
             let struck = body.and_then(|body| self.owners.get(&body).copied());
             let is_own = by.is_some() && struck.map(|(target, _)| target) == by;
-            if length(hit.point - muzzle) < SPARES_THE_MUZZLE || is_own {
+            if length(hit.point - own.position) < SPARES_THE_MUZZLE || is_own {
                 continue;
             }
             self.scorches.push(Scorch { device: id, beam: index, at: hit.point, toward: hit.normal });
@@ -80,7 +94,7 @@ impl Brawl {
                 self.blast(stage, there, explosion, None, None);
             }
             if let Some(body) = body {
-                let wound = Wound { damage: beam.damage, position: hit.point, direction: along, damager: by };
+                let wound = Wound { damage: beam.damage, position: hit.point, direction: forward, damager: by };
                 BodyPart::take_damage_with_particle(self, stage, body, wound, DamageType::Other);
             }
         }

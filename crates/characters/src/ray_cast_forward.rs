@@ -101,8 +101,11 @@ fn scattered(turn: Quat, degrees: f32, random: &mut fastrand::Rng) -> Quat {
 
 impl Brawl {
     fn player_with(&self, scene: &Scene, shape: Option<ShapeId>) -> Option<usize> {
-        let body = shape.and_then(|shape| scene.shapes[shape].body)?;
-        self.owners.get(&body).map(|(player, _)| *player)
+        let shape = shape?;
+        match scene.shapes[shape].body {
+            Some(body) => self.owners.get(&body).map(|(player, _)| *player),
+            None => self.wearer_of(shape).map(|(player, _)| player),
+        }
     }
 
     fn first_hit(&self, scene: &mut Scene, ray: &Ray, mask: u32, ignore_players: bool) -> Option<RaycastHit> {

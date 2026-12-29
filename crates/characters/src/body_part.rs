@@ -127,7 +127,7 @@ impl BodyPart {
         const LIES_WITHIN: f32 = 0.25;
         const DAMAGE_PER_SECOND: f32 = 25.0;
         let it = &stage.scene.bodies[other];
-        if it.is_kinematic || it.mass <= HEAVY {
+        if it.is_kinematic || it.told_mass() <= HEAVY {
             return;
         }
         let height = |scene: &Scene, body: BodyId| scene.place_of_the_object(body).position.y;
@@ -208,7 +208,7 @@ mod tests {
     fn with_a_sword(body_part: BodyPart) -> (Stage, Brawl) {
         let (mut stage, mut brawl) = two_players(false);
         Arc::make_mut(&mut brawl.anatomy.armory)[SWORD].body_part = Some(body_part);
-        Fighting::pick_up_weapon(&mut brawl.fighters[0], &brawl.anatomy, &mut stage, SWORD);
+        Fighting::pick_up_weapon(&mut brawl.fighters[0], &brawl.anatomy, &mut stage, SWORD, 0.02);
         brawl.note_the_weapons();
         (stage, brawl)
     }

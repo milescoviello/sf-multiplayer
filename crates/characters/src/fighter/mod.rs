@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::Object;
 use sf_physics::{Balance, BodyId, Push, Scene};
-use sf_stage::Stage;
+use sf_stage::{Frame, Stage};
 
 pub use aim::Aim;
 pub use arms::Held;
@@ -122,6 +122,7 @@ pub struct Fighter {
     pub(crate) emptied: Option<(BodyId, Empty)>,
     pub(crate) is_network_match: bool,
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
+    pub(crate) frame: Frame,
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
     pub(crate) put_away: BTreeMap<usize, Held>,
@@ -172,6 +173,7 @@ impl Fighter {
             emptied: None,
             is_network_match: false,
             fired: vec![],
+            frame: Frame::of(0.0),
             asks_before_throwing: false,
             held: None,
             put_away: BTreeMap::new(),
@@ -250,6 +252,7 @@ impl Fighter {
         statics: &Statics,
     ) {
         let Moment { seconds, real_seconds } = moment;
+        self.frame = Frame { seconds, unscaled_seconds: real_seconds };
         if self.is_disarmed {
             Fighting::drop_weapon(self, anatomy, stage);
         }
@@ -277,14 +280,21 @@ impl Fighter {
         }
         self.set_color_when_damaged.update(&self.health_handler);
         self.update_the_bar(anatomy, seconds);
-        Weapon::shoot_after_delay(self, anatomy, stage, seconds);
         Wings::update(self, &stage.scene, seconds);
         if let Some(weapon) = self.takes.take() {
-            Fighting::pick_up_weapon(self, anatomy, stage, weapon);
+            Fighting::pick_up_weapon(self, anatomy, stage, weapon, seconds);
         }
+    }
+
+    /// Unity goes on with coroutines once the `Update` of everything is over, the weapons that lie around included.
+    pub(super) fn resume_coroutines(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        Weapon::shoot_after_delay(self, anatomy, stage, seconds);
         Fighting::go_on_grabbing(self, anatomy, stage, seconds);
-        self.keep_the_hip_in_line(&mut stage.scene);
-        self.move_the_grip(anatomy);
+    }
+
+    pub(super) fn end_of_frame(&mut self) {
+        let frame = self.frame;
+        self.held.iter_mut().flat_map(|held| &mut held.parts).for_each(|part| part.end_of_frame(frame));
     }
 
     fn update_the_bar(&mut self, anatomy: &Anatomy, seconds: f32) {
@@ -298,13 +308,21 @@ impl Fighter {
         }
     }
 
-    pub(super) fn late_update(&mut self, scene: &Scene) {
+    pub(super) fn late_update(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let parts = self.body_parts.iter_mut().chain(self.held.iter_mut().filter_map(|held| held.body_part.as_mut()));
         for part in parts {
             part.start(&self.health_handler);
             part.late_update(&self.health_handler);
         }
-        self.carry_the_aim(scene);
+        self.keep_the_hip_in_line(&mut stage.scene);
+        self.move_the_grip(anatomy);
+        self.carry_the_aim(&stage.scene);
+        if let Some(held) = &mut self.held
+            && let Some((saw, state)) = anatomy.armory[held.weapon].saw.as_ref().zip(held.saw.as_mut())
+        {
+            let followed = stage.scene.place_of_the_object(self.bodies[saw.follow]).position;
+            state.late_update(saw, stage, &self.holder, followed);
+        }
     }
 
     pub fn revive(&mut self) {

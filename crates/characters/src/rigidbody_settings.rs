@@ -31,10 +31,9 @@ impl FromScript for RigidbodySettings {
 }
 
 impl RigidbodySettings {
-    /// The engine keeps the inverse of a mass, so even a multiplier of one changes the last digits of some.
     pub(crate) fn start(&mut self, bodies: &[BodyId], scene: &mut Scene) {
         for body in bodies {
-            let mass = 1.0 / scene.bodies[*body].inverse_mass * self.weight_multiplier;
+            let mass = scene.bodies[*body].told_mass() * self.weight_multiplier;
             (scene.bodies[*body].mass, scene.bodies[*body].inverse_mass) = (mass, 1.0 / mass);
             weigh(scene, *body);
             let body = &mut scene.bodies[*body];

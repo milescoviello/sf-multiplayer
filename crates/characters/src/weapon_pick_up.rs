@@ -320,9 +320,7 @@ impl BodyPart {
         brawl.news.extend(ability.filter(|_| !un_ending).map(|ability| News::BossWeaponIsGone { ability }));
         brawl.take_what_lies(body, lying, un_ending);
         let fighter = &mut brawl.fighters[index];
-        Fighting::pick_up_weapon(fighter, &brawl.anatomy, stage, weapon);
-        Fighting::grab_weapon(fighter, &brawl.anatomy, stage, stage.scene.settings.step_seconds);
-        fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = true);
+        Fighting::pick_up_weapon(fighter, &brawl.anatomy, stage, weapon, stage.scene.settings.step_seconds);
         fighter.stats.weapons_picked_up += 1;
     }
 }
@@ -347,6 +345,17 @@ mod tests {
         let own = &mut brawl.loose.get_mut(&body).expect("a gun").pick_up;
         (own.counter, own.cant_be_pickled_up_for) = (1.0, -1.0);
         (stage, brawl, body)
+    }
+
+    #[test]
+    fn a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made() {
+        let (mut stage, mut brawl) = two_players(false);
+        let body = brawl.drop_from_the_sky(&mut stage, GUN, vec3(0.0, 50.0, 0.0), Quat::IDENTITY).expect("a gun");
+        let counted = [(); 3].map(|()| {
+            brawl.every_frame(&mut stage, Moment { seconds: 0.25, real_seconds: 0.25 });
+            brawl.loose[&body].pick_up.counter
+        });
+        assert_eq!(counted.map(f32::to_bits), [0.0_f32, 0.25, 0.5].map(f32::to_bits));
     }
 
     fn map_with_a_gun() -> Tree {
@@ -408,7 +417,7 @@ mod tests {
             let (mut stage, mut brawl, body) = ready_to_take(false, Toss::Falls);
             (brawl.fighters[0].controller.can_fly, brawl.picks_up_with_full_hands) = (flies, with_full_hands);
             if holds_a_sword {
-                crate::Fighting::pick_up_weapon(&mut brawl.fighters[0], &brawl.anatomy, &mut stage, SWORD);
+                crate::Fighting::pick_up_weapon(&mut brawl.fighters[0], &brawl.anatomy, &mut stage, SWORD, 0.02);
             }
             BodyPart::on_collision_enter(&mut brawl, &mut stage, 0, body);
             BodyPart::on_collision_enter(&mut brawl, &mut stage, 0, body);
@@ -457,7 +466,7 @@ mod tests {
     #[test]
     fn a_throw_at_a_weapon_pushes_that_weapon_and_the_torso_of_its_owner() {
         let (mut stage, mut brawl, body) = ready_to_take(false, Toss::Flies { by: 0, aim: vec3(0.0, 0.0, -1.0) });
-        crate::Fighting::pick_up_weapon(&mut brawl.fighters[1], &brawl.anatomy, &mut stage, SWORD);
+        crate::Fighting::pick_up_weapon(&mut brawl.fighters[1], &brawl.anatomy, &mut stage, SWORD, 0.02);
         if let Some(part) = brawl.fighters[1].held.as_mut().and_then(|held| held.body_part.as_mut()) {
             part.current_gun_hp = 100.0;
         }

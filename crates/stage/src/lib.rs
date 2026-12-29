@@ -112,6 +112,10 @@ impl Added {
     pub fn colliders_of(&self, node: usize) -> usize {
         self.colliders.iter().filter(|own| own.node == node).count()
     }
+
+    pub fn has_shape(&self, shape: ShapeId) -> bool {
+        self.colliders.iter().any(|own| own.solid.is_some_and(|(solid, ..)| solid == shape))
+    }
 }
 
 struct Builder<'a> {

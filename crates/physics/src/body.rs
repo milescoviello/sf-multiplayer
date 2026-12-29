@@ -97,6 +97,11 @@ impl Body {
         self.set_pose(&Transform { rotation: pose_rotation(pose.rotation), ..pose });
     }
 
+    /// The engine keeps only the inverse, so a script that asks for a mass of 60 gets 59.999996.
+    pub fn told_mass(&self) -> f32 {
+        1.0 / self.inverse_mass
+    }
+
     /// Unity turns a change of speed into a force with the mass it was given, and the engine divides by it again with a
     /// rounded inverse, so not even a mass of 60 cancels out. It hands changes of spin over as they are.
     pub fn shove(&mut self, by: Vec3, how: Push) {

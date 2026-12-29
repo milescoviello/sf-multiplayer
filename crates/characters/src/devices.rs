@@ -302,6 +302,7 @@ impl Brawl {
                 hole.measure(&device.level);
             }
             self.hear_the_device(stage, id);
+            self.send_the_beams_back(stage, id);
         }
         self.note_what_the_devices_have();
     }

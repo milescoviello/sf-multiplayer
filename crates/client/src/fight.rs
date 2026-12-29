@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::saw::{Saw as SawData, object_for, root_transform};
+use sf_characters::saw::{Saw as SawData, object_for};
 use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece, SetMovementAbility};
 use sf_game::Game;
 use sf_maps::{Node, Part};
@@ -176,6 +176,7 @@ impl<'a> Fight<'a> {
                 beams: device.sight_lengths().collect(),
                 on_the_root: vec![],
                 switched_on: vec![],
+                switched_off: vec![],
                 flashes: 0,
                 glows: false,
             }
@@ -197,11 +198,28 @@ impl<'a> Fight<'a> {
             Object::world().holding_at(&self.stage.scene.place_of_the_object(held.body()), vec3(1.0, 1.0, 1.0));
         let toward = Transform { rotation: fighter.aim.rotation(), ..Transform::IDENTITY };
         let rotation = weapon.local(&toward, vec3(1.0, 1.0, 1.0)).rotation;
-        let aimed = armament.aimers.iter().map(|part| {
-            let own = local(&self.brawl.anatomy.tree.nodes[*part]);
-            let is_grip = armament.grip_follows_the_aim == Some(*part);
-            (below(*part), scaled(if is_grip { held.grip } else { Local { rotation, ..own } }))
+        let nodes = &self.brawl.anatomy.tree.nodes;
+        let own = |part: usize| {
+            let stored = local(&nodes[part]);
+            let scale = held.parts.iter().find(|own| own.part == part).map_or(stored.scale, |own| own.scale);
+            match armament.grip_follows_the_aim {
+                _ if !armament.aimers.contains(&part) => Local { scale, ..stored },
+                Some(grip) if grip == part => held.grip,
+                _ => Local { rotation, scale, ..stored },
+            }
+        };
+        let weapon_part = armament.parts.get(armament.node);
+        let above =
+            |part: usize| nodes[part].parent.map(|parent| parent as usize).filter(|parent| Some(parent) != weapon_part);
+        let moved = armament.aimers.iter().copied().chain(held.parts.iter().map(|own| own.part));
+        let aimed = moved.map(|part| {
+            let parents = std::iter::successors(above(part), |part| above(*part)).map(own);
+            (below(part), matrix_of(&Object::new(own(part), parents)))
         });
+        let shown = |is_active: bool| {
+            let parts = held.parts.iter().filter(move |own| own.is_active == is_active);
+            parts.map(|own| below(own.part))
+        };
         let zone = armament.zone.as_ref().zip(held.reach);
         let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), scaled(reach.now)));
         Some(Made {
@@ -215,7 +233,13 @@ impl<'a> Fight<'a> {
             hole: None,
             beams: vec![],
             on_the_root: spun.into_iter().chain(reached).chain(aimed).collect(),
-            switched_on: zone.filter(|(_, reach)| reach.is_on).map(|(zone, _)| below(zone.part)).into_iter().collect(),
+            switched_on: zone
+                .filter(|(_, reach)| reach.is_on)
+                .map(|(zone, _)| below(zone.part))
+                .into_iter()
+                .chain(shown(true))
+                .collect(),
+            switched_off: shown(false).collect(),
             flashes: held.shots_fired,
             glows: held.is_active,
         })
@@ -258,6 +282,7 @@ impl<'a> Fight<'a> {
             beams: vec![],
             on_the_root: feathers.chain(mask).collect(),
             switched_on: vec![],
+            switched_off: vec![],
             flashes: 0,
             glows: false,
         })
@@ -269,10 +294,9 @@ impl<'a> Fight<'a> {
         let saw = anatomy.armory[held.weapon].saw.as_ref()?;
         let state = held.saw.as_ref()?;
         let pose = |body: BodyId| self.stage.scene.bodies[body].pose();
-        let root = root_transform(saw, pose(fighter.bodies[saw.follow]));
         let root_object = Object::world().holding_at(&pose(held.body()), vec3(1.0, 1.0, 1.0));
         let local = |node: usize| {
-            let world = object_for(anatomy, saw, state, root, node);
+            let world = object_for(anatomy, saw, state, node);
             (node, scaled(root_object.local(&world.place(), world.scale())))
         };
         Some(Saw {

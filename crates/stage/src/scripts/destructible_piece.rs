@@ -86,7 +86,7 @@ fn is_kinematic(moment: &Moment) -> bool {
 
 impl Script for DestructiblePiece {
     fn on_collision_enter(&mut self, moment: &mut Moment, touch: &Touch) {
-        let mass = touch.by.map(|rigidbody| moment.stage.scene.bodies[rigidbody].mass);
+        let mass = touch.by.map(|rigidbody| moment.stage.scene.bodies[rigidbody].told_mass());
         let multiplier = match mass {
             Some(mass) if mass > 1000.0 => 50.0,
             Some(mass) if mass > 300.0 => 10.0,

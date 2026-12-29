@@ -14,6 +14,12 @@ pub fn dot4(a: Quat, b: Quat) -> f32 {
     (a.x * b.x + a.w * b.w) + (a.y * b.y + a.z * b.z)
 }
 
+/// The engine adds the four products in another order in every second lane, and a comparison holds only when it holds in
+/// all lanes.
+pub fn is_dot4_below(a: Quat, b: Quat, limit: f32) -> bool {
+    dot4(a, b) < limit && (a.x * b.x + a.y * b.y) + (a.z * b.z + a.w * b.w) < limit
+}
+
 pub fn sum(v: Vec3) -> f32 {
     (v.x + v.y) + v.z
 }
@@ -133,7 +139,18 @@ impl Frame {
 
 #[cfg(test)]
 mod tests {
-    use super::reciprocal_estimate;
+    use super::{dot4, is_dot4_below, reciprocal_estimate};
+    use crate::math::Quat;
+
+    #[test]
+    fn contact_points_stay_while_one_of_both_sums_is_at_the_limit() {
+        const LIMIT: f32 = 0.9999;
+        let now = Quat { x: 0.752_904, y: 0.001_149_630_6, z: 0.013_570_797, w: 0.657_989_5 };
+        let then = Quat { x: 0.749_000_43, y: 0.010_975_681, z: 0.022_029_06, w: 0.662_112_3 };
+        assert!(dot4(now, then) < LIMIT);
+        assert!(!is_dot4_below(now, then, LIMIT));
+        assert!(is_dot4_below(now, then, LIMIT + 1e-6));
+    }
 
     #[test]
     fn the_estimate_has_the_processors_bits() {

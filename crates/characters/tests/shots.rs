@@ -87,6 +87,20 @@ fn a_bullet_that_hits_someone_counts_for_the_shooter_and_a_bounce_does_not() {
 }
 
 #[test]
+fn only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out() {
+    const ALL_BUT_WALLS: u32 = !1;
+    let wall = [([0.0, 0.0, 5.0], [1.0, 1.0, 1.0])];
+    let state_after = |dont_change_mask: bool| {
+        let change = |flight: &mut Flight| {
+            (flight.forward.mask, flight.forward.dont_change_mask) = (ALL_BUT_WALLS, dont_change_mask);
+        };
+        Range::new(change, &wall).fire(Vec3::ZERO, 6).1
+    };
+    assert_eq!(state_after(true), BulletState::Flies);
+    assert_ne!(state_after(false), BulletState::Flies);
+}
+
+#[test]
 fn a_bullet_that_only_grazes_still_hits() {
     let wall = [([0.0, 0.0, 5.0], [1.0, 1.0, 1.0])];
     assert_ne!(Range::new(|_| (), &wall).fire(vec3(0.0, 0.7, 0.0), 6).1, BulletState::Flies);

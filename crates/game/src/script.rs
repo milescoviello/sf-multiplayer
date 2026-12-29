@@ -1,4 +1,6 @@
-use sf_characters::Input;
+use std::sync::Arc;
+
+use sf_characters::{Anatomy, Input};
 use sf_maps::UnityRandom;
 
 use crate::controller_handler::Device;
@@ -50,6 +52,21 @@ fn act(input: &mut Input, words: &[&str]) -> bool {
         _ => return false,
     }
     true
+}
+
+fn leave_nothing_to_chance_like_the_recorder(anatomy: &mut Anatomy, weapon: usize) {
+    let armory = Arc::make_mut(&mut anatomy.armory);
+    if let Some(own) = armory.get_mut(weapon) {
+        own.settings.spread = 0.0;
+        if own.settings.is_energy_based {
+            own.settings.shake = 0.0;
+        }
+        own.saw.iter_mut().for_each(|saw| saw.sparks = None);
+    }
+    let shots = armory.iter_mut().filter_map(|armament| armament.shot.as_mut());
+    for flight in shots.chain(Arc::make_mut(&mut anatomy.bursts)).flat_map(|shot| &mut shot.flights) {
+        flight.settings.forward.spread = 0.0;
+    }
 }
 
 impl Script {
@@ -113,6 +130,7 @@ impl Script {
         let Some([time, fixed_time]) = self.clock else { return };
         game.stage.scene.settings.shapes_elsewhere = BODIES_OF_THE_RECORDER;
         game.stage.scene.count_bodies_elsewhere(BODIES_OF_THE_RECORDER);
+        game.stage.scene.number_the_bodies_elsewhere();
         let mut clock = game.clock;
         (clock.time, clock.fixed_time) = (time, fixed_time);
         let mut waited = 0;
@@ -165,6 +183,7 @@ impl Script {
                 && let Some(fighter) = game.controller_handler.players.get(*player).map(|player| player.fighter)
                 && let Ok(weapon) = weapon.parse()
             {
+                leave_nothing_to_chance_like_the_recorder(&mut game.brawl.anatomy, weapon);
                 game.brawl.fighters[fighter].take(weapon);
             }
         }

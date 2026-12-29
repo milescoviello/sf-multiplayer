@@ -67,7 +67,7 @@ impl Manifold {
 
     fn has_moved(&self, relative: &Transform, too_far: f32, turned_too_far: f32) -> bool {
         let moved = sse::largest((relative.position - self.relative.position).map(f32::abs));
-        moved > too_far || turned_too_far > sse::dot4(relative.rotation, self.relative.rotation)
+        moved > too_far || sse::is_dot4_below(relative.rotation, self.relative.rotation, turned_too_far)
     }
 
     pub fn remember(&mut self, relative: Transform) {

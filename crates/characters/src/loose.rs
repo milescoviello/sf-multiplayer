@@ -275,6 +275,12 @@ impl Brawl {
         Some(body)
     }
 
+    pub fn drop_from_the_sky(&mut self, stage: &mut Stage, weapon: usize, at: Vec3, rotation: Quat) -> Option<BodyId> {
+        let body = self.lay(stage, weapon, at, rotation, Toss::Falls)?;
+        self.loose.get_mut(&body)?.starts_in_the_next_frame = true;
+        Some(body)
+    }
+
     pub(crate) fn turn_the_empties_upright(&self, scene: &mut Scene) {
         for (body, empty) in &self.empties {
             if let Some(upright) = &self.anatomy.armory[empty.weapon].upright {

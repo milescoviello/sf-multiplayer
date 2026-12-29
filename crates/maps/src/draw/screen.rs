@@ -176,7 +176,7 @@ fn text(settings: &Record, name: &str) -> Result<String> {
     }
 }
 
-fn code_animation(settings: &Record) -> Result<CodeAnimation> {
+pub fn code_animation(settings: &Record) -> Result<CodeAnimation> {
     if !calls(settings, "EndEvent")?.is_empty() {
         return fail("an animation on the screen that calls something at its end");
     }
@@ -205,7 +205,7 @@ fn record<'a>(settings: &'a Record, name: &str) -> Result<&'a Record> {
     }
 }
 
-fn calls<'a>(settings: &'a Record, event: &str) -> Result<&'a [Value]> {
+pub fn calls<'a>(settings: &'a Record, event: &str) -> Result<&'a [Value]> {
     match record(record(settings, event)?, "m_PersistentCalls")?.get("m_Calls")? {
         Value::List(calls) => Ok(calls),
         _ => fail(format!("{event} has no list of calls")),

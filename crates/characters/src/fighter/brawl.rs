@@ -19,6 +19,7 @@ use crate::health_handler::HealthOptions;
 use crate::levels::News;
 use crate::loose::{Empty, Loose};
 use crate::punch_force::{self, PunchForce};
+use crate::saw::SawState;
 use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
 use crate::weapon_pick_up::WeaponPickUp;
@@ -269,7 +270,7 @@ impl Brawl {
             self.pass_the_late_update_of_new_devices(stage, seconds, made_before);
         }
         for fighter in present(&mut self.fighters) {
-            fighter.late_update(&stage.scene);
+            fighter.late_update(&self.anatomy, stage);
         }
         self.pass_the_late_update_of_the_snakes();
     }
@@ -277,6 +278,7 @@ impl Brawl {
     pub fn end_of_frame(&mut self, stage: &mut Stage) {
         let Some(Unfinished { seconds, .. }) = self.unfinished.take() else { return };
         self.frame_seconds = Some(seconds);
+        present(&mut self.fighters).for_each(Fighter::end_of_frame);
         self.end_the_frame_of_the_levels(stage);
         self.end_the_frame_of_the_devices(stage);
         self.frame_seconds = None;
@@ -300,6 +302,9 @@ impl Brawl {
         self.pass_the_shots(stage, moment.seconds);
         self.pass_the_devices(stage, frame, made_before);
         self.pass_the_glue(stage);
+        for fighter in present(&mut self.fighters) {
+            fighter.resume_coroutines(&self.anatomy, stage, moment.seconds);
+        }
         for index in 0..self.fighters.len() {
             for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {
                 self.fire(stage, index, weapon, from, toward);
@@ -322,6 +327,11 @@ impl Brawl {
             can_die: self.takes_damage(),
             health: self.health_options,
         }
+    }
+
+    pub(crate) fn wearer_of(&self, shell: ShapeId) -> Option<(usize, &SawState)> {
+        let mut saws = self.fighters.iter().map(|own| own.held.as_ref()?.saw.as_ref()).enumerate();
+        saws.find_map(|(index, saw)| Some((index, saw.filter(|saw| saw.has_shell(shell))?)))
     }
 
     pub(crate) fn note_the_weapons(&mut self) {
@@ -378,13 +388,16 @@ impl Brawl {
                 }
                 let shape = shapes[other];
                 let (index, Piece::Limb(limb)) = own else { continue };
-                if *is_new && owner_of_other.is_none() && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
+                let wearer = self.wearer_of(shape);
+                let hazard = self.hazards.get(&shape).copied().or_else(|| wearer?.1.hazard());
+                let belongs_to_a_player = owner_of_other.is_some() || wearer.is_some();
+                if *is_new && !belongs_to_a_player && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
                     self.fighters[index].events.push(Event::Stamped(contact.point));
                 }
                 let collision = Collision {
                     limb,
-                    hazard: self.hazards.get(&shape).copied(),
-                    belongs_to_a_controller: owner_of_other.is_some()
+                    hazard,
+                    belongs_to_a_controller: belongs_to_a_player
                         || bodies[other].is_some_and(|body| self.snake_with(body).is_some()),
                     layer: scene.shapes[shape].layer,
                     normal,

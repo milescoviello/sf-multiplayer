@@ -50,7 +50,7 @@ mod tests {
     fn a_phase_fills_the_ring_and_counts_down_once_before_it_ends() {
         let anatomy = puppet();
         let weapon = Weapon { lasts_seconds: 4.0, ..anatomy.armory[GUN].settings.clone() };
-        let mut held = crate::fighter::Held::new(GUN, &anatomy.armory[GUN]);
+        let mut held = crate::fighter::Held::new(GUN, &anatomy.armory[GUN], &sf_physics::unity::Object::world());
         let mut timer = BossTimer::default();
         timer.connect_weapon(Some(&weapon));
         held.lose_weapon_current_time = 2.0;
