@@ -7,7 +7,7 @@ use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Touched};
 
 use crate::arrival::Cue;
-use crate::scripts::{Script, Touch, act_on_an_object, execution_order, script_of};
+use crate::scripts::{RemoveOffScreen, Script, Touch, act_on_an_object, execution_order, script_of};
 use crate::{Added, Stage, is_active, is_under, local, object, vector};
 
 pub trait Draw: Send {
@@ -59,12 +59,13 @@ impl Frame {
 
 #[derive(Clone, Debug)]
 pub enum Happening {
-    Spawn { spawnable: u16, place: Transform, is_shared: bool },
+    Spawn { spawnable: u16, place: Transform, is_shared: bool, removed_off_screen: bool },
     Make { effect: EffectId, place: Transform, by: usize },
     Break { node: usize, force: Vec3, multiplier: f32 },
     Gone { node: usize },
     Choose { node: usize, chosen: Vec<usize> },
     Shake(Vec3),
+    Carry { body: BodyId, by: Vec3 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -250,6 +251,18 @@ impl Level {
         if let Some(threshold) = threshold {
             self.break_at(stage, node, vec3(0.0, threshold * 2.0 + 1.0, 0.0), 1.0);
         }
+    }
+
+    pub fn remove_off_screen(&mut self) {
+        let script = self.scripts.len();
+        self.turns.insert(Turn { execution_order: 0, latest_first: Reverse((0, script)) }, script);
+        self.scripts_at[0].push(script);
+        self.scripts.push((0, Some(Box::new(RemoveOffScreen::default()))));
+    }
+
+    pub fn shift(&mut self, stage: &mut Stage, node: usize, by: Vec3) {
+        let mut moment = self.moment(stage, node, 0.0);
+        moment.set_position(node, moment.position(node) + by);
     }
 
     pub fn make_hollow(&mut self, stage: &mut Stage, node: usize) {

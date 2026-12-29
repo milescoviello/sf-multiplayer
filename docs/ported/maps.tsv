@@ -165,12 +165,12 @@ SpawnObjectAfterDelay.Spawn	port	crates/stage/src/scripts/spawn_object_after_del
 SpawnObjectAfterDelay.Start	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	
 SpawnObjectAfterDelay.StartCounting	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start_counting	
 SpawnObjectAfterDelay.Update	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::update	
-SpawnObjectInRandomRange..ctor	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	the values a script starts with
-SpawnObjectInRandomRange.Awake	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	finds its own parts
-SpawnObjectInRandomRange.Start	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	empty in the game
-SpawnObjectInRandomRange.Update	port	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::update	
-Spin..ctor	inline	crates/stage/src/scripts/spin.rs::Spin::start	the values a script starts with
-Spin.Start	port	crates/stage/src/scripts/spin.rs::Spin::start	
+SpawnObjectInRandomRange..ctor	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	the values a script starts with	alike in scripts/SpawnObjectInRandomRange
+SpawnObjectInRandomRange.Awake	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	finds its own parts	alike in scripts/SpawnObjectInRandomRange
+SpawnObjectInRandomRange.Start	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	empty in the game	alike in scripts/SpawnObjectInRandomRange
+SpawnObjectInRandomRange.Update	port	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::update		alike in scripts/SpawnObjectInRandomRange
+Spin..ctor	inline	crates/stage/src/scripts/spin.rs::Spin::start	the values a script starts with	alike in scripts/Spin
+Spin.Start	port	crates/stage/src/scripts/spin.rs::Spin::start		alike in scripts/Spin
 Spin.Update	port	crates/stage/src/scripts/spin.rs::Spin::update	without the part for a weapon in a hand
 TimeEvent..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with	alike in scripts/TimeEvent
 TimeEvent.Go	port	crates/stage/src/scripts/time_event.rs::TimeEvent::go		alike in scripts/TimeEvent
@@ -178,8 +178,8 @@ TimeEvent.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the ga
 TimeEvent.Stop	port	crates/stage/src/scripts/time_event.rs::TimeEvent::stop		alike in scripts/TimeEvent
 TimeEvent.StopAndHide	port	crates/stage/src/scripts/time_event.rs::TimeEvent::stop_and_hide	
 TimeEvent.Update	port	crates/stage/src/scripts/time_event.rs::TimeEvent::update		alike in scripts/TimeEvent
-TreadMill..ctor	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	the values a script starts with
-TreadMill.OnCollisionStay	port	crates/stage/src/scripts/tread_mill.rs::TreadMill::on_collision_stay	
-TreadMill.Start	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	empty in the game
-TreadMill.Update	port	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	
+TreadMill..ctor	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	the values a script starts with	alike in scripts/TreadMill
+TreadMill.OnCollisionStay	port	crates/stage/src/scripts/tread_mill.rs::TreadMill::on_collision_stay		alike in scripts/TreadMill
+TreadMill.Start	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	empty in the game	alike in scripts/TreadMill
+TreadMill.Update	port	crates/stage/src/scripts/tread_mill.rs::TreadMill::update		alike in scripts/TreadMill
 TreadmillPerson..ctor	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::on_collision_stay	

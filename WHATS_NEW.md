@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: crates on the belts of Factory12
+
+- A thing that a spawner threw in moves on a belt exactly as in the game, and the crates of Factory12 leave with the
+  screen in local play. The map is exact: 115 of 120 now.
+
 ## 2026-12-28: shots, class by class
 
 - Bullets are ports of the game's classes now, one file for each class. All 152 recorded fights stay exact.

@@ -31,6 +31,7 @@ impl Script for ObjectSpawner {
             spawnable: self.object_to_spawn,
             place: moment.object().place(),
             is_shared: self.sync_position,
+            removed_off_screen: false,
         });
     }
 }

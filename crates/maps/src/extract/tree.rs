@@ -310,7 +310,7 @@ impl<'a> TreeReader<'a> {
                 let [cooldown, random_cooldown] = data.floats()?;
                 let turns = data.script_bool()?;
                 let at_node = data.script_bool()?;
-                data.script_bool()?;
+                let removed_off_screen = data.script_bool()?;
                 let sync_position = data.script_bool()?;
                 let always = data.script_bool()?;
                 let Some(spawnable) = self.spawnable(at, object)? else { return Ok(None) };
@@ -322,6 +322,7 @@ impl<'a> TreeReader<'a> {
                     random_cooldown,
                     at_node,
                     turns,
+                    removed_off_screen,
                     always,
                     sync_position,
                 })

@@ -41,6 +41,7 @@ impl Script for SpawnObjectInRandomRange {
             spawnable: self.own.spawnable,
             place: Transform { position: from + vec3(x, y, z), rotation: from_euler_degrees([rotation, 0.0, 0.0]) },
             is_shared: self.own.sync_position,
+            removed_off_screen: self.own.removed_off_screen && !moment.is_online,
         });
     }
 }
