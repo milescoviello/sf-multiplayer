@@ -428,7 +428,7 @@ impl Viewer {
                 .for_each(|open| open.paint(&[], with_menu(self.menus.as_ref(), self.menu_visible, Loose::default())));
             return Ok(());
         };
-        let moved = online.take_moved();
+        let moved = online.places_on_the_map();
         if let Some(world) = open.painter.move_objects(&moved).filter(|_| !moved.is_empty()) {
             online.follow(&world);
         }

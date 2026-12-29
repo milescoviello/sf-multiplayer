@@ -638,7 +638,7 @@ impl Online {
         std::mem::take(&mut self.noises)
     }
 
-    pub fn take_moved(&self) -> HashMap<usize, Affine3A> {
+    pub fn places_on_the_map(&self) -> HashMap<usize, Affine3A> {
         self.arena.map_places()
     }
 

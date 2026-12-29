@@ -73,14 +73,15 @@ mod tests {
 
     use glam::{Affine3A, Vec3};
 
-    use super::{Placed, Step};
+    use super::{Placed, Step, turned};
 
     #[test]
     fn what_hangs_on_a_moved_object_moves_and_turns_with_it() {
         let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
         let steps = vec![step(None, Vec3::new(-1.0, 5.0, 5.0)), step(Some(0), Vec3::Y * 2.0)];
         let placed = Placed { steps, world: Vec::new(), shown: Vec::new() };
-        let moved = HashMap::from([(0, Affine3A::from_translation(Vec3::new(-1.0, 1.0, 3.0)))]);
+        let moved_to = Affine3A { matrix3: turned([0.0, 1.0]), translation: Vec3::new(-1.0, 1.0, 3.0).into() };
+        let moved = HashMap::from([(0, moved_to)]);
         let world = placed.with(&moved);
         assert!(Vec3::from(world[0].translation).abs_diff_eq(Vec3::new(-1.0, 1.0, 3.0), 1e-6));
         assert!(Vec3::from(world[1].translation).abs_diff_eq(Vec3::new(-1.0, 1.0, 5.0), 1e-6));
