@@ -1,4 +1,4 @@
-code = "4677bdc09f9ef214"
+code = "8c22fdedd1235cec"
 
 [results]
 "frames/boss-1100" = [2069509, 2073600]
@@ -19,6 +19,14 @@ code = "4677bdc09f9ef214"
 "frames/boss-700" = [2073266, 2073600]
 "frames/boss-760" = [2033561, 2073600]
 "frames/boss-900" = [132316, 2073600]
+"frames/slide-254" = [2072792, 2073600]
+"frames/slide-258" = [2072834, 2073600]
+"frames/slide-262" = [2058275, 2073600]
+"frames/slide-268" = [2072712, 2073600]
+"frames/slide-275" = [2072813, 2073600]
+"frames/slide-285" = [2072860, 2073600]
+"frames/slide-300" = [2072735, 2073600]
+"frames/slide-320" = [2072740, 2073600]
 "frames/three-maps-1000" = [2069964, 2073600]
 "frames/three-maps-150" = [2071547, 2073600]
 "frames/three-maps-201" = [2072127, 2073600]

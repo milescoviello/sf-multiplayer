@@ -140,7 +140,7 @@ pub struct Level {
     pub slides_to: Option<Vec3>,
     pub looks: BTreeMap<usize, Look>,
     pub(crate) has_just_slid: bool,
-    pub copies: Vec<Level>,
+    pub(crate) copies: BTreeMap<usize, Level>,
     pub(crate) poses_before: Vec<Option<Transform>>,
     scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
@@ -232,7 +232,7 @@ impl Level {
             slides_to: None,
             looks: BTreeMap::new(),
             has_just_slid: false,
-            copies: vec![],
+            copies: BTreeMap::new(),
             poses_before: vec![],
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
@@ -272,8 +272,8 @@ impl Level {
 
     pub fn before_the_step(&mut self, stage: &mut Stage) {
         self.seconds_now = stage.scene.settings.step_seconds;
-        self.copies.iter_mut().for_each(|copy| copy.slides_to = self.slides_to);
-        self.copies.iter_mut().for_each(|copy| copy.before_the_step(stage));
+        self.copies.values_mut().for_each(|copy| copy.slides_to = self.slides_to);
+        self.copies.values_mut().for_each(|copy| copy.before_the_step(stage));
         self.slide(stage);
         if !self.is_fight_on {
             let poses = self.added.bodies.iter().map(|body| Some(stage.scene.bodies[(*body)?].pose()));
@@ -458,7 +458,7 @@ impl Level {
     pub fn start_the_frame(&mut self, stage: &mut Stage, frame: Frame) {
         let seconds = frame.seconds;
         (self.frame, self.seconds_now) = (frame, seconds);
-        self.copies.iter_mut().for_each(|copy| copy.start_the_frame(stage, frame));
+        self.copies.values_mut().for_each(|copy| copy.start_the_frame(stage, frame));
         self.run(stage, seconds, |script, moment| script.update(moment));
         self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
         self.follow_the_cues(stage, seconds);
@@ -468,7 +468,7 @@ impl Level {
     }
 
     pub fn end_the_frame(&mut self, stage: &mut Stage) {
-        self.copies.iter_mut().for_each(|copy| copy.end_the_frame(stage));
+        self.copies.values_mut().for_each(|copy| copy.end_the_frame(stage));
         self.run(stage, self.frame.seconds, |script, moment| script.end_of_frame(moment));
     }
 

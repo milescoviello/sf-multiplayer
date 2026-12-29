@@ -104,13 +104,15 @@ fn a_copy_without_a_body_stands_in_for_what_hangs_while_the_map_slides() {
     let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
     let mut level = Level::new(&mut stage, &tree, Luck::of(|_, [least, _]| least));
     let frame = Frame::of(stage.scene.settings.step_seconds);
-    let mut bodies_met = |level: &mut Level, cue: Cue| {
+    let mut seen = |level: &mut Level, cue: Cue| {
         level.cues.push(cue);
         level.update(&mut stage, frame);
         level.step(&mut stage);
         let met = stage.scene.nearest_on_a_ray(vec3(0.0, 9.0, 0.0), vec3(0.0, -1.0, 0.0), 9.0, |_| true);
-        met.map(|(shape, _)| stage.scene.shapes[shape].body.is_some())
+        let has_a_body = met.map(|(shape, _)| stage.scene.shapes[shape].body.is_some());
+        (has_a_body, [&level.tree.nodes, level.nodes_that_show(1)].map(|nodes| nodes[0].active && nodes[1].active))
     };
     let cues = [Cue::Hide { share_of_a_step: 0.5 }, Cue::SlideIn, Cue::LetGo];
-    assert_eq!(cues.map(|cue| bodies_met(&mut level, cue)), [None, Some(false), Some(true)]);
+    let wanted = [(None, [false; 2]), (Some(false), [false, true]), (Some(true), [true; 2])];
+    assert_eq!(cues.map(|cue| seen(&mut level, cue)), wanted);
 }
