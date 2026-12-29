@@ -23,6 +23,19 @@ impl InputRange {
     pub const ZERO_TO_POSITIVE_INFINITY: Self = from_to(0.0, f32::INFINITY);
     pub const EVERYTHING: Self = from_to(f32::NEG_INFINITY, f32::INFINITY);
 
+    pub(crate) const BY_TYPE: [Self; 10] = [
+        Self::NONE,
+        Self::MINUS_ONE_TO_ONE,
+        Self::ONE_TO_MINUS_ONE,
+        Self::ZERO_TO_ONE,
+        Self::ZERO_TO_MINUS_ONE,
+        Self::ONE_TO_ZERO,
+        Self::MINUS_ONE_TO_ZERO,
+        Self::ZERO_TO_NEGATIVE_INFINITY,
+        Self::ZERO_TO_POSITIVE_INFINITY,
+        Self::EVERYTHING,
+    ];
+
     pub fn includes(&self, value: f32) -> bool {
         !self.excludes(value)
     }

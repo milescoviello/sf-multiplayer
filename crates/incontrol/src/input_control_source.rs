@@ -1,11 +1,5 @@
-use crate::Input;
 use crate::utility::is_not_zero;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeyCode {
-    Escape = 27,
-    Menu = 319,
-}
+use crate::{Input, KeyCode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputControlSource {

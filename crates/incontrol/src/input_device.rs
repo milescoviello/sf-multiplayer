@@ -170,6 +170,10 @@ impl InputDevice {
         self.controls.iter().find(|control| control.target == control_type)
     }
 
+    pub(crate) fn value_of(&self, control_type: InputControlType) -> f32 {
+        self.get_control(control_type).map_or(0.0, |control| control.value())
+    }
+
     pub(crate) fn control_mut(&mut self, control_type: InputControlType) -> Option<&mut InputControl> {
         self.controls.iter_mut().find(|control| control.target == control_type)
     }

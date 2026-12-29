@@ -47,6 +47,14 @@ static int asked(Mono *name) {
     return found;
 }
 
+static int asked_preference(Mono *key) {
+    char name[64];
+    char *text = mono_string_to_utf8(key);
+    snprintf(name, sizeof name, "preference %s", text);
+    g_free(text);
+    return named(name);
+}
+
 static int asked_by_number(const char *kind, int number) {
     char name[64];
     snprintf(name, sizeof name, "%s %d", kind, number);
@@ -70,6 +78,22 @@ static uint8_t key(int code) { return answers[asked_by_number("key", code)].numb
 static uint8_t mouse_button(int button) { return answers[asked_by_number("mouse button", button)].number != 0; }
 static int platform(void) { return (int)answers[named("platform")].number; }
 static Mono *unity_version(void) { return mono_string_new(mono_domain_get(), answers[named("unityVersion")].text); }
+static int system_language(void) { return (int)answers[named("systemLanguage")].number; }
+
+static int preference(Mono *key, int fallback) {
+    int found = asked_preference(key);
+    return *answers[found].text ? (int)answers[found].number : fallback;
+}
+
+static uint8_t set_preference(Mono *key, int value) {
+    int found = asked_preference(key);
+    answers[found].number = value;
+    strcpy(answers[found].text, "set");
+    return 1;
+}
+
+static void delete_preference(Mono *key) { *answers[asked_preference(key)].text = 0; }
+
 static void log_message(int level, Mono *message, Mono *about) {
     char *text = mono_string_to_utf8(message);
     if (level != 3) fprintf(stderr, "%s\n", text);
@@ -127,6 +151,10 @@ static const struct { const char *name; const void *call; } calls[] = {
     {"UnityEngine.Input::GetJoystickNames", joystick_names},
     {"UnityEngine.Application::get_platform", platform},
     {"UnityEngine.Application::get_unityVersion", unity_version},
+    {"UnityEngine.Application::get_systemLanguage", system_language},
+    {"UnityEngine.PlayerPrefs::GetInt", preference},
+    {"UnityEngine.PlayerPrefs::TrySetInt", set_preference},
+    {"UnityEngine.PlayerPrefs::DeleteKey", delete_preference},
     {"UnityEngine.DebugLogHandler::Internal_Log", log_message},
 };
 

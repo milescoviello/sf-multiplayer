@@ -10,6 +10,7 @@ pub struct UnityInputDeviceManager {
     hidden_profiles: &'static [&'static str],
     ignores_nameless_joysticks: bool,
     pub(crate) devices: Vec<UnityInputDevice>,
+    pub(crate) detached_devices: Vec<UnityInputDevice>,
     device_refresh_timer: f32,
     joystick_names: Vec<String>,
     next_id: u32,
@@ -22,6 +23,7 @@ impl UnityInputDeviceManager {
             hidden_profiles: &[],
             ignores_nameless_joysticks: platform.is("Windows"),
             devices: vec![],
+            detached_devices: vec![],
             device_refresh_timer: 0.0,
             joystick_names: vec![],
             next_id: AFTER_THE_X_INPUT_DEVICES,
@@ -70,9 +72,10 @@ impl UnityInputDeviceManager {
     }
 
     fn detach_devices(&mut self, attached: &mut AttachedDevices) {
-        for mut own in self.devices.drain(..) {
+        for own in &mut self.devices {
             attached.detach_device(&mut own.device);
         }
+        self.detached_devices.append(&mut self.devices);
     }
 
     fn attach_device(
