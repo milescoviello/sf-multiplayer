@@ -1,225 +1,83 @@
-use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use glam::{Affine3A, Quat, Vec2, Vec3};
-use sf_characters::{
-    Anatomy, Brawl, Burst, Event, Fighter, Fighting, HealthHandler, Input, Limb, Moment, Report, START, Stance, Toss,
-    Volley,
-};
-use sf_maps::{GameMap, PhysicsSettings, StartScene};
+use glam::{Affine3A, Quat, Vec2};
+use sf_characters::{Fighting, Input, MAP, News, Report, Stance, Toss};
+use sf_game::{Controls, Device, Game};
+use sf_maps::{Node, Part};
 use sf_physics::math::{self, Transform, vec3};
-use sf_physics::{BodyId, ShapeId, Surface};
-use sf_stage::Stage;
+use sf_physics::{BodyId, ShapeId};
+use sf_stage::Happening;
+use sf_world::GameFiles;
 
-use crate::devices::Lit;
-use crate::fight::{Fight, Seat, drawn, flat};
-use crate::net::{PlayerState, Push};
-use crate::network_player::LerpState;
+use crate::fight::{Fight, flat};
+use crate::net::{BrokenPiece, PlayerState, Push};
 use crate::shots::Fired;
 use crate::spawned::Numbered;
-use crate::walls::{Block, Walls};
 
-mod map;
-
-struct Seated {
-    fighter: usize,
-    lerp: LerpState,
-    pressed: Input,
-    flies_from: Vec3,
-}
-
-impl Seated {
-    fn new(fighter: usize) -> Self {
-        Self { fighter, lerp: LerpState::default(), pressed: Input::default(), flies_from: Vec3::ZERO }
-    }
-}
+const NO_INDEX: u16 = u16::MAX;
 
 pub struct Arena {
-    settings: PhysicsSettings,
-    pub(crate) stage: Stage,
-    pub(crate) brawl: Brawl,
+    pub game: Game,
     pub(crate) numbered: Numbered,
-    pub numbers_taken: u16,
-    blocks: Vec<(usize, ShapeId)>,
-    map: map::LiveMap,
-    clock: f64,
-    pub start: Option<StartScene>,
-    seats: BTreeMap<u8, Seated>,
-    pub(crate) now: f64,
-    ahead: f32,
-    events: Vec<(u8, Event)>,
-    is_slow: bool,
-    way_to_go: f32,
+    pub(crate) numbers_taken: u16,
+}
+
+fn index_of(node: &Node) -> Option<u16> {
+    let index = node.parts.iter().find_map(|part| match part {
+        Part::Synced(object) => Some(object.index),
+        Part::Destructible(piece) => Some(piece.index),
+        _ => None,
+    });
+    index.filter(|index| *index != NO_INDEX)
 }
 
 impl Arena {
-    pub fn new(anatomy: Anatomy, settings: PhysicsSettings) -> Self {
-        let stage = Stage::new(&settings);
-        let mut brawl = Brawl::new(anatomy);
-        (brawl.is_network_match, brawl.makes_shared_things, brawl.plays_as_guest) = (true, false, true);
-        let (blocks, seats) = (Vec::new(), BTreeMap::new());
-        Self {
-            settings,
-            stage,
-            brawl,
-            numbered: Numbered::default(),
-            numbers_taken: 0,
-            blocks,
-            map: map::LiveMap::default(),
-            clock: 0.0,
-            start: None,
-            seats,
-            now: 0.0,
-            ahead: 0.0,
-            events: vec![],
-            is_slow: false,
-            way_to_go: 0.0,
-        }
+    pub fn new(files: Arc<GameFiles>) -> Result<Self, String> {
+        let mut game = Game::new(files, fastrand::i32(..))?;
+        game.on_scene_started();
+        Ok(Self { game, numbered: Numbered::default(), numbers_taken: 0 })
     }
 
     pub fn fight(&self) -> Fight<'_> {
-        let seat = |(slot, own): (&u8, &Seated)| Seat {
-            slot: *slot,
-            fighter: own.fighter,
-            away: own.flies_from * self.way_to_go,
-        };
-        Fight { stage: &self.stage, brawl: &self.brawl, seats: self.seats.iter().map(seat).collect() }
+        Fight::of(&self.game)
     }
 
-    pub fn enter(&mut self, walls: &Walls, map: Option<&GameMap>, has_begun: bool) {
-        self.now = 0.0;
-        self.ahead = 0.0;
-        for own in self.seats.values_mut() {
-            own.lerp = LerpState::default();
-        }
-        for (_, shape) in self.blocks.drain(..) {
-            self.stage.scene.remove_shape(shape);
-        }
-        self.brawl.hazards_of_the_edges.clear();
-        self.brawl.leave_the_map(&mut self.stage);
-        self.map = map::LiveMap::default();
-        let walls_only = walls.blocks().filter(|_| map.is_none());
-        self.blocks = walls_only.map(|(solid, block)| (solid, self.build(&block))).collect();
-        self.brawl.unload(&mut self.stage, START);
-        if let Some(start) = &self.start {
-            self.brawl.open_the_start_scene_without_its_room(&mut self.stage, start, has_begun);
-        }
-        if let Some(map) = map {
-            self.bring_in(map);
-        }
-        self.brawl.facets = walls.facets();
-        self.brawl.volleys.clear();
+    pub fn step(&mut self, unscaled_seconds: f32, input: Option<Input>) {
+        let inputs = input.map(|input| (Device::Keyboard, input)).into_iter().collect();
+        self.game.frame(unscaled_seconds, &Controls { pressed: vec![], inputs });
+        let seconds = self.game.passed_in(unscaled_seconds).seconds;
+        self.follow_the_courses(seconds);
+    }
+
+    pub fn forget_the_numbers(&mut self) {
         self.numbered.clear();
-        for device in self.brawl.devices.keys().copied().collect::<Vec<_>>() {
-            self.brawl.unmake(&mut self.stage, device);
-        }
-        self.brawl.fighters.iter_mut().for_each(Fighter::thaw);
     }
 
-    fn build(&mut self, Block { form, place, layer, hazard }: &Block) -> ShapeId {
-        let shape = self.stage.scene.add_shape(sf_physics::Shape {
-            body: None,
-            layer: *layer,
-            place: *place,
-            form: form.clone(),
-            surface: Surface {
-                static_friction: 0.6,
-                dynamic_friction: 0.6,
-                bounce: 0.0,
-                friction_combine: sf_physics::Combine::Average,
-                bounce_combine: sf_physics::Combine::Average,
-            },
-        });
-        self.brawl.hazards.extend(hazard.map(|hazard| (shape, hazard)));
-        self.brawl.hazards_of_the_edges.extend(hazard.map(|hazard| (shape, hazard)));
-        shape
+    pub fn note_the_numbers_of_the_map(&mut self) {
+        let nodes = self.game.brawl.levels.get(&MAP).into_iter().flat_map(|map| &map.tree.nodes);
+        self.numbers_taken = nodes.filter_map(index_of).max().unwrap_or_default();
     }
 
-    pub fn begin_at(&mut self, place_of: impl Fn(u8) -> Vec2) {
-        for (slot, own) in &mut self.seats {
-            let (place, fighter) = (place_of(*slot), &mut self.brawl.fighters[own.fighter]);
-            let hip = fighter.bodies[Limb::Hip as usize];
-            let from = self.stage.scene.bodies[hip].pose().position;
-            fighter.carry_to(&mut self.stage.scene, vec3(0.0, place.x, place.y));
-            fighter.revive();
-            fighter.stop_acting();
-            Fighting::dissarm(fighter, &mut self.stage);
-            let flown = from - self.stage.scene.bodies[hip].pose().position;
-            *own = Seated { flies_from: drawn(flown), ..Seated::new(own.fighter) };
-        }
-    }
-
-    pub fn let_them_fly(&mut self, share: f32) {
-        self.way_to_go = 1.0 - share;
-    }
-
-    pub fn let_them_fight(&mut self, is_fight_on: bool, is_typing: bool) {
-        (self.brawl.is_fight_on, self.brawl.is_typing) = (is_fight_on, is_typing);
-    }
-
-    pub fn follow(&mut self, walls: &Walls) {
-        for ((_, id), (_, block)) in self.blocks.iter().zip(walls.blocks()) {
-            self.stage.scene.move_shape(*id, block.place);
-        }
-        self.brawl.facets = walls.facets();
-    }
-
-    pub fn hear(&mut self, slot: u8, state: &PlayerState, _sent: Option<u16>) {
-        let place = Vec2::from(state.position);
-        let is_new = !self.seats.contains_key(&slot);
-        if is_new {
-            let Some(fighter) = self.brawl.join(&mut self.stage, vec3(0.0, place.x, place.y)) else { return };
-            self.seats.insert(slot, Seated::new(fighter));
-            self.put(slot, place);
-        }
-        let Some(own) = self.seats.get(&slot) else { return };
-        let fighter_index = own.fighter;
-        let (current, average) = {
-            let fighter = &self.brawl.fighters[fighter_index];
-            (fighter.middle(&self.stage.scene).to_array(), fighter.rig_average(&self.stage.scene).to_array())
-        };
-        let Some(own) = self.seats.get_mut(&slot) else { return };
-        if is_new {
-            own.lerp.last_package_position = current;
-        }
-        own.lerp.sync_client_state(state, average, current);
+    pub fn hear(&mut self, slot: u8, state: &PlayerState) {
         let stance = match state.fighting {
             1 => Stance::Attacks,
             2 => Stance::Blocks,
             _ => Stance::Idle,
         };
-        let stick_up = f32::from(state.stick_up) / 100.0;
-        self.brawl.fighters[fighter_index].hear(Report {
+        let report = Report {
             aim: state.aim,
-            stick_up,
+            stick_up: f32::from(state.stick_up) / 100.0,
             movement: state.movement,
             stance,
             weapon: state.weapon.checked_sub(1),
-        });
-    }
-
-    fn put(&mut self, slot: u8, place: Vec2) {
-        let Some(own) = self.seats.get(&slot) else { return };
-        let fighter = &mut self.brawl.fighters[own.fighter];
-        let away = place - flat(fighter.middle(&self.stage.scene));
-        fighter.shift(&mut self.stage.scene, vec3(0.0, away.x, away.y));
-    }
-
-    pub fn play(&mut self, slot: u8, at: Vec2) {
-        self.leave(slot);
-        let Some(fighter) = self.brawl.join(&mut self.stage, vec3(0.0, at.x, at.y)) else { return };
-        self.brawl.fighters[fighter].asks_before_throwing = true;
-        self.seats.insert(slot, Seated::new(fighter));
-    }
-
-    pub fn press(&mut self, slot: u8, input: Input) {
-        if let Some(own) = self.seats.get_mut(&slot) {
-            own.pressed = input;
-        }
+        };
+        let [up, along] = state.position;
+        self.game.sync_client_state(usize::from(slot), vec3(0.0, up, along), report);
     }
 
     pub fn tell(&mut self, slot: u8) -> Option<PlayerState> {
-        let fighter = &mut self.brawl.fighters[self.seats.get(&slot)?.fighter];
-        let (place, report) = fighter.tell(&self.stage.scene);
+        let fighter = self.fighter_of(slot)?;
+        let (place, report) = self.game.brawl.fighters[fighter].tell(&self.game.stage.scene);
         let fighting = match report.stance {
             Stance::Idle => 0,
             Stance::Attacks => 1,
@@ -236,33 +94,24 @@ impl Arena {
     }
 
     pub fn push(&mut self, slot: u8, push: &Push) {
-        let Some(own) = self.seats.get_mut(&slot) else { return };
         let force = vec3(0.0, push.force.x, push.force.y);
-        self.brawl.fighters[own.fighter].push(&mut self.stage.scene, push.limb, force, push.kind);
-        own.lerp.dont_sync_for_frames = 1;
+        self.game.sync_client_force_added(usize::from(slot), push.limb, force, push.kind);
     }
 
     pub fn fire(&mut self, slot: u8, weapon: u8, fired: Fired) {
-        let Some(own) = self.seats.get(&slot) else { return };
+        let Some(fighter) = self.fighter_of(slot) else { return };
         let (from, toward) = (vec3(0.0, fired.from.x, fired.from.y), vec3(0.0, fired.toward.x, fired.toward.y));
-        self.brawl.fighters[own.fighter].recoil(&self.brawl.anatomy, &mut self.stage.scene, toward);
-        let made = self.brawl.fire(&mut self.stage, own.fighter, usize::from(weapon), from, toward);
+        let Game { brawl, stage, .. } = &mut self.game;
+        brawl.fighters[fighter].recoil(&brawl.anatomy, &mut stage.scene, toward);
+        let made = brawl.fire(stage, fighter, usize::from(weapon), from, toward);
         if let Some((snake, device)) = fired.snake.zip(made) {
             self.numbered.note(snake, device);
             self.numbers_taken = self.numbers_taken.max(snake);
         }
     }
 
-    pub fn volleys(&self) -> &[Volley] {
-        &self.brawl.volleys
-    }
-
-    pub fn take_bursts(&mut self) -> Vec<Burst> {
-        std::mem::take(&mut self.brawl.bursts)
-    }
-
     pub fn shake(&mut self, toward: Vec2) {
-        self.brawl.shakes.push(vec3(0.0, toward.x, toward.y));
+        self.game.brawl.shakes.push(vec3(0.0, toward.x, toward.y));
     }
 
     pub fn shake_a_little(&mut self) {
@@ -274,63 +123,79 @@ impl Arena {
     pub fn shake_from(&mut self, slot: u8) {
         const STRENGTH: f32 = 15.0 * 0.02;
         let toward = self.fight().fighter(slot).map(|own| own.aim.forward * STRENGTH);
-        self.brawl.shakes.extend(toward);
-    }
-
-    pub fn take_lit(&mut self) -> Vec<Lit> {
-        let lit = self.fight().lit();
-        self.brawl.scorches.clear();
-        lit
+        self.game.brawl.shakes.extend(toward);
     }
 
     pub fn lay(&mut self, weapon: u8, at: Vec2, rotation: Quat, toss: Toss) -> Option<BodyId> {
         let turn = math::Quat { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w };
-        self.brawl.lay(&mut self.stage, usize::from(weapon), vec3(0.0, at.x, at.y), turn, toss)
+        let Game { brawl, stage, .. } = &mut self.game;
+        brawl.lay(stage, usize::from(weapon), vec3(0.0, at.x, at.y), turn, toss)
+    }
+
+    pub fn let_a_weapon_fall(&mut self, weapon: u8, at: Vec2, as_present: bool) -> Option<BodyId> {
+        let body = self.lay(weapon, at, Quat::IDENTITY, Toss::Falls)?;
+        if as_present {
+            self.game.change_to_present(body);
+        }
+        Some(body)
     }
 
     pub fn lay_empty(&mut self, weapon: u8, at: Vec2, degrees: Vec2) -> Option<BodyId> {
-        self.brawl.lay_empty(&mut self.stage, usize::from(weapon), vec3(0.0, at.x, at.y), degrees.to_array())
+        let Game { brawl, stage, .. } = &mut self.game;
+        brawl.lay_empty(stage, usize::from(weapon), vec3(0.0, at.x, at.y), degrees.to_array())
+    }
+
+    pub fn weapons_on_the_map(&self) -> Vec<(BodyId, Vec2)> {
+        let Some(map) = self.game.brawl.levels.get(&MAP) else { return vec![] };
+        let lying = self.game.multiplayer_manager.temp_pre_spawned_weapons.iter();
+        let with_a_body = lying.filter_map(|(node, at)| Some((map.added.bodies[*node]?, Vec2::from(*at))));
+        with_a_body.filter(|(body, _)| self.place_of(*body).is_some()).collect()
+    }
+
+    pub fn weapon_was_picked_up(&mut self, body: BodyId) -> Option<u8> {
+        let Game { brawl, stage, .. } = &mut self.game;
+        brawl.on_weapon_was_picked_up(stage, body).map(|weapon| weapon as u8)
     }
 
     pub fn place_of(&self, body: BodyId) -> Option<Affine3A> {
-        let lies = self.brawl.loose.contains_key(&body) || self.brawl.empties.contains_key(&body);
-        lies.then(|| self.fight().place_of(body))
+        self.game.brawl.is_a_weapon_to_pick_up(body).then(|| self.fight().place_of(body))
     }
 
     pub fn carry(&mut self, body: BodyId, at: Vec2, turn: Quat) {
-        if self.brawl.loose.contains_key(&body) {
-            let rotation = math::Quat { x: turn.x, y: turn.y, z: turn.z, w: turn.w };
-            self.stage.scene.place(body, &Transform { position: vec3(0.0, at.x, at.y), rotation });
-            let body = &mut self.stage.scene.bodies[body];
-            (body.velocity, body.spin) = (math::Vec3::ZERO, math::Vec3::ZERO);
-        }
+        let rotation = math::Quat { x: turn.x, y: turn.y, z: turn.z, w: turn.w };
+        let scene = &mut self.game.stage.scene;
+        scene.place(body, &Transform { position: vec3(0.0, at.x, at.y), rotation });
+        (scene.bodies[body].velocity, scene.bodies[body].spin) = (math::Vec3::ZERO, math::Vec3::ZERO);
     }
 
     pub fn take_away(&mut self, body: BodyId) {
-        self.brawl.take_away(&mut self.stage, body);
+        self.game.brawl.remove_weapon(&mut self.game.stage, body);
     }
 
     pub fn arm(&mut self, slot: u8, weapon: u8) {
-        if let Some(own) = self.seats.get(&slot) {
-            self.brawl.fighters[own.fighter].take(usize::from(weapon));
+        if let Some(fighter) = self.fighter_of(slot) {
+            self.game.brawl.fighters[fighter].take(usize::from(weapon));
         }
     }
 
     pub fn throw(&mut self, slot: u8) {
-        if let Some(own) = self.seats.get(&slot) {
-            Fighting::follow_through_a_throw(&mut self.brawl.fighters[own.fighter], &mut self.stage);
+        if let Some(fighter) = self.fighter_of(slot) {
+            Fighting::follow_through_a_throw(&mut self.game.brawl.fighters[fighter], &mut self.game.stage);
         }
     }
 
     pub fn fighter_of(&self, slot: u8) -> Option<usize> {
-        self.seats.get(&slot).map(|own| own.fighter)
+        self.game.controller_handler.player_with_id(usize::from(slot)).map(|player| player.fighter)
     }
 
-    pub fn hurt(&mut self, slot: u8, damage: f32, attacker: u8) {
-        if let Some(fighter) = self.fighter_of(slot) {
-            let attacker = self.fighter_of(attacker);
-            HealthHandler::take_damage_from_network(&mut self.brawl, &mut self.stage, fighter, damage, attacker);
-        }
+    pub fn listens(&self, slot: u8) -> bool {
+        let player = self.game.controller_handler.player_with_id(usize::from(slot));
+        player.is_some_and(|player| self.game.listens(player))
+    }
+
+    pub fn is_active(&self, slot: u8) -> bool {
+        let player = self.game.controller_handler.player_with_id(usize::from(slot));
+        player.and_then(|player| player.network.as_ref()).is_some_and(|own| own.is_active)
     }
 
     pub fn damager_of(&self, slot: u8) -> Option<u8> {
@@ -338,113 +203,32 @@ impl Arena {
         fight.slot_of(fight.fighter(slot)?.controller.damager?)
     }
 
-    pub fn start_dead(&mut self, slot: u8) {
-        if let Some(fighter) = self.fighter_of(slot) {
-            HealthHandler::forced_die(&mut self.brawl.fighters[fighter], &mut self.stage);
+    pub fn break_a_piece(&mut self, BrokenPiece { index, force, multiplier }: BrokenPiece) {
+        let Game { brawl, stage, .. } = &mut self.game;
+        let Some(map) = brawl.levels.get_mut(&MAP) else { return };
+        if let Some(node) = map.tree.nodes.iter().position(|node| index_of(node) == Some(index)) {
+            map.break_at(stage, node, vec3(0.0, force.x, force.y), multiplier);
         }
     }
 
-    pub fn take_events(&mut self) -> Vec<(u8, Event)> {
-        std::mem::take(&mut self.events)
-    }
-
-    pub fn leave(&mut self, slot: u8) {
-        if let Some(own) = self.seats.remove(&slot) {
-            self.brawl.leave(&mut self.stage, own.fighter);
-        }
-    }
-
-    pub fn step(&mut self, real_seconds: f32, pace: f32) {
-        let (seconds, step) = (real_seconds * pace, self.settings.step_seconds);
-        self.ahead += seconds;
-        self.clock += f64::from(seconds);
-        self.brawl.time_scale = pace;
-        self.smooth_in_slow_motion(pace < 1.0);
-        while self.ahead >= step {
-            self.ahead -= step;
-            self.now += f64::from(step);
-            self.brawl.put_objects_back_to_their_bodies(&mut self.stage);
-            self.correct();
-            self.brawl.step(&mut self.stage);
-        }
-        self.brawl.show_objects_between_steps(&mut self.stage, self.ahead / step);
-        for own in self.seats.values() {
-            self.brawl.fighters[own.fighter].input = own.pressed;
-        }
-        self.guide_the_map(seconds);
-        self.brawl.end_of_frame(&mut self.stage);
-        self.brawl.update(&mut self.stage, Moment { seconds, real_seconds });
-        self.brawl.late_update(&mut self.stage);
-        self.follow_the_courses(seconds);
-        for (slot, own) in &self.seats {
-            self.events.extend(self.brawl.fighters[own.fighter].events.drain(..).map(|event| (*slot, event)));
-        }
-    }
-
-    fn smooth_in_slow_motion(&mut self, is_slow: bool) {
-        if is_slow && !self.is_slow {
-            self.stage.scene.smooth_every_object();
-        }
-        if !is_slow && self.is_slow {
-            self.stage.scene.stop_smoothing();
-        }
-        self.is_slow = is_slow;
-    }
-
-    fn correct(&mut self) {
-        let now = self.now as f32;
-        let step = self.settings.step_seconds;
-        for own in self.seats.values_mut() {
-            if !own.lerp.is_lerping {
-                continue;
+    pub fn broken_pieces(&self) -> Vec<BrokenPiece> {
+        let Some(map) = self.game.brawl.levels.get(&MAP) else { return vec![] };
+        let broken = self.game.brawl.news.iter().filter_map(|news| match news {
+            News::Happened { level: MAP, what: Happening::Break { node, force, multiplier } } => {
+                let index = index_of(&map.tree.nodes[*node])?;
+                Some(BrokenPiece { index, force: flat(*force), multiplier: *multiplier })
             }
-            let fighter = &mut self.brawl.fighters[own.fighter];
-            let current = fighter.middle(&self.stage.scene);
-            let next = own.lerp.lerp_local_dummy(current.to_array(), now, step);
-            let by = math::Vec3::from_array(next) - current;
-            if by != math::Vec3::ZERO {
-                fighter.shift(&mut self.stage.scene, by);
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod clock_tests {
-    use super::*;
-    use sf_characters::puppet::puppet;
-    use sf_maps::PhysicsSettings;
-
-    #[test]
-    fn entering_a_map_resets_remote_clocks() {
-        let mut arena = Arena::new(puppet(), PhysicsSettings::default());
-        arena.now = 10.0;
-        arena.ahead = 0.5;
-        arena.seats.insert(0, Seated::new(0));
-        let state = PlayerState::default();
-        arena.seats.get_mut(&0).expect("seat").lerp.sync_client_state(&state, [0.0; 3], [0.0; 3]);
-        assert!(arena.seats[&0].lerp.is_lerping);
-        arena.enter(&Walls::default(), None, true);
-        assert_eq!(arena.now, 0.0);
-        assert_eq!(arena.ahead, 0.0);
-        assert_eq!(arena.seats[&0].lerp, LerpState::default());
+            _ => None,
+        });
+        broken.collect()
     }
 
-    #[test]
-    fn remote_lerp_moves_the_fighter_in_fixed_steps() {
-        let mut arena = Arena::new(puppet(), PhysicsSettings::default());
-        let fighter = arena.brawl.join(&mut arena.stage, vec3(0.0, 0.0, 0.0)).expect("a fighter");
-        arena.seats.insert(0, Seated::new(fighter));
-        let current = arena.brawl.fighters[fighter].middle(&arena.stage.scene).to_array();
-        {
-            let own = arena.seats.get_mut(&0).expect("seat");
-            own.lerp.is_lerping = true;
-            own.lerp.end_pos = [current[0] + 1.0, current[1], current[2]];
-            own.lerp.time_taken_during_lerp = 1.0;
-        }
-        let before = arena.brawl.fighters[fighter].middle(&arena.stage.scene);
-        arena.correct();
-        let after = arena.brawl.fighters[fighter].middle(&arena.stage.scene);
-        assert!(after.x > before.x);
+    pub fn index_of_what_has(&self, shape: ShapeId) -> Option<u16> {
+        let map = self.game.brawl.levels.get(&MAP)?;
+        let body = self.game.stage.scene.shapes.get(shape)?.body?;
+        let nodes = &map.tree.nodes;
+        let mut above =
+            std::iter::successors(map.node_of(body), |node| nodes[*node].parent.map(|parent| parent as usize));
+        above.find_map(|node| index_of(&nodes[node]))
     }
 }

@@ -20,7 +20,7 @@ use crate::levels::News;
 use crate::loose::{Empty, Loose};
 use crate::punch_force::{self, PunchForce};
 use crate::shaking::Camera;
-use crate::shots::{Burst, Facet, Volley};
+use crate::shots::{Burst, Volley};
 use crate::weapon_pick_up::WeaponPickUp;
 
 pub(crate) const FIRST_LAYER: u8 = 8;
@@ -47,13 +47,11 @@ pub struct Brawl {
     pub picks_up_with_full_hands: bool,
     pub plays_as_guest: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
-    pub hazards_of_the_edges: BTreeMap<ShapeId, Hazard>,
     pub loose: BTreeMap<BodyId, Loose>,
     pub empties: BTreeMap<BodyId, Empty>,
     pub(crate) taken: Vec<BodyId>,
     pub volleys: Vec<Volley>,
     pub bursts: Vec<Burst>,
-    pub facets: Vec<Facet>,
     pub(crate) volleys_fired: u64,
     pub random: fastrand::Rng,
     pub clock: f64,
@@ -95,13 +93,11 @@ impl Brawl {
             picks_up_with_full_hands: false,
             plays_as_guest: false,
             hazards: BTreeMap::new(),
-            hazards_of_the_edges: BTreeMap::new(),
             loose: BTreeMap::new(),
             empties: BTreeMap::new(),
             taken: vec![],
             volleys: vec![],
             bursts: vec![],
-            facets: vec![],
             volleys_fired: 0,
             random: fastrand::Rng::with_seed(0),
             clock: 0.0,

@@ -62,12 +62,10 @@ fn half(object: &Object, outline: Outline) -> Vec3 {
 }
 
 impl Brawl {
-    fn sees_as_far_as(&self, scene: &mut Scene, from: Vec3, along: Vec3, layers: u32) -> f32 {
+    fn sees_as_far_as(scene: &mut Scene, from: Vec3, along: Vec3, layers: u32) -> f32 {
         let is_met = |layer: u8| layers >> (layer % 32) & 1 == 1;
         let shapes = scene.nearest(&Cast { from, along, reach: FARTHEST, radius: 0.0 }, |shape| is_met(shape.layer));
-        let facets = self.facets.iter().filter(|facet| is_met(facet.layer));
-        let facets = facets.filter_map(|facet| facet.meets(from, along, FARTHEST));
-        shapes.map(|(_, hit)| hit).into_iter().chain(facets).map(|hit| hit.distance).fold(FARTHEST, f32::min)
+        shapes.map_or(FARTHEST, |(_, hit)| hit.distance.min(FARTHEST))
     }
 
     pub(crate) fn aim_the_zones(&mut self, stage: &mut Stage) {
@@ -80,7 +78,7 @@ impl Brawl {
                 && let Some(own) = self.fighters[index].aim_the_sight(&self.anatomy, stage)
             {
                 let along = turn_vector(own.rotation, FORWARD);
-                let length = self.sees_as_far_as(&mut stage.scene, own.position, along, layers);
+                let length = Self::sees_as_far_as(&mut stage.scene, own.position, along, layers);
                 let now = self.fighters[index].stretch_the_sight(&self.anatomy, stage, length);
                 reach.now = now.unwrap_or(reach.now);
             }

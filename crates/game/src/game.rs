@@ -6,11 +6,12 @@ use sf_physics::math::{Transform, Vec3};
 use sf_stage::Stage;
 use sf_world::GameFiles;
 
-use crate::controller_handler::{ControllerHandler, Device};
+use crate::controller_handler::{Controller, ControllerHandler, Device};
 use crate::crown::Crown;
 use crate::game_manager::GameManager;
 use crate::level_selection::LevelSelection;
 use crate::map_selection_handler::MapSelectionHandler;
+use crate::multiplayer_manager::MultiplayerManager;
 use crate::online_room::OnlineRoom;
 use crate::options_holder::OptionsHolder;
 use crate::time_handler::TimeHandler;
@@ -32,11 +33,14 @@ pub struct Passed {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Happening {
-    Won { winner: Option<usize>, text: usize, sound: usize },
+    Won { winner: Option<usize>, text: Option<usize>, sound: usize },
     MapLoads,
     MapIsThere { scene: u32 },
     OldMapLeaves,
     MapComes,
+    MapInfoHides,
+    ReadyUp,
+    CountsDown,
     LeftATrail { player: usize, moved_by: Vec3 },
 }
 
@@ -54,6 +58,7 @@ pub struct Game {
     pub map_selection_handler: MapSelectionHandler,
     pub weapon_selection_handler: WeaponSelectionHandler,
     pub online_room: OnlineRoom,
+    pub multiplayer_manager: MultiplayerManager,
     pub crown: Crown,
     pub is_paused: bool,
     pub happened: Vec<Happening>,
@@ -82,6 +87,7 @@ impl Game {
             map_selection_handler: MapSelectionHandler::new(&files.pack),
             weapon_selection_handler: WeaponSelectionHandler::new(&files.pack),
             online_room: OnlineRoom::new(door),
+            multiplayer_manager: MultiplayerManager::default(),
             stage,
             brawl,
             random: UnityRandom::new(seed),
@@ -106,7 +112,7 @@ impl Game {
         self.files.pack.start.as_ref()
     }
 
-    pub(crate) fn passed_in(&self, unscaled_seconds: f32) -> Passed {
+    pub fn passed_in(&self, unscaled_seconds: f32) -> Passed {
         let seconds = unscaled_seconds * self.time.time_scale;
         Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds }
     }
@@ -143,6 +149,7 @@ impl Game {
             self.brawl.put_objects_back_to_their_bodies(&mut self.stage);
             self.move_the_maps();
             self.tell_the_fight_what_is_on();
+            self.lerp_the_dummies();
             self.brawl.step(&mut self.stage);
             self.hear_the_events();
         }
@@ -172,6 +179,7 @@ impl Game {
             self.brawl.fighters[player.fighter].input = player.input;
         }
         self.tell_the_fight_what_is_on();
+        self.move_the_synced_objects(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.brawl.update(&mut self.stage, moment);
         self.hear_the_events();
@@ -208,8 +216,11 @@ impl Game {
         self.brawl.health_options = self.options.health;
         self.brawl.picks_up_with_full_hands = self.options.pickup == 1;
         self.brawl.time_scale = self.time.time_scale;
+        let plays_here =
+            |player: &&Controller| player.network.is_some() && !matches!(player.device, Device::Elsewhere(_));
+        let plays_here = self.controller_handler.players.iter().find(plays_here).map(|player| player.fighter);
         for level in self.brawl.levels.values_mut() {
-            level.is_in_the_menu = self.manager.still_in_menu;
+            (level.is_in_the_menu, level.plays_here) = (self.manager.still_in_menu, plays_here);
         }
     }
 

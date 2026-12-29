@@ -3,6 +3,7 @@ use sf_physics::math::{Vec3, vec3};
 
 use crate::character_stats::CharacterStats;
 use crate::game::Game;
+use crate::network_player::NetworkPlayer;
 
 pub const MAX_PLAYERS: usize = 4;
 
@@ -10,6 +11,7 @@ pub const MAX_PLAYERS: usize = 4;
 pub enum Device {
     Keyboard,
     Gamepad(usize),
+    Elsewhere(usize),
 }
 
 #[derive(Clone, Debug)]
@@ -19,6 +21,7 @@ pub struct Controller {
     pub device: Device,
     pub input: Input,
     pub stats: CharacterStats,
+    pub network: Option<NetworkPlayer>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -35,6 +38,24 @@ impl ControllerHandler {
         self.players.iter_mut().find(|player| player.fighter == fighter)
     }
 
+    pub fn player_with_id(&self, player_id: usize) -> Option<&Controller> {
+        self.players.iter().find(|player| player.player_id == player_id)
+    }
+
+    pub fn network_player_mut(&mut self, player_id: usize) -> Option<&mut NetworkPlayer> {
+        self.players.iter_mut().find(|player| player.player_id == player_id)?.network.as_mut()
+    }
+
+    pub(crate) fn seat(&mut self, fighter: usize, player_id: usize, device: Device, network: Option<NetworkPlayer>) {
+        let (input, stats) = (Input::default(), CharacterStats::default());
+        let place = if network.is_some() {
+            self.players.partition_point(|player| player.player_id < player_id)
+        } else {
+            self.players.len()
+        };
+        self.players.insert(place, Controller { fighter, player_id, device, input, stats, network });
+    }
+
     pub fn player_using_device(&self, device: Device) -> Option<&Controller> {
         self.players.iter().find(|player| player.device == device)
     }
@@ -47,6 +68,9 @@ impl ControllerHandler {
 
 impl Game {
     pub(crate) fn let_players_join(&mut self, pressed: &[Device]) {
+        if self.is_network_match() {
+            return;
+        }
         for device in pressed {
             if self.controller_handler.player_using_device(*device).is_none() {
                 self.create_player(*device);
@@ -61,16 +85,18 @@ impl Game {
         }
         let fighter = self.brawl.join(&mut self.stage, BORN_AT)?;
         let player_id = self.controller_handler.free_player_id();
-        let (input, stats) = (Input::default(), CharacterStats::default());
-        self.controller_handler.players.push(Controller { fighter, player_id, device, input, stats });
-        self.revive_player(fighter);
+        self.controller_handler.seat(fighter, player_id, device, None);
+        self.revive_player(fighter, true);
         Some(fighter)
     }
 
     pub fn detach_device(&mut self, device: Device) {
-        let Some(fighter) = self.controller_handler.player_using_device(device).map(|player| player.fighter) else {
-            return;
-        };
+        if let Some(fighter) = self.controller_handler.player_using_device(device).map(|player| player.fighter) {
+            self.remove_player(fighter);
+        }
+    }
+
+    pub(crate) fn remove_player(&mut self, fighter: usize) {
         self.manager.players_alive.retain(|alive| *alive != fighter);
         self.controller_handler.players.retain(|player| player.fighter != fighter);
         self.manager.forget_player(fighter);
@@ -94,6 +120,7 @@ mod tests {
             device: Device::Gamepad(fighter),
             input: Input::default(),
             stats: CharacterStats::default(),
+            network: None,
         };
         ControllerHandler { players: ids.iter().enumerate().map(player).collect() }
     }

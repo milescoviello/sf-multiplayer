@@ -281,7 +281,8 @@ impl Fighter {
         const HEALTH: f32 = 100.0;
         const UP_ALREADY: f32 = 2.0;
         (self.health_handler.health, self.health_handler.since_spawn) = (HEALTH, 0.0);
-        (self.info.is_dead, self.info.since_fallen) = (false, UP_ALREADY);
+        self.info.is_dead &= self.health_handler.first_death_flag;
+        self.info.since_fallen = UP_ALREADY;
         GrabHandler::end_grab(self);
         self.controller.damager = None;
     }

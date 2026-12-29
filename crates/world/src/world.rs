@@ -77,7 +77,7 @@ impl World {
         self.map = files.pack.maps.iter().position(|map| map.scene == scene);
         let Some(GameMap { tree, .. }) = self.map.map(|map| &files.pack.maps[map]) else { return };
         if let Some(start) = &files.pack.start {
-            self.brawl.open_the_start_scene_without_its_room(&mut self.stage, start, true);
+            self.brawl.open_the_start_scene_without_its_room(&mut self.stage, start);
         }
         self.brawl.enter(&mut self.stage, tree);
         self.know_the_map(tree);

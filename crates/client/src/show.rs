@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
 
-use glam::{Affine3A, Quat, Vec2, Vec3, Vec3A};
+use glam::{Affine3A, Quat, Vec3, Vec3A};
 use sf_characters::{Burst, Event, Piece};
 use sf_maps::draw::Art;
 
@@ -12,23 +12,20 @@ use crate::fight::{Fight, SawHit, drawn};
 use crate::figure::in_hand;
 use crate::gestures::{Gesture, Gestures};
 use crate::hums::Fire;
-use crate::journey::Journey;
 use crate::noises::{Hum, Noise, Sounding};
-use crate::painter::{Loose, MapNow};
+use crate::painter::Loose;
 use crate::render::Player;
 use crate::shots::Shots;
 use crate::talk::Talk;
-use crate::weapons::{Model, Weapons};
+use crate::weapons::Model;
 
 pub struct Props {
     pub colors: Vec<[f32; 4]>,
-    pub weapons: Weapons,
     pub shots: Shots,
     pub devices: Devices,
     pub gestures: Gestures,
     pub announcer: Option<Announcer>,
     pub talk: Option<Talk>,
-    pub journey: Option<Journey>,
     pub crown: Affine3A,
     pub fire: Option<Fire>,
 }
@@ -43,28 +40,15 @@ impl Props {
         let devices = Devices::new(&shots, &pictures, &in_hand(&character), drawn.sparks, gravity);
         Ok(Self {
             colors: art.player_colors()?,
-            weapons: Weapons::new(&art.dropped_weapons()?),
             gestures: Gestures::new(&character, devices.sparks, gravity),
             devices,
             shots: drawn,
             announcer: Some(Announcer::new(art)?),
             talk: Some(Talk::new(art)?),
-            journey: Some(Journey::new(art.travel()?)),
             fire: Some(Fire::new(art.fire()?)),
             crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
         })
     }
-}
-
-pub trait Played {
-    fn maps(&self) -> [Option<MapNow>; 2];
-    fn map_slid_to(&self) -> Option<Vec3>;
-    fn follow(&mut self, world: &[Affine3A]);
-    fn take_noises(&mut self) -> Vec<Sounding>;
-    fn hums(&self) -> Vec<Hum>;
-    fn shaken_by(&self) -> Vec2;
-    fn loose(&self) -> Loose<'_>;
-    fn players_shown(&self) -> Vec<Player>;
 }
 
 struct FadingCopy {
@@ -74,7 +58,6 @@ struct FadingCopy {
 
 pub struct Show {
     pub props: Props,
-    pub king: Option<u8>,
     crown_at: Option<Vec3>,
     heads: HashMap<u8, Vec3>,
     noises: Vec<Sounding>,
@@ -84,15 +67,7 @@ pub struct Show {
 
 impl Show {
     pub fn new(props: Props) -> Self {
-        Self {
-            props,
-            king: None,
-            crown_at: None,
-            heads: HashMap::new(),
-            noises: vec![],
-            saw_hits: vec![],
-            copies: vec![],
-        }
+        Self { props, crown_at: None, heads: HashMap::new(), noises: vec![], saw_hits: vec![], copies: vec![] }
     }
 
     pub fn color(&self, slot: u8) -> [f32; 4] {
@@ -195,7 +170,6 @@ impl Show {
 
     /// The crown goes to the head in `Update`, and the head to its body only after that, in `LateUpdate`.
     pub fn crown(&mut self, fight: &Fight, king: Option<u8>) {
-        self.king = king;
         self.crown_at = king.and_then(|king| self.heads.get(&king).copied());
         self.heads = fight.seats.iter().filter_map(|seat| Some((seat.slot, fight.head(seat.slot)?))).collect();
     }

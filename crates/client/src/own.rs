@@ -7,7 +7,7 @@ use crate::arena::Arena;
 use crate::fight::flat;
 use crate::gamepad::{Gamepad, GamepadInput};
 use crate::keys::{Bindings, Keys};
-use crate::net::{Blow, Connection, PlayerState, Push};
+use crate::net::{Blow, Connection, Push};
 use crate::shots::Fired;
 
 const BETWEEN_UPDATES: f32 = 0.02;
@@ -116,25 +116,17 @@ impl Own {
         }
     }
 
-    pub fn act(&mut self, arena: &mut Arena) -> Input {
-        let input = self.hands.act();
-        arena.press(self.slot, input);
-        input
-    }
-
-    pub fn tell(&mut self, seconds: f32, arena: &mut Arena, to: &Connection) -> io::Result<Option<PlayerState>> {
+    pub fn tell(&mut self, seconds: f32, arena: &mut Arena, to: &Connection) -> io::Result<()> {
         self.now += seconds;
-        self.tick_sync_death(seconds, arena, to)?;
-        if arena.fight().fighter(self.slot).is_some_and(|own| own.info.is_dead) {
-            return Ok(None);
+        if !arena.is_active(self.slot) {
+            return Ok(());
         }
-        if self.now - self.updated < BETWEEN_UPDATES {
-            return Ok(None);
+        self.tick_sync_death(seconds, arena, to)?;
+        if !arena.listens(self.slot) || self.now - self.updated < BETWEEN_UPDATES {
+            return Ok(());
         }
         self.updated = self.now;
-        let state = arena.tell(self.slot);
-        state.map_or(Ok(()), |state| to.report(&state, &std::mem::take(&mut self.shots)))?;
-        Ok(state)
+        arena.tell(self.slot).map_or(Ok(()), |state| to.report(&state, &std::mem::take(&mut self.shots)))
     }
 
     fn tick_sync_death(&mut self, seconds: f32, arena: &Arena, to: &Connection) -> io::Result<()> {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::UnityRandom;
-use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
+use sf_maps::draw::{Art, Pictures, Scene, Shot};
 use sf_stage::Look;
 
 use crate::board::{Board, Sheet};
@@ -74,7 +74,7 @@ struct Map {
 }
 
 pub struct Weaponry {
-    pub dropped: Vec<Option<DroppedWeapon>>,
+    pub dropped: Vec<Option<Scene>>,
     pub present: Scene,
     pub crown: Scene,
     pub shots: Vec<Option<Shot>>,
@@ -212,7 +212,7 @@ impl Painter {
         let in_hand = in_hand(character);
         let held = (0..).zip(&in_hand).map(|(weapon, scene)| (Model::Held(weapon), scene.copy_of(0)));
         let dropped = weaponry.dropped.into_iter();
-        let dropped = (0..).zip(dropped).filter_map(|(weapon, drop)| Some((Model::Dropped(weapon), drop?.scene)));
+        let dropped = (0..).zip(dropped).filter_map(|(weapon, drop)| Some((Model::Dropped(weapon), drop?)));
         let mut models: Vec<(Model, Scene)> = held
             .chain(dropped)
             .chain([(Model::Present, weaponry.present), (Model::Crown, weaponry.crown.copy_of(0))])

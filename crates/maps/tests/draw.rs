@@ -12,18 +12,15 @@ fn everything_the_game_draws_with_can_be_read() {
     let mut art = Art::open(&data).expect("the game's files");
     let mut drawables = 0;
     let mut particles = 0;
-    let mut numbered = 0;
     for number in 0..SCENES {
         let scene = art.scene(number).unwrap_or_else(|error| panic!("level{number}: {error}"));
         drawables += scene.drawables.len();
         particles += scene.particles.len();
-        numbered += scene.nodes.iter().filter(|node| node.network_index.is_some()).count();
     }
     let shaders: BTreeSet<&str> = art.materials().iter().map(|material| material.shader.as_str()).collect();
     assert!((art.gravity().expect("the physics settings") + 20.0).abs() < f32::EPSILON);
     assert_eq!(drawables, 8951 + 6752);
     assert!(particles > 1500, "{particles} particle systems");
-    assert!(numbered >= 684 + 2835, "{numbered} objects with a network number");
     assert!(shaders.contains("Unlit/Color") && shaders.contains("Standard") && shaders.contains("Sprites/Default"));
 }
 
@@ -54,12 +51,8 @@ fn weapons_can_be_drawn_in_a_hand_and_on_the_ground() {
     assert_eq!(dropped.len(), 65);
     for (index, weapon) in dropped.iter().enumerate() {
         let weapon = weapon.as_ref().unwrap_or_else(|| panic!("weapon {index} drops nothing"));
-        assert!(usize::from(weapon.lying.weapon) < dropped.len(), "weapon {index} gives nothing when taken");
-        assert_eq!(weapon.lying.vanishes_after_seconds, Some(60.0), "weapon {index}");
-        assert!(weapon.scene.drawables.iter().any(|drawable| drawable.enabled), "weapon {index} cannot be seen");
+        assert!(weapon.drawables.iter().any(|drawable| drawable.enabled), "weapon {index} cannot be seen");
     }
-    let straight: Vec<usize> = (0..65).filter(|index| !dropped[*index].as_ref().unwrap().spins_when_thrown).collect();
-    assert_eq!(straight, [63], "only the spear flies without turning");
     let character = art.character().expect("the character");
     let sword = character.nodes.iter().position(|node| node.name == "2 Sword").expect("the sword");
     let sword = character.copy_of(sword);

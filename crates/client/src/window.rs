@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
-use sf_game::Script;
+use sf_game::{Game, Script};
 use sf_maps::UnityRandom;
 use sf_maps::draw::Art;
 use sf_maps::editor::CustomLevel;
@@ -18,11 +18,13 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::board::Board;
+use crate::fight::Fight;
 use crate::keys::Key;
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice, presses_of};
 use crate::local_match::LocalMatch;
+use crate::match_view::{MapTurn, MatchView};
 use crate::net::Role;
-use crate::online::{MapTurn, Online};
+use crate::online::Online;
 use crate::online_room::OnlineRoom;
 use crate::options::{Options, Setting};
 use crate::painter::{Loose, Painter, Shown, Weaponry};
@@ -31,7 +33,6 @@ use crate::picture;
 use crate::pictures::{NOISE_SEED, recorded_numbers};
 use crate::render::{Gpu, Player};
 use crate::replay::Replay;
-use crate::show::Played;
 use crate::speaker::Speaker;
 use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
@@ -300,10 +301,13 @@ impl Open {
     }
 }
 
-fn played<'a>(online: &'a mut Option<Online>, local_match: &'a mut Option<LocalMatch>) -> Option<&'a mut dyn Played> {
+fn played<'a>(
+    online: &'a mut Option<Online>,
+    local_match: &'a mut Option<LocalMatch>,
+) -> Option<(&'a mut MatchView, &'a Game)> {
     match (online, local_match) {
-        (Some(online), _) => Some(online),
-        (None, Some(local_match)) => Some(local_match),
+        (Some(online), _) => Some((&mut online.view, &online.arena.game)),
+        (None, Some(local_match)) => Some((&mut local_match.view, &local_match.game)),
         (None, None) => None,
     }
 }
@@ -353,10 +357,7 @@ impl Viewer {
             }
             return Ok(());
         }
-        let mut scene = self.art.room_or_map(self.level)?;
-        if let Some(online) = &mut self.online {
-            online.enter(self.level, &mut scene);
-        }
+        let scene = self.art.room_or_map(self.level)?;
         if let Some(album) = &self.album {
             let name = album.recording.file_stem().unwrap_or_default().to_string_lossy();
             let numbers = album.recording.with_file_name(format!("{name}-{}-numbers.tsv", self.level));
@@ -365,8 +366,8 @@ impl Viewer {
                 open.painter.recorded_numbers = Some(recorded_numbers(&numbers, &self.art, &scene)?);
             }
         }
-        if let Some(local_match) = &mut self.local_match {
-            local_match.map_hums.enter(&scene);
+        if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
+            view.map_hums.enter(&scene);
         }
         let gravity = self.art.gravity()?;
         if comes_later {
@@ -416,9 +417,6 @@ impl Viewer {
             Some(MapTurn::Load(level)) => {
                 self.level = level;
                 self.read_level(true)?;
-                if self.online.is_some() {
-                    self.open.iter_mut().for_each(|open| open.painter.let_the_map_leave());
-                }
             }
             Some(MapTurn::Leave) => self.open.iter_mut().for_each(|open| open.painter.let_the_map_leave()),
             Some(MapTurn::Show) => {
@@ -446,33 +444,33 @@ impl Viewer {
             own.update(Frame::of(seconds), &playing.game.online_room);
             room = Some(own.board.sheets(None));
         }
-        let (Some(open), Some(played)) = (&mut self.open, played(&mut self.online, &mut self.local_match)) else {
+        let (Some(open), Some((view, game))) = (&mut self.open, played(&mut self.online, &mut self.local_match)) else {
             if let Some(open) = &mut self.open {
                 open.paint(&[], Loose { menu, sheets: room.into_iter().collect(), ..Loose::default() });
             }
             self.end_of_frame();
             return Ok(());
         };
-        if let Some(world) = open.painter.move_maps(&played.maps()) {
-            played.follow(&world);
+        if let Some(world) = open.painter.move_maps(&view.maps(game)) {
+            view.map_hums.follow(&world);
         }
-        for noise in played.take_noises() {
+        for noise in view.take_noises() {
             self.speaker.iter().for_each(|speaker| speaker.make(noise));
         }
-        self.speaker.iter().for_each(|speaker| speaker.hum(played.hums()));
-        open.painter.slide(played.map_slid_to());
-        open.painter.view.shaken_by = played.shaken_by() * shake;
+        self.speaker.iter().for_each(|speaker| speaker.hum(view.hums()));
+        open.painter.slide(view.map_slid_to(game));
+        open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
         let loose = || {
-            let mut loose = Loose { menu: menu.clone(), ..played.loose() };
+            let mut loose = Loose { menu: menu.clone(), ..view.loose(game) };
             loose.sheets.extend(room.clone());
             loose
         };
         self.frames_drawn += 1;
         if let Some(album) = self.album.as_ref().filter(|album| album.frames.contains(&self.frames_drawn)) {
             let picture = album.folder.join(format!("{}.png", self.frames_drawn));
-            open.save(&picture, &played.players_shown(), loose())?;
+            open.save(&picture, &view.players_shown(game), loose())?;
         }
-        open.paint(&played.players_shown(), loose());
+        open.paint(&view.players_shown(game), loose());
         self.end_of_frame();
         Ok(())
     }
@@ -576,15 +574,9 @@ impl Viewer {
             self.options.write_labels(&mut menu.board);
         }
         let show_wins = self.options.show_wins();
-        if let Some(playing) = &mut self.local_match {
-            let wins = playing.win_counts();
-            if let Some(announcer) = &mut playing.show.props.announcer {
-                announcer.toggle_win_counter_visibility(show_wins, wins);
-            }
-        }
-        if let Some(online) = &mut self.online {
-            let wins = online.win_counts();
-            if let Some(announcer) = &mut online.show.props.announcer {
+        if let Some((view, game)) = played(&mut self.online, &mut self.local_match) {
+            let wins = view.win_counts(game);
+            if let Some(announcer) = &mut view.show.props.announcer {
                 announcer.toggle_win_counter_visibility(show_wins, wins);
             }
         }
@@ -744,8 +736,8 @@ impl ApplicationHandler for Viewer {
             painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures });
             let online_room = self.online_room.insert(OnlineRoom::new(&mut self.art)?);
             let mut boards = vec![&*menu, &online_room.board];
-            let online = self.online.as_ref().map(|online| &online.show);
-            if let Some(show) = online.or(self.local_match.as_ref().map(|playing| &playing.show)) {
+            if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
+                let show = &view.show;
                 boards.extend(show.props.talk.iter().flat_map(Talk::boards));
                 boards.extend(show.props.announcer.iter().map(|announcer| &announcer.board));
             }

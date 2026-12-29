@@ -10,18 +10,18 @@ GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map	missing: maps 
 GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: maps from the level editor
 GameManager.LoadMapCourotine	inline	crates/game/src/travel.rs::Game::load_map	starts the coroutine	alike in matches/three-maps-manager
 GameManager.OnLevelFinishedLoading	inline	crates/game/src/travel.rs::Game::load_the_scene_asked_for		alike in matches/three-maps-manager
-GameManager.MovePlayer	own	crates/game/src/travel.rs::Game::go_on_moving	missing: a network match
-GameManager.<MovePlayer>c__Iterator6.MoveNext	own	crates/game/src/travel.rs::Game::go_on_moving	missing: a network match, the abilities of a boss
-GameManager.PrepareMapForTravel	own	crates/game/src/travel.rs::Game::let_the_map_go	missing: a network match
-GameManager.<PrepareMapForTravel>c__Iterator3.MoveNext	own	crates/game/src/travel.rs::Game::let_the_map_go	missing: a network match
+GameManager.MovePlayer	own	crates/game/src/travel.rs::Game::go_on_moving	missing: the abilities of a boss
+GameManager.<MovePlayer>c__Iterator6.MoveNext	own	crates/game/src/travel.rs::Game::go_on_moving	missing: the abilities of a boss
+GameManager.PrepareMapForTravel	port	crates/game/src/travel.rs::Game::let_the_map_go	the part for a network match has tests
+GameManager.<PrepareMapForTravel>c__Iterator3.MoveNext	port	crates/game/src/travel.rs::Game::let_the_map_go	with hide_the_map_info and let_the_players_go; the part for a network match has tests
 GameManager.RemoveMap	port	crates/game/src/travel.rs::Game::remove_map		alike in matches/three-maps-manager
 GameManager.<RemoveMap>c__Iterator2.MoveNext	port	crates/game/src/travel.rs::Game::remove_map	a coroutine	alike in matches/three-maps-manager
-GameManager.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::detach_device
+GameManager.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player	
 GameManager.ReviveAllPlayers	port	crates/game/src/game_manager.rs::Game::revive_all_players		alike in matches/three-maps-manager
-GameManager.RevivePlayer	own	crates/game/src/game_manager.rs::Game::revive_player	missing: who died just before a network match goes on
-GameManager.SpawnRandomWeapon	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: a network match
-GameManager.StartMapSequence	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: a network match
-GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: a network match
+GameManager.RevivePlayer	port	crates/game/src/game_manager.rs::Game::revive_player	who died just before a network match goes on has a test
+GameManager.SpawnRandomWeapon	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: what a host does in a network match
+GameManager.StartMapSequence	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: maps that have to be downloaded, the weapons a host numbers
+GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: maps that have to be downloaded, the weapons a host numbers
 GameManager.StartMatch	own	crates/game/src/game_manager.rs::Game::start_match	missing: achievements
 ControllerHandler..ctor	inline	crates/game/src/controller_handler.rs::ControllerHandler::player	an empty list of players
 ControllerHandler.CreatePlayer	port	crates/game/src/controller_handler.rs::Game::create_player		alike in matches/three-maps-manager
@@ -29,7 +29,7 @@ ControllerHandler.FindPlayerUsingDevice	port	crates/game/src/controller_handler.
 ControllerHandler.ThereIsNoPlayerUsingDevice	inline	crates/game/src/controller_handler.rs::ControllerHandler::player_using_device		alike in matches/three-maps-manager
 ControllerHandler.ThereIsNoPlayerOnKeyBoard	inline	crates/game/src/controller_handler.rs::ControllerHandler::player_using_device	the keyboard is a device here
 ControllerHandler.OnDeviceDetached	port	crates/game/src/controller_handler.rs::Game::detach_device
-ControllerHandler.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::detach_device
+ControllerHandler.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player	
 ControllerHandler.Update	port	crates/game/src/controller_handler.rs::Game::let_players_join		alike in matches/three-maps-manager
 LevelSelection.GetNextLevel	own	crates/game/src/level_selection.rs::LevelSelection::get_next_level	missing: maps a network match leaves out
 MapSelectionHandler.GetRandomLevel	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_random_next_level	custom maps and network filtering have tests	alike in matches/three-maps-manager
@@ -48,3 +48,11 @@ OnlineRoom.Update	own	crates/game/src/online_room.rs::Game::update_the_online_ro
 OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room
 OnlineRoom.CheckDoor	own	crates/game/src/online_room.rs::Game::check_door	missing: the camera
 RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around
+GameManager.NetworkAllPlayersDiedButOne	port	crates/game/src/game_manager.rs::Game::network_all_players_died_but_one	has tests
+GameManager.StartCountdownAfterSeconds	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds	has tests
+GameManager.<StartCountdownAfterSeconds>c__Iterator4.MoveNext	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds	has tests
+GameManager.StartCountDown	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
+GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
+GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down; has tests
+GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby	only the maps of the game have a number
+OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missing: what it switches on and off, the camera

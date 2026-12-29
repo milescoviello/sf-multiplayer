@@ -8,6 +8,8 @@ use crate::game::{Game, Happening};
 use crate::level_selection::NextLevel;
 
 const ONE_ABOVE: Vec3 = vec3(0.0, 1.0, 0.0);
+const LATE_COMERS_FALL_FROM: Vec3 = vec3(0.0, 12.0, 0.0);
+const THE_DEAD_WAIT_AT: Vec3 = vec3(0.0, -100.0, 0.0);
 
 #[derive(Clone, Copy)]
 pub struct Holder {
@@ -50,6 +52,7 @@ pub struct Maps {
     move_player_time: f32,
     asked_for: Option<NextLevel>,
     old: Option<u64>,
+    has_come: bool,
     lets_things_shrink: bool,
     blown_away: Vec<usize>,
 }
@@ -66,6 +69,7 @@ impl Maps {
             move_player_time: travel.players_seconds,
             asked_for: None,
             old: None,
+            has_come: true,
             lets_things_shrink: false,
             blown_away: vec![],
         }
@@ -74,10 +78,14 @@ impl Maps {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Routine {
-    StartMapSequence { next: NextLevel, at: Sequence },
+    StartMapSequence { next: NextLevel, move_players: bool, at: Sequence },
     LoadMap { at: Loading },
     RemoveMap { map: u64, until: f64 },
     PrepareMapForTravel { until: f64 },
+    HideMapInfo { until: f64 },
+    InitSyncedObjects { until: f64 },
+    StartCountdownAfterSeconds { timer: f32 },
+    CountDown { until: f64 },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -123,10 +131,16 @@ impl Game {
         maps.animation.update(frame, &mut maps.holder);
         for routine in std::mem::take(&mut self.manager.routines) {
             match routine {
-                Routine::StartMapSequence { next, at } => self.go_on_with_the_sequence(next, at),
+                Routine::StartMapSequence { next, move_players, at } => {
+                    self.go_on_with_the_sequence(next, move_players, at);
+                }
                 Routine::LoadMap { at } => self.load_map(at),
                 Routine::RemoveMap { map, until } => self.remove_map(map, until),
                 Routine::PrepareMapForTravel { until } => self.let_the_map_go(until),
+                Routine::HideMapInfo { until } => self.hide_the_map_info(until),
+                Routine::InitSyncedObjects { until } => self.let_the_players_go(until),
+                Routine::StartCountdownAfterSeconds { timer } => self.start_countdown_after_seconds(timer),
+                Routine::CountDown { until } => self.count_down(until),
             }
         }
     }
@@ -147,16 +161,24 @@ impl Game {
         }
     }
 
-    fn is_waiting(&self, until: f64) -> bool {
+    pub(crate) fn is_waiting(&self, until: f64) -> bool {
         const LESS_THAN_A_FRAME: f64 = 1e-4;
         self.realtime + LESS_THAN_A_FRAME < until
     }
 
-    pub(crate) fn start_map_sequence(&mut self, next: NextLevel) {
-        self.go_on_with_the_sequence(next, Sequence::SlowsDown);
+    /// The game would load both maps when a host changes the map twice in a row, and each player could see another one.
+    pub(crate) fn stop_the_travel_underway(&mut self) {
+        self.manager.routines.retain(|routine| matches!(routine, Routine::RemoveMap { .. }));
+        self.manager.moving.clear();
+        self.manager.maps.asked_for = None;
+        self.stop_the_countdown();
     }
 
-    fn go_on_with_the_sequence(&mut self, next: NextLevel, at: Sequence) {
+    pub(crate) fn start_map_sequence(&mut self, next: NextLevel, move_players: bool) {
+        self.go_on_with_the_sequence(next, move_players, Sequence::SlowsDown);
+    }
+
+    fn go_on_with_the_sequence(&mut self, next: NextLevel, move_players: bool, at: Sequence) {
         const SLOWEST: f32 = 0.01;
         const SLOWS_PER_SECOND: f32 = 3.0;
         const NEW_MAP_COMES_AFTER: f64 = 1.1;
@@ -176,14 +198,14 @@ impl Game {
             Sequence::IsLoading => Sequence::HasLoaded,
             Sequence::HasLoaded => {
                 self.happened.push(Happening::OldMapLeaves);
-                self.send_the_players_to_the_map(next);
+                self.send_the_players_to_the_map(next, move_players);
                 self.remove_the_old_map();
                 Sequence::Waits { until: self.realtime + NEW_MAP_COMES_AFTER }
             }
             Sequence::Waits { until } if self.is_waiting(until) => at,
             Sequence::Waits { .. } => return self.let_the_map_come(next),
         };
-        self.manager.routines.push(Routine::StartMapSequence { next, at });
+        self.manager.routines.push(Routine::StartMapSequence { next, move_players, at });
     }
 
     fn is_loading(&self) -> bool {
@@ -210,7 +232,11 @@ impl Game {
 
     pub(crate) fn load_the_scene_asked_for(&mut self) {
         let Some(next) = self.manager.maps.asked_for.take() else { return };
-        self.manager.maps.old = self.brawl.set_the_map_aside();
+        if std::mem::replace(&mut self.manager.maps.has_come, false) {
+            self.manager.maps.old = self.brawl.set_the_map_aside();
+        } else {
+            self.brawl.unload(&mut self.stage, MAP);
+        }
         if let Some(old) = self.manager.maps.old {
             self.manager.maps.following.iter_mut().filter(|map| **map == MAP).for_each(|map| *map = old);
         }
@@ -218,6 +244,7 @@ impl Game {
         if let Some(map) = map_of(&files.pack, &self.map_selection_handler.workshop_maps, next) {
             self.brawl.enter(&mut self.stage, &map.tree);
             self.happened.push(Happening::MapIsThere { scene: map.scene });
+            self.note_what_the_map_shares();
         }
     }
 
@@ -232,14 +259,23 @@ impl Game {
         }
     }
 
-    fn send_the_players_to_the_map(&mut self, next: NextLevel) {
+    fn send_the_players_to_the_map(&mut self, next: NextLevel, move_players: bool) {
         let files = self.files.clone();
         let Some(map) = map_of(&files.pack, &self.map_selection_handler.workshop_maps, next).cloned() else { return };
         self.manager.dont_spawn_items = map.no_weapon_drops;
         self.manager.extra_spawn_weapon_time = map.extra_weapon_delay;
-        for (place, player) in self.players().into_iter().enumerate() {
-            let point = map.spawn_points.get(place).or(map.spawn_points.first());
-            self.move_player(player, point.copied().map_or(Vec3::ZERO, Vec3::from_array));
+        for (place, player) in self.controller_handler.players.clone().into_iter().enumerate() {
+            let fighter = &self.brawl.fighters[player.fighter];
+            let target_position = if player.network.is_some() && fighter.controller.has_control && !move_players {
+                if fighter.health_handler.first_death_flag { THE_DEAD_WAIT_AT } else { LATE_COMERS_FALL_FROM }
+            } else {
+                let is_seat = player.network.is_some();
+                let given = self.multiplayer_manager.places.get(&player.player_id).copied();
+                let place = if is_seat { given.unwrap_or(player.player_id) } else { place };
+                let point = map.spawn_points.get(place).or(map.spawn_points.first());
+                point.copied().map_or(Vec3::ZERO, Vec3::from_array)
+            };
+            self.move_player(player.fighter, target_position);
         }
     }
 
@@ -286,6 +322,7 @@ impl Game {
         const TIED_FOR: f64 = 1.0;
         let scene = map_of(&self.files.pack, &self.map_selection_handler.workshop_maps, next).map(|map| map.scene);
         self.manager.maps.animation.state1 = false;
+        self.manager.maps.has_come = true;
         self.manager.maps.following.push(MAP);
         if let Some(map) = self.brawl.levels.get_mut(&MAP) {
             map.cues.push(Cue::SlideIn);
@@ -296,10 +333,41 @@ impl Game {
     }
 
     fn let_the_map_go(&mut self, until: f64) {
+        const SYNCED_AFTER: f64 = 0.5;
+        const SHOWS_THE_MAP_INFO_FOR: f64 = 1.0;
         if self.is_waiting(until) || self.manager.maps.animation.is_animating() {
             self.manager.routines.push(Routine::PrepareMapForTravel { until });
-        } else if let Some(map) = self.brawl.levels.get_mut(&MAP) {
+            return;
+        }
+        if let Some(map) = self.brawl.levels.get_mut(&MAP) {
             map.cues.push(Cue::LetGo);
+        }
+        if self.is_network_match() {
+            self.time.manager_time = 0.0;
+            self.happened.push(Happening::ReadyUp);
+            self.manager.routines.push(Routine::InitSyncedObjects { until: self.realtime + SYNCED_AFTER });
+        } else {
+            self.manager.routines.push(Routine::HideMapInfo { until: self.realtime + SHOWS_THE_MAP_INFO_FOR });
+        }
+    }
+
+    fn hide_the_map_info(&mut self, until: f64) {
+        if self.is_waiting(until) {
+            self.manager.routines.push(Routine::HideMapInfo { until });
+        } else {
+            self.happened.push(Happening::MapInfoHides);
+        }
+    }
+
+    fn let_the_players_go(&mut self, until: f64) {
+        if self.is_waiting(until) {
+            self.manager.routines.push(Routine::InitSyncedObjects { until });
+            return;
+        }
+        self.init_synced_objects();
+        self.start_countdown_after_seconds(0.0);
+        for player in self.players() {
+            self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);
         }
     }
 
@@ -336,10 +404,12 @@ impl Game {
             let remaining_distance = target_position + ONE_ABOVE - self.hip(player);
             self.brawl.fighters[player].carry_by(&mut self.stage.scene, remaining_distance);
         } else {
-            self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);
+            if !self.is_network_match() {
+                self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);
+            }
             self.brawl.fighters[player].set_collision(&mut self.stage.scene, true);
             self.revive_all_players();
-            self.manager.in_fight = true;
+            self.manager.in_fight |= !self.is_network_match();
             return;
         }
         self.manager.moving.push(moving);

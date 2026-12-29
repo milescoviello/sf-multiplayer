@@ -94,7 +94,7 @@ pub use rigidbody_settings::RigidbodySettings;
 pub use rotation::Rotation;
 pub use saw::{Saw, SawState};
 pub use scenes::START;
-pub use shots::{Bullet, BulletState, Burst, Facet, Flight, OnHit, Shot, Volley};
+pub use shots::{Bullet, BulletState, Burst, Flight, OnHit, Shot, Volley};
 pub use snake::Mind;
 pub use snake_ai::SnakeAI;
 pub use spin::Spin;

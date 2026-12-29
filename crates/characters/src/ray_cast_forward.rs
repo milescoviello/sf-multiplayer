@@ -109,10 +109,7 @@ impl Brawl {
         let is_met = |layer: u8| mask >> (layer % 32) & 1 == 1;
         let counts = |scene: &Scene, hit: &RaycastHit| !(ignore_players && self.is_a_player(scene, hit.shape));
         let shapes = scene.nearest(&Cast { from, along, reach, radius: 0.0 }, |shape| is_met(shape.layer));
-        let facets = self.facets.iter().filter(|facet| is_met(facet.layer));
-        let facets = facets.filter_map(|facet| Some(RaycastHit { shape: None, at: facet.meets(from, along, reach)? }));
-        let shapes = shapes.map(|(shape, at)| RaycastHit { shape: Some(shape), at });
-        let thin = facets.chain(shapes).min_by(|one, other| one.at.distance.total_cmp(&other.at.distance));
+        let thin = shapes.map(|(shape, at)| RaycastHit { shape: Some(shape), at });
         if let Some(found) = thin.filter(|found| counts(scene, found)) {
             return Some(found);
         }

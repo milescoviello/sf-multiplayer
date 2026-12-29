@@ -69,8 +69,7 @@ impl Brawl {
             let place = own.body.map_or(own.place, |body| stage.scene.bodies[body].pose().child(&own.place));
             Some((own.body, ray(&own.form, &place, from, along, reach)?))
         });
-        let facets = self.facets.iter().filter_map(|facet| Some((None, facet.meets(from, along, reach)?)));
-        for (body, hit) in shapes.chain(facets).collect::<Vec<_>>() {
+        for (body, hit) in shapes.collect::<Vec<_>>() {
             let struck = body.and_then(|body| self.owners.get(&body).copied());
             let is_own = by.is_some() && struck.map(|(target, _)| target) == by;
             if length(hit.point - muzzle) < SPARES_THE_MUZZLE || is_own {

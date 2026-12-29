@@ -100,12 +100,12 @@ fn wait_for(connection: &mut Connection, wanted: impl Fn(&Event) -> bool) -> Eve
 fn players_and_a_spectator_see_the_same_match() {
     let running = Running::new();
     let mut watcher = running.join("MAIN", 1003, Role::OnlyWatches);
-    assert_eq!(wait_for(&mut watcher, |_| true), Event::Joined { slot: 2, scene: 0 });
+    assert_eq!(wait_for(&mut watcher, |_| true), Event::Joined { slot: 2, scene: 0, others: vec![] });
     assert_eq!(wait_for(&mut running.join("MAIN", 1004, Role::OnlyWatches), |_| true), Event::NoSeat);
     let mut first = running.join("MAIN", 1001, Role::Plays);
-    assert_eq!(wait_for(&mut first, |_| true), Event::Joined { slot: 0, scene: 0 });
+    assert_eq!(wait_for(&mut first, |_| true), Event::Joined { slot: 0, scene: 0, others: vec![] });
     let mut second = running.join("MAIN", 1002, Role::Plays);
-    assert_eq!(wait_for(&mut second, |_| true), Event::Joined { slot: 1, scene: 0 });
+    assert_eq!(wait_for(&mut second, |_| true), Event::Joined { slot: 1, scene: 0, others: vec![0] });
 
     let state = PlayerState { position: [2.5, -4.0], weapon: 3, ..PlayerState::default() };
     let state = PlayerState { fighting: 1, ..state };
@@ -113,7 +113,7 @@ fn players_and_a_spectator_see_the_same_match() {
     first.report(&state, &shots).expect("sent");
     for client in [&mut second, &mut watcher] {
         let fired = wait_for(client, |event| matches!(event, Event::PlayerFired { .. }));
-        assert_eq!(fired, Event::PlayerFired { slot: 0, shots: shots.clone() });
+        assert_eq!(fired, Event::PlayerFired { slot: 0, weapon: 2, shots: shots.clone() });
     }
     first.report(&state, &[]).expect("sent");
     for client in [&mut second, &mut watcher] {

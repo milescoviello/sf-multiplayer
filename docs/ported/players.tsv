@@ -157,8 +157,8 @@ HealthHandler.TakeDamage	port	crates/characters/src/health_handler.rs::HealthHan
 HealthHandler.TakeDamage#2	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage_from_network	missing: the damage taken for the achievements
 HealthHandler.FallOut	inline	crates/client/src/noises.rs#cues	the client plays the sound
 HealthHandler.DealLavaDamage	port	crates/characters/src/health_handler.rs::HealthHandler::deal_lava_damage	the client sends the push
-HealthHandler.DiedWithinSeconds	missing		who joins a running match
-HealthHandler.ForcedDie	port	crates/characters/src/health_handler.rs::HealthHandler::forced_die	missing: the mark of someone who joined a running match
+HealthHandler.DiedWithinSeconds	port	crates/characters/src/health_handler.rs::HealthHandler::died_within_seconds	who joins a running match
+HealthHandler.ForcedDie	port	crates/characters/src/health_handler.rs::HealthHandler::forced_die	
 HealthHandler.Die	port	crates/characters/src/health_handler.rs::HealthHandler::die	missing: a computer player, a map that is tried out in the editor
 HealthHandler.WaitThen	missing		the end of a map that is tried out in the editor
 BodyPart..ctor	inline	crates/characters/src/body_part.rs::BodyPart::of_flesh	the values a script starts with	alike in hits/*
@@ -174,8 +174,8 @@ BodyPart.KineticEnergy	missing		the game throws its result away
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay	no recording has someone below a heavy piece
 GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
 WeaponPickUp..ctor	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the values a script starts with	alike in matches/three-maps-weapons
-WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	missing: tells the network of weapons that lie on the map
-WeaponPickUp.InitGroundWeapon	inline	crates/stage/src/scripts/weapon_pick_up.rs::WeaponPickUp::new	calls Awake for weapons that lie on a map; missing: tells the network of them
+WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the network hears of weapons on a map from Game::note_what_the_map_shares
+WeaponPickUp.InitGroundWeapon	inline	crates/stage/src/scripts/weapon_pick_up.rs::WeaponPickUp::new	calls Awake for weapons that lie on a map
 WeaponPickUp.InitNetwork	inline	crates/client/src/weapons.rs::Weapons::add	missing: the number is kept beside the weapon
 WeaponPickUp.InsertIntoBlackHole	own	crates/characters/src/black_hole.rs::Brawl::swallow_the_rest	an open hole takes every weapon that lies around
 WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
@@ -192,7 +192,7 @@ Controller.RotateTowardsMouse	inline	crates/characters/src/controller.rs::Contro
 Controller.SetNewLookRotation	port	crates/characters/src/controller.rs::Controller::set_new_look_rotation	what other players report
 Controller.get_LookRotation	inline	crates/characters/src/fighter/remote.rs::Fighter::tell	what the player reports to others
 Controller.SetCollision	port	crates/characters/src/fighter/remote.rs::Fighter::set_collision		alike in matches/three-maps-players
-Controller.TakeLocalControl	inline	crates/client/src/arena/map.rs::Arena::plays_here	missing: the actions of the device
+Controller.TakeLocalControl	inline	crates/game/src/multiplayer_manager.rs::Game::on_player_spawned	missing: the actions of the device
 Controller.get_PlayerActions	inline	crates/client/src/own.rs::Hands::act	missing: keys the player chose
 Controller.LateUpdate	missing		nobody is kicked: CheckForInput always says yes
 Controller.CheckForKick	missing		nobody is kicked: CheckForInput always says yes

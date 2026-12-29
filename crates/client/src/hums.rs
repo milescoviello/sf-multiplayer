@@ -207,11 +207,8 @@ mod tests {
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0; 3],
             scripts: vec![],
-            network_index: None,
-            weapon: None,
             layer: 0,
             mass: None,
-            colliders: vec![],
         };
         let voices = vec![voice(None), voice(Some([2.0, 0.0]))];
         let mut hums = MapHums::default();
@@ -236,11 +233,8 @@ mod tests {
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0; 3],
             scripts: scripts.iter().map(|script| Rc::from(*script)).collect(),
-            network_index: None,
-            weapon: None,
             layer: 0,
             mass: None,
-            colliders: vec![],
         };
         let nodes = vec![
             node("Map", None, &[]),
