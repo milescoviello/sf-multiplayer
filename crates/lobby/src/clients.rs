@@ -118,6 +118,24 @@ impl Clients {
         self.list.iter_mut()
     }
 
+    pub fn recipients(&self, ignore_server: bool, ignore_user_id: u64, server_steam_id: u64) -> Vec<SocketAddr> {
+        let mut seen = Vec::new();
+        self.iter()
+            .filter_map(|client| {
+                let id = client.steam_id;
+                if id == 0
+                    || (ignore_server && id == server_steam_id)
+                    || (ignore_user_id != 0 && id == ignore_user_id)
+                    || seen.contains(&id)
+                {
+                    return None;
+                }
+                seen.push(id);
+                Some(client.address)
+            })
+            .collect()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.list.is_empty()
     }
@@ -178,5 +196,47 @@ impl Clients {
 
     pub fn free_slot(&self, mut seats: Range<u8>) -> Option<u8> {
         seats.find(|slot| self.list.iter().all(|client| client.slot != Some(*slot)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn client(address: &str, steam_id: u64) -> Client {
+        let mut client = Client::new(address.parse().unwrap(), 0.0);
+        client.steam_id = steam_id;
+        client
+    }
+
+    #[test]
+    fn client_list_replaces_and_removes_by_address() {
+        let mut clients = Clients::default();
+        let address = "127.0.0.1:1001".parse().unwrap();
+        clients.add(client("127.0.0.1:1001", 10));
+        clients.add(client("127.0.0.1:1001", 20));
+        assert_eq!(clients.iter().count(), 1);
+        assert_eq!(clients.at(address).unwrap().steam_id, 20);
+        assert!(clients.remove(address).is_some());
+        assert!(clients.remove(address).is_none());
+    }
+
+    #[test]
+    fn recipients_filter_and_deduplicate_like_the_game() {
+        let mut clients = Clients::default();
+        clients.add(client("127.0.0.1:1001", 0));
+        clients.add(client("127.0.0.1:1002", 10));
+        clients.add(client("127.0.0.1:1003", 20));
+        clients.add(client("127.0.0.1:1004", 10));
+        clients.add(client("127.0.0.1:1005", 30));
+        assert_eq!(
+            clients.recipients(false, 0, 0),
+            vec![
+                "127.0.0.1:1002".parse().unwrap(),
+                "127.0.0.1:1003".parse().unwrap(),
+                "127.0.0.1:1005".parse().unwrap()
+            ]
+        );
+        assert_eq!(clients.recipients(true, 20, 10), vec!["127.0.0.1:1005".parse().unwrap()]);
     }
 }
