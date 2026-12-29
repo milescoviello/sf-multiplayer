@@ -109,13 +109,15 @@ fn two_players_go_through_every_map_in_a_row() {
     let game = std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA is set");
     let files = GameFiles::read(game.as_ref()).expect("the game's files are read");
     let mut arena = Arena::new(files.anatomy.clone(), files.pack.physics.clone());
-    [0, 1].into_iter().for_each(|slot| arena.play(slot, Vec2::new(5.0, f32::from(slot))));
+    for slot in [0, 1] {
+        arena.play(slot, Vec2::new(5.0, f32::from(slot)));
+    }
     for map in &files.pack.maps {
         arena.enter(&Walls::default(), &Walls::default(), Some(map));
         let point = |slot: u8| map.spawn_points.get(usize::from(slot)).unwrap_or(&map.spawn_points[0]);
         arena.begin_at(|slot| Vec2::new(point(slot)[1], point(slot)[2]));
         arena.let_them_fight(true);
         (0..240).for_each(|_| arena.step(FRAME, 1.0));
-        assert!(arena.map_places().values().all(|place| place.is_finite()), "{}", map.name);
+        assert!(arena.map_places().values().all(Affine3A::is_finite), "{}", map.name);
     }
 }
