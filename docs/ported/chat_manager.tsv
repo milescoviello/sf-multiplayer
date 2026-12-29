@@ -1,0 +1,9 @@
+ChatManager.Awake	own	crates/client/src/talk.rs::Talk::new	network-match gating remains in #304
+ChatManager.Start	own	crates/client/src/talk.rs::Talk::new	UI and audio references remain in #304
+ChatManager.Update	own	crates/client/src/online.rs::Online::press	focus, shake and option gating remain in #304
+ChatManager.StartTyping	port	crates/client/src/talk.rs::Talk::press	typing start and empty-input behavior have tests
+ChatManager.StopTyping	port	crates/client/src/talk.rs::Talk::press	message filtering and empty-input behavior have tests
+ChatManager.SendChatMessage	port	crates/client/src/online.rs::Online::press	local send and local bubble have tests
+ChatManager.Talk	port	crates/client/src/talk.rs::Talk::say	UTF-16 bubble duration has tests
+ChatManager.ReplaceUnacceptableWords	port	crates/maps/src/draw/screen.rs::ChatRules::polite	category replacement has tests
+DontBeRude.CensorString	port	crates/maps/src/draw/screen.rs::ChatRules::polite	word-list replacement has tests
