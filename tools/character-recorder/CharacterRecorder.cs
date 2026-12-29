@@ -244,10 +244,17 @@ namespace CharacterRecorder
                 int player = int.Parse(words[2], CultureInfo.InvariantCulture);
                 ScriptedPad pad = Pads[player];
                 if (words[3] == "take") Take(Players[player].GetComponent<Fighting>(), int.Parse(words[4], CultureInfo.InvariantCulture));
+                else if (words[3] == "fly") Fly(Players[player], int.Parse(words[4], CultureInfo.InvariantCulture));
                 else if (words[3] == "hurt") Players[player].GetComponent<HealthHandler>().TakeDamage(Number(words[4]), words.Length > 5 ? Players[int.Parse(words[5], CultureInfo.InvariantCulture)] : null);
                 else if (words[3] == "press" || words[3] == "release") pad.Button(words[4], words[3] == "press");
                 else pad.Stick(words[3] == "move", Number(words[4]), Number(words[5]));
             }
+        }
+
+        private void Fly(Controller player, int ability)
+        {
+            ControllerHandler.Instance.players = Players;
+            player.GetComponent<SetMovementAbility>().SetAbility(ability);
         }
 
         public virtual IEnumerator NoteFrames()

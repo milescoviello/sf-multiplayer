@@ -57,7 +57,9 @@ impl RayCastForward {
         let ray = Self::move_on(bullet, &holder);
         let RayCastForward { mask, own, .. } = bullet.forward;
         let Some(hit) = brawl.first_hit(&mut stage.scene, &ray, mask, own.ignore_players) else { return };
-        if own.only_bosses && brawl.is_a_player(&stage.scene, hit.shape) {
+        let struck = brawl.player_with(&stage.scene, hit.shape);
+        let is_no_boss = struck.is_some_and(|player| !brawl.fighters[player].controller.can_fly);
+        if (own.only_bosses || volley.only_bosses) && is_no_boss {
             return;
         }
         let is_blocked = ProjectileCollision::hit_object(brawl, stage, volley, bullet, flight, &hit);
@@ -98,16 +100,17 @@ fn scattered(turn: Quat, degrees: f32, random: &mut fastrand::Rng) -> Quat {
 }
 
 impl Brawl {
-    fn is_a_player(&self, scene: &Scene, shape: Option<ShapeId>) -> bool {
-        let body = shape.and_then(|shape| scene.shapes[shape].body);
-        body.is_some_and(|body| self.owners.contains_key(&body))
+    fn player_with(&self, scene: &Scene, shape: Option<ShapeId>) -> Option<usize> {
+        let body = shape.and_then(|shape| scene.shapes[shape].body)?;
+        self.owners.get(&body).map(|(player, _)| *player)
     }
 
     fn first_hit(&self, scene: &mut Scene, ray: &Ray, mask: u32, ignore_players: bool) -> Option<RaycastHit> {
         const THICKNESS: f32 = 0.3;
         let (from, along, reach) = (ray.from, casts::direction(ray.direction), length(ray.direction));
         let is_met = |layer: u8| mask >> (layer % 32) & 1 == 1;
-        let counts = |scene: &Scene, hit: &RaycastHit| !(ignore_players && self.is_a_player(scene, hit.shape));
+        let counts =
+            |scene: &Scene, hit: &RaycastHit| !(ignore_players && self.player_with(scene, hit.shape).is_some());
         let shapes = scene.nearest(&Cast { from, along, reach, radius: 0.0 }, |shape| is_met(shape.layer));
         let thin = shapes.map(|(shape, at)| RaycastHit { shape: Some(shape), at });
         if let Some(found) = thin.filter(|found| counts(scene, found)) {

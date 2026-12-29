@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: the boss of the Halloween maps
+
+- Whoever takes the boss's weapon on Halloween2, 5, 8 and 11 becomes the boss: they fly with beating wings instead of
+  walking, have 250 or 500 health and as much again for each other player, wake everyone who is dead, and lose it all at
+  the next map. Weapons that only hurt a boss pass through the others while one is alive. Three recorded fights with a
+  boss are the same as in the game to the last bit. Its look, the bar of its health and its music are still missing.
+
 ## 2026-12-29: the statistics after thirty maps
 
 - The level that comes after thirty maps says who has the most and the fewest kills, falls, hits, weapons, shots,

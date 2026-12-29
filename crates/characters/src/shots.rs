@@ -7,7 +7,7 @@ use sf_physics::{BodyId, Scene, ShapeId};
 use sf_stage::Stage;
 
 use crate::devices::{Source, Stuck, shakes};
-use crate::fighter::{Brawl, Event};
+use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
 use crate::projectile_bounce::ProjectileBounce;
 use crate::projectile_collision::ProjectileCollision;
@@ -124,6 +124,7 @@ pub struct Volley {
     pub age: f32,
     seconds_left: f32,
     pub bullets: Vec<Bullet>,
+    pub only_bosses: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -297,8 +298,12 @@ impl Brawl {
         for (place, shake) in shakes {
             self.shake_at_start(scene, &shake, &Object::alone(&root.child(&place)));
         }
+        let is_boss = |fighter: &Fighter| fighter.controller.can_fly && !fighter.info.is_dead;
+        let only_bosses = matches!(source, Source::Shot(weapon) if self.anatomy.armory[weapon].settings.is_boss_only)
+            && self.fighters.iter().filter(|fighter| !fighter.bodies.is_empty()).any(is_boss);
         self.volleys_fired += 1;
-        self.volleys.push(Volley { id: self.volleys_fired, source, shooter, root, age: 0.0, seconds_left, bullets });
+        let (id, age) = (self.volleys_fired, 0.0);
+        self.volleys.push(Volley { id, source, shooter, root, age, seconds_left, bullets, only_bosses });
         true
     }
 

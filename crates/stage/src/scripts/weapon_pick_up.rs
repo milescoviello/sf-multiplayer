@@ -18,18 +18,20 @@ pub struct WeaponPickUp {
     pub counter: f32,
     pub cant_be_pickled_up_for: f32,
     pub current_dead_time: f32,
+    pub send_the_movement_ability: Option<usize>,
     up_force: f32,
     returns_to: Option<Vec3>,
     is_solid: bool,
 }
 
 impl WeaponPickUp {
-    pub fn new(up_force: f32, returns_to: Option<[f32; 3]>) -> Self {
+    pub fn new(up_force: f32, returns_to: Option<[f32; 3]>, send_the_movement_ability: Option<usize>) -> Self {
         let returns_to = returns_to.map(vector);
         Self {
             counter: 0.0,
             cant_be_pickled_up_for: 1.0,
             current_dead_time: 0.0,
+            send_the_movement_ability,
             up_force,
             returns_to,
             is_solid: false,

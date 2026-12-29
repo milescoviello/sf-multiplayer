@@ -145,7 +145,13 @@ fn world() -> World {
     let map = GameMap { scene: SCENE, tree: Tree { name: "Map".into(), nodes }, ..GameMap::default() };
     let physics = PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() };
     let mut anatomy = puppet();
-    let pickup = Part::WeaponPickup { id: GUN as i32, up_force: 0.0, fly_up_after: 1.0, unending: false };
+    let pickup = Part::WeaponPickup {
+        id: GUN as i32,
+        up_force: 0.0,
+        fly_up_after: 1.0,
+        unending: false,
+        send_the_movement_ability: None,
+    };
     let drops = vec![Some(alone("Gun", vec![solid(), body(20.0), pickup]))];
     let lands =
         Impact { never_stops: false, removed_after: None, makes: Some(BLAST), calls: vec![], faces: <_>::default() };

@@ -8,11 +8,13 @@ use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::fighting::Fighting;
 use crate::health_handler::DamageType;
 use crate::loose::{LAYER_OF_LYING_WEAPONS, Loose, hover, push};
+use crate::set_movement_ability::SetMovementAbility;
 
 #[derive(Clone, Debug)]
 pub struct WeaponPickUp {
     pub up_force: f32,
     pub un_ending: bool,
+    pub send_the_movement_ability: Option<usize>,
     pub counter: f32,
     pub cant_be_pickled_up_for: f32,
     pub(crate) since_drop_counter: f32,
@@ -27,10 +29,12 @@ pub struct WeaponPickUp {
 }
 
 impl WeaponPickUp {
-    pub(crate) fn awake(up_force: f32, un_ending: bool, start_pos: Vec3) -> Self {
-        Self {
+    pub(crate) fn awake(part: &Part, start_pos: Vec3) -> Option<Self> {
+        let Part::WeaponPickup { up_force, unending, send_the_movement_ability, .. } = *part else { return None };
+        Some(Self {
             up_force,
-            un_ending,
+            un_ending: unending,
+            send_the_movement_ability,
             counter: 0.0,
             cant_be_pickled_up_for: 1.0,
             since_drop_counter: 0.0,
@@ -42,7 +46,7 @@ impl WeaponPickUp {
             since_throw: 0.0,
             start_pos,
             current_dead_time: 0.0,
-        }
+        })
     }
 
     pub fn is_flying(&self) -> bool {
@@ -180,7 +184,14 @@ struct PickUp {
     lying: Lying,
     weapon: usize,
     un_ending: bool,
+    ability: Option<usize>,
     current_dead_time: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PickedUp {
+    pub weapon: usize,
+    pub ability: Option<usize>,
 }
 
 impl Brawl {
@@ -204,13 +215,15 @@ impl Brawl {
         let is_ready = |counter: f32, locked_for: f32| counter > READY_AFTER && locked_for < 0.0;
         if let Some(Loose { weapon, pick_up, .. }) = self.loose.get(&body) {
             let WeaponPickUp { counter, cant_be_pickled_up_for, un_ending, current_dead_time, .. } = *pick_up;
-            let found = PickUp { lying: Lying::Loose, weapon: *weapon, un_ending, current_dead_time };
+            let (lying, weapon, ability) = (Lying::Loose, *weapon, pick_up.send_the_movement_ability);
+            let found = PickUp { lying, weapon, un_ending, ability, current_dead_time };
             return is_ready(counter, cant_be_pickled_up_for).then_some(found);
         }
         let (level, node, weapon) = self.weapon_on_a_level(body)?;
         let own = self.levels.get_mut(&level)?.weapon_lying_at(node)?;
         let (lying, un_ending) = (Lying::OnALevel { level, node }, own.un_ending());
-        let found = PickUp { lying, weapon, un_ending, current_dead_time: own.current_dead_time };
+        let ability = own.send_the_movement_ability;
+        let found = PickUp { lying, weapon, un_ending, ability, current_dead_time: own.current_dead_time };
         is_ready(own.counter, own.cant_be_pickled_up_for).then_some(found)
     }
 
@@ -223,20 +236,22 @@ impl Brawl {
         }
     }
 
-    pub fn on_weapon_was_picked_up(&mut self, stage: &mut Stage, body: BodyId) -> Option<usize> {
+    pub fn on_weapon_was_picked_up(&mut self, stage: &mut Stage, body: BodyId) -> Option<PickedUp> {
         if let Some(Loose { weapon, pick_up, .. }) = self.loose.get(&body) {
-            let (weapon, un_ending) = (*weapon, pick_up.un_ending);
-            if !un_ending {
+            let picked_up = PickedUp { weapon: *weapon, ability: pick_up.send_the_movement_ability };
+            if !pick_up.un_ending {
                 self.take_away(stage, body);
             }
-            return Some(weapon);
+            return Some(picked_up);
         }
         let (level, node, weapon) = self.weapon_on_a_level(body)?;
         let level = self.levels.get_mut(&level)?;
-        if !level.weapon_lying_at(node)?.un_ending() {
+        let own = level.weapon_lying_at(node)?;
+        let (un_ending, ability) = (own.un_ending(), own.send_the_movement_ability);
+        if !un_ending {
             level.destroy(node);
         }
-        Some(weapon)
+        Some(PickedUp { weapon, ability })
     }
 
     fn delay_by(&mut self, body: BodyId, lying: Lying, seconds: f32) {
@@ -285,7 +300,9 @@ impl BodyPart {
         if fighter.info.is_dead || !fighter.controller.has_control || fighter.controller.can_fly || !is_free {
             return;
         }
-        let Some(PickUp { lying, weapon, un_ending, current_dead_time }) = brawl.weapon_that_can_be_taken(body) else {
+        let Some(PickUp { lying, weapon, un_ending, ability, current_dead_time }) =
+            brawl.weapon_that_can_be_taken(body)
+        else {
             return;
         };
         if brawl.is_network_match {
@@ -294,6 +311,9 @@ impl BodyPart {
                 brawl.fighters[index].events.push(Event::Reached { loose: body, weapon });
             }
             return;
+        }
+        if let Some(ability) = ability {
+            SetMovementAbility::set_ability(brawl, index, ability);
         }
         brawl.take_what_lies(body, lying, un_ending);
         let fighter = &mut brawl.fighters[index];

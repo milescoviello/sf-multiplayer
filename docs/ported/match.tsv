@@ -10,8 +10,8 @@ GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map	missing: maps 
 GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: maps from the level editor
 GameManager.LoadMapCourotine	inline	crates/game/src/travel.rs::Game::load_map	starts the coroutine	alike in matches/three-maps-manager
 GameManager.OnLevelFinishedLoading	inline	crates/game/src/travel.rs::Game::load_the_scene_asked_for		alike in matches/three-maps-manager
-GameManager.MovePlayer	own	crates/game/src/travel.rs::Game::go_on_moving	missing: the abilities of a boss
-GameManager.<MovePlayer>c__Iterator6.MoveNext	own	crates/game/src/travel.rs::Game::go_on_moving	missing: the abilities of a boss
+GameManager.MovePlayer	port	crates/game/src/travel.rs::Game::go_on_moving	the part for a network match has tests
+GameManager.<MovePlayer>c__Iterator6.MoveNext	port	crates/game/src/travel.rs::Game::go_on_moving	the part for a network match has tests
 GameManager.PrepareMapForTravel	port	crates/game/src/travel.rs::Game::let_the_map_go	the part for a network match has tests
 GameManager.<PrepareMapForTravel>c__Iterator3.MoveNext	port	crates/game/src/travel.rs::Game::let_the_map_go	with hide_the_map_info and let_the_players_go; the part for a network match has tests
 GameManager.RemoveMap	port	crates/game/src/travel.rs::Game::remove_map		alike in matches/three-maps-manager

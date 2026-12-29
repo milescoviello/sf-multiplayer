@@ -12,8 +12,8 @@ CheckForGroundCollision.OnCollisionStay	inline	crates/characters/src/fighter/bra
 Movement..ctor	inline	crates/characters/src/movement.rs::Movement::from_values	the values a script starts with	alike in moves/*
 Movement.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 Movement.FixedUpdate	port	crates/characters/src/movement.rs::Movement::fixed_update	flying is not compared yet (#252)
-Movement.MoveFly	port	crates/characters/src/movement.rs::Movement::move_fly	flying is not compared yet (#252)
-Movement.Fly	port	crates/characters/src/movement.rs::Movement::fly	flying is not compared yet (#252)
+Movement.MoveFly	port	crates/characters/src/movement.rs::Movement::move_fly		alike in boss/ability-*
+Movement.Fly	port	crates/characters/src/movement.rs::Movement::fly		alike in boss/ability-*
 Movement.MoveRight	port	crates/characters/src/movement.rs::Movement::move_right		alike in moves/*
 Movement.MoveLeft	port	crates/characters/src/movement.rs::Movement::move_left		alike in moves/*
 Movement.Move	missing		only computer players call it (#346)
@@ -67,7 +67,7 @@ Controller..ctor	inline	crates/characters/src/controller.rs::Controller::default
 Controller.Update	port	crates/characters/src/controller.rs::Controller::update		alike in moves/*
 Controller.Left	port	crates/characters/src/controller.rs::Controller::left		alike in moves/*
 Controller.Right	port	crates/characters/src/controller.rs::Controller::right		alike in moves/*
-Controller.Fly	port	crates/characters/src/controller.rs::Controller::fly	flying is not compared yet (#252)
+Controller.Fly	port	crates/characters/src/controller.rs::Controller::fly		alike in boss/ability-*
 Controller.Jump	port	crates/characters/src/controller.rs::Controller::jump		alike in moves/*
 Controller.Down	inline	crates/characters/src/controller.rs::Controller::update	empty in the game	alike in moves/*
 Controller.OnDisabled	inline	crates/characters/src/controller.rs::Controller::update	empty in the game	alike in moves/*
@@ -147,7 +147,7 @@ Weapon.Update	port	crates/characters/src/weapon.rs::Weapon::update	the client pl
 Weapon.PlaySound	inline	crates/client/src/noises.rs#cues	the client plays the sound
 Weapon.Shoot	port	crates/characters/src/weapon.rs::Weapon::shoot		alike in arms/*
 Weapon.ShootAfterDelay	inline	crates/characters/src/weapon.rs::Weapon::shoot	starts the coroutine	alike in arms/*
-Weapon.ActuallyShoot	port	crates/characters/src/weapon.rs::Weapon::actually_shoot	the shot itself is made in fighter/brawl.rs and shots.rs; missing: shots that only hit a boss
+Weapon.ActuallyShoot	port	crates/characters/src/weapon.rs::Weapon::actually_shoot	the shot itself is made in fighter/brawl.rs and shots.rs; shots that only hit a boss are alike in boss/ability-bullets
 Weapon.get_Rarity	missing		the choice of weapons reads it (#304)
 HealthHandler..ctor	inline	crates/characters/src/health_handler.rs::HealthHandler::start	the values a script starts with	alike in hits/*
 HealthHandler.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in hits/*
@@ -169,7 +169,7 @@ BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_upda
 BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		alike in blasts/*
 BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	alike in hits/*
 BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle	missing: the achievements for a blow
-BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start; missing: what makes a player fly, computer players
+BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start; missing: computer players
 BodyPart.KineticEnergy	missing		the game throws its result away
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay	no recording has someone below a heavy piece
 GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
@@ -291,3 +291,21 @@ CharacterStats..ctor	inline	crates/characters/src/fighter/mod.rs::Fighter::new	e
 CharacterStats.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	empty in the game
 CharacterStats.GetString	missing		the game never calls it
 CharacterStats.SetRandomStats	missing		the game never calls it
+SetMovementAbility..ctor	inline	crates/characters/src/set_movement_ability.rs::SetMovementAbility::from_values	the values come from the character of the game	alike in boss/ability-*
+SetMovementAbility.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds the other parts of the player	alike in boss/ability-*
+SetMovementAbility.SetAbility	own	crates/characters/src/set_movement_ability.rs::SetMovementAbility::set_ability	missing: the look of the wings and the bar of the health
+SetMovementAbility.Reset	own	crates/characters/src/set_movement_ability.rs::SetMovementAbility::reset	missing: the look of the wings and the bar of the health
+MovementAbility..ctor	inline	crates/characters/src/set_movement_ability.rs::SetMovementAbility::from_values	the values come from the character of the game	alike in boss/ability-*
+Wobble..ctor	inline	crates/characters/src/wobble.rs::Wobble::from_values	the values come from the character of the game	alike in boss/ability-*
+Wobble.Start	inline	crates/characters/src/wobble.rs::Wobble::from_values	empty in the game	alike in boss/ability-*
+Wobble.FixedUpdate	port	crates/characters/src/wobble.rs::Wobble::fixed_update	nothing in the game swings back by itself (lerpBackSpeed is 0)	alike in boss/ability-*
+ValueAnimation..ctor	inline	crates/characters/src/value_animation.rs::ValueAnimation::from_values		alike in boss/ability-*
+ValueAnimation.Start	inline	crates/characters/src/wings.rs::Wings::read	finds the wobble beside it	alike in boss/ability-*
+ValueAnimation.Update	port	crates/characters/src/value_animation.rs::ValueAnimation::update		alike in boss/ability-*
+ValueCurve..ctor	inline	crates/characters/src/value_animation.rs::ValueAnimation::from_values		alike in boss/ability-*
+SetValueAnimationByValocity..ctor	inline	crates/characters/src/wings.rs::Wings::read		alike in boss/ability-*
+SetValueAnimationByValocity.Start	inline	crates/characters/src/wings.rs::Wings::read	finds the animation beside it	alike in boss/ability-*
+SetValueAnimationByValocity.Update	port	crates/characters/src/value_animation.rs::ValueAnimation::set_by_velocity		alike in boss/ability-*
+AddForceByWobble..ctor	inline	crates/characters/src/add_force_by_wobble.rs::AddForceByWobble::from_values		alike in boss/ability-*
+AddForceByWobble.Start	inline	crates/characters/src/wings.rs::Wings::read	finds the wobble below it	alike in boss/ability-*
+AddForceByWobble.FixedUpdate	port	crates/characters/src/add_force_by_wobble.rs::AddForceByWobble::force	with Wings::fixed_update	alike in boss/ability-*

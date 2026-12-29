@@ -46,7 +46,13 @@ fn level_with_a_crate_and_a_weapon() -> MapPack {
         stops_when_kinematic: false,
     };
     let parts = vec![Part::Body(body), Part::Collider(collider), Part::Synced(synced)];
-    let weapon = Part::WeaponPickup { id: 6, up_force: 0.0, fly_up_after: f32::MAX, unending: false };
+    let weapon = Part::WeaponPickup {
+        id: 6,
+        up_force: 0.0,
+        fly_up_after: f32::MAX,
+        unending: false,
+        send_the_movement_ability: None,
+    };
     let nodes = vec![
         node("Map", None, 0.0, vec![]),
         node("Crate", Some(0), CRATE_STARTS_AT, parts),

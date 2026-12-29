@@ -8,7 +8,8 @@ use crate::armory::{Armament, armory};
 use crate::shots::Shot;
 use crate::{
     Balance, BodyPart, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement,
-    PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, Standing, StepController, read,
+    PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, SetMovementAbility, Standing, StepController, Wings,
+    read,
 };
 
 const BODIES: &str = "Rigidbodies";
@@ -92,6 +93,7 @@ pub struct Anatomy {
     pub fighting: Fighting,
     pub punch_forces: Vec<Option<PunchForce>>,
     pub health_handler: HealthHandler,
+    pub movement_ability: SetMovementAbility,
     pub armory: Arc<[Armament]>,
     pub makes: Arc<Makes>,
     pub bursts: Arc<Vec<Shot>>,
@@ -137,6 +139,10 @@ impl Anatomy {
         to_limbs(&mut standing.rigs_to_lift);
         to_limbs(&mut movement.rigs_to_move);
         standing.duck_rig = limb(standing.duck_rig);
+        let mut movement_ability = needed::<SetMovementAbility>(root)?;
+        movement_ability.wings = Wings::read(parts)?;
+        let rig = &mut movement_ability.wings.add_force_by_wobble.rig;
+        *rig = limb(*rig);
         let mut joint_animations = Vec::new();
         let mut knee_forces = Vec::new();
         for (index, node) in nodes.iter().enumerate() {
@@ -159,6 +165,7 @@ impl Anatomy {
             fighting,
             punch_forces: nodes.iter().map(|node| read(&parts[*node])).collect::<Result<_>>()?,
             health_handler: needed(root)?,
+            movement_ability,
             armory: armory(parts)?.into(),
             makes: Arc::default(),
             bursts: Arc::default(),

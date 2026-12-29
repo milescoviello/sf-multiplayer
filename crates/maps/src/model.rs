@@ -242,6 +242,7 @@ pub enum Part {
         up_force: f32,
         fly_up_after: f32,
         unending: bool,
+        send_the_movement_ability: Option<usize>,
     },
     RegistersWeaponOnAwake,
     RemoveAfter {

@@ -145,7 +145,11 @@ fn gun(fly_up_after: f32) -> Vec<Part> {
         is_smoothed: false,
         constraints: 0,
     });
-    vec![solid(), body, Part::WeaponPickup { id: 0, up_force: 0.0, fly_up_after, unending: false }]
+    vec![
+        solid(),
+        body,
+        Part::WeaponPickup { id: 0, up_force: 0.0, fly_up_after, unending: false, send_the_movement_ability: None },
+    ]
 }
 
 pub fn files() -> GameFiles {

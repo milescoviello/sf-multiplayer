@@ -28,6 +28,8 @@ use crate::controller::Controller;
 use crate::fighting::Rig;
 use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
 use crate::loose::{Empty, Loose};
+use crate::set_movement_ability::SetMovementAbility;
+use crate::wings::Wings;
 use crate::{
     CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RigidbodySettings,
     Rotation, Standing, StepController, Weapon,
@@ -95,6 +97,7 @@ pub enum Event {
     Opened { spawnable: usize, at: Vec3, degrees: Vec3 },
     Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind },
     Died,
+    BecameTheBoss,
 }
 
 #[derive(Clone, Debug)]
@@ -128,6 +131,7 @@ pub struct Fighter {
     punch_forces: Vec<Option<PunchForce>>,
     pub health_handler: HealthHandler,
     pub stats: CharacterStats,
+    pub movement_ability: SetMovementAbility,
     pub(crate) body_parts: Vec<BodyPart>,
     pub events: Vec<Event>,
     pub shakes: Vec<Vec3>,
@@ -175,6 +179,7 @@ impl Fighter {
             punch_forces: anatomy.punch_forces.clone(),
             health_handler: anatomy.health_handler.clone(),
             stats: CharacterStats::default(),
+            movement_ability: anatomy.movement_ability.clone(),
             body_parts: anatomy.body_parts.clone(),
             events: vec![],
             shakes: vec![],
@@ -220,10 +225,11 @@ impl Fighter {
         }
         let head = scene.place_of_the_object(self.body(Limb::Head)).position;
         CharacterInformation::fixed_update(self, head, seconds);
-        Movement::fixed_update(self, anatomy, scene, seconds);
         Standing::fixed_update(self, scene, seconds, statics);
+        Movement::fixed_update(self, anatomy, scene, seconds);
         self.keep_the_weapon_upright(anatomy, scene);
         Fighting::fixed_update(self, scene);
+        Wings::fixed_update(self, scene);
         GrabHandler::fixed_update(self, seconds);
         self.info.ground_checkers.iter_mut().for_each(CheckForGroundCollision::fixed_update);
     }
@@ -263,6 +269,7 @@ impl Fighter {
             drag.update(&mut stage.scene.bodies[*body], seconds, real_seconds);
         }
         Weapon::shoot_after_delay(self, anatomy, stage, seconds);
+        Wings::update(self, &stage.scene, seconds);
         if let Some(weapon) = self.takes.take() {
             Fighting::pick_up_weapon(self, anatomy, stage, weapon);
         }

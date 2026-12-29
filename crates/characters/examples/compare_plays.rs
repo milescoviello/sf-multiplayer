@@ -1,9 +1,11 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sf_characters::{Anatomy, Brawl, BulletState, Damage, Fighter, HealthHandler, Input, Limb, Moment};
+use sf_characters::{
+    Anatomy, Brawl, BulletState, Damage, Fighter, HealthHandler, Input, Limb, Moment, SetMovementAbility,
+};
 use sf_maps::draw::{Art, ShakingCamera};
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::Sleep;
@@ -26,7 +28,7 @@ struct Play {
 
 #[derive(Default)]
 struct Step {
-    bodies: HashMap<(usize, String), [f32; NUMBERS]>,
+    bodies: BTreeMap<(usize, String), [f32; NUMBERS]>,
     frames: Vec<(Moment, Option<f32>)>,
     things: Vec<(String, [f32; NUMBERS])>,
     bullets: Vec<[u32; 5]>,
@@ -159,11 +161,18 @@ fn held_body(fighter: &Fighter, index: usize) -> Option<usize> {
     fighter.held.as_ref()?.bodies.get(index).copied()
 }
 
-fn hurt(brawl: &mut Brawl, stage: &mut Stage, player: usize, words: &[String]) {
-    if let [what, damage] = words
-        && what == "hurt"
-    {
-        HealthHandler::take_damage(brawl, stage, player, Damage::by_nobody(number(damage)));
+fn act_on_a_player(brawl: &mut Brawl, stage: &mut Stage, player: usize, words: &[String]) {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    match words[..] {
+        ["hurt", damage, ref by @ ..] => {
+            let damager = by.first().and_then(|by| by.parse().ok());
+            HealthHandler::take_damage(brawl, stage, player, Damage { damager, ..Damage::by_nobody(number(damage)) });
+        }
+        ["fly", ability] => {
+            brawl.seats = brawl.fighters.len();
+            SetMovementAbility::set_ability(brawl, player, number(ability) as usize);
+        }
+        _ => {}
     }
 }
 
@@ -415,7 +424,7 @@ fn compare(
             for (at, player, words) in &play.acts {
                 if *at == frame {
                     act(&mut inputs[*player], words);
-                    hurt(&mut brawl, &mut stage, *player, words);
+                    act_on_a_player(&mut brawl, &mut stage, *player, words);
                 }
             }
         }

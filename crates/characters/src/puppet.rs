@@ -5,8 +5,8 @@ use sf_physics::unity::Local;
 
 use crate::{
     Anatomy, Armament, Balance, BodyPart, CharacterInformation, Fighting, Flight, GrabHandler, HealthHandler, Limb,
-    Movement, OnHit, PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, Shot, Standing, StepController,
-    Weapon,
+    Movement, OnHit, PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, SetMovementAbility, Shot, Standing,
+    StepController, Weapon,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -163,6 +163,7 @@ fn weapon(is_gun: bool) -> Weapon {
         shoot_delay: 0.0,
         shoots_where_aimed: false,
         spins_when_thrown: true,
+        is_boss_only: false,
         shake: 0.2,
         lasts_seconds: 0.0,
         is_lost_on_reload: false,
@@ -234,7 +235,13 @@ fn armament(number: usize, is_gun: bool) -> Armament {
     let place = |z: f32| Local { position: vec3(0.0, 0.0, z), rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) };
     let lies = vec![
         body(60.0, FROZEN_ACROSS),
-        Part::WeaponPickup { id: number as i32, up_force: 0.0, fly_up_after: 7.0, unending: false },
+        Part::WeaponPickup {
+            id: number as i32,
+            up_force: 0.0,
+            fly_up_after: 7.0,
+            unending: false,
+            send_the_movement_ability: None,
+        },
         Part::RemoveAfter { seconds: 60.0 },
     ];
     let blade = PunchForce { damage_multiplier: 3.0, unblockable: true, ..PunchForce::default() };
@@ -317,6 +324,7 @@ pub fn puppet() -> Anatomy {
             .map(|limb| (!matches!(limb, Limb::Head | Limb::Neck | Limb::Torso | Limb::Hip)).then(PunchForce::default))
             .into(),
         health_handler: HealthHandler::start(100.0, 5.0, true),
+        movement_ability: SetMovementAbility::default(),
         makes: std::sync::Arc::default(),
         bursts: std::sync::Arc::default(),
         armory: [armament(GUN, true), armament(SWORD, false)].into(),

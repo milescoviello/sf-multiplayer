@@ -63,7 +63,13 @@ fn play(stage: &mut Stage, level: &mut Level, frames: usize) {
 
 #[test]
 fn a_gun_hovers_over_the_ground_and_turns_solid_after_its_hollow_time() {
-    let gun = Part::WeaponPickup { id: 1, up_force: 7.0, fly_up_after: 0.0, unending: false };
+    let gun = Part::WeaponPickup {
+        id: 1,
+        up_force: 7.0,
+        fly_up_after: 0.0,
+        unending: false,
+        send_the_movement_ability: None,
+    };
     let ground = node("Ground", [0.0, -0.5, 0.0], vec![block([20.0, 1.0, 20.0], true)]);
     let gun = node("Gun", [0.0, 0.6, 0.0], vec![body(true), block([0.2, 0.2, 0.2], false), gun]);
     let (mut stage, mut level) = level(vec![ground, gun]);

@@ -1,4 +1,4 @@
-code = "bca6f9d216a30491"
+code = "13ee14509b3fdb97"
 
 [results]
 "arms/w00" = [230, 230]
@@ -93,6 +93,9 @@ code = "bca6f9d216a30491"
 "blasts/spray" = [300, 300]
 "blasts/stream" = [300, 300]
 "blasts/thruster" = [300, 300]
+"boss/ability-bullets" = [330, 330]
+"boss/ability-fly" = [520, 520]
+"boss/ability-health" = [420, 420]
 "boss/m16" = [330, 330]
 "boss/w42" = [1300, 1300]
 "boss/w47" = [1300, 1300]

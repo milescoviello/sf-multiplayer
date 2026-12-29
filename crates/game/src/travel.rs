@@ -1,4 +1,4 @@
-use sf_characters::{Fighting, Limb, MAP, START};
+use sf_characters::{Fighting, Limb, MAP, START, SetMovementAbility};
 use sf_maps::{Call, ConstantForce, Curve, GameMap, Travel, evaluate};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
@@ -376,6 +376,7 @@ impl Game {
 
     fn move_player(&mut self, player: usize, target_position: Vec3) {
         self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
+        SetMovementAbility::reset(&mut self.brawl.fighters[player]);
         self.disarm_players();
         self.brawl.fighters[player].set_collision(&mut self.stage.scene, false);
         let movement_direction = target_position + ONE_ABOVE - self.hip(player);
