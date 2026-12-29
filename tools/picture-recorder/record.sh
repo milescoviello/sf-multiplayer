@@ -3,9 +3,8 @@ set -euo pipefail
 if [ $# -lt 3 ]; then
     cat >&2 <<'USAGE'
 usage: record.sh GAME_DIR OUT_DIR LEVEL...
-Loads each level number in the real game and saves three pictures of its first moment: N-plain.png without the post
-effects, N-final.png with those of the main camera and N-screen.png with those of the menu camera as well, as on the
-screen. GAME_DIR is a copy of the game with BepInEx, its prefix is GAME_DIR-prefix. The game opens on the screen of
+Loads each level number in the real game and saves two pictures of its first moment: N-plain.png without the post
+effects and N-screen.png as on the screen. GAME_DIR is a copy of the game with BepInEx, its prefix is GAME_DIR-prefix. The game opens on the screen of
 DISPLAY and draws with its graphics card.
 SF_PROTON names Proton's `proton` script. The plugin's refs/ needs BepInEx.dll, 0Harmony.dll and the game's
 Assembly-CSharp.dll and UnityEngine.dll. The pictures hold game art and stay local.

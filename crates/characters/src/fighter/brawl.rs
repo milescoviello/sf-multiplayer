@@ -33,6 +33,12 @@ const SOONER_AFTER_A_HIT: f32 = 0.1;
 const FLAT_ENOUGH: f32 = 70.0;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
+#[derive(Clone, Copy, Debug)]
+struct Unfinished {
+    seconds: f32,
+    made_before: u64,
+}
+
 #[derive(Clone, Debug)]
 pub struct Brawl {
     pub anatomy: Anatomy,
@@ -70,6 +76,7 @@ pub struct Brawl {
     pub lucks: VecDeque<Luck>,
     pub(crate) is_in_a_step: bool,
     pub(crate) frame_seconds: Option<f32>,
+    unfinished: Option<Unfinished>,
     pub(crate) yet_to_begin: Vec<u64>,
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
@@ -119,6 +126,7 @@ impl Brawl {
             levels_spawned: 0,
             is_in_a_step: false,
             frame_seconds: None,
+            unfinished: None,
             yet_to_begin: vec![],
             owners: BTreeMap::new(),
         }
@@ -251,13 +259,25 @@ impl Brawl {
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         self.update(stage, moment);
-        self.late_update(&stage.scene);
+        self.late_update(stage);
+        self.end_of_frame(stage);
     }
 
-    pub fn late_update(&mut self, scene: &Scene) {
-        for fighter in present(&mut self.fighters) {
-            fighter.carry_the_aim(scene);
+    pub fn late_update(&mut self, stage: &mut Stage) {
+        if let Some(Unfinished { seconds, made_before }) = self.unfinished {
+            self.pass_the_late_update_of_new_devices(stage, seconds, made_before);
         }
+        for fighter in present(&mut self.fighters) {
+            fighter.carry_the_aim(&stage.scene);
+        }
+    }
+
+    pub fn end_of_frame(&mut self, stage: &mut Stage) {
+        let Some(Unfinished { seconds, .. }) = self.unfinished.take() else { return };
+        self.frame_seconds = Some(seconds);
+        self.end_the_frame_of_the_levels(stage);
+        self.end_the_frame_of_the_devices(stage);
+        self.frame_seconds = None;
     }
 
     pub fn update(&mut self, stage: &mut Stage, moment: Moment) {
@@ -282,8 +302,7 @@ impl Brawl {
         self.note_the_weapons();
         self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
-        self.end_the_frame_of_the_levels(stage);
-        self.end_the_frame_of_the_devices(stage, moment.seconds, made_before);
+        self.unfinished = Some(Unfinished { seconds: moment.seconds, made_before });
         self.frame_seconds = None;
     }
 

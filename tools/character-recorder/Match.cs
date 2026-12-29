@@ -80,6 +80,7 @@ namespace CharacterRecorder
 
         protected override void Prepare()
         {
+            Screen.SetResolution(Shot.Width, Shot.Height, false);
             Random.InitState(Seed);
             NoteTheClock();
             // The game sets this right after it asks Steam for the player's number, which fails without Steam.
@@ -103,27 +104,27 @@ namespace CharacterRecorder
             {
                 yield return null;
                 NextFrame();
+                Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(Cameras()) : null;
                 yield return new WaitForEndOfFrame();
                 NoteTheMatch();
-                if (_pictures.Contains(++_frames)) TakeAPicture();
+                if (exposure != null) Keep(exposure);
             }
         }
 
-        private void TakeAPicture()
+        private static Camera[] Cameras()
         {
-            Random.State random = Random.state;
-            // Particles have random numbers of their own.
-            foreach (ParticleSystem particles in UnityEngine.Object.FindObjectsOfType<ParticleSystem>()) particles.Clear(false);
             Camera view = null;
             foreach (GameObject root in SceneManager.GetSceneAt(0).GetRootGameObjects())
             {
                 if (root.name == "RigidCam") view = root.GetComponentInChildren<Camera>();
             }
             Camera menu = GameManager.Instance.transform.Find("Camera_Pause").GetComponent<Camera>();
-            view.orthographicSize = Shot.HalfHeight;
-            Shot.StartNoiseAgain(view.GetComponent<PostProcessingBehaviour>(), menu.GetComponent<PostProcessingBehaviour>());
-            Shot.Save(_output + "-" + _frames + ".png", view, menu);
-            Random.state = random;
+            return new[] { view, menu };
+        }
+
+        private void Keep(Exposure exposure)
+        {
+            exposure.Save(_output + "-" + _frames + ".png");
             for (int i = 1; i < SceneManager.sceneCount; i++)
             {
                 Scene map = SceneManager.GetSceneAt(i);

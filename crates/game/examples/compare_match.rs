@@ -204,6 +204,7 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
         let frame = index + 1;
         script.step(&mut game).ok_or("the recording is over")?;
         script.end_the_frame(&mut game);
+        game.end_of_frame();
         compare_frame(&game, frame, recorded, &mut found);
         compare_limbs(&game, frame, &recorded.limbs, &mut found);
         compare_weapons(&game, frame, &recorded.loose_weapons, &mut found);

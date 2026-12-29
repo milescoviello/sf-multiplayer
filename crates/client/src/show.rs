@@ -148,6 +148,11 @@ impl Show {
         self.noises.extend(self.props.shots.take_noises());
     }
 
+    pub fn end_of_frame(&mut self) {
+        self.props.announcer.iter_mut().for_each(Announcer::end_of_frame);
+        self.props.talk.iter_mut().for_each(Talk::end_of_frame);
+    }
+
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
         let Props { shots, devices, fire, .. } = &self.props;
         shots.hums().chain(devices.hums()).chain(fire.iter().map(Fire::hum))

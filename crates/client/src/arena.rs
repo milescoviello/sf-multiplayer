@@ -369,7 +369,9 @@ impl Arena {
             self.brawl.fighters[own.fighter].input = own.pressed;
         }
         self.guide_the_map(seconds);
-        self.brawl.every_frame(&mut self.stage, Moment { seconds, real_seconds });
+        self.brawl.end_of_frame(&mut self.stage);
+        self.brawl.update(&mut self.stage, Moment { seconds, real_seconds });
+        self.brawl.late_update(&mut self.stage);
         self.follow_the_courses(seconds);
         for (slot, own) in &self.seats {
             self.events.extend(self.brawl.fighters[own.fighter].events.drain(..).map(|event| (*slot, event)));

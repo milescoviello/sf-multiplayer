@@ -107,6 +107,10 @@ impl Talk {
         });
     }
 
+    pub fn end_of_frame(&mut self) {
+        self.said.values_mut().for_each(|bubble| bubble.board.end_of_frame());
+    }
+
     pub fn sheets(&self) -> impl Iterator<Item = Arc<[Sheet]>> {
         self.said.values().map(|bubble| bubble.board.sheets(None))
     }

@@ -16,7 +16,7 @@ use crate::window::Screen;
 const SIZE: [u32; 2] = [1920, 1080];
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const NOISE_SEED: i32 = 1234;
-const STAGES: [(&str, Shown); 3] = [("plain", Shown::Scene), ("final", Shown::MainCamera), ("screen", Shown::Screen)];
+const STAGES: [(&str, Shown); 2] = [("plain", Shown::Scene), ("screen", Shown::Screen)];
 
 struct Open {
     screen: Screen,

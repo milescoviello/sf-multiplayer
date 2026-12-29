@@ -5,7 +5,7 @@ use std::path::Path;
 use sf_client::picture::{Comparison, compare, load, save};
 
 const USAGE: &str = "usage: compare_pictures GAME_DATA REFERENCE_FOLDER CLIENT_FOLDER [LEVEL...]";
-const STAGES: [&str; 3] = ["plain", "final", "screen"];
+const STAGES: [&str; 2] = ["plain", "screen"];
 
 fn levels(folder: &Path, requested: &[String]) -> Result<Vec<u32>, Box<dyn Error>> {
     if !requested.is_empty() {

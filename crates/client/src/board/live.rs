@@ -130,6 +130,11 @@ impl Live {
         }
         if let Some(animation) = &mut self.code_animation {
             animation.after_the_updates(frame_of_animations, &mut self.rect);
+        }
+    }
+
+    pub fn end_of_frame(&mut self, frame: Frame, frame_of_animations: Frame) {
+        if let Some(animation) = &mut self.code_animation {
             animation.end_of_frame(frame_of_animations, &mut self.rect);
         }
         if let Some(animation) = &mut self.state_animation {

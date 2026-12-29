@@ -45,7 +45,6 @@ pub struct PostProcessingBehaviour {
     has_antialiasing: bool,
     uber: Pass,
     uber_to_antialias: Pass,
-    copy: Pass,
     turn_over: Pass,
 }
 
@@ -59,8 +58,7 @@ impl PostProcessingBehaviour {
     ) -> Self {
         let mut utils = GraphicsUtils::new(gpu);
         let uber = utils.material(gpu, UBER_SHADER, &[("uber", output), ("uber", SCENE_FORMAT)]);
-        let turned = [("copy", SCENE_FORMAT), ("turn_over", output)];
-        let blits = utils.material(gpu, "", &turned);
+        let turn_over = utils.material(gpu, "", &[("turn_over", output)])[0];
         let preset = profile.antialiasing.unwrap_or(DEFAULT_FXAA_PRESET);
         Self {
             bloom: BloomComponent::new(gpu, &mut utils, profile.bloom),
@@ -76,8 +74,7 @@ impl PostProcessingBehaviour {
             has_antialiasing: profile.antialiasing.is_some(),
             uber: uber[0],
             uber_to_antialias: uber[1],
-            copy: blits[0],
-            turn_over: blits[1],
+            turn_over,
             utils,
         }
     }
@@ -88,10 +85,6 @@ impl PostProcessingBehaviour {
 
     pub fn start_noise_again(&mut self) {
         self.dithering.iter_mut().for_each(DitheringComponent::start_again);
-    }
-
-    pub fn copy(&mut self, gpu: &Gpu, recording: &mut Recording, source: &Target, destination: &Target) {
-        self.utils.blit(gpu, recording, self.copy, &0_u128, &[source], &destination.view);
     }
 
     pub fn turn_over(

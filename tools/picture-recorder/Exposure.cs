@@ -1,0 +1,48 @@
+using System.IO;
+using UnityEngine;
+using UnityEngine.PostProcessing;
+
+namespace PictureRecorder
+{
+    // A camera that is told to draw once more after the end of a frame shows another picture: the engine keeps 16-bit
+    // floats between the cameras of a frame, and animations that wait for the end of the frame have moved on.
+    public sealed class Exposure
+    {
+        private readonly Camera[] _cameras;
+        private readonly RenderTexture _target = new RenderTexture(Shot.Width, Shot.Height, 24, RenderTextureFormat.ARGB32);
+        private Random.State _random;
+
+        public Exposure(params Camera[] cameras)
+        {
+            _cameras = cameras;
+            foreach (Camera view in cameras)
+            {
+                view.targetTexture = _target;
+                view.aspect = (float)Shot.Width / Shot.Height;
+                var effects = view.GetComponent<PostProcessingBehaviour>();
+                effects.enabled = false;
+                effects.enabled = true;
+            }
+            Camera.onPreCull += Begin;
+        }
+
+        private void Begin(Camera view)
+        {
+            if (view != _cameras[0]) return;
+            Camera.onPreCull -= Begin;
+            view.orthographicSize = Shot.HalfHeight;
+            // Particles have random numbers of their own.
+            foreach (ParticleSystem particles in Object.FindObjectsOfType<ParticleSystem>()) particles.Clear(false);
+            _random = Random.state;
+            Random.InitState(Shot.Seed);
+        }
+
+        public void Save(string path)
+        {
+            Random.state = _random;
+            foreach (Camera view in _cameras) view.targetTexture = null;
+            File.WriteAllBytes(path, Shot.Read(_target, TextureFormat.RGB24).EncodeToPNG());
+            Object.Destroy(_target);
+        }
+    }
+}

@@ -62,6 +62,7 @@ pub struct Game {
     pub places_before_the_flight: Vec<(usize, [Transform; Limb::ALL.len()])>,
     pub(crate) realtime: f64,
     pub(crate) unscaled_seconds: f32,
+    unfinished_seconds: Option<f32>,
     pub clock: TimeManager,
 }
 
@@ -95,6 +96,7 @@ impl Game {
             places_before_the_flight: vec![],
             realtime: 0.0,
             unscaled_seconds: 0.0,
+            unfinished_seconds: None,
             clock: TimeManager::new(files.pack.physics.step_seconds),
             files,
         })
@@ -118,6 +120,7 @@ impl Game {
 
     pub fn fixed_update(&mut self, passed: &Passed) {
         self.forget_the_last_frame();
+        self.end_of_frame();
         self.realtime += f64::from(passed.realtime_seconds);
         self.unscaled_seconds = passed.unscaled_seconds;
         self.load_the_scene_asked_for();
@@ -175,11 +178,19 @@ impl Game {
         self.let_players_join(&controls.pressed);
         self.note_the_places_before_the_flight();
         self.move_the_players(seconds);
-        self.end_the_frame_of_the_maps(seconds);
+        self.unfinished_seconds = Some(seconds);
     }
 
     pub fn late_update(&mut self) {
-        self.brawl.late_update(&self.stage.scene);
+        self.brawl.late_update(&mut self.stage);
+    }
+
+    /// The engine draws a frame before its end, so a frame ends when the next one begins.
+    pub fn end_of_frame(&mut self) {
+        let Some(seconds) = self.unfinished_seconds.take() else { return };
+        self.brawl.end_of_frame(&mut self.stage);
+        self.hear_the_events();
+        self.end_the_frame_of_the_maps(seconds);
     }
 
     fn note_the_places_before_the_flight(&mut self) {

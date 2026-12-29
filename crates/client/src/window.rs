@@ -438,6 +438,7 @@ impl Viewer {
             if let Some(open) = &mut self.open {
                 open.paint(&[], Loose { menu, sheets: room.into_iter().collect(), ..Loose::default() });
             }
+            self.end_of_frame();
             return Ok(());
         };
         if let Some(world) = open.painter.move_maps(&played.maps()) {
@@ -460,7 +461,13 @@ impl Viewer {
             open.save(&picture, &played.players_shown(), loose())?;
         }
         open.paint(&played.players_shown(), loose());
+        self.end_of_frame();
         Ok(())
+    }
+
+    fn end_of_frame(&mut self) {
+        self.pause_manager.iter_mut().for_each(|own| own.board.end_of_frame());
+        self.online_room.iter_mut().for_each(|own| own.board.end_of_frame());
     }
 
     fn type_or_press(

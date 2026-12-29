@@ -169,6 +169,7 @@ impl LocalMatch {
     }
 
     pub fn step(&mut self, unscaled_seconds: f32) -> Option<MapTurn> {
+        self.show.end_of_frame();
         if let Some(script) = &mut self.script {
             let passed = script.step(&mut self.game)?;
             script.end_the_frame(&mut self.game);

@@ -3,6 +3,16 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: pictures are compared with what players see
+
+- The recorders keep the frame the game draws itself, at 1920x1080, instead of drawing it again after its end. All 123
+  levels are recorded anew, and every pixel of them is the same. In the match, every frame is the same in more than 99.8%
+  of its pixels.
+- The client no longer rounds the picture to 8 bits between the camera of the game and the camera of the menu, as the
+  engine does not either. That was half of all pixels, by one step.
+- Maps, menus and texts take the step that waits for the end of a frame after the picture. The words for the winner grew
+  one step too early.
+
 ## 2026-12-29: a second thread for pictures
 
 - A second thread sends off a picture while the next one is calculated. In a match with two players that is 75% more
