@@ -129,9 +129,9 @@ fn observations_and_fixed_buffer_cover_players_and_ground() {
     assert_eq!(output[2].to_bits(), 0);
     assert_eq!(output[3].to_bits(), 0);
     let game = played.game();
-    let player = &game.controller_handler.players[0];
-    let fighter = &game.brawl.fighters[player.fighter];
-    assert_eq!(output[4].to_bits(), (player.player_id as f32).to_bits());
+    let controller = &game.controller_handler.players[0];
+    let fighter = &game.brawl.fighters[controller.fighter];
+    assert_eq!(output[4].to_bits(), (controller.player_id as f32).to_bits());
     assert_eq!(output[5].to_bits(), fighter.health_handler.health.to_bits());
     assert!(output[6..9].iter().all(|value| value.to_bits() == 0));
     let absent_start = 4 + 2 * OBSERVATION_FLOATS_PER_PLAYER;
@@ -163,8 +163,8 @@ fn buffer_blocks_have_fixed_offsets() {
     let mut output = [0.0; OBSERVATION_FLOATS];
     played.write_observation(0, &mut output).expect("direct buffer");
     let game = played.game();
-    let player = &game.controller_handler.players[0];
-    let fighter = &game.brawl.fighters[player.fighter];
+    let controller = &game.controller_handler.players[0];
+    let fighter = &game.brawl.fighters[controller.fighter];
     let hip = fighter.bodies[Limb::Hip as usize];
     let hip_position = game.stage.scene.bodies[hip].center_to_world.position;
     let observer_position = hip_position;
