@@ -3,6 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
 use sf_maps::{FormatError, UnityRandom};
+use sf_stage::Look;
 
 use crate::board::{Board, Sheet};
 use crate::devices::{self, things};
@@ -51,10 +52,23 @@ pub struct Loose<'a> {
     pub menu: Vec<Sheet>,
 }
 
+#[derive(Default)]
+pub struct MapNow {
+    pub places: HashMap<usize, Affine3A>,
+    pub looks: HashMap<usize, Look>,
+}
+
+impl MapNow {
+    pub fn is_empty(&self) -> bool {
+        self.places.is_empty()
+    }
+}
+
 struct Map {
     stage: Stage,
     sparks: Sparks,
     swarm: Swarm,
+    particles: Vec<usize>,
     slid: Vec3,
     background: f32,
     leaves: bool,
@@ -151,7 +165,8 @@ impl Painter {
         let sparks = Sparks::new(&self.gpu, &mut self.surfaces, art, looks);
         let mut seeds = 0..;
         let swarm = Swarm::new(scene, &shown, &placed.world, gravity, || seeds.next().unwrap_or_default());
-        Map { stage, sparks, swarm, slid: Vec3::ZERO, background: 1.0, leaves: false }
+        let particles = shown.iter().map(|particles| particles.node).collect();
+        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, background: 1.0, leaves: false }
     }
 
     pub fn show(&mut self, art: &Art, scene: &Scene, gravity: f32) {
@@ -223,9 +238,16 @@ impl Painter {
         self.ribbons = Some(Ribbons::new(&self.gpu, &mut self.surfaces, art, &materials));
     }
 
-    pub fn move_objects(&mut self, places: &HashMap<usize, Affine3A>) -> Option<Vec<Affine3A>> {
-        let map = self.next_map.as_mut().or(self.map.as_mut());
-        map.map(|map| map.stage.place_nodes(&self.gpu, places.clone()))
+    pub fn move_objects(&mut self, MapNow { places, looks }: &MapNow) -> Option<Vec<Affine3A>> {
+        let map = self.next_map.as_mut().or(self.map.as_mut())?;
+        for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
+            if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
+                map.swarm.emitters[emitter].let_emit(particle.emits);
+            }
+        }
+        let world = map.stage.place_nodes(&self.gpu, places.clone());
+        map.swarm.place(&map.particles, &world, map.slid);
+        Some(world)
     }
 
     pub fn step(&mut self, seconds: f32) {

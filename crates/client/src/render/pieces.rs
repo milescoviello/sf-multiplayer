@@ -1,8 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Drawable, Look, Material, Mesh};
+use sf_stage::Materials;
 
 use super::Gpu;
 use super::forward_shader_render_loop::{
@@ -32,8 +33,10 @@ struct Shape {
     sprite: Option<SpriteBatching>,
 }
 
+#[derive(Clone)]
 pub struct Item {
     pub node: usize,
+    pub shown_with: Option<Switched>,
     pub flip: Vec3,
     pub surface: Surface,
     pub image: Option<usize>,
@@ -41,6 +44,12 @@ pub struct Item {
     pub instance: Instance,
     data: RenderObjectData,
     sprite: Option<SpriteBatching>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Switched {
+    pub ghost: usize,
+    pub materials: Materials,
 }
 
 #[derive(Clone, Copy)]
@@ -254,6 +263,7 @@ impl<'a> Builder<'a> {
         let color = std::array::from_fn(|part| paint.color[part] * if tinted { shape.tint[part] } else { 1.0 });
         self.items.push(Item {
             node: drawable.node,
+            shown_with: None,
             flip: shape.flip,
             surface: Surface { shading: paint.shading, mirrored: world.matrix3.determinant() < 0.0 },
             image: shape.image.or(paint.image),
@@ -299,27 +309,36 @@ pub fn sort(items: &mut [Item]) {
     }
 }
 
-pub fn batches(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, items: Vec<Item>) -> Vec<Batch> {
-    let mut groups: Vec<Option<wgpu::BindGroup>> = vec![None; art.images().len() + 1];
-    let mut batches: Vec<Batch> = Vec::new();
-    let mut last_image = None;
-    for (index, item) in items.into_iter().enumerate() {
-        let index = index as u32;
-        if let Some(batch) = batches.last_mut()
-            && (batch.surface, last_image, &batch.part) == (item.surface, Some(item.image), &item.part)
-        {
-            batch.instances.end = index + 1;
-            continue;
+#[derive(Default)]
+pub struct ImageGroups(HashMap<Option<usize>, wgpu::BindGroup>);
+
+impl ImageGroups {
+    pub fn of(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, items: &[Item]) -> Self {
+        let mut groups = HashMap::new();
+        for image in items.iter().map(|item| item.image) {
+            groups.entry(image).or_insert_with(|| surfaces.images.group(gpu, image.map(|image| &art.images()[image])));
         }
-        surfaces.prepare(gpu, item.surface);
-        let place = item.image.map_or(0, |image| image + 1);
-        let image = groups[place]
-            .get_or_insert_with(|| surfaces.images.group(gpu, item.image.map(|image| &art.images()[image])))
-            .clone();
-        last_image = Some(item.image);
-        batches.push(Batch { surface: item.surface, image, part: item.part, instances: index..index + 1 });
+        Self(groups)
     }
-    batches
+
+    pub fn batches(&self, gpu: &Gpu, surfaces: &mut Surfaces, items: &[Item]) -> Vec<Batch> {
+        let mut batches: Vec<Batch> = Vec::new();
+        let mut last_image = None;
+        for (index, item) in items.iter().enumerate() {
+            let index = index as u32;
+            if let Some(batch) = batches.last_mut()
+                && (batch.surface, last_image, &batch.part) == (item.surface, Some(item.image), &item.part)
+            {
+                batch.instances.end = index + 1;
+                continue;
+            }
+            surfaces.prepare(gpu, item.surface);
+            let (image, part) = (self.0[&item.image].clone(), item.part.clone());
+            last_image = Some(item.image);
+            batches.push(Batch { surface: item.surface, image, part, instances: index..index + 1 });
+        }
+        batches
+    }
 }
 
 #[cfg(test)]

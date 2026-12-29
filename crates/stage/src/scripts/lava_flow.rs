@@ -50,6 +50,7 @@ impl Script for LavaFlow {
             self.has_started = true;
         }
         self.run(moment.seconds);
+        moment.look().texture_offset = Some(self.texture_offset);
         let since_start = f64::from(self.texture_offset.abs()) - f64::from(self.current_start.abs());
         let percentage_complete = (since_start * 2.0) as f32;
         let [start_cube, end_cube, start_point, damage_cube] =

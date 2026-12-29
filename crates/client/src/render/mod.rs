@@ -1,5 +1,6 @@
 mod figures;
 mod forward_shader_render_loop;
+mod ghosts;
 mod images;
 mod pieces;
 mod props;

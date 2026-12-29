@@ -22,7 +22,7 @@ use crate::keys::Key;
 use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
 use crate::noises::{Hum, Noise, Sounding};
 use crate::own::{Own, OwnSettings};
-use crate::painter::Loose;
+use crate::painter::{Loose, MapNow};
 use crate::place::Placed;
 use crate::render::Player;
 use crate::round::{Cue, Round};
@@ -661,8 +661,8 @@ impl Online {
         std::mem::take(&mut self.noises)
     }
 
-    pub fn places_on_the_map(&self) -> HashMap<usize, Affine3A> {
-        self.arena.map_places()
+    pub fn places_on_the_map(&self) -> MapNow {
+        MapNow { places: self.arena.map_places(), looks: self.arena.map_looks() }
     }
 
     fn move_on_the_map(&mut self, objects: impl IntoIterator<Item = MovedObject>) {
