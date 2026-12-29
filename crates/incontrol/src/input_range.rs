@@ -1,0 +1,41 @@
+use crate::utility::{clamp01, inverse_lerp, lerp, mathf_max, mathf_min};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InputRange {
+    pub value0: f32,
+    pub value1: f32,
+    is_none: bool,
+}
+
+const fn from_to(value0: f32, value1: f32) -> InputRange {
+    InputRange { value0, value1, is_none: false }
+}
+
+impl InputRange {
+    pub const NONE: Self = Self { value0: 0.0, value1: 0.0, is_none: true };
+    pub const MINUS_ONE_TO_ONE: Self = from_to(-1.0, 1.0);
+    pub const ONE_TO_MINUS_ONE: Self = from_to(1.0, -1.0);
+    pub const ZERO_TO_ONE: Self = from_to(0.0, 1.0);
+    pub const ZERO_TO_MINUS_ONE: Self = from_to(0.0, -1.0);
+    pub const ONE_TO_ZERO: Self = from_to(1.0, 0.0);
+    pub const MINUS_ONE_TO_ZERO: Self = from_to(-1.0, 0.0);
+    pub const ZERO_TO_NEGATIVE_INFINITY: Self = from_to(0.0, f32::NEG_INFINITY);
+    pub const ZERO_TO_POSITIVE_INFINITY: Self = from_to(0.0, f32::INFINITY);
+    pub const EVERYTHING: Self = from_to(f32::NEG_INFINITY, f32::INFINITY);
+
+    pub fn includes(&self, value: f32) -> bool {
+        !self.excludes(value)
+    }
+
+    pub fn excludes(&self, value: f32) -> bool {
+        self.is_none || value < mathf_min(self.value0, self.value1) || value > mathf_max(self.value0, self.value1)
+    }
+
+    pub fn remap(value: f32, source_range: &Self, target_range: &Self) -> f32 {
+        if source_range.excludes(value) {
+            return 0.0;
+        }
+        let t = inverse_lerp(source_range.value0, source_range.value1, value);
+        lerp(target_range.value0, target_range.value1, clamp01(t))
+    }
+}

@@ -126,7 +126,16 @@ fn alike(compared: &Results, names: &[String]) -> bool {
     !names.is_empty() && names.iter().all(result)
 }
 
-fn proof_is_exact(proof: &str, game: &Results, pictures: &Results) -> bool {
+fn is_recorded_in(root: &Path, place: &str) -> bool {
+    let Some((file, row)) = place.split_once('#') else { return false };
+    let rows = std::fs::read_to_string(root.join(file)).unwrap_or_default();
+    rows.lines().any(|line| line.split('\t').next() == Some(row))
+}
+
+fn proof_is_exact(root: &Path, proof: &str, game: &Results, pictures: &Results) -> bool {
+    if let Some(place) = proof.strip_prefix("recorded in ") {
+        return is_recorded_in(root, place);
+    }
     let Some(names) = proof.strip_prefix("alike in ") else { return false };
     let names: Vec<String> = names.split(", ").map(str::to_owned).collect();
     [game, pictures].into_iter().any(|results| alike(results, &names))
@@ -220,7 +229,14 @@ impl List {
         Ok(proofs.filter(|proof| !code.proves(proof)).chain(values).collect())
     }
 
-    fn methods(&self, methods: &Methods, code: &Code, game: &Results, pictures: &Results) -> report::Section {
+    fn methods(
+        &self,
+        methods: &Methods,
+        root: &Path,
+        code: &Code,
+        game: &Results,
+        pictures: &Results,
+    ) -> report::Section {
         let topics = || self.section.iter().flat_map(|section| &section.group);
         let topic = |class: &str| {
             let has = |names: &[String]| names.iter().any(|name| name == class);
@@ -236,7 +252,10 @@ impl List {
                     let state = match &port {
                         None => State::Open,
                         Some(port)
-                            if port.proof.as_deref().is_some_and(|proof| proof_is_exact(proof, game, pictures)) =>
+                            if port
+                                .proof
+                                .as_deref()
+                                .is_some_and(|proof| proof_is_exact(root, proof, game, pictures)) =>
                         {
                             State::Done
                         }
@@ -318,7 +337,7 @@ impl List {
             return Err(format!("docs/ported names a function that does not exist: {gone}").into());
         }
         if methods.classes().next().is_some() {
-            sections.push(self.methods(&methods, &code, &game, &pictures));
+            sections.push(self.methods(&methods, root, &code, &game, &pictures));
         }
         Ok(Report { sections })
     }
