@@ -6,11 +6,11 @@ use sf_maps::draw::Art;
 use sf_stage::Frame;
 
 use crate::board::{Board, Sheet};
+use crate::win_counter::WinCounter;
 
 const COUNTED: [&str; 4] = ["3", "2", "1", "Fight"];
 const SECONDS_PER_COUNT: f32 = 0.3;
 const FRAMES_BEFORE_THE_COUNT: u8 = 3;
-const SHOWN_ELSEWHERE: [&str; 1] = ["WinCounter"];
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
 const CARET: [f32; 4] = [0.196, 0.196, 0.196, 1.0];
 const BLINKS_PER_SECOND: f32 = 0.85;
@@ -37,6 +37,7 @@ pub struct Announcer {
     map_name: usize,
     map_author: usize,
     map_info_hide_in: Option<f32>,
+    win_counter: WinCounter,
     count: Option<Count>,
     random: Rng,
 }
@@ -50,14 +51,11 @@ impl Announcer {
         let (field, typed) = (find("TextMeshPro - InputField")?, find("Text")?);
         let (map_info, map_name, map_author) = (find("MapInfo")?, find("CurrentMapText")?, find("By")?);
         let counted = COUNTED.into_iter().map(find).collect::<Result<_, _>>()?;
-        let elsewhere: Vec<usize> = SHOWN_ELSEWHERE.into_iter().map(find).collect::<Result<_, _>>()?;
         let names = NAMES.into_iter().map(find).collect::<Result<Vec<_>, _>>()?;
-        for element in elsewhere {
-            board.show(element, false);
-        }
         for ((name, color), number) in names.iter().zip(art.colors_of_the_names()?).zip(1..) {
             board.write(*name, &format!("PLAYER {number}"), color);
         }
+        let win_counter = WinCounter::new(&mut board, art)?;
         let words = art.words_for_winners()?;
         Ok(Self {
             board,
@@ -75,6 +73,7 @@ impl Announcer {
             map_name,
             map_author,
             map_info_hide_in: None,
+            win_counter,
             count: None,
             random: Rng::new(),
         })
@@ -89,6 +88,14 @@ impl Announcer {
 
     pub fn stop_praising(&mut self) {
         self.board.show(self.winner, false);
+    }
+
+    pub fn toggle_win_counter_visibility(&mut self, visible: bool, wins: [Option<u32>; 4]) {
+        self.win_counter.toggle(&mut self.board, visible, wins);
+    }
+
+    pub fn increment_win_counter(&mut self, wins: [Option<u32>; 4]) {
+        self.win_counter.increment(&mut self.board, wins);
     }
 
     pub fn show_the_names(&mut self) {
@@ -213,6 +220,7 @@ mod tests {
 
     use super::Announcer;
     use crate::board::Board;
+    use crate::win_counter::WinCounter;
 
     fn element(name: &str) -> Element {
         Element {
@@ -251,6 +259,7 @@ mod tests {
             map_name: 0,
             map_author: 0,
             map_info_hide_in: None,
+            win_counter: WinCounter::default(),
             count: None,
             random: Rng::new(),
         }

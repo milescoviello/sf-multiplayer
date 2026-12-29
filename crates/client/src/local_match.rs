@@ -111,6 +111,7 @@ impl LocalMatch {
     pub fn leave(&mut self, device: LocalDevice) {
         self.players.retain(|player| player.device != device);
         self.game.detach_device(device_of(device));
+        self.refresh_win_counter();
     }
 
     pub fn change_key(&mut self, key: Key, is_down: bool) {
@@ -141,6 +142,17 @@ impl LocalMatch {
 
     pub fn is_in_the_room(&self) -> bool {
         self.game.manager.still_in_menu
+    }
+
+    pub fn win_counts(&self) -> [Option<u32>; 4] {
+        std::array::from_fn(|index| self.game.controller_handler.players.get(index).map(|player| player.stats.wins))
+    }
+
+    fn refresh_win_counter(&mut self) {
+        let wins = self.win_counts();
+        if let Some(announcer) = &mut self.show.props.announcer {
+            announcer.increment_win_counter(wins);
+        }
     }
 
     fn fight(&self) -> Fight<'_> {
@@ -183,6 +195,7 @@ impl LocalMatch {
         self.show.crown(&fight, self.game.crown.crown_barrer.and_then(|king| fight.slot_of(king)));
         self.map_hums.step(seconds);
         let turn = self.tell_what_happened();
+        self.refresh_win_counter();
         if let Some(announcer) = &mut self.show.props.announcer {
             announcer.step_map_info(realtime_seconds);
             announcer.step(unscaled_seconds, seconds);
@@ -207,6 +220,7 @@ impl LocalMatch {
                 if let Some(announcer) = &mut self.show.props.announcer {
                     announcer.praise(color, Some(text));
                 }
+                self.refresh_win_counter();
                 None
             }
             Happening::MapLoads => {

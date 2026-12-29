@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: win counts follow the canvas
+
+- The WinCounter canvas now follows Show Wins, player slots and winner events, with visibility and refresh tests.
+  Persisted online win history remains open in #304.
+
 ## 2026-12-29: a whole match is exact
 
 - A recorded match over three maps is now the same as in the real game from its first frame to its last, bit for bit:

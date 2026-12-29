@@ -7,7 +7,7 @@ use sf_maps::draw::Art;
 use crate::board::Board;
 use crate::mixer::Volumes;
 
-const REQUIRED: [Setting; 9] = [
+const REQUIRED: [Setting; 10] = [
     Setting::Master,
     Setting::Sfx,
     Setting::Music,
@@ -17,6 +17,7 @@ const REQUIRED: [Setting; 9] = [
     Setting::Vsync,
     Setting::Antialiasing,
     Setting::Shake,
+    Setting::ShowWins,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +31,7 @@ pub enum Setting {
     Vsync,
     Antialiasing,
     Shake,
+    ShowWins,
 }
 
 impl Setting {
@@ -44,6 +46,7 @@ impl Setting {
             Self::Vsync => "Vsync",
             Self::Antialiasing => "AA",
             Self::Shake => "Shake",
+            Self::ShowWins => "Show Wins",
         }
     }
 
@@ -58,6 +61,7 @@ impl Setting {
             "Vsync" => Some(Self::Vsync),
             "AA" => Some(Self::Antialiasing),
             "Shake" => Some(Self::Shake),
+            "Show Wins" => Some(Self::ShowWins),
             _ => None,
         }
     }
@@ -254,6 +258,10 @@ impl Options {
     pub fn antialiasing(&self) -> bool {
         self.rows.iter().find(|row| row.setting == Setting::Antialiasing).is_none_or(|row| row.current != Some(1))
     }
+
+    pub fn show_wins(&self) -> bool {
+        self.rows.iter().find(|row| row.setting == Setting::ShowWins).is_some_and(|row| row.current == Some(1))
+    }
 }
 
 #[cfg(test)]
@@ -337,5 +345,14 @@ mod tests {
         assert_eq!(options.volumes().music, 25.0);
         assert_eq!(options.volumes().effects, 75.0);
         assert_eq!(options.shake(), 0.5);
+    }
+
+    #[test]
+    fn show_wins_reads_and_persists_its_option() {
+        let mut options = options(vec![row(Setting::ShowWins, "Show Wins", &["OFF", "ON"], Some(0))]);
+        assert!(!options.show_wins());
+        options.cycle(Setting::ShowWins, true).unwrap();
+        assert!(options.show_wins());
+        std::fs::remove_file(options.path).unwrap();
     }
 }
