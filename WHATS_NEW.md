@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: custom levels can be written
+
+- The client can serialize `CustomLevel` data with the game's BinaryFormatter layout, including object IDs, list capacities
+  and null padding. The editor fixture is reproduced byte for byte, and empty levels round-trip.
+
 ## 2026-12-29: thrown-in things run the game's scripts
 
 - What a map or a shot throws in (rockets, grenades, glue, black holes, snakes, explosions) runs the same ports of the

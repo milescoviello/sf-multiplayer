@@ -1,0 +1,20 @@
+EditorLoadSave..cctor	missing		not ported yet
+EditorLoadSave..ctor	missing		not ported yet
+EditorLoadSave.<SaveAndPublish>m__0	missing		not ported yet
+EditorLoadSave.CheckIfOverwriteLevel	missing		not ported yet
+EditorLoadSave.CheckIfPublishNew	missing		not ported yet
+EditorLoadSave.CheckWorkshopFolder	missing		not ported yet
+EditorLoadSave.DeleteLevel	missing		not ported yet
+EditorLoadSave.DeserializeLevel	port	crates/maps/src/editor.rs#read_custom_level	byte-for-byte fixture test
+EditorLoadSave.LoadLevel	missing		not ported yet
+EditorLoadSave.LoadLevelInternal	missing		not ported yet
+EditorLoadSave.PublishNew	missing		not ported yet
+EditorLoadSave.PublishUpdate	missing		not ported yet
+EditorLoadSave.SaveAndPublish	missing		not ported yet
+EditorLoadSave.SaveLevel	missing		not ported yet
+EditorLoadSave.SerializeLevel	port	crates/maps/src/editor/write.rs#write_custom_level	byte-for-byte fixture test
+EditorLoadSave.SetHasBeenTouched	missing		not ported yet
+EditorLoadSave.get_CurrentLoadedMap	missing		not ported yet
+EditorLoadSave.get_HasbeenTouched	missing		not ported yet
+EditorLoadSave.get_Instance	missing		not ported yet
+EditorLoadSave.set_HasbeenTouched	missing		not ported yet
