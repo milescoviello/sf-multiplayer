@@ -19,7 +19,7 @@ UnityEngine.PostProcessing.ColorGradingCurve.Evaluate	own	crates/client/src/post
 UnityEngine.PostProcessing.BloomComponent.Prepare	own	crates/client/src/post_processing/bloom_component.rs::BloomComponent::prepare	missing: dirt on the lens and the filter against flicker, which no profile of the game switches on
 UnityEngine.PostProcessing.BloomComponent..ctor	inline	crates/client/src/post_processing/bloom_component.rs::BloomComponent::new		alike in pictures/*
 UnityEngine.PostProcessing.BloomModel.BloomSettings.get_thresholdLinear	port	crates/client/src/post_processing/bloom_component.rs#threshold_linear		alike in pictures/*
-UnityEngine.PostProcessing.ChromaticAberrationComponent.Prepare	own	crates/client/src/post_processing/chromatic_aberration_component.rs::ChromaticAberrationComponent::prepare	missing: the texture the game builds when a profile has none
+UnityEngine.PostProcessing.ChromaticAberrationComponent.Prepare	port	crates/client/src/post_processing/chromatic_aberration_component.rs::ChromaticAberrationComponent::prepare	its texture is made in new	alike in pictures/*
 UnityEngine.PostProcessing.DitheringComponent.Prepare	port	crates/client/src/post_processing/dithering_component.rs::DitheringComponent::prepare		alike in pictures/*
 UnityEngine.PostProcessing.DitheringComponent.LoadNoiseTextures	inline	crates/client/src/post_processing/dithering_component.rs::DitheringComponent::new		alike in pictures/*
 UnityEngine.PostProcessing.DitheringComponent.OnDisable	inline	crates/client/src/post_processing/dithering_component.rs::DitheringComponent::start_again		alike in pictures/*

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use glam::{Vec2, Vec3};
 use sf_maps::draw::{Art, ChatRules};
+use sf_stage::Frame;
 use winit::keyboard::KeyCode;
 
 use crate::board::{Board, Sheet};
@@ -96,7 +97,7 @@ impl Talk {
             }
             let flat = Vec2::new(head.y, head.z).clamp(LOWEST, HIGHEST);
             bubble.board.hold_at(0, Vec3::new(head.x, flat.x, flat.y));
-            bubble.board.step(real_seconds, seconds);
+            bubble.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
             true
         });
     }

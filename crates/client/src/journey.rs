@@ -33,9 +33,9 @@ impl Journey {
     pub fn after(&self, since: f32, leaves_a_level: bool) -> Underway {
         let is_new = since >= NEW_MAP_COMES_AFTER;
         let map = if is_new {
-            Some(self.slid(&self.travel.map.off, since - NEW_MAP_COMES_AFTER))
+            Some(self.slid(&self.travel.map.second, since - NEW_MAP_COMES_AFTER))
         } else {
-            (leaves_a_level && since < OLD_MAP_GOES_AFTER).then(|| self.slid(&self.travel.map.on, since))
+            (leaves_a_level && since < OLD_MAP_GOES_AFTER).then(|| self.slid(&self.travel.map.first, since))
         };
         let players = evaluate(&self.travel.players, (since / self.travel.players_seconds).min(1.0));
         Underway { map, players, size_of_things: (1.0 - since / SHRINKS_FOR).max(0.0) }
@@ -45,8 +45,8 @@ impl Journey {
 #[cfg(test)]
 mod tests {
     use glam::Vec3;
-    use sf_maps::draw::{Switch, Travel};
-    use sf_maps::{Animated, Curve, Key, StateCurve};
+    use sf_maps::draw::Travel;
+    use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve};
 
     use super::Journey;
 
@@ -59,14 +59,15 @@ mod tests {
     #[test]
     fn the_old_map_leaves_to_the_right_and_the_new_one_comes_from_there() {
         let state = |from: f32, to: f32| StateCurve { curve: line(from, to), duration: 1.0, multiplier: 40.0 };
-        let map = Switch {
+        let map = StateAnimation {
             animates: Animated::Position,
-            is_on: true,
-            stretches_the_frame: false,
-            in_real_time: false,
+            starts_in_first: true,
+            rect_scale: false,
+            scale_with_time_scale: true,
+            dont_play_for: 0.0,
             axes: [false, false, true],
-            on: state(1.0, 0.0),
-            off: state(0.0, 1.0),
+            first: state(1.0, 0.0),
+            second: state(0.0, 1.0),
         };
         let travel = Travel { map, starts_at: [0.0, 0.0, -40.0], players: line(0.0, 1.0), players_seconds: 2.0 };
         let journey = Journey::new(travel);

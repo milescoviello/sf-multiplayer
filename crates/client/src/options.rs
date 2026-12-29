@@ -84,13 +84,12 @@ impl Row {
 pub struct Options {
     rows: Vec<Row>,
     resolutions: Vec<[u32; 2]>,
-    selected: usize,
     path: PathBuf,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { rows: Vec::new(), resolutions: Vec::new(), selected: 0, path: default_path() }
+        Self { rows: Vec::new(), resolutions: Vec::new(), path: default_path() }
     }
 }
 
@@ -168,7 +167,7 @@ impl Options {
                 return Err(format!("the menu has no {} option", setting.key()).into());
             }
         }
-        let options = Self { rows, resolutions, selected: 0, path };
+        let options = Self { rows, resolutions, path };
         options.write_labels(board);
         Ok(options)
     }
@@ -201,25 +200,8 @@ impl Options {
             Some(current) if right => (current + 1) % row.values.len(),
             Some(current) => (current + row.values.len() - 1) % row.values.len(),
         });
-        self.selected = index;
         self.save()?;
         Ok(true)
-    }
-
-    pub fn cycle_selected(&mut self, right: bool) -> Result<bool, Box<dyn Error>> {
-        let Some(setting) = self.rows.get(self.selected).map(|row| row.setting) else { return Ok(false) };
-        self.cycle(setting, right)
-    }
-
-    pub fn select_next(&mut self, right: bool) {
-        if self.rows.is_empty() {
-            return;
-        }
-        self.selected = if right {
-            (self.selected + 1) % self.rows.len()
-        } else {
-            (self.selected + self.rows.len() - 1) % self.rows.len()
-        };
     }
 
     pub fn cycle_element(&mut self, element: usize, right: bool) -> Result<bool, Box<dyn Error>> {
@@ -228,7 +210,6 @@ impl Options {
         else {
             return Ok(false);
         };
-        self.selected = index;
         let setting = self.rows[index].setting;
         self.cycle(setting, right)
     }
@@ -295,7 +276,6 @@ mod tests {
         Options {
             rows,
             resolutions: vec![[800, 600], [1280, 720]],
-            selected: 0,
             path: std::env::temp_dir().join(format!("sf-options-{}-{}", std::process::id(), fastrand::u64(..))),
         }
     }
@@ -342,7 +322,6 @@ mod tests {
         assert!(options.cycle_element(20, true).unwrap());
         assert_eq!(options.rows[0].current, Some(0));
         assert_eq!(options.rows[1].current, Some(1));
-        assert_eq!(options.selected, 1);
         std::fs::remove_file(options.path).unwrap();
     }
 

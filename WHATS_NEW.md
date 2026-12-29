@@ -11,6 +11,17 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The comparison also checks every part of a snake, not only its place. The picture of the head does not follow the body
   yet, so three maps with snakes are not exact: 113 of 120.
 
+## 2026-12-29: the client starts like the game
+
+- `sf-client GAME_DATA` opens the join room with its texts: press a button to join, kill your friends to start. The menu
+  stays closed. `--local` is gone, because this is what it did. A level number behind the folder opens the map viewer.
+- Escape and a controller's Start open and close the menu, and Escape goes back one step inside it. Nothing quits any more
+  except QUIT GAME; MAIN MENU goes back to the join room.
+- The menu is a port of the game's `PauseManager`: it slides open and closed, buttons turn black under the mouse, and the
+  picture behind it goes dark. The blur behind it is still missing. In a local match the fight still goes on behind the
+  menu.
+- A line break at the end of a text no longer makes it smaller.
+
 ## 2026-12-29: maps look exactly like the game's
 
 - The client has the second camera of the game now, with its own effects over the whole picture. That is the darker,

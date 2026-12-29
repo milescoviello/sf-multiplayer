@@ -1,0 +1,139 @@
+use fastrand::Rng;
+use glam::{Vec2, Vec3};
+use sf_maps::Call;
+use sf_maps::draw::Element;
+use sf_physics::math;
+use sf_stage::{AnimationTarget, CodeAnimation, CodeStateAnimation, Frame, Property};
+
+#[derive(Clone, Debug)]
+pub struct Rect {
+    pub is_active: bool,
+    pub has_frame: bool,
+    pub anchored: Vec2,
+    pub size: Vec2,
+    pub position: Vec3,
+    pub scale: Vec3,
+}
+
+#[derive(Clone)]
+pub struct Live {
+    pub rect: Rect,
+    pub tint: [f32; 4],
+    pub held_at: Option<Vec3>,
+    was_seen: bool,
+    code_animation: Option<CodeAnimation>,
+    state_animation: Option<CodeStateAnimation>,
+}
+
+impl AnimationTarget for Rect {
+    fn has_rect_transform(&self) -> bool {
+        self.has_frame
+    }
+
+    fn get(&self, property: Property) -> math::Vec3 {
+        let flat = |value: Vec2| math::vec3(value.x, value.y, 0.0);
+        match property {
+            Property::LocalPosition if self.has_frame => math::vec3(self.anchored.x, self.anchored.y, self.position.z),
+            Property::LocalPosition => math::Vec3::from_array(self.position.to_array()),
+            Property::LocalScale => math::Vec3::from_array(self.scale.to_array()),
+            Property::AnchoredPosition => flat(self.anchored),
+            Property::SizeDelta => flat(self.size),
+        }
+    }
+
+    fn set(&mut self, property: Property, to: math::Vec3) {
+        let (to, flat) = (Vec3::from_array(to.to_array()), Vec2::new(to.x, to.y));
+        match property {
+            Property::LocalPosition if self.has_frame => (self.anchored, self.position.z) = (flat, to.z),
+            Property::LocalPosition => self.position = to,
+            Property::LocalScale => self.scale = to,
+            Property::AnchoredPosition => self.anchored = flat,
+            Property::SizeDelta => self.size = flat,
+        }
+    }
+
+    fn set_active(&mut self, on: bool) {
+        self.is_active = on;
+    }
+
+    fn invoke(&mut self, _: &[Call]) {}
+
+    fn random_value(&mut self) -> f32 {
+        1.0
+    }
+
+    fn random_range(&mut self, [low, high]: [f32; 2]) -> f32 {
+        low + Rng::new().f32() * (high - low)
+    }
+}
+
+impl Live {
+    pub fn of(element: &Element) -> Self {
+        let frame = element.frame.unwrap_or_default();
+        let rect = Rect {
+            is_active: element.is_active,
+            has_frame: element.frame.is_some(),
+            anchored: frame.position.into(),
+            size: frame.size.into(),
+            position: element.position.into(),
+            scale: element.scale.into(),
+        };
+        Self { rect, tint: [1.0; 4], held_at: None, was_seen: false, code_animation: None, state_animation: None }
+    }
+
+    fn animation<'a>(&'a mut self, element: &Element) -> Option<(&'a mut CodeAnimation, &'a mut Rect)> {
+        let own = element.code_animation.as_ref()?;
+        let rect = &mut self.rect;
+        Some((self.code_animation.get_or_insert_with(|| CodeAnimation::awake(own, rect)), rect))
+    }
+
+    pub fn wake(&mut self, element: &Element, is_seen: bool, frame: Frame) {
+        if is_seen == self.was_seen {
+            return;
+        }
+        self.was_seen = is_seen;
+        if !is_seen {
+            if let Some(animation) = &mut self.code_animation {
+                animation.on_disable(&mut self.rect);
+            }
+            if let Some(animation) = &mut self.state_animation {
+                animation.stop_all_coroutines();
+            }
+            return;
+        }
+        if let Some((animation, rect)) = self.animation(element) {
+            animation.on_enable(frame, rect);
+        }
+        if let (None, Some(own)) = (&self.state_animation, &element.state_animation) {
+            self.state_animation = Some(CodeStateAnimation::start(own, &mut self.rect));
+        }
+    }
+
+    pub fn play(&mut self, element: &Element) {
+        let still = Frame { seconds: 0.0, unscaled_seconds: 0.0 };
+        if let Some((animation, rect)) = self.animation(element) {
+            animation.play(still, rect);
+        }
+    }
+
+    pub fn state1(&mut self) -> Option<&mut bool> {
+        self.state_animation.as_mut().map(|animation| &mut animation.state1)
+    }
+
+    pub fn is_in_state1(&self) -> Option<bool> {
+        self.state_animation.as_ref().map(|animation| animation.state1)
+    }
+
+    pub fn step(&mut self, frame: Frame, frame_of_animations: Frame) {
+        if let Some(animation) = &mut self.state_animation {
+            animation.update(frame, &mut self.rect);
+        }
+        if let Some(animation) = &mut self.code_animation {
+            animation.after_the_updates(frame_of_animations, &mut self.rect);
+            animation.end_of_frame(frame_of_animations, &mut self.rect);
+        }
+        if let Some(animation) = &mut self.state_animation {
+            animation.end_of_frame(frame, &mut self.rect);
+        }
+    }
+}

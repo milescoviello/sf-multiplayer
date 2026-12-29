@@ -1,11 +1,18 @@
 use std::collections::HashMap;
+use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
-use glam::{Affine3A, Mat4, Quat, Vec2, Vec3};
-use sf_maps::draw::{Art, Element, Filling, Font, Frame, Label, Motion, Picture, Screen, Sprite, Switch};
-use sf_maps::{Animated, StateCurve, evaluate};
+use glam::{Affine3A, Mat4, Quat, Vec2, Vec3, Vec3A};
+use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Sprite};
+use sf_stage::Frame;
 
 use crate::letters::{Corner, end_of, lay, tail};
+
+mod live;
+
+use live::Live;
+
+type Corners = [Vec3; 4];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ink {
@@ -19,7 +26,7 @@ pub struct Sheet {
     pub ink: Ink,
     pub color: [f32; 4],
     pub quads: Vec<[(Vec3, Vec2); 4]>,
-    pub world_space: bool,
+    pub masks: Vec<Corners>,
     pub element: usize,
 }
 
@@ -33,24 +40,10 @@ pub(crate) struct Cutout {
     border_uv: [Vec2; 2],
 }
 
-#[derive(Clone, Debug, Default)]
-struct State {
-    is_active: bool,
-    was_seen: bool,
-    since_played: Option<f32>,
-    played_to: Option<f32>,
-    is_on: bool,
-    wants_on: bool,
-    since_switched: Option<f32>,
-    switched_to: Option<f32>,
-    never_switched: bool,
-    held_at: Option<Vec3>,
-}
-
 #[derive(Clone)]
 pub struct Board {
     screen: Screen,
-    states: Vec<State>,
+    states: Vec<Live>,
     fonts: Arc<[Font]>,
     typed: Option<usize>,
     caret: Option<(usize, [f32; 4])>,
@@ -60,6 +53,15 @@ pub struct Board {
 struct Laid {
     world: Affine3A,
     rect: [Vec2; 2],
+    masks: Vec<Corners>,
+}
+
+impl Laid {
+    fn corners(&self) -> Corners {
+        let [low, high] = self.rect;
+        [low, Vec2::new(high.x, low.y), high, Vec2::new(low.x, high.y)]
+            .map(|corner| self.world.transform_point3(corner.extend(0.0)))
+    }
 }
 
 impl Cutout {
@@ -82,103 +84,6 @@ impl Cutout {
             border_uv: border.map(|border| border / whole),
         }
     }
-}
-
-fn along_the_axes(axes: [bool; 3], change: impl Fn(usize) -> f32, now: &mut [f32]) {
-    for (axis, now) in now.iter_mut().enumerate().filter(|(axis, _)| axes[*axis]) {
-        *now = change(axis);
-    }
-}
-
-fn at(curve: &StateCurve, since: f32) -> f32 {
-    evaluate(&curve.curve, since / curve.duration) * curve.multiplier
-}
-
-impl State {
-    fn of(element: &Element) -> Self {
-        let is_on = element.switch.as_ref().is_none_or(|switch| switch.is_on);
-        let off = element.switch.as_ref().filter(|switch| !switch.is_on);
-        let switched_to = off.map(|Switch { animates, stretches_the_frame, on, off, .. }| {
-            let end = evaluate(&off.curve, 1.0);
-            match animates {
-                Animated::Position => end * off.multiplier,
-                Animated::Scale if *stretches_the_frame => end * on.multiplier,
-                Animated::Scale => end,
-            }
-        });
-        Self {
-            is_active: element.is_active,
-            is_on,
-            wants_on: is_on,
-            switched_to,
-            never_switched: true,
-            ..Self::default()
-        }
-    }
-
-    fn play(&mut self, motion: &Motion, seconds: f32) {
-        const SMALLEST: f32 = 0.001;
-        let Some(since) = &mut self.since_played else { return };
-        *since += seconds;
-        if *since < 0.0 {
-            return;
-        }
-        let value = evaluate(&motion.curve, *since / motion.seconds) * motion.multiplier;
-        let is_nothing = value == 0.0 && motion.animates == Animated::Scale;
-        self.played_to = Some(if is_nothing { SMALLEST } else { value });
-        if *since >= motion.seconds {
-            self.since_played = motion.loops.then_some(0.0);
-            if motion.hides_at_the_end {
-                (self.is_active, self.played_to) = (false, None);
-            }
-        }
-    }
-
-    fn turn(&mut self, switch: &Switch, seconds: f32) {
-        const LONGEST_STEP: f32 = 0.02;
-        if self.since_switched.is_none() && self.wants_on != self.is_on {
-            (self.is_on, self.since_switched, self.never_switched) = (self.wants_on, Some(0.0), false);
-        }
-        let Some(since) = &mut self.since_switched else { return };
-        *since += seconds.min(LONGEST_STEP);
-        let curve = if self.is_on { &switch.on } else { &switch.off };
-        self.switched_to = Some(at(curve, *since));
-        if *since >= curve.duration {
-            self.since_switched = None;
-        }
-    }
-}
-
-fn moved(element: &Element, state: &State) -> (Option<Frame>, [f32; 3], [f32; 3]) {
-    let (mut frame, mut position, mut scale) = (element.frame, element.position, element.scale);
-    if let Some((motion, value)) = element.motion.as_ref().zip(state.played_to) {
-        match motion.animates {
-            Animated::Scale => along_the_axes(motion.axes, |axis| value * element.scale[axis], &mut scale),
-            Animated::Position => {
-                along_the_axes(motion.axes, |axis| value + element.position[axis], &mut position);
-                if let Some((frame, own)) = frame.as_mut().zip(element.frame) {
-                    along_the_axes(motion.axes, |axis| value + own.position[axis], &mut frame.position);
-                }
-            }
-        }
-    }
-    if let Some((switch, value)) = element.switch.as_ref().zip(state.switched_to) {
-        match (switch.animates, &mut frame) {
-            (Animated::Position, Some(frame)) => {
-                let from = if state.never_switched { [0.0; 2] } else { frame.position };
-                along_the_axes(switch.axes, |axis| value + from[axis], &mut frame.position);
-            }
-            (Animated::Position, None) => {
-                along_the_axes(switch.axes, |axis| value + element.position[axis], &mut position);
-            }
-            (Animated::Scale, Some(frame)) if switch.stretches_the_frame => {
-                let size = frame.size;
-                along_the_axes(switch.axes, |axis| value * size[axis], &mut frame.size);
-            }
-            (Animated::Scale, _) => along_the_axes(switch.axes, |axis| value * element.scale[axis], &mut scale),
-        }
-    }
-    (frame, position, scale)
 }
 
 fn quad([low, high]: [Vec2; 2], [uv_low, uv_high]: [Vec2; 2]) -> [Corner; 4] {
@@ -229,18 +134,20 @@ impl Board {
     }
 
     pub(crate) fn with(screen: Screen, fonts: &[Font], cutouts: HashMap<usize, Cutout>) -> Self {
-        let states = screen.elements.iter().map(State::of).collect();
-        Self { states, screen, fonts: fonts.into(), cutouts, typed: None, caret: None }
+        let states = screen.elements.iter().map(Live::of).collect();
+        let mut board = Self { states, screen, fonts: fonts.into(), cutouts, typed: None, caret: None };
+        board.wake(Frame { seconds: 0.0, unscaled_seconds: 0.0 });
+        board
     }
 
     pub fn fill_the_view(&mut self, aspect: f32) {
         const HEIGHT_IN_PIXELS: f32 = 1080.0;
         const HEIGHT: f32 = 20.0;
-        let Some(canvas) = self.screen.elements.first_mut() else { return };
-        let frame = canvas.frame.unwrap_or_default();
-        canvas.frame = Some(Frame { size: [HEIGHT_IN_PIXELS * aspect, HEIGHT_IN_PIXELS], ..frame });
-        canvas.position = [0.0; 3];
-        canvas.scale = [HEIGHT / HEIGHT_IN_PIXELS; 3];
+        let (Some(canvas), Some(state)) = (self.screen.elements.first_mut(), self.states.first_mut()) else { return };
+        canvas.rotation = [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2];
+        state.rect.size = Vec2::new(HEIGHT_IN_PIXELS * aspect, HEIGHT_IN_PIXELS);
+        state.rect.position = Vec3::ZERO;
+        state.rect.scale = Vec3::splat(HEIGHT / HEIGHT_IN_PIXELS);
     }
 
     pub fn hold_at(&mut self, element: usize, at: Vec3) {
@@ -248,7 +155,33 @@ impl Board {
     }
 
     pub fn play(&mut self, element: usize) {
-        self.states[element].since_played = Some(0.0);
+        self.states[element].play(&self.screen.elements[element]);
+    }
+
+    pub fn button(&self, element: usize) -> Option<&Button> {
+        self.screen.elements[element].button.as_ref()
+    }
+
+    pub fn button_above(&self, element: usize) -> Option<usize> {
+        let mut above = std::iter::successors(Some(element), |element| self.screen.elements[*element].parent);
+        above.find(|element| self.button(*element).is_some())
+    }
+
+    pub fn buttons_in(&self, element: usize) -> Vec<usize> {
+        let elements = &self.screen.elements;
+        let is_inside =
+            |own: usize| std::iter::successors(Some(own), |own| elements[*own].parent).any(|own| own == element);
+        (0..elements.len()).filter(|own| elements[*own].button.is_some() && is_inside(*own)).collect()
+    }
+
+    pub fn selected_by_itself(&self, inside: usize) -> Option<usize> {
+        let seen = self.are_seen();
+        let selects = |own: &usize| self.screen.elements[*own].selects_itself && seen[*own];
+        self.buttons_in(inside).into_iter().rfind(selects)
+    }
+
+    pub fn tint(&mut self, element: usize, color: [f32; 4]) {
+        self.states[element].tint = color;
     }
 
     pub fn write_text(&mut self, element: usize, text: &str) {
@@ -268,11 +201,20 @@ impl Board {
     }
 
     pub fn show(&mut self, element: usize, is_active: bool) {
-        self.states[element].is_active = is_active;
+        self.states[element].rect.is_active = is_active;
     }
 
     pub fn switch(&mut self, element: usize, is_on: bool) {
-        self.states[element].wants_on = is_on;
+        match (self.states[element].state1(), &mut self.screen.elements[element].state_animation) {
+            (Some(state1), _) => *state1 = is_on,
+            (None, Some(before_the_start)) => before_the_start.starts_in_first = is_on,
+            (None, None) => {}
+        }
+    }
+
+    pub fn state1(&self, element: usize) -> bool {
+        let stored = self.screen.elements[element].state_animation.as_ref();
+        self.states[element].is_in_state1().or(stored.map(|own| own.starts_in_first)).unwrap_or(true)
     }
 
     pub fn write(&mut self, element: usize, text: &str, color: [f32; 4]) {
@@ -284,53 +226,56 @@ impl Board {
     fn are_seen(&self) -> Vec<bool> {
         let mut seen: Vec<bool> = Vec::with_capacity(self.states.len());
         for (element, state) in self.screen.elements.iter().zip(&self.states) {
-            seen.push(state.is_active && element.parent.is_none_or(|parent| seen[parent]));
+            seen.push(state.rect.is_active && element.parent.is_none_or(|parent| seen[parent]));
         }
         seen
     }
 
-    pub fn step(&mut self, real_seconds: f32, seconds: f32) {
+    fn wake(&mut self, frame: Frame) {
         let seen = self.are_seen();
         for ((element, state), is_seen) in self.screen.elements.iter().zip(&mut self.states).zip(seen) {
-            let appears = is_seen && !state.was_seen;
-            state.was_seen = is_seen;
-            if !is_seen {
-                (state.since_played, state.played_to) = (None, None);
-                continue;
-            }
-            if let Some(motion) = &element.motion {
-                if appears && motion.plays_at_once {
-                    state.since_played = Some(-motion.delay);
-                }
-                state.play(motion, if motion.in_real_time { real_seconds } else { seconds });
-            }
-            if let Some(switch) = &element.switch {
-                state.turn(switch, if switch.in_real_time { real_seconds } else { seconds });
-            }
+            state.wake(element, is_seen, frame);
+        }
+    }
+
+    pub fn step(&mut self, frame: Frame, is_paused: bool) {
+        let frame_of_animations = if is_paused { Frame::of(frame.seconds) } else { frame };
+        self.wake(frame_of_animations);
+        let seen = self.are_seen();
+        for (state, _) in self.states.iter_mut().zip(seen).filter(|(_, is_seen)| *is_seen) {
+            state.step(frame, frame_of_animations);
         }
     }
 
     fn lay_out(&self) -> Vec<Laid> {
         let mut laid: Vec<Laid> = Vec::with_capacity(self.states.len());
         for (element, state) in self.screen.elements.iter().zip(&self.states) {
-            let (frame, mut position, scale) = moved(element, state);
             let above = element.parent.map(|parent| &laid[parent]);
-            let Frame { anchors: [low, high], position: anchored, size, pivot } = frame.unwrap_or_default();
-            let (mut size, pivot) = (Vec2::from(size), Vec2::from(pivot));
-            if let (Some(above), Some(_)) = (above, frame) {
+            let frame = element.frame.unwrap_or_default();
+            let (rect, pivot) = (&state.rect, Vec2::from(frame.pivot));
+            let (mut size, mut position) = (rect.size, rect.position);
+            if let (Some(above), Some(_)) = (above, element.frame) {
                 let room = above.rect[1] - above.rect[0];
-                let (low, high) = (Vec2::from(low), Vec2::from(high));
+                let [low, high] = frame.anchors.map(Vec2::from);
                 size += room * (high - low);
-                let place = above.rect[0] + room * (low + (high - low) * pivot) + Vec2::from(anchored);
-                [position[0], position[1]] = place.to_array();
+                position = (above.rect[0] + room * (low + (high - low) * pivot) + rect.anchored).extend(position.z);
             }
             let turn = Quat::from_array(element.rotation);
-            let local = Affine3A::from_scale_rotation_translation(scale.into(), turn, position.into());
+            let local = Affine3A::from_scale_rotation_translation(rect.scale, turn, position);
             let mut world = above.map_or(local, |above| above.world * local);
+            if element.stays_at_origin {
+                world.translation = Vec3A::ZERO;
+            }
             if let Some(at) = state.held_at {
                 world.translation = at.into();
             }
-            laid.push(Laid { world, rect: [-pivot * size, (Vec2::ONE - pivot) * size] });
+            let mut masks = above.map_or_else(Vec::new, |above| above.masks.clone());
+            let mut own = Laid { world, rect: [-pivot * size, (Vec2::ONE - pivot) * size], masks: Vec::new() };
+            if element.is_mask {
+                masks.push(own.corners());
+            }
+            own.masks = masks;
+            laid.push(own);
         }
         laid
     }
@@ -370,12 +315,14 @@ impl Board {
     pub fn sheets(&self) -> Vec<Sheet> {
         let (laid, seen) = (self.lay_out(), self.are_seen());
         let (mut solid, mut sheets) = (Vec::new(), Vec::new());
-        for (index, (element, Laid { world, rect })) in self.screen.elements.iter().zip(&laid).enumerate() {
+        for (index, (element, Laid { world, rect, masks })) in self.screen.elements.iter().zip(&laid).enumerate() {
             if !seen[index] {
                 continue;
             }
             let pivot = element.frame.map_or(Vec2::ZERO, |frame| frame.pivot.into());
-            let picture = element.picture.iter().map(|own| (own.color, self.image(own, *rect, pivot)));
+            let tint = self.states[index].tint;
+            let tinted = |color: [f32; 4]| std::array::from_fn(|part| color[part] * tint[part]);
+            let picture = element.picture.iter().map(|own| (tinted(own.color), self.image(own, *rect, pivot)));
             let shown = element.label.as_ref().map(|own| self.what_fits(index, own, *rect));
             let label = shown.iter().map(|own| (own.color, self.letters(own, *rect)));
             let caret = shown.iter().filter_map(|own| self.caret(index, own, *rect));
@@ -385,15 +332,7 @@ impl Board {
                 let place = |corner: Corner| (world.transform_point3(corner.at.extend(0.0)), corner.uv);
                 let quads: Vec<_> = quads.into_iter().map(|quad| quad.map(place)).collect();
                 if !quads.is_empty() {
-                    let world_space = quads
-                        .iter()
-                        .find_map(|quad| {
-                            let normal = (quad[1].0 - quad[0].0).cross(quad[2].0 - quad[0].0);
-                            (normal.length_squared() > f32::EPSILON)
-                                .then_some(normal.x.abs() > normal.y.abs() && normal.x.abs() > normal.z.abs())
-                        })
-                        .unwrap_or(false);
-                    let sheet = Sheet { image, ink, color, quads, world_space, element: index };
+                    let sheet = Sheet { image, ink, color, quads, masks: masks.clone(), element: index };
                     if is_solid { solid.push(sheet) } else { sheets.push(sheet) }
                 }
             }
@@ -406,21 +345,19 @@ impl Board {
         if size[0] == 0 || size[1] == 0 {
             return None;
         }
-        for sheet in self.sheets() {
-            for quad in sheet.quads {
-                let points = quad.map(|(at, _)| {
-                    let world = if sheet.world_space { at } else { Vec3::new(at.z, at.y, -at.x) };
-                    let clip = clip_from_world.project_point3(world);
-                    Vec2::new((clip.x * 0.5 + 0.5) * size[0] as f32, (0.5 - clip.y * 0.5) * size[1] as f32)
-                });
-                if in_triangle(cursor, [points[0], points[1], points[2]])
-                    || in_triangle(cursor, [points[0], points[2], points[3]])
-                {
-                    return Some(sheet.element);
-                }
-            }
-        }
-        None
+        let on_screen = |at: Vec3| {
+            let clip = clip_from_world.project_point3(at);
+            Vec2::new((clip.x * 0.5 + 0.5) * size[0] as f32, (0.5 - clip.y * 0.5) * size[1] as f32)
+        };
+        let is_under = |corners: Corners| {
+            let [a, b, c, d] = corners.map(on_screen);
+            in_triangle(cursor, [a, b, c]) || in_triangle(cursor, [a, c, d])
+        };
+        let is_hit = |sheet: &Sheet| {
+            sheet.masks.iter().all(|mask| is_under(*mask))
+                && sheet.quads.iter().any(|quad| is_under(quad.map(|(at, _)| at)))
+        };
+        self.sheets().into_iter().rev().find(is_hit).map(|sheet| sheet.element)
     }
 
     pub fn images(&self) -> impl Iterator<Item = usize> {
@@ -432,13 +369,17 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
-    use std::f32::consts::FRAC_1_SQRT_2;
 
-    use glam::Vec3;
-    use sf_maps::draw::{Element, Filling, Frame, Motion, Picture, Screen, Switch};
-    use sf_maps::{Animated, Curve, Key, StateCurve};
+    use glam::{Mat4, Vec2, Vec3};
+    use sf_maps::draw::{Button, Element, Filling, Frame as Place, Neighbours, Picture, Screen};
+    use sf_maps::{Animated, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
+    use sf_stage::Frame;
 
     use super::Board;
+    use crate::event_system::EventSystem;
+
+    const HALF: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.5 };
+    const STEP: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.01 };
 
     fn element(parent: Option<usize>, position: [f32; 2], size: [f32; 2]) -> Element {
         let picture = Picture { sprite: None, color: [1.0; 4], filling: Filling::Whole, keeps_its_shape: false };
@@ -446,15 +387,23 @@ mod tests {
             name: String::new(),
             parent,
             is_active: true,
-            frame: Some(Frame { anchors: [[0.0; 2], [1.0; 2]], position, size, pivot: [0.5; 2] }),
+            frame: Some(Place { anchors: [[0.0; 2], [1.0; 2]], position, size, pivot: [0.5; 2] }),
             position: [0.0; 3],
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0; 3],
             label: None,
             picture: parent.map(|_| picture),
-            motion: None,
-            switch: None,
+            code_animation: None,
+            state_animation: None,
+            is_mask: false,
+            stays_at_origin: false,
+            selects_itself: false,
+            button: None,
         }
+    }
+
+    fn board(elements: Vec<Element>) -> Board {
+        Board::with(Screen { elements }, &[], HashMap::new())
     }
 
     fn line(from: f32, to: f32) -> Curve {
@@ -470,69 +419,97 @@ mod tests {
 
     #[test]
     fn a_picture_fills_its_frame_grows_and_hides_itself() {
-        let motion = Motion {
+        let animation = CodeAnimation {
             animates: Animated::Scale,
-            loops: false,
-            plays_at_once: true,
-            hides_at_the_end: true,
+            looping: false,
+            play_on_awake: true,
+            disables_object: true,
             in_real_time: true,
             axes: [true, true, false],
             curve: line(0.0, 1.0),
-            seconds: 1.0,
+            duration: 1.0,
+            random_duration: 0.0,
             multiplier: 1.0,
-            delay: 0.0,
+            first_delay: 0.0,
+            loops: 0,
+            on_end: Vec::new(),
+            synced: false,
         };
-        let child = Element { motion: Some(motion), ..element(Some(0), [10.0, 0.0], [-20.0, 0.0]) };
-        let screen = Screen { elements: vec![element(None, [0.0; 2], [100.0, 50.0]), child] };
-        let mut board = Board::with(screen, &[], HashMap::new());
-        assert_eq!(corners(&board), Some([Vec3::new(-30.0, -25.0, 0.0), Vec3::new(50.0, 25.0, 0.0)]));
-        board.step(0.5, 0.0);
+        let child = Element { code_animation: Some(animation), ..element(Some(0), [10.0, 0.0], [-20.0, 0.0]) };
+        let mut board = board(vec![element(None, [0.0; 2], [100.0, 50.0]), child]);
+        board.step(HALF, false);
         assert_eq!(corners(&board), Some([Vec3::new(-10.0, -12.5, 0.0), Vec3::new(30.0, 12.5, 0.0)]));
-        board.step(0.5, 0.0);
+        board.step(HALF, true);
+        assert_eq!(corners(&board), Some([Vec3::new(-10.0, -12.5, 0.0), Vec3::new(30.0, 12.5, 0.0)]));
+        board.step(HALF, false);
+        board.step(HALF, false);
         assert_eq!(corners(&board), None);
-        board.step(0.1, 0.0);
-        board.show(1, true);
-        board.step(0.5, 0.0);
-        assert_eq!(corners(&board), Some([Vec3::new(-10.0, -12.5, 0.0), Vec3::new(30.0, 12.5, 0.0)]));
+    }
+
+    fn slides(starts_in_first: bool) -> StateAnimation {
+        let state = |from: f32, to: f32| StateCurve { curve: line(from, to), duration: 0.02, multiplier: 100.0 };
+        StateAnimation {
+            animates: Animated::Position,
+            starts_in_first,
+            rect_scale: true,
+            scale_with_time_scale: false,
+            dont_play_for: 0.0,
+            axes: [true, false, false],
+            first: state(1.0, 0.0),
+            second: state(0.0, 1.0),
+        }
     }
 
     #[test]
     fn a_switch_moves_its_element_from_side_to_side() {
-        let state = |from: f32, to: f32| StateCurve { curve: line(from, to), duration: 0.02, multiplier: 100.0 };
-        let switch = Switch {
-            animates: Animated::Position,
-            is_on: false,
-            stretches_the_frame: false,
-            in_real_time: true,
-            axes: [true, false, false],
-            on: state(1.0, 0.0),
-            off: state(0.0, 1.0),
-        };
-        let child = Element { switch: Some(switch), ..element(Some(0), [10.0, 0.0], [0.0, 0.0]) };
-        let screen = Screen { elements: vec![element(None, [0.0; 2], [2.0, 2.0]), child] };
-        let mut board = Board::with(screen, &[], HashMap::new());
+        let child = Element { state_animation: Some(slides(false)), ..element(Some(0), [10.0, 0.0], [0.0, 0.0]) };
+        let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), child]);
         let low = |board: &Board| corners(board).expect("a picture")[0] + Vec3::Y;
         assert_eq!(low(&board), Vec3::X * 99.0);
         board.switch(1, true);
-        board.step(0.01, 0.0);
+        board.step(Frame { seconds: 0.0, unscaled_seconds: 0.005 }, false);
         assert_eq!(low(&board), Vec3::X * 59.0);
-        board.step(0.01, 0.0);
+        board.step(STEP, false);
         assert_eq!(low(&board), Vec3::X * 9.0);
     }
 
     #[test]
-    fn camera_facing_elements_use_world_space() {
-        let screen =
-            Screen { elements: vec![element(None, [0.0; 2], [2.0, 2.0]), element(Some(0), [0.0; 2], [2.0, 2.0])] };
-        let board = Board::with(screen.clone(), &[], HashMap::new());
-        let sheets = board.sheets();
-        assert_ne!(sheets.len(), 0);
-        assert!(sheets.iter().all(|sheet| !sheet.world_space));
-        let mut rotated = screen;
-        rotated.elements[1].rotation = [0.0, FRAC_1_SQRT_2, 0.0, FRAC_1_SQRT_2];
-        let board = Board::with(rotated, &[], HashMap::new());
-        let sheets = board.sheets();
-        assert_ne!(sheets.len(), 0);
-        assert!(sheets.iter().all(|sheet| sheet.world_space));
+    fn a_switch_before_the_start_counts() {
+        let child = Element {
+            is_active: false,
+            state_animation: Some(slides(true)),
+            ..element(Some(0), [10.0, 0.0], [0.0, 0.0])
+        };
+        let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), child]);
+        board.switch(1, false);
+        assert!(!board.state1(1));
+        board.show(1, true);
+        board.step(STEP, false);
+        assert_eq!(corners(&board).expect("a picture")[0], Vec3::new(99.0, -1.0, 0.0));
+    }
+
+    #[test]
+    fn a_button_is_hit_only_where_the_mask_leaves_it() {
+        let button = Button {
+            normal: [1.0; 4],
+            highlighted: [0.0, 0.0, 0.0, 1.0],
+            pressed: [0.5; 4],
+            graphic: 2,
+            neighbours: Neighbours::default(),
+            on_click: Vec::new(),
+        };
+        let mask = Element { is_mask: true, picture: None, ..element(Some(0), [0.0; 2], [-1.0, 0.0]) };
+        let child = Element { button: Some(button), ..element(Some(1), [0.0; 2], [1.0, 0.0]) };
+        let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), mask, child]);
+        let mut events = EventSystem::default();
+        let color = |board: &Board| board.sheets()[0].color;
+        events.point_at(&mut board, Vec2::new(10.0, 50.0), Mat4::IDENTITY, [100, 100]);
+        assert_eq!(color(&board), [1.0; 4]);
+        events.point_at(&mut board, Vec2::new(50.0, 50.0), Mat4::IDENTITY, [100, 100]);
+        assert_eq!(color(&board), [0.0, 0.0, 0.0, 1.0]);
+        events.press(&mut board);
+        assert_eq!(color(&board), [0.5; 4]);
+        assert_eq!(events.release(&mut board), Some(2));
+        assert_eq!(color(&board), [0.0, 0.0, 0.0, 1.0]);
     }
 }

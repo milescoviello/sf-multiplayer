@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 
 use glam::Vec2;
 use sf_maps::draw::Art;
+use sf_maps::editor::CustomLevel;
+use sf_stage::Frame;
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -13,17 +15,21 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
+use crate::board::Board;
 use crate::keys::Key;
-use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LOBBY, Local, LocalDevice, MAX_PLAYERS, settings_for};
-use crate::menus::{MenuPage, Menus, with_menu};
+use crate::local::{
+    JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LOBBY, Local, LocalDevice, MAX_PLAYERS, presses_of, settings_for,
+};
 use crate::net::Role;
 use crate::online::{MapTurn, Online};
+use crate::online_room::OnlineRoom;
 use crate::options::{Options, Setting};
 use crate::painter::{Loose, Painter, Shown, Weaponry};
+use crate::pause_manager::{PauseManager, Request};
 use crate::render::{Gpu, Player, view_of};
 use crate::replay::Replay;
 use crate::speaker::Speaker;
-use sf_maps::editor::CustomLevel;
+use crate::view::View;
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -53,8 +59,8 @@ struct Viewer {
     custom_name: String,
     replay: Option<Replay>,
     replay_sink: Option<std::net::UdpSocket>,
-    menus: Option<Menus>,
-    menu_visible: bool,
+    pause_manager: Option<PauseManager>,
+    online_room: Option<OnlineRoom>,
     speaker: Option<Speaker>,
     options: Options,
     open: Option<Open>,
@@ -64,7 +70,7 @@ struct Viewer {
 }
 
 impl Viewer {
-    fn new(art: Art, level: u32, online: Option<Online>, speaker: Option<Speaker>) -> Self {
+    fn new(game_data: &Path, art: Art, level: u32, online: Option<Online>, speaker: Option<Speaker>) -> Self {
         Self {
             art,
             level,
@@ -73,14 +79,14 @@ impl Viewer {
             local: None,
             devices: Vec::new(),
             joins: None,
-            game_data: std::path::PathBuf::new(),
+            game_data: game_data.to_path_buf(),
             local_ids: 1_000_000,
             custom: None,
             custom_name: String::new(),
             replay: None,
             replay_sink: None,
-            menus: None,
-            menu_visible: true,
+            pause_manager: None,
+            online_room: None,
             speaker,
             options: Options::default(),
             open: None,
@@ -91,8 +97,8 @@ impl Viewer {
     }
 }
 
-pub fn run(art: Art, level: u32, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
-    let mut viewer = Viewer::new(art, level, None, speaker);
+pub fn run(game_data: &Path, level: u32, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
+    let mut viewer = Viewer::new(game_data, Art::open(game_data)?, level, None, speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -106,7 +112,7 @@ pub fn go_online(
 ) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
     let online = Online::open(&mut art, game_data, lobby, steam_id, role)?;
-    let mut viewer = Viewer::new(art, 0, Some(online), speaker);
+    let mut viewer = Viewer::new(game_data, art, 0, Some(online), speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -117,7 +123,7 @@ pub fn go_replay(game_data: &Path, path: &Path, speaker: Option<Speaker>) -> Res
     let server = sink.local_addr()?;
     let online = Online::open(&mut art, game_data, (server, "REPLAY"), 0, Role::OnlyWatches)?;
     let replay = Replay::open(path)?;
-    let mut viewer = Viewer::new(art, 0, Some(online), speaker);
+    let mut viewer = Viewer::new(game_data, art, 0, Some(online), speaker);
     viewer.replay = Some(replay);
     viewer.replay_sink = Some(sink);
     EventLoop::new()?.run_app(&mut viewer)?;
@@ -128,16 +134,20 @@ pub fn go_local(game_data: &Path, speaker: Option<Speaker>) -> Result<(), Box<dy
     let (local, _) = Local::start(game_data)?;
     let art = Art::open(game_data)?;
     let joins = Joins::new().inspect_err(|error| eprintln!("no gamepads: {error}")).ok();
-    let mut viewer = Viewer::new(art, 0, None, speaker);
+    let mut viewer = Viewer::new(game_data, art, 0, None, speaker);
     viewer.joins = joins;
     viewer.local = Some(local);
-    viewer.game_data = game_data.to_path_buf();
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
 
-pub fn run_custom(art: Art, name: &str, level: CustomLevel, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
-    let mut viewer = Viewer::new(art, 0, None, speaker);
+pub fn run_custom(
+    game_data: &Path,
+    name: &str,
+    level: CustomLevel,
+    speaker: Option<Speaker>,
+) -> Result<(), Box<dyn Error>> {
+    let mut viewer = Viewer::new(game_data, Art::open(game_data)?, 0, None, speaker);
     viewer.custom = Some(level);
     name.clone_into(&mut viewer.custom_name);
     EventLoop::new()?.run_app(&mut viewer)?;
@@ -248,9 +258,8 @@ impl Viewer {
         let mut scene = self.art.room_or_map(self.level)?;
         online.enter(self.level, &mut scene);
         let mut boards = Vec::new();
-        if let Some(menus) = &self.menus {
-            boards.push(&menus.board);
-        }
+        boards.extend(self.pause_manager.as_ref().map(|menu| &menu.board));
+        boards.extend(self.online_room.as_ref().map(|room| &room.board));
         for player in self.online.iter().chain(self.others.iter()).chain(std::iter::once(&online)) {
             if let Some(announcer) = player.props.announcer.as_ref() {
                 if let Some(talk) = player.props.talk.as_ref() {
@@ -422,13 +431,23 @@ impl Viewer {
             other.take_noises();
         }
         let shake = self.options.shake();
-        if let (Some(open), Some(menus)) = (&self.open, &mut self.menus) {
-            menus.board.fill_the_view(open.config.width as f32 / open.config.height as f32);
+        let mut menu = Vec::new();
+        if let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) {
+            own.board.fill_the_view(open.config.width as f32 / open.config.height as f32);
+            own.update(Frame { seconds: seconds * own.pause_time, unscaled_seconds: seconds });
+            menu = own.board.sheets();
+            open.painter.is_blurred = own.is_blurred;
+        }
+        let mut room = Vec::new();
+        if let (0, Some(_), Some(own)) = (self.level, &self.local, &mut self.online_room) {
+            let torsos = self.online.as_ref().map_or_else(Vec::new, Online::torsos);
+            own.update(Frame::of(seconds), &torsos);
+            room = own.board.sheets();
         }
         let (Some(open), Some(online)) = (&mut self.open, &mut self.online) else {
-            self.open
-                .iter_mut()
-                .for_each(|open| open.paint(&[], with_menu(self.menus.as_ref(), self.menu_visible, Loose::default())));
+            if let Some(open) = &mut self.open {
+                open.paint(&[], Loose { menu, sheets: room, ..Loose::default() });
+            }
             return Ok(());
         };
         let moved = online.places_on_the_map();
@@ -441,7 +460,8 @@ impl Viewer {
         self.speaker.iter().for_each(|speaker| speaker.hum(online.hums()));
         open.painter.slide(online.map_slid_to());
         open.painter.view.shaken_by = online.shaken_by * shake;
-        let loose = with_menu(self.menus.as_ref(), self.menu_visible, online.loose());
+        let mut loose = Loose { menu, ..online.loose() };
+        loose.sheets.extend(room);
         open.paint(&online.players_shown(), loose);
         Ok(())
     }
@@ -452,7 +472,6 @@ impl Viewer {
         is_down: bool,
         letters: Option<&str>,
         is_repeated: bool,
-        events: &ActiveEventLoop,
     ) -> Result<(), Box<dyn Error>> {
         if let Some(online) = self.online.as_mut().filter(|online| online.plays() && is_down)
             && !(key == KeyCode::Enter && is_repeated)
@@ -460,17 +479,17 @@ impl Viewer {
         {
             return Ok(());
         }
-        self.change_key(Key::Board(key), is_down, events)
+        self.change_key(Key::Board(key), is_down)
     }
 
-    fn change_key(&mut self, key: Key, is_down: bool, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
+    fn change_key(&mut self, key: Key, is_down: bool) -> Result<(), Box<dyn Error>> {
         if self.local.is_some() {
             self.for_each_keyboard(|online| online.change_key(key, is_down));
         } else if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
             online.change_key(key, is_down);
         }
         match key {
-            Key::Board(key) if is_down => self.press(key, events),
+            Key::Board(key) if is_down => self.press(key),
             Key::Mouse(MouseButton::Left) => {
                 self.dragging = is_down && !self.plays();
                 Ok(())
@@ -485,8 +504,8 @@ impl Viewer {
         if let Some(speaker) = &self.speaker {
             speaker.set_volumes(self.options.volumes());
         }
-        if let Some(menus) = &mut self.menus {
-            self.options.write_labels(&mut menus.board);
+        if let Some(menu) = &mut self.pause_manager {
+            self.options.write_labels(&mut menu.board);
         }
         open.window.request_redraw();
     }
@@ -495,51 +514,26 @@ impl Viewer {
         self.online.as_ref().is_some_and(Online::plays)
     }
 
-    fn press(&mut self, key: KeyCode, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
-        let (plays, is_online) = (self.plays(), self.online.is_some() || self.local.is_some());
+    fn press(&mut self, key: KeyCode) -> Result<(), Box<dyn Error>> {
+        let is_online = self.online.is_some() || self.local.is_some();
         if self.open.is_none() {
             return Ok(());
         }
         match key {
-            KeyCode::Escape if self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options) => {
-                if let Some(menus) = &mut self.menus {
-                    menus.show_title();
-                }
-                self.menu_visible = true;
-            }
-            KeyCode::Escape => events.exit(),
-            KeyCode::ArrowRight | KeyCode::ArrowLeft
-                if self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options) =>
-            {
-                self.options.cycle_selected(key == KeyCode::ArrowRight)?;
-                self.apply_options();
-            }
-            KeyCode::ArrowUp | KeyCode::ArrowDown
-                if self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options) =>
-            {
-                self.options.select_next(key == KeyCode::ArrowDown);
-                self.apply_options();
-            }
+            KeyCode::Escape => self.pause_manager.iter_mut().for_each(PauseManager::check_keyboard_input),
             KeyCode::ArrowRight | KeyCode::ArrowLeft if !is_online && self.custom.is_none() => {
                 let step = if key == KeyCode::ArrowRight { 0 } else { LEVELS - 2 };
                 self.level = (self.level + step) % LEVELS + 1;
                 self.load()?;
             }
-            KeyCode::KeyM => self.menu_visible = !self.menu_visible,
-            KeyCode::KeyO => {
-                if let Some(menus) = &mut self.menus {
-                    menus.toggle_options();
-                    self.menu_visible = true;
-                }
-            }
-            KeyCode::KeyE if !plays => {
+            KeyCode::KeyE if !is_online => {
                 if let Some(open) = &mut self.open {
                     open.painter.shown = if open.painter.shown == Shown::Screen { Shown::Scene } else { Shown::Screen };
                 }
             }
-            KeyCode::KeyR if !plays => {
+            KeyCode::KeyR if !is_online => {
                 if let Some(open) = &mut self.open {
-                    open.painter.view = crate::view::View::default();
+                    open.painter.view = View::default();
                 }
             }
             KeyCode::F11 => {
@@ -552,6 +546,58 @@ impl Viewer {
             open.window.request_redraw();
         }
         Ok(())
+    }
+
+    fn is_paused(&self) -> bool {
+        self.pause_manager.as_ref().is_some_and(|menu| menu.is_paused)
+    }
+
+    fn point_at_the_menu(&mut self) {
+        let (Some(open), Some(menu)) = (&self.open, &mut self.pause_manager) else { return };
+        let size = [open.config.width, open.config.height];
+        let clip_from_menu = View::clip_from_menu(size[0] as f32 / size[1] as f32);
+        menu.event_system.point_at(&mut menu.board, self.cursor, clip_from_menu, size);
+    }
+
+    fn click_in_the_menu(&mut self, is_down: bool, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
+        self.point_at_the_menu();
+        let Some(menu) = &mut self.pause_manager else { return Ok(()) };
+        if is_down {
+            menu.event_system.press(&mut menu.board);
+            return Ok(());
+        }
+        let clicked = menu.event_system.release(&mut menu.board);
+        let request = clicked.and_then(|element| menu.click(element));
+        self.do_what_the_menu_asks(request, events)
+    }
+
+    fn do_what_the_menu_asks(
+        &mut self,
+        request: Option<Request>,
+        events: &ActiveEventLoop,
+    ) -> Result<(), Box<dyn Error>> {
+        match request {
+            Some(Request::Quit) => events.exit(),
+            Some(Request::Restart) => self.restart()?,
+            Some(Request::ChangeOption(element)) => {
+                self.options.cycle_element(element, true)?;
+                self.apply_options();
+            }
+            None => {}
+        }
+        Ok(())
+    }
+
+    fn restart(&mut self) -> Result<(), Box<dyn Error>> {
+        (self.online, self.level) = (None, 0);
+        self.others.clear();
+        self.devices.clear();
+        self.local = Some(Local::start(&self.game_data)?.0);
+        let menu = self.art.pause_menu()?;
+        let mut pause_manager = PauseManager::new(Board::new(&self.art, menu.screen.clone()), &menu);
+        self.options.write_labels(&mut pause_manager.board);
+        self.pause_manager = Some(pause_manager);
+        self.load()
     }
 
     fn stop_on(&mut self, result: Result<(), Box<dyn Error>>, events: &ActiveEventLoop) {
@@ -592,12 +638,15 @@ impl ApplicationHandler for Viewer {
                 let size = open.window.inner_size();
                 resolutions.push([size.width, size.height]);
             }
-            self.menus = Some(Menus::new(&mut self.art)?);
+            let menu = self.art.pause_menu()?;
+            let mut pause_manager = PauseManager::new(Board::new(&self.art, menu.screen.clone()), &menu);
+            pause_manager.is_network_match = self.online.is_some();
+            let menu = &mut self.pause_manager.insert(pause_manager).board;
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
             painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures });
-            let menus = self.menus.as_ref().expect("menus");
-            let mut boards = vec![&menus.board];
+            let online_room = self.online_room.insert(OnlineRoom::new(&mut self.art)?);
+            let mut boards = vec![&*menu, &online_room.board];
             if let Some(announcer) = self.online.as_ref().and_then(|online| online.props.announcer.as_ref()) {
                 let talk = self.online.as_ref().and_then(|online| online.props.talk.as_ref());
                 if let Some(talk) = talk {
@@ -606,8 +655,7 @@ impl ApplicationHandler for Viewer {
                 boards.push(&announcer.board);
             }
             painter.meet_screens(&self.art, &boards);
-            self.options =
-                Options::load_default(&mut self.art, &mut self.menus.as_mut().expect("menus").board, resolutions)?;
+            self.options = Options::load_default(&mut self.art, menu, resolutions)?;
             self.apply_options();
             self.load()
         });
@@ -624,8 +672,12 @@ impl ApplicationHandler for Viewer {
         let pad_events = self.joins.as_mut().map_or(Vec::new(), Joins::events);
         for event in pad_events {
             match event {
-                JoinEvent::Pressed(id) => {
+                JoinEvent::Pressed(id, button) => {
                     let result = self.join_local(LocalDevice::Pad(id));
+                    self.stop_on(result, events);
+                    let request =
+                        self.pause_manager.as_mut().and_then(|menu| menu.check_controller_input(presses_of(button)));
+                    let result = self.do_what_the_menu_asks(request, events);
                     self.stop_on(result, events);
                 }
                 JoinEvent::Disconnected(id) => self.leave_local(LocalDevice::Pad(id)),
@@ -666,33 +718,14 @@ impl ApplicationHandler for Viewer {
                 self.others.iter_mut().for_each(Online::let_go_of_all_keys);
             }
             WindowEvent::MouseInput { state, button, .. } => {
-                let options_click = state == ElementState::Pressed
-                    && button == MouseButton::Left
-                    && self.menu_visible
-                    && self.menus.as_ref().is_some_and(|menus| menus.page() == MenuPage::Options);
-                if options_click {
-                    let hit = self.open.as_ref().and_then(|open| {
-                        let clip =
-                            open.painter.view.clip_from_world(open.config.width as f32 / open.config.height as f32);
-                        self.menus.as_ref().and_then(|menus| {
-                            menus.board.hit_test(self.cursor, clip, [open.config.width, open.config.height])
-                        })
-                    });
-                    if let Some(element) = hit {
-                        let result = self.options.cycle_element(element, true).map(|_| self.apply_options());
+                if self.is_paused() {
+                    if button == MouseButton::Left {
+                        let result = self.click_in_the_menu(state == ElementState::Pressed, events);
                         self.stop_on(result, events);
-                        return;
                     }
+                    return;
                 }
-                if state == ElementState::Pressed
-                    && !options_click
-                    && self.local.is_some()
-                    && matches!(button, MouseButton::Left | MouseButton::Right)
-                {
-                    let result = self.join_local(LocalDevice::Keyboard);
-                    self.stop_on(result, events);
-                }
-                let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed, events);
+                let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed);
                 self.stop_on(result, events);
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -706,6 +739,7 @@ impl ApplicationHandler for Viewer {
                     self.look_at_keyboard(place);
                 }
                 self.cursor = cursor;
+                self.point_at_the_menu();
             }
             WindowEvent::MouseWheel { delta, .. } if !plays => {
                 let lines = match delta {
@@ -722,7 +756,7 @@ impl ApplicationHandler for Viewer {
                     let is_down = event.state == ElementState::Pressed;
                     let result = self
                         .join_from_key(key, is_down, event.repeat)
-                        .and_then(|()| self.type_or_press(key, is_down, event.text.as_deref(), event.repeat, events));
+                        .and_then(|()| self.type_or_press(key, is_down, event.text.as_deref(), event.repeat));
                     self.stop_on(result, events);
                 }
             }

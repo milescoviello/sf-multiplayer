@@ -10,7 +10,12 @@ pub struct ChromaticAberrationComponent {
 
 impl ChromaticAberrationComponent {
     pub fn new(gpu: &Gpu, settings: ChromaticAberration, images: &[Image]) -> Self {
-        Self { intensity: settings.intensity, spectrum: upload(gpu, &images[settings.spectrum]) }
+        const RED_GREEN_BLUE: [u8; 12] = [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255];
+        let spectrum = match settings.spectrum {
+            Some(spectrum) => upload(gpu, &images[spectrum]),
+            None => gpu.texture([3, 1], wgpu::TextureFormat::Rgba8Unorm, &RED_GREEN_BLUE),
+        };
+        Self { intensity: settings.intensity, spectrum }
     }
 
     pub fn prepare(&self, uber: &mut Uber) {
