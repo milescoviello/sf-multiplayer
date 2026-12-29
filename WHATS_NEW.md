@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: a second thread for pictures
+
+- A second thread sends off a picture while the next one is calculated. In a match with two players that is 75% more
+  pictures a second on a busy computer (860 to 1,507 on average, up to 1,972), and every picture is the same. The main
+  thread waits when it is one picture ahead, so the time from a key to the picture does not grow.
+
 ## 2026-12-29: twice as many pictures a second
 
 - The client draws a match with two players at about 1,500 instead of 750 pictures a second (1920x1080, RTX 4070 Ti),

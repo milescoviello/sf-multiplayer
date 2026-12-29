@@ -3,7 +3,7 @@ use sf_maps::draw::Bloom;
 
 use super::graphics_utils::{GraphicsUtils, Pass};
 use super::render_texture_factory::RenderTextureFactory;
-use crate::render::{Gpu, SCENE_FORMAT, Target};
+use crate::render::{Gpu, Recording, SCENE_FORMAT, Target};
 
 const SHADER: &str = include_str!("../shaders/post_processing/bloom.wgsl");
 const MOST_LEVELS: i32 = 16;
@@ -55,7 +55,7 @@ impl BloomComponent {
         gpu: &Gpu,
         utils: &mut GraphicsUtils,
         factory: &mut RenderTextureFactory,
-        encoder: &mut wgpu::CommandEncoder,
+        recording: &mut Recording,
         source: &Target,
     ) -> Glow {
         let [width, height] = source.size().map(|side| side / 2);
@@ -74,7 +74,7 @@ impl BloomComponent {
         };
         let mut blit = |pass, textures: &[&Target], size: [u32; 2]| {
             let target = factory.get(gpu, size.map(|side| side.max(1)));
-            utils.blit(gpu, encoder, pass, &uniforms(textures[0]), textures, &target.view);
+            utils.blit(gpu, recording, pass, &uniforms(textures[0]), textures, &target.view);
             target
         };
         let mut last = blit(self.prefilter, &[source], [width, height]);

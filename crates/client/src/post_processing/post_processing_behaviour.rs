@@ -10,7 +10,7 @@ use super::fxaa_component::FxaaComponent;
 use super::graphics_utils::{GraphicsUtils, Pass};
 use super::render_texture_factory::RenderTextureFactory;
 use super::vignette_component;
-use crate::render::{Gpu, SCENE_FORMAT, Target};
+use crate::render::{Gpu, Recording, SCENE_FORMAT, Target};
 
 const UBER_SHADER: &str = include_str!("../shaders/post_processing/uber.wgsl");
 const DEFAULT_FXAA_PRESET: usize = 2;
@@ -90,24 +90,24 @@ impl PostProcessingBehaviour {
         self.dithering.iter_mut().for_each(DitheringComponent::start_again);
     }
 
-    pub fn copy(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, source: &Target, destination: &Target) {
-        self.utils.blit(gpu, encoder, self.copy, &0_u128, &[source], &destination.view);
+    pub fn copy(&mut self, gpu: &Gpu, recording: &mut Recording, source: &Target, destination: &Target) {
+        self.utils.blit(gpu, recording, self.copy, &0_u128, &[source], &destination.view);
     }
 
     pub fn turn_over(
         &mut self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        recording: &mut Recording,
         source: &Target,
         destination: &wgpu::TextureView,
     ) {
-        self.utils.blit(gpu, encoder, self.turn_over, &0_u128, &[source], destination);
+        self.utils.blit(gpu, recording, self.turn_over, &0_u128, &[source], destination);
     }
 
     pub fn on_render_image(
         &mut self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        recording: &mut Recording,
         source: &Target,
         destination: &Target,
         random: &mut UnityRandom,
@@ -118,7 +118,7 @@ impl PostProcessingBehaviour {
             self.utils.forget_all();
         }
         let mut uber = Uber { main_size: size.map(|side| side as f32), ..Uber::zeroed() };
-        let glow = self.bloom.prepare(gpu, &mut self.utils, &mut self.factory, encoder, source);
+        let glow = self.bloom.prepare(gpu, &mut self.utils, &mut self.factory, recording, source);
         uber.bloom = [glow.sample_scale, glow.intensity];
         uber.bloom_texel = texel_of(&glow.texture);
         self.chromatic_aberration.iter().for_each(|component| component.prepare(&mut uber));
@@ -130,15 +130,15 @@ impl PostProcessingBehaviour {
         if self.has_antialiasing {
             let graded = self.factory.get(gpu, size);
             let textures = [source, &glow.texture, lut, source, spectrum];
-            self.utils.blit(gpu, encoder, self.uber_to_antialias, &uber, &textures, &graded.view);
-            self.fxaa.render(gpu, &mut self.utils, encoder, &graded, dithering.as_ref(), &destination.view);
+            self.utils.blit(gpu, recording, self.uber_to_antialias, &uber, &textures, &graded.view);
+            self.fxaa.render(gpu, &mut self.utils, recording, &graded, dithering.as_ref(), &destination.view);
         } else {
             let noise = dithering.as_ref().map_or(source, |dithering| dithering.texture);
             if let Some(dithering) = &dithering {
                 (uber.has_dithering, uber.dithering) = (1, dithering.coordinates);
             }
             let textures = [source, &glow.texture, lut, noise, spectrum];
-            self.utils.blit(gpu, encoder, self.uber, &uber, &textures, &destination.view);
+            self.utils.blit(gpu, recording, self.uber, &uber, &textures, &destination.view);
         }
         self.factory.release_all();
     }

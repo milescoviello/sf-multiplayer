@@ -2,7 +2,7 @@ use bytemuck::{Pod, Zeroable};
 
 use super::dithering_component::Dithering;
 use super::graphics_utils::{GraphicsUtils, Pass};
-use crate::render::{Gpu, Target};
+use crate::render::{Gpu, Recording, Target};
 
 const SHADER: &str = include_str!("../shaders/post_processing/fxaa.wgsl");
 const QUALITY_PRESETS: [[f32; 3]; 5] =
@@ -30,7 +30,7 @@ impl FxaaComponent {
         &self,
         gpu: &Gpu,
         utils: &mut GraphicsUtils,
-        encoder: &mut wgpu::CommandEncoder,
+        recording: &mut Recording,
         source: &Target,
         dithering: Option<&Dithering>,
         destination: &wgpu::TextureView,
@@ -41,6 +41,6 @@ impl FxaaComponent {
             has_dithering: u32::from(dithering.is_some()),
         };
         let noise = dithering.map_or(source, |dithering| dithering.texture);
-        utils.blit(gpu, encoder, self.fxaa, &uniforms, &[source, source, source, noise], destination);
+        utils.blit(gpu, recording, self.fxaa, &uniforms, &[source, source, source, noise], destination);
     }
 }

@@ -17,6 +17,12 @@ struct Chunk {
 pub struct Uploads {
     chunks: Vec<Chunk>,
     current: usize,
+    changes: Vec<(wgpu::Buffer, Vec<u8>)>,
+}
+
+pub struct Recording {
+    pub encoder: wgpu::CommandEncoder,
+    pub uploads: Uploads,
 }
 
 pub struct Uploaded {
@@ -61,12 +67,32 @@ impl Uploads {
         Uploaded { buffer: chunk.buffer.clone(), range: first as u64..(first + bytes.len()) as u64 }
     }
 
-    pub fn send(&mut self, gpu: &Gpu) {
+    pub fn change(&mut self, buffer: &wgpu::Buffer, bytes: &[u8]) {
+        self.changes.push((buffer.clone(), bytes.to_vec()));
+    }
+
+    fn send(&mut self, gpu: &Gpu) {
+        for (buffer, bytes) in self.changes.drain(..) {
+            gpu.queue.write_buffer(&buffer, 0, &bytes);
+        }
         for chunk in self.chunks.iter_mut().filter(|chunk| !chunk.bytes.is_empty()) {
             gpu.queue.write_buffer(&chunk.buffer, 0, &chunk.bytes);
             chunk.bytes.clear();
         }
         self.current = 0;
+    }
+}
+
+impl Recording {
+    pub fn new(gpu: &Gpu, uploads: Uploads) -> Self {
+        let encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        Self { encoder, uploads }
+    }
+
+    pub fn submit(mut self, gpu: &Gpu) -> Uploads {
+        self.uploads.send(gpu);
+        gpu.queue.submit([self.encoder.finish()]);
+        self.uploads
     }
 }
 
