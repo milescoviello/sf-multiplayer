@@ -19,6 +19,93 @@ pub struct Vector2Pair {
     pub vec_b: Vec2,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SnapMask {
+    None,
+    Drag,
+    Corner,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SnapCorner {
+    point: Vec2,
+    mask: SnapMask,
+}
+
+impl SnapCorner {
+    pub fn new(point: Vec2, mask: SnapMask) -> Self {
+        Self { point, mask }
+    }
+
+    pub fn with_point(point: Vec2) -> Self {
+        Self::new(point, SnapMask::None)
+    }
+
+    pub fn point(&self) -> Vec2 {
+        self.point
+    }
+
+    pub fn mask(&self) -> SnapMask {
+        self.mask
+    }
+
+    pub fn x(&self) -> f32 {
+        self.point.x
+    }
+
+    pub fn y(&self) -> f32 {
+        self.point.y
+    }
+
+    pub fn set_point(&mut self, point: Vec2) {
+        self.point = point;
+    }
+
+    pub fn set_mask(&mut self, mask: SnapMask) {
+        self.mask = mask;
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SnapFace {
+    face: Vector2Pair,
+    mask: SnapMask,
+}
+
+impl SnapFace {
+    pub fn new(face: Vector2Pair, mask: SnapMask) -> Self {
+        Self { face, mask }
+    }
+
+    pub fn with_face(face: Vector2Pair) -> Self {
+        Self::new(face, SnapMask::None)
+    }
+
+    pub fn face(&self) -> Vector2Pair {
+        self.face
+    }
+
+    pub fn mask(&self) -> SnapMask {
+        self.mask
+    }
+
+    pub fn vec_a(&self) -> Vec2 {
+        self.face.vec_a
+    }
+
+    pub fn vec_b(&self) -> Vec2 {
+        self.face.vec_b
+    }
+
+    pub fn set_face(&mut self, face: Vector2Pair) {
+        self.face = face;
+    }
+
+    pub fn set_mask(&mut self, mask: SnapMask) {
+        self.mask = mask;
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SnapPosition {
     corner_point: Vec3,
@@ -110,6 +197,31 @@ impl SnapPosition {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snap_corner_and_face_accessors_match_the_game() {
+        let mut corner = SnapCorner::with_point(Vec2::new(1.0, 2.0));
+        assert_eq!(corner.point(), Vec2::new(1.0, 2.0));
+        assert_eq!(corner.x(), 1.0);
+        assert_eq!(corner.y(), 2.0);
+        assert_eq!(corner.mask(), SnapMask::None);
+        corner.set_point(Vec2::new(3.0, 4.0));
+        corner.set_mask(SnapMask::Drag);
+        assert_eq!(corner.point(), Vec2::new(3.0, 4.0));
+        assert_eq!(corner.mask(), SnapMask::Drag);
+
+        let face = Vector2Pair { vec_a: Vec2::new(1.0, 2.0), vec_b: Vec2::new(3.0, 4.0) };
+        let mut snap_face = SnapFace::with_face(face);
+        assert_eq!(snap_face.face(), face);
+        assert_eq!(snap_face.vec_a(), face.vec_a);
+        assert_eq!(snap_face.vec_b(), face.vec_b);
+        assert_eq!(snap_face.mask(), SnapMask::None);
+        let other = Vector2Pair { vec_a: Vec2::new(5.0, 6.0), vec_b: Vec2::new(7.0, 8.0) };
+        snap_face.set_face(other);
+        snap_face.set_mask(SnapMask::Corner);
+        assert_eq!(snap_face.face(), other);
+        assert_eq!(snap_face.mask(), SnapMask::Corner);
+    }
 
     #[test]
     fn corner_thresholds_use_the_selected_axis() {
