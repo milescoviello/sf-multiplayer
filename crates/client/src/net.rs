@@ -3,7 +3,7 @@ use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use glam::{Quat, Vec2, Vec3};
-use sf_characters::{Limb, Means, PushKind};
+use sf_characters::{Input, Limb, Means, PushKind};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
@@ -13,6 +13,10 @@ use crate::shots::Fired;
 use crate::weapons::{MapWeapon, NewWeapon, drop_request, put_away_request, throw_request};
 
 const RESEND: Duration = Duration::from_millis(250);
+const INPUT_INTERVAL: Duration = Duration::from_nanos(16_666_667);
+const VERSION_INTERVAL: Duration = Duration::from_secs(5);
+const TOKEN_VERSION_INTERVAL: Duration = Duration::from_secs(2);
+const HELLO_INTERVAL: Duration = Duration::from_secs(2);
 const LARGEST_DATAGRAM: usize = 65_536;
 const NO_SNAKE: u16 = u16::MAX;
 const HUNDREDTHS: f32 = 100.0;
@@ -93,7 +97,7 @@ pub enum Event {
     Joined { slot: u8, scene: u32 },
     Refused,
     NoSeat,
-    MapChanged { scene: u32, winner: Option<u8> },
+    MapChanged { scene: u32, winner: Option<u8>, round_id: Option<u32> },
     PlayerMoved { slot: u8, state: PlayerState, sent: Option<u16> },
     PlayerPushed { slot: u8, push: Push },
     PlayerHurt { slot: u8, attacker: u8, damage: f32, is_deadly: bool, toward: Option<Vec2> },
@@ -137,8 +141,15 @@ pub struct Connection {
     phase: Phase,
     opened: Instant,
     next_send: Instant,
+    next_input: Instant,
+    next_version: Instant,
+    next_hello: Instant,
+    input_sequence: u32,
+    pending_input: Option<Input>,
+    token: Option<u32>,
     spawned: bool,
     scene: u32,
+    round_id: Option<u32>,
     buffer: Vec<u8>,
 }
 
@@ -159,8 +170,15 @@ impl Connection {
             phase: Phase::Selecting,
             opened: Instant::now(),
             next_send: Instant::now(),
+            next_input: Instant::now(),
+            next_version: Instant::now(),
+            next_hello: Instant::now(),
+            input_sequence: 0,
+            pending_input: None,
+            token: None,
             spawned: false,
             scene: 0,
+            round_id: None,
             buffer: vec![0; LARGEST_DATAGRAM],
         })
     }
@@ -181,6 +199,7 @@ impl Connection {
             self.resend()?;
             self.next_send = Instant::now() + RESEND;
         }
+        self.tick_session()?;
         let mut buffer = std::mem::take(&mut self.buffer);
         let received = self.receive(&mut buffer, &mut events);
         self.buffer = buffer;
@@ -203,6 +222,39 @@ impl Connection {
         self.send(&talked.from_user(self.steam_id).on(channel::player_event(slot)))
     }
 
+    pub fn player_input(&mut self, slot: u8, input: Input) -> io::Result<()> {
+        let Phase::Joined { slot: own } = self.phase else { return Ok(()) };
+        if own != slot || self.role != Role::Plays {
+            return Ok(());
+        }
+        let input = self.pending_input.take().map_or(input, |pending| Input {
+            jump_pressed: pending.jump_pressed || input.jump_pressed,
+            punch_pressed: pending.punch_pressed || input.punch_pressed,
+            punch_held: pending.punch_held || input.punch_held,
+            throw_pressed: pending.throw_pressed || input.throw_pressed,
+            block_held: pending.block_held || input.block_held,
+            ..input
+        });
+        let now = Instant::now();
+        if now < self.next_input {
+            self.pending_input = Some(input);
+            return Ok(());
+        }
+        self.next_input = now + INPUT_INTERVAL;
+        self.input_sequence = self.input_sequence.wrapping_add(1);
+        let mut body = Writer::default();
+        body.u32(self.input_sequence).u8(slot);
+        for axis in [input.movement[0], input.movement[1], input.aim[0], input.aim[1]] {
+            body.f32(axis.clamp(-1.0, 1.0));
+        }
+        let buttons = u32::from(input.jump_pressed)
+            | (u32::from(input.punch_pressed || input.punch_held) << 1)
+            | (u32::from(input.block_held) << 2)
+            | (u32::from(input.throw_pressed) << 3);
+        body.u32(buttons);
+        self.send(&Packet::new(MsgType::PLAYER_INPUT, &body.finish()))
+    }
+
     pub fn report(&self, state: &PlayerState, shots: &[Fired]) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
         let mut body = state.encode(shots);
@@ -212,11 +264,53 @@ impl Connection {
         self.send(&update.from_user(self.steam_id).on(channel::player_update(slot)))
     }
 
+    fn tick_session(&mut self) -> io::Result<()> {
+        if !matches!(self.phase, Phase::Joined { .. }) {
+            return Ok(());
+        }
+        let now = Instant::now();
+        if now >= self.next_version {
+            self.send_version()?;
+            self.next_version = now + if self.token.is_some() { TOKEN_VERSION_INTERVAL } else { VERSION_INTERVAL };
+        }
+        if self.token.is_some() && now >= self.next_hello {
+            self.send_hello()?;
+            self.next_hello = now + HELLO_INTERVAL;
+        }
+        Ok(())
+    }
+
+    fn send_version(&self) -> io::Result<()> {
+        let version = env!("CARGO_PKG_VERSION").as_bytes();
+        let mut body = Writer::default();
+        body.u64(self.steam_id).u8(version.len() as u8).bytes(version);
+        if let Some(token) = self.token {
+            body.u32(token);
+        }
+        self.send(&Packet::new(MsgType::CLIENT_VERSION, &body.finish()))
+    }
+
+    fn send_hello(&self) -> io::Result<()> {
+        let Some(token) = self.token else { return Ok(()) };
+        let mut body = Writer::default();
+        body.u64(self.steam_id).u32(token);
+        self.send(&Packet::new(MsgType::GAME_HELLO, &body.finish()).from_user(self.steam_id))
+    }
+
     pub fn map_is_loaded(&mut self, scene: u32) -> io::Result<()> {
+        let round_id = self.round_id;
+        self.map_is_loaded_with_round(scene, round_id)
+    }
+
+    pub fn map_is_loaded_with_round(&mut self, scene: u32, round_id: Option<u32>) -> io::Result<()> {
         let Phase::Joined { slot } = self.phase else { return Ok(()) };
         self.scene = scene;
+        self.round_id = round_id;
         let mut body = vec![PLAYERS_READY, slot];
         body.extend(scene.to_le_bytes());
+        if let Some(round_id) = round_id {
+            body.extend(round_id.to_le_bytes());
+        }
         self.send(&Packet::new(MsgType::CLIENT_READY_UP, &body).from_user(self.steam_id))
     }
 
@@ -342,8 +436,19 @@ impl Connection {
             Phase::Joined { slot } => {
                 let mut body = vec![PLAYERS_READY, *slot];
                 body.extend(self.scene.to_le_bytes());
+                if let Some(round_id) = self.round_id {
+                    body.extend(round_id.to_le_bytes());
+                }
                 self.send(&Packet::new(MsgType::CLIENT_READY_UP, &body).from_user(self.steam_id))
             }
+        }
+    }
+
+    fn note_session_token(&mut self, body: &mut Reader) {
+        if let Some(token) = body.u32() {
+            self.token = Some(token);
+            self.next_version = Instant::now();
+            self.next_hello = Instant::now();
         }
     }
 
@@ -366,6 +471,8 @@ impl Connection {
                     events.push(Event::Joined { slot, scene });
                 }
             }
+            MsgType::SESSION_TOKEN => self.note_session_token(&mut body),
+            MsgType::SESSION_UNKNOWN => self.token = None,
             MsgType::ANNOUNCE if matches!(self.phase, Phase::Indexing) => events.push(Event::NoSeat),
             MsgType::CLIENT_SPAWNED => {
                 let spawned = body.u8().zip(body.bytes(PLACE_BYTES).and_then(|_place| body.u8()));
@@ -528,7 +635,9 @@ fn map_change(body: &[u8]) -> Option<Event> {
     let mut data = Reader::new(body);
     let winner = Some(data.u8()?).filter(|winner| *winner != NOBODY);
     data.u8()?;
-    Some(Event::MapChanged { scene: data.u32()?, winner })
+    let scene = data.u32()?;
+    let round_id = data.u32();
+    Some(Event::MapChanged { scene, winner, round_id })
 }
 
 fn push(kind: MsgType, body: &[u8]) -> Option<Push> {
@@ -584,8 +693,10 @@ impl PlayerState {
 #[cfg(test)]
 mod tests {
     use std::net::UdpSocket;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
+    use sf_characters::Input;
+    use sf_protocol::wire::Reader;
     use sf_protocol::{MsgType, Packet};
 
     use super::{
@@ -626,6 +737,61 @@ mod tests {
             told.u16(41).u8(slot);
             assert_eq!(snake_target(&told.finish()), Some(Event::SnakeChases { object: 41, slot: wanted }));
         }
+    }
+
+    #[test]
+    fn player_input_carries_axes_buttons_and_sequence() {
+        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
+        let address = server.local_addr().expect("an address");
+        let mut client = Connection::open(address, "MAIN", 1001, Role::Plays).expect("a client");
+        client.phase = super::Phase::Joined { slot: 1 };
+        let input = Input {
+            movement: [2.0, -2.0],
+            aim: [0.25, -0.5],
+            jump_pressed: true,
+            punch_pressed: true,
+            throw_pressed: true,
+            ..Input::default()
+        };
+        client.player_input(1, input).expect("input sent");
+        let mut buffer = [0; 128];
+        let (count, _) = server.recv_from(&mut buffer).expect("input received");
+        let packet = Packet::parse(&buffer[..count]).expect("an input packet");
+        assert_eq!(packet.kind, MsgType::PLAYER_INPUT);
+        assert_eq!(packet.steam_id, 0);
+        let mut body = Reader::new(packet.body);
+        assert_eq!(body.u32(), Some(1));
+        assert_eq!(body.u8(), Some(1));
+        assert_eq!(body.f32(), Some(1.0));
+        assert_eq!(body.f32(), Some(-1.0));
+        assert_eq!(body.f32(), Some(0.25));
+        assert_eq!(body.f32(), Some(-0.5));
+        assert_eq!(body.u32(), Some(0b1011));
+        assert_eq!(body.rest(), &[] as &[u8]);
+    }
+
+    #[test]
+    fn input_that_arrives_during_the_rate_cap_is_not_lost() {
+        let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
+        let address = server.local_addr().expect("an address");
+        let mut client = Connection::open(address, "MAIN", 1001, Role::Plays).expect("a client");
+        client.phase = super::Phase::Joined { slot: 0 };
+        client.next_input = Instant::now() + Duration::from_secs(60);
+        client.player_input(0, Input::default()).expect("first input pending");
+        client.player_input(0, Input { jump_pressed: true, ..Input::default() }).expect("second input pending");
+        client.next_input = Instant::now().checked_sub(Duration::from_millis(1)).unwrap();
+        client.player_input(0, Input::default()).expect("pending input sent");
+        let mut buffer = [0; 128];
+        let (count, _) = server.recv_from(&mut buffer).expect("input received");
+        let packet = Packet::parse(&buffer[..count]).expect("an input packet");
+        let mut body = Reader::new(packet.body);
+        assert_eq!(body.u32(), Some(1));
+        assert_eq!(body.u8(), Some(0));
+        for _ in 0..4 {
+            assert_eq!(body.f32(), Some(0.0));
+        }
+        assert_eq!(body.u32(), Some(1));
+        assert_eq!(body.rest(), &[] as &[u8]);
     }
 
     #[test]

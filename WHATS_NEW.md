@@ -29,6 +29,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
   menu.
 - A line break at the end of a text no longer makes it smaller.
 
+## 2026-12-29: map updates survive a network burst
+
+- Several world updates can arrive between two client steps. They no longer divide by zero or leave a moving object with
+  an invalid place; a regression covers repeated updates at the same clock.
+
 ## 2026-12-29: maps look exactly like the game's
 
 - The client has the second camera of the game now, with its own effects over the whole picture. That is the darker,
@@ -67,6 +72,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 ## 2026-12-28: local play is as quiet as the game
 
 - In local play the server no longer greets players or warns them about their client.
+
+## 2026-12-28: two players receive the same world snapshots
+
+- The Rust client now sends the game's input and session packets, so the server can route world snapshots to both players
+  through delayed and lossy connections. Round IDs keep delayed map changes from restarting a loaded map, while same-map
+  restarts still reload. Regressions cover input encoding, snapshot delivery, and map acknowledgement.
 
 ## 2026-12-28: the progress map counts every function of the game
 

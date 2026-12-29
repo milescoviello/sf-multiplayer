@@ -104,6 +104,8 @@ struct Client {
     deaths: u32,
     hits: u32,
     map_changes: u32,
+    map_loads: u32,
+    map_round_id: Option<u32>,
     fight_starts: u32,
     shots: u32,
     object_updates: u32,
@@ -126,6 +128,8 @@ impl Client {
             deaths: 0,
             hits: 0,
             map_changes: 0,
+            map_loads: 0,
+            map_round_id: None,
             fight_starts: 0,
             shots: 0,
             object_updates: 0,
@@ -145,8 +149,9 @@ impl Client {
                     self.object_updates += 1;
                     self.objects.insert(object.index, (object.position, object.up));
                 }
-                sf_client::net::Event::MapChanged { winner, .. } => {
+                sf_client::net::Event::MapChanged { winner, round_id, .. } => {
                     self.winner = winner;
+                    self.map_round_id = round_id;
                     self.map_changes += 1;
                 }
                 sf_client::net::Event::FightStarts => self.fight_starts += 1,
@@ -168,6 +173,7 @@ impl Client {
             match turn {
                 MapTurn::Load(level) => {
                     self.level = level;
+                    self.map_loads += 1;
                     let mut scene = self.art.room_or_map(level)?;
                     self.online.enter(level, &mut scene);
                 }
@@ -207,6 +213,8 @@ impl Client {
             "death_notes": self.deaths,
             "hits": self.hits,
             "map_changes": self.map_changes,
+            "map_loads": self.map_loads,
+            "round_id": self.map_round_id,
             "fight_starts": self.fight_starts,
             "shots": self.shots,
             "object_updates": self.object_updates,

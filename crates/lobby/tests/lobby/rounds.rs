@@ -11,6 +11,11 @@ fn map_change(heard: &[Heard]) -> (u8, u32) {
     (body[0], u32::from_le_bytes(body[2..6].try_into().unwrap()))
 }
 
+fn map_change_round(heard: &[Heard]) -> u32 {
+    let body = &find(heard, MsgType::MAP_CHANGE).expect("a map change").body;
+    u32::from_le_bytes(body[6..10].try_into().unwrap())
+}
+
 fn in_a_fight(settings: Settings) -> Bench {
     let mut bench = Bench::new(settings);
     bench.join(player(0));
@@ -177,6 +182,29 @@ fn an_old_scene_ready_does_not_start_the_round() {
     assert_eq!(find(&bench.wait(3.0), MsgType::START_MATCH), None);
     let heard = bench.ready_scene(player(0), scene);
     assert!(find(&heard, MsgType::START_MATCH).is_some() || find(&bench.wait(3.0), MsgType::START_MATCH).is_some());
+}
+
+#[test]
+fn an_old_ready_does_not_retransmit_an_acknowledged_map() {
+    let mut bench = in_a_fight(settings());
+    bench.dies(player(0));
+    let heard = bench.wait(0.6);
+    let (_, scene) = map_change(&heard);
+    let round_id = map_change_round(&heard);
+    bench.ready_round(player(0), scene, round_id);
+    bench.ready_round(player(1), scene, round_id);
+    let old = bench.ready_round(player(0), scene - 1, round_id - 1);
+    assert_eq!(find(&old, MsgType::MAP_CHANGE), None);
+}
+
+#[test]
+fn a_same_map_restart_gets_a_new_round_id() {
+    let mut bench = in_a_fight(settings());
+    let first = bench.says(player(0), "/map woods 2");
+    let first_round = map_change_round(&first);
+    let second = bench.says(player(0), "/map woods 2");
+    assert_ne!(map_change_round(&second), first_round);
+    assert_eq!(map_change(&second).1, map_change(&first).1);
 }
 
 #[test]

@@ -18,6 +18,7 @@ pub struct Round {
     pub start_window: Option<(f64, f64)>,
     pub advance_at: Option<f64>,
     pub scene: u32,
+    pub map_round_id: u32,
     pub winner: Option<u8>,
     pub fought_by: Vec<u8>,
     pub placed: Vec<u8>,
@@ -55,6 +56,7 @@ impl Lobby {
         for client in self.clients.iter_mut() {
             client.ready = false;
             client.map_scene = u32::MAX;
+            client.map_round_id = None;
             client.spawned = false;
         }
     }
@@ -96,25 +98,37 @@ impl Lobby {
         let reported = (|| {
             let mut data = Reader::new(body);
             data.bytes(2)?;
-            let bytes = data.bytes(4)?;
-            let bytes: [u8; 4] = bytes.try_into().ok()?;
-            Some(u32::from_le_bytes(bytes))
+            let scene = data.u32()?;
+            let round_id = data.u32();
+            Some((scene, round_id))
         })();
         let current = self.round.scene;
-        let current_ready = reported.is_none() || reported == Some(current);
+        let current_round = self.round.map_round_id;
+        let reported_round = reported.and_then(|(_, round_id)| round_id);
+        let current_ready = reported.is_none_or(|(scene, round_id)| {
+            scene == current && round_id.is_none_or(|round_id| round_id == current_round)
+        });
         let (needs_map, first) = {
             let Some(client) = self.clients.at_mut(from) else { return };
             let first = !client.ready && current_ready;
+            let acknowledged =
+                client.map_scene == current && (reported_round.is_none() || client.map_round_id == Some(current_round));
             if current_ready {
                 client.ready = true;
+                client.map_scene = current;
+                if reported_round.is_some() {
+                    client.map_round_id = Some(current_round);
+                }
             }
-            let needs_map = reported.is_some_and(|scene| scene != current);
+            let needs_map = reported.is_some_and(|(scene, round_id)| {
+                (scene != current || round_id.is_some_and(|round_id| round_id != current_round)) && !acknowledged
+            });
             (needs_map, first)
         };
         let needs_start = current_ready && (first || needs_map);
         if needs_map {
             let mut body = Writer::default();
-            body.u8(self.round.winner.unwrap_or(NOBODY)).u8(0).u32(current);
+            body.u8(self.round.winner.unwrap_or(NOBODY)).u8(0).u32(current).u32(current_round);
             self.send(from, Packet::new(MsgType::MAP_CHANGE, &body.finish()));
         }
         if needs_start {
@@ -123,13 +137,8 @@ impl Lobby {
         if current_ready && self.round.match_on && self.round.fighting {
             self.send(from, Packet::new(MsgType::START_MATCH, &[]));
         }
-        if current_ready && let Some(client) = self.clients.at_mut(from) {
-            client.map_scene = current;
-        }
     }
 
-    /// A player may only report its own death: the report comes on that player's own channel. Before the round starts
-    /// it is a late packet from the one before.
     pub(crate) fn reported_death(&mut self, from: SocketAddr, on_channel: u8) {
         let waiting = self.round.match_on && !self.round.fighting;
         let now = self.now;
@@ -196,8 +205,6 @@ impl Lobby {
         self.round.advance_at = Some(self.now + delay);
     }
 
-    /// When everyone is dead the last to die wins, each death moved back by that player's own delay: without that, the
-    /// lower ping loses every trade because its report arrives first.
     fn winner(&self) -> u8 {
         let standing = self.standing();
         if self.round.void || self.round.fought_by.len().max(standing.players) < 2 {
@@ -243,6 +250,7 @@ impl Lobby {
     }
 
     fn change_map(&mut self, winner: u8, start_after: f64) {
+        self.round.map_round_id = self.round.map_round_id.wrapping_add(1);
         self.round.winner = (winner != NOBODY).then_some(winner);
         for client in self.clients.iter_mut() {
             client.dead = None;
@@ -252,7 +260,7 @@ impl Lobby {
         self.log_map_change(winner);
         self.send_spawns();
         let mut body = Writer::default();
-        body.u8(winner).u8(0).u32(self.round.scene);
+        body.u8(winner).u8(0).u32(self.round.scene).u32(self.round.map_round_id);
         self.broadcast(Packet::new(MsgType::MAP_CHANGE, &body.finish()));
         self.world.load(self.round.scene);
         self.drops.next = None;
@@ -269,7 +277,8 @@ impl Lobby {
 
     pub(crate) fn reset_match(&mut self) {
         self.recorder.stop();
-        self.round = Round::default();
+        let map_round_id = self.round.map_round_id;
+        self.round = Round { map_round_id, ..Round::default() };
         self.score = crate::comp::Score::default();
         self.drops.next = None;
         self.world.unload();

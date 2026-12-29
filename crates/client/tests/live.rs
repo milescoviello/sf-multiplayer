@@ -3,6 +3,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
+use sf_characters::Input;
 use sf_characters::puppet::puppet;
 use sf_client::net::{Connection, Event, PlayerState, Role};
 use sf_client::shots::Fired;
@@ -128,8 +129,9 @@ fn players_and_a_spectator_see_the_same_match() {
     second.say("/start").expect("sent");
     for client in [&mut first, &mut second, &mut watcher] {
         let change = wait_for(client, |event| matches!(event, Event::MapChanged { .. }));
-        assert_eq!(change, Event::MapChanged { scene: SCENE, winner: None });
-        client.map_is_loaded(SCENE).expect("sent");
+        let Event::MapChanged { scene, winner, round_id } = change else { panic!("got {change:?}") };
+        assert_eq!((scene, winner), (SCENE, None));
+        client.map_is_loaded_with_round(scene, round_id).expect("sent");
         let on_map = wait_for(client, |event| matches!(event, Event::MapWeapons(_)));
         let Event::MapWeapons(on_map) = on_map else { unreachable!() };
         assert_eq!(on_map.iter().map(|weapon| weapon.at).collect::<Vec<_>>(), [Vec2::new(WEAPON_AT, 0.0)]);
@@ -143,12 +145,14 @@ fn a_spectator_sees_the_crate_of_the_map() {
     let mut player = running.join("MAIN", 1001, Role::Plays);
     wait_for(&mut watcher, |event| matches!(event, Event::Joined { .. }));
     wait_for(&mut player, |event| matches!(event, Event::Joined { .. }));
+    player.player_input(0, Input::default()).expect("input sent");
     player.say("/start").expect("sent");
     let is_there = |event: &Event| {
         let Event::ObjectsMoved { objects, .. } = event else { return false };
         objects.iter().any(|object| object.index == CRATE && (object.position[0] - CRATE_STARTS_AT).abs() < 0.1)
     };
     wait_for(&mut watcher, is_there);
+    wait_for(&mut player, is_there);
 }
 
 #[test]
