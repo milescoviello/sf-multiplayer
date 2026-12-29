@@ -10,6 +10,12 @@ use crate::board::{Board, Sheet};
 const LOWEST: Vec2 = Vec2::new(-11.28, -16.0);
 const HIGHEST: Vec2 = Vec2::new(6.43, 16.0);
 
+fn bubble_seconds(text: &str) -> f32 {
+    const SECONDS: f32 = 1.5;
+    const SECONDS_PER_LETTER: f32 = 0.075;
+    SECONDS + text.encode_utf16().count() as f32 * SECONDS_PER_LETTER
+}
+
 struct Bubble {
     board: Board,
     seconds_left: f32,
@@ -74,15 +80,13 @@ impl Talk {
     }
 
     pub fn say(&mut self, slot: u8, text: &str) -> bool {
-        const SECONDS: f32 = 1.5;
-        const SECONDS_PER_LETTER: f32 = 0.075;
         let bubble =
             self.said.entry(slot).or_insert_with(|| Bubble { board: self.template.clone(), seconds_left: 0.0 });
         let is_open = bubble.seconds_left > 0.0;
         if is_open {
             bubble.board.play(self.bobs);
         }
-        bubble.seconds_left = SECONDS + text.chars().count() as f32 * SECONDS_PER_LETTER;
+        bubble.seconds_left = bubble_seconds(text);
         bubble.board.switch(0, true);
         bubble.board.write_text(self.text, text);
         is_open
@@ -114,7 +118,7 @@ mod tests {
     use sf_maps::draw::ChatRules;
     use winit::keyboard::KeyCode;
 
-    use super::{Talk, Typing};
+    use super::{Talk, Typing, bubble_seconds};
     use crate::board::Board;
 
     #[test]
@@ -135,5 +139,27 @@ mod tests {
             assert_eq!(talk.typed(), Some(line));
             assert_eq!(talk.press(KeyCode::Enter, None), Some(Typing::Said(said.into())));
         }
+    }
+
+    #[test]
+    fn bubble_time_counts_utf16_code_units() {
+        assert!((bubble_seconds("a") - 1.575).abs() < 1e-6);
+        assert!((bubble_seconds("😀") - 1.65).abs() < 1e-6);
+        assert!((bubble_seconds("a😀") - 1.725).abs() < 1e-6);
+    }
+
+    #[test]
+    fn chat_filter_uses_the_game_replacement() {
+        let rules = ChatRules {
+            rude: vec![vec![], vec![], vec![], vec!["well actually".into()], vec![]],
+            instead: vec![
+                String::new(),
+                String::new(),
+                String::new(),
+                "Everyone is different and thats fucking cool!".into(),
+                String::new(),
+            ],
+        };
+        assert_eq!(rules.polite("Well Actually, hi"), "Everyone is different and thats fucking cool!");
     }
 }
