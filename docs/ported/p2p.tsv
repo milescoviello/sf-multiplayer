@@ -1,0 +1,24 @@
+P2PPackageHandler..ctor	missing		not ported yet
+P2PPackageHandler.Awake	missing		not ported yet
+P2PPackageHandler.Init	missing		not ported yet
+P2PPackageHandler.OnEnable	missing		not ported yet
+P2PPackageHandler.Update	missing		not ported yet
+P2PPackageHandler.CheckForPackagesOnChannelInMainMenu	missing		not ported yet
+P2PPackageHandler.ReadSocketMessages	missing		not ported yet
+P2PPackageHandler.CheckForPackagesOnChannel	own	crates/protocol/src/p2p.rs#should_accept_message	initialization gate has tests; socket polling remains in #304
+P2PPackageHandler.ReadMessageBuffer	port	crates/protocol/src/p2p.rs#read_message	timestamp, type and payload parsing have tests
+P2PPackageHandler.CheckMessageType	own	crates/client/src/net.rs::Connection::handle	dispatch remains in #304
+P2PPackageHandler.SendP2PPacketToServer	own	crates/protocol/src/p2p.rs#write_message	framing has tests; socket send remains in #304
+P2PPackageHandler.GetChannelForMsgType	port	crates/protocol/src/p2p.rs#channel_for_msg_type	all game mappings have tests
+P2PPackageHandler.SendSocketP2PPacketToUser	own	crates/protocol/src/p2p.rs#write_message	socket framing remains in #304
+P2PPackageHandler.WriteMessageBuffer	port	crates/protocol/src/p2p.rs#write_message	timestamp, type and payload layout have tests
+P2PPackageHandler.SendP2PPacketToUser	own	crates/protocol/src/p2p.rs#write_message	both overloads share framing; socket send remains in #304
+P2PPackageHandler.SendSocketMessage	missing		not ported yet
+P2PPackageHandler.SendSocketMessage#2	missing		not ported yet
+P2PPackageHandler.ResumeNetworkTraffic	missing		not ported yet
+P2PPackageHandler.PauseNetworkTraffic	missing		not ported yet
+P2PPackageHandler.OnP2PSessionConnectFail	missing		not ported yet
+P2PPackageHandler.OnP2PSessionRequest	missing		not ported yet
+P2PPackageHandler.OnPersoneStateChanged	missing		not ported yet
+P2PPackageHandler.OnSocketStatusCallback	missing		not ported yet
+P2PPackageHandler.get_Instance	missing		not ported yet
