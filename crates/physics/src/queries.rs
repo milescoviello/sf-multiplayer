@@ -157,13 +157,6 @@ impl Index {
         found
     }
 
-    fn along(&mut self, cast: &Cast, spans: &[Span]) -> Vec<ShapeId> {
-        let way = cast.way();
-        let mut found = self.tree.along(cast.along, &way);
-        found.extend(self.newcomers.along(cast.along).filter(|shape| spans[*shape].meets(&way)));
-        found
-    }
-
     fn along_into(&mut self, cast: &Cast, spans: &[Span], found: &mut Vec<ShapeId>, waiting: &mut Vec<usize>) {
         let way = cast.way();
         self.tree.along_into(cast.along, &way, found, waiting);
@@ -333,21 +326,8 @@ impl Scene {
     }
 
     pub fn nearest(&mut self, cast: &Cast, counts: impl Fn(&Shape) -> bool) -> Option<(ShapeId, Hit)> {
-        self.update_who_was_placed();
-        let Queries { still, movable, spans, .. } = &mut self.queries;
-        let mut nearest: Option<(ShapeId, Hit)> = None;
-        for index in [still, movable] {
-            index.commit(spans, false);
-            for id in index.along(cast, spans) {
-                let shape = &self.shapes[id];
-                if !counts(shape) {
-                    continue;
-                }
-                let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));
-                let reach = nearest.map_or(cast.reach, |(_, hit)| hit.distance);
-                nearest = cast.meets(shape, &place, reach).map(|hit| (id, hit)).or(nearest);
-            }
-        }
+        let mut nearest = None;
+        self.nearest_many(std::slice::from_ref(cast), counts, |_, hit| nearest = hit);
         nearest
     }
 
