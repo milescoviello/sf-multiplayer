@@ -3,6 +3,7 @@ pub(crate) mod hierarchy;
 mod mesh;
 pub(crate) mod scripts;
 pub(crate) mod settings;
+pub(crate) mod start_scene;
 mod tree;
 mod weapons;
 
@@ -37,13 +38,14 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     let mut reader = TreeReader::new(&files, &names);
     let mut makes = what_is_made(&mut reader, &prefabs)?;
     let weapons = weapons::weapons(&files, &main, &prefabs.character)?;
-    let mut pack = MapPack { physics: settings::physics(&files)?, weapons, maps: vec![] };
+    let mut pack = MapPack { physics: settings::physics(&files)?, weapons, maps: vec![], start: None };
     for (world, scenes) in worlds(&main)? {
         for (index, scene) in scenes.into_iter().enumerate() {
             let map = map(&mut reader, scene, world, index + 1)?;
             pack.maps.push(map);
         }
     }
+    pack.start = Some(start_scene::start_scene(&mut reader, &main)?);
     makes.effects = std::mem::take(&mut reader.effects);
     Ok(Extracted { pack, makes, ignored: reader.ignored.into_iter().collect() })
 }

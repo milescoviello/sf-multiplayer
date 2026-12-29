@@ -68,6 +68,19 @@ impl Hierarchy {
         Ok(branch)
     }
 
+    pub fn bare(&self, node: usize) -> Self {
+        let node = RawNode { parent: None, children: vec![], components: vec![], ..self.nodes[node].clone() };
+        Self { nodes: vec![node], owners: vec![HashMap::new()], instances: vec![0], ..Self::default() }
+    }
+
+    pub fn hang(&mut self, other: Hierarchy, under: usize) -> usize {
+        let top = self.nodes.len();
+        self.extend(other);
+        self.nodes[top].parent = Some(under);
+        self.nodes[under].children.push(top);
+        top
+    }
+
     pub fn extend(&mut self, other: Hierarchy) {
         let node_base = self.nodes.len();
         let instance_base = self.owners.len();
@@ -113,6 +126,10 @@ impl Hierarchy {
 
     pub fn contains(&self, pointer: &Pointer) -> bool {
         self.components.contains_key(&pointer.key())
+    }
+
+    pub fn node_of(&self, pointer: &Pointer) -> Option<usize> {
+        self.components.get(&pointer.key()).copied()
     }
 
     pub fn with_references(&self, files: &GameFiles) -> Result<Hierarchy> {

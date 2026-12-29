@@ -38,7 +38,7 @@ impl Ids {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Hold {
     Touch((usize, usize)),
     Joint(JointId),
@@ -58,6 +58,10 @@ impl Link {
 
     fn free(&self) -> impl Iterator<Item = usize> {
         self.bodies.into_iter().zip(self.are_held).filter_map(|(body, is_held)| body.filter(|_| !is_held))
+    }
+
+    fn is_a_joint_between_held_bodies(&self) -> bool {
+        matches!(self.hold, Hold::Joint(_)) && self.free().next().is_none()
     }
 
     fn held(&self) -> impl Iterator<Item = usize> {
@@ -105,6 +109,8 @@ pub struct Groups {
     ids: Ids,
     of_body: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
+    resting_joints: Vec<Link>,
+    parted: Vec<usize>,
     pub(crate) bodies_elsewhere: usize,
     times_doubled: u32,
 }
@@ -135,6 +141,7 @@ impl Groups {
 
     pub fn remove_bodies(&mut self, bodies: &[usize]) {
         let mut empty = BTreeSet::new();
+        self.resting_joints.retain(|link| !link.held().any(|body| bodies.contains(&body)));
         self.unplaced.retain(|body| !bodies.contains(body));
         for body in bodies {
             let id = std::mem::replace(&mut self.of_body[*body], GONE);
@@ -155,12 +162,17 @@ impl Groups {
     /// an id back when nothing touches it any more.
     pub fn connect(&mut self, new: &[Link]) {
         self.switch();
+        let (resting, new): (Vec<Link>, Vec<Link>) = std::mem::take(&mut self.resting_joints)
+            .into_iter()
+            .chain(new.iter().copied())
+            .partition(Link::is_a_joint_between_held_bodies);
+        self.resting_joints = resting;
         for body in new.iter().flat_map(|link| link.bodies).flatten() {
             if self.of_body[body] == UNPLACED {
                 self.place(body);
             }
         }
-        for link in new {
+        for link in &new {
             let mut bodies = link.bodies.into_iter().flatten().filter_map(|body| self.with_the_held(body));
             let (Some(kept), other) = (bodies.next(), bodies.next()) else { continue };
             let Some(group) = self.by_id.get_mut(&kept) else { continue };
@@ -188,7 +200,7 @@ impl Groups {
     fn switch(&mut self) {
         let mut let_go = BTreeSet::new();
         for (body, on) in std::mem::take(&mut self.switched) {
-            let links = self.by_id.values_mut().flat_map(|group| &mut group.links);
+            let links = self.by_id.values_mut().flat_map(|group| &mut group.links).chain(&mut self.resting_joints);
             let mut is_touched = false;
             for link in links {
                 if let Some(end) = link.bodies.iter().position(|end| *end == Some(body)) {
@@ -211,6 +223,19 @@ impl Groups {
                 group.members.push_front(body);
             }
         }
+        self.let_joints_between_held_bodies_rest();
+    }
+
+    /// The engine has nothing to solve for a joint between two held bodies, so it ties no group together until one of
+    /// them is let go.
+    fn let_joints_between_held_bodies_rest(&mut self) {
+        let links = self.by_id.values().flat_map(|group| &group.links);
+        let mut resting: Vec<Link> = links.filter(|link| link.is_a_joint_between_held_bodies()).copied().collect();
+        resting.sort_by_key(|link| link.hold);
+        let holds: Vec<Hold> = resting.iter().map(|link| link.hold).collect();
+        let parted = self.drop_links(&holds);
+        self.parted.extend(parted);
+        self.resting_joints.extend(resting);
     }
 
     fn lend(&mut self, body: usize) {
@@ -307,6 +332,7 @@ impl Groups {
 
     pub fn drop_links(&mut self, lost: &[Hold]) -> Vec<usize> {
         let mut changed = Vec::new();
+        self.resting_joints.retain(|link| !lost.contains(&link.hold));
         for group in self.by_id.values_mut() {
             let is_lost = |link: &Link| lost.contains(&link.hold);
             if group.links.iter().any(is_lost) {
@@ -326,7 +352,9 @@ impl Groups {
     }
 
     pub fn build_again_around(&mut self, bodies: &[usize]) {
-        let changed: BTreeSet<usize> = bodies.iter().filter_map(|body| self.with_the_held(*body)).collect();
+        let parted = std::mem::take(&mut self.parted);
+        let changed = bodies.iter().chain(&parted).filter_map(|body| self.with_the_held(*body));
+        let changed: BTreeSet<usize> = changed.collect();
         for id in changed {
             self.build_again(id);
         }

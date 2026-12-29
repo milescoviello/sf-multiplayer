@@ -2,9 +2,10 @@ use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::RECT_TRANSFORM;
 use crate::extract::hierarchy::{Component, Hierarchy, RawNode};
+use crate::extract::start_scene::{self, axes, reference, state_animation};
 use crate::managed::{Record, Value, lists_of_a_new};
-use crate::model::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve};
-use crate::unity::{LocalPointer, Pointer, Reader, Result, fail};
+use crate::model::{Animated, CodeAnimation, StateAnimation, Travel};
+use crate::unity::{Pointer, Reader, Result, fail};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Frame {
@@ -153,14 +154,6 @@ pub struct PauseMenu {
     pub hidden_on_unpause: Option<usize>,
 }
 
-#[derive(Clone, Debug)]
-pub struct Travel {
-    pub map: StateAnimation,
-    pub starts_at: [f32; 3],
-    pub players: Curve,
-    pub players_seconds: f32,
-}
-
 fn frame(at: &Pointer) -> Result<Frame> {
     let mut data = at.read()?;
     data.pointer()?;
@@ -173,43 +166,11 @@ fn frame(at: &Pointer) -> Result<Frame> {
     Ok(Frame { anchors: [low, high], position, size, pivot })
 }
 
-fn reference(settings: &Record, name: &str) -> Result<LocalPointer> {
-    match settings.get(name)? {
-        Value::Reference(target) => Ok(*target),
-        _ => fail(format!("{name} is no object")),
-    }
-}
-
 fn text(settings: &Record, name: &str) -> Result<String> {
     match settings.get(name)? {
         Value::Text(text) => Ok(text.clone()),
         _ => fail(format!("{name} is no text")),
     }
-}
-
-fn axes(settings: &Record) -> Result<[bool; 3]> {
-    Ok([settings.flag("useX")?, settings.flag("useY")?, settings.flag("useZ")?])
-}
-
-fn state(settings: &Record, number: &str) -> Result<StateCurve> {
-    Ok(StateCurve {
-        curve: settings.curve(&format!("curve{number}"))?.clone(),
-        duration: settings.number(&format!("duration{number}"))?,
-        multiplier: settings.number(&format!("multiplier{number}"))?,
-    })
-}
-
-fn state_animation(settings: &Record) -> Result<StateAnimation> {
-    Ok(StateAnimation {
-        animates: if settings.integer("animationType")? == 0 { Animated::Position } else { Animated::Scale },
-        starts_in_first: settings.flag("state1")?,
-        rect_scale: settings.flag("rectScale")?,
-        scale_with_time_scale: settings.flag("scaleWithTimeScale")?,
-        dont_play_for: settings.number("dontPlayFor")?,
-        axes: axes(settings)?,
-        first: state(settings, "")?,
-        second: state(settings, "2")?,
-    })
 }
 
 fn code_animation(settings: &Record) -> Result<CodeAnimation> {
@@ -600,32 +561,11 @@ impl Art {
     }
 
     pub fn travel(&self) -> Result<Travel> {
-        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let (_, manager) = main.find_script("GameManager")?;
-        let game = self.settings.read(&self.files, &manager.at)?.values;
-        let animation = reference(&game, "mapAnimation")?;
-        let holder = main.owner(&self.files, &manager.at, animation)?;
-        let (Some(holder), Some(animation)) = (holder, self.files.follow(&manager.at, animation)?) else {
-            return fail("nothing slides the maps");
-        };
-        Ok(Travel {
-            map: state_animation(&self.settings.read(&self.files, &animation)?.values)?,
-            starts_at: main.nodes[holder].transform.position,
-            players: game.curve("movePlayerCurve")?.clone(),
-            players_seconds: game.number("movePlayerTime")?,
-        })
+        start_scene::travel(&self.files, &self.settings, &Hierarchy::scene(&self.files, MAIN_SCENE)?)
     }
 
     pub fn words_for_winners(&self) -> Result<Vec<String>> {
-        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let (_, words) = main.find_script("Vicotory")?;
-        let settings = self.settings.read(&self.files, &words.at)?.values;
-        let Value::List(words) = settings.get("standard")? else { return fail("no words for winners") };
-        let word = |word: &Value| match word {
-            Value::Text(word) => Ok(word.clone()),
-            _ => fail("a word for winners is no text"),
-        };
-        words.iter().map(word).collect()
+        start_scene::words_for_winners(&self.files, &self.settings, &Hierarchy::scene(&self.files, MAIN_SCENE)?)
     }
 
     pub fn chat_rules(&self) -> Result<ChatRules> {

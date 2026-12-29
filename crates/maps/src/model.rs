@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::draw::ShakingCamera;
+
 pub type NodeId = u32;
 pub type EffectId = u16;
 
@@ -8,6 +10,31 @@ pub struct MapPack {
     pub physics: PhysicsSettings,
     pub maps: Vec<GameMap>,
     pub weapons: Vec<Weapon>,
+    #[serde(default)]
+    pub start: Option<StartScene>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StartScene {
+    pub tree: Tree,
+    pub room: NodeId,
+    pub door: NodeId,
+    pub under_the_manager: Vec<NodeId>,
+    pub enabled_on_start: Vec<NodeId>,
+    pub disabled_on_start: Vec<NodeId>,
+    pub travel: Travel,
+    pub words_for_winners: Vec<String>,
+    pub sounds_for_winners: usize,
+    pub statistics: GameMap,
+    pub camera: Option<ShakingCamera>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Travel {
+    pub map: StateAnimation,
+    pub starts_at: [f32; 3],
+    pub players: Curve,
+    pub players_seconds: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

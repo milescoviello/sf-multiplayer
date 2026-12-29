@@ -1,0 +1,121 @@
+use super::hierarchy::Hierarchy;
+use super::{MAIN_SCENE, TreeReader};
+use crate::managed::{Record, Settings, Value};
+use crate::model::{Animated, NodeId, StartScene, StateAnimation, StateCurve, Travel};
+use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
+
+const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
+const UNDER_THE_MANAGER: [&str; 3] = ["LocalCanvas", "blocks", "Map"];
+const STATISTICS_SCENE: u32 = 102;
+
+pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<StartScene> {
+    let files = reader.files;
+    let settings = Settings::new(files);
+    let mut solid = Hierarchy::default();
+    for name in OUTSIDE_THE_MANAGER {
+        solid.extend(main.branch(files, name)?);
+    }
+    let (holder, manager) = main.find_script("GameManager")?;
+    solid.extend(main.bare(holder));
+    let holder = solid.nodes.len() - 1;
+    let mut under_the_manager = Vec::new();
+    for name in UNDER_THE_MANAGER {
+        under_the_manager.push(solid.hang(main.branch(files, name)?, holder) as NodeId);
+    }
+    let tree = reader.tree(MAIN_SCENE, &solid)?;
+    let game = settings.read(files, &manager.at)?.values;
+    let switched = |name: &str| -> Result<Vec<NodeId>> {
+        let objects = pointers(files, &manager.at, list(&game, name)?)?;
+        Ok(objects.iter().filter_map(|object| solid.node_of(object)).map(|node| node as NodeId).collect())
+    };
+    let named = |name: &str| {
+        let node = tree.nodes.iter().position(|node| node.name == name);
+        node.map_or_else(|| fail(format!("no {name} in the start scene")), |node| Ok(node as NodeId))
+    };
+    Ok(StartScene {
+        room: named("Map")?,
+        door: named("Door")?,
+        under_the_manager,
+        enabled_on_start: switched("enableOnStart")?,
+        disabled_on_start: switched("disableOnStart")?,
+        travel: travel(files, &settings, main)?,
+        words_for_winners: words_for_winners(files, &settings, main)?,
+        sounds_for_winners: list(&game, "winClips")?.len(),
+        statistics: super::map(reader, STATISTICS_SCENE, "Statistics", 1)?,
+        camera: None,
+        tree,
+    })
+}
+
+fn list<'a>(settings: &'a Record, name: &str) -> Result<&'a [Value]> {
+    match settings.get(name)? {
+        Value::List(items) => Ok(items),
+        _ => fail(format!("{name} is no list")),
+    }
+}
+
+fn pointers(files: &GameFiles, from: &Pointer, items: &[Value]) -> Result<Vec<Pointer>> {
+    let references = items.iter().filter_map(|item| match item {
+        Value::Reference(target) => files.follow(from, *target).transpose(),
+        _ => None,
+    });
+    references.collect()
+}
+
+pub(crate) fn reference(settings: &Record, name: &str) -> Result<LocalPointer> {
+    match settings.get(name)? {
+        Value::Reference(target) => Ok(*target),
+        _ => fail(format!("{name} is no object")),
+    }
+}
+
+pub(crate) fn axes(settings: &Record) -> Result<[bool; 3]> {
+    Ok([settings.flag("useX")?, settings.flag("useY")?, settings.flag("useZ")?])
+}
+
+fn state(settings: &Record, number: &str) -> Result<StateCurve> {
+    Ok(StateCurve {
+        curve: settings.curve(&format!("curve{number}"))?.clone(),
+        duration: settings.number(&format!("duration{number}"))?,
+        multiplier: settings.number(&format!("multiplier{number}"))?,
+    })
+}
+
+pub(crate) fn state_animation(settings: &Record) -> Result<StateAnimation> {
+    Ok(StateAnimation {
+        animates: if settings.integer("animationType")? == 0 { Animated::Position } else { Animated::Scale },
+        starts_in_first: settings.flag("state1")?,
+        rect_scale: settings.flag("rectScale")?,
+        scale_with_time_scale: settings.flag("scaleWithTimeScale")?,
+        dont_play_for: settings.number("dontPlayFor")?,
+        axes: axes(settings)?,
+        first: state(settings, "")?,
+        second: state(settings, "2")?,
+    })
+}
+
+pub(crate) fn travel(files: &GameFiles, settings: &Settings, main: &Hierarchy) -> Result<Travel> {
+    let (_, manager) = main.find_script("GameManager")?;
+    let game = settings.read(files, &manager.at)?.values;
+    let animation = reference(&game, "mapAnimation")?;
+    let holder = main.owner(files, &manager.at, animation)?;
+    let (Some(holder), Some(animation)) = (holder, files.follow(&manager.at, animation)?) else {
+        return fail("nothing slides the maps");
+    };
+    Ok(Travel {
+        map: state_animation(&settings.read(files, &animation)?.values)?,
+        starts_at: main.nodes[holder].transform.position,
+        players: game.curve("movePlayerCurve")?.clone(),
+        players_seconds: game.number("movePlayerTime")?,
+    })
+}
+
+pub(crate) fn words_for_winners(files: &GameFiles, settings: &Settings, main: &Hierarchy) -> Result<Vec<String>> {
+    let (_, words) = main.find_script("Vicotory")?;
+    let settings = settings.read(files, &words.at)?.values;
+    let word = |word: &Value| match word {
+        Value::Text(word) => Ok(word.clone()),
+        _ => fail("a word for winners is no text"),
+    };
+    list(&settings, "standard")?.iter().map(word).collect()
+}

@@ -17,5 +17,3 @@ PauseManager.<EndPause>c__Iterator2.MoveNext	inline	crates/client/src/pause_mana
 PauseManager.FixShit	own	crates/client/src/pause_manager.rs::PauseManager::select_first	missing: the selection waits for the end of the frame
 PauseManager.Restart	port	crates/client/src/pause_manager.rs::PauseManager::invoke	
 PauseManager.Quit	port	crates/client/src/pause_manager.rs::PauseManager::invoke	
-OnlineRoom.Start	port	crates/client/src/online_room.rs::OnlineRoom::new	
-OnlineRoom.CheckDoor	own	crates/client/src/online_room.rs::OnlineRoom::update	missing: the door opens, and players walk through it

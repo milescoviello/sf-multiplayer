@@ -138,8 +138,8 @@ fn a_block_in_time_stuns_the_attacker() {
 #[test]
 fn the_dead_fall_over() {
     let mut arena = Arena::new(&[0.0]);
-    assert!(arena.brawl.fighters[0].hurt(150.0));
-    assert!(!arena.brawl.fighters[0].hurt(1.0));
+    assert!(arena.brawl.fighters[0].hurt(150.0, None));
+    assert!(!arena.brawl.fighters[0].hurt(1.0, None));
     arena.inputs[0] = Input { movement: RIGHT, jump_pressed: true, ..Input::default() };
     arena.play(120);
     assert_eq!(arena.events(0), [Event::Died]);

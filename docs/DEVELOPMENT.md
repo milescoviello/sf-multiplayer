@@ -71,6 +71,16 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   shows the first difference, once from start to end and once with every step started from the recorded one. With
   `| cargo run -p sf-progress -- note plays` the result goes to `docs/compared/plays.toml`. Run it before a merge that
   touches `characters`, `physics` or `stage`.
+- **Matches:** a play with the line `match` starts in the game's own join room and leaves the match to the game: players
+  join with `press`, `hurt DAMAGE BY` is a hit by another player, and the match goes on over its maps. The recorder waits
+  as long as the game does at 60 frames a second. `unsmoothed` keeps the game from smoothing all bodies during slow
+  motion, which is not ported yet. The matches are in `tools/character-recorder/matches`.
+  `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
+  the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights and
+  the parts of its maps. With `| cargo run -p sf-progress -- note matches` the result goes to
+  `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
+  `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` prints how many frames a second
+  whole matches run with players that move at random, one match and one on each core.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data"` starts the game in its join room;
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close
   the menu; only its QUIT GAME ends the game. A level number behind the folder opens that level to look at.
@@ -95,7 +105,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   - a physics scene is green when its recording is in `crates/physics/tests`, new ones appear by themselves;
   - a script runs when code uses it, anything else names its proof, `file#words` or `test:name`, and `check.sh` fails
     when a proof is gone;
-  - game parts turn green through `docs/compared/plays.toml` and what can be seen through `docs/compared/pictures.toml`.
+  - game parts turn green through `plays.toml`, `maps.toml` and `matches.toml` in `docs/compared`, and what can be seen
+    through `pictures.toml`.
     Only the comparing tools write those files, and their results count for the code they were made with: after a change
     to it the parts are orange until the comparison ran again;
   - the rest is green when its test passes;

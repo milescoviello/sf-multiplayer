@@ -1,0 +1,7 @@
+code = "097f93f2ec980985"
+
+[results]
+"matches/three-maps-manager" = [1844, 1844]
+"matches/three-maps-players" = [202, 1844]
+"matches/three-maps-unsmoothed-manager" = [1810, 1810]
+"matches/three-maps-unsmoothed-players" = [1331, 1810]

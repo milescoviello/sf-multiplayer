@@ -545,7 +545,7 @@ impl Arena {
         let (seconds, step) = (real_seconds * pace, self.settings.step_seconds);
         self.ahead += seconds;
         self.clock += f64::from(seconds);
-        self.brawl.is_slow = pace < 1.0;
+        self.brawl.time_scale = pace;
         while self.ahead >= step {
             self.ahead -= step;
             self.now += f64::from(step);

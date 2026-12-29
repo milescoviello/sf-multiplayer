@@ -38,6 +38,9 @@ pub struct Brawl {
     pub anatomy: Anatomy,
     pub fighters: Vec<Fighter>,
     pub is_fight_on: bool,
+    pub is_in_the_menu: bool,
+    pub is_paused: bool,
+    pub ends_with_the_last_one: bool,
     pub hands_weapons_over: bool,
     pub plays_as_guest: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
@@ -58,7 +61,7 @@ pub struct Brawl {
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
     pub camera: Option<Camera>,
-    pub is_slow: bool,
+    pub time_scale: f32,
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) people: Arc<BTreeMap<BodyId, usize>>,
@@ -84,6 +87,9 @@ impl Brawl {
             anatomy,
             fighters: vec![],
             is_fight_on: true,
+            is_in_the_menu: false,
+            is_paused: false,
+            ends_with_the_last_one: false,
             hands_weapons_over: true,
             plays_as_guest: false,
             hazards: BTreeMap::new(),
@@ -104,7 +110,7 @@ impl Brawl {
             scorches: vec![],
             shakes: vec![],
             camera: None,
-            is_slow: false,
+            time_scale: 1.0,
             makes_shared_things: true,
             device_bodies: BTreeMap::new(),
             people: Arc::default(),
@@ -175,7 +181,7 @@ impl Brawl {
         self.prepare_the_levels();
         self.levels.values_mut().for_each(|level| level.before_the_step(stage));
         for fighter in present(&mut self.fighters) {
-            fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds);
+            fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds, self.time_scale);
         }
         self.turn_the_empties_upright(&mut stage.scene);
         self.is_in_a_step = true;
@@ -223,7 +229,7 @@ impl Brawl {
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         self.frame_seconds = Some(moment.seconds);
         self.clock += f64::from(moment.seconds);
-        let (acts, made_before) = (self.is_fight_on, self.devices_made);
+        let (acts, made_before) = (self.lets_them_act(), self.devices_made);
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
         self.pass_the_levels(stage, frame);
         for fighter in present(&mut self.fighters) {
@@ -313,7 +319,8 @@ impl Brawl {
             }
         }
         for (fighter, limb, hazard, at) in dangers {
-            self.fighters[fighter].touch_hazard(scene, hazard, limb, at, self.is_fight_on);
+            let takes_damage = self.takes_damage();
+            self.fighters[fighter].touch_hazard(scene, hazard, limb, at, takes_damage);
         }
         for touch in new {
             if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
@@ -429,7 +436,7 @@ impl Brawl {
     }
 
     pub(crate) fn wound(&mut self, by: usize, target: usize, damage: f32, means: Means, spatter: Option<(Vec3, Vec3)>) {
-        if self.is_fight_on && self.fighters[target].hurt(damage) {
+        if self.takes_damage() && self.fighters[target].hurt(damage, Some(by)) {
             let kills = self.fighters[target].health <= 0.0;
             self.fighters[by].events.push(Event::Hit { target, damage, kills, means, spatter });
         }

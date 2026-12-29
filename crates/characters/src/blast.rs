@@ -98,8 +98,9 @@ impl Brawl {
 
     /// In the game every client reports the damage nobody caused, for everyone, so it counts once per player.
     pub(crate) fn hurt_by_nobody(&mut self, target: usize, damage: f32) {
+        let takes_damage = self.takes_damage();
         let target = &mut self.fighters[target];
-        if self.is_fight_on && !target.is_moved_elsewhere() && target.hurt(damage) {
+        if takes_damage && !target.is_moved_elsewhere() && target.hurt(damage, None) {
             target.events.push(Event::Hurt { damage, kills: target.health <= 0.0, by: None });
         }
     }

@@ -151,7 +151,7 @@ fn hurt(brawl: &mut Brawl, player: usize, words: &[String]) {
     if let [what, damage] = words
         && what == "hurt"
     {
-        brawl.fighters[player].hurt(number(damage));
+        brawl.fighters[player].hurt(number(damage), None);
     }
 }
 

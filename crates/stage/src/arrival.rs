@@ -98,7 +98,17 @@ impl Level {
         self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Body(own) if own.is_smoothed))
     }
 
-    fn hold_everything(&mut self, stage: &mut Stage) {
+    pub fn set_state1(&mut self, node: usize, is_on: bool) {
+        for script in self.scripts_on(node) {
+            script.set_state1(is_on);
+        }
+    }
+
+    pub fn switch(&mut self, stage: &mut Stage, node: usize, is_on: bool) {
+        self.set_active(stage, node, is_on, 0.0);
+    }
+
+    pub fn hold_everything(&mut self, stage: &mut Stage) {
         for node in 0..self.tree.nodes.len() {
             stage.set_kinematic(&mut self.tree, None, &mut self.added, (node, true));
         }

@@ -1831,6 +1831,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-game"
+version = "1.0.0"
+dependencies = [
+ "sf-characters",
+ "sf-maps",
+ "sf-physics",
+ "sf-stage",
+ "sf-world",
+]
+
+[[package]]
 name = "sf-lobby"
 version = "1.0.0"
 dependencies = [

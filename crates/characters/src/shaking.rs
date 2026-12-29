@@ -81,7 +81,7 @@ impl Brawl {
         }
         let shakes = std::mem::take(&mut self.shakes);
         let Some(Camera { ball, .. }) = self.camera else { return };
-        if self.is_slow {
+        if self.time_scale < 1.0 {
             let ball = &mut scene.bodies[ball];
             (ball.velocity, ball.spin) = (ball.velocity * KEPT_IN_SLOW_TIME, ball.spin * KEPT_IN_SLOW_TIME);
         }

@@ -1,16 +1,19 @@
 use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::{Push, Scene};
+use sf_physics::unity::{Local, pose_rotation};
+use sf_physics::{BodyId, Push, Scene, Shape};
 use sf_stage::Stage;
 
-use super::Fighter;
 use super::brawl::knock;
 use super::rig::{accelerate, change_velocity, direction};
+use super::{Fighter, weigh};
 use crate::anatomy::{Anatomy, Limb};
+use crate::loose::{HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS};
 
 const LEFT: u8 = 1;
 const RIGHT: u8 = 2;
 const WALL_JUMP: u8 = 4;
 const GROUND_JUMP: u8 = 8;
+const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Stance {
@@ -145,6 +148,72 @@ impl Fighter {
             scene.place(*body, &Transform { position: pose.position + by, ..pose });
         }
         self.aim.move_by(by);
+    }
+
+    /// The engine makes the colliders of a limb again whenever it is held or let go, at the place it has then.
+    pub fn hold(&self, anatomy: &Anatomy, stage: &mut Stage, on: bool) {
+        for (body, node) in self.bodies.iter().zip(&anatomy.nodes) {
+            if stage.scene.bodies[*body].is_kinematic == on {
+                continue;
+            }
+            if on {
+                stage.scene.set_kinematic(*body, on);
+            }
+            let node = &anatomy.tree.nodes[*node];
+            let pose = stage.scene.bodies[*body].pose();
+            let stored = stage.scene.stored_places.get(body).copied();
+            let stored = stored.unwrap_or_else(|| self.holder.local(&pose, UNIT));
+            let own = Local { scale: Vec3::from_array(node.scale), ..stored };
+            stage.make_colliders_again(*body, node, &self.holder.holding(own));
+            if !on {
+                stage.scene.set_kinematic(*body, on);
+                weigh(&mut stage.scene, *body);
+            }
+        }
+        for body in self.held.iter().flat_map(|held| &held.bodies) {
+            stage.scene.set_kinematic(*body, on);
+        }
+    }
+
+    pub fn set_collision(&self, scene: &mut Scene, is_on: bool) {
+        const MEETS_NOBODY: u8 = 18;
+        let own: Vec<BodyId> = self.all_bodies().collect();
+        for shape in 0..scene.shapes.len() {
+            let Shape { body, layer, .. } = scene.shapes[shape];
+            let keeps_its_own = [HOLLOW_LAYER, LAYER_OF_LYING_WEAPONS].contains(&layer);
+            if !keeps_its_own && body.is_some_and(|body| own.contains(&body)) {
+                scene.set_layer(shape, if is_on { self.layer } else { MEETS_NOBODY });
+            }
+        }
+    }
+
+    fn all_bodies(&self) -> impl Iterator<Item = BodyId> {
+        self.bodies.iter().chain(self.held.iter().flat_map(|held| &held.bodies)).copied()
+    }
+
+    /// A script moves each limb by its place in the world, and the engine keeps that place relative to the parent.
+    pub fn carry_by(&mut self, scene: &mut Scene, by: Vec3) {
+        for body in &self.bodies {
+            let pose = scene.bodies[*body].pose();
+            let stored = scene.stored_places.get(body).copied();
+            let stored = stored.unwrap_or_else(|| self.holder.local(&pose, UNIT));
+            let position = self.holder.inverse_point(self.holder.point(stored.position) + by);
+            if position == stored.position {
+                continue;
+            }
+            let place = self.holder.point(position);
+            scene.place(*body, &Transform { position: place, rotation: pose_rotation(pose.rotation) });
+            let rotation = scene.bodies[*body].pose().rotation.normalized();
+            self.carried.push((*body, Transform { position: place, rotation }));
+            scene.stored_places.insert(*body, Local { position, ..stored });
+        }
+        self.aim.move_by(by);
+    }
+
+    pub(super) fn reach_where_it_was_carried(&mut self, scene: &mut Scene) {
+        for (body, target) in std::mem::take(&mut self.carried) {
+            scene.bodies[body].set_pose(&target);
+        }
     }
 
     pub fn stop_acting(&mut self) {

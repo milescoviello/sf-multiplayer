@@ -309,6 +309,10 @@ impl Level {
         self.added.bodies.iter().copied().flatten()
     }
 
+    pub fn bodies_under(&self, top: usize) -> Vec<BodyId> {
+        self.nodes_under(top).into_iter().filter_map(|node| self.added.bodies[node]).collect()
+    }
+
     pub fn nodes_under(&self, top: usize) -> Vec<usize> {
         (top..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)).collect()
     }
@@ -366,6 +370,11 @@ impl Level {
         self.run_at(stage, node, self.seconds_now, |script, moment| {
             script.network_force_destruction(moment, force, multiplier);
         });
+    }
+
+    pub(crate) fn scripts_on(&mut self, node: usize) -> impl Iterator<Item = &mut Box<dyn Script>> {
+        let on_the_node = self.scripts.iter_mut().filter(move |(own, _)| *own == node);
+        on_the_node.filter_map(|(_, script)| script.as_mut())
     }
 
     pub fn follow_the_bodies(&mut self, stage: &Stage) {

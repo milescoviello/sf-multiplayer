@@ -28,6 +28,7 @@ settings from an installed copy when it starts (0.6 s), so no game data is in th
 | [`server`](../crates/server) | The program: the UDP socket, one thread per lobby, created lobbies, the status page. |
 | [`progress`](../crates/progress) | Counts how much of the game is rebuilt and draws the README's progress map. Not part of the server. |
 | [`characters`](../crates/characters) | A character from the game's own files, on a stage: it stands, walks, ducks, jumps, punches, kicks, blocks, gets hurt and dies by the game's scripts, with every weapon, the boss's included. The shaking camera is a body in the same world, because the engine solves it together with them. A `Brawl` is a whole fight without a network, clock or picture: the map and what it throws in, fighters, weapons, shots, snakes and explosions in one engine step. |
+| [`game`](../crates/game) | A whole match without a window, a network or a clock: `Game::frame` runs one frame of the game. The game's `GameManager`, `ControllerHandler`, choice of maps, weapon drops, slow motion and the join room with its door, on top of `characters`. |
 | [`client`](../crates/client) | A game client without Unity, drawn with wgpu. Computes the whole map itself with the host's own code, as the game does on every machine, and plays in a lobby, with sound and chat ([#72](https://github.com/milescoviello/sf-multiplayer/issues/72)). Not part of the server. |
 
 **Threads.** The main thread reads the socket, asks the router, and hands each packet to its lobby's queue. A lobby's

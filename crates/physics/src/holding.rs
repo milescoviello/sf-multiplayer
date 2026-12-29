@@ -41,6 +41,8 @@ impl Scene {
         let changed = &mut self.bodies[body];
         changed.is_kinematic = on;
         (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);
+        (changed.push, changed.spin_push) = (Vec3::ZERO, Vec3::ZERO);
+        (changed.kick, changed.spin_kick) = (Vec3::ZERO, Vec3::ZERO);
         changed.sleep = if on { Sleep::RESTING } else { Sleep::default() };
         self.part_the_held();
     }

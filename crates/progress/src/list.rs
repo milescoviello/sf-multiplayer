@@ -10,6 +10,7 @@ use crate::report::{self, Kind, Part, Report, State};
 
 const PLAYS: (&str, &[&str]) = ("docs/compared/plays.toml", &["characters", "physics", "stage"]);
 const MAPS: (&str, &[&str]) = ("docs/compared/maps.toml", &["characters", "physics", "stage", "world"]);
+const MATCHES: (&str, &[&str]) = ("docs/compared/matches.toml", &["characters", "game", "physics", "stage"]);
 const PICTURES: (&str, &[&str]) = ("docs/compared/pictures.toml", &["client", "maps"]);
 
 #[derive(Deserialize)]
@@ -167,6 +168,7 @@ pub fn note_results(root: &Path, of: &str, lines: &str) -> Result<(), Box<dyn Er
     let (path, crates) = match of {
         "plays" => PLAYS,
         "maps" => MAPS,
+        "matches" => MATCHES,
         "pictures" => PICTURES,
         other => return Err(format!("nothing is compared as {other}").into()),
     };
@@ -276,6 +278,7 @@ impl List {
         let code = Code::read(root)?;
         let mut game = Compared::read(root, PLAYS, &code)?;
         game.extend(Compared::read(root, MAPS, &code)?);
+        game.extend(Compared::read(root, MATCHES, &code)?);
         let pictures = Compared::read(root, PICTURES, &code)?;
         let mut sections = Vec::new();
         for section in &self.section {

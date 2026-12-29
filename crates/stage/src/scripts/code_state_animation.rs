@@ -67,6 +67,10 @@ impl CodeStateAnimation {
         self.is_state1 = false;
     }
 
+    pub fn is_animating(&self) -> bool {
+        self.is_animating
+    }
+
     pub fn switch(&mut self) {
         self.state1 = !self.state1;
     }

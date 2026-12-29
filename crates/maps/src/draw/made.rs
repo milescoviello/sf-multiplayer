@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::{Art, Scene, Shot};
 use crate::extract::hierarchy::Hierarchy;
 use crate::extract::{MAIN_SCENE, Made, everything_made, shaking_camera};
@@ -11,6 +13,7 @@ pub struct Pictures {
     pub spawnables: Vec<Scene>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ShakingCamera {
     pub base: Tree,
     pub camera: [f32; 3],
