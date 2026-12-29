@@ -14,11 +14,22 @@ pub struct JointId(usize);
 
 impl Scene {
     pub fn count_bodies_elsewhere(&mut self, count: usize) {
-        self.groups.bodies_elsewhere = count;
+        self.bodies_elsewhere = count;
+        self.groups.take_places(count);
+    }
+
+    pub fn hold_the_bodies_elsewhere(&mut self) {
+        self.are_held_elsewhere = true;
     }
 
     pub fn take_a_number(&mut self) -> usize {
         self.numbers.take()
+    }
+
+    /// The engine frees the place of a body only in the next step, also when the body is gone before that.
+    pub fn number_of_a_passing_body(&mut self) -> usize {
+        self.groups.take_places_until_the_next_step(1);
+        self.take_a_number()
     }
 
     pub fn give_numbers_back(&mut self, numbers: impl IntoIterator<Item = usize>) {
@@ -160,6 +171,7 @@ impl Scene {
         self.stored_places.remove(&body);
         self.smoothing.forget(body);
         self.targets.remove(&body);
+        self.settling.remove(&body);
         self.gone_bodies.insert(body);
         self.leaving_bodies.push(body);
         self.leaving_numbers.extend(self.body_numbers.remove(&body));

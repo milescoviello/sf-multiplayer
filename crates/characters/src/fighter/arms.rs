@@ -27,6 +27,7 @@ pub struct Held {
     has_its_zone_on: bool,
     pub endures: f32,
     grasp: Option<JointId>,
+    waits_for_the_next_frame: bool,
     grip: Local,
     tree: Tree,
     added: Added,
@@ -67,6 +68,7 @@ impl Held {
             has_its_zone_on: true,
             endures: 0.0,
             grasp: None,
+            waits_for_the_next_frame: false,
             grip: armament.grip,
             tree: armament.tree.clone(),
             added: Added::default(),
@@ -140,6 +142,15 @@ fn grasp(anchor: Vec3) -> Joint {
 impl Fighter {
     pub fn take(&mut self, weapon: usize) {
         self.takes = Some(weapon);
+    }
+
+    /// The hand is pulled to the weapon in the step that touched it. Unity goes on with that only in the next frame.
+    pub(crate) fn pick_up(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
+        self.draw(anatomy, stage, weapon);
+        self.grasp_the_weapon(anatomy, stage, stage.scene.settings.step_seconds);
+        if let Some(held) = &mut self.held {
+            held.waits_for_the_next_frame = true;
+        }
     }
 
     pub(super) fn take_what_it_wants(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
@@ -428,6 +439,7 @@ impl Fighter {
             has_its_zone_on: true,
             endures: armament.endures_damage,
             grasp: None,
+            waits_for_the_next_frame: false,
             bullets_left: armament.settings.start_bullets,
             seconds_left: armament.settings.seconds_of_use,
             lasted: 0.0,
@@ -438,7 +450,14 @@ impl Fighter {
         });
     }
 
-    pub(super) fn grasp_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+    pub(super) fn go_on_grasping(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        let waits = self.held.as_mut().is_some_and(|held| std::mem::take(&mut held.waits_for_the_next_frame));
+        if !waits {
+            self.grasp_the_weapon(anatomy, stage, seconds);
+        }
+    }
+
+    fn grasp_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         const WITHIN_REACH: f32 = 0.3;
         const HAND_FORCE: f32 = 50_000.0;
         let Some(held) = self.held.as_ref().filter(|held| held.grasp.is_none()) else { return };

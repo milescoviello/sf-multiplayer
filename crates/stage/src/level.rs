@@ -8,8 +8,12 @@ use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId, Touched};
 
 use crate::arrival::Cue;
-use crate::scripts::{RemoveOffScreen, Script, ShrinkOverTime, Touch, act_on_an_object, execution_order, script_of};
+use crate::scripts::{
+    RemoveAfterSeconds, RemoveOffScreen, Script, ShrinkOverTime, Touch, act_on_an_object, execution_order, script_of,
+};
 use crate::{Added, Stage, is_active, is_under, local, object, vector};
+
+const AFTER_ALL_OF_THE_FILE: i64 = i64::MAX;
 
 pub trait Draw: Send {
     fn draw(&mut self, node: usize, between: [f32; 2]) -> f32;
@@ -317,10 +321,6 @@ impl Level {
         self.added.bodies.iter().copied().flatten()
     }
 
-    pub fn bodies_under(&self, top: usize) -> Vec<BodyId> {
-        self.nodes_under(top).into_iter().filter_map(|node| self.added.bodies[node]).collect()
-    }
-
     pub fn nodes_under(&self, top: usize) -> Vec<usize> {
         (top..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)).collect()
     }
@@ -340,19 +340,22 @@ impl Level {
     }
 
     pub fn remove_off_screen(&mut self) {
-        self.add_to_the_root(0, Box::new(RemoveOffScreen::default()));
+        self.add_script(0, 0, Box::new(RemoveOffScreen::default()));
     }
 
     pub fn shrink(&mut self) {
-        const AFTER_ALL_OF_THE_FILE: i64 = i64::MAX;
-        self.add_to_the_root(AFTER_ALL_OF_THE_FILE, Box::new(ShrinkOverTime::default()));
+        self.add_script(0, AFTER_ALL_OF_THE_FILE, Box::new(ShrinkOverTime::default()));
     }
 
-    fn add_to_the_root(&mut self, file_order: i64, script: Box<dyn Script>) {
+    pub fn remove_after(&mut self, node: usize, seconds: f32) {
+        self.add_script(node, AFTER_ALL_OF_THE_FILE, Box::new(RemoveAfterSeconds { time: seconds }));
+    }
+
+    fn add_script(&mut self, node: usize, file_order: i64, script: Box<dyn Script>) {
         let index = self.scripts.len();
         self.turns.insert(Turn { execution_order: 0, latest_first: Reverse((file_order, index)) }, index);
-        self.scripts_at[0].push(index);
-        self.scripts.push((0, Some(script)));
+        self.scripts_at[node].push(index);
+        self.scripts.push((node, Some(script)));
     }
 
     pub fn shift(&mut self, stage: &mut Stage, node: usize, by: Vec3) {

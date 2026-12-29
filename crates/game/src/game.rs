@@ -113,6 +113,7 @@ impl Game {
         let passed = self.passed_in(unscaled_seconds);
         self.fixed_update(&passed);
         self.update(&passed, controls);
+        self.late_update();
     }
 
     pub fn fixed_update(&mut self, passed: &Passed) {
@@ -130,7 +131,6 @@ impl Game {
         self.brawl.bursts.clear();
         self.brawl.blasts.clear();
         self.brawl.scorches.clear();
-        self.brawl.shakes.clear();
         self.brawl.news.clear();
     }
 
@@ -147,7 +147,7 @@ impl Game {
 
     pub fn hurt(&mut self, player: usize, damage: f32, damager: Option<usize>) {
         self.tell_the_fight_what_is_on();
-        if self.brawl.takes_damage() && self.brawl.fighters[player].hurt(damage, damager) {
+        if self.brawl.takes_damage() && self.brawl.hurt(&mut self.stage, player, damage, damager) {
             self.hear_the_events();
         }
     }
@@ -170,12 +170,16 @@ impl Game {
         }
         self.tell_the_fight_what_is_on();
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
-        self.brawl.every_frame(&mut self.stage, moment);
+        self.brawl.update(&mut self.stage, moment);
         self.hear_the_events();
         self.let_players_join(&controls.pressed);
         self.note_the_places_before_the_flight();
         self.move_the_players(seconds);
         self.end_the_frame_of_the_maps(seconds);
+    }
+
+    pub fn late_update(&mut self) {
+        self.brawl.late_update(&self.stage.scene);
     }
 
     fn note_the_places_before_the_flight(&mut self) {

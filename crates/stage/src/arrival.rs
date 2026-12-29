@@ -136,7 +136,7 @@ impl Level {
         let mut colliders = 0;
         for node in self.tied() {
             if let Some(body) = self.added.bodies[node] {
-                bodies.push(stage.scene.take_a_number());
+                bodies.push(stage.scene.number_of_a_passing_body());
                 colliders += stage.scene.shapes_of(body).count();
             }
             self.set_active(stage, node, false, seconds);

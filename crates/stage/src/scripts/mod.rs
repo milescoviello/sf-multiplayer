@@ -73,7 +73,6 @@ use pillar_handler::PillarHandler;
 use random_scale::RandomScale;
 use random_variation::RandomVariation;
 use ray_cast::RayCast;
-use remove_after_seconds::RemoveAfterSeconds;
 use set_position_by_ray_cast::SetPositionByRayCast;
 use set_scale_by_ray_cast::SetScaleByRayCast;
 pub use shrink_over_time::ShrinkOverTime;
@@ -92,6 +91,7 @@ pub use code_animation::CodeAnimation;
 pub use code_state_animation::CodeStateAnimation;
 pub(crate) use enable_objects_per_player::EnableObjectsPerPlayer;
 pub use look_at_velocity::torque_into_the_velocity;
+pub(crate) use remove_after_seconds::RemoveAfterSeconds;
 pub(crate) use remove_off_screen::RemoveOffScreen;
 
 const LONGEST_FRAME: f32 = 0.02;

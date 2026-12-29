@@ -50,10 +50,17 @@ impl Scene {
         }
     }
 
+    /// A led body stays awake for two more steps after it has reached its last target.
     pub(crate) fn reach_the_targets(&mut self) {
+        const SETTLES_FOR_STEPS: u8 = 2;
+        self.settling.retain(|_, steps_left| {
+            *steps_left -= 1;
+            *steps_left > 0
+        });
         for (body, target) in std::mem::take(&mut self.targets) {
             self.bodies[body].center_to_world = target;
             self.body_was_placed(body);
+            self.settling.insert(body, SETTLES_FOR_STEPS);
         }
     }
 
@@ -78,6 +85,7 @@ impl Scene {
         }
         self.groups.hold(body, on);
         self.targets.remove(&body);
+        self.settling.remove(&body);
         let changed = &mut self.bodies[body];
         changed.is_kinematic = on;
         (changed.velocity, changed.spin) = (Vec3::ZERO, Vec3::ZERO);

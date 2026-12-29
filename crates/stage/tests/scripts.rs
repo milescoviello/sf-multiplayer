@@ -376,3 +376,15 @@ fn an_object_comes_after_its_delay_or_at_the_end_of_the_first_frame() {
     play(&mut stage, &mut level, 1);
     assert_eq!(is_on(&level), [true, true]);
 }
+
+#[test]
+fn a_body_that_is_blown_away_while_the_level_runs_is_gone_after_its_time() {
+    let blown = node("Swoosher", [0.0; 3], vec![body(false)]);
+    let (mut stage, mut level) = level(vec![node("Room", [0.0; 3], vec![]), Node { parent: Some(0), ..blown }]);
+    play(&mut stage, &mut level, 3);
+    level.remove_after(1, 6.5 * FRAME_SECONDS);
+    play(&mut stage, &mut level, 6);
+    assert_eq!(level.bodies().count(), 1);
+    play(&mut stage, &mut level, 1);
+    assert_eq!(level.bodies().count(), 0);
+}
