@@ -24,6 +24,7 @@ struct Count {
 pub struct Announcer {
     pub board: Board,
     winner: usize,
+    color: [f32; 4],
     counted: Vec<usize>,
     loading: usize,
     field: usize,
@@ -56,6 +57,7 @@ impl Announcer {
         Ok(Self {
             board,
             winner,
+            color: [1.0; 4],
             counted,
             loading,
             field,
@@ -69,9 +71,10 @@ impl Announcer {
         })
     }
 
-    pub fn praise(&mut self, color: [f32; 4]) {
-        let words = self.random.choice(&self.words).map_or("", String::as_str);
-        self.board.write(self.winner, words, color);
+    pub fn praise(&mut self, winner: Option<[f32; 4]>, words: Option<usize>) {
+        self.color = winner.unwrap_or(self.color);
+        let words = words.map_or_else(|| self.random.choice(&self.words), |words| self.words.get(words));
+        self.board.write(self.winner, words.map_or("", String::as_str), self.color);
         self.board.show(self.winner, true);
     }
 
@@ -180,6 +183,7 @@ mod tests {
         let mut announcer = Announcer {
             board,
             winner: 0,
+            color: [1.0; 4],
             counted: Vec::new(),
             loading: 0,
             field: 0,

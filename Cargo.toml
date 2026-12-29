@@ -16,6 +16,7 @@ glam = "0.33"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 sf-characters = { path = "crates/characters" }
+sf-game = { path = "crates/game" }
 sf-lobby = { path = "crates/lobby" }
 sf-maps = { path = "crates/maps" }
 sf-physics = { path = "crates/physics" }

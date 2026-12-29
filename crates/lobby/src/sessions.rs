@@ -123,8 +123,8 @@ impl Lobby {
                 continue;
             }
             client.version_checked = true;
-            let current = self.settings.is_local
-                || client.version.as_deref().is_some_and(|version| at_least(version, &self.settings.minimum_client));
+            let current =
+                client.version.as_deref().is_some_and(|version| at_least(version, &self.settings.minimum_client));
             if !current {
                 client.kick_at = self.settings.comp.is_some().then_some(now + KICK_OUTDATED_AFTER);
                 outdated.push((client.address, client.version.clone()));

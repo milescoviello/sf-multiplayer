@@ -1,120 +1,16 @@
 use std::sync::Arc;
 
-use sf_characters::puppet::puppet;
 use sf_characters::{Input, Limb, MAP, START};
-use sf_game::{Controls, Device, Game, Happening, WeaponsSpawn};
-use sf_maps::{
-    Animated, Body, Collider, Curve, GameMap, Key, MapPack, Node, NodeId, Part, PhysicsSettings, Shape, StartScene,
-    StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
-};
+use sf_game::invented::{DOOR, EDGE, ROOM, files};
+use sf_game::{Controls, Device, Game, Happening, Script, WeaponsSpawn};
 use sf_physics::math::Vec3;
-use sf_world::GameFiles;
 
 const FRAME: f32 = 1.0 / 60.0;
-const ROOM: NodeId = 2;
-const DOOR: NodeId = 4;
-const EDGE: NodeId = 0;
 const FIRST: Device = Device::Keyboard;
 const SECOND: Device = Device::Gamepad(0);
 
-fn line(from: f32, to: f32) -> Curve {
-    let slope = to - from;
-    let key = |time: f32, value: f32| Key { time, value, slope_in: slope, slope_out: slope };
-    Curve { keys: vec![key(0.0, from), key(1.0, to)] }
-}
-
-fn slides(axes: [bool; 3], first: [f32; 2], second: [f32; 2], starts_in_first: bool) -> StateAnimation {
-    let state = |[from, to]: [f32; 2]| StateCurve { curve: line(from, to), duration: 1.0, multiplier: 1.0 };
-    StateAnimation {
-        animates: Animated::Position,
-        starts_in_first,
-        rect_scale: false,
-        scale_with_time_scale: true,
-        dont_play_for: 0.0,
-        axes,
-        first: state(first),
-        second: state(second),
-    }
-}
-
-fn solid() -> Part {
-    Part::Collider(Collider {
-        file_order: 0,
-        shape: Shape::Box { center: [0.0; 3], size: [1.0; 3] },
-        trigger: false,
-        enabled: true,
-        surface: Surface::default(),
-        hazard: None,
-    })
-}
-
-fn node(name: &str, parent: Option<NodeId>, position: [f32; 3], scale: [f32; 3], parts: Vec<Part>) -> Node {
-    let rotation = [0.0, 0.0, 0.0, 1.0];
-    let name = name.to_owned();
-    Node { name, parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
-}
-
-fn start_scene() -> StartScene {
-    let one = [1.0; 3];
-    let edge = Node { active: false, ..node("Death", None, [0.0, -40.0, 0.0], [10.0, 1.0, 60.0], vec![solid()]) };
-    let door_moves = Part::StateAnimation(slides([false, true, false], [0.0, 0.0], [0.0, 4.0], true));
-    let nodes = vec![
-        edge,
-        node("Manager", None, [0.0; 3], one, vec![]),
-        node("Map", Some(1), [0.0; 3], one, vec![]),
-        node("Floor", Some(ROOM), [0.0, -0.5, 0.0], [4.0, 1.0, 60.0], vec![solid()]),
-        node("Door", Some(ROOM), [0.0, 1.0, -14.0], [4.0, 3.0, 0.5], vec![solid(), door_moves]),
-    ];
-    StartScene {
-        tree: Tree { name: "start".into(), nodes },
-        room: ROOM,
-        door: DOOR,
-        under_the_manager: vec![ROOM],
-        enabled_on_start: vec![EDGE],
-        disabled_on_start: vec![],
-        travel: Travel {
-            map: slides([false, false, true], [40.0, 0.0], [0.0, 40.0], true),
-            starts_at: [0.0, 0.0, -40.0],
-            players: line(0.0, 1.0),
-            players_seconds: 2.0,
-        },
-        words_for_winners: vec!["WON".into(), "GOT IT".into()],
-        sounds_for_winners: 3,
-        statistics: GameMap::default(),
-        camera: None,
-    }
-}
-
-fn map(scene: u32, height: f32) -> GameMap {
-    let nodes = vec![
-        node("Map", None, [0.0, 0.0, -40.0], [1.0; 3], vec![]),
-        node("Floor", Some(0), [0.0, height - 0.5, 0.0], [4.0, 1.0, 60.0], vec![solid()]),
-    ];
-    let spawn_points = vec![[0.0, height + 1.0, 5.0], [0.0, height + 1.0, -5.0]];
-    let (name, world) = (format!("Woods{scene}"), "Woods".to_owned());
-    GameMap { scene, name, world, spawn_points, tree: Tree { name: "map".into(), nodes }, ..GameMap::default() }
-}
-
 fn game() -> Game {
-    let physics = PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() };
-    let weapon = Weapon { id: 0, rarity: 5, selected: true, ..Weapon::default() };
-    let pack =
-        MapPack { physics, maps: vec![map(1, 0.0), map(2, 3.0)], weapons: vec![weapon], start: Some(start_scene()) };
-    let body = Part::Body(Body {
-        file_order: 0,
-        mass: 20.0,
-        drag: 0.0,
-        angular_drag: 0.0,
-        gravity: true,
-        kinematic: false,
-        is_smoothed: false,
-        constraints: 0,
-    });
-    let pickup = Part::WeaponPickup { id: 0, up_force: 0.0, fly_up_after: 60.0, unending: false };
-    let gun =
-        Tree { name: "Gun".into(), nodes: vec![node("Gun", None, [0.0; 3], [1.0; 3], vec![solid(), body, pickup])] };
-    let anatomy = puppet().with_drops(vec![Some(gun)]);
-    Game::new(Arc::new(GameFiles { pack, anatomy }), 3).expect("a start scene")
+    Game::new(Arc::new(files()), 3).expect("a start scene")
 }
 
 fn press(devices: &[Device]) -> Controls {
@@ -164,7 +60,7 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     assert!(!game.manager.in_fight && game.manager.still_in_menu && game.time.manager_time < 1.0);
     let happened = run(&mut game, 85);
     assert!(happened.is_empty() && game.time.time_scale < 0.02, "time slows down first");
-    assert_eq!(run(&mut game, 30), [Happening::MapLoads]);
+    assert_eq!(run(&mut game, 30), [Happening::MapLoads, Happening::MapIsThere { scene: 1 }]);
     assert!(!game.manager.still_in_menu && !game.brawl.levels[&START].tree.nodes[ROOM as usize].active);
     assert!(game.brawl.levels[&START].tree.nodes[EDGE as usize].active, "the edges come with the first fight");
     assert_eq!(run(&mut game, 45), [Happening::MapComes]);
@@ -251,4 +147,27 @@ fn time_stands_still_while_the_game_is_paused() {
         game.frame(FRAME, &Controls { pressed: vec![], inputs: vec![(FIRST, input)] });
     }
     assert_eq!(place(&game, 0, Limb::Head), before);
+}
+
+#[test]
+fn a_script_plays_a_match_and_refuses_what_no_player_can_do() {
+    let lines =
+        "match\nat 1 0 press throw\nat 3 1 press throw\nat 100 0 hurt 500 1\nat 60 1 move 1 0\nat 90 1 move 0 0";
+    let mut script = Script::read(lines).expect("a script");
+    assert_eq!(script.last_frame(), 100);
+    let mut game = game();
+    let mut walked = 0.0;
+    for frame in 1..=100 {
+        let controls = script.controls();
+        game.frame(FRAME, &controls);
+        script.end_the_frame(&mut game);
+        let has_joined = game.controller_handler.players.len();
+        assert_eq!(has_joined, usize::from(frame > 1) + usize::from(frame > 3), "frame {frame}");
+        if frame == 60 {
+            walked = place(&game, 1, Limb::Hip).z;
+        }
+    }
+    assert!((place(&game, 1, Limb::Hip).z - walked).abs() > 1.0);
+    assert!(game.brawl.fighters[0].is_dead && game.crown.crown_barrer == Some(1));
+    assert!(Script::read("at 5 0 dance").is_err());
 }

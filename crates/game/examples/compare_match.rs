@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sf_characters::{Input, Limb, MAP};
-use sf_game::{Controls, Device, Game, Passed};
+use sf_characters::{Limb, MAP};
+use sf_game::{Controls, Game, Passed, Script};
 use sf_maps::UnityRandom;
 use sf_physics::math::{Quat, Transform, vec3};
 use sf_world::GameFiles;
@@ -16,11 +16,6 @@ const NUMBERS: usize = 13;
 const SEED: i32 = 1;
 
 type State = [f32; NUMBERS];
-
-#[derive(Default)]
-struct Script {
-    acts: Vec<(usize, usize, Vec<String>)>,
-}
 
 #[derive(Default)]
 struct Recording {
@@ -48,24 +43,8 @@ fn long_bits(word: &str) -> f64 {
     u64::from_str_radix(word, 16).map_or(f64::NAN, f64::from_bits)
 }
 
-fn number(word: &str) -> f32 {
-    word.parse().unwrap_or(f32::NAN)
-}
-
 fn all_bits<const N: usize>(words: &[&str]) -> Option<[f32; N]> {
     words.iter().take(N).map(|word| bits(word)).collect::<Vec<_>>().try_into().ok()
-}
-
-fn script(path: &Path) -> std::io::Result<Script> {
-    let mut found = Script::default();
-    for line in std::fs::read_to_string(path)?.lines() {
-        let words: Vec<&str> = line.split_whitespace().collect();
-        if let ["at", frame, player, ref act @ ..] = words[..] {
-            let act = act.iter().map(ToString::to_string).collect();
-            found.acts.push((frame.parse().unwrap_or(0), player.parse().unwrap_or(0), act));
-        }
-    }
-    Ok(found)
 }
 
 fn recording(path: &Path) -> std::io::Result<Recording> {
@@ -120,19 +99,6 @@ fn turned_like(mut now: State, recorded: &State) -> State {
         now[3..7].iter_mut().for_each(|part| *part = -*part);
     }
     now
-}
-
-fn act(input: &mut Input, words: &[&str]) {
-    match words {
-        ["move", x, y] => input.movement = [number(x), number(y)],
-        ["aim", x, y] => input.aim = [number(x), number(y)],
-        ["press", "jump"] => input.jump_pressed = true,
-        ["press", "punch"] => (input.punch_pressed, input.punch_held) = (true, true),
-        ["release", "punch"] => input.punch_held = false,
-        ["press", "throw"] => input.throw_pressed = true,
-        [way, "block"] => input.block_held = *way == "press",
-        _ => {}
-    }
 }
 
 fn manager_of(game: &Game) -> Vec<String> {
@@ -256,7 +222,7 @@ fn compare_parts(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
 
 fn compare(
     files: &Arc<GameFiles>,
-    script: &Script,
+    script: &str,
     recording: &Recording,
     is_followed: bool,
 ) -> Result<Comparison, String> {
@@ -272,8 +238,7 @@ fn compare(
         waited += 1;
     }
     game.clock = clock;
-    let mut inputs: Vec<(Device, Input)> = Vec::new();
-    let mut pressed = Vec::new();
+    let mut script = Script::read(script)?;
     let mut found = Comparison { first: vec![], frames: [0; 2], limbs: [0; 2], weapons: [0; 2], parts: [0; 2] };
     for (index, recorded) in recording.frames.iter().enumerate() {
         let frame = index + 1;
@@ -286,27 +251,8 @@ fn compare(
             realtime_seconds: FRAME_SECONDS,
         };
         game.fixed_update(&passed);
-        game.update(&passed, &Controls { pressed: std::mem::take(&mut pressed), inputs: inputs.clone() });
-        for (_, input) in &mut inputs {
-            (input.jump_pressed, input.punch_pressed, input.throw_pressed) = (false, false, false);
-        }
-        for (_, player, words) in script.acts.iter().filter(|(at, ..)| *at == frame) {
-            let words: Vec<&str> = words.iter().map(String::as_str).collect();
-            let device = Device::Gamepad(*player);
-            if words[0] == "press" {
-                pressed.push(device);
-            }
-            if let ["hurt", damage, ref by @ ..] = words[..] {
-                let fighter = |player: usize| game.controller_handler.players[player].fighter;
-                let (player, by) = (fighter(*player), by.first().and_then(|by| by.parse().ok()).map(fighter));
-                game.hurt(player, number(damage), by);
-                continue;
-            }
-            if !inputs.iter().any(|(own, _)| *own == device) {
-                inputs.push((device, Input::default()));
-            }
-            inputs.iter_mut().filter(|(own, _)| *own == device).for_each(|(_, input)| act(input, &words));
-        }
+        game.update(&passed, &script.controls());
+        script.end_the_frame(&mut game);
         compare_frame(&game, frame, recorded, &mut found);
         compare_limbs(&game, frame, &recorded.limbs, &mut found);
         compare_weapons(&game, frame, &recorded.loose_weapons, &mut found);
@@ -329,7 +275,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     recordings.sort();
     for path in recordings {
         let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let (script, recording) = (script(&path.with_extension("play"))?, recording(&path)?);
+        let (script, recording) = (std::fs::read_to_string(path.with_extension("play"))?, recording(&path)?);
         for is_followed in [false, true] {
             let found = compare(&files, &script, &recording, is_followed)?;
             let results = [

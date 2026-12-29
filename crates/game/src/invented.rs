@@ -1,0 +1,118 @@
+use sf_characters::puppet::puppet;
+use sf_maps::{
+    Animated, Body, Collider, Curve, GameMap, Key, MapPack, Node, NodeId, Part, PhysicsSettings, Shape, StartScene,
+    StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
+};
+use sf_world::GameFiles;
+
+pub const ROOM: NodeId = 2;
+pub const DOOR: NodeId = 4;
+pub const EDGE: NodeId = 0;
+
+fn line(from: f32, to: f32) -> Curve {
+    let slope = to - from;
+    let key = |time: f32, value: f32| Key { time, value, slope_in: slope, slope_out: slope };
+    Curve { keys: vec![key(0.0, from), key(1.0, to)] }
+}
+
+fn slides(axes: [bool; 3], first: [f32; 2], second: [f32; 2], starts_in_first: bool) -> StateAnimation {
+    let state = |[from, to]: [f32; 2]| StateCurve { curve: line(from, to), duration: 1.0, multiplier: 1.0 };
+    StateAnimation {
+        animates: Animated::Position,
+        starts_in_first,
+        rect_scale: false,
+        scale_with_time_scale: true,
+        dont_play_for: 0.0,
+        axes,
+        first: state(first),
+        second: state(second),
+    }
+}
+
+fn solid() -> Part {
+    Part::Collider(Collider {
+        file_order: 0,
+        shape: Shape::Box { center: [0.0; 3], size: [1.0; 3] },
+        trigger: false,
+        enabled: true,
+        surface: Surface::default(),
+        hazard: None,
+    })
+}
+
+fn node(name: &str, parent: Option<NodeId>, position: [f32; 3], scale: [f32; 3], parts: Vec<Part>) -> Node {
+    let rotation = [0.0, 0.0, 0.0, 1.0];
+    let name = name.to_owned();
+    Node { name, parent, active: true, layer: 0, position, rotation, scale, parts, file_orders: vec![] }
+}
+
+fn start_scene() -> StartScene {
+    let one = [1.0; 3];
+    let edge = Node { active: false, ..node("Death", None, [0.0, -40.0, 0.0], [10.0, 1.0, 60.0], vec![solid()]) };
+    let door_moves = Part::StateAnimation(slides([false, true, false], [0.0, 0.0], [0.0, 4.0], true));
+    let nodes = vec![
+        edge,
+        node("Manager", None, [0.0; 3], one, vec![]),
+        node("Map", Some(1), [0.0; 3], one, vec![]),
+        node("Floor", Some(ROOM), [0.0, -0.5, 0.0], [4.0, 1.0, 60.0], vec![solid()]),
+        node("Door", Some(ROOM), [0.0, 1.0, -14.0], [4.0, 3.0, 0.5], vec![solid(), door_moves]),
+    ];
+    StartScene {
+        tree: Tree { name: "start".into(), nodes },
+        room: ROOM,
+        door: DOOR,
+        under_the_manager: vec![ROOM],
+        enabled_on_start: vec![EDGE],
+        disabled_on_start: vec![],
+        travel: Travel {
+            map: slides([false, false, true], [40.0, 0.0], [0.0, 40.0], true),
+            starts_at: [0.0, 0.0, -40.0],
+            players: line(0.0, 1.0),
+            players_seconds: 2.0,
+        },
+        words_for_winners: vec!["WON".into(), "GOT IT".into()],
+        sounds_for_winners: 3,
+        statistics: GameMap::default(),
+        camera: None,
+    }
+}
+
+fn map(scene: u32, height: f32) -> GameMap {
+    let nodes = vec![
+        node("Map", None, [0.0, 0.0, -40.0], [1.0; 3], vec![]),
+        node("Floor", Some(0), [0.0, height - 0.5, 0.0], [4.0, 1.0, 60.0], vec![solid()]),
+    ];
+    let spawn_points = vec![[0.0, height + 1.0, 5.0], [0.0, height + 1.0, -5.0]];
+    let (name, world) = (format!("Woods{scene}"), "Woods".to_owned());
+    GameMap {
+        scene,
+        name,
+        world,
+        spawn_points,
+        places_in_file: vec![0, 1],
+        tree: Tree { name: "map".into(), nodes },
+        ..GameMap::default()
+    }
+}
+
+pub fn files() -> GameFiles {
+    let physics = PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() };
+    let weapon = Weapon { id: 0, rarity: 5, selected: true, ..Weapon::default() };
+    let pack =
+        MapPack { physics, maps: vec![map(1, 0.0), map(2, 3.0)], weapons: vec![weapon], start: Some(start_scene()) };
+    let body = Part::Body(Body {
+        file_order: 0,
+        mass: 20.0,
+        drag: 0.0,
+        angular_drag: 0.0,
+        gravity: true,
+        kinematic: false,
+        is_smoothed: false,
+        constraints: 0,
+    });
+    let pickup = Part::WeaponPickup { id: 0, up_force: 0.0, fly_up_after: 60.0, unending: false };
+    let gun =
+        Tree { name: "Gun".into(), nodes: vec![node("Gun", None, [0.0; 3], [1.0; 3], vec![solid(), body, pickup])] };
+    let anatomy = puppet().with_drops(vec![Some(gun)]);
+    GameFiles { pack, anatomy }
+}

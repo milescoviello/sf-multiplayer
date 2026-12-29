@@ -1,4 +1,3 @@
-use glam::Vec2;
 use sf_maps::draw::ShakingCamera;
 
 use crate::arena::Arena;
@@ -6,13 +5,6 @@ use crate::arena::Arena;
 impl Arena {
     pub fn hang_the_camera(&mut self, camera: &ShakingCamera) {
         self.brawl.hang_the_camera(&mut self.stage, camera);
-    }
-
-    pub fn shaken_by(&self) -> Vec2 {
-        self.brawl.camera.map_or(Vec2::ZERO, |camera| {
-            let place = camera.place(&self.stage.scene);
-            Vec2::new(place.z, place.y)
-        })
     }
 }
 
@@ -53,12 +45,12 @@ mod tests {
         arena.hang_the_camera(&ShakingCamera { base, camera: [0.0; 3], stand: [0.0; 3], multiplier: 2.0 });
         let step = arena.stage.scene.settings.step_seconds;
         arena.step(step, 1.0);
-        assert_eq!(arena.shaken_by(), Vec2::ZERO);
+        assert_eq!(arena.fight().shaken_by(), Vec2::ZERO);
         let mut kick = || {
             arena.shake(Vec2::X);
-            let before = arena.shaken_by();
+            let before = arena.fight().shaken_by();
             arena.step(step, 1.0);
-            arena.shaken_by() - before
+            arena.fight().shaken_by() - before
         };
         let (first, second) = (kick(), kick());
         assert!(first.x == 0.0 && first.y > 0.0, "{first}");

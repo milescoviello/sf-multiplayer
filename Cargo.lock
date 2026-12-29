@@ -1817,6 +1817,7 @@ dependencies = [
  "pollster",
  "serde_json",
  "sf-characters",
+ "sf-game",
  "sf-lobby",
  "sf-maps",
  "sf-physics",
@@ -1835,6 +1836,7 @@ name = "sf-game"
 version = "1.0.0"
 dependencies = [
  "sf-characters",
+ "sf-game",
  "sf-maps",
  "sf-physics",
  "sf-stage",

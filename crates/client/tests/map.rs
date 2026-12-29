@@ -99,7 +99,7 @@ fn map_updates_at_the_same_clock_stay_finite() {
 fn a_map_arrives_without_moving_the_players() {
     let mut arena = Arena::new(puppet(), PhysicsSettings::default());
     arena.play(US, Vec2::ZERO);
-    let hip = |arena: &Arena| arena.limbs(US).expect("our fighter")[Limb::Hip as usize].translation;
+    let hip = |arena: &Arena| arena.fight().limbs(US).expect("our fighter")[Limb::Hip as usize].translation;
     let before = hip(&arena);
     arena.enter(&Walls::default(), &Walls::default(), Some(&map()));
     assert!((hip(&arena) - before).length() < 1e-4);

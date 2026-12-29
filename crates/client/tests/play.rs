@@ -10,8 +10,9 @@ use sf_client::devices::Devices;
 use sf_client::gestures::Gestures;
 use sf_client::keys::Key;
 use sf_client::net::{Connection, Role};
-use sf_client::online::{MapTurn, Online, Props};
+use sf_client::online::{MapTurn, Online};
 use sf_client::shots::Shots;
+use sf_client::show::Props;
 use sf_client::walls::Walls;
 use sf_client::weapons::Weapons;
 use sf_maps::draw::{Pictures, Scene};
@@ -50,7 +51,9 @@ fn player(server: &Server, steam_id: u64) -> Online {
 }
 
 fn attack(player: &mut Online, slot: u8, frame: u32) {
-    let (Some(own), Some(other)) = (player.arena.neck(slot), player.arena.neck(1 - slot)) else { return };
+    let (Some(own), Some(other)) = (player.arena.fight().neck(slot), player.arena.fight().neck(1 - slot)) else {
+        return;
+    };
     let away = other - own;
     player.change_key(Key::Board(KeyCode::KeyD), away.y < -0.7);
     player.change_key(Key::Board(KeyCode::KeyA), away.y > 0.7);
@@ -85,7 +88,8 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
                 entered[index] = true;
             }
             for slot in [0, 1] {
-                let Some(fighter) = player.arena.fighter(slot) else { continue };
+                let fight = player.arena.fight();
+                let Some(fighter) = fight.fighter(slot) else { continue };
                 healths[index][usize::from(slot)] = fighter.health;
                 died[index] |= fighter.is_dead;
             }
@@ -98,7 +102,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
     assert_eq!(healths, [[100.0; 2]; 2], "everyone starts afresh");
     for (index, place) in [(0_u8, 6.0), (1, -6.0)] {
         for player in &players {
-            let neck = player.arena.neck(index).expect("both are there");
+            let neck = player.arena.fight().neck(index).expect("both are there");
             assert!((neck.y - place).abs() < 1.0, "player {index} starts at {neck}");
         }
     }

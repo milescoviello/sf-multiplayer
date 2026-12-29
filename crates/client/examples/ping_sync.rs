@@ -185,7 +185,9 @@ impl Client {
 
     fn record(&mut self) -> serde_json::Value {
         let players = (0..2)
-            .map(|slot| self.online.arena.limbs(slot).map(|limbs| limbs[Limb::Hip as usize].translation.to_array()))
+            .map(|slot| {
+                self.online.arena.fight().limbs(slot).map(|limbs| limbs[Limb::Hip as usize].translation.to_array())
+            })
             .collect::<Vec<_>>();
         let moved = self
             .online
@@ -195,9 +197,9 @@ impl Client {
             .map(|(node, place)| (node, place.translation.to_array(), place.y_axis.to_array()))
             .collect::<Vec<_>>();
         let weapons =
-            self.online.props.weapons.shown().map(|(_, place)| place.translation.to_array()).collect::<Vec<_>>();
+            self.online.show.props.weapons.shown().map(|(_, place)| place.translation.to_array()).collect::<Vec<_>>();
         let deaths = (0..2)
-            .filter(|slot| self.online.arena.fighter(*slot).is_some_and(|fighter| fighter.is_dead))
+            .filter(|slot| self.online.arena.fight().fighter(*slot).is_some_and(|fighter| fighter.is_dead))
             .collect::<Vec<_>>();
         json!({
             "tick": self.last_tick,
@@ -232,7 +234,7 @@ fn say(online: &mut Online, text: &str) -> Result<()> {
     Ok(())
 }
 
-fn drive(clients: &mut [Client; 2]) -> Result<()> {
+fn drive(clients: &mut [Client]) -> Result<()> {
     for client in clients {
         client.receive()?;
         client.step()?;
@@ -240,15 +242,15 @@ fn drive(clients: &mut [Client; 2]) -> Result<()> {
     Ok(())
 }
 
-fn combat_step(clients: &mut [Client; 2], step: usize) {
+fn combat_step(clients: &mut [Client], step: usize) {
     if step == 120 {
         for (slot, at) in [(0, Vec2::new(0.0, 0.0)), (1, Vec2::new(0.0, 1.0))] {
             for client in clients.iter_mut() {
                 client.online.arena.play(slot, at);
             }
         }
-        let first_target = clients[1].online.arena.neck(1).unwrap_or(Vec2::ZERO);
-        let second_target = clients[0].online.arena.neck(0).unwrap_or(Vec2::ZERO);
+        let first_target = clients[1].online.arena.fight().neck(1).unwrap_or(Vec2::ZERO);
+        let second_target = clients[0].online.arena.fight().neck(0).unwrap_or(Vec2::ZERO);
         clients[0].online.look_at(first_target);
         clients[1].online.look_at(second_target);
         for client in clients.iter_mut() {
@@ -265,8 +267,8 @@ fn combat_step(clients: &mut [Client; 2], step: usize) {
         }
     }
     if matches!(step, 180 | 240 | 300 | 360 | 420 | 480 | 540) {
-        let first_target = clients[1].online.arena.neck(1).unwrap_or(Vec2::ZERO);
-        let second_target = clients[0].online.arena.neck(0).unwrap_or(Vec2::ZERO);
+        let first_target = clients[1].online.arena.fight().neck(1).unwrap_or(Vec2::ZERO);
+        let second_target = clients[0].online.arena.fight().neck(0).unwrap_or(Vec2::ZERO);
         clients[0].online.look_at(first_target);
         clients[1].online.look_at(second_target);
         for client in clients.iter_mut() {
@@ -314,7 +316,7 @@ fn main() -> Result<()> {
     let server_thread = thread::spawn(move || runner.run());
     let (first_proxy, first_handle) = proxy(server_address, 10, jitter, loss, 11)?;
     let (second_proxy, second_handle) = proxy(server_address, delay, jitter, loss, 22)?;
-    let mut clients = [Client::new(&game_data, first_proxy, 1001)?, Client::new(&game_data, second_proxy, 1002)?];
+    let mut clients = vec![Client::new(&game_data, first_proxy, 1001)?, Client::new(&game_data, second_proxy, 1002)?];
     let joined = Instant::now();
     while clients.iter().any(|client| client.online.own.is_none()) && joined.elapsed() < Duration::from_secs(10) {
         drive(&mut clients)?;

@@ -110,6 +110,10 @@ impl Game {
         }
     }
 
+    pub fn map_that_leaves(&self) -> Option<u64> {
+        self.manager.maps.old.or(self.manager.still_in_menu.then_some(START))
+    }
+
     pub(crate) fn update_the_maps(&mut self, seconds: f32) {
         let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
         let maps = &mut self.manager.maps;
@@ -202,6 +206,7 @@ impl Game {
         let files = self.files.clone();
         if let Some(map) = map_of(&files.pack, next) {
             self.brawl.enter(&mut self.stage, &map.tree);
+            self.happened.push(Happening::MapIsThere { scene: map.scene });
         }
     }
 

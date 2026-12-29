@@ -1,5 +1,8 @@
+use std::collections::BTreeSet;
+
 use sf_characters::Toss;
 use sf_maps::Travel;
+use sf_physics::BodyId;
 use sf_physics::math::{Quat, Vec3, vec3};
 
 use crate::game::{Game, Happening};
@@ -22,6 +25,7 @@ pub struct GameManager {
     pub(crate) dont_spawn_items: bool,
     pub(crate) extra_spawn_weapon_time: f32,
     pub random_weapon_counter: f32,
+    pub presents: BTreeSet<BodyId>,
     spawned_last_weapon_on_left_side: bool,
     has_shown_the_win_text: bool,
 }
@@ -42,6 +46,7 @@ impl GameManager {
             dont_spawn_items: false,
             extra_spawn_weapon_time: 0.0,
             random_weapon_counter: NEVER_BEFORE_THE_FIRST_FIGHT,
+            presents: BTreeSet::new(),
             spawned_last_weapon_on_left_side: false,
             has_shown_the_win_text: false,
         }
@@ -88,6 +93,7 @@ impl Game {
             let made = self.brawl.lay(&mut self.stage, usize::from(weapon), at, Quat::IDENTITY, Toss::Falls);
             if let Some(body) = made.filter(|_| self.spawns_presents()) {
                 self.stage.stop_constant_forces(body);
+                self.manager.presents.insert(body);
             }
             if self.random.value() <= ANOTHER_ONE_ABOVE {
                 return;

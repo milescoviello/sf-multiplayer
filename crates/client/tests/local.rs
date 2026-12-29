@@ -1,62 +1,76 @@
-use std::path::Path;
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
-use sf_characters::puppet::puppet;
-use sf_client::local::{LOBBY, Local};
-use sf_client::net::{Connection, Event, Role};
-use sf_maps::{GameMap, MapPack, Tree};
-use sf_world::GameFiles;
+use glam::Affine3A;
+use sf_client::devices::Devices;
+use sf_client::gestures::Gestures;
+use sf_client::keys::Key;
+use sf_client::local::LocalDevice;
+use sf_client::local_match::LocalMatch;
+use sf_client::noises::Noise;
+use sf_client::online::MapTurn;
+use sf_client::shots::Shots;
+use sf_client::show::{Played, Props};
+use sf_client::walls::Walls;
+use sf_client::weapons::Weapons;
+use sf_game::invented::files;
+use sf_maps::draw::{Pictures, Scene};
+use winit::keyboard::KeyCode;
 
-#[test]
-fn two_players_join_a_local_lobby_on_one_computer() {
-    let map = GameMap { scene: 6, tree: Tree { name: "level6".into(), nodes: vec![] }, ..GameMap::default() };
-    let pack = MapPack { maps: vec![map], ..MapPack::default() };
-    let (local, address) =
-        Local::with_files(Path::new("x"), GameFiles { pack, anatomy: puppet() }).expect("a local server");
-    let mut first = Connection::open(address, LOBBY, 1001, Role::Plays).expect("a socket");
-    let mut second = Connection::open(address, LOBBY, 1002, Role::Plays).expect("a socket");
-    let mut slots = [None, None];
-    let end = Instant::now() + Duration::from_secs(10);
-    while slots[0].is_none() || slots[1].is_none() {
-        assert!(Instant::now() < end, "no join: {slots:?}");
-        for (index, connection) in [&mut first, &mut second].into_iter().enumerate() {
-            for event in connection.poll().expect("a working socket") {
-                if let Event::Joined { slot, .. } = event {
-                    slots[index] = Some(slot);
-                }
-            }
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert_ne!(slots[0], slots[1], "each player gets their own seat");
-    drop(local);
+const FRAME: f32 = 1.0 / 60.0;
+const GRAVITY: f32 = -20.0;
+
+fn local_match() -> LocalMatch {
+    let props = Props {
+        colors: vec![[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]],
+        weapons: Weapons::new(&[]),
+        shots: Shots::new(&[], &Pictures::default(), GRAVITY),
+        devices: Devices::new(&[], &Pictures::default(), &[], 0, GRAVITY),
+        gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
+        announcer: None,
+        talk: None,
+        journey: None,
+        crown: Affine3A::IDENTITY,
+        fire: None,
+        edges: Walls::default(),
+    };
+    LocalMatch::new(Arc::new(files()), props).expect("a start scene")
 }
 
 #[test]
-fn four_devices_fit_the_local_lobby() {
-    let map = GameMap { scene: 6, tree: Tree { name: "level6".into(), nodes: vec![] }, ..GameMap::default() };
-    let pack = MapPack { maps: vec![map], ..MapPack::default() };
-    let (local, address) =
-        Local::with_files(Path::new("x"), GameFiles { pack, anatomy: puppet() }).expect("a local server");
-    let mut connections: Vec<Connection> = (0_u64..4)
-        .map(|index| Connection::open(address, LOBBY, 2001 + index, Role::Plays).expect("a socket"))
-        .collect();
-    let mut slots = [None; 4];
-    let end = Instant::now() + Duration::from_secs(10);
-    while slots.iter().any(Option::is_none) {
-        assert!(Instant::now() < end, "no join: {slots:?}");
-        for (index, connection) in connections.iter_mut().enumerate() {
-            for event in connection.poll().expect("a working socket") {
-                if let Event::Joined { slot, .. } = event {
-                    slots[index] = Some(slot);
-                }
-            }
-        }
-        std::thread::sleep(Duration::from_millis(10));
+fn two_players_on_one_computer_fight_and_the_next_map_comes() {
+    let mut playing = local_match();
+    playing.join(LocalDevice::Keyboard);
+    playing.join(LocalDevice::KeyboardSecond);
+    playing.join(LocalDevice::Keyboard);
+    for _ in 0..120 {
+        assert_eq!(playing.step(FRAME), None);
     }
-    let mut unique = slots.to_vec();
-    unique.sort_unstable();
-    unique.dedup();
-    assert_eq!(unique.len(), 4, "every device gets its own seat: {slots:?}");
-    drop(local);
+    let players = playing.players_shown();
+    assert_eq!(players.iter().map(|player| player.color[0]).collect::<Vec<_>>(), [1.0, 0.0]);
+    let before = players[0].limbs[0].translation;
+    playing.change_key(Key::Board(KeyCode::KeyD), true);
+    (0..30).for_each(|_| assert_eq!(playing.step(FRAME), None));
+    playing.change_key(Key::Board(KeyCode::KeyD), false);
+    let players = playing.players_shown();
+    assert!((players[0].limbs[0].translation - before).length() > 0.5, "the first one walks");
+    playing.take_noises();
+    playing.game.brawl.fighters[0].kill();
+    let turns: Vec<MapTurn> = (0..400).filter_map(|_| playing.step(FRAME)).collect();
+    assert_eq!(turns, [MapTurn::Load(1), MapTurn::Show]);
+    assert!(playing.take_noises().iter().any(|made| matches!(made.noise, Noise::Won { choice: Some(_) })));
+    let [leaving, map] = playing.maps();
+    assert!(leaving.is_none() && !playing.is_in_the_room());
+    assert_eq!(map.expect("the map").places.len(), 2, "the map stands where the match has it");
+}
+
+#[test]
+fn whoever_unplugs_a_gamepad_leaves() {
+    let mut playing = local_match();
+    playing.join(LocalDevice::Keyboard);
+    playing.join(LocalDevice::KeyboardSecond);
+    playing.step(FRAME);
+    playing.leave(LocalDevice::KeyboardSecond);
+    playing.step(FRAME);
+    assert_eq!(playing.players_shown().len(), 1);
+    assert!(playing.has(LocalDevice::Keyboard) && !playing.has(LocalDevice::KeyboardSecond));
 }

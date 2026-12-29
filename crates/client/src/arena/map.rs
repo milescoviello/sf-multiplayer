@@ -1,16 +1,14 @@
 use std::collections::{BTreeSet, HashMap};
 
-use glam::{Affine3A, Vec2, Vec3};
+use glam::{Affine3A, Vec2};
 use sf_characters::{MAP, News};
 use sf_maps::{GameMap, Node, NodeId, Part};
-use sf_physics::math::{Quat, vec3};
-use sf_physics::unity::{Local, Object};
+use sf_physics::math::vec3;
 use sf_physics::{Body, BodyId, ShapeId};
 use sf_stage::{Guided, Happening, Level, Look, MapSound};
 
 use super::Arena;
 use crate::net::{BrokenPiece, MovedObject, Platform};
-use crate::place::matrix_of;
 
 const NO_INDEX: u16 = u16::MAX;
 
@@ -20,12 +18,6 @@ pub(super) struct LiveMap {
     guided: Vec<Guided>,
     platforms: Vec<(usize, [f32; 2])>,
     sounds: Vec<MapSound>,
-}
-
-fn local(node: &Node) -> Local {
-    let [x, y, z, w] = node.rotation;
-    let at = |[x, y, z]: [f32; 3]| vec3(x, y, z);
-    Local { position: at(node.position), rotation: Quat { x, y, z, w }, scale: at(node.scale) }
 }
 
 fn index_of(node: &Node) -> Option<u16> {
@@ -130,20 +122,11 @@ impl Arena {
     }
 
     pub fn map_places(&self) -> HashMap<usize, Affine3A> {
-        let Some(level) = self.brawl.levels.get(&MAP) else { return HashMap::new() };
-        let nodes = &level.tree.nodes;
-        let place = |node: usize| {
-            let above = || std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize));
-            let shown = if above().all(|node| nodes[node].active) { Vec3::ONE } else { Vec3::ZERO };
-            let object = Object::new(local(&nodes[node]), above().skip(1).map(|node| local(&nodes[node])));
-            matrix_of(&object) * Affine3A::from_scale(shown)
-        };
-        self.map.places_in_file.iter().enumerate().map(|(node, in_file)| (*in_file as usize, place(node))).collect()
+        self.fight().places_on(MAP, |node| self.map.places_in_file.get(node).map(|place| *place as usize))
     }
 
     pub fn map_looks(&self) -> HashMap<usize, Look> {
-        let looks = self.brawl.levels.get(&MAP).into_iter().flat_map(|level| &level.looks);
-        looks.map(|(node, look)| (self.map.places_in_file[*node] as usize, *look)).collect()
+        self.fight().looks_on(MAP, |node| self.map.places_in_file.get(node).map(|place| *place as usize))
     }
 
     pub fn index_of_what_has(&self, shape: ShapeId) -> Option<u16> {

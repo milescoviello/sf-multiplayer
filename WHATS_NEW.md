@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: local matches without a server
+
+- The client plays local matches with `sf-game`, the game's own match: slow motion after the last hit, players who fly to
+  the next map, the old map that slides out, weapons that shrink, the crown and the words for the winner all come from
+  the game's code. It used to run a server and one connection per player for that.
+- Pausing a local match stops time, as in the game.
+- Online play draws a fight with the same code (`fight.rs`, `show.rs`), and smooths slow motion the way the engine does.
+
 ## 2026-12-29: slow motion is exact
 
 - During slow motion the game shows every object between its last two steps, and the scripts read those places. `sf-game`

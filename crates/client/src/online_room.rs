@@ -1,17 +1,13 @@
 use std::error::Error;
 
-use glam::Vec3;
 use sf_maps::draw::Art;
 use sf_stage::Frame;
 
 use crate::board::Board;
 
-const REACH_OF_THE_DOOR: f32 = 3.0;
-
 pub struct OnlineRoom {
     pub board: Board,
     text: usize,
-    door_start: Vec3,
 }
 
 impl OnlineRoom {
@@ -19,15 +15,11 @@ impl OnlineRoom {
         let screen = art.screen("LocalCanvas")?;
         let board = Board::new(art, screen);
         let text = board.find("Nr").ok_or("the room does not count the players at its door")?;
-        let room = art.room_or_map(0)?;
-        let door = room.nodes.iter().find(|node| node.name == "Door").ok_or("the room has no door")?;
-        let above = door.parent.map_or([0.0; 3], |parent| room.nodes[parent].position);
-        Ok(Self { board, text, door_start: Vec3::from(above) + Vec3::from(door.position) })
+        Ok(Self { board, text })
     }
 
-    pub fn update(&mut self, frame: Frame, torsos: &[Vec3]) {
-        let close_enough = torsos.iter().filter(|torso| torso.distance(self.door_start) < REACH_OF_THE_DOOR).count();
-        self.board.write_text(self.text, &format!("{close_enough}/{}", torsos.len()));
+    pub fn update(&mut self, frame: Frame, room: &sf_game::OnlineRoom) {
+        self.board.write_text(self.text, &format!("{}/{}", room.players_close_enough, room.players_alive));
         self.board.step(frame, false);
     }
 }
