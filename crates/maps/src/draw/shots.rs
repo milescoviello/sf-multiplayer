@@ -6,30 +6,52 @@ use crate::managed::{Record, Value};
 use crate::unity::{Pointer, Result, fail};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Flight {
-    pub node: usize,
-    pub meets_layers: u32,
-    pub starts_ahead: Option<f32>,
+pub struct RayCastForward {
     pub speed: f32,
     pub friction: f32,
     pub hard_friction: bool,
-    pub spread_degrees: f32,
-    pub keeps_its_rotation: bool,
-    pub passes_players: bool,
-    pub hits_only_bosses: bool,
-    pub fall_acceleration: f32,
-    pub fall_speed: f32,
-    pub bounces: u32,
-    pub never_stops: bool,
-    pub stays_after_a_hit: f32,
-    pub vanishes_when_it_hits: bool,
-    pub damage: f32,
+    pub mask: u32,
+    pub spread: f32,
+    pub ignore_players: bool,
+    pub ignore_rotation: bool,
+    pub only_bosses: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProjectileCollision {
     pub force: f32,
     pub torso_force: f32,
-    pub full_damage_after: f32,
-    pub grows_at_once: bool,
+    pub damage: f32,
+    pub seconds_to_reach_full_damage: f32,
+    pub hard_damage_scale: bool,
     pub freezes: bool,
-    pub counts_for_its_victim: bool,
+    pub seconds_to_destroy_after_collision: f32,
+    pub never_stop: bool,
+    pub stop_moving_when_hit_something: bool,
+    pub give_local_damage_only: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectileBounce {
+    pub bounces: i32,
+    pub lose_team_on_bounce: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Gravity {
+    pub amount: f32,
+    pub force: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Flight {
+    pub node: usize,
+    pub starts_ahead: Option<f32>,
+    pub forward: RayCastForward,
+    pub collision: ProjectileCollision,
+    pub bounce: Option<ProjectileBounce>,
+    pub gravity: Option<Gravity>,
+    pub removes_particles: bool,
 }
 
 pub struct Shot {
@@ -80,35 +102,46 @@ impl Art {
         let gravity = self.enabled_script(raw, "Gravity")?;
         let bounce = self.enabled_script(raw, "ProjectileBounce")?;
         let ahead = self.enabled_script(raw, "MoveTransform")?;
-        let fall = |name: &str| gravity.as_ref().map_or(Ok(0.0), |gravity| gravity.number(name));
-        // The game takes one bounce more than the setting: it lets go of the script when the count falls below zero.
-        let bounces = bounce.map_or(Ok(0), |bounce| bounce.integer("bounces").map(|times| times + 1))?;
         // The spray names the ice effect as well, but has nothing that answers to it.
         let is_icy = self.enabled_script(raw, "IceEffect")?.is_some();
+        let names_the_ice = matches!(collision.get("SpecialEffect")?, Value::Text(effect) if effect == "IceSpecial");
         Ok(Some(Flight {
             node,
-            meets_layers: forward.integer("mask")? as u32,
             starts_ahead: ahead.map(|ahead| ahead.number("amount")).transpose()?,
-            speed: forward.number("speed")?,
-            friction: forward.number("friction")?,
-            hard_friction: forward.flag("hardFriction")?,
-            spread_degrees: forward.number("spread")?,
-            keeps_its_rotation: forward.flag("ignoreRotation")?,
-            passes_players: forward.flag("ignorePlayers")?,
-            hits_only_bosses: forward.flag("onlyBosses")?,
-            fall_acceleration: fall("amount")?,
-            fall_speed: fall("force")?,
-            bounces: bounces.try_into().unwrap_or_default(),
-            never_stops: collision.flag("neverStop")?,
-            stays_after_a_hit: collision.number("secondsToDestroyAfterCollision")?,
-            vanishes_when_it_hits: self.enabled_script(raw, "RemoveParticles")?.is_some(),
-            damage: collision.number("damage")?,
-            force: collision.number("force")?,
-            torso_force: collision.number("torsoForce")?,
-            full_damage_after: collision.number("secondsToReachFullDamage")?,
-            grows_at_once: collision.flag("hardDamageScale")?,
-            freezes: is_icy && matches!(collision.get("SpecialEffect")?, Value::Text(effect) if effect == "IceSpecial"),
-            counts_for_its_victim: collision.flag("m_GiveLocalDamageOnly")?,
+            forward: RayCastForward {
+                speed: forward.number("speed")?,
+                friction: forward.number("friction")?,
+                hard_friction: forward.flag("hardFriction")?,
+                mask: forward.integer("mask")? as u32,
+                spread: forward.number("spread")?,
+                ignore_players: forward.flag("ignorePlayers")?,
+                ignore_rotation: forward.flag("ignoreRotation")?,
+                only_bosses: forward.flag("onlyBosses")?,
+            },
+            collision: ProjectileCollision {
+                force: collision.number("force")?,
+                torso_force: collision.number("torsoForce")?,
+                damage: collision.number("damage")?,
+                seconds_to_reach_full_damage: collision.number("secondsToReachFullDamage")?,
+                hard_damage_scale: collision.flag("hardDamageScale")?,
+                freezes: is_icy && names_the_ice,
+                seconds_to_destroy_after_collision: collision.number("secondsToDestroyAfterCollision")?,
+                never_stop: collision.flag("neverStop")?,
+                stop_moving_when_hit_something: collision.flag("stopMovingWhenHitSomething")?,
+                give_local_damage_only: collision.flag("m_GiveLocalDamageOnly")?,
+            },
+            bounce: bounce.map(|bounce| bounce_of(&bounce)).transpose()?,
+            gravity: gravity.map(|gravity| gravity_of(&gravity)).transpose()?,
+            removes_particles: self.enabled_script(raw, "RemoveParticles")?.is_some(),
         }))
     }
+}
+
+fn bounce_of(bounce: &Record) -> Result<ProjectileBounce> {
+    let (bounces, lose_team_on_bounce) = (bounce.integer("bounces")? as i32, bounce.flag("loseTeamOnBounce")?);
+    Ok(ProjectileBounce { bounces, lose_team_on_bounce })
+}
+
+fn gravity_of(gravity: &Record) -> Result<Gravity> {
+    Ok(Gravity { amount: gravity.number("amount")?, force: gravity.number("force")? })
 }

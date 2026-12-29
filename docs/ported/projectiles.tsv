@@ -1,0 +1,24 @@
+ProjectileCollision..ctor	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::new	the values a script starts with	alike in arms/*
+ProjectileCollision.Start	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::new	finds its own parts	alike in arms/*
+ProjectileCollision.Update	port	crates/characters/src/projectile_collision.rs::ProjectileCollision::update	the size of its look is scale_of_its_look
+ProjectileCollision.HitObject	own	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	missing: Armor (#316), what the hit event switches (#317), a shot that meets another shot, statistics and achievements
+ProjectileCollision.SendNetworkForceToObject	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	force_added; the message is written in net.rs
+ProjectileCollision.AddForce	port	crates/characters/src/projectile_collision.rs::ProjectileCollision::add_force	a shot without a shooter tells nobody online
+ProjectileCollision.PlayParticles	port	crates/characters/src/projectile_collision.rs::Bullet::play_particles	the client plays the sparks and the sound
+ProjectileCollision.DestroyAfterDelay	inline	crates/characters/src/shots.rs::Brawl::pass_the_shots		alike in arms/*
+ProjectileCollision.<DestroyAfterDelay>c__Iterator0..ctor	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	the compiler wrote this part of the coroutine	alike in arms/*
+ProjectileCollision.<DestroyAfterDelay>c__Iterator0.MoveNext	port	crates/characters/src/shots.rs::Brawl::pass_the_shots		alike in arms/*
+ProjectileCollision.<DestroyAfterDelay>c__Iterator0.Dispose	inline	crates/characters/src/shots.rs::Brawl::pass_the_shots	the compiler wrote this part of the coroutine	alike in arms/*
+ProjectileCollision.<DestroyAfterDelay>c__Iterator0.Reset	inline	crates/characters/src/shots.rs::Brawl::pass_the_shots	the compiler wrote this part of the coroutine; the game never calls it	alike in arms/*
+ProjectileCollision.<DestroyAfterDelay>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/shots.rs::Brawl::pass_the_shots	the compiler wrote this part of the coroutine	alike in arms/*
+ProjectileCollision.<DestroyAfterDelay>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/shots.rs::Brawl::pass_the_shots	the compiler wrote this part of the coroutine	alike in arms/*
+ProjectileBounce..ctor	inline	crates/characters/src/projectile_bounce.rs::ProjectileBounce::new	the values a script starts with	alike in arms/*
+ProjectileBounce.Start	inline	crates/characters/src/projectile_bounce.rs::ProjectileBounce::new	finds its own parts	alike in arms/*
+ProjectileBounce.Update	inline	crates/characters/src/projectile_bounce.rs::ProjectileBounce::new	empty in the game	alike in arms/*
+ProjectileBounce.Bounce	own	crates/characters/src/projectile_bounce.rs::ProjectileBounce::bounce	missing: the bounce event (#317)
+RayCastForward..ctor	inline	crates/characters/src/ray_cast_forward.rs::RayCastForward::start	the values a script starts with	alike in arms/*
+RayCastForward.Start	port	crates/characters/src/ray_cast_forward.rs::RayCastForward::start	the spread is drawn by chance and left out of the recordings
+RayCastForward.FixedUpdate	port	crates/characters/src/ray_cast_forward.rs::RayCastForward::fixed_update		alike in arms/*
+Gravity..ctor	inline	crates/characters/src/gravity.rs::Gravity::new	the values a script starts with	alike in arms/*
+Gravity.Start	inline	crates/characters/src/gravity.rs::Gravity::new	empty in the game	alike in arms/*
+Gravity.Update	port	crates/characters/src/gravity.rs::Gravity::update		alike in arms/*

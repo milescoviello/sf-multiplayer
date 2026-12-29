@@ -606,10 +606,9 @@ impl Online {
         let is_own =
             |id: u64| volleys.iter().any(|volley| volley.id == id && volley.shooter.is_some() && volley.shooter == own);
         for burst in bursts.iter().filter(|burst| is_own(burst.volley)) {
-            let thing = burst.struck.and_then(|shape| self.arena.thing_of(shape));
-            if let Some(crate::walls::Thing { index, mass }) = thing {
-                let share = mass.map_or(1.0, |mass| (mass / 100.0).clamp(0.01, 1.0));
-                self.connection.push_a_thing(index, Vec2::new(burst.impulse.y, burst.impulse.z) * share)?;
+            let index = burst.struck.and_then(|shape| self.arena.index_of_what_has(shape));
+            if let (Some(index), Some(force)) = (index, burst.force_added) {
+                self.connection.push_a_thing(index, Vec2::new(force.y, force.z))?;
             }
         }
         self.props.shots.follow(volleys, &bursts, seconds);

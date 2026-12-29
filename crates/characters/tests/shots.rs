@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, BulletState, Facet, Moment, Shot};
-use sf_maps::draw::Flight;
-use sf_maps::{Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
+use sf_characters::{Brawl, BulletState, Facet, Moment, Report, Shot};
+use sf_maps::draw::{Flight, Gravity, ProjectileBounce};
+use sf_maps::{Body, Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::Stage;
 
@@ -42,6 +42,14 @@ impl Range {
             self.brawl.every_frame(&mut self.stage, Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 });
         }
     }
+}
+
+fn loose_crate(at: Vec3) -> Tree {
+    let mut tree = ground(at.to_array(), [1.0; 3]);
+    let (drag, angular_drag, gravity, kinematic, is_smoothed) = (0.0, 0.05, false, false, false);
+    let body = Body { file_order: 0, mass: 50.0, drag, angular_drag, gravity, kinematic, is_smoothed, constraints: 0 };
+    tree.nodes[0].parts.push(Part::Body(body));
+    tree
 }
 
 fn is_near(at: Vec3, wanted: Vec3) -> bool {
@@ -83,9 +91,15 @@ fn a_mesh_stops_bullets_from_both_sides() {
 
 #[test]
 fn a_bouncing_bullet_comes_back_and_a_heavy_one_falls_and_slows_down() {
-    let mut bouncy = Range::new(|flight| flight.bounces = 1, &[([0.0, 0.0, 5.5], [1.0, 50.0, 1.0])]);
+    let mut bouncy = Range::new(
+        |flight| flight.bounce = Some(ProjectileBounce { bounces: 0, lose_team_on_bounce: true }),
+        &[([0.0, 0.0, 5.5], [1.0, 50.0, 1.0])],
+    );
     assert!(bouncy.fire(Vec3::ZERO, 8).0.z < 0.0);
-    let heavy = |flight: &mut Flight| (flight.fall_acceleration, flight.friction, flight.speed) = (25.0, 1.0, 45.0);
+    let heavy = |flight: &mut Flight| {
+        flight.gravity = Some(Gravity { amount: 25.0, force: 0.0 });
+        (flight.forward.friction, flight.forward.speed) = (1.0, 45.0);
+    };
     let (at, _) = Range::new(heavy, &[]).fire(Vec3::ZERO, 60);
     assert!((at.y + 12.5).abs() < 0.3 && at.z < 25.0 && at.z > 5.0, "{at:?}");
 }
@@ -129,9 +143,27 @@ fn every_pellet_goes_after_its_own_time() {
 #[test]
 fn a_bullet_with_sparks_goes_in_the_frame_it_hits() {
     let wall = [([0.0, 0.0, 3.5], [1.0, 50.0, 1.0])];
-    let mut sparkling = Range::new(|flight| flight.vanishes_when_it_hits = true, &wall);
+    let mut sparkling = Range::new(|flight| flight.removes_particles = true, &wall);
     sparkling.brawl.fire(&mut sparkling.stage, 0, GUN, Vec3::ZERO, ALONG);
     sparkling.pass(3);
     assert!(sparkling.brawl.volleys.is_empty() && sparkling.brawl.bursts.len() == 1);
     assert_ne!(Range::new(|_| (), &wall).fire(Vec3::ZERO, 3).1, BulletState::Flies);
+}
+
+#[test]
+fn a_shot_pushes_a_crate_only_where_its_shooter_plays() {
+    let shot_by = |is_elsewhere: bool| {
+        let mut range = Range::new(|_| (), &[]);
+        let crate_ = range.stage.add(&loose_crate(vec3(0.0, 0.0, 4.0)), None)[0].expect("a body");
+        if is_elsewhere {
+            range.brawl.fighters[0].hear(Report::default());
+        }
+        range.brawl.fire(&mut range.stage, 0, GUN, Vec3::ZERO, ALONG);
+        range.pass(4);
+        (range.stage.scene.bodies[crate_].velocity.z, range.brawl.bursts[0].force_added)
+    };
+    let (speed, told) = shot_by(false);
+    assert!(speed > 0.0, "{speed}");
+    assert_eq!(told, Some(ALONG * (500.0 * 0.5)));
+    assert_eq!(shot_by(true), (0.0, None));
 }

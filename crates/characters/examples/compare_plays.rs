@@ -402,7 +402,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let shots = Arc::make_mut(&mut anatomy.armory).iter_mut().filter_map(|armament| armament.shot.as_mut());
     for flight in shots.chain(Arc::make_mut(&mut anatomy.bursts)).flat_map(|shot| &mut shot.flights) {
-        flight.settings.spread_degrees = 0.0;
+        flight.settings.forward.spread = 0.0;
     }
     let settings = sf_maps::physics_settings(data)?;
     let mut files = Vec::new();

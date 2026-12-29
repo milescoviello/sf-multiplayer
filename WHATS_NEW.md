@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: shots, class by class
+
+- Bullets are ports of the game's classes now, one file for each class. All 152 recorded fights stay exact.
+- Fixed: online, a shot pushed a crate twice, once on the server and once when the shooter's game told it.
+- A shot flies on through glue. The shots of the Halloween guns start small and grow when they reach full damage.
+
 ## 2026-12-28: map scripts, class by class
 
 - The scripts of the maps are ports of the game's classes now, one file for each class. They start in the order of the

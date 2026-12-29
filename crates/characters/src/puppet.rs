@@ -1,3 +1,4 @@
+use sf_maps::draw::{ProjectileCollision, RayCastForward};
 use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
 use sf_physics::math::{Quat, vec3};
 use sf_physics::unity::Local;
@@ -186,28 +187,32 @@ fn body(mass: f32, constraints: u8) -> Part {
 fn shot() -> Shot {
     let settings = sf_maps::draw::Flight {
         node: 0,
-        speed: 80.0,
-        friction: 0.0,
-        hard_friction: false,
-        spread_degrees: 0.0,
-        keeps_its_rotation: false,
-        passes_players: false,
-        hits_only_bosses: false,
-        fall_acceleration: 0.0,
-        fall_speed: 0.0,
-        bounces: 0,
-        never_stops: false,
-        stays_after_a_hit: 0.5,
-        vanishes_when_it_hits: false,
-        damage: 30.0,
-        force: 500.0,
-        torso_force: 0.0,
-        full_damage_after: 0.0,
-        grows_at_once: false,
-        meets_layers: u32::MAX,
         starts_ahead: None,
-        freezes: false,
-        counts_for_its_victim: false,
+        forward: RayCastForward {
+            speed: 80.0,
+            friction: 0.0,
+            hard_friction: false,
+            mask: u32::MAX,
+            spread: 0.0,
+            ignore_players: false,
+            ignore_rotation: false,
+            only_bosses: false,
+        },
+        collision: ProjectileCollision {
+            force: 500.0,
+            torso_force: 0.0,
+            damage: 30.0,
+            seconds_to_reach_full_damage: 0.0,
+            hard_damage_scale: false,
+            freezes: false,
+            seconds_to_destroy_after_collision: 0.5,
+            never_stop: false,
+            stop_moving_when_hit_something: false,
+            give_local_damage_only: false,
+        },
+        bounce: None,
+        gravity: None,
+        removes_particles: false,
     };
     let flight = Flight {
         own_and_parents: vec![],

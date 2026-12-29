@@ -1,0 +1,41 @@
+use sf_maps::draw;
+use sf_physics::casts::Hit;
+use sf_physics::math::Vec3;
+use sf_physics::script::dot;
+use sf_physics::unity::look_along;
+
+use crate::shots::{Bullet, Holder};
+
+pub(crate) const EVERY_LAYER: u32 = u32::MAX;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProjectileBounce {
+    pub(crate) bounces: i32,
+    lose_team_on_bounce: bool,
+}
+
+impl ProjectileBounce {
+    pub(crate) fn new(own: draw::ProjectileBounce) -> Self {
+        Self { bounces: own.bounces, lose_team_on_bounce: own.lose_team_on_bounce }
+    }
+
+    pub(crate) fn bounce(mut self, bullet: &mut Bullet, hit: &Hit, holder: &Holder) {
+        self.bounces -= 1;
+        turn_back(bullet, hit, holder);
+        if self.lose_team_on_bounce {
+            bullet.forward.mask = EVERY_LAYER;
+        }
+        bullet.play_particles(hit.normal);
+        bullet.bounce = (self.bounces >= 0).then_some(self);
+    }
+}
+
+pub(crate) fn turn_back(bullet: &mut Bullet, hit: &Hit, holder: &Holder) {
+    bullet.turn = holder.turned(look_along(reflect(bullet.toward(), hit.normal)));
+    bullet.turn = holder.levelled(bullet.turn);
+    bullet.at = holder.moved(hit.point);
+}
+
+fn reflect(direction: Vec3, normal: Vec3) -> Vec3 {
+    normal * (-2.0 * dot(normal, direction)) + direction
+}
