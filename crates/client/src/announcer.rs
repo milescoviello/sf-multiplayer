@@ -10,7 +10,7 @@ use crate::board::{Board, Sheet};
 const COUNTED: [&str; 4] = ["3", "2", "1", "Fight"];
 const SECONDS_PER_COUNT: f32 = 0.3;
 const FRAMES_BEFORE_THE_COUNT: u8 = 3;
-const SHOWN_ELSEWHERE: [&str; 2] = ["CurrentMapInfo", "WinCounter"];
+const SHOWN_ELSEWHERE: [&str; 1] = ["WinCounter"];
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
 const CARET: [f32; 4] = [0.196, 0.196, 0.196, 1.0];
 const BLINKS_PER_SECOND: f32 = 0.85;
@@ -33,6 +33,10 @@ pub struct Announcer {
     words: Vec<String>,
     names: Vec<usize>,
     names_for: Option<f32>,
+    map_info: usize,
+    map_name: usize,
+    map_author: usize,
+    map_info_hide_in: Option<f32>,
     count: Option<Count>,
     random: Rng,
 }
@@ -44,6 +48,7 @@ impl Announcer {
         let find = |name: &str| board.find(name).ok_or_else(|| format!("the game's canvas has no {name}"));
         let (winner, loading) = (find("Wintext")?, find("CodeState")?);
         let (field, typed) = (find("TextMeshPro - InputField")?, find("Text")?);
+        let (map_info, map_name, map_author) = (find("MapInfo")?, find("CurrentMapText")?, find("By")?);
         let counted = COUNTED.into_iter().map(find).collect::<Result<_, _>>()?;
         let elsewhere: Vec<usize> = SHOWN_ELSEWHERE.into_iter().map(find).collect::<Result<_, _>>()?;
         let names = NAMES.into_iter().map(find).collect::<Result<Vec<_>, _>>()?;
@@ -66,6 +71,10 @@ impl Announcer {
             words,
             names,
             names_for: None,
+            map_info,
+            map_name,
+            map_author,
+            map_info_hide_in: None,
             count: None,
             random: Rng::new(),
         })
@@ -84,6 +93,38 @@ impl Announcer {
 
     pub fn show_the_names(&mut self) {
         self.names_for = Some(0.0);
+    }
+
+    pub fn assign_new_map(&mut self, name: &str, author: &str) {
+        self.assign_text(name, author);
+        self.show_map_info();
+    }
+
+    pub fn assign_text(&mut self, name: &str, author: &str) {
+        self.assign_map_text(name);
+        self.assign_author_text(author);
+    }
+
+    pub fn assign_map_text(&mut self, name: &str) {
+        self.board.write_text(self.map_name, name);
+    }
+
+    pub fn assign_author_text(&mut self, author: &str) {
+        self.board.write_text(self.map_author, author);
+    }
+
+    pub fn show_map_info(&mut self) {
+        self.map_info_hide_in = None;
+        self.board.switch(self.map_info, false);
+    }
+
+    pub fn hide_map_info(&mut self) {
+        self.map_info_hide_in = None;
+        self.board.switch(self.map_info, true);
+    }
+
+    pub fn hide_map_info_after(&mut self, seconds: f32) {
+        self.map_info_hide_in = Some(seconds);
     }
 
     pub fn follow_the_names(&mut self, seconds: f32, torso_of: impl Fn(u8) -> Option<Vec3>) {
@@ -140,6 +181,18 @@ impl Announcer {
         count.since += seconds;
     }
 
+    pub fn step_map_info(&mut self, real_seconds: f32) {
+        let hide = if let Some(wait) = &mut self.map_info_hide_in {
+            *wait -= real_seconds;
+            *wait <= 0.0
+        } else {
+            false
+        };
+        if hide {
+            self.hide_map_info();
+        }
+    }
+
     pub fn step(&mut self, real_seconds: f32, seconds: f32) {
         self.count(real_seconds);
         self.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
@@ -156,14 +209,14 @@ mod tests {
 
     use fastrand::Rng;
     use sf_maps::draw::{Element, Filling, Frame, Picture, Screen};
+    use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve};
 
     use super::Announcer;
     use crate::board::Board;
 
-    #[test]
-    fn the_typing_field_is_hidden_without_text() {
-        let element = Element {
-            name: "field".into(),
+    fn element(name: &str) -> Element {
+        Element {
+            name: name.into(),
             parent: None,
             is_active: true,
             frame: Some(Frame::default()),
@@ -178,9 +231,11 @@ mod tests {
             stays_at_origin: false,
             selects_itself: false,
             button: None,
-        };
-        let board = Board::with(Screen { elements: vec![element] }, &[], HashMap::new());
-        let mut announcer = Announcer {
+        }
+    }
+
+    fn announcer(board: Board) -> Announcer {
+        Announcer {
             board,
             winner: 0,
             color: [1.0; 4],
@@ -192,14 +247,55 @@ mod tests {
             words: Vec::new(),
             names: Vec::new(),
             names_for: None,
+            map_info: 0,
+            map_name: 0,
+            map_author: 0,
+            map_info_hide_in: None,
             count: None,
             random: Rng::new(),
-        };
+        }
+    }
+
+    fn state_animation() -> StateAnimation {
+        let key = |time, value| Key { time, value, slope_in: 0.0, slope_out: 0.0 };
+        let curve = Curve { keys: vec![key(0.0, 0.0), key(1.0, 1.0)] };
+        let state = StateCurve { curve, duration: 0.4, multiplier: 1.0 };
+        StateAnimation {
+            animates: Animated::Position,
+            starts_in_first: true,
+            rect_scale: false,
+            scale_with_time_scale: false,
+            dont_play_for: 0.0,
+            axes: [true, false, false],
+            first: state.clone(),
+            second: state,
+        }
+    }
+
+    #[test]
+    fn the_typing_field_is_hidden_without_text() {
+        let board = Board::with(Screen { elements: vec![element("field")] }, &[], HashMap::new());
+        let mut announcer = announcer(board);
         announcer.show_what_is_typed(None, 0.0);
         assert_eq!(announcer.sheets().len(), 0);
         announcer.show_what_is_typed(Some("hello"), 0.0);
         assert_ne!(announcer.sheets().len(), 0);
         announcer.show_what_is_typed(None, 0.0);
         assert_eq!(announcer.sheets().len(), 0);
+    }
+
+    #[test]
+    fn map_info_uses_its_animation_and_hides_after_the_delay() {
+        let mut map = element("MapInfo");
+        map.state_animation = Some(state_animation());
+        let board = Board::with(Screen { elements: vec![map] }, &[], HashMap::new());
+        let mut announcer = announcer(board);
+        announcer.assign_new_map("Woods1", "Landfall");
+        assert!(!announcer.board.state1(0));
+        announcer.hide_map_info_after(0.1);
+        announcer.step_map_info(0.05);
+        assert!(!announcer.board.state1(0));
+        announcer.step_map_info(0.05);
+        assert!(announcer.board.state1(0));
     }
 }

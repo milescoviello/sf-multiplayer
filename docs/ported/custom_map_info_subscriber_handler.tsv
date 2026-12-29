@@ -1,0 +1,24 @@
+CustomMapInfoSubscriberHandler..ctor	own	crates/client/src/announcer.rs::Announcer::new	constructor composition remains in #304
+CustomMapInfoSubscriberHandler.AssignAuthorText	port	crates/client/src/announcer.rs::Announcer::assign_author_text	author text is assigned without changing its style
+CustomMapInfoSubscriberHandler.AssignMapText	port	crates/client/src/announcer.rs::Announcer::assign_map_text	map text is assigned without changing its style
+CustomMapInfoSubscriberHandler.AssignNewMap	own	crates/client/src/announcer.rs::Announcer::assign_new_map	Landfall metadata is assigned; custom local and online author lookup remains open
+CustomMapInfoSubscriberHandler.AssignText	port	crates/client/src/announcer.rs::Announcer::assign_text	map and author text are assigned together
+CustomMapInfoSubscriberHandler.Awake	own	crates/client/src/announcer.rs::Announcer::new	canvas initialization remains in #304
+CustomMapInfoSubscriberHandler.DoPunch	missing		subscription punches remain in #304
+CustomMapInfoSubscriberHandler.HideMapInfo	port	crates/client/src/announcer.rs::Announcer::hide_map_info	the existing state animation is switched back
+CustomMapInfoSubscriberHandler.HideSubscribe	missing		subscription visibility remains in #304
+CustomMapInfoSubscriberHandler.InitReferences	own	crates/client/src/announcer.rs::Announcer::new	canvas references are resolved with the other announcer elements
+CustomMapInfoSubscriberHandler.ListenForPunches	missing		subscription input remains in #304
+CustomMapInfoSubscriberHandler.OnSteamUGCQueryCompleted	missing		Steam UGC author lookup remains in #304
+CustomMapInfoSubscriberHandler.ResetAllPunches	missing		subscription state remains in #304
+CustomMapInfoSubscriberHandler.ShowMapInfo	port	crates/client/src/announcer.rs::Announcer::show_map_info	the existing state animation is switched
+CustomMapInfoSubscriberHandler.ShowSubscribe	missing		subscription visibility remains in #304
+CustomMapInfoSubscriberHandler.SubscribeTo	missing		Steam subscription remains in #304
+CustomMapInfoSubscriberHandler.Update	missing		subscription input remains in #304
+CustomMapInfoSubscriberHandler.WaitingForLove	missing		Steam author lookup remains in #304
+CustomMapInfoSubscriberHandler.<WaitingForLove>c__Iterator0..ctor	missing		coroutine remains in #304
+CustomMapInfoSubscriberHandler.<WaitingForLove>c__Iterator0.Dispose	missing		coroutine remains in #304
+CustomMapInfoSubscriberHandler.<WaitingForLove>c__Iterator0.MoveNext	missing		coroutine remains in #304
+CustomMapInfoSubscriberHandler.<WaitingForLove>c__Iterator0.Reset	missing		coroutine remains in #304
+CustomMapInfoSubscriberHandler.<WaitingForLove>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	missing		coroutine remains in #304
+CustomMapInfoSubscriberHandler.<WaitingForLove>c__Iterator0.System.Collections.IEnumerator.get_Current	missing		coroutine remains in #304
