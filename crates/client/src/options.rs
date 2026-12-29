@@ -32,6 +32,14 @@ pub enum Setting {
     Antialiasing,
     Shake,
     ShowWins,
+    Hp,
+    Regen,
+    WeaponsSpawn,
+    Maps,
+    Bots,
+    Chat,
+    Pickup,
+    Ping,
 }
 
 impl Setting {
@@ -47,6 +55,14 @@ impl Setting {
             Self::Antialiasing => "AA",
             Self::Shake => "Shake",
             Self::ShowWins => "Show Wins",
+            Self::Hp => "HP",
+            Self::Regen => "Regen",
+            Self::WeaponsSpawn => "weaponSpawns",
+            Self::Maps => "Maps",
+            Self::Bots => "Bots",
+            Self::Chat => "Chat",
+            Self::Pickup => "Auto Pickup",
+            Self::Ping => "Ping",
         }
     }
 
@@ -62,6 +78,14 @@ impl Setting {
             "AA" => Some(Self::Antialiasing),
             "Shake" => Some(Self::Shake),
             "Show Wins" => Some(Self::ShowWins),
+            "HP" => Some(Self::Hp),
+            "Regen" => Some(Self::Regen),
+            "weaponSpawns" => Some(Self::WeaponsSpawn),
+            "Maps" => Some(Self::Maps),
+            "Bots" => Some(Self::Bots),
+            "Chat" => Some(Self::Chat),
+            "Auto Pickup" => Some(Self::Pickup),
+            "Ping" => Some(Self::Ping),
             _ => None,
         }
     }
@@ -252,6 +276,14 @@ impl Options {
         }
     }
 
+    pub fn preferences(&self) -> BTreeMap<String, i32> {
+        self.rows.iter().filter_map(|row| row.current.map(|index| (row.key.clone(), index as i32))).collect()
+    }
+
+    pub fn resolutions(&self) -> &[[u32; 2]] {
+        &self.resolutions
+    }
+
     pub fn resolution(&self) -> Option<[u32; 2]> {
         let row = self.rows.iter().find(|row| row.setting == Setting::Resolution)?;
         self.resolutions.get(row.current?).copied()
@@ -363,6 +395,19 @@ mod tests {
         assert!(!options.show_wins());
         options.cycle(Setting::ShowWins, true).unwrap();
         assert!(options.show_wins());
+        std::fs::remove_file(options.path).unwrap();
+    }
+
+    #[test]
+    fn game_preferences_keep_network_indices() {
+        let options = options(vec![
+            row(Setting::Hp, "HP", &["100", "200"], Some(1)),
+            row(Setting::WeaponsSpawn, "weaponSpawns", &["Normal", "Often"], Some(1)),
+        ]);
+        let preferences = options.preferences();
+        assert_eq!(preferences.get("HP"), Some(&1));
+        assert_eq!(preferences.get("weaponSpawns"), Some(&1));
+        options.save().unwrap();
         std::fs::remove_file(options.path).unwrap();
     }
 }

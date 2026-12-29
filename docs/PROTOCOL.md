@@ -30,7 +30,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 2  | ClientJoined | server → all | `byte slot, u64 steamID` | Broadcast on new join |
 | 3  | ClientRequestingAccepting | client → server | empty | First handshake step |
 | 4  | ClientAccepted | server → client | empty | Server says "you may proceed" |
-| 5  | ClientInit | server → client | 50 bytes | Slot assignment + lobby state |
+| 5  | ClientInit | server → client | lobby state + optional 4-byte options | Slot assignment, lobby state, and the current options trailer |
 | 6  | ClientRequestingIndex | client → server | `u64 steamID, byte playersAtThatPc, byte watchOnly?` | Asks for a slot. The stock game sends the first 9 bytes. `watchOnly` = 1 asks for a spectator seat; if none is free the answer is an `Announce` (42) with the reason. |
 | 7  | ClientRequestingToSpawn | client → server | `byte slot, 6×f32 pos+euler` | Asks for spawn |
 | 8  | ClientSpawned | server → all | `byte slot, 6×f32 pos+euler, bool flag, i32 colorCount` | flag=0 revive, flag=1 forced die |
@@ -62,7 +62,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 34 | WorkshopMapsLoaded | server → all | workshop map cycle | |
 | 35 | StartMatch | server → all | empty | Kick off round countdown |
 | 36 | ObjectHello | client → server | `u16 idx` | Client requesting initial object state |
-| 37 | OptionsChanged | client → server | options blob | Relay to others |
+| 37 | OptionsChanged | both | `maps, HP index, regen, weaponsSpawn` (4 bytes) | Current settings and changes; relay to others |
 | 38 | KickPlayer | server → all | `byte slot` | Host kick. Relay to all including target. |
 
 ## Online-build extensions (the game code SFOnlinePatcher builds)

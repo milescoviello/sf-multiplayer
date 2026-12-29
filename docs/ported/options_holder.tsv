@@ -1,0 +1,11 @@
+OptionsHolder..cctor	inline	crates/game/src/options_holder.rs::OptionsHolder::available_framerates
+OptionsHolder..ctor	inline	crates/game/src/options_holder.rs::OptionsHolder::default
+OptionsHolder.<SetNonStatic>m__0	missing		compiler-generated resolution comparer remains open
+OptionsHolder.CheckOptions	port	crates/game/src/options_holder.rs::OptionsHolder::check_options
+OptionsHolder.DefaultSettings	port	crates/game/src/options_holder.rs::OptionsHolder::default_settings
+OptionsHolder.GetOptionsData	port	crates/game/src/options_holder.rs::OptionsHolder::get_options_data
+OptionsHolder.NetworkMapChanged	port	crates/game/src/options_holder.rs::OptionsHolder::network_map_changed
+OptionsHolder.NetworkOptionsChanged	port	crates/game/src/options_holder.rs::OptionsHolder::network_options_changed
+OptionsHolder.SendOptionsOverNetwork	port	crates/game/src/options_holder.rs::OptionsHolder::send_options_over_network
+OptionsHolder.SetNonStatic	port	crates/game/src/options_holder.rs::OptionsHolder::set_non_static
+OptionsHolder.Start	own	crates/game/src/options_holder.rs::OptionsHolder::start	audio mixer setup remains open

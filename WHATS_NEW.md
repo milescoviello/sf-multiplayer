@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: game options use the game's mappings
+
+- OptionsHolder now maps saved preferences, display settings, health, regeneration and weapon spawn modes, and reads and writes the four-byte network options payload. Unknown network values remain visible instead of being silently replaced.
+
 ## 2026-12-29: weapon choices follow the menu
 
 - Weapon categories and individual weapons keep separate saved choices in the game's `Actives` format. Pause-menu toggle and selector events drive those choices, and random drops use only active categories and weapons.

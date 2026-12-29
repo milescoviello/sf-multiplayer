@@ -7,6 +7,7 @@ use sf_physics::math::{Quat, Vec3, vec3};
 
 use crate::game::{Game, Happening};
 use crate::level_selection::NextLevel;
+use crate::options_holder::WeaponsSpawn;
 use crate::travel::{Maps, Moving, Routine};
 
 const FIRST_SCENE: u32 = 0;
@@ -79,11 +80,12 @@ impl Game {
         const HEIGHT: f32 = 11.0;
         const ANOTHER_ONE_ABOVE: f32 = 0.9;
         loop {
-            let Some([soonest, latest]) = self.options.weapons_spawn.next().filter(|_| !self.manager.dont_spawn_items)
-            else {
+            if self.manager.dont_spawn_items || self.options.weapons_spawn == WeaponsSpawn::Never {
                 return;
-            };
-            self.manager.random_weapon_counter = self.random.between(soonest, latest);
+            }
+            if let Some([soonest, latest]) = self.options.weapons_spawn.next() {
+                self.manager.random_weapon_counter = self.random.between(soonest, latest);
+            }
             self.manager.random_weapon_counter += self.manager.extra_spawn_weapon_time;
             let along = self.random.between(0.0, WIDEST);
             let is_left = std::mem::take(&mut self.manager.spawned_last_weapon_on_left_side);
