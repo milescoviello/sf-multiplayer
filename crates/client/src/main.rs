@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use sf_client::net::Role;
 use sf_client::pictures;
 use sf_client::speaker::Speaker;
-use sf_client::window;
+use sf_client::window::{self, Album};
+use sf_game::Script;
 use sf_maps::draw::Art;
 
 const USAGE: &str = "\
@@ -16,6 +17,7 @@ usage: sf-client GAME_DATA [--silent]
        sf-client GAME_DATA --custom FOLDER NAME [--silent]
        sf-client GAME_DATA --workshop FOLDER ITEM [--silent]
        sf-client GAME_DATA --replay FILE [--silent]
+       sf-client GAME_DATA --match PLAY FOLDER FRAME...
 
 GAME_DATA is the StickFight_Data folder of the installed game. Alone it starts the game: everyone who presses a key or a
 button joins, up to four players, and the match starts when one is left. The keyboard player joins with W, A, S, D, C, V,
@@ -36,6 +38,7 @@ LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
 --custom opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder, and draws it like a level.
 --workshop opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder.
 --replay FILE plays a recorded .sfrp match back in the client window.
+--match plays a match by the lines of a .play file, 60 frames a second, and saves FRAME.png in FOLDER for each FRAME.
 --silent plays no music.";
 
 fn speaker(data: &str, silent: bool) -> Option<Speaker> {
@@ -70,6 +73,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         [data, "--pictures", folder, ref levels @ ..] if !levels.is_empty() => {
             let levels = levels.iter().map(|level| level.parse()).collect::<Result<Vec<u32>, _>>()?;
             pictures::save(Art::open(Path::new(data))?, folder.into(), levels)
+        }
+        [data, "--match", play, folder, ref frames @ ..] if !frames.is_empty() => {
+            let script = Script::read(&std::fs::read_to_string(play)?)?;
+            let frames = frames.iter().map(|frame| frame.parse()).collect::<Result<_, _>>()?;
+            std::fs::create_dir_all(folder)?;
+            window::go_through_a_match(Path::new(data), script, Album { folder: folder.into(), frames })
         }
         [data] if !data.starts_with("--") => window::go_local(Path::new(data), speaker(data, silent)),
         [data, level] => window::run(Path::new(data), level.parse()?, speaker(data, silent)),

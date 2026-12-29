@@ -83,11 +83,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data"` starts the game in its join room;
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close
   the menu; only its QUIT GAME ends the game. A level number behind the folder opens that level to look at.
-  `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it. A local match runs the
-  server in the same process. Settings persist in `sf-client/options.json` under the user config directory;
+  `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it. A local match needs
+  no server: the client plays it with `sf-game`. Settings persist in `sf-client/options.json` under the user config directory;
   `SF_CLIENT_OPTIONS` overrides that path.
   `--pictures FOLDER LEVEL...` draws the frozen first moment of each level in a window and saves three pictures: without
-  effects, with those of the main camera, and with those of the menu camera as well, as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window; local matches record into the system temporary directory's `sf-client-replays` folder. The pictures to compare them with come from the real game:
+  effects, with those of the main camera, and with those of the menu camera as well, as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, 60 frames a second, and saves a picture of each FRAME. The pictures to compare them with come from the real game:
   `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. Both start the noise
   again with seed 1234 for each picture and leave particles out, which are random. The recorder also writes
   `LEVEL-numbers.tsv` with the numbers the engine hands out while it runs: at equal depth it draws by them, so the same

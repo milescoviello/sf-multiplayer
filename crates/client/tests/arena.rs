@@ -5,7 +5,8 @@ use std::collections::VecDeque;
 use glam::{Vec2, Vec3};
 use sf_characters::puppet::{SWORD, puppet};
 use sf_characters::{Input, Limb, PushKind};
-use sf_client::arena::{Arena, Limbs};
+use sf_client::arena::Arena;
+use sf_client::fight::Limbs;
 use sf_client::net::Push;
 use sf_client::place::Placed;
 use sf_client::shots::Fired;
@@ -51,7 +52,7 @@ fn farthest_behind(delay: u32, jitter: u32) -> f32 {
             copy.hear(US, &state, Some(sent));
         }
         copy.step(FRAME, 1.0);
-        if let (120.., Some(one), Some(other)) = (frame, original.limbs(US), copy.limbs(US)) {
+        if let (120.., Some(one), Some(other)) = (frame, original.fight().limbs(US), copy.fight().limbs(US)) {
             behind = middle(&one).distance(middle(&other)).max(behind);
             upright += u32::from(is_upright(&other));
         }
@@ -82,10 +83,10 @@ fn a_copy_holds_what_its_original_holds_until_it_lets_go() {
         }
     };
     tell(&mut original, &mut copy, 60);
-    let ((weapon, at), (seen, seen_at)) = original.held(US).zip(copy.held(US)).expect("both hold it");
+    let ((weapon, at), (seen, seen_at)) = original.fight().held(US).zip(copy.fight().held(US)).expect("both hold it");
     assert_eq!((weapon, seen), (SWORD as u8, SWORD as u8));
     assert!(at.translation.distance(seen_at.translation) < 0.5, "{} and {}", at.translation, seen_at.translation);
-    let in_hand = |arena: &mut Arena| arena.in_hands().pop().expect("a weapon in the hand");
+    let in_hand = |arena: &mut Arena| arena.fight().in_hands(&[]).next().expect("a weapon in the hand");
     copy.fire(US, SWORD as u8, Fired { from: Vec2::ZERO, toward: Vec2::Y, snake: None });
     let (ours, theirs) = (in_hand(&mut original), in_hand(&mut copy));
     assert_eq!((ours.thing, theirs.thing), (Thing::InHand(SWORD as u8), Thing::InHand(SWORD as u8)));
@@ -93,7 +94,7 @@ fn a_copy_holds_what_its_original_holds_until_it_lets_go() {
     assert_eq!((ours.root, ours.bodies), (at, vec![Some(at)]));
     original.throw(US);
     tell(&mut original, &mut copy, 5);
-    assert!(original.held(US).is_none() && copy.held(US).is_none());
+    assert!(original.fight().held(US).is_none() && copy.fight().held(US).is_none());
 }
 
 #[test]
@@ -112,13 +113,13 @@ fn a_push_moves_a_copy_and_the_dead_fall() {
         arena.step(FRAME, 1.0);
     }
     assert!(state(&mut arena).position[1] > before + 1.0);
-    assert!(is_upright(&arena.limbs(1).expect("limbs")));
+    assert!(is_upright(&arena.fight().limbs(1).expect("limbs")));
     arena.kill(1);
     for _ in 0..90 {
         arena.step(FRAME, 1.0);
     }
-    assert!(!is_upright(&arena.limbs(1).expect("limbs")));
+    assert!(!is_upright(&arena.fight().limbs(1).expect("limbs")));
     arena.leave(1);
     arena.step(FRAME, 1.0);
-    assert!(arena.limbs(1).is_none() && arena.limbs(US).is_some());
+    assert!(arena.fight().limbs(1).is_none() && arena.fight().limbs(US).is_some());
 }

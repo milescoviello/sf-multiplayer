@@ -5,7 +5,7 @@ use sf_maps::Curve;
 use sf_maps::draw::{Look, Scene};
 use sf_maps::evaluate;
 
-use crate::arena::Limbs;
+use crate::fight::Limbs;
 use crate::place::Placed;
 
 const ROUNDING: usize = 20;

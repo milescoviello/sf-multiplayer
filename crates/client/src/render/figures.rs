@@ -3,7 +3,7 @@ use sf_maps::draw::{Art, Mesh, Scene};
 
 use super::Gpu;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
-use crate::arena::Limbs;
+use crate::fight::Limbs;
 use crate::figure::Figure;
 
 const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };

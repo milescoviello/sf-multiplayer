@@ -125,13 +125,6 @@ fn only_the_owner_moves_a_body_or_drives_a_slot() {
 }
 
 #[test]
-fn the_server_says_nothing_in_local_play() {
-    let mut bench = Bench::new(Settings { is_local: true, ..settings() });
-    let heard = [bench.join(player(0)), bench.wait(60.0)].concat();
-    assert!(heard.iter().all(|heard| ![MsgType::ANNOUNCE, MsgType::PLAYER_TALKED].contains(&heard.kind)));
-}
-
-#[test]
 fn an_outdated_client_is_warned_and_removed_from_comp_only() {
     for comp in [None, Some(sf_lobby::Comp::default())] {
         let is_comp = comp.is_some();

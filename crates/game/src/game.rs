@@ -33,6 +33,7 @@ pub struct Passed {
 pub enum Happening {
     Won { winner: Option<usize>, text: usize, sound: usize },
     MapLoads,
+    MapIsThere { scene: u32 },
     MapComes,
     LeftATrail { player: usize },
 }

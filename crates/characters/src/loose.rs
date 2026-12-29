@@ -58,6 +58,10 @@ pub struct Empty {
 }
 
 impl Empty {
+    pub fn scale(&self) -> Vec3 {
+        Vec3::from_array(self.tree.nodes[0].scale)
+    }
+
     pub fn bodies(&self) -> impl Iterator<Item = (&str, BodyId)> {
         named(&self.tree, &self.added)
     }
@@ -83,6 +87,10 @@ impl Leftover {
 }
 
 impl Loose {
+    pub fn scale(&self) -> Vec3 {
+        Vec3::from_array(self.tree.nodes[0].scale)
+    }
+
     pub fn bodies(&self) -> impl Iterator<Item = (&str, BodyId)> {
         named(&self.tree, &self.added)
     }

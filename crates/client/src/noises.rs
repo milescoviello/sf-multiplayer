@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use fastrand::Rng;
 use sf_maps::sound::{Bus, FighterSounds, MapSounds, Sound, SoundId, Sounds};
+use sf_stage::MapSound;
 
 use crate::mixer::{Origin, Tone, Voice};
 
@@ -22,7 +23,7 @@ pub enum Noise {
     Struck { weapon: Option<u8> },
     Stepped { strength: f32 },
     Thrown,
-    Won,
+    Won { choice: Option<usize> },
     Jumped,
     Landed,
     Swung,
@@ -37,6 +38,15 @@ pub enum Noise {
     TalksOn,
     GhostPlatform,
     BreakingIce,
+}
+
+impl From<MapSound> for Noise {
+    fn from(sound: MapSound) -> Self {
+        match sound {
+            MapSound::GhostPlatform => Self::GhostPlatform,
+            MapSound::BreakingIce => Self::BreakingIce,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -85,7 +95,10 @@ fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
         Noise::Struck { weapon: held } => (held.and_then(weapon).map_or(&sounds.hits, |own| &own.cuts), 1.0),
         Noise::Stepped { strength } => (&sounds.steps, 0.2 * strength),
         Noise::Thrown => (&sounds.throws, 1.0),
-        Noise::Won => (&sounds.wins, sounds.win_volume),
+        Noise::Won { choice } => {
+            let chosen = choice.and_then(|choice| sounds.wins.get(choice)).map(std::slice::from_ref);
+            return vec![Cue { choices: chosen.unwrap_or(&sounds.wins), volume: sounds.win_volume }];
+        }
         Noise::Jumped => (&sounds.jumps, 1.0),
         Noise::Landed => (&sounds.lands, 0.4),
         Noise::Swung => (&sounds.swings, 0.5),

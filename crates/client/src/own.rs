@@ -3,9 +3,9 @@ use std::io;
 
 use glam::Vec2;
 use sf_characters::{Event, Input, Limb, Means, PushKind};
-use sf_physics::math::Vec3;
 
 use crate::arena::Arena;
+use crate::fight::flat;
 use crate::gamepad::{Gamepad, GamepadInput};
 use crate::keys::{Bindings, Keys, is_zero};
 use crate::net::{Blow, Connection, PlayerState, Push};
@@ -37,29 +37,16 @@ impl Default for OwnSettings {
 }
 
 #[derive(Debug)]
-pub struct Own {
-    pub slot: u8,
+pub struct Hands {
     pub keys: Keys,
     gamepad: Option<Gamepad>,
     pub looks_at: Vec2,
-    pub has_spawned: bool,
-    pub killer: Option<u8>,
     aim_from_movement: bool,
-    now: f32,
-    updated: f32,
-    noted_death: f32,
-    noted_damage: HashMap<u8, f32>,
-    shots: Vec<Fired>,
 }
 
-fn flat(v: Vec3) -> Vec2 {
-    Vec2::new(v.y, v.z)
-}
-
-impl Own {
-    pub fn new(slot: u8, settings: OwnSettings) -> Self {
+impl Hands {
+    pub fn new(settings: OwnSettings) -> Self {
         Self {
-            slot,
             keys: Keys::with_bindings(settings.bindings),
             gamepad: match settings.gamepad {
                 GamepadChoice::First => Gamepad::new().inspect_err(|error| eprintln!("no gamepad: {error}")).ok(),
@@ -67,9 +54,49 @@ impl Own {
                 GamepadChoice::None => None,
             },
             looks_at: Vec2::ZERO,
+            aim_from_movement: settings.aim_from_movement,
+        }
+    }
+
+    pub fn act(&mut self, neck: Option<Vec2>) -> Input {
+        let gamepad = self.gamepad.as_mut().map_or(GamepadInput::default(), Gamepad::input);
+        let movement = if is_zero(gamepad.movement) { self.keys.movement() } else { gamepad.movement };
+        if let Some(neck) = neck
+            && self.aim_from_movement
+            && !is_zero(movement)
+        {
+            self.looks_at = neck + Vec2::new(movement[1], movement[0]);
+        }
+        let toward = neck.map_or(Vec2::ZERO, |neck| self.looks_at - neck);
+        self.keys.input_with_gamepad(Vec2::new(-toward.y, toward.x), gamepad)
+    }
+
+    pub fn let_go(&mut self) {
+        self.keys.let_go();
+        self.gamepad.as_mut().into_iter().for_each(Gamepad::let_go);
+    }
+}
+
+#[derive(Debug)]
+pub struct Own {
+    pub slot: u8,
+    pub hands: Hands,
+    pub has_spawned: bool,
+    pub killer: Option<u8>,
+    now: f32,
+    updated: f32,
+    noted_death: f32,
+    noted_damage: HashMap<u8, f32>,
+    shots: Vec<Fired>,
+}
+
+impl Own {
+    pub fn new(slot: u8, settings: OwnSettings) -> Self {
+        Self {
+            slot,
+            hands: Hands::new(settings),
             has_spawned: false,
             killer: None,
-            aim_from_movement: settings.aim_from_movement,
             now: 0.0,
             updated: 0.0,
             noted_death: 0.0,
@@ -79,28 +106,14 @@ impl Own {
     }
 
     pub fn act(&mut self, arena: &mut Arena) -> Input {
-        let gamepad = self.gamepad.as_mut().map_or(GamepadInput::default(), Gamepad::input);
-        let movement = if is_zero(gamepad.movement) { self.keys.movement() } else { gamepad.movement };
-        if let Some(neck) = arena.neck(self.slot)
-            && self.aim_from_movement
-            && !is_zero(movement)
-        {
-            self.looks_at = neck + Vec2::new(movement[1], movement[0]);
-        }
-        let toward = arena.neck(self.slot).map_or(Vec2::ZERO, |neck| self.looks_at - neck);
-        let input = self.keys.input_with_gamepad(Vec2::new(-toward.y, toward.x), gamepad);
+        let input = self.hands.act(arena.fight().neck(self.slot));
         arena.press(self.slot, input);
         input
     }
 
-    pub fn let_go(&mut self) {
-        self.keys.let_go();
-        self.gamepad.as_mut().into_iter().for_each(Gamepad::let_go);
-    }
-
     pub fn tell(&mut self, seconds: f32, arena: &mut Arena, to: &Connection) -> io::Result<Option<PlayerState>> {
         self.now += seconds;
-        if arena.fighter(self.slot).is_some_and(|own| own.is_dead) {
+        if arena.fight().fighter(self.slot).is_some_and(|own| own.is_dead) {
             if self.now - self.noted_death >= BETWEEN_DEATH_NOTES {
                 self.note_the_death(to)?;
             }
@@ -125,7 +138,7 @@ impl Own {
         let slot = self.slot;
         match event {
             Event::Hit { target, damage, kills, means, spatter } => {
-                let Some(target) = arena.slot_of(*target) else { return Ok(()) };
+                let Some(target) = arena.fight().slot_of(*target) else { return Ok(()) };
                 let toward = spatter.filter(|_| *means == Means::Punch).map(|(_, toward)| flat(toward));
                 self.note_damage(
                     &Blow { attacker: slot, target, damage: *damage, kills: *kills, toward, means: *means },
@@ -148,11 +161,11 @@ impl Own {
             }
             Event::FellOut { normal, at } => to.fell_out(slot, flat(*normal), flat(*at)),
             Event::Blocked { target, force } => {
-                arena.slot_of(*target).map_or(Ok(()), |blocker| to.was_blocked(slot, blocker, flat(*force)))
+                arena.fight().slot_of(*target).map_or(Ok(()), |blocker| to.was_blocked(slot, blocker, flat(*force)))
             }
             Event::Pushed { fighter, limb, force, kind } => {
                 let push = Push { limb: *limb, force: flat(*force), kind: *kind };
-                arena.slot_of(*fighter).map_or(Ok(()), |target| to.push(target, &push))
+                arena.fight().slot_of(*fighter).map_or(Ok(()), |target| to.push(target, &push))
             }
             Event::Shot { from, toward, .. } => {
                 let snake = arena.number_a_new_snake(slot);

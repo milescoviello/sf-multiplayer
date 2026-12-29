@@ -13,8 +13,11 @@ sf-physics.workspace = true
 sf-stage.workspace = true
 sf-world.workspace = true
 
+[features]
+invented = ["sf-characters/puppet"]
+
 [dev-dependencies]
-sf-characters = { path = "../characters", features = ["puppet"] }
+sf-game = { path = ".", features = ["invented"] }
 
 [lints]
 workspace = true
