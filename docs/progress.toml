@@ -638,6 +638,22 @@ scripts = ["DialougePanelUI", "EditorCameraHandler", "EditorLoadSaveUI", "Editor
 open = ["ResourcesManager"]
 
 [[section]]
+title = "A match from its first frame to its last"
+kind = "game"
+
+[[section.group]]
+name = "A recorded match over three maps"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "every weapon that lies around"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "test:the_next_map_replaces_the_last_one_and_only_one_death_counts_in_a_step"
+"every limb of both players" = "crates/game/src/game.rs#pub fn fixed_update"
+"every weapon that lies around" = "test:a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/three-maps-manager"]
+"every limb of both players" = ["matches/three-maps-players"]
+"every weapon that lies around" = ["matches/three-maps-weapons"]
+
+[[section]]
 title = "A match as it looks"
 kind = "look"
 

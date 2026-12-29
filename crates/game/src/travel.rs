@@ -51,6 +51,7 @@ pub struct Maps {
     asked_for: Option<NextLevel>,
     old: Option<u64>,
     lets_things_shrink: bool,
+    blown_away: Vec<usize>,
 }
 
 impl Maps {
@@ -66,6 +67,7 @@ impl Maps {
             asked_for: None,
             old: None,
             lets_things_shrink: false,
+            blown_away: vec![],
         }
     }
 }
@@ -130,11 +132,18 @@ impl Game {
     }
 
     pub(crate) fn end_the_frame_of_the_maps(&mut self, seconds: f32) {
+        const REMOVED_AFTER_SECONDS: f32 = 5.0;
         let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
         let maps = &mut self.manager.maps;
         maps.animation.end_of_frame(frame, &mut maps.holder);
         if std::mem::take(&mut maps.lets_things_shrink) {
             self.brawl.shrink_what_goes_with_the_level();
+        }
+        let blown_away = std::mem::take(&mut maps.blown_away);
+        if let Some(scene) = self.brawl.levels.get_mut(&START) {
+            for node in blown_away {
+                scene.remove_after(node, REMOVED_AFTER_SECONDS);
+            }
         }
     }
 
@@ -185,6 +194,7 @@ impl Game {
         if let Some(map) = self.brawl.levels.get_mut(&MAP) {
             map.hold_everything(&mut self.stage);
         }
+        self.stage.scene.hold_the_bodies_elsewhere();
         for player in self.players() {
             self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
         }
@@ -251,11 +261,14 @@ impl Game {
         const FORCE: [f32; 3] = [0.0, 0.0, 1_000_000.0];
         let Some(start) = &self.files.pack.start else { return };
         let Some(scene) = self.brawl.levels.get_mut(&START) else { return };
-        for body in start.under_the_manager.iter().flat_map(|top| scene.bodies_under(*top as usize)) {
+        let blown = start.under_the_manager.iter().flat_map(|top| scene.nodes_under(*top as usize));
+        for node in blown.collect::<Vec<_>>() {
+            let Some(body) = scene.added.bodies[node] else { continue };
             let nothing = [0.0; 3];
             let force =
                 ConstantForce { force: FORCE, relative_force: nothing, torque: nothing, relative_torque: nothing };
             self.stage.add_constant_force(body, force);
+            self.manager.maps.blown_away.push(node);
         }
         scene.destroy(start.room as usize);
     }

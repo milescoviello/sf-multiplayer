@@ -122,6 +122,16 @@ fn a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes() {
 }
 
 #[test]
+fn a_shake_waits_for_the_next_step() {
+    let mut game = with_two_players();
+    game.brawl.shakes.push(Vec3::ZERO);
+    for (seconds, waiting) in [(0.0, 1), (FRAME * 2.0, 0)] {
+        game.frame(seconds, &Controls::default());
+        assert_eq!(game.brawl.shakes.len(), waiting);
+    }
+}
+
+#[test]
 fn the_door_opens_when_everyone_stands_at_it() {
     let mut game = with_two_players();
     let height = |game: &Game| game.brawl.levels[&START].place_of(DOOR as usize).position.y;

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use sf_characters::{Anatomy, Brawl, BulletState, Fighter, Input, Limb, Moment};
 use sf_maps::draw::{Art, ShakingCamera};
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
+use sf_physics::Sleep;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
@@ -251,7 +252,8 @@ fn rest_the_camera(brawl: &Brawl, stage: &mut Stage, steps: &[Step]) {
     let recorded = things.and_then(|things| things.iter().find(|(name, _)| name == CAMERA));
     if let (Some(camera), Some((_, [x, y, z, qx, qy, qz, qw, ..]))) = (brawl.camera, recorded) {
         let rotation = Quat { x: *qx, y: *qy, z: *qz, w: *qw };
-        stage.scene.bodies[camera.ball].set_pose(&Transform { position: vec3(*x, *y, *z), rotation });
+        stage.scene.place(camera.ball, &Transform { position: vec3(*x, *y, *z), rotation });
+        stage.scene.bodies[camera.ball].sleep = Sleep::RESTING;
     }
 }
 

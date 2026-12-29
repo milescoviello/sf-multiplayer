@@ -3,6 +3,16 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: a whole match is exact
+
+- A recorded match over three maps is now the same as in the real game from its first frame to its last, bit for bit:
+  every limb of both players, every weapon that lies around, time, wins and deaths. Two recordings of it with different
+  frame times are, with a kill, a weapon that is picked up, and two flights to the next map.
+- A weapon is in the hand in the step that touches it, and the dead drop theirs in the moment they die.
+- Weapons that land shake the camera, also in a match without a server.
+- A foot on two blocks stands on the same one as in the game. What is held between two maps keeps its joints in the
+  order of the engine. What is blown out of the start room is gone after five seconds.
+
 ## 2026-12-29: lines have the engine's shape
 
 - Limbs, strings and trails are built the way the engine builds a line: one strip with its own corners and round ends.
@@ -17,7 +27,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Found and fixed that way: a hit turns a player red; the camera shook to the wrong side; the text of the room lies behind
   the players; heads run ahead of their bodies on the way to the next map, and the crown follows a frame later; only the
   sprite behind a map fades in and out, at the game's moments; letters and sprites keep their colors in bytes.
-- Still different: the map's name is missing, and players stand elsewhere after a fight on a map.
+- Still different: the map's name is missing.
 
 ## 2026-12-29: local matches without a server
 

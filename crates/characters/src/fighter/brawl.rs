@@ -250,6 +250,17 @@ impl Brawl {
     }
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
+        self.update(stage, moment);
+        self.late_update(&stage.scene);
+    }
+
+    pub fn late_update(&mut self, scene: &Scene) {
+        for fighter in present(&mut self.fighters) {
+            fighter.carry_the_aim(scene);
+        }
+    }
+
+    pub fn update(&mut self, stage: &mut Stage, moment: Moment) {
         self.frame_seconds = Some(moment.seconds);
         self.clock += f64::from(moment.seconds);
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
@@ -276,12 +287,25 @@ impl Brawl {
         self.frame_seconds = None;
     }
 
-    pub(crate) fn hurt_the_weapon_of(&mut self, stage: &mut Stage, target: usize, damage: f32) {
+    pub fn hurt(&mut self, stage: &mut Stage, target: usize, damage: f32, damager: Option<usize>) -> bool {
         let fighter = &mut self.fighters[target];
-        if fighter.hurt_the_weapon(damage) {
-            fighter.drop_the_weapon(&self.anatomy, stage);
-            self.loose.extend(fighter.tossed.take().map(|loose| (loose.body, loose)));
-            self.note_the_weapons();
+        let is_hurt = fighter.hurt(damage, damager);
+        if fighter.is_disarmed {
+            self.drop_the_weapon_of(stage, target);
+        }
+        is_hurt
+    }
+
+    fn drop_the_weapon_of(&mut self, stage: &mut Stage, target: usize) {
+        let fighter = &mut self.fighters[target];
+        fighter.drop_the_weapon(&self.anatomy, stage);
+        self.loose.extend(fighter.tossed.take().map(|loose| (loose.body, loose)));
+        self.note_the_weapons();
+    }
+
+    pub(crate) fn hurt_the_weapon_of(&mut self, stage: &mut Stage, target: usize, damage: f32) {
+        if self.fighters[target].hurt_the_weapon(damage) {
+            self.drop_the_weapon_of(stage, target);
         }
     }
 
@@ -347,7 +371,7 @@ impl Brawl {
         }
         for touch in new {
             if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
-                self.reach_for(touch.own.0, thing);
+                self.reach_for(stage, touch.own.0, thing);
             }
             self.strike(stage, &touch);
         }

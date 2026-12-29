@@ -1,9 +1,9 @@
 use sf_maps::Shake;
 use sf_maps::draw::ShakingCamera;
 use sf_physics::math::{Vec3, vec3};
-use sf_physics::unity::{Local, Object, stored_rotation};
+use sf_physics::unity::{Local, Object};
 use sf_physics::{
-    BodyId, Push, Scene, Sleep,
+    BodyId, Push, Scene,
     script::{self, direction, turn_vector},
 };
 use sf_stage::Stage;
@@ -39,8 +39,7 @@ impl Brawl {
         const TOP_SPIN: f32 = 10_000.0;
         let ball = stage.add(&camera.base, None).into_iter().flatten().next();
         self.camera = ball.map(|ball| {
-            let body = &mut stage.scene.bodies[ball];
-            (body.top_spin, body.sleep) = (TOP_SPIN, Sleep::RESTING);
+            stage.scene.bodies[ball].top_spin = TOP_SPIN;
             Camera {
                 ball,
                 from_the_ball: vector(camera.camera),
@@ -105,11 +104,10 @@ const KEPT_IN_SLOW_TIME: f32 = 0.95;
 fn pull_back(scene: &mut Scene, ball: BodyId) {
     const STRENGTH: f32 = 100_000.0;
     let seconds = scene.settings.step_seconds;
-    let ball = &mut scene.bodies[ball];
-    let forward = turn_vector(stored_rotation(ball.pose().rotation), FORWARD);
+    let forward = turn_vector(scene.place_of_the_object(ball).rotation, FORWARD);
     let degrees = script::angle_degrees(forward, RIGHT);
     let torque = script::cross(forward, RIGHT) * degrees * STRENGTH * seconds;
-    ball.twist(torque, Push::Acceleration);
+    scene.bodies[ball].twist(torque, Push::Acceleration);
 }
 
 fn kick(velocity: Vec3, toward: Vec3) -> Vec3 {

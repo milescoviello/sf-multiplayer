@@ -5,6 +5,7 @@ use crate::controller_handler::Device;
 use crate::game::{Controls, Game, Passed};
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
+const BODIES_OF_THE_RECORDER: usize = 400;
 
 struct Act {
     frame: usize,
@@ -95,11 +96,11 @@ impl Script {
     }
 
     pub fn begin(&self, game: &mut Game) {
-        const SHAPES_OF_THE_RECORDER: usize = 400;
         const FRAMES_IN_THE_ROOM_BEFORE: usize = 300;
         const CLOSE_ENOUGH_IN_STEPS: f32 = 0.000_05;
         let Some([time, fixed_time]) = self.clock else { return };
-        game.stage.scene.settings.shapes_elsewhere = SHAPES_OF_THE_RECORDER;
+        game.stage.scene.settings.shapes_elsewhere = BODIES_OF_THE_RECORDER;
+        game.stage.scene.count_bodies_elsewhere(BODIES_OF_THE_RECORDER);
         let mut clock = game.clock;
         (clock.time, clock.fixed_time) = (time, fixed_time);
         let mut waited = 0;
@@ -136,7 +137,13 @@ impl Script {
         now
     }
 
+    /// The recorder acts between `Update` and `LateUpdate`.
     pub fn end_the_frame(&mut self, game: &mut Game) {
+        self.act(game);
+        game.late_update();
+    }
+
+    fn act(&mut self, game: &mut Game) {
         self.frame += 1;
         for Act { player, words, .. } in self.acts.iter().filter(|act| act.frame == self.frame) {
             let words: Vec<&str> = words.iter().map(String::as_str).collect();

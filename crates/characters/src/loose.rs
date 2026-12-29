@@ -189,7 +189,7 @@ fn push(scene: &mut Scene, body: BodyId, by: Vec3) {
 fn kick(scene: &mut Scene, body: BodyId, by: Vec3, spin: f32) {
     let body = &mut scene.bodies[body];
     body.shove(by, Push::Velocity);
-    body.spin += vec3(spin, 0.0, 0.0);
+    body.twist(vec3(spin, 0.0, 0.0), Push::Velocity);
     body.top_spin = TOP_SPIN_IN_THE_AIR;
 }
 
@@ -384,7 +384,7 @@ impl Brawl {
         self.loose.extend(tossed.map(|loose| (loose.body, loose)));
     }
 
-    pub(crate) fn reach_for(&mut self, index: usize, body: BodyId) {
+    pub(crate) fn reach_for(&mut self, stage: &mut Stage, index: usize, body: BodyId) {
         const ASKS_AGAIN_AFTER: f32 = 0.5;
         let fighter = &mut self.fighters[index];
         if fighter.is_dead || fighter.is_moved_elsewhere() || fighter.held.is_some() {
@@ -394,7 +394,7 @@ impl Brawl {
             loose.asked_for = ASKS_AGAIN_AFTER;
             fighter.events.push(Event::Reached { loose: body, weapon: loose.weapon });
             if self.hands_weapons_over {
-                fighter.take(loose.weapon);
+                fighter.pick_up(&self.anatomy, stage, loose.weapon);
                 self.taken.extend((!loose.stays_when_taken).then_some(body));
             }
         }

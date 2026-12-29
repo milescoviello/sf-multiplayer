@@ -207,6 +207,30 @@ fn a_gun_is_picked_up_held_emptied_and_thrown_away() {
 }
 
 #[test]
+fn a_weapon_is_in_the_hand_in_the_step_that_touches_it_and_the_dead_drop_theirs_at_once() {
+    let mut arena = Arena::new(&[0.0]);
+    let above = vec3(0.0, 4.0, 0.0);
+    arena.brawl.lay(&mut arena.stage, GUN, above, Quat::IDENTITY, Toss::Falls).expect("a gun");
+    let speed =
+        |arena: &Arena| arena.stage.scene.bodies[arena.brawl.fighters[0].bodies[Limb::RightHand as usize]].velocity;
+    for _ in 0..600 {
+        arena.brawl.step(&mut arena.stage);
+        if arena.brawl.fighters[0].held.is_some() {
+            break;
+        }
+        arena.brawl.every_frame(&mut arena.stage, FRAME);
+    }
+    assert!(arena.brawl.fighters[0].held.is_some(), "nobody touched the gun");
+    let before = speed(&arena);
+    arena.brawl.every_frame(&mut arena.stage, FRAME);
+    arena.brawl.step(&mut arena.stage);
+    assert_ne!(speed(&arena), before);
+    assert!(arena.brawl.loose.is_empty());
+    arena.brawl.hurt(&mut arena.stage, 0, 500.0, None);
+    assert!(arena.brawl.fighters[0].held.is_none() && arena.brawl.loose.len() == 1);
+}
+
+#[test]
 fn a_weapon_thrown_in_by_a_spawner_is_solid_one_frame_later_than_one_that_was_laid() {
     let mut arena = Arena::new(&[0.0]);
     let anatomy = &mut arena.brawl.anatomy;

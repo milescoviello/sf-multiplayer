@@ -17,6 +17,7 @@ mod groups;
 mod holding;
 mod hull;
 mod joint;
+mod lasting;
 mod limits;
 mod lists;
 mod manifold;

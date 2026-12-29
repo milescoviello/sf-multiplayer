@@ -12,6 +12,7 @@ use crate::groups::{Groups, Hold, Ids, Link};
 use crate::holding::Early;
 use crate::hull::Solid;
 use crate::joint::Joint;
+use crate::lasting::Lasting;
 use crate::lists::Lists;
 use crate::manifold::{Contact, Manifold};
 use crate::math::{Mat33, Transform, Vec3, vec3};
@@ -115,13 +116,13 @@ pub struct Shape {
 #[derive(Clone, Default)]
 pub(crate) struct Pair {
     pub(crate) id: Option<usize>,
-    id_until_now: Option<usize>,
+    pub(crate) id_until_now: Option<usize>,
     pub(crate) born: u64,
     manifold: Manifold,
     turn: usize,
     patches: Vec<Patch>,
     pub(crate) contacts: Vec<Contact>,
-    has_just_met: bool,
+    pub(crate) has_just_met: bool,
     pub(crate) has_met_before: bool,
 }
 
@@ -142,13 +143,17 @@ pub struct Scene {
     pub stored_places: BTreeMap<BodyId, Local>,
     pub(crate) smoothing: Smoothing,
     pub(crate) targets: BTreeMap<BodyId, Transform>,
+    pub(crate) settling: BTreeMap<BodyId, u8>,
+    pub(crate) bodies_elsewhere: usize,
+    pub(crate) are_held_elsewhere: bool,
     pub shapes: Vec<Shape>,
     pub joints: Vec<Joint>,
     pub(crate) joint_ids: Vec<JointId>,
     pub(crate) joints_made: usize,
     pub(crate) pulls: BTreeMap<JointId, f32>,
     pub(crate) pairs: BTreeMap<(usize, usize), Pair>,
-    touched: Vec<Touched>,
+    pub(crate) touched: Vec<Touched>,
+    pub(crate) lasting: Lasting,
     pub(crate) pair_ids: Ids,
     pub(crate) body_ids: Ids,
     pub(crate) numbers: Ids,
@@ -239,6 +244,9 @@ impl Scene {
             stored_places: BTreeMap::new(),
             smoothing: Smoothing::default(),
             targets: BTreeMap::new(),
+            settling: BTreeMap::new(),
+            bodies_elsewhere: 0,
+            are_held_elsewhere: false,
             shapes: vec![],
             joints: vec![],
             joint_ids: vec![],
@@ -246,6 +254,7 @@ impl Scene {
             pulls: BTreeMap::new(),
             pairs: BTreeMap::new(),
             touched: vec![],
+            lasting: Lasting::default(),
             pair_ids: Ids::default(),
             body_ids: Ids::default(),
             numbers: Ids::all_given_back(NUMBERS_GIVEN_BACK),
@@ -274,20 +283,6 @@ impl Scene {
 
     pub fn touches(&self) -> &[Touched] {
         &self.touched
-    }
-
-    /// Unity reports collisions in the order of the engine's pair numbers, and only the first hit of a fist counts.
-    fn note_touches(&mut self) {
-        let told = self.pairs.iter_mut().filter(|(_, pair)| !pair.contacts.is_empty());
-        let mut found: Vec<_> =
-            told.filter_map(|(key, pair)| Some((pair.id.or(pair.id_until_now.take())?, (key, &*pair)))).collect();
-        found.sort_by_key(|(id, _)| *id);
-        let touched = |(shapes, pair): (&Key, &Pair)| Touched {
-            shapes: *shapes,
-            contacts: pair.contacts.clone(),
-            is_new: pair.has_just_met,
-        };
-        self.touched = found.into_iter().map(|(_, pair)| touched(pair)).collect();
     }
 
     pub fn step(&mut self) {
@@ -730,6 +725,12 @@ impl Scene {
         Link { hold, bodies, are_held: bodies.map(|body| body.is_some_and(|body| self.bodies[body].is_kinematic)) }
     }
 
+    fn held_bodies(&self) -> usize {
+        let is_held = |body: &BodyId| self.is_here(*body) && self.bodies[*body].is_kinematic;
+        let elsewhere = if self.are_held_elsewhere { self.bodies_elsewhere } else { 0 };
+        elsewhere + (0..self.bodies.len()).filter(is_held).count()
+    }
+
     fn regroup(&mut self, met: &[(Option<usize>, Key)], is_first_this_step: bool) {
         let (new_links, lost) = (std::mem::take(&mut self.new_links), std::mem::take(&mut self.lost));
         let joined = new_links.iter().map(|(id, bodies)| self.link(Hold::Joint(*id), *bodies));
@@ -739,13 +740,14 @@ impl Scene {
         let has_gone = |link: &Link| matches!(link.hold, Hold::Joint(_)) && lost.contains(&link.hold);
         let (passing, links): (Vec<Link>, Vec<Link>) = joined.chain(touching).partition(has_gone);
         self.groups.meet_at_the_held();
-        self.groups.make_room();
+        self.groups.make_room(self.held_bodies(), &links);
         let mut changed = self.groups.drop_links(&lost);
         changed.extend(passing.iter().flat_map(|link| link.bodies).flatten());
         self.groups.remove_bodies(&self.leaving_bodies);
         self.groups.connect(&links);
         if is_first_this_step {
-            changed.extend(self.groups.lean_on_held_bodies(|body| !self.bodies[body].sleep.asleep));
+            let is_led = |body: usize| self.targets.contains_key(&body) || self.settling.contains_key(&body);
+            changed.extend(self.groups.lean_on_held_bodies(|body| !self.bodies[body].sleep.asleep || is_led(body)));
         }
         self.groups.build_again_around(&changed);
         for (turn, key) in self.groups.touches() {
