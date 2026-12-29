@@ -1,6 +1,9 @@
-code = "8e6a826882113d52"
+code = "846f18dac987e31c"
 
 [results]
+"matches/lasers-manager" = [226, 1435]
+"matches/lasers-players" = [160, 1435]
+"matches/lasers-weapons" = [1435, 1435]
 "matches/three-maps-manager" = [1818, 1818]
 "matches/three-maps-players" = [1818, 1818]
 "matches/three-maps-weapons" = [1818, 1818]

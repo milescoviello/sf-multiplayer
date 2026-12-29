@@ -35,7 +35,6 @@ struct Node {
     around: Span,
 }
 
-/// Which of two shapes a cast meets first changes the last bits of the hit, and the shape of this tree decides it.
 #[derive(Clone, Debug)]
 pub struct Tree {
     shapes: Vec<Option<ShapeId>>,
@@ -174,6 +173,14 @@ impl Tree {
     pub fn along(&self, along: Vec3, way: &Span) -> Vec<ShapeId> {
         let mut found = Vec::new();
         let mut waiting = vec![0];
+        self.along_into(along, way, &mut found, &mut waiting);
+        found
+    }
+
+    pub(crate) fn along_into(&self, along: Vec3, way: &Span, found: &mut Vec<ShapeId>, waiting: &mut Vec<usize>) {
+        found.clear();
+        waiting.clear();
+        waiting.push(0);
         while let Some(node) = waiting.pop() {
             let node = &self.nodes[node];
             if !node.around.meets(way) {
@@ -187,7 +194,6 @@ impl Tree {
                 found.extend(self.shape_at(node));
             }
         }
-        found
     }
 }
 

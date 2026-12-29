@@ -33,8 +33,6 @@ impl Growing {
     }
 }
 
-/// The game never runs out of shapes, those of the round before are there until the next one is loaded. So there is a
-/// tree from the start, and what a round adds waits among the newcomers for the next tree.
 #[derive(Clone, Debug, Default)]
 struct Index {
     shapes: Vec<ShapeId>,
@@ -164,6 +162,12 @@ impl Index {
         let mut found = self.tree.along(cast.along, &way);
         found.extend(self.newcomers.along(cast.along).filter(|shape| spans[*shape].meets(&way)));
         found
+    }
+
+    fn along_into(&mut self, cast: &Cast, spans: &[Span], found: &mut Vec<ShapeId>, waiting: &mut Vec<usize>) {
+        let way = cast.way();
+        self.tree.along_into(cast.along, &way, found, waiting);
+        found.extend(self.newcomers.along(cast.along).filter(|shape| spans[*shape].meets(&way)));
     }
 }
 
@@ -308,8 +312,6 @@ impl Scene {
         }
     }
 
-    /// What the game has loaded long before a fight is in its trees. The next ones are on their way, and the engine has
-    /// learned how much to do in a step to finish one in time.
     pub fn index_everything(&mut self) {
         let Queries { still, movable, spans, .. } = &mut self.queries;
         for index in [still, movable] {
@@ -330,7 +332,6 @@ impl Scene {
         found
     }
 
-    /// A hit shortens the way for every shape that is tested after it, which changes the last bits of their hits.
     pub fn nearest(&mut self, cast: &Cast, counts: impl Fn(&Shape) -> bool) -> Option<(ShapeId, Hit)> {
         self.update_who_was_placed();
         let Queries { still, movable, spans, .. } = &mut self.queries;
@@ -348,5 +349,36 @@ impl Scene {
             }
         }
         nearest
+    }
+
+    pub fn nearest_many(
+        &mut self,
+        casts: &[Cast],
+        counts: impl Fn(&Shape) -> bool,
+        mut visit: impl FnMut(usize, Option<(ShapeId, Hit)>),
+    ) {
+        self.update_who_was_placed();
+        let Queries { still, movable, spans, .. } = &mut self.queries;
+        for index in [&mut *still, &mut *movable] {
+            index.commit(spans, false);
+        }
+        let mut found = Vec::new();
+        let mut waiting = Vec::new();
+        for (cast_index, cast) in casts.iter().enumerate() {
+            let mut nearest: Option<(ShapeId, Hit)> = None;
+            for index in [&mut *still, &mut *movable] {
+                index.along_into(cast, spans, &mut found, &mut waiting);
+                for id in found.iter().copied() {
+                    let shape = &self.shapes[id];
+                    if !counts(shape) {
+                        continue;
+                    }
+                    let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));
+                    let reach = nearest.map_or(cast.reach, |(_, hit)| hit.distance);
+                    nearest = cast.meets(shape, &place, reach).map(|hit| (id, hit)).or(nearest);
+                }
+            }
+            visit(cast_index, nearest);
+        }
     }
 }
