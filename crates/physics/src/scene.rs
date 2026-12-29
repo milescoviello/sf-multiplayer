@@ -121,7 +121,7 @@ pub(crate) struct Pair {
     patches: Vec<Patch>,
     pub(crate) contacts: Vec<Contact>,
     has_just_met: bool,
-    has_met_before: bool,
+    pub(crate) has_met_before: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -518,6 +518,9 @@ impl Scene {
                 listed.push(key);
                 continue;
             }
+            if has_met_before {
+                self.lose(key);
+            }
             if is_moving {
                 self.unlist(key);
             } else {
@@ -700,7 +703,7 @@ impl Scene {
             if let Some(id) = pair.id {
                 self.pair_ids.give_back(id);
             }
-            if !pair.contacts.is_empty() {
+            if !pair.contacts.is_empty() || pair.has_met_before {
                 self.lose(key);
             }
         }

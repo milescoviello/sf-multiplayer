@@ -5,6 +5,7 @@ use sf_client::arena::Arena;
 use sf_client::net::{BrokenPiece, MovedObject};
 use sf_client::walls::Walls;
 use sf_maps::{Body, Collider, Destructible, GameMap, Node, Part, PhysicsSettings, Shape, Surface, Synced, Tree};
+use sf_world::GameFiles;
 
 const FRAME: f32 = 1.0 / 60.0;
 const US: u8 = 0;
@@ -100,4 +101,21 @@ fn what_lies_on_a_piece_falls_once_the_host_says_that_it_broke() {
     (0..120).for_each(|_| arena.step(FRAME, 1.0));
     assert!((place(&arena, 2).y - -4.5).abs() < 0.1, "it lies on the floor: {}", place(&arena, 2));
     assert!(arena.take_broken_pieces().is_empty(), "only who breaks it tells the others");
+}
+
+#[test]
+#[ignore = "needs an installed copy of the game: SF_GAME_DATA=.../StickFight_Data"]
+fn two_players_go_through_every_map_in_a_row() {
+    let game = std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA is set");
+    let files = GameFiles::read(game.as_ref()).expect("the game's files are read");
+    let mut arena = Arena::new(files.anatomy.clone(), files.pack.physics.clone());
+    [0, 1].into_iter().for_each(|slot| arena.play(slot, Vec2::new(5.0, f32::from(slot))));
+    for map in &files.pack.maps {
+        arena.enter(&Walls::default(), &Walls::default(), Some(map));
+        let point = |slot: u8| map.spawn_points.get(usize::from(slot)).unwrap_or(&map.spawn_points[0]);
+        arena.begin_at(|slot| Vec2::new(point(slot)[1], point(slot)[2]));
+        arena.let_them_fight(true);
+        (0..240).for_each(|_| arena.step(FRAME, 1.0));
+        assert!(arena.map_places().values().all(|place| place.is_finite()), "{}", map.name);
+    }
 }
