@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
+use sf_characters::puppet::ground;
 use sf_characters::{Event, Input, Limb, Toss};
 use sf_game::invented::files;
+use sf_maps::{Body, Part};
 use sf_game::{
     Action, ActionLimits, Happening, OBSERVATION_FLOATS, OBSERVATION_FLOATS_PER_PLAYER, OBSERVATION_GROUND_RAYS,
     OBSERVATION_PLAYERS, OBSERVATION_PROJECTILES, Reward, TrainingMatch,
@@ -331,14 +333,21 @@ fn ground_cache_reuses_views_and_tracks_geometry() {
     let mut second = [0.0; OBSERVATION_FLOATS];
     played.write_observation(0, &mut second).expect("second observation");
     assert_eq!(first.map(f32::to_bits), second.map(f32::to_bits));
-    let shape = {
-        let game = played.game();
-        game.stage.scene.shapes.iter().position(|shape| {
-            shape.body.is_none() && shape.place.position.y.abs() < 2.0
-        })
-    }
-    .expect("a map shape");
-    played.game_mut().stage.scene.shapes[shape].place.position.y += 5.0;
+    let mut tree = ground([0.0, -0.5, 0.0], [4.0, 1.0, 60.0]);
+    let (drag, angular_drag, gravity, kinematic, is_smoothed) = (0.0, 0.05, false, false, false);
+    tree.nodes[0].parts.push(Part::Body(Body {
+        file_order: 0,
+        mass: 50.0,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        constraints: 0,
+    }));
+    let body = played.game_mut().stage.add(&tree, None)[0].expect("a map body");
+    played.game_mut().stage.scene.bodies[body].center_to_world.position.y += 5.0;
+    played.game_mut().stage.scene.body_was_placed(body);
     played.write_observation(0, &mut second).expect("observation after geometry change");
     assert_ne!(first.map(f32::to_bits), second.map(f32::to_bits));
 }
