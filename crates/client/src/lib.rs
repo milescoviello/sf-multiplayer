@@ -19,6 +19,7 @@ pub mod local;
 pub mod mixer;
 pub mod music;
 pub mod net;
+pub mod network_player;
 pub mod noise;
 pub mod noises;
 pub mod online;

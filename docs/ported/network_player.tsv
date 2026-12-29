@@ -1,6 +1,6 @@
-NetworkPlayer.CreateNetworkPositionPackage	own	crates/client/src/net.rs::PlayerState::encode	rig averaging and look rotation remain in #304
-NetworkPlayer.CreateNetworkWeaponPackage	own	crates/client/src/net.rs::PlayerState::encode	fight state and projectile collection remain in #304
+NetworkPlayer.CreateNetworkPositionPackage	port	crates/client/src/network_player.rs#create_network_position_package	rig averaging and vector quantization have tests
+NetworkPlayer.CreateNetworkWeaponPackage	port	crates/client/src/network_player.rs#create_network_weapon_package	fight-state projectile selection has tests
 NetworkPlayer.SendNewClientStatePackage	port	crates/client/src/net.rs#encode_player_state	field order and projectile layout have byte tests; allocation remains own
 NetworkPlayer.SyncClientState	port	crates/client/src/net.rs#decode_player_state	field parsing has byte tests; interpolation remains in #304
-NetworkPlayer.NetworkPositionPackage.get_Size	port	crates/client/src/net.rs#network_position_package_size
-NetworkPlayer.NetworkWeaponPackage.get_Size	port	crates/client/src/net.rs#network_weapon_package_size
+NetworkPlayer.NetworkPositionPackage.get_Size	port	crates/client/src/network_player.rs::NetworkPositionPackage::size
+NetworkPlayer.NetworkWeaponPackage.get_Size	port	crates/client/src/network_player.rs::NetworkWeaponPackage::size
