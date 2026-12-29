@@ -9,6 +9,7 @@ mod sheets;
 mod sparks;
 mod stage;
 mod surfaces;
+mod uploads;
 
 use std::error::Error;
 
@@ -21,9 +22,32 @@ pub use sheets::Sheets;
 pub use sparks::Sparks;
 pub use stage::{Camera, Frame, Stage};
 pub use surfaces::Surfaces;
+pub use uploads::{Drawing, Uploads};
 
 pub const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct Target {
+    pub texture: wgpu::Texture,
+    pub view: wgpu::TextureView,
+}
+
+impl Target {
+    pub fn new(gpu: &Gpu, size: [u32; 2], format: wgpu::TextureFormat) -> Self {
+        gpu.target(size, format).into()
+    }
+
+    pub fn size(&self) -> [u32; 2] {
+        [self.texture.width(), self.texture.height()]
+    }
+}
+
+impl From<wgpu::Texture> for Target {
+    fn from(texture: wgpu::Texture) -> Self {
+        Self { view: view_of(&texture), texture }
+    }
+}
 
 pub struct Gpu {
     pub device: wgpu::Device,

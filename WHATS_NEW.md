@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: twice as many pictures a second
+
+- The client draws a match with two players at about 1,500 instead of 750 pictures a second (1920x1080, RTX 4070 Ti),
+  and every picture is the same. It keeps what does not change: the closed menu, which was drawn above the picture all
+  the time, the bindings of the image effects, and the buffers of everything that moves.
+- `sf-client --speed` plays a recorded match as fast as the computer can draw it and prints the pictures a second.
+- The image effects round the same way however long the client runs. The graphics driver compiles a shader again when its
+  settings stay the same for some pictures, which changed single pixels by one step.
+
 ## 2026-12-29: win counts follow the canvas
 
 - The WinCounter canvas now follows Show Wins, player slots and winner events, with visibility and refresh tests.

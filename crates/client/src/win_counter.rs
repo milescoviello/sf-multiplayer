@@ -111,7 +111,7 @@ mod tests {
     }
 
     fn shown(board: &Board) -> Vec<usize> {
-        board.sheets().into_iter().map(|sheet| sheet.element).collect()
+        board.sheets(None).iter().map(|sheet| sheet.element).collect()
     }
 
     #[test]
@@ -129,6 +129,6 @@ mod tests {
         assert!(shown(&board).contains(&1) && !shown(&board).contains(&2));
         counter.toggle(&mut board, false, [None; 4]);
         assert!(!counter.enabled);
-        assert_eq!(board.sheets().len(), 0);
+        assert_eq!(board.sheets(None).len(), 0);
     }
 }

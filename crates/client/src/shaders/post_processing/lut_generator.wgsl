@@ -14,7 +14,6 @@ struct Settings {
     lut: vec4f,
     saturation: f32,
     contrast: f32,
-    zero: u32,
 }
 
 @group(0) @binding(0) var<uniform> settings: Settings;
@@ -104,6 +103,7 @@ fn curved(color: vec3f) -> vec3f {
 
 @fragment
 fn generate(in: Fragment) -> @location(0) vec4f {
+    zero = in.zero;
     let at = in.uv - settings.lut.yz;
     let red = fract(at.x * settings.lut.x);
     let place = vec3f(red, at.y, kept_1(at.x - kept_1(red / settings.lut.x)));

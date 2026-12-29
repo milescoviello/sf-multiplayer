@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::error::Error;
+use std::sync::Arc;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::{Burst, Event, Piece};
@@ -165,14 +166,14 @@ impl Show {
 
     pub fn loose(&self, lying: impl Iterator<Item = (Model, Affine3A)>) -> Loose<'_> {
         let Props { shots, devices, gestures, announcer, talk, .. } = &self.props;
-        let texts = announcer.iter().flat_map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
+        let texts = announcer.iter().map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
         let crown = self.crown_at.map(|at| (Model::Crown, Affine3A { translation: at.into(), ..self.props.crown }));
         Loose {
             models: lying.chain(shots.models()).chain(devices.models()).chain(crown).collect(),
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
             sheets: texts.collect(),
-            menu: Vec::new(),
+            menu: Arc::default(),
         }
     }
 

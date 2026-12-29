@@ -1,9 +1,9 @@
 use glam::Mat4;
 use sf_maps::draw::Art;
 
-use super::Gpu;
 use super::pieces::{Paint, paint};
 use super::surfaces::{Instance, Surface, Surfaces, Vertex};
+use super::{Drawing, Gpu};
 use crate::figure::Outline;
 
 pub struct Ribbons {
@@ -22,13 +22,7 @@ impl Ribbons {
         Self { materials }
     }
 
-    pub fn draw(
-        &self,
-        gpu: &Gpu,
-        surfaces: &Surfaces,
-        pass: &mut wgpu::RenderPass<'_>,
-        ribbons: impl IntoIterator<Item = (usize, Outline)>,
-    ) {
+    pub fn draw(&self, drawing: &mut Drawing<'_>, ribbons: impl IntoIterator<Item = (usize, Outline)>) {
         let rows = Mat4::IDENTITY.transpose().to_cols_array_2d();
         for (material, outline) in ribbons {
             let Some((paint, image)) = self.materials.get(material).and_then(Option::as_ref) else { continue };
@@ -42,8 +36,7 @@ impl Ribbons {
                 uv: [0.0; 2],
             };
             let vertices: Vec<Vertex> = outline.corners.iter().map(corner).collect();
-            let vertices = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices));
-            let indices = gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&outline.triangles));
+            let (vertices, indices) = (drawing.upload(&vertices), drawing.upload(&outline.triangles));
             let Paint { color, emission, uv_scale_offset, metallic_cutoff, .. } = *paint;
             let place = Instance {
                 rows: [rows[0], rows[1], rows[2]],
@@ -53,12 +46,13 @@ impl Ribbons {
                 metallic_cutoff,
                 is_batched: 0,
             };
-            let place = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::bytes_of(&place));
-            pass.set_pipeline(surfaces.of(Surface { shading: paint.shading, mirrored: false }));
+            let place = drawing.upload(&[place]);
+            let pass = &mut drawing.pass;
+            pass.set_pipeline(drawing.surfaces.of(Surface { shading: paint.shading, mirrored: false }));
             pass.set_bind_group(1, image, &[]);
-            pass.set_vertex_buffer(0, vertices.slice(..));
-            pass.set_vertex_buffer(1, place.slice(..));
-            pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.set_vertex_buffer(0, vertices.slice());
+            pass.set_vertex_buffer(1, place.slice());
+            pass.set_index_buffer(indices.slice(), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..outline.triangles.len() as u32 * 3, 0, 0..1);
         }
     }

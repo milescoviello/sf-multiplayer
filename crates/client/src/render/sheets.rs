@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use glam::{Mat4, Vec2, Vec3};
 use sf_maps::draw::Art;
 
-use super::Gpu;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
+use super::{Drawing, Gpu};
 use crate::board::{Ink, Sheet};
 
 const PICTURES: Surface = Surface { shading: Shading::Sprite, mirrored: false };
@@ -25,14 +25,7 @@ impl Sheets {
         Self { images: groups }
     }
 
-    pub fn draw(
-        &self,
-        gpu: &Gpu,
-        surfaces: &Surfaces,
-        pass: &mut wgpu::RenderPass<'_>,
-        sheets: &[Sheet],
-        (clip_from_world, size): (Mat4, [u32; 2]),
-    ) {
+    pub fn draw(&self, drawing: &mut Drawing<'_>, sheets: &[&Sheet], (clip_from_world, size): (Mat4, [u32; 2])) {
         let quads = sheets.iter().flat_map(|sheet| &sheet.quads);
         let corner = |(at, uv): &(Vec3, Vec2)| Vertex {
             position: at.to_array(),
@@ -45,18 +38,18 @@ impl Sheets {
         if vertices.is_empty() {
             return;
         }
-        let instances: Vec<Instance> = sheets.iter().map(instance).collect();
-        let vertices = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices));
-        let instances = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&instances));
-        pass.set_vertex_buffer(0, vertices.slice(..));
-        pass.set_vertex_buffer(1, instances.slice(..));
+        let instances: Vec<Instance> = sheets.iter().copied().map(instance).collect();
+        let (vertices, instances) = (drawing.upload(&vertices), drawing.upload(&instances));
+        let pass = &mut drawing.pass;
+        pass.set_vertex_buffer(0, vertices.slice());
+        pass.set_vertex_buffer(1, instances.slice());
         let mut first = 0;
         for (number, sheet) in (0..).zip(sheets) {
             let last = first + sheet.quads.len() as u32 * 6;
             let [x, y, width, height] = left_by_the_masks(&sheet.masks, clip_from_world, size);
             if let Some(image) = self.images.get(&sheet.image).filter(|_| width > 0 && height > 0) {
                 pass.set_scissor_rect(x, y, width, height);
-                pass.set_pipeline(surfaces.of(surface(sheet)));
+                pass.set_pipeline(drawing.surfaces.of(surface(sheet)));
                 pass.set_bind_group(1, image, &[]);
                 pass.draw(first..last, number..number + 1);
             }

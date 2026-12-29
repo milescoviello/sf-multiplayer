@@ -242,6 +242,16 @@ impl Options {
         if value == "OFF" { 0 } else { value.parse().unwrap_or(60) }
     }
 
+    pub fn lift_the_limits(&mut self) {
+        for row in &mut self.rows {
+            match row.setting {
+                Setting::Vsync => row.current = Some(0),
+                Setting::Framerate => row.current = row.values.iter().position(|value| value == "OFF"),
+                _ => {}
+            }
+        }
+    }
+
     pub fn resolution(&self) -> Option<[u32; 2]> {
         let row = self.rows.iter().find(|row| row.setting == Setting::Resolution)?;
         self.resolutions.get(row.current?).copied()

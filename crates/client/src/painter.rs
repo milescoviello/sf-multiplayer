@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
@@ -13,8 +14,8 @@ use crate::particles::Emitter;
 use crate::place::Placed;
 use crate::post_processing::PostProcessingBehaviour;
 use crate::render::{
-    Camera, DEPTH_FORMAT, Figures, Frame, Gpu, Player, Props, Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks,
-    Stage, Surfaces,
+    Camera, DEPTH_FORMAT, Drawing, Figures, Frame, Gpu, Player, Props, Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets,
+    Sparks, Stage, Surfaces, Target, Uploads,
 };
 use crate::shots::volleys;
 use crate::swarm::Swarm;
@@ -48,8 +49,8 @@ pub struct Loose<'a> {
     pub models: Vec<(Model, Affine3A)>,
     pub emitters: Vec<(usize, &'a Emitter)>,
     pub ribbons: Vec<(usize, Outline)>,
-    pub sheets: Vec<Sheet>,
-    pub menu: Vec<Sheet>,
+    pub sheets: Vec<Arc<[Sheet]>>,
+    pub menu: Arc<[Sheet]>,
 }
 
 #[derive(Default)]
@@ -83,16 +84,17 @@ pub struct Weaponry {
 }
 
 struct Targets {
-    scene: wgpu::Texture,
-    depth: wgpu::Texture,
-    screen: wgpu::Texture,
-    screen_with_menu: wgpu::Texture,
-    finished: wgpu::Texture,
+    scene: Target,
+    depth: Target,
+    screen: Target,
+    screen_with_menu: Target,
+    finished: Target,
 }
 
 pub struct Painter {
     pub gpu: Gpu,
     surfaces: Surfaces,
+    uploads: Uploads,
     main_effects: PostProcessingBehaviour,
     blurred_effects: PostProcessingBehaviour,
     menu_effects: PostProcessingBehaviour,
@@ -129,6 +131,7 @@ impl Painter {
             camera: Camera::new(&gpu, &surfaces),
             menu_camera: Camera::new(&gpu, &surfaces),
             surfaces,
+            uploads: Uploads::default(),
             main_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, main, &noise, art.images()),
             blurred_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, blurred, &noise, art.images()),
             menu_effects: PostProcessingBehaviour::new(&gpu, output, menu, &noise, art.images()),
@@ -276,13 +279,13 @@ impl Painter {
     }
 
     pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], players: &[Player], loose: Loose<'_>) {
-        if self.targets.as_ref().is_none_or(|held| [held.scene.width(), held.scene.height()] != size) {
+        if self.targets.as_ref().is_none_or(|held| held.scene.size() != size) {
             self.targets = Some(Targets {
-                scene: self.gpu.target(size, SCENE_FORMAT),
-                depth: self.gpu.target(size, DEPTH_FORMAT),
-                screen: self.gpu.target(size, SCREEN_FORMAT),
-                screen_with_menu: self.gpu.target(size, SCENE_FORMAT),
-                finished: self.gpu.target(size, self.output),
+                scene: Target::new(&self.gpu, size, SCENE_FORMAT),
+                depth: Target::new(&self.gpu, size, DEPTH_FORMAT),
+                screen: Target::new(&self.gpu, size, SCREEN_FORMAT),
+                screen_with_menu: Target::new(&self.gpu, size, SCENE_FORMAT),
+                finished: Target::new(&self.gpu, size, self.output),
             });
         }
         let Some(Targets { scene, depth, screen, screen_with_menu, finished }) = &self.targets else { return };
@@ -297,37 +300,38 @@ impl Painter {
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         let (props, shot_sparks, ribbons, sheets) = (&self.props, &self.shot_sparks, &self.ribbons, &self.sheets);
-        let is_behind = |sheet: &Sheet| sheet.quads.iter().flatten().any(|(at, _)| at.x > 0.0);
-        let (behind, in_front): (Vec<Sheet>, Vec<Sheet>) = loose.sheets.into_iter().partition(is_behind);
+        let is_behind = |sheet: &&Sheet| sheet.quads.iter().flatten().any(|(at, _)| at.x > 0.0);
+        let (behind, in_front): (Vec<&Sheet>, Vec<&Sheet>) =
+            loose.sheets.iter().flat_map(|sheets| &**sheets).partition(is_behind);
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         {
-            let mut pass = self.camera.begin(gpu, frame, &mut encoder);
-            let pass = &mut pass;
+            let pass = self.camera.begin(gpu, frame, &mut encoder);
+            let drawing = &mut Drawing { gpu, surfaces, uploads: &mut self.uploads, pass };
             if let Some(map) = &self.map {
-                map.stage.draw(surfaces, pass);
+                map.stage.draw(drawing);
             }
             if let Some(sheets) = sheets {
-                sheets.draw(gpu, surfaces, pass, &behind, (clip_from_world, size));
+                sheets.draw(drawing, &behind, (clip_from_world, size));
             }
             if let Some(props) = props {
-                props.draw(gpu, surfaces, pass, loose.models);
+                props.draw(drawing, loose.models);
             }
             if let Some(ribbons) = ribbons {
-                ribbons.draw(gpu, surfaces, pass, loose.ribbons);
+                ribbons.draw(drawing, loose.ribbons);
             }
             // Particles have random numbers of their own, so the pictures of the game leave them out.
             let draws_particles = self.random_seed.is_none();
             if let Some(Map { sparks, swarm, .. }) = self.map.as_ref().filter(|_| draws_particles) {
-                sparks.draw(gpu, surfaces, pass, swarm.emitters.iter().enumerate());
+                sparks.draw(drawing, swarm.emitters.iter().enumerate());
             }
             if let Some(sparks) = shot_sparks.as_ref().filter(|_| draws_particles) {
-                sparks.draw(gpu, surfaces, pass, loose.emitters);
+                sparks.draw(drawing, loose.emitters);
             }
             if let Some(figures) = figures {
-                figures.draw(gpu, surfaces, pass, &players);
+                figures.draw(drawing, &players);
             }
             if let Some(sheets) = sheets {
-                sheets.draw(gpu, surfaces, pass, &in_front, (clip_from_world, size));
+                sheets.draw(drawing, &in_front, (clip_from_world, size));
             }
         }
         if self.shown != Shown::Scene {
@@ -343,8 +347,9 @@ impl Painter {
                     background: wgpu::LoadOp::Load,
                     targets: [screen_with_menu, depth],
                 };
-                let mut pass = self.menu_camera.begin(gpu, frame, &mut encoder);
-                sheets.draw(gpu, surfaces, &mut pass, &loose.menu, (clip_from_menu, size));
+                let pass = self.menu_camera.begin(gpu, frame, &mut encoder);
+                let drawing = &mut Drawing { gpu, surfaces, uploads: &mut self.uploads, pass };
+                sheets.draw(drawing, &loose.menu.iter().collect::<Vec<_>>(), (clip_from_menu, size));
             }
             self.menu_effects.on_render_image(gpu, &mut encoder, screen_with_menu, finished, &mut self.random);
         }
@@ -354,6 +359,7 @@ impl Painter {
             Shown::Screen => finished,
         };
         self.menu_effects.turn_over(gpu, &mut encoder, shown, target);
-        self.gpu.queue.submit([encoder.finish()]);
+        self.uploads.send(gpu);
+        gpu.queue.submit([encoder.finish()]);
     }
 }

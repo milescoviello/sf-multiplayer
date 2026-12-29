@@ -1,11 +1,11 @@
 use sf_maps::draw::{ChromaticAberration, Image};
 
 use super::post_processing_behaviour::Uber;
-use crate::render::{Gpu, upload};
+use crate::render::{Gpu, Target, upload};
 
 pub struct ChromaticAberrationComponent {
     intensity: f32,
-    pub spectrum: wgpu::Texture,
+    pub spectrum: Target,
 }
 
 impl ChromaticAberrationComponent {
@@ -15,7 +15,7 @@ impl ChromaticAberrationComponent {
             Some(spectrum) => upload(gpu, &images[spectrum]),
             None => gpu.texture([3, 1], wgpu::TextureFormat::Rgba8Unorm, &RED_GREEN_BLUE),
         };
-        Self { intensity: settings.intensity, spectrum }
+        Self { intensity: settings.intensity, spectrum: spectrum.into() }
     }
 
     pub fn prepare(&self, uber: &mut Uber) {

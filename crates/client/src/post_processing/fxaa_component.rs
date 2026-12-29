@@ -2,7 +2,7 @@ use bytemuck::{Pod, Zeroable};
 
 use super::dithering_component::Dithering;
 use super::graphics_utils::{GraphicsUtils, Pass};
-use crate::render::Gpu;
+use crate::render::{Gpu, Target};
 
 const SHADER: &str = include_str!("../shaders/post_processing/fxaa.wgsl");
 const QUALITY_PRESETS: [[f32; 3]; 5] =
@@ -19,8 +19,6 @@ struct Uniforms {
     dithering: [f32; 4],
     quality: [f32; 3],
     has_dithering: u32,
-    zero: u32,
-    padding: [u32; 3],
 }
 
 impl FxaaComponent {
@@ -31,9 +29,9 @@ impl FxaaComponent {
     pub fn render(
         &self,
         gpu: &Gpu,
-        utils: &GraphicsUtils,
+        utils: &mut GraphicsUtils,
         encoder: &mut wgpu::CommandEncoder,
-        source: &wgpu::Texture,
+        source: &Target,
         dithering: Option<&Dithering>,
         destination: &wgpu::TextureView,
     ) {
@@ -41,8 +39,6 @@ impl FxaaComponent {
             dithering: dithering.map_or([0.0; 4], |dithering| dithering.coordinates),
             quality: self.quality,
             has_dithering: u32::from(dithering.is_some()),
-            zero: 0,
-            padding: [0; 3],
         };
         let noise = dithering.map_or(source, |dithering| dithering.texture);
         utils.blit(gpu, encoder, self.fxaa, &uniforms, &[source, source, source, noise], destination);

@@ -3,10 +3,10 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Affine3A, Mat3A, Vec4};
 use sf_maps::draw::{Art, Scene};
 
-use super::Gpu;
 use super::forward_shader_render_loop::RuntimeNumbers;
 use super::pieces::{Batch, Builder, ImageGroups, rows, sort};
 use super::surfaces::{Instance, Surfaces};
+use super::{Drawing, Gpu};
 use crate::place::Placed;
 use crate::weapons::Model;
 
@@ -55,13 +55,7 @@ impl Props {
         }
     }
 
-    pub fn draw(
-        &self,
-        gpu: &Gpu,
-        surfaces: &Surfaces,
-        pass: &mut wgpu::RenderPass<'_>,
-        shown: impl IntoIterator<Item = (Model, Affine3A)>,
-    ) {
+    pub fn draw(&self, drawing: &mut Drawing<'_>, shown: impl IntoIterator<Item = (Model, Affine3A)>) {
         let shown: Vec<(&Prop, Affine3A)> =
             shown.into_iter().filter_map(|(model, world)| Some((self.by_model.get(&model)?, world))).collect();
         let instances: Vec<Instance> = shown
@@ -73,15 +67,16 @@ impl Props {
         if instances.is_empty() {
             return;
         }
-        let instances = gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&instances));
+        let instances = drawing.upload(&instances);
+        let pass = &mut drawing.pass;
         pass.set_vertex_buffer(0, self.vertices.slice(..));
-        pass.set_vertex_buffer(1, instances.slice(..));
+        pass.set_vertex_buffer(1, instances.slice());
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         let mut first = 0;
         for (prop, _) in shown {
             for batch in &prop.batches {
                 let own = first + batch.instances.start..first + batch.instances.end;
-                pass.set_pipeline(surfaces.of(batch.surface));
+                pass.set_pipeline(drawing.surfaces.of(batch.surface));
                 pass.set_bind_group(1, &batch.image, &[]);
                 pass.draw_indexed(batch.part.indices.clone(), batch.part.base_vertex, own);
             }

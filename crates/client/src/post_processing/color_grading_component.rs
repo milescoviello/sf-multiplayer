@@ -4,7 +4,7 @@ use sf_maps::draw::{ColorGrading, ColorGradingCurve, Curves, Tonemapping};
 
 use super::graphics_utils::GraphicsUtils;
 use super::post_processing_behaviour::Uber;
-use crate::render::{Gpu, SCENE_FORMAT, view_of};
+use crate::render::{Gpu, SCENE_FORMAT, Target};
 
 const SHADER: &str = include_str!("../shaders/post_processing/lut_generator.wgsl");
 const LOG_LUT_SIZE: u32 = 32;
@@ -12,7 +12,7 @@ const CURVE_PRECISION: u32 = 128;
 
 pub struct ColorGradingComponent {
     settings: ColorGrading,
-    pub baked_lut: wgpu::Texture,
+    pub baked_lut: Target,
 }
 
 #[repr(C)]
@@ -31,8 +31,7 @@ struct Uniforms {
     lut: [f32; 4],
     saturation: f32,
     contrast: f32,
-    zero: u32,
-    padding: u32,
+    padding: [u32; 2],
 }
 
 fn half(value: f32) -> u16 {
@@ -147,13 +146,13 @@ fn curve_values(curves: &Curves) -> Vec<f32> {
     rows.iter().flat_map(|row| times().flat_map(move |time| row.map(|curve| evaluate(curve, time)))).collect()
 }
 
-fn get_curve_texture(gpu: &Gpu, curves: &Curves) -> wgpu::Texture {
+fn get_curve_texture(gpu: &Gpu, curves: &Curves) -> Target {
     let texels: Vec<u16> = curve_values(curves).into_iter().map(half).collect();
-    gpu.texture([CURVE_PRECISION, 2], SCENE_FORMAT, bytemuck::cast_slice(&texels))
+    gpu.texture([CURVE_PRECISION, 2], SCENE_FORMAT, bytemuck::cast_slice(&texels)).into()
 }
 
-fn generate_lut(gpu: &Gpu, utils: &mut GraphicsUtils, settings: &ColorGrading) -> wgpu::Texture {
-    let baked_lut = gpu.target([LOG_LUT_SIZE * LOG_LUT_SIZE, LOG_LUT_SIZE], SCENE_FORMAT);
+fn generate_lut(gpu: &Gpu, utils: &mut GraphicsUtils, settings: &ColorGrading) -> Target {
+    let baked_lut = Target::new(gpu, [LOG_LUT_SIZE * LOG_LUT_SIZE, LOG_LUT_SIZE], SCENE_FORMAT);
     let wide = |value: Vec3| value.extend(0.0).to_array();
     let [neutral_1, neutral_2] = neutral_tonemapper(&settings.tonemapping);
     let uniforms = Uniforms {
@@ -170,13 +169,12 @@ fn generate_lut(gpu: &Gpu, utils: &mut GraphicsUtils, settings: &ColorGrading) -
         lut: [32.0, 2.0 / 4096.0, 1.0 / 64.0, 1.032_258],
         saturation: settings.saturation,
         contrast: settings.contrast,
-        zero: 0,
-        padding: 0,
+        padding: [0; 2],
     };
     let generate = utils.material(gpu, SHADER, &[("generate", SCENE_FORMAT)])[0];
     let curves = get_curve_texture(gpu, &settings.curves);
     let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    utils.blit(gpu, &mut encoder, generate, &uniforms, &[&curves], &view_of(&baked_lut));
+    utils.blit(gpu, &mut encoder, generate, &uniforms, &[&curves], &baked_lut.view);
     gpu.queue.submit([encoder.finish()]);
     baked_lut
 }
@@ -187,7 +185,7 @@ impl ColorGradingComponent {
     }
 
     pub fn prepare(&self, uber: &mut Uber) {
-        let [width, height] = [self.baked_lut.width() as f32, self.baked_lut.height() as f32];
+        let [width, height] = self.baked_lut.size().map(|side| side as f32);
         let exposure = f64::from(self.settings.post_exposure * std::f32::consts::LN_2).exp() as f32;
         uber.log_lut = [1.0 / width, 1.0 / height, height - 1.0, exposure];
     }

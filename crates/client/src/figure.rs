@@ -25,7 +25,7 @@ pub struct Figure {
     limbs: Vec<Limb>,
     hurt_material: Option<usize>,
     head: Option<Head>,
-    bodies: Vec<usize>,
+    bodies: Vec<Option<usize>>,
 }
 
 #[derive(Default)]
@@ -49,30 +49,37 @@ fn named(scene: &Scene, name: &str) -> Option<usize> {
 impl Figure {
     pub fn new(scene: &Scene) -> Self {
         let placed = Placed::of(scene);
-        let drawn = scene.lines.iter().filter(|(node, look)| placed.shown[*node] && !look.through.is_empty());
-        let limbs = drawn.map(|(_, look)| Limb {
-            through: look.through.clone(),
+        let lines = scene.lines.iter().filter(|(node, look)| placed.shown[*node] && !look.through.is_empty());
+        let lines: Vec<_> = lines.collect();
+        let head_node = named(scene, "headRenderer");
+        let needed = lines.iter().flat_map(|(_, look)| &look.through).copied().chain(head_node);
+        let nodes = placed.with_what_is_above(needed);
+        let place_of = |node: usize| nodes.binary_search(&node).ok();
+        let limbs = lines.iter().map(|(_, look)| Limb {
+            through: look.through.iter().filter_map(|node| place_of(*node)).collect(),
             width: look.width,
             width_along: look.width_along.clone(),
             corner_vertices: look.corner_vertices,
             cap_vertices: look.cap_vertices,
         });
-        let head = named(scene, "headRenderer").and_then(|node| {
+        let head = head_node.and_then(|node| {
             let drawable = scene.drawables.iter().find(|drawable| drawable.node == node)?;
             let Look::Sprite(look) = &drawable.look else { return None };
-            Some(Head { node, sprite: look.sprite? })
+            Some(Head { node: place_of(node)?, sprite: look.sprite? })
         });
         let bodies = named(scene, "Rigidbodies").map_or_else(Vec::new, |parent| {
-            (0..scene.nodes.len()).filter(|node| scene.nodes[*node].parent == Some(parent)).collect()
+            let bodies = (0..scene.nodes.len()).filter(|node| scene.nodes[*node].parent == Some(parent));
+            bodies.map(place_of).collect()
         });
         let limbs = limbs.collect();
         let hurt_material = scene.lines.iter().find_map(|(_, look)| look.hurt_material);
-        Self { placed, limbs, hurt_material, head, bodies }
+        Self { placed: placed.only(&nodes), limbs, hurt_material, head, bodies }
     }
 
     pub fn posed(&self, limbs: &Limbs) -> Vec<Affine3A> {
         self.placed.changed(|index, placed| {
-            let Some(limb) = self.bodies.iter().position(|body| *body == index).and_then(|limb| limbs.get(limb)) else {
+            let Some(limb) = self.bodies.iter().position(|body| *body == Some(index)).and_then(|limb| limbs.get(limb))
+            else {
                 return placed;
             };
             let (scale, ..) = placed.to_scale_rotation_translation();

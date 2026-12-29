@@ -46,6 +46,7 @@ pub mod show;
 pub mod sight;
 pub mod spawned;
 pub mod speaker;
+pub mod stopwatch;
 pub mod swarm;
 pub mod syncable;
 pub mod talk;
