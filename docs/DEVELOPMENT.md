@@ -86,14 +86,16 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it. A local match needs
   no server: the client plays it with `sf-game`. Settings persist in `sf-client/options.json` under the user config directory;
   `SF_CLIENT_OPTIONS` overrides that path.
-  `--pictures FOLDER LEVEL...` draws the frozen first moment of each level in a window and saves three pictures: without
-  effects, with those of the main camera, and with those of the menu camera as well, as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, frame by frame like the recording FILE.steps, and saves a picture of each FRAME. `--speed FILE.play` plays the same match in the window without VSync and without a limit, and prints the pictures a second and the slowest picture of each map. The pictures to compare them with come from the real game:
-  `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. Both start the noise
+  `--pictures FOLDER LEVEL...` draws the frozen first moment of each level in a window and saves two pictures: without
+  effects, and as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, frame by frame like the recording FILE.steps, and saves a picture of each FRAME. `--speed FILE.play` plays the same match in the window without VSync and without a limit, and prints the pictures a second and the slowest picture of each map. The pictures to compare them with come from the real game:
+  `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. The recorder
+  keeps the frame the engine draws itself, at 1920x1080: a camera that draws again after the frame rounds to 8 bits
+  between the cameras, and what waits for the end of the frame has moved on. Client and recorder start the noise
   again with seed 1234 for each picture and leave particles out, which are random. The recorder also writes
   `LEVEL-numbers.tsv` with the numbers the engine hands out while it runs: at equal depth it draws by them, so the same
   level looks different after other levels. Copy these files into the folder of `--pictures` and the client draws by them.
   `cargo run --release -p sf-client --example compare_pictures -- GAME_DATA REFERENCE_FOLDER CLIENT_FOLDER
-  [LEVEL...]` compares the three pictures of each level, without levels all of the reference folder. Only identical pixels
+  [LEVEL...]` compares both pictures of each level, without levels all of the reference folder. Only identical pixels
   count. It prints one `pictures/MAP EXACT ALL` line per map for `cargo run -p sf-progress -- note pictures`, names the
   first difference of each picture on stderr and saves amplified difference pictures in `CLIENT_FOLDER/diffs/`. Record and
   draw on the same graphics card: another one rounds differently.

@@ -25,12 +25,9 @@ use crate::weapons::Model;
 
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
 
-const SCREEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
     Scene,
-    MainCamera,
     Screen,
 }
 
@@ -88,7 +85,6 @@ struct Targets {
     scene: Target,
     depth: Target,
     screen: Target,
-    screen_with_menu: Target,
     finished: Target,
 }
 
@@ -134,8 +130,8 @@ impl Painter {
             menu_camera: Camera::new(&gpu, &surfaces),
             surfaces,
             finisher,
-            main_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, main, &noise, art.images()),
-            blurred_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, blurred, &noise, art.images()),
+            main_effects: PostProcessingBehaviour::new(&gpu, SCENE_FORMAT, main, &noise, art.images()),
+            blurred_effects: PostProcessingBehaviour::new(&gpu, SCENE_FORMAT, blurred, &noise, art.images()),
             menu_effects: PostProcessingBehaviour::new(&gpu, output, menu, &noise, art.images()),
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
@@ -286,12 +282,11 @@ impl Painter {
             self.targets = Some(Targets {
                 scene: Target::new(&self.gpu, size, SCENE_FORMAT),
                 depth: Target::new(&self.gpu, size, DEPTH_FORMAT),
-                screen: Target::new(&self.gpu, size, SCREEN_FORMAT),
-                screen_with_menu: Target::new(&self.gpu, size, SCENE_FORMAT),
+                screen: Target::new(&self.gpu, size, SCENE_FORMAT),
                 finished: Target::new(&self.gpu, size, self.output),
             });
         }
-        let Some(Targets { scene, depth, screen, screen_with_menu, finished }) = &self.targets else {
+        let Some(Targets { scene, depth, screen, finished }) = &self.targets else {
             return recording;
         };
         if let Some(seed) = self.random_seed {
@@ -337,23 +332,17 @@ impl Painter {
                 sheets.draw(drawing, &in_front, (clip_from_world, size));
             }
         }
-        if self.shown != Shown::Scene {
+        if self.shown == Shown::Screen {
             let effects = if self.is_blurred { &mut self.blurred_effects } else { &mut self.main_effects };
             effects.on_render_image(gpu, &mut recording, scene, screen, &mut self.random);
-        }
-        if self.shown == Shown::Screen {
-            self.menu_effects.copy(gpu, &mut recording, screen, screen_with_menu);
             if let Some(sheets) = sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
                 let clip_from_menu = turned_over(View::clip_from_menu(aspect));
-                let frame = Frame {
-                    clip_from_world: clip_from_menu,
-                    background: wgpu::LoadOp::Load,
-                    targets: [screen_with_menu, depth],
-                };
+                let frame =
+                    Frame { clip_from_world: clip_from_menu, background: wgpu::LoadOp::Load, targets: [screen, depth] };
                 let mut drawing = self.menu_camera.begin((gpu, surfaces), frame, &mut recording);
                 sheets.draw(&mut drawing, &loose.menu.iter().collect::<Vec<_>>(), (clip_from_menu, size));
             }
-            self.menu_effects.on_render_image(gpu, &mut recording, screen_with_menu, finished, &mut self.random);
+            self.menu_effects.on_render_image(gpu, &mut recording, screen, finished, &mut self.random);
         }
         recording
     }
@@ -376,10 +365,9 @@ impl Painter {
     }
 
     fn turn_over(&mut self, target: &wgpu::TextureView, recording: &mut Recording) {
-        let Some(Targets { scene, screen, finished, .. }) = &self.targets else { return };
+        let Some(Targets { scene, finished, .. }) = &self.targets else { return };
         let shown = match self.shown {
             Shown::Scene => scene,
-            Shown::MainCamera => screen,
             Shown::Screen => finished,
         };
         self.menu_effects.turn_over(&self.gpu, recording, shown, target);

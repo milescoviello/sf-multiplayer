@@ -287,12 +287,15 @@ impl Brawl {
         self.note_what_the_devices_have();
     }
 
-    pub(crate) fn end_the_frame_of_the_devices(&mut self, stage: &mut Stage, seconds: f32, made_before: u64) {
+    pub(crate) fn pass_the_late_update_of_new_devices(&mut self, stage: &mut Stage, seconds: f32, made_before: u64) {
+        for (_, device) in self.devices.iter_mut().filter(|(id, _)| **id > made_before) {
+            device.level.late_update(stage, seconds);
+        }
+    }
+
+    pub(crate) fn end_the_frame_of_the_devices(&mut self, stage: &mut Stage) {
         for id in self.devices.keys().copied().collect::<Vec<_>>() {
             let Some(device) = self.devices.get_mut(&id) else { continue };
-            if id > made_before {
-                device.level.late_update(stage, seconds);
-            }
             device.level.end_the_frame(stage);
             if let Some(hole) = &mut device.hole {
                 hole.measure(&device.level);

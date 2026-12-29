@@ -81,11 +81,6 @@ fn upsampled(picture: texture_2d<f32>, uv: vec2f, texel: vec2f, scale: f32) -> v
 }
 
 @fragment
-fn copy(in: Fragment) -> @location(0) vec4f {
-    return vec4f(smooth_at(main_texture, in.uv), 1.0);
-}
-
-@fragment
 fn turn_over(in: Fragment) -> @location(0) vec4f {
     let last_row = i32(textureDimensions(main_texture).y) - 1;
     let place = vec2i(in.position.xy);

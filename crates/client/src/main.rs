@@ -30,8 +30,8 @@ Escape opens and closes the menu, F11 toggles fullscreen.
 LEVEL opens one level to look at: arrow keys change the level, drag and scroll to look around, R resets the view and E
 switches the effects.
 SF_CLIENT_OPTIONS overrides the options file path.
---pictures saves LEVEL-plain.png, LEVEL-final.png and LEVEL-screen.png per level, without effects, with those of the main
-camera and with those of the menu camera as well, and shows each one in a window.
+--pictures saves LEVEL-plain.png without effects and LEVEL-screen.png as on the screen per level, and shows each one in a
+window.
 --watch joins a lobby on a server (default MAIN) and follows it, with a stick figure per player.
 --play joins a lobby as a player: A and D run, W jumps, S ducks, the mouse aims, its left button punches and its right
 button blocks. A controller uses the left stick or D-pad to move, the right stick to aim, Action1 or LeftBumper to jump,

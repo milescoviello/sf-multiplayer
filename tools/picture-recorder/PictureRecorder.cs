@@ -50,21 +50,28 @@ namespace PictureRecorder
             HoldBack(typeof(RandomScale));
             // A physics step writes the places of the bodies back with other last bits.
             Time.timeScale = 0f;
+            Camera.onPreCull += view =>
+            {
+                if (view != shown) return;
+                view.orthographicSize = Shot.HalfHeight;
+                view.transform.position = new Vector3(view.transform.position.x, 0f, 0f);
+            };
+            Screen.SetResolution(Shot.Width, Shot.Height, false);
+            for (int i = 0; i < 10; i++) yield return null;
             SceneManager.sceneLoaded += Freeze;
             foreach (int map in maps)
             {
                 yield return SceneManager.LoadSceneAsync(map, LoadSceneMode.Additive);
                 RuntimeNumbers.Write(Path.Combine(folder, map + "-numbers.tsv"), SceneManager.GetSceneByBuildIndex(map));
                 effects.enabled = false;
-                Shoot(map + "-plain.png", shown);
-                Shot.StartNoiseAgain(effects);
+                Shot.Save(Path.Combine(folder, map + "-plain.png"), shown);
+                effects.enabled = true;
                 // The first picture after a level loads ends in other last bits on two levels. In play the effects run in
                 // every frame, so a later one counts.
-                Shoot(map + "-final.png", shown);
-                Shot.StartNoiseAgain(effects);
-                Shoot(map + "-final.png", shown);
-                Shot.StartNoiseAgain(effects, menu.GetComponent<PostProcessingBehaviour>());
-                Shoot(map + "-screen.png", shown, menu);
+                yield return null;
+                var exposure = new Exposure(shown, menu);
+                yield return new WaitForEndOfFrame();
+                exposure.Save(Path.Combine(folder, map + "-screen.png"));
                 if (map == maps[0])
                 {
                     SaveGrading(effects, "grading.rgba16f");
@@ -105,6 +112,7 @@ namespace PictureRecorder
                 {
                     if (script == null) continue;
                     script.enabled = false;
+                    script.StopAllCoroutines();
                     if (script is MapInfo) script.transform.position = Vector3.zero;
                 }
                 foreach (BackGround background in root.GetComponentsInChildren<BackGround>(true))
@@ -112,15 +120,6 @@ namespace PictureRecorder
                     background.transform.position = Vector3.right * BackgroundDepth;
                 }
             }
-        }
-
-        private void Shoot(string name, Camera view, params Camera[] menu)
-        {
-            view.orthographicSize = Shot.HalfHeight;
-            view.transform.position = new Vector3(view.transform.position.x, 0f, 0f);
-            var cameras = new List<Camera> { view };
-            cameras.AddRange(menu);
-            Shot.Save(Path.Combine(folder, name), cameras.ToArray());
         }
 
         private void SaveGrading(PostProcessingBehaviour effects, string name)

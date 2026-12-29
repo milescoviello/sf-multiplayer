@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\picture-recorder\Exposure.cs" />
     <Compile Include="..\picture-recorder\RuntimeNumbers.cs" />
     <Compile Include="..\picture-recorder\Shot.cs" />
   </ItemGroup>

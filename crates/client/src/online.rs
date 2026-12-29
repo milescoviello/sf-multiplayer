@@ -442,6 +442,7 @@ impl Online {
     }
 
     pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
+        self.show.end_of_frame();
         let cue = self.round.pass(seconds);
         if cue == Some(Cue::BeReady) {
             let round_id = self.pending_map.and_then(|change| change.round_id);

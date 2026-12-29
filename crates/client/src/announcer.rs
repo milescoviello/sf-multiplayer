@@ -207,6 +207,10 @@ impl Announcer {
         self.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
     }
 
+    pub fn end_of_frame(&mut self) {
+        self.board.end_of_frame();
+    }
+
     pub fn sheets(&self) -> Arc<[Sheet]> {
         self.board.sheets(None)
     }

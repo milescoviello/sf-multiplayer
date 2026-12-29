@@ -8,32 +8,19 @@ namespace PictureRecorder
     {
         public const int Width = 1920;
         public const int Height = 1080;
+        public const int Seed = 1234;
         public const float HalfHeight = 1.78f * 10f * Height / Width;
 
-        public static void StartNoiseAgain(params PostProcessingBehaviour[] cameras)
-        {
-            foreach (PostProcessingBehaviour effects in cameras)
-            {
-                effects.enabled = false;
-                effects.enabled = true;
-            }
-            Random.InitState(1234);
-        }
 
-        public static void Save(string path, params Camera[] cameras)
+        public static void Save(string path, Camera view)
         {
             var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
-            foreach (Camera view in cameras) Render(view, target);
-            File.WriteAllBytes(path, Read(target, TextureFormat.RGB24).EncodeToPNG());
-            Object.Destroy(target);
-        }
-
-        private static void Render(Camera view, RenderTexture target)
-        {
             view.targetTexture = target;
             view.aspect = (float)Width / Height;
             view.Render();
             view.targetTexture = null;
+            File.WriteAllBytes(path, Read(target, TextureFormat.RGB24).EncodeToPNG());
+            Object.Destroy(target);
         }
 
         public static Texture2D Read(RenderTexture from, TextureFormat format)
