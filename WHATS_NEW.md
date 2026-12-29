@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-28: the maps live in the client
+
+- The client computes the whole map on every machine, as the game does. Before, only what the server moved was in
+  motion: chains hung still, and lava, ghosts, pillars and falling platforms stood where the level file has them.
+- What the host moves glides between two messages, ghost platforms and pillars follow the host, and pieces break and
+  are reported.
+
 ## 2026-12-28: local play is as quiet as the game
 
 - In local play the server no longer greets players or warns them about their client.
