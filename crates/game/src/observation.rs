@@ -142,7 +142,7 @@ pub(crate) fn cache_ground_rays(
             || brawl.fighters.iter().any(|fighter| fighter.bodies.contains(&body) || fighter.holds_body(body));
     }
     casts.clear();
-    for player in controllers.iter() {
+    for player in controllers {
         let fighter = &brawl.fighters[player.fighter];
         let hip = fighter.bodies[Limb::Hip as usize];
         let hip_position = scene.bodies[hip].center_to_world.position;
