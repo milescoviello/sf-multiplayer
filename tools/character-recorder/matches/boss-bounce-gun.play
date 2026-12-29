@@ -1,0 +1,23 @@
+match
+steps 1100
+pictures 494 500 505 510 560 572 575 580 590 600 700 720 900
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 aim 1 0.3
+at 100 1 aim -1 0
+at 200 0 hurt 500 1
+at 480 0 fly 2
+at 490 0 take 58
+at 500 0 press jump
+at 504 0 release jump
+at 510 0 move 0 1
+at 540 0 move 0 0
+at 570 0 press punch
+at 574 0 release punch
+at 610 0 press punch
+at 640 0 release punch
+at 690 0 aim 0.5 -1

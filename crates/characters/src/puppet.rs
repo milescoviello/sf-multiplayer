@@ -6,7 +6,7 @@ use sf_physics::unity::Local;
 use crate::{
     Anatomy, Armament, Balance, BodyPart, CharacterInformation, Fighting, Flight, GrabHandler, HealthHandler, Limb,
     Movement, OnHit, PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, SetMovementAbility, Shot, Standing,
-    StepController, Weapon,
+    StepController, Weapon, WeaponEvents,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -198,6 +198,7 @@ fn shot() -> Shot {
             friction: 0.0,
             hard_friction: false,
             mask: u32::MAX,
+            dont_change_mask: false,
             spread: 0.0,
             ignore_players: false,
             ignore_rotation: false,
@@ -254,6 +255,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         grip: place(0.0),
         grip_follows_the_aim: None,
         aimers: vec![],
+        events: WeaponEvents::default(),
         muzzle: vec![place(1.2)],
         settings: weapon(is_gun),
         upright: None,

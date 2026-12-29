@@ -67,7 +67,7 @@ impl Brawl {
             if !stage.scene.is_here(body) {
                 continue;
             }
-            let weight = (stage.scene.bodies[body].mass / 500.0).clamp(0.01, 1.0);
+            let weight = (stage.scene.bodies[body].told_mass() / 500.0).clamp(0.01, 1.0);
             let struck = self.body_part(body).map(|(owner, _)| owner).filter(|_| damage > 0.0);
             if let Some(owner) = struck {
                 let target = match owner {

@@ -253,7 +253,7 @@ impl Scene {
     }
 
     pub(crate) fn shape_was_placed(&mut self, shape: ShapeId) {
-        if !self.shapes[shape].is_trigger && !self.queries.placed.contains(&shape) {
+        if !self.queries.placed.contains(&shape) {
             self.queries.placed.push(shape);
         }
     }
@@ -322,6 +322,7 @@ impl Scene {
             index.commit(spans, false);
             found.extend(index.inside(&room, spans));
         }
+        found.retain(|shape| !self.shapes[*shape].is_trigger);
         found
     }
 
@@ -329,6 +330,22 @@ impl Scene {
         let mut nearest = None;
         self.nearest_many(std::slice::from_ref(cast), counts, |_, hit| nearest = hit);
         nearest
+    }
+
+    pub fn all_in_the_way(&mut self, cast: &Cast, counts: impl Fn(&Shape) -> bool) -> Vec<(ShapeId, Hit)> {
+        self.update_who_was_placed();
+        let Queries { still, movable, spans, .. } = &mut self.queries;
+        let (mut found, mut waiting, mut hits) = (Vec::new(), Vec::new(), Vec::new());
+        for index in [still, movable] {
+            index.commit(spans, false);
+            index.along_into(cast, spans, &mut found, &mut waiting);
+            for id in found.iter().copied().filter(|id| !self.shapes[*id].is_trigger && counts(&self.shapes[*id])) {
+                let shape = &self.shapes[id];
+                let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));
+                hits.extend(cast.meets(shape, &place, cast.reach).map(|hit| (id, hit)));
+            }
+        }
+        hits
     }
 
     pub fn nearest_many(
@@ -350,7 +367,7 @@ impl Scene {
                 index.along_into(cast, spans, &mut found, &mut waiting);
                 for id in found.iter().copied() {
                     let shape = &self.shapes[id];
-                    if !counts(shape) {
+                    if shape.is_trigger || !counts(shape) {
                         continue;
                     }
                     let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));

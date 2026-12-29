@@ -4,7 +4,7 @@ use sf_maps::{Curve, Result};
 use sf_physics::Scene;
 use sf_physics::math::vec3;
 use sf_physics::script::turn_vector;
-use sf_stage::Stage;
+use sf_stage::{Frame, Stage};
 
 use super::anatomy::Anatomy;
 use super::armory::{Armament, Leftover};
@@ -12,7 +12,7 @@ use super::body_part::BodyPart;
 use super::fighter::rig::FORWARD;
 use super::fighter::{Event, Fighter, Held, in_a_ball};
 use super::fighting::Fighting;
-use super::{FromScript, curve};
+use super::{FromScript, WeaponPart, curve};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Weapon {
@@ -101,8 +101,15 @@ impl FromScript for Weapon {
 }
 
 impl Weapon {
-    pub(crate) fn on_enable(mut held: Held, armament: &Armament) -> Held {
+    pub(crate) fn on_enable(mut held: Held, armament: &Armament, counter: f32, frame: Frame) -> Held {
         held.body_part.iter_mut().for_each(BodyPart::on_enable);
+        if counter > 0.0 {
+            WeaponPart::invoke(&mut held.parts, &armament.events.ready_to_shoot_event, frame);
+        } else if armament.settings.lasts_seconds != 0.0 {
+            WeaponPart::invoke(&mut held.parts, &armament.events.swing_event, frame);
+            (held.can_shoot, held.since_shot) = (false, counter);
+        }
+        held.parts.iter_mut().for_each(WeaponPart::awake);
         Held {
             has_its_zone_on: true,
             grasp: None,
@@ -116,11 +123,15 @@ impl Weapon {
         }
     }
 
-    pub(crate) fn call_swing_event(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene) {
+    pub(crate) fn call_swing_event(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, weapon: usize) {
         const BLINKS_BY: f32 = 3.0;
         if fighter.armament(anatomy).is_some_and(|armament| armament.blinks) {
             fighter.blink(scene, fighter.aim.forward * BLINKS_BY);
             fighter.events.push(Event::LeftATrail);
+        }
+        let frame = fighter.frame;
+        if let Some(own) = fighter.own_weapon(weapon) {
+            WeaponPart::invoke(&mut own.parts, &anatomy.armory[weapon].events.swing_event, frame);
         }
     }
 
@@ -150,6 +161,14 @@ impl Weapon {
         {
             fighter.fighting.counter = 0.0;
             Self::actually_shoot(fighter, anatomy, stage, weapon);
+        }
+        let frame = fighter.frame;
+        if let Some(own) = fighter.own_weapon(weapon) {
+            own.since_shot += seconds;
+            if own.since_shot > settings.cooldown && !own.can_shoot {
+                own.can_shoot = true;
+                WeaponPart::invoke(&mut own.parts, &armament.events.ready_to_shoot_event, frame);
+            }
         }
         if fighter.own_weapon(weapon).is_some_and(|own| own.seconds_of_use_left < 0.0) {
             Fighting::dissarm(fighter, stage);
@@ -191,19 +210,22 @@ impl Weapon {
         let armament = &anatomy.armory[weapon];
         let settings = &armament.settings;
         let Some(own) = fighter.own_weapon(weapon) else { return };
+        own.since_shot = 0.0;
         if settings.shots_before_reload != 0 {
             own.current_shots += 1;
             if own.current_shots >= settings.shots_before_reload {
                 (own.current_shots, own.is_spamming) = (0, false);
+                own.since_shot = 0.0 - settings.reload_time;
                 fighter.fighting.counter = 0.0 - settings.reload_time;
                 if settings.is_lost_on_reload {
                     Self::disarm(fighter, anatomy, stage);
                 }
             }
         }
-        Self::call_swing_event(fighter, anatomy, &mut stage.scene);
+        Self::call_swing_event(fighter, anatomy, &mut stage.scene, weapon);
         let holder = fighter.holder.clone();
         let Some(own) = fighter.own_weapon(weapon) else { return };
+        own.can_shoot = false;
         let place = own.object(&holder, armament.node);
         let from = armament.muzzle.iter().rev().fold(place.clone(), |above, own| above.holding(*own)).place().position;
         let forward = turn_vector(place.place().rotation, FORWARD);

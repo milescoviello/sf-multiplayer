@@ -9,7 +9,6 @@ use sf_stage::{Frame, Happening, Level, Luck, Stage};
 use crate::devices::Source;
 use crate::fighter::Brawl;
 use crate::killing_floor;
-use crate::loose::Toss;
 
 pub const MAP: u64 = 0;
 
@@ -69,8 +68,7 @@ impl Brawl {
             _ => None,
         });
         if let Some(weapon) = weapon {
-            let body = self.lay(stage, weapon, place.position, place.rotation, Toss::Falls)?;
-            self.loose.get_mut(&body)?.starts_in_the_next_frame = true;
+            let body = self.drop_from_the_sky(stage, weapon, place.position, place.rotation)?;
             return Some(Thing::Loose(body));
         }
         let place = Transform { rotation: stored_rotation(place.rotation), ..place };

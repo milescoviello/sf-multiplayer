@@ -6,7 +6,7 @@ use sf_physics::unity::Local;
 use crate::saw::Saw;
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
-use crate::{BodyPart, BowHandler, KeepUpUsingDot, PunchForce, Spin, Weapon, read};
+use crate::{BodyPart, BowHandler, FromScript, KeepUpUsingDot, PunchForce, Spin, Weapon, WeaponEvents, read};
 
 const RACK: &str = "Weapons";
 
@@ -19,6 +19,7 @@ pub struct Armament {
     pub grip: Local,
     pub grip_follows_the_aim: Option<usize>,
     pub aimers: Vec<usize>,
+    pub events: WeaponEvents,
     pub muzzle: Vec<Local>,
     pub settings: Weapon,
     pub upright: Option<KeepUpUsingDot>,
@@ -107,6 +108,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         grip_follows_the_aim: carries(grip, "FollowTransform").then_some(grip_part),
         aimers: kept.iter().copied().filter(|part| within(*part) && carries(&parts[*part], "FollowRotation")).collect(),
         muzzle: muzzle.map(Iterator::collect).unwrap_or_default(),
+        events: events(parts, weapon)?,
         settings,
         upright: read(part)?,
         punch_forces: punch_forces.collect::<Result<_>>()?,
@@ -119,6 +121,25 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         saw,
         body_part: read(part)?,
     })
+}
+
+fn events(parts: &[CharacterPart], weapon: usize) -> Result<WeaponEvents> {
+    let script = parts[weapon].scripts.iter().find(|own| own.script.name.as_ref() == Weapon::SCRIPT);
+    script.map_or_else(|| Ok(WeaponEvents::default()), |own| WeaponEvents::read(parts, &own.values))
+}
+
+fn node_of(part: &CharacterPart, parent: Option<u32>, parts: Vec<Part>) -> Node {
+    Node {
+        name: part.name.clone(),
+        parent,
+        active: part.active,
+        layer: part.layer,
+        position: part.position,
+        rotation: part.rotation,
+        scale: part.scale,
+        parts,
+        file_orders: vec![],
+    }
 }
 
 fn leftover(parts: &[CharacterPart], kept: &[usize]) -> Result<Option<Leftover>> {
@@ -168,7 +189,7 @@ fn zone(parts: &[CharacterPart], weapon: usize) -> Result<Option<Zone>> {
     Ok(None)
 }
 
-fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
+pub(crate) fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
     let mut kept: Vec<usize> = std::iter::successors(Some(weapon), |part| parts[*part].parent).collect();
     kept.reverse();
     let root = kept.len() - 1;
@@ -189,17 +210,7 @@ fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
                 Part::Joint(sf_maps::Joint { connected: own.connected.and_then(place), ..own.joint.clone() })
             }));
         }
-        Node {
-            name: part.name.clone(),
-            parent: part.parent.and_then(place),
-            active: part.active || index <= root,
-            layer: part.layer,
-            position: part.position,
-            rotation: part.rotation,
-            scale: part.scale,
-            parts: held,
-            file_orders: vec![],
-        }
+        Node { active: part.active || index <= root, ..node_of(part, part.parent.and_then(place), held) }
     };
     (Tree { name: parts[weapon].name.clone(), nodes: kept.iter().enumerate().map(node).collect() }, kept)
 }

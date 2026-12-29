@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 
-use sf_characters::Toss;
 use sf_maps::Travel;
 use sf_physics::BodyId;
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -99,7 +98,7 @@ impl Game {
             self.manager.spawned_last_weapon_on_left_side = !is_left;
             let at = vec3(0.0, HEIGHT, if is_left { -along } else { along });
             let Some(weapon) = self.weapon_selection_handler.get_random_weapon_index(&mut self.random) else { return };
-            let made = self.brawl.lay(&mut self.stage, usize::from(weapon), at, Quat::IDENTITY, Toss::Falls);
+            let made = self.brawl.drop_from_the_sky(&mut self.stage, usize::from(weapon), at, Quat::IDENTITY);
             if let Some(body) = made.filter(|_| self.spawns_presents()) {
                 self.change_to_present(body);
             }

@@ -259,6 +259,34 @@ fn a_pair_starts_with_the_body_whose_number_is_higher_also_when_both_come_back()
 }
 
 #[test]
+fn a_script_is_told_the_mass_that_is_left_of_its_inverse() {
+    let mut scene = Scene::new(Settings::default());
+    let body = crate_at(&mut scene, 0.0, 0.0);
+    let told = |mass: f32| Body { mass, inverse_mass: 1.0 / mass, ..scene.bodies[body] }.told_mass();
+    assert_eq!([told(60.0), told(100.0)].map(f32::to_bits), [59.999_996_f32, 100.0].map(f32::to_bits));
+}
+
+#[test]
+fn counted_from_zero_the_body_made_last_has_the_highest_number() {
+    let mut scene = Scene::new(Settings::default());
+    scene.number_from_zero();
+    let [_, upper] = [0.0, 0.99].map(|y| crate_at(&mut scene, 0.0, y));
+    run(&mut scene, 1);
+    assert_eq!(scene.shapes[scene.touches()[0].shapes.0].body, Some(upper));
+}
+
+#[test]
+fn bodies_elsewhere_keep_a_number_each_and_give_that_of_their_collider_back() {
+    let mut scene = Scene::new(Settings::default());
+    scene.number_from_zero();
+    scene.count_bodies_elsewhere(2);
+    scene.number_the_bodies_elsewhere();
+    let before = scene.take_a_number();
+    run(&mut scene, 1);
+    assert_eq!([before, scene.take_a_number(), scene.take_a_number(), scene.take_a_number()], [4, 2, 0, 5]);
+}
+
+#[test]
 fn a_body_whose_layer_was_written_while_it_was_held_gets_the_first_numbers() {
     let order_after = |written: Option<usize>| {
         let mut scene = Scene::new(Settings::default());

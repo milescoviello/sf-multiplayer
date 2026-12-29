@@ -14,7 +14,7 @@ use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direc
 use super::fighter::{Event, FIRST_LAYER, Fighter, Held, Piece, Stance};
 use super::loose::{KEPT_LAYERS, Toss, lay_empty};
 use super::punch_force::PunchForce;
-use super::{FromScript, Weapon, curve, records};
+use super::{FromScript, Weapon, WeaponPart, curve, records};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MoveTheseAsWell {
@@ -272,15 +272,26 @@ impl Fighting {
         held.bodies.clear();
         stage.switch_off(&held.tree, &held.added);
         held.added = Added::default();
+        held.saw.iter_mut().for_each(|saw| saw.switch_off(stage, &fighter.holder));
+        held.parts.iter_mut().for_each(WeaponPart::on_disable);
         fighter.movement_ability.boss_timer.connect_weapon(None);
         fighter.put_away.insert(held.weapon, held);
     }
 
-    pub(crate) fn pick_up_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
+    /// Unity runs a coroutine up to its first pause at once, and goes on with it only in the next frame.
+    pub(crate) fn pick_up_weapon(
+        fighter: &mut Fighter,
+        anatomy: &Anatomy,
+        stage: &mut Stage,
+        weapon: usize,
+        seconds: f32,
+    ) {
         if fighter.held.is_some() {
             Self::drop_weapon(fighter, anatomy, stage);
         }
         Self::set_weapon(fighter, anatomy, stage, weapon);
+        Self::grab_weapon(fighter, anatomy, stage, seconds);
+        fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = true);
     }
 
     fn set_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
@@ -291,7 +302,7 @@ impl Fighting {
                 let added = stage.switch_on_again(&kept.tree, place, &kept.before);
                 (kept, added)
             }
-            None => (Held::new(weapon, armament), stage.switch_on(&armament.tree, place)),
+            None => (Held::new(weapon, armament, &fighter.holder), stage.switch_on(&armament.tree, place)),
         };
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
         let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));
@@ -300,16 +311,16 @@ impl Fighting {
                 shape.layer = fighter.layer;
             }
         }
-        let held = Held { bodies, added, bullets_left: armament.settings.start_bullets, ..kept };
-        fighter.held = Some(Weapon::on_enable(held, armament));
+        let mut held = Held { bodies, added, bullets_left: armament.settings.start_bullets, ..kept };
+        held.saw.iter_mut().for_each(|saw| saw.switch_on(stage, &fighter.holder, fighter.layer));
+        fighter.held = Some(Weapon::on_enable(held, armament, fighter.fighting.counter, fighter.frame));
         if armament.settings.phase_name.is_some() {
             fighter.movement_ability.boss_timer.connect_weapon(Some(&armament.settings));
             fighter.events.push(Event::PhaseBegan);
         }
     }
 
-    /// Unity runs a coroutine up to its first pause at once, and goes on with it only in the next frame.
-    pub(crate) fn grab_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+    fn grab_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         const WITHIN_REACH: f32 = 0.3;
         const HAND_FORCE: f32 = 50_000.0;
         let Some(held) = fighter.held.as_ref().filter(|held| held.grasp.is_none()) else { return };
@@ -494,7 +505,7 @@ impl Fighting {
         }
         fighter.fighting.is_swinging = true;
         if let Rig::Weapon(weapon) = rig {
-            Weapon::call_swing_event(fighter, anatomy, &mut stage.scene);
+            Weapon::call_swing_event(fighter, anatomy, &mut stage.scene, weapon);
             if anatomy.armory[weapon].settings.shoots_when_swung {
                 Weapon::shoot(fighter, anatomy, stage);
             }

@@ -1,12 +1,15 @@
 use serde::{Deserialize, Serialize};
 
 use sf_maps::managed::Record;
-use sf_maps::{CharacterPart, Curve, FormatError, Result};
+use sf_maps::{CharacterPart, Curve, FormatError, Hazard, Node, Part, Result, Tree};
+use sf_physics::ShapeId;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{clamp, turn_turn};
 use sf_physics::unity::{Local, Object, stored_rotation};
+use sf_stage::{Added, Stage};
 
 use super::anatomy::Limb;
+use super::armory::tree;
 use super::{FromScript, Spin, read};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -14,8 +17,9 @@ pub struct Saw {
     pub root: usize,
     pub spin: usize,
     pub particle: usize,
-    pub teeth: Vec<usize>,
-    pub mask: u32,
+    pub sparks: Option<MutlipleRaycastParticles>,
+    pub shell: Tree,
+    pub shell_root: usize,
     pub follow: usize,
     pub follow_multiplier: f32,
     pub follow_cap: [f32; 2],
@@ -40,11 +44,21 @@ pub struct SawState {
     pub spin_started: f32,
     pub spin_delay: f32,
     pub particle: Option<Local>,
+    pub place: Transform,
+    shell: Tree,
+    shell_root: usize,
+    added: Option<Added>,
 }
 
 impl SawState {
-    pub fn new(saw: &Saw) -> Self {
+    pub(crate) fn new(saw: &Saw, holder: &Object) -> Self {
         Self {
+            place: above(&saw.shell, saw.shell_root, holder)
+                .holding(local_of(&saw.shell.nodes[saw.shell_root]))
+                .place(),
+            shell: saw.shell.clone(),
+            shell_root: saw.shell_root,
+            added: None,
             hit_value: 0.0,
             volume: saw.volume,
             cutoff: saw.cutoff,
@@ -55,6 +69,36 @@ impl SawState {
             particle: None,
         }
     }
+
+    pub(crate) fn switch_on(&mut self, stage: &mut Stage, holder: &Object, layer: u8) {
+        self.shell.nodes[self.shell_root].active = true;
+        self.shell.nodes.iter_mut().for_each(|node| node.layer = layer);
+        self.added = Some(stage.switch_on(&self.shell, holder.pose()));
+    }
+
+    pub(crate) fn switch_off(&mut self, stage: &mut Stage, holder: &Object) {
+        if let Some(mut added) = self.added.take() {
+            stage.set_active(&mut self.shell, Some(holder.pose()), &mut added, (self.shell_root, false));
+        }
+    }
+
+    pub(crate) fn late_update(&mut self, saw: &Saw, stage: &mut Stage, holder: &Object, followed: Vec3) {
+        let Some(added) = &self.added else { return };
+        let above = above(&self.shell, self.shell_root, holder);
+        let world = Transform { position: saw.follows_to(followed), rotation: Quat::IDENTITY };
+        let own = above.local(&world, UNIT);
+        stage.put(&mut self.shell, holder.pose(), added, (self.shell_root, own));
+        self.place = above.holding(own).place();
+    }
+
+    pub(crate) fn has_shell(&self, shape: ShapeId) -> bool {
+        self.added.as_ref().is_some_and(|added| added.has_shape(shape))
+    }
+
+    pub(crate) fn hazard(&self) -> Option<Hazard> {
+        let mut parts = self.shell.nodes.iter().flat_map(|node| &node.parts);
+        parts.find_map(|part| if let Part::Collider(own) = part { own.hazard } else { None })
+    }
 }
 
 fn below(parts: &[CharacterPart], root: usize, node: usize) -> bool {
@@ -64,7 +108,10 @@ fn below(parts: &[CharacterPart], root: usize, node: usize) -> bool {
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 
 pub fn local(anatomy: &crate::Anatomy, node: usize) -> Local {
-    let node = &anatomy.tree.nodes[node];
+    local_of(&anatomy.tree.nodes[node])
+}
+
+fn local_of(node: &Node) -> Local {
     let [x, y, z, w] = node.rotation;
     Local {
         position: Vec3::from_array(node.position),
@@ -73,24 +120,19 @@ pub fn local(anatomy: &crate::Anatomy, node: usize) -> Local {
     }
 }
 
-pub fn root_transform(saw: &Saw, mut root: Transform) -> Transform {
-    root.position *= saw.follow_multiplier;
-    root.rotation = Quat::IDENTITY;
-    if saw.follow_cap.iter().any(|limit| *limit != 0.0) {
-        root.position.y = clamp(root.position.y, saw.follow_cap[1], saw.follow_cap_top[1]);
-        root.position.z = clamp(root.position.z, saw.follow_cap[0], saw.follow_cap_top[0]);
-    }
-    root
+fn above(tree: &Tree, node: usize, holder: &Object) -> Object {
+    let root = Object::world().holding_at(&holder.pose(), local_of(&tree.nodes[0]).scale);
+    tree.nodes.iter().take(node).skip(1).fold(root, |above, node| above.holding(local_of(node)))
 }
 
-pub fn object_for(anatomy: &crate::Anatomy, saw: &Saw, state: &SawState, root: Transform, node: usize) -> Object {
+pub fn object_for(anatomy: &crate::Anatomy, saw: &Saw, state: &SawState, node: usize) -> Object {
     let mut chain = Vec::new();
     let mut current = node;
     while current != saw.root {
         chain.push((current, local(anatomy, current)));
         current = anatomy.tree.nodes[current].parent.expect("a saw node has a parent") as usize;
     }
-    let mut object = Object::world().holding_at(&root, UNIT);
+    let mut object = Object::world().holding_at(&state.place, UNIT);
     for (node, mut own) in chain.into_iter().rev() {
         if node == saw.spin {
             own.rotation = stored_rotation(turn_turn(own.rotation, state.spin));
@@ -111,10 +153,12 @@ fn script<'a>(part: &'a CharacterPart, name: &str) -> Option<&'a Record> {
 
 impl Saw {
     pub(crate) fn of(parts: &[CharacterPart], needed_objects: &[usize]) -> Result<Option<Self>> {
-        let found =
-            needed_objects.iter().find_map(|part| Some((*part, read::<SawSettings>(&parts[*part]).transpose()?)));
-        let Some((root, settings)) = found else { return Ok(None) };
-        let settings = settings?;
+        let found = needed_objects
+            .iter()
+            .find_map(|part| Some((*part, read::<MutlipleRaycastParticles>(&parts[*part]).transpose()?)));
+        let Some((root, sparks)) = found else { return Ok(None) };
+        let sparks = Some(sparks?);
+        let (shell, kept) = tree(parts, root);
         let root_part = &parts[root];
         let audio = root_part.audio.as_ref().ok_or_else(|| FormatError("the saw has no audio source".into()))?;
         let spin = (root + 1..parts.len())
@@ -137,8 +181,9 @@ impl Saw {
             root,
             spin,
             particle,
-            teeth: settings.teeth,
-            mask: settings.mask,
+            sparks,
+            shell,
+            shell_root: kept.iter().position(|part| *part == root).unwrap_or_default(),
             follow,
             follow_multiplier: follow_settings.number("multiplier")?,
             follow_cap: follow_settings.vector("cap")?,
@@ -153,14 +198,24 @@ impl Saw {
             cutoff: audio.cutoff,
         }))
     }
+
+    fn follows_to(&self, target: Vec3) -> Vec3 {
+        let mut position = target * self.follow_multiplier;
+        if self.follow_cap.iter().any(|limit| *limit != 0.0) {
+            position.y = clamp(position.y, self.follow_cap[1], self.follow_cap_top[1]);
+            position.z = clamp(position.z, self.follow_cap[0], self.follow_cap_top[0]);
+        }
+        position
+    }
 }
 
-pub(crate) struct SawSettings {
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct MutlipleRaycastParticles {
     pub teeth: Vec<usize>,
     pub mask: u32,
 }
 
-impl FromScript for SawSettings {
+impl FromScript for MutlipleRaycastParticles {
     const SCRIPT: &'static str = "MutlipleRaycastParticles";
 
     fn from_values(values: &Record) -> Result<Self> {

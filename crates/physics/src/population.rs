@@ -1,6 +1,6 @@
 use crate::body::Body;
 use crate::casts::Hit;
-use crate::groups::Hold;
+use crate::groups::{Hold, Ids};
 use crate::holding::Early;
 use crate::joint::Joint;
 use crate::math::{Transform, Vec3};
@@ -16,6 +16,19 @@ impl Scene {
     pub fn count_bodies_elsewhere(&mut self, count: usize) {
         self.bodies_elsewhere = count;
         self.groups.take_places(count);
+    }
+
+    pub fn number_from_zero(&mut self) {
+        self.numbers = Ids::default();
+    }
+
+    /// Unity makes a collider before the body it belongs to, and until then the engine numbers it as a fixed one.
+    pub fn number_the_bodies_elsewhere(&mut self) {
+        for _ in 0..self.bodies_elsewhere {
+            let passing = self.numbers.take();
+            self.numbers.take();
+            self.leaving_numbers.push(passing);
+        }
     }
 
     pub fn hold_the_bodies_elsewhere(&mut self) {
@@ -53,12 +66,9 @@ impl Scene {
         if shape.body.is_none() {
             self.fixed_numbers.insert(id, self.numbers.take());
         }
-        let is_trigger = shape.is_trigger;
         fill(&mut self.shapes, id, shape);
         self.reach.forget(id);
-        if !is_trigger {
-            self.index_a_shape(id);
-        }
+        self.index_a_shape(id);
         id
     }
 
@@ -244,9 +254,7 @@ impl Scene {
         } else {
             self.sweep.remove(shape);
         }
-        if !self.shapes[shape].is_trigger {
-            self.drop_a_shape(shape);
-        }
+        self.drop_a_shape(shape);
         self.shapes[shape].body = None;
         self.leaving_shapes.push(shape);
         self.leaving_numbers.extend(self.fixed_numbers.remove(&shape));

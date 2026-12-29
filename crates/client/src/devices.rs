@@ -38,6 +38,7 @@ pub struct Made {
     pub beams: Vec<f32>,
     pub on_the_root: Vec<(usize, Affine3A)>,
     pub switched_on: Vec<usize>,
+    pub switched_off: Vec<usize>,
     pub flashes: u32,
     pub glows: bool,
 }
@@ -76,6 +77,7 @@ struct Shown {
     is_hurting: bool,
     age: f32,
     switched_on: Vec<usize>,
+    switched_off: Vec<usize>,
     flashes: u32,
     hole: Option<f32>,
 }
@@ -149,7 +151,8 @@ impl Kind {
     fn is_shown(&self, node: usize, shown: &Shown) -> bool {
         let is_on = |node: &usize| {
             let is_late = || self.enabled_after.iter().any(|(own, after)| own == node && shown.age >= *after);
-            self.active[*node] || shown.switched_on.contains(node) || is_late()
+            let is_on = self.active[*node] || shown.switched_on.contains(node) || is_late();
+            is_on && !shown.switched_off.contains(node)
         };
         std::iter::successors(Some(node), |node| self.sight.parents[*node]).all(|node| is_on(&node))
     }
@@ -222,12 +225,14 @@ impl Devices {
                 is_hurting: false,
                 age: 0.0,
                 switched_on: vec![],
+                switched_off: vec![],
                 flashes: 0,
                 hole: None,
             });
             shown.age += seconds;
             shown.saw.clone_from(&made.saw);
             shown.switched_on.clone_from(&made.switched_on);
+            shown.switched_off.clone_from(&made.switched_off);
             if made.flashes > shown.flashes {
                 let is_flash = |node: usize| kind.flash.is_some_and(|flash| kind.sight.is_under(node, flash));
                 shown.seen.play(&kind.sight, is_flash);

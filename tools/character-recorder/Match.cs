@@ -169,6 +169,9 @@ namespace CharacterRecorder
             var timer = player.GetComponentInChildren<BossTimer>(true);
             Out.WriteLine("bar " + player.playerID + " " + Bits.Of(bar.red.fillAmount) + " " + Bits.Of(bar.white.fillAmount)
                 + " " + Bits.Of(timer.phaseRing.fillAmount) + " " + timer.text.text);
+            Weapon weapon = player.GetComponent<Fighting>().weapon;
+            CodeAnimation shown = weapon ? weapon.GetComponentInChildren<CodeAnimation>(true) : null;
+            if (shown) Out.WriteLine("gun " + player.playerID + " " + (shown.gameObject.activeSelf ? 1 : 0) + " " + Bits.Of(shown.transform.localScale));
         }
 
         private void NoteTheMatch()

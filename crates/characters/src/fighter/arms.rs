@@ -13,8 +13,10 @@ use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::loose::{Toss, lay};
 use crate::punch_force::PunchForce;
 use crate::saw::SawState;
+use crate::weapon_events::WeaponPart;
 use crate::zones::{Reach, Trigger};
 
+const SINCE_SHOT_AT_FIRST: f32 = 5.0;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 #[derive(Clone, Debug)]
@@ -39,6 +41,9 @@ pub struct Held {
     pub(crate) shoots_after: Vec<f32>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
+    pub parts: Vec<WeaponPart>,
+    pub(crate) can_shoot: bool,
+    pub(crate) since_shot: f32,
     pub(crate) leftover: Option<Leftover>,
     pub saw: Option<SawState>,
     pub(crate) punch_forces: Vec<(usize, PunchForce)>,
@@ -63,7 +68,7 @@ impl Held {
         self.bullets_left
     }
 
-    pub(crate) fn new(weapon: usize, armament: &Armament) -> Self {
+    pub(crate) fn new(weapon: usize, armament: &Armament, holder: &Object) -> Self {
         Self {
             weapon,
             bodies: vec![],
@@ -85,8 +90,11 @@ impl Held {
             shoots_after: vec![],
             reach: None,
             shots_fired: 0,
+            parts: armament.events.parts(),
+            can_shoot: true,
+            since_shot: SINCE_SHOT_AT_FIRST,
             leftover: armament.leftover,
-            saw: armament.saw.as_ref().map(SawState::new),
+            saw: armament.saw.as_ref().map(|saw| SawState::new(saw, holder)),
             punch_forces: armament.punch_forces.clone(),
         }
     }

@@ -279,7 +279,10 @@ impl Brawl {
         let spared = spared.map(|spared| self.fighters[spared].layer);
         let mut random = self.random.clone();
         let bullets = self.shot_of(source).map(|shot| {
-            let mask = |flight: &Flight| spared.map_or(flight.settings.forward.mask, |layer| !(1 << (layer % 32)));
+            let mask = |flight: &Flight| {
+                let own = flight.settings.forward;
+                spared.filter(|_| !own.dont_change_mask).map_or(own.mask, |layer| !(1 << (layer % 32)))
+            };
             let flights = shot.flights.iter().enumerate();
             flights.map(|(index, flight)| Bullet::new(index, flight, &root, mask(flight), &mut random)).collect()
         });

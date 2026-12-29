@@ -172,6 +172,26 @@ fn a_beam_burns_what_is_on_its_way_from_both_sides_but_not_its_owner() {
     assert!(field.brawl.scorches.len() >= 2 && field.brawl.scorches.iter().any(|scorch| scorch.toward.z > 0.0));
 }
 
+#[test]
+fn a_beam_comes_back_at_the_end_of_the_frame() {
+    let beam = Part::Beam { seconds: 0.0, from: 0, to: 1, explosion: 0, damage: 10.0, shake: 0.0 };
+    let makes = Makes {
+        effects: vec![tree(vec![node(None, [0.0; 3], vec![beam]), node(Some(0), [0.0, 0.0, 30.0], vec![])])],
+        ..Makes::default()
+    };
+    let mut field = Field::new(makes, &[0.0, 6.0]);
+    field.make(Source::Effect(0), vec3(0.0, field.torso(1).y, -2.0), Some(0));
+    let moment = Moment { seconds: 0.02, real_seconds: 0.02 };
+    let mut health_after = |act: fn(&mut Field, Moment)| {
+        act(&mut field, moment);
+        field.health(1)
+    };
+    let lit = health_after(|field, moment| field.brawl.update(&mut field.stage, moment));
+    let shown = health_after(|field, _| field.brawl.late_update(&mut field.stage));
+    let over = health_after(|field, _| field.brawl.end_of_frame(&mut field.stage));
+    assert!(lit < 100.0 && shown >= lit && over < lit, "{lit} {shown} {over}");
+}
+
 fn snake() -> Makes {
     let mind = Snake {
         head: Some(1),

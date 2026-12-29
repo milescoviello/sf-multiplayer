@@ -1,0 +1,46 @@
+match
+steps 1050
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 aim 1 0.3
+at 100 1 aim -1 0
+at 200 0 hurt 500 1
+at 480 0 fly 2
+at 490 0 take 42
+at 492 0 aim -1 0
+at 500 0 move 1 0
+at 520 0 press punch
+at 530 0 move 0 0
+at 570 0 release punch
+at 600 0 take 43
+at 602 0 aim -1 -0.35
+at 610 0 move 0 1
+at 620 1 press jump
+at 624 1 release jump
+at 630 0 press punch
+at 650 0 move 0 0
+at 680 0 release punch
+at 710 0 take 44
+at 712 0 aim 1 -0.6
+at 720 0 move 1 0
+at 740 0 press punch
+at 750 0 move 0 0
+at 790 0 release punch
+at 820 0 take 45
+at 822 0 aim -1 -0.2
+at 830 0 move 0 1
+at 840 1 press jump
+at 844 1 release jump
+at 850 0 press punch
+at 870 0 move 0 0
+at 900 0 release punch
+at 930 0 take 46
+at 932 0 aim -0.4 -1
+at 940 0 move 1 0
+at 960 0 press punch
+at 970 0 move 0 0
+at 1010 0 release punch

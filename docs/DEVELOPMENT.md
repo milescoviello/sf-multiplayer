@@ -87,8 +87,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   second. The matches are in `tools/character-recorder/matches`.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
-  and what their scripts know, the bars of their bosses, the weapons that lie around, the parts of its maps and the
-  camera. With
+  and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, the
+  parts of its maps and the camera. With
   `| cargo run -p sf-progress -- note matches` the result goes to
   `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
   `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` plays 16 fixed

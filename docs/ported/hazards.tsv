@@ -11,3 +11,26 @@ ScreenshakeHandler.get_Instance	inline	crates/characters/src/shaking.rs::Brawl::
 TriggerDamage..ctor	inline	crates/characters/src/zones.rs::Brawl::volumes_of	the values a script starts with	alike in matches/lasers-players
 TriggerDamage.Awake	inline	crates/characters/src/zones.rs::Brawl::volumes	who holds the weapon it belongs to	alike in matches/lasers-players
 TriggerDamage.OnTriggerStay	port	crates/characters/src/zones.rs::Brawl::feel		alike in matches/lasers-players
+Armor..ctor	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	of the armour in the game only the shell of the boss's saw has a collider, and shots bounce off it	alike in matches/boss-weapons-42-to-46-bullets
+Armor.Start	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	empty in the game	alike in matches/boss-weapons-42-to-46-bullets
+Armor.Update	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	empty in the game	alike in matches/boss-weapons-42-to-46-bullets
+LaserRaycast..ctor	inline	crates/characters/src/beam.rs::Beam::all_of	the values a script starts with	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.Start	inline	crates/characters/src/beam.rs::Beam::all_of	notes where its ends are	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.Update	port	crates/characters/src/beam.rs::Brawl::charge_the_beams		alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.Fire	inline	crates/characters/src/beam.rs::Brawl::charge_the_beams	starts the coroutine	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.RayCasts	inline	crates/characters/src/beam.rs::Brawl::charge_the_beams	starts the coroutine	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.RayCast	port	crates/characters/src/beam.rs::Brawl::light_a_beam	the client plays the sparks	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.HitSomething	inline	crates/characters/src/beam.rs::Brawl::light_a_beam	empty in the game	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.<RayCasts>c__Iterator0..ctor	inline	crates/characters/src/beam.rs::Brawl::charge_the_beams	the compiler wrote this part of the coroutine	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.<RayCasts>c__Iterator0.MoveNext	port	crates/characters/src/beam.rs::Brawl::send_the_beams_back	the first way is in charge_the_beams	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.<RayCasts>c__Iterator0.Dispose	inline	crates/characters/src/beam.rs::Brawl::send_the_beams_back	the compiler wrote this part of the coroutine	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.<RayCasts>c__Iterator0.Reset	inline	crates/characters/src/beam.rs::Brawl::charge_the_beams	the compiler wrote this part of the coroutine; the game never calls it	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.<RayCasts>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/beam.rs::Brawl::send_the_beams_back	the compiler wrote this part of the coroutine	alike in matches/boss-weapons-42-to-46-players
+LaserRaycast.<RayCasts>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/beam.rs::Brawl::send_the_beams_back	the compiler wrote this part of the coroutine	alike in matches/boss-weapons-42-to-46-players
+MutlipleRaycastParticles..ctor	inline	crates/characters/src/saw.rs::Saw::of	the values a script starts with
+MutlipleRaycastParticles.Start	inline	crates/characters/src/saw.rs::Saw::of	finds its own parts
+MutlipleRaycastParticles.Update	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	shakes by chance, so the recorder turns it off
+MutlipleRaycastParticles.RayCast	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	shakes by chance, so the recorder turns it off
+NoRotation..ctor	inline	crates/characters/src/saw.rs::SawState::late_update	the values a script starts with	alike in matches/boss-weapons-42-to-46-weapons
+NoRotation.Start	inline	crates/characters/src/saw.rs::SawState::late_update	empty in the game	alike in matches/boss-weapons-42-to-46-weapons
+NoRotation.LateUpdate	inline	crates/characters/src/saw.rs::SawState::late_update		alike in matches/boss-weapons-42-to-46-weapons

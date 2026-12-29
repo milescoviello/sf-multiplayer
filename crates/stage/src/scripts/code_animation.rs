@@ -6,7 +6,7 @@ use super::animation_target::{AnimationTarget, Property, animated_by, set_axes};
 use super::coroutines::{Coroutines, Yield};
 use crate::level::{Frame, Moment, State};
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct CodeAnimation {
     own: sf_maps::CodeAnimation,
     base: Vec3,
@@ -14,7 +14,7 @@ pub struct CodeAnimation {
     coroutines: Coroutines<Animation>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Animation {
     Starts,
     Plays { t: f32 },
@@ -27,6 +27,11 @@ impl CodeAnimation {
         own.duration += target.random_range([0.0, own.random_duration]);
         let base = target.get(property(own.animates));
         Self { own, base, current_loops: 0, coroutines: Coroutines::default() }
+    }
+
+    pub fn awake_again(&mut self, target: &mut impl AnimationTarget) {
+        self.own.duration += target.random_range([0.0, self.own.random_duration]);
+        self.base = target.get(property(self.own.animates));
     }
 
     pub fn on_enable(&mut self, frame: Frame, target: &mut impl AnimationTarget) {

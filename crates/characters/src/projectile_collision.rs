@@ -9,6 +9,7 @@ use crate::anatomy::Limb;
 use crate::body_part::{BodyPart, Wound};
 use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::health_handler::DamageType;
+use crate::projectile_bounce::{EVERY_LAYER, turn_back};
 use crate::ray_cast_forward::RaycastHit;
 use crate::shots::{Bullet, BulletState, Burst, Flight, Holder, Volley};
 
@@ -66,6 +67,14 @@ impl ProjectileCollision {
         let rigidbody = hit.shape.and_then(|shape| stage.scene.shapes[shape].body);
         if rigidbody.is_some_and(|rigidbody| brawl.is_glue(rigidbody)) {
             bullet.remove_particles(flight);
+            return false;
+        }
+        if hit.shape.is_some_and(|shape| brawl.wearer_of(shape).is_some()) {
+            turn_back(bullet, &hit.at, &holder);
+            bullet.forward.mask = EVERY_LAYER;
+            bullet.play_particles(hit.at.normal);
+            bullet.remove_particles(flight);
+            brawl.note_the_burst(volley, bullet, hit, None);
             return false;
         }
         let damager_has_control = volley.shooter.is_some_and(|damager| !brawl.fighters[damager].is_moved_elsewhere());
@@ -144,7 +153,7 @@ impl ProjectileCollision {
     fn add_force(brawl: &mut Brawl, stage: &mut Stage, volley: &Volley, bullet: &Bullet, rig: BodyId) -> Option<Vec3> {
         let (own, damage_scale) = (bullet.collision.own, bullet.collision.damage_scale);
         let mut vector = bullet.travels() * own.force;
-        let share = (stage.scene.bodies[rig].mass / 100.0).clamp(0.01, 1.0);
+        let share = (stage.scene.bodies[rig].told_mass() / 100.0).clamp(0.01, 1.0);
         let body_part = brawl.owners.get(&rig).copied();
         if body_part.is_none() && brawl.snake_with(rig).is_none() {
             vector *= share;
