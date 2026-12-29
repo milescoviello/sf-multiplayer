@@ -78,6 +78,12 @@ fn from_the_leaves(nodes: &[Node], top: usize) -> Vec<usize> {
     found
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Change {
+    Place,
+    Size,
+}
+
 #[derive(Clone)]
 pub struct Stage {
     pub scene: Scene,
@@ -226,12 +232,15 @@ impl Stage {
         let (root, before) = (root.into(), local(&tree.nodes[node]));
         if before.position != there.position {
             tree.nodes[node].position = there.position.to_array();
-            self.write(tree, root, added, node, |now, _, object| Transform { position: object.position, ..now });
+            self.write(tree, root, added, (node, Change::Place), |now, _, object| Transform {
+                position: object.position,
+                ..now
+            });
         }
         if before.rotation != there.rotation {
             let Quat { x, y, z, w } = there.rotation;
             tree.nodes[node].rotation = [x, y, z, w];
-            self.write(tree, root, added, node, |now, below, object| {
+            self.write(tree, root, added, (node, Change::Place), |now, below, object| {
                 if below { object } else { Transform { rotation: object.rotation, ..now } }
             });
         }
@@ -242,16 +251,7 @@ impl Stage {
             return;
         }
         tree.nodes[top].scale = scale.to_array();
-        for Attached { node, solid } in &added.colliders {
-            let Some((shape, _, outline)) = solid.filter(|_| is_under(&tree.nodes, *node, top)) else { continue };
-            let object = object(&tree.nodes, root, *node);
-            let form = &mut self.scene.shapes[shape].form;
-            *form = match form {
-                Form::Hull(solid) => Form::Hull(Arc::new(sf_physics::Solid::new(solid.convex.clone(), object.scale()))),
-                _ => unity::form(&object, outline),
-            };
-        }
-        self.write(tree, root, added, top, |_, _, object| object);
+        self.write(tree, root, added, (top, Change::Size), |_, _, object| object);
     }
 
     /// The engine writes a held body twice when its parent moves, unless it has frozen axes. Each time its rotation goes
@@ -261,7 +261,7 @@ impl Stage {
         tree: &Tree,
         root: Option<Transform>,
         added: &Added,
-        top: usize,
+        (top, change): (usize, Change),
         written: impl Fn(Transform, bool, Transform) -> Transform,
     ) {
         for (node, body) in added.bodies.iter().enumerate().filter_map(|(node, body)| Some((node, (*body)?))) {
@@ -280,11 +280,11 @@ impl Stage {
                 }
             }
         }
-        Builder::of(self, tree, root, Making::SwitchedOn, added.clone()).move_colliders(top);
+        Builder::of(self, tree, root, Making::SwitchedOn, added.clone()).move_colliders(top, change);
     }
 
     pub fn move_colliders(&mut self, tree: &Tree, root: Transform, added: &Added, under: usize) {
-        Builder::of(self, tree, Some(root), Making::SwitchedOn, added.clone()).move_colliders(under);
+        Builder::of(self, tree, Some(root), Making::SwitchedOn, added.clone()).move_colliders(under, Change::Place);
     }
 
     pub fn switch_colliders(
@@ -622,12 +622,17 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn move_colliders(&mut self, under: usize) {
+    /// The engine is done with one collider before it turns to the next: the body weighs one that has grown beside others
+    /// that have not.
+    fn move_colliders(&mut self, under: usize, change: Change) {
         let is_moved = |collider: &Attached| is_under(self.nodes, collider.node, under);
         let mut moved: Vec<Attached> = self.added.colliders.iter().copied().filter(is_moved).collect();
         moved.sort_by_key(|collider| collider.node);
         for Attached { node, solid } in moved {
             if let Some((shape, center, outline)) = solid {
+                if change == Change::Size {
+                    self.resize(node, shape, outline);
+                }
                 let there = self.collider_place(node, center, outline);
                 self.stage.scene.move_shape(shape, there);
             }
@@ -638,6 +643,15 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+    }
+
+    fn resize(&mut self, node: usize, shape: ShapeId, outline: Outline) {
+        let object = self.object(node);
+        let form = &mut self.stage.scene.shapes[shape].form;
+        *form = match form {
+            Form::Hull(solid) => Form::Hull(Arc::new(sf_physics::Solid::new(solid.convex.clone(), object.scale()))),
+            _ => unity::form(&object, outline),
+        };
     }
 
     fn weigh_the_holder_of(&mut self, node: usize) {

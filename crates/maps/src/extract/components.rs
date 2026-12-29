@@ -124,11 +124,13 @@ fn surface(mut data: Reader) -> Result<Surface> {
     Ok(Surface { dynamic_friction, static_friction, bounciness, friction_combine, bounce_combine })
 }
 
+/// The file keeps the number of `PxCombineMode`. The engine only turns it into the one of the script's
+/// `PhysicMaterialCombine`, where multiply comes before minimum, when a script asks.
 fn combine(value: i32) -> Result<Combine> {
     Ok(match value {
         0 => Combine::Average,
-        1 => Combine::Multiply,
-        2 => Combine::Minimum,
+        1 => Combine::Minimum,
+        2 => Combine::Multiply,
         3 => Combine::Maximum,
         other => return fail(format!("combine mode {other}")),
     })
@@ -298,4 +300,17 @@ pub fn character_joint(at: &Pointer) -> Result<RawJoint> {
         break_force: break_force(break_at),
     };
     Ok(RawJoint { connected, joint })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::combine;
+    use crate::model::Combine;
+
+    #[test]
+    fn a_material_keeps_the_mode_in_the_order_of_the_physics_engine() {
+        let modes = [0, 1, 2, 3].map(|number| combine(number).expect("a mode"));
+        assert_eq!(modes, [Combine::Average, Combine::Minimum, Combine::Multiply, Combine::Maximum]);
+        assert!(combine(4).is_err());
+    }
 }

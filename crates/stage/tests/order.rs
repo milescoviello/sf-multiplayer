@@ -1,9 +1,9 @@
 #![allow(clippy::float_cmp)]
 
 use sf_maps::{Body, Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
-use sf_physics::math::{Quat, Transform, vec3};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::Local;
-use sf_stage::{Added, Stage};
+use sf_stage::{Added, Frame, Level, Luck, Stage};
 
 const FREE: u8 = 0;
 const FROZEN_ACROSS: u8 = 2;
@@ -98,4 +98,51 @@ fn a_held_body_whose_parent_moves_goes_through_its_center_of_mass_twice() {
     let found = stage.scene.bodies[body].pose();
     assert_eq!((found.rotation, found.position.z), (twice, 3.0));
     assert_ne!(once, twice);
+}
+
+#[test]
+fn a_body_that_grows_weighs_each_block_before_the_next_one_grows() {
+    const SCALE: f32 = 1.1;
+    let side = |along: f32| Node { parts: vec![block([0.0, 0.0, along])], ..node(Some(0), FREE) };
+    let mut tree = Tree { name: "Pair".into(), nodes: vec![node(None, FREE), side(-3.0), side(1.0)] };
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let added = stage.load(&tree, None);
+    let body = added.bodies[0].expect("a body");
+    assert_eq!(stage.scene.bodies[body].center_in_body.position.z, 0.0);
+    stage.stretch(&mut tree, None, &added, (0, vec3(SCALE, SCALE, SCALE)));
+    let grown = SCALE.powi(3);
+    let with_one_grown = (2.0 - 2.0 * SCALE * grown) / (1.0 + grown);
+    let before = stage.scene.bodies[body].center_before.expect("the center before").position.z;
+    assert!((before - with_one_grown).abs() < 1e-5, "{before} for {with_one_grown}");
+}
+
+#[test]
+fn a_varied_part_grows_first_then_turns_and_moves_last() {
+    let varied = Part::RandomVariation { scale: 0.3, position: 0.4, rotation: 70.0 };
+    let place = Transform { position: vec3(0.3, 4.1, -20.7), rotation: Quat { x: 0.6, y: 0.0, z: 0.0, w: 0.8 } };
+    let own = |parts: Vec<Part>| {
+        let below = Node { parts, position: [0.3, 0.7, 1.9], ..node(Some(0), FREE) };
+        let nodes = vec![Node { parts: vec![node(None, FREE).parts[0].clone()], ..node(None, FREE) }, below];
+        Tree { name: "Pusher".into(), nodes }
+    };
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let luck = Luck::of(|_, [low, high]| low + (high - low) * 0.8);
+    let level = Level::new_at(&mut stage, &own(vec![block([0.2, 0.1, 0.4]), varied]), &place, luck, Frame::of(0.0));
+    let mut by_hand = own(vec![block([0.2, 0.1, 0.4])]);
+    let Transform { position, rotation: Quat { x, y, z, w } } = place;
+    (by_hand.nodes[0].position, by_hand.nodes[0].rotation) = (position.to_array(), [x, y, z, w]);
+    let added = stage.load(&by_hand, None);
+    let grown = 1.0 - 0.3 + ((1.0 + 0.3) - (1.0 - 0.3)) * 0.8;
+    stage.stretch(&mut by_hand, None, &added, (1, vec3(1.0, 1.0, 1.0) * grown));
+    let now = level.tree.nodes[1].clone();
+    let [x, y, z, w] = now.rotation;
+    let was = vec3(0.3, 0.7, 1.9);
+    stage.put(&mut by_hand, None, &added, (1, Local { position: was, rotation: Quat { x, y, z, w }, scale: was }));
+    let to = Vec3::from_array(now.position);
+    stage.put(&mut by_hand, None, &added, (1, Local { position: to, rotation: Quat { x, y, z, w }, scale: was }));
+    let pose = |added: &Added| {
+        let Transform { position, rotation } = stage.scene.bodies[added.bodies[0].expect("a body")].center_to_world;
+        [position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w].map(f32::to_bits)
+    };
+    assert_eq!(pose(&level.added), pose(&added));
 }

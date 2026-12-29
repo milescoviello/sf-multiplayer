@@ -185,7 +185,7 @@ struct Touching<'a> {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Turn {
-    Free((Reverse<usize>, usize)),
+    Free((Reverse<(bool, usize)>, usize)),
     Held(Reverse<usize>),
     Ground,
 }
@@ -297,8 +297,12 @@ impl Scene {
         for (shape, place) in misplaced {
             poses[shape] = place;
         }
+        let rested = self.resting();
+        let is_in_a_sleeping_group = |body: &usize| self.bodies[*body].sleep.asleep && rested[*body];
+        let sleepers: Vec<usize> = (0..self.bodies.len()).filter(is_in_a_sleeping_group).collect();
         let idle = self.find_contacts(&poses);
         let resting = self.wake(idle, &poses);
+        self.groups.note_who_woke(sleepers.into_iter().filter(|body| !resting[*body]));
         let Settings { gravity, step_seconds, .. } = self.settings;
         self.give_back_ids_of_sleepers(&resting);
         let slept: Vec<bool> = self.bodies.iter().map(|body| body.sleep.asleep).collect();
@@ -632,14 +636,18 @@ impl Scene {
         })
     }
 
+    fn resting(&self) -> Vec<bool> {
+        let awake: BTreeSet<usize> = (0..self.bodies.len())
+            .filter(|body| !self.bodies[*body].is_kinematic && !self.bodies[*body].sleep.is_due())
+            .filter_map(|body| self.groups.of(body))
+            .collect();
+        let rests = |body: BodyId| self.groups.of(body).is_none_or(|group| !awake.contains(&group));
+        (0..self.bodies.len()).map(rests).collect()
+    }
+
     fn wake(&mut self, mut idle: Vec<Key>, poses: &[Transform]) -> Vec<bool> {
         loop {
-            let awake: BTreeSet<usize> = (0..self.bodies.len())
-                .filter(|body| !self.bodies[*body].is_kinematic && !self.bodies[*body].sleep.is_due())
-                .filter_map(|body| self.groups.of(body))
-                .collect();
-            let rests = |body: BodyId| self.groups.of(body).is_none_or(|group| !awake.contains(&group));
-            let resting: Vec<bool> = (0..self.bodies.len()).map(rests).collect();
+            let resting = self.resting();
             let wakes = |shape: usize| self.movable(shape).is_some_and(|body| !resting[body]);
             let (woken, still): (Vec<_>, Vec<_>) = idle.into_iter().partition(|key| wakes(key.0) || wakes(key.1));
             if woken.is_empty() {
@@ -795,7 +803,7 @@ impl Scene {
         let is_awake = |body: &usize| !self.bodies[*body].sleep.asleep;
         let awake: BTreeSet<usize> =
             (0..self.bodies.len()).filter(is_awake).filter_map(|body| self.groups.of(body)).collect();
-        let packs = self.groups.packed(&awake.into_iter().collect::<Vec<_>>(), &constrained);
+        let packs = self.groups.packed(&awake, &constrained);
         let mut ordered = Vec::with_capacity(joints.len() + found.len());
         for groups in packs {
             let is_here = |bodies: &Bodies| group_of(bodies).is_some_and(|group| groups.contains(&group));

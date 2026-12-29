@@ -111,6 +111,7 @@ pub struct Groups {
     by_id: BTreeMap<usize, Group>,
     resting_joints: Vec<Link>,
     parted: Vec<usize>,
+    woken_last: BTreeSet<usize>,
     pub(crate) bodies_elsewhere: usize,
     times_doubled: u32,
 }
@@ -288,12 +289,24 @@ impl Groups {
         })
     }
 
+    /// The engine finds who touches a sleeping body only after it has listed the groups that are awake. A group that such
+    /// a touch wakes or lets grow is listed behind all others in that step.
+    pub fn note_who_woke(&mut self, bodies: impl IntoIterator<Item = usize>) {
+        self.woken_last = bodies.into_iter().filter_map(|body| self.of(body)).collect();
+    }
+
+    fn rank(&self, id: usize) -> (bool, usize) {
+        (self.woken_last.contains(&id), id)
+    }
+
     /// The engine hands groups to its threads in packs, and four constraints solved at once always share a pack.
-    pub fn packed(&self, awake: &[usize], constrained: &BTreeSet<usize>) -> Vec<Vec<usize>> {
+    pub fn packed(&self, awake: &BTreeSet<usize>, constrained: &BTreeSet<usize>) -> Vec<Vec<usize>> {
         const FULL_FROM: usize = 32;
         let mut packs = vec![vec![]];
         let (mut bodies, mut has_constraints) = (0, false);
-        for group in awake {
+        let mut awake: Vec<usize> = awake.iter().copied().collect();
+        awake.sort_by_key(|group| self.rank(*group));
+        for group in &awake {
             if bodies >= FULL_FROM && has_constraints {
                 packs.push(vec![]);
                 (bodies, has_constraints) = (0, false);
@@ -307,18 +320,20 @@ impl Groups {
         packs
     }
 
-    pub fn turns(&self) -> Vec<(Reverse<usize>, usize)> {
-        let mut turns = vec![(Reverse(0), 0); self.of_body.len()];
+    pub fn turns(&self) -> Vec<(Reverse<(bool, usize)>, usize)> {
+        let mut turns = vec![(Reverse((false, 0)), 0); self.of_body.len()];
         for (id, group) in &self.by_id {
             let from_the_back = group.members.iter().rev().enumerate();
-            from_the_back.for_each(|(place, body)| turns[*body] = (Reverse(*id), place));
+            from_the_back.for_each(|(place, body)| turns[*body] = (Reverse(self.rank(*id)), place));
         }
         turns
     }
 
     /// To the solver a held body is another one in each of its contacts, numbered as they come in the groups.
     pub fn turns_of_held_bodies(&self) -> BTreeMap<(usize, usize), usize> {
-        let links = self.by_id.values().flat_map(|group| group.links.iter().rev());
+        let mut groups: Vec<(&usize, &Group)> = self.by_id.iter().collect();
+        groups.sort_by_key(|(id, _)| self.rank(**id));
+        let links = groups.into_iter().flat_map(|(_, group)| group.links.iter().rev());
         let held = links.filter(|link| link.is_to_a_held_body()).filter_map(|link| match link.hold {
             Hold::Touch(key) => Some(key),
             Hold::Joint(_) => None,
@@ -469,6 +484,21 @@ mod tests {
         assert_eq!(groups.of_body, [0, 3, 2, 2]);
         part(&mut groups, Hold::Touch((2, 3)));
         assert_eq!(groups.of_body, [0, 3, 2, 1]);
+    }
+
+    #[test]
+    fn a_group_that_woke_in_the_middle_of_a_step_is_packed_behind_all_others() {
+        const FILL_A_PACK: usize = 32;
+        let chain: Vec<[usize; 2]> = (2..FILL_A_PACK + 2).map(|body| [body, body + 1]).collect();
+        let mut groups = groups(FILL_A_PACK + 4, &[&[[0, 1]], &chain[..]].concat());
+        let [woken, chained, alone] = [0, 2, FILL_A_PACK + 3].map(|body| groups.of(body).expect("a group"));
+        let awake = [woken, chained, alone].into();
+        let constrained = [woken, chained].into();
+        assert_eq!(groups.packed(&awake, &constrained), [vec![woken, chained], vec![alone]]);
+        groups.note_who_woke([1]);
+        assert_eq!(groups.packed(&awake, &constrained), [vec![chained], vec![alone, woken]]);
+        groups.note_who_woke([]);
+        assert_eq!(groups.packed(&awake, &constrained), [vec![woken, chained], vec![alone]]);
     }
 
     #[test]
