@@ -17,6 +17,7 @@ fn inputs() -> Vec<[Input; 2]> {
                     punch_held: punch,
                     throw_pressed: frame % 5 == 0,
                     block_held: frame % 4 == 0,
+                    ..Input::default()
                 },
                 Input {
                     movement: [-0.75, 0.5 - frame as f32 * 0.03],
@@ -26,6 +27,7 @@ fn inputs() -> Vec<[Input; 2]> {
                     punch_held: !punch,
                     throw_pressed: frame % 7 == 0,
                     block_held: frame % 5 == 0,
+                    ..Input::default()
                 },
             ]
         })

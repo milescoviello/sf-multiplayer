@@ -29,6 +29,7 @@ fn decide(random: &mut UnityRandom) -> Input {
         punch_held: punches,
         throw_pressed: random.value() < 0.02,
         block_held: random.value() < 0.1,
+        ..Input::default()
     }
 }
 

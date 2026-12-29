@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: aiming as in the game
+
+- The mouse aims from the place of the aim itself and in every frame, also while the camera shakes and when the cursor
+  is close to the player; before, it then fell back to the direction of the movement keys.
+- Online, the client reports the own death every two seconds while it lasts, as the game does, so a lost message no longer
+  leaves the player standing for others.
+- Who punches with the keyboard aims with W, A, S and D until the mouse moves, and the client follows whichever was used
+  last, the gamepad or the keyboard and mouse.
+
 ## 2026-12-29: saved pictures keep their colors on X11
 
 - Offscreen BGRA textures are converted to RGBA before PNG output, so saved pictures no longer swap red and blue in an X11 window. A channel-order regression test covers both formats.

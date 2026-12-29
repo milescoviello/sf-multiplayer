@@ -183,7 +183,13 @@ impl Online {
 
     pub fn look_at(&mut self, place: Vec2) {
         if let Some(own) = &mut self.own {
-            own.hands.looks_at = place;
+            own.hands.point_at(place);
+        }
+    }
+
+    pub fn move_the_mouse(&mut self, pixels: Vec2) {
+        if let Some(own) = &mut self.own {
+            own.hands.move_the_mouse(pixels);
         }
     }
 

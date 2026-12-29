@@ -185,3 +185,18 @@ WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
 WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by	online only
 WeaponPickUp.ChangeToPresent	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: the present itself in place of the weapon
+Controller..cctor	inline	crates/client/src/own.rs::Hands::new	the mouse aims from the start
+Controller.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	missing: a computer player, the memory for the achievements
+Controller.UserAim	port	crates/characters/src/controller.rs::Controller::user_aim	no recording aims with a mouse
+Controller.RotateTowardsMouse	inline	crates/characters/src/controller.rs::Controller::user_aim	the client finds the place under the mouse
+Controller.SetNewLookRotation	port	crates/characters/src/controller.rs::Controller::set_new_look_rotation	what other players report
+Controller.get_LookRotation	inline	crates/characters/src/fighter/remote.rs::Fighter::tell	what the player reports to others
+Controller.SetCollision	port	crates/characters/src/fighter/remote.rs::Fighter::set_collision		alike in matches/three-maps-players
+Controller.TakeLocalControl	inline	crates/client/src/arena/map.rs::Arena::plays_here	missing: the actions of the device
+Controller.get_PlayerActions	inline	crates/client/src/own.rs::Hands::act	missing: keys the player chose
+Controller.LateUpdate	missing		nobody is kicked: CheckForInput always says yes
+Controller.CheckForKick	missing		nobody is kicked: CheckForInput always says yes
+Controller.CheckForInput	missing		nobody is kicked: it always says yes
+Controller.IncrementKickTimer	missing		nobody is kicked: CheckForInput always says yes
+Controller.KickMySelf	missing		nobody is kicked: CheckForInput always says yes
+Controller.ResetKickTimer	missing		nobody is kicked: CheckForInput always says yes
