@@ -37,7 +37,7 @@ MapSelectionHandler.InitMapList	port	crates/game/src/map_selection_handler.rs::M
 MapSelectionHandler.FindFreeWorldEnum	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_free_world_enum	the order of the worlds	alike in matches/three-maps-manager
 WeaponSelectionHandler.GenerateWeaponRarityArray	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarities
 WeaponSelectionHandler.GetRandomWeaponIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_random_weapon_index
-WeaponSelectionHandler.GetActiveStateForWeapon	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarities
+WeaponSelectionHandler.GetActiveStateForWeapon	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_active_state_for_weapon
 TimeHandler.Update	port	crates/game/src/time_handler.rs::TimeHandler::update		alike in matches/three-maps-manager
 Crown.SetNewKing	port	crates/game/src/crown.rs::Crown::set_new_king		alike in matches/three-maps-manager
 Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager

@@ -72,6 +72,8 @@ pub struct Button {
     pub graphic: usize,
     pub neighbours: Neighbours,
     pub on_click: Vec<Click>,
+    pub on_select: Vec<Click>,
+    pub on_deselect: Vec<Click>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -469,18 +471,32 @@ impl Art {
         let branch = Hierarchy::scene(&self.files, MAIN_SCENE)?.branch(&self.files, name)?;
         let mut elements: Vec<_> = branch.nodes.iter().map(|raw| self.element(raw)).collect::<Result<_>>()?;
         self.vertical_layouts(&branch, &mut elements)?;
-        for (raw, element) in branch.nodes.iter().zip(&mut elements) {
-            element.button = self.button(&branch, raw)?;
+        for (index, (raw, element)) in branch.nodes.iter().zip(&mut elements).enumerate() {
+            element.button = self.button(&branch, raw, index)?;
         }
         Ok(Screen { elements })
     }
 
-    fn button(&self, branch: &Hierarchy, raw: &RawNode) -> Result<Option<Button>> {
+    fn button(&self, branch: &Hierarchy, raw: &RawNode, index: usize) -> Result<Option<Button>> {
         const EXPLICIT: i64 = 4;
-        let Some(part) = raw.components.iter().find(|part| part.script.as_deref() == Some("Button")) else {
+        const SELECT: i64 = 9;
+        const DESELECT: i64 = 10;
+        let Some((part, event)) = raw.components.iter().find_map(|part| match part.script.as_deref() {
+            Some("Button") => Some((part, "m_OnClick")),
+            Some("Toggle") => Some((part, "m_OnValueChanged")),
+            _ => None,
+        }) else {
             return Ok(None);
         };
         let settings = self.settings.read(&self.files, &part.at)?.values;
+        let click_at = |at: &Pointer, call: &Value| -> Result<Click> {
+            let Value::Record(call) = call else { return fail("a click that calls nothing") };
+            Ok(Click {
+                element: branch.owner(&self.files, at, reference(call, "m_Target")?)?,
+                method: text(call, "m_MethodName")?,
+                flag: record(call, "m_Arguments")?.flag("m_BoolArgument")?,
+            })
+        };
         let element = |settings: &Record, name: &str| branch.owner(&self.files, &part.at, reference(settings, name)?);
         let Some(graphic) = element(&settings, "m_TargetGraphic")? else {
             return fail(format!("button {} has no picture", raw.object.name));
@@ -501,21 +517,50 @@ impl Art {
         } else {
             Neighbours::default()
         };
-        let click = |call: &Value| -> Result<Click> {
-            let Value::Record(call) = call else { return fail("a click that calls nothing") };
-            Ok(Click {
-                element: element(call, "m_Target")?,
-                method: text(call, "m_MethodName")?,
-                flag: record(call, "m_Arguments")?.flag("m_BoolArgument")?,
-            })
+        let on_click = if event == "m_OnValueChanged" && settings.get(event).is_err() {
+            Vec::new()
+        } else {
+            calls(&settings, event)?
+                .iter()
+                .map(|call| {
+                    let mut click = click_at(&part.at, call)?;
+                    if event == "m_OnValueChanged" {
+                        click.element = Some(index);
+                    }
+                    Ok(click)
+                })
+                .collect::<Result<Vec<_>>>()?
         };
+        let mut on_select = Vec::new();
+        let mut on_deselect = Vec::new();
+        if let Some(trigger) = raw.components.iter().find(|part| part.script.as_deref() == Some("EventTrigger")) {
+            let trigger_settings = self.settings.read(&self.files, &trigger.at)?.values;
+            let Value::List(entries) = trigger_settings.get("m_Triggers")? else {
+                return fail("event trigger has no entries");
+            };
+            for entry in entries {
+                let Value::Record(entry) = entry else { return fail("event trigger entry has no parts") };
+                let event_id = entry.integer("m_EventID")?;
+                let calls = calls(entry, "m_CallBack")?
+                    .iter()
+                    .map(|call| click_at(&trigger.at, call))
+                    .collect::<Result<Vec<_>>>()?;
+                match event_id {
+                    SELECT => on_select.extend(calls),
+                    DESELECT => on_deselect.extend(calls),
+                    _ => {}
+                }
+            }
+        }
         Ok(Some(Button {
             normal: color("m_NormalColor")?,
             highlighted: color("m_HighlightedColor")?,
             pressed: color("m_PressedColor")?,
             graphic,
             neighbours,
-            on_click: calls(&settings, "m_OnClick")?.iter().map(click).collect::<Result<_>>()?,
+            on_click,
+            on_select,
+            on_deselect,
         }))
     }
 

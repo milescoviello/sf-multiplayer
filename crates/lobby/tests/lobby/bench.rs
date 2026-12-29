@@ -45,8 +45,14 @@ pub fn player(number: u8) -> Player {
 
 pub fn files() -> GameFiles {
     let map = |scene, name: &str| GameMap { scene, name: name.into(), world: "Woods".into(), ..GameMap::default() };
-    let weapon =
-        |id, name: &str, selected| Weapon { id, name: name.into(), category: "Pistols".into(), rarity: 2, selected };
+    let weapon = |id, name: &str, selected| Weapon {
+        id,
+        name: name.into(),
+        category: "Pistols".into(),
+        rarity: 2,
+        selected,
+        category_active: true,
+    };
     let pack = MapPack {
         maps: vec![map(6, "Woods1"), map(7, "Woods2"), map(104, "Xmas1")],
         weapons: vec![weapon(0, "PISTOL", true), weapon(61, "GOD PISTOL", false)],

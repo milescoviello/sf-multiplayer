@@ -14,11 +14,23 @@ pub struct Presses {
     pub direction: Option<MoveDirection>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     Restart,
     Quit,
     ChangeOption(usize),
+    Select(usize),
+    Deselect,
+    ToggleWeapon { element: usize, on: bool },
+    ToggleWeaponCategory { element: usize, on: bool },
+    Many(Vec<Request>),
+}
+
+fn combine_requests(first: Option<Request>, second: Option<Request>) -> Option<Request> {
+    match (first, second) {
+        (Some(first), Some(second)) => Some(Request::Many(vec![first, second])),
+        (first, second) => first.or(second),
+    }
 }
 
 struct Panels {
@@ -69,7 +81,7 @@ impl PauseManager {
         self.board.step(frame, self.pause_time == 0.0);
     }
 
-    pub fn check_keyboard_input(&mut self) {
+    pub fn check_keyboard_input(&mut self) -> Option<Request> {
         self.used_keyboard = true;
         if !self.is_away(self.panels.map_selection) {
             self.close_map_select();
@@ -78,11 +90,14 @@ impl PauseManager {
         } else if self.is_in_options_menu || self.is_in_keybinding_menu {
             self.back_to_pause();
         } else if self.is_paused {
-            return self.resume();
+            self.resume();
+            return self.take_ui_events();
         } else {
-            return self.pause_the_game();
+            self.pause_the_game();
+            return self.take_ui_events();
         }
         self.event_system.set_selected(&mut self.board, None);
+        self.take_ui_events()
     }
 
     pub fn check_controller_input(&mut self, presses: Presses) -> Option<Request> {
@@ -103,6 +118,9 @@ impl PauseManager {
         }
         if let Some(direction) = presses.direction.filter(|_| self.is_paused) {
             self.event_system.move_selection(&mut self.board, direction);
+            if let Some(request) = self.take_ui_events() {
+                return Some(request);
+            }
         }
         let submitted = self.event_system.current_selected().filter(|_| presses.action1 && self.is_paused);
         submitted.and_then(|element| self.click(element))
@@ -117,11 +135,25 @@ impl PauseManager {
     }
 
     pub fn click(&mut self, element: usize) -> Option<Request> {
-        let calls = self.board.button(element)?.on_click.clone();
-        if calls.is_empty() {
-            return self.is_in_options_menu.then_some(Request::ChangeOption(element));
+        let event_request = self.take_ui_events();
+        let Some(button) = self.board.button(element) else { return event_request };
+        let calls = button.on_click.clone();
+        let click_request = if calls.is_empty() {
+            self.is_in_options_menu.then_some(Request::ChangeOption(element))
+        } else {
+            calls.into_iter().filter_map(|call| self.invoke(&call)).last()
+        };
+        combine_requests(event_request, click_request).or_else(|| self.take_ui_events())
+    }
+
+    fn take_ui_events(&mut self) -> Option<Request> {
+        let mut requests: Vec<Request> =
+            self.event_system.take_events().into_iter().filter_map(|event| self.invoke(&event)).collect();
+        match requests.len() {
+            0 => None,
+            1 => requests.pop(),
+            _ => Some(Request::Many(requests)),
         }
-        calls.into_iter().filter_map(|call| self.invoke(&call)).last()
     }
 
     fn invoke(&mut self, Click { element, method, flag }: &Click) -> Option<Request> {
@@ -138,6 +170,22 @@ impl PauseManager {
             ("CloseWeaponSelect", _) => self.close_weapon_select(),
             ("Restart", _) => return self.is_paused.then_some(Request::Restart),
             ("Quit", _) => return self.is_paused.then_some(Request::Quit),
+            ("OnSelect", Some(element)) if self.board.is_inside(*element, self.panels.weapon_selection.menu) => {
+                return Some(Request::Select(*element));
+            }
+            ("OnDeselect", Some(element)) if self.board.is_inside(*element, self.panels.weapon_selection.menu) => {
+                return Some(Request::Deselect);
+            }
+            ("OnSingleWeaponToggle", Some(element))
+                if self.board.is_inside(*element, self.panels.weapon_selection.menu) =>
+            {
+                return Some(Request::ToggleWeapon { element: *element, on: *flag });
+            }
+            ("OnWeaponCategoryToggle", Some(element))
+                if self.board.is_inside(*element, self.panels.weapon_selection.menu) =>
+            {
+                return Some(Request::ToggleWeaponCategory { element: *element, on: *flag });
+            }
             _ => {}
         }
         None
@@ -268,11 +316,11 @@ impl PauseManager {
 mod tests {
     use std::collections::HashMap;
 
-    use sf_maps::draw::{Click, Element, Panel, PauseMenu, Screen};
+    use sf_maps::draw::{Button, Click, Element, Neighbours, Panel, PauseMenu, Screen};
     use sf_maps::{Animated, Curve, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
-    use super::{PauseManager, Presses, Request};
+    use super::{PauseManager, Presses, Request, combine_requests};
     use crate::board::Board;
 
     const LONG: Frame = Frame { seconds: 0.0, unscaled_seconds: 1.0 };
@@ -311,6 +359,16 @@ mod tests {
         let names = ["pause", "options", "game settings", "keybindings", "weapons", "maps"];
         let mut elements = vec![Element { parent: None, state_animation: None, ..panel("menu") }];
         elements.extend(names.map(panel));
+        elements[5].button = Some(Button {
+            normal: [1.0; 4],
+            highlighted: [0.5; 4],
+            pressed: [0.25; 4],
+            graphic: 5,
+            neighbours: Neighbours::default(),
+            on_click: Vec::new(),
+            on_select: Vec::new(),
+            on_deselect: vec![Click { element: None, method: "OnDeselect".into(), flag: false }],
+        });
         let own = |menu: usize| Panel { menu, animation: menu };
         let menu = PauseMenu {
             screen: Screen { elements },
@@ -332,17 +390,17 @@ mod tests {
     #[test]
     fn escape_opens_and_closes_the_menu_and_goes_back_in_it() {
         let mut menu = menu();
-        menu.check_keyboard_input();
+        let _ = menu.check_keyboard_input();
         assert!(menu.is_paused && menu.is_blurred && !menu.is_away(menu.panels.pause));
         assert_eq!(menu.pause_time, 0.0);
         call(&mut menu, "GameSettings");
         call(&mut menu, "OpenMapSelect");
         assert!(!menu.is_away(menu.panels.map_selection));
-        menu.check_keyboard_input();
+        let _ = menu.check_keyboard_input();
         assert!(menu.is_away(menu.panels.map_selection) && menu.is_paused);
-        menu.check_keyboard_input();
+        let _ = menu.check_keyboard_input();
         assert!(!menu.is_away(menu.panels.pause) && menu.is_paused);
-        menu.check_keyboard_input();
+        let _ = menu.check_keyboard_input();
         assert!(!menu.is_paused && menu.pause_time == 0.0);
         menu.update(LONG);
         assert!(!menu.is_blurred && menu.pause_time > 0.0);
@@ -357,5 +415,21 @@ mod tests {
         assert!(menu.is_paused && menu.pause_time > 0.0);
         assert_eq!(call(&mut menu, "Quit"), Some(Request::Quit));
         assert_eq!(call(&mut menu, "Restart"), Some(Request::Restart));
+    }
+
+    #[test]
+    fn escape_delivers_the_weapon_deselect_request() {
+        let mut menu = menu();
+        menu.is_paused = true;
+        menu.board.switch(menu.panels.weapon_selection.animation, false);
+        let selected = menu.panels.weapon_selection.menu;
+        menu.event_system.set_selected(&mut menu.board, Some(selected));
+        assert_eq!(menu.check_keyboard_input(), Some(Request::Deselect));
+    }
+
+    #[test]
+    fn simultaneous_ui_requests_keep_their_order() {
+        let requests = combine_requests(Some(Request::Select(2)), Some(Request::Deselect));
+        assert_eq!(requests, Some(Request::Many(vec![Request::Select(2), Request::Deselect])));
     }
 }

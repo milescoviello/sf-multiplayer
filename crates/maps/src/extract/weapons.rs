@@ -34,7 +34,8 @@ pub fn weapons(files: &GameFiles, main: &Hierarchy, character: &Pointer) -> Resu
                 id: weapon.id,
                 category: category.clone(),
                 rarity: weapon.rarity,
-                selected: category_on && is_on(toggle)?,
+                selected: is_on(toggle)?,
+                category_active: category_on,
                 name,
             });
         }

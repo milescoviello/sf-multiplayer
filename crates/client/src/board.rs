@@ -49,7 +49,6 @@ pub(crate) struct Cutout {
     border_uv: [Vec2; 2],
 }
 
-/// Letters keep their color in the bytes of their corners, and scripts turn a color into bytes without rounding it.
 fn cut_to_a_byte(color: f32) -> f32 {
     (color.clamp(0.0, 1.0) * 255.0).floor() / 255.0
 }
@@ -213,6 +212,13 @@ impl Board {
         (0..elements.len()).filter(|own| elements[*own].button.is_some() && is_inside(*own)).collect()
     }
 
+    pub fn is_inside(&self, element: usize, ancestor: usize) -> bool {
+        std::iter::successors(Some(element), |current| {
+            self.screen.elements.get(*current).and_then(|element| element.parent)
+        })
+        .any(|current| current == ancestor)
+    }
+
     pub fn selected_by_itself(&self, inside: usize) -> Option<usize> {
         let seen = self.are_seen();
         let selects = |own: &usize| self.screen.elements[*own].selects_itself && seen[*own];
@@ -241,6 +247,29 @@ impl Board {
 
     pub fn find(&self, name: &str) -> Option<usize> {
         self.screen.elements.iter().position(|element| element.name == name)
+    }
+
+    pub fn selection_geometry(&self, element: usize) -> Option<([f32; 3], f32)> {
+        let rect = &self.states.get(element)?.rect;
+        Some(([rect.position.x, rect.position.y, rect.position.z], rect.size.x))
+    }
+
+    pub fn text_below(&self, element: usize) -> Option<String> {
+        let mut pending = vec![element];
+        while let Some(current) = pending.pop() {
+            if let Some(text) = self.screen.elements.get(current).and_then(|element| element.label.as_ref()) {
+                return Some(text.text.clone());
+            }
+            pending.extend(
+                self.screen
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, candidate)| candidate.parent == Some(current))
+                    .map(|(index, _)| index),
+            );
+        }
+        None
     }
 
     pub fn show(&mut self, element: usize, is_active: bool) {
@@ -450,7 +479,7 @@ mod tests {
     use std::collections::HashMap;
 
     use glam::{Mat4, Vec2, Vec3};
-    use sf_maps::draw::{Button, Element, Filling, Frame as Place, Neighbours, Picture, Screen};
+    use sf_maps::draw::{Button, Click, Element, Filling, Frame as Place, Neighbours, Picture, Screen};
     use sf_maps::{Animated, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
@@ -625,6 +654,8 @@ mod tests {
             graphic: 2,
             neighbours: Neighbours::default(),
             on_click: Vec::new(),
+            on_select: vec![Click { element: None, method: "OnSelect".into(), flag: false }],
+            on_deselect: vec![Click { element: None, method: "OnDeselect".into(), flag: false }],
         };
         let mask = Element { is_mask: true, picture: None, ..element(Some(0), [0.0; 2], [-1.0, 0.0]) };
         let child = Element { button: Some(button), ..element(Some(1), [0.0; 2], [1.0, 0.0]) };
@@ -639,5 +670,13 @@ mod tests {
         assert_eq!(color(&board), [0.5; 4]);
         assert_eq!(events.release(&mut board), Some(2));
         assert_eq!(color(&board), [0.0, 0.0, 0.0, 1.0]);
+        let queued = events.take_events();
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0].method, "OnSelect");
+        assert_eq!(queued[0].element, Some(2));
+        events.set_selected(&mut board, None);
+        let queued = events.take_events();
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0].method, "OnDeselect");
     }
 }

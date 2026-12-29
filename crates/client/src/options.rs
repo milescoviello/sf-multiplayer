@@ -97,7 +97,7 @@ impl Default for Options {
     }
 }
 
-fn config_base() -> Option<PathBuf> {
+pub(crate) fn config_base() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         std::env::var_os("APPDATA").map(Into::into)

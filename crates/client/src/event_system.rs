@@ -1,4 +1,5 @@
 use glam::{Mat4, Vec2};
+use sf_maps::draw::Click;
 
 use crate::board::Board;
 
@@ -16,6 +17,7 @@ pub struct EventSystem {
     has_selection: Option<usize>,
     pointer_enter: Option<usize>,
     pointer_press: Option<usize>,
+    pending: Vec<Click>,
 }
 
 impl EventSystem {
@@ -25,14 +27,32 @@ impl EventSystem {
 
     pub fn set_selected(&mut self, board: &mut Board, element: Option<usize>) {
         if self.current_selected != element {
+            self.queue(self.current_selected, board, false);
+            self.queue(element, board, true);
             (self.current_selected, self.has_selection) = (element, element);
         }
         self.show(board);
     }
 
     pub fn deselect(&mut self, board: &mut Board, buttons: &[usize]) {
+        self.queue(self.current_selected.filter(|own| buttons.contains(own)), board, false);
         self.has_selection = self.has_selection.filter(|own| !buttons.contains(own));
         self.show(board);
+    }
+
+    pub fn take_events(&mut self) -> Vec<Click> {
+        std::mem::take(&mut self.pending)
+    }
+
+    fn queue(&mut self, element: Option<usize>, board: &Board, select: bool) {
+        let Some(element) = element else { return };
+        let Some(button) = board.button(element) else { return };
+        let calls = if select { &button.on_select } else { &button.on_deselect };
+        self.pending.extend(calls.iter().map(|call| Click {
+            element: Some(element),
+            method: call.method.clone(),
+            flag: call.flag,
+        }));
     }
 
     pub fn point_at(&mut self, board: &mut Board, cursor: Vec2, clip_from_world: Mat4, size: [u32; 2]) {
