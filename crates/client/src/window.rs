@@ -36,6 +36,7 @@ use crate::speaker::Speaker;
 use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
 use crate::view::View;
+use crate::weapon_choices::WeaponChoices;
 
 const LEVELS: u32 = 124;
 const ZOOM_PER_LINE: f32 = 1.1;
@@ -70,6 +71,7 @@ struct Viewer {
     online_room: Option<OnlineRoom>,
     speaker: Option<Speaker>,
     options: Options,
+    weapon_choices: WeaponChoices,
     open: Option<Open>,
     dragging: bool,
     cursor: Vec2,
@@ -96,6 +98,7 @@ impl Viewer {
             online_room: None,
             speaker,
             options: Options::default(),
+            weapon_choices: WeaponChoices::default(),
             open: None,
             dragging: false,
             cursor: Vec2::ZERO,
@@ -144,6 +147,7 @@ pub fn go_local(game_data: &Path, speaker: Option<Speaker>) -> Result<(), Box<dy
     let mut viewer = Viewer::new(game_data, art, 0, None, speaker);
     viewer.joins = joins;
     viewer.local_match = Some(local_match);
+    viewer.load_weapon_choices()?;
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -162,6 +166,7 @@ fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dy
     local_match.follow_a_script(script);
     let mut viewer = Viewer::new(game_data, art, 0, None, None);
     viewer.local_match = Some(local_match);
+    viewer.load_weapon_choices()?;
     Ok(viewer)
 }
 
@@ -476,6 +481,7 @@ impl Viewer {
         is_down: bool,
         letters: Option<&str>,
         is_repeated: bool,
+        events: &ActiveEventLoop,
     ) -> Result<(), Box<dyn Error>> {
         if let Some(online) = self.online.as_mut().filter(|online| online.plays() && is_down)
             && !(key == KeyCode::Enter && is_repeated)
@@ -483,22 +489,65 @@ impl Viewer {
         {
             return Ok(());
         }
-        self.change_key(Key::Board(key), is_down)
+        self.change_key(Key::Board(key), is_down, events)
     }
 
-    fn change_key(&mut self, key: Key, is_down: bool) -> Result<(), Box<dyn Error>> {
+    fn change_key(&mut self, key: Key, is_down: bool, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         if let Some(local_match) = &mut self.local_match {
             local_match.change_key(key, is_down);
         } else if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
             online.change_key(key, is_down);
         }
         match key {
-            Key::Board(key) if is_down => self.press(key),
+            Key::Board(key) if is_down => self.press(key, events),
             Key::Mouse(MouseButton::Left) => {
                 self.dragging = is_down && !self.plays();
                 Ok(())
             }
             _ => Ok(()),
+        }
+    }
+
+    fn load_weapon_choices(&mut self) -> Result<(), Box<dyn Error>> {
+        let text = self.weapon_choices.load()?;
+        if let Some(playing) = &mut self.local_match {
+            let saved = playing.game.weapon_selection_handler.start(&text)?;
+            self.weapon_choices.save(&saved)?;
+        }
+        Ok(())
+    }
+
+    fn update_weapon_choice(&mut self, element: usize, on: bool, category: bool) -> Result<(), Box<dyn Error>> {
+        let text = self.pause_manager.as_ref().and_then(|menu| menu.board.text_below(element));
+        let Some(text) = text else { return Ok(()) };
+        let Some(playing) = &mut self.local_match else { return Ok(()) };
+        let handler = &mut playing.game.weapon_selection_handler;
+        let index = if category {
+            handler.find_category_by_name(&text).map(|index| handler.categories[index].index)
+        } else {
+            handler.find_weapon_by_name(&text).map(|index| handler.weapons[index].weapon_index)
+        };
+        let Some(index) = index else { return Ok(()) };
+        let saved = if category {
+            handler.on_weapon_category_toggle(index, on)
+        } else {
+            handler.on_single_weapon_toggle(index, on)
+        };
+        self.weapon_choices.save(&saved)?;
+        Ok(())
+    }
+
+    fn select_weapon(&mut self, element: usize, selected: bool) {
+        if !selected {
+            if let Some(playing) = &mut self.local_match {
+                playing.game.weapon_selection_handler.on_deselect();
+            }
+            return;
+        }
+        let geometry = self.pause_manager.as_ref().and_then(|menu| menu.board.selection_geometry(element));
+        let Some((position, width)) = geometry else { return };
+        if let Some(playing) = &mut self.local_match {
+            playing.game.weapon_selection_handler.on_select(position, width);
         }
     }
 
@@ -531,13 +580,18 @@ impl Viewer {
         self.local_match.is_some() || self.online.as_ref().is_some_and(Online::plays)
     }
 
-    fn press(&mut self, key: KeyCode) -> Result<(), Box<dyn Error>> {
+    fn press(&mut self, key: KeyCode, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         let is_online = self.online.is_some() || self.local_match.is_some();
         if self.open.is_none() {
             return Ok(());
         }
         match key {
-            KeyCode::Escape => self.pause_manager.iter_mut().for_each(PauseManager::check_keyboard_input),
+            KeyCode::Escape => {
+                let request = self.pause_manager.as_mut().and_then(PauseManager::check_keyboard_input);
+                if let Some(request) = request {
+                    self.do_what_the_menu_asks(Some(request), events)?;
+                }
+            }
             KeyCode::ArrowRight | KeyCode::ArrowLeft if !is_online && self.custom.is_none() => {
                 let step = if key == KeyCode::ArrowRight { 0 } else { LEVELS - 2 };
                 self.level = (self.level + step) % LEVELS + 1;
@@ -600,6 +654,15 @@ impl Viewer {
                 self.options.cycle_element(element, true)?;
                 self.apply_options();
             }
+            Some(Request::Select(element)) => self.select_weapon(element, true),
+            Some(Request::Deselect) => self.select_weapon(0, false),
+            Some(Request::ToggleWeapon { element, on }) => self.update_weapon_choice(element, on, false)?,
+            Some(Request::ToggleWeaponCategory { element, on }) => self.update_weapon_choice(element, on, true)?,
+            Some(Request::Many(requests)) => {
+                for request in requests {
+                    self.do_what_the_menu_asks(Some(request), events)?;
+                }
+            }
             None => {}
         }
         Ok(())
@@ -608,6 +671,7 @@ impl Viewer {
     fn restart(&mut self) -> Result<(), Box<dyn Error>> {
         (self.online, self.level) = (None, 0);
         self.local_match = Some(LocalMatch::open(&mut self.art, &self.game_data)?);
+        self.load_weapon_choices()?;
         let menu = self.art.pause_menu()?;
         let mut pause_manager = PauseManager::new(Board::new(&self.art, menu.screen.clone()), &menu);
         self.options.write_labels(&mut pause_manager.board);
@@ -750,7 +814,7 @@ impl ApplicationHandler for Viewer {
                     }
                     return;
                 }
-                let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed);
+                let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed, events);
                 self.stop_on(result, events);
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -780,7 +844,7 @@ impl ApplicationHandler for Viewer {
                 if let PhysicalKey::Code(key) = event.physical_key {
                     let is_down = event.state == ElementState::Pressed;
                     self.join_from_key(key, is_down, event.repeat);
-                    let result = self.type_or_press(key, is_down, event.text.as_deref(), event.repeat);
+                    let result = self.type_or_press(key, is_down, event.text.as_deref(), event.repeat, events);
                     self.stop_on(result, events);
                 }
             }

@@ -27,4 +27,6 @@ pub use options_holder::{OptionsHolder, WeaponsSpawn};
 pub use script::Script;
 pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;
-pub use weapon_selection_handler::WeaponSelectionHandler;
+pub use weapon_selection_handler::{
+    SavedWeapons, SelectableWeapon, SingleWeaponUI, WeaponCategoryUI, WeaponSelectionHandler,
+};

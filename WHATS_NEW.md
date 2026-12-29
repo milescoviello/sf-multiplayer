@@ -3,6 +3,10 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: weapon choices follow the menu
+
+- Weapon categories and individual weapons keep separate saved choices in the game's `Actives` format. Pause-menu toggle and selector events drive those choices, and random drops use only active categories and weapons.
+
 ## 2026-12-29: weapons in the hand are the game's own classes
 
 - `Weapon` and the rest of `Fighting` are ported one to one: shooting, running out, picking up, grabbing, dropping and

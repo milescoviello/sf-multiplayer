@@ -71,13 +71,25 @@ pub struct GameMap {
     pub source: Option<Source>,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Weapon {
     pub id: u8,
     pub name: String,
     pub category: String,
     pub rarity: u8,
     pub selected: bool,
+    #[serde(default = "default_category_active")]
+    pub category_active: bool,
+}
+
+fn default_category_active() -> bool {
+    true
+}
+
+impl Default for Weapon {
+    fn default() -> Self {
+        Self { id: 0, name: String::new(), category: String::new(), rarity: 0, selected: false, category_active: true }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

@@ -433,6 +433,8 @@ TimeEvent = ["arms/*", "scripts/TimeEvent"]
 [[section.group]]
 name = "Weapons"
 scripts = ["WeaponCategoryTAG", "WeaponSelectionHandler"]
+[section.group.proofs]
+"WeaponSelectionHandler" = "crates/game/src/weapon_selection_handler.rs#fn get_random_weapon_index"
 
 [[section.group]]
 name = "Match and network"

@@ -53,6 +53,7 @@ pub mod talk;
 pub mod trail;
 pub mod view;
 pub mod walls;
+pub mod weapon_choices;
 pub mod weapons;
 pub mod win_counter;
 pub mod window;
