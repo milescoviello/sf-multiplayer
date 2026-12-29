@@ -38,7 +38,7 @@ impl Scene {
     fn nearest_in_bounds(&self, body: BodyId, from: Vec3) -> (Vec3, f32) {
         let pose = self.bodies[body].pose();
         let mut nearest = None;
-        for shape in self.shapes.iter().filter(|shape| shape.body == Some(body)) {
+        for shape in self.shapes.iter().filter(|shape| shape.body == Some(body) && !shape.is_trigger) {
             let (center, half) = shape.form.middle_and_half(&pose.child(&shape.place));
             let clamped = |away: f32, half: f32| if away < -half { -half } else { away.min(half) };
             let away = from - center;

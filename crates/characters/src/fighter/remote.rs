@@ -1,6 +1,6 @@
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::{Local, pose_rotation};
-use sf_physics::{BodyId, Push, Scene, Shape};
+use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use super::brawl::knock;
@@ -144,14 +144,14 @@ impl Fighter {
         }
     }
 
+    /// The order in which the layers change numbers the contacts, and the game goes through a player from the head down.
     pub fn set_collision(&self, scene: &mut Scene, is_on: bool) {
         const MEETS_NOBODY: u8 = 18;
-        let own: Vec<BodyId> = self.all_bodies().collect();
-        for shape in 0..scene.shapes.len() {
-            let Shape { body, layer, .. } = scene.shapes[shape];
-            let keeps_its_own = KEPT_LAYERS.contains(&layer);
-            if !keeps_its_own && body.is_some_and(|body| own.contains(&body)) {
-                scene.set_layer(shape, if is_on { self.layer } else { MEETS_NOBODY });
+        for body in self.all_bodies() {
+            for shape in scene.shapes_of(body).collect::<Vec<_>>() {
+                if !KEPT_LAYERS.contains(&scene.shapes[shape].layer) {
+                    scene.set_layer(shape, if is_on { self.layer } else { MEETS_NOBODY });
+                }
             }
         }
     }

@@ -53,9 +53,12 @@ impl Scene {
         if shape.body.is_none() {
             self.fixed_numbers.insert(id, self.numbers.take());
         }
+        let is_trigger = shape.is_trigger;
         fill(&mut self.shapes, id, shape);
         self.reach.forget(id);
-        self.index_a_shape(id);
+        if !is_trigger {
+            self.index_a_shape(id);
+        }
         id
     }
 
@@ -129,7 +132,8 @@ impl Scene {
     pub fn resize_shape(&mut self, shape: ShapeId, form: Form) {
         self.shapes[shape].form = form;
         self.reach.forget(shape);
-        if let Some(body) = self.shapes[shape].body.filter(|body| self.bodies[*body].is_kinematic) {
+        let held = self.shapes[shape].body.filter(|body| self.bodies[*body].is_kinematic);
+        if let Some(body) = held.filter(|_| !self.shapes[shape].is_trigger) {
             self.wake_the_held(body);
         }
     }
@@ -152,7 +156,8 @@ impl Scene {
         let known: Vec<(usize, usize)> =
             self.pairs.keys().filter(|key| key.0 == shape || key.1 == shape).copied().collect();
         for key in known.iter().filter(|key| !minded.contains(key)) {
-            self.end_a_pair(*key);
+            self.part(*key);
+            self.met_early.push(Early { was_a_pair: true, ..Early::new(*key) });
         }
         for key in minded.into_iter().filter(|key| !known.contains(key)) {
             if !self.met_early.iter().any(|early| self.moving_first(early.key) == key) {
@@ -239,7 +244,9 @@ impl Scene {
         } else {
             self.sweep.remove(shape);
         }
-        self.drop_a_shape(shape);
+        if !self.shapes[shape].is_trigger {
+            self.drop_a_shape(shape);
+        }
         self.shapes[shape].body = None;
         self.leaving_shapes.push(shape);
         self.leaving_numbers.extend(self.fixed_numbers.remove(&shape));
@@ -247,6 +254,10 @@ impl Scene {
 
     fn end_a_pair(&mut self, key: (usize, usize)) {
         self.unlist(key);
+        self.part(key);
+    }
+
+    fn part(&mut self, key: (usize, usize)) {
         if let Some(pair) = self.pairs.remove(&key) {
             self.lasting.end(&key);
             if let Some(id) = pair.id {

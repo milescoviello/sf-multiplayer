@@ -15,6 +15,7 @@ use crate::joint::Joint;
 use crate::lasting::Lasting;
 use crate::lists::Lists;
 use crate::manifold::{Contact, Manifold};
+use crate::mass::Balance;
 use crate::math::{Transform, Vec3, vec3};
 use crate::population::{JointId, ShapeId};
 use crate::projection::{Chains, Hinge};
@@ -111,6 +112,7 @@ pub struct Shape {
     pub place: Transform,
     pub form: Form,
     pub surface: Surface,
+    pub is_trigger: bool,
 }
 
 #[derive(Clone, Default)]
@@ -437,6 +439,18 @@ impl Scene {
         self.start_smoothing_over(body);
         self.body_was_placed(body);
         self.bodies[body].sleep.disturb();
+        self.forget_what_touched(body);
+    }
+
+    /// Unity gives a body that it weighs its place anew, and then the engine forgets what the body touched.
+    pub fn weigh(&mut self, body: BodyId, balance: &Balance, object: &Transform) {
+        if !self.bodies[body].is_kinematic {
+            self.bodies[body].weigh(balance, object);
+            self.forget_what_touched(body);
+        }
+    }
+
+    fn forget_what_touched(&mut self, body: BodyId) {
         for (key, pair) in &mut self.pairs {
             if [key.0, key.1].iter().any(|shape| self.shapes[*shape].body == Some(body)) {
                 pair.forget();
@@ -496,25 +510,25 @@ impl Scene {
         near.extend(met.into_iter().map(Early::new));
         keys.extend(near.iter().map(|early| early.key));
         minded.extend(self.minded(&keys));
-        for Early { key, id, has_met_before, .. } in near.iter().cloned() {
+        for Early { key, id, has_met_before, was_a_pair } in near.iter().cloned() {
             self.pairs_made += 1;
             let born = self.pairs_made;
             let is_moving = self.movable(key.0).or(self.movable(key.1)).is_some();
             let key = self.moving_first(key);
-            if is_moving && minded.contains(&key) {
+            let collides = is_moving && minded.contains(&key);
+            if !self.is_listed(key) {
+                listed.push(key);
+            } else if collides != was_a_pair {
+                self.convert(key, collides);
+            }
+            if collides {
                 let id = Some(id.unwrap_or_else(|| self.pair_ids.take()));
                 let pair = Pair { id, born, has_met_before, ..Pair::default() };
                 self.pairs.insert(key, pair);
-                listed.push(key);
                 continue;
             }
             if has_met_before {
                 self.lose(key);
-            }
-            if is_moving {
-                self.unlist(key);
-            } else {
-                listed.push(key);
             }
             if let Some(id) = id {
                 self.pair_ids.give_back(id);
@@ -686,7 +700,9 @@ impl Scene {
         };
         let minded = |(first, second): &&(usize, usize)| {
             let (one, other) = (&self.shapes[*first], &self.shapes[*second]);
-            self.do_layers_meet(one.layer, other.layer)
+            !one.is_trigger
+                && !other.is_trigger
+                && self.do_layers_meet(one.layer, other.layer)
                 && !one.body.zip(other.body).is_some_and(|(a, b)| are_kept_apart(a, b))
         };
         near.iter().filter(minded).map(|key| self.moving_first(*key)).collect()
@@ -734,7 +750,7 @@ impl Scene {
         let has_gone = |link: &Link| matches!(link.hold, Hold::Joint(_)) && lost.contains(&link.hold);
         let (passing, links): (Vec<Link>, Vec<Link>) = joined.chain(touching).partition(has_gone);
         self.groups.meet_at_the_held();
-        self.groups.make_room(self.held_bodies(), &links);
+        self.groups.make_room(self.held_bodies(), &links, &lost);
         let mut changed = self.groups.drop_links(&lost);
         changed.extend(passing.iter().flat_map(|link| link.bodies).flatten());
         self.groups.remove_bodies(&self.leaving_bodies);

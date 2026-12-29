@@ -145,10 +145,7 @@ impl Body {
         self.set_pose(&pose);
     }
 
-    pub fn weigh(&mut self, balance: &Balance, object: &Transform) {
-        if self.is_kinematic {
-            return;
-        }
+    pub(crate) fn weigh(&mut self, balance: &Balance, object: &Transform) {
         self.set_balance(balance);
         if self.locks.rotation.contains(&true) {
             let turn = self.pose().rotation * self.center_in_body.rotation;

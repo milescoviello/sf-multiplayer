@@ -138,6 +138,7 @@ impl Level {
     }
 
     pub fn leave(mut self, stage: &mut Stage) {
+        self.take_the_copies_away(stage);
         self.set_active(stage, 0, false, 0.0);
     }
 }

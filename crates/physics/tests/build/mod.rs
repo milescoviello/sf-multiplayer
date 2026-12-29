@@ -249,7 +249,7 @@ impl Builder {
             } else {
                 place_in_world(&object, center, outline)
             };
-            let shape = Shape { body, layer: 0, place, form: form(&object, outline), surface };
+            let shape = Shape { body, layer: 0, place, form: form(&object, outline), surface, is_trigger: false };
             match index {
                 Some(index) => self.scene.reshape(index, shape),
                 None => index = Some(self.scene.add_shape(shape)),
@@ -271,7 +271,14 @@ impl Builder {
         } else {
             place_in_world(&object, Vec3::ZERO, outline)
         };
-        self.scene.add_shape(Shape { body, layer: 0, place, form: Form::Hull(Arc::new(solid)), surface });
+        self.scene.add_shape(Shape {
+            body,
+            layer: 0,
+            place,
+            form: Form::Hull(Arc::new(solid)),
+            surface,
+            is_trigger: false,
+        });
         if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
             self.weigh(&object, body, mass);
         }
@@ -287,7 +294,7 @@ impl Builder {
     fn weigh(&mut self, object: &Object, body: BodyId, mass: f32) {
         let own = self.scene.shapes.iter().filter(|shape| shape.body == Some(body));
         let balance = Balance::of(mass, own.map(|shape| (&shape.form, shape.place)));
-        self.scene.bodies[body].weigh(&balance, &object.pose());
+        self.scene.weigh(body, &balance, &object.pose());
     }
 
     fn joint(&mut self, line: &Line) {

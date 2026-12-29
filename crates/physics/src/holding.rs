@@ -13,7 +13,7 @@ pub(crate) struct Early {
     pub(crate) key: Key,
     pub(crate) id: Option<usize>,
     pub(crate) has_met_before: bool,
-    was_a_pair: bool,
+    pub(crate) was_a_pair: bool,
 }
 
 impl Early {

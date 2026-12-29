@@ -1,9 +1,9 @@
-use sf_maps::Part;
+use sf_maps::{Part, Tree};
 use sf_physics::math::Vec3;
 use sf_physics::{Scene, Shown, between};
 
 use crate::level::{Frame, Level};
-use crate::{Stage, local};
+use crate::{Stage, is_under, local};
 
 const MAP: usize = 0;
 
@@ -132,24 +132,45 @@ impl Level {
     /// While the map slides, the game puts a copy in the place of each tied object. A copy loses its body at the end of
     /// the frame and keeps its colliders. All of them take numbers, which decides those of the bodies that come back.
     fn put_copies_in_the_place_of_what_is_tied(&mut self, stage: &mut Stage, seconds: f32) {
+        let tied = self.tied();
+        let copies: Vec<Tree> = tied.iter().map(|node| self.copy_of(*node)).collect();
         let mut bodies = Vec::new();
-        let mut colliders = 0;
-        for node in self.tied() {
-            if let Some(body) = self.added.bodies[node] {
-                bodies.push(stage.scene.number_of_a_passing_body());
-                colliders += stage.scene.shapes_of(body).count();
-            }
+        for node in tied {
+            bodies.extend(self.added.bodies[node].map(|_| stage.scene.number_of_a_passing_body()));
             self.set_active(stage, node, false, seconds);
         }
         stage.scene.give_numbers_back(bodies);
-        self.copies = (0..colliders).map(|_| stage.scene.take_a_number()).collect();
+        for copy in copies {
+            let mut copy = Self::load(stage, &copy, self.luck.clone(), self.is_guest);
+            copy.distances_to_hit.clone_from(&self.distances_to_hit);
+            copy.late_update(stage, seconds);
+            self.copies.push(copy);
+        }
+    }
+
+    fn copy_of(&self, tied: usize) -> Tree {
+        let mut copy = self.tree.clone();
+        for (node, own) in copy.nodes.iter_mut().enumerate() {
+            if node == tied {
+                own.parts.retain(|part| !matches!(part, Part::Body(_) | Part::Joint(_) | Part::ConstantForce(_)));
+            } else if !is_under(&self.tree.nodes, node, tied) {
+                own.parts.clear();
+            }
+        }
+        copy
+    }
+
+    pub(crate) fn take_the_copies_away(&mut self, stage: &mut Stage) {
+        for copy in std::mem::take(&mut self.copies) {
+            copy.leave(stage);
+        }
     }
 
     fn put_what_is_tied_back(&mut self, stage: &mut Stage, seconds: f32) {
         for node in self.tied() {
             self.set_active(stage, node, true, seconds);
         }
-        stage.scene.give_numbers_back(std::mem::take(&mut self.copies));
+        self.take_the_copies_away(stage);
     }
 
     fn let_go(&mut self, stage: &mut Stage) {

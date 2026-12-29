@@ -64,8 +64,7 @@ impl Brawl {
         let explosions: Vec<Explosion> = explosions(&level.tree, beam.explosion).copied().collect();
         let [from, to] = beam.ends;
         let (reach, along) = (length(to - from), casts::direction(to - from));
-        let shapes = (0..stage.scene.shapes.len()).filter_map(|shape| {
-            let own = &stage.scene.shapes[shape];
+        let shapes = stage.scene.shapes.iter().filter(|shape| !shape.is_trigger).filter_map(|own| {
             let place = own.body.map_or(own.place, |body| stage.scene.bodies[body].pose().child(&own.place));
             Some((own.body, ray(&own.form, &place, from, along, reach)?))
         });

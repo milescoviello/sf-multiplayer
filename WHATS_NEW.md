@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: all ten laser maps are the game's
+
+- Things that hang swing, stop and turn over as in the game when players climb on them. They held on to players' feet
+  before, because the game forgets such a contact each time a laser beam changes its length.
+- While a map slides in or out, a copy stands in for each thing that hangs, and its laser stops at whoever is in the way.
+- A recorded match over all ten laser maps plays the same here in all 3,643 frames, bit for bit.
+
 ## 2026-12-29: the look and the music of the boss
 
 - The boss wears its pumpkin and two wings of glowing particles that beat, in the color of its weapon.

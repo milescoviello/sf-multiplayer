@@ -105,6 +105,7 @@ pub struct Added {
 struct Attached {
     node: usize,
     solid: Option<(ShapeId, Vec3, Outline)>,
+    is_trigger: bool,
 }
 
 impl Added {
@@ -288,6 +289,10 @@ impl Stage {
         Builder::of(self, tree, Some(root), Making::SwitchedOn, added.clone()).move_colliders(under, Change::Place);
     }
 
+    pub fn resize_colliders(&mut self, tree: &Tree, root: Transform, added: &Added, under: usize) {
+        Builder::of(self, tree, Some(root), Making::SwitchedOn, added.clone()).move_colliders(under, Change::Size);
+    }
+
     pub fn switch_colliders(
         &mut self,
         tree: &mut Tree,
@@ -327,16 +332,22 @@ impl Stage {
     /// Unity weighs a body twice when one of its triggers comes on. When any collider goes, it doesn't weigh the body.
     pub fn switch_triggers(&mut self, tree: &Tree, root: Transform, added: &mut Added, top: usize, are_on: bool) {
         const TIMES_WEIGHED: usize = 2;
-        let is_off = |own: &Attached| own.solid.is_none() && is_under(&tree.nodes, own.node, top);
-        added.colliders.retain(|own| !is_off(own));
+        let goes = |own: &mut Attached| own.is_trigger && is_under(&tree.nodes, own.node, top);
+        for (shape, ..) in added.colliders.extract_if(.., goes).filter_map(|own| own.solid) {
+            self.scene.remove_shape(shape);
+        }
         if !are_on {
             return;
         }
         let mut builder = Builder::of(self, tree, Some(root), Making::SwitchedOn, std::mem::take(added));
-        let is_trigger = |part: &Part| matches!(part, Part::Collider(own) if own.enabled && own.trigger);
         for node in (0..tree.nodes.len()).filter(|node| is_under(&tree.nodes, *node, top)) {
-            for _ in tree.nodes[node].parts.iter().filter(|part| is_trigger(part)) {
-                builder.added.colliders.push(Attached { node, solid: None });
+            let triggers = tree.nodes[node].parts.iter().filter_map(|part| match part {
+                Part::Collider(own) if own.enabled && own.trigger => Some(own),
+                _ => None,
+            });
+            for trigger in triggers {
+                let solid = builder.shape_of(node, trigger);
+                builder.added.colliders.push(Attached { node, solid, is_trigger: true });
                 (0..TIMES_WEIGHED).for_each(|_| builder.weigh_the_holder_of(node));
             }
         }
@@ -349,7 +360,7 @@ impl Stage {
             Part::Collider(collider) if collider.enabled && !collider.trigger => outline(&collider.shape),
             _ => None,
         });
-        let shapes = self.scene.shapes.iter_mut().filter(|shape| shape.body == Some(body));
+        let shapes = self.scene.shapes.iter_mut().filter(|shape| shape.body == Some(body) && !shape.is_trigger);
         for (shape, (center, outline)) in shapes.zip(outlines) {
             shape.place = unity::place_in_body(object, object, vector(center), outline);
         }
@@ -557,25 +568,23 @@ impl<'a> Builder<'a> {
         if !is_active(self.nodes, node) || !collider.enabled {
             return;
         }
-        // A trigger holds nothing up, but the engine weighs its body for it as for any other collider.
-        if collider.trigger {
-            self.attach(Attached { node, solid: None });
+        let solid = self.shape_of(node, collider);
+        if solid.is_none() && !collider.trigger {
+            self.stage.left_out.push(format!("{}: a mesh collider without a hull", self.nodes[node].name));
             return;
         }
-        let Some((center, outline)) = outline(&collider.shape) else {
-            self.stage.left_out.push(format!("{}: a mesh collider", self.nodes[node].name));
-            return;
-        };
+        self.attach(Attached { node, solid, is_trigger: collider.trigger });
+    }
+
+    fn shape_of(&mut self, node: usize, collider: &Collider) -> Option<(ShapeId, Vec3, Outline)> {
+        let (center, outline) = outline(&collider.shape)?;
         let holder = self.holder(node);
         let body = holder.and_then(|holder| self.added.bodies[holder]);
         let (object, place) = (self.object(node), self.collider_place(node, vector(center), outline));
         let form = match &collider.shape {
             Shape::Mesh { vertices, .. } => {
                 let points: Vec<Vec3> = vertices.iter().copied().map(vector).collect();
-                let Some(convex) = Convex::of(&points) else {
-                    self.stage.left_out.push(format!("{}: a mesh without a hull", self.nodes[node].name));
-                    return;
-                };
+                let convex = Convex::of(&points)?;
                 Form::Hull(Arc::new(sf_physics::Solid::new(convex, object.scale())))
             }
             _ => unity::form(&object, outline),
@@ -586,8 +595,9 @@ impl<'a> Builder<'a> {
             place,
             form,
             surface: surface(&collider.surface),
+            is_trigger: collider.trigger,
         });
-        self.attach(Attached { node, solid: Some((shape, vector(center), outline)) });
+        Some((shape, vector(center), outline))
     }
 
     fn attach(&mut self, collider: Attached) {
@@ -620,7 +630,7 @@ impl<'a> Builder<'a> {
         let is_moved = |collider: &Attached| is_under(self.nodes, collider.node, under);
         let mut moved: Vec<Attached> = self.added.colliders.iter().copied().filter(is_moved).collect();
         moved.sort_by_key(|collider| collider.node);
-        for Attached { node, solid } in moved {
+        for Attached { node, solid, .. } in moved {
             if let Some((shape, center, outline)) = solid {
                 if change == Change::Size {
                     self.resize(node, shape, outline);
@@ -655,10 +665,11 @@ impl<'a> Builder<'a> {
             _ => None,
         });
         let attached = self.added.colliders.iter().filter_map(|own| own.solid);
-        let own = attached.map(|(shape, ..)| &self.stage.scene.shapes[shape]).filter(|own| own.body == Some(body));
+        let own = attached.map(|(shape, ..)| &self.stage.scene.shapes[shape]);
+        let own = own.filter(|own| own.body == Some(body) && !own.is_trigger);
         let balance = Balance::of(mass.unwrap_or(1.0), own.map(|shape| (&shape.form, shape.place)));
         let object = self.object(node);
-        self.stage.scene.bodies[body].weigh(&balance, &object.place());
+        self.stage.scene.weigh(body, &balance, &object.place());
         self.stage.scene.stored_places.insert(body, object.own());
     }
 
