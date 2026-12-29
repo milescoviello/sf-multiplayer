@@ -12,6 +12,7 @@ mod options_holder;
 mod script;
 mod time_handler;
 mod time_manager;
+mod training;
 mod travel;
 mod weapon_selection_handler;
 
@@ -27,6 +28,7 @@ pub use options_holder::{AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, 
 pub use script::Script;
 pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;
+pub use training::TrainingMatch;
 pub use weapon_selection_handler::{
     SavedWeapons, SelectableWeapon, SingleWeaponUI, WeaponCategoryUI, WeaponSelectionHandler,
 };

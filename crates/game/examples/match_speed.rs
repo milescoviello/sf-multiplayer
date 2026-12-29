@@ -1,19 +1,17 @@
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{DefaultHasher, Hasher};
 use std::path::Path;
 use std::sync::Arc;
 use std::thread::available_parallelism;
 use std::time::{Duration, Instant};
 
 use sf_characters::Input;
-use sf_game::{Controls, Device, Game};
+use sf_game::TrainingMatch;
 use sf_maps::UnityRandom;
-use sf_physics::math::Vec3;
 use sf_world::GameFiles;
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 const MEASURED_FOR: Duration = Duration::from_secs(8);
 const FRAMES_BETWEEN_DECISIONS: usize = 6;
-const DEVICES: [Device; 4] = [Device::Keyboard, Device::Gamepad(0), Device::Gamepad(1), Device::Gamepad(2)];
 const FIXED_MATCHES: usize = 16;
 const TIMED_MATCHES: usize = 4;
 const FIXED_FRAMES: usize = 20_000;
@@ -35,46 +33,34 @@ fn decide(random: &mut UnityRandom) -> Input {
 }
 
 struct Match {
-    game: Game,
+    played: TrainingMatch,
     random: UnityRandom,
-    controls: Controls,
+    inputs: Vec<Input>,
     frames: usize,
 }
 
 impl Match {
     fn new(files: &Arc<GameFiles>, number: usize) -> Result<Self, String> {
         let (seed, players) = (number as i32, if number.is_multiple_of(4) { 4 } else { 2 });
-        let controls = Controls { pressed: DEVICES[..players].to_vec(), inputs: vec![] };
-        Ok(Self { game: Game::new(files.clone(), seed)?, random: UnityRandom::new(seed), controls, frames: 0 })
+        let played = TrainingMatch::new(files.clone(), seed, players)?;
+        let inputs = vec![Input::default(); players];
+        Ok(Self { played, random: UnityRandom::new(seed), inputs, frames: 0 })
     }
 
     fn frame(&mut self) {
-        if self.frames == 1 {
-            self.controls.inputs = self.controls.pressed.drain(..).map(|device| (device, Input::default())).collect();
-        }
-        for (_, input) in &mut self.controls.inputs {
+        for input in &mut self.inputs {
             if self.frames % FRAMES_BETWEEN_DECISIONS == 1 {
                 *input = decide(&mut self.random);
             } else {
                 (input.jump_pressed, input.punch_pressed, input.throw_pressed) = (false, false, false);
             }
         }
-        self.game.frame(FRAME_SECONDS, &self.controls);
+        self.played.frame(&self.inputs, FRAME_SECONDS).expect("training inputs match the players");
         self.frames += 1;
     }
 
     fn note(&self, fingerprint: &mut impl Hasher) {
-        let scene = &self.game.stage.scene;
-        for body in &scene.bodies {
-            let (place, turn) = (body.center_to_world.position, body.center_to_world.rotation);
-            let parts = [place, body.velocity, body.spin].into_iter().flat_map(Vec3::to_array);
-            for part in parts.chain([turn.x, turn.y, turn.z, turn.w]) {
-                part.to_bits().hash(fingerprint);
-            }
-        }
-        for touch in scene.touches() {
-            touch.shapes.hash(fingerprint);
-        }
+        self.played.note_physics(fingerprint);
     }
 }
 
@@ -83,7 +69,7 @@ fn fingerprint(files: &Arc<GameFiles>, number: usize) -> Result<u64, String> {
     let mut bits = DefaultHasher::new();
     for _ in 0..FIXED_FRAMES {
         played.frame();
-        played.game.end_of_frame();
+        played.played.end_of_frame();
         played.note(&mut bits);
     }
     Ok(bits.finish())
