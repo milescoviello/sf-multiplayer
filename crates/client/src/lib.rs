@@ -19,6 +19,7 @@ pub mod level_manager;
 pub mod line;
 pub mod local;
 pub mod local_match;
+pub mod matchmaking_handler;
 pub mod mixer;
 pub mod music;
 pub mod net;
