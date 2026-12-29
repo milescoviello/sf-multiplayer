@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use sf_maps::{Part, Shape};
+use sf_maps::{Collider, Part, Shape};
 use sf_physics::math::{Quat, Vec3};
 use sf_physics::script::{distance, turn_vector};
 use sf_physics::unity::{self, Local, Object, Outline};
@@ -9,6 +9,7 @@ use sf_stage::{Level, Stage};
 use crate::body_part::BodyPart;
 use crate::fighter::Brawl;
 use crate::loose::KEPT_LAYERS;
+use crate::trigger_damage_once::TriggerDamageOnce;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const FARTHEST: f32 = 50.0;
@@ -17,6 +18,7 @@ const FARTHEST: f32 = 50.0;
 pub enum Effect {
     Burns { damage_per_second: f32, push_per_second: f32 },
     Blows { force: f32, range: f32 },
+    DamagesOnce,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -56,7 +58,7 @@ pub(crate) struct Volume {
 }
 
 pub(crate) struct Reached {
-    by: Option<usize>,
+    carrier: Carrier,
     body: BodyId,
     effect: Effect,
     toward: Vec3,
@@ -103,12 +105,13 @@ impl Brawl {
                 Part::BurnsInside { damage_per_second, push_per_second } => {
                     Some(Effect::Burns { damage_per_second, push_per_second })
                 }
+                Part::TriggerDamageOnce { .. } => Some(Effect::DamagesOnce),
                 _ => None,
             })?;
             let (center, size) = parts.iter().find_map(|part| match part {
-                Part::Collider(sf_maps::Collider { trigger: true, shape: Shape::Box { center, size }, .. }) => {
-                    Some((Vec3::from_array(*center), Vec3::from_array(*size)))
-                }
+                Part::Collider(Collider {
+                    trigger: true, enabled: true, shape: Shape::Box { center, size }, ..
+                }) => Some((Vec3::from_array(*center), Vec3::from_array(*size))),
                 _ => None,
             })?;
             let (object, outline) = (level.object_of(node), Outline::Box { size });
@@ -155,10 +158,9 @@ impl Brawl {
         for (Volume { carrier, effect, zone }, inside) in volumes {
             let Some(rotation) = self.rotation_of(*carrier) else { continue };
             let toward = turn_vector(rotation, FORWARD);
-            let by = if let Carrier::Fighter(index) = carrier { Some(*index) } else { None };
             for shape in inside.iter().filter(|shape| scene.still_meets(zone, **shape)) {
                 let Some(body) = scene.shapes[*shape].body else { continue };
-                found.push(Reached { by, body, effect: *effect, toward });
+                found.push(Reached { carrier: *carrier, body, effect: *effect, toward });
             }
         }
         found
@@ -177,8 +179,9 @@ impl Brawl {
         Some(place.rotation)
     }
 
-    pub(crate) fn feel(&mut self, stage: &mut Stage, Reached { by, body, effect, toward }: Reached) {
+    pub(crate) fn feel(&mut self, stage: &mut Stage, Reached { carrier, body, effect, toward }: Reached) {
         let struck = self.owners.get(&body).copied();
+        let by = if let Carrier::Fighter(index) = carrier { Some(index) } else { None };
         match effect {
             Effect::Burns { damage_per_second, push_per_second } => {
                 let decides = by.or(struck.map(|(target, _)| target));
@@ -194,6 +197,11 @@ impl Brawl {
                 self.shakes.push(toward * seconds);
                 stage.scene.bodies[body].shove(toward * seconds * push_per_second, Push::Acceleration);
                 stage.scene.slow_down(body, 0.0);
+            }
+            Effect::DamagesOnce => {
+                if let Carrier::Device { id, node } = carrier {
+                    TriggerDamageOnce::on_trigger_stay(self, stage, (id, node), body, toward);
+                }
             }
             Effect::Blows { force, range } => {
                 let held = by.and_then(|by| self.fighters[by].held.as_ref());
@@ -215,7 +223,7 @@ mod tests {
     use sf_maps::{Collider, Node, Part, Shape, Surface, Tree};
     use sf_physics::math::vec3;
 
-    use super::{Effect, Reached};
+    use super::{Carrier, Effect, Reached};
     use crate::puppet::two_players;
 
     #[test]
@@ -223,7 +231,7 @@ mod tests {
         let (mut stage, mut brawl) = two_players(false);
         let effect = Effect::Burns { damage_per_second: 100.0, push_per_second: 0.0 };
         let body = brawl.fighters[1].bodies[8];
-        brawl.feel(&mut stage, Reached { by: Some(0), body, effect, toward: vec3(0.0, 0.0, 1.0) });
+        brawl.feel(&mut stage, Reached { carrier: Carrier::Fighter(0), body, effect, toward: vec3(0.0, 0.0, 1.0) });
         let own = &brawl.fighters[1];
         assert!(own.health_handler.health < 100.0 && own.controller.damager.is_none());
     }

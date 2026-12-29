@@ -26,6 +26,7 @@ mod look_at_velocity;
 mod move_along_path_using_force;
 mod move_object;
 mod object_spawner;
+mod out_of_bounds_event;
 mod pillar_handler;
 mod random_scale;
 mod random_variation;
@@ -40,6 +41,7 @@ mod spawn_object_after_delay;
 mod spawn_object_in_random_range;
 mod spin;
 mod time_event;
+mod translate;
 mod tread_mill;
 mod weapon_pick_up;
 
@@ -69,6 +71,7 @@ use look_at_velocity::LookAtVelocity;
 use move_along_path_using_force::MoveAlongPathUsingForce;
 use move_object::MoveObject;
 use object_spawner::ObjectSpawner;
+use out_of_bounds_event::OutOfBoundsEvent;
 use pillar_handler::PillarHandler;
 use random_scale::RandomScale;
 use random_variation::RandomVariation;
@@ -81,6 +84,7 @@ use spawn_object_after_delay::SpawnObjectAfterDelay;
 use spawn_object_in_random_range::SpawnObjectInRandomRange;
 use spin::Spin;
 use time_event::TimeEvent;
+use translate::Translate;
 use tread_mill::TreadMill;
 pub use weapon_pick_up::WeaponPickUp;
 
@@ -198,6 +202,9 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::Pillar { value, value_cap, is_stood_on, multiplier, .. } => {
             Box::new(PillarHandler::start(*value, *value_cap, *is_stood_on, *multiplier, moment))
         }
+        Part::Translate { move_vector, start_curve, seconds_to_start, seconds_before_starting } => {
+            Box::new(Translate::start(*move_vector, start_curve, [*seconds_to_start, *seconds_before_starting]))
+        }
         Part::SteadyMove { speed } => Box::new(MoveObject { speed: *speed }),
         Part::Treadmill => Box::new(TreadMill::default()),
         Part::LaunchForce { velocity, whole_tree, own_forward } => {
@@ -248,6 +255,9 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             called: false,
             enabled: *enabled,
         }),
+        Part::OutOfBoundsEvent { calls, min, max } => {
+            Box::new(OutOfBoundsEvent { event: calls.clone(), min: *min, max: *max, has_called_event: false })
+        }
         Part::RemoveAfter { seconds } => Box::new(RemoveAfterSeconds { time: *seconds }),
         Part::Shrinks { seconds } => Box::new(ShrinkOverTime::new(*seconds)),
         Part::RemovedOffScreen => Box::new(RemoveOffScreen::default()),
@@ -300,7 +310,11 @@ pub fn act_on_an_object(action: CallAction, moment: &mut Moment) {
         CallAction::RockFall => FallingRock::fall(moment),
         CallAction::SetKinematic { on } => moment.set_kinematic(moment.node, on),
         CallAction::EnableCollider { on } => moment.switch_colliders(on),
-        CallAction::Explode | CallAction::Shake | CallAction::Wound | CallAction::Shove => {
+        CallAction::Explode
+        | CallAction::Shake { .. }
+        | CallAction::Wound
+        | CallAction::Shove
+        | CallAction::KillAllOutOfRange => {
             moment.happened.push(Happening::Called { node: moment.node, action });
         }
         _ => {}

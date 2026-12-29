@@ -36,6 +36,7 @@ pub struct Made {
     pub size: f32,
     pub hole: Option<f32>,
     pub beams: Vec<f32>,
+    pub translated: Vec<Affine3A>,
     pub on_the_root: Vec<(usize, Affine3A)>,
     pub switched_on: Vec<usize>,
     pub switched_off: Vec<usize>,
@@ -62,6 +63,7 @@ struct Kind {
     active: Vec<bool>,
     enabled_after: Vec<(usize, f32)>,
     beams: Vec<usize>,
+    translated: Vec<usize>,
     beam_ends: Vec<(usize, usize)>,
     hole: Option<usize>,
     flash: Option<usize>,
@@ -138,6 +140,7 @@ impl Kind {
             active: scene.nodes.iter().map(|node| node.active).collect(),
             enabled_after: scene.enabled_after.clone(),
             beams: nodes().filter(|node| runs(node, "SetScaleByRayCast")).collect(),
+            translated: nodes().filter(|node| runs(node, "Translate")).collect(),
             beam_ends: scene.beam_ends.clone(),
             hole: nodes().find(|node| runs(node, "BlackHole")),
             flash,
@@ -177,6 +180,10 @@ impl Kind {
                 && let Some(local) = self.sources.get(node).and_then(|source| saw.locals.get(source))
             {
                 return made.root * *local;
+            }
+            let translated = self.translated.iter().position(|own| *own == node);
+            if let Some(place) = translated.and_then(|index| made.translated.get(index)) {
+                return *place;
             }
             let body = self.bodies.iter().position(|body| *body == node);
             let moved = body.and_then(|body| made.bodies.get(body).copied().flatten());

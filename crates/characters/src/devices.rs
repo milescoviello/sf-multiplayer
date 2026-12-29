@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use sf_maps::{CallAction, Explosion, Makes, Part, Shake, Tree};
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
@@ -12,7 +14,9 @@ use crate::body_part::{BodyPart, Wound};
 use crate::fighter::{Brawl, Piece};
 use crate::glue::Glue;
 use crate::health_handler::{Damage, DamageType, HealthHandler};
+use crate::kill_all_out_of_range;
 use crate::snake::Mind;
+use crate::trigger_damage_once::TriggerDamageOnce;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const RIGHT: Vec3 = Vec3 { x: 1.0, y: 0.0, z: 0.0 };
@@ -45,6 +49,7 @@ pub struct Device {
     size_at_birth: f32,
     age: f32,
     stuck: Option<Stuck>,
+    pub(crate) trigger_damages_once: BTreeMap<usize, TriggerDamageOnce>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -88,6 +93,11 @@ pub(crate) fn shakes(tree: &Tree, node: usize) -> impl Iterator<Item = &Shake> {
     })
 }
 
+pub(crate) fn shakes_called(tree: &Tree, node: usize, which: Option<usize>) -> impl Iterator<Item = &Shake> {
+    let all = shakes(tree, node).enumerate();
+    all.filter(move |(place, _)| which.is_none_or(|which| which == *place)).map(|(_, shake)| shake)
+}
+
 impl Device {
     pub fn root(&self) -> Transform {
         self.level.place_of(0)
@@ -104,6 +114,12 @@ impl Device {
     pub fn sight_lengths(&self) -> impl Iterator<Item = f32> {
         let is_sight = |part: &Part| matches!(part, Part::SetScaleByRayCast);
         self.level.tree.nodes.iter().filter(move |node| node.parts.iter().any(is_sight)).map(|node| node.scale[2])
+    }
+
+    pub fn translated(&self) -> impl Iterator<Item = Object> {
+        let moves = |part: &Part| matches!(part, Part::Translate { .. });
+        let nodes = self.level.tree.nodes.iter().enumerate();
+        nodes.filter(move |(_, node)| node.parts.iter().any(moves)).map(|(node, _)| self.level.object_of(node))
     }
 
     fn stick_to(&mut self, stage: &mut Stage, holder: &Object, seconds: f32) {
@@ -170,6 +186,7 @@ impl Brawl {
             size_at_birth: tree.nodes.first()?.scale[0],
             age: 0.0,
             stuck,
+            trigger_damages_once: BTreeMap::new(),
             level,
         };
         self.devices.insert(id, device);
@@ -355,9 +372,10 @@ impl Brawl {
                     self.explode(stage, id, node, &explosion);
                 }
             }
-            CallAction::Shake => {
+            CallAction::KillAllOutOfRange => kill_all_out_of_range::go(self, stage, own.place().position),
+            CallAction::Shake { which } => {
                 let is_due = |shake: &&Shake| device.age >= shake.after_seconds;
-                for shake in shakes(tree, node).filter(is_due).copied().collect::<Vec<_>>() {
+                for shake in shakes_called(tree, node, which).filter(is_due).copied().collect::<Vec<_>>() {
                     self.shake_by(&shake, &own);
                 }
             }
@@ -414,5 +432,40 @@ impl Brawl {
         if let Some(other) = other {
             self.glue_to(stage, id, other);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::{Node, Part, Shake, Tree};
+
+    use super::shakes_called;
+
+    #[test]
+    fn a_call_names_one_of_two_shakes_and_an_animation_calls_both() {
+        let shake = |strength| {
+            Part::ShakesTheCamera(Shake {
+                in_the_world: [0.0; 3],
+                in_itself: [0.0; 3],
+                toward_the_camera: 1.0,
+                strength,
+                at_start: false,
+                after_seconds: 0.0,
+            })
+        };
+        let node = Node {
+            name: "Ring".into(),
+            parent: None,
+            active: true,
+            layer: 0,
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            parts: vec![shake(4.0), Part::Treadmill, shake(2.0)],
+            file_orders: vec![],
+        };
+        let tree = Tree { name: "Ring".into(), nodes: vec![node] };
+        let called = |which| shakes_called(&tree, 0, which).map(|shake| shake.strength).collect::<Vec<_>>();
+        assert_eq!([called(Some(0)), called(Some(1)), called(None)], [vec![4.0], vec![2.0], vec![4.0, 2.0]]);
     }
 }

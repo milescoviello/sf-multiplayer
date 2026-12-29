@@ -277,23 +277,12 @@ impl Fighter {
 
     pub(super) fn turn_the_grip(&mut self, anatomy: &Anatomy) {
         let rotation = self.aim.rotation();
-        if let Some((held, weapon)) = self.held_with_a_grip_that_follows(anatomy) {
+        let Some(held) = &mut self.held else { return };
+        let armament = &anatomy.armory[held.weapon];
+        if armament.grip_follows_the_aim.is_some() {
+            let weapon = held.object(&self.holder, armament.node);
             held.grip.rotation = weapon.local(&Transform { rotation, ..Transform::IDENTITY }, UNIT).rotation;
         }
-    }
-
-    pub(super) fn move_the_grip(&mut self, anatomy: &Anatomy) {
-        let at = self.aim.at();
-        if let Some((held, weapon)) = self.held_with_a_grip_that_follows(anatomy) {
-            held.grip.position = weapon.inverse_point(at);
-        }
-    }
-
-    fn held_with_a_grip_that_follows(&mut self, anatomy: &Anatomy) -> Option<(&mut Held, Object)> {
-        let held = self.held.as_mut()?;
-        let armament = &anatomy.armory[held.weapon];
-        let weapon = armament.grip_follows_the_aim.map(|_| held.object(&self.holder, armament.node))?;
-        Some((held, weapon))
     }
 
     pub(crate) fn put_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, place: &Transform) {

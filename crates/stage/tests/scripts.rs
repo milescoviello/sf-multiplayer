@@ -86,6 +86,22 @@ fn a_gun_hovers_over_the_ground_and_turns_solid_after_its_hollow_time() {
 }
 
 #[test]
+fn a_gun_that_lands_pushes_the_camera_down() {
+    let (id, up_force, fly_up_after, unending, send_the_movement_ability) = (1, 0.0, 0.0, false, None);
+    let gun = Part::WeaponPickup { id, up_force, fly_up_after, unending, send_the_movement_ability };
+    let ground = node("Ground", [0.0, -0.5, 0.0], vec![block([20.0, 1.0, 20.0], true)]);
+    let gun = node("Gun", [0.0, 2.0, 0.0], vec![body(true), block([0.2; 3], true), gun]);
+    let (mut stage, mut level) = level(vec![ground, gun]);
+    play(&mut stage, &mut level, 60);
+    let shakes = level.happened.iter().filter_map(|happened| match happened {
+        Happening::Shake(toward) => Some(toward.y),
+        _ => None,
+    });
+    let shakes: Vec<f32> = shakes.collect();
+    assert!(shakes.first().is_some_and(|toward| *toward < -0.02), "{shakes:?}");
+}
+
+#[test]
 fn a_platform_waits_and_then_goes_from_stop_to_stop() {
     let mover = PathMover {
         can_play: true,

@@ -157,8 +157,8 @@ pub struct Level {
 }
 
 fn trigger_damages(tree: &Tree) -> Arc<[usize]> {
-    let burns = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::BurnsInside { .. }));
-    (0..tree.nodes.len()).filter(|node| burns(&tree.nodes[*node])).collect()
+    let is_one = |part: &Part| matches!(part, Part::BurnsInside { .. } | Part::TriggerDamageOnce { .. });
+    (0..tree.nodes.len()).filter(|node| tree.nodes[*node].parts.iter().any(is_one)).collect()
 }
 
 impl std::fmt::Debug for Level {

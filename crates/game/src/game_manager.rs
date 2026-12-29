@@ -223,6 +223,10 @@ impl Game {
         self.random.range(0, sounds as i32) as usize
     }
 
+    pub(crate) fn draw_for_the_sound_of_a_death(&mut self) {
+        self.random.value();
+    }
+
     fn draw_for_the_animation_of_the_win_text(&mut self) {
         if !std::mem::replace(&mut self.manager.has_shown_the_win_text, true) {
             self.random.value();
