@@ -29,7 +29,7 @@ use crate::painter::{Loose, Painter, Shown, Weaponry};
 use crate::pause_manager::{PauseManager, Request};
 use crate::picture;
 use crate::pictures::{NOISE_SEED, recorded_numbers};
-use crate::render::{Gpu, Player, view_of};
+use crate::render::{Gpu, Player};
 use crate::replay::Replay;
 use crate::show::Played;
 use crate::speaker::Speaker;
@@ -228,6 +228,7 @@ impl Open {
     fn resize(&mut self, width: u32, height: u32) {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
+        self.painter.wait();
         self.surface.configure(&self.painter.gpu.device, &self.config);
         self.window.request_redraw();
     }
@@ -251,6 +252,7 @@ impl Open {
             .find(|mode| *mode == wanted)
             .or_else(|| capabilities.present_modes.first().copied())
             .unwrap_or(wgpu::PresentMode::Fifo);
+        self.painter.wait();
         self.surface.configure(&self.painter.gpu.device, &self.config);
         self.painter.enable_antialiasing(options.antialiasing());
         self.window.request_redraw();
@@ -259,23 +261,25 @@ impl Open {
     fn save(&mut self, path: &Path, players: &[Player], loose: Loose<'_>) -> Result<(), Box<dyn Error>> {
         let size = [self.config.width, self.config.height];
         let target = self.painter.gpu.target(size, self.config.format);
-        self.painter.paint(&view_of(&target), size, players, loose);
+        let recording = self.painter.paint(size, players, loose);
+        self.painter.keep_in(&target, recording);
         picture::save(path, size, &picture::pixels(&self.painter.gpu, &target)?)?;
         Ok(())
     }
 
     fn paint(&mut self, players: &[Player], loose: Loose<'_>) {
-        match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                self.painter.paint(&view_of(&frame.texture), [self.config.width, self.config.height], players, loose);
-                self.painter.gpu.queue.present(frame);
-            }
+        let recording = self.painter.paint([self.config.width, self.config.height], players, loose);
+        self.painter.wait();
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Some(frame),
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
                 self.surface.configure(&self.painter.gpu.device, &self.config);
                 self.window.request_redraw();
+                None
             }
-            _ => {}
-        }
+            _ => None,
+        };
+        self.painter.show_in(frame, recording);
     }
 
     fn place_under(&self, cursor: Vec2) -> Vec2 {

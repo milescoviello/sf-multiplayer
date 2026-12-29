@@ -4,7 +4,7 @@ use sf_maps::draw::{ColorGrading, ColorGradingCurve, Curves, Tonemapping};
 
 use super::graphics_utils::GraphicsUtils;
 use super::post_processing_behaviour::Uber;
-use crate::render::{Gpu, SCENE_FORMAT, Target};
+use crate::render::{Gpu, Recording, SCENE_FORMAT, Target, Uploads};
 
 const SHADER: &str = include_str!("../shaders/post_processing/lut_generator.wgsl");
 const LOG_LUT_SIZE: u32 = 32;
@@ -173,9 +173,9 @@ fn generate_lut(gpu: &Gpu, utils: &mut GraphicsUtils, settings: &ColorGrading) -
     };
     let generate = utils.material(gpu, SHADER, &[("generate", SCENE_FORMAT)])[0];
     let curves = get_curve_texture(gpu, &settings.curves);
-    let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    utils.blit(gpu, &mut encoder, generate, &uniforms, &[&curves], &baked_lut.view);
-    gpu.queue.submit([encoder.finish()]);
+    let mut recording = Recording::new(gpu, Uploads::default());
+    utils.blit(gpu, &mut recording, generate, &uniforms, &[&curves], &baked_lut.view);
+    recording.submit(gpu);
     baked_lut
 }
 

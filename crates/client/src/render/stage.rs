@@ -8,7 +8,7 @@ use super::forward_shader_render_loop::RuntimeNumbers;
 use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
-use super::{Drawing, Gpu, Target};
+use super::{Drawing, Gpu, Recording, Target};
 use crate::place::Placed;
 
 pub struct Frame<'a> {
@@ -39,7 +39,7 @@ pub struct ParticleSwitch {
 pub struct Stage {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
-    instances: wgpu::Buffer,
+    instances: Vec<Instance>,
     items: Vec<Item>,
     images: ImageGroups,
     materials: HashMap<usize, Materials>,
@@ -67,11 +67,10 @@ impl Stage {
             }
         }
         let Builder { shapes, items, not_drawn, .. } = builder;
-        let instances: Vec<Instance> = items.iter().map(|item| item.instance).collect();
         let mut made = Self {
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)),
-            instances: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&instances)),
+            instances: vec![],
             images: ImageGroups::of(gpu, surfaces, art, &items),
             items,
             materials: HashMap::new(),
@@ -87,7 +86,7 @@ impl Stage {
         };
         made.choose_items(gpu, surfaces);
         let world = made.placed.world.clone();
-        made.place(gpu, &world);
+        made.place(&world);
         made
     }
 
@@ -133,22 +132,22 @@ impl Stage {
         self.particles.iter().map(|(node, ghost)| ParticleSwitch { node: *node, emits: emits(ghost) }).collect()
     }
 
-    pub fn place_nodes(&mut self, gpu: &Gpu, places: HashMap<usize, Affine3A>) -> Vec<Affine3A> {
+    pub fn place_nodes(&mut self, places: HashMap<usize, Affine3A>) -> Vec<Affine3A> {
         self.lives_at = places;
         let world = self.placed.with(&self.lives_at);
-        self.place(gpu, &world);
+        self.place(&world);
         world
     }
 
-    pub fn slide(&mut self, gpu: &Gpu, by: Vec3, background: f32) {
+    pub fn slide(&mut self, by: Vec3, background: f32) {
         if (self.slid, self.background) != (by, background) {
             (self.slid, self.background) = (by, background);
             let world = self.placed.with(&self.lives_at);
-            self.place(gpu, &world);
+            self.place(&world);
         }
     }
 
-    fn place(&mut self, gpu: &Gpu, world: &[Affine3A]) {
+    fn place(&mut self, world: &[Affine3A]) {
         for kept in &mut self.kept {
             let slid = if kept.is_background { Vec3::ZERO } else { self.slid };
             let place = Affine3A::from_translation(slid) * world[kept.node] * Affine3A::from_scale(kept.flip);
@@ -160,13 +159,15 @@ impl Stage {
                 kept.instance.color[3] = in_a_byte(kept.alpha * self.background);
             }
         }
-        let instances: Vec<Instance> = self.kept.iter().map(|kept| kept.instance).collect();
-        gpu.queue.write_buffer(&self.instances, 0, bytemuck::cast_slice(&instances));
+        self.instances.clear();
+        self.instances.extend(self.kept.iter().map(|kept| kept.instance));
     }
 
-    pub fn draw(&self, Drawing { surfaces, pass, .. }: &mut Drawing<'_>) {
+    pub fn draw(&self, drawing: &mut Drawing<'_>) {
+        let instances = drawing.upload(&self.instances);
+        let Drawing { surfaces, pass, .. } = drawing;
         pass.set_vertex_buffer(0, self.vertices.slice(..));
-        pass.set_vertex_buffer(1, self.instances.slice(..));
+        pass.set_vertex_buffer(1, instances.slice());
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         for batch in &self.batches {
             pass.set_pipeline(surfaces.of(batch.surface));
@@ -184,11 +185,11 @@ impl Camera {
 
     pub fn begin<'a>(
         &self,
-        gpu: &Gpu,
+        (gpu, surfaces): (&'a Gpu, &'a Surfaces),
         Frame { clip_from_world, background, targets: [color, depth] }: Frame<'_>,
-        encoder: &'a mut wgpu::CommandEncoder,
-    ) -> wgpu::RenderPass<'a> {
-        gpu.queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&clip_from_world.to_cols_array()));
+        Recording { encoder, uploads }: &'a mut Recording,
+    ) -> Drawing<'a> {
+        uploads.change(&self.buffer, bytemuck::bytes_of(&clip_from_world.to_cols_array()));
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("scene"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -205,6 +206,6 @@ impl Camera {
             ..wgpu::RenderPassDescriptor::default()
         });
         pass.set_bind_group(0, &self.group, &[]);
-        pass
+        Drawing { gpu, surfaces, uploads, pass }
     }
 }

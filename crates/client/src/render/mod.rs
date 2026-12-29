@@ -1,4 +1,5 @@
 mod figures;
+mod finisher;
 mod forward_shader_render_loop;
 mod ghosts;
 mod images;
@@ -14,6 +15,7 @@ mod uploads;
 use std::error::Error;
 
 pub use figures::{Figures, Player};
+pub use finisher::Finisher;
 pub use forward_shader_render_loop::{RuntimeNumbers, sprite_properties_hash};
 pub use images::upload;
 pub use props::Props;
@@ -22,7 +24,7 @@ pub use sheets::Sheets;
 pub use sparks::Sparks;
 pub use stage::{Camera, Frame, Stage};
 pub use surfaces::Surfaces;
-pub use uploads::{Drawing, Uploads};
+pub use uploads::{Drawing, Recording, Uploads};
 
 pub const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -49,6 +51,7 @@ impl From<wgpu::Texture> for Target {
     }
 }
 
+#[derive(Clone)]
 pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,

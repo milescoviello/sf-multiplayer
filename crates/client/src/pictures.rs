@@ -116,7 +116,8 @@ impl Pictures {
         open.painter.step(0.0);
         for (name, shown) in STAGES {
             open.painter.shown = shown;
-            open.painter.paint(&view_of(&open.target), SIZE, &[], Loose::default());
+            let recording = open.painter.paint(SIZE, &[], Loose::default());
+            open.painter.keep_in(&open.target, recording);
             let pixels = picture::pixels(&open.painter.gpu, &open.target)?;
             picture::save(&self.folder.join(format!("{level}-{name}.png")), SIZE, &pixels)?;
         }

@@ -3,7 +3,7 @@ use std::collections::hash_map::Entry;
 
 use bytemuck::Pod;
 
-use crate::render::{Gpu, Target};
+use crate::render::{Gpu, Recording, Target};
 
 pub const MOST_TEXTURES: usize = 5;
 const FIRST_TEXTURE: u32 = 3;
@@ -149,7 +149,7 @@ impl GraphicsUtils {
     pub fn blit(
         &mut self,
         gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
+        Recording { encoder, uploads }: &mut Recording,
         pass: Pass,
         settings: &impl Pod,
         textures: &[&Target],
@@ -167,7 +167,7 @@ impl GraphicsUtils {
             }
         };
         if step.settings != settings {
-            gpu.queue.write_buffer(&step.buffer, 0, settings);
+            uploads.change(&step.buffer, settings);
             step.settings.copy_from_slice(settings);
         }
         let mut pass_encoder = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

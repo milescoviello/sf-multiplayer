@@ -1,9 +1,10 @@
 use std::collections::{BTreeSet, HashMap};
+use std::error::Error;
 use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Vec3};
+use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, DroppedWeapon, Pictures, Scene, Shot};
-use sf_maps::{FormatError, UnityRandom};
 use sf_stage::Look;
 
 use crate::board::{Board, Sheet};
@@ -14,8 +15,8 @@ use crate::particles::Emitter;
 use crate::place::Placed;
 use crate::post_processing::PostProcessingBehaviour;
 use crate::render::{
-    Camera, DEPTH_FORMAT, Drawing, Figures, Frame, Gpu, Player, Props, Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets,
-    Sparks, Stage, Surfaces, Target, Uploads,
+    Camera, DEPTH_FORMAT, Figures, Finisher, Frame, Gpu, Player, Props, Recording, Ribbons, RuntimeNumbers,
+    SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
 };
 use crate::shots::volleys;
 use crate::swarm::Swarm;
@@ -94,7 +95,7 @@ struct Targets {
 pub struct Painter {
     pub gpu: Gpu,
     surfaces: Surfaces,
-    uploads: Uploads,
+    finisher: Finisher,
     main_effects: PostProcessingBehaviour,
     blurred_effects: PostProcessingBehaviour,
     menu_effects: PostProcessingBehaviour,
@@ -123,7 +124,8 @@ impl Painter {
         output: wgpu::TextureFormat,
         art: &mut Art,
         random_seed: Option<i32>,
-    ) -> Result<Self, FormatError> {
+    ) -> Result<Self, Box<dyn Error>> {
+        let finisher = Finisher::new(&gpu)?;
         let surfaces = Surfaces::new(&gpu);
         let (main, blurred, menu) = (art.main_camera_profile()?, art.blurred_profile()?, art.menu_camera_profile()?);
         let noise = art.dither_images()?;
@@ -131,7 +133,7 @@ impl Painter {
             camera: Camera::new(&gpu, &surfaces),
             menu_camera: Camera::new(&gpu, &surfaces),
             surfaces,
-            uploads: Uploads::default(),
+            finisher,
             main_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, main, &noise, art.images()),
             blurred_effects: PostProcessingBehaviour::new(&gpu, SCREEN_FORMAT, blurred, &noise, art.images()),
             menu_effects: PostProcessingBehaviour::new(&gpu, output, menu, &noise, art.images()),
@@ -263,7 +265,7 @@ impl Painter {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
             }
         }
-        let world = map.stage.place_nodes(&self.gpu, places.clone());
+        let world = map.stage.place_nodes(places.clone());
         map.swarm.place(&map.particles, &world, map.slid);
         (map, world)
     }
@@ -275,10 +277,11 @@ impl Painter {
         map.swarm.step(seconds);
         let wanted = if map.leaves { 0.0 } else { 1.0 };
         map.background += (wanted - map.background) * seconds.min(LONGEST_STEP) * FADES_PER_SECOND;
-        map.stage.slide(&self.gpu, map.slid, map.background);
+        map.stage.slide(map.slid, map.background);
     }
 
-    pub fn paint(&mut self, target: &wgpu::TextureView, size: [u32; 2], players: &[Player], loose: Loose<'_>) {
+    pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: Loose<'_>) -> Recording {
+        let mut recording = self.finisher.begin(&self.gpu);
         if self.targets.as_ref().is_none_or(|held| held.scene.size() != size) {
             self.targets = Some(Targets {
                 scene: Target::new(&self.gpu, size, SCENE_FORMAT),
@@ -288,7 +291,9 @@ impl Painter {
                 finished: Target::new(&self.gpu, size, self.output),
             });
         }
-        let Some(Targets { scene, depth, screen, screen_with_menu, finished }) = &self.targets else { return };
+        let Some(Targets { scene, depth, screen, screen_with_menu, finished }) = &self.targets else {
+            return recording;
+        };
         if let Some(seed) = self.random_seed {
             self.random = UnityRandom::new(seed);
             self.main_effects.start_noise_again();
@@ -296,7 +301,6 @@ impl Painter {
         }
         let aspect = size[0] as f32 / size[1] as f32;
         let clip_from_world = turned_over(self.view.clip_from_world(aspect));
-        let mut encoder = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
         let (props, shot_sparks, ribbons, sheets) = (&self.props, &self.shot_sparks, &self.ribbons, &self.sheets);
@@ -305,8 +309,7 @@ impl Painter {
             loose.sheets.iter().flat_map(|sheets| &**sheets).partition(is_behind);
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         {
-            let pass = self.camera.begin(gpu, frame, &mut encoder);
-            let drawing = &mut Drawing { gpu, surfaces, uploads: &mut self.uploads, pass };
+            let drawing = &mut self.camera.begin((gpu, surfaces), frame, &mut recording);
             if let Some(map) = &self.map {
                 map.stage.draw(drawing);
             }
@@ -336,10 +339,10 @@ impl Painter {
         }
         if self.shown != Shown::Scene {
             let effects = if self.is_blurred { &mut self.blurred_effects } else { &mut self.main_effects };
-            effects.on_render_image(gpu, &mut encoder, scene, screen, &mut self.random);
+            effects.on_render_image(gpu, &mut recording, scene, screen, &mut self.random);
         }
         if self.shown == Shown::Screen {
-            self.menu_effects.copy(gpu, &mut encoder, screen, screen_with_menu);
+            self.menu_effects.copy(gpu, &mut recording, screen, screen_with_menu);
             if let Some(sheets) = sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
                 let clip_from_menu = turned_over(View::clip_from_menu(aspect));
                 let frame = Frame {
@@ -347,19 +350,38 @@ impl Painter {
                     background: wgpu::LoadOp::Load,
                     targets: [screen_with_menu, depth],
                 };
-                let pass = self.menu_camera.begin(gpu, frame, &mut encoder);
-                let drawing = &mut Drawing { gpu, surfaces, uploads: &mut self.uploads, pass };
-                sheets.draw(drawing, &loose.menu.iter().collect::<Vec<_>>(), (clip_from_menu, size));
+                let mut drawing = self.menu_camera.begin((gpu, surfaces), frame, &mut recording);
+                sheets.draw(&mut drawing, &loose.menu.iter().collect::<Vec<_>>(), (clip_from_menu, size));
             }
-            self.menu_effects.on_render_image(gpu, &mut encoder, screen_with_menu, finished, &mut self.random);
+            self.menu_effects.on_render_image(gpu, &mut recording, screen_with_menu, finished, &mut self.random);
         }
+        recording
+    }
+
+    pub fn wait(&mut self) {
+        self.finisher.wait();
+    }
+
+    pub fn show_in(&mut self, frame: Option<wgpu::SurfaceTexture>, mut recording: Recording) {
+        if let Some(frame) = &frame {
+            self.turn_over(&view_of(&frame.texture), &mut recording);
+        }
+        self.finisher.finish(recording, frame);
+    }
+
+    pub fn keep_in(&mut self, target: &wgpu::Texture, mut recording: Recording) {
+        self.turn_over(&view_of(target), &mut recording);
+        self.finisher.finish(recording, None);
+        self.finisher.wait();
+    }
+
+    fn turn_over(&mut self, target: &wgpu::TextureView, recording: &mut Recording) {
+        let Some(Targets { scene, screen, finished, .. }) = &self.targets else { return };
         let shown = match self.shown {
             Shown::Scene => scene,
             Shown::MainCamera => screen,
             Shown::Screen => finished,
         };
-        self.menu_effects.turn_over(gpu, &mut encoder, shown, target);
-        self.uploads.send(gpu);
-        gpu.queue.submit([encoder.finish()]);
+        self.menu_effects.turn_over(&self.gpu, recording, shown, target);
     }
 }
