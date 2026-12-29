@@ -3,11 +3,11 @@ use std::sync::Arc;
 use sf_characters::puppet::ground;
 use sf_characters::{Event, Input, Limb, Toss};
 use sf_game::invented::files;
-use sf_maps::{Body, Part};
 use sf_game::{
     Action, ActionLimits, Happening, OBSERVATION_FLOATS, OBSERVATION_FLOATS_PER_PLAYER, OBSERVATION_GROUND_RAYS,
     OBSERVATION_PLAYERS, OBSERVATION_PROJECTILES, Reward, TrainingMatch,
 };
+use sf_maps::{Body, Part};
 use sf_physics::math::{Quat, vec3};
 
 fn float_bits<const N: usize>(values: [f32; N]) -> [u32; N] {
