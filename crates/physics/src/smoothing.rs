@@ -1,0 +1,138 @@
+use std::collections::BTreeMap;
+
+use crate::body::UNIT;
+use crate::math::{Quat, Transform};
+use crate::trig::sine;
+use crate::unity::{Local, Object, stored_rotation};
+use crate::{BodyId, Scene};
+
+/// The engine smooths objects and never bodies. Scripts read the objects, so what they do in slow motion depends on it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Smoothing {
+    before: BTreeMap<BodyId, Option<Transform>>,
+}
+
+impl Smoothing {
+    pub fn forget(&mut self, body: BodyId) {
+        self.before.remove(&body);
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Shown {
+    BetweenSteps { share: f32 },
+    WhereTheBodyIs,
+}
+
+impl Scene {
+    pub fn smooth_every_object(&mut self) {
+        self.smoothing.before =
+            (0..self.bodies.len()).filter(|body| self.is_here(*body)).map(|body| (body, None)).collect();
+    }
+
+    pub fn stop_smoothing(&mut self) {
+        self.smoothing.before.clear();
+    }
+
+    pub fn start_smoothing_over(&mut self, body: BodyId) {
+        if let Some(before) = self.smoothing.before.get_mut(&body) {
+            *before = None;
+        }
+    }
+
+    pub(crate) fn note_where_everyone_was(&mut self) {
+        for (body, before) in &mut self.smoothing.before {
+            *before = Some(self.bodies[*body].pose());
+        }
+    }
+
+    pub fn is_smoothing(&self) -> bool {
+        !self.smoothing.before.is_empty()
+    }
+
+    pub fn place_shown(&self, body: BodyId, shown: Shown) -> Option<Transform> {
+        let before = (*self.smoothing.before.get(&body)?)?;
+        let own = &self.bodies[body];
+        (!own.sleep.asleep).then(|| match shown {
+            Shown::BetweenSteps { share } => between(&before, &own.pose(), share),
+            Shown::WhereTheBodyIs => own.pose(),
+        })
+    }
+
+    pub fn show_objects_between_steps(&mut self, share: f32) {
+        let bodies = self.smoothing.before.keys();
+        let shown = Shown::BetweenSteps { share };
+        let shown: Vec<_> = bodies.filter_map(|body| Some((*body, self.place_shown(*body, shown)?))).collect();
+        for (body, there) in shown {
+            let local = self.local_of(body, &there);
+            self.stored_places.insert(body, local);
+        }
+    }
+
+    pub fn put_objects_back_to_their_bodies(&mut self) {
+        for body in self.smoothing.before.keys() {
+            if !self.bodies[*body].sleep.asleep {
+                self.stored_places.remove(body);
+            }
+        }
+    }
+
+    pub fn local_of(&self, body: BodyId, place: &Transform) -> Local {
+        match self.parents.get(&body) {
+            Some(parent) => parent.local(place, UNIT),
+            None => Local { position: place.position, rotation: stored_rotation(place.rotation), scale: UNIT },
+        }
+    }
+
+    pub fn local_of_the_object(&self, body: BodyId) -> Local {
+        let stored = self.stored_places.get(&body).copied();
+        stored.unwrap_or_else(|| self.local_of(body, &self.bodies[body].pose()))
+    }
+
+    pub fn place_of_the_object(&self, body: BodyId) -> Transform {
+        let local = self.local_of_the_object(body);
+        self.parents.get(&body).map_or_else(|| Object::world().holding(local), |parent| parent.holding(local)).place()
+    }
+}
+
+pub fn between(from: &Transform, to: &Transform, share: f32) -> Transform {
+    Transform {
+        position: from.position * (1.0 - share) + to.position * share,
+        rotation: slerp(from.rotation, to.rotation, share),
+    }
+}
+
+fn slerp(from: Quat, to: Quat, share: f32) -> Quat {
+    const NEARLY_THE_SAME: f32 = 0.95;
+    let along = from.x * to.x + from.y * to.y + from.z * to.z + from.w * to.w;
+    let (to, along) = if along < 0.0 { (to * -1.0, -along) } else { (to, along) };
+    if along >= NEARLY_THE_SAME {
+        let turned = from + (to + from * -1.0) * share;
+        let Quat { x, y, z, w } = turned;
+        let length = turned.magnitude_squared().sqrt();
+        return Quat { x: x / length, y: y / length, z: z / length, w: w / length };
+    }
+    let angle = f64::from(along).acos() as f32;
+    let shrink = 1.0 / sine(angle);
+    let (of_from, of_to) = (sine((1.0 - share) * angle), sine(angle * share));
+    let part = |from: f32, to: f32| (from * of_from + to * of_to) * shrink;
+    Quat { x: part(from.x, to.x), y: part(from.y, to.y), z: part(from.z, to.z), w: part(from.w, to.w) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::math::vec3;
+
+    #[test]
+    fn a_wide_turn_goes_along_the_arc_and_never_the_long_way() {
+        let half = |degrees: f32| (degrees / 2.0).to_radians().sin_cos();
+        let turned = |degrees: f32| Quat { x: half(degrees).0, y: 0.0, z: 0.0, w: half(degrees).1 };
+        let at = |degrees: f32| Transform { position: vec3(0.0, degrees, 0.0), rotation: turned(degrees) };
+        for to in [at(120.0), Transform { rotation: turned(120.0) * -1.0, ..at(120.0) }] {
+            let found = between(&at(0.0), &to, 0.25);
+            assert_eq!(found.position, vec3(0.0, 30.0, 0.0));
+            assert!((found.rotation.x - half(30.0).0).abs() < 1e-6, "{found:?}");
+        }
+    }
+}

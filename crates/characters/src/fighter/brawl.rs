@@ -4,7 +4,7 @@ use std::sync::Arc;
 use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
-use sf_physics::{BodyId, Push, Scene, ShapeId, Touched};
+use sf_physics::{BodyId, Push, Scene, ShapeId, Shown, Touched};
 use sf_stage::{Frame, Level, Luck, Stage};
 
 use super::ground::Footing;
@@ -201,7 +201,7 @@ impl Brawl {
         stage.scene.step();
         self.let_the_devices_follow(stage);
         for fighter in present(&mut self.fighters) {
-            fighter.let_the_weapon_follow(&stage.scene);
+            fighter.let_the_weapon_follow(&stage.scene, Shown::WhereTheBodyIs);
         }
         for reached in self.what_the_volumes_reach(&stage.scene, &volumes) {
             self.feel(&mut stage.scene, reached);
@@ -217,6 +217,29 @@ impl Brawl {
         self.tell_the_devices_what_touched(stage, &before);
         self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
         self.hear_the_levels(stage);
+    }
+
+    pub fn show_objects_between_steps(&mut self, stage: &mut Stage, share_of_a_step: f32) {
+        if stage.scene.is_smoothing() {
+            stage.scene.show_objects_between_steps(share_of_a_step);
+            self.let_the_rest_follow(stage, Shown::BetweenSteps { share: share_of_a_step });
+        }
+    }
+
+    pub fn put_objects_back_to_their_bodies(&mut self, stage: &mut Stage) {
+        if stage.scene.is_smoothing() {
+            stage.scene.put_objects_back_to_their_bodies();
+            self.let_the_rest_follow(stage, Shown::WhereTheBodyIs);
+        }
+    }
+
+    fn let_the_rest_follow(&mut self, stage: &Stage, shown: Shown) {
+        for fighter in present(&mut self.fighters) {
+            fighter.let_the_weapon_follow(&stage.scene, shown);
+        }
+        for level in self.levels.values_mut() {
+            level.show(&stage.scene, shown);
+        }
     }
 
     pub fn swing(&mut self, stage: &mut Stage) {

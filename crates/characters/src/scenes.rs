@@ -1,6 +1,6 @@
 use sf_maps::Tree;
 use sf_physics::math::Vec3;
-use sf_stage::{Level, Stage};
+use sf_stage::{Level, ShrinkOverTime, Stage};
 
 use crate::fighter::Brawl;
 use crate::levels::MAP;
@@ -26,15 +26,12 @@ impl Brawl {
         }
     }
 
-    pub fn take_everything_away(&mut self, stage: &mut Stage) {
-        let lying: Vec<_> = self.loose.keys().chain(self.empties.keys()).copied().collect();
-        for body in lying {
-            self.take_away(stage, body);
+    pub fn shrink_what_goes_with_the_level(&mut self) {
+        let loose = self.loose.values_mut().map(|loose| &mut loose.shrinks);
+        for shrinks in loose.chain(self.empties.values_mut().map(|empty| &mut empty.shrinks)) {
+            *shrinks = Some(ShrinkOverTime::default());
         }
-        for device in self.devices.keys().copied().collect::<Vec<_>>() {
-            self.unmake(stage, device);
-        }
-        self.volleys.clear();
+        self.devices.values_mut().for_each(|device| device.level.shrink());
     }
 
     pub fn lets_them_act(&self) -> bool {

@@ -23,6 +23,7 @@ use crate::query_tree::Span;
 use crate::rounds::{Bodies, in_rounds};
 use crate::rows::Rows;
 use crate::sleep::Moving;
+use crate::smoothing::Smoothing;
 use crate::sweep::{Changes, Sweep};
 use crate::unity::{Local, Object};
 
@@ -139,6 +140,7 @@ pub struct Scene {
     pub parents: BTreeMap<BodyId, Object>,
     pub hangs_from: BTreeMap<BodyId, BodyId>,
     pub stored_places: BTreeMap<BodyId, Local>,
+    pub(crate) smoothing: Smoothing,
     pub shapes: Vec<Shape>,
     pub joints: Vec<Joint>,
     pub(crate) joint_ids: Vec<JointId>,
@@ -234,6 +236,7 @@ impl Scene {
             parents: BTreeMap::new(),
             hangs_from: BTreeMap::new(),
             stored_places: BTreeMap::new(),
+            smoothing: Smoothing::default(),
             shapes: vec![],
             joints: vec![],
             joint_ids: vec![],
@@ -286,6 +289,7 @@ impl Scene {
     }
 
     pub fn step(&mut self) {
+        self.note_where_everyone_was();
         let hanging = self.hanging();
         let held = self.locked_centers();
         let mut poses = self.poses();
@@ -452,6 +456,7 @@ impl Scene {
         self.bodies[body].set_pose(pose);
         self.bodies[body].center_before = None;
         self.stored_places.remove(&body);
+        self.start_smoothing_over(body);
         self.body_was_placed(body);
         self.bodies[body].sleep.disturb();
         for (key, pair) in &mut self.pairs {

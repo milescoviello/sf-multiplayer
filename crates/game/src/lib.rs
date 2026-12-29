@@ -8,6 +8,7 @@ mod map_selection_handler;
 mod online_room;
 mod options_holder;
 mod time_handler;
+mod time_manager;
 mod travel;
 mod weapon_selection_handler;
 
@@ -21,4 +22,5 @@ pub use map_selection_handler::{MapCategory, MapSelectionHandler, SingleMap};
 pub use online_room::OnlineRoom;
 pub use options_holder::{OptionsHolder, WeaponsSpawn};
 pub use time_handler::TimeHandler;
+pub use time_manager::TimeManager;
 pub use weapon_selection_handler::WeaponSelectionHandler;

@@ -3,7 +3,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{distance, length, turn_vector};
 use sf_physics::unity::{from_euler_degrees, pose_rotation, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::{Added, Stage, torque_into_the_velocity};
+use sf_stage::{Added, ShrinkOverTime, Stage, torque_into_the_velocity};
 
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::{Armament, Leftover};
@@ -42,6 +42,7 @@ pub struct Loose {
     starts_at: Vec3,
     tree: Tree,
     added: Added,
+    pub(crate) shrinks: Option<ShrinkOverTime>,
     is_solid: bool,
     turns_into_its_motion: bool,
     pub(crate) starts_in_the_next_frame: bool,
@@ -53,6 +54,7 @@ pub struct Empty {
     tree: Tree,
     added: Added,
     leftover: Option<Leftover>,
+    pub(crate) shrinks: Option<ShrinkOverTime>,
 }
 
 impl Empty {
@@ -95,8 +97,7 @@ impl Loose {
     }
 
     fn place(&self, scene: &Scene) -> Transform {
-        let Transform { position, rotation } = scene.bodies[self.body].pose();
-        Transform { position, rotation: stored_rotation(rotation) }
+        scene.place_of_the_object(self.body)
     }
 
     pub(crate) fn shift(&self, stage: &mut Stage, by: Vec3) {
@@ -163,8 +164,7 @@ pub(crate) fn hover(scene: &mut Scene, body: BodyId, force: f32, seconds: f32) {
     if force == 0.0 {
         return;
     }
-    let pose = scene.bodies[body].pose();
-    let from = scene.parents.get(&body).map_or(pose, |above| above.kept(&pose)).position;
+    let from = scene.place_of_the_object(body).position;
     let below = scene.nearest_on_a_ray(from, -UP, HOVERS_WITHIN, |shape| shape.layer != PASSED_BY_RAYS);
     if let Some((shape, hit)) = below
         && scene.shapes[shape].layer != HOLLOW_LAYER
@@ -218,6 +218,7 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
         is_solid: false,
         turns_into_its_motion: parts().any(|part| matches!(part, Part::TurnsIntoItsMotion)),
         starts_in_the_next_frame: false,
+        shrinks: None,
     })
 }
 
@@ -297,7 +298,7 @@ pub(crate) fn lay_empty(
     });
     kick(&mut stage.scene, body, Vec3::ZERO, TUMBLES);
     stage.scene.bodies[body].top_spin = top_spin.unwrap_or(TOP_SPIN_IN_THE_AIR);
-    Some((body, Empty { weapon, tree, added, leftover }))
+    Some((body, Empty { weapon, tree, added, leftover, shrinks: None }))
 }
 
 impl Brawl {
@@ -334,7 +335,23 @@ impl Brawl {
         }
     }
 
+    fn shrink_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
+        let mut gone = Vec::new();
+        let loose = self.loose.iter_mut().map(|(body, own)| (*body, &mut own.shrinks, &mut own.tree, &own.added));
+        let empties = self.empties.iter_mut().map(|(body, own)| (*body, &mut own.shrinks, &mut own.tree, &own.added));
+        for (body, shrinks, tree, added) in loose.chain(empties) {
+            let Some(shrinks) = shrinks else { continue };
+            let scale = shrinks.shrink(Vec3::from_array(tree.nodes[0].scale), seconds);
+            stage.stretch(tree, Some(stage.scene.place_of_the_object(body)), added, (0, scale));
+            gone.extend(shrinks.is_gone().then_some(body));
+        }
+        for body in gone {
+            self.take_away(stage, body);
+        }
+    }
+
     pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
+        self.shrink_the_loose(stage, seconds);
         for loose in self.loose.values_mut() {
             if !std::mem::take(&mut loose.starts_in_the_next_frame) {
                 loose.pass(stage, seconds);

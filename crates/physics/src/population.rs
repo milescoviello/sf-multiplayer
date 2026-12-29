@@ -158,6 +158,7 @@ impl Scene {
         self.parents.remove(&body);
         self.hangs_from.retain(|own, above| *own != body && *above != body);
         self.stored_places.remove(&body);
+        self.smoothing.forget(body);
         self.gone_bodies.insert(body);
         self.leaving_bodies.push(body);
         self.leaving_numbers.extend(self.body_numbers.remove(&body));

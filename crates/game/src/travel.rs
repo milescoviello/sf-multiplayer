@@ -50,6 +50,7 @@ pub struct Maps {
     move_player_time: f32,
     asked_for: Option<NextLevel>,
     old: Option<u64>,
+    lets_things_shrink: bool,
 }
 
 impl Maps {
@@ -64,6 +65,7 @@ impl Maps {
             move_player_time: travel.players_seconds,
             asked_for: None,
             old: None,
+            lets_things_shrink: false,
         }
     }
 }
@@ -127,6 +129,9 @@ impl Game {
         let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
         let maps = &mut self.manager.maps;
         maps.animation.end_of_frame(frame, &mut maps.holder);
+        if std::mem::take(&mut maps.lets_things_shrink) {
+            self.brawl.shrink_what_goes_with_the_level();
+        }
     }
 
     fn is_waiting(&self, until: f64) -> bool {
@@ -179,7 +184,7 @@ impl Game {
             self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
         }
         self.time.manager_time = 1.0;
-        self.brawl.take_everything_away(&mut self.stage);
+        self.manager.maps.lets_things_shrink = true;
         let Some(start) = &self.files.pack.start else { return };
         if let Some(scene) = self.brawl.levels.get_mut(&START) {
             for node in &start.under_the_manager {
@@ -205,7 +210,7 @@ impl Game {
             self.manager.routines.push(Routine::LoadMap { at: Loading::IsThere });
             return;
         }
-        let share_of_a_step = self.share_of_a_step();
+        let share_of_a_step = self.clock.share_of_a_step();
         if let Some(map) = self.brawl.levels.get_mut(&MAP) {
             map.cues.push(Cue::Hide { share_of_a_step });
         }

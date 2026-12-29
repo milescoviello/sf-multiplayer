@@ -125,7 +125,7 @@ impl Fighter {
     }
 
     pub(super) fn carry_the_aim(&mut self, scene: &Scene) {
-        let neck = self.holder.kept(&scene.bodies[self.body(Limb::Neck)].pose()).position;
-        self.aim.carry_to(neck - self.just_blinked_by);
+        let neck = scene.place_of_the_object(self.body(Limb::Neck)).position;
+        self.aim.carry_to(neck);
     }
 }

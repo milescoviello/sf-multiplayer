@@ -3,24 +3,40 @@ use sf_physics::math::Vec3;
 use super::Script;
 use crate::level::Moment;
 
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug)]
 pub struct ShrinkOverTime {
     seconds_to_shrink: f32,
-    local_scale: Vec3,
+    local_scale: Option<Vec3>,
     counter: f32,
 }
 
 impl ShrinkOverTime {
-    pub fn start(seconds_to_shrink: f32, moment: &Moment) -> Self {
-        Self { seconds_to_shrink, local_scale: moment.local().scale, counter: 1.0 }
+    pub fn new(seconds_to_shrink: f32) -> Self {
+        Self { seconds_to_shrink, local_scale: None, counter: 1.0 }
+    }
+
+    pub fn shrink(&mut self, scale: Vec3, seconds: f32) -> Vec3 {
+        let local_scale = *self.local_scale.get_or_insert(scale);
+        self.counter -= seconds / self.seconds_to_shrink;
+        local_scale * self.counter
+    }
+
+    pub fn is_gone(&self) -> bool {
+        self.counter < 0.0
+    }
+}
+
+impl Default for ShrinkOverTime {
+    fn default() -> Self {
+        Self::new(1.0)
     }
 }
 
 impl Script for ShrinkOverTime {
     fn update(&mut self, moment: &mut Moment) {
-        self.counter -= moment.seconds / self.seconds_to_shrink;
-        moment.set_scale(moment.node, self.local_scale * self.counter);
-        if self.counter < 0.0 {
+        let scale = self.shrink(moment.local().scale, moment.seconds);
+        moment.set_scale(moment.node, scale);
+        if self.is_gone() {
             moment.destroy(moment.node);
         }
     }
