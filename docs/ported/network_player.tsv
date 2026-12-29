@@ -1,6 +1,9 @@
 NetworkPlayer.CreateNetworkPositionPackage	port	crates/client/src/network_player.rs#create_network_position_package	rig averaging and vector quantization have tests
 NetworkPlayer.CreateNetworkWeaponPackage	port	crates/client/src/network_player.rs#create_network_weapon_package	fight-state projectile selection has tests
-NetworkPlayer.SendNewClientStatePackage	port	crates/client/src/net.rs#encode_player_state	field order and projectile layout have byte tests; allocation remains own
-NetworkPlayer.SyncClientState	port	crates/client/src/net.rs#decode_player_state	field parsing has byte tests; interpolation remains in #304
+NetworkPlayer.SendNewClientStatePackage	port	crates/client/src/network_player.rs#send_new_client_state_package	fixed-buffer allocation and write order have C# probe tests; send-time extension and send integration remain in #304
+NetworkPlayer.SyncClientState	port	crates/client/src/network_player.rs::LerpState::sync_client_state	package delta and lerp target have tests; byte parsing remains in crates/client/src/net.rs#decode_player_state and handler side effects and listeners remain in #304
+NetworkPlayer.LerpLocalDummy	port	crates/client/src/network_player.rs::LerpState::lerp_local_dummy	frame delay, clamped lerp and completion have tests
+NetworkPlayer.CalculateDifference	port	crates/client/src/network_player.rs#calculate_difference	vector subtraction has tests
+NetworkPlayer.ListenForPositionPackages	missing		not ported yet
 NetworkPlayer.NetworkPositionPackage.get_Size	port	crates/client/src/network_player.rs::NetworkPositionPackage::size
 NetworkPlayer.NetworkWeaponPackage.get_Size	port	crates/client/src/network_player.rs::NetworkWeaponPackage::size
