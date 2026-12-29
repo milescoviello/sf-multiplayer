@@ -13,6 +13,7 @@ pub mod journey;
 pub mod keys;
 pub mod letters;
 pub mod level_creator;
+pub mod level_manager;
 pub mod local;
 pub mod mixer;
 pub mod music;

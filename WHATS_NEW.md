@@ -9,6 +9,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
   were seen beside the real game on Halloween1 and Lava3. The sounds of both are still missing.
 - The particles of a map move with the thing they belong to.
 
+## 2026-12-29: editor saveable objects keep their network IDs
+
+- LevelManager now converts placed objects and mirrors with the game's shared network ID sequence, with tests for mirror
+  inclusion and ID order.
+
 ## 2026-12-29: editor load and save state follows the filesystem
 
 - The client now checks overwrite and publish states, creates the custom-level folder, deletes levels and tracks the loaded
