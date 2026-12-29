@@ -16,7 +16,7 @@ pub struct WinCounter {
 }
 
 impl WinCounter {
-    pub fn new(board: &mut Board, art: &mut Art) -> Result<Self, Box<dyn Error>> {
+    pub fn new(board: &mut Board) -> Result<Self, Box<dyn Error>> {
         let find = |name: &str| board.find(name).ok_or_else(|| format!("the game's canvas has no {name}"));
         let root = find("WinCounter")?;
         let texts: [usize; 4] = TEXTS
@@ -25,14 +25,25 @@ impl WinCounter {
             .collect::<Result<Vec<_>, _>>()?
             .try_into()
             .map_err(|_| -> Box<dyn Error> { "the game's canvas has four WinCounter labels".into() })?;
-        for (text, color) in texts.iter().zip(art.player_colors()?) {
-            board.write(*text, "0", color);
-        }
         board.show(root, false);
         for text in texts {
             board.show(text, false);
         }
         Ok(Self { root, texts, enabled: false, wins: [None; 4] })
+    }
+
+    pub fn start(
+        &mut self,
+        board: &mut Board,
+        art: &mut Art,
+        visible: bool,
+        wins: [Option<u32>; 4],
+    ) -> Result<(), Box<dyn Error>> {
+        for (text, color) in self.texts.iter().zip(art.player_colors()?) {
+            board.write(*text, "0", color);
+        }
+        self.toggle(board, visible, wins);
+        Ok(())
     }
 
     pub fn toggle(&mut self, board: &mut Board, visible: bool, wins: [Option<u32>; 4]) {

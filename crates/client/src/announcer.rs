@@ -56,7 +56,8 @@ impl Announcer {
         for ((name, color), number) in names.iter().zip(art.colors_of_the_names()?).zip(1..) {
             board.write(*name, &format!("PLAYER {number}"), color);
         }
-        let win_counter = WinCounter::new(&mut board, art)?;
+        let mut win_counter = WinCounter::new(&mut board)?;
+        win_counter.start(&mut board, art, false, [None; 4])?;
         let words = art.words_for_winners()?;
         Ok(Self {
             board,
