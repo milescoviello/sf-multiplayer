@@ -146,9 +146,8 @@ fn native(name: &str, own: &NativeInputDeviceProfile) -> String {
     object(name, &all)
 }
 
-fn fingerprint(text: impl IntoIterator<Item = u8>) -> u64 {
-    let start = 0xcbf2_9ce4_8422_2325;
-    text.into_iter().fold(start, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
+fn fingerprint(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
 }
 
 fn of_the_values(profile: &InputDeviceProfile) -> u64 {
@@ -156,7 +155,11 @@ fn of_the_values(profile: &InputDeviceProfile) -> u64 {
     let values: Vec<f32> = steps.chain([0.1, -0.1, 1e-8, -1e-8, 0.333_333, -0.777_777]).collect();
     let mapped = profile.analog_mappings.iter().chain(&profile.button_mappings);
     let mapped = mapped.flat_map(|mapping| values.iter().map(|value| mapping.map_value(*value)));
-    fingerprint(mapped.flat_map(|value| value.to_bits().to_le_bytes()))
+    let mut text = String::new();
+    for value in mapped {
+        write!(text, "{:08x}", value.to_bits()).expect("a string takes it");
+    }
+    fingerprint(&text)
 }
 
 #[test]
@@ -172,7 +175,7 @@ fn every_profile_is_the_one_of_the_library_and_maps_values_like_it() {
     });
     let mut found = String::new();
     for (name, text, values) in of_unity.chain(of_native) {
-        writeln!(found, "{name}\t{:016x}\t{values:016x}", fingerprint(text.bytes())).expect("a string takes it");
+        writeln!(found, "{name}\t{:016x}\t{values:016x}", fingerprint(&text)).expect("a string takes it");
     }
     let wanted = include_str!("profiles.tsv");
     let differs = found.lines().zip(wanted.lines()).find(|(found, wanted)| found != wanted);
@@ -250,7 +253,7 @@ fn a_controller_finds_the_profile_that_the_library_finds() {
             };
             (manager.system_device_profiles().len(), devices.iter().map(answer).collect())
         };
-        assert_eq!(format!("{kind}\t{name}\t{count}\t{:016x}", fingerprint(answers.bytes())), wanted);
+        assert_eq!(format!("{kind}\t{name}\t{count}\t{:016x}", fingerprint(&answers)), wanted);
     }
 }
 

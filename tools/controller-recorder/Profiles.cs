@@ -1,34 +1,43 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
-using System.Text;
+using InControl;
 
 static class Profiles
 {
-    public static IEnumerable<string> Record(Library library)
+    public static void Record(Recording recording)
     {
-        MethodInfo mapValue = library.Method("InputControlMapping", "MapValue");
-        float[] values = [.. Enumerable.Range(-40, 81).Select(step => step / 32f), 0.1f, -0.1f, 1e-8f, -1e-8f, 0.333333f, -0.777777f];
-        string[] lists = ["UnityInputDeviceProfileList", "NativeInputDeviceProfileList"];
-        foreach (string name in lists.SelectMany(library.ProfilesOf))
+        var values = Enumerable.Range(-40, 81).Select(step => step / 32f).ToList();
+        values.AddRange(new[] { 0.1f, -0.1f, 1e-8f, -1e-8f, 0.333333f, -0.777777f });
+        foreach (string name in UnityInputDeviceProfileList.Profiles.Concat(NativeInputDeviceProfileList.Profiles))
         {
-            object profile = library.New(name);
-            string[] kinds = ["AnalogMappings", "ButtonMappings"];
-            var mappings = kinds.SelectMany(kind => ((Array)profile.GetType().GetProperty(kind).GetValue(profile)).Cast<object>());
-            var mapped = mappings.SelectMany(mapping => values.Select(value => (float)mapValue.Invoke(mapping, [value])));
-            ulong text = Fingerprint.Of(Encoding.UTF8.GetBytes(Text(profile)));
-            yield return $"{name}\t{text:x16}\t{Fingerprint.Of(mapped.SelectMany(BitConverter.GetBytes)):x16}";
+            var profile = (InputDeviceProfile)New(name);
+            string fields = recording.Add(Text(profile)).End();
+            foreach (InputControlMapping mapping in profile.AnalogMappings.Concat(profile.ButtonMappings))
+                values.ForEach(value => recording.Add(mapping.MapValue(value)));
+            recording.Row(name, fields, recording.End());
         }
     }
 
-    static string Text(object value) => value switch
+    public static object New(string name) => Activator.CreateInstance(typeof(InputManager).Assembly.GetType(name));
+
+    static string Text(object value)
     {
-        null => "null",
-        string text => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\t", "\\t") + "\"",
-        bool on => on ? "true" : "false",
-        float number => "f" + BitConverter.SingleToUInt32Bits(number).ToString("x8"),
-        Array list => "[" + string.Join(",", list.Cast<object>().Select(Text)) + "]",
-        _ when value is Enum || value.GetType().IsPrimitive => value.ToString(),
-        _ => value.GetType().Name + "{" + string.Join(",", Fields(value).Order(StringComparer.Ordinal)) + "}",
-    };
+        if (value == null)
+            return "null";
+        if (value is string text)
+            return "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\t", "\\t") + "\"";
+        if (value is bool on)
+            return on ? "true" : "false";
+        if (value is float number)
+            return "f" + Recording.Bits(number);
+        if (value is Array list)
+            return "[" + string.Join(",", list.Cast<object>().Select(Text).ToArray()) + "]";
+        if (value is Enum || value.GetType().IsPrimitive)
+            return value.ToString();
+        return value.GetType().Name + "{" + string.Join(",", Fields(value).OrderBy(field => field, StringComparer.Ordinal).ToArray()) + "}";
+    }
 
     static IEnumerable<string> Fields(object value)
     {
