@@ -5,7 +5,7 @@ use std::thread::available_parallelism;
 use std::time::{Duration, Instant};
 
 use sf_characters::Input;
-use sf_game::{OBSERVATION_FLOATS, TrainingMatch};
+use sf_game::{Action, OBSERVATION_FLOATS, Observation, Reward, TrainingMatch};
 use sf_maps::UnityRandom;
 use sf_world::GameFiles;
 
@@ -38,15 +38,15 @@ struct Match {
     random: UnityRandom,
     inputs: Vec<Input>,
     frames: usize,
-    observe: bool,
+    observers: usize,
 }
 
 impl Match {
-    fn new(files: &Arc<GameFiles>, number: usize, observe: bool) -> Result<Self, String> {
-        let (seed, players) = (number as i32, if number.is_multiple_of(4) { 4 } else { 2 });
+    fn new(files: &Arc<GameFiles>, number: usize, observers: usize) -> Result<Self, String> {
+        let (seed, players) = (number as i32, if observers == 4 || number.is_multiple_of(4) { 4 } else { 2 });
         let played = TrainingMatch::new(files.clone(), seed, players)?;
         let inputs = vec![Input::default(); players];
-        Ok(Self { played, random: UnityRandom::new(seed), inputs, frames: 0, observe })
+        Ok(Self { played, random: UnityRandom::new(seed), inputs, frames: 0, observers })
     }
 
     fn frame(&mut self) {
@@ -58,9 +58,9 @@ impl Match {
             }
         }
         self.played.frame(&self.inputs, FRAME_SECONDS).expect("training inputs match the players");
-        if self.observe {
+        for observer in 0..self.observers {
             let mut output = [0.0; OBSERVATION_FLOATS];
-            self.played.write_observation(0, &mut output).expect("observation buffer");
+            self.played.write_observation(observer, &mut output).expect("observation buffer");
         }
         self.frames += 1;
     }
@@ -70,8 +70,8 @@ impl Match {
     }
 }
 
-fn fingerprint(files: &Arc<GameFiles>, number: usize, observe: bool) -> Result<u64, String> {
-    let mut played = Match::new(files, number, observe)?;
+fn fingerprint(files: &Arc<GameFiles>, number: usize, observers: usize) -> Result<u64, String> {
+    let mut played = Match::new(files, number, observers)?;
     let mut bits = DefaultHasher::new();
     for _ in 0..FIXED_FRAMES {
         played.frame();
@@ -81,10 +81,10 @@ fn fingerprint(files: &Arc<GameFiles>, number: usize, observe: bool) -> Result<u
     Ok(bits.finish())
 }
 
-fn microseconds_a_frame(files: &Arc<GameFiles>, number: usize, observe: bool) -> Result<f64, String> {
+fn microseconds_a_frame(files: &Arc<GameFiles>, number: usize, observers: usize) -> Result<f64, String> {
     let mut fastest = vec![Duration::MAX; FIXED_FRAMES];
     for _ in 0..RUNS {
-        let mut played = Match::new(files, number, observe)?;
+        let mut played = Match::new(files, number, observers)?;
         for fastest in &mut fastest {
             let started = Instant::now();
             played.frame();
@@ -94,8 +94,8 @@ fn microseconds_a_frame(files: &Arc<GameFiles>, number: usize, observe: bool) ->
     Ok(fastest.iter().sum::<Duration>().as_secs_f64() * 1e6 / FIXED_FRAMES as f64)
 }
 
-fn frames_in_a_while(files: &Arc<GameFiles>, number: usize, observe: bool) -> Result<usize, String> {
-    let mut played = Match::new(files, number, observe)?;
+fn frames_in_a_while(files: &Arc<GameFiles>, number: usize, observers: usize) -> Result<usize, String> {
+    let mut played = Match::new(files, number, observers)?;
     let started = Instant::now();
     while started.elapsed() < MEASURED_FOR {
         played.frame();
@@ -111,16 +111,52 @@ fn all_at_once<T: Send>(matches: usize, play: impl Fn(usize) -> Result<T, String
     })
 }
 
+fn parallel_benchmark(files: &Arc<GameFiles>, count: usize, observers: usize) -> Result<(), String> {
+    let players = if observers == 4 { 4 } else { 2 };
+    let mut matches = Vec::with_capacity(count);
+    for number in 1..=count {
+        matches.push(TrainingMatch::new(files.clone(), number as i32, players)?);
+    }
+    let actions = vec![
+        vec![
+            Action { input: Input { movement: [1.0, 0.0], ..Input::default() } },
+            Action { input: Input { movement: [-1.0, 0.0], ..Input::default() } },
+        ];
+        count
+    ];
+    let observer_ids: Vec<usize> = (0..observers).collect();
+    let mut observations = vec![Observation::new(0, 0); count * observers];
+    let mut rewards = vec![Reward::default(); count];
+    let started = Instant::now();
+    let mut completed = 0;
+    while started.elapsed() < MEASURED_FOR {
+        TrainingMatch::step_many(&mut matches, &actions, &observer_ids, &mut observations, &mut rewards)?;
+        completed += count;
+    }
+    let per_second = completed as f32 / started.elapsed().as_secs_f32();
+    println!("{count} matches with {observers} observers: {per_second:.0} matches a second");
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let (data, times, observe) = match &arguments[..] {
-        [data] => (data, true, false),
-        [data, only] if only == "fingerprints" => (data, false, false),
-        [data, only] if only == "observations" => (data, true, true),
-        _ => return Err("usage: match_speed GAME_DATA [fingerprints|observations]".into()),
+    let (data, times, observers, parallel) = match &arguments[..] {
+        [data] => (data, true, 0, None),
+        [data, only] if only == "fingerprints" => (data, false, 0, None),
+        [data, only] if only == "observations" => (data, true, 1, None),
+        [data, only] if only == "observations2" => (data, true, 2, None),
+        [data, only] if only == "observations4" => (data, true, 4, None),
+        [data, only] if only == "parallel24" => (data, false, 0, Some(24)),
+        [data, only] if only == "parallel96" => (data, false, 0, Some(96)),
+        [data, only] if only == "parallel384" => (data, false, 0, Some(384)),
+        _ => return Err("usage: match_speed GAME_DATA [fingerprints|observations|observations2|observations4|parallel24|parallel96|parallel384]".into()),
     };
     let files = Arc::new(GameFiles::read(Path::new(data))?);
-    for (index, bits) in all_at_once(FIXED_MATCHES, |number| fingerprint(&files, number, observe))?.iter().enumerate() {
+    if let Some(count) = parallel {
+        return Ok(parallel_benchmark(&files, count, 2)?);
+    }
+    for (index, bits) in all_at_once(FIXED_MATCHES, |number| fingerprint(&files, number, observers))?.iter().enumerate()
+    {
         println!("match {} {bits:016x}", index + 1);
     }
     if !times {
@@ -128,13 +164,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut sum = 0.0;
     for number in 1..=TIMED_MATCHES {
-        let microseconds = microseconds_a_frame(&files, number, observe)?;
+        let microseconds = microseconds_a_frame(&files, number, observers)?;
         println!("match {number}: {microseconds:.1} microseconds a frame");
         sum += microseconds / TIMED_MATCHES as f64;
     }
     println!("one core: {sum:.1} microseconds a frame, {:.0} times real time", 1e6 * f64::from(FRAME_SECONDS) / sum);
     let matches = available_parallelism()?.get();
-    let frames: usize = all_at_once(matches, |number| frames_in_a_while(&files, number, observe))?.iter().sum();
+    let frames: usize = all_at_once(matches, |number| frames_in_a_while(&files, number, observers))?.iter().sum();
     let per_second = frames as f32 / MEASURED_FOR.as_secs_f32();
     println!(
         "{matches} matches at once: {per_second:.0} frames a second, {:.0} times real time",
