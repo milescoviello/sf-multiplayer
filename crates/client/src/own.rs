@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::io;
 
 use glam::Vec2;
-use sf_characters::{Event, Limb, Means, PushKind};
+use sf_characters::{Event, Input, Limb, Means, PushKind};
 use sf_physics::math::Vec3;
 
 use crate::arena::Arena;
@@ -78,7 +78,7 @@ impl Own {
         }
     }
 
-    pub fn act(&mut self, arena: &mut Arena) {
+    pub fn act(&mut self, arena: &mut Arena) -> Input {
         let gamepad = self.gamepad.as_mut().map_or(GamepadInput::default(), Gamepad::input);
         let movement = if is_zero(gamepad.movement) { self.keys.movement() } else { gamepad.movement };
         if let Some(neck) = arena.neck(self.slot)
@@ -88,7 +88,9 @@ impl Own {
             self.looks_at = neck + Vec2::new(movement[1], movement[0]);
         }
         let toward = arena.neck(self.slot).map_or(Vec2::ZERO, |neck| self.looks_at - neck);
-        arena.press(self.slot, self.keys.input_with_gamepad(Vec2::new(-toward.y, toward.x), gamepad));
+        let input = self.keys.input_with_gamepad(Vec2::new(-toward.y, toward.x), gamepad);
+        arena.press(self.slot, input);
+        input
     }
 
     pub fn let_go(&mut self) {

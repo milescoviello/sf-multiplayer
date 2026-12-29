@@ -3,6 +3,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
+use sf_characters::Input;
 use sf_characters::puppet::puppet;
 use sf_client::net::{Connection, Event, PlayerState, Role};
 use sf_client::shots::Fired;
@@ -143,12 +144,14 @@ fn a_spectator_sees_the_crate_of_the_map() {
     let mut player = running.join("MAIN", 1001, Role::Plays);
     wait_for(&mut watcher, |event| matches!(event, Event::Joined { .. }));
     wait_for(&mut player, |event| matches!(event, Event::Joined { .. }));
+    player.player_input(0, Input::default()).expect("input sent");
     player.say("/start").expect("sent");
     let is_there = |event: &Event| {
         let Event::ObjectsMoved { objects, .. } = event else { return false };
         objects.iter().any(|object| object.index == CRATE && (object.position[0] - CRATE_STARTS_AT).abs() < 0.1)
     };
     wait_for(&mut watcher, is_there);
+    wait_for(&mut player, is_there);
 }
 
 #[test]

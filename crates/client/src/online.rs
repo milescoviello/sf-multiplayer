@@ -491,7 +491,8 @@ impl Online {
         self.arena.let_them_fight(self.round.is_fight_on());
         if let Some(own) = &mut self.own {
             self.arena.plays_here(own.slot);
-            own.act(&mut self.arena);
+            let input = own.act(&mut self.arena);
+            self.connection.player_input(own.slot, input)?;
         }
         if !self.round.holds_everyone() {
             self.arena.step(seconds, pace);

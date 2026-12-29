@@ -68,6 +68,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In local play the server no longer greets players or warns them about their client.
 
+## 2026-12-28: two players receive the same world snapshots
+
+- The Rust client now sends the game's input and session packets, so the server can route world snapshots to both players
+  through delayed and lossy connections. The two-client harness records snapshot ticks and map changes, with regressions
+  for input encoding and snapshot delivery.
+
 ## 2026-12-28: the progress map counts every function of the game
 
 - The first map now holds every class and method of the game's own code, read from its library, including methods that
