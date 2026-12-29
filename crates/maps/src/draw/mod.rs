@@ -78,6 +78,7 @@ pub struct Scene {
     pub enabled_after: Vec<(usize, f32)>,
     pub beam_ends: Vec<(usize, usize)>,
     pub glows: Vec<usize>,
+    pub ghosts: Vec<Ghost>,
     pub voices: Vec<Voice>,
     pub sprays: Vec<Vec<Spray>>,
     pub spawn_points: Vec<[f32; 3]>,
@@ -94,6 +95,13 @@ pub struct Particles {
 pub struct Spray {
     pub node: usize,
     pub particles: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ghost {
+    pub node: usize,
+    pub off_material: Option<usize>,
+    pub sprite_material: Option<usize>,
 }
 
 impl Scene {
@@ -444,6 +452,10 @@ impl Art {
                 particles.push(Particles { node: index, system, look });
             }
         }
+        let mut ghosts = Vec::new();
+        for (index, raw) in hierarchy.nodes.iter().enumerate() {
+            ghosts.extend(self.ghost(index, raw)?);
+        }
         let sources = (0..nodes.len()).collect();
         drawables.sort_by_key(|own| own.place_in_file);
         Ok(Scene {
@@ -459,6 +471,7 @@ impl Art {
             enabled_after,
             beam_ends,
             glows,
+            ghosts,
             voices,
             spawn_points: vec![],
         })

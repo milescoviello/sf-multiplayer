@@ -1,4 +1,4 @@
-use super::{Art, Spray};
+use super::{Art, Ghost, Spray};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::Value;
 use crate::unity::{Pointer, Result, fail};
@@ -22,6 +22,17 @@ impl Art {
         let Value::List(systems) = settings.get("parts")? else { return fail("no list of particles") };
         let nodes: Result<Vec<_>> = systems.iter().map(|system| self.node(hierarchy, &script.at, system)).collect();
         Ok(nodes?.into_iter().flatten().collect())
+    }
+
+    pub(super) fn ghost(&mut self, node: usize, raw: &RawNode) -> Result<Option<Ghost>> {
+        let script = raw.components.iter().find(|part| part.script.as_deref() == Some("GhostPlatform"));
+        let Some(script) = script else { return Ok(None) };
+        let settings = self.settings.read(&self.files, &script.at)?.values;
+        let mut material = |name: &str| {
+            let Value::Reference(target) = settings.get(name)? else { return fail("no material") };
+            self.material(&script.at, *target)
+        };
+        Ok(Some(Ghost { node, off_material: material("offMat")?, sprite_material: material("spriteDefault")? }))
     }
 
     pub(super) fn beam_end(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<usize>> {

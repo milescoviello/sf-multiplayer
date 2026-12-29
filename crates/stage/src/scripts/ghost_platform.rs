@@ -3,7 +3,7 @@ use sf_physics::math::{Vec3, vec3};
 
 use super::Script;
 use super::coroutines::{Coroutines, Yield};
-use crate::level::{Moment, State};
+use crate::level::{Materials, Moment, State};
 use crate::vector;
 
 #[derive(Clone)]
@@ -44,6 +44,8 @@ impl GhostPlatform {
         if !is_on {
             made.turn_off(moment);
             moment.switch_colliders(false);
+        } else if has_anim {
+            made.turn_on(moment);
         }
         made
     }
@@ -60,12 +62,14 @@ impl GhostPlatform {
     }
 
     fn turn_off(&self, moment: &mut Moment) {
+        moment.look().materials = Materials::Off;
         let mut to = moment.local();
         to.position = self.start_position + vec3(2.0, 0.0, 0.0);
         moment.write(to);
     }
 
     fn turn_on(&self, moment: &mut Moment) {
+        moment.look().materials = Materials::On;
         let mut to = moment.local();
         to.position = self.start_position;
         moment.write(to);

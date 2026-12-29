@@ -94,9 +94,9 @@ GhostPlatform.FadeIn	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatf
 GhostPlatform.FadeOut	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::fade_out		alike in scripts/GhostPlatform
 GhostPlatform.GetData	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::get_data	
 GhostPlatform.SetData	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::set_data	
-GhostPlatform.Start	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	moves and changes size as in the game; its materials and its sound are missing
-GhostPlatform.TurnOff	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_off	moves and changes size as in the game; its materials and its sound are missing
-GhostPlatform.TurnOn	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_on	moves and changes size as in the game; its materials and its sound are missing
+GhostPlatform.Start	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	its renderers are found in render/ghosts.rs
+GhostPlatform.TurnOff	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_off	render/ghosts.rs puts the material on and stops the particles
+GhostPlatform.TurnOn	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_on	render/ghosts.rs puts the materials back and starts the particles
 GhostPlatform.Update	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::update		alike in scripts/GhostPlatform
 GhostPlatform.<FadeIn>c__Iterator0..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
 GhostPlatform.<FadeIn>c__Iterator0.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
@@ -117,9 +117,9 @@ IgnorePlayerWhenOffScreen..ctor	inline	crates/stage/src/scripts/ignore_player_wh
 IgnorePlayerWhenOffScreen.Start	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::start	
 IgnorePlayerWhenOffScreen.Update	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::update	
 LavaFlow..ctor	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the values a script starts with	alike in scripts/LavaFlow
-LavaFlow.Start	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the material and the sound are missing
+LavaFlow.Start	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the sound is missing
 LavaFlow.Sync	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	empty in the game	alike in scripts/LavaFlow
-LavaFlow.Update	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::update	the lava does not run down the picture and has no sound
+LavaFlow.Update	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::update	the sound is missing
 LookAtVelocity..ctor	inline	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update	the values a script starts with	alike in scripts/LookAtVelocity
 LookAtVelocity.Start	inline	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update	finds its own parts	alike in scripts/LookAtVelocity
 LookAtVelocity.Update	port	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update		alike in scripts/LookAtVelocity

@@ -90,6 +90,20 @@ pub enum State {
     Animation { seconds: f32 },
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Materials {
+    #[default]
+    Own,
+    On,
+    Off,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Look {
+    pub materials: Materials,
+    pub texture_offset: Option<f32>,
+}
+
 /// The engine starts scripts in the order of the file and then runs them from the last one to the first. That shows in the
 /// numbers of the contacts, the frame in which a ghost platform starts to grow, and where the lava on a pillar ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -111,6 +125,7 @@ pub struct Level {
     pub happened: Vec<Happening>,
     pub cues: Vec<Cue>,
     pub slides_to: Option<Vec3>,
+    pub looks: BTreeMap<usize, Look>,
     pub(crate) has_just_slid: bool,
     pub(crate) copies: Vec<usize>,
     pub(crate) poses_before: Vec<Option<Transform>>,
@@ -149,6 +164,7 @@ pub struct Moment<'a> {
     pub unscaled_seconds: f32,
     pub asked: Vec<Call>,
     pub distances_to_hit: &'a mut BTreeMap<usize, f32>,
+    looks: &'a mut BTreeMap<usize, Look>,
     state1: Option<bool>,
     ranks: &'a mut Vec<usize>,
     random_values: &'a mut BTreeMap<usize, f32>,
@@ -193,6 +209,7 @@ impl Level {
             happened: vec![],
             cues: vec![],
             slides_to: None,
+            looks: BTreeMap::new(),
             has_just_slid: false,
             copies: vec![],
             poses_before: vec![],
@@ -515,6 +532,7 @@ impl Level {
             asked: vec![],
             state1: None,
             distances_to_hit: &mut self.distances_to_hit,
+            looks: &mut self.looks,
             ranks: &mut self.ranks,
             random_values: &mut self.random_values,
             luck: &mut self.luck,
@@ -577,6 +595,10 @@ impl Moment<'_> {
 
     pub fn local(&self) -> Local {
         local(self.own())
+    }
+
+    pub fn look(&mut self) -> &mut Look {
+        self.looks.entry(self.node).or_default()
     }
 
     pub fn write(&mut self, to: Local) {

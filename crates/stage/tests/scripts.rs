@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Destructible, Direction, Key,
-    Node, Part, PathMover, PhysicsSettings, Shape, StateAnimation, StateCurve, Surface, Tree,
+    LavaFlow, Node, Part, PathMover, PhysicsSettings, Shape, StateAnimation, StateCurve, Surface, Tree,
 };
 use sf_physics::Push;
 use sf_physics::math::vec3;
-use sf_stage::{Frame, Level, Luck, Stage};
+use sf_stage::{Frame, Level, Luck, Materials, Stage};
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
 
@@ -250,6 +250,46 @@ fn a_ghost_platform_without_an_animation_stays_where_it_is() {
     let ghost = Part::GhostPlatform { on_seconds, off_seconds, start_after, start_on: false, send_rate };
     let platform = level(vec![node("Ghost", [0.0; 3], vec![ghost, block([2.0, 1.0, 2.0], true)])]);
     assert_eq!(changes_of_a_ghost(platform), [(0, 1, 0.0)]);
+}
+
+#[test]
+fn a_ghost_platform_is_see_through_while_it_stands_aside() {
+    for start_on in [true, false] {
+        let (mut stage, mut level) = ghost(start_on, 2.0);
+        let mut seen = vec![];
+        while seen.len() < 3 {
+            let look = (level.tree.nodes[0].position[0] > 0.0, level.looks[&0].materials);
+            if seen.last() != Some(&look) {
+                seen.push(look);
+            }
+            level.update(&mut stage, Frame::of(FRAME_SECONDS));
+        }
+        let [on, off] = [(false, Materials::On), (true, Materials::Off)];
+        assert_eq!(seen, if start_on { [on, off, on] } else { [off, on, off] });
+    }
+}
+
+#[test]
+fn the_picture_of_the_lava_moves_down_with_its_end() {
+    let flow = LavaFlow { target: 0.0, always_on: true, burning: 1, start: 2, end: 3, source: 4 };
+    let bare = |name: &str| node(name, [0.0; 3], vec![]);
+    let (mut stage, mut level) = level(vec![
+        node("Lava", [0.0; 3], vec![Part::LavaFlow(flow)]),
+        bare("Burns"),
+        bare("Start"),
+        bare("End"),
+        node("Source", [0.0, 20.0, 0.0], vec![]),
+    ]);
+    let mut before = 0.0;
+    for _ in 0..60 {
+        play(&mut stage, &mut level, 5);
+        let offset = level.looks[&0].texture_offset.expect("an offset");
+        let end = level.place_of(3).position.y;
+        assert!(offset <= before && offset >= -0.5, "{offset} after {before}");
+        assert!((end - (20.0 + offset * 30.0).min(18.0)).abs() < 1e-3, "{end} at {offset}");
+        before = offset;
+    }
+    assert!(before < -0.1, "{before}");
 }
 
 #[test]

@@ -5,7 +5,7 @@ use sf_maps::draw::{Art, Scene};
 
 use super::Gpu;
 use super::forward_shader_render_loop::RuntimeNumbers;
-use super::pieces::{Batch, Builder, batches, rows, sort};
+use super::pieces::{Batch, Builder, ImageGroups, rows, sort};
 use super::surfaces::{Instance, Surfaces};
 use crate::place::Placed;
 use crate::weapons::Model;
@@ -43,7 +43,8 @@ impl Props {
             let mut items = std::mem::take(&mut builder.items);
             sort(&mut items);
             let pieces = items.iter().map(|item| item.instance).collect();
-            by_model.insert(*model, Prop { pieces, batches: batches(gpu, surfaces, art, items) });
+            let batches = ImageGroups::of(gpu, surfaces, art, &items).batches(gpu, surfaces, &items);
+            by_model.insert(*model, Prop { pieces, batches });
         }
         let Builder { shapes, not_drawn, .. } = builder;
         Self {

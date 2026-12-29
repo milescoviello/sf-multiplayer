@@ -2,9 +2,11 @@ use std::collections::{BTreeSet, HashMap};
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Scene};
+use sf_stage::{Look, Materials};
 
 use super::forward_shader_render_loop::RuntimeNumbers;
-use super::pieces::{Batch, Builder, batches, rows, sort};
+use super::ghosts::Ghosts;
+use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
 use super::surfaces::{Instance, Surfaces};
 use super::{Gpu, view_of};
 use crate::place::Placed;
@@ -28,10 +30,20 @@ struct Kept {
     alpha: f32,
 }
 
+pub struct ParticleSwitch {
+    pub node: usize,
+    pub emits: bool,
+}
+
 pub struct Stage {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     instances: wgpu::Buffer,
+    items: Vec<Item>,
+    images: ImageGroups,
+    materials: HashMap<usize, Materials>,
+    texture_offsets: HashMap<usize, f32>,
+    particles: Vec<(usize, usize)>,
     kept: Vec<Kept>,
     placed: Placed,
     lives_at: HashMap<usize, Affine3A>,
@@ -44,36 +56,76 @@ pub struct Stage {
 impl Stage {
     pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, numbers: &RuntimeNumbers, scene: &Scene) -> Self {
         let placed = Placed::of(scene);
+        let ghosts = Ghosts::of(scene, &placed);
         let mut builder = Builder::new(art, numbers);
-        for drawable in &scene.drawables {
-            if drawable.enabled && placed.shown[drawable.node] {
-                builder.add(drawable, placed.world[drawable.node]);
+        for drawable in scene.drawables.iter().filter(|own| own.enabled && placed.shown[own.node]) {
+            for (switched, drawable) in ghosts.looks_of(drawable) {
+                let first = builder.items.len();
+                builder.add(&drawable, placed.world[drawable.node]);
+                builder.items[first..].iter_mut().for_each(|item| item.shown_with = switched);
             }
         }
-        let Builder { shapes, mut items, not_drawn, .. } = builder;
-        sort(&mut items);
+        let Builder { shapes, items, not_drawn, .. } = builder;
         let instances: Vec<Instance> = items.iter().map(|item| item.instance).collect();
-        Self {
+        let mut made = Self {
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)),
             instances: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&instances)),
-            kept: items
-                .iter()
-                .map(|item| Kept {
-                    node: item.node,
-                    flip: item.flip,
-                    instance: item.instance,
-                    is_background: placed.is_background(item.node),
-                    alpha: item.instance.color[3],
-                })
-                .collect(),
+            images: ImageGroups::of(gpu, surfaces, art, &items),
+            items,
+            materials: HashMap::new(),
+            texture_offsets: HashMap::new(),
+            particles: ghosts.particles,
+            kept: vec![],
             lives_at: HashMap::new(),
             slid: Vec3::ZERO,
             background: 1.0,
             placed,
-            batches: batches(gpu, surfaces, art, items),
+            batches: vec![],
             not_drawn,
+        };
+        made.choose_items(gpu, surfaces);
+        let world = made.placed.world.clone();
+        made.place(gpu, &world);
+        made
+    }
+
+    fn choose_items(&mut self, gpu: &Gpu, surfaces: &mut Surfaces) {
+        let materials = |ghost: usize| self.materials.get(&ghost).copied().unwrap_or_default();
+        let is_shown =
+            |item: &&Item| item.shown_with.is_none_or(|switched| materials(switched.ghost) == switched.materials);
+        let mut items: Vec<Item> = self.items.iter().filter(is_shown).cloned().collect();
+        sort(&mut items);
+        let kept = items.iter().map(|item| Kept {
+            node: item.node,
+            flip: item.flip,
+            instance: item.instance,
+            is_background: self.placed.is_background(item.node),
+            alpha: item.instance.color[3],
+        });
+        self.kept = kept.collect();
+        self.batches = self.images.batches(gpu, surfaces, &items);
+    }
+
+    pub fn switch_materials(
+        &mut self,
+        gpu: &Gpu,
+        surfaces: &mut Surfaces,
+        looks: &HashMap<usize, Look>,
+    ) -> Vec<ParticleSwitch> {
+        self.texture_offsets = looks.iter().filter_map(|(node, look)| Some((*node, look.texture_offset?))).collect();
+        let materials: HashMap<usize, Materials> = looks
+            .iter()
+            .map(|(node, look)| (*node, look.materials))
+            .filter(|(_, materials)| *materials != Materials::Own)
+            .collect();
+        if materials == self.materials {
+            return vec![];
         }
+        self.materials = materials;
+        self.choose_items(gpu, surfaces);
+        let emits = |ghost: &usize| self.materials.get(ghost) != Some(&Materials::Off);
+        self.particles.iter().map(|(node, ghost)| ParticleSwitch { node: *node, emits: emits(ghost) }).collect()
     }
 
     pub fn place_nodes(&mut self, gpu: &Gpu, places: HashMap<usize, Affine3A>) -> Vec<Affine3A> {
@@ -96,6 +148,9 @@ impl Stage {
             let slid = if kept.is_background { Vec3::ZERO } else { self.slid };
             let place = Affine3A::from_translation(slid) * world[kept.node] * Affine3A::from_scale(kept.flip);
             kept.instance.rows = rows(place);
+            if let Some(offset) = self.texture_offsets.get(&kept.node) {
+                kept.instance.uv_scale_offset[2..].copy_from_slice(&[*offset, 0.0]);
+            }
             kept.instance.color[3] = kept.alpha * if kept.is_background { self.background } else { 1.0 };
         }
         let instances: Vec<Instance> = self.kept.iter().map(|kept| kept.instance).collect();

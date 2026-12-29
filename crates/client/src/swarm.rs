@@ -42,6 +42,11 @@ impl Swarm {
         Self { emitters, links, places: particles.iter().map(|own| world[own.node]).collect() }
     }
 
+    pub fn place(&mut self, nodes: &[usize], world: &[Affine3A], slid: Vec3) {
+        self.places = nodes.iter().map(|node| world[*node]).collect();
+        self.slide(slid);
+    }
+
     pub fn slide(&mut self, by: Vec3) {
         for (emitter, place) in self.emitters.iter_mut().zip(&self.places) {
             emitter.follow(Affine3A::from_translation(by) * *place);

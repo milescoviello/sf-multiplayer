@@ -6,7 +6,7 @@ use sf_maps::{GameMap, Node, NodeId, Part};
 use sf_physics::math::{Quat, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{Body, BodyId, ShapeId};
-use sf_stage::{Guided, Happening, Level};
+use sf_stage::{Guided, Happening, Level, Look};
 
 use super::Arena;
 use crate::net::{BrokenPiece, MovedObject, Platform};
@@ -129,6 +129,11 @@ impl Arena {
             matrix_of(&object) * Affine3A::from_scale(shown)
         };
         self.map.places_in_file.iter().enumerate().map(|(node, in_file)| (*in_file as usize, place(node))).collect()
+    }
+
+    pub fn map_looks(&self) -> HashMap<usize, Look> {
+        let looks = self.brawl.levels.get(&MAP).into_iter().flat_map(|level| &level.looks);
+        looks.map(|(node, look)| (self.map.places_in_file[*node] as usize, *look)).collect()
     }
 
     pub fn index_of_what_has(&self, shape: ShapeId) -> Option<u16> {
