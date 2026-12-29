@@ -3,7 +3,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{angle_degrees, direction, length, turn_vector};
 use sf_physics::unity::Object;
 
-use crate::level::Level;
+use crate::level::{Level, State};
 use crate::{Stage, is_under, local, object};
 
 const NO_INDEX: u16 = u16::MAX;
@@ -44,11 +44,8 @@ impl Guided {
             return;
         }
         let Transform { position, rotation } = level.place_of(self.node);
-        let up = turned_toward(
-            turn_vector(rotation, UP),
-            self.up,
-            self.turns_by_degrees * RADIANS_FOR_A_DEGREE * seconds,
-        );
+        let up =
+            turned_toward(turn_vector(rotation, UP), self.up, self.turns_by_degrees * RADIANS_FOR_A_DEGREE * seconds);
         let position = position + direction(self.way) * self.speed * seconds;
         level.carry(stage, self.node, &Transform { position, rotation: standing(up) });
     }
@@ -67,7 +64,38 @@ fn standing(up: Vec3) -> Quat {
     Quat { x: sine, y: 0.0, z: 0.0, w: cosine }
 }
 
+impl State {
+    fn read_like(self, told: &[u8]) -> Option<Self> {
+        Some(match self {
+            Self::Ghost { .. } => Self::Ghost { is_on: *told.first()? == 1 },
+            Self::Path { .. } => Self::Path { target: usize::from(*told.first()?) },
+            Self::Pillar { .. } => Self::Pillar { value: f32::from_le_bytes(told.try_into().ok()?) },
+            Self::Animation { .. } => return None,
+        })
+    }
+}
+
+/// The game looks platforms up by this key, so it has to come out with the same bits on every machine.
+fn rounded_key(place: Vec3) -> [f32; 2] {
+    let quantum = 1.0 / 0.01_f32;
+    [place.y, place.z].map(|value| (value * quantum).round_ties_even() / quantum)
+}
+
 impl Level {
+    pub fn keys_of_the_platforms(&self) -> Vec<(usize, [f32; 2])> {
+        let platforms = self.states().filter(|(_, state)| !matches!(state, State::Animation { .. }));
+        platforms.map(|(node, _)| (node, rounded_key(self.place_of(node).position))).collect()
+    }
+
+    pub fn follow_the_host(&mut self, platform: usize, told: &[u8]) {
+        for (_, script) in self.scripts.iter_mut().filter(|(node, _)| *node == platform) {
+            let Some(script) = script else { continue };
+            if let Some(state) = script.state().and_then(|state| state.read_like(told)) {
+                script.follow_the_host(state);
+            }
+        }
+    }
+
     pub fn hold_what_the_host_moves(&mut self, stage: &mut Stage) -> Vec<Guided> {
         let is_moved_here = |part: &Part| matches!(part, Part::PathMover(_));
         let index = |part: &Part| match part {

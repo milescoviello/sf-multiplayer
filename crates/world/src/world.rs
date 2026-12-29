@@ -44,12 +44,6 @@ pub struct World {
     owed: f64,
 }
 
-/// Has to match the client's own rounding bit for bit: it looks platforms up by this key.
-fn rounded_key(place: Vec3) -> [f32; 2] {
-    let quantum = 1.0 / 0.01_f32;
-    [place.y, place.z].map(|value| (value * quantum).round_ties_even() / quantum)
-}
-
 impl World {
     pub fn new(files: Arc<GameFiles>, random: fastrand::Rng) -> Self {
         let mut brawl = Brawl::new(files.anatomy.clone());
@@ -92,10 +86,10 @@ impl World {
     fn know_the_map(&mut self, tree: &Tree) {
         let Some(level) = self.brawl.levels.get(&MAP) else { return };
         let mut infos = vec![];
+        self.platforms = level.keys_of_the_platforms();
         for (node, state) in level.states() {
-            match state {
-                State::Animation { seconds } => infos.extend(length_of_an_animation(&tree.nodes[node].name, seconds)),
-                _ => self.platforms.push((node, rounded_key(level.place_of(node).position))),
+            if let State::Animation { seconds } = state {
+                infos.extend(length_of_an_animation(&tree.nodes[node].name, seconds));
             }
         }
         self.map_infos = infos;

@@ -37,6 +37,14 @@ impl Script for Path {
         Some(State::Path { target: self.target })
     }
 
+    fn follow_the_host(&mut self, state: State) {
+        if let State::Path { target } = state
+            && target != self.target
+        {
+            (self.target, self.in_range, self.since_turn) = (target, 0.0, 0.0);
+        }
+    }
+
     fn update(&mut self, moment: &mut Moment) {
         let (Some(body), seconds) = (moment.body(), moment.seconds) else { return };
         if std::mem::take(&mut self.are_local) {
@@ -62,7 +70,7 @@ impl Script for Path {
         let share = self.mover.force_multipliers.get(self.target).copied().unwrap_or(1.0);
         let force = pull * share * speed * seconds * self.mover.force;
         moment.stage.scene.bodies[body].shove(force, Push::Acceleration);
-        if distance(from, self.stops[self.target]) < ARRIVED {
+        if !moment.is_guest && distance(from, self.stops[self.target]) < ARRIVED {
             self.in_range += seconds;
             if self.in_range > self.mover.change_delay {
                 (self.in_range, self.since_turn) = (0.0, 0.0);

@@ -288,12 +288,16 @@ impl Online {
                 self.arena.leave(slot);
                 self.forgotten.remove(&slot);
             }
-            News::ObjectsMoved { objects, .. } => self.move_on_the_map(objects),
+            News::ObjectsMoved { objects, platforms, .. } => {
+                self.move_on_the_map(objects);
+                self.arena.hear_the_platforms(&platforms);
+            }
             News::ObjectUpdated(object) => {
                 if !self.arena.steer(&object) && !self.props.weapons.follow(&object) {
                     self.move_on_the_map([object]);
                 }
             }
+            News::PieceBroke(piece) => self.arena.break_a_piece(piece),
             News::ObjectSpawned(spawned) => self.spawn_an_object(&spawned),
             News::SnakeChases { object, slot } => self.arena.let_the_snake_chase(object, slot),
             News::WeaponAppeared { weapon, by } => self.show_a_weapon(&weapon, by),
@@ -485,10 +489,14 @@ impl Online {
         let pace = self.round.pace();
         self.arena.let_them_fight(self.round.is_fight_on());
         if let Some(own) = &mut self.own {
+            self.arena.plays_here(own.slot);
             own.act(&mut self.arena);
         }
         if !self.round.holds_everyone() {
             self.arena.step(seconds, pace);
+        }
+        for piece in self.arena.take_broken_pieces() {
+            self.connection.break_a_piece(piece)?;
         }
         let events = self.arena.take_events();
         self.show_what_they_do(&events);

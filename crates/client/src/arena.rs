@@ -454,10 +454,6 @@ impl Arena {
         lit.collect()
     }
 
-    pub fn solid_of(&self, shape: ShapeId) -> Option<usize> {
-        self.blocks.iter().find(|(_, block)| *block == shape).map(|(solid, _)| *solid)
-    }
-
     pub fn lay(&mut self, weapon: u8, at: Vec2, rotation: Quat, toss: Toss) -> Option<BodyId> {
         let turn = math::Quat { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w };
         self.brawl.lay(&mut self.stage, usize::from(weapon), vec3(0.0, at.x, at.y), turn, toss)

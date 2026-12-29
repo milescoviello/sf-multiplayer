@@ -8,6 +8,7 @@ use crate::vector;
 
 const SILENT_AT_FIRST_FOR_SECONDS: f32 = 1.0;
 const COUNTER_AFTER_A_CHANGE: f32 = -3.0;
+const COUNTER_AFTER_A_CHANGE_OF_THE_HOST: f32 = -2.0;
 const ASIDE_WHEN_OFF: f32 = 2.0;
 
 #[derive(Clone)]
@@ -63,6 +64,17 @@ impl Ghost {
         self.next = Some((self.now + f64::from(seconds), change));
     }
 
+    fn fade_out(&mut self, counter: f32) {
+        (self.is_on, self.counter) = (false, counter);
+        self.wait(1.0, Change::BlinkOut);
+    }
+
+    fn fade_in(&mut self, counter: f32) {
+        (self.is_on, self.counter) = (true, counter);
+        self.blink.wants_first = true;
+        self.wait(2.0, Change::ComeBack);
+    }
+
     fn go(&self, moment: &mut Moment, aside: f32) {
         let mut to = moment.local();
         to.position = self.home + vec3(aside, 0.0, 0.0);
@@ -78,14 +90,11 @@ impl Script for Ghost {
             self.times.start_after -= moment.seconds;
         } else {
             self.counter += moment.seconds;
-            if self.is_on && self.counter > self.times.on_seconds {
-                (self.is_on, self.counter) = (false, COUNTER_AFTER_A_CHANGE);
-                self.wait(1.0, Change::BlinkOut);
+            if !moment.is_guest && self.is_on && self.counter > self.times.on_seconds {
+                self.fade_out(COUNTER_AFTER_A_CHANGE);
             }
-            if !self.is_on && self.counter > self.times.off_seconds {
-                (self.is_on, self.counter) = (true, COUNTER_AFTER_A_CHANGE);
-                self.blink.wants_first = true;
-                self.wait(2.0, Change::ComeBack);
+            if !moment.is_guest && !self.is_on && self.counter > self.times.off_seconds {
+                self.fade_in(COUNTER_AFTER_A_CHANGE);
             }
         }
     }
@@ -111,6 +120,14 @@ impl Script for Ghost {
 
     fn state(&self) -> Option<State> {
         Some(State::Ghost { is_on: self.is_on })
+    }
+
+    fn follow_the_host(&mut self, state: State) {
+        match state {
+            State::Ghost { is_on: true } if !self.is_on => self.fade_in(COUNTER_AFTER_A_CHANGE_OF_THE_HOST),
+            State::Ghost { is_on: false } if self.is_on => self.fade_out(COUNTER_AFTER_A_CHANGE_OF_THE_HOST),
+            _ => {}
+        }
     }
 
     fn end_of_frame(&mut self, moment: &mut Moment) {

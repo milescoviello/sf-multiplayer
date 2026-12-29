@@ -1,13 +1,14 @@
 use std::collections::HashMap;
 
-use glam::{Affine3A, Vec3};
-use sf_characters::MAP;
+use glam::{Affine3A, Vec2, Vec3};
+use sf_characters::{MAP, News};
 use sf_maps::{GameMap, Node, NodeId, Part};
 use sf_physics::ShapeId;
-use sf_stage::Guided;
+use sf_physics::math::vec3;
+use sf_stage::{Guided, Happening, Level};
 
 use super::Arena;
-use crate::net::MovedObject;
+use crate::net::{BrokenPiece, MovedObject, Platform};
 use crate::walls::Thing;
 
 const NO_INDEX: u16 = u16::MAX;
@@ -16,6 +17,7 @@ const NO_INDEX: u16 = u16::MAX;
 pub(super) struct LiveMap {
     places_in_file: Vec<NodeId>,
     guided: Vec<Guided>,
+    platforms: Vec<(usize, [f32; 2])>,
 }
 
 fn local(node: &Node) -> Affine3A {
@@ -40,9 +42,14 @@ impl Arena {
             node.active &= !node.parts.iter().any(|part| matches!(part, Part::WeaponPickup { .. }));
         }
         self.brawl.enter(&mut self.stage, &tree);
+        let platforms = self.brawl.levels.get(&MAP).map(Level::keys_of_the_platforms).unwrap_or_default();
         self.brawl.bring_the_map_in(&mut self.stage);
-        let guided = self.brawl.levels.get_mut(&MAP).map(|level| level.hold_what_the_host_moves(&mut self.stage));
-        self.map = LiveMap { places_in_file: map.places_in_file.clone(), guided: guided.unwrap_or_default() };
+        let guided = self.brawl.levels.get_mut(&MAP).map(|level| {
+            level.is_guest = true;
+            level.hold_what_the_host_moves(&mut self.stage)
+        });
+        let places_in_file = map.places_in_file.clone();
+        self.map = LiveMap { places_in_file, guided: guided.unwrap_or_default(), platforms };
     }
 
     pub fn move_objects(&mut self, objects: impl IntoIterator<Item = MovedObject>) {
@@ -51,6 +58,43 @@ impl Arena {
             for guided in self.map.guided.iter_mut().filter(|guided| guided.index == index) {
                 guided.hear(level, position, up, self.clock);
             }
+        }
+    }
+
+    pub fn hear_the_platforms(&mut self, told: &[Platform]) {
+        let Some(level) = self.brawl.levels.get_mut(&MAP) else { return };
+        for Platform { key, state } in told {
+            for (node, _) in self.map.platforms.iter().filter(|(_, own)| own.map(f32::to_bits) == key.map(f32::to_bits))
+            {
+                level.follow_the_host(*node, state);
+            }
+        }
+    }
+
+    pub fn break_a_piece(&mut self, BrokenPiece { index, force, multiplier }: BrokenPiece) {
+        let Some(level) = self.brawl.levels.get_mut(&MAP) else { return };
+        if let Some(node) = level.tree.nodes.iter().position(|node| index_of(node) == Some(index)) {
+            level.break_at(&mut self.stage, node, vec3(0.0, force.x, force.y), multiplier);
+        }
+    }
+
+    pub fn take_broken_pieces(&mut self) -> Vec<BrokenPiece> {
+        let news = std::mem::take(&mut self.brawl.news);
+        let Some(level) = self.brawl.levels.get(&MAP) else { return Vec::new() };
+        let broken = news.into_iter().filter_map(|news| match news {
+            News::Happened { level: MAP, what: Happening::Break { node, force, multiplier } } => {
+                let index = index_of(&level.tree.nodes[node])?;
+                Some(BrokenPiece { index, force: Vec2::new(force.y, force.z), multiplier })
+            }
+            _ => None,
+        });
+        broken.collect()
+    }
+
+    pub fn plays_here(&mut self, slot: u8) {
+        let own = self.fighter_of(slot);
+        if let Some(level) = self.brawl.levels.get_mut(&MAP) {
+            level.plays_here = own;
         }
     }
 
