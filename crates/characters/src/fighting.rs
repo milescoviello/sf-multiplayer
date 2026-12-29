@@ -203,7 +203,7 @@ impl Fighting {
             held.bullets_left <= 0
         });
         if is_empty {
-            Self::throw_weapon(fighter, anatomy, stage, true);
+            Self::throw_the_empty_weapon_away(fighter, anatomy, stage);
         }
     }
 
@@ -217,23 +217,26 @@ impl Fighting {
             let at = vec3(0.0, at.y, at.z);
             fighter.events.push(Event::Dropped { weapon, at });
             let toss = Toss::Drops { by: Some(usize::from(fighter.layer - FIRST_LAYER)), leaps: LEAPS, spins: true };
-            fighter.toss(anatomy, stage, weapon, &Transform { position: at, rotation: Quat::IDENTITY }, toss);
+            fighter.toss(anatomy, stage, weapon, &Transform { position: at, rotation: Quat::IDENTITY }, (toss, 0.0));
         }
         Self::dissarm(fighter, stage);
     }
 
-    pub(crate) fn throw_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, just_drop: bool) {
+    pub(crate) fn throw_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         const BEHIND_THE_AIM: f32 = 0.5;
-        if just_drop {
-            return Self::throw_the_empty_weapon_away(fighter, anatomy, stage);
-        }
         let Some(held) = &fighter.held else { return };
         let (weapon, toward, aim) = (held.weapon, fighter.aim.forward, fighter.fighting.aiming_vector);
         let at = fighter.aim.at() - toward * BEHIND_THE_AIM;
         let at = vec3(0.0, at.y, at.z);
         fighter.events.push(Event::Threw { weapon, at, toward, aim });
         let toss = Toss::Flies { by: usize::from(fighter.layer - FIRST_LAYER), aim };
-        fighter.toss(anatomy, stage, weapon, &Transform { position: at, rotation: look_along(toward) }, toss);
+        fighter.toss(
+            anatomy,
+            stage,
+            weapon,
+            &Transform { position: at, rotation: look_along(toward) },
+            (toss, seconds),
+        );
         if !fighter.asks_before_throwing {
             Self::follow_through_a_throw(fighter, stage);
         }

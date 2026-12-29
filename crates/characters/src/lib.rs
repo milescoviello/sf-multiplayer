@@ -54,6 +54,7 @@ mod spin;
 mod standing;
 mod step_controller;
 mod weapon;
+mod weapon_pick_up;
 mod zones;
 
 pub use anatomy::{Anatomy, Limb};
@@ -100,6 +101,7 @@ pub use spin::Spin;
 pub use standing::Standing;
 pub use step_controller::StepController;
 pub use weapon::Weapon;
+pub use weapon_pick_up::WeaponPickUp;
 pub use zones::{Effect, Reach, Trigger, Zone};
 
 pub trait FromScript: Sized {

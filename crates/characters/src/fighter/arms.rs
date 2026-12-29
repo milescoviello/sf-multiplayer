@@ -120,7 +120,14 @@ impl Fighter {
         self.takes = Some(weapon);
     }
 
-    pub(crate) fn toss(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform, toss: Toss) {
+    pub(crate) fn toss(
+        &mut self,
+        anatomy: &Anatomy,
+        stage: &mut Stage,
+        weapon: usize,
+        place: &Transform,
+        toss: (Toss, f32),
+    ) {
         if !self.is_network_match {
             self.tossed = lay(anatomy, stage, weapon, place, toss);
         }

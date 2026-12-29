@@ -169,7 +169,19 @@ BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_upda
 BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		alike in blasts/*
 BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	alike in hits/*
 BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle	missing: the achievements for a blow
-BodyPart.OnCollisionEnter	inline	crates/characters/src/loose.rs::Brawl::reach_for	missing: what makes a player fly, picking up with full hands, computer players
+BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	missing: what makes a player fly, computer players, the count of weapons picked up
 BodyPart.KineticEnergy	missing		the game throws its result away
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay	no recording has someone below a heavy piece
 GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
+WeaponPickUp..ctor	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the values a script starts with	alike in matches/three-maps-weapons
+WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	missing: tells the network of weapons that lie on the map
+WeaponPickUp.InitGroundWeapon	missing		calls Awake for weapons that lie on the map
+WeaponPickUp.InitNetwork	inline	crates/client/src/weapons.rs::Weapons::add	missing: the number is kept beside the weapon
+WeaponPickUp.InsertIntoBlackHole	own	crates/characters/src/black_hole.rs::Brawl::swallow_the_rest	an open hole takes every weapon that lies around
+WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
+WeaponPickUp.OnDestroy	missing		the music and the sound of what makes a player fly
+WeaponPickUp.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::on_collision_enter	with deal_damage; no recording has a thrown weapon that hits someone
+WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::enable_colliders_for_thrower		alike in arms/*
+WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
+WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by	online only
+WeaponPickUp.ChangeToPresent	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: the present itself in place of the weapon
