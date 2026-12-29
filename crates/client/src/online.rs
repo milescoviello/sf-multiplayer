@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use glam::{Affine3A, Vec2, Vec3};
-use sf_characters::Event;
+use sf_characters::{DamageType, Event};
 use sf_game::OptionsHolder;
 use sf_maps::GameMap;
 use sf_maps::draw::{Art, Scene};
@@ -13,11 +13,12 @@ use sf_world::GameFiles;
 use winit::keyboard::KeyCode;
 
 use crate::arena::Arena;
+use crate::fight::flat;
 use crate::gestures::Gesture;
 use crate::hums::MapHums;
 use crate::journey::Underway;
 use crate::keys::Key;
-use crate::net::{Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
+use crate::net::{Blow, Connection, Event as News, MovedObject, PlayerState, Role, SpawnedObject};
 use crate::noises::{Hum, Noise, Sounding};
 use crate::own::{Own, OwnSettings};
 use crate::painter::{Loose, MapNow};
@@ -276,14 +277,15 @@ impl Online {
                 }
             }
             News::PlayerPushed { slot, push } => self.arena.push(slot, &push),
-            News::PlayerHurt { slot, attacker, damage, is_deadly, toward } => {
-                if let Some((toward, hip)) = toward.zip(self.arena.fight().hip(slot)).filter(|_| !self.is_own(attacker))
-                {
+            News::PlayerHurt { slot, attacker, damage, toward, dmg_type } => {
+                if let Some((toward, hip)) = toward.zip(self.arena.fight().hip(slot)) {
                     self.show.gesture(slot, Gesture::IsPunchedFar { hip, toward });
+                }
+                if dmg_type == DamageType::Punch {
                     self.show.sound(slot, Noise::Struck { weapon: None });
                     self.arena.shake_from(slot);
                 }
-                self.hurt(slot, attacker, damage, is_deadly);
+                self.arena.hurt(slot, damage, attacker);
             }
             News::PlayerBlocked { slot } => self.show.block(&self.arena.fight(), slot),
             News::PlayerFellOut { slot, at, turn } => {
@@ -325,14 +327,8 @@ impl Online {
 
     fn options_changed(&mut self, data: [u8; 4]) -> Result<(), Box<dyn Error>> {
         self.options.network_options_changed(&data).map_err(|error| -> Box<dyn Error> { error.into() })?;
-        self.apply_health_options();
+        self.arena.brawl.health_options = self.options.health;
         Ok(())
-    }
-
-    fn apply_health_options(&mut self) {
-        for fighter in &mut self.arena.brawl.fighters {
-            fighter.health_options = self.options.health;
-        }
     }
 
     fn talk(&mut self, slot: u8, text: &str) {
@@ -411,9 +407,8 @@ impl Online {
         for (slot, event) in events {
             self.show.tell(&fight, *slot, event);
         }
-        let killer = self.own.as_ref().and_then(|own| own.killer);
         for (slot, _) in events.iter().filter(|(_, event)| *event == Event::Died) {
-            self.pass_the_crown(*slot, killer.filter(|_| self.is_own(*slot)));
+            self.pass_the_crown(*slot, self.arena.damager_of(*slot));
         }
     }
 
@@ -438,24 +433,11 @@ impl Online {
             (false, _) => LATE_COMERS_WAIT_AT,
         };
         self.arena.play(slot, place);
-        self.apply_health_options();
         self.players.insert(slot, PlayerState::default());
         if waits {
             self.arena.start_dead(slot);
         }
         self.refresh_win_counter();
-    }
-
-    fn hurt(&mut self, slot: u8, attacker: u8, damage: f32, is_deadly: bool) {
-        if is_deadly {
-            if let Some(own) = self.own.as_mut().filter(|own| own.slot == slot) {
-                own.killer = Some(attacker);
-            }
-            self.pass_the_crown(slot, Some(attacker));
-            self.arena.kill(slot);
-        } else if !self.is_own(attacker) {
-            self.arena.hurt(slot, damage);
-        }
     }
 
     pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
@@ -488,6 +470,12 @@ impl Online {
         self.show_what_they_do(&events);
         if let Some(own) = &mut self.own {
             for (slot, event) in &events {
+                if let Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } = event {
+                    let attacker = self.arena.damager_of(*slot).unwrap_or(own.slot);
+                    let (target, kills) = (*slot, *killing_blow);
+                    let (toward, dmg_type) = (particles_toward.map(flat), *dmg_type);
+                    self.connection.hurt(&Blow { attacker, target, damage: *damage, kills, toward, dmg_type })?;
+                }
                 if *slot != own.slot {
                     continue;
                 }

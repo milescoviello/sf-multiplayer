@@ -87,7 +87,7 @@ impl Brawl {
 
     pub(crate) fn tell_who_is_who(&self, level: &mut Level) {
         level.people.clone_from(&self.people);
-        (level.is_fight_on, level.is_online) = (self.is_fight_on, !self.hands_weapons_over);
+        (level.is_fight_on, level.is_online) = (self.is_fight_on, self.is_network_match);
     }
 
     pub(crate) fn prepare_the_levels(&mut self) {
@@ -171,6 +171,20 @@ impl Brawl {
                 _ => None,
             })
         })
+    }
+
+    pub(crate) fn note_who_struck(&mut self, body: BodyId, damager: Option<usize>) {
+        if let Some((level, node, _)) = self.piece_with(body) {
+            match damager {
+                Some(damager) => self.piece_damagers.insert((level, node), damager),
+                None => self.piece_damagers.remove(&(level, node)),
+            };
+        }
+    }
+
+    pub(crate) fn what_crushes(&self, body: BodyId) -> Option<(Vec3, Option<usize>)> {
+        let (id, node, _) = self.piece_with(body)?;
+        Some((self.levels.get(&id)?.middle_of(node), self.piece_damagers.get(&(id, node)).copied()))
     }
 
     pub(crate) fn dent(&mut self, stage: &mut Stage, body: BodyId, force: Vec3) {

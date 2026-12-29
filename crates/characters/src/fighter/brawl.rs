@@ -8,12 +8,14 @@ use sf_physics::{BodyId, Push, Scene, ShapeId, Shown, Touched};
 use sf_stage::{Frame, Level, Luck, Stage};
 
 use super::rig::{UP, angle_degrees, length};
-use super::{Event, Fighter, Means, Moment, Piece, PushKind, Statics};
+use super::{Event, Fighter, Moment, Piece, PushKind, Statics};
 use crate::Fighting;
 use crate::anatomy::{Anatomy, Limb};
 use crate::blast::Blast;
+use crate::body_part::BodyPart;
 use crate::check_for_ground_collision::{CheckForGroundCollision, Collision};
 use crate::devices::{Bump, Device, Scorch};
+use crate::health_handler::HealthOptions;
 use crate::levels::News;
 use crate::loose::{Empty, Loose};
 use crate::punch_force::{self, PunchForce};
@@ -39,7 +41,8 @@ pub struct Brawl {
     pub is_paused: bool,
     pub is_typing: bool,
     pub ends_with_the_last_one: bool,
-    pub hands_weapons_over: bool,
+    pub is_network_match: bool,
+    pub health_options: HealthOptions,
     pub plays_as_guest: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
     pub hazards_of_the_edges: BTreeMap<ShapeId, Hazard>,
@@ -62,6 +65,7 @@ pub struct Brawl {
     pub time_scale: f32,
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
+    pub(crate) piece_damagers: BTreeMap<(u64, usize), usize>,
     pub(crate) people: Arc<BTreeMap<BodyId, usize>>,
     pub(crate) devices_made: u64,
     pub(crate) levels_spawned: u64,
@@ -83,7 +87,8 @@ impl Brawl {
             is_paused: false,
             is_typing: false,
             ends_with_the_last_one: false,
-            hands_weapons_over: true,
+            is_network_match: false,
+            health_options: HealthOptions::default(),
             plays_as_guest: false,
             hazards: BTreeMap::new(),
             hazards_of_the_edges: BTreeMap::new(),
@@ -106,6 +111,7 @@ impl Brawl {
             time_scale: 1.0,
             makes_shared_things: true,
             device_bodies: BTreeMap::new(),
+            piece_damagers: BTreeMap::new(),
             people: Arc::default(),
             devices_made: 0,
             lucks: VecDeque::new(),
@@ -139,7 +145,7 @@ impl Brawl {
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
         self.move_over(&mut stage.scene, &bodies, &holder);
         let mut fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
-        fighter.lays_weapons_down = self.hands_weapons_over;
+        fighter.is_network_match = self.is_network_match;
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,
             None => self.fighters.push(fighter),
@@ -174,9 +180,8 @@ impl Brawl {
         stage.push();
         self.prepare_the_levels();
         self.levels.values_mut().for_each(|level| level.before_the_step(stage));
-        let Self { time_scale, is_paused, is_typing, .. } = *self;
+        let statics = self.statics();
         for fighter in present(&mut self.fighters) {
-            let statics = Statics { time_scale, is_paused, is_typing };
             fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds, statics);
         }
         self.turn_the_empties_upright(&mut stage.scene);
@@ -200,7 +205,7 @@ impl Brawl {
             fighter.let_the_weapon_follow(&stage.scene, Shown::WhereTheBodyIs);
         }
         for reached in self.what_the_volumes_reach(&stage.scene, &volumes) {
-            self.feel(&mut stage.scene, reached);
+            self.feel(stage, reached);
         }
         for made in std::mem::take(&mut self.yet_to_begin) {
             self.begin(stage, made);
@@ -256,8 +261,9 @@ impl Brawl {
             self.pass_the_late_update_of_new_devices(stage, seconds, made_before);
         }
         for fighter in present(&mut self.fighters) {
-            fighter.carry_the_aim(&stage.scene);
+            fighter.late_update(&stage.scene);
         }
+        self.pass_the_late_update_of_the_snakes();
     }
 
     pub fn end_of_frame(&mut self, stage: &mut Stage) {
@@ -274,8 +280,11 @@ impl Brawl {
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
         self.pass_the_levels(stage, frame);
-        for fighter in present(&mut self.fighters) {
-            fighter.every_frame(&self.anatomy, stage, moment, acts, self.is_typing);
+        for index in 0..self.fighters.len() {
+            let statics = self.statics();
+            if !self.fighters[index].bodies.is_empty() {
+                self.fighters[index].every_frame(&self.anatomy, stage, moment, acts, &statics);
+            }
         }
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
@@ -294,29 +303,19 @@ impl Brawl {
         self.frame_seconds = None;
     }
 
-    pub fn hurt(&mut self, stage: &mut Stage, target: usize, damage: f32, damager: Option<usize>) -> bool {
-        let fighter = &mut self.fighters[target];
-        let is_hurt = fighter.hurt(damage, damager);
-        if fighter.is_disarmed {
-            self.drop_the_weapon_of(stage, target);
-        }
-        is_hurt
-    }
-
-    fn drop_the_weapon_of(&mut self, stage: &mut Stage, target: usize) {
-        let fighter = &mut self.fighters[target];
-        Fighting::drop_weapon(fighter, &self.anatomy, stage);
-        self.loose.extend(fighter.tossed.take().map(|loose| (loose.body, loose)));
-        self.note_the_weapons();
-    }
-
-    pub(crate) fn hurt_the_weapon_of(&mut self, stage: &mut Stage, target: usize, damage: f32) {
-        if self.fighters[target].hurt_the_weapon(damage) {
-            self.drop_the_weapon_of(stage, target);
+    pub(crate) fn statics(&self) -> Statics {
+        Statics {
+            time_scale: self.time_scale,
+            time: self.clock as f32,
+            is_paused: self.is_paused,
+            is_typing: self.is_typing,
+            is_network_match: self.is_network_match,
+            can_die: self.takes_damage(),
+            health: self.health_options,
         }
     }
 
-    fn note_the_weapons(&mut self) {
+    pub(crate) fn note_the_weapons(&mut self) {
         self.owners.retain(|_, (_, piece)| *piece != Piece::Weapon);
         for (index, fighter) in self.fighters.iter().enumerate() {
             let bodies = fighter.held.iter().flat_map(|held| &held.bodies);
@@ -328,6 +327,7 @@ impl Brawl {
         let scene = &mut stage.scene;
         let mut bumps = Vec::new();
         let mut new = Vec::new();
+        let mut stays = Vec::new();
         let mut collisions = Vec::new();
         let mut rushes = Vec::new();
         for Touched { shapes: (first, second), contacts, is_new } in scene.touches() {
@@ -364,6 +364,8 @@ impl Brawl {
                         relative_velocity: speed,
                         at: contact.point,
                     });
+                } else {
+                    stays.extend(bodies[other].map(|other| (own_body, other)));
                 }
                 let shape = shapes[other];
                 let (index, Piece::Limb(limb)) = own else { continue };
@@ -382,9 +384,11 @@ impl Brawl {
                 collisions.push((index, collision));
             }
         }
-        let takes_damage = self.takes_damage();
         for (fighter, collision) in collisions {
-            CheckForGroundCollision::collide(&mut self.fighters[fighter], scene, &collision, takes_damage);
+            CheckForGroundCollision::collide(self, stage, fighter, &collision);
+        }
+        for (body, other) in stays {
+            BodyPart::on_collision_stay(self, stage, body, other);
         }
         for touch in new {
             if let Some(thing) = touch.other.filter(|thing| self.loose.contains_key(thing)) {
@@ -398,10 +402,11 @@ impl Brawl {
         bumps
     }
 
-    pub(crate) fn wound(&mut self, by: usize, target: usize, damage: f32, means: Means, spatter: Option<(Vec3, Vec3)>) {
-        if self.takes_damage() && self.fighters[target].hurt(damage, Some(by)) {
-            let kills = self.fighters[target].health <= 0.0;
-            self.fighters[by].events.push(Event::Hit { target, damage, kills, means, spatter });
+    pub(crate) fn push_all(&mut self, scene: &mut Scene, by: usize, pushes: Vec<(usize, Piece, Vec3)>) {
+        if self.fighters[by].controller.has_control {
+            for (fighter, piece, force) in pushes {
+                self.push(scene, by, (fighter, piece), force);
+            }
         }
     }
 

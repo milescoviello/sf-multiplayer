@@ -4,10 +4,10 @@ use sf_physics::script::{self, direction};
 use sf_physics::{BlastCenter, BodyId, Form, Push, Scene, Shape};
 use sf_stage::Stage;
 
-use crate::fighter::{Brawl, Event, Means, Piece};
+use crate::body_part::{BodyPart, Owner};
+use crate::fighter::{Brawl, Piece};
 
 const CAMERA_AT_REST: Vec3 = Vec3 { x: 6.0, y: 0.0, z: 0.0 };
-const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Blast {
@@ -59,27 +59,37 @@ impl Brawl {
         let camera = self.camera.map_or(CAMERA_AT_REST, |camera| stage.scene.bodies[camera.ball].pose().position);
         self.shakes.push(direction(camera - at) * shake);
         let center = BlastCenter { at, radius, from_below: 1.0 };
-        let near = stage.scene.shapes.iter().filter_map(|shape| Some((shape.body?, distance(&stage.scene, shape, at))));
-        let near: Vec<BodyId> = near.filter(|(_, distance)| *distance <= radius).map(|(body, _)| body).collect();
+        let near = stage.scene.near(at, radius).into_iter().map(|shape| &stage.scene.shapes[shape]);
+        let near = near.filter(|shape| distance(&stage.scene, shape, at) <= radius);
+        let near: Vec<BodyId> = near.filter_map(|shape| shape.body).collect();
         let mut knocked = vec![false; self.fighters.len()];
         for body in near {
+            if !stage.scene.is_here(body) {
+                continue;
+            }
             let weight = (stage.scene.bodies[body].mass / 500.0).clamp(0.01, 1.0);
-            let struck = self.owners.get(&body).copied().filter(|_| damage > 0.0);
-            if let Some((target, piece)) = struck {
-                if spares == Some(target) {
+            let struck = self.body_part(body).map(|(owner, _)| owner).filter(|_| damage > 0.0);
+            if let Some(owner) = struck {
+                let target = match owner {
+                    Owner::Player(target) => Some(target),
+                    Owner::Snake(_) => None,
+                };
+                if target.is_some() && spares == target {
                     continue;
                 }
-                self.scorch(stage, by, (target, piece), damage, at);
-                let depth = (radius - script::distance(at, stage.scene.bodies[body].pose().position)) / radius;
-                if explosion.knocks_down_for != 0.0 && !std::mem::replace(&mut knocked[target], true) {
+                let away = f64::from(script::distance(at, stage.scene.place_of_the_object(body).position));
+                let depth = ((f64::from(radius) - away) / f64::from(radius)) as f32;
+                BodyPart::take_damage(self, stage, body, damage, by);
+                if let Some(target) = target
+                    && explosion.knocks_down_for != 0.0
+                    && !std::mem::replace(&mut knocked[target], true)
+                {
                     self.fighters[target].info.since_fallen = -explosion.knocks_down_for * depth;
                     for limb in self.fighters[target].bodies.clone() {
                         let limb = &mut stage.scene.bodies[limb];
                         (limb.drag, limb.spin_drag) = (DRAG_OF_THE_BLOWN_AWAY, DRAG_OF_THE_BLOWN_AWAY);
                     }
                 }
-            } else if damage > 0.0 && self.snake_with(body).is_some() {
-                self.hurt_the_snake(body, |softness| damage * softness);
             } else {
                 stage.scene.push_away(body, &center, explosion.object_force * weight, Push::Impulse);
                 stage.scene.push_away(body, &center, explosion.object_velocity, Push::Velocity);
@@ -93,28 +103,7 @@ impl Brawl {
             }
             let away = direction(stage.scene.bodies[body].pose().position - at);
             self.dent(stage, body, away * damage * DENTS_PER_DAMAGE);
-        }
-    }
-
-    /// In the game every client reports the damage nobody caused, for everyone, so it counts once per player.
-    pub(crate) fn hurt_by_nobody(&mut self, target: usize, damage: f32) {
-        let takes_damage = self.takes_damage();
-        let target = &mut self.fighters[target];
-        if takes_damage && !target.is_moved_elsewhere() && target.hurt(damage, None) {
-            target.events.push(Event::Hurt { damage, kills: target.health <= 0.0, by: None });
-        }
-    }
-
-    fn scorch(&mut self, stage: &mut Stage, by: Option<usize>, (target, piece): (usize, Piece), damage: f32, at: Vec3) {
-        let limb = match piece {
-            Piece::Limb(limb) => limb,
-            Piece::Weapon => return self.hurt_the_weapon_of(stage, target, damage),
-        };
-        let damage = damage * self.anatomy.softness[limb as usize];
-        match by {
-            Some(by) if self.fighters[by].is_moved_elsewhere() => {}
-            Some(by) => self.wound(by, target, damage, Means::Shot, Some((at, UP))),
-            None => self.hurt_by_nobody(target, damage),
+            self.note_who_struck(body, by);
         }
     }
 }

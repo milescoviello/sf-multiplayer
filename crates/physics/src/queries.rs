@@ -153,6 +153,12 @@ impl Index {
         self.newcomers.sort(spans);
     }
 
+    fn inside(&mut self, room: &Span, spans: &[Span]) -> Vec<ShapeId> {
+        let mut found = self.tree.inside(room);
+        found.extend(self.newcomers.all().filter(|shape| spans[*shape].meets(room)));
+        found
+    }
+
     fn along(&mut self, cast: &Cast, spans: &[Span]) -> Vec<ShapeId> {
         let way = cast.way();
         let mut found = self.tree.along(cast.along, &way);
@@ -309,6 +315,19 @@ impl Scene {
         for index in [still, movable] {
             *index = index.with_everything(spans, self.settings.shapes_elsewhere);
         }
+    }
+
+    pub fn near(&mut self, at: Vec3, radius: f32) -> Vec<ShapeId> {
+        self.update_who_was_placed();
+        let around = vec3(radius, radius, radius) * (1.0 + MARGIN);
+        let room = Span { low: at - around, high: at + around };
+        let Queries { still, movable, spans, .. } = &mut self.queries;
+        let mut found = Vec::new();
+        for index in [still, movable] {
+            index.commit(spans, false);
+            found.extend(index.inside(&room, spans));
+        }
+        found
     }
 
     /// A hit shortens the way for every shape that is tested after it, which changes the last bits of their hits.

@@ -6,7 +6,7 @@ use sf_physics::unity::Local;
 use crate::saw::Saw;
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
-use crate::{BowHandler, KeepUpUsingDot, PunchForce, Spin, Weapon, read};
+use crate::{BodyPart, BowHandler, KeepUpUsingDot, PunchForce, Spin, Weapon, read};
 
 const RACK: &str = "Weapons";
 
@@ -22,7 +22,7 @@ pub struct Armament {
     pub settings: Weapon,
     pub upright: Option<KeepUpUsingDot>,
     pub punch_forces: Vec<(usize, PunchForce)>,
-    pub endures_damage: f32,
+    pub body_part: Option<BodyPart>,
     pub blinks: bool,
     pub leftover: Option<Leftover>,
     pub zone: Option<Zone>,
@@ -80,7 +80,6 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
     let within = |part: usize| above(part).any(|above| above == weapon);
     let muzzle = (weapon..parts.len()).find(|part| within(*part) && carries(&parts[*part], "Shoot"));
     let muzzle = muzzle.map(|muzzle| above(muzzle).take_while(|part| *part != weapon).map(|part| local(&parts[part])));
-    let body_part = part.scripts.iter().find(|own| own.script.name.as_ref() == "BodyPart");
     let (tree, kept) = tree(parts, weapon);
     let node = kept.iter().position(|part| *part == weapon).unwrap_or_default();
     let spins = kept.iter().enumerate().skip(node).filter(|(_, part)| parts[**part].parent == Some(weapon));
@@ -115,7 +114,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         drop: None,
         shot: None,
         saw,
-        endures_damage: body_part.map_or(Ok(0.0), |own| own.values.number("gunHp"))?,
+        body_part: read(part)?,
     })
 }
 

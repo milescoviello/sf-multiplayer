@@ -608,9 +608,10 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
             Part::HurtsWhatItTouches { damage, push, recoil }
         }
         "HealthHandler" => {
-            let health = data.f32()?;
+            let [health, _, since_damage] = data.floats()?;
+            let has_weakness = data.script_bool()?;
             data.bytes(data.remaining())?;
-            Part::Lives { health }
+            Part::Lives { health, since_damage, has_weakness }
         }
         "BodyPart" => {
             data.pointer()?;

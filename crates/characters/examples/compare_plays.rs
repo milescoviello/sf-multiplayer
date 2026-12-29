@@ -3,7 +3,7 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sf_characters::{Anatomy, Brawl, BulletState, Fighter, Input, Limb, Moment};
+use sf_characters::{Anatomy, Brawl, BulletState, Damage, Fighter, HealthHandler, Input, Limb, Moment};
 use sf_maps::draw::{Art, ShakingCamera};
 use sf_maps::{Collider, Node, Part, PhysicsSettings, Shape, Surface, Tree};
 use sf_physics::Sleep;
@@ -30,6 +30,7 @@ struct Step {
     frames: Vec<(Moment, Option<f32>)>,
     things: Vec<(String, [f32; NUMBERS])>,
     bullets: Vec<[u32; 5]>,
+    fighters: Vec<Vec<f32>>,
 }
 
 struct Outcome {
@@ -103,7 +104,17 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
             continue;
         };
         match words[..] {
-            ["info", index, ..] => player = index.parse().unwrap_or(0),
+            ["info", index, is_grounded, left_side_forward, pace_state, ref numbers @ ..] => {
+                player = index.parse().unwrap_or(0);
+                let states = [is_grounded, left_side_forward, pace_state].map(number).into_iter();
+                step.fighters.push(states.chain(numbers.iter().map(|word| bits(word))).collect());
+            }
+            ["fight", _, health, is_blocking, since_block_start, block_force, weapon, ref numbers @ ..] => {
+                let states =
+                    [bits(health), number(is_blocking), bits(since_block_start), bits(block_force), number(weapon)];
+                let own = step.fighters.last_mut().into_iter();
+                own.for_each(|own| own.extend(states.into_iter().chain(numbers.iter().map(|word| bits(word)))));
+            }
             ["frame", _, seconds, ref real @ ..] => {
                 let seconds = bits(seconds);
                 let real_seconds = real.first().map_or(seconds, |real| bits(real));
@@ -112,7 +123,7 @@ fn recording(path: &Path) -> std::io::Result<Vec<Step>> {
             ["shot", _, x, y, z, _, up, across, ..] => {
                 step.bullets.push([x, y, z, up, across].map(|word| u32::from_str_radix(word, 16).unwrap_or(0)));
             }
-            ["fight" | "blast", ..] | [] => {}
+            ["blast", ..] | [] => {}
             ["thing", name, root, ref numbers @ ..] => {
                 let state: Vec<f32> = numbers.iter().map(|word| bits(word)).collect();
                 if let Ok(state) = state.try_into() {
@@ -148,11 +159,11 @@ fn held_body(fighter: &Fighter, index: usize) -> Option<usize> {
     fighter.held.as_ref()?.bodies.get(index).copied()
 }
 
-fn hurt(brawl: &mut Brawl, player: usize, words: &[String]) {
+fn hurt(brawl: &mut Brawl, stage: &mut Stage, player: usize, words: &[String]) {
     if let [what, damage] = words
         && what == "hurt"
     {
-        brawl.fighters[player].hurt(number(damage), None);
+        HealthHandler::take_damage(brawl, stage, player, Damage::by_nobody(number(damage)));
     }
 }
 
@@ -241,6 +252,59 @@ fn bullet_astray(brawl: &Brawl, step: &Step) -> Option<String> {
     })
 }
 
+fn state_of(fighter: &Fighter) -> [f32; 21] {
+    let Fighter { info, health_handler, block_handler, fighting, aim, .. } = fighter;
+    let whole = |is: bool| f32::from(u8::from(is));
+    let (at, forward) = (aim.at(), aim.forward);
+    [
+        whole(info.is_grounded),
+        whole(info.left_side_forward),
+        info.pace_state as f32,
+        info.since_grounded,
+        info.since_fallen,
+        info.since_jumped,
+        info.shortest_distance_from_head_to_ground,
+        fighter.standing.gravity,
+        health_handler.health,
+        whole(block_handler.is_blocking),
+        block_handler.since_block_start,
+        block_handler.block_force,
+        fighter.held.as_ref().map_or(0.0, |held| held.weapon as f32 + 1.0),
+        fighting.counter,
+        fighting.since_punch,
+        at.x,
+        at.y,
+        at.z,
+        forward.x,
+        forward.y,
+        forward.z,
+    ]
+}
+
+const STATES: [&str; 21] = [
+    "isGrounded",
+    "leftSideForward",
+    "paceState",
+    "sinceGrounded",
+    "sinceFallen",
+    "sinceJumped",
+    "shortestDistanceFromHeadToGround",
+    "gravity",
+    "health",
+    "isBlocking",
+    "sinceBlockStart",
+    "blockForce",
+    "weapon",
+    "counter",
+    "sincePunch",
+    "aim x",
+    "aim y",
+    "aim z",
+    "forward x",
+    "forward y",
+    "forward z",
+];
+
 /// An open black hole shakes the camera by chance, and no recording can be compared with that.
 fn is_shaken_by_chance(brawl: &Brawl) -> bool {
     brawl.devices.values().any(|device| device.hole.is_some())
@@ -315,6 +379,14 @@ fn compare(
                 put(&mut stage, body, &now, recorded);
             }
         }
+        for (player, (fighter, recorded)) in brawl.fighters.iter().zip(&step.fighters).enumerate() {
+            for (name, (now, recorded)) in STATES.iter().zip(state_of(fighter).iter().zip(recorded)) {
+                let off = (now - recorded).abs();
+                if off > furthest.0 {
+                    furthest = (off, format!("step {}: {name} of {player}: {now} for {recorded}", index + 1));
+                }
+            }
+        }
         if let Some(astray) = bullet_astray(&brawl, step) {
             furthest = (f32::INFINITY, format!("step {}: {astray}", index + 1));
         }
@@ -343,7 +415,7 @@ fn compare(
             for (at, player, words) in &play.acts {
                 if *at == frame {
                     act(&mut inputs[*player], words);
-                    hurt(&mut brawl, *player, words);
+                    hurt(&mut brawl, &mut stage, *player, words);
                 }
             }
         }

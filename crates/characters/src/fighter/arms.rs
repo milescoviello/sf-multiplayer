@@ -8,6 +8,7 @@ use super::Fighter;
 use super::rig::{FORWARD, accelerate_spin, change_velocity, direction};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::{Armament, Leftover};
+use crate::body_part::BodyPart;
 use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::loose::{Toss, lay};
 use crate::punch_force::PunchForce;
@@ -23,7 +24,7 @@ pub struct Held {
     pub(crate) before: Vec<Option<Body>>,
     pub is_active: bool,
     pub(crate) has_its_zone_on: bool,
-    pub endures: f32,
+    pub(crate) body_part: Option<BodyPart>,
     pub(crate) grasp: Option<JointId>,
     pub(crate) waits_for_the_next_frame: bool,
     pub(crate) grip: Local,
@@ -65,7 +66,7 @@ impl Held {
             before: vec![],
             is_active: false,
             has_its_zone_on: true,
-            endures: 0.0,
+            body_part: armament.body_part,
             grasp: None,
             waits_for_the_next_frame: false,
             grip: armament.grip,
@@ -120,16 +121,9 @@ impl Fighter {
     }
 
     pub(crate) fn toss(&mut self, anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform, toss: Toss) {
-        if self.lays_weapons_down {
+        if !self.is_network_match {
             self.tossed = lay(anatomy, stage, weapon, place, toss);
         }
-    }
-
-    pub(super) fn hurt_the_weapon(&mut self, damage: f32) -> bool {
-        self.held.as_mut().is_some_and(|held| {
-            held.endures -= damage;
-            held.endures < 0.0
-        })
     }
 
     pub(super) fn switch_the_zone(&mut self, anatomy: &Anatomy, stage: &mut Stage) {

@@ -3,7 +3,7 @@ use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use glam::{Quat, Vec2, Vec3};
-use sf_characters::{Input, Limb, Means, PushKind};
+use sf_characters::{DamageType, Input, KILLING_BLOW, Limb, PushKind};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::packet::timestamp_of;
 use sf_protocol::wire::{Reader, Writer};
@@ -29,7 +29,6 @@ const ATTACKING: u8 = 1;
 const PLAYERS_AT_THIS_PC: u8 = 1;
 const PLAYERS_READY: u8 = 1;
 const SEND_TIME_FOLLOWS: u8 = 0x5f;
-const KILLING_BLOW: f32 = 666.666;
 const PLACE_BYTES: usize = 24;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -144,7 +143,7 @@ pub struct Blow {
     pub damage: f32,
     pub kills: bool,
     pub toward: Option<Vec2>,
-    pub means: Means,
+    pub dmg_type: DamageType,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -162,7 +161,7 @@ pub enum Event {
     MapChanged { scene: u32, winner: Option<u8>, round_id: Option<u32> },
     PlayerMoved { slot: u8, state: PlayerState, sent: Option<u16> },
     PlayerPushed { slot: u8, push: Push },
-    PlayerHurt { slot: u8, attacker: u8, damage: f32, is_deadly: bool, toward: Option<Vec2> },
+    PlayerHurt { slot: u8, attacker: u8, damage: f32, toward: Option<Vec2>, dmg_type: DamageType },
     PlayerBlocked { slot: u8 },
     PlayerFellOut { slot: u8, at: Vec3, turn: Quat },
     PlayerSpawned { slot: u8, waits: bool },
@@ -418,10 +417,7 @@ impl Connection {
         if let Some(toward) = blow.toward {
             body.f32(toward.x).f32(toward.y);
         }
-        body.u8(match blow.means {
-            Means::Punch => 0,
-            Means::Throw | Means::Shot => 2,
-        });
+        body.u8(blow.dmg_type.to_byte());
         self.tell_of(blow.target, MsgType::PLAYER_TOOK_DAMAGE, &body.finish())
     }
 
@@ -567,12 +563,13 @@ impl Connection {
             MsgType::PLAYER_TOOK_DAMAGE => {
                 let hurt = channel::slot_of(packet.channel).zip(body.u8().zip(body.f32()));
                 let toward = body.u8().filter(|has| *has != 0).and_then(|_| Some(Vec2::new(body.f32()?, body.f32()?)));
+                let dmg_type = body.u8().map_or(DamageType::Other, DamageType::of_byte);
                 events.extend(hurt.map(|(slot, (attacker, damage))| Event::PlayerHurt {
                     slot,
                     attacker,
                     damage,
-                    is_deadly: damage.to_bits() == KILLING_BLOW.to_bits(),
                     toward,
+                    dmg_type,
                 }));
             }
             MsgType::ROUND_SPAWNS => {

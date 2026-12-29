@@ -93,7 +93,7 @@ impl Fight<'_> {
     }
 
     pub fn is_hurt(&self, slot: u8) -> bool {
-        self.fighter(slot).is_some_and(|own| own.since_damage < SHOWS_A_HIT_FOR)
+        self.fighter(slot).is_some_and(|own| own.health_handler.since_damage < SHOWS_A_HIT_FOR)
     }
 
     pub fn torso(&self, slot: u8) -> Option<Vec3> {
@@ -148,8 +148,8 @@ impl Fight<'_> {
                 own(Gesture::Swings { at, toward: self.aim(slot)? })
             }
             Event::Clashed { target, at, .. } => (self.slot_of(*target)?, Gesture::Parries { at: drawn(*at) }),
-            Event::Hit { target, damage, spatter: Some((at, toward)), .. } => {
-                (self.slot_of(*target)?, Gesture::Bleeds { at: drawn(*at), toward: flat(*toward), damage: *damage })
+            Event::Bled { at, toward, damage } => {
+                own(Gesture::Bleeds { at: drawn(*at), toward: flat(*toward), damage: *damage })
             }
             Event::FellOut { normal, at } => own(Gesture::FallsOut { at: drawn(*at), turn: facing(flat(*normal)) }),
             _ => return None,

@@ -14,7 +14,6 @@ use crate::projectile_bounce::ProjectileBounce;
 use crate::projectile_collision::ProjectileCollision;
 use crate::ray_cast_forward::RayCastForward;
 
-pub(crate) const MOST_DAMAGE: f32 = 101.0;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

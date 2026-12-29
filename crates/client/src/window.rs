@@ -556,9 +556,6 @@ impl Viewer {
         let resolutions = self.options.resolutions().to_vec();
         if let Some(playing) = &mut self.local_match {
             let _ = playing.game.options.check_options(&mut preferences, &resolutions);
-            for fighter in &mut playing.game.brawl.fighters {
-                fighter.health_options = playing.game.options.health;
-            }
         }
     }
 

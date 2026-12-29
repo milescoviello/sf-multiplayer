@@ -88,7 +88,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
             for slot in [0, 1] {
                 let fight = player.arena.fight();
                 let Some(fighter) = fight.fighter(slot) else { continue };
-                healths[index][usize::from(slot)] = fighter.health;
+                healths[index][usize::from(slot)] = fighter.health_handler.health;
                 died[index] |= fighter.info.is_dead;
             }
         }

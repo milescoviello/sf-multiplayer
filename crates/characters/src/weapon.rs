@@ -8,6 +8,7 @@ use sf_stage::Stage;
 
 use super::anatomy::Anatomy;
 use super::armory::{Armament, Leftover};
+use super::body_part::BodyPart;
 use super::fighter::rig::FORWARD;
 use super::fighter::{Event, Fighter, Held, in_a_ball};
 use super::fighting::Fighting;
@@ -96,10 +97,10 @@ impl FromScript for Weapon {
 }
 
 impl Weapon {
-    pub(crate) fn on_enable(held: Held, armament: &Armament) -> Held {
+    pub(crate) fn on_enable(mut held: Held, armament: &Armament) -> Held {
+        held.body_part.iter_mut().for_each(BodyPart::on_enable);
         Held {
             has_its_zone_on: true,
-            endures: armament.endures_damage,
             grasp: None,
             waits_for_the_next_frame: false,
             seconds_of_use_left: armament.settings.seconds_of_use,

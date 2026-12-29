@@ -110,7 +110,7 @@ impl Game {
 
     pub(crate) fn revive_player(&mut self, player: usize) {
         self.manager.players_alive.push(player);
-        self.brawl.fighters[player].revive(&self.brawl.anatomy);
+        self.brawl.fighters[player].revive();
     }
 
     pub(crate) fn revive_all_players(&mut self) {
@@ -126,7 +126,7 @@ impl Game {
 
     pub(crate) fn kill_player(&mut self, player: usize) {
         self.manager.players_alive.retain(|alive| *alive != player);
-        let damager = self.brawl.fighters[player].damager;
+        let damager = self.brawl.fighters[player].controller.damager;
         if let Some(damager) = damager.and_then(|damager| self.controller_handler.player_mut(damager)) {
             damager.stats.kills += 1;
             if self.crown.crown_barrer == Some(player) {

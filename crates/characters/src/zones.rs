@@ -6,7 +6,8 @@ use sf_physics::unity::{self, Local, Object, Outline};
 use sf_physics::{BodyId, Cast, Form, Push, Scene, ShapeId};
 use sf_stage::Stage;
 
-use crate::fighter::{Brawl, Means, Piece};
+use crate::body_part::BodyPart;
+use crate::fighter::Brawl;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 const FARTHEST: f32 = 50.0;
@@ -148,7 +149,7 @@ impl Brawl {
         found
     }
 
-    pub(crate) fn feel(&mut self, scene: &mut Scene, Reached { by, body, effect, toward }: Reached) {
+    pub(crate) fn feel(&mut self, stage: &mut Stage, Reached { by, body, effect, toward }: Reached) {
         let struck = self.owners.get(&body).copied();
         match effect {
             Effect::Burns { damage_per_second, push_per_second } => {
@@ -157,35 +158,45 @@ impl Brawl {
                 if is_own || decides.is_some_and(|fighter| self.fighters[fighter].is_moved_elsewhere()) {
                     return;
                 }
-                let seconds = scene.settings.step_seconds;
-                let damage = damage_per_second * seconds;
-                match struck {
-                    Some((target, Piece::Limb(limb))) => {
-                        let damage = damage * self.anatomy.softness[limb as usize];
-                        match by {
-                            Some(by) => self.wound(by, target, damage, Means::Throw, None),
-                            None => self.hurt_by_nobody(target, damage),
-                        }
-                    }
-                    None if self.snake_with(body).is_some() => self.hurt_the_snake(body, |softness| damage * softness),
-                    _ => return,
+                if self.body_part(body).is_none() {
+                    return;
                 }
+                let seconds = stage.scene.settings.step_seconds;
+                BodyPart::take_damage(self, stage, body, damage_per_second * seconds, None);
                 self.shakes.push(toward * seconds);
-                let body = &mut scene.bodies[body];
+                let body = &mut stage.scene.bodies[body];
                 body.shove(toward * seconds * push_per_second, Push::Acceleration);
                 body.velocity *= 0.0;
             }
             Effect::Blows { force, range } => {
                 let held = by.and_then(|by| self.fighters[by].held.as_ref());
                 let Some(weapon) = held.map(crate::Held::body) else { return };
-                let place = |body: BodyId| scene.bodies[body].pose().position;
+                let place = |body: BodyId| stage.scene.bodies[body].pose().position;
                 let (range, away) = (f64::from(range), f64::from(distance(place(weapon), place(body))));
                 let share = (((range - away) / range) as f32).clamp(0.0, 1.0);
-                scene.bodies[body].shove(toward * force * share, Push::Force);
+                stage.scene.bodies[body].shove(toward * force * share, Push::Force);
                 if let Some((target, _)) = struck {
                     self.fighters[target].standing.gravity = 0.0;
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_physics::math::vec3;
+
+    use super::{Effect, Reached};
+    use crate::puppet::two_players;
+
+    #[test]
+    fn a_flame_burns_without_naming_who_holds_it() {
+        let (mut stage, mut brawl) = two_players(false);
+        let effect = Effect::Burns { damage_per_second: 100.0, push_per_second: 0.0 };
+        let body = brawl.fighters[1].bodies[8];
+        brawl.feel(&mut stage, Reached { by: Some(0), body, effect, toward: vec3(0.0, 0.0, 1.0) });
+        let own = &brawl.fighters[1];
+        assert!(own.health_handler.health < 100.0 && own.controller.damager.is_none());
     }
 }

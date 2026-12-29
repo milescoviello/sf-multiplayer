@@ -6,6 +6,7 @@ use sf_stage::{Luck, Stage};
 
 use crate::anatomy::Limb;
 use crate::fighter::Brawl;
+use crate::health_handler::{Damage, HealthHandler};
 use crate::snake::Mind;
 
 const UP: Vec3 = vec3(0.0, 1.0, 0.0);
@@ -132,7 +133,7 @@ impl SnakeAI {
             let force = player_force_multiplier.abs();
             scene.bodies[hip].shove(toward * -250.0 * force * 0.5, Push::Velocity);
             scene.bodies[main_rig].shove(toward * -50.0 * force * 0.5, Push::Velocity);
-            brawl.hurt_by_nobody(target, 5.0 * bite);
+            HealthHandler::take_damage(brawl, stage, target, Damage::by_nobody(5.0 * bite));
             self.reaction_counter = 0.0;
         }
     }

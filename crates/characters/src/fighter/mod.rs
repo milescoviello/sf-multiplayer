@@ -1,8 +1,6 @@
 mod aim;
 mod arms;
 pub(crate) mod brawl;
-mod hazard;
-mod health;
 mod remote;
 pub(crate) mod rig;
 mod saw;
@@ -19,14 +17,15 @@ pub use arms::Held;
 pub(crate) use arms::in_a_ball;
 pub use brawl::Brawl;
 pub(crate) use brawl::FIRST_LAYER;
-pub use health::HealthOptions;
 pub use remote::{PushKind, Report, Stance};
 
 use crate::anatomy::{Anatomy, Limb};
 use crate::block_animation::BlockAnimation;
 use crate::block_handler::BlockHandler;
+use crate::body_part::BodyPart;
 use crate::controller::Controller;
 use crate::fighting::Rig;
+use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
 use crate::loose::{Empty, Loose};
 use crate::{
     CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RigidbodySettings,
@@ -59,15 +58,12 @@ pub struct Moment {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Statics {
     pub time_scale: f32,
+    pub time: f32,
     pub is_paused: bool,
     pub is_typing: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Means {
-    Punch,
-    Throw,
-    Shot,
+    pub is_network_match: bool,
+    pub can_die: bool,
+    pub health: HealthOptions,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,9 +79,9 @@ pub enum Event {
     Threw { weapon: usize, at: Vec3, toward: Vec3, aim: Vec3 },
     ThrewAway { weapon: usize, at: Vec3, degrees: [f32; 2] },
     BlockStarted,
-    Hit { target: usize, damage: f32, kills: bool, means: Means, spatter: Option<(Vec3, Vec3)> },
+    Bled { at: Vec3, toward: Vec3, damage: f32 },
     Reached { loose: BodyId, weapon: usize },
-    Hurt { damage: f32, kills: bool, by: Option<usize> },
+    UnitWasDamaged { damage: f32, killing_blow: bool, dmg_type: DamageType, particles_toward: Option<Vec3> },
     Burned { force: Vec3 },
     FellOut { normal: Vec3, at: Vec3 },
     Struck { with: Piece },
@@ -114,7 +110,7 @@ pub struct Fighter {
     pub(crate) takes: Option<usize>,
     pub(crate) tossed: Option<Loose>,
     pub(crate) emptied: Option<(BodyId, Empty)>,
-    pub(crate) lays_weapons_down: bool,
+    pub(crate) is_network_match: bool,
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub asks_before_throwing: bool,
     pub held: Option<Held>,
@@ -126,13 +122,8 @@ pub struct Fighter {
     pub block_handler: BlockHandler,
     block_animation: BlockAnimation,
     punch_forces: Vec<Option<PunchForce>>,
-    pub health: f32,
-    pub health_options: HealthOptions,
-    pub damager: Option<usize>,
-    pub since_spawn: f32,
-    pub since_damage: f32,
-    since_lava: f32,
-    pub weakness: f32,
+    pub health_handler: HealthHandler,
+    pub(crate) body_parts: Vec<BodyPart>,
     pub events: Vec<Event>,
     pub shakes: Vec<Vec3>,
     pub(crate) holder: Object,
@@ -165,7 +156,7 @@ impl Fighter {
             takes: None,
             tossed: None,
             emptied: None,
-            lays_weapons_down: true,
+            is_network_match: false,
             fired: vec![],
             asks_before_throwing: false,
             held: None,
@@ -177,13 +168,8 @@ impl Fighter {
             block_handler: BlockHandler::default(),
             block_animation: BlockAnimation::default(),
             punch_forces: anatomy.punch_forces.clone(),
-            health: anatomy.health,
-            health_options: HealthOptions::default(),
-            damager: None,
-            since_spawn: 0.0,
-            since_damage: 5.0,
-            since_lava: 1.0,
-            weakness: 1.0,
+            health_handler: anatomy.health_handler.clone(),
+            body_parts: anatomy.body_parts.clone(),
             events: vec![],
             shakes: vec![],
             holder,
@@ -232,6 +218,7 @@ impl Fighter {
         Standing::fixed_update(self, scene, seconds, statics);
         self.keep_the_weapon_upright(anatomy, scene);
         Fighting::fixed_update(self, scene);
+        GrabHandler::fixed_update(self, seconds);
         self.info.ground_checkers.iter_mut().for_each(CheckForGroundCollision::fixed_update);
     }
 
@@ -241,7 +228,7 @@ impl Fighter {
         stage: &mut Stage,
         moment: Moment,
         acts: bool,
-        is_typing: bool,
+        statics: &Statics,
     ) {
         let Moment { seconds, real_seconds } = moment;
         if self.is_disarmed {
@@ -254,7 +241,7 @@ impl Fighter {
         RigidbodySettings::update(self);
         self.do_as_told(anatomy, stage, acts);
         if acts && !self.info.is_dead {
-            Controller::update(self, anatomy, stage, seconds, is_typing);
+            Controller::update(self, anatomy, stage, seconds, statics.is_typing);
         }
         Weapon::update(self, anatomy, stage, seconds);
         self.switch_the_zone(anatomy, stage);
@@ -262,13 +249,12 @@ impl Fighter {
         self.update_saw(anatomy, stage, seconds);
         self.hold_the_bow(anatomy, stage);
         self.turn_the_grip(anatomy);
-        let scene = &mut stage.scene;
-        StepController::update(self, scene, seconds);
-        anatomy.balance.update(self, scene, seconds);
-        self.pass_the_health(anatomy, scene, seconds, acts);
+        StepController::update(self, &stage.scene, seconds);
+        anatomy.balance.update(self, &mut stage.scene, seconds);
+        HealthHandler::update(self, anatomy, stage, statics, seconds);
         self.block_handler.update(&mut self.block_animation, self.aim.forward, seconds);
         for (drag, body) in self.rigidbody_settings.drag_handlers.iter_mut().zip(&self.bodies) {
-            drag.update(&mut scene.bodies[*body], seconds, real_seconds);
+            drag.update(&mut stage.scene.bodies[*body], seconds, real_seconds);
         }
         Weapon::shoot_after_delay(self, anatomy, stage, seconds);
         if let Some(weapon) = self.takes.take() {
@@ -277,6 +263,24 @@ impl Fighter {
         Fighting::go_on_grabbing(self, anatomy, stage, seconds);
         self.keep_the_hip_in_line(&mut stage.scene);
         self.move_the_grip(anatomy);
+    }
+
+    pub(super) fn late_update(&mut self, scene: &Scene) {
+        let parts = self.body_parts.iter_mut().chain(self.held.iter_mut().filter_map(|held| held.body_part.as_mut()));
+        for part in parts {
+            part.start(&self.health_handler);
+            part.late_update(&self.health_handler);
+        }
+        self.carry_the_aim(scene);
+    }
+
+    pub fn revive(&mut self) {
+        const HEALTH: f32 = 100.0;
+        const UP_ALREADY: f32 = 2.0;
+        (self.health_handler.health, self.health_handler.since_spawn) = (HEALTH, 0.0);
+        (self.info.is_dead, self.info.since_fallen) = (false, UP_ALREADY);
+        GrabHandler::end_grab(self);
+        self.controller.damager = None;
     }
 
     pub(crate) fn body_of(&self, rig: Rig) -> Option<BodyId> {

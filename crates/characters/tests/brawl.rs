@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
-use sf_characters::{BowHandler, Brawl, Event, Input, Leftover, Limb, Moment, Piece, Report, Stance, Thing, Toss};
+use sf_characters::{
+    BowHandler, Brawl, Damage, Event, HealthHandler, Input, Leftover, Limb, Moment, Piece, Report, Stance, Thing, Toss,
+};
 use sf_maps::{Hazard, Makes, Node, Part, PhysicsSettings};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
@@ -41,6 +43,10 @@ impl Arena {
             }
             self.brawl.every_frame(&mut self.stage, FRAME);
         }
+    }
+
+    fn hurt(&mut self, fighter: usize, damage: f32) -> bool {
+        HealthHandler::take_damage(&mut self.brawl, &mut self.stage, fighter, Damage::by_nobody(damage))
     }
 
     fn place(&self, fighter: usize, limb: Limb) -> Vec3 {
@@ -93,14 +99,10 @@ fn a_punch_hurts() {
     let mut arena = face_to_face();
     arena.inputs[0].punch_pressed = true;
     arena.play(30);
-    assert_eq!(arena.brawl.fighters[1].health, 77.5);
+    assert_eq!(arena.brawl.fighters[1].health_handler.health, 77.5);
     let events = arena.events(0);
-    let [
-        Event::Swung(Piece::Limb(Limb::RightHand)),
-        Event::Struck { with: Piece::Limb(_) },
-        Event::Hit { target: 1, kills: false, .. },
-        ref pushes @ ..,
-    ] = events[..]
+    let [Event::Swung(Piece::Limb(Limb::RightHand)), Event::Struck { with: Piece::Limb(_) }, ref pushes @ ..] =
+        events[..]
     else {
         panic!("{events:?}");
     };
@@ -118,7 +120,7 @@ fn a_block_that_is_up_for_long_halves_the_damage() {
     arena.play(30);
     arena.inputs[0].punch_pressed = true;
     arena.play(30);
-    assert_eq!(arena.brawl.fighters[1].health, 88.75);
+    assert_eq!(arena.brawl.fighters[1].health_handler.health, 88.75);
 }
 
 #[test]
@@ -127,7 +129,7 @@ fn a_block_in_time_stuns_the_attacker() {
     arena.inputs[1].block_held = true;
     arena.inputs[0].punch_pressed = true;
     arena.play(20);
-    assert_eq!(arena.brawl.fighters[1].health, 100.0);
+    assert_eq!(arena.brawl.fighters[1].health_handler.health, 100.0);
     assert!(arena.events(0).iter().any(|event| matches!(event, Event::Blocked { target: 1, .. })));
     arena.inputs[1].block_held = false;
     arena.inputs[0].punch_pressed = true;
@@ -138,8 +140,8 @@ fn a_block_in_time_stuns_the_attacker() {
 #[test]
 fn the_dead_fall_over() {
     let mut arena = Arena::new(&[0.0]);
-    assert!(arena.brawl.fighters[0].hurt(150.0, None));
-    assert!(!arena.brawl.fighters[0].hurt(1.0, None));
+    assert!(arena.hurt(0, 150.0));
+    assert!(!arena.hurt(0, 1.0));
     arena.inputs[0] = Input { movement: RIGHT, jump_pressed: true, ..Input::default() };
     arena.play(120);
     assert_eq!(arena.events(0), [Event::Died]);
@@ -156,20 +158,20 @@ fn lava_burns_edges_kill_and_nothing_does_between_fights() {
     assert!(matches!(arena.events(0)[..], [Event::Burned { .. }]), "it still throws them up");
     arena.brawl.is_fight_on = true;
     arena.play(120);
-    let hurt = arena.events(0).into_iter().filter(|event| matches!(event, Event::Hurt { damage: 35.0, .. })).count();
+    let hurt = arena.events(0).into_iter().filter(|event| matches!(event, Event::Burned { .. })).count();
     assert!((1..=3).contains(&hurt), "burned {hurt} times");
-    assert_eq!(arena.brawl.fighters[0].health, 100.0 - 35.0 * hurt as f32);
+    assert_eq!(arena.brawl.fighters[0].health_handler.health, 100.0 - 35.0 * hurt as f32);
 
     let mut arena = Arena::new(&[0.0]);
     arena.brawl.hazards.insert(floor, Hazard::Edge);
     arena.play(1);
     let events = arena.events(0);
-    let [Event::Died, Event::Hurt { kills: true, .. }, Event::FellOut { normal, .. }] = events[..] else {
+    let [Event::Died, Event::FellOut { normal, .. }] = events[..] else {
         panic!("{events:?}");
     };
     assert_eq!(normal, vec3(0.0, 1.0, 0.0));
     let Arena { brawl, .. } = &mut arena;
-    brawl.fighters[0].revive(&brawl.anatomy);
+    brawl.fighters[0].revive();
     brawl.hazards.clear();
     arena.play(120);
     assert!(!arena.brawl.fighters[0].info.is_dead && arena.place(0, Limb::Head).y > 1.6);
@@ -180,7 +182,7 @@ fn only_what_kills_shakes_the_camera() {
     let dies_on = |hazard: Hazard| {
         let mut arena = Arena::new(&[0.0]);
         arena.brawl.hazards.insert(0, hazard);
-        arena.brawl.fighters[0].health = 1.0;
+        arena.brawl.fighters[0].health_handler.health = 1.0;
         arena.play(1);
         assert!(arena.brawl.fighters[0].info.is_dead, "{hazard:?}");
         arena.brawl.fighters[0].shakes.iter().any(|shake| (shake.magnitude() - 1.0).abs() < 1e-3)
@@ -254,7 +256,7 @@ fn a_weapon_is_in_the_hand_in_the_step_that_touches_it_and_the_dead_drop_theirs_
     arena.brawl.step(&mut arena.stage);
     assert_ne!(speed(&arena), before);
     assert!(arena.brawl.loose.is_empty());
-    arena.brawl.hurt(&mut arena.stage, 0, 500.0, None);
+    arena.hurt(0, 500.0);
     assert!(arena.brawl.fighters[0].held.is_none() && arena.brawl.loose.len() == 1);
 }
 
@@ -454,7 +456,7 @@ fn a_thrown_sword_hurts_and_a_swung_one_hurts_more() {
         arena.play(60);
         (arena.inputs[0].throw_pressed, arena.inputs[0].punch_pressed) = (throws, !throws);
         arena.play(30);
-        assert_eq!(arena.brawl.fighters[1].health, health, "threw it: {throws}");
+        assert_eq!(arena.brawl.fighters[1].health_handler.health, health, "threw it: {throws}");
         assert_eq!(arena.brawl.fighters[0].held.is_none(), throws);
     }
 }
@@ -469,9 +471,13 @@ fn a_bullet_hurts_and_a_fresh_block_sends_it_back() {
         arena.inputs[1].block_held = blocks;
         arena.inputs[0].punch_pressed = true;
         arena.play(20);
-        assert_eq!(arena.brawl.fighters[1].health, if blocks { 100.0 } else { 70.0 });
+        assert_eq!(arena.brawl.fighters[1].health_handler.health, if blocks { 100.0 } else { 70.0 });
         let shooter = &arena.brawl.fighters[0];
-        assert_eq!(shooter.held.is_none() || shooter.health == 70.0, blocks, "it comes back to the gun or its owner");
+        assert_eq!(
+            shooter.held.is_none() || shooter.health_handler.health == 70.0,
+            blocks,
+            "it comes back to the gun or its owner"
+        );
         let deflected = arena.events(0).iter().any(|event| matches!(event, Event::Deflected { target: 1 }));
         assert_eq!(deflected, blocks);
     }

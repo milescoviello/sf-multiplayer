@@ -5,10 +5,12 @@ use sf_physics::unity::{from_euler_degrees, pose_rotation, stored_rotation};
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Added, ShrinkOverTime, Stage, torque_into_the_velocity};
 
-use crate::anatomy::{Anatomy, Limb};
+use crate::anatomy::Anatomy;
 use crate::armory::{Armament, Leftover};
-use crate::fighter::{Brawl, Event, FIRST_LAYER, Means, Piece, PushKind};
+use crate::body_part::{BodyPart, Wound};
+use crate::fighter::{Brawl, Event, FIRST_LAYER, Piece, PushKind};
 use crate::fighting::Fighting;
+use crate::health_handler::DamageType;
 
 pub const HOLLOW_LAYER: u8 = 20;
 pub const LAYER_OF_LYING_WEAPONS: u8 = 29;
@@ -394,7 +396,7 @@ impl Brawl {
         if let Some(loose) = self.loose.get_mut(&body).filter(|loose| loose.can_be_taken()) {
             loose.asked_for = ASKS_AGAIN_AFTER;
             fighter.events.push(Event::Reached { loose: body, weapon: loose.weapon });
-            if self.hands_weapons_over {
+            if !self.is_network_match {
                 Fighting::pick_up_weapon(fighter, &self.anatomy, stage, loose.weapon);
                 Fighting::grab_weapon(fighter, &self.anatomy, stage, stage.scene.settings.step_seconds);
                 fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = true);
@@ -406,20 +408,19 @@ impl Brawl {
     pub(crate) fn hit_with_the_loose(&mut self, stage: &mut Stage, body: BodyId, other: Option<BodyId>, rush: Vec3) {
         const LEAST_SPEED: f32 = 20.0;
         const SPARED_FOR: f32 = 0.2;
-        const DAMAGE: f32 = 55.0;
         const SHAKE: f32 = 0.1;
         const SOFTENED_BY: f32 = 20.0;
         let Some(loose) = self.loose.get_mut(&body) else { return };
-        let struck = other.map(|other| self.owners.get(&other).copied());
-        if let Some(struck) = struck
+        if let Some(other) = other
             && loose.can_hurt
             && rush.magnitude() > LEAST_SPEED
         {
-            if let Some((thrower, (target, piece))) = loose.thrower.zip(struck) {
-                if thrower == target && loose.since_throw < SPARED_FOR {
+            if let Some(thrower) = loose.thrower {
+                let is_the_thrower = self.owners.get(&other).is_some_and(|(target, _)| *target == thrower);
+                if is_the_thrower && loose.since_throw < SPARED_FOR && self.body_part(other).is_some() {
                     return;
                 }
-                self.throw_hits(stage, thrower, (target, piece), DAMAGE, rush);
+                self.throw_hits(stage, thrower, (body, other), rush);
             }
             if let Some(loose) = self.loose.get_mut(&body) {
                 loose.can_hurt = false;
@@ -433,26 +434,35 @@ impl Brawl {
         self.shakes.push((rush * SHAKE).map(|part| part / SOFTENED_BY));
     }
 
-    fn throw_hits(&mut self, stage: &mut Stage, by: usize, (target, piece): (usize, Piece), damage: f32, rush: Vec3) {
+    fn throw_hits(&mut self, stage: &mut Stage, thrower: usize, (thrown, other): (BodyId, BodyId), rush: Vec3) {
+        const DAMAGE: f32 = 55.0;
         const PUSH: f32 = 50.0;
         const TORSO_PUSH: f32 = 80.0;
-        let toward = rush * (1.0 / rush.magnitude());
-        let limb = match piece {
-            Piece::Limb(limb) => limb,
-            Piece::Weapon => {
-                self.hurt_the_weapon_of(stage, target, damage);
-                Limb::Torso
-            }
-        };
-        if self.fighters[by].is_moved_elsewhere() {
-            return;
+        let Some((owner, part)) = self.body_part(other) else { return };
+        let is_gun = part.is_gun;
+        let position = stage.scene.place_of_the_object(thrown).position;
+        let wound = || Wound { damage: DAMAGE, position, direction: rush, damager: Some(thrower) };
+        BodyPart::take_damage_with_particle(self, stage, other, wound(), DamageType::Other);
+        let Some(torso) = self.torso_of(owner) else { return };
+        if is_gun {
+            BodyPart::take_damage_with_particle(self, stage, torso, wound(), DamageType::Other);
         }
-        self.wound(by, target, damage * self.anatomy.softness[limb as usize], Means::Throw, None);
-        for (pushed, force) in [(limb, PUSH), (Limb::Torso, TORSO_PUSH)] {
-            let force = toward * force;
-            self.fighters[target].push(&mut stage.scene, pushed, force, PushKind::VelocityChange);
+        let toward = rush * (1.0 / rush.magnitude());
+        let pushes = [(other, toward * PUSH), (torso, toward * TORSO_PUSH)];
+        if self.is_network_match {
+            let limb = match self.owners.get(&other) {
+                Some((target, Piece::Limb(limb))) => Some((*target, *limb)),
+                _ => None,
+            };
+            let Some((fighter, limb)) = limb.filter(|_| self.fighters[thrower].controller.has_control) else { return };
             let kind = PushKind::VelocityChange;
-            self.fighters[by].events.push(Event::Pushed { fighter: target, limb, force, kind });
+            let told = pushes.map(|(_, force)| Event::Pushed { fighter, limb, force, kind });
+            self.fighters[thrower].events.extend(told);
+        }
+        for (body, force) in pushes {
+            if stage.scene.is_here(body) {
+                stage.scene.bodies[body].shove(force, Push::Velocity);
+            }
         }
     }
 }
