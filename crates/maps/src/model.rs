@@ -240,6 +240,9 @@ pub enum Part {
     Shrinks {
         seconds: f32,
     },
+    EnablesAfterFrame {
+        node: NodeId,
+    },
     Enables {
         node: NodeId,
         seconds: f32,

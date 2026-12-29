@@ -60,6 +60,18 @@ DestructiblePiece.ReceivedPackage	inline	crates/client/src/online.rs::Online::ha
 DestructiblePiece.SendDestructMessage	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::send_destruct_message	the bytes are written in net.rs
 DestructionGroup..ctor	inline	crates/stage/src/scripts/destruction_group.rs::DestructionGroup::awake	the values a script starts with	alike in scripts/DestructionGroup
 DestructionGroup.Awake	port	crates/stage/src/scripts/destruction_group.rs::DestructionGroup::awake		alike in scripts/DestructionGroup
+EnableAfterFrame.<DoIt>c__Iterator0.MoveNext	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
+EnableAfterFrame.DoIt	port	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame
+EnableAfterFrame.Start	port	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start
+EnableAfterFrame.<DoIt>c__Iterator0.Reset	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
+EnableAfterFrame.<DoIt>c__Iterator0.Dispose	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
+EnableAfterFrame..ctor	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start	the values a script starts with
+EnableAfterFrame.<DoIt>c__Iterator0..ctor	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start	the compiler wrote this part of the coroutine
+EnableAfterFrame.<DoIt>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
+EnableAfterFrame.<DoIt>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
+EnableObject..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with
+EnableObject.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game
+EnableObject.Update	port	crates/stage/src/scripts/enable_object.rs::EnableObject::update
 EnableObjectsPerPlayer..ctor	inline	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start	the values a script starts with	alike in scripts/EnableObjectsPerPlayer
 EnableObjectsPerPlayer.Awake	inline	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start	the tag only marks who hears the message	alike in scripts/EnableObjectsPerPlayer
 EnableObjectsPerPlayer.RecieveMapInfo	port	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::recieve_map_info	the length of the name is compared in guest.rs

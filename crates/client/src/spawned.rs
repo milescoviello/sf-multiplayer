@@ -81,7 +81,7 @@ impl Arena {
     pub fn steer(&mut self, update: &MovedObject) -> bool {
         let Some(device) = self.numbered.devices.get(&update.index).copied() else { return false };
         let Some(made) = self.brawl.devices.get(&device) else { return false };
-        let Some(body) = made.bodies.first().copied().flatten() else { return false };
+        let Some(body) = made.bodies().first().copied().flatten() else { return false };
         let since = self.now - self.numbered.heard_at.insert(device, self.now).unwrap_or_default();
         let pose = self.stage.scene.bodies[body].pose();
         let away = Vec2::from(update.position) - Vec2::new(pose.position.y, pose.position.z);
@@ -102,7 +102,7 @@ impl Arena {
         const TURN_SHARE: f32 = 0.01;
         self.numbered.courses.retain(|device, _| self.brawl.devices.contains_key(device));
         for (device, course) in &self.numbered.courses {
-            let Some(body) = self.brawl.devices.get(device).and_then(|made| made.bodies.first().copied().flatten())
+            let Some(body) = self.brawl.devices.get(device).and_then(|made| made.bodies().first().copied().flatten())
             else {
                 continue;
             };

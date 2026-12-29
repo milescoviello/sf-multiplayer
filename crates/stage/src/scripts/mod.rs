@@ -1,6 +1,7 @@
 mod add_force;
 mod add_force_over_time;
 mod add_force_to_all_rigidbody_children;
+mod animation_events;
 mod animation_target;
 mod billboard;
 mod blink_object;
@@ -12,6 +13,8 @@ mod coroutines;
 mod count_down;
 mod destructible_piece;
 mod destruction_group;
+mod enable_after_frame;
+mod enable_object;
 mod enable_objects_per_player;
 mod falling_rock;
 mod follow_transform;
@@ -32,6 +35,7 @@ mod remove_off_screen;
 mod set_position_by_ray_cast;
 mod set_scale_by_ray_cast;
 mod shrink_over_time;
+mod snake_spawner;
 mod spawn_object_after_delay;
 mod spawn_object_in_random_range;
 mod spin;
@@ -46,12 +50,15 @@ use sf_physics::math::{Vec3, vec3};
 use add_force::AddForce;
 use add_force_over_time::AddForceOverTime;
 use add_force_to_all_rigidbody_children::AddForceToAllRigidbodyChildren;
+use animation_events::AnimationEvents;
 use billboard::Billboard;
 use blink_object::BlinkObject;
 use collision_event::CollisionEvent;
 use count_down::CountDown;
 use destructible_piece::DestructiblePiece;
 use destruction_group::DestructionGroup;
+use enable_after_frame::EnableAfterFrame;
+use enable_object::EnableObject;
 use falling_rock::FallingRock;
 use follow_transform::FollowTransform;
 use ghost_platform::GhostPlatform;
@@ -70,6 +77,7 @@ use remove_after_seconds::RemoveAfterSeconds;
 use set_position_by_ray_cast::SetPositionByRayCast;
 use set_scale_by_ray_cast::SetScaleByRayCast;
 use shrink_over_time::ShrinkOverTime;
+use snake_spawner::SnakeSpawner;
 use spawn_object_after_delay::SpawnObjectAfterDelay;
 use spawn_object_in_random_range::SpawnObjectInRandomRange;
 use spin::Spin;
@@ -77,7 +85,7 @@ use time_event::TimeEvent;
 use tread_mill::TreadMill;
 use weapon_pick_up::WeaponPickUp;
 
-use crate::level::{Moment, State};
+use crate::level::{Happening, Moment, State};
 
 pub use animation_target::{AnimationTarget, Property};
 pub use code_animation::CodeAnimation;
@@ -160,6 +168,7 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::CodeAnimation(own) => Box::new(CodeAnimation::awake(own, moment)),
         Part::StateAnimation(own) => Box::new(CodeStateAnimation::start(own, moment)),
         Part::Clip(clip) => Box::new(clip::Player::new(clip, moment)),
+        Part::AnimationEvents { events } => Box::new(AnimationEvents::of(events)),
         Part::FacesTheCamera => Box::new(Billboard),
         Part::Spin { degrees_per_second, start_seconds, delay, curve } => {
             Box::new(Spin::start(*degrees_per_second, [*start_seconds, *delay], curve))
@@ -217,6 +226,10 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::Blinks { node, on_seconds, off_seconds } => {
             Box::new(BlinkObject::new(*node as usize, *on_seconds, *off_seconds))
         }
+        Part::EnablesAfterFrame { node } => Box::new(EnableAfterFrame::start(*node as usize)),
+        Part::Enables { node, seconds } => {
+            Box::new(EnableObject { delay: *seconds, go: *node as usize, is_destroyed: false })
+        }
         Part::LavaFlow(own) => Box::new(LavaFlow::start(own)),
         Part::HiddenBelowScreen => Box::new(IgnorePlayerWhenOffScreen::start(moment)),
         Part::TimeEvent { seconds, calls, repeat, disable_after, once, enabled } => Box::new(TimeEvent {
@@ -256,6 +269,10 @@ fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::AreaSpawner(own) => Box::new(SpawnObjectInRandomRange::new(own)),
         Part::DelayedSpawn(own) => Box::new(SpawnObjectAfterDelay::start(own, moment)),
         Part::Destructible(own) => Box::new(DestructiblePiece::awake(own)),
+        Part::SnakeSpawner { spawns } => {
+            SnakeSpawner::start(spawns, moment);
+            return None;
+        }
         Part::RandomSize { between, curve } => {
             RandomScale::awake(*between, curve, moment);
             return None;
@@ -277,6 +294,9 @@ pub fn act_on_an_object(action: CallAction, moment: &mut Moment) {
         CallAction::RockFall => FallingRock::fall(moment),
         CallAction::SetKinematic { on } => moment.set_kinematic(moment.node, on),
         CallAction::EnableCollider { on } => moment.switch_colliders(on),
+        CallAction::Explode | CallAction::Shake | CallAction::Wound | CallAction::Shove => {
+            moment.happened.push(Happening::Called { node: moment.node, action });
+        }
         _ => {}
     }
 }

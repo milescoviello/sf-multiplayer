@@ -103,7 +103,7 @@ impl World {
     fn place_of(&self, thing: Thing) -> Option<Transform> {
         match thing {
             Thing::Node { level, node } => Some(self.level(level)?.place_of(node)),
-            Thing::Device(device) => Some(self.brawl.devices.get(&device)?.root),
+            Thing::Device(device) => Some(self.brawl.devices.get(&device)?.root()),
             Thing::Loose(_) => Some(self.body_of(thing)?.pose()),
         }
     }

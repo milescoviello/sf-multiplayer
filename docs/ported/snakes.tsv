@@ -6,3 +6,5 @@ SnakeAI.OnMatchEnded	missing		the achievement for a snake that still hunts when 
 SnakeAI.SetStats	port	crates/characters/src/snake_ai.rs::SnakeAI::set_stats
 SnakeAI.Update	own	crates/characters/src/snake_ai.rs::SnakeAI::update	with nearest_player and chase; the achievement for a deadly bite is missing
 SnakeAI.NetworkForceNewTarget	inline	crates/client/src/spawned.rs::Arena::let_the_snake_chase
+SnakeSpawner..ctor	inline	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start	the values a script starts with
+SnakeSpawner.Start	port	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start

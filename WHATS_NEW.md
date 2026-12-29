@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: thrown-in things run the game's scripts
+
+- What a map or a shot throws in (rockets, grenades, glue, black holes, snakes, explosions) runs the same ports of the
+  game's scripts as the maps now. The server's own second version of them is gone.
+- The picture of a snake's head follows its body, and a laser's length comes from the game's own ray. Western6, Western7
+  and Western8 are exact with every part of their snakes: 116 of 120.
+
 ## 2026-12-29: snakes on maps, to the last digit
 
 - The snake's script is a port of the game's class now. A thing that a map throws in starts to live one frame after it was

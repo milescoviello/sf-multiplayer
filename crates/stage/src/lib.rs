@@ -131,16 +131,6 @@ impl Stage {
         self.make(tree, place, Making::Loaded, &[])
     }
 
-    /// What the game makes in one place and moves to another at once keeps the rounding of both.
-    pub fn add_and_move(&mut self, tree: &Tree, born: Transform, to: Vec3) -> Vec<Option<BodyId>> {
-        let added = self.make(tree, Some(born), Making::Loaded, &[]);
-        if born.position != to {
-            let root = Transform { position: to, ..born };
-            self.write(tree, Some(root), &added, 0, |now, _, object| Transform { position: object.position, ..now });
-        }
-        added.bodies
-    }
-
     pub fn switch_on(&mut self, tree: &Tree, place: Transform) -> Added {
         self.make(tree, Some(place), Making::SwitchedOn, &[])
     }

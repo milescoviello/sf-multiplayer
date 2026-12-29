@@ -1,5 +1,6 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
@@ -78,6 +79,7 @@ pub enum Happening {
     Choose { node: usize, chosen: Vec<usize> },
     Shake(Vec3),
     Carry { body: BodyId, by: Vec3 },
+    Called { node: usize, action: CallAction },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,7 +102,7 @@ struct Turn {
 pub struct Level {
     pub tree: Tree,
     pub added: Added,
-    pub people: BTreeMap<BodyId, usize>,
+    pub people: Arc<BTreeMap<BodyId, usize>>,
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_online: bool,
@@ -155,32 +157,38 @@ pub struct Moment<'a> {
 
 impl Level {
     pub fn new_at(stage: &mut Stage, tree: &Tree, place: &Transform, luck: Luck, frame: Frame) -> Self {
-        let mut tree = tree.clone();
-        if let Some(root) = tree.nodes.first_mut() {
-            let Quat { x, y, z, w } = place.rotation;
-            (root.position, root.rotation) = (place.position.to_array(), [x, y, z, w]);
-        }
-        Self::new_in(stage, &tree, luck, frame, false)
+        let mut level = Self::build(stage, &placed(tree, place), luck);
+        level.begin(stage, frame);
+        level.frame = frame;
+        level
     }
 
     pub fn new_as_guest(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        Self::new_in(stage, tree, luck, Frame::of(0.0), true)
+        let mut level = Self { is_guest: true, ..Self::build(stage, tree, luck) };
+        level.begin(stage, Frame::of(0.0));
+        level
     }
 
     pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        Self::new_in(stage, tree, luck, Frame::of(0.0), false)
+        let mut level = Self::build(stage, tree, luck);
+        level.begin(stage, Frame::of(0.0));
+        level
     }
 
-    fn new_in(stage: &mut Stage, tree: &Tree, luck: Luck, frame: Frame, is_guest: bool) -> Self {
+    pub fn build_at(stage: &mut Stage, tree: &Tree, place: &Transform, luck: Luck) -> Self {
+        Self::build(stage, &placed(tree, place), luck)
+    }
+
+    fn build(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
         let nodes = tree.nodes.len();
-        let mut level = Self {
+        Self {
             tree: tree.clone(),
             added: stage.load(tree, None),
-            people: BTreeMap::new(),
+            people: Arc::default(),
             is_fight_on: false,
             is_in_the_menu: false,
             is_online: false,
-            is_guest,
+            is_guest: false,
             plays_here: None,
             happened: vec![],
             cues: vec![],
@@ -199,13 +207,25 @@ impl Level {
             frame: Frame::of(0.0),
             seconds_now: 0.0,
             luck,
-        };
-        for root in (0..nodes).filter(|node| tree.nodes[*node].parent.is_none()) {
-            level.start_the_scripts(stage, root, frame.seconds);
         }
-        level.update(stage, Frame::of(0.0));
-        level.frame = frame;
-        level
+    }
+
+    fn begin(&mut self, stage: &mut Stage, frame: Frame) {
+        self.start(stage, frame);
+        self.update(stage, Frame::of(0.0));
+    }
+
+    pub fn start(&mut self, stage: &mut Stage, frame: Frame) {
+        self.frame = frame;
+        for root in
+            (0..self.tree.nodes.len()).filter(|node| self.tree.nodes[*node].parent.is_none()).collect::<Vec<_>>()
+        {
+            self.start_the_scripts(stage, root, frame.seconds);
+        }
+    }
+
+    pub fn late_update(&mut self, stage: &mut Stage, seconds: f32) {
+        self.run(stage, seconds, |script, moment| script.late_update(moment));
     }
 
     pub fn step(&mut self, stage: &mut Stage) {
@@ -235,8 +255,33 @@ impl Level {
         self.scripts.iter().filter_map(|(node, script)| Some((*node, script.as_ref()?.get_data()?)))
     }
 
+    pub fn is_active(&self, node: usize) -> bool {
+        is_active(&self.tree.nodes, node)
+    }
+
+    pub fn object_of(&self, node: usize) -> Object {
+        object(&self.tree.nodes, None, node)
+    }
+
     pub fn place_of(&self, node: usize) -> Transform {
-        object(&self.tree.nodes, None, node).place()
+        self.object_of(node).place()
+    }
+
+    pub fn write(&mut self, stage: &mut Stage, node: usize, to: Transform) {
+        let Transform { position, rotation } = to;
+        let mut moment = self.moment(stage, node, 0.0);
+        let to = Local { position, rotation, ..moment.local() };
+        moment.write(to);
+    }
+
+    pub fn set_layer_of_the_colliders(&mut self, stage: &mut Stage, layer: u8) {
+        for node in self.added.colliders.iter().map(|own| own.node).collect::<Vec<_>>() {
+            self.moment(stage, node, 0.0).set_layer(layer);
+        }
+    }
+
+    pub fn switch_colliders(&mut self, stage: &mut Stage, node: usize, on: bool) {
+        self.moment(stage, node, 0.0).switch_colliders(on);
     }
 
     pub fn middle_of(&self, node: usize) -> Vec3 {
@@ -277,8 +322,8 @@ impl Level {
         moment.set_position(node, moment.position(node) + by);
     }
 
-    pub fn make_hollow(&mut self, stage: &mut Stage, node: usize) {
-        stage.switch_colliders(&mut self.tree, None, &mut self.added, (node, false));
+    pub fn luck(&mut self) -> &mut Luck {
+        &mut self.luck
     }
 
     pub fn node_of(&self, body: BodyId) -> Option<usize> {
@@ -306,7 +351,7 @@ impl Level {
         });
     }
 
-    fn follow_the_bodies(&mut self, stage: &Stage) {
+    pub fn follow_the_bodies(&mut self, stage: &Stage) {
         for node in 0..self.tree.nodes.len() {
             let Some(body) = self.added.bodies[node].map(|body| &stage.scene.bodies[body]) else { continue };
             if body.is_kinematic || body.sleep.asleep {
@@ -337,7 +382,7 @@ impl Level {
         self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
         self.follow_the_cues(stage, seconds);
         self.run(stage, seconds, |script, moment| script.play_clips(moment));
-        self.run(stage, seconds, |script, moment| script.late_update(moment));
+        self.late_update(stage, seconds);
         self.remove_what_leaves(stage);
     }
 
@@ -389,7 +434,7 @@ impl Level {
         }
     }
 
-    fn tell_what_touched(&mut self, stage: &mut Stage, velocities: &[Vec3]) {
+    pub fn tell_what_touched(&mut self, stage: &mut Stage, velocities: &[Vec3]) {
         let touches = stage.scene.touches().to_vec();
         let nodes = self.nodes_of_shapes(stage);
         let step_seconds = stage.scene.settings.step_seconds;
@@ -653,6 +698,15 @@ impl Moment<'_> {
     pub fn set_state1(&mut self, on: bool) {
         self.state1 = Some(on);
     }
+}
+
+fn placed(tree: &Tree, place: &Transform) -> Tree {
+    let mut tree = tree.clone();
+    if let Some(root) = tree.nodes.first_mut() {
+        let Quat { x, y, z, w } = place.rotation;
+        (root.position, root.rotation) = (place.position.to_array(), [x, y, z, w]);
+    }
+    tree
 }
 
 pub(crate) fn middle_in(own: &Node) -> Vec3 {
