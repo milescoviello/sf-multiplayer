@@ -354,6 +354,19 @@ impl Stage {
         }
     }
 
+    pub fn add_constant_force(&mut self, body: BodyId, force: ConstantForce) {
+        self.constant_forces.push((body, force));
+    }
+
+    pub fn make_colliders_again(&mut self, body: BodyId, node: &Node, object: &Object) {
+        self.place_colliders(body, node, object);
+        for shape in self.scene.shapes_of(body).collect::<Vec<_>>() {
+            let made = self.scene.shapes[shape].clone();
+            self.scene.remove_shape(shape);
+            self.scene.add_shape(made);
+        }
+    }
+
     pub fn stop_constant_forces(&mut self, body: BodyId) {
         self.constant_forces.retain(|(pushed, _)| *pushed != body);
     }

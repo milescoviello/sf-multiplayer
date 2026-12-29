@@ -1,0 +1,20 @@
+[package]
+name = "sf-game"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+sf-characters.workspace = true
+sf-maps.workspace = true
+sf-physics.workspace = true
+sf-stage.workspace = true
+sf-world.workspace = true
+
+[dev-dependencies]
+sf-characters = { path = "../characters", features = ["puppet"] }
+
+[lints]
+workspace = true

@@ -1,3 +1,4 @@
+#[derive(Clone, Debug)]
 pub struct UnityRandom {
     x: u32,
     y: u32,
@@ -29,11 +30,17 @@ impl UnityRandom {
     }
 
     pub fn value(&mut self) -> f32 {
-        let shifted = self.next_state() << 9;
-        shifted as f32 / u32::MAX as f32
+        const LOW_BITS: u32 = 0x007f_ffff;
+        const ONE_OVER_ALL_OF_THEM: f32 = f32::from_bits(0x3400_0001);
+        (self.next_state() & LOW_BITS) as f32 * ONE_OVER_ALL_OF_THEM
     }
 
-    pub(crate) fn range(&mut self, min: i32, max: i32) -> i32 {
+    pub fn between(&mut self, min: f32, max: f32) -> f32 {
+        let share = self.value();
+        (1.0 - share) * max + share * min
+    }
+
+    pub fn range(&mut self, min: i32, max: i32) -> i32 {
         if max - min == 0 {
             return min;
         }
@@ -56,9 +63,11 @@ mod tests {
     }
 
     #[test]
-    fn float_values_match_the_recorded_unity_state() {
+    fn float_values_are_those_of_the_engine() {
         let mut random = UnityRandom::from_state([48_416_948, 2_211_842_368, 246_661_355, 2_830_570_418]);
-        assert_eq!(random.value().to_bits(), 0x3d19_2f00);
-        assert_eq!(random.value().to_bits(), 0x3ead_2ec4);
+        assert_eq!(random.value().to_bits(), 0x3d19_2f01);
+        assert_eq!(random.value().to_bits(), 0x3ead_2ec5);
+        let mut again = UnityRandom::from_state([48_416_948, 2_211_842_368, 246_661_355, 2_830_570_418]);
+        assert!((again.between(5.0, 8.0) - 7.8878).abs() < 1e-3, "a small value is near the upper end");
     }
 }

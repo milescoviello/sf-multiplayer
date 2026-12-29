@@ -3,6 +3,19 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: a match without a server
+
+- New crate `sf-game`: the game's own `GameManager`, `ControllerHandler`, choice of maps and weapon drops, from the join
+  room to the next map, without a window or a network. The client still plays local matches through the server; it moves
+  over next.
+- `character-recorder` also records whole local matches of the real game. Over three maps every value of the match is the
+  same in every frame: slow motion, map changes, weapon timer, wins and deaths. The players are the same to the last digit
+  from the join room through two kills and a fight on a map, for 1,331 frames, when the game does not smooth bodies in
+  slow motion. That smoothing is not ported yet.
+- Found that way: the room has two invisible walls that keep everyone in one plane, and is turned by a tiny angle; nobody
+  stands up while time runs below a tenth; a held body forgets its forces, and its colliders are made again when it is
+  held or let go.
+
 ## 2026-12-29: editor input and loaded-map state follow the game
 
 - EditorLoadSaveUI now toggles keyboard input on selection and updates or clears the loaded-map text with tests.

@@ -39,6 +39,7 @@ mod rigidbody_movement;
 mod rigidbody_settings;
 mod rotation;
 pub mod saw;
+mod scenes;
 mod shaking;
 mod shots;
 mod snake;
@@ -52,8 +53,8 @@ mod zones;
 pub use anatomy::{Anatomy, Limb};
 pub use armory::{Armament, Leftover};
 pub use fighter::{
-    Aim, Block, Brawl, Event, Fighter, Fists, Footing, Held, Input, Means, Moment, Pace, Piece, PushKind, Report,
-    Stance,
+    Aim, Block, Brawl, Event, Fighter, Fists, Footing, HealthOptions, Held, Input, Means, Moment, Pace, Piece,
+    PushKind, Report, Stance,
 };
 
 pub use add_circular_force::AddCircularForce;
@@ -83,6 +84,7 @@ pub use rigidbody_movement::RigidbodyMovement;
 pub use rigidbody_settings::RigidbodySettings;
 pub use rotation::Rotation;
 pub use saw::{Saw, SawState};
+pub use scenes::START;
 pub use shots::{Bullet, BulletState, Burst, Facet, Flight, OnHit, Shot, Volley};
 pub use snake::Mind;
 pub use snake_ai::SnakeAI;

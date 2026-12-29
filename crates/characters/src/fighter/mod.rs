@@ -27,6 +27,7 @@ pub use block::Block;
 pub use brawl::Brawl;
 pub(crate) use brawl::FIRST_LAYER;
 pub use ground::Footing;
+pub use health::HealthOptions;
 pub use punch::{Fists, Piece};
 pub use remote::{PushKind, Report, Stance};
 use rig::{DOWN, FORWARD, UP, accelerate, accelerate_spin, length};
@@ -124,6 +125,8 @@ pub struct Fighter {
     pub block: Block,
     pub fists: Fists,
     pub health: f32,
+    pub health_options: HealthOptions,
+    pub damager: Option<usize>,
     pub since_spawn: f32,
     pub since_damage: f32,
     since_lava: f32,
@@ -134,15 +137,20 @@ pub struct Fighter {
     has_fallen: bool,
     knees_push: bool,
     drags: Vec<Drag>,
+    carried: Vec<(BodyId, Transform)>,
+}
+
+fn weigh(scene: &mut Scene, body: BodyId) {
+    let own = scene.shapes.iter().filter(|shape| shape.body == Some(body));
+    let balance = Balance::of(scene.bodies[body].mass, own.map(|shape| (&shape.form, shape.place)));
+    scene.bodies[body].set_balance(&balance);
 }
 
 /// The engine keeps the inverse of a mass, so even a multiplier of one changes the last digits of some.
 fn weigh_again(scene: &mut Scene, body: BodyId, multiplier: f32) {
     let mass = 1.0 / scene.bodies[body].inverse_mass * multiplier;
-    let own = scene.shapes.iter().filter(|shape| shape.body == Some(body));
-    let balance = Balance::of(mass, own.map(|shape| (&shape.form, shape.place)));
     (scene.bodies[body].mass, scene.bodies[body].inverse_mass) = (mass, 1.0 / mass);
-    scene.bodies[body].set_balance(&balance);
+    weigh(scene, body);
 }
 
 impl Fighter {
@@ -187,6 +195,8 @@ impl Fighter {
             block: Block::default(),
             fists: Fists::default(),
             health: anatomy.health,
+            health_options: HealthOptions::default(),
+            damager: None,
             since_spawn: 0.0,
             since_damage: 5.0,
             since_lava: 1.0,
@@ -198,6 +208,7 @@ impl Fighter {
             holder,
             bodies,
             drags,
+            carried: vec![],
         };
         fighter.keep_the_hip_in_line(scene);
         fighter
@@ -225,7 +236,9 @@ impl Fighter {
         script::turn_vector(self.holder.kept(&scene.bodies[body].pose()).rotation, direction)
     }
 
-    pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+    pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32, time_scale: f32) {
+        const STANDS_FROM_TIME_SCALE: f32 = 0.1;
+        self.reach_where_it_was_carried(scene);
         if self.knees_push {
             for (body, force) in &anatomy.knee_forces {
                 scene.bodies[self.bodies[*body]].shove(*force, Push::Force);
@@ -242,7 +255,9 @@ impl Fighter {
             self.shakes.push(DOWN * 0.01);
         }
         self.since_fallen += seconds;
-        self.stand(anatomy, scene, seconds);
+        if time_scale >= STANDS_FROM_TIME_SCALE {
+            self.stand(anatomy, scene, seconds);
+        }
         self.keep_the_weapon_upright(anatomy, scene);
         self.slow_down_behind_the_block(scene);
         self.footing.forget_old_touches();
@@ -317,7 +332,7 @@ impl Fighter {
         let scene = &mut stage.scene;
         self.pace_the_legs(anatomy, scene, seconds);
         self.balance(anatomy, scene, seconds);
-        self.pass_the_health(anatomy, scene, seconds);
+        self.pass_the_health(anatomy, scene, seconds, acts);
         self.block.pass(seconds);
         self.settle_drags(scene, seconds, real_seconds);
         self.shoot_after_the_delay(anatomy, stage, seconds);

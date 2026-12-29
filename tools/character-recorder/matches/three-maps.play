@@ -1,0 +1,25 @@
+match
+steps 1700
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 aim 1 0.3
+at 100 1 aim -1 0
+at 110 0 move 1 0
+at 130 0 press jump
+at 134 0 release jump
+at 140 0 press punch
+at 144 0 release punch
+at 160 0 move 0 0
+at 200 0 hurt 500 1
+at 700 1 move -1 0
+at 720 1 press jump
+at 724 1 release jump
+at 740 1 move 0 0
+at 760 0 press punch
+at 764 0 release punch
+at 800 1 hurt 500 0
+at 1500 0 hurt 500

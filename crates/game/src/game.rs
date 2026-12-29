@@ -1,0 +1,194 @@
+use std::sync::Arc;
+
+use sf_characters::{Brawl, Event, Input, Moment, START};
+use sf_maps::{StartScene, UnityRandom};
+use sf_stage::Stage;
+use sf_world::GameFiles;
+
+use crate::controller_handler::{ControllerHandler, Device};
+use crate::crown::Crown;
+use crate::game_manager::GameManager;
+use crate::level_selection::LevelSelection;
+use crate::map_selection_handler::MapSelectionHandler;
+use crate::online_room::OnlineRoom;
+use crate::options_holder::OptionsHolder;
+use crate::time_handler::TimeHandler;
+use crate::weapon_selection_handler::WeaponSelectionHandler;
+
+#[derive(Clone, Debug, Default)]
+pub struct Controls {
+    pub pressed: Vec<Device>,
+    pub inputs: Vec<(Device, Input)>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Passed {
+    pub seconds: f32,
+    pub unscaled_seconds: f32,
+    pub realtime_seconds: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Happening {
+    Won { winner: Option<usize>, text: usize, sound: usize },
+    MapLoads,
+    MapComes,
+    LeftATrail { player: usize },
+}
+
+#[derive(Clone)]
+pub struct Game {
+    pub files: Arc<GameFiles>,
+    pub stage: Stage,
+    pub brawl: Brawl,
+    pub random: UnityRandom,
+    pub options: OptionsHolder,
+    pub time: TimeHandler,
+    pub manager: GameManager,
+    pub controller_handler: ControllerHandler,
+    pub level_selection: LevelSelection,
+    pub map_selection_handler: MapSelectionHandler,
+    pub weapon_selection_handler: WeaponSelectionHandler,
+    pub online_room: OnlineRoom,
+    pub crown: Crown,
+    pub is_paused: bool,
+    pub happened: Vec<Happening>,
+    pub events: Vec<(usize, Event)>,
+    pub(crate) realtime: f64,
+    pub(crate) unscaled_seconds: f32,
+    owed: f64,
+}
+
+impl Game {
+    pub fn new(files: Arc<GameFiles>, seed: i32) -> Result<Self, String> {
+        let start = files.pack.start.as_ref().ok_or("the game files have no start scene")?;
+        let mut stage = Stage::new(&files.pack.physics);
+        let mut brawl = Brawl::new(files.anatomy.clone());
+        (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
+        if let Some(camera) = &start.camera {
+            brawl.hang_the_camera(&mut stage, camera);
+        }
+        brawl.open_the_start_scene(&mut stage, &start.tree);
+        let door = brawl.place_of_the_level(START, start.door as usize).ok_or("the start scene has no door")?;
+        Ok(Self {
+            manager: GameManager::new(&start.travel),
+            map_selection_handler: MapSelectionHandler::new(&files.pack),
+            weapon_selection_handler: WeaponSelectionHandler::new(&files.pack),
+            online_room: OnlineRoom::new(door),
+            stage,
+            brawl,
+            random: UnityRandom::new(seed),
+            options: OptionsHolder::default(),
+            time: TimeHandler::default(),
+            controller_handler: ControllerHandler::default(),
+            level_selection: LevelSelection::default(),
+            crown: Crown::default(),
+            is_paused: false,
+            happened: vec![],
+            events: vec![],
+            realtime: 0.0,
+            unscaled_seconds: 0.0,
+            owed: 0.0,
+            files,
+        })
+    }
+
+    pub fn start_scene(&self) -> Option<&StartScene> {
+        self.files.pack.start.as_ref()
+    }
+
+    pub fn frame(&mut self, unscaled_seconds: f32, controls: &Controls) {
+        let seconds = unscaled_seconds * self.time.time_scale;
+        let passed = Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds };
+        self.fixed_update(&passed);
+        self.update(&passed, controls);
+    }
+
+    pub fn fixed_update(&mut self, passed: &Passed) {
+        self.forget_the_last_frame();
+        self.realtime += f64::from(passed.realtime_seconds);
+        self.unscaled_seconds = passed.unscaled_seconds;
+        self.load_the_scene_asked_for();
+        self.pass_the_fixed_steps(passed.seconds);
+    }
+
+    fn forget_the_last_frame(&mut self) {
+        self.happened.clear();
+        self.events.clear();
+        self.brawl.bursts.clear();
+        self.brawl.blasts.clear();
+        self.brawl.scorches.clear();
+        self.brawl.shakes.clear();
+        self.brawl.news.clear();
+    }
+
+    fn pass_the_fixed_steps(&mut self, seconds: f32) {
+        let step = f64::from(self.stage.scene.settings.step_seconds);
+        self.owed += f64::from(seconds);
+        while self.owed >= step {
+            self.owed -= step;
+            self.move_the_maps();
+            self.tell_the_fight_what_is_on();
+            self.brawl.step(&mut self.stage);
+            self.hear_the_events();
+        }
+    }
+
+    pub fn hurt(&mut self, player: usize, damage: f32, damager: Option<usize>) {
+        self.tell_the_fight_what_is_on();
+        if self.brawl.takes_damage() && self.brawl.fighters[player].hurt(damage, damager) {
+            self.hear_the_events();
+        }
+    }
+
+    pub fn share_of_a_step(&self) -> f32 {
+        self.owed as f32 / self.stage.scene.settings.step_seconds
+    }
+
+    pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {
+        for (device, input) in &controls.inputs {
+            if let Some(player) = self.controller_handler.players.iter_mut().find(|player| player.device == *device) {
+                player.input = *input;
+            }
+        }
+        self.update_the_manager(seconds);
+        if let Some(door) = self.start_scene().map(|start| start.door as usize) {
+            self.update_the_online_room(door, seconds);
+        }
+        self.time.update();
+        self.update_the_maps(seconds);
+        for player in &self.controller_handler.players {
+            self.brawl.fighters[player.fighter].input = player.input;
+        }
+        self.tell_the_fight_what_is_on();
+        let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
+        self.brawl.every_frame(&mut self.stage, moment);
+        self.hear_the_events();
+        self.let_players_join(&controls.pressed);
+        self.move_the_players(seconds);
+        self.end_the_frame_of_the_maps(seconds);
+    }
+
+    fn tell_the_fight_what_is_on(&mut self) {
+        self.brawl.is_fight_on = self.manager.in_fight;
+        self.brawl.is_in_the_menu = self.manager.still_in_menu;
+        self.brawl.is_paused = self.is_paused;
+        self.brawl.time_scale = self.time.time_scale;
+        for level in self.brawl.levels.values_mut() {
+            level.is_in_the_menu = self.manager.still_in_menu;
+        }
+    }
+
+    fn hear_the_events(&mut self) {
+        let mut dead = Vec::new();
+        for (index, fighter) in self.brawl.fighters.iter_mut().enumerate() {
+            for event in fighter.events.drain(..) {
+                dead.extend((event == Event::Died).then_some(index));
+                self.events.push((index, event));
+            }
+        }
+        for player in dead {
+            self.kill_player(player);
+        }
+    }
+}

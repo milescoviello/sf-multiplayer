@@ -26,7 +26,7 @@ impl GameFiles {
     }
 
     fn of_the_game(data: &Path) -> sf_maps::Result<Self> {
-        let Extracted { pack, makes, .. } = sf_maps::extract(data)?;
+        let Extracted { mut pack, makes, .. } = sf_maps::extract(data)?;
         let mut art = Art::open(data)?;
         let (_, pictures) = art.makes()?;
         let anatomy = Anatomy::read(&sf_maps::character(data)?)?
@@ -34,6 +34,9 @@ impl GameFiles {
             .with_shots(&art.shots()?)
             .with_makes(makes)
             .with_bursts(&pictures.effects);
+        if let Some(start) = &mut pack.start {
+            start.camera = Some(art.shaking_camera()?);
+        }
         Ok(Self { pack, anatomy })
     }
 }

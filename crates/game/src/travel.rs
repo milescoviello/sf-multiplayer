@@ -1,0 +1,335 @@
+use sf_characters::{Limb, MAP, START};
+use sf_maps::{Call, ConstantForce, Curve, GameMap, Travel, evaluate};
+use sf_physics::math::{Vec3, vec3};
+use sf_physics::script::lerp;
+use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
+
+use crate::game::{Game, Happening};
+use crate::level_selection::NextLevel;
+
+const ONE_ABOVE: Vec3 = vec3(0.0, 1.0, 0.0);
+
+#[derive(Clone, Copy)]
+pub struct Holder {
+    pub position: Vec3,
+}
+
+impl AnimationTarget for Holder {
+    fn has_rect_transform(&self) -> bool {
+        false
+    }
+
+    fn get(&self, _: Property) -> Vec3 {
+        self.position
+    }
+
+    fn set(&mut self, _: Property, to: Vec3) {
+        self.position = to;
+    }
+
+    fn set_active(&mut self, _: bool) {}
+
+    fn invoke(&mut self, _: &[Call]) {}
+
+    fn random_value(&mut self) -> f32 {
+        0.0
+    }
+
+    fn random_range(&mut self, [low, _]: [f32; 2]) -> f32 {
+        low
+    }
+}
+
+#[derive(Clone)]
+pub struct Maps {
+    pub animation: CodeStateAnimation,
+    pub(crate) holder: Holder,
+    global_position: Vec3,
+    following: Vec<u64>,
+    move_player_curve: Curve,
+    move_player_time: f32,
+    asked_for: Option<NextLevel>,
+    old: Option<u64>,
+}
+
+impl Maps {
+    pub fn new(travel: &Travel) -> Self {
+        let mut holder = Holder { position: Vec3::from_array(travel.starts_at) };
+        Self {
+            animation: CodeStateAnimation::start(&travel.map, &mut holder),
+            global_position: holder.position,
+            holder,
+            following: vec![],
+            move_player_curve: travel.players.clone(),
+            move_player_time: travel.players_seconds,
+            asked_for: None,
+            old: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Routine {
+    StartMapSequence { next: NextLevel, at: Sequence },
+    LoadMap { at: Loading },
+    RemoveMap { map: u64, until: f64 },
+    PrepareMapForTravel { until: f64 },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Sequence {
+    SlowsDown,
+    IsLoading,
+    HasLoaded,
+    Waits { until: f64 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Loading {
+    Waits,
+    IsThere,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Moving {
+    pub player: usize,
+    target_position: Vec3,
+    movement_direction: Vec3,
+    t: f32,
+}
+
+impl Game {
+    pub(crate) fn move_the_maps(&mut self) {
+        let Maps { following, global_position, .. } = &self.manager.maps;
+        for map in following {
+            if let Some(level) = self.brawl.levels.get_mut(map) {
+                level.slides_to = Some(*global_position);
+            }
+        }
+    }
+
+    pub(crate) fn update_the_maps(&mut self, seconds: f32) {
+        let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
+        let maps = &mut self.manager.maps;
+        maps.global_position = maps.holder.position;
+        maps.animation.update(frame, &mut maps.holder);
+        for routine in std::mem::take(&mut self.manager.routines) {
+            match routine {
+                Routine::StartMapSequence { next, at } => self.go_on_with_the_sequence(next, at),
+                Routine::LoadMap { at } => self.load_map(at),
+                Routine::RemoveMap { map, until } => self.remove_map(map, until),
+                Routine::PrepareMapForTravel { until } => self.let_the_map_go(until),
+            }
+        }
+    }
+
+    pub(crate) fn end_the_frame_of_the_maps(&mut self, seconds: f32) {
+        let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
+        let maps = &mut self.manager.maps;
+        maps.animation.end_of_frame(frame, &mut maps.holder);
+    }
+
+    fn is_waiting(&self, until: f64) -> bool {
+        const LESS_THAN_A_FRAME: f64 = 1e-4;
+        self.realtime + LESS_THAN_A_FRAME < until
+    }
+
+    pub(crate) fn start_map_sequence(&mut self, next: NextLevel) {
+        self.go_on_with_the_sequence(next, Sequence::SlowsDown);
+    }
+
+    fn go_on_with_the_sequence(&mut self, next: NextLevel, at: Sequence) {
+        const SLOWEST: f32 = 0.01;
+        const SLOWS_PER_SECOND: f32 = 3.0;
+        const NEW_MAP_COMES_AFTER: f64 = 1.1;
+        let at = match at {
+            Sequence::SlowsDown if self.time.manager_time > SLOWEST => {
+                self.time.manager_time = lerp(self.time.manager_time, 0.0, self.unscaled_seconds * SLOWS_PER_SECOND);
+                Sequence::SlowsDown
+            }
+            Sequence::SlowsDown => {
+                self.leave_the_map();
+                self.manager.maps.asked_for = Some(next);
+                self.happened.push(Happening::MapLoads);
+                self.manager.routines.push(Routine::LoadMap { at: Loading::Waits });
+                Sequence::IsLoading
+            }
+            Sequence::IsLoading if self.is_loading() => Sequence::IsLoading,
+            Sequence::IsLoading => Sequence::HasLoaded,
+            Sequence::HasLoaded => {
+                self.send_the_players_to_the_map(next);
+                self.remove_the_old_map();
+                Sequence::Waits { until: self.realtime + NEW_MAP_COMES_AFTER }
+            }
+            Sequence::Waits { until } if self.is_waiting(until) => at,
+            Sequence::Waits { .. } => return self.let_the_map_come(next),
+        };
+        self.manager.routines.push(Routine::StartMapSequence { next, at });
+    }
+
+    fn is_loading(&self) -> bool {
+        self.manager.routines.iter().any(|routine| matches!(routine, Routine::LoadMap { .. }))
+    }
+
+    fn leave_the_map(&mut self) {
+        if let Some(map) = self.brawl.levels.get_mut(&MAP) {
+            map.hold_everything(&mut self.stage);
+        }
+        for player in self.players() {
+            self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
+        }
+        self.time.manager_time = 1.0;
+        self.brawl.take_everything_away(&mut self.stage);
+        let Some(start) = &self.files.pack.start else { return };
+        if let Some(scene) = self.brawl.levels.get_mut(&START) {
+            for node in &start.under_the_manager {
+                scene.switch_colliders(&mut self.stage, *node as usize, false);
+            }
+        }
+    }
+
+    pub(crate) fn load_the_scene_asked_for(&mut self) {
+        let Some(next) = self.manager.maps.asked_for.take() else { return };
+        self.manager.maps.old = self.brawl.set_the_map_aside();
+        if let Some(old) = self.manager.maps.old {
+            self.manager.maps.following.iter_mut().filter(|map| **map == MAP).for_each(|map| *map = old);
+        }
+        let files = self.files.clone();
+        if let Some(map) = map_of(&files.pack, next) {
+            self.brawl.enter(&mut self.stage, &map.tree);
+        }
+    }
+
+    fn load_map(&mut self, at: Loading) {
+        if at == Loading::Waits {
+            self.manager.routines.push(Routine::LoadMap { at: Loading::IsThere });
+            return;
+        }
+        let share_of_a_step = self.share_of_a_step();
+        if let Some(map) = self.brawl.levels.get_mut(&MAP) {
+            map.cues.push(Cue::Hide { share_of_a_step });
+        }
+    }
+
+    fn send_the_players_to_the_map(&mut self, next: NextLevel) {
+        let files = self.files.clone();
+        let Some(map) = map_of(&files.pack, next) else { return };
+        self.manager.dont_spawn_items = map.no_weapon_drops;
+        self.manager.extra_spawn_weapon_time = map.extra_weapon_delay;
+        for (place, player) in self.players().into_iter().enumerate() {
+            let point = map.spawn_points.get(place).or(map.spawn_points.first());
+            self.move_player(player, point.copied().map_or(Vec3::ZERO, Vec3::from_array));
+        }
+    }
+
+    fn remove_the_old_map(&mut self) {
+        const UNLOADED_AFTER: f64 = 1.0;
+        if std::mem::take(&mut self.manager.still_in_menu) {
+            self.blow_the_room_away();
+            return;
+        }
+        let Some(old) = self.manager.maps.old.take() else { return };
+        self.manager.maps.animation.state1 = true;
+        if let Some(level) = self.brawl.levels.get_mut(&old) {
+            level.cues.push(Cue::SlideIn);
+        }
+        self.manager.routines.push(Routine::RemoveMap { map: old, until: self.realtime + UNLOADED_AFTER });
+    }
+
+    fn blow_the_room_away(&mut self) {
+        const FORCE: [f32; 3] = [0.0, 0.0, 1_000_000.0];
+        let Some(start) = &self.files.pack.start else { return };
+        let Some(scene) = self.brawl.levels.get_mut(&START) else { return };
+        for body in start.under_the_manager.iter().flat_map(|top| scene.bodies_under(*top as usize)) {
+            let nothing = [0.0; 3];
+            let force =
+                ConstantForce { force: FORCE, relative_force: nothing, torque: nothing, relative_torque: nothing };
+            self.stage.add_constant_force(body, force);
+        }
+        scene.destroy(start.room as usize);
+    }
+
+    fn remove_map(&mut self, map: u64, until: f64) {
+        if self.is_waiting(until) {
+            self.manager.routines.push(Routine::RemoveMap { map, until });
+            return;
+        }
+        self.manager.maps.following.retain(|following| *following != map);
+        self.brawl.unload(&mut self.stage, map);
+    }
+
+    fn let_the_map_come(&mut self, next: NextLevel) {
+        const TIED_FOR: f64 = 1.0;
+        let scene = map_of(&self.files.pack, next).map(|map| map.scene);
+        self.manager.maps.animation.state1 = false;
+        self.manager.maps.following.push(MAP);
+        if let Some(map) = self.brawl.levels.get_mut(&MAP) {
+            map.cues.push(Cue::SlideIn);
+        }
+        self.manager.routines.push(Routine::PrepareMapForTravel { until: self.realtime + TIED_FOR });
+        self.manager.last_map_number = scene.unwrap_or(self.manager.last_map_number);
+        self.happened.push(Happening::MapComes);
+    }
+
+    fn let_the_map_go(&mut self, until: f64) {
+        if self.is_waiting(until) || self.manager.maps.animation.is_animating() {
+            self.manager.routines.push(Routine::PrepareMapForTravel { until });
+        } else if let Some(map) = self.brawl.levels.get_mut(&MAP) {
+            map.cues.push(Cue::LetGo);
+        }
+    }
+
+    fn move_player(&mut self, player: usize, target_position: Vec3) {
+        self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
+        self.disarm_players();
+        self.brawl.fighters[player].set_collision(&mut self.stage.scene, false);
+        let movement_direction = target_position + ONE_ABOVE - self.hip(player);
+        self.manager.moving.push(Moving { player, target_position, movement_direction, t: 0.0 });
+    }
+
+    fn disarm_players(&mut self) {
+        for player in self.players() {
+            self.brawl.fighters[player].let_go(&mut self.stage);
+            self.brawl.fighters[player].thaw();
+        }
+    }
+
+    pub(crate) fn move_the_players(&mut self, seconds: f32) {
+        for moving in std::mem::take(&mut self.manager.moving) {
+            self.go_on_moving(moving, seconds);
+        }
+    }
+
+    fn go_on_moving(&mut self, mut moving: Moving, seconds: f32) {
+        let Maps { move_player_curve, move_player_time, animation, .. } = &self.manager.maps;
+        let Moving { player, target_position, movement_direction, t } = moving;
+        if t < *move_player_time {
+            moving.t = t + seconds;
+            let at = |t: f32| evaluate(move_player_curve, t / *move_player_time);
+            let delta_position = at(moving.t) - at(t);
+            self.brawl.fighters[player].carry_by(&mut self.stage.scene, movement_direction * delta_position);
+        } else if animation.is_animating() {
+            let remaining_distance = target_position + ONE_ABOVE - self.hip(player);
+            self.brawl.fighters[player].carry_by(&mut self.stage.scene, remaining_distance);
+        } else {
+            self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);
+            self.brawl.fighters[player].set_collision(&mut self.stage.scene, true);
+            self.revive_all_players();
+            self.manager.in_fight = true;
+            return;
+        }
+        self.manager.moving.push(moving);
+    }
+
+    fn hip(&self, player: usize) -> Vec3 {
+        let hip = self.brawl.fighters[player].bodies[Limb::Hip as usize];
+        self.stage.scene.bodies[hip].pose().position
+    }
+}
+
+fn map_of(pack: &sf_maps::MapPack, next: NextLevel) -> Option<&GameMap> {
+    match next {
+        NextLevel::Statistics => pack.start.as_ref().map(|start| &start.statistics),
+        NextLevel::Map(scene) => pack.maps.iter().find(|map| map.scene == scene),
+    }
+}

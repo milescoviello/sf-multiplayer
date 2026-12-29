@@ -283,3 +283,44 @@ fn contacts_end_in_whatever_way_a_held_body_goes_before_the_next_step() {
         assert!((up - lies_at).abs() < 0.05 && scene.bodies[above].sleep.asleep, "way {way}: {up}");
     }
 }
+
+#[test]
+fn what_hangs_together_is_held_carried_and_let_go_again() {
+    let mut scene = floor();
+    let row = [0.0, 1.0, 2.0].map(|x| crate_at(&mut scene, x, 0.5));
+    let other = crate_at(&mut scene, 3.05, 0.5);
+    row.windows(2).for_each(|pair| {
+        hold(&mut scene, [pair[1], pair[0]]);
+    });
+    for up in [3.5, 2.5, 4.5] {
+        run(&mut scene, 40);
+        for body in row {
+            scene.set_kinematic(body, true);
+        }
+        run(&mut scene, 3);
+        for (x, body) in [0.0, 1.0, 2.0].into_iter().zip(row) {
+            scene.place(body, &at(x, up));
+        }
+        run(&mut scene, 3);
+        for body in row {
+            scene.set_kinematic(body, false);
+        }
+        run(&mut scene, 90);
+        let heights = row.map(|body| height(&scene, body));
+        assert!(heights.iter().all(|height| (height - 0.5).abs() < 0.05), "after {up}: {heights:?}");
+        assert!((height(&scene, other) - 0.5).abs() < 0.05);
+    }
+}
+
+#[test]
+fn a_held_body_forgets_the_forces_it_got_before() {
+    let mut scene = Scene::new(Settings { gravity: Vec3::ZERO, ..Settings::default() });
+    let own = crate_at(&mut scene, 0.0, 0.0);
+    scene.bodies[own].shove(vec3(0.0, 500.0, 0.0), Push::Force);
+    scene.bodies[own].twist(vec3(0.0, 0.0, 500.0), Push::Impulse);
+    scene.set_kinematic(own, true);
+    run(&mut scene, 2);
+    scene.set_kinematic(own, false);
+    run(&mut scene, 2);
+    assert_eq!((scene.bodies[own].velocity, scene.bodies[own].spin), (Vec3::ZERO, Vec3::ZERO));
+}

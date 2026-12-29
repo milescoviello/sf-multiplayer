@@ -15,7 +15,7 @@ namespace CharacterRecorder
     [BepInPlugin("sf-multiplayer.character-recorder", "CharacterRecorder", "1.0.0")]
     public class Recorder : BaseUnityPlugin
     {
-        private const int FramesPerSecond = 60;
+        public const int FramesPerSecond = 60;
         private const int SpareIds = 400;
 
         private void Start()
@@ -25,15 +25,19 @@ namespace CharacterRecorder
             if (string.IsNullOrEmpty(plays) || string.IsNullOrEmpty(output)) return;
             DontDestroyOnLoad(gameObject);
             var leaveTheRound = new HarmonyMethod(typeof(Recorder).GetMethod("LeaveTheRound", BindingFlags.Static | BindingFlags.NonPublic));
-            new Harmony("sf-multiplayer.character-recorder").Patch(typeof(GameManager).GetMethod("KillPlayer"), leaveTheRound);
+            var harmony = new Harmony("sf-multiplayer.character-recorder");
+            harmony.Patch(typeof(GameManager).GetMethod("KillPlayer"), leaveTheRound);
+            Match.Patch(harmony);
             StartCoroutine(RecordAll(Directory.GetFiles(plays, "*.play"), output));
         }
 
         // A death ends the round, which slows the clock and stops every body, and without a map the game fails halfway through.
         private static bool LeaveTheRound()
         {
-            return false;
+            return _isMatch;
         }
+
+        private static bool _isMatch;
 
         private IEnumerator RecordAll(string[] files, string output)
         {
@@ -43,13 +47,15 @@ namespace CharacterRecorder
             Array.Sort(files);
             foreach (string file in files)
             {
-                ClearTheMenu();
+                _isMatch = Array.IndexOf(File.ReadAllLines(file), "match") >= 0;
+                if (!_isMatch) ClearTheMenu();
                 for (int i = 0; i < 5; i++) yield return new WaitForFixedUpdate();
                 UseUpFreeIds();
                 Time.captureFramerate = FramesPerSecond;
                 for (int i = 0; i < 60; i++) yield return null;
                 string name = Path.GetFileNameWithoutExtension(file);
-                using (var play = new Play(file, Path.Combine(output, name + ".steps")))
+                string steps = Path.Combine(output, name + ".steps");
+                using (Play play = _isMatch ? new Match(file, steps) : new Play(file, steps))
                 {
                     play.Begin();
                     StartCoroutine(play.NoteFrames());
@@ -146,11 +152,11 @@ namespace CharacterRecorder
 
     public class Play : IDisposable
     {
-        private readonly StreamWriter _out;
+        protected readonly StreamWriter Out;
         private readonly List<string[]> _lines = new List<string[]>();
         private readonly List<GameObject> _made = new List<GameObject>();
-        private readonly List<ScriptedPad> _pads = new List<ScriptedPad>();
-        private readonly List<Controller> _players = new List<Controller>();
+        protected readonly List<ScriptedPad> Pads = new List<ScriptedPad>();
+        protected readonly List<Controller> Players = new List<Controller>();
         private int _steps;
         private int _done;
         private int _frame;
@@ -160,7 +166,7 @@ namespace CharacterRecorder
 
         public Play(string file, string output)
         {
-            _out = new StreamWriter(output);
+            Out = new StreamWriter(output);
             foreach (string line in File.ReadAllLines(file))
             {
                 string[] words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -170,19 +176,22 @@ namespace CharacterRecorder
 
         public void Begin()
         {
-            _out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, "
+            Out.WriteLine("engine " + Application.unityVersion + " " + IntPtr.Size * 8 + "-bit, "
                 + (SystemInfo.processorType.Contains("Intel") ? "Intel" : "AMD"));
-            _out.WriteLine("settings step " + Bits.Of(Time.fixedDeltaTime) + " gravity " + Bits.Of(Physics.gravity));
+            Out.WriteLine("settings step " + Bits.Of(Time.fixedDeltaTime) + " gravity " + Bits.Of(Physics.gravity));
             foreach (string[] words in _lines)
             {
                 if (words[0] == "steps") _steps = int.Parse(words[1], CultureInfo.InvariantCulture);
                 else if (words[0] == "only") _only = words;
                 else if (words[0] == "ground") AddGround(words);
                 else if (words[0] == "player") AddPlayer(words);
-                else if (words[0] == "forces") Forces.NoteIn(_out);
+                else if (words[0] == "forces") Forces.NoteIn(Out);
             }
+            Prepare();
             Act();
         }
+
+        protected virtual void Prepare() { }
 
         private void AddGround(string[] words)
         {
@@ -192,11 +201,11 @@ namespace CharacterRecorder
             _made.Add(ground);
         }
 
-        private void AddPlayer(string[] words)
+        protected virtual void AddPlayer(string[] words)
         {
             var pad = new ScriptedPad();
             InputManager.AttachDevice(pad);
-            _pads.Add(pad);
+            Pads.Add(pad);
             const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
             MethodInfo create = typeof(ControllerHandler).GetMethod("CreatePlayer", hidden);
             var player = (Controller)create.Invoke(ControllerHandler.Instance, new object[] { pad, false });
@@ -209,7 +218,7 @@ namespace CharacterRecorder
                 }
             }
             if (words.Length > 3) player.transform.position = new Vector3(0f, Number(words[2]), Number(words[3]));
-            _players.Add(player);
+            Players.Add(player);
             _made.Add(player.gameObject);
             foreach (Rigidbody body in Bodies(player)) Describe(body);
         }
@@ -221,7 +230,7 @@ namespace CharacterRecorder
 
         private void Describe(Rigidbody body)
         {
-            _out.WriteLine("body " + body.name + " mass " + Bits.Of(body.mass) + " center " + Bits.Of(body.centerOfMass)
+            Out.WriteLine("body " + body.name + " mass " + Bits.Of(body.mass) + " center " + Bits.Of(body.centerOfMass)
                 + " inertia " + Bits.Of(body.inertiaTensor) + " " + Bits.Of(body.inertiaTensorRotation) + " limits "
                 + Bits.Of(body.maxAngularVelocity) + " " + Bits.Of(body.maxDepenetrationVelocity) + " place "
                 + Bits.Of(body.position) + " " + Bits.Of(body.rotation));
@@ -233,24 +242,29 @@ namespace CharacterRecorder
             {
                 if (words[0] != "at" || int.Parse(words[1], CultureInfo.InvariantCulture) != _frame) continue;
                 int player = int.Parse(words[2], CultureInfo.InvariantCulture);
-                ScriptedPad pad = _pads[player];
-                if (words[3] == "take") Take(_players[player].GetComponent<Fighting>(), int.Parse(words[4], CultureInfo.InvariantCulture));
-                else if (words[3] == "hurt") _players[player].GetComponent<HealthHandler>().TakeDamage(Number(words[4]), null);
+                ScriptedPad pad = Pads[player];
+                if (words[3] == "take") Take(Players[player].GetComponent<Fighting>(), int.Parse(words[4], CultureInfo.InvariantCulture));
+                else if (words[3] == "hurt") Players[player].GetComponent<HealthHandler>().TakeDamage(Number(words[4]), words.Length > 5 ? Players[int.Parse(words[5], CultureInfo.InvariantCulture)] : null);
                 else if (words[3] == "press" || words[3] == "release") pad.Button(words[4], words[3] == "press");
                 else pad.Stick(words[3] == "move", Number(words[4]), Number(words[5]));
             }
         }
 
-        public IEnumerator NoteFrames()
+        public virtual IEnumerator NoteFrames()
         {
             while (Wants)
             {
                 yield return null;
-                _frame++;
-                KeepTheFillersOut();
-                Act();
-                _out.WriteLine("frame " + _frame + " " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime) + " " + Bits.Of(Time.time));
+                NextFrame();
             }
+        }
+
+        protected void NextFrame()
+        {
+            _frame++;
+            KeepTheFillersOut();
+            Act();
+            Out.WriteLine("frame " + _frame + " " + Bits.Of(Time.deltaTime) + " " + Bits.Of(Time.unscaledDeltaTime) + " " + Bits.Of(Time.time));
         }
 
         private readonly List<SnakeAI> _calmed = new List<SnakeAI>();
@@ -284,45 +298,55 @@ namespace CharacterRecorder
             typeof(SnakeAI).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(snake, value);
         }
 
-        public void Step()
+        public virtual void Step()
         {
-            _done++;
-            CalmTheSnakes();
-            _out.WriteLine("step " + _done);
-            for (int i = 0; i < _players.Count; i++)
-            {
-                var info = _players[i].GetComponent<CharacterInformation>();
-                _out.WriteLine("info " + i + " " + (info.isGrounded ? 1 : 0) + " " + (info.leftSideForward ? 1 : 0) + " " + info.paceState
-                    + " " + Bits.Of(info.sinceGrounded) + " " + Bits.Of(info.sinceFallen) + " " + Bits.Of(info.sinceJumped) + " "
-                    + Bits.Of(info.shortestDistanceFromHeadToGround) + " " + Bits.Of(_players[i].GetComponent<Standing>().gravity));
-                NoteFight(i);
-                foreach (Rigidbody body in Bodies(_players[i]))
-                {
-                    _out.WriteLine(body.name + " " + Bits.Of(body.position) + " " + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity)
-                        + " " + Bits.Of(body.angularVelocity) + " " + Bits.Of(body.drag) + " " + Bits.Of(body.angularDrag));
-                }
-            }
+            CountTheStep();
+            NoteThePlayers();
             NoteThings();
         }
 
-        private void NoteThings()
+        protected void CountTheStep()
+        {
+            _done++;
+            CalmTheSnakes();
+            Out.WriteLine("step " + _done);
+        }
+
+        protected void NoteThePlayers()
+        {
+            for (int i = 0; i < Players.Count; i++)
+            {
+                var info = Players[i].GetComponent<CharacterInformation>();
+                Out.WriteLine("info " + i + " " + (info.isGrounded ? 1 : 0) + " " + (info.leftSideForward ? 1 : 0) + " " + info.paceState
+                    + " " + Bits.Of(info.sinceGrounded) + " " + Bits.Of(info.sinceFallen) + " " + Bits.Of(info.sinceJumped) + " "
+                    + Bits.Of(info.shortestDistanceFromHeadToGround) + " " + Bits.Of(Players[i].GetComponent<Standing>().gravity));
+                NoteFight(i);
+                foreach (Rigidbody body in Bodies(Players[i]))
+                {
+                    Out.WriteLine(body.name + " " + Bits.Of(body.position) + " " + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity)
+                        + " " + Bits.Of(body.angularVelocity) + " " + Bits.Of(body.drag) + " " + Bits.Of(body.angularDrag));
+                }
+            }
+        }
+
+        protected void NoteThings()
         {
             foreach (Rigidbody body in UnityEngine.Object.FindObjectsOfType<Rigidbody>())
             {
                 GameObject root = body.transform.root.gameObject;
                 var owner = root.GetComponent<Controller>();
-                if ((owner && _players.Contains(owner)) || _made.Contains(root) || root.name == "BepInEx_Manager") continue;
-                _out.WriteLine("thing " + body.name.Replace(' ', '_') + " " + body.transform.root.name.Replace(' ', '_') + " " + Bits.Of(body.position) + " "
+                if ((owner && Players.Contains(owner)) || _made.Contains(root) || root.name == "BepInEx_Manager") continue;
+                Out.WriteLine("thing " + body.name.Replace(' ', '_') + " " + body.transform.root.name.Replace(' ', '_') + " " + Bits.Of(body.position) + " "
                     + Bits.Of(body.rotation) + " " + Bits.Of(body.velocity) + " " + Bits.Of(body.angularVelocity));
             }
             foreach (RayCastForward bullet in UnityEngine.Object.FindObjectsOfType<RayCastForward>())
             {
-                _out.WriteLine("shot " + bullet.name.Replace(' ', '_') + " " + Bits.Of(bullet.transform.position) + " " + Bits.Of(bullet.transform.forward)
+                Out.WriteLine("shot " + bullet.name.Replace(' ', '_') + " " + Bits.Of(bullet.transform.position) + " " + Bits.Of(bullet.transform.forward)
                     + " " + Bits.Of(bullet.speed));
             }
             foreach (Explosion explosion in UnityEngine.Object.FindObjectsOfType<Explosion>())
             {
-                _out.WriteLine("blast " + explosion.name.Replace(' ', '_') + " " + Bits.Of(explosion.transform.position) + " " + Bits.Of(explosion.radius));
+                Out.WriteLine("blast " + explosion.name.Replace(' ', '_') + " " + Bits.Of(explosion.transform.position) + " " + Bits.Of(explosion.radius));
             }
         }
 
@@ -337,18 +361,18 @@ namespace CharacterRecorder
 
         private void NoteFight(int player)
         {
-            var health = _players[player].GetComponent<HealthHandler>();
-            var fighting = _players[player].GetComponent<Fighting>();
-            var block = _players[player].GetComponent<BlockHandler>();
-            Transform aim = _players[player].GetComponentInChildren<AimTarget>().transform;
-            _out.WriteLine("fight " + player + " " + Bits.Of(health.health) + " " + (block.isBlocking ? 1 : 0) + " " + Bits.Of(block.sinceBlockStart)
+            var health = Players[player].GetComponent<HealthHandler>();
+            var fighting = Players[player].GetComponent<Fighting>();
+            var block = Players[player].GetComponent<BlockHandler>();
+            Transform aim = Players[player].GetComponentInChildren<AimTarget>().transform;
+            Out.WriteLine("fight " + player + " " + Bits.Of(health.health) + " " + (block.isBlocking ? 1 : 0) + " " + Bits.Of(block.sinceBlockStart)
                 + " " + Bits.Of(block.blockForce) + " " + fighting.CurrentWeaponIndex + " " + Bits.Of(fighting.counter) + " " + Bits.Of(fighting.sincePunch)
                 + " " + Bits.Of(aim.position) + " " + Bits.Of(aim.forward));
             if (!fighting.weapon) return;
             Rigidbody[] held = fighting.weapon.GetComponentsInChildren<Rigidbody>();
             for (int i = 0; i < held.Length; i++)
             {
-                _out.WriteLine("weapon" + i + " " + Bits.Of(held[i].position) + " " + Bits.Of(held[i].rotation) + " " + Bits.Of(held[i].velocity) + " "
+                Out.WriteLine("weapon" + i + " " + Bits.Of(held[i].position) + " " + Bits.Of(held[i].rotation) + " " + Bits.Of(held[i].velocity) + " "
                     + Bits.Of(held[i].angularVelocity) + " " + Bits.Of(held[i].drag) + " " + Bits.Of(held[i].angularDrag));
             }
         }
@@ -362,12 +386,12 @@ namespace CharacterRecorder
 
         public void Dispose()
         {
-            foreach (ScriptedPad pad in _pads) InputManager.DetachDevice(pad);
+            foreach (ScriptedPad pad in Pads) InputManager.DetachDevice(pad);
             foreach (GameObject thing in _made)
             {
                 if (thing != null) UnityEngine.Object.DestroyImmediate(thing);
             }
-            _out.Dispose();
+            Out.Dispose();
         }
     }
 

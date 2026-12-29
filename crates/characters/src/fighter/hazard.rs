@@ -46,7 +46,7 @@ impl Fighter {
     }
 
     fn suffer(&mut self, damage: f32, is_fight_on: bool) -> bool {
-        let is_hurt = is_fight_on && self.hurt(damage);
+        let is_hurt = is_fight_on && self.hurt(damage, None);
         if is_hurt {
             if self.is_dead {
                 self.shakes.push(direction(-self.aim.at()));

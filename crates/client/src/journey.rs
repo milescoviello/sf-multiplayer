@@ -1,6 +1,5 @@
 use glam::Vec3;
-use sf_maps::draw::Travel;
-use sf_maps::{Animated, StateCurve, evaluate};
+use sf_maps::{Animated, StateCurve, Travel, evaluate};
 
 pub const NEW_MAP_COMES_AFTER: f32 = 1.1;
 const OLD_MAP_GOES_AFTER: f32 = 1.0;
@@ -45,8 +44,7 @@ impl Journey {
 #[cfg(test)]
 mod tests {
     use glam::Vec3;
-    use sf_maps::draw::Travel;
-    use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve};
+    use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve, Travel};
 
     use super::Journey;
 
