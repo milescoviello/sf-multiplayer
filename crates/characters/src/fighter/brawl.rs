@@ -218,7 +218,7 @@ impl Brawl {
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         self.frame_seconds = Some(moment.seconds);
         self.clock += f64::from(moment.seconds);
-        let acts = self.is_fight_on;
+        let (acts, made_before) = (self.is_fight_on, self.devices_made);
         self.pass_the_levels(stage, Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds });
         for fighter in present(&mut self.fighters) {
             fighter.every_frame(&self.anatomy, stage, moment, acts);
@@ -226,7 +226,7 @@ impl Brawl {
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(stage, moment.seconds);
-        self.pass_the_devices(stage, moment.seconds);
+        self.pass_the_devices(stage, moment.seconds, made_before);
         self.pass_the_glue(stage);
         for index in 0..self.fighters.len() {
             for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {

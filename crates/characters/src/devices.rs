@@ -207,6 +207,10 @@ impl Device {
         self.object(tree, node, scene).place()
     }
 
+    pub fn local(&self, tree: &Tree, node: usize, scene: &Scene) -> Local {
+        self.object(tree, node, scene).own()
+    }
+
     /// The game's objects follow their bodies only after a step. Until then they stand where a script put them.
     pub(crate) fn object(&self, tree: &Tree, node: usize, scene: &Scene) -> Object {
         let own = &tree.nodes[node];
@@ -294,7 +298,7 @@ impl Brawl {
         launch(stage, tree, &device);
         for (node, _, part) in parts(tree) {
             if let Part::Snake(snake) = part {
-                device.snake = Some(Mind::new(snake, tree, &device.bodies, &mut self.random));
+                device.snake = Some(Mind::new(snake, tree, &device.bodies, &mut self.luck()));
             }
             if let Part::Beam { seconds, from, to, explosion, damage, shake } = part {
                 let end = |node: &u32| device.place(tree, *node as usize, &stage.scene).position;
@@ -402,10 +406,11 @@ impl Brawl {
         self.blast(stage, at, explosion, by, by.filter(|_| spares));
     }
 
-    pub(crate) fn pass_the_devices(&mut self, stage: &mut Stage, seconds: f32) {
+    /// The engine updates what a script makes from the next frame on.
+    pub(crate) fn pass_the_devices(&mut self, stage: &mut Stage, seconds: f32, made_before: u64) {
         const LONGEST: f32 = 0.02;
         let makes = self.anatomy.makes.clone();
-        for id in self.devices.keys().copied().collect::<Vec<_>>() {
+        for id in self.devices.keys().copied().filter(|id| *id <= made_before).collect::<Vec<_>>() {
             let stuck_to = self.devices.get(&id).and_then(|device| device.stuck?.body);
             let holder = stuck_to.map_or_else(|| Some(Object::world()), |body| self.object_of(&stage.scene, body));
             let Some(device) = self.devices.get_mut(&id) else { continue };

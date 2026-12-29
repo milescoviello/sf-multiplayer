@@ -1,0 +1,8 @@
+SnakeAI..ctor	inline	crates/characters/src/snake_ai.rs::SnakeAI::awake	the values a script starts with
+SnakeAI.Awake	port	crates/characters/src/snake_ai.rs::SnakeAI::awake
+SnakeAI.Start	missing		the achievement for a snake that still hunts when the match ends
+SnakeAI.OnDisable	missing		the achievement for a snake that still hunts when the match ends
+SnakeAI.OnMatchEnded	missing		the achievement for a snake that still hunts when the match ends
+SnakeAI.SetStats	port	crates/characters/src/snake_ai.rs::SnakeAI::set_stats
+SnakeAI.Update	own	crates/characters/src/snake_ai.rs::SnakeAI::update	with nearest_player and chase; the achievement for a deadly bite is missing
+SnakeAI.NetworkForceNewTarget	inline	crates/client/src/spawned.rs::Arena::let_the_snake_chase

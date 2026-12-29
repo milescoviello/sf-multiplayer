@@ -239,7 +239,7 @@ impl World {
         const NOBODY: u8 = u8::MAX;
         const TELLS_EVERY_SECONDS: f64 = 0.5;
         let Some(mind) = self.brawl.devices.get(&device).and_then(|device| device.snake.as_ref()) else { return };
-        let chased = mind.target.and_then(|fighter| self.slot_of(fighter));
+        let chased = mind.ai.target.and_then(|fighter| self.slot_of(fighter));
         if chased == own.chased || self.now - own.told_at < TELLS_EVERY_SECONDS {
             return;
         }

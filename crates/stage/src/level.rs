@@ -31,6 +31,18 @@ impl Luck {
     pub fn of(draw: impl FnMut(usize, [f32; 2]) -> f32 + Clone + Send + 'static) -> Self {
         Self(Box::new(draw))
     }
+
+    pub fn draw(&mut self, between: [f32; 2]) -> f32 {
+        self.0.draw(0, between)
+    }
+
+    pub fn draw_whole(&mut self, limits: [i32; 2]) -> f32 {
+        whole(self.draw(limits.map(|limit| limit as f32)), limits)
+    }
+}
+
+fn whole(drawn: f32, [_, high]: [i32; 2]) -> f32 {
+    drawn.floor().min((high - 1) as f32)
 }
 
 impl std::fmt::Debug for Luck {
@@ -618,7 +630,7 @@ impl Moment<'_> {
     }
 
     pub fn draw_whole(&mut self, [low, high]: [i32; 2]) -> f32 {
-        self.draw([low as f32, high as f32]).floor().min((high - 1) as f32)
+        whole(self.draw([low as f32, high as f32]), [low, high])
     }
 
     pub fn random_value(&mut self) -> f32 {

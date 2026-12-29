@@ -5,7 +5,7 @@ use sf_characters::{Brawl, MAP, Moment, News, Thing};
 use sf_maps::{Animated, Body, Collider, GameMap, Node, Part, Shape, Surface, Tree, evaluate};
 use sf_physics::Settings;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::unity::stored_rotation;
+use sf_physics::unity::{Local, stored_rotation};
 use sf_stage::{Cue, Frame, Happening, Level, Luck, Stage};
 use sf_world::GameFiles;
 
@@ -15,7 +15,7 @@ type State = [u32; 11];
 
 #[derive(Clone, Copy)]
 enum Sight {
-    Frame(Frame),
+    Frame(Frame, Option<f32>),
     Map(Cue),
     Fight,
 }
@@ -33,6 +33,7 @@ struct Recording {
     steps: Vec<Step>,
     drawn: HashMap<(usize, String), f32>,
     first_speeds: HashMap<usize, FirstSpeed>,
+    snakes: HashMap<usize, [f32; 3]>,
 }
 
 #[derive(Clone, Copy)]
@@ -53,9 +54,10 @@ fn recording(path: &Path) -> Result<Recording, Box<dyn std::error::Error>> {
                 found.fillers = count.parse()?;
                 continue;
             }
-            ["frame", scaled, unscaled, share] => {
+            ["frame", scaled, unscaled, share, ref time @ ..] => {
+                let time = time.first().map(|time| number(time)).transpose()?;
                 told_share = number(share)?;
-                Some(Sight::Frame(Frame { seconds: number(scaled)?, unscaled_seconds: number(unscaled)? }))
+                Some(Sight::Frame(Frame { seconds: number(scaled)?, unscaled_seconds: number(unscaled)? }, time))
             }
             ["map", "off"] => Some(Sight::Map(Cue::Hide { share_of_a_step: told_share })),
             ["map", "on"] => Some(Sight::Map(Cue::SlideIn)),
@@ -80,6 +82,9 @@ fn recording(path: &Path) -> Result<Recording, Box<dyn std::error::Error>> {
             }
             ["drawn", object, script, value] => {
                 found.drawn.insert((object.parse()?, script.into()), f32::from_bits(u32::from_str_radix(value, 16)?));
+            }
+            ["snake", object, offset, speed, pace] => {
+                found.snakes.insert(object.parse()?, [number(offset)?, number(speed)?, number(pace)?]);
             }
             ["step", number] => {
                 if number == "1" {
@@ -294,7 +299,7 @@ impl Appearances {
         for (step, own) in recorded.steps.iter().enumerate() {
             for sight in &own.seen {
                 match sight {
-                    Sight::Frame(Frame { seconds, .. }) => {
+                    Sight::Frame(Frame { seconds, .. }, _) => {
                         clock.push(Clock { step, seconds: *seconds, is_fight_on, is_map_on });
                     }
                     Sight::Fight => is_fight_on = true,
@@ -393,6 +398,10 @@ fn draws_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Draws {
     for thing in seen.things.iter().filter(|thing| maker(thing).is_some()) {
         let is_it = |tree: &&Tree| format!("{}(Clone)", tree.name.replace(' ', "_")) == thing.name;
         let nodes = files.anatomy.makes.spawnables.iter().find(is_it).map_or(&[][..], |tree| &tree.nodes);
+        if let Some(stats) = recorded.snakes.get(&thing.object) {
+            found.of_things.push_back(luck_of_a_snake(nodes, *stats));
+            continue;
+        }
         let mut shares: HashMap<usize, Vec<f32>> =
             sizes.get(&thing.object).map(|size| (0, vec![*size])).into_iter().collect();
         for (node, object) in matched_below(nodes, recorded, thing.object) {
@@ -416,6 +425,20 @@ fn draws_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Draws {
         }));
     }
     found
+}
+
+fn luck_of_a_snake(nodes: &[Node], [offset, speed, pace]: [f32; 3]) -> Luck {
+    const FARTHEST: i32 = 8;
+    let own = nodes.iter().flat_map(|node| &node.parts).find_map(|part| match part {
+        Part::Snake(snake) => Some(snake.speed),
+        _ => None,
+    });
+    let own = own.unwrap_or(speed);
+    let near = |away: i32| f32::from_bits((speed / own).to_bits().wrapping_add_signed(away));
+    let share =
+        (-FARTHEST..=FARTHEST).map(near).find(|share| (own * share).to_bits() == speed.to_bits()).unwrap_or(1.0);
+    let mut left = vec![pace, share, offset];
+    Luck::of(move |_, [least, _]| left.pop().unwrap_or(least))
 }
 
 fn draws_of_a_variation(row: &[f32], scale: f32, own: &Node, seen: &State) -> Vec<f32> {
@@ -549,6 +572,7 @@ impl Compared {
 
 struct ThrownIn {
     things: Vec<(Thing, usize)>,
+    parts: Vec<(u64, usize, usize)>,
     left: HashMap<String, Vec<usize>>,
 }
 
@@ -560,12 +584,17 @@ impl ThrownIn {
                 left.entry(name.clone()).or_default().push(object);
             }
         }
-        Self { things: vec![], left }
+        Self { things: vec![], parts: vec![], left }
     }
 
-    fn meet(&mut self, thing: Thing, name: &str) {
-        let copy = format!("{}(Clone)", name.replace(' ', "_"));
-        self.things.extend(self.left.get_mut(&copy).and_then(Vec::pop).map(|object| (thing, object)));
+    fn meet(&mut self, thing: Thing, tree: &Tree, recorded: &Recording) {
+        let copy = format!("{}(Clone)", tree.name.replace(' ', "_"));
+        let Some(object) = self.left.get_mut(&copy).and_then(Vec::pop) else { return };
+        self.things.push((thing, object));
+        if let Thing::Device(device) = thing {
+            let below = matched_below(&tree.nodes, recorded, object).into_iter().skip(1);
+            self.parts.extend(below.map(|(node, object)| (device, node, object)));
+        }
     }
 }
 
@@ -636,7 +665,7 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
                     gone.insert(node);
                 }
                 News::Spawned { thing, spawnable, .. } => {
-                    thrown_in.meet(thing, &files.anatomy.makes.spawnables[spawnable].name);
+                    thrown_in.meet(thing, &files.anatomy.makes.spawnables[spawnable], recorded);
                 }
                 News::Happened { .. } => {}
             }
@@ -678,6 +707,17 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
             });
             found.note(name, index, &got, &wanted);
         }
+        for (device, node, object) in &thrown_in.parts {
+            found.now.extend(step.changes.get(object).map(|change| (*object, *change)));
+            let Some(wanted) = found.now.get(object).copied() else { continue };
+            let Some(device) = brawl.devices.get(device) else { continue };
+            let Some(tree) = brawl.device_tree(device.source) else { continue };
+            let Local { position, rotation: Quat { x, y, z, w }, scale } = device.local(tree, *node, &stage.scene);
+            let mut got = [u32::from(tree.nodes[*node].active); 11];
+            let numbers = position.to_array().into_iter().chain([x, y, z, w]).chain(scale.to_array());
+            got[1..].iter_mut().zip(numbers).for_each(|(got, number)| *got = bits(number));
+            found.note(format!("{} ({object})", recorded.objects[*object].1), index, &got, &wanted);
+        }
     }
     let left_out = objects.iter().filter(|object| object.is_none()).count();
     let wrong: Vec<String> = found.wrong.iter().map(|(name, wrong)| format!("\n      {name} {wrong}")).collect();
@@ -690,7 +730,10 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
 fn play(brawl: &mut Brawl, stage: &mut Stage, step: &Step, root: Option<usize>) {
     for (at, sight) in step.seen.iter().enumerate() {
         match sight {
-            Sight::Frame(Frame { seconds, unscaled_seconds }) => {
+            Sight::Frame(Frame { seconds, unscaled_seconds }, time) => {
+                if let Some(time) = time {
+                    brawl.clock = f64::from(*time) - f64::from(*seconds);
+                }
                 let cues = step.seen[at + 1..].iter().map_while(|sight| match sight {
                     Sight::Map(cue) => Some(*cue),
                     _ => None,

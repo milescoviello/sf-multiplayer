@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, Event, Limb, Moment, Source};
+use sf_characters::{Brawl, Event, Limb, MAP, Moment, Source};
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive, Explosion, Give,
     Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, Surface, Tree,
 };
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_stage::Stage;
+use sf_stage::{Level, Luck, Stage};
 
 const MOMENT: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
 const BLAST: Explosion = Explosion {
@@ -211,15 +211,33 @@ fn online_a_snake_waits_to_be_told_whom_to_chase() {
     field.brawl.makes_shared_things = false;
     let id = field.make(Source::Spawned(0), vec3(0.0, 1.0, 4.0), None);
     field.pass(60);
-    let target = |field: &Field| field.brawl.devices[&id].snake.as_ref().and_then(|snake| snake.target);
+    let target = |field: &Field| field.brawl.devices[&id].snake.as_ref().and_then(|snake| snake.ai.target);
     assert_eq!(target(&field), None);
     if let Some(snake) = field.brawl.devices.get_mut(&id).and_then(|device| device.snake.as_mut()) {
-        snake.target = Some(0);
+        snake.ai.target = Some(0);
     }
     field.pass(30);
     assert_eq!(target(&field), Some(0));
     field.pass(60);
     assert_eq!(target(&field), None, "it gets bored after a second");
+}
+
+#[test]
+fn a_snake_first_lives_in_the_frame_after_the_one_that_made_it() {
+    let frame = Moment { seconds: 0.25, real_seconds: 0.25 };
+    let spawner =
+        Part::ObjectSpawner { spawnable: 0, start_delay: 0.0, rate: 0.3, random: 0.0, limit: 1, sync_position: false };
+    let mut field = Field::new(snake(), &[]);
+    field.brawl.is_fight_on = true;
+    let map =
+        Level::new(&mut field.stage, &tree(vec![node(None, [0.0; 3], vec![spawner])]), Luck::of(|_, [low, _]| low));
+    field.brawl.levels.insert(MAP, map);
+    let pushed_in = (1..9).find(|_| {
+        field.brawl.every_frame(&mut field.stage, frame);
+        let snakes = field.brawl.devices.values();
+        snakes.filter_map(|device| device.bodies[1]).any(|head| field.stage.scene.bodies[head].push != Vec3::ZERO)
+    });
+    assert_eq!(pushed_in, Some(4), "made in the second frame, and half a second old two frames later");
 }
 
 #[test]

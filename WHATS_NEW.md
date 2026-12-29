@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: snakes on maps, to the last digit
+
+- The snake's script is a port of the game's class now. A thing that a map throws in starts to live one frame after it was
+  made, as in the engine: the snakes of Western6 woke up a frame too early before. Every body of them moves exactly as in
+  the game now.
+- The comparison also checks every part of a snake, not only its place. The picture of the head does not follow the body
+  yet, so three maps with snakes are not exact: 113 of 120.
+
 ## 2026-12-29: maps look exactly like the game's
 
 - The client has the second camera of the game now, with its own effects over the whole picture. That is the darker,
