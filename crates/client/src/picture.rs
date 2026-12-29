@@ -48,7 +48,19 @@ pub fn pixels(gpu: &Gpu, texture: &wgpu::Texture) -> Result<Vec<u8>, Box<dyn Err
     gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
     receiver.recv()??;
     let mapped = buffer.slice(..).get_mapped_range()?;
-    Ok(mapped.chunks_exact(padded_row as usize).flat_map(|line| &line[..row as usize]).copied().collect())
+    Ok(rgba_channels(
+        mapped.chunks_exact(padded_row as usize).flat_map(|line| &line[..row as usize]).copied().collect(),
+        texture.format(),
+    ))
+}
+
+fn rgba_channels(mut bytes: Vec<u8>, format: wgpu::TextureFormat) -> Vec<u8> {
+    if matches!(format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb) {
+        for pixel in bytes.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+    }
+    bytes
 }
 
 pub fn save(path: &Path, [width, height]: [u32; 2], pixels: &[u8]) -> Result<(), Box<dyn Error>> {
@@ -135,7 +147,7 @@ pub fn compare(reference: &Picture, actual: &Picture) -> Result<Comparison, Box<
 
 #[cfg(test)]
 mod tests {
-    use super::{Picture, compare};
+    use super::{Picture, compare, rgba_channels};
 
     fn picture(size: [u32; 2], pixels: &[u8]) -> Picture {
         Picture { size, pixels: pixels.to_vec() }
@@ -160,6 +172,14 @@ mod tests {
         assert_eq!(result.first_difference, Some((1, 0)));
         assert_eq!(result.largest_channel_difference, 2);
         assert_eq!(result.difference.pixels[4..], [0, 16, 0, 255]);
+    }
+
+    #[test]
+    fn bgra_pictures_become_rgba_without_changing_rgba_pictures() {
+        let bytes = rgba_channels(vec![10, 20, 30, 255, 40, 50, 60, 128], wgpu::TextureFormat::Bgra8Unorm);
+        assert_eq!(bytes, [30, 20, 10, 255, 60, 50, 40, 128]);
+        let bytes = rgba_channels(vec![10, 20, 30, 255], wgpu::TextureFormat::Rgba8Unorm);
+        assert_eq!(bytes, [10, 20, 30, 255]);
     }
 
     #[test]
