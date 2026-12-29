@@ -55,8 +55,10 @@ impl Scene {
             .collect();
         told.sort_unstable();
         let (new, going_on): (Vec<_>, Vec<_>) = told.into_iter().partition(|(.., is_new)| *is_new);
+        let mut known = self.lasting.counted().to_vec();
+        known.sort_unstable();
         for (_, key, _) in going_on {
-            if !self.lasting.counted().contains(&key) {
+            if known.binary_search(&key).is_err() {
                 self.lasting.add(key);
             }
         }
@@ -65,11 +67,15 @@ impl Scene {
             self.lasting.add_for_the_next_step(*key);
         }
         self.end_touches(|pair| pair.is_none_or(|pair| pair.contacts.is_empty()));
-        let touched = |shapes: &Key| {
-            let Pair { contacts, has_just_met, .. } = self.pairs.get(shapes)?;
-            Some(Touched { shapes: *shapes, contacts: contacts.clone(), is_new: *has_just_met })
-        };
-        self.touched = new.iter().chain(self.lasting.counted()).filter_map(touched).collect();
+        let mut touched = std::mem::take(&mut self.touched).into_iter();
+        let told =
+            new.iter().chain(self.lasting.counted()).filter_map(|shapes| Some((*shapes, self.pairs.get(shapes)?)));
+        let told = told.map(|(shapes, Pair { contacts, has_just_met, .. })| {
+            let mut kept = touched.next().map(|before| before.contacts).unwrap_or_default();
+            kept.clone_from(contacts);
+            Touched { shapes, contacts: kept, is_new: *has_just_met }
+        });
+        self.touched = told.collect();
     }
 
     fn end_touches(&mut self, is_over: impl Fn(Option<&Pair>) -> bool) {

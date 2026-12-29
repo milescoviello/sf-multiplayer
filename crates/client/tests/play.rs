@@ -71,7 +71,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
     let listening: Arc<Server> = server.clone();
     let thread = std::thread::spawn(move || listening.run());
 
-    let mut players = [player(&server, 1001), player(&server, 1002)];
+    let mut players = vec![player(&server, 1001), player(&server, 1002)];
     let (mut entered, mut died, mut healths) = ([false; 2], [false; 2], [[100.0; 2]; 2]);
     let end = Instant::now() + Duration::from_secs(20);
     for frame in 0.. {

@@ -129,6 +129,17 @@ fn a_touch_is_told_until_the_step_in_which_its_body_falls_asleep() {
 }
 
 #[test]
+fn a_shape_that_grows_where_it_is_touches_what_it_reaches() {
+    let mut scene = floor();
+    crate_at(&mut scene, 0.0, 1.2);
+    run(&mut scene, 2);
+    assert!(scene.touches().is_empty());
+    scene.resize_shape(0, Form::Box { half: vec3(20.0, 1.4, 20.0) });
+    run(&mut scene, 1);
+    assert_eq!(scene.touches().len(), 1);
+}
+
+#[test]
 fn a_joint_holds_until_it_is_removed() {
     let mut scene = floor();
     let bodies = [1.0, 0.0].map(|x| crate_at(&mut scene, x, 5.0));

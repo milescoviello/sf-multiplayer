@@ -647,11 +647,11 @@ impl<'a> Builder<'a> {
 
     fn resize(&mut self, node: usize, shape: ShapeId, outline: Outline) {
         let object = self.object(node);
-        let form = &mut self.stage.scene.shapes[shape].form;
-        *form = match form {
+        let form = match &self.stage.scene.shapes[shape].form {
             Form::Hull(solid) => Form::Hull(Arc::new(sf_physics::Solid::new(solid.convex.clone(), object.scale()))),
             _ => unity::form(&object, outline),
         };
+        self.stage.scene.resize_shape(shape, form);
     }
 
     fn weigh_the_holder_of(&mut self, node: usize) {

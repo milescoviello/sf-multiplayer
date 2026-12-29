@@ -39,6 +39,7 @@ struct Node {
 #[derive(Clone, Debug)]
 pub struct Tree {
     shapes: Vec<Option<ShapeId>>,
+    is_held: Vec<bool>,
     spans: Vec<Span>,
     order: Vec<usize>,
     nodes: Vec<Node>,
@@ -57,7 +58,17 @@ impl Tree {
         let (shapes, spans): (Vec<_>, Vec<_>) = shapes.unzip();
         let count = shapes.len();
         let root = Node { first: 0, count, children: None, around: Span::NOTHING };
-        Self { shapes, spans, order: (0..count).collect(), nodes: vec![root], unsplit: VecDeque::from([0]), work: 0 }
+        let mut is_held = vec![false; shapes.iter().flatten().max().map_or(0, |last| last + 1)];
+        shapes.iter().flatten().for_each(|shape: &ShapeId| is_held[*shape] = true);
+        Self {
+            shapes,
+            is_held,
+            spans,
+            order: (0..count).collect(),
+            nodes: vec![root],
+            unsplit: VecDeque::from([0]),
+            work: 0,
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -117,6 +128,10 @@ impl Tree {
     }
 
     pub fn forget(&mut self, shape: ShapeId) {
+        if !self.holds(shape) {
+            return;
+        }
+        self.is_held[shape] = false;
         for known in self.shapes.iter_mut().filter(|known| **known == Some(shape)) {
             *known = None;
         }
@@ -127,7 +142,7 @@ impl Tree {
     }
 
     pub fn holds(&self, shape: ShapeId) -> bool {
-        self.shapes.contains(&Some(shape))
+        self.is_held.get(shape).is_some_and(|is_held| *is_held)
     }
 
     pub fn refit(&mut self, spans: &[Span]) {

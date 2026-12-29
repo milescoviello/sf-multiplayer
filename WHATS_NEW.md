@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: matches run almost twice as fast
+
+- A frame of a match takes 124 instead of 227 microseconds on one core, and 24 matches at once make 135,000 instead of
+  73,000 frames a second (Core i7-13700K). No bit of a match changes: the physics now solves four joints or contacts at
+  once as the engine does, and keeps what did not move.
+- `match_speed` prints a fingerprint of 16 fixed matches, which shows whether a change alters any bit of 320,000 frames.
+
 ## 2026-12-29: players move with the game's own classes
 
 - Standing, walking, jumping, balance and drag are one file per class of the game now, with its names and steps. All

@@ -7,6 +7,7 @@ const MOST_LOOSE: usize = 16;
 const SORTED_ALONG_THE_WAY_FROM: usize = 16;
 const LEVELS: usize = 3;
 const ACROSS: usize = 4;
+const WAYS: usize = 8;
 
 /// The engine puts new shapes here until the next tree is grown. Shapes that move are taken out and put in again, so
 /// their order changes in every step.
@@ -14,11 +15,18 @@ const ACROSS: usize = 4;
 pub struct Newcomers {
     settled: Vec<ShapeId>,
     is_sorted: bool,
-    sorted: Vec<Vec<ShapeId>>,
+    sorted: Sorted,
     loose: Vec<ShapeId>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Debug, Default)]
+struct Sorted {
+    settled: Vec<(ShapeId, Span)>,
+    gone: Vec<ShapeId>,
+    ways: [Option<Vec<ShapeId>>; WAYS],
+}
+
+#[derive(Clone, Copy, Debug)]
 struct Item {
     shape: ShapeId,
     middle: Vec3,
@@ -47,9 +55,7 @@ impl Newcomers {
     pub fn remove(&mut self, shape: ShapeId) {
         if let Some(place) = self.settled.iter().position(|known| *known == shape) {
             self.settled.swap_remove(place);
-            for order in &mut self.sorted {
-                order.retain(|known| *known != shape);
-            }
+            self.sorted.remove(shape);
         } else if let Some(place) = self.loose.iter().position(|known| *known == shape) {
             self.loose.swap_remove(place);
         }
@@ -59,31 +65,47 @@ impl Newcomers {
         if std::mem::replace(&mut self.is_sorted, true) {
             return;
         }
-        let around = self.settled.iter().fold(Span::NOTHING, |around, shape| around.with(spans[*shape]));
-        let extents = (around.high - around.low) * 0.5;
-        let axis = if extents.y.abs() < extents.z.abs() { 1 } else { 2 };
-        let mut shapes = self.settled.clone();
-        shapes.sort_by(|one, other| spans[*one].low[axis].total_cmp(&spans[*other].low[axis]));
-        let item = |shape: ShapeId| {
-            let Span { low, high } = spans[shape];
-            Item { shape, middle: (high + low) * 0.5, half: (high - low) * 0.5 }
-        };
-        let items: Vec<Item> = shapes.into_iter().map(item).collect();
-        let ways = if items.len() < SORTED_ALONG_THE_WAY_FROM { 1 } else { 8 };
-        let middle = (around.high + around.low) * 0.5;
-        self.sorted = (0..ways)
-            .map(|way| {
-                let mut found = Vec::new();
-                lay_out(&items, Bucket { middle, is_across: false }, LEVELS, 3 - axis, direction(way), &mut found);
-                found
-            })
-            .collect();
+        self.sorted.gone.clear();
+        self.sorted.ways = Default::default();
+        self.sorted.settled.clear();
+        self.sorted.settled.extend(self.settled.iter().map(|shape| (*shape, spans[*shape])));
     }
 
-    pub fn along(&self, along: Vec3) -> impl Iterator<Item = ShapeId> {
+    pub fn along(&mut self, along: Vec3) -> impl Iterator<Item = ShapeId> {
         let [x, y, z] = along.to_array().map(|part| usize::from(part.is_sign_negative()));
-        let sorted = self.sorted.get(z | y << 1 | x << 2).or(self.sorted.first());
-        self.loose.iter().chain(sorted.into_iter().flatten()).copied()
+        self.loose.iter().chain(self.sorted.along(z | y << 1 | x << 2)).copied()
+    }
+}
+
+impl Sorted {
+    fn remove(&mut self, shape: ShapeId) {
+        self.gone.push(shape);
+        for order in self.ways.iter_mut().flatten() {
+            order.retain(|known| *known != shape);
+        }
+    }
+
+    fn along(&mut self, way: usize) -> &[ShapeId] {
+        let way = if self.settled.len() < SORTED_ALONG_THE_WAY_FROM { 0 } else { way };
+        if self.ways[way].is_none() {
+            self.ways[way] = Some(self.laid_out(way));
+        }
+        self.ways[way].as_deref().unwrap_or_default()
+    }
+
+    fn laid_out(&self, way: usize) -> Vec<ShapeId> {
+        let around = self.settled.iter().fold(Span::NOTHING, |around, (_, span)| around.with(*span));
+        let extents = (around.high - around.low) * 0.5;
+        let axis = if extents.y.abs() < extents.z.abs() { 1 } else { 2 };
+        let mut settled = self.settled.clone();
+        settled.sort_by(|(_, one), (_, other)| one.low[axis].total_cmp(&other.low[axis]));
+        let item = |(shape, Span { low, high })| Item { shape, middle: (high + low) * 0.5, half: (high - low) * 0.5 };
+        let items: Vec<Item> = settled.into_iter().map(item).collect();
+        let whole = Bucket { middle: (around.high + around.low) * 0.5, is_across: false };
+        let mut found = Vec::with_capacity(items.len());
+        lay_out(&items, whole, LEVELS, 3 - axis, direction(way), &mut found);
+        found.retain(|shape| !self.gone.contains(shape));
+        found
     }
 }
 

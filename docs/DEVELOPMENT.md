@@ -78,8 +78,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights,
   the weapons that lie around and the parts of its maps. With `| cargo run -p sf-progress -- note matches` the result goes to
   `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
-  `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` prints how many frames a second
-  whole matches run with players that move at random, one match and one on each core.
+  `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` plays 16 fixed
+  matches of 20,000 frames with players that move at random and prints a fingerprint of each, then how long a frame
+  takes on one core and how many frames a second one match on each core makes. With `fingerprints` behind the folder it
+  stops after those, in a few seconds. A fingerprint stays the same as long as no bit of a body changes. Compare them
+  before and after a change that must not change the game: rare cases show in them that no recording has.
 - **Client:** `cargo run --release -p sf-client -- "<game folder>/StickFight_Data"` starts the game in its join room;
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close
   the menu; only its QUIT GAME ends the game. A level number behind the folder opens that level to look at.

@@ -153,7 +153,7 @@ impl Index {
         self.newcomers.sort(spans);
     }
 
-    fn along(&self, cast: &Cast, spans: &[Span]) -> Vec<ShapeId> {
+    fn along(&mut self, cast: &Cast, spans: &[Span]) -> Vec<ShapeId> {
         let way = cast.way();
         let mut found = self.tree.along(cast.along, &way);
         found.extend(self.newcomers.along(cast.along).filter(|shape| spans[*shape].meets(&way)));
@@ -283,9 +283,11 @@ impl Scene {
                 active.swap_remove(at);
             }
         }
-        active.extend(
-            (0..self.bodies.len()).filter(|body| is_awake(*body) && !active.contains(body)).collect::<Vec<_>>(),
-        );
+        let mut is_new = vec![true; self.bodies.len()];
+        for body in &active {
+            is_new[*body] = false;
+        }
+        active.extend((0..self.bodies.len()).filter(|body| is_new[*body] && is_awake(*body)));
         let moved = active.iter().filter_map(|body| self.queries.owned.get(body)).flatten().copied();
         let moved: Vec<ShapeId> = moved.filter(|shape| !self.queries.placed.contains(shape)).collect();
         self.queries.active = active;

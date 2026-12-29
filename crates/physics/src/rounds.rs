@@ -1,88 +1,130 @@
 pub type Bodies = [Option<usize>; 2];
 
-/// No body appears twice in a round, so the engine can solve four contacts of one at once. The order of the rounds
-/// decides how a stack settles.
-pub fn in_rounds(constraints: &[Bodies], body_count: usize) -> Vec<Vec<usize>> {
-    let mut taken: Vec<Vec<bool>> = vec![vec![]; body_count];
-    let mut rounds: Vec<Vec<usize>> = Vec::new();
-    let mut last_round = vec![0; body_count];
-    let mut fixed = Vec::new();
-    for (index, bodies) in constraints.iter().enumerate() {
-        let [Some(a), Some(b)] = *bodies else {
-            fixed.push(index);
-            continue;
-        };
-        let is_free = |round: usize| [a, b].iter().all(|body| !taken[*body].get(round).copied().unwrap_or(false));
-        let most = taken[a].len().max(taken[b].len());
-        let round = (0..most).find(|round| is_free(*round)).unwrap_or(most);
+const IN_A_WORD: usize = u64::BITS as usize;
+const IN_NO_ROUND: usize = usize::MAX;
+
+#[derive(Clone, Debug, Default)]
+pub struct Rounds {
+    taken: Vec<Vec<u64>>,
+    next: Vec<usize>,
+    round_of: Vec<usize>,
+    ends: Vec<usize>,
+    order: Vec<usize>,
+}
+
+impl Rounds {
+    /// No body appears twice in a round, so the engine can solve four contacts of one at once. The order of the rounds
+    /// decides how a stack settles.
+    pub fn sort(&mut self, constraints: &[Bodies], body_count: usize) {
+        for taken in &mut self.taken {
+            taken.clear();
+            taken.resize(body_count, 0);
+        }
+        self.next.clear();
+        self.next.resize(body_count, 0);
+        self.round_of.clear();
+        self.round_of.resize(constraints.len(), IN_NO_ROUND);
+        for (index, bodies) in constraints.iter().enumerate() {
+            if let [Some(a), Some(b)] = *bodies {
+                let round = self.first_free_for(a, b);
+                self.round_of[index] = round;
+                for body in [a, b] {
+                    self.next[body] = self.next[body].max(round + 1);
+                }
+            }
+        }
+        for (index, bodies) in constraints.iter().enumerate() {
+            if let [Some(body), None] | [None, Some(body)] = *bodies {
+                self.round_of[index] = self.next[body];
+                self.next[body] += 1;
+            }
+        }
+        self.count();
+        self.level(constraints);
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &[usize]> {
+        (0..self.ends.len()).map(|round| &self.order[self.start_of(round)..self.ends[round]])
+    }
+
+    fn first_free_for(&mut self, a: usize, b: usize) -> usize {
+        let free = |taken: &Vec<u64>| !(taken[a] | taken[b]);
+        let word = self.taken.iter().position(|taken| free(taken) != 0).unwrap_or(self.taken.len());
+        if word == self.taken.len() {
+            self.taken.push(vec![0; self.next.len()]);
+        }
+        let taken = &mut self.taken[word];
+        let bit = free(taken).trailing_zeros();
         for body in [a, b] {
-            if taken[body].len() <= round {
-                taken[body].resize(round + 1, false);
-            }
-            taken[body][round] = true;
-            last_round[body] = last_round[body].max(round + 1);
+            taken[body] |= 1 << bit;
         }
-        place(&mut rounds, round, index);
+        word * IN_A_WORD + bit as usize
     }
-    fixed_after(&mut rounds, constraints, fixed, last_round);
-    for round in &mut rounds {
-        round.sort_unstable();
-    }
-    levelled(&rounds, constraints)
-}
 
-fn fixed_after(rounds: &mut Vec<Vec<usize>>, constraints: &[Bodies], fixed: Vec<usize>, mut next: Vec<usize>) {
-    for index in fixed {
-        if let Some(body) = constraints[index].iter().flatten().next() {
-            place(rounds, next[*body], index);
-            next[*body] += 1;
+    fn count(&mut self) {
+        let placed = || self.round_of.iter().filter(|round| **round != IN_NO_ROUND);
+        self.ends.clear();
+        self.ends.resize(placed().max().map_or(0, |last| last + 1), 0);
+        for round in placed() {
+            self.ends[*round] += 1;
+        }
+        let mut start = 0;
+        for end in &mut self.ends {
+            start += std::mem::replace(end, start);
+        }
+        self.order.clear();
+        self.order.resize(start, 0);
+        for (index, round) in self.round_of.iter().enumerate().filter(|(_, round)| **round != IN_NO_ROUND) {
+            self.order[self.ends[*round]] = index;
+            self.ends[*round] += 1;
         }
     }
-}
 
-fn place(rounds: &mut Vec<Vec<usize>>, round: usize, index: usize) {
-    if rounds.len() <= round {
-        rounds.resize(round + 1, vec![]);
+    fn start_of(&self, round: usize) -> usize {
+        if round == 0 { 0 } else { self.ends[round - 1] }
     }
-    rounds[round].push(index);
-}
 
-fn levelled(rounds: &[Vec<usize>], constraints: &[Bodies]) -> Vec<Vec<usize>> {
-    let mut order = rounds.concat();
-    let mut ends: Vec<usize> =
-        rounds.iter().scan(0, |end, round| Some(*end + round.len()).inspect(|new| *end = *new)).collect();
-    let average = order.len().checked_div(rounds.len()).unwrap_or_default();
-    let start_of = |ends: &[usize], round: usize| if round == 0 { 0 } else { ends[round - 1] };
-    for round in (1..rounds.len()).rev() {
-        let mut busy: Vec<usize> =
-            order[ends[round - 1]..ends[round]].iter().flat_map(|index| constraints[*index]).flatten().collect();
-        let earlier =
-            (0..round).rev().flat_map(|from| (start_of(&ends, from)..ends[from]).rev().map(move |at| (from, at)));
-        for (from, at) in earlier.collect::<Vec<_>>() {
-            if ends[round] - ends[round - 1] >= average {
-                break;
-            }
-            let moved = order[at];
-            let bodies = constraints[moved].iter().flatten();
-            if bodies.clone().any(|body| busy.contains(body)) {
+    fn level(&mut self, constraints: &[Bodies]) {
+        let average = self.order.len().checked_div(self.ends.len()).unwrap_or_default();
+        for round in (1..self.ends.len()).rev() {
+            if self.ends[round] - self.ends[round - 1] >= average {
                 continue;
             }
-            busy.extend(bodies);
-            let mut gap = at;
-            for end in &mut ends[from..round] {
-                *end -= 1;
-                order[gap] = order[*end];
-                gap = *end;
+            let own = &self.order[self.ends[round - 1]..self.ends[round]];
+            let mut busy: Vec<usize> = own.iter().flat_map(|index| constraints[*index]).flatten().collect();
+            for from in (0..round).rev() {
+                for at in (self.start_of(from)..self.ends[from]).rev() {
+                    if self.ends[round] - self.ends[round - 1] >= average {
+                        break;
+                    }
+                    let moved = self.order[at];
+                    let bodies = constraints[moved].iter().flatten();
+                    if bodies.clone().any(|body| busy.contains(body)) {
+                        continue;
+                    }
+                    busy.extend(bodies);
+                    let mut gap = at;
+                    for end in &mut self.ends[from..round] {
+                        *end -= 1;
+                        self.order[gap] = self.order[*end];
+                        gap = *end;
+                    }
+                    self.order[gap] = moved;
+                }
             }
-            order[gap] = moved;
         }
     }
-    (0..rounds.len()).map(|round| order[start_of(&ends, round)..ends[round]].to_vec()).collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::in_rounds;
+    use super::{Bodies, Rounds};
+
+    fn in_rounds(constraints: &[Bodies], body_count: usize) -> Vec<Vec<usize>> {
+        let mut rounds = Rounds::default();
+        rounds.sort(constraints, body_count);
+        rounds.iter().map(<[usize]>::to_vec).collect()
+    }
 
     #[test]
     fn a_stack_alternates_and_the_floor_waits_for_its_body() {
@@ -97,5 +139,12 @@ mod tests {
         assert_eq!(in_rounds(&six, 5), [vec![1, 3, 4], vec![5, 0, 2]]);
         let nine = [&six[..], &[floor(5), floor(6), floor(7)]].concat();
         assert_eq!(in_rounds(&nine, 8), [vec![1, 3, 4, 5, 6], vec![7, 8, 0, 2]]);
+    }
+
+    #[test]
+    fn a_body_that_touches_more_than_a_word_of_others_gets_a_round_for_each() {
+        const OTHERS: usize = 70;
+        let all: Vec<Bodies> = (1..=OTHERS).map(|other| [Some(0), Some(other)]).collect();
+        assert_eq!(in_rounds(&all, OTHERS + 1), (0..OTHERS).map(|index| vec![index]).collect::<Vec<_>>());
     }
 }

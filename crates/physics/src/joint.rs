@@ -1,7 +1,7 @@
 use crate::constraint::Mover;
 use crate::limits;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
-use crate::rows::{Row, Rows};
+use crate::rows::{Drawn, Row};
 use crate::sse;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,60 +76,49 @@ impl Frames {
 }
 
 impl Joint {
-    pub fn rows(
-        &self,
-        bodies: [Option<usize>; 2],
-        [a, b]: [&Mover; 2],
-        frames_in_centers: &[Transform; 2],
-        seconds: f32,
-    ) -> Rows {
+    pub fn draw(&self, [a, b]: [&Mover; 2], frames_in_centers: &[Transform; 2], rows: &mut Drawn) {
         let frames = Frames::of([a, b], frames_in_centers);
         let arms = [frames.b.position - a.center.position, frames.b.position - b.center.position];
-        let mut drives = Vec::new();
-        self.drives(&frames, &mut drives);
-        let mut limits = Vec::new();
-        limits::turning(self, &frames, &mut limits);
-        limits::moving(self, &frames, arms, &mut limits);
-        let (soft, limits): (Vec<Row>, Vec<Row>) = limits.into_iter().partition(Row::is_soft);
-        drives.extend(soft);
-        let mut locks = Vec::new();
-        self.locks(&frames, arms, &mut locks);
-        Rows::new(bodies, [a, b], &drives, locks, limits, seconds)
+        rows.clear();
+        self.drives(&frames, rows);
+        limits::turning(self, &frames, rows);
+        limits::moving(self, &frames, arms, rows);
+        self.locks(&frames, arms, rows);
     }
 
-    fn drives(&self, frames: &Frames, rows: &mut Vec<Row>) {
+    fn drives(&self, frames: &Frames, rows: &mut Drawn) {
         let is_on = |drive: Drive| drive.spring != 0.0 || drive.damper != 0.0;
         let target = if dot4(frames.b_in_a.rotation, self.target) > 0.0 { self.target } else { self.target * -1.0 };
         let off = target.conjugate() * frames.b_in_a.rotation;
         if is_on(self.twist_drive) && self.twist != Freedom::Locked {
-            rows.push(Row::turning(frames.axes_b[0], -2.0 * off.x).driven(self.twist_drive));
+            rows.drive(Row::turning(frames.axes_b[0], -2.0 * off.x).driven(self.twist_drive));
         }
         if is_on(self.swing_drive) {
             let error = off.rotate(vec3(1.0, 0.0, 0.0));
             if self.swing[0] != Freedom::Locked {
-                rows.push(Row::turning(frames.axes_b[1], error.z).driven(self.swing_drive));
+                rows.drive(Row::turning(frames.axes_b[1], error.z).driven(self.swing_drive));
             }
             if self.swing[1] != Freedom::Locked {
-                rows.push(Row::turning(frames.axes_b[2], -error.y).driven(self.swing_drive));
+                rows.drive(Row::turning(frames.axes_b[2], -error.y).driven(self.swing_drive));
             }
         }
     }
 
-    fn locks(&self, frames: &Frames, arms: [Vec3; 2], rows: &mut Vec<Row>) {
+    fn locks(&self, frames: &Frames, arms: [Vec3; 2], rows: &mut Drawn) {
         let turning = [self.twist, self.swing[0], self.swing[1]];
         if turning.contains(&Freedom::Locked) {
             let axes = turning_axes(frames.a.rotation, frames.b.rotation);
             let off = frames.a.rotation.conjugate() * frames.b.rotation;
             for ((axis, error), freedom) in axes.into_iter().zip([off.x, off.y, off.z]).zip(turning) {
                 if freedom == Freedom::Locked {
-                    rows.push(Row::turning(axis, -error));
+                    rows.lock(Row::turning(axis, -error));
                 }
             }
         }
         let offset = frames.b_in_a.position;
         for ((axis, error), freedom) in frames.axes_a.into_iter().zip([offset.x, offset.y, offset.z]).zip(self.linear) {
             if freedom == Freedom::Locked {
-                rows.push(Row::moving(axis, arms, -error));
+                rows.lock(Row::moving(axis, arms, -error));
             }
         }
     }

@@ -1,6 +1,7 @@
 //! PhysX 3.3.3, which the game has, solves on whole velocities and world-space spin. Version 3.4 solves on changes, which
 //! is the same on paper and gives other last bits.
 
+use crate::four::{AT_ONCE, Four, Four3, FourMotions};
 use crate::friction::{Held, Patch, Surface};
 use crate::manifold::Contact;
 use crate::math::{Mat33, Transform, Vec3, vec3};
@@ -33,10 +34,45 @@ pub enum Arithmetic<'a> {
 
 #[derive(Clone, Debug)]
 pub struct Constraint {
-    four_at_once: bool,
     pub bodies: [Option<usize>; 2],
     inverse_masses: [f32; 2],
     pub sides: Vec<Side>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FourConstraints {
+    inverse_masses: [Four; 2],
+    pub sides: Vec<FourSides>,
+}
+
+#[derive(Clone, Debug)]
+pub struct FourSides {
+    normal: Four3,
+    points: Vec<FourPoints>,
+    friction: Vec<FourFrictions>,
+    static_friction: Four,
+    dynamic_friction: Four,
+    pub broken: [bool; AT_ONCE],
+}
+
+#[derive(Clone, Copy, Debug)]
+struct FourPoints {
+    arms: [Four3; 2],
+    turns: [Four3; 2],
+    velocity_scale: Four,
+    error: Four,
+    unbiased_error: Four,
+    impulse: Four,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct FourFrictions {
+    axis: Four3,
+    arms: [Four3; 2],
+    turns: [Four3; 2],
+    velocity_scale: Four,
+    bias: Four,
+    impulse: Four,
 }
 
 #[derive(Clone, Debug)]
@@ -66,7 +102,7 @@ struct Row {
     impulse: f32,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 struct FrictionRow {
     axis: Vec3,
     arm_a: Vec3,
@@ -98,16 +134,16 @@ impl Constraint {
                 points.resize(*most, points[points.len() - 1]);
             }
         }
-        Self { four_at_once: four, bodies, inverse_masses: movers.map(|mover| mover.inverse_mass), sides }
+        Self { bodies, inverse_masses: movers.map(|mover| mover.inverse_mass), sides }
     }
 
     pub fn solve(&mut self, a: &mut Motion, b: &mut Motion, with_friction: bool) {
         let is_static = self.bodies[1].is_none();
         let mut pushed = Pushed { motions: [a, b], inverse_masses: self.inverse_masses, is_static };
         for side in &mut self.sides {
-            let total = if self.four_at_once { side.push_in_a_batch(&mut pushed) } else { side.push(&mut pushed) };
+            let total = side.push(&mut pushed);
             if with_friction {
-                side.rub(&mut pushed, total, self.four_at_once);
+                side.rub(&mut pushed, total);
             }
         }
     }
@@ -125,7 +161,7 @@ impl Constraint {
 }
 
 impl Side {
-    fn new([a, b]: [&Mover; 2], Held { points, patch }: &Held, rates: &Rates, four: bool) -> Self {
+    fn new([a, b]: [&Mover; 2], Held { points, patch, .. }: &Held, rates: &Rates, four: bool) -> Self {
         let normal = points[0].normal;
         let squared = if four { 1.0 } else { sse::dot(normal, normal) };
         let masses = [a.inverse_mass * squared, -b.inverse_mass * squared];
@@ -156,48 +192,142 @@ impl Side {
         total
     }
 
-    fn push_in_a_batch(&mut self, Pushed { motions: [a, b], inverse_masses, is_static }: &mut Pushed) -> f32 {
-        let [mass_a, mass_b] = *inverse_masses;
-        let (mut speed_a, mut speed_b) = (sse::dot(a.velocity, self.normal), sse::dot(b.velocity, self.normal));
-        let (mut total, mut changed) = (0.0, 0.0);
-        for row in &mut self.points {
-            let of_a = speed_a + sse::dot(a.spin, row.arm_a);
-            let speed = if *is_static { of_a } else { of_a - (speed_b + sse::dot(b.spin, row.arm_b)) };
-            let change = row.push(speed);
-            changed += change;
-            speed_a += mass_a * change;
-            a.spin = row.turn_a * change + a.spin;
-            if !*is_static {
-                speed_b -= mass_b * change;
-                b.spin -= row.turn_b * change;
-            }
-            total += row.impulse;
-        }
-        a.velocity = self.normal * (changed * mass_a) + a.velocity;
-        if !*is_static {
-            b.velocity -= self.normal * (changed * mass_b);
-        }
-        total
-    }
-
-    fn rub(&mut self, Pushed { motions: [a, b], inverse_masses, is_static }: &mut Pushed, total: f32, four: bool) {
+    fn rub(&mut self, Pushed { motions: [a, b], inverse_masses, is_static }: &mut Pushed, total: f32) {
         let [mass_a, mass_b] = *inverse_masses;
         let (holds, slides) = (self.surface.static_friction * total, self.surface.dynamic_friction * total);
-        // Version 3.3.3 never lets a batch of four hold at more than the dynamic limit.
-        let most = if four { slides } else { holds };
         for row in &mut self.friction {
             let speed = relative_speed(a, b, row.axis, [row.arm_a, row.arm_b], *is_static);
             let wanted = (row.impulse - row.bias * row.velocity_scale) - speed * row.velocity_scale;
-            self.broken |= wanted.abs() > holds;
-            let impulse = if wanted.abs() > most { slides.min((-slides).max(wanted)) } else { wanted };
+            let slips = wanted.abs() > holds;
+            self.broken |= slips;
+            let impulse = if slips { slides.min((-slides).max(wanted)) } else { wanted };
             let change = impulse - row.impulse;
             row.impulse = impulse;
-            a.velocity = if four { row.axis * (change * mass_a) } else { (row.axis * mass_a) * change } + a.velocity;
+            a.velocity = (row.axis * mass_a) * change + a.velocity;
             a.spin = row.turn_a * change + a.spin;
             if !*is_static {
-                b.velocity -= if four { row.axis * (change * mass_b) } else { (row.axis * mass_b) * change };
+                b.velocity -= (row.axis * mass_b) * change;
                 b.spin -= row.turn_b * change;
             }
+        }
+    }
+}
+
+impl FourConstraints {
+    pub fn of(four: [&Constraint; AT_ONCE]) -> Self {
+        let sides = (0..four[0].sides.len()).map(|side| FourSides::of(four.map(|constraint| &constraint.sides[side])));
+        Self {
+            inverse_masses: [0, 1].map(|body| Four::of(four, |constraint| constraint.inverse_masses[body])),
+            sides: sides.collect(),
+        }
+    }
+
+    pub fn solve(&mut self, a: &mut FourMotions, b: &mut FourMotions, with_friction: bool) {
+        for side in &mut self.sides {
+            let total = side.push(self.inverse_masses, a, b);
+            if with_friction {
+                side.rub(self.inverse_masses, a, b, total);
+            }
+        }
+    }
+
+    pub fn drop_bias(&mut self) {
+        for side in &mut self.sides {
+            for row in &mut side.points {
+                row.error = row.unbiased_error;
+            }
+            for row in &mut side.friction {
+                row.bias = Four::default();
+            }
+        }
+    }
+}
+
+impl FourSides {
+    fn of(four: [&Side; AT_ONCE]) -> Self {
+        let points = (0..four[0].points.len()).map(|point| FourPoints::of(four.map(|side| &side.points[point])));
+        let frictions = four.iter().map(|side| side.friction.len()).max().unwrap_or_default();
+        let nothing = FrictionRow::default();
+        let friction =
+            (0..frictions).map(|row| FourFrictions::of(four.map(|side| side.friction.get(row).unwrap_or(&nothing))));
+        Self {
+            normal: Four3::of(four, |side| side.normal),
+            points: points.collect(),
+            friction: friction.collect(),
+            static_friction: Four::of(four, |side| side.surface.static_friction),
+            dynamic_friction: Four::of(four, |side| side.surface.dynamic_friction),
+            broken: [false; AT_ONCE],
+        }
+    }
+
+    fn push(&mut self, [mass_a, mass_b]: [Four; 2], a: &mut FourMotions, b: &mut FourMotions) -> Four {
+        let (mut speed_a, mut speed_b) = (a.velocity_along(self.normal), b.velocity_along(self.normal));
+        let (mut total, mut changed) = (Four::default(), Four::default());
+        for row in &mut self.points {
+            let speed = (speed_a + a.spin_along(row.arms[0])) - (speed_b + b.spin_along(row.arms[1]));
+            let none = Four::default();
+            let wanted = (row.error - speed * row.velocity_scale).at_least(none - row.impulse);
+            let impulse = row.impulse + wanted;
+            let change = impulse - row.impulse;
+            row.impulse = impulse;
+            changed = changed + change;
+            speed_a = speed_a + mass_a * change;
+            speed_b = speed_b - mass_b * change;
+            a.turn(row.turns[0] * change);
+            b.turn_back(row.turns[1] * change);
+            total = total + impulse;
+        }
+        a.push(self.normal * (changed * mass_a));
+        b.push_back(self.normal * (changed * mass_b));
+        total
+    }
+
+    /// Version 3.3.3 never lets a batch of four hold at more than the dynamic limit.
+    fn rub(&mut self, [mass_a, mass_b]: [Four; 2], a: &mut FourMotions, b: &mut FourMotions, total: Four) {
+        let (holds, slides) = (self.static_friction * total, self.dynamic_friction * total);
+        for row in &mut self.friction {
+            let speed = a.speed_along(row.axis, row.arms[0]) - b.speed_along(row.axis, row.arms[1]);
+            let wanted = (row.impulse - row.bias * row.velocity_scale) - speed * row.velocity_scale;
+            for (broken, (wanted, holds)) in self.broken.iter_mut().zip(wanted.0.into_iter().zip(holds.0)) {
+                *broken |= wanted.abs() > holds;
+            }
+            let within = wanted.at_least(Four::default() - slides).at_most(slides);
+            let impulse = Four(std::array::from_fn(|place| {
+                let wanted = wanted.0[place];
+                if wanted.abs() > slides.0[place] { within.0[place] } else { wanted }
+            }));
+            let change = impulse - row.impulse;
+            row.impulse = impulse;
+            a.push(row.axis * (change * mass_a));
+            a.turn(row.turns[0] * change);
+            b.push_back(row.axis * (change * mass_b));
+            b.turn_back(row.turns[1] * change);
+        }
+    }
+}
+
+impl FourPoints {
+    fn of(four: [&Row; AT_ONCE]) -> Self {
+        Self {
+            arms: [Four3::of(four, |row| row.arm_a), Four3::of(four, |row| row.arm_b)],
+            turns: [Four3::of(four, |row| row.turn_a), Four3::of(four, |row| row.turn_b)],
+            velocity_scale: Four::of(four, |row| row.velocity_scale),
+            error: Four::of(four, |row| row.error),
+            unbiased_error: Four::of(four, |row| row.unbiased_error),
+            impulse: Four::of(four, |row| row.impulse),
+        }
+    }
+}
+
+impl FourFrictions {
+    fn of(four: [&FrictionRow; AT_ONCE]) -> Self {
+        Self {
+            axis: Four3::of(four, |row| row.axis),
+            arms: [Four3::of(four, |row| row.arm_a), Four3::of(four, |row| row.arm_b)],
+            turns: [Four3::of(four, |row| row.turn_a), Four3::of(four, |row| row.turn_b)],
+            velocity_scale: Four::of(four, |row| row.velocity_scale),
+            bias: Four::of(four, |row| row.bias),
+            impulse: Four::of(four, |row| row.impulse),
         }
     }
 }
@@ -261,8 +391,8 @@ fn friction_rows(normal: Vec3, [a, b]: [&Mover; 2], patch: &Patch, rates: &Rates
     let first = if sse::dot(along, along) > ALREADY_SLIDING { along } else { fallback };
     let first = if four { first * (1.0 / sse::dot(first, first).sqrt()) } else { sse::normalized(first) };
     let second = normal.cross(first);
-    let mut rows = Vec::with_capacity(patch.anchors.len() * 2);
-    for anchor in &patch.anchors {
+    let mut rows = Vec::with_capacity(4);
+    for anchor in patch.anchors.iter() {
         let reach_a = sse::rotate(a.center.rotation, anchor.on_a);
         let reach_b = sse::rotate(b.center.rotation, anchor.on_b);
         let slip = (reach_a + a.center.position) - (reach_b + b.center.position);

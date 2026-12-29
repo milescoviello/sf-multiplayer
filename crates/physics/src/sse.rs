@@ -93,11 +93,11 @@ pub fn reciprocal_estimate(value: f32) -> f32 {
     if !value.is_normal() {
         return if value.is_infinite() { 0.0 * sign } else { sign / 0.0 };
     }
-    let step = f64::from((bits & MANTISSA) >> 12);
-    let middle = 1.0 + (step + 0.5) / 2048.0;
-    let rounded = (8192.0 / middle + 0.5).floor() / 8192.0;
-    let exponent = (bits >> 23 & 0xff).cast_signed() - 127;
-    let result = rounded * f64::from(-exponent).exp2();
+    let middle_of_the_step = 4096 + 2 * ((bits & MANTISSA) >> 12) + 1;
+    let rounded = ((1 << 26) + middle_of_the_step) / (2 * middle_of_the_step);
+    let exponent = u64::from(bits >> 23 & 0xff);
+    let scale = f64::from_bits((1023 + 127 - 13 - exponent) << 52);
+    let result = f64::from(rounded) * scale;
     if result < f64::from(f32::MIN_POSITIVE) { 0.0 * sign } else { result as f32 * sign }
 }
 

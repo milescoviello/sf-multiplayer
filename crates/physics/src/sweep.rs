@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use crate::bounds::Bounds;
 
-const LOWEST: usize = usize::MAX - 1;
-const HIGHEST: usize = usize::MAX;
+const LOWEST: usize = LARGEST_SHAPE - 1;
+const HIGHEST: usize = LARGEST_SHAPE;
+const LARGEST_SHAPE: usize = (u32::MAX >> 1) as usize;
 const AXES: usize = 3;
 
 /// Pairs come out in the engine's own order. The order numbers the contacts, and the numbers decide how they are solved.
@@ -14,23 +15,52 @@ pub struct Sweep {
     leaving: Vec<usize>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 struct Axis {
-    values: Vec<u32>,
-    ends: Vec<End>,
-    places: Vec<[usize; 2]>,
+    ends: Vec<Placed>,
+    places: Vec<[u32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug)]
-struct End {
-    shape: usize,
-    is_high: bool,
+struct End(u32);
+
+#[derive(Clone, Copy, Debug)]
+struct Placed(u64);
+
+impl Placed {
+    fn at(value: u32, end: End) -> Self {
+        Self(u64::from(value) << u32::BITS | u64::from(end.0))
+    }
+
+    fn end(self) -> End {
+        End(self.0 as u32)
+    }
+
+    fn value(self) -> u32 {
+        (self.0 >> u32::BITS) as u32
+    }
 }
 
 impl End {
+    fn of(shape: usize, is_high: bool) -> Self {
+        Self((shape as u32) << 1 | u32::from(is_high))
+    }
+
+    fn shape(self) -> usize {
+        self.0 as usize >> 1
+    }
+
+    fn is_high(self) -> bool {
+        self.0 & 1 == 1
+    }
+
+    fn is_like(self, other: Self) -> bool {
+        (self.0 ^ other.0) & 1 == 0
+    }
+
     fn value(self, bounds: &[Bounds], axis: usize) -> u32 {
-        let own = &bounds[self.shape];
-        if self.is_high { own.high[axis] } else { own.low[axis] }
+        let own = &bounds[self.shape()];
+        if self.is_high() { own.high[axis] } else { own.low[axis] }
     }
 }
 
@@ -54,8 +84,8 @@ enum Change {
 
 impl Default for Sweep {
     fn default() -> Self {
-        let end = |shape: usize| End { shape, is_high: shape == HIGHEST };
-        let axis = || Axis { values: vec![0, u32::MAX], ends: vec![end(LOWEST), end(HIGHEST)], places: vec![] };
+        let ends = [Placed::at(0, End::of(LOWEST, false)), Placed::at(u32::MAX, End::of(HIGHEST, true))];
+        let axis = || Axis { ends: ends.to_vec(), places: vec![] };
         Self { axes: std::array::from_fn(|_| axis()), pairs: BTreeMap::new(), leaving: vec![] }
     }
 }
@@ -79,12 +109,17 @@ impl Sweep {
         self.pairs.retain(|(a, b), _| *a != shape && *b != shape);
     }
 
-    pub fn update(&mut self, bounds: &[Bounds], bodies: &[Option<usize>], created: &[usize]) -> Changes {
+    pub fn update(
+        &mut self,
+        bounds: &[Bounds],
+        body_of: impl Fn(usize) -> Option<usize>,
+        created: &[usize],
+    ) -> Changes {
         for line in &mut self.axes {
             line.remove(&self.leaving);
         }
         self.leaving.clear();
-        let can_meet = |a: usize, b: usize| (bodies[a].is_some() || bodies[b].is_some()) && bodies[a] != bodies[b];
+        let can_meet = |a: usize, b: usize| body_of(a) != body_of(b);
         let mut listed = Vec::new();
         for axis in 0..AXES {
             for change in self.pass(axis, bounds, &can_meet) {
@@ -99,32 +134,38 @@ impl Sweep {
     }
 
     fn pass(&mut self, axis: usize, bounds: &[Bounds], can_meet: &impl Fn(usize, usize) -> bool) -> Vec<Change> {
-        let others = [(axis + 1) % AXES, (axis + 2) % AXES];
-        let crosses = |a: usize, b: usize| others.iter().all(|axis| self.axes[*axis].crosses(a, b)) && can_meet(a, b);
-        let line = &self.axes[axis];
-        let last = line.ends.len() - 1;
-        let mut sorted: Vec<(u32, End)> = vec![(line.values[0], line.ends[0])];
         let mut changes = Vec::new();
-        for end in &line.ends[1..last] {
-            let own = &bounds[end.shape];
+        let mut line = std::mem::take(&mut self.axes[axis]);
+        let others = [(axis + 1) % AXES, (axis + 2) % AXES].map(|axis| &self.axes[axis]);
+        let crosses = |a: usize, b: usize| others.iter().all(|line| line.crosses(a, b)) && can_meet(a, b);
+        let mut has_moved = false;
+        let last = line.ends.len() - 1;
+        let ends = &mut line.ends[..last];
+        for index in 1..last {
+            let end = ends[index].end();
             let value = end.value(bounds, axis);
-            let place = sorted.partition_point(|(other, _)| *other <= value);
-            for (_, passed) in sorted[place..].iter().rev().filter(|(_, passed)| passed.is_high != end.is_high) {
-                if passed.shape == end.shape || !crosses(end.shape, passed.shape) {
+            let mut place = index;
+            while place > 0 && ends[place - 1].value() > value {
+                ends[place] = ends[place - 1];
+                place -= 1;
+                let passed = ends[place].end();
+                if passed.is_like(end) {
                     continue;
                 }
-                if end.is_high {
-                    changes.push(Change::Lost(end.shape, passed.shape));
-                } else if bounds[passed.shape].low[axis] < own.high[axis] {
-                    changes.push(Change::Met(end.shape, passed.shape));
+                let (own, other) = (end.shape(), passed.shape());
+                let is_apart = !end.is_high() && bounds[other].low[axis] >= bounds[own].high[axis];
+                if own == other || is_apart || !crosses(own, other) {
+                    continue;
                 }
+                changes.push(if end.is_high() { Change::Lost(own, other) } else { Change::Met(own, other) });
             }
-            sorted.insert(place, (value, *end));
+            ends[place] = Placed::at(value, end);
+            has_moved |= place != index;
         }
-        sorted.push((line.values[last], line.ends[last]));
-        let line = &mut self.axes[axis];
-        (line.values, line.ends) = sorted.into_iter().unzip();
-        line.find_places();
+        if has_moved {
+            line.find_places();
+        }
+        self.axes[axis] = line;
         changes
     }
 
@@ -138,15 +179,17 @@ impl Sweep {
         if created.is_empty() {
             return;
         }
-        let ends_of = |shape: &usize| [false, true].map(|is_high| End { shape: *shape, is_high });
+        let ends_of = |shape: &usize| [false, true].map(|is_high| End::of(*shape, is_high));
         // The engine sorts all three axes with one sorter, so ties keep the order of the axis before.
         let mut ends: Vec<End> = created.iter().flat_map(ends_of).collect();
         for (axis, line) in self.axes.iter_mut().enumerate() {
             ends.sort_by_key(|end| end.value(bounds, axis));
             line.insert(&ends, bounds, axis);
         }
-        let lows = self.axes[0].ends.iter().filter(|end| !end.is_high && end.shape < bounds.len());
-        let (new, old): (Vec<usize>, Vec<usize>) = lows.map(|end| end.shape).partition(|shape| created.contains(shape));
+        let ends = self.axes[0].ends.iter().map(|placed| placed.end());
+        let lows = ends.filter(|end| !end.is_high()).map(End::shape);
+        let (new, old): (Vec<usize>, Vec<usize>) =
+            lows.filter(|shape| *shape < bounds.len()).partition(|shape| created.contains(shape));
         for (index, shape) in new.iter().enumerate() {
             self.meet_from(*shape, &new[index + 1..], can_meet, listed);
         }
@@ -232,8 +275,9 @@ impl Axis {
 
     fn find_places(&mut self) {
         let last = self.ends.len() - 1;
-        for (index, end) in self.ends.iter().enumerate().take(last).skip(1) {
-            self.places[end.shape][usize::from(end.is_high)] = index;
+        for (index, placed) in self.ends.iter().enumerate().take(last).skip(1) {
+            let end = placed.end();
+            self.places[end.shape()][usize::from(end.is_high())] = index as u32;
         }
     }
 
@@ -241,24 +285,25 @@ impl Axis {
         if shapes.is_empty() {
             return;
         }
-        let kept = |(_, end): &(u32, End)| !shapes.contains(&end.shape);
-        (self.values, self.ends) = self.values.drain(..).zip(self.ends.drain(..)).filter(kept).unzip();
+        self.ends.retain(|placed| !shapes.contains(&placed.end().shape()));
         self.find_places();
     }
 
     fn insert(&mut self, sorted: &[End], bounds: &[Bounds], axis: usize) {
-        let mut new: Vec<(u32, End)> = sorted.iter().map(|end| (end.value(bounds, axis), *end)).collect();
-        let mut old: Vec<(u32, End)> = self.values.drain(..).zip(self.ends.drain(..)).collect();
+        let mut new: Vec<Placed> = sorted.iter().map(|end| Placed::at(end.value(bounds, axis), *end)).collect();
+        let mut old = std::mem::take(&mut self.ends);
         let mut merged = Vec::with_capacity(old.len() + new.len());
         merged.extend(old.pop());
-        while let Some((value, end)) = new.last() {
-            let fits = |below: &(u32, End)| if end.is_high { below.0 <= *value } else { below.0 < *value };
+        while let Some(next) = new.last() {
+            let value = next.value();
+            let fits =
+                |below: &Placed| if next.end().is_high() { below.value() <= value } else { below.value() < value };
             let next = if old.last().is_none_or(fits) { new.pop() } else { old.pop() };
             merged.extend(next);
         }
         merged.extend(old.into_iter().rev());
         merged.reverse();
-        (self.values, self.ends) = merged.into_iter().unzip();
+        self.ends = merged;
         self.places.resize(bounds.len(), [0, 0]);
         self.find_places();
     }
