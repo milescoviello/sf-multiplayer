@@ -6,7 +6,7 @@ use sf_maps::{GameMap, Node, NodeId, Part};
 use sf_physics::math::{Quat, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{Body, BodyId, ShapeId};
-use sf_stage::{Guided, Happening, Level, Look};
+use sf_stage::{Guided, Happening, Level, Look, MapSound};
 
 use super::Arena;
 use crate::net::{BrokenPiece, MovedObject, Platform};
@@ -19,6 +19,7 @@ pub(super) struct LiveMap {
     places_in_file: Vec<NodeId>,
     guided: Vec<Guided>,
     platforms: Vec<(usize, [f32; 2])>,
+    sounds: Vec<MapSound>,
 }
 
 fn local(node: &Node) -> Local {
@@ -52,7 +53,7 @@ impl Arena {
         }
         let guided = self.brawl.levels.get_mut(&MAP).map(|level| level.hold_what_the_host_moves(&mut self.stage));
         let places_in_file = map.places_in_file.clone();
-        self.map = LiveMap { places_in_file, guided: guided.unwrap_or_default(), platforms };
+        self.map = LiveMap { places_in_file, guided: guided.unwrap_or_default(), platforms, sounds: vec![] };
     }
 
     fn bodies_of_others(&self) -> Vec<(BodyId, Body)> {
@@ -97,7 +98,12 @@ impl Arena {
     pub fn take_broken_pieces(&mut self) -> Vec<BrokenPiece> {
         let news = std::mem::take(&mut self.brawl.news);
         let Some(level) = self.brawl.levels.get(&MAP) else { return Vec::new() };
+        let sounds = &mut self.map.sounds;
         let broken = news.into_iter().filter_map(|news| match news {
+            News::Happened { level: MAP, what: Happening::Heard(sound) } => {
+                sounds.push(sound);
+                None
+            }
             News::Happened { level: MAP, what: Happening::Break { node, force, multiplier } } => {
                 let index = index_of(&level.tree.nodes[node])?;
                 Some(BrokenPiece { index, force: Vec2::new(force.y, force.z), multiplier })
@@ -105,6 +111,10 @@ impl Arena {
             _ => None,
         });
         broken.collect()
+    }
+
+    pub fn take_sounds_of_the_map(&mut self) -> Vec<MapSound> {
+        std::mem::take(&mut self.map.sounds)
     }
 
     pub fn plays_here(&mut self, slot: u8) {

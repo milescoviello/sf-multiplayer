@@ -4,7 +4,7 @@ use sf_physics::script::{distance, length};
 use sf_physics::{BodyId, Push};
 
 use super::{Script, Touch};
-use crate::level::{Happening, Moment, middle_in};
+use crate::level::{Happening, MapSound, Moment, middle_in};
 use crate::vector;
 
 #[derive(Clone)]
@@ -50,6 +50,9 @@ impl DestructiblePiece {
         let share = if is_kinematic(moment) { 1.0 } else { LOOSE };
         if !self.breaks(force, multiplier, share) {
             return;
+        }
+        if is_kinematic(moment) {
+            moment.happened.push(Happening::Heard(MapSound::BreakingIce));
         }
         let center = moment.object().middle_of_looks(vector(self.own.middle));
         let strength = (f64::from(length(force)) / f64::from(self.own.threshold)) as f32;

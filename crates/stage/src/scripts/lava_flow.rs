@@ -73,6 +73,8 @@ impl Script for LavaFlow {
         let length = distance(start, end);
         moment.set_position(damage_cube, (start + end) * 0.5);
         moment.set_scale(damage_cube, vec3(0.5, 1.0, length));
-        moment.set_active(damage_cube, length >= 0.05);
+        let is_there = length >= 0.05;
+        moment.set_active(damage_cube, is_there);
+        moment.look().fades_to_volume = Some(if is_there { 0.5 } else { 0.0 });
     }
 }

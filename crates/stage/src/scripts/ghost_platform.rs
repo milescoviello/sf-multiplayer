@@ -3,7 +3,7 @@ use sf_physics::math::{Vec3, vec3};
 
 use super::Script;
 use super::coroutines::{Coroutines, Yield};
-use crate::level::{Materials, Moment, State};
+use crate::level::{Happening, MapSound, Materials, Moment, State};
 use crate::vector;
 
 #[derive(Clone)]
@@ -51,6 +51,7 @@ impl GhostPlatform {
     }
 
     fn fade_in(&mut self, moment: &mut Moment) {
+        moment.happened.push(Happening::Heard(MapSound::GhostPlatform));
         if self.has_anim {
             moment.set_state1(true);
             self.coroutines.wait(Yield::WaitForSeconds(2.0), Fade::InTurnsOn);
@@ -104,11 +105,13 @@ impl Script for GhostPlatform {
                     self.turn_on(moment);
                     moment.switch_colliders(true);
                 }
-                Fade::OutBlinks if self.has_anim => {
-                    moment.set_state1(false);
-                    self.coroutines.wait(Yield::WaitForSeconds(2.0), Fade::OutTurnsOff);
+                Fade::OutBlinks => {
+                    moment.happened.push(Happening::Heard(MapSound::GhostPlatform));
+                    if self.has_anim {
+                        moment.set_state1(false);
+                        self.coroutines.wait(Yield::WaitForSeconds(2.0), Fade::OutTurnsOff);
+                    }
                 }
-                Fade::OutBlinks => {}
                 Fade::OutTurnsOff => {
                     self.turn_off(moment);
                     self.coroutines.wait(Yield::WaitForSeconds(0.1), Fade::OutLetsThrough);
