@@ -5,7 +5,7 @@ use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, BodyReference, Push, Scene, ShapeId, Shown, Touched};
-use sf_stage::{Frame, Level, Luck, Stage};
+use sf_stage::{Frame, Level, Luck, People, Stage};
 
 use super::rig::{UP, angle_degrees, length};
 use super::{Event, Fighter, Moment, Piece, PushKind, Statics};
@@ -23,7 +23,7 @@ use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
 use crate::stay_in_dimension::StayInDimension;
 use crate::weapon_pick_up::WeaponPickUp;
-use crate::{EndOfTheRound, Fighting};
+use crate::{EndOfTheRound, Fighting, START};
 
 pub(crate) const FIRST_LAYER: u8 = 8;
 const FLAT_ENOUGH: f32 = 70.0;
@@ -77,7 +77,7 @@ pub struct Brawl {
     pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) piece_damagers: BTreeMap<(u64, usize), usize>,
-    pub(crate) people: Arc<BTreeMap<BodyId, usize>>,
+    pub(crate) people: Arc<People>,
     pub(crate) devices_made: u64,
     pub(crate) levels_spawned: u64,
     pub(crate) killing_floors: Vec<usize>,
@@ -362,15 +362,17 @@ impl Brawl {
         self.shells_fly_for -= moment.seconds;
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
-        let updated_levels = self.levels.keys().copied().collect();
-        self.pass_the_levels(stage, frame);
-        self.pass_the_killing_floors(stage);
+        let updated_levels: Vec<u64> = self.levels.keys().copied().collect();
+        self.prepare_the_levels();
+        self.pass_the_levels(stage, frame, |id| id == START);
         for index in 0..self.fighters.len() {
             let statics = self.statics();
             if !self.fighters[index].bodies.is_empty() {
                 self.fighters[index].every_frame(&self.anatomy, stage, moment, acts, &statics);
             }
         }
+        self.pass_the_levels(stage, frame, |id| id != START && updated_levels.contains(&id));
+        self.pass_the_killing_floors(stage);
         self.update_the_weapons(stage, moment.seconds);
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);

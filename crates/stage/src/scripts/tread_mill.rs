@@ -13,6 +13,7 @@ pub struct TreadMill {
 #[derive(Clone)]
 struct TreadmillPerson {
     info: usize,
+    rigs: Vec<BodyId>,
     time: f32,
 }
 
@@ -31,18 +32,18 @@ impl TreadMill {
 
 impl Script for TreadMill {
     fn update(&mut self, moment: &mut Moment) {
-        for TreadmillPerson { info, time } in std::mem::take(&mut self.treadmill_people) {
-            let rigs: Vec<BodyId> =
-                moment.people.iter().filter(|(_, owner)| **owner == info).map(|(body, _)| *body).collect();
-            let Some(first) = rigs.first() else { continue };
+        self.treadmill_people.retain_mut(|TreadmillPerson { info, rigs, time }| {
+            let is_still_there = |rig: &&BodyId| moment.people.owner_of(**rig) == Some(*info);
+            let there: Vec<BodyId> = rigs.iter().filter(is_still_there).copied().collect();
+            let Some(first) = there.first() else { return false };
             let way = Self::way(moment, moment.stage.scene.bodies[*first].pose().position);
-            for rig in rigs {
+            for rig in there {
                 Self::push(moment, rig, way);
             }
-            if time <= 0.3 {
-                self.treadmill_people.push(TreadmillPerson { info, time: time + moment.seconds });
-            }
-        }
+            let stays = *time <= 0.3;
+            *time += moment.seconds;
+            stays
+        });
     }
 
     fn on_collision_stay(&mut self, moment: &mut Moment, touch: &Touch) {
@@ -50,7 +51,8 @@ impl Script for TreadMill {
         let way = Self::way(moment, touch.at);
         if let Some(info) = touch.by_a_person(moment) {
             if !self.treadmill_people.iter().any(|known| known.info == info) {
-                self.treadmill_people.push(TreadmillPerson { info, time: 0.0 });
+                let rigs = moment.people.rigs_of(info).to_vec();
+                self.treadmill_people.push(TreadmillPerson { info, rigs, time: 0.0 });
             }
         } else {
             let forward = turn_vector(moment.object().place().rotation, FORWARD);

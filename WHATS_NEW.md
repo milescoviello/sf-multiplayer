@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: the treadmills and the spawners
+
+- A treadmill pushes the way of the side on which a player's head is, and with the drag the limbs have in that frame. It
+  went by the left leg before, so whoever lay across its edge was thrown the wrong way.
+- The scripts of the players run before those of the map, and those of the weapons in the hands after both, as in the game.
+- What draws a number when it starts, such as the spawners that push players off the treadmills, gets it in the order of
+  the game. The first pusher came from another place and at another time before.
+
 ## 2026-12-30: dust, clips and the countdown draw their numbers as well
 
 - Dust that someone rushes through, the clip of an explosion, a black hole or a snake, breaking ice, the paper of a present

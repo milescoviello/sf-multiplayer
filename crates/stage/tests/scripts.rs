@@ -253,7 +253,7 @@ fn a_platform_that_is_touched_shakes_and_then_falls_without_colliders() {
     play(&mut stage, &mut level, 40);
     assert_eq!(level.tree.nodes[0].position[1], 0.0, "only a player sets it off");
     let foot = level.added.bodies[1].expect("a foot");
-    level.people = Arc::new([(foot, 0)].into());
+    level.people = Arc::new([(foot, 0)].into_iter().collect());
     stage.scene.bodies[foot].shove(vec3(0.0, 4.0, 0.0), Push::Velocity);
     play(&mut stage, &mut level, 120);
     assert_eq!(level.added.colliders_of(0), 0);
@@ -442,4 +442,49 @@ fn a_body_that_is_blown_away_while_the_level_runs_is_gone_after_its_time() {
     assert_eq!(level.bodies().count(), 1);
     play(&mut stage, &mut level, 1);
     assert_eq!(level.bodies().count(), 0);
+}
+
+#[test]
+fn scripts_draw_at_the_start_in_the_order_of_the_file() {
+    const LONGEST: f32 = 2.0;
+    let (start_delay, rate, random, limit, sync_position) = (0.0, 0.0, LONGEST, 1, false);
+    let spawner = Part::ObjectSpawner { spawnable: 0, start_delay, rate, random, limit, sync_position };
+    let nodes = [30, 10, 20].map(|file_order| Node {
+        file_orders: vec![file_order],
+        parent: Some(0),
+        ..node("Spawner", [0.0, 0.0, file_order as f32], vec![spawner.clone()])
+    });
+    let settings = PhysicsSettings { gravity: -20.0, step_seconds: 0.01666, layer_masks: vec![u32::MAX; 32] };
+    let mut stage = Stage::new(&settings);
+    let mut same = stage.random.clone();
+    let tree = Tree { name: "Level".into(), nodes: [&[node("Map", [0.0; 3], vec![])], &nodes[..]].concat() };
+    let mut level = Level::load(&mut stage, &tree, Luck::default(), false);
+    let mut wanted = [10.0, 20.0, 30.0].map(|place| (same.between(0.0, LONGEST), place));
+    assert_eq!(stage.random.state(), same.state());
+    level.is_fight_on = true;
+    let mut came_from = Vec::new();
+    for _ in 0..130 {
+        level.update(&mut stage, Frame::of(FRAME_SECONDS));
+        came_from.extend(level.happened.drain(..).filter_map(|happening| match happening {
+            Happening::Spawn { place, .. } => Some(place.position.z),
+            _ => None,
+        }));
+    }
+    wanted.sort_by(|(one, _), (other, _)| one.total_cmp(other));
+    assert_eq!(came_from, wanted.map(|(_, place)| place));
+}
+
+#[test]
+fn a_treadmill_pushes_a_person_the_way_of_the_side_on_which_the_first_limb_is() {
+    let pushed = |order: [usize; 2]| {
+        let belt = still([0.0; 3], vec![body(true), block([4.0, 1.0, 4.0], true), Part::Treadmill]);
+        let above = node("Foot", [0.0, 0.99, 0.0], vec![body(true), block([0.5, 1.0, 0.5], true)]);
+        let below = node("Head", [0.0, -3.0, 1.5], vec![body(false), block([0.5; 3], true)]);
+        let (mut stage, mut level) = level(vec![belt, above, below]);
+        let limbs = order.map(|limb| level.added.bodies[limb].expect("a limb"));
+        level.people = Arc::new(limbs.map(|limb| (limb, 0)).into_iter().collect());
+        play(&mut stage, &mut level, 10);
+        stage.scene.bodies[level.added.bodies[2].expect("a head")].velocity.z
+    };
+    assert!(pushed([1, 2]) > 0.1 && pushed([2, 1]) < -0.1, "{} {}", pushed([1, 2]), pushed([2, 1]));
 }

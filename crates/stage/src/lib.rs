@@ -4,6 +4,7 @@ mod arrival;
 mod awake_draws;
 mod guest;
 mod level;
+mod people;
 mod picture_noise;
 mod scripts;
 
@@ -11,6 +12,7 @@ pub use arrival::Cue;
 pub use awake_draws::draws_of_a_copy;
 pub use guest::Guided;
 pub use level::{Frame, Happening, Level, Look, Luck, MapSound, Materials, State};
+pub use people::People;
 pub use picture_noise::PictureNoise;
 pub use scripts::{
     AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, Property, ShrinkOverTime, Yield,
