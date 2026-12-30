@@ -14,7 +14,7 @@ static class Objects
     static readonly Dictionary<IntPtr, List<Component>> Parts = new Dictionary<IntPtr, List<Component>>();
     static readonly Dictionary<IntPtr, string> Names = new Dictionary<IntPtr, string>();
     static readonly List<UnityEngine.Object> All = new List<UnityEngine.Object>();
-    static readonly List<IEnumerator> Routines = new List<IEnumerator>();
+    static readonly List<KeyValuePair<IEnumerator, float>> Routines = new List<KeyValuePair<IEnumerator, float>>();
     static int ids;
 
     public static Action<string> Tell = text => { };
@@ -32,6 +32,7 @@ static class Objects
     delegate void Destroy(IntPtr own, float seconds);
     delegate void Switch(IntPtr own, byte on);
     delegate void Make(IntPtr own, IntPtr name);
+    delegate IntPtr Copy(IntPtr own, IntPtr position, IntPtr rotation);
     delegate void Turn(IntPtr rotation, IntPtr angles);
 
     public static void Begin()
@@ -47,6 +48,7 @@ static class Objects
         Engine.On("GameObject::GetComponentFastPath", new Find((own, type, result) => FindPart((GameObject)Engine.At(own), type, result)));
         Engine.On("GameObject::Internal_AddComponentWithType", new Add((own, type) => Engine.Address(Part((GameObject)Engine.At(own), (Type)Engine.At(type)))));
         Engine.On("GameObject::Internal_CreateGameObject", new Make((own, name) => Enter((GameObject)Engine.At(own), (string)Engine.At(name))));
+        Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new Copy((own, position, rotation) => Engine.Address(CopyOf((UnityEngine.Object)Engine.At(own)))));
         Engine.On("Behaviour::set_enabled", new Switch((own, on) => { }));
         Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { Start((IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
         Engine.On("Random::RandomRangeInt", new Roll((from, to) => NextRoll++));
@@ -135,23 +137,36 @@ static class Objects
         for (int i = 0; i < 3; i++) Marshal.WriteInt32(angles, 4 * i, 0);
     }
 
-    static void Start(IEnumerator routine)
+    static UnityEngine.Object CopyOf(UnityEngine.Object own)
     {
-        if (GoesOn(routine)) Routines.Add(routine);
+        GameObject copy = New(NameOf(own));
+        foreach (Component part in Parts[Engine.Address(own)]) Part(copy, part.GetType());
+        return copy;
     }
 
-    static bool GoesOn(IEnumerator routine)
+    public static GameObject Body(string name)
     {
-        if (!routine.MoveNext()) return false;
-        if (routine.Current != null) Tell("waits for " + routine.Current.GetType().Name);
-        return true;
+        GameObject own = New(name);
+        foreach (Type part in new[] { typeof(Controller), typeof(CharacterStats), typeof(NetworkPlayer) }) Part(own, part);
+        return own;
+    }
+
+    static void Start(IEnumerator routine)
+    {
+        if (!routine.MoveNext()) return;
+        FieldInfo seconds = typeof(WaitForSeconds).GetField("m_Seconds", BindingFlags.Instance | BindingFlags.NonPublic);
+        float wait = routine.Current is WaitForSeconds ? (float)seconds.GetValue(routine.Current) : 0f;
+        Routines.Add(new KeyValuePair<IEnumerator, float>(routine, Time + wait));
     }
 
     public static void Frame(float seconds)
     {
         Step = seconds;
         Time += seconds;
-        foreach (IEnumerator routine in Routines.ToArray())
-            if (!GoesOn(routine)) Routines.Remove(routine);
+        KeyValuePair<IEnumerator, float>[] all = Routines.ToArray();
+        Routines.Clear();
+        foreach (KeyValuePair<IEnumerator, float> own in all)
+            if (own.Value > Time) Routines.Add(own);
+            else Start(own.Key);
     }
 }

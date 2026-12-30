@@ -1,6 +1,10 @@
+use std::collections::BTreeMap;
+
+use sf_characters::CharacterStats;
+use sf_game::multiplayer_manager::elsewhere::Elsewhere;
 use sf_game::{
-    ConnectedClientData, KickResponse, LobbyType, MAX_SECONDS_UNTIL_AUTO_START, MultiplayerManager, NetworkSpawnable,
-    Shared, Way,
+    ConnectedClientData, KickResponse, LobbyType, MAX_SECONDS_UNTIL_AUTO_START, MapWrapper, MultiplayerManager,
+    NetworkSpawnable, Shared, Way,
 };
 use sf_physics::math::{Vec3, vec3};
 use sf_protocol::SteamId;
@@ -20,18 +24,18 @@ fn pair(text: &str) -> [f32; 2] {
     [number(y), number(z)]
 }
 
-fn thing(name: &str) -> Shared {
+pub fn thing(name: &str) -> Shared {
     if name == "default" { Shared::Default } else { Shared::Loose(usize::from(name.as_bytes()[0])) }
 }
 
-fn called(own: Shared) -> String {
+pub fn called(own: Shared) -> String {
     match own {
         Shared::Default => "default".into(),
         Shared::Loose(own) | Shared::Part(own) => letter(own),
     }
 }
 
-fn letter(own: usize) -> String {
+pub fn letter(own: usize) -> String {
     char::from(own as u8).into()
 }
 
@@ -40,15 +44,25 @@ fn list<T>(all: impl Iterator<Item = (String, T)>, name: impl Fn(T) -> String) -
     format!("[{}]", all.join(" "))
 }
 
+#[derive(Default)]
 pub struct Match {
-    manager: MultiplayerManager,
-    in_fight: bool,
-    is_in_lobby: bool,
-    players_alive: usize,
-    saved_devices: usize,
-    lobby_type: LobbyType,
+    pub manager: MultiplayerManager,
+    pub in_fight: bool,
+    pub last_map: MapWrapper,
+    pub players_alive: usize,
+    pub saved_devices: usize,
+    pub players_here: usize,
+    pub custom_maps: Vec<u64>,
+    pub needs_to_download: bool,
+    pub lobby_data: BTreeMap<String, String>,
+    pub has_a_box: bool,
+    pub has_joined: bool,
+    pub maps_option: u8,
+    pub names: Vec<Option<String>>,
+    pub stats: BTreeMap<usize, CharacterStats>,
+    pub known_weapons: BTreeMap<usize, (u16, u8)>,
     next_roll: i32,
-    told: Vec<String>,
+    pub told: Vec<String>,
 }
 
 impl Match {
@@ -56,35 +70,42 @@ impl Match {
         let mut manager = MultiplayerManager::default();
         (manager.steam.own, manager.steam.lobby_owner, manager.steam.server_real_time) = (user("a"), user("a"), 7);
         manager.matchmaking_handler.lobby = LOBBY;
+        manager.players = vec![None; 4];
+        manager.steam.lobby_member_limit = 4;
+        let last_map = MapWrapper { map_type: 0, map_data: vec![0; 4] };
+        let lobby_data =
+            [("Version", "25"), ("LobbyType", "k_ELobbyTypePublic")].map(|(key, value)| (key.into(), value.into()));
         Self {
             manager,
-            in_fight: false,
-            is_in_lobby: false,
-            players_alive: 0,
-            saved_devices: 0,
-            lobby_type: LobbyType::default(),
+            last_map,
+            players_here: 1,
+            lobby_data: lobby_data.into(),
             next_roll: FIRST_ROLL,
-            told: vec![],
+            ..Self::default()
         }
     }
 
     pub fn play(mut self, steps: &str) -> String {
         for step in steps.split("; ") {
             let words: Vec<&str> = step.split(' ').collect();
-            let is_known =
-                self.prepare(&words) || self.pass_on(&words) || self.spawn(&words) || self.speak_of_clients(&words);
+            let is_known = self.prepare(&words)
+                || self.prepare_the_rest(&words)
+                || self.join_or_leave(&words)
+                || self.pass_on(&words)
+                || self.spawn(&words)
+                || self.speak_of_clients(&words);
             assert!(is_known, "no step {step}");
             self.tell_the_packets();
         }
         self.told.join("; ")
     }
 
-    fn tell_the_packets(&mut self) {
+    pub fn tell_the_packets(&mut self) {
         let sent = std::mem::take(&mut self.manager.packet_handler.outbox);
         self.told.extend(sent.into_iter().map(packet));
     }
 
-    fn gives(&mut self, own: impl std::fmt::Display) {
+    pub fn gives(&mut self, own: impl std::fmt::Display) {
         self.told.push(format!("gives {own}"));
     }
 
@@ -99,15 +120,18 @@ impl Match {
             ["owner", owner] => manager.steam.lobby_owner = user(owner),
             ["realtime", time] => manager.steam.server_real_time = number(time),
             ["lobby", lobby] => manager.matchmaking_handler.lobby = SteamId(number(lobby)),
-            ["map", map] => self.is_in_lobby = map == "0:x00000000",
+            ["map", map] => {
+                let (kind, data) = map.split_once(':').expect("a kind and a map");
+                self.last_map = MapWrapper { map_type: number(kind), map_data: bytes(data) };
+            }
             ["alive", count] => self.players_alive = number(count),
             ["saved", count] => self.saved_devices = number(count),
             ["fight"] => self.in_fight = true,
             ["player", seat] => manager.local_player_index = number(seat),
             ["at", time] => manager.packet_handler.unscaled_time = number(time),
-            ["type", "Private"] => self.lobby_type = LobbyType::Private,
-            ["type", "FriendsOnly"] => self.lobby_type = LobbyType::FriendsOnly,
-            ["type", "Public"] => self.lobby_type = LobbyType::Public,
+            ["type", "Private"] => manager.lobby_type = LobbyType::Private,
+            ["type", "FriendsOnly"] => manager.lobby_type = LobbyType::FriendsOnly,
+            ["type", "Public"] => manager.lobby_type = LobbyType::Public,
             ["weapon", index, own] => _ = manager.spawned_weapons.set(number(index), thing(own)),
             ["clients", ref clients @ ..] => {
                 let client = |who: &&str| {
@@ -224,6 +248,7 @@ impl Match {
     }
 
     fn spawn(&mut self, words: &[&str]) -> bool {
+        let is_in_lobby = self.is_in_lobby();
         let manager = &mut self.manager;
         match *words {
             ["GetNextWeaponSpawnID", ref from_end @ ..] => {
@@ -282,7 +307,7 @@ impl Match {
                 manager.spawn_object(name, vector(at), turn, synced == "true").expect("an object of the list");
             }
             ["OnPlayerRequestingToSpawn", data] => {
-                manager.on_player_requesting_to_spawn(&bytes(data), self.is_in_lobby);
+                manager.on_player_requesting_to_spawn(&bytes(data), is_in_lobby);
             }
             ["SpawnPlayer"] => manager.spawn_player(),
             ["SpawnAllPlayersOnThisMachine"] => manager.spawn_all_players_on_this_machine(),
@@ -313,7 +338,7 @@ impl Match {
                 self.gives(own);
             }
             ["get_IsAllowedToChangeOptions"] => {
-                let own = yes(manager.is_allowed_to_change_options(self.lobby_type));
+                let own = yes(manager.is_allowed_to_change_options());
                 self.gives(own);
             }
             ["get_mServerID"] => {

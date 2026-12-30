@@ -12,9 +12,12 @@ use crate::level_selection::NextLevel;
 use crate::matchmaking_handler::MatchmakingHandler;
 use crate::network_player::NetworkPlayer;
 use crate::p2p_package_handler::P2PPackageHandler;
-use crate::steam::Steam;
+use crate::steam::{LobbyType, Steam};
 
 mod clients;
+pub mod elsewhere;
+pub mod joining;
+pub mod leaving;
 mod numbers;
 mod passing_on;
 mod spawning;
@@ -31,6 +34,14 @@ pub struct MultiplayerManager {
     pub connected_clients: Vec<Option<ConnectedClientData>>,
     pub local_player_index: u8,
     pub last_time_stamp: u32,
+    pub lobby_type: LobbyType,
+    pub is_network_match: bool,
+    pub players: Vec<Option<usize>>,
+    pub has_been_initialized_from_server: bool,
+    pub has_been_accepted_from_server: bool,
+    time: f32,
+    delta_time: f32,
+    routines: Vec<joining::Routine>,
     pub spawned_weapons: Dictionary<u16, Shared>,
     pub spawned_syncable_objects: Dictionary<u16, Shared>,
     pub destructible_pieces: Dictionary<[u32; 2], usize>,

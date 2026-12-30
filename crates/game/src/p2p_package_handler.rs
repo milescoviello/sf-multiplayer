@@ -9,6 +9,7 @@ pub struct P2PPackageHandler {
     pub outbox: Vec<OutgoingPacket>,
     pub ping_handler: PingHandler,
     pub unscaled_time: f32,
+    pub pause_traffic: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]

@@ -1,20 +1,20 @@
 MultiplayerManager.SendMessageToAllClients	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::send_message_to_all_clients		recorded in crates/game/tests/online/manager.tsv#SendMessageToAllClients
-MultiplayerManager.AddClientToList	port	crates/lobby/src/handshake.rs::Lobby::add_client_to_list	with seats_for and welcome_in; who comes back keeps the seat; has tests
-MultiplayerManager.RemoveClientFromList	port	crates/lobby/src/lobby.rs::Lobby::departed	with Clients::remove; the last slot of a computer first; has tests
+MultiplayerManager.AddClientToList	port	crates/game/src/multiplayer_manager/joining.rs#add_client_to_list		recorded in crates/game/tests/online/joining.tsv#AddClientToList
+MultiplayerManager.RemoveClientFromList	port	crates/game/src/multiplayer_manager/leaving.rs#remove_client_from_list		recorded in crates/game/tests/online/joining.tsv#RemoveClientFromList
 MultiplayerManager.OnPlayerMoved	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_moved		recorded in crates/game/tests/online/manager.tsv#OnPlayerMoved
 MultiplayerManager.GetConnectedPlayers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::get_connected_players		recorded in crates/game/tests/online/manager.tsv#GetConnectedPlayers
-MultiplayerManager.OnPlayerRequestingIndex	port	crates/lobby/src/handshake.rs::Lobby::requesting_index	one to four players at a computer, the refusal and one callback have tests
+MultiplayerManager.OnPlayerRequestingIndex	port	crates/game/src/multiplayer_manager/joining.rs#on_player_requesting_index		recorded in crates/game/tests/online/joining.tsv#OnPlayerRequestingIndex
 MultiplayerManager.OnPlayerRequestingToSpawn	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_requesting_to_spawn		recorded in crates/game/tests/online/manager.tsv#OnPlayerRequestingToSpawn
 MultiplayerManager.OnClientReadyUp	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_client_ready_up		recorded in crates/game/tests/online/manager.tsv#OnClientReadyUp
 MultiplayerManager.CheckReadyPlayers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::check_ready_players		recorded in crates/game/tests/online/manager.tsv#CheckReadyPlayers
 MultiplayerManager.UnReadyAllPlayers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::un_ready_all_players		recorded in crates/game/tests/online/manager.tsv#UnReadyAllPlayers
 MultiplayerManager.GetPlayersInLobby	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::get_players_in_lobby		recorded in crates/game/tests/online/manager.tsv#GetPlayersInLobby
-MultiplayerManager.OnInitFromServer	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; initialization remains in #478
-MultiplayerManager.InitDataFromServerRecieved	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; the rest of initialization remains in #478
-MultiplayerManager.OnSceneStarted	own	crates/game/src/multiplayer_manager.rs::Game::on_scene_started	missing: what a host sets up
+MultiplayerManager.OnInitFromServer	port	crates/game/src/multiplayer_manager/joining.rs#on_init_from_server		recorded in crates/game/tests/online/joining.tsv#OnInitFromServer
+MultiplayerManager.InitDataFromServerRecieved	port	crates/game/src/multiplayer_manager/joining.rs#init_data_from_server_recieved		recorded in crates/game/tests/online/joining.tsv#InitDataFromServerRecieved
+MultiplayerManager.OnSceneStarted	port	crates/game/src/multiplayer_manager/joining.rs#on_scene_started		recorded in crates/game/tests/online/joining.tsv#OnSceneStarted
 MultiplayerManager.OnPlayerSpawned	port	crates/game/src/multiplayer_manager.rs::Game::on_player_spawned	with spawn_player; has tests
 MultiplayerManager.SpawnPlayerDummy	port	crates/game/src/multiplayer_manager.rs::Game::spawn_player_dummy	has tests
-MultiplayerManager.OnMapChanged	own	crates/game/src/multiplayer_manager.rs::Game::on_map_changed	missing: maps that have to be downloaded
+MultiplayerManager.OnMapChanged	port	crates/game/src/multiplayer_manager/leaving.rs#on_map_changed		recorded in crates/game/tests/online/joining.tsv#OnMapChanged
 MultiplayerManager.OnMatchStart	inline	crates/client/src/online.rs::Online::handle	
 MultiplayerManager.ReadyUp	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ready_up		recorded in crates/game/tests/online/manager.tsv#ReadyUp
 MultiplayerManager.InitSyncedObjects	port	crates/game/src/multiplayer_manager.rs::Game::init_synced_objects	has tests
@@ -27,7 +27,7 @@ MultiplayerManager.OnGroundWeaponsInit	port	crates/client/src/weapons.rs::Weapon
 MultiplayerManager.OnWeaponWasPickedUp	port	crates/client/src/weapons.rs::Weapons::take	with Online::handle; has tests
 MultiplayerManager.ClearWeapons	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_weapons		recorded in crates/game/tests/online/manager.tsv#ClearWeapons
 MultiplayerManager.ClearSyncableObjects	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_syncable_objects		recorded in crates/game/tests/online/manager.tsv#ClearSyncableObjects
-MultiplayerManager.GetStatusData	own	crates/lobby/src/handshake.rs::Lobby::init_body	the guns with World::spawned_weapons; missing: the statistics (#518)
+MultiplayerManager.GetStatusData	port	crates/game/src/multiplayer_manager/joining.rs#get_status_data		recorded in crates/game/tests/online/joining.tsv#GetStatusData
 MultiplayerManager.get_IsServer	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::is_server		recorded in crates/game/tests/online/manager.tsv#get_IsServer
 MultiplayerManager.get_IsAllowedToChangeOptions	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::is_allowed_to_change_options		recorded in crates/game/tests/online/manager.tsv#get_IsAllowedToChangeOptions
 MultiplayerManager.get_mServerID	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::request_player_index	Steam::lobby_owner	recorded in crates/game/tests/online/manager.tsv#get_mServerID
@@ -79,4 +79,29 @@ MultiplayerManager.SendMapInfo	port	crates/game/src/multiplayer_manager/passing_
 MultiplayerManager.SyncMapData	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::sync_map_data		recorded in crates/game/tests/online/manager.tsv#SyncMapData
 MultiplayerManager.ChangeMap	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::change_map		recorded in crates/game/tests/online/manager.tsv#ChangeMap
 MultiplayerManager.InvokeDestructionEvent	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::invoke_destruction_event		recorded in crates/game/tests/online/manager.tsv#InvokeDestructionEvent
-MultiplayerManager.RequestPlayerIndex	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::request_player_index		recorded in crates/game/tests/online/manager.tsv#RequestPlayerIndex
+MultiplayerManager.RequestPlayerIndex	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::request_player_index		recorded in crates/game/tests/online/joining.tsv#RequestPlayerIndex
+MultiplayerManager.OnPlayerLeft	port	crates/game/src/multiplayer_manager/leaving.rs#on_player_left		recorded in crates/game/tests/online/joining.tsv#OnPlayerLeft
+MultiplayerManager.CheckForDisconnectedPlayers	port	crates/game/src/multiplayer_manager/leaving.rs#check_for_disconnected_players		recorded in crates/game/tests/online/joining.tsv#CheckForDisconnectedPlayers
+MultiplayerManager.SendCustomMapsCycleToClients	port	crates/game/src/multiplayer_manager/leaving.rs#send_custom_maps_cycle_to_clients		recorded in crates/game/tests/online/joining.tsv#SendCustomMapsCycleToClients
+MultiplayerManager.OnNewWorkshopMapsRecieved	port	crates/game/src/multiplayer_manager/leaving.rs#on_new_workshop_maps_recieved		recorded in crates/game/tests/online/joining.tsv#OnNewWorkshopMapsRecieved
+MultiplayerManager.OnDisconnected	port	crates/game/src/multiplayer_manager/leaving.rs#on_disconnected		recorded in crates/game/tests/online/joining.tsv#OnDisconnected
+MultiplayerManager.OnKicked	port	crates/game/src/multiplayer_manager/leaving.rs#on_kicked		recorded in crates/game/tests/online/joining.tsv#OnKicked
+MultiplayerManager.OnClientAcceptedByServer	port	crates/game/src/multiplayer_manager/joining.rs#on_client_accepted_by_server		recorded in crates/game/tests/online/joining.tsv#OnClientAcceptedByServer
+MultiplayerManager.RequestClientInit	port	crates/game/src/multiplayer_manager/joining.rs#request_client_init		recorded in crates/game/tests/online/joining.tsv#RequestClientInit
+MultiplayerManager.TimeOutAfterSecondsIfNotAccepted	port	crates/game/src/multiplayer_manager/joining.rs#wait_to_be_accepted		recorded in crates/game/tests/online/joining.tsv#TimeOutAfterSecondsIfNotAccepted
+MultiplayerManager.HostInit	port	crates/game/src/multiplayer_manager/joining.rs#host_init		recorded in crates/game/tests/online/joining.tsv#HostInit
+MultiplayerManager.OnServerJoined	port	crates/game/src/multiplayer_manager/leaving.rs#on_server_joined		recorded in crates/game/tests/online/joining.tsv#OnServerJoined
+MultiplayerManager.OnServerCreated	port	crates/game/src/multiplayer_manager/leaving.rs#on_server_created		recorded in crates/game/tests/online/joining.tsv#OnServerCreated
+MultiplayerManager.OnSocketServerJoined	port	crates/game/src/multiplayer_manager/leaving.rs#on_socket_server_joined		recorded in crates/game/tests/online/joining.tsv#OnSocketServerJoined
+MultiplayerManager.OnSocketServerCreated	port	crates/game/src/multiplayer_manager/leaving.rs#on_socket_server_created		recorded in crates/game/tests/online/joining.tsv#OnSocketServerCreated
+MultiplayerManager.<HostInit>c__Iterator2.MoveNext	port	crates/game/src/multiplayer_manager/joining.rs#become_the_host	with go_on for the waits	recorded in crates/game/tests/online/joining.tsv#HostInit
+MultiplayerManager.<InitDataFromServerRecieved>c__Iterator3.MoveNext	port	crates/game/src/multiplayer_manager/joining.rs#init_data_from_server_recieved	with on_init_from_server and go_on for the waits	recorded in crates/game/tests/online/joining.tsv#InitDataFromServerRecieved
+MultiplayerManager.<InitDataFromServerRecieved>c__Iterator3.<>m__0	inline	crates/game/src/multiplayer_manager/joining.rs#init_data_from_server_recieved	AfterTheDownload::SpawnPlayer	recorded in crates/game/tests/online/joining.tsv#InitDataFromServerRecieved in a fight
+MultiplayerManager.<InitDataFromServerRecieved>c__Iterator3.<InitDataFromServerRecieved>c__AnonStorey5.<>m__0	inline	crates/game/src/multiplayer_manager/joining.rs#init_data_from_server_recieved	AfterTheDownload::SpawnPlayer	recorded in crates/game/tests/online/joining.tsv#InitDataFromServerRecieved
+MultiplayerManager.<TimeOutAfterSecondsIfNotAccepted>c__Iterator0.MoveNext	port	crates/game/src/multiplayer_manager/joining.rs#go_on	with wait_to_be_accepted	recorded in crates/game/tests/online/joining.tsv#RequestClientInit
+MultiplayerManager.TimeOutAfterSecondsIfNotInitialized	inline	crates/game/src/multiplayer_manager/joining.rs#on_client_accepted_by_server		recorded in crates/game/tests/online/joining.tsv#OnClientAcceptedByServer
+MultiplayerManager.<TimeOutAfterSecondsIfNotInitialized>c__Iterator1.MoveNext	port	crates/game/src/multiplayer_manager/joining.rs#go_on		recorded in crates/game/tests/online/joining.tsv#OnClientAcceptedByServer
+MultiplayerManager.<OnMapChanged>c__AnonStorey4.<>m__0	inline	crates/game/src/multiplayer_manager/leaving.rs#on_map_changed	AfterTheDownload::LoadMap; the loading itself is GameManager's	recorded in crates/game/tests/online/joining.tsv#OnMapChanged
+MultiplayerManager.get_LastTimeStamp	inline	crates/game/src/multiplayer_manager/joining.rs#on_scene_started	the field last_time_stamp	recorded in crates/game/tests/online/joining.tsv#OnSceneStarted
+MultiplayerManager.set_LastTimeStamp	inline	crates/game/src/multiplayer_manager/joining.rs#on_scene_started	the field last_time_stamp	recorded in crates/game/tests/online/joining.tsv#OnSceneStarted
+MultiplayerManager.get_HasBeenInitializedFromServer	inline	crates/game/src/multiplayer_manager/joining.rs#on_client_accepted_by_server	the field has_been_initialized_from_server	recorded in crates/game/tests/online/joining.tsv#InitDataFromServerRecieved

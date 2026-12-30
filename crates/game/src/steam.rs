@@ -11,6 +11,17 @@ pub enum LobbyType {
     Invisible,
 }
 
+impl LobbyType {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Private => "k_ELobbyTypePrivate",
+            Self::FriendsOnly => "k_ELobbyTypeFriendsOnly",
+            Self::Public => "k_ELobbyTypePublic",
+            Self::Invisible => "k_ELobbyTypeInvisible",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Steam {
     pub own: SteamId,
@@ -19,4 +30,10 @@ pub struct Steam {
     pub lobby_member_limit: usize,
     pub server_real_time: u32,
     pub persona_names: BTreeMap<SteamId, String>,
+}
+
+impl Steam {
+    pub fn is_user_inside_my_lobby(&self, user: SteamId) -> bool {
+        self.lobby_members.iter().take(self.lobby_member_limit).any(|member| *member == user)
+    }
 }
