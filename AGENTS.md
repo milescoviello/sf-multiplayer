@@ -76,6 +76,9 @@ stale is not ready to merge.
 - Automatic same-name matches are candidates, not bit-for-bit proof. `Done` requires a bit-for-bit comparison; `Runs` means
   a port, inline version, or name match without that proof; `Open` means missing, own, or unmatched. Every unfinished method
   stays open. The final goal is every game method ported one-to-one and bit for bit.
+- The tool judges what has no code of its own without a row: a method that is empty in the game is `Done`, what the compiler
+  makes around a coroutine has the state of its `MoveNext`, and a type without methods is `Done` when ours has it beside
+  the same class.
 - The tool reports methods without verdicts, stale function rows, and the next methods to port. The progress map and history
   use the same rules.
 

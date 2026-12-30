@@ -112,6 +112,16 @@ impl Code {
         found.map(|(path, _)| format!("{path}#{function}"))
     }
 
+    pub fn type_named(&self, class: &str) -> Option<&String> {
+        let (outer, name) = class.rsplit_once('.').unwrap_or(("", class));
+        let outer = outer.rsplit('.').next().unwrap_or(outer);
+        let folder = format!("crates/{}/", outer.to_lowercase());
+        let declares = |text: &str| ["struct", "enum"].iter().any(|kind| has_word(text, &format!("{kind} {name}")));
+        let is_of_the_outer =
+            |path: &str, text: &str| outer.is_empty() || path.starts_with(&folder) || has_word(text, outer);
+        self.sources.iter().find(|(path, text)| declares(text) && is_of_the_outer(path, text)).map(|(path, _)| path)
+    }
+
     pub fn runs_script(&self, name: &str) -> Option<String> {
         let (literal, declared) = (format!("\"{name}\""), format!("SCRIPT: &'static str = \"{name}\""));
         self.sources.iter().filter(|(_, text)| text.contains(&literal)).find_map(|(path, text)| {
@@ -175,6 +185,18 @@ pub mod tests {
             ["P2PPackageHandler", "AI", "SetLinePositions"].map(super::snake_case),
             ["p2p_package_handler", "ai", "set_line_positions"]
         );
+    }
+
+    #[test]
+    fn a_type_inside_a_class_is_found_beside_that_class() {
+        let code = code(&[
+            ("crates/a/src/door.rs", "struct Door;\nenum Kind { Wood }"),
+            ("crates/incontrol/src/key.rs", "pub enum Key { A }"),
+            ("crates/a/src/x.rs", "enum Direction { Up }"),
+        ]);
+        assert!(code.type_named("Door.Kind").is_some() && code.type_named("Direction").is_some());
+        assert!(code.type_named("InControl.Key").is_some());
+        assert!(code.type_named("Window.Kind").is_none() && code.type_named("Door.Direction").is_none());
     }
 
     #[test]

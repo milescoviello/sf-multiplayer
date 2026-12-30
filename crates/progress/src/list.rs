@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::code::Code;
-use crate::methods::Methods;
+use crate::methods::{Method, Methods};
 use crate::report::{self, Kind, Part, Report, State};
 
 const PLAYS: (&str, &[&str]) = ("docs/compared/plays.toml", &["characters", "physics", "stage"]);
@@ -252,49 +252,40 @@ impl List {
             let has = |names: &[String]| names.iter().any(|name| name == class);
             topics().find(|group| has(&group.scripts) || has(&group.parts) || has(&group.open))
         };
+        let judge = |method: &Method| {
+            let port = methods.ported_to(method, code);
+            let is_exact = |proof: &String| proof_is_exact(root, proof, game, pictures);
+            let state = match &port {
+                None => State::Open,
+                Some(port) if port.proof.as_ref().is_some_and(is_exact) => State::Done,
+                Some(_) => State::Runs,
+            };
+            let proof = match &port {
+                Some(port) => port.in_words(),
+                None => methods.open_proof(method).unwrap_or_default(),
+            };
+            Part { name: method.full_name(), state, proof }
+        };
+        let judge = |method: &Method| {
+            if let Some(why) = method.does_nothing() {
+                return Part { name: method.full_name(), state: State::Done, proof: why.into() };
+            }
+            match methods.code_of_its_coroutine(method).filter(|_| !methods.has_answer(method)) {
+                Some(coroutine) => Part { name: method.full_name(), ..judge(&coroutine) },
+                None => judge(method),
+            }
+        };
         let mut groups: BTreeMap<&str, Vec<Part>> = BTreeMap::new();
         for class in methods.classes() {
             let outer = class.split('.').next().unwrap_or(class);
-            let mut parts: Vec<Part> = methods
-                .of(class)
-                .map(|method| {
-                    let port = methods.ported_to(&method, code);
-                    let state = match &port {
-                        None => State::Open,
-                        Some(port)
-                            if port
-                                .proof
-                                .as_deref()
-                                .is_some_and(|proof| proof_is_exact(root, proof, game, pictures)) =>
-                        {
-                            State::Done
-                        }
-                        Some(_) => State::Runs,
-                    };
-                    let proof = match &port {
-                        Some(port) => {
-                            let mut text = port.place.clone();
-                            if port.inline {
-                                text = format!("{text} (inline)");
-                            }
-                            if let Some(exact) = &port.proof {
-                                text = format!("{text}; {exact}");
-                            }
-                            if !port.note.is_empty() {
-                                text = format!("{text}; {}", port.note);
-                            }
-                            text
-                        }
-                        None => methods.open_proof(&method).unwrap_or_default(),
-                    };
-                    Part { name: method.full_name(), state, proof }
-                })
-                .collect();
+            let mut parts: Vec<Part> = methods.of(class).map(|method| judge(&method)).collect();
             if parts.is_empty() {
+                let made_by_the_compiler = class.starts_with('<').then_some("made by the compiler");
+                let found = made_by_the_compiler.or_else(|| code.type_named(class).map(String::as_str));
                 parts.push(Part {
                     name: format!("{class} (no methods)"),
-                    state: State::Open,
-                    proof: "class has no methods".into(),
+                    state: if found.is_some() { State::Done } else { State::Open },
+                    proof: found.unwrap_or("only holds values").into(),
                 });
             }
             groups.entry(topic(outer).map_or(NEW, |group| &group.name)).or_default().extend(parts);
