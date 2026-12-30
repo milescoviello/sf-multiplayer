@@ -19,8 +19,9 @@ pub mod fight;
 pub mod figure;
 pub mod gamepad;
 pub mod gestures;
-pub mod held_keys;
 pub mod hums;
+#[cfg(test)]
+mod invented_screen;
 pub mod keybinding_button_handler;
 pub mod keybinding_text;
 pub mod keys;
@@ -63,6 +64,7 @@ pub mod stopwatch;
 pub mod swarm;
 pub mod talk;
 pub mod trail;
+pub mod unity_input;
 pub mod view;
 pub mod weapon_choices;
 pub mod weapons;

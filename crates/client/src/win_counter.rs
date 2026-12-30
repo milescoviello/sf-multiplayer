@@ -90,26 +90,11 @@ mod tests {
 
     use super::WinCounter;
     use crate::board::Board;
+    use crate::invented_screen::{self, picture};
 
     fn element(name: &str) -> Element {
-        Element {
-            name: name.into(),
-            parent: None,
-            is_active: true,
-            frame: Some(Frame::default()),
-            position: [0.0; 3],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: [1.0; 3],
-            label: None,
-            picture: Some(Picture { sprite: None, color: [1.0; 4], filling: Filling::Solid, keeps_its_shape: false }),
-            code_animation: None,
-            state_animation: None,
-            is_mask: false,
-            stays_at_origin: false,
-            selects_itself: false,
-            button: None,
-            colors_by_id: None,
-        }
+        let picture = Picture { filling: Filling::Solid, ..picture() };
+        Element { frame: Some(Frame::default()), picture: Some(picture), ..invented_screen::element(None, name) }
     }
 
     fn board() -> Board {

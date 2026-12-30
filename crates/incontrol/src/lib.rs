@@ -4,6 +4,7 @@ mod binding_source_listener;
 mod binding_storage;
 mod character_actions;
 mod game_pad_state;
+mod in_control_input_module;
 mod input;
 mod input_control;
 mod input_control_mapping;
@@ -51,6 +52,7 @@ pub use character_actions::{
     is_any_keybind_pressed, is_keybind_pressed, reset_keybindings, save_keybinding,
 };
 pub use game_pad_state::{GamePadButton, GamePadState, RawState};
+pub use in_control_input_module::{InControlInputModule, submit_and_cancel_of};
 pub use input::{Input, Tick};
 pub use input_control::InputControl;
 pub use input_control_mapping::InputControlMapping;

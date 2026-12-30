@@ -1,7 +1,17 @@
-use glam::{Mat4, Vec2};
-use sf_maps::draw::Click;
+use glam::Vec2;
+use sf_incontrol::{InControlInputModule, Vector2};
+use sf_maps::draw::{Click, EventTriggerType};
 
 use crate::board::Board;
+
+mod execute_events;
+mod pointer;
+mod selectable;
+
+pub use pointer::{InputButton, Mouse};
+
+use execute_events::{execute, execute_hierarchy, get_event_handler};
+use pointer::PointerEventData;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MoveDirection {
@@ -11,13 +21,27 @@ pub enum MoveDirection {
     Right,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Moment<'a> {
+    pub mouse: &'a Mouse,
+    pub submit_and_cancel: [bool; 2],
+    pub realtime_since_startup: f32,
+}
+
+pub trait Scene {
+    fn event_system(&mut self) -> &mut EventSystem;
+    fn board(&mut self) -> &mut Board;
+    fn raycast(&mut self, position: Vec2) -> Option<usize>;
+    fn call(&mut self, click: &Click);
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct EventSystem {
+    pub module: InControlInputModule,
     current_selected: Option<usize>,
-    has_selection: Option<usize>,
-    pointer_enter: Option<usize>,
-    pointer_press: Option<usize>,
-    pending: Vec<Click>,
+    selection_guard: bool,
+    is_module_active: bool,
+    pointers: Option<[PointerEventData; 3]>,
 }
 
 impl EventSystem {
@@ -25,81 +49,97 @@ impl EventSystem {
         self.current_selected
     }
 
-    pub fn set_selected(&mut self, board: &mut Board, element: Option<usize>) {
-        if self.current_selected != element {
-            self.queue(self.current_selected, board, false);
-            self.queue(element, board, true);
-            (self.current_selected, self.has_selection) = (element, element);
+    pub fn is_over(&self) -> Option<usize> {
+        self.pointers.as_ref().and_then(|[left, ..]| left.pointer_enter)
+    }
+
+    pub fn hovered(&self) -> &[usize] {
+        self.pointers.as_ref().map_or(&[], |[left, ..]| &left.hovered)
+    }
+
+    fn pointer(&mut self, button: InputButton) -> &mut PointerEventData {
+        &mut self.pointers.get_or_insert_default()[button as usize]
+    }
+}
+
+pub fn set_selected(scene: &mut impl Scene, selected: Option<usize>) {
+    set_selected_by(scene, selected, None);
+}
+
+fn set_selected_by(scene: &mut impl Scene, selected: Option<usize>, by: Option<InputButton>) {
+    let own = scene.event_system();
+    if own.selection_guard || own.current_selected == selected {
+        return;
+    }
+    own.selection_guard = true;
+    let before = own.current_selected;
+    execute(scene, before, EventTriggerType::Deselect, by);
+    scene.event_system().current_selected = selected;
+    execute(scene, selected, EventTriggerType::Select, by);
+    scene.event_system().selection_guard = false;
+}
+
+pub fn update(scene: &mut impl Scene, moment: Moment) {
+    let Moment { mouse, submit_and_cancel, realtime_since_startup } = moment;
+    let mouse_position = Vector2 { x: mouse.position.x, y: mouse.position.y };
+    let own = scene.event_system();
+    own.module.update_module(mouse_position);
+    let is_down = mouse.is_down(InputButton::Left);
+    own.module.should_activate_module(submit_and_cancel, realtime_since_startup, is_down);
+    if own.is_module_active {
+        process(scene, moment);
+    } else {
+        own.module.activate_module(mouse_position);
+        own.is_module_active = true;
+    }
+}
+
+fn process(scene: &mut impl Scene, moment: Moment) {
+    let selected = scene.event_system().current_selected;
+    execute(scene, selected, EventTriggerType::UpdateSelected, None);
+    send_vector_event_to_selected_object(scene, moment.realtime_since_startup);
+    send_button_event_to_selected_object(scene);
+    if scene.event_system().module.allow_mouse_input {
+        pointer::process_mouse_event(scene, moment.mouse);
+    }
+}
+
+fn determine_move_direction(Vector2 { x, y }: Vector2) -> Option<MoveDirection> {
+    if x.abs() > y.abs() {
+        Some(if x > 0.0 { MoveDirection::Right } else { MoveDirection::Left })
+    } else if y == 0.0 {
+        None
+    } else {
+        Some(if y > 0.0 { MoveDirection::Up } else { MoveDirection::Down })
+    }
+}
+
+fn send_vector_event_to_selected_object(scene: &mut impl Scene, realtime_since_startup: f32) {
+    let own = scene.event_system();
+    if !own.module.vector_was_pressed(realtime_since_startup) {
+        return;
+    }
+    if let Some(direction) = determine_move_direction(own.module.vector_state()) {
+        if let Some(selected) = own.current_selected {
+            execute_events::execute_move(scene, selected, direction);
         }
-        self.show(board);
+        scene.event_system().module.set_vector_repeat_timer(realtime_since_startup);
     }
+}
 
-    pub fn deselect(&mut self, board: &mut Board, buttons: &[usize]) {
-        self.has_selection = self.has_selection.filter(|own| !buttons.contains(own));
-        self.show(board);
+fn send_button_event_to_selected_object(scene: &mut impl Scene) {
+    let own = scene.event_system();
+    if own.current_selected.is_none() {
+        return;
     }
-
-    pub fn take_events(&mut self) -> Vec<Click> {
-        std::mem::take(&mut self.pending)
-    }
-
-    fn queue(&mut self, element: Option<usize>, board: &Board, select: bool) {
-        let Some(element) = element else { return };
-        let Some(button) = board.button(element) else { return };
-        let calls = if select { &button.on_select } else { &button.on_deselect };
-        self.pending.extend(calls.iter().map(|call| Click {
-            element: Some(element),
-            method: call.method.clone(),
-            flag: call.flag,
-            number: call.number,
-        }));
-    }
-
-    pub fn point_at(&mut self, board: &mut Board, cursor: Vec2, clip_from_world: Mat4, size: [u32; 2]) {
-        self.pointer_enter =
-            board.hit_test(cursor, clip_from_world, size).and_then(|element| board.button_above(element));
-        self.show(board);
-    }
-
-    pub fn press(&mut self, board: &mut Board) {
-        self.pointer_press = self.pointer_enter;
-        self.set_selected(board, self.pointer_enter);
-    }
-
-    pub fn release(&mut self, board: &mut Board) -> Option<usize> {
-        let clicked = self.pointer_press.take().filter(|pressed| self.pointer_enter == Some(*pressed));
-        self.show(board);
-        clicked
-    }
-
-    pub fn move_selection(&mut self, board: &mut Board, direction: MoveDirection) {
-        let Some(button) = self.current_selected.and_then(|element| board.button(element)) else { return };
-        let next = match direction {
-            MoveDirection::Up => button.neighbours.up,
-            MoveDirection::Down => button.neighbours.down,
-            MoveDirection::Left => button.neighbours.left,
-            MoveDirection::Right => button.neighbours.right,
-        };
-        if next.is_some() {
-            self.set_selected(board, next);
-        }
-    }
-
-    fn show(&self, board: &mut Board) {
-        for element in board.buttons_in(0) {
-            let own = Some(element);
-            let is_inside = self.pointer_enter == own;
-            let is_down = self.pointer_press == own;
-            let is_pointed_at = if is_down { !is_inside } else { is_inside && self.pointer_press.is_none() };
-            let Some(button) = board.button(element) else { continue };
-            let color = if is_down && is_inside {
-                button.pressed
-            } else if self.has_selection == own || is_pointed_at {
-                button.highlighted
-            } else {
-                button.normal
-            };
-            board.tint(button.graphic, color);
+    let (submits, cancels) = (own.module.submit_was_pressed(), own.module.cancel_was_pressed());
+    for (is_pressed, event) in [(submits, EventTriggerType::Submit), (cancels, EventTriggerType::Cancel)] {
+        if is_pressed {
+            let selected = scene.event_system().current_selected;
+            execute(scene, selected, event, None);
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

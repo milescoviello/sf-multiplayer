@@ -131,6 +131,14 @@ impl InputManager {
         std::mem::take(&mut self.attached.changes)
     }
 
+    pub fn tick(&self, input: &impl Input) -> Tick {
+        Tick {
+            number: self.current_tick,
+            realtime_since_startup: input.realtime_since_startup(),
+            invert_y_axis: self.invert_y_axis,
+        }
+    }
+
     pub fn command_was_pressed(&self) -> bool {
         self.command_was_pressed
     }
@@ -157,11 +165,7 @@ impl InputManager {
         self.update_current_time(input);
         let delta_time = self.current_time - self.last_update_time;
         self.update_device_managers(input, delta_time);
-        let tick = Tick {
-            number: self.current_tick,
-            realtime_since_startup: input.realtime_since_startup(),
-            invert_y_axis: self.invert_y_axis,
-        };
+        let tick = self.tick(input);
         self.update_devices(input, tick);
         self.commit_devices(tick);
         self.update_active_device();

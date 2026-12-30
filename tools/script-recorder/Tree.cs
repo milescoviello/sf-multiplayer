@@ -26,6 +26,8 @@ static partial class Objects
         public IEnumerable<Place> All => new[] { this }.Concat(Below.SelectMany(own => own.All));
     }
 
+    public static bool SelectablesAreAlive;
+
     static readonly Dictionary<IntPtr, Place> Places = new Dictionary<IntPtr, Place>();
 
     delegate int Count(IntPtr own);
@@ -33,6 +35,7 @@ static partial class Objects
     delegate IntPtr Numbered(IntPtr own, int index);
     delegate byte Asked(IntPtr own);
     delegate void Move(IntPtr own, IntPtr value);
+    delegate void Bring(IntPtr own, IntPtr at, IntPtr value);
     delegate void Hang(IntPtr own, IntPtr parent, byte stays);
     delegate IntPtr FindIn(IntPtr own, IntPtr type, byte withInactive);
     delegate IntPtr FindAbove(IntPtr own, IntPtr type);
@@ -57,6 +60,9 @@ static partial class Objects
         Engine.On("Transform::Find", new Named((own, name) => Engine.Address(FindBelow(Under(own), (string)Engine.At(name))?.Own)));
         Engine.On("Transform::INTERNAL_get_position", new Move((own, value) => Write(value, Under(own).At)));
         Engine.On("Transform::INTERNAL_set_position", new Move((own, value) => MoveTo(Under(own), Read(value))));
+        Engine.On("Transform::INTERNAL_get_rotation", new Move((own, value) => WriteTurn(value, new float[3], 1f)));
+        Engine.On("Transform::INTERNAL_CALL_TransformPoint", new Bring((own, at, value) => Write(value, Under(own).At + Read(at))));
+        Engine.On("Quaternion::INTERNAL_CALL_Inverse", new Move((turn, value) => WriteTurn(value, new float[3], 1f)));
         Engine.On("Transform::INTERNAL_get_localScale", new Move((own, value) => Write(value, Under(own).Scale)));
         Engine.On("Transform::INTERNAL_set_localScale", new Move((own, value) => Under(own).Scale = Read(value)));
         Engine.On("RectTransform::INTERNAL_get_rect", new Move((own, value) => WriteRect(value, Under(own))));
@@ -118,7 +124,8 @@ static partial class Objects
 
     static byte Flag(bool on) => (byte)(on ? 1 : 0);
 
-    static bool IsDrawn(object own) => own is UnityEngine.UI.Graphic || own is UnityEngine.UI.Selectable;
+    /// Pictures and texts would ask for much more of the engine to be drawn; what can be selected only does so in its own steps.
+    static bool IsDrawn(object own) => own is UnityEngine.UI.Graphic || own is UnityEngine.UI.Selectable && !SelectablesAreAlive;
 
     static Place Under(IntPtr transform) => Places[Engine.Address(Holders[transform])];
 

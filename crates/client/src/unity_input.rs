@@ -7,12 +7,19 @@ use winit::keyboard::KeyCode as Pressed;
 use crate::keys::Key;
 
 #[derive(Clone, Debug, Default)]
-pub struct HeldKeys {
+pub struct UnityInput {
     keys: HashSet<KeyCode>,
     mouse_buttons: HashSet<usize>,
+    pads: Vec<GamePadState>,
+    realtime_since_startup: f32,
 }
 
-impl HeldKeys {
+impl UnityInput {
+    pub fn begin_a_frame(&mut self, seconds: f32, pads: Vec<GamePadState>) {
+        self.realtime_since_startup += seconds;
+        self.pads = pads;
+    }
+
     pub fn change(&mut self, key: Key, is_down: bool) {
         match key {
             Key::Board(key) => {
@@ -38,9 +45,9 @@ fn change<T: Eq + std::hash::Hash>(held: &mut HashSet<T>, key: T, is_down: bool)
     }
 }
 
-impl Input for HeldKeys {
+impl Input for UnityInput {
     fn realtime_since_startup(&self) -> f32 {
-        0.0
+        self.realtime_since_startup
     }
 
     fn joystick_names(&self) -> Vec<String> {
@@ -67,8 +74,8 @@ impl Input for HeldKeys {
         0.0
     }
 
-    fn game_pad_state(&self, _: usize) -> GamePadState {
-        GamePadState::default()
+    fn game_pad_state(&self, player_index: usize) -> GamePadState {
+        self.pads.get(player_index).copied().unwrap_or_default()
     }
 
     fn set_vibration(&self, _: usize, _: f32, _: f32) {}
@@ -203,12 +210,12 @@ mod tests {
     use winit::event::MouseButton;
     use winit::keyboard::KeyCode as Pressed;
 
-    use super::HeldKeys;
+    use super::UnityInput;
     use crate::keys::Key;
 
     #[test]
     fn a_key_is_held_until_it_is_let_go() {
-        let mut held = HeldKeys::default();
+        let mut held = UnityInput::default();
         held.change(Key::Board(Pressed::ShiftRight), true);
         held.change(Key::Mouse(MouseButton::Right), true);
         assert!(held.key(KeyCode::RightShift) && held.mouse_button(1) && !held.mouse_button(0));

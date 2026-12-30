@@ -1,3 +1,6 @@
+use sf_incontrol::{InputControlType, InputDevice};
+
+use crate::event_system::set_selected;
 use crate::pause_manager::PauseManager;
 
 const LONGEST_TRANSITION: f32 = 0.5;
@@ -10,6 +13,20 @@ pub struct Pad {
     pub any_button: bool,
     pub left_stick: glam::Vec2,
     pub right_stick: glam::Vec2,
+}
+
+impl From<&InputDevice> for Pad {
+    fn from(device: &InputDevice) -> Self {
+        let action2 = device.get_control(InputControlType::Action2);
+        let tilt = |stick: sf_incontrol::Vector2| glam::Vec2::new(stick.x, stick.y);
+        Self {
+            command_was_pressed: device.command_was_pressed(),
+            action2_was_pressed: action2.is_some_and(|button| button.was_pressed()),
+            any_button: device.any_button_is_pressed(),
+            left_stick: tilt(device.left_stick.value()),
+            right_stick: tilt(device.right_stick.value()),
+        }
+    }
 }
 
 impl Pad {
@@ -35,7 +52,7 @@ impl PauseManager {
 
     pub(crate) fn select(&mut self, element: usize) {
         self.since_transition = 0.0;
-        self.event_system.set_selected(&mut self.board, None);
+        set_selected(self, None);
         self.selections.push(Selection::SelectMe(element));
     }
 

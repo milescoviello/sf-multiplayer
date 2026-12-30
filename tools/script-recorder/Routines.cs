@@ -30,6 +30,7 @@ static partial class Objects
     {
         Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { GoOn(Holders[own], (IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
         Engine.On("MonoBehaviour::StopAllCoroutines", new Do(own => AllWaiting.RemoveAll(waiting => ReferenceEquals(waiting.On, Holders[own]))));
+        Engine.On("MonoBehaviour::StopCoroutineViaEnumerator_Auto", new Give((own, routine) => AllWaiting.RemoveAll(waiting => ReferenceEquals(waiting.Routine, Engine.At(routine)))));
         Engine.On("GameObject::SetActive", new Switch((own, on) => SwitchWithScripts(PlaceOf(own), on != 0)));
         Engine.On("Time::get_realtimeSinceStartup", new GetShare(() => Real));
         Engine.On("Time::get_unscaledTime", new GetShare(() => Real));
@@ -53,7 +54,8 @@ static partial class Objects
             script.GetType().GetMethod(message, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null)?.Invoke(script, null);
     }
 
-    static bool IsOfTheGame(MonoBehaviour script) => script.GetType().Assembly == typeof(PauseManager).Assembly;
+    static bool IsOfTheGame(MonoBehaviour script) =>
+        script.GetType().Assembly == typeof(PauseManager).Assembly || script is UnityEngine.UI.Selectable && SelectablesAreAlive;
 
     static float Unscaled { get; set; }
 

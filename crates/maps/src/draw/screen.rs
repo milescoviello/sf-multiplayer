@@ -1,3 +1,4 @@
+use super::selectable::{Button, Trigger};
 use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
 use crate::extract::components::RECT_TRANSFORM;
@@ -65,34 +66,6 @@ pub struct Picture {
 }
 
 #[derive(Clone, Debug)]
-pub struct Button {
-    pub normal: [f32; 4],
-    pub highlighted: [f32; 4],
-    pub pressed: [f32; 4],
-    pub graphic: usize,
-    pub neighbours: Neighbours,
-    pub on_click: Vec<Click>,
-    pub on_select: Vec<Click>,
-    pub on_deselect: Vec<Click>,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Neighbours {
-    pub up: Option<usize>,
-    pub down: Option<usize>,
-    pub left: Option<usize>,
-    pub right: Option<usize>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Click {
-    pub element: Option<usize>,
-    pub method: String,
-    pub flag: bool,
-    pub number: i32,
-}
-
-#[derive(Clone, Debug)]
 pub struct Element {
     pub name: String,
     pub parent: Option<usize>,
@@ -109,6 +82,8 @@ pub struct Element {
     pub stays_at_origin: bool,
     pub selects_itself: bool,
     pub button: Option<Button>,
+    pub triggers: Option<Vec<Trigger>>,
+    pub takes_the_pointer: bool,
     pub colors_by_id: Option<[[f32; 4]; 4]>,
 }
 
@@ -161,8 +136,18 @@ pub struct Keybindings {
     pub texts: Vec<(usize, String)>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuScript {
+    SelectMe(usize),
+    ArrowHandler(usize),
+    KeybindingButtonHandler,
+    InControlInputModule,
+    EventSystem,
+}
+
 #[derive(Clone, Debug)]
 pub struct PauseMenu {
+    pub update_order: Vec<MenuScript>,
     pub screen: Screen,
     pub options_buttons: Vec<OptionButton>,
     pub arrows: Vec<Arrow>,
@@ -188,7 +173,7 @@ fn frame(at: &Pointer) -> Result<Frame> {
     Ok(Frame { anchors: [low, high], position, size, pivot })
 }
 
-fn text(settings: &Record, name: &str) -> Result<String> {
+pub(super) fn text(settings: &Record, name: &str) -> Result<String> {
     match settings.get(name)? {
         Value::Text(text) => Ok(text.clone()),
         _ => fail(format!("{name} is no text")),
@@ -221,7 +206,7 @@ pub fn code_animation_with_end(settings: &Record) -> Result<(CodeAnimation, Vec<
     Ok((own, end))
 }
 
-fn record<'a>(settings: &'a Record, name: &str) -> Result<&'a Record> {
+pub(super) fn record<'a>(settings: &'a Record, name: &str) -> Result<&'a Record> {
     match settings.get(name)? {
         Value::Record(inner) => Ok(inner),
         _ => fail(format!("{name} has no parts")),
@@ -322,6 +307,21 @@ fn vertical_positions(
     Ok(positions)
 }
 
+fn scripts_in_the_order_of_the_file(main: &Hierarchy, menu: &Hierarchy) -> Result<Vec<MenuScript>> {
+    let mut scripts = vec![
+        (main.find_script("InControlInputModule")?.1.at.path, MenuScript::InControlInputModule),
+        (main.find_script("EventSystem")?.1.at.path, MenuScript::EventSystem),
+    ];
+    for element in 0..menu.nodes.len() {
+        let own = |name: &str| menu.script(element, name).map(|script| script.at.path);
+        scripts.extend(own("SelectMe").map(|at| (at, MenuScript::SelectMe(element))));
+        scripts.extend(own("ArrowHandler").map(|at| (at, MenuScript::ArrowHandler(element))));
+        scripts.extend(own("KeybindingButtonHandler").map(|at| (at, MenuScript::KeybindingButtonHandler)));
+    }
+    scripts.sort_by_key(|(at, _)| *at);
+    Ok(scripts.into_iter().map(|(_, script)| script).collect())
+}
+
 fn colors_by_id(settings: &Record) -> Result<[[f32; 4]; 4]> {
     let [first, second, third, fourth] = ["orang", "blu", "rad", "gren"].map(|name| settings.vector(name));
     Ok([first?, second?, third?, fourth?])
@@ -398,6 +398,9 @@ impl Art {
         let state_animation = script("CodeStateAnimation").map(|part| state_animation(&settings(part)?)).transpose()?;
         let colors_by_id = script("SetImageColorByID").map(|part| colors_by_id(&settings(part)?)).transpose()?;
         let frame = raw.components.iter().find(|part| part.class == RECT_TRANSFORM);
+        let graphics = ["Image", "TextMeshProUGUI"].into_iter().filter_map(script);
+        let takes_the_pointer =
+            graphics.map(|part| settings(part)?.flag("m_RaycastTarget")).collect::<Result<Vec<_>>>()?.contains(&true);
         let mask_shows_graphic =
             script("Mask").map(|part| settings(part)?.flag("m_ShowMaskGraphic")).transpose()?.unwrap_or(true);
         let label = match (script("TextMeshProUGUI"), script("TextMeshPro")) {
@@ -422,6 +425,8 @@ impl Art {
             stays_at_origin: script("OrigoMeBro").is_some(),
             selects_itself: script("SelectMe").is_some(),
             button: None,
+            triggers: None,
+            takes_the_pointer,
             colors_by_id,
         };
         Ok(match self.plane(raw)? {
@@ -516,96 +521,9 @@ impl Art {
         self.vertical_layouts(branch, &mut elements)?;
         for (index, (raw, element)) in branch.nodes.iter().zip(&mut elements).enumerate() {
             element.button = self.button(branch, raw, index)?;
+            element.triggers = self.triggers(branch, raw)?;
         }
         Ok(Screen { elements })
-    }
-
-    fn button(&self, branch: &Hierarchy, raw: &RawNode, index: usize) -> Result<Option<Button>> {
-        const EXPLICIT: i64 = 4;
-        const SELECT: i64 = 9;
-        const DESELECT: i64 = 10;
-        let Some((part, event)) = raw.components.iter().find_map(|part| match part.script.as_deref() {
-            Some("Button") => Some((part, "m_OnClick")),
-            Some("Toggle") => Some((part, "m_OnValueChanged")),
-            _ => None,
-        }) else {
-            return Ok(None);
-        };
-        let settings = self.settings.read(&self.files, &part.at)?.values;
-        let click_at = |at: &Pointer, call: &Value| -> Result<Click> {
-            let Value::Record(call) = call else { return fail("a click that calls nothing") };
-            Ok(Click {
-                element: branch.owner(&self.files, at, reference(call, "m_Target")?)?,
-                method: text(call, "m_MethodName")?,
-                flag: record(call, "m_Arguments")?.flag("m_BoolArgument")?,
-                number: record(call, "m_Arguments")?.integer("m_IntArgument")? as i32,
-            })
-        };
-        let element = |settings: &Record, name: &str| branch.owner(&self.files, &part.at, reference(settings, name)?);
-        let Some(graphic) = element(&settings, "m_TargetGraphic")? else {
-            return fail(format!("button {} has no picture", raw.object.name));
-        };
-        let colors = record(&settings, "m_Colors")?;
-        let color = |name: &str| -> Result<[f32; 4]> {
-            let multiplier = colors.number("m_ColorMultiplier")?;
-            Ok(colors.vector(name)?.map(|part: f32| part * multiplier))
-        };
-        let navigation = record(&settings, "m_Navigation")?;
-        let neighbours = if navigation.integer("m_Mode")? == EXPLICIT {
-            Neighbours {
-                up: element(navigation, "m_SelectOnUp")?,
-                down: element(navigation, "m_SelectOnDown")?,
-                left: element(navigation, "m_SelectOnLeft")?,
-                right: element(navigation, "m_SelectOnRight")?,
-            }
-        } else {
-            Neighbours::default()
-        };
-        let on_click = if event == "m_OnValueChanged" && settings.get(event).is_err() {
-            Vec::new()
-        } else {
-            calls(&settings, event)?
-                .iter()
-                .map(|call| {
-                    let mut click = click_at(&part.at, call)?;
-                    if event == "m_OnValueChanged" {
-                        click.element = Some(index);
-                    }
-                    Ok(click)
-                })
-                .collect::<Result<Vec<_>>>()?
-        };
-        let mut on_select = Vec::new();
-        let mut on_deselect = Vec::new();
-        if let Some(trigger) = raw.components.iter().find(|part| part.script.as_deref() == Some("EventTrigger")) {
-            let trigger_settings = self.settings.read(&self.files, &trigger.at)?.values;
-            let Value::List(entries) = trigger_settings.get("m_Triggers")? else {
-                return fail("event trigger has no entries");
-            };
-            for entry in entries {
-                let Value::Record(entry) = entry else { return fail("event trigger entry has no parts") };
-                let event_id = entry.integer("m_EventID")?;
-                let calls = calls(entry, "m_CallBack")?
-                    .iter()
-                    .map(|call| click_at(&trigger.at, call))
-                    .collect::<Result<Vec<_>>>()?;
-                match event_id {
-                    SELECT => on_select.extend(calls),
-                    DESELECT => on_deselect.extend(calls),
-                    _ => {}
-                }
-            }
-        }
-        Ok(Some(Button {
-            normal: color("m_NormalColor")?,
-            highlighted: color("m_HighlightedColor")?,
-            pressed: color("m_PressedColor")?,
-            graphic,
-            neighbours,
-            on_click,
-            on_select,
-            on_deselect,
-        }))
     }
 
     pub fn pause_menu(&mut self) -> Result<PauseMenu> {
@@ -628,6 +546,7 @@ impl Art {
         let map_selection = panel("mapSelection", "mapSelection")?;
         let hidden_on_unpause = branch.owner(&self.files, &at, reference(&settings, "HideOnUnpause")?)?;
         Ok(PauseMenu {
+            update_order: scripts_in_the_order_of_the_file(&main, &branch)?,
             screen: self.screen("Menu")?,
             options_buttons: self.option_buttons("Menu")?,
             arrows: self.arrows(&branch)?,
@@ -730,6 +649,8 @@ mod tests {
             stays_at_origin: false,
             selects_itself: false,
             button: None,
+            triggers: None,
+            takes_the_pointer: false,
             colors_by_id: None,
         }
     }
