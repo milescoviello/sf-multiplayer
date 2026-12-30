@@ -115,6 +115,7 @@ InControl.GenericBlackBerryProfile..ctor	port	crates/incontrol/src/profiles/bran
 InControl.GenericLinuxProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#generic_linux_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.GenericLinuxProfile
 InControl.GreenThrottleAtlasAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#green_throttle_atlas_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.GreenThrottleAtlasAndroidProfile
 InControl.HamaBlackForceWinProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#hama_black_force_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.HamaBlackForceWinProfile
+InControl.InControlManager.OnSceneWasLoaded	inline	crates/game/src/game.rs::Game::were_the_buttons_read_already	the second update of the frame turns a new press into a held button
 InControl.InputControl..cctor	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	a control that is not there is None	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControl..ctor	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	a control that is not there is None	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControl..ctor#2	port	crates/incontrol/src/input_control.rs::InputControl::new		recorded in crates/incontrol/tests/devices.tsv#6000

@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: buttons pressed while a map loads
+
+- A button that goes down in the frame in which the next map has loaded does nothing, as in the game, which reads all
+  buttons twice in that frame. A button that is held still counts.
+- The delayed sound of a step and the delayed shots of a weapon come after everything has updated. They drew their random
+  numbers too early before, which also moved the time at which the first weapon of a round falls.
+
 ## 2026-12-30: the treadmills and the spawners
 
 - A treadmill pushes the way of the side on which a player's head is, and with the drag the limbs have in that frame. It

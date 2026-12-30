@@ -59,7 +59,7 @@ impl Controller {
     fn follow_the_player_actions(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         const STICK_MOVED: f32 = 0.05;
         let input = fighter.input;
-        (fighter.input.jump_pressed, fighter.input.punch_pressed, fighter.input.throw_pressed) = (false, false, false);
+        fighter.input = input.without_new_presses();
         fighter.info.pace_state = 0;
         Self::user_aim(fighter, anatomy, &input, seconds);
         Self::use_hands(fighter, anatomy, stage, &input);
