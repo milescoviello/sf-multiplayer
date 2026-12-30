@@ -1,37 +1,37 @@
-WeaponSelectionHandler..ctor	own	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::new	constructor composition remains open
-WeaponSelectionHandler.<GenerateWeaponRarityArray>m__0	missing		compiler-generated predicate remains open
-WeaponSelectionHandler.AddNewCategory	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::add_new_category
-WeaponSelectionHandler.AddNewWeapon	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::add_new_weapon
-WeaponSelectionHandler.FillSelectableWeapons	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::fill_selectable_weapons
-WeaponSelectionHandler.FindCategoryByName	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::find_category_by_name
-WeaponSelectionHandler.FindWeaponByName	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::find_weapon_by_name
-WeaponSelectionHandler.GetSavedData	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_saved_data
-WeaponSelectionHandler.GetSelectableWeaponByIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_selectable_weapon_by_index
-WeaponSelectionHandler.GetWeaponByIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_weapon_by_index
-WeaponSelectionHandler.GetWeaponObjectFromPlayer	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_weapon_object_from_player
-WeaponSelectionHandler.InitWeaponList	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::init_weapon_list
-WeaponSelectionHandler.OnDeselect	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_deselect
-WeaponSelectionHandler.OnSelect	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_select
-WeaponSelectionHandler.OnSingleWeaponToggle	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_single_weapon_toggle
-WeaponSelectionHandler.OnWeaponCategoryToggle	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_weapon_category_toggle
-WeaponSelectionHandler.Start	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::start
-WeaponSelectionHandler.ToggleCategoryActive	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::toggle_category_active
-WeaponSelectionHandler.ToggleWeaponActive	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::toggle_weapon_active
-WeaponSelectionHandler.UpdateCategoryColor	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::update_category_color
-WeaponSelectionHandler.UpdateSavedData	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::update_saved_data
-WeaponSelectionHandler.get_SelectableWeapons	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::selectable_weapons
-WeaponSelectionHandler.set_SelectableWeapons	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::fill_selectable_weapons
-WeaponSelectionHandler.<InitWeaponList>c__AnonStorey0..ctor	missing		Unity listener closure remains open
-WeaponSelectionHandler.<InitWeaponList>c__AnonStorey0.<>m__0	missing		Unity listener closure remains open
-WeaponSelectionHandler.<InitWeaponList>c__AnonStorey1..ctor	missing		Unity listener closure remains open
-WeaponSelectionHandler.<InitWeaponList>c__AnonStorey1.<>m__0	missing		Unity listener closure remains open
-WeaponSelectionHandler.SavedWeapons..ctor	port	crates/game/src/weapon_selection_handler.rs::SavedWeapons::new
-WeaponSelectionHandler.SingleWeaponUI..ctor	port	crates/game/src/weapon_selection_handler.rs::SingleWeaponUI::new
-WeaponSelectionHandler.WeaponCategoryUI..ctor	port	crates/game/src/weapon_selection_handler.rs::WeaponCategoryUI::new
-SelectableWeapon..ctor	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new
-SelectableWeapon.get_Index	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::index
-SelectableWeapon.get_WeaponName	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::weapon_name
-SelectableWeapon.get_WeaponObject	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::weapon_object
-SelectableWeapon.set_Index	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::set_index
-SelectableWeapon.set_WeaponName	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::set_weapon_name
-SelectableWeapon.set_WeaponObject	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::set_weapon_object
+WeaponSelectionHandler..ctor	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::with_player	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.Start	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::start		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.GetSelectableWeaponByIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_selectable_weapon_by_index		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.FillSelectableWeapons	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::fill_selectable_weapons		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.GetSavedData	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_saved_data		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.UpdateSavedData	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::update_saved_data		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.InitWeaponList	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::init_weapon_list		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.<InitWeaponList>c__AnonStorey0.<>m__0	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_weapon_category_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.<InitWeaponList>c__AnonStorey1.<>m__0	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_single_weapon_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.GetActiveStateForWeapon	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_active_state_for_weapon		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.OnSelect	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_select		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.OnDeselect	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_deselect		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.GetWeaponObjectFromPlayer	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_weapon_object_from_player		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.AddNewWeapon	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::add_new_weapon		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.AddNewCategory	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::add_new_category		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.FindCategoryByName	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::find_category_by_name		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.FindWeaponByName	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::find_weapon_by_name		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.ToggleCategoryActive	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::toggle_category_active		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.ToggleWeaponActive	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::toggle_weapon_active		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.GetWeaponByIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_weapon_by_index		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.GenerateWeaponRarityArray	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarity_array		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.<GenerateWeaponRarityArray>m__0	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarity_array		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.GetRandomWeaponIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_random_weapon_index		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.OnSingleWeaponToggle	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_single_weapon_toggle		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.OnWeaponCategoryToggle	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::on_weapon_category_toggle		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.get_SelectableWeapons	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::fill_selectable_weapons	the field selectable_weapons	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.set_SelectableWeapons	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::fill_selectable_weapons	the field selectable_weapons	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.UpdateCategoryColor	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::update_category_color		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.SingleWeaponUI..ctor	port	crates/game/src/weapon_selection_handler.rs::SingleWeaponUI::new		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+WeaponSelectionHandler.WeaponCategoryUI..ctor	port	crates/game/src/weapon_selection_handler.rs::WeaponCategoryUI::new		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+SelectableWeapon..ctor	port	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new		recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+SelectableWeapon.get_Index	inline	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new	a field	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+SelectableWeapon.set_Index	inline	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new	a field	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+SelectableWeapon.get_WeaponName	inline	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new	a field	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+SelectableWeapon.set_WeaponName	inline	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new	a field	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+SelectableWeapon.get_WeaponObject	inline	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new	a field	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
+SelectableWeapon.set_WeaponObject	inline	crates/game/src/weapon_selection_handler.rs::SelectableWeapon::new	a field	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler

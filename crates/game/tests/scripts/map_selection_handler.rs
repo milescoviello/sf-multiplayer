@@ -6,7 +6,7 @@ use sf_maps::UnityRandom;
 
 use crate::dice::Dice;
 use crate::level_selection::{loaded, some, start};
-use crate::{Answers, compare, list, yes};
+use crate::{Answers, BLUE, RED, compare, list, red_and_blue, yes};
 
 pub fn of_chance(dice: &mut Dice, loaded: Vec<WorkshopMapWrapper>) -> MapSelectionHandler {
     let worlds = [MapWorldsEnum::Woods, MapWorldsEnum::Lava, MapWorldsEnum::CustomLocal, MapWorldsEnum::CustomOnline];
@@ -63,6 +63,9 @@ pub fn tell(answers: &mut Answers, own: &MapSelectionHandler, kept: Option<&str>
         }
     }
     if has_toggles {
+        for category in &own.categories {
+            answers.say(red_and_blue(category.panel_color));
+        }
         let [x, y, z] = own.selector.map(f32::to_bits);
         answers.say(format_args!("{x:08x} {y:08x} {z:08x}"));
     }
@@ -174,7 +177,7 @@ fn the_menu_of_the_maps_does_what_it_does_in_the_game() {
         let tags: Vec<String> = (0..count).map(|_| if dice.one_in(6) { "Lava" } else { "blubb" }.to_owned()).collect();
         let used_keyboard = dice.chance();
         let saved = if dice.one_in(3) { String::new() } else { saved(dice) };
-        let own = MapSelectionHandler::start(&saved, &tags, presets, &levels, &local_levels);
+        let own = MapSelectionHandler::start(&saved, &tags, (presets, [RED, BLUE]), &levels, &local_levels);
         let mut own = own.expect("the saved maps can be read");
         answers.ask("Start", Some("nothing".into()));
         let mut kept = Kept { saved_maps: String::new(), selected: None };

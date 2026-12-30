@@ -1,5 +1,3 @@
-use std::fmt::Write;
-
 use sf_game::{
     LevelSelection, MapType, MapWorldsEnum, MapWrapper, OptionsHolder, Preferences, SingleMapUI, Visibility,
     WorkshopMapWrapper, WorkshopMapsLoader,
@@ -7,7 +5,7 @@ use sf_game::{
 use sf_maps::{Levels, UnityRandom};
 
 use crate::dice::Dice;
-use crate::{compare, list, map_selection_handler as maps, yes};
+use crate::{compare, hex, list, map_selection_handler as maps, yes};
 
 pub fn some(dice: &mut Dice, least: u32, most: u32) -> LevelSelection {
     let mut list = || dice.some(least, most, |dice, _| 1 + dice.roll(200));
@@ -41,10 +39,7 @@ pub fn loaded(dice: &mut Dice, index: u32) -> WorkshopMapWrapper {
 }
 
 pub fn in_words(map: &MapWrapper) -> String {
-    map.map_data.iter().fold(format!("{}:x", map.map_type), |mut text, byte| {
-        write!(text, "{byte:02x}").expect("a string takes all");
-        text
-    })
+    format!("{}:{}", map.map_type, hex(&map.map_data))
 }
 
 #[test]

@@ -1,0 +1,11 @@
+CheckForBestKiller	player t21 number t22 player	player t31 number t25	player t27 number t6	t14 player t24 number t6	t25 player t34 number t6
+CheckForBlocks	player t13 number t12	player t17 number t23
+CheckForBulletFired	player t40 number t8	player t24 number t12
+CheckForBulletHits	player t30 number t19	player t21 number t13	t32 player t15 number t6
+CheckForBulletMissed	player t32 number t14	player t19 number t13
+CheckForCrownSteals	player t19 number t16	player t21 number t24	t12 player t25 number t6
+CheckForFallOut	player t32 number t13	player t29 number t6	t23 player t34 number t6	t4 player t25 number t6	player t26 number t6
+CheckForPickups	player t15 number t32 player	player t41 number t7
+CheckForPunches	player t20 number t23 player	player t27 number t12
+CheckForThrows	player t9 number t35	player t12 number t79
+CheckForWorstKiller	player t22 number t10	player t25 number t6	t12 player t16 number t6	t8 player t24 number t6	player t5 number t31

@@ -23,6 +23,7 @@ mod ping_handler;
 mod reward;
 mod script;
 mod single_map_ui;
+mod sort;
 mod stat_level;
 mod steam;
 mod time_handler;
@@ -59,7 +60,9 @@ pub use observation::{
 };
 pub use online_box::OnlineBox;
 pub use online_room::OnlineRoom;
-pub use options_holder::{AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, WeaponsSpawn};
+pub use options_holder::{
+    AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, Resolution, WeaponsSpawn,
+};
 pub use p2p_package_handler::{P2PPackageHandler, Way};
 pub use ping_handler::{PingHandler, PingMessage};
 pub use reward::{PlayerReward, Reward};
@@ -71,7 +74,8 @@ pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;
 pub use training::{Action, ActionLimits, TrainingMatch};
 pub use weapon_selection_handler::{
-    SavedWeapons, SelectableWeapon, SingleWeaponUI, WeaponCategoryUI, WeaponSelectionHandler,
+    SavedWeapons, SelectableWeapon, SingleWeaponUI, WeaponCategoryTag, WeaponCategoryUI, WeaponCell, WeaponOfThePlayer,
+    WeaponSelectionHandler,
 };
 pub use workshop_map_wrapper::{Visibility, WorkshopMapWrapper};
 pub use workshop_maps_loader::WorkshopMapsLoader;

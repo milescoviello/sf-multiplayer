@@ -115,7 +115,7 @@ impl Game {
         const ANOTHER_ONE_ABOVE: f32 = 0.9;
         loop {
             let is_guest = self.is_network_match() && !self.multiplayer_manager.is_server();
-            if self.manager.dont_spawn_items || self.options.weapons_spawn == WeaponsSpawn::Never || is_guest {
+            if self.manager.dont_spawn_items || self.options.weapons_spawn == WeaponsSpawn::NEVER || is_guest {
                 return;
             }
             if let Some([soonest, latest]) = self.options.weapons_spawn.next() {

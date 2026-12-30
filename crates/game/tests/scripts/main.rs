@@ -2,6 +2,9 @@ mod dice;
 mod game_manager;
 mod level_selection;
 mod map_selection_handler;
+mod options_holder;
+mod stat_level;
+mod weapon_selection_handler;
 
 use std::fmt::Write;
 
@@ -26,8 +29,24 @@ impl Answers {
     }
 }
 
+pub const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+pub const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+pub fn red_and_blue(panel_color: Option<[f32; 4]>) -> String {
+    const AS_IT_WAS_DRAWN: [f32; 4] = [1.0; 4];
+    let [red, _, blue, _] = panel_color.unwrap_or(AS_IT_WAS_DRAWN).map(f32::to_bits);
+    format!("{red:08x} {blue:08x}")
+}
+
 pub fn yes(flag: bool) -> &'static str {
     if flag { "yes" } else { "no" }
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold("x".into(), |mut text, byte| {
+        write!(text, "{byte:02x}").expect("a string takes all");
+        text
+    })
 }
 
 pub fn list(items: impl IntoIterator<Item = impl std::fmt::Display>) -> String {

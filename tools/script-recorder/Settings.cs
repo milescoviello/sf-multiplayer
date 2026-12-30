@@ -1,10 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Runtime.Serialization.Formatters.Binary;
+using System.Reflection;
 
 /// What the engine keeps, writes and draws for the scripts.
 static class Settings
@@ -75,11 +73,16 @@ static class Settings
 
     static object Copy(object own)
     {
-        var bytes = new MemoryStream();
-        var formatter = new BinaryFormatter();
-        formatter.Serialize(bytes, own);
-        bytes.Position = 0;
-        return formatter.Deserialize(bytes);
+        if (own == null || own is string || own.GetType().IsPrimitive) return own;
+        if (own is Array list)
+        {
+            Array copies = Array.CreateInstance(own.GetType().GetElementType(), list.Length);
+            for (int i = 0; i < list.Length; i++) copies.SetValue(Copy(list.GetValue(i)), i);
+            return copies;
+        }
+        object copy = Activator.CreateInstance(own.GetType());
+        foreach (FieldInfo field in own.GetType().GetFields()) field.SetValue(copy, Copy(field.GetValue(own)));
+        return copy;
     }
 
     static string Json(object value, Type type)

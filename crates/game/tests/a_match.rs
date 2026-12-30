@@ -97,11 +97,11 @@ fn the_next_map_replaces_the_last_one_and_only_one_death_counts_in_a_step() {
 #[test]
 fn weapons_fall_as_often_as_the_option_says() {
     let mut game = with_two_players();
-    game.options.weapons_spawn = WeaponsSpawn::Never;
+    game.options.weapons_spawn = WeaponsSpawn::NEVER;
     game.hurt(0, 500.0, Some(1));
     run(&mut game, 700);
     assert!(game.manager.in_fight && game.brawl.loose.is_empty());
-    game.options.weapons_spawn = WeaponsSpawn::Often;
+    game.options.weapons_spawn = WeaponsSpawn::OFTEN;
     game.hurt(0, 500.0, Some(1));
     run(&mut game, 235);
     assert!(game.manager.in_fight && game.brawl.loose.is_empty());
@@ -112,7 +112,7 @@ fn weapons_fall_as_often_as_the_option_says() {
 #[test]
 fn a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes() {
     let mut game = with_two_players();
-    game.options.weapons_spawn = WeaponsSpawn::Often;
+    game.options.weapons_spawn = WeaponsSpawn::OFTEN;
     game.hurt(0, 500.0, Some(1));
     run(&mut game, 355);
     assert!(!game.brawl.loose.is_empty());

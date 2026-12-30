@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
-use sf_game::{ConnectionErrorType, Game, Passed, Script};
+use sf_game::{ConnectionErrorType, Game, Passed, Resolution, Script, WeaponSelectionHandler};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene};
 use sf_maps::editor::CustomLevel;
@@ -563,51 +563,44 @@ impl Viewer {
     fn load_weapon_choices(&mut self) -> Result<(), Box<dyn Error>> {
         let text = self.weapon_choices.load()?;
         if let Some(playing) = &mut self.local_match {
-            let saved = playing.game.weapon_selection_handler.start(&text)?;
-            self.weapon_choices.save(&saved)?;
+            let game = &mut playing.game;
+            game.weapon_selection_handler = WeaponSelectionHandler::of_the_game(&game.files.pack, &text)?;
         }
-        Ok(())
+        self.save_the_choices()
     }
 
-    fn update_weapon_choice(&mut self, element: usize, on: bool, category: bool) -> Result<(), Box<dyn Error>> {
+    fn save_the_choices(&mut self) -> Result<(), Box<dyn Error>> {
+        let handler = self.local_match.as_mut().map(|playing| &mut playing.game.weapon_selection_handler);
+        handler.and_then(|handler| handler.saves.take()).map_or(Ok(()), |saves| self.weapon_choices.save(&saves))
+    }
+
+    fn update_weapon_choice(&mut self, element: usize, is_on: bool, category: bool) -> Result<(), Box<dyn Error>> {
         let text = self.pause_manager.as_ref().and_then(|menu| menu.board.text_below(element));
-        let Some(text) = text else { return Ok(()) };
-        let Some(playing) = &mut self.local_match else { return Ok(()) };
+        let Some((text, playing)) = text.zip(self.local_match.as_mut()) else { return Ok(()) };
         let handler = &mut playing.game.weapon_selection_handler;
-        let index = if category {
-            handler.find_category_by_name(&text).map(|index| handler.categories[index].index)
+        let own = handler.categories.iter().position(|own| own.category.eq_ignore_ascii_case(&text));
+        if let Some(own) = own.filter(|_| category) {
+            handler.on_weapon_category_toggle(own, &text, is_on);
         } else {
-            handler.find_weapon_by_name(&text).map(|index| handler.weapons[index].weapon_index)
-        };
-        let Some(index) = index else { return Ok(()) };
-        let saved = if category {
-            handler.on_weapon_category_toggle(index, on)
-        } else {
-            handler.on_single_weapon_toggle(index, on)
-        };
-        self.weapon_choices.save(&saved)?;
-        Ok(())
+            handler.on_single_weapon_toggle(&text, is_on);
+        }
+        self.save_the_choices()
     }
 
     fn select_weapon(&mut self, element: usize, selected: bool) {
-        if !selected {
-            if let Some(playing) = &mut self.local_match {
-                playing.game.weapon_selection_handler.on_deselect();
-            }
-            return;
-        }
         let geometry = self.pause_manager.as_ref().and_then(|menu| menu.board.selection_geometry(element));
-        let Some((position, width)) = geometry else { return };
-        if let Some(playing) = &mut self.local_match {
-            playing.game.weapon_selection_handler.on_select(position, width);
-        }
+        let Some(((position, width), playing)) = geometry.zip(self.local_match.as_mut()) else { return };
+        let handler = &mut playing.game.weapon_selection_handler;
+        if selected { handler.on_select(position, width) } else { handler.on_deselect(position) }
     }
 
     fn apply_game_options(&mut self) {
         let mut preferences = self.options.preferences();
-        let resolutions = self.options.resolutions().to_vec();
+        let resolutions = self.options.resolutions().iter();
+        let resolutions: Vec<Resolution> =
+            resolutions.map(|&[width, height]| Resolution { width, height, refresh_rate: 0 }).collect();
         if let Some(playing) = &mut self.local_match {
-            let _ = playing.game.options.check_options(&mut preferences, &resolutions);
+            playing.game.options.check_options(&mut preferences, &resolutions, &mut None);
         }
     }
 
@@ -710,7 +703,7 @@ impl Viewer {
                 self.apply_options();
             }
             Some(Request::Select(element)) => self.select_weapon(element, true),
-            Some(Request::Deselect) => self.select_weapon(0, false),
+            Some(Request::Deselect(element)) => self.select_weapon(element, false),
             Some(Request::ToggleWeapon { element, on }) => self.update_weapon_choice(element, on, false)?,
             Some(Request::ToggleWeaponCategory { element, on }) => self.update_weapon_choice(element, on, true)?,
             Some(Request::Many(requests)) => {

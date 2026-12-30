@@ -264,7 +264,8 @@ impl Online {
     }
 
     fn options_changed(&mut self, data: [u8; 4]) -> Result<(), Box<dyn Error>> {
-        self.arena.game.options.network_options_changed(&data).map_err(Into::into)
+        let changed = self.arena.game.options.network_options_changed(&data);
+        changed.ok_or_else(|| "the options of the host are cut short".into())
     }
 
     fn talk(&mut self, slot: u8, text: &str) {
