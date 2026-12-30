@@ -19,7 +19,7 @@ impl SpawnObjectAfterDelay {
     pub fn start(own: &DelayedSpawn, moment: &mut Moment) -> Self {
         Self {
             object_to_spawn: own.makes,
-            seconds_before_spawn: own.seconds * moment.random_value(),
+            seconds_before_spawn: own.seconds * moment.random_value().unwrap_or(1.0),
             remove_self: own.removes_self,
             spawn_rotation: own.turned.map(from_euler_degrees).map(stored_rotation),
             done: false,

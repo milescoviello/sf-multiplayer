@@ -3,6 +3,7 @@ use sf_maps::{CharacterPart, Node, Part, Result, Shape, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
 
+use crate::anatomy::random_durations_below;
 use crate::saw::Saw;
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
@@ -33,6 +34,8 @@ pub struct Armament {
     pub drop: Option<Tree>,
     pub shot: Option<Shot>,
     pub saw: Option<Saw>,
+    pub durations_of_what_it_needs: Vec<f32>,
+    pub durations_of_its_parts: Vec<f32>,
 }
 
 /// Four weapons for the hand still hold the one that lies on the ground. Nothing can touch it, but until it is gone it
@@ -95,6 +98,10 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         string: place(string),
     });
     let saw = Saw::of(parts, &settings.needed_objects)?;
+    let needed = settings.needed_objects.iter().map(|needed| random_durations_below(parts, *needed, |_| true));
+    let durations_of_what_it_needs = needed.collect::<Result<Vec<_>>>()?.concat();
+    let events = events(parts, weapon)?;
+    let durations_of_its_parts = random_durations_below(parts, weapon, |part| !events.has_part(part))?;
     let punch_forces = kept.iter().enumerate();
     let punch_forces = punch_forces
         .filter_map(|(node, part)| read::<PunchForce>(&parts[*part]).transpose().map(|own| Ok((node, own?))));
@@ -108,7 +115,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         grip_follows_the_aim: carries(grip, "FollowRotation").then_some(grip_part),
         aimers: kept.iter().copied().filter(|part| within(*part) && carries(&parts[*part], "FollowRotation")).collect(),
         muzzle: muzzle.map(Iterator::collect).unwrap_or_default(),
-        events: events(parts, weapon)?,
+        events,
         settings,
         upright: read(part)?,
         punch_forces: punch_forces.collect::<Result<_>>()?,
@@ -119,6 +126,8 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         drop: None,
         shot: None,
         saw,
+        durations_of_what_it_needs,
+        durations_of_its_parts,
         body_part: read(part)?,
     })
 }

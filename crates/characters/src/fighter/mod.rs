@@ -7,6 +7,7 @@ mod saw;
 
 use std::collections::BTreeMap;
 
+use sf_maps::UnityRandom;
 use sf_physics::math::Vec3;
 use sf_physics::unity::Object;
 use sf_physics::{Balance, BodyId, Push, Scene};
@@ -14,7 +15,6 @@ use sf_stage::{Frame, Stage};
 
 pub use aim::Aim;
 pub use arms::Held;
-pub(crate) use arms::in_a_ball;
 pub use brawl::Brawl;
 pub(crate) use brawl::FIRST_LAYER;
 pub use remote::{PushKind, Report, Stance};
@@ -28,6 +28,7 @@ use crate::controller::Controller;
 use crate::fighting::Rig;
 use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
 use crate::loose::{Empty, Loose};
+use crate::one_shot::OneShot;
 use crate::set_color_when_damaged::SetColorWhenDamaged;
 use crate::set_movement_ability::SetMovementAbility;
 use crate::stay_in_dimension::StayInDimension;
@@ -75,9 +76,9 @@ pub(crate) struct Statics {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
+    PlayedOneShot(OneShot),
     Jumped { off_a_wall: bool },
     Landed(Vec3),
-    Stepped,
     Stamped(Vec3),
     Swung(Piece),
     LeftATrail,
@@ -86,14 +87,12 @@ pub enum Event {
     Dropped { weapon: usize, at: Vec3 },
     Threw { weapon: usize, at: Vec3, toward: Vec3, aim: Vec3 },
     ThrewAway { weapon: usize, at: Vec3, degrees: [f32; 2] },
-    BlockStarted,
     Bled { at: Vec3, toward: Vec3, damage: f32 },
     Reached { loose: BodyId, weapon: usize },
     UnitWasDamaged { damage: f32, killing_blow: bool, dmg_type: DamageType, particles_toward: Option<Vec3> },
     Burned { force: Vec3 },
     FellOut { normal: Vec3, at: Vec3 },
-    Struck { with: Piece },
-    Clashed { target: usize, at: Vec3, with: Piece },
+    Clashed { target: usize, sparks: Vec<Vec3> },
     Blocked { target: usize, force: Vec3 },
     Deflected { target: usize },
     Opened { spawnable: usize, at: Vec3, degrees: Vec3 },
@@ -125,9 +124,9 @@ pub struct Fighter {
     pub(crate) fired: Vec<(usize, [Vec3; 2])>,
     pub(crate) frame: Frame,
     pub asks_before_throwing: bool,
+    pub random_at_its_death: Option<UnityRandom>,
     pub held: Option<Held>,
     pub(crate) put_away: BTreeMap<usize, Held>,
-    pub(crate) random: fastrand::Rng,
     pub(crate) layer: u8,
     pub aim: Aim,
     pub fighting: Fighting,
@@ -177,13 +176,13 @@ impl Fighter {
             fired: vec![],
             frame: Frame::of(0.0),
             asks_before_throwing: false,
+            random_at_its_death: None,
             held: None,
             put_away: BTreeMap::new(),
-            random: fastrand::Rng::with_seed(u64::from(layer)),
             layer,
             aim: Aim::new(anatomy, holder.clone(), scene.bodies[bodies[Limb::Neck as usize]].pose().position),
             fighting: anatomy.fighting.clone(),
-            block_handler: BlockHandler::default(),
+            block_handler: anatomy.block_handler,
             block_animation: BlockAnimation::default(),
             punch_forces: anatomy.punch_forces.clone(),
             health_handler: anatomy.health_handler.clone(),
@@ -208,14 +207,15 @@ impl Fighter {
         self.armament(anatomy).map_or(1.0, |armament| armament.settings.movement_multiplier)
     }
 
-    pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, scene: &mut Scene, seconds: f32, statics: Statics) {
+    pub(super) fn before_the_step(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32, statics: Statics) {
+        let scene = &mut stage.scene;
         if self.standing.are_knee_forces_enabled {
             for (body, force) in &anatomy.knee_forces {
                 scene.bodies[self.bodies[*body]].shove(*force, Push::Force);
             }
         }
         let head = scene.place_of_the_object(self.body(Limb::Head)).position;
-        CharacterInformation::fixed_update(self, head, seconds);
+        CharacterInformation::fixed_update(self, &mut stage.random, head, seconds);
         Standing::fixed_update(self, scene, seconds, statics);
         Movement::fixed_update(self, anatomy, scene, seconds);
         self.keep_the_weapon_upright(anatomy, scene);
@@ -235,6 +235,7 @@ impl Fighter {
     ) {
         let Moment { seconds, real_seconds } = moment;
         self.frame = Frame { seconds, unscaled_seconds: real_seconds };
+        self.held.iter_mut().for_each(|held| held.has_just_come_on = false);
         if self.is_disarmed {
             Fighting::drop_weapon(self, anatomy, stage);
         }
@@ -247,12 +248,7 @@ impl Fighter {
         if acts && !self.info.is_dead {
             Controller::update(self, anatomy, stage, seconds, statics.is_typing);
         }
-        Weapon::update(self, anatomy, stage, seconds);
-        self.switch_the_zone(anatomy, stage);
-        self.spin_the_barrel(anatomy, stage, seconds);
-        self.update_saw(anatomy, stage, seconds);
-        self.hold_the_bow(anatomy, stage);
-        self.turn_the_grip(anatomy);
+        self.update_the_weapon(anatomy, stage, seconds);
         StepController::update(self, &stage.scene, seconds);
         anatomy.balance.update(self, &mut stage.scene, seconds);
         HealthHandler::update(self, anatomy, stage, statics, seconds);
@@ -271,6 +267,7 @@ impl Fighter {
     /// Unity goes on with coroutines once the `Update` of everything is over, the weapons that lie around included.
     pub(super) fn resume_coroutines(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         Weapon::shoot_after_delay(self, anatomy, stage, seconds);
+        StepController::play_step_sound(self, &mut stage.random);
         Fighting::go_on_grabbing(self, anatomy, stage, seconds);
     }
 
@@ -279,11 +276,29 @@ impl Fighter {
         self.held.iter_mut().flat_map(|held| &mut held.parts).for_each(|part| part.end_of_frame(frame));
     }
 
+    /// Unity updates what is switched on during the updates of a frame only from the next frame on.
+    fn update_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        let updates: [fn(&mut Self, &Anatomy, &mut Stage, f32); 6] = [
+            Weapon::update,
+            |own, anatomy, stage, _| own.switch_the_zone(anatomy, stage),
+            Self::spin_the_barrel,
+            Self::update_saw,
+            |own, anatomy, stage, _| own.hold_the_bow(anatomy, stage),
+            |own, anatomy, _, _| own.turn_the_grip(anatomy),
+        ];
+        for update in updates {
+            if self.held.as_ref().is_some_and(|held| !held.has_just_come_on) {
+                update(self, anatomy, stage, seconds);
+            }
+        }
+    }
+
     fn update_the_bar(&mut self, anatomy: &Anatomy, seconds: f32) {
         let is_shown = self.movement_ability.shows_the_bar();
         let SetMovementAbility { boss_health, boss_timer, .. } = &mut self.movement_ability;
         boss_health.update(&self.health_handler, is_shown, seconds);
-        let Some(held) = self.held.as_ref().filter(|_| boss_timer.is_active) else { return };
+        let updates = |held: &&Held| boss_timer.is_active && !held.has_just_come_on;
+        let Some(held) = self.held.as_ref().filter(updates) else { return };
         let is_ending = boss_timer.update(&anatomy.armory[held.weapon].settings, held, self.fighting.counter);
         if is_ending {
             self.events.push(Event::PhaseEnds);
@@ -330,15 +345,15 @@ impl Fighter {
         self.held.as_mut()?.punch_force_of(body)
     }
 
+    pub(crate) fn weapon_of(&self, piece: Piece) -> Option<usize> {
+        self.held.as_ref().filter(|_| piece == Piece::Weapon).map(|held| held.weapon)
+    }
+
     pub(crate) fn own_weapon(&mut self, weapon: usize) -> Option<&mut Held> {
         match &mut self.held {
             Some(held) if held.weapon == weapon => Some(held),
             _ => self.put_away.get_mut(&weapon),
         }
-    }
-
-    pub(crate) fn random_between(&mut self, low: f32, high: f32) -> f32 {
-        low + self.random.f32() * (high - low)
     }
 
     pub(crate) fn freeze(&mut self, limb: Limb) {

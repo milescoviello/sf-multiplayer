@@ -188,11 +188,9 @@ impl Own {
             Event::Died
             | Event::Bled { .. }
             | Event::UnitWasDamaged { .. }
-            | Event::Struck { .. }
             | Event::Clashed { .. }
             | Event::Jumped { .. }
             | Event::Landed(_)
-            | Event::Stepped
             | Event::Stamped(_)
             | Event::Swung(_)
             | Event::LeftATrail
@@ -202,7 +200,7 @@ impl Own {
             | Event::Reached { .. }
             | Event::Deflected { .. }
             | Event::SawHit { .. }
-            | Event::BlockStarted => Ok(()),
+            | Event::PlayedOneShot(_) => Ok(()),
         }
     }
 }

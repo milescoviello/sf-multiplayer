@@ -8,9 +8,9 @@ use crate::armory::{Armament, armory};
 use crate::boss_health::BossHealth;
 use crate::shots::Shot;
 use crate::{
-    Balance, BodyPart, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation, Movement,
-    PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, SetMovementAbility, Standing, StepController, Wings,
-    read,
+    Balance, BlockHandler, BodyPart, CharacterInformation, Fighting, GrabHandler, HealthHandler, JointAnimation,
+    Movement, PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, SetMovementAbility, Standing, StepController,
+    Wings, read,
 };
 
 const BODIES: &str = "Rigidbodies";
@@ -89,6 +89,7 @@ pub struct Anatomy {
     pub rotation: Rotation,
     pub rigidbody_settings: RigidbodySettings,
     pub grab_handler: GrabHandler,
+    pub block_handler: BlockHandler,
     pub step_controller: StepController,
     pub balance: Balance,
     pub fighting: Fighting,
@@ -105,11 +106,41 @@ pub struct Anatomy {
     pub aim_starts_at: Quat,
     pub joint_animations: Vec<(usize, JointAnimation)>,
     pub knee_forces: Vec<(usize, Vec3)>,
+    pub random_durations: Vec<f32>,
+    pub parry_particles: usize,
 }
 
 fn flesh(limb: &CharacterPart) -> Result<BodyPart> {
     let own = needed::<BodyPart>(limb)?;
     Ok(BodyPart { is_gun: false, ..own })
+}
+
+fn is_active(parts: &[CharacterPart], part: usize) -> bool {
+    std::iter::successors(Some(part), |part| parts[*part].parent).all(|part| parts[part].active)
+}
+
+fn random_durations<'a>(awake: impl Iterator<Item = &'a CharacterPart>) -> Result<Vec<f32>> {
+    let animations =
+        awake.flat_map(|part| &part.scripts).filter(|script| script.script.name.as_ref() == "CodeAnimation");
+    animations.map(|script| script.values.number("aditionalRandomDuration")).collect()
+}
+
+pub(crate) fn random_durations_below(
+    parts: &[CharacterPart],
+    top: usize,
+    counts: impl Fn(usize) -> bool,
+) -> Result<Vec<f32>> {
+    let above = |part: usize| std::iter::successors(Some(part), |part| parts[*part].parent);
+    let is_below = |part: &usize| above(*part).any(|above| above == top);
+    let is_active = |part: &usize| above(*part).take_while(|above| *above != top).all(|above| parts[above].active);
+    let awake = (top..parts.len()).filter(|part| is_below(part) && is_active(part) && counts(*part));
+    random_durations(awake.map(|part| &parts[part]))
+}
+
+fn parry_particles(parts: &[CharacterPart]) -> usize {
+    let carries = |part: usize| parts[part].scripts.iter().any(|own| own.script.name.as_ref() == "ParryParticle");
+    let is_below = |part: usize| std::iter::successors(Some(part), |part| parts[*part].parent).any(carries);
+    (0..parts.len()).filter(|part| parts[*part].particle && is_active(parts, *part) && is_below(*part)).count()
 }
 
 fn needed<S: crate::FromScript>(root: &CharacterPart) -> Result<S> {
@@ -163,6 +194,7 @@ impl Anatomy {
             rotation: needed(root)?,
             rigidbody_settings: needed(root)?,
             grab_handler: needed(root)?,
+            block_handler: needed(root)?,
             step_controller: needed(root)?,
             balance: needed(root)?,
             fighting,
@@ -181,6 +213,10 @@ impl Anatomy {
             movement,
             joint_animations,
             knee_forces,
+            random_durations: random_durations(
+                parts.iter().enumerate().filter(|(index, _)| is_active(parts, *index)).map(|(_, part)| part),
+            )?,
+            parry_particles: parry_particles(parts),
             nodes,
         })
     }

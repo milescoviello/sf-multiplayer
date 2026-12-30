@@ -1,7 +1,7 @@
 use sf_maps::{Node, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, pose_rotation, stored_rotation};
-use sf_physics::{Body, BodyId, JointId, Scene, Shown, script};
+use sf_physics::{Body, BodyId, Scene, Shown, script};
 use sf_stage::{Added, Stage};
 
 use super::Fighter;
@@ -27,8 +27,6 @@ pub struct Held {
     pub is_active: bool,
     pub(crate) has_its_zone_on: bool,
     pub(crate) body_part: Option<BodyPart>,
-    pub(crate) grasp: Option<JointId>,
-    pub(crate) waits_for_the_next_frame: bool,
     pub grip: Local,
     pub(crate) tree: Tree,
     pub(crate) added: Added,
@@ -47,6 +45,9 @@ pub struct Held {
     pub(crate) leftover: Option<Leftover>,
     pub saw: Option<SawState>,
     pub(crate) punch_forces: Vec<(usize, PunchForce)>,
+    pub(crate) drop_sound: i32,
+    pub(crate) is_awake: bool,
+    pub(crate) has_just_come_on: bool,
 }
 
 impl Held {
@@ -76,8 +77,6 @@ impl Held {
             is_active: false,
             has_its_zone_on: true,
             body_part: armament.body_part,
-            grasp: None,
-            waits_for_the_next_frame: false,
             grip: armament.grip,
             tree: armament.tree.clone(),
             added: Added::default(),
@@ -96,6 +95,9 @@ impl Held {
             leftover: armament.leftover,
             saw: armament.saw.as_ref().map(|saw| SawState::new(saw, holder)),
             punch_forces: armament.punch_forces.clone(),
+            drop_sound: armament.settings.drop_sound,
+            is_awake: false,
+            has_just_come_on: false,
         }
     }
 
@@ -114,16 +116,6 @@ impl Held {
     fn put(&mut self, node: usize, Local { position, rotation: Quat { x, y, z, w }, .. }: Local) {
         let own = &mut self.tree.nodes[node];
         (own.position, own.rotation) = (position.to_array(), [x, y, z, w]);
-    }
-}
-
-pub(crate) fn in_a_ball(random: &mut fastrand::Rng) -> Vec3 {
-    let mut side = || random.f32() * 2.0 - 1.0;
-    loop {
-        let found = vec3(side(), side(), side());
-        if found.magnitude_squared() <= 1.0 {
-            return found;
-        }
     }
 }
 

@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
-use sf_maps::{CallAction, Explosion, Faces, Node, Part, Shake, Tree};
+use sf_maps::{CallAction, Explosion, Faces, Node, Part, Shake, Tree, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, euler_degrees, look_along, stored_rotation};
 use sf_physics::{BodyId, ShapeId};
-use sf_stage::Stage;
+use sf_stage::{Stage, draws_of_a_copy};
 
 use crate::devices::{Source, explosions, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
@@ -76,6 +76,8 @@ pub struct Shot {
     pub flights: Vec<Flight>,
     pub seconds: f32,
     pub(crate) shakes_at_start: Vec<(Transform, Shake)>,
+    pub(crate) draws_when_awake: Vec<[f32; 2]>,
+    pub(crate) turns: Vec<usize>,
     pub(crate) shells_fly_for: f32,
     pub(crate) solid: Option<Tree>,
 }
@@ -130,6 +132,7 @@ pub struct Burst {
     pub source: Source,
     pub bullet: usize,
     pub after_seconds: f32,
+    pub heard: [Option<usize>; 2],
     pub struck: Option<ShapeId>,
     pub force_added: Option<Vec3>,
     pub kind: BurstKind,
@@ -145,6 +148,7 @@ impl Shot {
         };
         let own_and_parents =
             |node: usize| std::iter::successors(Some(node), |node| nodes[*node].parent).map(local).collect();
+        let turns = (0..shot.flights.len()).rev().collect();
         let flights = shot.flights.iter().map(|flight| Flight {
             own_and_parents: own_and_parents(flight.node),
             settings: *flight,
@@ -157,7 +161,7 @@ impl Shot {
         let shells = shells.filter(|shells| shells.collides && shells.plays_on_awake);
         let shells_fly_for = shells.map(|shells| shells.start_lifetime.least()).fold(0.0, f32::max);
         let (flights, seconds) = (flights.collect(), shot.seconds);
-        Self { flights, seconds, shakes_at_start: vec![], shells_fly_for, solid: None }
+        Self { flights, seconds, shakes_at_start: vec![], draws_when_awake: vec![], turns, shells_fly_for, solid: None }
     }
 
     pub(crate) fn act_as(&mut self, tree: &Tree) {
@@ -174,10 +178,20 @@ impl Shot {
                 }
             }
         }
+        let file_order = |flight: &usize| {
+            let own = &tree.nodes[self.flights[*flight].node];
+            let bullet = own.parts.iter().position(|part| matches!(part, Part::Impact(_)));
+            bullet.and_then(|bullet| own.file_orders.get(bullet)).copied().unwrap_or_default()
+        };
+        let mut turns: Vec<usize> = (0..self.flights.len()).collect();
+        turns.sort_by_key(file_order);
+        turns.reverse();
+        self.turns = turns;
         let at_start = |node: usize| {
             shakes(tree, node).filter(|shake| shake.at_start).map(move |shake| (place_in(tree, node), *shake))
         };
         self.shakes_at_start = (0..tree.nodes.len()).flat_map(at_start).collect();
+        self.draws_when_awake = draws_of_a_copy(tree);
         self.solid = solid_parts(tree).filter(|_| !self.flights.is_empty());
     }
 }
@@ -207,7 +221,7 @@ impl Holder {
 }
 
 impl Bullet {
-    pub(crate) fn new(index: usize, flight: &Flight, root: &Transform, mask: u32, random: &mut fastrand::Rng) -> Self {
+    pub(crate) fn new(index: usize, flight: &Flight, root: &Transform, mask: u32, random: &mut UnityRandom) -> Self {
         let holder = Holder::new(flight, root);
         let is_held = flight.own_and_parents.len() > 1;
         let own = flight.own_and_parents[0];
@@ -294,16 +308,22 @@ impl Brawl {
         (shooter, spared): (Option<usize>, Option<usize>),
     ) -> bool {
         let spared = spared.map(|spared| self.fighters[spared].layer);
-        let mut random = self.random.clone();
         let bullets = self.shot_of(source).map(|shot| {
             let mask = |flight: &Flight| {
                 let own = flight.settings.forward;
                 spared.filter(|_| !own.dont_change_mask).map_or(own.mask, |layer| !(1 << (layer % 32)))
             };
-            let flights = shot.flights.iter().enumerate();
-            flights.map(|(index, flight)| Bullet::new(index, flight, &root, mask(flight), &mut random)).collect()
+            for [low, high] in &shot.draws_when_awake {
+                stage.random.between(*low, *high);
+            }
+            let started = shot.turns.iter().map(|index| {
+                let flight = &shot.flights[*index];
+                Bullet::new(*index, flight, &root, mask(flight), &mut stage.random)
+            });
+            let mut started: Vec<Bullet> = started.collect();
+            started.sort_by_key(|bullet| bullet.index);
+            started
         });
-        self.random = random;
         let charge = match source {
             Source::Shot(weapon) => self.anatomy.armory[weapon].settings.charge,
             _ => 1.0,
@@ -346,12 +366,14 @@ impl Brawl {
 
     pub(crate) fn fly(&mut self, stage: &mut Stage) {
         for mut volley in std::mem::take(&mut self.volleys) {
-            let flights = self.shot_of(volley.source).map_or_else(Vec::new, |shot| shot.flights.clone());
+            let shot = self.shot_of(volley.source).map(|shot| (shot.flights.clone(), shot.turns.clone()));
+            let (flights, turns) = shot.unwrap_or_default();
             let mut solid = volley.solid.take();
             if let Some(solid) = &mut solid {
                 solid.start(stage);
             }
-            for (index, flight) in flights.iter().enumerate() {
+            for index in turns {
+                let flight = &flights[index];
                 let mut bullet = volley.bullets[index];
                 if bullet.state != BulletState::Flies {
                     continue;

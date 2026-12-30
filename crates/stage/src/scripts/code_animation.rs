@@ -21,16 +21,20 @@ enum Animation {
 }
 
 impl CodeAnimation {
-    pub fn awake(own: &sf_maps::CodeAnimation, target: &mut impl AnimationTarget) -> Self {
+    pub fn awake(
+        own: &sf_maps::CodeAnimation,
+        [stretch, added_duration]: [f32; 2],
+        target: &mut impl AnimationTarget,
+    ) -> Self {
         let mut own = own.clone();
-        own.duration *= target.random_value();
-        own.duration += target.random_range([0.0, own.random_duration]);
+        own.duration *= stretch;
+        own.duration += added_duration;
         let base = target.get(property(own.animates));
         Self { own, base, current_loops: 0, coroutines: Coroutines::default() }
     }
 
-    pub fn awake_again(&mut self, target: &mut impl AnimationTarget) {
-        self.own.duration += target.random_range([0.0, self.own.random_duration]);
+    pub fn awake_again(&mut self, draw: impl FnOnce([f32; 2]) -> f32, target: &mut impl AnimationTarget) {
+        self.own.duration += draw([0.0, self.own.random_duration]);
         self.base = target.get(property(self.own.animates));
     }
 

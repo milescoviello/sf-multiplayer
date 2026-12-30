@@ -3,6 +3,21 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: one generator for every random number, as in the game
+
+- Everything of a match draws from one generator now, in the order of the game: where guns fall, which map comes next, how
+  pellets scatter, how long the ground of a desert map takes to rise, how the camera shakes, which clip is played and how
+  high it sounds. There were several before, so no match could go like the one it is compared with.
+- Recorded matches keep the state of the generator in every frame. So shots scatter in them as they do in the game, and
+  the comparison counts the frames in which both end with the same state.
+- Which clip is played is chosen where the script plays it, and the client plays that one: steps, jumps, landings, swings,
+  hits, blocks, throws, shots and guns that are drawn or put away. Steps are heard a tenth of a second later, as in the
+  game, and a gun that is dropped, a weapon that is parried and a bullet that hits have the sounds and the pitch of the game.
+- The sparks of a parry are where the game has them, each a bit away from the hit.
+- With real scatter in the recordings, more came to light. A weapon of the boss that turns into the next one is in the
+  hand in the same frame, held by every grab that still runs. Two weapons that hit each other push the camera in the order
+  of the engine. What is made in a step starts after the hits of that step, and the saw sends its rays before it turns.
+
 ## 2026-12-30: the golden swords that strike
 
 - The swords that the golden sword and the small holy gun send fly in from far away and grow in their first second, with

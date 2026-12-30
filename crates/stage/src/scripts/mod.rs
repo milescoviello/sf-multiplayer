@@ -180,7 +180,10 @@ pub fn script_of(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
 
 fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
     Some(match part {
-        Part::CodeAnimation(own) => Box::new(CodeAnimation::awake(own, moment)),
+        Part::CodeAnimation(own) => {
+            let drawn = [moment.random_value().unwrap_or(1.0), moment.drawn_when_awake()];
+            Box::new(CodeAnimation::awake(own, drawn, moment))
+        }
         Part::StateAnimation(own) => Box::new(CodeStateAnimation::start(own, moment)),
         Part::Animator(own) => Box::new(Animator::new(own, moment)),
         Part::AnimationEvents { events } => Box::new(AnimationEvents::of(events)),
@@ -297,8 +300,8 @@ fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             SnakeSpawner::start(spawns, moment);
             return None;
         }
-        Part::RandomSize { between, curve } => {
-            RandomScale::awake(*between, curve, moment);
+        Part::RandomSize { curve, .. } => {
+            RandomScale::awake(curve, moment);
             return None;
         }
         Part::RandomVariation { scale, position, rotation } => {

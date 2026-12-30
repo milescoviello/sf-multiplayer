@@ -28,6 +28,7 @@ mod check_for_ground_collision;
 mod controller;
 mod devices;
 mod drag_handler;
+mod end_of_the_round;
 mod explosion;
 mod fighting;
 mod force_rotation;
@@ -42,6 +43,7 @@ mod killing_floor;
 mod levels;
 mod loose;
 mod movement;
+mod one_shot;
 mod projectile_bounce;
 mod projectile_collision;
 mod punch_force;
@@ -98,6 +100,7 @@ pub use check_for_ground_collision::CheckForGroundCollision;
 pub use controller::Controller;
 pub use devices::{Device, Scorch, Source};
 pub use drag_handler::DragHandler;
+pub use end_of_the_round::EndOfTheRound;
 pub use explosion::{Blast, Explosion};
 pub use fighting::{Fighting, MoveTheseAsWell};
 pub use force_rotation::ForceRotation;
@@ -108,6 +111,7 @@ pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 pub use levels::{MAP, News, Thing};
 pub use loose::{Empty, Loose, Toss};
 pub use movement::Movement;
+pub use one_shot::{Clips, OneShot, Tone};
 pub use projectile_collision::ProjectileCollision;
 pub use punch_force::PunchForce;
 pub use reach_for_player::ReachForPlayer;
@@ -150,6 +154,13 @@ pub fn read<S: FromScript>(part: &CharacterPart) -> Result<Option<S>> {
 
 fn curve(values: &Record, name: &str) -> Result<Curve> {
     values.curve(name).cloned()
+}
+
+fn count(values: &Record, name: &str) -> Result<i32> {
+    match values.get(name)? {
+        sf_maps::managed::Value::List(items) => Ok(items.len() as i32),
+        other => fail(format!("{name} is {other:?}, not a list")),
+    }
 }
 
 fn records<'a>(values: &'a Record, name: &str) -> Result<Vec<&'a Record>> {

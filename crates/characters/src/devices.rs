@@ -6,7 +6,7 @@ use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::direction;
 use sf_physics::unity::Object;
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::{Frame, Happening, Level, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, Stage};
 
 use crate::anatomy::Limb;
 use crate::beam::Beam;
@@ -160,7 +160,7 @@ impl Brawl {
         let tree = tree(&makes, source)?;
         self.devices_made += 1;
         let id = self.devices_made;
-        let luck = if matches!(source, Source::Spawned(_)) { self.luck() } else { self.luck_of_its_own() };
+        let luck = if matches!(source, Source::Spawned(_)) { self.luck() } else { Luck::default() };
         let mut level = Level::build_at(stage, tree, &Transform { position: born_at, ..root }, luck);
         level.write(stage, 0, root);
         if let (Source::Shot(_), Some(by)) = (source, by) {
@@ -169,7 +169,9 @@ impl Brawl {
         self.tell_who_is_who(&mut level);
         level.start(stage, Frame::of(self.frame_seconds.unwrap_or(stage.scene.settings.step_seconds)));
         let snake = parts(tree).find_map(|(_, part)| match part {
-            Part::Snake(snake) => Some(Mind::new(snake, tree, &level.added.bodies.clone(), level.luck())),
+            Part::Snake(snake) => {
+                Some(Mind::new(snake, tree, &level.added.bodies.clone(), (level.luck(), &mut stage.random)))
+            }
             _ => None,
         });
         self.device_bodies.extend(level.bodies().map(|body| (body, id)));

@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use sf_characters::{Anatomy, Input};
+use sf_characters::Input;
 use sf_maps::UnityRandom;
 
 use crate::controller_handler::Device;
@@ -56,19 +54,9 @@ fn act(input: &mut Input, words: &[&str]) -> bool {
     true
 }
 
-fn leave_nothing_to_chance_like_the_recorder(anatomy: &mut Anatomy, weapon: usize) {
-    let armory = Arc::make_mut(&mut anatomy.armory);
-    if let Some(own) = armory.get_mut(weapon) {
-        own.settings.spread = 0.0;
-        if own.settings.is_energy_based {
-            own.settings.shake = 0.0;
-        }
-        own.saw.iter_mut().for_each(|saw| saw.sparks = None);
-    }
-    let shots = armory.iter_mut().filter_map(|armament| armament.shot.as_mut());
-    for flight in shots.chain(Arc::make_mut(&mut anatomy.bursts)).flat_map(|shot| &mut shot.flights) {
-        flight.settings.forward.spread = 0.0;
-    }
+pub fn state_of_the_generator(words: &[&str]) -> Option<[u32; 4]> {
+    let state = words.iter().filter_map(|word| word.parse::<i64>().ok()).map(|word| word as u32);
+    state.collect::<Vec<_>>().try_into().ok()
 }
 
 impl Script {
@@ -104,6 +92,7 @@ impl Script {
     /// The real game runs as fast as it can while it is recorded, and parts of it follow the wall clock.
     pub fn with_the_frames_of(mut self, steps: &str) -> Result<Self, String> {
         let mut mouse_is_over_the_window = true;
+        let mut random = None;
         for line in steps.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             match words[..] {
@@ -121,7 +110,7 @@ impl Script {
                     self.recorded.push(Recorded {
                         passed,
                         unscaled_time: None,
-                        random: None,
+                        random: random.clone(),
                         mouse_is_over_the_window,
                     });
                 }
@@ -136,18 +125,8 @@ impl Script {
                         frame.unscaled_time = u64::from_str_radix(time, 16).ok().map(f64::from_bits);
                     }
                 }
-                ["draws", before, ref state @ ..] => {
-                    let state = state.iter().filter_map(|word| word.parse::<i64>().ok()).map(|word| word as u32);
-                    let state = <[u32; 4]>::try_from(state.collect::<Vec<_>>()).ok().map(UnityRandom::from_state);
-                    let drawn_before = match before {
-                        "AllButOnePlayersDied" => 1,
-                        "LeaveTrail" => 2,
-                        _ => 0,
-                    };
-                    if let Some(frame) = self.recorded.last_mut().filter(|frame| frame.random.is_none()) {
-                        frame.random =
-                            state.map(|state| (0..drawn_before).fold(state, |state, _| state.before_the_last_draw()));
-                    }
+                ["random", ref state @ ..] => {
+                    random = state_of_the_generator(state).map(UnityRandom::from_state);
                 }
                 _ => {}
             }
@@ -205,7 +184,7 @@ impl Script {
             return None;
         }
         if let Some(random) = recorded.as_ref().and_then(|recorded| recorded.random.clone()) {
-            game.brawl.unity_random = random;
+            game.stage.random = random;
         }
         if let Some(Recorded { passed, unscaled_time: Some(unscaled_time), .. }) = recorded {
             game.clock.unscaled_time = unscaled_time - f64::from(passed.unscaled_seconds);
@@ -254,7 +233,6 @@ impl Script {
             }
             if let ["take", weapon] = words[..] {
                 if let Some((player, weapon)) = fighter(*player).zip(weapon.parse().ok()) {
-                    leave_nothing_to_chance_like_the_recorder(&mut game.brawl.anatomy, weapon);
                     game.hand_over(player, weapon);
                 }
                 continue;

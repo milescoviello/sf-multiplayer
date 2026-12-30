@@ -78,7 +78,7 @@ impl Fighter {
 
     pub(super) fn do_as_told(&mut self, anatomy: &Anatomy, stage: &mut Stage, acts: bool) {
         let Some(stance) = self.told.take() else { return };
-        Fighting::set_fight_state(self, anatomy, stance);
+        Fighting::set_fight_state(self, anatomy, &mut stage.random, stance);
         let holds_a_gun = self.armament(anatomy).is_some_and(|armament| armament.settings.is_gun);
         if stance == Stance::Attacks && !holds_a_gun && acts && !self.info.is_dead {
             Fighting::attack(self, anatomy, stage);

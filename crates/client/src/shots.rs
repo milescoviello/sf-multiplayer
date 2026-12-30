@@ -103,15 +103,6 @@ impl AnimationTarget for ShotAnimationTarget<'_> {
             self.flying.apply_event(self.kind, *event, self.frame);
         }
     }
-
-    fn random_value(&mut self) -> f32 {
-        let between = self.kind.animations[self.node].as_ref().and_then(|own| own.random_value);
-        between.map_or(1.0, |between| self.random_range(between))
-    }
-
-    fn random_range(&mut self, [low, high]: [f32; 2]) -> f32 {
-        low + (high - low) * self.flying.random.f32()
-    }
 }
 
 fn property(local: &Affine3A, animated: Animated) -> Vec3 {
@@ -310,9 +301,11 @@ impl Shots {
             let Some(own) = own else { continue };
             let settings = own.own.clone();
             let active_here = is_active(&kind.sight.parents, &flying.active, index);
+            let mut between = |[low, high]: [f32; 2]| low + (high - low) * flying.random.f32();
+            let drawn = [own.random_value.map_or(1.0, &mut between), between([0.0, settings.random_duration])];
             let animation = {
                 let mut target = ShotAnimationTarget { kind, flying: &mut flying, node: index, frame: Frame::of(0.0) };
-                let mut animation = CodeAnimation::awake(&settings, &mut target);
+                let mut animation = CodeAnimation::awake(&settings, drawn, &mut target);
                 if own.enabled && active_here {
                     animation.on_enable(Frame::of(0.0), &mut target);
                 }
@@ -339,7 +332,7 @@ impl Shots {
         let frame = Frame::of(seconds);
         for burst in bursts {
             if let Source::Shot(weapon) = burst.source {
-                let noise = Noise::Hit { weapon: weapon as u8, after_seconds: burst.after_seconds };
+                let noise = Noise::Hit { weapon: weapon as u8, after_seconds: burst.after_seconds, heard: burst.heard };
                 self.noises.push(Sounding { by: None, noise });
             }
             let flying = self.flying.iter_mut().find(|flying| flying.volley == burst.volley);
@@ -681,6 +674,7 @@ mod tests {
             source: Source::Effect(0),
             bullet: 0,
             after_seconds: 0.0,
+            heard: [None; 2],
             struck: None,
             force_added: None,
             kind: BurstKind::Hit,

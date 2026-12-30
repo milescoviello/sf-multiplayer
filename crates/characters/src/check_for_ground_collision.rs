@@ -67,6 +67,7 @@ impl CheckForGroundCollision {
             fighter.shakes.push(direction(-at));
             if is_the_edge {
                 fighter.events.push(Event::FellOut { normal: *normal, at: *point });
+                HealthHandler::fall_out(fighter, &mut stage.random);
                 fighter.stats.falls += 1;
             }
         }

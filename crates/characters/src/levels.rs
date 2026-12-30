@@ -48,15 +48,7 @@ impl Brawl {
     }
 
     pub(crate) fn luck(&mut self) -> Luck {
-        if let Some(luck) = self.lucks.pop_front() {
-            return luck;
-        }
-        self.luck_of_its_own()
-    }
-
-    pub(crate) fn luck_of_its_own(&mut self) -> Luck {
-        let mut random = self.random.fork();
-        Luck::of(move |_, [low, high]| low + random.f32() * (high - low))
+        self.lucks.pop_front().unwrap_or_default()
     }
 
     pub fn spawn(&mut self, stage: &mut Stage, spawnable: usize, place: Transform) -> Option<Thing> {

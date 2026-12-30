@@ -4,10 +4,11 @@ use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
 use sf_characters::{
-    BowHandler, Brawl, Damage, Event, HealthHandler, Input, Leftover, Limb, Moment, Piece, Report, Stance, Thing, Toss,
+    BowHandler, Brawl, Clips, Damage, EndOfTheRound, Event, HealthHandler, Input, Leftover, Limb, Moment, OneShot,
+    Piece, Report, Stance, Thing, Toss,
 };
 use sf_maps::draw::ShakingCamera;
-use sf_maps::{Body, Hazard, Makes, Node, Part, PhysicsSettings};
+use sf_maps::{Body, Hazard, Makes, Node, Part, PhysicsSettings, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
@@ -57,8 +58,17 @@ impl Arena {
 
     fn events(&mut self, fighter: usize) -> Vec<Event> {
         let mut events = std::mem::take(&mut self.brawl.fighters[fighter].events);
-        events.retain(|event| !matches!(event, Event::Stamped(_)));
+        events.retain(|event| !matches!(event, Event::Stamped(_) | Event::PlayedOneShot(_)));
         events
+    }
+
+    fn heard(&mut self, fighter: usize) -> Vec<(Clips, f32)> {
+        let events = std::mem::take(&mut self.brawl.fighters[fighter].events).into_iter();
+        let shots = events.filter_map(|event| match event {
+            Event::PlayedOneShot(OneShot { clips, volume, .. }) => Some((clips, volume)),
+            _ => None,
+        });
+        shots.collect()
     }
 }
 
@@ -104,9 +114,7 @@ fn a_punch_hurts() {
     assert_eq!(arena.brawl.fighters[1].health_handler.health, 77.5);
     assert_eq!([0, 1].map(|player| arena.brawl.fighters[player].stats.punches_landed), [1, 0]);
     let events = arena.events(0);
-    let [Event::Swung(Piece::Limb(Limb::RightHand)), Event::Struck { with: Piece::Limb(_) }, ref pushes @ ..] =
-        events[..]
-    else {
+    let [Event::Swung(Piece::Limb(Limb::RightHand)), ref pushes @ ..] = events[..] else {
         panic!("{events:?}");
     };
     let targets = pushes.iter().map(|push| match push {
@@ -114,6 +122,69 @@ fn a_punch_hurts() {
         other => panic!("{other:?}"),
     });
     assert_eq!(targets.collect::<Vec<_>>(), [(1, false, -1500.0), (1, true, -3000.0), (0, true, -1500.0)]);
+}
+
+#[test]
+fn a_step_is_heard_a_tenth_of_a_second_later_and_only_from_who_is_moved_here() {
+    let steps = |has_control: bool| {
+        let mut arena = Arena::new(&[0.0]);
+        arena.brawl.fighters[0].controller.has_control = has_control;
+        arena.inputs[0].movement = RIGHT;
+        let mut last = arena.brawl.fighters[0].info.left_side_forward;
+        let (mut stepped, mut heard) = (vec![], vec![]);
+        for frame in 0..60 {
+            arena.play(1);
+            let now = arena.brawl.fighters[0].info.left_side_forward;
+            stepped.extend((now != std::mem::replace(&mut last, now)).then_some(frame));
+            heard.extend(arena.heard(0).contains(&(Clips::Steps, 0.2)).then_some(frame));
+        }
+        (stepped, heard)
+    };
+    let (stepped, heard) = steps(true);
+    assert_ne!(heard, [] as [i32; 0]);
+    assert!(heard.iter().zip(&stepped).all(|(heard, stepped)| heard - stepped == 6), "{stepped:?} {heard:?}");
+    assert_eq!(steps(false).1, [] as [i32; 0]);
+}
+
+#[test]
+fn the_hit_that_ends_a_round_leaves_the_numbers_of_the_end_to_the_match() {
+    let mut arena = Arena::new(&[2.0, -2.0]);
+    let kill = |arena: &mut Arena, players_alive: usize, draws: usize| {
+        arena.brawl.end_of_the_round = EndOfTheRound { players_alive, draws };
+        let before = arena.stage.random.clone();
+        arena.hurt(0, 500.0);
+        let mut passed = before.clone();
+        (0..100).find(|_| passed.state() == arena.stage.random.state() || passed.next_state() == 0).expect("few draws")
+    };
+    let of_the_death = kill(&mut arena, 3, 5);
+    let mut arena = Arena::new(&[2.0, -2.0]);
+    assert_eq!(kill(&mut arena, 2, 5), of_the_death + 5);
+}
+
+#[test]
+fn every_sound_takes_its_numbers_from_the_one_generator_where_the_game_plays_it() {
+    let mut arena = face_to_face();
+    let drawn_since = |arena: &Arena, before: &UnityRandom| {
+        let mut before = before.clone();
+        (0..100).find(|_| before.state() == arena.stage.random.state() || before.next_state() == 0).expect("few draws")
+    };
+    let before = arena.stage.random.clone();
+    arena.inputs[0].punch_pressed = true;
+    arena.play(30);
+    let fist = (Clips::Punches { weapon: None }, 1.0);
+    let swing = (Clips::Swings, 0.5);
+    assert_eq!(arena.heard(0), [swing, fist]);
+    let of_the_wait_for_the_next_punch = 1;
+    assert_eq!(drawn_since(&arena, &before), 2 + of_the_wait_for_the_next_punch);
+
+    let before = arena.stage.random.clone();
+    arena.brawl.fighters[0].take(GUN);
+    arena.play(10);
+    arena.inputs[0].punch_pressed = true;
+    arena.play(1);
+    assert_eq!(arena.heard(0), [(Clips::Draws { weapon: GUN }, 1.0), (Clips::Shots { weapon: GUN }, 1.0)]);
+    let (of_the_spread, of_the_pitch_and_volume, of_the_pellet) = (2, 2, 3);
+    assert_eq!(drawn_since(&arena, &before), 1 + of_the_spread + of_the_pitch_and_volume + 1 + of_the_pellet);
 }
 
 #[test]
@@ -368,6 +439,22 @@ fn a_weapon_of_the_boss_turns_into_the_next_one_after_a_shot() {
     let fighter = &arena.brawl.fighters[0];
     assert_eq!(fighter.held.as_ref().map(|held| held.weapon), Some(SWORD));
     assert!(fighter.fighting.counter < -1.9 && arena.brawl.loose.is_empty());
+}
+
+#[test]
+fn a_grab_that_still_runs_takes_hold_of_the_next_weapon_as_well() {
+    let grips = |takes: &[usize]| {
+        let mut arena = Arena::new(&[0.0]);
+        for weapon in takes {
+            arena.brawl.fighters[0].take(*weapon);
+            arena.play(1);
+        }
+        arena.play(30);
+        let fighter = &arena.brawl.fighters[0];
+        let ends = [fighter.bodies[Limb::RightHand as usize], fighter.held.as_ref().expect("a weapon").body()];
+        arena.stage.scene.joints.iter().filter(|joint| joint.bodies == ends.map(Some)).count()
+    };
+    assert_eq!([grips(&[SWORD]), grips(&[GUN, SWORD])], [1, 2]);
 }
 
 #[test]

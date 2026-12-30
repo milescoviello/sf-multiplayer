@@ -172,7 +172,7 @@ fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dy
     const SEED: i32 = 1;
     let mut art = Art::open(game_data)?;
     let mut local_match = LocalMatch::open(&mut art, game_data)?;
-    local_match.game.brawl.unity_random = UnityRandom::new(SEED);
+    local_match.game.stage.random = UnityRandom::new(SEED);
     local_match.follow_a_script(script);
     let mut viewer = Viewer::new(game_data, art, 0, None, None);
     viewer.local_match = Some(local_match);
@@ -490,7 +490,7 @@ impl Viewer {
         open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
         let loading = self.loading_screen.as_ref().map(|own| own.board.sheets(None));
         let loose = || {
-            let mut loose = Loose { menu: menu.clone(), ..view.loose(game) };
+            let mut loose = Loose { menu: menu.clone(), noise: Some(game.picture_noise), ..view.loose(game) };
             loose.sheets.extend(room.clone().into_iter().chain(statistics.clone()).chain(loading.clone()));
             loose.emitters.extend(self.loading_screen.iter().flat_map(LoadingScreenManager::emitters));
             loose

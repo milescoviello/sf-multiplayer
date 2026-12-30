@@ -86,12 +86,13 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   names the scenes it goes over instead of random ones. The recorder waits as long as the game does at 60 frames a
   second, and writes with `tree` how far the engine is with its search tree when the match begins: when a new one is
   ready decides in which order a cast meets shapes. `mouse over` and `mouse away` say whether the mouse is over the
-  window, because Unity then casts a ray of its own before every `Update`, which has a say in that order too. The matches
-  are in `tools/character-recorder/matches`.
+  window, because Unity then casts a ray of its own before every `Update`, which has a say in that order too. `random` is
+  the state of `UnityEngine.Random` at the end of a frame: the next frame starts from it, and the comparison counts the
+  frames that end with the same state here. The matches are in `tools/character-recorder/matches`.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
   and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, the
-  parts of its maps and the camera. With
+  parts of its maps, the camera and the state of the random numbers. With
   `| cargo run -p sf-progress -- note matches` the result goes to
   `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
   `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` plays 16 fixed
@@ -129,7 +130,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   first difference of each picture on stderr and saves amplified difference pictures in `CLIENT_FOLDER/diffs/`. Record and
   draw on the same graphics card: another one rounds differently.
   Frames of a running match are compared as well. A match of `character-recorder` with the line `pictures FRAME...` saves
-  `NAME-FRAME.png` and the engine's numbers beside its `.steps`, again without particles and with seed 1234. With the
+  `NAME-FRAME.png` and the engine's numbers beside its `.steps`, again without particles, with the noise that the match draws. With the
   `.play` in the same folder, `--match FILE.play FOLDER FRAME...` draws the same frames, and
   `cargo run --release -p sf-client --example compare_frames -- REFERENCE_FOLDER CLIENT_FOLDER NAME` prints one
   `frames/NAME-FRAME EXACT ALL` line per frame for `cargo run -p sf-progress -- note frames`.

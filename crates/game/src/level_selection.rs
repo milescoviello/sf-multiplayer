@@ -18,9 +18,14 @@ pub enum NextLevel {
 }
 
 impl LevelSelection {
+    pub(crate) fn shows_the_statistics_next(&self) -> bool {
+        self.completed_levels_since_last_stats >= STATISTICS_AFTER
+    }
+
     pub fn get_next_level(&mut self, maps: &mut MapSelectionHandler, random: &mut UnityRandom) -> Option<NextLevel> {
+        let is_over = self.shows_the_statistics_next();
         self.completed_levels_since_last_stats += 1;
-        if self.completed_levels_since_last_stats > STATISTICS_AFTER {
+        if is_over {
             self.completed_levels_since_last_stats = 0;
             return Some(NextLevel::Statistics);
         }

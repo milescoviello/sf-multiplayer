@@ -1,17 +1,17 @@
 use sf_maps::evaluate;
-use sf_physics::Scene;
-use sf_physics::casts::Hit;
+use sf_physics::casts::{self, Hit};
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::{direction, turn_turn, turn_vector};
-use sf_physics::unity::{Object, from_euler_degrees, look_along, stored_rotation};
+use sf_physics::unity::{from_euler_degrees, look_along, stored_rotation};
+use sf_physics::{Cast, Scene};
 use sf_stage::Stage;
 
-use super::{Fighter, in_a_ball};
+use super::Fighter;
 use crate::Event;
 use crate::anatomy::Anatomy;
+use crate::inside_unit_sphere::inside_unit_sphere;
 use crate::saw::{MutlipleRaycastParticles, Saw, SawState, local, object_for};
 
-const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 const RAY_LENGTH: f32 = 0.8;
 const LONGEST_FRAME: f32 = 0.02;
 const UP: Vec3 = vec3(0.0, 1.0, 0.0);
@@ -47,36 +47,36 @@ fn update_spin(saw_state: &mut SawState, saw: &Saw, since_attack: f32, is_active
 }
 
 fn ray(scene: &mut Scene, from: Vec3, along: Vec3, mask: u32) -> Option<Hit> {
-    scene.nearest_on_a_ray(from, along, RAY_LENGTH, |shape| mask >> (shape.layer % 32) & 1 == 1).map(|(_, hit)| hit)
+    let cast = Cast { from, along: casts::direction(along), reach: RAY_LENGTH, radius: 0.0 };
+    scene.nearest(&cast, |shape| mask >> (shape.layer % 32) & 1 == 1).map(|(_, hit)| hit)
 }
 
 impl Fighter {
     pub(super) fn update_saw(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let since_attack = self.fighting.counter;
-        let Fighter { held, random, shakes, events, .. } = self;
+        let Fighter { held, shakes, events, .. } = self;
         let Some(held) = held.as_mut() else { return };
         let Some(saw) = anatomy.armory[held.weapon].saw.clone() else { return };
         let is_active = held.is_active;
         let Some(saw_state) = held.saw.as_mut() else { return };
         let seconds = seconds.max(0.0);
-        update_spin(saw_state, &saw, since_attack, is_active, seconds.clamp(0.0, LONGEST_FRAME));
         let Some(MutlipleRaycastParticles { teeth, mask }) = &saw.sparks else { return };
         saw_state.hit_value = lerp(saw_state.hit_value, 0.1, seconds * 15.0);
         saw_state.cutoff = lerp(saw_state.cutoff, 22000.0 * saw_state.hit_value, seconds * 25.0);
         saw_state.volume = lerp(saw_state.volume, saw_state.hit_value * 0.8, seconds * 25.0);
-        let root_object = Object::world().holding_at(&saw_state.place, UNIT);
         for tooth in teeth {
             let place = object_for(anatomy, &saw, saw_state, *tooth).place();
             let up = turn_vector(place.rotation, UP);
             let from = place.position - up * 0.5;
             let Some(hit) = ray(&mut stage.scene, from, up, *mask) else { continue };
             let particle_place = Transform { position: hit.point, rotation: look_along(hit.normal) };
-            saw_state.particle = Some(root_object.local(&particle_place, local(anatomy, saw.particle).scale));
+            saw_state.particle = Some(saw_state.hangs.local(&particle_place, local(anatomy, saw.particle).scale));
             saw_state.hit_value += (1.0 - saw_state.hit_value) * seconds * 8.0;
             events.push(Event::SawHit { at: hit.point, normal: hit.normal });
-            shakes.push(direction(hit.point) * random.f32() * seconds);
+            shakes.push(direction(hit.point) * stage.random.value() * seconds);
         }
-        shakes.push(in_a_ball(random) * (seconds * 0.2));
+        shakes.push(inside_unit_sphere(&mut stage.random) * seconds * 0.2);
+        update_spin(saw_state, &saw, since_attack, is_active, seconds.clamp(0.0, LONGEST_FRAME));
     }
 }
 

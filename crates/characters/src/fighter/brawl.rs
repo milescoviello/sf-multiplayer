@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-use sf_maps::{Hazard, UnityRandom};
+use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, BodyReference, Push, Scene, ShapeId, Shown, Touched};
@@ -9,7 +9,6 @@ use sf_stage::{Frame, Level, Luck, Stage};
 
 use super::rig::{UP, angle_degrees, length};
 use super::{Event, Fighter, Moment, Piece, PushKind, Statics};
-use crate::Fighting;
 use crate::anatomy::{Anatomy, Limb};
 use crate::body_part::BodyPart;
 use crate::check_for_ground_collision::{CheckForGroundCollision, Collision};
@@ -24,6 +23,7 @@ use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
 use crate::stay_in_dimension::StayInDimension;
 use crate::weapon_pick_up::WeaponPickUp;
+use crate::{EndOfTheRound, Fighting};
 
 pub(crate) const FIRST_LAYER: u8 = 8;
 const FLAT_ENOUGH: f32 = 70.0;
@@ -45,6 +45,7 @@ pub struct Brawl {
     pub is_typing: bool,
     pub ends_with_the_last_one: bool,
     pub is_network_match: bool,
+    pub end_of_the_round: EndOfTheRound,
     pub seats: usize,
     pub health_options: HealthOptions,
     pub picks_up_with_full_hands: bool,
@@ -59,8 +60,6 @@ pub struct Brawl {
     pub(crate) new_shells_fly_for: f32,
     pub bursts: Vec<Burst>,
     pub(crate) volleys_fired: u64,
-    pub random: fastrand::Rng,
-    pub unity_random: UnityRandom,
     pub spawned_weapons: Vec<BodyReference>,
     pub clock: f64,
     pub devices: BTreeMap<u64, Device>,
@@ -99,6 +98,7 @@ impl Brawl {
             is_typing: false,
             ends_with_the_last_one: false,
             is_network_match: false,
+            end_of_the_round: EndOfTheRound::default(),
             seats: 0,
             health_options: HealthOptions::default(),
             picks_up_with_full_hands: false,
@@ -113,8 +113,6 @@ impl Brawl {
             new_shells_fly_for: 0.0,
             bursts: vec![],
             volleys_fired: 0,
-            random: fastrand::Rng::with_seed(0),
-            unity_random: UnityRandom::new(0),
             spawned_weapons: vec![],
             clock: 0.0,
             devices: BTreeMap::new(),
@@ -152,6 +150,9 @@ impl Brawl {
         let place = Transform { position: born_at, rotation: Quat::IDENTITY };
         let found = stage.add(&self.anatomy.tree, Some(place));
         let bodies: Vec<BodyId> = self.anatomy.nodes.iter().map(|node| found[*node]).collect::<Option<_>>()?;
+        for longest in &self.anatomy.random_durations {
+            stage.random.between(0.0, *longest);
+        }
         let free = self.fighters.iter().position(|fighter| fighter.bodies.is_empty());
         let index = free.unwrap_or(self.fighters.len());
         self.owners.extend(bodies.iter().zip(Limb::ALL).map(|(body, limb)| (*body, (index, Piece::Limb(limb)))));
@@ -204,7 +205,7 @@ impl Brawl {
         self.levels.values_mut().for_each(|level| level.before_the_step(stage));
         let statics = self.statics();
         for fighter in present(&mut self.fighters) {
-            fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds, statics);
+            fighter.before_the_step(&self.anatomy, stage, seconds, statics);
         }
         self.turn_the_empties_upright(&mut stage.scene);
         self.is_in_a_step = true;
@@ -214,7 +215,6 @@ impl Brawl {
         self.shake_the_camera(&mut stage.scene);
         self.update_the_black_holes(stage);
         self.hear_the_shakes_of_the_levels();
-        self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         self.shake_the_camera(&mut stage.scene);
         let volumes = self.volumes().into_iter();
@@ -236,14 +236,15 @@ impl Brawl {
             self.feel(stage, reached);
             self.hear_the_shakes_of_the_fighters();
         }
-        for made in std::mem::take(&mut self.yet_to_begin) {
-            self.begin(stage, made);
-        }
         self.tear_the_glue(stage);
         self.collide(stage, &before);
         self.tell_the_devices_what_touched(stage, &before);
         self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
         self.hear_the_levels(stage);
+        self.is_in_a_step = false;
+        for made in std::mem::take(&mut self.yet_to_begin) {
+            self.begin(stage, made);
+        }
     }
 
     pub fn show_objects_between_steps(&mut self, stage: &mut Stage, share_of_a_step: f32) {
@@ -372,7 +373,7 @@ impl Brawl {
     pub fn hand_over(&mut self, stage: &mut Stage, player: usize, weapon: usize) {
         let fighter = &mut self.fighters[player];
         Fighting::pick_up_weapon(fighter, &self.anatomy, stage, weapon, self.delta_time);
-        fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = false);
+        fighter.fighting.grabs.iter_mut().for_each(|grab| grab.waits_for_the_next_frame = false);
         self.lay_down_what_was_tossed(stage);
         self.note_the_weapons();
         self.aim_the_zones(stage);
@@ -433,10 +434,8 @@ impl Brawl {
     fn what_is_heard_of(&mut self, touches: &[Touched], scene: &Scene, before: &[Vec3]) -> Vec<Heard> {
         let mut heard = Vec::new();
         for Touched { shapes: (first, second), contacts, is_new } in touches {
-            let mut shapes = [*first, *second];
-            shapes.sort_by_key(|shape| scene.shapes[*shape].body);
-            let flips = shapes[0] != *first;
-            let normal = if flips { -contacts[0].normal } else { contacts[0].normal };
+            let shapes = [*first, *second];
+            let normal = contacts[0].normal;
             let contact = &contacts[0];
             let bodies = shapes.map(|shape| scene.shapes[shape].body);
             let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| before[body]);
@@ -529,4 +528,43 @@ fn present(fighters: &mut [Fighter]) -> impl Iterator<Item = &mut Fighter> {
 
 pub(crate) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
     scene.bodies[body].shove(impulse, Push::Impulse);
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::PhysicsSettings;
+    use sf_physics::math::{Quat, vec3};
+    use sf_physics::{Contact, Touched};
+
+    use super::*;
+    use crate::Toss;
+    use crate::puppet::{GUN, puppet};
+
+    #[test]
+    fn two_that_hit_each_other_hear_of_it_in_the_order_of_the_engine() {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut brawl = Brawl::new(puppet());
+        let mut lay =
+            |along: f32| brawl.lay(&mut stage, GUN, vec3(0.0, 5.0, along), Quat::IDENTITY, Toss::Falls).expect("a gun");
+        let guns = [lay(0.0), lay(3.0)];
+        let before = vec![Vec3::ZERO; stage.scene.bodies.len()];
+        let shape_of = |body: BodyId| {
+            let mut shapes = stage.scene.shapes.iter();
+            shapes.position(|shape| shape.body == Some(body)).expect("a solid gun")
+        };
+        let [first, second] = guns.map(shape_of);
+        for (shapes, expected) in [((first, second), guns), ((second, first), [guns[1], guns[0]])] {
+            let touched = Touched {
+                shapes,
+                contacts: vec![Contact { point: Vec3::ZERO, normal: UP, separation: 0.0 }],
+                is_new: true,
+            };
+            let heard = brawl.what_is_heard_of(&[touched], &stage.scene, &before);
+            let things = heard.iter().filter_map(|heard| match heard {
+                Heard::Thing { thing, .. } => Some(*thing),
+                _ => None,
+            });
+            assert_eq!(things.collect::<Vec<_>>(), expected);
+        }
+    }
 }

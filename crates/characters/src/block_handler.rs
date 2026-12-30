@@ -1,16 +1,23 @@
+use serde::{Deserialize, Serialize};
+use sf_maps::managed::Record;
+use sf_maps::{Result, UnityRandom};
 use sf_physics::math::Vec3;
 
-use super::block_animation::BlockAnimation;
-use super::fighter::rig::angle_degrees;
-use super::fighter::{Event, Fighter};
+use super::{Clips, FromScript, count};
 
-#[derive(Clone, Copy, Debug)]
+use super::block_animation::BlockAnimation;
+use super::fighter::Fighter;
+use super::fighter::rig::angle_degrees;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct BlockHandler {
     pub since_block_start: f32,
     pub is_blocking: bool,
     pub block_force: f32,
-    block_angle: Vec3,
-    since_a_block: f32,
+    pub(crate) block_angle: Vec3,
+    pub(crate) since_a_block: f32,
+    pub clips: i32,
+    pub block_connect_clips: i32,
 }
 
 impl Default for BlockHandler {
@@ -21,7 +28,18 @@ impl Default for BlockHandler {
             block_force: 0.0,
             block_angle: Vec3::ZERO,
             since_a_block: 0.0,
+            clips: 0,
+            block_connect_clips: 0,
         }
+    }
+}
+
+impl FromScript for BlockHandler {
+    const SCRIPT: &'static str = "BlockHandler";
+
+    fn from_values(values: &Record) -> Result<Self> {
+        let (clips, block_connect_clips) = (count(values, "clips")?, count(values, "blockConnectClips")?);
+        Ok(Self { clips, block_connect_clips, ..Self::default() })
     }
 }
 
@@ -35,7 +53,7 @@ impl BlockHandler {
         animation.update(seconds);
     }
 
-    pub(crate) fn start_block(fighter: &mut Fighter) {
+    pub(crate) fn start_block(fighter: &mut Fighter, random: &mut UnityRandom) {
         const BETWEEN_BLOCKS: f32 = 0.3;
         let own = &mut fighter.block_handler;
         if own.is_blocking || fighter.fighting.counter < 0.0 || own.since_a_block < BETWEEN_BLOCKS {
@@ -43,7 +61,11 @@ impl BlockHandler {
         }
         (own.since_a_block, own.since_block_start, own.is_blocking) = (0.0, 0.0, true);
         fighter.shakes.push(fighter.aim.forward * 0.02);
-        fighter.events.push(Event::BlockStarted);
+        fighter.play_one_shot(random, Clips::Blocks, fighter.block_handler.clips, 1.0);
+    }
+
+    pub(crate) fn do_block(fighter: &mut Fighter, random: &mut UnityRandom) {
+        fighter.play_one_shot(random, Clips::BlockConnects, fighter.block_handler.block_connect_clips, 1.0);
     }
 
     pub(crate) fn end_block(&mut self) {

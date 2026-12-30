@@ -10,14 +10,14 @@ use crate::sight::{Seen, Sight};
 
 const EFFECTS: &str = "Effects";
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Gesture {
     Jumps { at: Vec3 },
     Lands { at: Vec3 },
     Stamps { at: Vec3 },
     Swings { at: Vec3, toward: Vec2 },
     Blocks { hip: Vec3, toward: Vec2 },
-    Parries { at: Vec3 },
+    Parries { sparks: Vec<Vec3> },
     Bleeds { at: Vec3, toward: Vec2, damage: f32 },
     IsPunchedFar { hip: Vec3, toward: Vec2 },
     FallsOut { at: Vec3, turn: Quat },
@@ -88,16 +88,12 @@ impl Gestures {
 
     pub fn show(&mut self, slot: u8, color: [f32; 4], gesture: Gesture) {
         const BLOCK_AHEAD: f32 = 0.34;
-        const SCATTERED: f32 = 0.3;
         self.meet(slot, color);
-        let (sight, random) = (&self.sight, &mut self.random);
+        let sight = &self.sight;
         let Some(shown) = self.shown.get_mut(&slot) else { return };
         let ahead = |toward: Vec2| Vec3::new(0.0, toward.x, toward.y).normalize_or_zero();
         let turned = |at: Vec3, toward: Vec2| Affine3A::from_rotation_translation(facing(toward), at);
         let upright = |node: usize, at: Vec3| Affine3A { translation: at.into(), ..sight.placed.world[node] };
-        let near = |at: Vec3, random: &mut Rng| {
-            at + Vec3::new(random.f32() - 0.5, random.f32() - 0.5, random.f32() - 0.5) * (2.0 * SCATTERED)
-        };
         match gesture {
             Gesture::Jumps { at } => shown.play(sight, "JumpParticle", |node| upright(node, at)),
             Gesture::Lands { at } => shown.play(sight, "LandParticle", |node| upright(node, at)),
@@ -106,10 +102,7 @@ impl Gestures {
             Gesture::Blocks { hip, toward } => {
                 shown.play(sight, "BlockParticle", |_| turned(hip + ahead(toward) * BLOCK_AHEAD, toward));
             }
-            Gesture::Parries { at } => {
-                let at = near(at, random);
-                shown.play(sight, "ParryParticle", |node| upright(node, at));
-            }
+            Gesture::Parries { sparks } => shown.scatter(sight, "ParryParticle", &sparks),
             Gesture::FallsOut { at, turn } => {
                 shown.play(sight, "FallOutPart", |_| Affine3A::from_rotation_translation(turn, at));
             }
@@ -139,12 +132,31 @@ impl Shown {
     fn play(&mut self, sight: &Sight, script: &str, place: impl Fn(usize) -> Affine3A) {
         let Some(node) = sight.node_with(script) else { return };
         self.places.insert(node, place(node));
-        let world = sight.placed.changed(|node, placed| self.places.get(&node).copied().unwrap_or(placed));
+        let emitters = self.emitters_under(sight, node);
+        self.start(sight, &emitters);
+    }
+
+    fn scatter(&mut self, sight: &Sight, script: &str, sparks: &[Vec3]) {
+        let Some(node) = sight.node_with(script) else { return };
+        let emitters = self.emitters_under(sight, node);
+        for (own, at) in emitters.iter().zip(sparks) {
+            self.places.insert(*own, Affine3A { translation: (*at).into(), ..sight.placed.world[*own] });
+        }
+        self.start(sight, &emitters);
+    }
+
+    fn emitters_under(&mut self, sight: &Sight, node: usize) -> Vec<usize> {
         let plays =
             |own: &usize| sight.is_under(*own, node) && sight.placed.shown[*own] && !sight.is_made_by_others(*own);
-        for own in (0..world.len()).filter(plays) {
-            if let Some(emitter) = self.seen.emitter(sight, own) {
-                emitter.follow(world[own]);
+        let nodes = (0..sight.placed.world.len()).filter(plays);
+        nodes.filter(|own| self.seen.emitter(sight, *own).is_some()).collect()
+    }
+
+    fn start(&mut self, sight: &Sight, emitters: &[usize]) {
+        let world = sight.placed.changed(|node, placed| self.places.get(&node).copied().unwrap_or(placed));
+        for own in emitters {
+            if let Some(emitter) = self.seen.emitter(sight, *own) {
+                emitter.follow(world[*own]);
                 emitter.play();
             }
         }

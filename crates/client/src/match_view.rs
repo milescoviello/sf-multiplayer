@@ -1,5 +1,5 @@
 use glam::Vec3;
-use sf_characters::{Event, MAP, News, START};
+use sf_characters::{MAP, News, START};
 use sf_game::{Game, Happening, Passed};
 use sf_maps::{GameMap, NodeId, Part};
 use sf_stage::{Frame, Happening as Heard};
@@ -49,7 +49,6 @@ pub struct MatchView {
     shown: Drawn,
     coming: Option<Drawn>,
     coming_map_name: Option<String>,
-    held_before: [Option<u8>; sf_game::MAX_PLAYERS],
     lost_boss_weapons: Vec<u32>,
 }
 
@@ -70,7 +69,6 @@ impl MatchView {
             shown: Drawn::Room { places },
             coming: None,
             coming_map_name: None,
-            held_before: [None; sf_game::MAX_PLAYERS],
             lost_boss_weapons: vec![],
         }
     }
@@ -177,16 +175,10 @@ impl MatchView {
     fn tell_the_events(&mut self, game: &mut Game) {
         let events = std::mem::take(&mut game.events);
         let news = std::mem::take(&mut game.brawl.news);
-        let is_heard_here = !game.is_network_match();
         let fight = Fight::of(game);
         for (fighter, event) in events {
             let Some(slot) = fight.slot_of(fighter) else { continue };
             self.show.tell(&fight, slot, &event);
-            match event {
-                Event::Shot { weapon, .. } => self.show.sound(slot, Noise::Shot { weapon: weapon as u8 }),
-                Event::Threw { .. } if is_heard_here => self.show.sound(slot, Noise::Thrown),
-                _ => {}
-            }
         }
         for news in news {
             match news {
@@ -197,16 +189,6 @@ impl MatchView {
                     self.lost_boss_weapons.extend(level_with_the_boss_weapon(&game.files.pack.maps, ability));
                 }
                 _ => {}
-            }
-        }
-        for seat in &fight.seats {
-            let now = fight.held(seat.slot).map(|(weapon, _)| weapon);
-            let before = std::mem::replace(&mut self.held_before[usize::from(seat.slot)], now);
-            if before != now {
-                let put_away = before.map(|weapon| Noise::PutAway { weapon });
-                for noise in put_away.into_iter().chain(now.map(|weapon| Noise::Drawn { weapon })) {
-                    self.show.sound(seat.slot, noise);
-                }
             }
         }
     }

@@ -1,14 +1,14 @@
 use serde::{Deserialize, Serialize};
-use sf_maps::Result;
 use sf_maps::managed::Record;
+use sf_maps::{Result, UnityRandom};
 use sf_physics::math::Vec3;
 use sf_stage::Stage;
 
-use super::FromScript;
 use super::anatomy::{Anatomy, Limb};
 use super::fighter::rig::{change_velocity, position};
 use super::fighter::{Brawl, Event, Fighter, Statics};
 use super::fighting::Fighting;
+use super::{Clips, FromScript, count};
 
 const SAFE_AFTER_SPAWNING: f32 = 0.5;
 pub const KILLING_BLOW: f32 = 666.666;
@@ -78,6 +78,8 @@ pub struct HealthHandler {
     death_flag_time: f64,
     since_lava_damage: f32,
     last_send: f32,
+    pub death_clips: i32,
+    pub fall_out_clips: i32,
 }
 
 impl FromScript for HealthHandler {
@@ -88,6 +90,8 @@ impl FromScript for HealthHandler {
         Ok(Self {
             since_spawn: values.number("sinceSpawn")?,
             boss_health_z: values.number("bossHealthZ")?,
+            death_clips: count(values, "deathClips")?,
+            fall_out_clips: count(values, "fallOutClips")?,
             ..Self::start(health, values.number("sinceDamage")?, values.flag("hasWeakness")?)
         })
     }
@@ -110,6 +114,8 @@ impl HealthHandler {
             death_flag_time: 0.0,
             since_lava_damage: 1.0,
             last_send: 0.0,
+            death_clips: 0,
+            fall_out_clips: 0,
         }
     }
 
@@ -174,7 +180,9 @@ impl HealthHandler {
         fighter.grab_handler.grab_strength -= damage / DAMAGE_PER_GRAB_STRENGTH;
         if !statics.is_network_match {
             if killing_blow && fighter.controller.has_control {
-                Self::die(fighter, &brawl.anatomy, stage, &statics);
+                if Self::die(fighter, &brawl.anatomy, stage, &statics) {
+                    brawl.set_the_draws_of_the_end_aside(stage, target);
+                }
                 brawl.lay_what_was_dropped_by(&stage.scene, target);
                 brawl.forget_the_spawned_weapons_if_it_is_over();
             }
@@ -241,16 +249,23 @@ impl HealthHandler {
         Fighting::dissarm(fighter, stage);
     }
 
-    fn die(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, statics: &Statics) {
+    /// The game draws from the clips for deaths, and counts those for falls.
+    pub(crate) fn fall_out(fighter: &mut Fighter, random: &mut UnityRandom) {
+        fighter.play_one_shot(random, Clips::Deaths, fighter.health_handler.fall_out_clips, 1.0);
+    }
+
+    fn die(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, statics: &Statics) -> bool {
         if fighter.health_handler.since_spawn < SAFE_AFTER_SPAWNING || !statics.can_die || fighter.info.is_dead {
-            return;
+            return false;
         }
         fighter.info.is_dead = true;
         Fighting::drop_weapon(fighter, anatomy, stage);
+        fighter.play_one_shot(&mut stage.random, Clips::Deaths, fighter.health_handler.death_clips, 1.0);
         fighter.events.push(Event::Died);
         if statics.is_network_match {
             fighter.tell_the_death();
         }
+        true
     }
 }
 

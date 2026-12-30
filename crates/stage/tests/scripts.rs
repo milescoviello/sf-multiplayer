@@ -103,7 +103,13 @@ fn a_gun_that_lands_pushes_the_camera_down() {
 
 #[test]
 fn a_hard_landing_on_a_crate_pushes_the_camera_up_and_that_of_a_person_a_tenth_as_much() {
-    let own = ShakeOnImpact { ignore_rigidbodies: false, amount: 0.1, threshold: 7.0, scale_with_impact: false };
+    let own = ShakeOnImpact {
+        ignore_rigidbodies: false,
+        amount: 0.1,
+        threshold: 7.0,
+        scale_with_impact: false,
+        impact_clips: 4,
+    };
     let shakes = |frames_before: usize, speed: f32, is_a_person: bool| {
         let block = || block([1.0; 3], true);
         let crate_ = node("Crate", [0.0; 3], vec![body(false), block(), Part::ShakeOnImpact(own)]);

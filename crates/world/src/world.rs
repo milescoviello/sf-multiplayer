@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use sf_characters::{Brawl, Fighter, MAP, Moment, News};
-use sf_maps::{GameMap, Part, Tree};
+use sf_maps::{GameMap, Part, Tree, UnityRandom};
 use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::{euler_degrees, from_euler_degrees};
 use sf_protocol::wire::{Reader, Writer};
@@ -45,11 +45,13 @@ pub struct World {
 }
 
 impl World {
-    pub fn new(files: Arc<GameFiles>, random: fastrand::Rng) -> Self {
+    pub fn new(files: Arc<GameFiles>, random: UnityRandom) -> Self {
         let mut brawl = Brawl::new(files.anatomy.clone());
-        (brawl.is_fight_on, brawl.is_network_match, brawl.random) = (false, true, random);
+        (brawl.is_fight_on, brawl.is_network_match) = (false, true);
+        let mut stage = Stage::new(&files.pack.physics);
+        stage.random = random;
         Self {
-            stage: Stage::new(&files.pack.physics),
+            stage,
             files,
             brawl,
             now: 0.0,
@@ -68,7 +70,7 @@ impl World {
     }
 
     pub fn unload(&mut self) {
-        *self = Self::new(self.files.clone(), self.brawl.random.fork());
+        *self = Self::new(self.files.clone(), self.stage.random.clone());
     }
 
     pub fn load(&mut self, scene: u32) {
@@ -145,6 +147,7 @@ impl World {
         self.correct_the_players();
         self.brawl.step(&mut self.stage);
         self.brawl.every_frame(&mut self.stage, Moment { seconds, real_seconds: seconds });
+        self.stage.draw_the_noise_of_the_picture();
         self.hear_the_news();
         self.tell_where_things_are(seconds);
         self.forget_what_only_shows();

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Art, Scene};
+use super::{Art, AudioSource, Scene};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Record, Value};
 use crate::model::CodeAnimation;
@@ -31,6 +31,8 @@ pub struct ProjectileCollision {
     pub never_stop: bool,
     pub stop_moving_when_hit_something: bool,
     pub give_local_damage_only: bool,
+    pub clips: i32,
+    pub clips2: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -234,6 +236,14 @@ impl Art {
         let ahead = self.enabled_script(raw, "MoveTransform")?;
         let is_icy = self.enabled_script(raw, "IceEffect")?.is_some();
         let names_the_ice = matches!(collision.get("SpecialEffect")?, Value::Text(effect) if effect == "IceSpecial");
+        let mut speakers =
+            hierarchy.nodes.iter().map(|raw| AudioSource::of(&self.files, raw)).filter_map(Result::transpose);
+        let has_a_speaker = speakers.next().transpose()?.is_some();
+        let clips = |name: &str| match collision.get(name)? {
+            Value::List(clips) if has_a_speaker => Ok(clips.len() as i32),
+            Value::List(_) => Ok(0),
+            _ => fail(format!("{name} is not a list")),
+        };
         let flight = Flight {
             node,
             starts_ahead: ahead.map(|ahead| ahead.number("amount")).transpose()?,
@@ -259,6 +269,8 @@ impl Art {
                 never_stop: collision.flag("neverStop")?,
                 stop_moving_when_hit_something: collision.flag("stopMovingWhenHitSomething")?,
                 give_local_damage_only: collision.flag("m_GiveLocalDamageOnly")?,
+                clips: clips("clips")?,
+                clips2: clips("clips2")?,
             },
             bounce: bounce.map(|bounce| bounce_of(&bounce)).transpose()?,
             gravity: gravity.map(|gravity| gravity_of(&gravity)).transpose()?,

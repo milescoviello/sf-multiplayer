@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree};
+use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId};
@@ -25,28 +25,31 @@ impl<D: FnMut(usize, [f32; 2]) -> f32 + Clone + Send + 'static> Draw for D {
     }
 
     fn copy(&self) -> Luck {
-        Luck(Box::new(self.clone()))
+        Luck::of(self.clone())
     }
 }
 
-pub struct Luck(Box<dyn Draw>);
+#[derive(Default)]
+pub struct Luck(Option<Box<dyn Draw>>);
 
 impl Luck {
     pub fn of(draw: impl FnMut(usize, [f32; 2]) -> f32 + Clone + Send + 'static) -> Self {
-        Self(Box::new(draw))
+        Self(Some(Box::new(draw)))
     }
 
-    pub fn draw(&mut self, between: [f32; 2]) -> f32 {
-        self.0.draw(0, between)
+    pub fn draw(&mut self, random: &mut UnityRandom, node: usize, between: [f32; 2]) -> f32 {
+        match &mut self.0 {
+            Some(told) => told.draw(node, between),
+            None => random.between(between[0], between[1]),
+        }
     }
 
-    pub fn draw_whole(&mut self, limits: [i32; 2]) -> f32 {
-        whole(self.draw(limits.map(|limit| limit as f32)), limits)
+    pub fn draw_whole(&mut self, random: &mut UnityRandom, node: usize, [low, high]: [i32; 2]) -> f32 {
+        match &mut self.0 {
+            Some(told) => told.draw(node, [low as f32, high as f32]).floor().min((high - 1) as f32),
+            None => random.range(low, high) as f32,
+        }
     }
-}
-
-fn whole(drawn: f32, [_, high]: [i32; 2]) -> f32 {
-    drawn.floor().min((high - 1) as f32)
 }
 
 impl std::fmt::Debug for Luck {
@@ -57,7 +60,7 @@ impl std::fmt::Debug for Luck {
 
 impl Clone for Luck {
     fn clone(&self) -> Self {
-        self.0.copy()
+        self.0.as_ref().map(|told| told.copy()).unwrap_or_default()
     }
 }
 
@@ -84,6 +87,7 @@ pub enum Happening {
     Carry { body: BodyId, by: Vec3 },
     Called { node: usize, action: CallAction },
     Heard(MapSound),
+    PlayedOneShot { node: usize, clip: usize, volume: f32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,11 +150,11 @@ pub struct Level {
     scripts_at: Vec<Vec<usize>>,
     orders: Vec<(i32, i64)>,
     turns: BTreeMap<Turn, usize>,
-    is_loading_a_scene: bool,
+    pub(crate) is_loading_a_scene: bool,
     joined: usize,
-    has_been_on: Vec<bool>,
+    pub(crate) has_been_on: Vec<bool>,
     ranks: Vec<usize>,
-    random_values: BTreeMap<usize, f32>,
+    pub drawn_when_awake: BTreeMap<(usize, usize), f32>,
     pub(crate) distances_to_hit: BTreeMap<usize, f32>,
     trigger_damages: Arc<[usize]>,
     leaving: Vec<usize>,
@@ -190,7 +194,8 @@ pub struct Moment<'a> {
     looks: &'a mut BTreeMap<usize, Look>,
     state1: Option<bool>,
     ranks: &'a mut Vec<usize>,
-    random_values: &'a mut BTreeMap<usize, f32>,
+    drawn_when_awake: &'a BTreeMap<(usize, usize), f32>,
+    place: usize,
     luck: &'a mut Luck,
 }
 
@@ -252,7 +257,7 @@ impl Level {
             joined: 0,
             has_been_on: vec![false; nodes],
             ranks: (0..nodes).collect(),
-            random_values: BTreeMap::new(),
+            drawn_when_awake: BTreeMap::new(),
             distances_to_hit: BTreeMap::new(),
             trigger_damages: trigger_damages(tree),
             leaving: vec![],
@@ -527,6 +532,7 @@ impl Level {
     }
 
     fn start_the_scripts(&mut self, stage: &mut Stage, under: usize, seconds: f32) {
+        self.draw_for_those_who_awake(stage, under);
         for node in under..self.tree.nodes.len() {
             if !is_under(&self.tree.nodes, node, under) || !is_active(&self.tree.nodes, node) {
                 continue;
@@ -542,6 +548,7 @@ impl Level {
             for place in places {
                 let part = self.tree.nodes[node].parts[place].clone();
                 let mut moment = self.moment(stage, node, seconds);
+                moment.place = place;
                 let mut script = script_of(&part, &mut moment);
                 if let Some(script) = &mut script {
                     script.on_enable(&mut moment);
@@ -653,7 +660,8 @@ impl Level {
             distances_to_hit: &mut self.distances_to_hit,
             looks: &mut self.looks,
             ranks: &mut self.ranks,
-            random_values: &mut self.random_values,
+            drawn_when_awake: &self.drawn_when_awake,
+            place: 0,
             luck: &mut self.luck,
         }
     }
@@ -812,24 +820,20 @@ impl Moment<'_> {
     }
 
     pub fn draw(&mut self, between: [f32; 2]) -> f32 {
-        self.luck.0.draw(self.node, between)
+        self.luck.draw(&mut self.stage.random, self.node, between)
     }
 
-    pub fn draw_whole(&mut self, [low, high]: [i32; 2]) -> f32 {
-        whole(self.draw([low as f32, high as f32]), [low, high])
+    pub fn draw_whole(&mut self, limits: [i32; 2]) -> f32 {
+        self.luck.draw_whole(&mut self.stage.random, self.node, limits)
     }
 
-    pub fn random_value(&mut self) -> f32 {
-        if let Some(known) = self.random_values.get(&self.node) {
-            return *known;
-        }
-        let range = self.own().parts.iter().find_map(|part| match part {
-            Part::RandomValue { min, max } => Some([*min, *max]),
-            _ => None,
-        });
-        let value = range.map_or(1.0, |range| self.draw(range));
-        self.random_values.insert(self.node, value);
-        value
+    pub fn drawn_when_awake(&self) -> f32 {
+        self.drawn_when_awake.get(&(self.node, self.place)).copied().unwrap_or_default()
+    }
+
+    pub fn random_value(&self) -> Option<f32> {
+        let place = self.own().parts.iter().position(|part| matches!(part, Part::RandomValue { .. }))?;
+        self.drawn_when_awake.get(&(self.node, place)).copied()
     }
 
     pub fn frame(&self) -> Frame {

@@ -20,11 +20,8 @@ impl UnityRandom {
         Self { x, y, z, w }
     }
 
-    #[must_use]
-    pub fn before_the_last_draw(&self) -> Self {
-        let mixed = self.w ^ self.z ^ (self.z >> 19);
-        let t = mixed ^ (mixed >> 8) ^ (mixed >> 16) ^ (mixed >> 24);
-        Self { x: t ^ (t << 11) ^ (t << 22), y: self.x, z: self.y, w: self.z }
+    pub fn state(&self) -> [u32; 4] {
+        [self.x, self.y, self.z, self.w]
     }
 
     pub fn next_state(&mut self) -> u32 {
@@ -34,6 +31,10 @@ impl UnityRandom {
         self.z = self.w;
         self.w = self.w ^ (self.w >> 19) ^ t ^ (t >> 8);
         self.w
+    }
+
+    pub fn skip(&mut self, draws: usize) {
+        (0..draws).for_each(|_| _ = self.next_state());
     }
 
     pub fn value(&mut self) -> f32 {
@@ -67,7 +68,6 @@ mod tests {
         let mut random = UnityRandom::new(1234);
         assert_eq!([random.x, random.y, random.z, random.w], [1234, 3_159_640_283, 3_392_860_520, 3_460_949_513]);
         assert_eq!(random.next_state(), 3_463_400_838);
-        assert_eq!(random.before_the_last_draw().next_state(), 3_463_400_838);
     }
 
     #[test]

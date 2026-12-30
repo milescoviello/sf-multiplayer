@@ -3,7 +3,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use glam::{Affine3A, Quat, Vec3, Vec3A};
-use sf_characters::{Burst, Event, Piece};
+use sf_characters::{Burst, Event};
 use sf_maps::draw::Art;
 
 use crate::announcer::Announcer;
@@ -92,7 +92,6 @@ impl Show {
     }
 
     pub fn block(&mut self, fight: &Fight, slot: u8) {
-        self.sound(slot, Noise::Blocked);
         if let Some((hip, toward)) = fight.hip(slot).zip(fight.aim(slot)) {
             self.gesture(slot, Gesture::Blocks { hip, toward });
         }
@@ -118,14 +117,12 @@ impl Show {
     }
 
     pub fn tell(&mut self, fight: &Fight, slot: u8, event: &Event) {
-        if let Some(noise) = noise_of(fight, slot, event) {
-            self.sound(slot, noise);
-        }
         self.props.boss_bars.iter_mut().for_each(|bars| bars.tell(slot, event));
         match event {
             Event::Blocked { target, .. } | Event::Deflected { target } => {
                 fight.slot_of(*target).into_iter().for_each(|slot| self.block(fight, slot));
             }
+            Event::PlayedOneShot(played) => self.sound(slot, Noise::OneShot(*played)),
             Event::LeftATrail => self.leave_a_trail(fight, slot, Vec3::ZERO, 1),
             Event::SawHit { at, normal } => {
                 self.saw_hits.push(SawHit { slot, at: drawn(*at), normal: drawn(*normal) });
@@ -195,6 +192,7 @@ impl Show {
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
             sheets: texts.collect(),
             menu: Arc::default(),
+            noise: None,
         }
     }
 
@@ -212,20 +210,4 @@ impl Show {
             opacity: 1.0,
         })
     }
-}
-
-fn noise_of(fight: &Fight, slot: u8, event: &Event) -> Option<Noise> {
-    Some(match event {
-        Event::Jumped { .. } => Noise::Jumped,
-        Event::Landed(_) => Noise::Landed,
-        Event::Stepped => Noise::Stepped { strength: fight.fighter(slot)?.input.movement[0].abs() },
-        Event::Swung(_) => Noise::Swung,
-        Event::Struck { with: Piece::Limb(_) } => Noise::Struck { weapon: None },
-        Event::Struck { with: Piece::Weapon } => Noise::Struck { weapon: Some(fight.held(slot)?.0) },
-        Event::Clashed { with: Piece::Limb(_), .. } => Noise::Parried,
-        Event::BlockStarted => Noise::BlockStarted,
-        Event::FellOut { .. } => Noise::FellOut,
-        Event::Died => Noise::Died,
-        _ => return None,
-    })
 }

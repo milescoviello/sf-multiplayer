@@ -10,10 +10,12 @@ namespace PictureRecorder
     {
         private readonly Camera[] _cameras;
         private readonly RenderTexture _target = new RenderTexture(Shot.Width, Shot.Height, 24, RenderTextureFormat.ARGB32);
+        private readonly int? _seed;
         private Random.State _random;
 
-        public Exposure(params Camera[] cameras)
+        public Exposure(int? seed, params Camera[] cameras)
         {
+            _seed = seed;
             _cameras = cameras;
             foreach (Camera view in cameras)
             {
@@ -34,12 +36,12 @@ namespace PictureRecorder
             // Particles have random numbers of their own.
             foreach (ParticleSystem particles in Object.FindObjectsOfType<ParticleSystem>()) particles.Clear(false);
             _random = Random.state;
-            Random.InitState(Shot.Seed);
+            if (_seed.HasValue) Random.InitState(_seed.Value);
         }
 
         public void Save(string path)
         {
-            Random.state = _random;
+            if (_seed.HasValue) Random.state = _random;
             foreach (Camera view in _cameras) view.targetTexture = null;
             File.WriteAllBytes(path, Shot.Read(_target, TextureFormat.RGB24).EncodeToPNG());
             Object.Destroy(_target);

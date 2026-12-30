@@ -186,7 +186,10 @@ impl Online {
             News::PlayerHurt { slot, attacker, damage, toward, dmg_type } => {
                 self.hurt(slot, attacker, damage, (toward, dmg_type));
             }
-            News::PlayerBlocked { slot } => self.view.show.block(&self.arena.fight(), slot),
+            News::PlayerBlocked { slot } => {
+                self.view.show.sound(slot, Noise::Blocked);
+                self.view.show.block(&self.arena.fight(), slot);
+            }
             News::PlayerFellOut { slot, at, turn } => {
                 if let Some(fighter) = self.arena.fighter_of(slot) {
                     self.arena.game.brawl.fighters[fighter].stats.falls += 1;
@@ -255,7 +258,7 @@ impl Online {
             self.view.show.gesture(slot, Gesture::IsPunchedFar { hip, toward });
         }
         if dmg_type == DamageType::Punch {
-            self.view.show.sound(slot, Noise::Struck { weapon: None });
+            self.view.show.sound(slot, Noise::Struck);
             self.arena.shake_from(slot);
         }
         self.arena.game.sync_client_health(usize::from(slot), damage, usize::from(attacker));

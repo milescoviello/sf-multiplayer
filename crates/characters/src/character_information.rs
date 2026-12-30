@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
-use sf_maps::Result;
 use sf_maps::managed::Record;
+use sf_maps::{Result, UnityRandom};
 use sf_physics::math::Vec3;
 
-use super::FromScript;
 use super::check_for_ground_collision::CheckForGroundCollision;
 use super::fighter::rig::{DOWN, length};
 use super::fighter::{Event, Fighter};
+use super::{Clips, FromScript, count};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct CharacterInformation {
@@ -26,6 +26,7 @@ pub struct CharacterInformation {
     pub wall_normal: Vec3,
     pub ground_checkers: Vec<CheckForGroundCollision>,
     pub(crate) land_position: Vec3,
+    pub land_clips: i32,
 }
 
 impl FromScript for CharacterInformation {
@@ -38,6 +39,7 @@ impl FromScript for CharacterInformation {
             since_thrown: values.number("sinceThrown")?,
             pace_state: values.integer("paceState")?,
             always_stand: values.flag("alwaysStand")?,
+            land_clips: count(values, "landClips")?,
             ..Self::default()
         })
     }
@@ -48,7 +50,7 @@ impl CharacterInformation {
         self.ground_checkers = vec![CheckForGroundCollision::default(); rigidbodies];
     }
 
-    pub(crate) fn fixed_update(fighter: &mut Fighter, head: Vec3, seconds: f32) {
+    pub(crate) fn fixed_update(fighter: &mut Fighter, random: &mut UnityRandom, head: Vec3, seconds: f32) {
         const FALLEN_FOR_GOOD: f32 = -10.0;
         const LANDS_HARD_AFTER: f32 = 0.4;
         let info = &mut fighter.info;
@@ -68,9 +70,10 @@ impl CharacterInformation {
         }
         if info.since_grounded > LANDS_HARD_AFTER {
             fighter.events.push(Event::Landed(info.land_position));
+            fighter.play_one_shot(random, Clips::Lands, fighter.info.land_clips, 0.4);
             fighter.shakes.push(DOWN * 0.01);
         }
-        info.since_grounded = 0.0;
+        fighter.info.since_grounded = 0.0;
     }
 
     fn check_if_grounded(&mut self, head: Vec3) {

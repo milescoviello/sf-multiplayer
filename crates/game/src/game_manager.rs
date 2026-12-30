@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use sf_characters::EndOfTheRound;
 use sf_maps::Travel;
 use sf_physics::BodyId;
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -90,15 +91,14 @@ impl Game {
                 return;
             }
             if let Some([soonest, latest]) = self.options.weapons_spawn.next() {
-                self.manager.random_weapon_counter = self.brawl.unity_random.between(soonest, latest);
+                self.manager.random_weapon_counter = self.stage.random.between(soonest, latest);
             }
             self.manager.random_weapon_counter += self.manager.extra_spawn_weapon_time;
-            let along = self.brawl.unity_random.between(0.0, WIDEST);
+            let along = self.stage.random.between(0.0, WIDEST);
             let is_left = std::mem::take(&mut self.manager.spawned_last_weapon_on_left_side);
             self.manager.spawned_last_weapon_on_left_side = !is_left;
             let at = vec3(0.0, HEIGHT, if is_left { -along } else { along });
-            let Some(weapon) = self.weapon_selection_handler.get_random_weapon_index(&mut self.brawl.unity_random)
-            else {
+            let Some(weapon) = self.weapon_selection_handler.get_random_weapon_index(&mut self.stage.random) else {
                 return;
             };
             let made = self.brawl.drop_from_the_sky(&mut self.stage, usize::from(weapon), at, Quat::IDENTITY);
@@ -107,7 +107,7 @@ impl Game {
             }
             let spawned = made.map(|body| self.stage.scene.reference_to(body));
             self.brawl.spawned_weapons.extend(spawned);
-            if self.brawl.unity_random.value() <= ANOTHER_ONE_ABOVE {
+            if self.stage.random.value() <= ANOTHER_ONE_ABOVE {
                 return;
             }
         }
@@ -179,9 +179,27 @@ impl Game {
         }
         let is_left = |alive: &&usize| !self.brawl.fighters[**alive].info.is_dead;
         if self.manager.players_alive.iter().filter(is_left).count() <= 1 && !self.is_network_match() {
+            let now = self.brawl.fighters[player].random_at_its_death.take();
+            let now = now.map(|then| std::mem::replace(&mut self.stage.random, then));
             self.all_but_one_players_died();
+            self.stage.random = now.unwrap_or_else(|| self.stage.random.clone());
         }
         self.brawl.fighters[player].stats.deaths += 1;
+    }
+
+    pub(crate) fn end_of_the_round(&self) -> EndOfTheRound {
+        let is_left = |alive: &&usize| !self.brawl.fighters[**alive].info.is_dead;
+        let draws = [
+            true,
+            !self.manager.has_shown_the_win_text,
+            true,
+            !self.level_selection.shows_the_statistics_next() && self.map_selection_handler.has_a_map(),
+            self.options.weapons_spawn.first().is_some(),
+        ];
+        EndOfTheRound {
+            players_alive: self.manager.players_alive.iter().filter(is_left).count(),
+            draws: if self.is_network_match() { 0 } else { draws.into_iter().filter(|draws| *draws).count() },
+        }
     }
 
     fn all_but_one_players_died(&mut self) {
@@ -192,7 +210,7 @@ impl Game {
         let sound = self.get_random_win_clip();
         self.happened.push(Happening::Won { winner, text, sound });
         self.manager.last_winner = winner.or(self.manager.last_winner);
-        let next = self.level_selection.get_next_level(&mut self.map_selection_handler, &mut self.brawl.unity_random);
+        let next = self.level_selection.get_next_level(&mut self.map_selection_handler, &mut self.stage.random);
         self.start_match(next, true);
         if let Some(winner) = winner {
             self.crown.set_new_king(winner);
@@ -220,21 +238,17 @@ impl Game {
 
     fn get_random_win_text(&mut self) -> usize {
         let texts = self.start_scene().map_or(0, |start| start.words_for_winners.len());
-        self.brawl.unity_random.range(0, texts as i32) as usize
+        self.stage.random.range(0, texts as i32) as usize
     }
 
     fn get_random_win_clip(&mut self) -> usize {
         let sounds = self.start_scene().map_or(0, |start| start.sounds_for_winners);
-        self.brawl.unity_random.range(0, sounds as i32) as usize
-    }
-
-    pub(crate) fn draw_for_the_sound_of_a_death(&mut self) {
-        self.brawl.unity_random.value();
+        self.stage.random.range(0, sounds as i32) as usize
     }
 
     fn draw_for_the_animation_of_the_win_text(&mut self) {
         if !std::mem::replace(&mut self.manager.has_shown_the_win_text, true) {
-            self.brawl.unity_random.value();
+            self.stage.random.value();
         }
     }
 
@@ -248,7 +262,7 @@ impl Game {
         self.enable_objects();
         self.manager.in_fight = false;
         if let Some([soonest, latest]) = self.options.weapons_spawn.first() {
-            self.manager.random_weapon_counter = self.brawl.unity_random.between(soonest, latest);
+            self.manager.random_weapon_counter = self.stage.random.between(soonest, latest);
         }
         self.manager.random_weapon_counter += self.manager.extra_spawn_weapon_time;
         if let Some(next) = next {

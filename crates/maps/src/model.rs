@@ -241,6 +241,10 @@ pub enum Part {
         multiplier: f32,
         send_rate: f32,
     },
+    RandomPitch {
+        min: f32,
+        max: f32,
+    },
     RandomValue {
         min: f32,
         max: f32,
@@ -735,6 +739,7 @@ pub struct ShakeOnImpact {
     pub amount: f32,
     pub threshold: f32,
     pub scale_with_impact: bool,
+    pub impact_clips: i32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
