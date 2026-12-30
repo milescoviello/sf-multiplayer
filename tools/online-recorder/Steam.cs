@@ -15,6 +15,7 @@ static class Steam
     public static ulong Owner;
     public static uint RealTime;
     public static int Limit;
+    public static readonly Dictionary<string, string> LobbyData = new Dictionary<string, string>();
     public static readonly List<ulong> Members = new List<ulong>();
 
     delegate IntPtr Client();
@@ -27,6 +28,9 @@ static class Steam
     delegate ulong OwnerOf(ulong lobby);
     delegate int Count(ulong lobby);
     delegate ulong Member(ulong lobby, int index);
+    delegate byte Allow(ulong lobby, byte yes);
+    delegate IntPtr Ask(ulong lobby, IntPtr key);
+    delegate byte Note(ulong lobby, IntPtr key, IntPtr value);
 
     public static ulong User(string name) => name == "-" ? 0 : FirstUser + name[0];
 
@@ -45,6 +49,14 @@ static class Steam
         Engine.OnSteam("ISteamMatchmaking_GetNumLobbyMembers", new Count(lobby => Members.Count));
         Engine.OnSteam("ISteamMatchmaking_GetLobbyMemberLimit", new Count(lobby => Limit));
         Engine.OnSteam("ISteamMatchmaking_GetLobbyMemberByIndex", new Member((lobby, index) => Members.ElementAtOrDefault(index)));
+        Engine.OnSteam("ISteamMatchmaking_SetLobbyJoinable", new Allow((lobby, yes) => { Tell("SetLobbyJoinable " + (yes != 0)); return 1; }));
+        Engine.OnSteam("ISteamMatchmaking_GetLobbyData", new Ask((lobby, key) => WriteText(LobbyData[Marshal.PtrToStringAnsi(key)])));
+        Engine.OnSteam("ISteamMatchmaking_SetLobbyData", new Note((lobby, key, value) =>
+        {
+            LobbyData[Marshal.PtrToStringAnsi(key)] = Marshal.PtrToStringAnsi(value);
+            Tell("SetLobbyData " + Marshal.PtrToStringAnsi(key) + " " + Marshal.PtrToStringAnsi(value));
+            return 1;
+        }));
     }
 
     public static void Clear()
@@ -53,11 +65,17 @@ static class Steam
         RealTime = 7;
         Limit = 4;
         Members.Clear();
+        LobbyData.Clear();
+        LobbyData["Version"] = "25";
+        LobbyData["LobbyType"] = "k_ELobbyTypePublic";
     }
 
-    static IntPtr WriteName(ulong user)
+    static IntPtr WriteName(ulong user) => WriteText(Name(user));
+
+    static IntPtr WriteText(string text)
     {
-        Marshal.WriteInt16(Text, (short)Name(user)[0]);
+        byte[] bytes = System.Text.Encoding.ASCII.GetBytes(text + "\0");
+        Marshal.Copy(bytes, 0, Text, bytes.Length);
         return Text;
     }
 

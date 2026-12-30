@@ -19,8 +19,8 @@ impl MultiplayerManager {
         self.matchmaking_handler.is_host(&self.steam)
     }
 
-    pub fn is_allowed_to_change_options(&self, lobby_type: LobbyType) -> bool {
-        self.is_server() && lobby_type != LobbyType::Public
+    pub fn is_allowed_to_change_options(&self) -> bool {
+        self.is_server() && self.lobby_type != LobbyType::Public
     }
 
     pub(super) fn assigned(&self) -> impl Iterator<Item = &ConnectedClientData> {

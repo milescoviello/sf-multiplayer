@@ -9,6 +9,7 @@
     <Reference Include="Assembly-CSharp"><HintPath>$(GameData)/Managed/Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(GameData)/Managed/Assembly-CSharp-firstpass.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Lidgren.Network"><HintPath>$(GameData)/Managed/Lidgren.Network.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.Analytics"><HintPath>$(GameData)/Managed/UnityEngine.Analytics.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(GameData)/Managed/UnityEngine.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
 </Project>

@@ -21,7 +21,10 @@ class Match
     {
         Objects.Clear();
         Steam.Clear();
-        Objects.Tell = Steam.Tell = told.Add;
+        Objects.Tell = Steam.Tell = Others.Tell = told.Add;
+        Others.PlayersHere = 1;
+        Others.CustomMaps = new ulong[0];
+        Others.NeedsToDownload = false;
         manager = Objects.New<MultiplayerManager>("manager");
         game = Objects.New<GameManager>("game");
         var lobby = Objects.New<MatchmakingHandler>("lobby");
@@ -33,6 +36,21 @@ class Match
         Set(typeof(MultiplayerManager), "mMatchmakingHandler", lobby);
         Set(typeof(MultiplayerManager), "mGameManager", game);
         Set(typeof(GameManager), "inFight", false);
+        game.lastMapNumber = new MapWrapper { MapType = 0, MapData = new byte[4] };
+        Set(typeof(GameManager), "_instance", game);
+        Set(typeof(MultiplayerManager), "mGameUI", Objects.New<OnlinePlayerUI>("ui"));
+        var steam = Objects.New<SteamManager>("steam");
+        Set(steam, "m_bInitialized", true);
+        Set(typeof(SteamManager), "s_instance", steam);
+        Set(typeof(MatchmakingHandler), "mLobbyType", ELobbyType.k_ELobbyTypePrivate);
+        Set(typeof(OnlineBox), "mJoined", false);
+        Set(typeof(OptionsHolder), "maps", 0);
+        Objects.New<OnlineRoom>("room");
+        Objects.New<HostLeverHandler>("lever");
+        Objects.New<LoadingScreenManager>("loading");
+        Objects.New<LevelSelection>("levels");
+        Objects.New<WinCounterUI>("wins");
+        Set(typeof(WorkshopMapsLoader), "_instance", Objects.New<WorkshopMapsLoader>("workshop"));
         Set(manager, "mDefaultWeaponPickUp", Objects.New<WeaponPickUp>("default weapon"));
         Set(manager, "mDefaultSyncableObject", Objects.New<NetworkSyncableObject>("default object"));
     }
@@ -71,9 +89,54 @@ class Match
             case "make": it = Activator.CreateInstance(TypeCalled(with[0]), Any, null, Values(TypeCalled(with[0]).GetConstructors(Any), with.Skip(1).ToArray()), null); return true;
             case "set": Set(Owner(with[0]), with[0].Split('.')[1], Value(with[1], FieldOf(Owner(with[0]), with[0].Split('.')[1]).FieldType)); return true;
             case "pings": told.Add("pings " + string.Join(" ", ((ConnectedClientData[])Get(manager, "mConnectedClients")).Select(own => Text(Get(own, "mPingInMs"))).ToArray())); return true;
+            case "look": told.Add(with[0] + " " + Text(Get(Owner(with[0]), with[0].Split('.')[1]))); return true;
+            case "known": Know(ushort.Parse(with[0]), ushort.Parse(with[1]), with[2]); return true;
+            case "box": Set(manager, "mOnlineBox", Objects.New<OnlineBox>("box")); return true;
+            case "here": Others.PlayersHere = int.Parse(with[0]); return true;
+            case "custom": Others.CustomMaps = with.Select(ulong.Parse).ToArray(); return true;
+            case "downloads": Others.NeedsToDownload = true; return true;
+            case "lobbydata": Steam.LobbyData[with[0]] = with[1]; return true;
+            case "bodies": Seat(with); return true;
+            case "stats": SetStats(with); return true;
+            case "wins": told.Add("wins " + string.Join(" ", ((ConnectedClientData[])Get(manager, "mConnectedClients")).Where(own => own != null && own.PlayerObject != null).Select(own => StatsOf(own.PlayerObject)).ToArray())); return true;
             case "see": told.Add(with[0] + " " + Text(Get(manager, with[0]))); return true;
             default: return false;
         }
+    }
+
+    void Know(ushort id, ushort syncIndex, string weaponId)
+    {
+        GameObject own = Objects.New("weapon" + weaponId);
+        var weapon = (WeaponPickUp)Objects.Part(own, typeof(WeaponPickUp));
+        weapon.InitNetwork(id);
+        ((NetworkSyncableObject)Objects.Part(own, typeof(NetworkSyncableObject))).InitNetworkIndex(syncIndex, false);
+        ((Dictionary<ushort, WeaponPickUp>)Get(manager, "mSpawnedWeapons")).Add(id, weapon);
+    }
+
+    void Seat(string[] names)
+    {
+        var clients = (ConnectedClientData[])Get(manager, "mConnectedClients");
+        var players = (List<Controller>)Get(manager, "m_Players");
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (names[i] == ".") continue;
+            clients[i].PlayerObject = Objects.Body(names[i]);
+            players[i] = clients[i].PlayerObject.GetComponent<Controller>();
+        }
+    }
+
+    static readonly string[] Counted = { "wins", "kills", "deaths", "suicides", "falls", "crownSteals", "bulletsHit", "bulletsMissed", "bulletsShot", "blocks", "punchesLanded", "weaponsPickedUp", "weaponsThrown" };
+
+    void SetStats(string[] with)
+    {
+        var stats = ((ConnectedClientData[])Get(manager, "mConnectedClients"))[int.Parse(with[0])].PlayerObject.GetComponent<CharacterStats>();
+        for (int i = 0; i < Counted.Length; i++) Set(stats, Counted[i], int.Parse(with[1]) + i);
+    }
+
+    static string StatsOf(GameObject player)
+    {
+        var stats = player.GetComponent<CharacterStats>();
+        return player.name + "=" + string.Join(",", Counted.Select(own => Text(Get(stats, own))).ToArray());
     }
 
     GameObject Spawnable(string name)
@@ -112,8 +175,10 @@ class Match
     {
         object owner = Owner(name);
         name = name.Split('.').Last();
+        if (owner == null) throw new InvalidOperationException("nothing is called " + name);
         MethodInfo[] all = ((owner as Type) ?? owner.GetType()).GetMethods(Any).Where(own => own.Name == name).ToArray();
-        MethodInfo method = all.First(own => Takes(own, with));
+        MethodInfo method = all.FirstOrDefault(own => Takes(own, with));
+        if (method == null) throw new InvalidOperationException("no step " + name + " " + string.Join(" ", with));
         object[] values = Values(all, with);
         object result;
         try
@@ -144,6 +209,8 @@ class Match
     {
         if (type == typeof(MapInfoSyncableBase)) return SyncedPart.At(text);
         if (type == typeof(MultiplayerManager)) return manager;
+        if (type == typeof(LobbyEnter_t)) return new LobbyEnter_t { m_ulSteamIDLobby = ulong.Parse(text) };
+        if (type == typeof(LobbyCreated_t)) return new LobbyCreated_t { m_eResult = (EResult)int.Parse(text.Split(':')[0]), m_ulSteamIDLobby = ulong.Parse(text.Split(':')[1]) };
         if (type == typeof(ClientStats)) return new ClientStats(1, 2, 3);
         if (typeof(UnityEngine.Object).IsAssignableFrom(type)) return Thing(text, type);
         if (type == typeof(MapWrapper)) return new MapWrapper { MapType = byte.Parse(text.Split(':')[0]), MapData = Bytes(text.Split(':')[1]) };
@@ -177,7 +244,7 @@ class Match
 
     static FieldInfo FieldOf(object own, string field) => ((own as Type) ?? own.GetType()).GetField(field, Any);
 
-    static object Get(object own, string field) => FieldOf(own, field).GetValue(own);
+    static object Get(object own, string field) => FieldOf(own, field).GetValue(own is Type ? null : own);
 
     static void Set(object own, string field, object value) => FieldOf(own, field).SetValue(own is Type ? null : own, value);
 }

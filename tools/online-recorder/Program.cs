@@ -13,6 +13,7 @@ static class Program
         }
         Objects.Begin();
         Steam.Begin();
+        Others.Begin();
         foreach (string file in arguments)
         {
             string[] rows = File.ReadAllLines(file).Select(Record).ToArray();

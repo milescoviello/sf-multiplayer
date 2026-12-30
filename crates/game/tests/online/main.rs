@@ -3,6 +3,7 @@ use std::fmt::Write;
 use sf_protocol::p2p::{OutgoingPacket, SendMethod};
 use sf_protocol::{MsgType, SteamId};
 
+mod joining;
 mod manager;
 mod packets;
 
@@ -75,4 +76,9 @@ fn the_manager_does_and_sends_what_the_game_does() {
 #[test]
 fn clients_pings_and_packets_are_those_of_the_game() {
     compare(include_str!("packets.tsv"), |steps| packets::Packets::new().play(steps));
+}
+
+#[test]
+fn joining_hosting_and_leaving_go_as_in_the_game() {
+    compare(include_str!("joining.tsv"), |steps| manager::Match::new().play(steps));
 }

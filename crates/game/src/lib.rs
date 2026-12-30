@@ -8,8 +8,9 @@ mod game_manager;
 pub mod invented;
 mod level_selection;
 mod map_selection_handler;
+mod map_wrapper;
 mod matchmaking_handler;
-mod multiplayer_manager;
+pub mod multiplayer_manager;
 mod network_player;
 mod observation;
 mod online_box;
@@ -35,6 +36,7 @@ pub use game::{Controls, Game, Happening, Passed};
 pub use game_manager::GameManager;
 pub use level_selection::{LevelSelection, NextLevel};
 pub use map_selection_handler::{MapCategory, MapSelectionHandler, SingleMap};
+pub use map_wrapper::MapWrapper;
 pub use matchmaking_handler::{JoinChoice, MatchmakingHandler};
 pub use multiplayer_manager::{
     Dictionary, KickResponse, MAX_SECONDS_UNTIL_AUTO_START, MultiplayerManager, NetworkSpawnable, Shared,

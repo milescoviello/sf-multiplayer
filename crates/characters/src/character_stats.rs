@@ -12,4 +12,5 @@ pub struct CharacterStats {
     pub blocks: u32,
     pub punches_landed: u32,
     pub weapons_picked_up: u32,
+    pub weapons_thrown: u32,
 }
