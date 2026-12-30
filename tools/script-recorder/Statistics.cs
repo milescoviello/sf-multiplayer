@@ -57,7 +57,7 @@ static class Statistics
         answers.Ask(own, "Start");
         for (int i = 0; i < 2600; i++)
         {
-            Objects.Frame(Dice.Of(1, 2, 3) / 64f);
+            Objects.BeginAFrameWithTheRoutines(Dice.Of(1, 2, 3) / 64f);
             answers.Ask(own, "Update");
             answers.Say(Shape(text.text));
         }

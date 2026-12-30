@@ -83,7 +83,7 @@ static class Managers
         {
             GameManager.inFight = !Dice.Chance(15);
             GameManager.stillInMenu = Dice.Chance(40);
-            Objects.Frame(Dice.Of(1f / 60f, 0.1f, 0.33f, 1.7f));
+            Objects.BeginAFrameWithTheRoutines(Dice.Of(1f / 60f, 0.1f, 0.33f, 1.7f));
             answers.Ask(own, "Update");
             answers.Say(own.matchTime, bots.specificNumber, Answers.Get<float>(own, "randomWeaponCounter"));
         }

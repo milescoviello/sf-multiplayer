@@ -1,7 +1,8 @@
 use crate::event_system::MoveDirection;
+use crate::gamepad::circular_dead_zone;
 use crate::keys::Bindings;
 use crate::own::{GamepadChoice, OwnSettings};
-use crate::pause_manager::Presses;
+use crate::select_me::Pad;
 
 pub const KEYBOARD_JOIN_KEYS: &[winit::keyboard::KeyCode] = &[
     winit::keyboard::KeyCode::KeyW,
@@ -56,21 +57,32 @@ impl Joins {
     pub fn connected(&self) -> usize {
         self.gilrs.gamepads().count()
     }
+
+    pub fn pads(&self, pressed: &[(gilrs::GamepadId, gilrs::Button)]) -> Vec<Pad> {
+        const COMMANDS: [gilrs::Button; 3] = [gilrs::Button::Start, gilrs::Button::Select, gilrs::Button::Mode];
+        let pads = self.gilrs.gamepads().map(|(id, pad)| {
+            let was_pressed =
+                |buttons: &[gilrs::Button]| pressed.iter().any(|(own, button)| *own == id && buttons.contains(button));
+            let stick = |x, y| circular_dead_zone(pad.value(x), pad.value(y)).into();
+            Pad {
+                command_was_pressed: was_pressed(&COMMANDS),
+                action2_was_pressed: was_pressed(&[gilrs::Button::East]),
+                any_button: pad.state().buttons().any(|(_, button)| button.is_pressed()),
+                left_stick: stick(gilrs::Axis::LeftStickX, gilrs::Axis::LeftStickY),
+                right_stick: stick(gilrs::Axis::RightStickX, gilrs::Axis::RightStickY),
+            }
+        });
+        pads.collect()
+    }
 }
 
-pub fn presses_of(button: gilrs::Button) -> Presses {
-    let direction = match button {
+pub fn direction_of(button: gilrs::Button) -> Option<MoveDirection> {
+    match button {
         gilrs::Button::DPadUp => Some(MoveDirection::Up),
         gilrs::Button::DPadDown => Some(MoveDirection::Down),
         gilrs::Button::DPadLeft => Some(MoveDirection::Left),
         gilrs::Button::DPadRight => Some(MoveDirection::Right),
         _ => None,
-    };
-    Presses {
-        command: matches!(button, gilrs::Button::Start | gilrs::Button::Select),
-        action1: button == gilrs::Button::South,
-        action2: button == gilrs::Button::East,
-        direction,
     }
 }
 

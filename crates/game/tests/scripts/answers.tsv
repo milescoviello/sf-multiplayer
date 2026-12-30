@@ -13,3 +13,5 @@ OptionsHolder	300	7177ecb2c8787c17
 StatLevel.Checks	300	fadc5965a35104fa
 StatLevel	6	c1bfb40c9fd00fdb
 CharacterStats.SetRandomStats	50	13d0d8f2972d00c3
+PauseManager	80	cb15969437500a8f
+ResolutionSetting	200	dcc544069daa8bd7

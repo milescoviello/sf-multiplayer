@@ -228,10 +228,60 @@ impl Board {
         .any(|current| current == ancestor)
     }
 
-    pub fn selected_by_itself(&self, inside: usize) -> Option<usize> {
+    pub fn who_selects_itself(&self) -> impl Iterator<Item = usize> + use<'_> {
+        (0..self.screen.elements.len()).filter(|own| self.screen.elements[*own].selects_itself)
+    }
+
+    pub fn who_selects_itself_in(&self, inside: usize) -> Vec<usize> {
         let seen = self.are_seen();
-        let selects = |own: &usize| self.screen.elements[*own].selects_itself && seen[*own];
-        self.buttons_in(inside).into_iter().rfind(selects)
+        self.who_selects_itself().filter(|own| seen[*own] && self.is_inside(*own, inside)).collect()
+    }
+
+    pub fn is_seen(&self, element: usize) -> bool {
+        let mut above = std::iter::successors(Some(element), |own| self.screen.elements[*own].parent);
+        above.all(|own| self.is_on(own))
+    }
+
+    pub fn is_on(&self, element: usize) -> bool {
+        self.states[element].rect.is_active
+    }
+
+    pub fn label(&self, element: usize) -> Option<&Label> {
+        self.screen.elements[element].label.as_ref()
+    }
+
+    pub fn name(&self, element: usize) -> &str {
+        &self.screen.elements[element].name
+    }
+
+    pub fn children(&self, element: usize) -> impl Iterator<Item = usize> + use<'_> {
+        (0..self.screen.elements.len()).filter(move |own| self.screen.elements[*own].parent == Some(element))
+    }
+
+    pub fn find_object(&self, inside: usize, name: &str) -> Option<usize> {
+        let is_named = |own: &usize| self.screen.elements[*own].name.eq_ignore_ascii_case(name);
+        (0..self.screen.elements.len()).find(|own| is_named(own) && self.is_inside(*own, inside))
+    }
+
+    pub fn is_a_picture(&self, element: usize) -> bool {
+        self.screen.elements[element].picture.is_some()
+    }
+
+    pub fn is_playing(&self, element: usize) -> bool {
+        self.states[element].is_playing()
+    }
+
+    pub fn world_position(&self, element: usize) -> Vec3 {
+        self.lay_alone(element).world.translation.into()
+    }
+
+    pub fn set_font_size(&mut self, element: usize, size: f32) {
+        if let Some(label) = self.screen.elements[element].label.as_mut()
+            && label.size.to_bits() != size.to_bits()
+        {
+            label.size = size;
+            self.changes += 1;
+        }
     }
 
     pub fn set_alpha(&mut self, element: usize, alpha: f32) {
@@ -373,39 +423,44 @@ impl Board {
 
     fn lay_out(&self, seen: &[bool]) -> Vec<Laid> {
         let mut laid: Vec<Laid> = Vec::with_capacity(self.states.len());
-        for ((element, state), is_seen) in self.screen.elements.iter().zip(&self.states).zip(seen) {
-            if !is_seen {
-                laid.push(Laid::default());
-                continue;
-            }
-            let above = element.parent.map(|parent| &laid[parent]);
-            let frame = element.frame.unwrap_or_default();
-            let (rect, pivot) = (&state.rect, Vec2::from(frame.pivot));
-            let (mut size, mut position) = (rect.size, rect.position);
-            if let (Some(above), Some(_)) = (above, element.frame) {
-                let room = above.rect[1] - above.rect[0];
-                let [low, high] = frame.anchors.map(Vec2::from);
-                size += room * (high - low);
-                position = (above.rect[0] + room * (low + (high - low) * pivot) + rect.anchored).extend(position.z);
-            }
-            let turn = Quat::from_array(element.rotation);
-            let local = Affine3A::from_scale_rotation_translation(rect.scale, turn, position);
-            let mut world = above.map_or(local, |above| above.world * local);
-            if element.stays_at_origin {
-                world.translation = Vec3A::ZERO;
-            }
-            if let Some(at) = state.held_at {
-                world.translation = at.into();
-            }
-            let mut masks = above.map_or_else(Vec::new, |above| above.masks.clone());
-            let mut own = Laid { world, rect: [-pivot * size, (Vec2::ONE - pivot) * size], masks: Vec::new() };
-            if element.is_mask {
-                masks.push(own.corners());
-            }
-            own.masks = masks;
-            laid.push(own);
+        for (element, is_seen) in seen.iter().enumerate() {
+            let above = self.screen.elements[element].parent.map(|parent| &laid[parent]);
+            laid.push(if *is_seen { self.lay_under(element, above) } else { Laid::default() });
         }
         laid
+    }
+
+    fn lay_alone(&self, element: usize) -> Laid {
+        let above = self.screen.elements[element].parent.map(|parent| self.lay_alone(parent));
+        self.lay_under(element, above.as_ref())
+    }
+
+    fn lay_under(&self, element: usize, above: Option<&Laid>) -> Laid {
+        let (element, state) = (&self.screen.elements[element], &self.states[element]);
+        let frame = element.frame.unwrap_or_default();
+        let (rect, pivot) = (&state.rect, Vec2::from(frame.pivot));
+        let (mut size, mut position) = (rect.size, rect.position);
+        if let (Some(above), Some(_)) = (above, element.frame) {
+            let room = above.rect[1] - above.rect[0];
+            let [low, high] = frame.anchors.map(Vec2::from);
+            size += room * (high - low);
+            position = (above.rect[0] + room * (low + (high - low) * pivot) + rect.anchored).extend(position.z);
+        }
+        let turn = Quat::from_array(element.rotation);
+        let local = Affine3A::from_scale_rotation_translation(rect.scale, turn, position);
+        let mut world = above.map_or(local, |above| above.world * local);
+        if element.stays_at_origin {
+            world.translation = Vec3A::ZERO;
+        }
+        if let Some(at) = state.held_at {
+            world.translation = at.into();
+        }
+        let masks = above.map_or_else(Vec::new, |above| above.masks.clone());
+        let mut own = Laid { world, rect: [-pivot * size, (Vec2::ONE - pivot) * size], masks };
+        if element.is_mask {
+            own.masks.push(own.corners());
+        }
+        own
     }
 
     fn what_fits(&self, index: usize, label: &Label, rect: [Vec2; 2]) -> Label {
@@ -699,8 +754,8 @@ mod tests {
             graphic: 2,
             neighbours: Neighbours::default(),
             on_click: Vec::new(),
-            on_select: vec![Click { element: None, method: "OnSelect".into(), flag: false }],
-            on_deselect: vec![Click { element: None, method: "OnDeselect".into(), flag: false }],
+            on_select: vec![Click { element: None, method: "OnSelect".into(), flag: false, number: 0 }],
+            on_deselect: vec![Click { element: None, method: "OnDeselect".into(), flag: false, number: 0 }],
         };
         let mask = Element { is_mask: true, picture: None, ..element(Some(0), [0.0; 2], [-1.0, 0.0]) };
         let child = Element { button: Some(button), ..element(Some(1), [0.0; 2], [1.0, 0.0]) };

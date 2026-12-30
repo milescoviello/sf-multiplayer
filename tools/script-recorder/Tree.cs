@@ -51,6 +51,7 @@ static partial class Objects
         Engine.On("Transform::get_parentInternal", new Get(own => Engine.Address(Under(own).Above?.Own)));
         Engine.On("Transform::set_parentInternal", new Move((own, parent) => HangUnder(Under(own), parent, 1)));
         Engine.On("Transform::SetParent", new Hang((own, parent, stays) => HangUnder(Under(own), parent, stays)));
+        Engine.On("Transform::get_root", new Get(own => Engine.Address(Root(Under(own)).Own)));
         Engine.On("Transform::get_childCount", new Count(own => Under(own).Below.Count));
         Engine.On("Transform::GetChild", new Numbered((own, index) => Engine.Address(Under(own).Below[index].Own)));
         Engine.On("Transform::Find", new Named((own, name) => Engine.Address(FindBelow(Under(own), (string)Engine.At(name))?.Own)));
@@ -80,6 +81,7 @@ static partial class Objects
     public static void ClearTheTree()
     {
         Clear();
+        ClearTheRoutines();
         Places.Clear();
     }
 
@@ -132,6 +134,8 @@ static partial class Objects
         Parts[own].Insert(0, transform);
         return Places[own] = new Place { Of = on, Own = transform };
     }
+
+    static Place Root(Place own) => own.Above == null ? own : Root(own.Above);
 
     static void HangUnder(Place own, IntPtr parent, byte stays)
     {

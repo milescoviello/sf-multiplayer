@@ -11,6 +11,7 @@ static class Program
         }
         Objects.Begin();
         Objects.BeginTheTree();
+        Objects.BeginTheRoutines();
         Settings.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -22,6 +23,7 @@ static class Program
             WeaponChoice.Record(answers);
             Options.Record(answers);
             Statistics.Record(answers);
+            PauseMenu.Record(answers);
         }
         Environment.Exit(0);
         return 0;

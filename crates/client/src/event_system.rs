@@ -35,7 +35,6 @@ impl EventSystem {
     }
 
     pub fn deselect(&mut self, board: &mut Board, buttons: &[usize]) {
-        self.queue(self.current_selected.filter(|own| buttons.contains(own)), board, false);
         self.has_selection = self.has_selection.filter(|own| !buttons.contains(own));
         self.show(board);
     }
@@ -52,6 +51,7 @@ impl EventSystem {
             element: Some(element),
             method: call.method.clone(),
             flag: call.flag,
+            number: call.number,
         }));
     }
 
