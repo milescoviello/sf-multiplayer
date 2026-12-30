@@ -60,7 +60,6 @@ impl Fighter {
         let is_active = held.is_active;
         let Some(saw_state) = held.saw.as_mut() else { return };
         let seconds = seconds.max(0.0);
-        update_spin(saw_state, &saw, since_attack, is_active, seconds.clamp(0.0, LONGEST_FRAME));
         let Some(MutlipleRaycastParticles { teeth, mask }) = &saw.sparks else { return };
         saw_state.hit_value = lerp(saw_state.hit_value, 0.1, seconds * 15.0);
         saw_state.cutoff = lerp(saw_state.cutoff, 22000.0 * saw_state.hit_value, seconds * 25.0);
@@ -78,6 +77,7 @@ impl Fighter {
             shakes.push(direction(hit.point) * stage.random.value() * seconds);
         }
         shakes.push(inside_unit_sphere(&mut stage.random) * seconds * 0.2);
+        update_spin(saw_state, &saw, since_attack, is_active, seconds.clamp(0.0, LONGEST_FRAME));
     }
 }
 
