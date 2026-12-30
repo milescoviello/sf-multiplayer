@@ -69,8 +69,7 @@ pub trait Elsewhere: Body + Things {
     fn restart_game(&mut self);
     fn start_match_without_a_flight(&mut self, map: MapWrapper);
 
-    fn instantiate_player(&mut self, position: Vec3, euler_angles: Vec3) -> usize;
-    fn color_player(&mut self, player: usize, seat: usize);
+    fn instantiate_player(&mut self, position: Vec3, euler_angles: Vec3) -> Option<usize>;
     fn seat_player(&mut self, player: usize, seat: usize);
     fn take_local_control(&mut self, player: usize);
     fn revive_player(&mut self, player: usize);
@@ -82,8 +81,8 @@ pub trait Elsewhere: Body + Things {
     fn stats_of(&self, player: usize) -> CharacterStats;
     fn set_stats_of(&mut self, player: usize, stats: CharacterStats);
 
-    fn instantiate_weapon(&mut self, weapon: WeaponToMake, position: Vec3, toward: Option<Vec3>) -> Shared;
-    fn instantiate_network_object(&mut self, index: u16, position: Vec3, euler_angles: Vec3) -> Shared;
+    fn instantiate_weapon(&mut self, weapon: WeaponToMake, position: Vec3, toward: Option<Vec3>) -> Option<Shared>;
+    fn instantiate_network_object(&mut self, index: u16, position: Vec3, euler_angles: Vec3) -> Option<Shared>;
     fn init_network(&mut self, weapon: Shared, weapon_spawn_id: u16);
     fn stop_syncing(&mut self, weapon: Shared);
     fn leap(&mut self, weapon: Shared, leap: Leap);
@@ -91,6 +90,7 @@ pub trait Elsewhere: Body + Things {
     fn weapon_facts(&self, weapon: Shared) -> WeaponFacts;
     fn destroy(&mut self, object: Shared);
     fn set_map_data(&mut self, node: usize, state: &[u8]);
+    fn get_map_data(&self, node: usize) -> Option<Vec<u8>>;
     fn recieve_map_info(&mut self, info: &[u8]);
     fn find_weapon_id(&self, weapon: Shared) -> Option<u8>;
     fn sync_index_of(&self, weapon: Shared) -> u16;

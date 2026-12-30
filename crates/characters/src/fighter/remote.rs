@@ -221,23 +221,6 @@ impl Fighter {
         }
     }
 
-    pub fn stop_acting(&mut self) {
-        self.block_handler.end_block();
-        self.told = None;
-        if self.is_moved_elsewhere() {
-            self.controller.set_new_movement_type(0);
-        }
-    }
-
-    pub fn carry_to(&mut self, scene: &mut Scene, place: Vec3) {
-        const ABOVE_THE_PLACE: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
-        let hip = scene.bodies[self.body(Limb::Hip)].pose().position;
-        self.shift(scene, place + ABOVE_THE_PLACE - hip);
-        for body in &self.bodies {
-            (scene.bodies[*body].velocity, scene.bodies[*body].spin) = (Vec3::ZERO, Vec3::ZERO);
-        }
-    }
-
     pub fn push(&self, scene: &mut Scene, limb: Limb, force: Vec3, kind: PushKind) {
         let body = self.bodies[limb as usize];
         match kind {

@@ -28,10 +28,10 @@ impl BlackHole {
         Some(Self { node, damager, objects: vec![], spawned_weapons: None, has_started: false })
     }
 
-    fn start(&mut self, brawl: &Brawl, scene: &Scene) {
+    fn start(&mut self, brawl: &Brawl, stage: &Stage) {
         self.has_started = true;
-        self.spawned_weapons = brawl.is_network_match.then(|| brawl.weapons_everyone_knows(scene));
-        self.objects = brawl.find_rigidbodies(scene);
+        self.spawned_weapons = stage.side.is_online().then(|| brawl.weapons_everyone_knows(&stage.scene));
+        self.objects = brawl.find_rigidbodies(&stage.scene);
     }
 
     fn fixed_update(&mut self, brawl: &mut Brawl, stage: &mut Stage, (at, x): (Vec3, f32)) {
@@ -104,7 +104,7 @@ impl Brawl {
             let Some(mut hole) = device.black_hole.take() else { continue };
             let place = (device.root().position, device.level.tree.nodes[hole.node].scale[0]);
             if !hole.has_started {
-                hole.start(self, &stage.scene);
+                hole.start(self, stage);
             }
             hole.fixed_update(self, stage, place);
             if let Some(device) = self.devices.get_mut(&id) {

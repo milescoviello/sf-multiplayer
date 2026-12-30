@@ -217,8 +217,7 @@ fn a_delayed_animation_counts_down_first_and_then_moves_twice_in_one_frame() {
 fn a_hit_within_the_frame_starts_an_animation_that_moves_twice_in_it() {
     let calls = vec![Call { node: 0, action: CallAction::PlayAnimation }];
     let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
-    let piece =
-        Destructible { index, threshold, simple: false, event: true, middle, calls, ice_destruction_audio: None };
+    let piece = Destructible { index, threshold, event: true, middle, calls, ..Destructible::default() };
     let parts = vec![Part::Destructible(piece), Part::CodeAnimation(rise(false, 0.0, vec![]))];
     let (mut stage, mut level) = level(vec![still([0.0; 3], parts)]);
     level.start_the_frame(&mut stage, Frame::of(FRAME_SECONDS));
@@ -265,8 +264,7 @@ fn platforms_fall_in_the_order_in_which_they_began_to_shake() {
     let platform = |node: u32| {
         let calls = vec![Call { node, action: CallAction::PlayAnimation }];
         let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
-        let piece =
-            Destructible { index, threshold, simple: false, event: true, middle, calls, ice_destruction_audio: None };
+        let piece = Destructible { index, threshold, event: true, middle, calls, ..Destructible::default() };
         let animation = rise(false, 0.0, vec![Call { node, action: CallAction::RockFall }]);
         still(
             [0.0, 0.0, 9.0 * node as f32],
@@ -502,7 +500,7 @@ fn scripts_draw_at_the_start_in_the_order_of_the_file() {
     let mut stage = Stage::new(&settings);
     let mut same = stage.random.clone();
     let tree = Tree { name: "Level".into(), nodes: [&[node("Map", [0.0; 3], vec![])], &nodes[..]].concat() };
-    let mut level = Level::load(&mut stage, &tree, Luck::default(), false);
+    let mut level = Level::load(&mut stage, &tree, Luck::default());
     let mut wanted = [10.0, 20.0, 30.0].map(|place| (same.between(0.0, LONGEST), place));
     assert_eq!(stage.random.state(), same.state());
     level.is_fight_on = true;

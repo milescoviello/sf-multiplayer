@@ -162,6 +162,7 @@ class Match
             case "ground": Ground(with[0], with[1]); return true;
             case "facts": SetFacts(ushort.Parse(with[0]), int.Parse(with[1]), int.Parse(with[2]), with[3] == "true"); return true;
             case "part": manager.AddMapDataObject(SyncedPart.At(with[0]).GetStartPos(), SyncedPart.Last); return true;
+            case "wake-part": SyncedPart.Wake(Place(with[0]), Bytes(with[1])); return true;
             case "blocker": Objects.Part(((ConnectedClientData[])Get(manager, "mConnectedClients"))[int.Parse(with[0])].PlayerObject, typeof(BlockHandler)); return true;
             case "known": Know(ushort.Parse(with[0]), ushort.Parse(with[1]), with[2]); return true;
             case "here": Others.PlayersHere = int.Parse(with[0]); return true;
@@ -293,6 +294,7 @@ class Match
         if (owner == "statistics") return statistics;
         if (owner.StartsWith("body")) return BodyIn(owner.Substring(4)).GetComponent(TypeCalled(name.Split('.')[1]));
         if (owner.StartsWith("seat")) return BodyIn(owner.Substring(4)).GetComponent<NetworkPlayer>();
+        if (owner == "part") return SyncedPart.Last;
         if (owner == "synced") return Objects.FirstOf<SyncableObjectManager>();
         if (owner == "indexes") return Objects.FirstOf<UpdateIndexHandler>();
         if (owner.StartsWith("thing") && name.Split('.').Length == 3) return SyncedCalled(owner.Substring(5)).GetComponent(TypeCalled(name.Split('.')[1]));
@@ -314,7 +316,8 @@ class Match
         object owner = Owner(name);
         name = name.Split('.').Last();
         if (owner == null) throw new InvalidOperationException("nothing is called " + name);
-        MethodInfo[] all = ((owner as Type) ?? owner.GetType()).GetMethods(Any).Where(own => own.Name == name).ToArray();
+        IEnumerable<MethodInfo> known = Lineage((owner as Type) ?? owner.GetType()).SelectMany(type => type.GetMethods(Any));
+        MethodInfo[] all = known.Where(own => own.Name == name).ToArray();
         MethodInfo method = all.FirstOrDefault(own => Takes(own, with));
         if (method == null) throw new InvalidOperationException("no step " + name + " " + string.Join(" ", with));
         object[] values = Values(all, with);
@@ -414,7 +417,13 @@ class Match
         return Convert.ToString(own, CultureInfo.InvariantCulture);
     }
 
-    static FieldInfo FieldOf(object own, string field) => ((own as Type) ?? own.GetType()).GetField(field, Any);
+    static FieldInfo FieldOf(object own, string field) =>
+        Lineage((own as Type) ?? own.GetType()).Select(type => type.GetField(field, Any)).First(found => found != null);
+
+    static IEnumerable<Type> Lineage(Type type)
+    {
+        for (; type != null; type = type.BaseType) yield return type;
+    }
 
     static object Get(object own, string field) => FieldOf(own, field).GetValue(own is Type ? null : own);
 
@@ -436,7 +445,14 @@ class SyncedPart : MapInfoSyncableBase
 
     public static SyncedPart Last { get; private set; }
 
-    protected override void Awake() { }
+    public static void Wake(Vector3 at, byte[] state)
+    {
+        GameObject own = Objects.New("part");
+        Objects.Put(own, at);
+        Last = (SyncedPart)Objects.Part(own, typeof(SyncedPart));
+        Last.state = state;
+        Last.Awake();
+    }
 
     public override byte[] GetData() => state;
 

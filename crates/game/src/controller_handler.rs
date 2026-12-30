@@ -2,7 +2,6 @@ use sf_characters::Input;
 use sf_physics::math::{Vec3, vec3};
 
 use crate::game::Game;
-use crate::network_player::NetworkPlayer;
 
 pub const MAX_PLAYERS: usize = 4;
 
@@ -19,7 +18,6 @@ pub struct Controller {
     pub player_id: usize,
     pub device: Device,
     pub input: Input,
-    pub network: Option<NetworkPlayer>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -40,17 +38,13 @@ impl ControllerHandler {
         self.players.iter().find(|player| player.player_id == player_id)
     }
 
-    pub fn network_player_mut(&mut self, player_id: usize) -> Option<&mut NetworkPlayer> {
-        self.players.iter_mut().find(|player| player.player_id == player_id)?.network.as_mut()
-    }
-
-    pub(crate) fn seat(&mut self, fighter: usize, player_id: usize, device: Device, network: Option<NetworkPlayer>) {
-        let place = if network.is_some() {
+    pub(crate) fn seat(&mut self, fighter: usize, player_id: usize, device: Device, is_online: bool) {
+        let place = if is_online {
             self.players.partition_point(|player| player.player_id < player_id)
         } else {
             self.players.len()
         };
-        self.players.insert(place, Controller { fighter, player_id, device, input: Input::default(), network });
+        self.players.insert(place, Controller { fighter, player_id, device, input: Input::default() });
     }
 
     pub fn player_using_device(&self, device: Device) -> Option<&Controller> {
@@ -82,7 +76,7 @@ impl Game {
         }
         let fighter = self.brawl.join(&mut self.stage, BORN_AT)?;
         let player_id = self.controller_handler.free_player_id();
-        self.controller_handler.seat(fighter, player_id, device, None);
+        self.controller_handler.seat(fighter, player_id, device, false);
         self.revive_player(fighter, true);
         Some(fighter)
     }
@@ -100,6 +94,8 @@ impl Game {
         if self.crown.crown_barrer == Some(fighter) {
             self.crown.crown_barrer = None;
         }
+        self.network_players.remove(&fighter);
+        self.projectile_packages.remove(&fighter);
         self.brawl.leave(&mut self.stage, fighter);
     }
 }
@@ -116,7 +112,6 @@ mod tests {
             player_id: *id,
             device: Device::Gamepad(fighter),
             input: Input::default(),
-            network: None,
         };
         ControllerHandler { players: ids.iter().enumerate().map(player).collect() }
     }

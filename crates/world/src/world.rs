@@ -7,7 +7,7 @@ use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::{euler_degrees, from_euler_degrees};
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, channel};
-use sf_stage::{Happening, Level, Stage, State};
+use sf_stage::{Happening, Level, Side, Stage};
 
 use crate::files::GameFiles;
 use crate::ids::Ids;
@@ -47,9 +47,9 @@ pub struct World {
 impl World {
     pub fn new(files: Arc<GameFiles>, random: UnityRandom) -> Self {
         let mut brawl = Brawl::new(files.anatomy.clone());
-        (brawl.is_fight_on, brawl.is_network_match) = (false, true);
+        brawl.is_fight_on = false;
         let mut stage = Stage::new(&files.pack.physics);
-        stage.random = random;
+        (stage.random, stage.side) = (random, Side::Server);
         Self {
             stage,
             files,
@@ -90,14 +90,8 @@ impl World {
     /// The game reads the keys of its platforms where the level file keeps the map, beside the screen.
     fn know_the_map(&mut self, tree: &Tree) {
         let Some(level) = self.brawl.levels.get(&MAP) else { return };
-        let mut infos = vec![];
         self.platforms = level.keys_of_the_platforms();
-        for (node, state) in level.states() {
-            if let State::Animation { seconds } = state {
-                infos.extend(length_of_an_animation(&tree.nodes[node].name, seconds));
-            }
-        }
-        self.map_infos = infos;
+        self.map_infos = level.map_infos_of_the_animations();
         let mut weapons = vec![];
         for (node, own) in tree.nodes.iter().enumerate() {
             let is_weapon = own.parts.iter().any(|part| matches!(part, Part::WeaponPickup { .. }));
@@ -172,10 +166,10 @@ impl World {
                 }
                 News::Happened { level, what: Happening::Gone { node } } => self.forget_what_is_under(level, node),
                 News::Happened { level: MAP, what: Happening::Choose { node, chosen } } => {
-                    let name = self.brawl.levels.get(&MAP).map_or(0, |level| level.tree.nodes[node].name.len());
-                    self.map_infos.push(std::iter::once(name).chain(chosen).map(|part| part as u8).collect());
+                    let map = self.brawl.levels.get(&MAP);
+                    self.map_infos.extend(map.map(|map| map.map_info_of_a_choice(node, &chosen)));
                 }
-                News::Happened { .. } | News::BossWeaponIsGone { .. } => {}
+                News::AsksForASpawn { .. } | News::Happened { .. } | News::BossWeaponIsGone { .. } => {}
             }
         }
     }
@@ -254,11 +248,4 @@ impl World {
     pub(crate) fn level(&self, id: u64) -> Option<&Level> {
         self.brawl.levels.get(&id)
     }
-}
-
-pub fn length_of_an_animation(name: &str, seconds: f32) -> Option<Vec<u8>> {
-    let after_the_length = name.len().checked_sub(1)?;
-    let mut info = Writer::default();
-    info.u8(name.len() as u8).f32(seconds).bytes(&vec![0; after_the_length]);
-    Some(info.finish())
 }

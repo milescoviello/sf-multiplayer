@@ -35,13 +35,18 @@ impl Script for SpawnObjectInRandomRange {
         self.counter = -moment.draw([0.0, self.own.random_cooldown]);
         let from = if self.own.at_node { moment.position(moment.node) } else { vector(self.own.center) };
         let [x, y, z] = self.own.spread.map(|random_spawn| moment.draw([-random_spawn, random_spawn]));
-        let is_turned = moment.is_online || self.own.turns;
+        if moment.is_guest() {
+            return;
+        }
+        let is_turned = moment.is_online() || self.own.turns;
         let rotation = if is_turned { moment.draw_whole([-360, 360]) } else { 0.0 };
+        let degrees = vec3(rotation, 0.0, 0.0);
         moment.happened.push(Happening::Spawn {
             spawnable: self.own.spawnable,
-            place: Transform { position: from + vec3(x, y, z), rotation: from_euler_degrees([rotation, 0.0, 0.0]) },
+            place: Transform { position: from + vec3(x, y, z), rotation: from_euler_degrees(degrees.to_array()) },
+            degrees,
             is_shared: self.own.sync_position,
-            removed_off_screen: self.own.removed_off_screen && !moment.is_online,
+            removed_off_screen: self.own.removed_off_screen && !moment.is_online(),
         });
     }
 }

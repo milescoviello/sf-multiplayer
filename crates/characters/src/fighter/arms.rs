@@ -13,6 +13,7 @@ use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::loose::{Toss, lay};
 use crate::punch_force::PunchForce;
 use crate::saw::SawState;
+use crate::weapon::NetworkShot;
 use crate::weapon_events::WeaponPart;
 use crate::zones::{Reach, Trigger};
 
@@ -35,7 +36,7 @@ pub struct Held {
     pub(crate) is_spamming: bool,
     pub(crate) seconds_of_use_left: f32,
     pub lose_weapon_current_time: f32,
-    pub(crate) shoots_after: Vec<f32>,
+    pub(crate) shoots_after: Vec<(f32, Option<NetworkShot>)>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
     pub parts: Vec<WeaponPart>,
@@ -145,7 +146,7 @@ impl Fighter {
         place: &Transform,
         toss: (Toss, f32),
     ) {
-        if !self.is_network_match {
+        if !stage.side.is_online() {
             self.tossed = lay(anatomy, stage, weapon, place, toss);
         }
     }

@@ -46,3 +46,11 @@ UpdateIndexHandler.get_FRAME_UPDATE_INDEX	inline	crates/game/src/update_index_ha
 UpdateIndexHandler.set_FRAME_UPDATE_INDEX	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::update	the field frame_update_index	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
 UpdateIndexHandler.get_FRAME_UPDATE_INDEX_FIXED	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::fixed_update	the field frame_update_index_fixed	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
 UpdateIndexHandler.set_FRAME_UPDATE_INDEX_FIXED	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::fixed_update	the field frame_update_index_fixed	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+MapInfoSyncableBase..ctor	inline	crates/game/src/map_info_syncable_base.rs#awake	the values a script starts with	recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
+MapInfoSyncableBase.Awake	port	crates/game/src/map_info_syncable_base.rs#awake		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
+MapInfoSyncableBase.GetStartPos	inline	crates/game/src/map_info_syncable_base.rs#update	the field start_pos	recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
+MapInfoSyncableBase.Update	port	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update of a guest
+MapInfoSyncableBase.TickSyncPos	inline	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
+MapInfoSyncableBase.TickCurrentSendTime	inline	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
+MapInfoSyncableBase.ResetCurrentSendTickTime	inline	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
+MapInfoSyncableBase.SendNewStatePackage	inline	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update

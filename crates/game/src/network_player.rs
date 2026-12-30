@@ -27,14 +27,13 @@ pub struct NetworkPlayer {
     pub last_package_position: Vec3,
     pub current_send_tick_count: f32,
     current_send_death_tick_count: f32,
-    has_started: bool,
+    pub(crate) has_started: bool,
     has_recieved_first_package: bool,
     dont_sync_for_frames: i32,
-    position: Vec3,
 }
 
-impl NetworkPlayer {
-    pub fn new(position: Vec3) -> Self {
+impl Default for NetworkPlayer {
+    fn default() -> Self {
         Self {
             network_spawn_id: u16::MAX,
             update_channel: u8::MAX,
@@ -43,17 +42,18 @@ impl NetworkPlayer {
             is_active: false,
             is_lerping: false,
             start_pos: Vec3::ZERO,
-            end_pos: position,
+            end_pos: Vec3::ZERO,
             last_package_position: Vec3::ZERO,
             current_send_tick_count: 0.0,
             current_send_death_tick_count: 0.0,
             has_started: false,
             has_recieved_first_package: false,
             dont_sync_for_frames: 0,
-            position,
         }
     }
+}
 
+impl NetworkPlayer {
     pub fn init_network_spawn_id(&mut self, network_spawn_id: u16) {
         self.network_spawn_id = network_spawn_id;
         self.update_channel = network_spawn_id.wrapping_mul(2).wrapping_add(2) as u8;
@@ -87,17 +87,11 @@ pub fn start(game: &mut impl Elsewhere, player: usize) {
         return;
     }
     if !game.network_player(player).has_local_control {
-        hold_the_limbs(game, player, true);
+        game.hold_the_limbs(player, true);
     }
     let place = game.place_of(player);
     let own = game.network_player(player);
     (own.has_started, own.last_package_position) = (true, place);
-}
-
-fn hold_the_limbs(game: &mut impl Elsewhere, player: usize, are_held: bool) {
-    for limb in 0..game.places_of_the_limbs(player).len() {
-        game.set_is_kinematic(player, limb, are_held);
-    }
 }
 
 pub fn update(game: &mut impl Elsewhere, player: usize, unscaled_delta_time: f32) -> Result<(), Thrown> {
@@ -146,7 +140,7 @@ pub fn take_local_control(game: &mut impl Elsewhere, player: usize) {
     }
     game.enable_chat(player, true);
     if game.network_player(player).has_started {
-        hold_the_limbs(game, player, false);
+        game.hold_the_limbs(player, false);
     }
 }
 
@@ -161,7 +155,7 @@ pub fn set_active(game: &mut impl Elsewhere, player: usize, is_active: bool) {
 impl Game {
     pub fn listens(&self, player: &Controller) -> bool {
         let is_dead = self.brawl.fighters[player.fighter].info.is_dead;
-        !is_dead && player.network.as_ref().is_some_and(|own| own.is_active)
+        !is_dead && self.network_players.get(&player.fighter).is_some_and(|own| own.is_active)
     }
 
     pub fn sync_client_state(&mut self, player_id: usize, place: Vec3, report: Report) {
@@ -169,13 +163,14 @@ impl Game {
         if !self.listens(player) {
             return;
         }
+        let root = self.brawl.place_of_the_root(player.fighter);
         let fighter = &mut self.brawl.fighters[player.fighter];
-        let Some(own) = self.controller_handler.network_player_mut(player_id) else { return };
+        let Some(own) = self.network_players.get_mut(&player.fighter) else { return };
         if !std::mem::replace(&mut own.has_recieved_first_package, true) {
             fighter.hold(&self.brawl.anatomy, &mut self.stage, false);
         }
         own.is_lerping = true;
-        own.end_pos = own.position + (place - fighter.rig_average(&self.stage.scene));
+        own.end_pos = root + (place - fighter.rig_average(&self.stage.scene));
         fighter.hear(report);
     }
 
@@ -194,30 +189,14 @@ impl Game {
             return;
         }
         self.brawl.fighters[player.fighter].push(&mut self.stage.scene, limb, force, kind);
-        if let Some(own) = self.controller_handler.network_player_mut(player_id) {
+        if let Some(own) = self.network_players.get_mut(&player.fighter) {
             own.dont_sync_for_frames = 1;
         }
     }
 
-    pub(crate) fn lerp_the_dummies(&mut self) {
-        let (time, delta_time) = (self.clock.fixed_time as f32, self.stage.scene.settings.step_seconds);
-        for player in &mut self.controller_handler.players {
-            let Some(own) = player.network.as_mut().filter(|own| own.is_lerping) else { continue };
-            let before = own.position;
-            own.position = own.lerp_local_dummy(before, time, delta_time).unwrap_or(before);
-            let by = own.position - before;
-            if by != Vec3::ZERO {
-                self.brawl.fighters[player.fighter].shift(&mut self.stage.scene, by);
-            }
-        }
-    }
-
     pub(crate) fn set_active(&mut self, fighter: usize, is_active: bool) {
-        let player = self.controller_handler.player_mut(fighter);
-        let Some(own) = player.and_then(|player| player.network.as_mut()) else { return };
-        own.is_active = is_active;
-        if !is_active {
-            self.brawl.fighters[fighter].stop_acting();
+        if self.network_players.contains_key(&fighter) {
+            set_active(self, fighter, is_active);
         }
     }
 }

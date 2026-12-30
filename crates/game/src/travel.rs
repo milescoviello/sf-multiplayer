@@ -6,6 +6,7 @@ use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
 
 use crate::game::{Game, Happening};
 use crate::map_wrapper::MapWrapper;
+use crate::multiplayer_manager::arriving;
 
 const ONE_ABOVE: Vec3 = vec3(0.0, 1.0, 0.0);
 const LATE_COMERS_FALL_FROM: Vec3 = vec3(0.0, 12.0, 0.0);
@@ -248,6 +249,7 @@ impl Game {
 
     pub(crate) fn load_the_scene_asked_for(&mut self) {
         let Some(next) = self.manager.maps.asked_for.take() else { return };
+        self.stage.side = self.side();
         let mut set_aside = None;
         if std::mem::replace(&mut self.manager.maps.has_come, false) {
             set_aside = self.brawl.set_the_map_aside();
@@ -263,6 +265,7 @@ impl Game {
             self.brawl.load(&mut self.stage, &map.tree);
             self.happened.push(Happening::MapIsThere { scene: map.scene });
             self.note_what_the_map_shares();
+            self.meet_the_objects_of_the_map();
             self.note_the_stat_level(&next, set_aside);
         }
     }
@@ -286,10 +289,10 @@ impl Game {
         self.manager.extra_spawn_weapon_time = map.extra_weapon_delay;
         for (place, player) in self.controller_handler.players.clone().into_iter().enumerate() {
             let fighter = &self.brawl.fighters[player.fighter];
-            let target_position = if player.network.is_some() && fighter.controller.has_control && !move_players {
+            let is_seat = self.network_players.contains_key(&player.fighter);
+            let target_position = if is_seat && fighter.controller.has_control && !move_players {
                 if fighter.health_handler.first_death_flag { THE_DEAD_WAIT_AT } else { LATE_COMERS_FALL_FROM }
             } else {
-                let is_seat = player.network.is_some();
                 let given = self.multiplayer_manager.places.get(&player.player_id).copied();
                 let place = if is_seat { given.unwrap_or(player.player_id) } else { place };
                 let point = map.spawn_points.get(place).or(map.spawn_points.first());
@@ -365,6 +368,9 @@ impl Game {
             self.multiplayer_manager.packet_handler.statistics.start_recording();
             self.time.manager_time = 0.0;
             self.happened.push(Happening::ReadyUp);
+            if self.is_inside_lobby() {
+                self.multiplayer_manager.ready_up();
+            }
             self.manager.routines.push(Routine::InitSyncedObjects { until: self.realtime + SYNCED_AFTER });
         } else {
             self.manager.routines.push(Routine::HideMapInfo { until: self.realtime + SHOWS_THE_MAP_INFO_FOR });
@@ -384,7 +390,11 @@ impl Game {
             self.manager.routines.push(Routine::InitSyncedObjects { until });
             return;
         }
-        self.init_synced_objects();
+        if self.is_inside_lobby() {
+            arriving::init_synced_objects(self);
+        } else {
+            self.init_synced_objects();
+        }
         self.start_countdown_after_seconds(0.0);
         for player in self.players() {
             self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);

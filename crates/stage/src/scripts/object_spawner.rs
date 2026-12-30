@@ -1,3 +1,5 @@
+use sf_physics::unity::euler_degrees;
+
 use super::Script;
 use crate::level::{Happening, Moment};
 
@@ -27,9 +29,11 @@ impl Script for ObjectSpawner {
         }
         self.allowed_spawns -= 1;
         self.counter = -moment.draw([0.0, self.added_random]);
+        let place = moment.object().place();
         moment.happened.push(Happening::Spawn {
             spawnable: self.object_to_spawn,
-            place: moment.object().place(),
+            place,
+            degrees: euler_degrees(place.rotation),
             is_shared: self.sync_position,
             removed_off_screen: false,
         });

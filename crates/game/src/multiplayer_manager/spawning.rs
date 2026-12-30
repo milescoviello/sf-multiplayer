@@ -64,7 +64,7 @@ impl MultiplayerManager {
         let mut request = BinaryReader::new(data);
         request.u8()?;
         let weapon = self.spawned_weapons.get(request.u16()?);
-        if weapon.is_some_and(|weapon| weapon != Shared::Default) {
+        if weapon.is_some_and(Shared::is_there) {
             self.send_message_to_all_clients(data, MsgType::WEAPON_WAS_PICKED_UP, false, None, Way::default());
         }
         Ok(())

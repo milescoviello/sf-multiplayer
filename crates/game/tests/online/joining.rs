@@ -105,7 +105,7 @@ fn radians(degrees: Vec3) -> String {
 fn number_of(object: Shared) -> usize {
     match object {
         Shared::Loose(own) | Shared::Part(own) => own,
-        Shared::Default => panic!("the default has no number"),
+        _ => panic!("{object:?} has no number"),
     }
 }
 
@@ -168,10 +168,11 @@ impl Match {
                 self.manager.add_pre_spawned_weapon([number(y), number(z)], thing(name));
             }
             ["part", part] => {
-                let (at, _) = part.split_once(':').expect("a place and a state");
+                let (at, state) = part.split_once(':').expect("a place and a state");
                 let (y, z) = at.split_once(',').expect("two numbers");
                 self.manager.add_map_data_object([number(y), number(z)], self.parts.len());
                 self.parts.push(at.into());
+                self.states.push(bytes(state));
             }
             ["blocker", _] => {}
             ["numbers"] => {
@@ -294,7 +295,7 @@ impl Match {
     pub fn arrive(&mut self, words: &[&str]) -> bool {
         match *words {
             ["SpawnPlayerDummy", seat] => {
-                let player = arriving::spawn_player_dummy(self, number(seat));
+                let player = arriving::spawn_player_dummy(self, number(seat)).expect("a player");
                 self.gives(self.name_of(player).to_owned());
             }
             ["UpdateLocalClientsData", seat, name] => {
@@ -392,17 +393,14 @@ impl Elsewhere for Match {
         self.tell(format!("StartMatch {}:{} False", map.map_type, hex(&map.map_data)));
     }
 
-    fn instantiate_player(&mut self, position: Vec3, euler_angles: Vec3) -> usize {
+    fn instantiate_player(&mut self, position: Vec3, euler_angles: Vec3) -> Option<usize> {
         self.tell(format!("makes player at {} turned {}", place(position), radians(euler_angles)));
-        self.body("player")
-    }
-
-    fn color_player(&mut self, player: usize, seat: usize) {
-        self.tell(format!("colors a line of {} c{seat}", self.name_of(player)));
-        self.tell(format!("colors a sprite of {} c{seat}", self.name_of(player)));
+        Some(self.body("player"))
     }
 
     fn seat_player(&mut self, player: usize, seat: usize) {
+        self.tell(format!("colors a line of {} c{seat}", self.name_of(player)));
+        self.tell(format!("colors a sprite of {} c{seat}", self.name_of(player)));
         self.player_ids.insert(player, seat);
         self.tell(format!("SetCollision {} True", self.name_of(player)));
     }
@@ -449,19 +447,19 @@ impl Elsewhere for Match {
         self.stats.insert(player, stats);
     }
 
-    fn instantiate_weapon(&mut self, weapon: WeaponToMake, position: Vec3, toward: Option<Vec3>) -> Shared {
+    fn instantiate_weapon(&mut self, weapon: WeaponToMake, position: Vec3, toward: Option<Vec3>) -> Option<Shared> {
         let name = match weapon {
             WeaponToMake::OfTheSelection(index) => format!("choice{index}"),
             WeaponToMake::WithNumber(number) => format!("number{number}"),
             WeaponToMake::WithOverflow(id) => format!("weapon{id}"),
         };
         let facing = toward.map(|toward| format!(" facing {}", place(toward))).unwrap_or_default();
-        self.make(&name, position, &facing)
+        Some(self.make(&name, position, &facing))
     }
 
-    fn instantiate_network_object(&mut self, index: u16, position: Vec3, euler_angles: Vec3) -> Shared {
+    fn instantiate_network_object(&mut self, index: u16, position: Vec3, euler_angles: Vec3) -> Option<Shared> {
         let name = self.manager.network_spawnable_objects[usize::from(index)].name.clone();
-        self.make(&name, position, &format!(" turned {}", radians(euler_angles)))
+        Some(self.make(&name, position, &format!(" turned {}", radians(euler_angles))))
     }
 
     fn init_network(&mut self, weapon: Shared, weapon_spawn_id: u16) {
@@ -494,6 +492,10 @@ impl Elsewhere for Match {
 
     fn set_map_data(&mut self, node: usize, state: &[u8]) {
         self.tell(format!("SetData {} {}", self.parts[node], hex(state)));
+    }
+
+    fn get_map_data(&self, node: usize) -> Option<Vec<u8>> {
+        self.states.get(node).cloned()
     }
 
     fn recieve_map_info(&mut self, info: &[u8]) {

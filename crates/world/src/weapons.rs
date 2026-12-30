@@ -167,7 +167,8 @@ impl World {
         let thrown = self.held_weapon(&mut reader).zip(by).filter(|_| !is_empty);
         let ids = thrown.and_then(|((weapon, at), by)| {
             let (turn, aim) = (look_along(direction(&mut reader)?), direction(&mut reader)?);
-            Some(self.lay(weapon, at, turn, Toss::Flies { by, aim }))
+            let spins = self.brawl.spins_when_thrown(usize::from(weapon));
+            Some(self.lay(weapon, at, turn, Toss::Flies { by, aim, spins }))
         });
         self.with_ids(request, ids)
     }

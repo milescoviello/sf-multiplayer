@@ -1,4 +1,5 @@
 use sf_characters::PushKind;
+use sf_maps::Part;
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::{angle_degrees, direction, length, product};
 use sf_protocol::p2p::Message;
@@ -7,6 +8,7 @@ use sf_protocol::{MsgType, SteamId};
 
 use crate::binary_reader::BinaryReader;
 use crate::callback::Thrown;
+use crate::destructible_piece::received_destruction;
 use crate::multiplayer_manager::Shared;
 use crate::multiplayer_manager::elsewhere::Elsewhere;
 use crate::p2p_package_handler::Way;
@@ -33,6 +35,8 @@ pub struct NetworkSyncableObject {
     pub dont_sync_for_seconds: f32,
     pub is_listening: bool,
     pub is_snake: bool,
+    pub is_destructible: bool,
+    pub(crate) has_started: bool,
     pub is_lerping: bool,
     pub has_recieved_hello_package: bool,
     pub update_index: i32,
@@ -64,6 +68,8 @@ impl Default for NetworkSyncableObject {
             dont_sync_for_seconds: 0.0,
             is_listening: false,
             is_snake: false,
+            is_destructible: false,
+            has_started: false,
             is_lerping: false,
             has_recieved_hello_package: false,
             update_index: 0,
@@ -82,6 +88,34 @@ impl Default for NetworkSyncableObject {
 }
 
 impl NetworkSyncableObject {
+    pub fn of(part: &Part) -> Option<Self> {
+        Some(match part {
+            Part::Synced(own) => Self {
+                index: own.index,
+                send_rate_per_second: own.send_rate,
+                allow_force_from_client: own.allow_force_from_client,
+                hard_sync: own.hard_sync,
+                sync_rotation: own.sync_rotation,
+                only_recieve_init_state: own.only_initial_state,
+                uses_move_along_path_using_force: own.uses_move_along_path,
+                should_disable_all_rigid_bodies_on_init: own.disables_bodies_on_init,
+                stop_when_kinematic: own.stops_when_kinematic,
+                ..Self::default()
+            },
+            Part::Destructible(piece) => Self {
+                index: piece.index,
+                allow_force_from_client: piece.allow_force_from_client,
+                sync_rotation: false,
+                uses_move_along_path_using_force: false,
+                should_disable_all_rigid_bodies_on_init: false,
+                dont_sync_pos: true,
+                is_destructible: true,
+                ..Self::default()
+            },
+            _ => return None,
+        })
+    }
+
     pub fn init_network_index(&mut self, sync_index: u16, sync_rotation: bool, dont_sync_for_seconds: f32) {
         (self.index, self.sync_rotation) = (sync_index, sync_rotation);
         (self.dont_sync_for_seconds, self.is_listening) = (dont_sync_for_seconds, true);
@@ -112,6 +146,7 @@ pub fn init(game: &mut impl Elsewhere, object: Shared) {
             game.destroy(before);
         }
     }
+    game.init_rigid_bodies(object);
     let has_control = game.manager().syncable_objects_have_control;
     if !has_control && game.syncable(object).should_disable_all_rigid_bodies_on_init {
         disable_all_rigid_bodies(game, object);
@@ -242,6 +277,9 @@ pub fn received_package(
         }
         MsgType::OBJECT_HELLO => sync_object_hello_package(game, object, message.body)?,
         MsgType::OBJECT_UPDATE => sync_object_state(game, object, message.body, time)?,
+        MsgType::OBJECT_DESTRUCTION_COLLISION if game.syncable(object).is_destructible => {
+            received_destruction(game, object, message.body)?;
+        }
         _ => {}
     }
     Ok(())

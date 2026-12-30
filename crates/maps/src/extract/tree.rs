@@ -153,6 +153,7 @@ impl<'a> TreeReader<'a> {
         let audio = hierarchy.owner(self.files, at, data.pointer()?)?;
         Ok(Part::Destructible(Destructible {
             index: base.index,
+            allow_force_from_client: base.allow_force_from_client,
             threshold,
             simple,
             event,
@@ -740,14 +741,24 @@ fn synced(data: &mut Reader) -> Result<Synced> {
     data.pointer()?;
     let send_rate = data.f32()?;
     let index = data.script_u16()?;
-    skip_flags(data, 3)?;
-    let sync_rotation = data.script_bool()?;
-    let only_initial_state = data.script_bool()?;
+    let (allow_force_from_client, hard_sync) = (data.script_bool()?, data.script_bool()?);
+    skip_flags(data, 1)?;
+    let (sync_rotation, only_initial_state) = (data.script_bool()?, data.script_bool()?);
     data.f32()?;
-    skip_flags(data, 2)?;
-    data.script_bool()?;
+    skip_flags(data, 1)?;
+    let (uses_move_along_path, disables_bodies_on_init) = (data.script_bool()?, data.script_bool()?);
     data.floats::<3>()?;
-    Ok(Synced { index, send_rate, sync_rotation, only_initial_state, stops_when_kinematic })
+    Ok(Synced {
+        index,
+        send_rate,
+        allow_force_from_client,
+        hard_sync,
+        sync_rotation,
+        only_initial_state,
+        uses_move_along_path,
+        disables_bodies_on_init,
+        stops_when_kinematic,
+    })
 }
 
 fn state_animation(data: &mut Reader) -> Result<Part> {

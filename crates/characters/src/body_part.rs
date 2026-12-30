@@ -170,7 +170,7 @@ impl Brawl {
     fn take_damage(&mut self, stage: &mut Stage, owner: Owner, damage: Damage) -> bool {
         match owner {
             Owner::Player(index) => HealthHandler::take_damage(self, stage, index, damage),
-            Owner::Snake(device) => self.hurt_the_snake(device, damage),
+            Owner::Snake(device) => self.hurt_the_snake(device, damage, stage.side),
         }
     }
 
@@ -274,15 +274,7 @@ mod tests {
     }
 
     fn heavy_piece() -> Tree {
-        let destructible = Destructible {
-            index: 0,
-            threshold: 1.0,
-            simple: false,
-            event: false,
-            middle: [0.0, 1.0, 0.0],
-            calls: vec![],
-            ice_destruction_audio: None,
-        };
+        let destructible = Destructible { threshold: 1.0, middle: [0.0, 1.0, 0.0], ..Destructible::default() };
         let body = Body {
             file_order: 0,
             mass: 800.0,

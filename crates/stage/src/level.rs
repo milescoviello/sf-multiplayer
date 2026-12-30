@@ -13,7 +13,7 @@ use crate::scripts::{
     RemoveAfterSeconds, RemoveOffScreen, Script, ShrinkOverTime, Touch, WeaponPickUp, act_on_an_object,
     execution_order, script_of,
 };
-use crate::{Added, Stage, is_active, is_under, local, object, vector};
+use crate::{Added, Side, Stage, is_active, is_under, local, object, vector};
 
 pub trait Draw: Send {
     fn draw(&mut self, node: usize, between: [f32; 2]) -> f32;
@@ -84,7 +84,7 @@ impl Frame {
 
 #[derive(Clone, Debug)]
 pub enum Happening {
-    Spawn { spawnable: u16, place: Transform, is_shared: bool, removed_off_screen: bool },
+    Spawn { spawnable: u16, place: Transform, degrees: Vec3, is_shared: bool, removed_off_screen: bool },
     Make { effect: EffectId, place: Transform, by: usize },
     Break { node: usize, force: Vec3, multiplier: f32 },
     Gone { node: usize },
@@ -144,9 +144,7 @@ pub struct Level {
     pub people: Arc<People>,
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
-    pub is_online: bool,
-    pub is_guest: bool,
-    pub plays_here: Option<usize>,
+    pub plays_here: Vec<usize>,
     pub happened: Vec<Happening>,
     pub cues: Vec<Cue>,
     pub slides_to: Option<Vec3>,
@@ -191,9 +189,7 @@ pub struct Moment<'a> {
     pub people: &'a People,
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
-    pub is_online: bool,
-    pub is_guest: bool,
-    pub plays_here: Option<usize>,
+    pub plays_here: &'a [usize],
     pub happened: &'a mut Vec<Happening>,
     pub node: usize,
     pub seconds: f32,
@@ -217,7 +213,7 @@ impl Level {
     }
 
     pub fn new(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
-        let mut level = Self::load(stage, tree, luck, false);
+        let mut level = Self::load(stage, tree, luck);
         level.update(stage, Frame::of(0.0));
         level
     }
@@ -230,8 +226,8 @@ impl Level {
     }
 
     /// The game loads a map before the steps of a frame and updates its scripts for the first time after them.
-    pub fn load(stage: &mut Stage, tree: &Tree, luck: Luck, is_guest: bool) -> Self {
-        Self { is_guest, ..Self::build(stage, tree, luck) }.started_as_a_scene(stage)
+    pub fn load(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
+        Self::build(stage, tree, luck).started_as_a_scene(stage)
     }
 
     fn started_as_a_scene(mut self, stage: &mut Stage) -> Self {
@@ -241,8 +237,8 @@ impl Level {
         self
     }
 
-    pub(crate) fn copied(stage: &mut Stage, tree: &Tree, luck: Luck, is_guest: bool) -> Self {
-        let mut level = Self { is_guest, ..Self::build(stage, tree, luck) };
+    pub(crate) fn copied(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
+        let mut level = Self::build(stage, tree, luck);
         level.start(stage, Frame::of(0.0));
         level
     }
@@ -263,9 +259,7 @@ impl Level {
             people: Arc::default(),
             is_fight_on: false,
             is_in_the_menu: false,
-            is_online: false,
-            is_guest: false,
-            plays_here: None,
+            plays_here: vec![],
             happened: vec![],
             cues: vec![],
             slides_to: None,
@@ -482,6 +476,10 @@ impl Level {
         })
     }
 
+    pub fn play_animation(&mut self, stage: &mut Stage, node: usize) {
+        self.run_at(stage, node, self.seconds_now, |script, moment| script.called(CallAction::PlayAnimation, moment));
+    }
+
     pub fn strike(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
         self.run_at(stage, node, self.seconds_now, |script, moment| script.collide(moment, force, multiplier));
     }
@@ -693,9 +691,7 @@ impl Level {
             people: &self.people,
             is_fight_on: self.is_fight_on,
             is_in_the_menu: self.is_in_the_menu,
-            is_online: self.is_online,
-            is_guest: self.is_guest,
-            plays_here: self.plays_here,
+            plays_here: &self.plays_here,
             happened: &mut self.happened,
             node,
             seconds,
@@ -759,6 +755,14 @@ impl Level {
 }
 
 impl Moment<'_> {
+    pub fn is_online(&self) -> bool {
+        self.stage.side.is_online()
+    }
+
+    pub fn is_guest(&self) -> bool {
+        self.stage.side == Side::Guest
+    }
+
     pub fn own(&self) -> &Node {
         &self.tree.nodes[self.node]
     }
@@ -946,7 +950,7 @@ mod tests {
     fn what_joins_later_runs_behind_the_scripts_of_the_file() {
         let mut stage = Stage::new(&PhysicsSettings::default());
         let tree = Tree { name: "Map".into(), nodes: [90, 50, 70].map(node).into() };
-        let mut level = Level::load(&mut stage, &tree, Luck::of(|_, [low, _]| low), false);
+        let mut level = Level::load(&mut stage, &tree, Luck::of(|_, [low, _]| low));
         assert_eq!(nodes_in_turn(&level), [1, 2, 0], "a scene runs from its first script to its last");
         level.start(&mut stage, Frame::of(0.0));
         assert_eq!(nodes_in_turn(&level), [0, 2, 1], "what is switched on runs the other way round");

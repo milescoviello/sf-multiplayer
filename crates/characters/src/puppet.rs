@@ -386,7 +386,8 @@ pub fn puppet() -> Anatomy {
 pub(crate) fn two_players(is_network_match: bool) -> (sf_stage::Stage, crate::Brawl) {
     let mut stage = sf_stage::Stage::new(&sf_maps::PhysicsSettings::default());
     let mut brawl = crate::Brawl::new(puppet());
-    (brawl.is_network_match, brawl.clock) = (is_network_match, 1.0);
+    stage.side = if is_network_match { sf_stage::Side::Guest } else { sf_stage::Side::Alone };
+    brawl.clock = 1.0;
     for along in [5.0, -5.0] {
         brawl.join(&mut stage, vec3(0.0, 0.0, along));
     }

@@ -41,7 +41,7 @@ pub struct Figure {
 impl Default for Figure {
     fn default() -> Self {
         Self {
-            network: NetworkPlayer::new(Vec3::ZERO),
+            network: NetworkPlayer::default(),
             is_dead: false,
             has_control: false,
             damager: None,
@@ -317,8 +317,10 @@ impl Body for Match {
         self.figure(player).speed
     }
 
-    fn set_is_kinematic(&mut self, player: usize, limb: usize, is_kinematic: bool) {
-        self.tells_of(player, "holds", format!("{limb} {}", yes(is_kinematic)));
+    fn hold_the_limbs(&mut self, player: usize, are_held: bool) {
+        for limb in 0..self.places_of_the_limbs(player).len() {
+            self.tells_of(player, "holds", format!("{limb} {}", yes(are_held)));
+        }
     }
 
     fn add_force(&mut self, player: usize, limb: usize, force: Vec3, mode: PushKind) {

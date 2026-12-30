@@ -3,7 +3,7 @@ use sf_physics::math::Vec3;
 use sf_physics::script::direction;
 use sf_physics::unity::look_along;
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::Stage;
+use sf_stage::{Side, Stage};
 
 use crate::anatomy::Limb;
 use crate::block_handler::BlockHandler;
@@ -93,7 +93,8 @@ impl ProjectileCollision {
                 if let Some(bounce) = bullet.bounce {
                     return Self::bounces(brawl, stage, (volley, flight), bullet, (bounce, hit));
                 }
-                force_added = damager_has_control.then(|| bullet.toward() * own.force);
+                let tells = damager_has_control && stage.side != Side::Host;
+                force_added = tells.then(|| bullet.toward() * own.force);
             } else {
                 let has_body_part = brawl.body_part(rigidbody).is_some();
                 let normalized = bullet.travels();
@@ -182,7 +183,13 @@ impl ProjectileCollision {
         for limb in told.into_iter().chain((own.torso_force != 0.0).then_some(Limb::Torso)) {
             if let Some(damager) = damager {
                 let kind = PushKind::Impulse;
-                brawl.fighters[damager].events.push(Event::Pushed { fighter: target, limb, force: vector, kind });
+                brawl.fighters[damager].events.push(Event::Pushed {
+                    fighter: target,
+                    limb,
+                    force: vector,
+                    kind,
+                    delays_syncing: false,
+                });
             }
         }
         None

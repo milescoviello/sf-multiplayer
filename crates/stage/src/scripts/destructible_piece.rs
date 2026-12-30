@@ -40,7 +40,7 @@ impl DestructiblePiece {
 
     fn send_destruct_message(&mut self, moment: &mut Moment, force: Vec3, multiplier: f32) {
         moment.happened.push(Happening::Break { node: moment.node, force, multiplier });
-        if !moment.is_guest {
+        if moment.stage.side.makes_shared_things() {
             self.network_force_destruction(moment, force, multiplier);
         }
     }
@@ -95,15 +95,15 @@ impl Script for DestructiblePiece {
             _ => 1.0,
         };
         let is_without_control =
-            touch.by_a_person(moment).is_some_and(|controller| Some(controller) != moment.plays_here);
-        if moment.is_online && mass.is_some_and(|mass| mass < 300.0) && is_without_control {
+            touch.by_a_person(moment).is_some_and(|controller| !moment.plays_here.contains(&controller));
+        if moment.is_online() && mass.is_some_and(|mass| mass < 300.0) && is_without_control {
             return;
         }
         self.collide(moment, touch.rush * 0.1, multiplier);
     }
 
     fn collide(&mut self, moment: &mut Moment, force: Vec3, multiplier: f32) {
-        if moment.is_online {
+        if moment.is_online() {
             self.collide_online(moment, force, multiplier);
         } else {
             self.network_force_destruction(moment, force, multiplier);

@@ -21,6 +21,7 @@ static partial class Objects
         Engine.On("Rigidbody::get_isKinematic", new Asked(own => (byte)(Held.Contains(Engine.Address(Holders[own])) ? 1 : 0)));
         Engine.On("Behaviour::get_isActiveAndEnabled", new Asked(own => (byte)(Off.Contains(Engine.Address(Holders[own])) ? 0 : 1)));
         Engine.On("Application::get_isPlaying", new GetFlag(() => 1));
+        Engine.Instead(typeof(DestructiblePiece), typeof(Objects).GetMethod("Collide", BindingFlags.Static | BindingFlags.NonPublic));
     }
 
     public static void ClearTheThings()
@@ -40,11 +41,15 @@ static partial class Objects
         if (kinds.Contains("snake")) Part(own, typeof(SnakeAI));
         if (kinds.Contains("weapon")) Part(own, typeof(WeaponPickUp));
         if (kinds.Contains("path")) Part(own, typeof(MoveAlongPathUsingForce));
-        var synced = (NetworkSyncableObject)Part(own, typeof(NetworkSyncableObject));
+        Type component = kinds.Contains("piece") ? typeof(DestructiblePiece) : typeof(NetworkSyncableObject);
+        var synced = (NetworkSyncableObject)Part(own, component);
         Match.Set(synced, "m_Index", index);
-        typeof(NetworkSyncableObject).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(synced, null);
+        component.GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(synced, null);
         return synced;
     }
+
+    static void Collide(DestructiblePiece own, Vector3 force, float multiplier, bool networkForce) =>
+        Tell("breaks " + own.name + Bits(force) + " " + Bits(multiplier));
 
     public static void TurnTo(GameObject own, float[] turn) => Turns[Engine.Address(own)] = turn;
 

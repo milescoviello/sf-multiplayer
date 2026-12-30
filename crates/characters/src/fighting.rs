@@ -12,7 +12,8 @@ use super::anatomy::{Anatomy, Limb};
 use super::block_handler::BlockHandler;
 use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direction, length, position};
 use super::fighter::{Event, FIRST_LAYER, Fighter, Held, Piece, Stance};
-use super::loose::{KEPT_LAYERS, Toss, lay_empty};
+use super::loose::{KEPT_LAYERS, Toss, lay, lay_empty};
+use super::network::PackageFire;
 use super::punch_force::PunchForce;
 use super::{Clips, FromScript, Weapon, WeaponPart, count, curve, records};
 
@@ -69,6 +70,10 @@ pub struct Fighting {
     pub(crate) punches: Vec<DoPunch>,
     #[serde(skip)]
     pub(crate) grabs: Vec<GrabWeapon>,
+    #[serde(skip)]
+    pub(crate) has_requested_throw: bool,
+    #[serde(skip)]
+    pub(crate) package_fires: Vec<PackageFire>,
 }
 
 /// Every weapon that is taken starts one of its own, and all of them reach for the weapon that is held by then.
@@ -205,7 +210,7 @@ impl Fighting {
         }
         (fighter.fighting.counter, fighter.fighting.just_attacked) = (0.0, true);
         if settings.is_gun {
-            Weapon::shoot(fighter, anatomy, stage);
+            Weapon::shoot(fighter, anatomy, stage, None);
             fighter.stats.bullets_shot += 1;
         } else {
             fighter.play_a_shot(&mut stage.random, weapon, settings);
@@ -223,18 +228,34 @@ impl Fighting {
     }
 
     pub(crate) fn drop_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
-        const BEHIND_THE_AIM: f32 = 0.3;
-        const LEAPS: f32 = 10.0;
         fighter.is_disarmed = false;
-        if let Some(held) = fighter.held.as_ref().filter(|_| fighter.controller.has_control) {
-            let weapon = held.weapon;
-            let at = fighter.aim.at() - fighter.aim.forward * BEHIND_THE_AIM;
-            let at = vec3(0.0, at.y, at.z);
+        if let Some((weapon, at)) = Self::place_of_a_drop(fighter).filter(|_| fighter.controller.has_control) {
             fighter.events.push(Event::Dropped { weapon, at });
-            let toss = Toss::Drops { by: Some(usize::from(fighter.layer - FIRST_LAYER)), leaps: LEAPS, spins: true };
-            fighter.toss(anatomy, stage, weapon, &Transform { position: at, rotation: Quat::IDENTITY }, (toss, 0.0));
+            if !stage.side.is_online() {
+                Self::let_the_weapon_fall(fighter, anatomy, stage, (weapon, at));
+            }
         }
         Self::dissarm(fighter, stage);
+    }
+
+    pub(crate) fn drop_weapon_without_the_network(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+        if let Some(dropped) = Self::place_of_a_drop(fighter) {
+            Self::let_the_weapon_fall(fighter, anatomy, stage, dropped);
+        }
+        Self::dissarm(fighter, stage);
+    }
+
+    fn place_of_a_drop(fighter: &Fighter) -> Option<(usize, Vec3)> {
+        const BEHIND_THE_AIM: f32 = 0.3;
+        let at = fighter.aim.at() - fighter.aim.forward * BEHIND_THE_AIM;
+        fighter.held.as_ref().map(|held| (held.weapon, vec3(0.0, at.y, at.z)))
+    }
+
+    fn let_the_weapon_fall(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, (weapon, at): (usize, Vec3)) {
+        const LEAPS: f32 = 10.0;
+        let toss = Toss::Drops { by: Some(usize::from(fighter.layer - FIRST_LAYER)), leaps: LEAPS, spins: true };
+        let place = Transform { position: at, rotation: Quat::IDENTITY };
+        fighter.tossed = lay(anatomy, stage, weapon, &place, (toss, 0.0));
     }
 
     pub(crate) fn throw_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
@@ -243,11 +264,16 @@ impl Fighting {
         let (weapon, toward, aim) = (held.weapon, fighter.aim.forward, fighter.fighting.aiming_vector);
         let at = fighter.aim.at() - toward * BEHIND_THE_AIM;
         let at = vec3(0.0, at.y, at.z);
-        fighter.events.push(Event::Threw { weapon, at, toward, aim });
-        if !fighter.asks_before_throwing {
-            fighter.play_one_shot(&mut stage.random, Clips::Throws, fighter.fighting.throws, 1.0);
+        if stage.side.is_online() && fighter.controller.has_control {
+            if !std::mem::replace(&mut fighter.fighting.has_requested_throw, true) {
+                fighter.events.push(Event::Threw { weapon, at, toward, aim });
+            }
+            return;
         }
-        let toss = Toss::Flies { by: usize::from(fighter.layer - FIRST_LAYER), aim };
+        fighter.events.push(Event::Threw { weapon, at, toward, aim });
+        fighter.play_one_shot(&mut stage.random, Clips::Throws, fighter.fighting.throws, 1.0);
+        let spins = anatomy.armory[weapon].settings.spins_when_thrown;
+        let toss = Toss::Flies { by: usize::from(fighter.layer - FIRST_LAYER), aim, spins };
         fighter.toss(
             anatomy,
             stage,
@@ -255,9 +281,7 @@ impl Fighting {
             &Transform { position: at, rotation: look_along(toward) },
             (toss, seconds),
         );
-        if !fighter.asks_before_throwing {
-            Self::follow_through_a_throw(fighter, stage);
-        }
+        Self::follow_through_a_throw(fighter, stage);
     }
 
     fn throw_the_empty_weapon_away(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
@@ -267,10 +291,8 @@ impl Fighting {
         let turn = euler_degrees(held.object(&fighter.holder, anatomy.armory[held.weapon].node).place().rotation);
         let (weapon, at, degrees) = (held.weapon, vec3(0.0, at.y, at.z), [turn.y, turn.z]);
         fighter.events.push(Event::ThrewAway { weapon, at, degrees });
-        if !fighter.is_network_match {
-            let own = (weapon, &held.tree, held.leftover);
-            fighter.emptied = lay_empty(stage, &anatomy.armory[weapon], own, at, degrees);
-        }
+        let own = (weapon, &held.tree, held.leftover);
+        fighter.emptied = lay_empty(stage, &anatomy.armory[weapon], own, at, degrees);
         Self::dissarm(fighter, stage);
     }
 
@@ -283,6 +305,7 @@ impl Fighting {
     }
 
     pub fn dissarm(fighter: &mut Fighter, stage: &mut Stage) {
+        fighter.fighting.has_requested_throw = false;
         let Some(mut held) = fighter.held.take() else { return };
         let bodies = held.added.bodies.iter();
         held.before = bodies.map(|body| body.map(|body| stage.scene.bodies[body])).collect();
@@ -535,7 +558,7 @@ impl Fighting {
         if let Rig::Weapon(weapon) = rig {
             Weapon::call_swing_event(fighter, anatomy, stage, weapon);
             if anatomy.armory[weapon].settings.shoots_when_swung {
-                Weapon::shoot(fighter, anatomy, stage);
+                Weapon::shoot(fighter, anatomy, stage, None);
             }
         }
     }

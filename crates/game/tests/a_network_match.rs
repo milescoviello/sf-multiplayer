@@ -28,8 +28,8 @@ fn run(game: &mut Game, frames: usize) -> Vec<Happening> {
     happened
 }
 
-fn frames_until(game: &mut Game, wanted: Happening) -> usize {
-    (1..600).find(|_| run(game, 1).contains(&wanted)).unwrap_or_else(|| panic!("{wanted:?} never came"))
+fn frames_until(game: &mut Game, wanted: &Happening) -> usize {
+    (1..600).find(|_| run(game, 1).contains(wanted)).unwrap_or_else(|| panic!("{wanted:?} never came"))
 }
 
 fn fighter(game: &Game, player_id: usize) -> usize {
@@ -82,7 +82,7 @@ fn a_guest_waits_for_the_host_to_end_a_round_and_to_start_the_next() {
     let own = fighter(&game, OWN);
     assert!(matches!(game.happened[..], [Happening::Won { winner: Some(winner), text: Some(_), .. }] if winner == own));
     assert_eq!((game.crown.crown_barrer, game.manager.last_winner), (Some(own), Some(own)));
-    frames_until(&mut game, Happening::ReadyUp);
+    frames_until(&mut game, &Happening::ReadyUp);
     assert!(!game.manager.in_fight && game.time.manager_time == 0.0);
     run(&mut game, 60);
     assert!(!game.manager.in_fight && !game.manager.is_wait_text_shown);
@@ -104,8 +104,8 @@ fn without_a_word_from_the_host_the_fight_starts_by_itself() {
     let mut game = lobby();
     game.on_map_changed(MapWrapper::of_scene(NEXT), None);
     assert!(matches!(game.happened[..], [Happening::Won { winner: None, text: None, .. }]));
-    frames_until(&mut game, Happening::ReadyUp);
-    let waits = frames_until(&mut game, Happening::CountsDown);
+    frames_until(&mut game, &Happening::ReadyUp);
+    let waits = frames_until(&mut game, &Happening::CountsDown);
     assert!((205..=215).contains(&waits), "half a second and three more: {waits} frames");
     run(&mut game, 62);
     assert!(game.manager.in_fight);
@@ -116,7 +116,7 @@ fn the_places_come_from_the_host_and_late_comers_fall_into_the_fight() {
     let mut game = lobby();
     game.multiplayer_manager.places = [(OWN, 1), (OTHER, 0)].into();
     game.on_map_changed(MapWrapper::of_scene(NEXT), None);
-    frames_until(&mut game, Happening::CountsDown);
+    frames_until(&mut game, &Happening::CountsDown);
     assert!((hip(&game, OWN).z + 5.0).abs() < 0.5 && (hip(&game, OTHER).z - 5.0).abs() < 0.5);
 
     let mut late = Game::new(Arc::new(files()), 3).expect("a start scene");
@@ -139,7 +139,7 @@ fn a_dead_late_comer_stays_away_until_a_round_begins() {
     assert!(game.brawl.fighters[late].info.is_dead && !game.manager.players_alive.contains(&late));
     assert!(hip(&game, LATE).y < -90.0);
     game.on_map_changed(MapWrapper::of_scene(NEXT), None);
-    frames_until(&mut game, Happening::CountsDown);
+    frames_until(&mut game, &Happening::CountsDown);
     assert!(!game.brawl.fighters[late].info.is_dead && game.manager.players_alive.contains(&late));
 }
 
@@ -150,7 +150,7 @@ fn a_change_of_the_map_during_another_one_replaces_it() {
         game.on_map_changed(MapWrapper::of_scene(NEXT), None);
         run(&mut game, frames_later);
         game.on_map_changed(MapWrapper::of_scene(2), None);
-        frames_until(&mut game, Happening::CountsDown);
+        frames_until(&mut game, &Happening::CountsDown);
         run(&mut game, 62);
         assert_eq!(
             (game.manager.last_map_number.scene(), game.manager.in_fight),

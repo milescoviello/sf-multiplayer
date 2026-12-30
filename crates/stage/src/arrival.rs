@@ -137,7 +137,7 @@ impl Level {
         let mut bodies = Vec::new();
         for (node, copy) in copies {
             bodies.extend(self.added.bodies[node].map(|_| stage.scene.number_of_a_passing_body()));
-            let mut copy = Self::copied(stage, &copy, self.luck.clone(), self.is_guest);
+            let mut copy = Self::copied(stage, &copy, self.luck.clone());
             copy.distances_to_hit.clone_from(&self.distances_to_hit);
             stage.scene.put_the_numbers_off(copy.added.shapes());
             self.copies.insert(node, copy);

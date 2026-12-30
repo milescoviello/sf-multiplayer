@@ -121,7 +121,7 @@ impl PunchForce {
         }
         match struck {
             Some(struck) => own.hit_a_player(brawl, stage, collision, hit, struck),
-            None => own.push_a_thing(brawl, &mut stage.scene, index, hit),
+            None => own.push_a_thing(brawl, stage, index, hit),
         }
     }
 
@@ -137,11 +137,12 @@ impl PunchForce {
         }
     }
 
-    fn push_a_thing(self, brawl: &Brawl, scene: &mut Scene, index: usize, hit: BodyId) {
+    /// Online the game looks for what it has to tell on the root of the map, finds nothing there and pushes nothing.
+    fn push_a_thing(self, brawl: &Brawl, stage: &mut Stage, index: usize, hit: BodyId) {
         let me = &brawl.fighters[index];
-        slow_down(scene, hit);
-        if me.controller.has_control {
-            knock(scene, hit, me.aim.forward * (FORCE * self.force_multiplier) * 100.0);
+        slow_down(&mut stage.scene, hit);
+        if me.controller.has_control && !stage.side.is_online() {
+            knock(&mut stage.scene, hit, me.aim.forward * (FORCE * self.force_multiplier) * 100.0);
         }
     }
 
@@ -191,7 +192,7 @@ impl PunchForce {
             } else if let Some(own) = me.punch_force_of(own_body) {
                 own.effect_cd = 0.0;
                 let length = own.clips;
-                let Some(part) = part else { return brawl.push_all(&mut stage.scene, index, pushes) };
+                let Some(part) = part else { return brawl.push_all(stage, index, pushes) };
                 let torso = Piece::Limb(Limb::Torso);
                 me.fighting.counter = COUNTER_AFTER_A_HIT;
                 me.stats.punches_landed += 1;
@@ -208,7 +209,7 @@ impl PunchForce {
                 BodyPart::take_physical_damage_with_particle(brawl, stage, hit, wound);
             }
         }
-        brawl.push_all(&mut stage.scene, index, pushes);
+        brawl.push_all(stage, index, pushes);
     }
 
     fn hit_a_snake(self, brawl: &mut Brawl, stage: &mut Stage, collision: &Collision, hit: BodyId) {
@@ -222,7 +223,7 @@ impl PunchForce {
         }
         let (toward, acts) = (me.aim.forward, me.controller.has_control);
         slow_down(&mut stage.scene, hit);
-        if acts {
+        if acts && !stage.side.is_online() {
             knock(&mut stage.scene, hit, toward * (FORCE * self.force_multiplier) * 100.0);
         }
         let Some(own) = me.punch_force_of(collision.own_body).filter(|own| own.effect_cd > BETWEEN_HITS) else {
@@ -238,9 +239,8 @@ impl PunchForce {
             let damage = FORCE * 1.5 * self.damage_multiplier;
             let wound = Wound { damage, position: collision.at, direction: toward, damager: Some(index) };
             BodyPart::take_physical_damage_with_particle(brawl, stage, hit, wound);
-            let scene = &mut stage.scene;
-            knock(scene, torso, toward * (FORCE * self.force_multiplier * weakness) * 200.0);
-            brawl.push(scene, index, (index, Piece::Limb(Limb::Torso)), toward * FORCE * 100.0);
+            knock(&mut stage.scene, torso, toward * (FORCE * self.force_multiplier * weakness) * 200.0);
+            brawl.push(stage, index, (index, Piece::Limb(Limb::Torso)), toward * FORCE * 100.0);
         }
     }
 }

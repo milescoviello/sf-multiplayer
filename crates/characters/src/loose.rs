@@ -23,7 +23,7 @@ const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
 pub enum Toss {
     Falls,
     Drops { by: Option<usize>, leaps: f32, spins: bool },
-    Flies { by: usize, aim: Vec3 },
+    Flies { by: usize, aim: Vec3, spins: bool },
 }
 
 #[derive(Clone, Debug)]
@@ -78,6 +78,10 @@ impl Leftover {
 }
 
 impl Loose {
+    pub fn own(&self) -> &Node {
+        &self.tree.nodes[0]
+    }
+
     pub fn scale(&self) -> Vec3 {
         Vec3::from_array(self.tree.nodes[0].scale)
     }
@@ -199,9 +203,8 @@ pub(crate) fn lay(
             }
             kick(&mut stage.scene, body, UP * leaps, if spins { TUMBLES } else { 0.0 });
         }
-        Toss::Flies { by, aim } => {
-            let tumbles = anatomy.armory[weapon].settings.spins_when_thrown;
-            let spin = if !tumbles {
+        Toss::Flies { by, aim, spins } => {
+            let spin = if !spins {
                 0.0
             } else if aim.z < 0.0 {
                 -TUMBLES

@@ -14,7 +14,7 @@ impl SnakeSpawner {
         let Transform { position, rotation } = own.place();
         for spawn in spawns {
             let turned = turn_turn(rotation, from_euler_degrees(spawn.rotation));
-            let place = if moment.is_online {
+            let place = if moment.is_online() {
                 Transform {
                     position: own.point(vector(spawn.position)),
                     rotation: stored_rotation(from_euler_degrees(euler_degrees(turned).to_array())),
@@ -25,6 +25,7 @@ impl SnakeSpawner {
             moment.happened.push(Happening::Spawn {
                 spawnable: spawn.spawnable,
                 place,
+                degrees: euler_degrees(turned),
                 is_shared: true,
                 removed_off_screen: false,
             });

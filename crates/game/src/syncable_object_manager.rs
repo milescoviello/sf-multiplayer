@@ -3,7 +3,6 @@ use sf_protocol::p2p::{Message, read_message};
 
 use crate::binary_reader::BinaryReader;
 use crate::callback::Thrown;
-use crate::multiplayer_manager::Shared;
 use crate::multiplayer_manager::elsewhere::Elsewhere;
 use crate::network_syncable_object;
 
@@ -33,7 +32,7 @@ fn received_package(
     time: f32,
 ) -> Result<(), Thrown> {
     let index = BinaryReader::new(message.body).u16()?;
-    let object = game.manager().get_synced_object(index).filter(|object| *object != Shared::Default);
+    let object = game.manager().get_synced_object(index).filter(|object| object.is_there());
     let Some(object) = object.filter(|object| game.is_active_and_enabled(*object)) else { return Ok(()) };
     let own = game.syncable(object);
     let waits = is_update_package && own.dont_sync_for_seconds > 0.0;

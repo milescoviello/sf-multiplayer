@@ -1,7 +1,11 @@
 use sf_characters::START;
 use sf_maps::BoxOfTheRoom;
 
+use crate::controller_handler::MAX_PLAYERS;
+use crate::elsewhere::OnScreen;
 use crate::game::{Game, Happening};
+use crate::matchmaking_handler::{create_steam_lobby, join_random_server};
+use crate::multiplayer_manager::elsewhere::{ConnectionErrorType, Elsewhere};
 
 const SECONDS_UNTIL_IT_CLOSES: f32 = 0.5;
 
@@ -30,7 +34,29 @@ impl Game {
             let is_there = self.brawl.levels.get(&START).is_some_and(|scene| scene.is_active(node));
             if is_there && !self.online_boxes[index].done {
                 self.update_a_box(index, seconds);
+            } else if is_there && !self.has_joined {
+                self.tick_disconnect_timer(seconds);
             }
+        }
+    }
+
+    pub(crate) fn play_the_animation_of_the_box(&mut self) {
+        let Some(own) = self.box_that_closes.map(|index| self.online_boxes[index].own) else { return };
+        if let Some(scene) = self.brawl.levels.get_mut(&START) {
+            scene.play_animation(&mut self.stage, own.node as usize);
+        }
+    }
+
+    pub(crate) fn start_loading(&mut self) {
+        self.show(OnScreen::Loads);
+        self.online_boxes.iter_mut().take(1).for_each(|own| own.done = true);
+    }
+
+    fn tick_disconnect_timer(&mut self, seconds: f32) {
+        const TIMEOUT_TIME: f32 = 120.0;
+        self.disconnect_timer += seconds;
+        if self.disconnect_timer > TIMEOUT_TIME {
+            self.load_then_fail(ConnectionErrorType::TimeOut, String::new());
         }
     }
 
@@ -48,7 +74,13 @@ impl Game {
             scene.switch(&mut self.stage, blockers as usize, closes);
         }
         if closes {
+            self.box_that_closes = Some(index);
             self.happened.push(Happening::GoesOnline { hosts });
+            if hosts {
+                create_steam_lobby(self, MAX_PLAYERS, true);
+            } else {
+                join_random_server(self);
+            }
         }
     }
 
