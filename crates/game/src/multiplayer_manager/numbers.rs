@@ -4,7 +4,7 @@ use super::MultiplayerManager;
 
 const FIRST_FROM_THE_END: u16 = 65_534;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shared {
     Default,
     Loose(BodyId),

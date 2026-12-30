@@ -13,6 +13,8 @@ static class Program
         }
         Objects.InWords = Match.Text;
         Objects.Begin();
+        Objects.BeginTheFigures();
+        Objects.BeginTheThings();
         Steam.Begin();
         Others.Begin();
         foreach (string file in arguments)

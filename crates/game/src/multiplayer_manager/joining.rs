@@ -7,9 +7,12 @@ use super::MultiplayerManager;
 use super::arriving::{on_weapon_there, spawn_player_dummy};
 use super::elsewhere::{AfterTheDownload, Elsewhere, WeaponToMake};
 use super::numbers::Shared;
+use crate::binary_reader::BinaryReader;
+use crate::callback::Thrown;
 use crate::connected_client_data::ConnectedClientData;
 use crate::map_wrapper::MapWrapper;
 use crate::matchmaking_handler::{disconnect, set_lobby_joinable, try_reconnect};
+use crate::network_player;
 use crate::p2p_package_handler::Way;
 use crate::steam::LobbyType;
 
@@ -123,7 +126,8 @@ fn become_the_host(game: &mut impl Elsewhere) {
 pub fn on_init_from_server(game: &mut impl Elsewhere, data: &[u8]) {
     const ACCEPTED: u8 = 1;
     game.init_the_ui();
-    if data.first() != Some(&ACCEPTED) {
+    let Some(answer) = data.first() else { return };
+    if *answer != ACCEPTED {
         try_reconnect(game);
         return;
     }
@@ -249,7 +253,7 @@ fn welcome_to_the_room(game: &mut impl Elsewhere, is_private: bool) {
     let there: Vec<usize> =
         clients.filter(|client| client.client_id.is_valid()).filter_map(|client| client.player_object).collect();
     for player in there {
-        game.set_active(player);
+        network_player::set_active(game, player, true);
     }
     game.let_the_text_stay();
     if is_private {
@@ -337,19 +341,19 @@ fn write_stats(data: &mut Writer, stats: &CharacterStats) {
     data.u32(weapons_picked_up).u32(weapons_thrown);
 }
 
-pub fn on_player_requesting_index(game: &mut impl Elsewhere, data: &[u8]) {
+pub fn on_player_requesting_index(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
     const REFUSED: u8 = 0;
-    let mut request = Reader::new(data);
-    let Some((client, players)) = request.u64().zip(request.u8()) else { return };
-    let (client, players) = (SteamId(client), usize::from(players.clamp(1, 4)));
+    let mut request = BinaryReader::new(data);
+    let (client, players) = (SteamId(request.u64()?), usize::from(request.u8()?.clamp(1, 4)));
     let manager = game.manager();
     if manager.get_connected_players() + players > manager.connected_clients.len() {
         manager.send_to(client, &[REFUSED], MsgType::CLIENT_INIT);
-        return;
+        return Ok(());
     }
     for player in 1..=players {
         add_client_to_list(game, client, player == players, player > 1);
     }
+    Ok(())
 }
 
 pub fn go_on(game: &mut impl Elsewhere, delta_time: f32) {

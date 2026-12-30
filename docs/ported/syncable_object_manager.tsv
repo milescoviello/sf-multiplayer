@@ -1,6 +1,48 @@
-SyncableObjectManager..ctor	inline	crates/client/src/syncable.rs::SyncableObjectManager::new	timestamp initial state
-SyncableObjectManager.Start	inline	crates/client/src/syncable.rs::SyncableObjectManager::start	empty in the game
-SyncableObjectManager.Update	inline	crates/client/src/syncable.rs::SyncableObjectManager::update	empty in the game
-SyncableObjectManager.LateUpdate	port	crates/client/src/syncable.rs::SyncableObjectManager::late_update	both channels and callback order have tests
-SyncableObjectManager.ListenForPackages	port	crates/client/src/syncable.rs::SyncableObjectManager::listen_for_packages	timestamp filtering and update-channel selection have tests
-SyncableObjectManager.ReceivedPackage	port	crates/client/src/syncable.rs::SyncableObjectManager::received_package	recipient, active/default/listening and DontSyncForSeconds gates have tests
+SyncableObjectManager..ctor	inline	crates/game/src/syncable_object_manager.rs#late_update	it has nothing of its own	recorded in crates/game/tests/online/things.tsv#SyncableObjectManager.LateUpdate
+SyncableObjectManager.LateUpdate	port	crates/game/src/syncable_object_manager.rs#late_update		recorded in crates/game/tests/online/things.tsv#SyncableObjectManager.LateUpdate
+SyncableObjectManager.ListenForPackages	port	crates/game/src/syncable_object_manager.rs#listen_for_packages		recorded in crates/game/tests/online/things.tsv#SyncableObjectManager.LateUpdate
+SyncableObjectManager.ReceivedPackage	port	crates/game/src/syncable_object_manager.rs#received_package		recorded in crates/game/tests/online/things.tsv#SyncableObjectManager.LateUpdate
+NetworkSyncableObject.Awake	port	crates/game/src/network_syncable_object.rs#awake		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Awake
+NetworkSyncableObject.Init	port	crates/game/src/network_syncable_object.rs#init		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Init
+NetworkSyncableObject.InitNetworkIndex	port	crates/game/src/network_syncable_object.rs::NetworkSyncableObject::init_network_index		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.InitNetworkIndex
+NetworkSyncableObject.Start	port	crates/game/src/network_syncable_object.rs#start		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Start
+NetworkSyncableObject.Update	port	crates/game/src/network_syncable_object.rs#update		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Update
+NetworkSyncableObject.LateUpdate	port	crates/game/src/network_syncable_object.rs#late_update		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.LateUpdate
+NetworkSyncableObject.SendNewObjectStatePackage	port	crates/game/src/network_syncable_object.rs#send_new_object_state_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.SendNewObjectStatePackage
+NetworkSyncableObject.ForceAdded	port	crates/game/src/network_syncable_object.rs#force_added		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ForceAdded
+NetworkSyncableObject.ReceivedPackage	port	crates/game/src/network_syncable_object.rs#received_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ReceivedPackage
+NetworkSyncableObject.NewSnakeTarget	port	crates/game/src/network_syncable_object.rs#new_snake_target		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.NewSnakeTarget
+NetworkSyncableObject.OnDestroy	port	crates/game/src/network_syncable_object.rs::NetworkSyncableObject::on_destroy		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.OnDestroy
+NetworkSyncableObject..ctor	inline	crates/game/src/network_syncable_object.rs::NetworkSyncableObject::default	the values a script starts with	recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Init
+NetworkSyncableObject.UpdateHost	port	crates/game/src/network_syncable_object.rs#update_host	one switch for all objects, as in the game	recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Update of what does not move
+NetworkSyncableObject.InitRigidBodies	inline	crates/game/src/network_syncable_object.rs#init	a body is known by its place in the list	recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ForceAdded
+NetworkSyncableObject.DisableAllRigidBodies	port	crates/game/src/network_syncable_object.rs#disable_all_rigid_bodies		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Init
+NetworkSyncableObject.LerpLocalDummy	port	crates/game/src/network_syncable_object.rs#lerp_local_dummy		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Update
+NetworkSyncableObject.TickSyncPos	port	crates/game/src/network_syncable_object.rs#tick_sync_pos		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.LateUpdate
+NetworkSyncableObject.SyncObjectForce	port	crates/game/src/network_syncable_object.rs#sync_object_force		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ReceivedPackage
+NetworkSyncableObject.SyncObjectState	port	crates/game/src/network_syncable_object.rs#sync_object_state		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Update
+NetworkSyncableObject.CreateNetworkPositionPackage	inline	crates/game/src/network_syncable_object.rs#send_new_object_state_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.SendNewObjectStatePackage
+NetworkSyncableObject.NetworkPositionPackage.get_Size	inline	crates/game/src/network_syncable_object.rs#send_new_object_state_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.SendNewObjectStatePackage
+NetworkSyncableObject.TickCurrentSendTime	inline	crates/game/src/network_syncable_object.rs#tick_sync_pos		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.LateUpdate
+NetworkSyncableObject.ResetCurrentSendTickTime	inline	crates/game/src/network_syncable_object.rs#tick_sync_pos		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.LateUpdate
+NetworkSyncableObject.RequestHelloPackage	inline	crates/game/src/network_syncable_object.rs#start		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Start
+NetworkSyncableObject.SyncObjectHelloPakage	port	crates/game/src/network_syncable_object.rs#sync_object_hello_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ReceivedPackage of a hello
+NetworkSyncableObject.SendHelloStatusPackageToAllUsers	inline	crates/game/src/network_syncable_object.rs#start		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.Start of the host
+NetworkSyncableObject.SendReturnHelloPackage	inline	crates/game/src/network_syncable_object.rs#received_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ReceivedPackage
+NetworkSyncableObject.CreateHelloPackage	port	crates/game/src/network_syncable_object.rs#create_hello_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ReceivedPackage
+NetworkSyncableObject.get_Index	inline	crates/game/src/network_syncable_object.rs#init	the field index	recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.InitNetworkIndex
+NetworkSyncableObject.get_ListeningForPackages	inline	crates/game/src/network_syncable_object.rs#update	the field is_listening	recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.InitNetworkIndex
+NetworkSyncableObject.get_DontSyncForSeconds	inline	crates/game/src/network_syncable_object.rs#late_update	the field dont_sync_for_seconds	recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.InitNetworkIndex
+UpdateIndexHandler..cctor	inline	crates/game/src/update_index_handler.rs#increment	the constant MAX_UPDATE_INDEX	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler..ctor	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::default		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.Awake	port	crates/game/src/update_index_handler.rs::UpdateIndexHandler::awake		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.IncrementUpdateIndex	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::next_update_index		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.IncrementFrameUpdateIndexFixed	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::fixed_update		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.IncrementFrameUpdateIndex	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::update		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.Update	port	crates/game/src/update_index_handler.rs::UpdateIndexHandler::update		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.FixedUpdate	port	crates/game/src/update_index_handler.rs::UpdateIndexHandler::fixed_update		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.get_UPDATE_INDEX	port	crates/game/src/update_index_handler.rs::UpdateIndexHandler::next_update_index		recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.get_FRAME_UPDATE_INDEX	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::update	the field frame_update_index	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.set_FRAME_UPDATE_INDEX	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::update	the field frame_update_index	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.get_FRAME_UPDATE_INDEX_FIXED	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::fixed_update	the field frame_update_index_fixed	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler
+UpdateIndexHandler.set_FRAME_UPDATE_INDEX_FIXED	inline	crates/game/src/update_index_handler.rs::UpdateIndexHandler::fixed_update	the field frame_update_index_fixed	recorded in crates/game/tests/online/things.tsv#UpdateIndexHandler

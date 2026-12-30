@@ -1,8 +1,10 @@
-use sf_protocol::wire::{Reader, Writer};
+use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, SteamId};
 
 use super::MultiplayerManager;
 use super::elsewhere::Elsewhere;
+use crate::binary_reader::BinaryReader;
+use crate::callback::Thrown;
 use crate::connected_client_data::ConnectedClientData;
 use crate::p2p_package_handler::Way;
 use crate::steam::LobbyType;
@@ -74,17 +76,22 @@ impl MultiplayerManager {
         }
     }
 
-    pub fn on_client_ready_up(&mut self, data: &[u8], in_fight: bool) {
-        let Some((count, seats)) = data.split_first() else { return };
-        for seat in seats.iter().take(usize::from(*count)) {
-            let Some(Some(client)) = self.connected_clients.get_mut(usize::from(*seat)) else { return };
-            client.ready = true;
+    pub fn on_client_ready_up(&mut self, data: &[u8], in_fight: bool) -> Result<(), Thrown> {
+        let (count, seats) = data.split_first().ok_or(Thrown::IndexOutOfRange)?;
+        for index in 0..usize::from(*count) {
+            let seat = seats.get(index).ok_or(Thrown::IndexOutOfRange)?;
+            let client = self.connected_clients.get_mut(usize::from(*seat)).ok_or(Thrown::IndexOutOfRange)?;
+            client.as_mut().ok_or(Thrown::NullReference)?.ready = true;
         }
         if !in_fight {
             self.check_ready_players();
-        } else if let Some(client) = seats.first().and_then(|seat| self.client_id(usize::from(*seat))) {
-            self.send_to(client, &[], MsgType::START_MATCH);
+            return Ok(());
         }
+        let seat = seats.first().ok_or(Thrown::IndexOutOfRange)?;
+        let client = self.connected_clients.get(usize::from(*seat)).ok_or(Thrown::IndexOutOfRange)?;
+        let client = client.as_ref().ok_or(Thrown::NullReference)?.client_id;
+        self.send_to(client, &[], MsgType::START_MATCH);
+        Ok(())
     }
 
     pub fn kick_player(&mut self, spawn_id: u16, response: KickResponse) {
@@ -127,12 +134,13 @@ impl MultiplayerManager {
     }
 }
 
-pub fn on_client_joined(game: &mut impl Elsewhere, data: &[u8]) {
-    let mut data = Reader::new(data);
-    let Some((seat, client)) = data.u8().zip(data.u64()) else { return };
-    let Some(place) = game.manager().connected_clients.get_mut(usize::from(seat)) else { return };
+pub fn on_client_joined(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
+    let mut data = BinaryReader::new(data);
+    let (seat, client) = (data.u8()?, data.u64()?);
+    let place = game.manager().connected_clients.get_mut(usize::from(seat)).ok_or(Thrown::IndexOutOfRange)?;
     *place = Some(ConnectedClientData::new(SteamId(client)));
     ping_all_users(game);
+    Ok(())
 }
 
 pub fn ping_all_users(game: &mut impl Elsewhere) {

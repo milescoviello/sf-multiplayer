@@ -1,14 +1,16 @@
-use sf_protocol::wire::{Reader, Writer};
+use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, SteamId};
 
 use super::MOST_PLAYERS;
 use super::elsewhere::{AfterTheDownload, ConnectionErrorType, Elsewhere};
 use super::joining::on_scene_started;
-use super::numbers::Shared;
+use crate::binary_reader::BinaryReader;
+use crate::callback::Thrown;
 use crate::map_wrapper::MapWrapper;
 use crate::matchmaking_handler::{
     LOBBY_TYPE_KEY, MatchmakingHandler, VERSION_KEY, VERSION_VALUE, disconnect, set_new_lobby_type,
 };
+use crate::network_syncable_object::update_host;
 use crate::p2p_package_handler::Way;
 use crate::steam::{LobbyType, SteamRequest};
 
@@ -43,9 +45,8 @@ pub fn on_player_left(game: &mut impl Elsewhere, user: SteamId) {
     if !game.is_in_fight() {
         game.manager().check_ready_players();
     }
-    let synced: Vec<Shared> = game.manager().spawned_syncable_objects.iter().map(|(_, synced)| synced).collect();
-    for synced in synced {
-        game.update_host(synced);
+    if game.manager().spawned_syncable_objects.iter().next().is_some() {
+        update_host(game);
     }
     send_custom_maps_cycle_to_clients(game);
 }
@@ -69,16 +70,16 @@ pub fn send_custom_maps_cycle_to_clients(game: &mut impl Elsewhere) {
     );
 }
 
-pub fn on_new_workshop_maps_recieved(game: &mut impl Elsewhere, data: &[u8]) {
-    let mut data = Reader::new(data);
-    let Some(count) = data.u16() else { return };
-    let maps: Option<Vec<u64>> = (0..count).map(|_| data.u64()).collect();
-    if let Some(maps) = maps.filter(|maps| !maps.is_empty()) {
+pub fn on_new_workshop_maps_recieved(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
+    let mut data = BinaryReader::new(data);
+    let maps: Vec<u64> = (0..data.u16()?).map(|_| data.u64()).collect::<Result<_, _>>()?;
+    if !maps.is_empty() {
         game.new_map_cycle_loaded(&maps, AfterTheDownload::Nothing);
     }
+    Ok(())
 }
 
-pub fn on_map_changed(game: &mut impl Elsewhere, data: &[u8]) {
+pub fn on_map_changed(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
     const CUSTOM_LOCAL: u8 = 1;
     const CUSTOM_ONLINE: u8 = 2;
     let manager = game.manager();
@@ -87,11 +88,11 @@ pub fn on_map_changed(game: &mut impl Elsewhere, data: &[u8]) {
     manager.clear_syncable_objects();
     manager.clear_map_data_objects();
     game.begin_to_load_a_map();
-    let [winner, map_type, map_data @ ..] = data else { return };
+    let [winner, map_type, map_data @ ..] = data else { return Err(Thrown::EndOfTheMessage) };
     match *map_type {
-        CUSTOM_LOCAL => return,
+        CUSTOM_LOCAL => return Err(Thrown::Fail),
         CUSTOM_ONLINE => {
-            let Some(map) = map_data.first_chunk() else { return };
+            let map = map_data.first_chunk().ok_or(Thrown::WrongArgument)?;
             game.new_map_cycle_loaded(&[u64::from_le_bytes(*map)], AfterTheDownload::LoadMap);
         }
         _ => {}
@@ -101,6 +102,7 @@ pub fn on_map_changed(game: &mut impl Elsewhere, data: &[u8]) {
     check_for_disconnected_players(game);
     let manager = game.manager();
     manager.last_time_stamp = manager.steam.server_real_time;
+    Ok(())
 }
 
 pub fn check_for_disconnected_players(game: &mut impl Elsewhere) {

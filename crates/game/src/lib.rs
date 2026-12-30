@@ -1,3 +1,4 @@
+mod binary_reader;
 pub mod callback;
 mod client_stats;
 mod connected_client_data;
@@ -14,7 +15,8 @@ mod map_worlds_enum;
 mod map_wrapper;
 pub mod matchmaking_handler;
 pub mod multiplayer_manager;
-mod network_player;
+pub mod network_player;
+pub mod network_syncable_object;
 mod observation;
 mod online_box;
 mod online_room;
@@ -23,15 +25,18 @@ pub mod p2p_package_handler;
 mod p2p_statistics;
 mod ping_handler;
 mod reward;
+mod rounded_vectors;
 mod script;
 mod single_map_ui;
 mod sort;
 mod stat_level;
 mod steam;
+pub mod syncable_object_manager;
 mod time_handler;
 mod time_manager;
 mod training;
 mod travel;
+mod update_index_handler;
 mod weapon_selection_handler;
 mod workshop_map_wrapper;
 mod workshop_maps_loader;
@@ -56,6 +61,12 @@ pub use multiplayer_manager::{
     Dictionary, KickResponse, MAX_SECONDS_UNTIL_AUTO_START, MultiplayerManager, NetworkSpawnable, Shared,
 };
 pub use network_player::NetworkPlayer;
+pub use network_player::body::{Achievement, Body, ThrownByNetwork};
+pub use network_player::packages::{
+    NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackage, write_state,
+};
+pub use network_syncable_object::NetworkSyncableObject;
+pub use network_syncable_object::things::Things;
 pub use observation::{
     OBSERVATION_FLOATS, OBSERVATION_FLOATS_PER_PLAYER, OBSERVATION_GROUND_RAYS, OBSERVATION_LOOSE_WEAPONS,
     OBSERVATION_PLAYERS, OBSERVATION_PROJECTILES,
@@ -69,6 +80,7 @@ pub use p2p_package_handler::{P2PPackageHandler, Way};
 pub use p2p_statistics::{P2PStatistics, PacketTypeStatistics, SentInAMatch};
 pub use ping_handler::{PingHandler, PingMessage};
 pub use reward::{PlayerReward, Reward};
+pub use rounded_vectors::{ByteVector2, ShortVector2, hundredths_of};
 pub use script::{Script, state_of_the_generator};
 pub use single_map_ui::{LocalWorkshopWrapper, SingleMapUI};
 pub use stat_level::StatLevel;
@@ -76,6 +88,7 @@ pub use steam::{LobbyDistanceFilter, LobbyType, Steam, SteamRequest};
 pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;
 pub use training::{Action, ActionLimits, TrainingMatch};
+pub use update_index_handler::UpdateIndexHandler;
 pub use weapon_selection_handler::{
     SavedWeapons, SelectableWeapon, SingleWeaponUI, WeaponCategoryTag, WeaponCategoryUI, WeaponCell, WeaponOfThePlayer,
     WeaponSelectionHandler,

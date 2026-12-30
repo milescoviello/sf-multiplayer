@@ -13,6 +13,7 @@ use crate::matchmaking_handler::MatchmakingHandler;
 use crate::network_player::NetworkPlayer;
 use crate::p2p_package_handler::P2PPackageHandler;
 use crate::steam::Steam;
+use crate::update_index_handler::UpdateIndexHandler;
 
 pub mod arriving;
 pub mod clients;
@@ -34,6 +35,9 @@ pub struct MultiplayerManager {
     pub packet_handler: P2PPackageHandler,
     pub connected_clients: Vec<Option<ConnectedClientData>>,
     pub local_player_index: u8,
+    pub local_chat_manager: Option<usize>,
+    pub syncable_objects_have_control: bool,
+    pub update_index_handler: UpdateIndexHandler,
     pub last_time_stamp: u32,
     pub players: Vec<Option<usize>>,
     pub has_been_initialized_from_server: bool,

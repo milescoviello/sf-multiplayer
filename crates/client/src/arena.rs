@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use glam::{Affine3A, Quat, Vec2};
 use sf_characters::{Fighting, Input, MAP, News, PickedUp, Report, Stance, Toss};
-use sf_game::{Controls, Device, Game};
+use sf_game::{Controls, Device, Game, hundredths_of};
 use sf_maps::{Node, Part};
 use sf_physics::math::{self, Transform, vec3};
 use sf_physics::{BodyId, ShapeId};
@@ -86,7 +86,7 @@ impl Arena {
         Some(PlayerState {
             position: flat(place).to_array(),
             aim: report.aim,
-            stick_up: (report.stick_up * 100.0) as i8,
+            stick_up: hundredths_of(report.stick_up),
             movement: report.movement,
             fighting,
             weapon: report.weapon.map_or(0, |weapon| weapon + 1),

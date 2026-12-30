@@ -4,15 +4,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use glam::{Quat, Vec2, Vec3};
 use sf_characters::{DamageType, Input, KILLING_BLOW, Limb, PushKind};
+use sf_game::{
+    ByteVector2, NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackage, ShortVector2,
+    write_state,
+};
 use sf_protocol::control::{Op, Request, accepted_select_ack};
 use sf_protocol::packet::timestamp_of;
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
-use crate::network_player::{
-    NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackage, client_state_package_written_len,
-    create_network_weapon_package, send_new_client_state_package,
-};
 use crate::place::facing;
 use crate::shots::Fired;
 use crate::weapons::{MapWeapon, NewWeapon, drop_request, put_away_request, throw_request};
@@ -63,31 +63,29 @@ pub fn decode_player_state(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Opti
 
 fn state_packages(state: &PlayerState, shots: &[Fired]) -> (NetworkPositionPackage, NetworkWeaponPackage) {
     let position = NetworkPositionPackage {
-        position: state.position.map(|part| (part * HUNDREDTHS) as i16),
-        rotation: state.aim.map(|part| (part * HUNDREDTHS) as i8),
+        position: ShortVector2::new(state.position),
+        rotation: ByteVector2::new(state.aim),
         y_value: state.stick_up,
         movement_type: state.movement,
     };
     let projectiles: Vec<ProjectilePackage> = shots
         .iter()
-        .map(|shot| {
-            let [up, across] = (shot.from * HUNDREDTHS).to_array().map(|part| part as i16);
-            let [toward_up, toward_across] = (shot.toward * HUNDREDTHS).to_array().map(|part| part as i8);
-            ProjectilePackage {
-                shoot_position: [up, across],
-                shoot_vector: [toward_up, toward_across],
-                sync_index: shot.snake.unwrap_or(NO_SNAKE),
-            }
+        .map(|shot| ProjectilePackage {
+            shoot_position: ShortVector2::new(shot.from.to_array()),
+            shoot_vector: ByteVector2::new(shot.toward.to_array()),
+            sync_index: shot.snake.unwrap_or(NO_SNAKE),
         })
         .collect();
-    let weapon = create_network_weapon_package(state.fighting, projectiles, state.weapon);
-    (position, weapon)
+    let projectile_packages = if state.fighting == ATTACKING { projectiles } else { Vec::new() };
+    (position, NetworkWeaponPackage { weapon_type: state.weapon, fight_state: state.fighting, projectile_packages })
 }
 
 fn report_body(state: &PlayerState, shots: &[Fired], sent: u16) -> Result<Vec<u8>, PackageOverflow> {
+    const BYTES_WITHOUT_SHOTS: usize = 12;
+    const BYTES_OF_A_SHOT: usize = 8;
     let (position, weapon) = state_packages(state, shots);
-    let mut body = send_new_client_state_package(&position, &weapon)?;
-    let written = client_state_package_written_len(&weapon);
+    let mut body = write_state(&position, &weapon)?;
+    let written = BYTES_WITHOUT_SHOTS + BYTES_OF_A_SHOT * weapon.projectile_packages.len();
     let mut extension = sent.to_le_bytes().to_vec();
     extension.push(SEND_TIME_FOLLOWS);
     if written + extension.len() <= body.len() {
@@ -422,25 +420,25 @@ impl Connection {
     }
 
     pub fn push(&self, target: u8, push: &Push) -> io::Result<()> {
-        let [up, across] = (push.force / HUNDREDTHS).to_array().map(|part| part as i8);
+        let force = ByteVector2::with_big_numbers(push.force.to_array());
         let mut body = Writer::default();
-        body.u8(push.limb as u8).i8(up).i8(across).u8(push.kind.to_unity());
+        body.u8(push.limb as u8).i8(force.x).i8(force.y).u8(push.kind.to_unity());
         self.tell_of(target, MsgType::PLAYER_FORCE_ADDED, &body.finish())
     }
 
     pub fn break_a_piece(&self, BrokenPiece { index, force, multiplier }: BrokenPiece) -> io::Result<()> {
-        let [up, across] = (force * HUNDREDTHS).to_array().map(|part| part as i16);
+        let force = ShortVector2::new(force.to_array());
         let mut body = Writer::default();
-        body.u16(index).i16(up).i16(across).f32(multiplier);
+        body.u16(index).i16(force.x).i16(force.y).f32(multiplier);
         let kind = MsgType::OBJECT_DESTRUCTION_COLLISION;
         self.send(&Packet::new(kind, &body.finish()).from_user(self.steam_id).on(channel::OBJECT_EVENT))
     }
 
     pub fn push_a_thing(&self, index: u16, impulse: Vec2) -> io::Result<()> {
         const WHOLE_THING: u8 = 0;
-        let [up, across] = (impulse / HUNDREDTHS).to_array().map(|part| part as i8);
+        let impulse = ByteVector2::with_big_numbers(impulse.to_array());
         let mut body = Writer::default();
-        body.u16(index).u8(WHOLE_THING).i8(up).i8(across).u8(PushKind::Impulse.to_unity());
+        body.u16(index).u8(WHOLE_THING).i8(impulse.x).i8(impulse.y).u8(PushKind::Impulse.to_unity());
         self.send(
             &Packet::new(MsgType::PLAYER_FORCE_ADDED, &body.finish())
                 .from_user(self.steam_id)
@@ -794,15 +792,14 @@ fn player_update(body: &[u8]) -> Option<(Vec<Fired>, PlayerState, Option<u16>)> 
 
 impl PlayerState {
     fn encode(&self, shots: &[Fired]) -> Vec<u8> {
-        let [up, across] = self.position.map(|part| (part * HUNDREDTHS) as i16);
-        let [aim_up, aim_across] = self.aim.map(|part| (part * HUNDREDTHS) as i8);
+        let (place, aim) = (ShortVector2::new(self.position), ByteVector2::new(self.aim));
         let mut body = Writer::default();
-        body.i16(up).i16(across).i8(aim_up).i8(aim_across).i8(self.stick_up);
+        body.i16(place.x).i16(place.y).i8(aim.x).i8(aim.y).i8(self.stick_up);
         body.u8(self.movement).u8(self.fighting).u16(shots.len() as u16);
         for shot in shots {
-            let [up, across] = (shot.from * HUNDREDTHS).to_array().map(|part| part as i16);
-            let [toward_up, toward_across] = (shot.toward * HUNDREDTHS).to_array().map(|part| part as i8);
-            body.i16(up).i16(across).i8(toward_up).i8(toward_across).u16(shot.snake.unwrap_or(NO_SNAKE));
+            let from = ShortVector2::new(shot.from.to_array());
+            let toward = ByteVector2::new(shot.toward.to_array());
+            body.i16(from.x).i16(from.y).i8(toward.x).i8(toward.y).u16(shot.snake.unwrap_or(NO_SNAKE));
         }
         body.u8(self.weapon);
         body.finish()
