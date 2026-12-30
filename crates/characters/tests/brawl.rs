@@ -6,7 +6,8 @@ use sf_characters::puppet::{GUN, SWORD, ground, puppet};
 use sf_characters::{
     BowHandler, Brawl, Damage, Event, HealthHandler, Input, Leftover, Limb, Moment, Piece, Report, Stance, Thing, Toss,
 };
-use sf_maps::{Hazard, Makes, Node, Part, PhysicsSettings};
+use sf_maps::draw::ShakingCamera;
+use sf_maps::{Body, Hazard, Makes, Node, Part, PhysicsSettings};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
@@ -181,15 +182,26 @@ fn lava_burns_edges_kill_and_nothing_does_between_fights() {
     assert!(!arena.brawl.fighters[0].info.is_dead && arena.place(0, Limb::Head).y > 1.6);
 }
 
+fn camera() -> ShakingCamera {
+    let (file_order, mass, drag, angular_drag, constraints) = (0, 1.0, 0.0, 0.0, 0);
+    let (gravity, kinematic, is_smoothed) = (false, false, false);
+    let ball = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+    let mut base = ground([0.0; 3], [1.0; 3]);
+    base.nodes[0].parts = vec![Part::Body(ball)];
+    ShakingCamera { base, camera: [0.0; 3], stand: [0.0; 3], multiplier: 1.0 }
+}
+
 #[test]
 fn only_what_kills_shakes_the_camera() {
     let dies_on = |hazard: Hazard| {
         let mut arena = Arena::new(&[0.0]);
+        arena.brawl.hang_the_camera(&mut arena.stage, &camera());
         arena.brawl.hazards.insert(0, hazard);
         arena.brawl.fighters[0].health_handler.health = 1.0;
         arena.play(1);
         assert!(arena.brawl.fighters[0].info.is_dead, "{hazard:?}");
-        arena.brawl.shakes.iter().any(|shake| (shake.magnitude() - 1.0).abs() < 1e-3)
+        arena.play(1);
+        arena.brawl.camera.expect("a camera").place(&arena.stage.scene).magnitude() > 1e-3
     };
     assert_eq!([Hazard::Lava, Hazard::Edge].map(dies_on), [false, true]);
 }
