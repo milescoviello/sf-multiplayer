@@ -158,7 +158,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     `Class.method`, `port` or `inline`, `path#function` or `path::Type::function`, a note, and optional bit-for-bit proof:
     `alike in COMPARISON`, or `recorded in FILE#ROW` for a test that compares its file, row by row, with what the
     game's own code gave. `own` names an own version and stays open; `missing` stays open. There is no `skip`
-    verdict. `cargo run -p sf-progress -- todo [CLASS]` lists every unfinished method, the largest first.
+    verdict. `cargo run -p sf-progress -- todo [CLASS]` lists every unfinished method, the largest first;
+  - no row is needed for what has no code of its own: a method that is empty in the game (no code, only a return, or a
+    constructor that only calls the one of its parent) is green, what the compiler makes around a coroutine has the color
+    of the coroutine's `MoveNext`, and a type without methods is green when there is a type of that name in Rust.
 
   `cargo run -p sf-progress -- site OUT_DIR` makes the pages locally. Parts of the game that are missing from the list
   belong into it.

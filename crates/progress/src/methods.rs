@@ -9,6 +9,7 @@ use crate::report::{Kind, State};
 const FOLDER: &str = "docs/ported";
 const ALL: &str = "methods.tsv";
 const OWN: &str = "own:";
+const MOVE_NEXT: &str = "MoveNext";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Port {
@@ -16,6 +17,14 @@ pub struct Port {
     pub note: String,
     pub proof: Option<String>,
     pub inline: bool,
+}
+
+impl Port {
+    pub fn in_words(&self) -> String {
+        let place = if self.inline { format!("{} (inline)", self.place) } else { self.place.clone() };
+        let more = self.proof.iter().chain((!self.note.is_empty()).then_some(&self.note));
+        more.fold(place, |text, more| format!("{text}; {more}"))
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -190,6 +199,15 @@ impl Methods {
         }
     }
 
+    pub fn code_of_its_coroutine<'a>(&'a self, method: &Method<'a>) -> Option<Method<'a>> {
+        let is_made_around_it = method.class.contains(">c__Iterator") && method.name != MOVE_NEXT;
+        is_made_around_it.then(|| self.of(method.class).find(|other| other.name == MOVE_NEXT))?
+    }
+
+    pub fn has_answer(&self, method: &Method) -> bool {
+        self.answers.contains_key(&method.full_name())
+    }
+
     fn inventory_of(&self, full_name: &str) -> Option<(&str, usize)> {
         self.bytes.iter().find_map(|(class, methods)| {
             methods
@@ -232,5 +250,48 @@ pub fn left(root: &Path, class: Option<&&str>) -> Result<String, Box<dyn Error>>
 impl Method<'_> {
     pub fn full_name(&self) -> String {
         format!("{}.{}", self.class, self.name)
+    }
+
+    pub fn does_nothing(&self) -> Option<&'static str> {
+        const ONLY_RETURNS: usize = 1;
+        const ONLY_CALLS_THE_ONE_OF_ITS_PARENT: usize = 7;
+        match (self.bytes, self.name) {
+            (0, _) => Some("the game has no code for it"),
+            (ONLY_RETURNS, _) => Some("does nothing in the game"),
+            (ONLY_CALLS_THE_ONE_OF_ITS_PARENT, ".ctor") => Some("a constructor that does nothing of its own"),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Methods;
+
+    fn methods() -> Methods {
+        let mut methods = Methods::default();
+        let inventory = "A\t.ctor:7 Awake:1 Load:20 Show:7\nA.<Load>c__Iterator0\t.ctor:7 Dispose:15 MoveNext:90";
+        methods.list(inventory).expect("an inventory");
+        methods
+    }
+
+    #[test]
+    fn a_method_without_code_does_nothing() {
+        let methods = methods();
+        let empty: Vec<&str> =
+            methods.of("A").filter(|method| method.does_nothing().is_some()).map(|method| method.name).collect();
+        assert_eq!(empty, [".ctor", "Awake"]);
+    }
+
+    #[test]
+    fn what_is_made_around_a_coroutine_stands_for_its_code() {
+        let methods = methods();
+        let class = "A.<Load>c__Iterator0";
+        let code: Vec<Option<&str>> = methods
+            .of(class)
+            .map(|method| methods.code_of_its_coroutine(&method).map(|coroutine| coroutine.name))
+            .collect();
+        assert_eq!(code, [Some("MoveNext"), Some("MoveNext"), None]);
+        assert!(methods.of("A").all(|method| methods.code_of_its_coroutine(&method).is_none()));
     }
 }
