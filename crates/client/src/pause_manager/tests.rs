@@ -279,7 +279,7 @@ impl Menu {
             Held::Mouse(3),
         ];
         let hands = Hands(dice.one_in(4).then(|| dice.of(&keys)));
-        let frame = Frame { seconds, unscaled_seconds };
+        let frame = Frame { seconds, unscaled_seconds, pause_time: self.own.pause_time };
         self.own.begin_a_frame(frame);
         let devices = [0, 1].map(|pad| self.press(pad, dice));
         self.act(dice, answers);
@@ -392,7 +392,7 @@ fn a_pause_ends_a_moment_after_the_menu_is_closed() {
     let mut menu = Builder::default().build(&mut Dice::begin("a pause"));
     let own = &mut menu.own;
     let escape = Presses { escape: true, ..idle(&[]) };
-    let (frame, hands) = (Frame { seconds: TICK, unscaled_seconds: TICK }, Hands(None));
+    let (frame, hands) = (Frame::of(TICK), Hands(None));
     own.update(frame, escape, &hands);
     assert!(own.is_paused && own.is_blurred && own.pause_time == 0.0);
     own.update(frame, escape, &hands);

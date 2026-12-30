@@ -63,7 +63,7 @@ impl BossHealth {
 
     pub(crate) fn update(&mut self, boss: &HealthHandler, is_shown: bool, seconds: f32) {
         self.is_shown = is_shown;
-        self.coroutines.pass(seconds);
+        self.coroutines.begin_a_frame(seconds);
         let due = self.coroutines.due_after_the_updates();
         if is_shown {
             if boss.health > self.boss_hp {

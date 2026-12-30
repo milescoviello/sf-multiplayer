@@ -78,8 +78,11 @@ impl GhostPlatform {
 }
 
 impl Script for GhostPlatform {
+    fn begin_a_frame(&mut self, seconds: f32) {
+        self.coroutines.begin_a_frame(seconds);
+    }
+
     fn update(&mut self, moment: &mut Moment) {
-        self.coroutines.pass(moment.seconds);
         if self.start_after > 0.0 {
             self.start_after -= moment.seconds;
             return;

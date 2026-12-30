@@ -63,6 +63,8 @@ static partial class Objects
         Engine.On("Transform::INTERNAL_get_rotation", new Move((own, value) => WriteTurn(value, new float[3], 1f)));
         Engine.On("Transform::INTERNAL_CALL_TransformPoint", new Bring((own, at, value) => Write(value, Under(own).At + Read(at))));
         Engine.On("Quaternion::INTERNAL_CALL_Inverse", new Move((turn, value) => WriteTurn(value, new float[3], 1f)));
+        Engine.On("Transform::INTERNAL_get_localPosition", new Move((own, value) => Write(value, Under(own).At - AboveIt(Under(own)))));
+        Engine.On("Transform::INTERNAL_set_localPosition", new Move((own, value) => MoveTo(Under(own), AboveIt(Under(own)) + Read(value))));
         Engine.On("Transform::INTERNAL_get_localScale", new Move((own, value) => Write(value, Under(own).Scale)));
         Engine.On("Transform::INTERNAL_set_localScale", new Move((own, value) => Under(own).Scale = Read(value)));
         Engine.On("RectTransform::INTERNAL_get_rect", new Move((own, value) => WriteRect(value, Under(own))));
@@ -151,6 +153,8 @@ static partial class Objects
         own.Above?.Below.Add(own);
         if (stays == 0 && own.Above != null) MoveTo(own, own.At + own.Above.At);
     }
+
+    static Vector3 AboveIt(Place own) => own.Above == null ? Vector3.zero : own.Above.At;
 
     static void MoveTo(Place own, Vector3 at)
     {

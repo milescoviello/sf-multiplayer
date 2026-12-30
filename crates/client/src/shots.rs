@@ -451,7 +451,7 @@ impl Flying {
         if !is_active(&kind.sight.parents, &self.active, index) {
             return;
         }
-        self.with_animation(kind, index, frame, |animation, target| animation.play(frame, target));
+        self.with_animation(kind, index, frame, |animation, target| animation.play(frame, target, true));
     }
 
     fn burst(&mut self, kind: &Kind, burst: &Burst, frame: Frame) {
@@ -557,6 +557,7 @@ impl Flying {
     fn step(&mut self, kind: &Kind, frame: Frame) {
         for index in 0..self.animations.len() {
             self.with_animation(kind, index, frame, |animation, target| {
+                animation.begin_a_frame(frame.seconds);
                 animation.after_the_updates(frame, target);
                 animation.end_of_frame(frame, target);
             });

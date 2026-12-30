@@ -116,10 +116,9 @@ impl Live {
         }
     }
 
-    pub fn play(&mut self, element: &Element) {
-        let still = Frame { seconds: 0.0, unscaled_seconds: 0.0 };
+    pub fn play(&mut self, element: &Element, is_seen: bool) {
         if let Some((animation, rect)) = self.animation(element) {
-            animation.play(still, rect);
+            animation.play(Frame::of(0.0), rect, is_seen);
         }
     }
 
@@ -135,18 +134,19 @@ impl Live {
         self.state_animation.as_ref().map(|animation| animation.state1)
     }
 
-    pub fn step(&mut self, frame: Frame, frame_of_animations: Frame) {
+    pub fn step(&mut self, frame: Frame) {
         if let Some(animation) = &mut self.state_animation {
             animation.update(frame, &mut self.rect);
         }
         if let Some(animation) = &mut self.code_animation {
-            animation.after_the_updates(frame_of_animations, &mut self.rect);
+            animation.begin_a_frame(frame.seconds);
+            animation.after_the_updates(frame, &mut self.rect);
         }
     }
 
-    pub fn end_of_frame(&mut self, frame: Frame, frame_of_animations: Frame) {
+    pub fn end_of_frame(&mut self, frame: Frame) {
         if let Some(animation) = &mut self.code_animation {
-            animation.end_of_frame(frame_of_animations, &mut self.rect);
+            animation.end_of_frame(frame, &mut self.rect);
         }
         if let Some(animation) = &mut self.state_animation {
             animation.end_of_frame(frame, &mut self.rect);

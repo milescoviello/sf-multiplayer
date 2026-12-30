@@ -8,6 +8,7 @@ use glam::Vec2;
 use sf_characters::{DamageType, Event, PickedUp, SetMovementAbility};
 use sf_game::{Happening, MapWrapper};
 use sf_maps::draw::Art;
+use sf_stage::Frame;
 use sf_world::GameFiles;
 use winit::keyboard::KeyCode;
 
@@ -440,7 +441,7 @@ impl Online {
             announcer.show_what_is_typed(talk.as_ref().and_then(Talk::typed), unscaled_seconds);
         }
         if let Some(talk) = talk {
-            talk.step(unscaled_seconds, seconds, |slot| fight.head(slot));
+            talk.step(Frame { seconds, unscaled_seconds, pause_time: 1.0 }, |slot| fight.head(slot));
         }
     }
 

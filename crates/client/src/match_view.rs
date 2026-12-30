@@ -94,8 +94,8 @@ impl MatchView {
     }
 
     pub fn show_the_frame(&mut self, game: &mut Game, passed: &Passed) -> Option<MapTurn> {
-        let Passed { seconds, unscaled_seconds, realtime_seconds } = *passed;
-        let frame = Frame { seconds, unscaled_seconds };
+        let Passed { seconds, unscaled_seconds, realtime_seconds, pause_time } = *passed;
+        let frame = Frame { seconds, unscaled_seconds, pause_time };
         self.tell_the_events(game);
         let fight = Fight::of(game);
         self.show.follow(&fight, &game.brawl.bursts, &fight.lit(), seconds);

@@ -123,7 +123,7 @@ impl Game {
     }
 
     pub(crate) fn update_the_maps(&mut self, seconds: f32) {
-        let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
+        let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds, pause_time: self.time.pause_time };
         let maps = &mut self.manager.maps;
         maps.global_position = maps.holder.position;
         maps.animation.update(frame, &mut maps.holder);
@@ -152,7 +152,7 @@ impl Game {
 
     pub(crate) fn end_the_frame_of_the_maps(&mut self, seconds: f32) {
         const REMOVED_AFTER_SECONDS: f32 = 5.0;
-        let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds };
+        let frame = Frame { seconds, unscaled_seconds: self.unscaled_seconds, pause_time: self.time.pause_time };
         let maps = &mut self.manager.maps;
         maps.animation.end_of_frame(frame, &mut maps.holder);
         if std::mem::take(&mut maps.lets_things_shrink) {

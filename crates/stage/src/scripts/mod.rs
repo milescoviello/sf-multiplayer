@@ -145,6 +145,7 @@ impl Clone for Box<dyn Script> {
 }
 
 pub trait Script: Copied + Send {
+    fn begin_a_frame(&mut self, _: f32) {}
     fn fixed_update(&mut self, _: &mut Moment) {}
     fn on_collision_enter(&mut self, _: &mut Moment, _: &Touch) {}
     fn on_collision_stay(&mut self, _: &mut Moment, _: &Touch) {}

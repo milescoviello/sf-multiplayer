@@ -462,7 +462,8 @@ impl Viewer {
             }
             Some(MapTurn::GoOnline | MapTurn::Fail) | None => {}
         }
-        let online = Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds };
+        let online =
+            Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds, pause_time: 1.0 };
         let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
         self.open.iter_mut().for_each(|open| open.painter.step(times.seconds));
         let after = self.move_the_camera_rig(&times, turn);
@@ -544,7 +545,8 @@ impl Viewer {
                 tick: self.input_manager.tick(&self.input),
             },
         };
-        let frame = Frame { seconds: seconds * own.pause_time, unscaled_seconds: seconds };
+        let pause_time = own.pause_time;
+        let frame = Frame { seconds: seconds * pause_time, unscaled_seconds: seconds, pause_time };
         own.begin_a_frame(frame);
         own.update(frame, presses, &self.input);
         open.painter.is_blurred = own.is_blurred;

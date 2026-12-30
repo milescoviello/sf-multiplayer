@@ -75,6 +75,7 @@ pub(crate) struct Statics {
     pub time_scale: f32,
     pub time: f32,
     pub is_paused: bool,
+    pub pause_time: f32,
     pub is_typing: bool,
     pub is_network_match: bool,
     pub can_die: bool,
@@ -243,7 +244,7 @@ impl Fighter {
         statics: &Statics,
     ) {
         let Moment { seconds, real_seconds } = moment;
-        self.frame = Frame { seconds, unscaled_seconds: real_seconds };
+        self.frame = Frame { seconds, unscaled_seconds: real_seconds, pause_time: statics.pause_time };
         self.held.iter_mut().for_each(|held| held.has_just_come_on = false);
         if self.is_disarmed {
             Fighting::drop_weapon(self, anatomy, stage);

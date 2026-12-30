@@ -44,6 +44,7 @@ pub struct Brawl {
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_paused: bool,
+    pub pause_time: f32,
     pub is_typing: bool,
     pub ends_with_the_last_one: bool,
     pub is_network_match: bool,
@@ -99,6 +100,7 @@ impl Brawl {
             is_fight_on: true,
             is_in_the_menu: false,
             is_paused: false,
+            pause_time: 1.0,
             is_typing: false,
             ends_with_the_last_one: false,
             is_network_match: false,
@@ -365,7 +367,8 @@ impl Brawl {
         self.clock += f64::from(moment.seconds);
         self.shells_fly_for -= moment.seconds;
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
-        let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
+        let frame =
+            Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds, pause_time: self.pause_time };
         let updated_levels: Vec<u64> = self.levels.keys().copied().collect();
         self.prepare_the_levels();
         self.pass_the_levels(stage, frame, |id| id == START);
@@ -435,6 +438,7 @@ impl Brawl {
             time_scale: self.time_scale,
             time: self.clock as f32,
             is_paused: self.is_paused,
+            pause_time: self.pause_time,
             is_typing: self.is_typing,
             is_network_match: self.is_network_match,
             can_die: self.takes_damage(),

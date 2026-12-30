@@ -73,11 +73,12 @@ impl Clone for Luck {
 pub struct Frame {
     pub seconds: f32,
     pub unscaled_seconds: f32,
+    pub pause_time: f32,
 }
 
 impl Frame {
     pub fn of(seconds: f32) -> Self {
-        Self { seconds, unscaled_seconds: seconds }
+        Self { seconds, unscaled_seconds: seconds, pause_time: 1.0 }
     }
 }
 
@@ -196,7 +197,7 @@ pub struct Moment<'a> {
     pub happened: &'a mut Vec<Happening>,
     pub node: usize,
     pub seconds: f32,
-    pub unscaled_seconds: f32,
+    whole_frame: Frame,
     pub asked: Vec<Call>,
     pub distances_to_hit: &'a mut BTreeMap<usize, f32>,
     looks: &'a mut BTreeMap<usize, Look>,
@@ -534,6 +535,7 @@ impl Level {
         let seconds = frame.seconds;
         (self.frame, self.seconds_now) = (frame, seconds);
         self.copies.values_mut().for_each(|copy| copy.start_the_frame(stage, frame));
+        self.scripts.iter_mut().filter_map(|(_, script)| script.as_mut()).for_each(|own| own.begin_a_frame(seconds));
         self.run(stage, seconds, |script, moment| script.update(moment));
     }
 
@@ -697,7 +699,7 @@ impl Level {
             happened: &mut self.happened,
             node,
             seconds,
-            unscaled_seconds: self.frame.unscaled_seconds,
+            whole_frame: self.frame,
             asked: vec![],
             state1: None,
             distances_to_hit: &mut self.distances_to_hit,
@@ -890,7 +892,7 @@ impl Moment<'_> {
     }
 
     pub fn frame(&self) -> Frame {
-        Frame { seconds: self.seconds, unscaled_seconds: self.unscaled_seconds }
+        Frame { seconds: self.seconds, ..self.whole_frame }
     }
 
     pub fn set_state1(&mut self, on: bool) {

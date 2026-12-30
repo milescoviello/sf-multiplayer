@@ -130,10 +130,10 @@ impl LoadingScreenManager {
     }
 
     pub fn update(&mut self, passed: &Passed) -> After {
-        let &Passed { seconds, unscaled_seconds, .. } = passed;
+        let &Passed { seconds, unscaled_seconds, pause_time, .. } = passed;
         self.fade(seconds);
         let after = self.go_on_failing(passed);
-        self.board.step(Frame { seconds, unscaled_seconds }, false);
+        self.board.step(Frame { seconds, unscaled_seconds, pause_time });
         let slid = Vec3::Z * self.camera();
         let world: Vec<Affine3A> =
             self.sight.placed.world.iter().map(|world| Affine3A::from_translation(slid) * *world).collect();
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn it_says_why_after_a_second_and_starts_over_four_seconds_later() {
         const FRAME: f32 = 1.0 / 64.0;
-        let passed = Passed { seconds: 0.0, unscaled_seconds: FRAME, realtime_seconds: FRAME };
+        let passed = Passed { seconds: 0.0, unscaled_seconds: FRAME, realtime_seconds: FRAME, pause_time: 1.0 };
         let mut now = LoadFail::Waits { seconds: 0.0, error: ConnectionErrorType::SteamNotInit };
         let mut says_why_in = None;
         for frame in 1.. {
