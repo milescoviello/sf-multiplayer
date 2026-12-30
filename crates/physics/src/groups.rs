@@ -30,6 +30,10 @@ impl Ids {
         self.freed.push(id);
     }
 
+    pub fn use_up_freed(&mut self, count: usize) {
+        self.freed.truncate(self.freed.len().saturating_sub(count));
+    }
+
     /// The engine hands these out before the ids that were free already.
     fn grow(&mut self, places: std::ops::Range<usize>) {
         self.freed.splice(0..0, (self.next..places.start).rev());
@@ -138,16 +142,21 @@ impl Joined {
 pub struct Groups {
     switched: Vec<(usize, bool)>,
     unplaced: Vec<usize>,
+    unplaced_elsewhere: usize,
     held: BTreeSet<usize>,
     just_held: BTreeSet<usize>,
-    stand_ins_of: BTreeMap<usize, Vec<usize>>,
+    stand_ins: Vec<usize>,
+    stand_ins_of: BTreeMap<usize, (usize, Vec<usize>)>,
     ids: Ids,
     of_body: Vec<usize>,
+    nodes: Ids,
+    nodes_until: usize,
+    node_of: Vec<usize>,
+    passing_nodes: Vec<usize>,
     by_id: BTreeMap<usize, Group>,
     resting_joints: Vec<Link>,
     woken_last: BTreeSet<usize>,
     taken: usize,
-    passing: usize,
     places: usize,
     ids_until: usize,
     joined: Joined,
@@ -158,16 +167,21 @@ impl Default for Groups {
         Self {
             switched: vec![],
             unplaced: vec![],
+            unplaced_elsewhere: 0,
             held: BTreeSet::new(),
             just_held: BTreeSet::new(),
+            stand_ins: vec![],
             stand_ins_of: BTreeMap::new(),
             ids: Ids::default(),
             of_body: vec![],
+            nodes: Ids::default(),
+            nodes_until: PLACES_AT_FIRST,
+            node_of: vec![],
+            passing_nodes: vec![],
             by_id: BTreeMap::new(),
             resting_joints: vec![],
             woken_last: BTreeSet::new(),
             taken: 0,
-            passing: 0,
             places: PLACES_AT_FIRST,
             ids_until: PLACES_AT_FIRST,
             joined: Joined::default(),
@@ -179,20 +193,46 @@ impl Groups {
     pub fn add_body(&mut self, body: usize) {
         if self.of_body.len() <= body {
             self.of_body.resize(body + 1, GONE);
+            self.node_of.resize(body + 1, GONE);
         }
-        self.take_places(1);
+        self.node_of[body] = self.take_a_node();
         self.wait_for_a_place(body);
     }
 
-    pub fn take_places_until_the_next_step(&mut self, count: usize) {
-        self.take_places(count);
-        self.passing += count;
+    pub fn add_bodies_elsewhere(&mut self, count: usize) {
+        for _ in 0..count {
+            self.take_a_node();
+        }
+        self.unplaced_elsewhere += count;
     }
 
-    pub fn take_places(&mut self, count: usize) {
-        self.taken += count;
+    pub fn add_bodies_elsewhere_behind(&mut self, gone: usize, count: usize) {
+        let left: Vec<usize> = (0..gone).map(|_| self.take_a_node()).collect();
+        self.add_bodies_elsewhere(count);
+        self.taken -= gone;
+        for node in left {
+            self.nodes.give_back(node);
+        }
+    }
+
+    pub fn take_a_place_until_the_next_step(&mut self) {
+        let node = self.take_a_node();
+        self.passing_nodes.push(node);
+    }
+
+    fn take_a_node(&mut self) -> usize {
+        self.taken += 1;
         while self.taken > self.places {
             self.places *= 2;
+        }
+        self.make_nodes();
+        self.nodes.take()
+    }
+
+    fn make_nodes(&mut self) {
+        if self.places > self.nodes_until {
+            self.nodes.grow(self.nodes_until..self.places);
+            self.nodes_until = self.places;
         }
     }
 
@@ -206,6 +246,7 @@ impl Groups {
         let wanted = self.taken + held_bodies + links.map(|link| link.held().count()).sum::<usize>();
         if wanted > self.places {
             self.places = wanted.next_multiple_of(ROUNDED_TO);
+            self.make_nodes();
         }
         if self.places > self.ids_until {
             self.ids.grow(self.ids_until..self.places);
@@ -219,7 +260,10 @@ impl Groups {
     }
 
     pub fn remove_bodies(&mut self, bodies: &[usize]) {
-        self.taken -= bodies.len() + std::mem::take(&mut self.passing);
+        let passing = std::mem::take(&mut self.passing_nodes);
+        self.taken -= bodies.len() + passing.len();
+        let leaving = bodies.iter().map(|body| self.node_of[*body]);
+        leaving.chain(passing).for_each(|node| self.nodes.give_back(node));
         let mut empty = BTreeSet::new();
         self.resting_joints.retain(|link| !link.held().any(|body| bodies.contains(&body)));
         self.unplaced.retain(|body| !bodies.contains(body));
@@ -240,6 +284,9 @@ impl Groups {
 
     pub fn connect(&mut self, new: &[Link]) {
         self.switch();
+        for _ in 0..std::mem::take(&mut self.unplaced_elsewhere) {
+            self.ids.take();
+        }
         let (resting, new): (Vec<Link>, Vec<Link>) = std::mem::take(&mut self.resting_joints)
             .into_iter()
             .chain(new.iter().copied())
@@ -419,13 +466,25 @@ impl Groups {
         for id in changed {
             self.build_again(id);
         }
+        self.lend_nodes_to_the_stand_ins();
+    }
+
+    /// The nodes come back in another order than they went, and that decides which ones the next bodies get.
+    fn lend_nodes_to_the_stand_ins(&mut self) {
+        let bodies = std::mem::take(&mut self.stand_ins);
+        let mut lent: Vec<(usize, usize)> =
+            bodies.into_iter().map(|body| (self.node_of[body], self.nodes.take())).collect();
+        lent.sort_by_key(|(node, _)| *node);
+        for (_, lent) in lent {
+            self.nodes.give_back(lent);
+        }
     }
 
     /// The engine solves the groups as they were built. Those with the same held body become one only afterwards: the
     /// held bodies come one after the other, and each joins its groups to the one of its first link.
     pub fn meet_at_the_held(&mut self) {
         let mut joined = Joined::default();
-        for (body, groups) in std::mem::take(&mut self.stand_ins_of) {
+        for (body, groups) in std::mem::take(&mut self.stand_ins_of).into_values() {
             let kept = joined.end_of(groups[0]).id;
             self.of_body[body] = kept;
             if let Some(group) = self.by_id.get_mut(&kept) {
@@ -469,8 +528,9 @@ impl Groups {
         }
         for (body, id) in stand_ins.iter().zip(ids_of_stand_ins) {
             self.of_body[*body] = UNPLACED;
-            self.stand_ins_of.entry(*body).or_default().push(last(id));
+            self.stand_ins_of.entry(self.node_of[*body]).or_insert_with(|| (*body, vec![])).1.push(last(id));
         }
+        self.stand_ins.extend(stand_ins);
         for (link, ends) in links.iter().zip(&ends) {
             if let Some(group) = ends.iter().flatten().next().and_then(|id| self.by_id.get_mut(&last(*id))) {
                 group.links.push_front(*link);
@@ -488,7 +548,7 @@ impl Groups {
     fn places_from_nothing(&self, members: &VecDeque<usize>, stand_ins: &[usize]) -> Vec<Place> {
         let (mut held, free): (Vec<usize>, Vec<usize>) = members.iter().partition(|body| self.held.contains(body));
         held.retain(|body| !stand_ins.contains(body));
-        held.sort_unstable_by_key(|body| Reverse(*body));
+        held.sort_unstable_by_key(|body| Reverse(self.node_of[*body]));
         let stand_ins = (0..stand_ins.len()).rev().map(Place::StandIn);
         held.into_iter().map(Place::Own).chain(stand_ins).chain(free.into_iter().map(Place::Own)).collect()
     }
@@ -591,6 +651,41 @@ mod tests {
     }
 
     #[test]
+    fn held_bodies_meet_in_the_order_of_their_nodes() {
+        let on_the_held = [[0, 2], [0, 3], [1, 4], [1, 5]];
+        let on_the_last_to_meet = |come_back: [usize; 2]| {
+            let mut groups = groups(6, &[]);
+            groups.remove_bodies(&[0, 1]);
+            for body in come_back {
+                groups.add_body(body);
+            }
+            for body in [0, 1] {
+                groups.hold(body, true);
+            }
+            let links = touching(&on_the_held).into_iter().map(|link| Link { are_held: [true, false], ..link });
+            groups.connect(&links.collect::<Vec<_>>());
+            groups.build_again_around(&[2, 4]);
+            let of_each = [2, 3, 4, 5].map(|body| groups.of(body));
+            groups.meet_at_the_held();
+            let last = Some(groups.ids.take());
+            of_each.iter().position(|id| *id == last).map(|place| on_the_held[place][0])
+        };
+        assert_eq!([on_the_last_to_meet([0, 1]), on_the_last_to_meet([1, 0])], [Some(0), Some(1)]);
+    }
+
+    #[test]
+    fn stand_ins_change_which_node_the_next_body_gets() {
+        let mut groups = groups(2, &[]);
+        groups.hold(0, true);
+        groups.connect(&[Link { are_held: [true, false], ..touching(&[[0, 1]])[0] }]);
+        let ground = Link { hold: Hold::Touch((0, 9)), bodies: [Some(0), None], are_held: [true, false] };
+        groups.connect(&[ground]);
+        groups.build_again_around(&[1]);
+        groups.add_body(2);
+        assert_eq!(groups.node_of, [0, 1, 3]);
+    }
+
+    #[test]
     fn a_player_that_is_held_and_let_go_keeps_the_joints_in_the_order_of_the_engine() {
         let joints = [
             [0, 9],
@@ -652,7 +747,7 @@ mod tests {
     #[test]
     fn a_second_place_for_a_held_body_can_be_one_too_many_and_the_new_ids_come_first() {
         let mut groups = groups(1, &[]);
-        groups.take_places(PLACES_AT_FIRST - 2);
+        groups.add_bodies_elsewhere(PLACES_AT_FIRST - 2);
         groups.add_body(1);
         groups.make_room(0, &[], &[]);
         groups.connect(&[]);
@@ -660,6 +755,6 @@ mod tests {
         groups.make_room(1, &[], &[]);
         groups.add_body(2);
         groups.connect(&[]);
-        assert_eq!(groups.of_body, [0, 1, PLACES_AT_FIRST]);
+        assert_eq!(groups.of_body, [0, PLACES_AT_FIRST - 1, PLACES_AT_FIRST]);
     }
 }

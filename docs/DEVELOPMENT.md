@@ -95,6 +95,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   parts of its maps, the camera and the state of the random numbers. With
   `| cargo run -p sf-progress -- note matches` the result goes to
   `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
+  `cargo run --release -p sf-game --example random_plays -- "<game folder>/StickFight_Data" FOLDER FIRST_SEED COUNT
+  [--weapons]` writes COUNT plays for the recorder: two players that act at random for 1,100 steps on six maps each. They
+  find what the kept matches do not show.
   `cargo run --release -p sf-game --example match_speed -- "<game folder>/StickFight_Data"` plays 16 fixed
   matches of 20,000 frames with players that move at random and prints a fingerprint of each, then how long a frame
   takes on one core and how many frames a second one match on each core makes. With `fingerprints` behind the folder it

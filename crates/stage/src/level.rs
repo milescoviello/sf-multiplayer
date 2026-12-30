@@ -499,6 +499,7 @@ impl Level {
 
     pub fn update(&mut self, stage: &mut Stage, frame: Frame) {
         self.start_the_frame(stage, frame);
+        self.go_on_after_the_updates(stage);
         self.end_the_frame(stage);
     }
 
@@ -507,6 +508,12 @@ impl Level {
         (self.frame, self.seconds_now) = (frame, seconds);
         self.copies.values_mut().for_each(|copy| copy.start_the_frame(stage, frame));
         self.run(stage, seconds, |script, moment| script.update(moment));
+    }
+
+    /// The engine first updates everyone, then goes on with the coroutines, moves what has clips and updates everyone late.
+    pub fn go_on_after_the_updates(&mut self, stage: &mut Stage) {
+        let seconds = self.frame.seconds;
+        self.copies.values_mut().for_each(|copy| copy.go_on_after_the_updates(stage));
         self.run(stage, seconds, |script, moment| script.after_the_updates(moment));
         self.follow_the_cues(stage, seconds);
         self.run(stage, seconds, |script, moment| script.play_clips(moment));

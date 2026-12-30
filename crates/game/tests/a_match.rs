@@ -311,3 +311,21 @@ fn the_wings_of_a_boss_beat_once_more_in_the_frame_that_takes_them_off() {
     run(&mut game, 1);
     assert_eq!(before.to_bits(), beat(&game).to_bits());
 }
+
+#[test]
+fn a_button_pressed_in_the_frame_that_leaves_the_room_still_counts() {
+    let mut game = with_two_players();
+    game.hurt(0, 500.0, Some(1));
+    let mut before = game.clone();
+    while game.manager.still_in_menu {
+        before = game.clone();
+        run(&mut game, 1);
+    }
+    let punch = Input { punch_pressed: true, ..Input::default() };
+    let counter_after = |mut game: Game, input: Input| {
+        game.frame(FRAME, &Controls { pressed: vec![], inputs: vec![(SECOND, input)] });
+        game.brawl.fighters[1].fighting.counter
+    };
+    assert_eq!(counter_after(before.clone(), punch), 0.0);
+    assert!(counter_after(before, Input::default()) > 0.0 && counter_after(game, punch) > 0.0);
+}

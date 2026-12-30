@@ -9,6 +9,8 @@ use sf_physics::unity::stored_rotation;
 use sf_stage::{Cue, Frame, Happening, Level, Luck, Stage};
 use sf_world::GameFiles;
 
+/// The engine frees their places only in the next step, so the bodies of the recorder come behind them.
+const BODIES_OF_THE_MENU: usize = 5;
 const FIELDS: [&str; 11] = ["on", "px", "py", "pz", "qx", "qy", "qz", "qw", "sx", "sy", "sz"];
 
 type State = [u32; 11];
@@ -635,7 +637,7 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
     let mut brawl = Brawl::new(files.anatomy.clone());
     brawl.is_fight_on = false;
     let objects = matched(&map.tree.nodes, recorded);
-    stage.scene.count_bodies_elsewhere(recorded.fillers);
+    stage.scene.count_bodies_elsewhere_behind(BODIES_OF_THE_MENU, recorded.fillers);
     stage.add(&what_the_recorder_adds(), None);
     let Draws { of_spawners, of_things } = draws_of(files, map, recorded);
     brawl.lucks = of_things;

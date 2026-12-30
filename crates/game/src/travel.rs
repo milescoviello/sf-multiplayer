@@ -126,6 +126,10 @@ impl Game {
         let maps = &mut self.manager.maps;
         maps.global_position = maps.holder.position;
         maps.animation.update(frame, &mut maps.holder);
+    }
+
+    /// The engine goes on with coroutines after all updates: whoever leaves the room still follows the buttons once more.
+    pub(crate) fn go_on_with_the_routines(&mut self) {
         let started_in_this_frame = self.manager.routines.split_off(self.manager.routines_to_resume);
         for routine in std::mem::take(&mut self.manager.routines) {
             match routine {

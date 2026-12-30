@@ -29,10 +29,11 @@ pub(crate) const FIRST_LAYER: u8 = 8;
 const FLAT_ENOUGH: f32 = 70.0;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Unfinished {
     seconds: f32,
     made_before: u64,
+    updated_levels: Vec<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -302,7 +303,10 @@ impl Brawl {
     }
 
     pub fn late_update(&mut self, stage: &mut Stage) {
-        if let Some(Unfinished { seconds, made_before }) = self.unfinished {
+        if let Some(Unfinished { seconds, made_before, updated_levels }) = self.unfinished.clone() {
+            self.frame_seconds = Some(seconds);
+            self.go_on_with_the_levels(stage, &updated_levels);
+            self.frame_seconds = None;
             self.pass_the_late_update_of_new_devices(stage, seconds, made_before);
         }
         for fighter in present(&mut self.fighters) {
@@ -336,6 +340,7 @@ impl Brawl {
         self.shells_fly_for -= moment.seconds;
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
+        let updated_levels = self.levels.keys().copied().collect();
         self.pass_the_levels(stage, frame);
         self.pass_the_killing_floors(stage);
         for index in 0..self.fighters.len() {
@@ -366,7 +371,7 @@ impl Brawl {
         self.note_the_weapons();
         self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
-        self.unfinished = Some(Unfinished { seconds: moment.seconds, made_before });
+        self.unfinished = Some(Unfinished { seconds: moment.seconds, made_before, updated_levels });
         self.frame_seconds = None;
     }
 

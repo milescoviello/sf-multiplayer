@@ -1834,6 +1834,7 @@ dependencies = [
 name = "sf-game"
 version = "1.0.0"
 dependencies = [
+ "fastrand",
  "serde",
  "serde_json",
  "sf-characters",

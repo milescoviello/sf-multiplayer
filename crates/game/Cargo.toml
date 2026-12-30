@@ -19,6 +19,7 @@ serde_json.workspace = true
 invented = ["sf-characters/puppet"]
 
 [dev-dependencies]
+fastrand.workspace = true
 sf-game = { path = ".", features = ["invented"] }
 
 [lints]

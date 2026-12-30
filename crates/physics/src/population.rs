@@ -22,7 +22,13 @@ pub struct BodyReference {
 impl Scene {
     pub fn count_bodies_elsewhere(&mut self, count: usize) {
         self.bodies_elsewhere = count;
-        self.groups.take_places(count);
+        self.groups.add_bodies_elsewhere(count);
+        self.shape_ids.use_up_freed(count);
+    }
+
+    pub fn count_bodies_elsewhere_behind(&mut self, gone: usize, count: usize) {
+        self.bodies_elsewhere = count;
+        self.groups.add_bodies_elsewhere_behind(gone, count);
     }
 
     pub fn number_from_zero(&mut self) {
@@ -48,7 +54,7 @@ impl Scene {
 
     /// The engine frees the place of a body only in the next step, also when the body is gone before that.
     pub fn number_of_a_passing_body(&mut self) -> usize {
-        self.groups.take_places_until_the_next_step(1);
+        self.groups.take_a_place_until_the_next_step();
         self.take_a_number()
     }
 
@@ -286,14 +292,15 @@ impl Scene {
         }
         if let Some(place) = self.new_shapes.iter().position(|new| *new == shape) {
             self.new_shapes.remove(place);
+            self.shape_ids.give_back(shape);
         } else {
             self.sweep.remove(shape);
+            self.leaving_shapes.push(shape);
         }
         self.drop_a_shape(shape);
         if let Some(body) = self.shapes[shape].body.take() {
             self.shapes_of_bodies[body].retain(|own| *own != shape);
         }
-        self.leaving_shapes.push(shape);
         self.leaving_numbers.extend(self.fixed_numbers.remove(&shape));
     }
 
