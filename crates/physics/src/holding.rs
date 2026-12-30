@@ -47,7 +47,7 @@ impl Scene {
         self.lead_to(body, &Transform { rotation, position });
     }
 
-    fn lead_to(&mut self, body: BodyId, place: &Transform) {
+    pub fn lead_to(&mut self, body: BodyId, place: &Transform) {
         self.targets.insert(body, place.child(&self.bodies[body].center_in_body));
         self.led_by_their_objects.insert(body);
     }

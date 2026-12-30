@@ -119,7 +119,7 @@ impl Level {
     }
 
     pub fn hold_everything(&mut self, stage: &mut Stage) {
-        for node in 0..self.tree.nodes.len() {
+        for node in self.in_the_order_of_the_file(|part| matches!(part, Part::Body(_))) {
             stage.set_kinematic(&mut self.tree, None, &mut self.added, (node, true));
         }
     }

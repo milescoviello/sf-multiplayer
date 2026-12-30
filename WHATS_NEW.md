@@ -3,12 +3,19 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: guns that lie on a map after a map change
+
+- A map that goes is held body by body in the order of its file, and a script that joins later runs behind all others, as
+  in the engine. Both decide in which order contacts are solved on the next map.
+- A gun that lies on a map and shrinks keeps its turn, also when some of its axes are frozen.
+- Guns and bodies of the map are the same here in every frame of a match that comes back to the same map, bit for bit.
+  They were off by the last digits after the first map change, 1,162 of 1,277 frames were the same.
+
 ## 2026-12-29: the same boss a second time
 
 - Whoever becomes the boss again in a later round moves as in the game to the last digit: its wings beat once more in
   the frame that takes them off, and a gun it takes again starts without the speed it had before the map changed.
-- In a recorded match with two such rounds both players are the same here in all 1,277 frames, bit for bit. The guns that
-  lie on its map are still off by the last digits after the first round (#492).
+- In a recorded match with two such rounds both players are the same here in all 1,277 frames, bit for bit.
 
 ## 2026-12-29: the waves and the ring of the boss
 

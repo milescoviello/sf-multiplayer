@@ -14,8 +14,6 @@ use crate::scripts::{
 };
 use crate::{Added, Stage, is_active, is_under, local, object, vector};
 
-const AFTER_ALL_OF_THE_FILE: i64 = i64::MAX;
-
 pub trait Draw: Send {
     fn draw(&mut self, node: usize, between: [f32; 2]) -> f32;
     fn copy(&self) -> Luck;
@@ -118,10 +116,12 @@ pub struct Look {
 }
 
 /// The engine starts scripts in the order of the file and then runs them from the last one to the first. That shows in the
-/// numbers of the contacts, the frame in which a ghost platform starts to grow, and where the lava on a pillar ends.
+/// numbers of the contacts, the frame in which a ghost platform starts to grow, and where the lava on a pillar ends. What
+/// a script adds or switches on later comes behind everything that runs already.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Turn {
     execution_order: i32,
+    joined: usize,
     latest_first: Reverse<(i64, usize)>,
 }
 
@@ -145,6 +145,7 @@ pub struct Level {
     scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
     turns: BTreeMap<Turn, usize>,
+    joined: usize,
     has_been_on: Vec<bool>,
     ranks: Vec<usize>,
     random_values: BTreeMap<usize, f32>,
@@ -237,6 +238,7 @@ impl Level {
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
             turns: BTreeMap::new(),
+            joined: 0,
             has_been_on: vec![false; nodes],
             ranks: (0..nodes).collect(),
             random_values: BTreeMap::new(),
@@ -360,32 +362,53 @@ impl Level {
     }
 
     pub fn remove_off_screen(&mut self) {
-        self.add_script(0, 0, Box::new(RemoveOffScreen::default()));
+        self.add_script(0, Box::new(RemoveOffScreen::default()));
     }
 
     pub fn shrink(&mut self) {
-        self.add_script(0, AFTER_ALL_OF_THE_FILE, Box::new(ShrinkOverTime::default()));
+        self.add_script(0, Box::new(ShrinkOverTime::default()));
     }
 
     pub fn shrink_what_goes_with_the_level(&mut self) {
-        let goes = |node: &usize| {
-            let parts = &self.tree.nodes[*node].parts;
-            parts.iter().any(|part| matches!(part, Part::RemovedOnLevelChange)) && self.is_active(*node)
-        };
-        for node in (0..self.tree.nodes.len()).filter(goes).collect::<Vec<_>>() {
-            self.add_script(node, AFTER_ALL_OF_THE_FILE, Box::new(ShrinkOverTime::default()));
+        let goes = self.in_the_order_of_the_file(|part| matches!(part, Part::RemovedOnLevelChange));
+        for node in goes.into_iter().filter(|node| self.is_active(*node)).collect::<Vec<_>>() {
+            self.add_script(node, Box::new(ShrinkOverTime::default()));
         }
     }
 
-    pub fn remove_after(&mut self, node: usize, seconds: f32) {
-        self.add_script(node, AFTER_ALL_OF_THE_FILE, Box::new(RemoveAfterSeconds { time: seconds }));
+    /// Unity hands a script the objects it finds in the order of their numbers, and those of a map follow its file.
+    pub(crate) fn in_the_order_of_the_file(&self, is_sought: impl Fn(&Part) -> bool) -> Vec<usize> {
+        let place = |(node, own): (usize, &Node)| {
+            let part = own.parts.iter().position(&is_sought)?;
+            Some((own.file_orders.get(part).copied().unwrap_or_default(), node))
+        };
+        let mut found: Vec<(i64, usize)> = self.tree.nodes.iter().enumerate().filter_map(place).collect();
+        found.sort_unstable();
+        found.into_iter().map(|(_, node)| node).collect()
     }
 
-    fn add_script(&mut self, node: usize, file_order: i64, script: Box<dyn Script>) {
+    pub fn remove_after(&mut self, node: usize, seconds: f32) {
+        self.add_script(node, Box::new(RemoveAfterSeconds { time: seconds }));
+    }
+
+    fn add_script(&mut self, node: usize, script: Box<dyn Script>) {
+        self.joined += 1;
         let index = self.scripts.len();
-        self.turns.insert(Turn { execution_order: 0, latest_first: Reverse((file_order, index)) }, index);
+        self.join(0, (0, index));
         self.scripts_at[node].push(index);
         self.scripts.push((node, Some(script)));
+    }
+
+    fn join(&mut self, execution_order: i32, (file_order, script): (i64, usize)) {
+        let turn = Turn { execution_order, joined: self.joined, latest_first: Reverse((file_order, script)) };
+        self.turns.insert(turn, script);
+    }
+
+    fn join_again(&mut self, node: usize) {
+        let is_back = |_: &Turn, script: &mut usize| self.scripts_at[node].contains(script);
+        for (turn, _) in self.turns.extract_if(.., is_back).collect::<Vec<_>>() {
+            self.join(turn.execution_order, turn.latest_first.0);
+        }
     }
 
     pub fn shift(&mut self, stage: &mut Stage, node: usize, by: Vec3) {
@@ -489,6 +512,7 @@ impl Level {
                 continue;
             }
             if std::mem::replace(&mut self.has_been_on[node], true) {
+                self.join_again(node);
                 self.run_at(stage, node, seconds, |script, moment| script.on_enable(moment));
                 continue;
             }
@@ -504,11 +528,10 @@ impl Level {
                 }
                 let asked = moment.asked;
                 if let Some(script) = script {
+                    let index = self.scripts.len();
                     let file_order = self.tree.nodes[node].file_orders.get(place).copied().unwrap_or_default();
-                    let latest_first = Reverse((file_order, self.scripts.len()));
-                    let turn = Turn { execution_order: execution_order(&part), latest_first };
-                    self.turns.insert(turn, self.scripts.len());
-                    self.scripts_at[node].push(self.scripts.len());
+                    self.join(execution_order(&part), (file_order, index));
+                    self.scripts_at[node].push(index);
                     self.scripts.push((node, Some(script)));
                 }
                 self.act(stage, seconds, asked);
@@ -577,6 +600,7 @@ impl Level {
         }
         if on {
             stage.set_active(&mut self.tree, None, &mut self.added, (node, on));
+            self.joined += 1;
             self.start_the_scripts(stage, node, seconds);
             return;
         }
@@ -811,4 +835,47 @@ pub(crate) fn middle_in(own: &Node) -> Vec3 {
         _ => None,
     });
     middle.unwrap_or(Vec3::ZERO)
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::{Node, Part, PhysicsSettings, Tree};
+
+    use super::{Frame, Level, Luck};
+    use crate::Stage;
+
+    fn node(file_order: i64) -> Node {
+        Node {
+            name: "Gun".into(),
+            parent: None,
+            active: true,
+            layer: 0,
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            parts: vec![Part::Shrinks { seconds: 1.0 }, Part::RemovedOnLevelChange],
+            file_orders: vec![file_order, file_order + 1],
+        }
+    }
+
+    fn nodes_in_turn(level: &Level) -> Vec<usize> {
+        level.turns.values().map(|script| level.scripts[*script].0).collect()
+    }
+
+    #[test]
+    fn what_joins_later_runs_behind_the_scripts_of_the_file() {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let tree = Tree { name: "Map".into(), nodes: [90, 50, 70].map(node).into() };
+        let mut level = Level::load(&mut stage, &tree, Luck::of(|_, [low, _]| low), false);
+        level.start(&mut stage, Frame::of(0.0));
+        assert_eq!(nodes_in_turn(&level), [0, 2, 1]);
+
+        level.shrink_what_goes_with_the_level();
+        assert_eq!(nodes_in_turn(&level), [0, 2, 1, 1, 2, 0]);
+
+        for is_on in [false, true] {
+            level.set_active(&mut stage, 2, is_on, 0.0);
+        }
+        assert_eq!(nodes_in_turn(&level), [0, 1, 1, 0, 2, 2]);
+    }
 }
