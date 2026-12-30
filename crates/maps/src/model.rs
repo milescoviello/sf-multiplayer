@@ -13,7 +13,33 @@ pub struct MapPack {
     pub maps: Vec<GameMap>,
     pub weapons: Vec<Weapon>,
     #[serde(default)]
+    pub weapon_tiers: WeaponTiers,
+    #[serde(default)]
     pub start: Option<StartScene>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeaponTiers {
+    pub weapons: Vec<String>,
+    pub weapons_t2: Vec<String>,
+    pub weapons_t3: Vec<String>,
+    pub special_tier: Vec<String>,
+}
+
+impl WeaponTiers {
+    fn in_a_row(&self) -> impl Iterator<Item = &String> {
+        [&self.weapons, &self.weapons_t2, &self.weapons_t3, &self.special_tier].into_iter().flatten()
+    }
+
+    /// The game counts the third list without the first, so its newcomers get another gun than the one that lies there.
+    pub fn find_weapon_id_by_name(&self, weapon_name: &str) -> Option<u8> {
+        let name = weapon_name.split('(').next().unwrap_or_default();
+        self.in_a_row().position(|own| own.eq_ignore_ascii_case(name)).and_then(|place| u8::try_from(place).ok())
+    }
+
+    pub fn get_weapon_with_index_and_over_flow(&self, weapon_id: u8) -> Option<&str> {
+        self.in_a_row().nth(usize::from(weapon_id)).map(String::as_str)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -771,4 +797,24 @@ pub enum Direction {
     Right,
     Up,
     Forward,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WeaponTiers;
+
+    #[test]
+    fn a_gun_has_its_place_in_the_four_lists_as_its_number() {
+        let list = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        let tiers = WeaponTiers {
+            weapons: list(&["Gun0", "Gun5"]),
+            weapons_t2: list(&["Gun24"]),
+            weapons_t3: list(&["Gun26", "Gun25"]),
+            special_tier: list(&["gun57"]),
+        };
+        let numbers = ["Gun5", "Gun24(Clone)", "Gun25", "Gun57", "Gun14"].map(|gun| tiers.find_weapon_id_by_name(gun));
+        assert_eq!(numbers, [Some(1), Some(2), Some(4), Some(5), None]);
+        let guns = [1, 2, 4, 5, 6].map(|number| tiers.get_weapon_with_index_and_over_flow(number));
+        assert_eq!(guns, [Some("Gun5"), Some("Gun24"), Some("Gun25"), Some("gun57"), None]);
+    }
 }

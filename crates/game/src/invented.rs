@@ -167,6 +167,7 @@ pub fn files() -> GameFiles {
         maps: vec![map(1, 0.0), map_with_a_gun(2, 3.0)],
         weapons: vec![weapon],
         start: Some(start_scene()),
+        ..MapPack::default()
     };
     let gun = Tree { name: "Gun".into(), nodes: vec![node("Gun", None, [0.0; 3], [1.0; 3], gun(60.0))] };
     let anatomy = puppet().with_drops(vec![Some(gun)]);

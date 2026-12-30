@@ -38,7 +38,8 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     let mut reader = TreeReader::new(&files, &names);
     let mut makes = what_is_made(&mut reader, &prefabs)?;
     let weapons = weapons::weapons(&files, &main, &prefabs.character)?;
-    let mut pack = MapPack { physics: settings::physics(&files)?, weapons, maps: vec![], start: None };
+    let weapon_tiers = start_scene::weapon_tiers(&files, &main)?;
+    let mut pack = MapPack { physics: settings::physics(&files)?, weapons, weapon_tiers, maps: vec![], start: None };
     for (world, scenes) in worlds(&main)? {
         for (index, scene) in scenes.into_iter().enumerate() {
             let map = map(&mut reader, scene, world, index + 1)?;

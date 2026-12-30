@@ -30,7 +30,7 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 | 2  | ClientJoined | server → all | `byte slot, u64 steamID` | A seat is given, one message per seat. The newcomer hears of its second to fourth player too |
 | 3  | ClientRequestingAccepting | client → server | empty | First handshake step |
 | 4  | ClientAccepted | server → client | empty | Server says "you may proceed" |
-| 5  | ClientInit | server → client | lobby state + optional 4-byte options | Slot assignment, lobby state, and the current options trailer |
+| 5  | ClientInit | server → client | lobby state, `u16 count`, count × (`u16 weapon, u16 object, u8 id`), 4-byte options | Slot assignment, lobby state, the guns that lie around and the current options. `id` is the place of the gun in the four lists of `GameManager` in a row; a gun in none of them comes as a `WeaponSpawned` behind it |
 | 6  | ClientRequestingIndex | client → server | `u64 steamID, byte playersAtThatPc, byte watchOnly?` | Asks for a slot for each of the 1 to 4 players at that computer; they share the Steam ID and get one `ClientInit` with the slot of the last one. Without room for all the answer is a `ClientInit` of one zero byte. The stock game sends the first 9 bytes. `watchOnly` = 1 asks for a spectator seat; if none is free the answer is an `Announce` (42) with the reason. |
 | 7  | ClientRequestingToSpawn | client → server | `byte slot, 6×f32 pos+euler` | Asks for spawn |
 | 8  | ClientSpawned | server → all | `byte slot, 6×f32 pos+euler, bool flag, i32 colorCount` | flag=0 revive, flag=1 forced die |

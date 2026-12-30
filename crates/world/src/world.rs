@@ -199,7 +199,7 @@ impl World {
             self.follow(object, thing);
         }
         if let Some(weapon) = weapon {
-            self.weapons.insert(weapon, OnGround::of(Some(thing)));
+            self.weapons.insert(weapon, OnGround::of(Some(thing), object.unwrap_or(NO_INDEX)));
         }
     }
 

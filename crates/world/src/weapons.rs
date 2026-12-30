@@ -11,14 +11,23 @@ const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
 pub(crate) struct OnGround {
     pub thing: Option<Thing>,
+    object: u16,
     stays: bool,
-    on_map: Option<([f32; 2], u16)>,
+    on_map: Option<[f32; 2]>,
 }
 
 impl OnGround {
-    pub fn of(thing: Option<Thing>) -> Self {
-        Self { thing, stays: false, on_map: None }
+    pub fn of(thing: Option<Thing>, object: u16) -> Self {
+        Self { thing, object, stays: false, on_map: None }
     }
+}
+
+struct Lying<'a> {
+    number: u16,
+    object: u16,
+    weapon: usize,
+    name: &'a str,
+    at: Vec3,
 }
 
 fn direction(reader: &mut Reader) -> Option<Vec3> {
@@ -26,26 +35,64 @@ fn direction(reader: &mut Reader) -> Option<Vec3> {
     Some(if toward == Vec3::ZERO { FORWARD } else { toward })
 }
 
+fn spawned((id, y, z): (u8, i8, i8), (weapon, object): (u16, u16), as_present: bool) -> Vec<u8> {
+    let mut out = Writer::with_capacity(8);
+    out.u8(id).i8(y).i8(z).u16(weapon).u16(object).u8(u8::from(as_present));
+    out.finish()
+}
+
 impl World {
     pub(crate) fn register_a_map_weapon(&mut self, node: usize, stays: bool, at: Vec3) {
         let (weapon, object) = (self.weapon_ids.next(), self.object_ids.next_from_the_end());
         let thing = Thing::Node { level: MAP, node };
         self.follow(object, thing);
-        self.weapons.insert(weapon, OnGround { thing: Some(thing), stays, on_map: Some(([at.y, at.z], object)) });
+        self.weapons.insert(weapon, OnGround { thing: Some(thing), object, stays, on_map: Some([at.y, at.z]) });
     }
 
     pub fn ground_weapons(&self) -> Option<Vec<u8>> {
-        let left = self.weapons.iter().filter_map(|(weapon, own)| Some((*weapon, own.on_map?)));
+        let left = self.weapons.iter().filter_map(|(weapon, own)| Some((*weapon, own.object, own.on_map?)));
         let left: Vec<_> = left.collect();
         if left.is_empty() {
             return None;
         }
         let mut out = Writer::with_capacity(2 + left.len() * 12);
         out.u16(left.len() as u16);
-        for (weapon, ([y, z], object)) in left {
+        for (weapon, object, [y, z]) in left {
             out.f32(y).f32(z).u16(weapon).u16(object);
         }
         Some(out.finish())
+    }
+
+    fn lying(&self) -> impl Iterator<Item = Lying<'_>> {
+        self.weapons.iter().filter_map(|(number, own)| {
+            let Some(Thing::Loose(body)) = own.thing else { return None };
+            let weapon = self.brawl.loose.get(&body)?.weapon;
+            let name = &self.brawl.anatomy.armory[weapon].drop.as_ref()?.nodes.first()?.name;
+            let at = self.stage.scene.bodies[body].pose().position;
+            Some(Lying { number: *number, object: own.object, weapon, name, at })
+        })
+    }
+
+    pub fn spawned_weapons(&self) -> Vec<u8> {
+        let tiers = &self.files.pack.weapon_tiers;
+        let known =
+            self.lying().filter_map(|gun| Some((gun.number, gun.object, tiers.find_weapon_id_by_name(gun.name)?)));
+        let known: Vec<_> = known.collect();
+        let mut out = Writer::with_capacity(2 + known.len() * 5);
+        out.u16(known.len() as u16);
+        for (number, object, id) in known {
+            out.u16(number).u16(object).u8(id);
+        }
+        out.finish()
+    }
+
+    /// `GameManager` lists no laser, god pistol or flying snake, so its newcomers never see one that lies there.
+    pub fn spawned_weapons_without_an_id(&self) -> Vec<Vec<u8>> {
+        let tiers = &self.files.pack.weapon_tiers;
+        let unknown = self.lying().filter(|gun| tiers.find_weapon_id_by_name(gun.name).is_none());
+        unknown
+            .map(|gun| spawned((gun.weapon as u8, gun.at.y as i8, gun.at.z as i8), (gun.number, gun.object), false))
+            .collect()
     }
 
     pub(crate) fn is_a_weapon(&self, thing: Thing) -> bool {
@@ -64,14 +111,14 @@ impl World {
         {
             let thing = Thing::Loose(body);
             self.follow(object, thing);
-            self.weapons.insert(number, OnGround::of(Some(thing)));
+            self.weapons.insert(number, OnGround::of(Some(thing), object));
         }
         (number, object)
     }
 
     fn register_a_weapon(&mut self) -> (u16, u16) {
         let (weapon, object) = (self.weapon_ids.next(), self.object_ids.next());
-        self.weapons.insert(weapon, OnGround::of(None));
+        self.weapons.insert(weapon, OnGround::of(None, object));
         (weapon, object)
     }
 
@@ -81,9 +128,7 @@ impl World {
         if as_present && let Some(OnGround { thing: Some(Thing::Loose(body)), .. }) = self.weapons.get(&weapon) {
             self.stage.stop_constant_forces(*body);
         }
-        let mut out = Writer::with_capacity(8);
-        out.u8(id).i8(y).i8(z).u16(weapon).u16(object).u8(u8::from(as_present));
-        out.finish()
+        spawned((id, y, z), (weapon, object), as_present)
     }
 
     pub fn take_weapon(&mut self, weapon: u16) -> bool {

@@ -95,3 +95,5 @@ StatLevel.CheckForPunches	inline	crates/game/src/stat_level.rs::Game::check_for	
 StatLevel.CheckForBlocks	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
 StatLevel.CheckForBulletMissed	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
 StatLevel.CheckForCrownSteals	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
+GameManager.FindWeaponIdByName	port	crates/maps/src/model.rs::WeaponTiers::find_weapon_id_by_name	the game counts the third list without the first; here it is the number the next one reads
+GameManager.GetWeaponWithIndexAndOverFlow	port	crates/maps/src/model.rs::WeaponTiers::get_weapon_with_index_and_over_flow	has a test

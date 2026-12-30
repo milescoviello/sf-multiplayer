@@ -244,6 +244,9 @@ fn options_are_read_from_init_and_standalone_packets() {
     let mut with_options = Writer::default();
     with_options.bytes(&without_options).u16(0).bytes(&[2, 3, 1, 1]);
     assert_eq!(welcome_options(&with_options.finish()), Some([2, 3, 1, 1]));
+    let mut with_two_guns = Writer::default();
+    with_two_guns.bytes(&without_options).u16(2).bytes(&[7; 10]).bytes(&[2, 3, 1, 1]);
+    assert_eq!(welcome_options(&with_two_guns.finish()), Some([2, 3, 1, 1]));
     assert_eq!(welcome_options(&without_options), None);
     assert_eq!(options_from_bytes(&[2, 3, 1, 1]), Some([2, 3, 1, 1]));
     assert_eq!(options_from_bytes(&[1, 2]), None);

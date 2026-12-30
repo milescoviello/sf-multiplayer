@@ -276,16 +276,19 @@ fn a_dropped_gun_is_followed_and_picked_up_once() {
     let mut world = fighting();
     let spawned = world.spawn_weapon(GUN as u8, [6.0, -3.0], false);
     assert_eq!((spawned.len(), spawned[0], spawned[1] as i8, spawned[2] as i8), (8, 0, 6, -3));
-    run(&mut world, 1);
-    let updates = world.take_events();
-    assert!(
-        updates.iter().all(|event| (event.kind, event.channel) == (MsgType::OBJECT_UPDATE, channel::OBJECT_UPDATE))
-    );
-    assert!(updates.len() >= 4 && updates.iter().all(|event| event.body[..2] == spawned[5..7]));
+    let told = |world: &mut World| {
+        world.take_events();
+        run(world, 1);
+        let updates = world.take_events().into_iter().filter(|event| event.body[..2] == spawned[5..7]);
+        updates.map(|event| (event.kind, event.channel)).collect::<Vec<_>>()
+    };
+    let five_a_second = vec![(MsgType::OBJECT_UPDATE, channel::OBJECT_UPDATE); 5];
+    assert_eq!(told(&mut world), five_a_second);
+    run(&mut world, 10);
+    assert_eq!(told(&mut world), five_a_second, "a gun that lies still is told of too");
     let weapon = u16::from_le_bytes([spawned[3], spawned[4]]);
     assert!(world.take_weapon(weapon) && !world.take_weapon(weapon));
-    run(&mut world, 1);
-    assert_eq!(world.take_events(), []);
+    assert_eq!(told(&mut world), []);
 }
 
 #[test]

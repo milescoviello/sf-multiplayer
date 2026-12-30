@@ -8,6 +8,7 @@ use crate::comp::color;
 use crate::lobby::Lobby;
 
 const SLOTS: u8 = 4;
+const LOBBY: u32 = 0;
 const PLAYER_STATS: usize = 13;
 const SPAWNS_DEAD: u8 = 1;
 const SPAWNS_ALIVE: u8 = 0;
@@ -129,6 +130,11 @@ impl Lobby {
         let maps = Packet::new(MsgType::WORKSHOP_MAPS_LOADED, &no_workshop_maps).from_user(steam_id);
         self.send(to, maps.on(channel::EVENTS));
         self.send(to, Packet::new(MsgType::OPTIONS_CHANGED, &options).from_user(steam_id));
+        if self.scene_for_a_newcomer() != LOBBY {
+            for gun in self.world.spawned_weapons_without_an_id() {
+                self.send(to, Packet::new(MsgType::WEAPON_SPAWNED, &gun));
+            }
+        }
     }
 
     fn init_body(&self, to: SocketAddr, slot: u8, steam_id: u64, options: [u8; 4]) -> Vec<u8> {
@@ -148,14 +154,18 @@ impl Lobby {
                 out.bytes(&[0; PLAYER_STATS * 4]).u32(0);
             }
         }
-        out.u16(0).bytes(&options);
+        if self.scene_for_a_newcomer() == LOBBY {
+            out.u16(0);
+        } else {
+            out.bytes(&self.world.spawned_weapons());
+        }
+        out.bytes(&options);
         out.finish()
     }
 
     /// Given the running map, the game loads it and the newcomer watches or joins there instead of waiting in the lobby.
     /// COMP restarts the map for a newcomer, so it sends that one map change.
     fn scene_for_a_newcomer(&self) -> u32 {
-        const LOBBY: u32 = 0;
         if self.round.match_on && self.settings.comp.is_none() { self.round.scene } else { LOBBY }
     }
 

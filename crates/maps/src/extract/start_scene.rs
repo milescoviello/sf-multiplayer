@@ -1,7 +1,7 @@
 use super::hierarchy::Hierarchy;
-use super::{MAIN_SCENE, TreeReader};
+use super::{MAIN_SCENE, TreeReader, components};
 use crate::managed::{Record, Settings, Value, words_for_statistics};
-use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel};
+use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel, WeaponTiers};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
@@ -86,6 +86,21 @@ fn pointers(files: &GameFiles, from: &Pointer, items: &[Value]) -> Result<Vec<Po
         _ => None,
     });
     references.collect()
+}
+
+pub(super) fn weapon_tiers(files: &GameFiles, main: &Hierarchy) -> Result<WeaponTiers> {
+    let (_, manager) = main.find_script("GameManager")?;
+    let game = Settings::new(files).read(files, &manager.at)?.values;
+    let tier = |name: &str| -> Result<Vec<String>> {
+        let guns = pointers(files, &manager.at, list(&game, name)?)?;
+        guns.iter().map(|gun| Ok(components::game_object(gun.read()?)?.name)).collect()
+    };
+    Ok(WeaponTiers {
+        weapons: tier("weapons")?,
+        weapons_t2: tier("weaponsT2")?,
+        weapons_t3: tier("weaponsT3")?,
+        special_tier: tier("weaponSpeciaTier")?,
+    })
 }
 
 pub(crate) fn reference(settings: &Record, name: &str) -> Result<LocalPointer> {

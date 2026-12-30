@@ -737,12 +737,11 @@ fn seated_before(body: &[u8], own: u8) -> Vec<u8> {
 }
 
 fn welcome_options(body: &[u8]) -> Option<[u8; 4]> {
+    const GUN_BYTES: usize = 5;
     let mut data = Reader::new(body);
     seats_taken(&mut data)?;
-    if data.rest().len() != 6 {
-        return None;
-    }
-    data.u16()?;
+    let guns_that_lie_around = data.u16()?;
+    data.bytes(usize::from(guns_that_lie_around) * GUN_BYTES)?;
     data.array()
 }
 
