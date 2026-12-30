@@ -74,7 +74,9 @@ impl Scene {
         fill(&mut self.shapes, id, shape);
         self.reach.forget(id);
         self.index_a_shape(id);
-        self.shape_was_placed(id);
+        if self.shapes[id].body.is_some() {
+            self.shape_was_placed(id);
+        }
         id
     }
 

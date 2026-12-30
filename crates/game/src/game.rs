@@ -64,6 +64,7 @@ pub struct Game {
     pub stat_level: Option<StatLevel>,
     pub(crate) stat_level_at: Option<(u64, usize)>,
     pub is_paused: bool,
+    pub mouse_is_over_the_window: bool,
     pub happened: Vec<Happening>,
     pub events: Vec<(usize, Event)>,
     /// The game sets the lines of a player before it moves them to the next map in the same frame.
@@ -103,6 +104,7 @@ impl Game {
             stat_level: None,
             stat_level_at: None,
             is_paused: false,
+            mouse_is_over_the_window: false,
             happened: vec![],
             events: vec![],
             places_before_the_flight: vec![],
@@ -182,10 +184,12 @@ impl Game {
         self.hear_the_events();
     }
 
-    /// Unity looks for what lies under the mouse before every `Update`. The ray meets nothing that matters, but the engine
-    /// brings its list of shapes up to date for it.
+    /// Unity looks for what lies under the mouse before every `Update` while the mouse is over the window. The ray meets
+    /// nothing that matters, but the engine brings its list of shapes up to date for it.
     fn let_the_mouse_cast_its_ray(&mut self) {
-        self.stage.scene.update_who_was_placed();
+        if self.mouse_is_over_the_window {
+            self.stage.scene.update_who_was_placed();
+        }
     }
 
     pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {

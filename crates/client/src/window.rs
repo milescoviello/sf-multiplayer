@@ -79,6 +79,7 @@ struct Viewer {
     open: Option<Open>,
     dragging: bool,
     cursor: Vec2,
+    cursor_is_over_the_window: bool,
     error: Option<Box<dyn Error>>,
 }
 
@@ -107,6 +108,7 @@ impl Viewer {
             open: None,
             dragging: false,
             cursor: Vec2::ZERO,
+            cursor_is_over_the_window: false,
             error: None,
         }
     }
@@ -329,8 +331,15 @@ impl Viewer {
     }
 
     fn look_at(&mut self, place: Vec2) {
-        self.online.iter_mut().for_each(|online| online.look_at(place));
-        self.local_match.iter_mut().for_each(|local_match| local_match.look_at(place));
+        let is_over_the_window = self.cursor_is_over_the_window;
+        if let Some(online) = &mut self.online {
+            online.look_at(place);
+            online.note_where_the_mouse_is(is_over_the_window);
+        }
+        if let Some(local_match) = &mut self.local_match {
+            local_match.look_at(place);
+            local_match.note_where_the_mouse_is(is_over_the_window);
+        }
     }
 
     fn move_the_mouse(&mut self, pixels: Vec2) {
@@ -850,8 +859,10 @@ impl ApplicationHandler for Viewer {
                 }
                 self.move_the_mouse(cursor - self.cursor);
                 self.cursor = cursor;
+                self.cursor_is_over_the_window = true;
                 self.point_at_the_menu();
             }
+            WindowEvent::CursorLeft { .. } => self.cursor_is_over_the_window = false,
             WindowEvent::MouseWheel { delta, .. } if !plays => {
                 let lines = match delta {
                     MouseScrollDelta::LineDelta(_, lines) => lines,

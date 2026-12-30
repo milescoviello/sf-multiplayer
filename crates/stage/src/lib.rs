@@ -117,6 +117,11 @@ impl Added {
         self.node_of(shape).is_some()
     }
 
+    pub fn shapes_at(&self, node: usize) -> impl Iterator<Item = ShapeId> {
+        let own = self.colliders.iter().filter(move |own| own.node == node);
+        own.filter_map(|own| own.solid.map(|(solid, ..)| solid))
+    }
+
     pub fn node_of(&self, shape: ShapeId) -> Option<usize> {
         self.colliders.iter().find(|own| own.solid.is_some_and(|(solid, ..)| solid == shape)).map(|own| own.node)
     }

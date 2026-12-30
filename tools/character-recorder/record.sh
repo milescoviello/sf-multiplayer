@@ -23,12 +23,12 @@ trap 'rm -rf "$work" "$game/BepInEx/plugins/CharacterRecorder.dll"' EXIT
 export work out game
 export -f windows_path
 cd "$game"
-# The game often hangs while it quits, and its processes outlive the runner. When its main thread is gone, only the
-# other threads still tell the environment.
+# The game often hangs while it quits, and its process outlives the runner. When its main thread is gone, only the
+# other threads still tell the environment. Wine's own programs have it from the first game and serve them all.
 close() {
     for process in /proc/[0-9]*; do
-        if grep -qzxF "SF_CHARACTER_OUT=$1" "$process"/task/*/environ 2>/dev/null \
-            && [ "$(readlink "$process/exe")" != "$(readlink "/proc/$$/exe")" ]; then
+        if [ "$(cat "$process/comm" 2>/dev/null)" = StickFight.exe ] \
+            && grep -qzxF "SF_CHARACTER_OUT=$1" "$process"/task/*/environ 2>/dev/null; then
             kill -9 "${process#/proc/}" 2>/dev/null || true
         fi
     done

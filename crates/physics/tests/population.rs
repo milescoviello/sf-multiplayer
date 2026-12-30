@@ -547,3 +547,25 @@ fn a_cast_meets_new_shapes_in_the_order_of_the_game_before_and_after_a_gun_is_th
         assert_eq!(met(&mut scene), recorded);
     }
 }
+
+#[test]
+fn new_still_shapes_are_met_in_the_order_they_came_until_a_script_writes_a_place() {
+    const STANDS_AT_X: [f32; 4] = [37.0, 26.0, 64.0, 32.0];
+    const STOOD_BEFORE_AT_X: f32 = 51.0;
+    let mut scene = Scene::new(Settings::default());
+    let stand = |scene: &mut Scene, x: f32| {
+        let form = Form::Box { half: HALF };
+        scene.add_shape(Shape { body: None, layer: 0, place: at(x, 0.0), form, surface: SURFACE, is_trigger: false })
+    };
+    let met = |scene: &mut Scene| {
+        let along = Cast { from: Vec3::ZERO, along: vec3(1.0, 0.0, 0.0), reach: 100.0, radius: 0.0 };
+        let hits = scene.all_in_the_way(&along, |_| true);
+        hits.iter().map(|(_, hit)| (hit.point.x + HALF.x).round()).collect::<Vec<_>>()
+    };
+    stand(&mut scene, STOOD_BEFORE_AT_X);
+    assert_eq!(met(&mut scene), [STOOD_BEFORE_AT_X]);
+    let shapes = STANDS_AT_X.map(|x| stand(&mut scene, x));
+    assert_eq!(met(&mut scene), [37.0, 26.0, 64.0, 32.0, 51.0]);
+    scene.shape_was_placed(shapes[0]);
+    assert_eq!(met(&mut scene), [32.0, 26.0, 64.0, 37.0, 51.0]);
+}

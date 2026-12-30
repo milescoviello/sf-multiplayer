@@ -20,6 +20,7 @@ struct Recorded {
     passed: Passed,
     unscaled_time: Option<f64>,
     random: Option<UnityRandom>,
+    mouse_is_over_the_window: bool,
 }
 
 pub struct Script {
@@ -102,6 +103,7 @@ impl Script {
 
     /// The real game runs as fast as it can while it is recorded, and parts of it follow the wall clock.
     pub fn with_the_frames_of(mut self, steps: &str) -> Result<Self, String> {
+        let mut mouse_is_over_the_window = true;
         for line in steps.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             match words[..] {
@@ -116,7 +118,18 @@ impl Script {
                     let times = bits(seconds).zip(bits(unscaled_seconds)).ok_or(format!("not a frame: {line}"))?;
                     let (seconds, unscaled_seconds) = times;
                     let passed = Passed { seconds, unscaled_seconds, realtime_seconds: FRAME_SECONDS };
-                    self.recorded.push(Recorded { passed, unscaled_time: None, random: None });
+                    self.recorded.push(Recorded {
+                        passed,
+                        unscaled_time: None,
+                        random: None,
+                        mouse_is_over_the_window,
+                    });
+                }
+                ["mouse", place] => {
+                    mouse_is_over_the_window = place == "over";
+                    if let Some(frame) = self.recorded.last_mut() {
+                        frame.mouse_is_over_the_window = mouse_is_over_the_window;
+                    }
                 }
                 ["unscaled", time] => {
                     if let Some(frame) = self.recorded.last_mut() {
@@ -144,6 +157,7 @@ impl Script {
         const FRAMES_IN_THE_ROOM_BEFORE: usize = 300;
         const CLOSE_ENOUGH_IN_STEPS: f32 = 0.000_05;
         const STEPS_TO_BEGIN_A_TREE: usize = 2;
+        const WORK_FOR_THE_TREE_OF_THE_MENU: usize = 152;
         self.choose_the_maps(game);
         let Some([time, fixed_time]) = self.clock else { return };
         game.stage.scene.count_bodies_elsewhere(BODIES_OF_THE_RECORDER);
@@ -158,6 +172,7 @@ impl Script {
             waited += 1;
         }
         game.clock = clock;
+        game.stage.scene.say_the_tree_of_still_shapes_took(WORK_FOR_THE_TREE_OF_THE_MENU, -3);
         game.stage.scene.add_shapes_elsewhere(BODIES_OF_THE_RECORDER);
         for _ in 0..STEPS_TO_BEGIN_A_TREE + self.steps_of_the_tree {
             game.stage.scene.index_after_a_step();
@@ -189,6 +204,7 @@ impl Script {
         if let Some(Recorded { passed, unscaled_time: Some(unscaled_time), .. }) = recorded {
             game.clock.unscaled_time = unscaled_time - f64::from(passed.unscaled_seconds);
         }
+        game.mouse_is_over_the_window = recorded.as_ref().is_none_or(|recorded| recorded.mouse_is_over_the_window);
         let passed = recorded.map_or_else(|| game.passed_in(FRAME_SECONDS), |recorded| recorded.passed);
         let controls = self.controls();
         game.fixed_update(&passed);

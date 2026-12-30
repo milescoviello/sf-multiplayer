@@ -10,6 +10,7 @@ pub struct SolidShot {
     tree: Tree,
     added: Added,
     root: Transform,
+    pub(crate) has_started: bool,
 }
 
 pub(crate) fn solid_parts(shot: &Tree) -> Option<Tree> {
@@ -33,7 +34,20 @@ impl SolidShot {
             node.layer = layer.unwrap_or(node.layer);
         }
         let added = stage.load(&tree, Some(root));
-        Self { tree, added, root }
+        let solid = Self { tree, added, root, has_started: false };
+        solid.write_every_place(stage);
+        solid
+    }
+
+    pub(crate) fn start(&mut self, stage: &mut Stage) {
+        if !std::mem::replace(&mut self.has_started, true) {
+            self.write_every_place(stage);
+        }
+    }
+
+    fn write_every_place(&self, stage: &mut Stage) {
+        let shapes = (0..self.tree.nodes.len()).flat_map(|node| self.added.shapes_at(node));
+        shapes.for_each(|shape| stage.scene.shape_was_placed(shape));
     }
 
     pub(crate) fn follow(&mut self, stage: &mut Stage, bullet: &Bullet, flight: &Flight) {

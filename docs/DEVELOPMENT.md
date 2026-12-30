@@ -85,7 +85,9 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   goes on over its maps. `maps NUMBER...`
   names the scenes it goes over instead of random ones. The recorder waits as long as the game does at 60 frames a
   second, and writes with `tree` how far the engine is with its search tree when the match begins: when a new one is
-  ready decides in which order a cast meets shapes. The matches are in `tools/character-recorder/matches`.
+  ready decides in which order a cast meets shapes. `mouse over` and `mouse away` say whether the mouse is over the
+  window, because Unity then casts a ray of its own before every `Update`, which has a say in that order too. The matches
+  are in `tools/character-recorder/matches`.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
   and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, the

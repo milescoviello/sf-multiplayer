@@ -94,9 +94,10 @@ open = ["numbers of removed bodies used again"]
 
 [[section.group]]
 name = "What a cast meets first"
-parts = ["new shapes from step to step", "the handles of the shapes"]
+parts = ["new shapes from step to step", "new walls", "the handles of the shapes"]
 [section.group.proofs]
 "new shapes from step to step" = "test:a_cast_meets_new_shapes_in_the_order_of_the_game_before_and_after_a_gun_is_thrown"
+"new walls" = "test:new_still_shapes_are_met_in_the_order_they_came_until_a_script_writes_a_place"
 "the handles of the shapes" = "test:the_table_is_walked_in_the_order_of_the_engine"
 
 [[section.group]]

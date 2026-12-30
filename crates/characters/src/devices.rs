@@ -155,6 +155,7 @@ impl Brawl {
         by: Option<usize>,
         stuck: Option<Stuck>,
     ) -> Option<u64> {
+        self.throw_out_shells(source);
         if matches!(source, Source::Effect(_)) && self.fire_bullets(stage, source, root, (None, None)) {
             return None;
         }
