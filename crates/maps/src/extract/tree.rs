@@ -6,7 +6,8 @@ use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::scripts::{self, EventCall};
 use crate::model::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
-    Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, Snake, SnakeSpawn, StateAnimation, Synced, Tree,
+    Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, Snake, SnakeSpawn, SpawnObject, StateAnimation, Synced,
+    Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
@@ -188,18 +189,10 @@ impl<'a> TreeReader<'a> {
             }
             "SpawnObject" => {
                 let object = data.pointer()?;
-                data.script_bool()?;
-                let turned = data.script_bool()?.then_some([0.0; 3]);
-                let spares_its_maker = data.script_bool()?;
-                let makes = self.effect(at, object)?;
-                Part::DelayedSpawn(DelayedSpawn {
-                    seconds: f32::MAX,
-                    removes_self: false,
-                    waits_for_start: true,
-                    turned,
-                    spares_its_maker,
-                    makes,
-                })
+                let can_only_be_called_once = data.script_bool()?;
+                let (identity_rotation, mirror_layers) = (data.script_bool()?, data.script_bool()?);
+                let obj = self.effect(at, object)?;
+                Part::SpawnObject(SpawnObject { obj, can_only_be_called_once, identity_rotation, mirror_layers })
             }
             "LaserRaycast" => {
                 data.u32()?;
@@ -352,14 +345,7 @@ impl<'a> TreeReader<'a> {
                 data.pointer()?;
                 let waits_for_start = data.script_bool()?;
                 let makes = self.effect(at, object)?;
-                Part::DelayedSpawn(DelayedSpawn {
-                    seconds,
-                    removes_self,
-                    waits_for_start,
-                    turned,
-                    spares_its_maker: false,
-                    makes,
-                })
+                Part::DelayedSpawn(DelayedSpawn { seconds, removes_self, waits_for_start, turned, makes })
             }
             other => return fail(format!("{other} spawns nothing")),
         }))
@@ -515,7 +501,8 @@ impl<'a> TreeReader<'a> {
                 (Some("CodeStateAnimation"), "Switch") => CallAction::SwitchState,
                 (Some("SpawnObjectAfterDelay"), "StartCounting") => CallAction::StartCounting,
                 (Some("CountDown"), "Countdown") => CallAction::CountDown,
-                (Some("SpawnObjectAfterDelay"), "Spawn") | (Some("SpawnObject"), "GO") => CallAction::Spawn,
+                (Some("SpawnObjectAfterDelay"), "Spawn") => CallAction::Spawn,
+                (Some("SpawnObject"), "GO") => CallAction::SpawnObject,
                 (Some("Explosion"), "Explode") => CallAction::Explode {
                     which: Self::place_among_its_kind(&hierarchy.nodes[node], "Explosion", target.as_ref())?,
                 },

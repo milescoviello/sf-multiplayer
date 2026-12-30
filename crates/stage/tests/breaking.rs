@@ -1,6 +1,6 @@
 use sf_maps::{
     Body, Call, CallAction, Collider, Combine, Curve, DelayedSpawn, Destructible, Key, Node, Part, PhysicsSettings,
-    Shape, Surface, Tree,
+    Shape, SpawnObject, Surface, Tree,
 };
 use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening, Level, Luck, MapSound, Stage};
@@ -88,14 +88,7 @@ fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
 fn a_timer_lights_a_fuse_that_goes_off_once_and_takes_its_object_along() {
     let calls = vec![Call { node: 1, action: CallAction::StartCounting }];
     let timer = Part::TimeEvent { seconds: 0.2, calls, repeat: true, disable_after: 9.0, once: false, enabled: true };
-    let fuse = DelayedSpawn {
-        seconds: 0.1,
-        removes_self: true,
-        waits_for_start: true,
-        turned: None,
-        spares_its_maker: false,
-        makes: Some(3),
-    };
+    let fuse = DelayedSpawn { seconds: 0.1, removes_self: true, waits_for_start: true, turned: None, makes: Some(3) };
     let barrel = node("Barrel", None, [0.0, 2.0, 0.0], vec![body(true), block(), Part::DelayedSpawn(fuse)]);
     let (mut stage, mut level) = level(vec![node("Clock", None, [0.0; 3], vec![timer]), barrel]);
     play(&mut stage, &mut level, 17);
@@ -105,6 +98,25 @@ fn a_timer_lights_a_fuse_that_goes_off_once_and_takes_its_object_along() {
     assert_eq!(level.happened.iter().filter(made).count(), 1);
     assert!(level.happened.iter().any(|happening| matches!(happening, Happening::Gone { node: 1 })));
     assert_eq!(level.added.colliders_of(1), 0);
+}
+
+#[test]
+fn an_object_is_spawned_at_every_call_unless_it_can_only_be_called_once() {
+    let calls = vec![Call { node: 1, action: CallAction::SpawnObject }];
+    let timer = Part::TimeEvent { seconds: 0.2, calls, repeat: true, disable_after: 9.0, once: false, enabled: true };
+    let made = |can_only_be_called_once: bool| {
+        let own = SpawnObject { obj: Some(3), can_only_be_called_once, identity_rotation: true, mirror_layers: false };
+        let nest = Node { rotation: [1.0, 0.0, 0.0, 0.0], ..node("Nest", None, [0.0, 2.0, 0.0], vec![]) };
+        let nest = Node { parts: vec![Part::SpawnObject(own)], ..nest };
+        let (mut stage, mut level) = level(vec![node("Clock", None, [0.0; 3], vec![timer.clone()]), nest]);
+        play(&mut stage, &mut level, 40);
+        let turned = level.happened.iter().map(|happening| match happening {
+            Happening::Make { effect: 3, place, by: 1 } => place.rotation.w,
+            other => panic!("{other:?}"),
+        });
+        turned.collect::<Vec<_>>()
+    };
+    assert_eq!((made(false), made(true)), (vec![1.0; 3], vec![1.0]));
 }
 
 #[test]

@@ -4,7 +4,7 @@ use sf_characters::puppet::{GUN, ground, puppet};
 use sf_characters::{Brawl, Event, Limb, MAP, Moment, Source, Toss};
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive, Explosion, Give,
-    Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, Surface, Tree,
+    Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, SpawnObject, Surface, Tree,
 };
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::{Level, Luck, Stage};
@@ -125,14 +125,7 @@ fn only_what_has_a_fuse_tells_its_owner_to_the_explosion() {
 
 #[test]
 fn a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near() {
-    let fuse = DelayedSpawn {
-        seconds: 0.5,
-        removes_self: true,
-        waits_for_start: false,
-        turned: None,
-        spares_its_maker: false,
-        makes: Some(0),
-    };
+    let fuse = DelayedSpawn { seconds: 0.5, removes_self: true, waits_for_start: false, turned: None, makes: Some(0) };
     let grenade = tree(vec![node(None, [0.0; 3], ball(300.0).into_iter().chain([Part::DelayedSpawn(fuse)]).collect())]);
     let makes = Makes { shots: vec![], effects: vec![blast()], spawnables: vec![grenade] };
     let mut field = Field::new(makes, &[0.0, 20.0]);
@@ -151,18 +144,12 @@ fn a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near() {
 
 #[test]
 fn a_rocket_flies_ahead_and_blows_up_where_it_hits() {
-    let fuse = DelayedSpawn {
-        seconds: f32::MAX,
-        removes_self: false,
-        waits_for_start: true,
-        turned: None,
-        spares_its_maker: false,
-        makes: Some(0),
-    };
-    let calls = [CallAction::Spawn, CallAction::Destroy].map(|action| Call { node: 0, action });
+    let blows_up =
+        SpawnObject { obj: Some(0), can_only_be_called_once: false, identity_rotation: false, mirror_layers: false };
+    let calls = [CallAction::SpawnObject, CallAction::Destroy].map(|action| Call { node: 0, action });
     let hits = Part::CollisionEvent { calls: calls.to_vec(), ignore_seconds: 0.0, accepts: Accepts::Any };
     let launch = Part::LaunchForce { velocity: 15.0, whole_tree: false, own_forward: false };
-    let parts = ball(200.0).into_iter().chain([launch, hits, Part::DelayedSpawn(fuse)]).collect();
+    let parts = ball(200.0).into_iter().chain([launch, hits, Part::SpawnObject(blows_up)]).collect();
     let makes =
         Makes { shots: vec![], effects: vec![blast()], spawnables: vec![tree(vec![node(None, [0.0; 3], parts)])] };
     let mut field = Field::new(makes, &[0.0]);

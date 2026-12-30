@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use sf_maps::{Call, CallAction, DelayedSpawn, Explosion, Faces, Node, Part, Shake, Tree};
+use sf_maps::{CallAction, Explosion, Faces, Node, Part, Shake, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
-use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_along, stored_rotation};
+use sf_physics::unity::{Local, Object, euler_degrees, look_along, stored_rotation};
 use sf_physics::{BodyId, ShapeId};
 use sf_stage::Stage;
 
@@ -13,6 +13,7 @@ use crate::projectile_bounce::ProjectileBounce;
 use crate::projectile_collision::ProjectileCollision;
 use crate::ray_cast_forward::RayCastForward;
 use crate::solid_shot::{SolidShot, solid_parts};
+use crate::spawn_object::SpawnObject;
 use crate::sticky_object::SpawnStickyObject;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
@@ -24,28 +25,7 @@ pub struct Flight {
     pub node: usize,
     pub on_hit: OnHit,
     pub lasts_seconds: f32,
-    pub opens_after: Option<(f32, Opening)>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Opening {
-    pub makes: usize,
-    pub rotation: Option<Quat>,
-    pub spares_its_maker: bool,
-}
-
-impl Opening {
-    fn called_by(calls: &[Call], tree: &Tree) -> Option<Self> {
-        let call = calls.iter().find(|call| call.action == CallAction::Spawn)?;
-        tree.nodes.get(call.node as usize)?.parts.iter().find_map(|part| match part {
-            Part::DelayedSpawn(DelayedSpawn { makes: Some(makes), turned, spares_its_maker, .. }) => Some(Self {
-                makes: usize::from(*makes),
-                rotation: turned.map(from_euler_degrees),
-                spares_its_maker: *spares_its_maker,
-            }),
-            _ => None,
-        })
-    }
+    pub(crate) spawns_after: Option<(f32, SpawnObject)>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -55,7 +35,7 @@ pub struct OnHit {
     pub(crate) spawn_sticky_object: Option<SpawnStickyObject>,
     pub explodes: Option<Explosion>,
     pub shakes: Option<Shake>,
-    pub opens: Option<Opening>,
+    pub(crate) spawn_object: Option<SpawnObject>,
     pub hides: Option<usize>,
 }
 
@@ -67,7 +47,7 @@ impl OnHit {
                 Part::Impact(impact) => {
                     found.makes = impact.makes.map(usize::from);
                     found.faces = impact.faces;
-                    found.opens = Opening::called_by(&impact.calls, tree);
+                    found.spawn_object = SpawnObject::called_by(&impact.calls, tree);
                     let hidden = impact.calls.iter().find(|call| call.action == CallAction::SetActive { on: false });
                     found.hides = hidden.map(|call| call.node as usize);
                     found.shakes = impact.calls.iter().find_map(|call| match call.action {
@@ -119,6 +99,7 @@ pub struct Bullet {
     pub(crate) forward: RayCastForward,
     pub(crate) bounce: Option<ProjectileBounce>,
     pub(crate) gravity: Option<Gravity>,
+    pub(crate) has_spawned_its_object: bool,
     seconds_left: f32,
     timed: f32,
 }
@@ -170,7 +151,7 @@ impl Shot {
             node: flight.node,
             on_hit: OnHit::default(),
             lasts_seconds: f32::MAX,
-            opens_after: None,
+            spawns_after: None,
         });
         let shells = shot.scene.particles.iter().map(|particles| &particles.system);
         let shells = shells.filter(|shells| shells.collides && shells.plays_on_awake);
@@ -187,7 +168,7 @@ impl Shot {
                 match part {
                     Part::RemoveAfter { seconds } => flight.lasts_seconds = *seconds,
                     Part::TimeEvent { seconds, calls, .. } => {
-                        flight.opens_after = Opening::called_by(calls, tree).map(|opening| (*seconds, opening));
+                        flight.spawns_after = SpawnObject::called_by(calls, tree).map(|own| (*seconds, own));
                     }
                     _ => {}
                 }
@@ -245,6 +226,7 @@ impl Bullet {
             collision: ProjectileCollision::new(settings.collision),
             bounce: settings.bounce.map(ProjectileBounce::new),
             gravity: settings.gravity.map(Gravity::new),
+            has_spawned_its_object: false,
             seconds_left: flight.lasts_seconds,
             timed: 0.0,
         };
@@ -403,23 +385,21 @@ impl Brawl {
         }
     }
 
-    pub(crate) fn invoke_the_hit_event(&mut self, stage: &mut Stage, volley: &Volley, bullet: &Bullet, on_hit: &OnHit) {
+    pub(crate) fn invoke_the_hit_event(
+        &mut self,
+        stage: &mut Stage,
+        volley: &Volley,
+        bullet: &mut Bullet,
+        on_hit: &OnHit,
+    ) {
         if let Some(shake) = on_hit.shakes.filter(|shake| volley.age >= shake.after_seconds) {
             self.shake_by(&shake, &Object::alone(&Transform { position: bullet.at, rotation: bullet.turn }));
         }
-        if let Some(opening) = on_hit.opens {
-            self.open(stage, &opening, bullet, volley.shooter);
+        if let Some(spawn_object) = on_hit.spawn_object {
+            spawn_object.go(self, stage, bullet, volley.shooter);
         }
         if let Some(explosion) = on_hit.explodes {
             crate::Explosion::new(&explosion, None).explode(self, stage, bullet.at);
-        }
-    }
-
-    fn open(&mut self, stage: &mut Stage, opening: &Opening, bullet: &Bullet, shooter: Option<usize>) {
-        let place = Transform { position: bullet.at, rotation: opening.rotation.unwrap_or(bullet.turn) };
-        let source = Source::Effect(opening.makes);
-        if !self.fire_bullets(stage, source, place, (None, shooter.filter(|_| opening.spares_its_maker))) {
-            self.make(stage, source, place, None);
         }
     }
 
@@ -468,7 +448,7 @@ impl Brawl {
     pub(crate) fn pass_the_shots(&mut self, stage: &mut Stage, seconds: f32) {
         const LONGEST: f32 = 0.02;
         const SHORTEST_WAIT: f32 = 0.001;
-        let mut opened = Vec::new();
+        let mut called = Vec::new();
         for mut volley in std::mem::take(&mut self.volleys) {
             volley.age += seconds;
             let shot = self.shot_of(volley.source);
@@ -492,8 +472,8 @@ impl Brawl {
                 }
                 bullet.seconds_left -= seconds;
                 bullet.timed += seconds.min(LONGEST);
-                if let Some((_, opening)) = flight.opens_after.filter(|(after, _)| bullet.timed > *after) {
-                    opened.push((opening, *bullet, volley.shooter));
+                if let Some((_, own)) = flight.spawns_after.filter(|(after, _)| bullet.timed > *after) {
+                    called.push((own, *bullet, volley.shooter));
                     bullet.state = BulletState::Gone;
                 }
                 if bullet.seconds_left < 0.0 {
@@ -513,8 +493,8 @@ impl Brawl {
                 solid.remove(stage, 0);
             }
         }
-        for (opening, bullet, shooter) in opened {
-            self.open(stage, &opening, &bullet, shooter);
+        for (spawn_object, mut bullet, shooter) in called {
+            spawn_object.go(self, stage, &mut bullet, shooter);
         }
     }
 }
