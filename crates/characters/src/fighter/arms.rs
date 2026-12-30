@@ -1,7 +1,7 @@
 use sf_maps::{Node, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, pose_rotation, stored_rotation};
-use sf_physics::{Body, BodyId, JointId, Scene, Shown, script};
+use sf_physics::{Body, BodyId, Scene, Shown, script};
 use sf_stage::{Added, Stage};
 
 use super::Fighter;
@@ -27,8 +27,6 @@ pub struct Held {
     pub is_active: bool,
     pub(crate) has_its_zone_on: bool,
     pub(crate) body_part: Option<BodyPart>,
-    pub(crate) grasp: Option<JointId>,
-    pub(crate) waits_for_the_next_frame: bool,
     pub grip: Local,
     pub(crate) tree: Tree,
     pub(crate) added: Added,
@@ -79,8 +77,6 @@ impl Held {
             is_active: false,
             has_its_zone_on: true,
             body_part: armament.body_part,
-            grasp: None,
-            waits_for_the_next_frame: false,
             grip: armament.grip,
             tree: armament.tree.clone(),
             added: Added::default(),

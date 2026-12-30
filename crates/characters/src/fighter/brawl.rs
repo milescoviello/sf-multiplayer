@@ -373,7 +373,7 @@ impl Brawl {
     pub fn hand_over(&mut self, stage: &mut Stage, player: usize, weapon: usize) {
         let fighter = &mut self.fighters[player];
         Fighting::pick_up_weapon(fighter, &self.anatomy, stage, weapon, self.delta_time);
-        fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = false);
+        fighter.fighting.grabs.iter_mut().for_each(|grab| grab.waits_for_the_next_frame = false);
         self.lay_down_what_was_tossed(stage);
         self.note_the_weapons();
         self.aim_the_zones(stage);

@@ -139,8 +139,6 @@ impl Weapon {
             is_awake: true,
             has_just_come_on: true,
             has_its_zone_on: true,
-            grasp: None,
-            waits_for_the_next_frame: false,
             seconds_of_use_left: armament.settings.seconds_of_use,
             lose_weapon_current_time: 0.0,
             shoots_after: vec![],

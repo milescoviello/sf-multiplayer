@@ -5,7 +5,7 @@ use sf_maps::{Drive, Give, Joint, Motion, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{angle_degrees, cross, turn_vector};
 use sf_physics::unity::{Object, euler_degrees, look_along};
-use sf_physics::{BodyId, JointId, Scene, Shape};
+use sf_physics::{BodyId, Scene, Shape};
 use sf_stage::{Added, Stage};
 
 use super::anatomy::{Anatomy, Limb};
@@ -67,6 +67,14 @@ pub struct Fighting {
     pub(crate) aiming_vector: Vec3,
     #[serde(skip)]
     pub(crate) punches: Vec<DoPunch>,
+    #[serde(skip)]
+    pub(crate) grabs: Vec<GrabWeapon>,
+}
+
+/// Every weapon that is taken starts one of its own, and all of them reach for the weapon that is held by then.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GrabWeapon {
+    pub(crate) waits_for_the_next_frame: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,8 +309,9 @@ impl Fighting {
             Self::drop_weapon(fighter, anatomy, stage);
         }
         Self::set_weapon(fighter, anatomy, stage, weapon);
-        Self::grab_weapon(fighter, anatomy, stage, seconds);
-        fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = true);
+        if Self::grab_weapon(fighter, anatomy, stage, seconds) {
+            fighter.fighting.grabs.push(GrabWeapon { waits_for_the_next_frame: true });
+        }
     }
 
     fn set_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
@@ -333,10 +342,10 @@ impl Fighting {
         }
     }
 
-    fn grab_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+    fn grab_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) -> bool {
         const WITHIN_REACH: f32 = 0.3;
         const HAND_FORCE: f32 = 50_000.0;
-        let Some(held) = fighter.held.as_ref().filter(|held| held.grasp.is_none()) else { return };
+        let Some(held) = &fighter.held else { return false };
         let (hand, weapon, kind) = (fighter.body(Limb::RightHand), held.body(), held.weapon);
         if length(position(&stage.scene, hand) - position(&stage.scene, weapon)) > WITHIN_REACH {
             let rotation = fighter.aim.rotation();
@@ -344,26 +353,25 @@ impl Fighting {
             let from = stage.scene.place_of_the_object(hand).position;
             let toward = position(&stage.scene, weapon) - from;
             accelerate(&mut stage.scene, hand, toward * HAND_FORCE * seconds);
-            return;
+            return true;
         }
         let weapon_place = held.object(&fighter.holder, anatomy.armory[kind].node);
         let grip = weapon_place.place_of_a_child(held.grip);
         let own = &anatomy.tree.nodes[anatomy.nodes[Limb::RightHand as usize]];
         let hand_place = fighter.put(stage, (hand, own), &grip, anatomy.hand_scale);
-        let tied = Self::attach_hand(stage, (hand, &hand_place), (weapon, &weapon_place));
-        if let Some(held) = &mut fighter.held {
-            held.grasp = Some(tied);
-        }
+        Self::attach_hand(stage, (hand, &hand_place), (weapon, &weapon_place));
+        false
     }
 
     pub(crate) fn go_on_grabbing(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
-        let waits = fighter.held.as_mut().is_some_and(|held| std::mem::take(&mut held.waits_for_the_next_frame));
-        if !waits {
-            Self::grab_weapon(fighter, anatomy, stage, seconds);
-        }
+        let mut grabs = std::mem::take(&mut fighter.fighting.grabs);
+        grabs.retain_mut(|grab| {
+            std::mem::take(&mut grab.waits_for_the_next_frame) || Self::grab_weapon(fighter, anatomy, stage, seconds)
+        });
+        fighter.fighting.grabs = grabs;
     }
 
-    fn attach_hand(stage: &mut Stage, hand: (BodyId, &Object), weapon: (BodyId, &Object)) -> JointId {
+    fn attach_hand(stage: &mut Stage, hand: (BodyId, &Object), weapon: (BodyId, &Object)) {
         const GIVES_WAY_BY_DEGREES: f32 = 30.0;
         const PROJECTED_FROM: f32 = 0.1;
         let still = Drive { spring: 0.0, damper: 0.0, max_force: f32::MAX };
@@ -391,7 +399,7 @@ impl Fighting {
             projection_distance: Some(PROJECTED_FROM),
             break_force: None,
         };
-        stage.tie(hand, Some(weapon), &joint)
+        stage.tie(hand, Some(weapon), &joint);
     }
 
     fn hold_weapon_rotation(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, aim: Vec3, seconds: f32) {
