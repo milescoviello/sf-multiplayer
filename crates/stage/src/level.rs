@@ -141,7 +141,6 @@ pub struct Level {
     pub looks: BTreeMap<usize, Look>,
     pub(crate) has_just_slid: bool,
     pub(crate) copies: BTreeMap<usize, Level>,
-    pub(crate) poses_before: Vec<Option<Transform>>,
     scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
     turns: BTreeMap<Turn, usize>,
@@ -235,7 +234,6 @@ impl Level {
             looks: BTreeMap::new(),
             has_just_slid: false,
             copies: BTreeMap::new(),
-            poses_before: vec![],
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
             turns: BTreeMap::new(),
@@ -279,10 +277,6 @@ impl Level {
         self.copies.values_mut().for_each(|copy| copy.slides_to = self.slides_to);
         self.copies.values_mut().for_each(|copy| copy.before_the_step(stage));
         self.slide(stage);
-        if !self.is_fight_on {
-            let poses = self.added.bodies.iter().map(|body| Some(stage.scene.bodies[(*body)?].pose()));
-            self.poses_before = poses.collect();
-        }
         self.run(stage, self.seconds_now, |script, moment| script.fixed_update(moment));
     }
 

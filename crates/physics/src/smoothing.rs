@@ -29,9 +29,18 @@ pub enum Shown {
 }
 
 impl Scene {
+    pub fn smooth(&mut self, body: BodyId) {
+        self.smoothing.before.entry(body).or_insert(None);
+    }
+
+    pub fn smooths(&self, body: BodyId) -> bool {
+        self.smoothing.has(body)
+    }
+
     pub fn smooth_every_object(&mut self) {
-        self.smoothing.before =
-            (0..self.bodies.len()).filter(|body| self.is_here(*body)).map(|body| (body, None)).collect();
+        for body in (0..self.bodies.len()).filter(|body| self.is_here(*body)).collect::<Vec<_>>() {
+            self.smooth(body);
+        }
     }
 
     pub fn stop_smoothing(&mut self) {
