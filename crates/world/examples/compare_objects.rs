@@ -59,7 +59,7 @@ fn recording(path: &Path) -> Result<Recording, Box<dyn std::error::Error>> {
             ["frame", scaled, unscaled, share, ref time @ ..] => {
                 let time = time.first().map(|time| number(time)).transpose()?;
                 told_share = number(share)?;
-                Some(Sight::Frame(Frame { seconds: number(scaled)?, unscaled_seconds: number(unscaled)? }, time))
+                Some(Sight::Frame(Frame { unscaled_seconds: number(unscaled)?, ..Frame::of(number(scaled)?) }, time))
             }
             ["map", "off"] => Some(Sight::Map(Cue::Hide { share_of_a_step: told_share })),
             ["map", "on"] => Some(Sight::Map(Cue::SlideIn)),
@@ -725,7 +725,7 @@ fn compare(map: &GameMap, files: &GameFiles, recorded: &Recording, scene: &Path)
 fn play(brawl: &mut Brawl, stage: &mut Stage, step: &Step, root: Option<usize>) {
     for (at, sight) in step.seen.iter().enumerate() {
         match sight {
-            Sight::Frame(Frame { seconds, unscaled_seconds }, time) => {
+            Sight::Frame(Frame { seconds, unscaled_seconds, .. }, time) => {
                 if let Some(time) = time {
                     brawl.clock = f64::from(*time) - f64::from(*seconds);
                 }

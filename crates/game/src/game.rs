@@ -33,6 +33,7 @@ pub struct Passed {
     pub seconds: f32,
     pub unscaled_seconds: f32,
     pub realtime_seconds: f32,
+    pub pause_time: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -134,7 +135,7 @@ impl Game {
 
     pub fn passed_in(&self, unscaled_seconds: f32) -> Passed {
         let seconds = unscaled_seconds * self.time.time_scale;
-        Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds }
+        Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds, pause_time: self.time.pause_time }
     }
 
     pub fn frame(&mut self, unscaled_seconds: f32, controls: &Controls) {
@@ -276,7 +277,7 @@ impl Game {
         self.brawl.end_of_the_round = self.end_of_the_round();
         self.brawl.realtime_seconds = Some(self.realtime_seconds);
         self.brawl.is_in_the_menu = self.manager.still_in_menu;
-        self.brawl.is_paused = self.is_paused;
+        (self.brawl.is_paused, self.brawl.pause_time) = (self.is_paused, self.time.pause_time);
         self.brawl.seats = if self.is_network_match() { MAX_PLAYERS } else { self.controller_handler.players.len() };
         self.brawl.health_options = self.options.health();
         self.brawl.picks_up_with_full_hands = self.options.pickup == 1;

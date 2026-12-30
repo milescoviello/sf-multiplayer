@@ -75,7 +75,7 @@ pub struct Board {
     caret: Option<(usize, [f32; 4])>,
     cutouts: HashMap<usize, Cutout>,
     changes: usize,
-    unfinished: Option<[Frame; 2]>,
+    unfinished: Option<Frame>,
     kept: RefCell<Option<Kept>>,
     reactions: Reactions,
 }
@@ -192,7 +192,7 @@ impl Board {
                 board.on_enable(element);
             }
         }
-        board.wake(Frame { seconds: 0.0, unscaled_seconds: 0.0 });
+        board.wake(Frame::of(0.0));
         board
     }
 
@@ -214,7 +214,8 @@ impl Board {
     }
 
     pub fn play(&mut self, element: usize) {
-        self.states[element].play(&self.screen.elements[element]);
+        let is_seen = self.is_seen(element);
+        self.states[element].play(&self.screen.elements[element], is_seen);
     }
 
     pub fn button(&self, element: usize) -> Option<&Button> {
@@ -416,23 +417,22 @@ impl Board {
     }
 
     pub fn end_of_frame(&mut self) {
-        let Some([frame, frame_of_animations]) = self.unfinished.take() else { return };
+        let Some(frame) = self.unfinished.take() else { return };
         let seen = self.are_seen();
         for (state, _) in self.states.iter_mut().zip(seen).filter(|(_, is_seen)| *is_seen) {
-            state.end_of_frame(frame, frame_of_animations);
+            state.end_of_frame(frame);
         }
     }
 
-    pub fn step(&mut self, frame: Frame, is_paused: bool) {
+    pub fn step(&mut self, frame: Frame) {
         self.end_of_frame();
-        let frame_of_animations = if is_paused { Frame::of(frame.seconds) } else { frame };
-        self.wake(frame_of_animations);
+        self.wake(frame);
         self.go_on_with_the_fades();
         let seen = self.are_seen();
         for (state, _) in self.states.iter_mut().zip(seen).filter(|(_, is_seen)| *is_seen) {
-            state.step(frame, frame_of_animations);
+            state.step(frame);
         }
-        self.unfinished = Some([frame, frame_of_animations]);
+        self.unfinished = Some(frame);
     }
 
     fn lay_out(&self, seen: &[bool]) -> Vec<Laid> {
@@ -633,8 +633,8 @@ mod tests {
     use super::Board;
     use crate::invented_screen::{self, button, picture};
 
-    const HALF: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.5 };
-    const STEP: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.01 };
+    const HALF: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.5, pause_time: 1.0 };
+    const STEP: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.01, pause_time: 1.0 };
 
     fn element(parent: Option<usize>, position: [f32; 2], size: [f32; 2]) -> Element {
         Element {
@@ -679,15 +679,15 @@ mod tests {
         };
         let child = Element { code_animation: Some(animation), ..element(Some(0), [10.0, 0.0], [-20.0, 0.0]) };
         let mut board = board(vec![element(None, [0.0; 2], [100.0, 50.0]), child]);
-        board.step(HALF, false);
+        board.step(HALF);
         board.end_of_frame();
         assert_eq!(corners(&board), Some([Vec3::new(-10.0, -12.5, 0.0), Vec3::new(30.0, 12.5, 0.0)]));
-        board.step(HALF, true);
+        board.step(Frame { pause_time: 0.0, ..HALF });
         board.end_of_frame();
         assert_eq!(corners(&board), Some([Vec3::new(-10.0, -12.5, 0.0), Vec3::new(30.0, 12.5, 0.0)]));
-        board.step(HALF, false);
+        board.step(HALF);
         board.end_of_frame();
-        board.step(HALF, false);
+        board.step(HALF);
         board.end_of_frame();
         assert_eq!(corners(&board), None);
     }
@@ -713,10 +713,10 @@ mod tests {
         let low = |board: &Board| corners(board).expect("a picture")[0] + Vec3::Y;
         assert_eq!(low(&board), Vec3::X * 99.0);
         board.switch(1, true);
-        board.step(Frame { seconds: 0.0, unscaled_seconds: 0.005 }, false);
+        board.step(Frame { unscaled_seconds: 0.005, ..STEP });
         board.end_of_frame();
         assert_eq!(low(&board), Vec3::X * 59.0);
-        board.step(STEP, false);
+        board.step(STEP);
         board.end_of_frame();
         assert_eq!(low(&board), Vec3::X * 9.0);
     }
@@ -728,7 +728,7 @@ mod tests {
         let changes: [fn(&mut Board); 6] = [
             |board| board.states[1].tint = [0.5; 4],
             |board| board.switch(1, true),
-            |board| board.step(STEP, false),
+            |board| board.step(STEP),
             |board| board.hold_at(1, Vec3::ONE),
             |board| board.fill_the_view(2.0),
             |board| board.show(1, false),
@@ -754,7 +754,7 @@ mod tests {
         let child = Element { state_animation: Some(slides(false)), ..element(Some(0), [10.0, 0.0], [0.0, 0.0]) };
         let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), child]);
         board.switch(1, true);
-        board.step(Frame { seconds: 0.0, unscaled_seconds: 0.005 }, false);
+        board.step(Frame { unscaled_seconds: 0.005, ..STEP });
         let drawn = corners(&board);
         board.end_of_frame();
         let at_the_end = corners(&board);
@@ -774,7 +774,7 @@ mod tests {
         board.switch(1, false);
         assert!(!board.state1(1));
         board.show(1, true);
-        board.step(STEP, false);
+        board.step(STEP);
         board.end_of_frame();
         assert_eq!(corners(&board).expect("a picture")[0], Vec3::new(99.0, -1.0, 0.0));
     }

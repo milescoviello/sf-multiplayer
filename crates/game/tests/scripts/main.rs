@@ -1,4 +1,5 @@
 mod answers;
+mod code_animation;
 mod dice;
 mod game_manager;
 mod level_selection;

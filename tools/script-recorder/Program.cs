@@ -23,6 +23,7 @@ static class Program
             WeaponChoice.Record(answers);
             Options.Record(answers);
             Statistics.Record(answers);
+            Moving.Record(answers);
             PauseMenu.Record(answers);
             Pointing.Record(answers);
         }

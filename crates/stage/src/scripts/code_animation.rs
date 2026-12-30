@@ -11,6 +11,8 @@ pub struct CodeAnimation {
     own: sf_maps::CodeAnimation,
     base: Vec3,
     current_loops: i32,
+    is_playing: bool,
+    was_stopped: bool,
     coroutines: Coroutines<Animation>,
 }
 
@@ -23,19 +25,40 @@ enum Animation {
 impl CodeAnimation {
     pub fn awake(
         own: &sf_maps::CodeAnimation,
-        [stretch, added_duration]: [f32; 2],
+        stretched_and_added: [f32; 2],
         target: &mut impl AnimationTarget,
     ) -> Self {
-        let mut own = own.clone();
-        own.duration *= stretch;
-        own.duration += added_duration;
-        let base = target.get(property(own.animates));
-        Self { own, base, current_loops: 0, coroutines: Coroutines::default() }
+        let coroutines = Coroutines::default();
+        let (own, base) = (own.clone(), Vec3::ZERO);
+        let mut made = Self { own, base, current_loops: 0, is_playing: false, was_stopped: false, coroutines };
+        made.awake_again(stretched_and_added, target);
+        made
     }
 
-    pub fn awake_again(&mut self, draw: impl FnOnce([f32; 2]) -> f32, target: &mut impl AnimationTarget) {
-        self.own.duration += draw([0.0, self.own.random_duration]);
+    pub fn awake_again(&mut self, [stretch, added_duration]: [f32; 2], target: &mut impl AnimationTarget) {
+        self.own.duration *= stretch;
+        self.own.duration += added_duration;
         self.base = target.get(property(self.own.animates));
+    }
+
+    pub fn recieve_map_info(&mut self, duration: f32) {
+        self.own.duration = duration;
+    }
+
+    pub fn random_duration(&self) -> f32 {
+        self.own.random_duration
+    }
+
+    pub fn duration(&self) -> f32 {
+        self.own.duration
+    }
+
+    pub fn first_delay(&self) -> f32 {
+        self.own.first_delay
+    }
+
+    pub fn current_loops(&self) -> i32 {
+        self.current_loops
     }
 
     pub fn on_enable(&mut self, frame: Frame, target: &mut impl AnimationTarget) {
@@ -44,28 +67,44 @@ impl CodeAnimation {
         }
     }
 
-    pub fn play(&mut self, frame: Frame, target: &mut impl AnimationTarget) {
-        self.animation(Animation::Starts, frame, target);
+    pub fn play(&mut self, frame: Frame, target: &mut impl AnimationTarget, is_active: bool) {
+        if is_active {
+            self.animation(Animation::Starts, frame, target);
+        }
         self.current_loops = self.own.loops;
     }
 
     pub fn is_playing(&self) -> bool {
-        !self.coroutines.is_empty()
+        self.is_playing
+    }
+
+    pub fn begin_a_frame(&mut self, seconds: f32) {
+        self.coroutines.begin_a_frame(seconds);
     }
 
     pub fn after_the_updates(&mut self, frame: Frame, target: &mut impl AnimationTarget) {
-        for state in self.coroutines.due_after_the_updates() {
-            self.animation(state, frame, target);
-        }
+        let due = self.coroutines.due_after_the_updates();
+        self.go_on(due, frame, target);
     }
 
     pub fn end_of_frame(&mut self, frame: Frame, target: &mut impl AnimationTarget) {
-        for state in self.coroutines.due_at_the_end_of_the_frame() {
-            self.animation(state, frame, target);
+        let due = self.coroutines.due_at_the_end_of_the_frame();
+        self.go_on(due, frame, target);
+    }
+
+    fn go_on(&mut self, due: Vec<Animation>, frame: Frame, target: &mut impl AnimationTarget) {
+        self.was_stopped = false;
+        for state in due {
+            if !self.was_stopped {
+                self.animation(state, frame, target);
+            }
         }
     }
 
     fn animation(&mut self, state: Animation, frame: Frame, target: &mut impl AnimationTarget) {
+        if matches!(state, Animation::Starts) {
+            self.is_playing = true;
+        }
         let mut t = match state {
             Animation::Starts if self.own.first_delay > 0.0 => {
                 self.own.first_delay -= frame.seconds;
@@ -75,7 +114,8 @@ impl CodeAnimation {
             Animation::Plays { t } => t,
         };
         if t < self.own.duration {
-            t += if self.own.in_real_time { frame.unscaled_seconds } else { frame.seconds };
+            let ignores_the_time_scale = self.own.in_real_time && frame.pause_time > 0.0;
+            t += if ignores_the_time_scale { frame.unscaled_seconds } else { frame.seconds };
             let mut curve_value = evaluate(&self.own.curve, t / self.own.duration) * self.own.multiplier;
             if self.own.animates == Animated::Scale && curve_value == 0.0 {
                 curve_value = 0.001;
@@ -89,16 +129,19 @@ impl CodeAnimation {
             self.animation(Animation::Starts, frame, target);
         }
         if self.own.looping {
-            self.play(frame, target);
+            self.play(frame, target, true);
         }
         if self.own.disables_object {
             target.set_active(false);
+            self.on_disable(target);
         }
         target.invoke(&self.own.on_end);
+        self.is_playing = false;
     }
 
     pub fn on_disable(&mut self, target: &mut impl AnimationTarget) {
         self.coroutines.stop_all();
+        (self.is_playing, self.was_stopped) = (false, true);
         target.set(property(self.own.animates), self.base);
     }
 }
@@ -111,6 +154,10 @@ fn property(animation_type: Animated) -> Property {
 }
 
 impl Script for CodeAnimation {
+    fn begin_a_frame(&mut self, seconds: f32) {
+        self.begin_a_frame(seconds);
+    }
+
     fn on_enable(&mut self, moment: &mut Moment) {
         self.on_enable(moment.frame(), moment);
     }
@@ -133,7 +180,7 @@ impl Script for CodeAnimation {
 
     fn called(&mut self, action: CallAction, moment: &mut Moment) {
         if matches!(action, CallAction::RockGo | CallAction::PlayAnimation) {
-            self.play(moment.frame(), moment);
+            self.play(moment.frame(), moment, true);
         }
     }
 
@@ -143,7 +190,7 @@ impl Script for CodeAnimation {
 
     fn set_data(&mut self, state: State, _: &mut Moment) {
         if let State::Animation { seconds } = state {
-            self.own.duration = seconds;
+            self.recieve_map_info(seconds);
         }
     }
 }

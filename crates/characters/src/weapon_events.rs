@@ -110,13 +110,13 @@ impl WeaponPart {
                     }
                     own.is_active = on;
                 }
-                WeaponCall::Play { .. } if own.is_active => {
+                WeaponCall::Play { .. } => {
                     if !std::mem::replace(&mut own.has_started, true) {
                         own.wake(random);
                     }
-                    own.animate(|animation, own| animation.play(frame, own));
+                    let is_active = own.is_active;
+                    own.animate(|animation, own| animation.play(frame, own, is_active));
                 }
-                WeaponCall::Play { .. } => {}
             }
         }
     }
@@ -130,7 +130,9 @@ impl WeaponPart {
     }
 
     fn wake(&mut self, random: &mut UnityRandom) {
-        self.animate(|animation, own| animation.awake_again(|[low, high]| random.between(low, high), own));
+        self.animate(|animation, own| {
+            animation.awake_again([1.0, random.between(0.0, animation.random_duration())], own);
+        });
     }
 
     pub fn is_animated(&self) -> bool {

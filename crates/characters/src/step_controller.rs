@@ -40,7 +40,7 @@ impl StepController {
         const SECONDS_TO_THE_SOUND: f32 = 0.1;
         let [right, left] = [Limb::RightLeg, Limb::LeftLeg].map(|leg| turned(scene, fighter.body(leg), UP));
         let Fighter { step_controller: own, info, .. } = fighter;
-        own.coroutines.pass(seconds);
+        own.coroutines.begin_a_frame(seconds);
         own.counter += seconds;
         if angle_degrees(right, left) > own.leg_angle
             && own.counter > own.switch_time

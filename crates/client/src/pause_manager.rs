@@ -193,7 +193,7 @@ impl PauseManager {
             }
         }
         self.end_pause();
-        self.board.step(frame, self.pause_time == 0.0);
+        self.board.step(Frame { pause_time: self.pause_time, ..frame });
     }
 
     pub fn end_of_frame(&mut self) {

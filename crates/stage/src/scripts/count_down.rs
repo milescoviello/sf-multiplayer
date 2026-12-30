@@ -38,7 +38,7 @@ impl Script for CountDown {
     fn after_the_updates(&mut self, moment: &mut Moment) {
         let Some(waits) = &mut self.waits else { return };
         waits.frames = waits.frames.saturating_sub(1);
-        waits.seconds -= f64::from(moment.unscaled_seconds);
+        waits.seconds -= f64::from(moment.frame().unscaled_seconds);
         if waits.frames > 0 || waits.seconds > 0.0 {
             return;
         }

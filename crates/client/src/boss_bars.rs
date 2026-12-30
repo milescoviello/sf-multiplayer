@@ -60,7 +60,7 @@ impl BossBars {
             if boss_health.is_shown && !self.shown.contains_key(&slot) {
                 let mut bar = self.template.clone();
                 bar.board.color_by_id(slot.into());
-                bar.board.step(Frame { seconds: 0.0, unscaled_seconds: 0.0 }, false);
+                bar.board.step(Frame::of(0.0));
                 self.shown.insert(slot, bar);
             }
             let Some(Bar { board, count_down }) = self.shown.get_mut(&slot) else { continue };
@@ -77,7 +77,7 @@ impl BossBars {
                 None => {}
             }
             count_down.count(board, realtime_seconds);
-            board.step(frame, false);
+            board.step(frame);
         }
     }
 

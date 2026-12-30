@@ -163,7 +163,7 @@ impl Announcer {
 
     pub fn step(&mut self, frame: Frame, realtime_seconds: f32) {
         self.count_down.count(&mut self.board, realtime_seconds);
-        self.board.step(frame, false);
+        self.board.step(frame);
     }
 
     pub fn end_of_frame(&mut self) {

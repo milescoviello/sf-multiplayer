@@ -45,9 +45,9 @@ impl OnlineRoom {
     pub fn update(&mut self, frame: Frame, room: &sf_game::OnlineRoom) {
         for Counter { board, text } in &mut self.counters {
             board.write_text(*text, &format!("{}/{}", room.players_close_enough, room.players_alive));
-            board.step(frame, false);
+            board.step(frame);
         }
-        self.signs_on_the_boxes.step(frame, false);
+        self.signs_on_the_boxes.step(frame);
     }
 
     pub fn end_of_frame(&mut self) {

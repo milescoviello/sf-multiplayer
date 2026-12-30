@@ -16,3 +16,5 @@ CharacterStats.SetRandomStats	50	13d0d8f2972d00c3
 PauseManager	80	cb15969437500a8f
 ResolutionSetting	200	dcc544069daa8bd7
 InControlInputModule	120	76c9497beeac24f5
+CodeAnimation	300	56ebd8d73fdcc81c
+CodeStateAnimation	300	f2c4641a4c03eba1

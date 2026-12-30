@@ -16,38 +16,23 @@ Billboard.Start	inline	crates/stage/src/scripts/billboard.rs::Billboard::late_up
 BlinkObject..ctor	inline	crates/stage/src/scripts/blink_object.rs::BlinkObject::new	the values a script starts with	alike in scripts/BlinkObject
 BlinkObject.Start	inline	crates/stage/src/scripts/blink_object.rs::BlinkObject::new	empty in the game	alike in scripts/BlinkObject
 BlinkObject.Update	port	crates/stage/src/scripts/blink_object.rs::BlinkObject::update		alike in scripts/BlinkObject
-CodeAnimation..ctor	inline	crates/stage/src/scripts/code_animation.rs::CodeAnimation::awake	the values a script starts with
-CodeAnimation.Animation	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::animation	
-CodeAnimation.Awake	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::awake	
-CodeAnimation.OnDisable	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::on_disable	
-CodeAnimation.OnEnable	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::on_enable	
-CodeAnimation.Play	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::play	
-CodeAnimation.RecieveMapInfo	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::set_data	the length of the name is compared in guest.rs
-CodeAnimation.get_IsPlaying	missing		nothing asks for it yet
-CodeAnimation.<Animation>c__Iterator0..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine
-CodeAnimation.<Animation>c__Iterator0.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine
-CodeAnimation.<Animation>c__Iterator0.MoveNext	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::animation	
-CodeAnimation.<Animation>c__Iterator0.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it
-CodeAnimation.<Animation>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine
-CodeAnimation.<Animation>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine
-CodeStateAnimation..ctor	inline	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::start	the values a script starts with	alike in scripts/CodeStateAnimation
-CodeStateAnimation.Animation1	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation	one function for both states	alike in scripts/CodeStateAnimation
-CodeStateAnimation.Animation2	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation	one function for both states	alike in scripts/CodeStateAnimation
-CodeStateAnimation.Start	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::start		alike in scripts/CodeStateAnimation
-CodeStateAnimation.Switch	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::switch	
-CodeStateAnimation.Update	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::update		alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation1>c__Iterator0..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation1>c__Iterator0.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation1>c__Iterator0.MoveNext	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation		alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation1>c__Iterator0.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation1>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation1>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation2>c__Iterator1..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation2>c__Iterator1.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation2>c__Iterator1.MoveNext	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation		alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation2>c__Iterator1.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation2>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
-CodeStateAnimation.<Animation2>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/CodeStateAnimation
+CodeAnimation..ctor	inline	crates/stage/src/scripts/code_animation.rs::CodeAnimation::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.Animation	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::animation		recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.Awake	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::awake		recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.OnDisable	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::on_disable		recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.OnEnable	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::on_enable		recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.Play	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::play		recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.RecieveMapInfo	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::recieve_map_info	the length of the name is compared in guest.rs	recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.get_IsPlaying	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::is_playing		recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeAnimation.<Animation>c__Iterator0.MoveNext	port	crates/stage/src/scripts/code_animation.rs::CodeAnimation::animation		recorded in crates/game/tests/scripts/answers.tsv#CodeAnimation
+CodeStateAnimation..ctor	inline	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
+CodeStateAnimation.Animation1	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation	one function for both states	recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
+CodeStateAnimation.Animation2	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation	one function for both states	recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
+CodeStateAnimation.Start	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::start		recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
+CodeStateAnimation.Switch	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::switch		recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
+CodeStateAnimation.Update	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::update		recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
+CodeStateAnimation.<Animation1>c__Iterator0.MoveNext	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation		recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
+CodeStateAnimation.<Animation2>c__Iterator1.MoveNext	port	crates/stage/src/scripts/code_state_animation.rs::CodeStateAnimation::animation		recorded in crates/game/tests/scripts/answers.tsv#CodeStateAnimation
 CollisionEvent..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with	alike in scripts/CollisionEvent
 CollisionEvent.OnCollisionEnter	port	crates/stage/src/scripts/collision_event.rs::CollisionEvent::on_collision_enter		alike in scripts/CollisionEvent
 CollisionEvent.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game	alike in scripts/CollisionEvent

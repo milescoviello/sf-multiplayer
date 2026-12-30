@@ -426,7 +426,7 @@ fn a_countdown_waits_three_frames_and_then_for_the_real_clock() {
         level(vec![node("Count", [0.0; 3], vec![starts, counts]), digit(), digit(), digit(), digit()]);
     let mut shown = [0; 4];
     for frame in 1..70 {
-        level.update(&mut stage, Frame { seconds: FRAME_SECONDS, unscaled_seconds: 2.0 * FRAME_SECONDS });
+        level.update(&mut stage, Frame { unscaled_seconds: 2.0 * FRAME_SECONDS, ..Frame::of(FRAME_SECONDS) });
         for (first, digit) in shown.iter_mut().zip(&level.tree.nodes[1..]) {
             *first = if digit.active && *first == 0 { frame } else { *first };
         }

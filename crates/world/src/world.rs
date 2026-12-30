@@ -256,7 +256,7 @@ impl World {
     }
 }
 
-fn length_of_an_animation(name: &str, seconds: f32) -> Option<Vec<u8>> {
+pub fn length_of_an_animation(name: &str, seconds: f32) -> Option<Vec<u8>> {
     let after_the_length = name.len().checked_sub(1)?;
     let mut info = Writer::default();
     info.u8(name.len() as u8).f32(seconds).bytes(&vec![0; after_the_length]);

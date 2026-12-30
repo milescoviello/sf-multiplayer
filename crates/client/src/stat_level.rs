@@ -22,6 +22,6 @@ impl StatLevel {
 
     pub fn update(&mut self, frame: Frame, level: &sf_game::StatLevel) {
         self.board.write_text(self.text, &level.text);
-        self.board.step(frame, false);
+        self.board.step(frame);
     }
 }

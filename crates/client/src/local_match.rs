@@ -48,7 +48,7 @@ impl LocalMatch {
             game,
             players: vec![],
             pressed: vec![],
-            passed: Passed { seconds: 0.0, unscaled_seconds: 0.0, realtime_seconds: 0.0 },
+            passed: Passed { seconds: 0.0, unscaled_seconds: 0.0, realtime_seconds: 0.0, pause_time: 1.0 },
             script: None,
         })
     }

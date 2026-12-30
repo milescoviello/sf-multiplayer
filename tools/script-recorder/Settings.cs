@@ -20,6 +20,7 @@ static class Settings
     delegate IntPtr WriteDown(IntPtr own, byte pretty);
     delegate IntPtr ReadBack(IntPtr text, IntPtr type);
     delegate int Range(int from, int to);
+    delegate float Between(float from, float to);
     delegate int Number();
     delegate byte Flag();
     delegate void Line(IntPtr from, IntPtr to, IntPtr color, float seconds, byte tested);
@@ -35,6 +36,7 @@ static class Settings
         Engine.On("JsonUtility::ToJson", new WriteDown((own, pretty) => Engine.Address(Write(Engine.At(own)))));
         Engine.On("JsonUtility::FromJson", new ReadBack((text, type) => Engine.Address(Copy(Written[Text(text)]))));
         Engine.On("Random::RandomRangeInt", new Range(Draw));
+        Engine.On("Random::Range", new Between(Draw));
         Engine.On("Time::get_frameCount", new Number(() => 1));
         Engine.On("Application::get_isPlaying", new Flag(() => 1));
         Engine.On("Debug::INTERNAL_CALL_DrawLine", new Line((from, to, color, seconds, tested) => { }));
@@ -58,12 +60,29 @@ static class Settings
         return 1;
     }
 
-    static int Draw(int from, int to)
+    static uint Next()
     {
         uint t = Random[0] ^ Random[0] << 11;
         for (int i = 0; i < 3; i++) Random[i] = Random[i + 1];
-        Random[3] = Random[3] ^ Random[3] >> 19 ^ t ^ t >> 8;
-        return from == to ? from : from + (int)(Random[3] % (uint)(to - from));
+        return Random[3] = Random[3] ^ Random[3] >> 19 ^ t ^ t >> 8;
+    }
+
+    static int Draw(int from, int to)
+    {
+        uint drawn = Next();
+        return from == to ? from : from + (int)(drawn % (uint)(to - from));
+    }
+
+    /// The engine calculates in 32 bits, the runtime of the scripts in 64, and only what it stores is rounded.
+    static float Draw(float from, float to)
+    {
+        const float OneOverAllOfThem = 1.1920930376163597e-07f;
+        var rounded = new float[4];
+        rounded[0] = (Next() & 0x7fffff) * OneOverAllOfThem;
+        rounded[1] = 1f - rounded[0];
+        rounded[2] = rounded[1] * to;
+        rounded[3] = rounded[0] * from;
+        return rounded[2] + rounded[3];
     }
 
     static string Write(object own)

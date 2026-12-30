@@ -93,16 +93,16 @@ impl Talk {
         is_open
     }
 
-    pub fn step(&mut self, real_seconds: f32, seconds: f32, head_of: impl Fn(u8) -> Option<Vec3>) {
+    pub fn step(&mut self, frame: Frame, head_of: impl Fn(u8) -> Option<Vec3>) {
         self.said.retain(|slot, bubble| {
             let Some(head) = head_of(*slot) else { return false };
-            bubble.seconds_left -= seconds;
+            bubble.seconds_left -= frame.seconds;
             if bubble.seconds_left < 0.0 {
                 bubble.board.switch(0, false);
             }
             let flat = Vec2::new(head.y, head.z).clamp(LOWEST, HIGHEST);
             bubble.board.hold_at(0, Vec3::new(head.x, flat.x, flat.y));
-            bubble.board.step(Frame { seconds, unscaled_seconds: real_seconds }, false);
+            bubble.board.step(frame);
             true
         });
     }

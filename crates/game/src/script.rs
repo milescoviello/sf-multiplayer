@@ -116,7 +116,7 @@ impl Script {
                 ["frame", _, seconds, unscaled_seconds, ..] => {
                     let times = bits(seconds).zip(bits(unscaled_seconds)).ok_or(format!("not a frame: {line}"))?;
                     let (seconds, unscaled_seconds) = times;
-                    let passed = Passed { seconds, unscaled_seconds, realtime_seconds: FRAME_SECONDS };
+                    let passed = Passed { seconds, unscaled_seconds, realtime_seconds: FRAME_SECONDS, pause_time: 1.0 };
                     self.recorded.push(Recorded {
                         passed,
                         unscaled_time: None,

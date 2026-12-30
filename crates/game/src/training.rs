@@ -132,7 +132,8 @@ impl TrainingMatch {
         self.stats_before = self.game.brawl.fighters.iter().map(|fighter| fighter.stats).collect();
         let controls = self.controls(inputs)?;
         let seconds = self.game.files.pack.physics.step_seconds;
-        self.advance(Passed { seconds, unscaled_seconds: seconds, realtime_seconds: seconds }, &controls);
+        let passed = Passed { seconds, unscaled_seconds: seconds, realtime_seconds: seconds, pause_time: 1.0 };
+        self.advance(passed, &controls);
         self.ground_cache.clear();
         Ok(())
     }
