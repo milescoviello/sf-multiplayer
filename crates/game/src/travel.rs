@@ -108,6 +108,7 @@ pub struct Moving {
     target_position: Vec3,
     movement_direction: Vec3,
     t: f32,
+    is_new: bool,
 }
 
 impl Game {
@@ -382,11 +383,10 @@ impl Game {
 
     fn move_player(&mut self, player: usize, target_position: Vec3) {
         self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
-        SetMovementAbility::reset(&mut self.brawl.fighters[player]);
         self.disarm_players();
         self.brawl.fighters[player].set_collision(&mut self.stage.scene, false);
         let movement_direction = target_position + ONE_ABOVE - self.hip(player);
-        self.manager.moving.push(Moving { player, target_position, movement_direction, t: 0.0 });
+        self.manager.moving.push(Moving { player, target_position, movement_direction, t: 0.0, is_new: true });
     }
 
     fn disarm_players(&mut self) {
@@ -396,15 +396,20 @@ impl Game {
         }
     }
 
+    /// The engine goes on with coroutines after all updates, so the wings of a boss beat once more in the frame that takes
+    /// them off.
     pub(crate) fn move_the_players(&mut self, seconds: f32) {
-        for moving in std::mem::take(&mut self.manager.moving) {
+        for mut moving in std::mem::take(&mut self.manager.moving) {
+            if std::mem::take(&mut moving.is_new) {
+                SetMovementAbility::reset(&mut self.brawl.fighters[moving.player]);
+            }
             self.go_on_moving(moving, seconds);
         }
     }
 
     fn go_on_moving(&mut self, mut moving: Moving, seconds: f32) {
         let Maps { move_player_curve, move_player_time, animation, .. } = &self.manager.maps;
-        let Moving { player, target_position, movement_direction, t } = moving;
+        let Moving { player, target_position, movement_direction, t, .. } = moving;
         if t < *move_player_time {
             moving.t = t + seconds;
             let at = |t: f32| evaluate(move_player_curve, t / *move_player_time);

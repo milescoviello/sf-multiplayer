@@ -121,7 +121,11 @@ impl Fighter {
         self.aim.move_by(by);
     }
 
-    pub fn hold(&self, anatomy: &Anatomy, stage: &mut Stage, on: bool) {
+    /// The game also holds the weapons that are switched off, and the engine clears the speed of a body that is held.
+    pub fn hold(&mut self, anatomy: &Anatomy, stage: &mut Stage, on: bool) {
+        for body in self.put_away.values_mut().flat_map(|held| held.before.iter_mut().flatten()) {
+            (body.is_kinematic, body.velocity, body.spin) = (on, Vec3::ZERO, Vec3::ZERO);
+        }
         for (body, node) in self.bodies.iter().zip(&anatomy.nodes) {
             if stage.scene.bodies[*body].is_kinematic == on {
                 continue;

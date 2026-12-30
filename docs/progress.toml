@@ -814,6 +814,32 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "the bar of the boss" = ["matches/boss-ring-bars"]
 "the camera when it shakes" = ["matches/boss-ring-camera"]
 
+[[section.group]]
+name = "A recorded match with the same boss in two rounds"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the map", "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:the_wings_of_a_boss_beat_once_more_in_the_frame_that_takes_them_off"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the map" = "test:a_gun_that_lands_pushes_the_camera_down"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-twice-manager"]
+"every limb of both players" = ["matches/boss-twice-players"]
+"what the scripts of both players know" = ["matches/boss-twice-scripts"]
+"every body of the map" = ["matches/boss-twice-map-parts"]
+"every weapon that lies around" = ["matches/boss-twice-weapons"]
+"every bullet" = ["matches/boss-twice-bullets"]
+"what the guns of the boss show" = ["matches/boss-twice-guns"]
+"the bar of the boss" = ["matches/boss-twice-bars"]
+"the camera when it shakes" = ["matches/boss-twice-camera"]
+
 [[section]]
 title = "A match as it looks"
 kind = "look"
