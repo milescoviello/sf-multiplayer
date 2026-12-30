@@ -215,7 +215,6 @@ impl Brawl {
         self.shake_the_camera(&mut stage.scene);
         self.update_the_black_holes(stage);
         self.hear_the_shakes_of_the_levels();
-        self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         self.shake_the_camera(&mut stage.scene);
         let volumes = self.volumes().into_iter();
@@ -237,14 +236,15 @@ impl Brawl {
             self.feel(stage, reached);
             self.hear_the_shakes_of_the_fighters();
         }
-        for made in std::mem::take(&mut self.yet_to_begin) {
-            self.begin(stage, made);
-        }
         self.tear_the_glue(stage);
         self.collide(stage, &before);
         self.tell_the_devices_what_touched(stage, &before);
         self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
         self.hear_the_levels(stage);
+        self.is_in_a_step = false;
+        for made in std::mem::take(&mut self.yet_to_begin) {
+            self.begin(stage, made);
+        }
     }
 
     pub fn show_objects_between_steps(&mut self, stage: &mut Stage, share_of_a_step: f32) {
@@ -434,10 +434,8 @@ impl Brawl {
     fn what_is_heard_of(&mut self, touches: &[Touched], scene: &Scene, before: &[Vec3]) -> Vec<Heard> {
         let mut heard = Vec::new();
         for Touched { shapes: (first, second), contacts, is_new } in touches {
-            let mut shapes = [*first, *second];
-            shapes.sort_by_key(|shape| scene.shapes[*shape].body);
-            let flips = shapes[0] != *first;
-            let normal = if flips { -contacts[0].normal } else { contacts[0].normal };
+            let shapes = [*first, *second];
+            let normal = contacts[0].normal;
             let contact = &contacts[0];
             let bodies = shapes.map(|shape| scene.shapes[shape].body);
             let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| before[body]);
