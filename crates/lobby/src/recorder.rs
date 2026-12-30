@@ -125,7 +125,7 @@ impl Lobby {
             return;
         }
         let roster: Vec<_> =
-            self.clients.players().map(|(slot, client)| format!("{slot}:{}", client.steam_id)).collect();
+            self.clients.in_slots().map(|(slot, client)| format!("{slot}:{}", client.steam_id)).collect();
         let options = u32::from_be_bytes(self.settings.game_options());
         let (code, scene) = (&self.settings.code, self.round.scene);
         let header = format!("lobby={code};scene={scene};options={options:08X};roster={}", roster.join(","));

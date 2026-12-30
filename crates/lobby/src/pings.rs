@@ -35,7 +35,7 @@ impl Lobby {
 
     fn share_pings(&mut self) {
         let known: Vec<_> =
-            self.clients.players().filter_map(|(slot, client)| Some((slot, client.round_trip_ms?))).collect();
+            self.clients.in_slots().filter_map(|(slot, client)| Some((slot, client.round_trip_ms?))).collect();
         if known.is_empty() {
             return;
         }
@@ -67,7 +67,7 @@ impl Lobby {
         let ping = |ms: Option<f32>| ms.map_or("?".to_owned(), |ms| format!("{}ms", ms.round()));
         let pings: Vec<_> = self
             .clients
-            .players()
+            .in_slots()
             .map(|(slot, client)| format!("{} {}", crate::comp::color(slot), ping(client.round_trip_ms)))
             .collect();
         format!("Ping: {}", pings.join(", "))

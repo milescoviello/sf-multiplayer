@@ -62,7 +62,7 @@ impl Lobby {
 
     pub(crate) fn announce(&mut self, text: &str) {
         self.log.push(text.to_owned());
-        let players: Vec<_> = self.clients.players().map(|(_, client)| client.address).collect();
+        let players: Vec<_> = self.clients.playing().map(|client| client.address).collect();
         for player in players {
             self.tell(player, text);
         }

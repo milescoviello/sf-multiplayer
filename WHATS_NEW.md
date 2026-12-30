@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: several players at one computer
+
+- Up to four players at one computer join an online lobby together, as in the game: one request, one welcome, a seat for
+  each of them under the same Steam ID. Only the first got one before.
+- Each of them spawns, moves, hits, picks up, throws and dies alone. One message makes them all ready, and all leave
+  together. When there are not enough seats for all, nobody of them gets in.
+- Everybody hears of a newcomer when the seat is given and not only when the body appears.
+- The Rust client still asks for one seat (#478).
+
 ## 2026-12-30: the online side of the join room
 
 - The room behind the door is there: its floor and walls, the two boxes with their signs, and the counter on the way back.

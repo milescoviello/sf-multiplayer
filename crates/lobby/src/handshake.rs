@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, Packet, channel};
 
+use crate::clients::{Client, Player};
 use crate::comp::color;
 use crate::lobby::Lobby;
 
@@ -13,7 +14,17 @@ const SPAWNS_ALIVE: u8 = 0;
 const WATCH_ONLY: u8 = 1;
 const NO_SEAT_TO_WATCH: &str = "This lobby has no free seat for spectators.";
 
-type Seat = (Option<u8>, bool);
+struct Seats {
+    slots: Vec<u8>,
+    spectator: bool,
+}
+
+impl Seats {
+    fn of(client: &Client) -> Option<Self> {
+        let slots: Vec<u8> = client.players.iter().map(|player| player.slot).collect();
+        (!slots.is_empty()).then_some(Self { slots, spectator: client.spectator })
+    }
+}
 
 impl Lobby {
     pub(crate) fn requesting_index(&mut self, from: SocketAddr, body: &[u8]) {
@@ -21,57 +32,90 @@ impl Lobby {
         let Some(steam_id) = request.u64() else { return };
         let players_at_that_pc = request.u8().unwrap_or(1).clamp(1, SLOTS);
         let watch_only = request.u8() == Some(WATCH_ONLY);
-        let earlier = self.clients.take_where(|client| {
-            client.address != from && steam_id != 0 && client.steam_id == steam_id && client.slot.is_some()
-        });
-        let kept_seat = earlier.last().map(|client| (client.slot, client.spectator));
-        for client in &earlier {
-            if let Some(slot) = client.player_slot() {
-                self.world.remove_player(slot);
-            }
+        let held = self.seats_held(from, steam_id);
+        if held.is_none() && self.clients.connected_players() + usize::from(players_at_that_pc) > usize::from(SLOTS) {
+            return self.refuse(from, steam_id);
         }
-        let own_seat = self.clients.at(from).filter(|client| client.slot.is_some());
-        let own_seat = own_seat.map(|client| (client.slot, client.spectator));
-        if kept_seat.is_none() && own_seat.is_none() {
-            let connected_players = self.clients.connected_players();
-            if connected_players + usize::from(players_at_that_pc) > usize::from(SLOTS) {
-                self.send(from, Packet::new(MsgType::CLIENT_INIT, &[0]).from_user(steam_id));
-                self.clients.remove(from);
-                return;
-            }
-        }
-        let seat = if self.playback.is_on() {
-            self.seat_viewer(from, steam_id).map(|slot| (Some(slot), true))
+        let seats = if self.playback.is_on() {
+            self.seat_viewer(from, steam_id).map(|slot| Seats { slots: vec![slot], spectator: true })
         } else {
-            self.seat_for(kept_seat.or(own_seat), watch_only)
+            self.seats_for(held, players_at_that_pc, watch_only)
         };
-        let Some((Some(slot), spectator)) = seat else {
+        let Some(seats) = seats else {
             if watch_only {
                 self.send(from, Packet::new(MsgType::ANNOUNCE, NO_SEAT_TO_WATCH.as_bytes()));
+            } else if players_at_that_pc > 1 {
+                return self.refuse(from, steam_id);
             }
             self.clients.remove(from);
             return;
         };
+        self.add_client_to_list(from, steam_id, &seats);
+        if let Some(last) = seats.slots.last() {
+            self.welcome_in(from, *last, steam_id);
+        }
+    }
+
+    fn refuse(&mut self, from: SocketAddr, steam_id: u64) {
+        self.send(from, Packet::new(MsgType::CLIENT_INIT, &[0]).from_user(steam_id));
+        self.clients.remove(from);
+    }
+
+    fn seats_held(&mut self, from: SocketAddr, steam_id: u64) -> Option<Seats> {
+        let earlier = self.clients.take_where(|client| {
+            client.address != from && steam_id != 0 && client.steam_id == steam_id && !client.players.is_empty()
+        });
+        for player in earlier.iter().flat_map(Client::playing) {
+            self.world.remove_player(player.slot);
+        }
+        earlier.last().or_else(|| self.clients.at(from)).and_then(Seats::of)
+    }
+
+    fn seats_for(&self, held: Option<Seats>, players_at_that_pc: u8, watch_only: bool) -> Option<Seats> {
+        let players = self.settings.players;
+        let held = held.filter(|held| held.spectator || !watch_only);
+        if players_at_that_pc == 1 || watch_only {
+            let first = if watch_only { players } else { 0 };
+            let slot = held.as_ref().and_then(|held| held.slots.first().copied());
+            let slot = slot.or_else(|| self.clients.free_slot(first..self.settings.seats()))?;
+            let spectator = held.map_or(slot >= players, |held| held.spectator);
+            return Some(Seats { slots: vec![slot], spectator });
+        }
+        let mut slots = held.filter(|held| !held.spectator).map_or_else(Vec::new, |held| held.slots);
+        slots.truncate(usize::from(players_at_that_pc));
+        while slots.len() < usize::from(players_at_that_pc) {
+            slots.push((0..players).find(|slot| self.clients.is_free(*slot) && !slots.contains(slot))?);
+        }
+        Some(Seats { slots, spectator: false })
+    }
+
+    fn add_client_to_list(&mut self, from: SocketAddr, steam_id: u64, seats: &Seats) {
         let now = self.now;
         let Some(client) = self.clients.at_mut(from) else { return };
         client.steam_id = steam_id;
-        client.slot = Some(slot);
-        client.spectator = spectator;
+        client.spectator = seats.spectator;
         client.joined_at = Some(now);
-        if own_seat.is_none() {
-            let role = if spectator { "spectator" } else { "player" };
-            self.log.push(format!("{} joined as a {role}, Steam ID {steam_id}, from {from}", color(slot)));
+        let before = std::mem::take(&mut client.players);
+        let known = |slot: &u8| before.iter().find(|player| player.slot == *slot).copied();
+        client.players = seats.slots.iter().map(|slot| known(slot).unwrap_or_else(|| Player::new(*slot))).collect();
+        for slot in seats.slots.iter().filter(|slot| known(slot).is_none()) {
+            let role = if seats.spectator { "spectator" } else { "player" };
+            self.log.push(format!("{} joined as a {role}, Steam ID {steam_id}, from {from}", color(*slot)));
         }
-        self.welcome_in(from, slot, steam_id);
-    }
-
-    fn seat_for(&self, held: Option<Seat>, watch_only: bool) -> Option<Seat> {
-        let players = self.settings.players;
-        let first = if watch_only { players } else { 0 };
-        held.filter(|(_, spectator)| *spectator || !watch_only).or_else(|| {
-            let slot = self.clients.free_slot(first..self.settings.seats())?;
-            Some((Some(slot), slot >= players))
-        })
+        for gone in before.iter().filter(|player| !seats.slots.contains(&player.slot)) {
+            self.world.remove_player(gone.slot);
+            self.tell_player_left(gone.slot, steam_id);
+        }
+        if seats.spectator {
+            return;
+        }
+        for (place, slot) in seats.slots.iter().enumerate().filter(|(_, slot)| known(slot).is_none()) {
+            let mut joined = Writer::default();
+            joined.u8(*slot).u64(steam_id);
+            let joined = joined.finish();
+            let joined = Packet::new(MsgType::CLIENT_JOINED, &joined).from_user(steam_id);
+            if place == 0 { self.broadcast_except(from, joined) } else { self.broadcast(joined) }
+        }
     }
 
     fn welcome_in(&mut self, to: SocketAddr, slot: u8, steam_id: u64) {
@@ -91,8 +135,9 @@ impl Lobby {
         let seats = if self.playback.is_on() { SLOTS } else { self.settings.seats() };
         let mut out = Writer::default();
         out.u8(1).u8(slot).u8(seats).u8(0).u32(4).u32(self.scene_for_a_newcomer());
+        let own = self.clients.at(to);
         for seat in 0..SLOTS {
-            if seat == slot {
+            if own.is_some_and(|client| client.has_seat(seat)) {
                 out.u64(steam_id);
                 continue;
             }
@@ -115,13 +160,13 @@ impl Lobby {
     }
 
     pub(crate) fn requesting_to_spawn(&mut self, from: SocketAddr, body: &[u8]) {
-        let Some(place) = body.get(1..25) else { return };
+        let (Some(asks_for), Some(place)) = (body.first().copied(), body.get(1..25)) else { return };
         let Some(client) = self.clients.at(from) else { return };
-        let (Some(slot), steam_id, spectator, was_spawned) =
-            (client.slot, client.steam_id, client.spectator, client.spawned)
-        else {
+        let is_asked_for = |player: &&Player| player.slot == asks_for || client.players.len() == 1;
+        let Some(Player { slot, spawned: was_spawned, .. }) = client.players.iter().find(is_asked_for).copied() else {
             return;
         };
+        let (steam_id, spectator) = (client.steam_id, client.spectator);
         if self.playback.is_on() {
             return self.begin_playback(from);
         }
@@ -130,16 +175,13 @@ impl Lobby {
                 let text = format!("You're spectating this lobby (players: {}).", self.settings.players);
                 self.tell(from, &text);
             }
-            self.mark_spawned(from, false);
+            self.mark_spawned(from, slot, false);
             return;
         }
-        let others = self.clients.player_slots().into_iter().filter(|other| *other != slot).count();
-        let waits_for_next_round = self.round.match_on && self.round.fighting && others > 1;
-        self.mark_spawned(from, waits_for_next_round);
+        let players_besides_the_host = self.clients.players().count() - 1;
+        let waits_for_next_round = self.round.match_on && self.round.fighting && players_besides_the_host > 1;
+        self.mark_spawned(from, slot, waits_for_next_round);
 
-        let mut joined = Writer::default();
-        joined.u8(slot).u64(steam_id);
-        self.broadcast_except(from, Packet::new(MsgType::CLIENT_JOINED, &joined.finish()).from_user(steam_id));
         let mut spawned = Writer::default();
         spawned.u8(slot).bytes(place).u8(if waits_for_next_round { SPAWNS_DEAD } else { SPAWNS_ALIVE }).u32(0);
         self.broadcast(Packet::new(MsgType::CLIENT_SPAWNED, &spawned.finish()).from_user(steam_id));
@@ -148,10 +190,10 @@ impl Lobby {
         self.greet(from);
     }
 
-    fn mark_spawned(&mut self, address: SocketAddr, dead: bool) {
-        if let Some(client) = self.clients.at_mut(address) {
-            client.spawned = true;
-            client.dead = dead.then_some(f64::NEG_INFINITY).or(client.dead);
+    fn mark_spawned(&mut self, address: SocketAddr, slot: u8, dead: bool) {
+        if let Some(player) = self.clients.at_mut(address).and_then(|client| client.player_mut(slot)) {
+            player.spawned = true;
+            player.dead = dead.then_some(f64::NEG_INFINITY).or(player.dead);
         }
     }
 

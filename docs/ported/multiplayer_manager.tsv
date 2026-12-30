@@ -1,9 +1,14 @@
 MultiplayerManager.SendMessageToAllClients	port	crates/lobby/src/clients.rs#recipients	recipient filtering and deduplication have tests
-MultiplayerManager.AddClientToList	port	crates/lobby/src/clients.rs::Clients::add	address replacement and insertion have tests
-MultiplayerManager.RemoveClientFromList	port	crates/lobby/src/clients.rs::Clients::remove	address removal has tests
+MultiplayerManager.AddClientToList	port	crates/lobby/src/handshake.rs::Lobby::add_client_to_list	with seats_for and welcome_in; who comes back keeps the seat; has tests
+MultiplayerManager.RemoveClientFromList	port	crates/lobby/src/lobby.rs::Lobby::departed	with Clients::remove; the last slot of a computer first; has tests
 MultiplayerManager.OnPlayerMoved	own	crates/lobby/src/sending.rs::Lobby::broadcast_where	broadcast integration remains in #304
 MultiplayerManager.GetConnectedPlayers	port	crates/lobby/src/clients.rs::Clients::connected_players	assigned nonzero Steam IDs have tests
-MultiplayerManager.OnPlayerRequestingIndex	own	crates/lobby/src/handshake.rs::Lobby::requesting_index	four-slot refusal ported; multiple players at one PC remain
+MultiplayerManager.OnPlayerRequestingIndex	port	crates/lobby/src/handshake.rs::Lobby::requesting_index	one to four players at a computer, the refusal and one callback have tests
+MultiplayerManager.OnPlayerRequestingToSpawn	own	crates/lobby/src/handshake.rs::Lobby::requesting_to_spawn	who comes while a map loads plays its round; the game lets them wait
+MultiplayerManager.OnClientReadyUp	own	crates/lobby/src/rounds.rs::Lobby::ready_up	also reads the scene and the round a client is ready for
+MultiplayerManager.CheckReadyPlayers	own	crates/lobby/src/rounds.rs::Lobby::start_when_ready	also starts without a client that takes too long
+MultiplayerManager.UnReadyAllPlayers	inline	crates/lobby/src/rounds.rs::Lobby::open_start_window	
+MultiplayerManager.GetPlayersInLobby	inline	crates/lobby/src/handshake.rs::Lobby::requesting_to_spawn	
 MultiplayerManager.OnInitFromServer	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; initialization remains in #478
 MultiplayerManager.InitDataFromServerRecieved	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; the rest of initialization remains in #478
 MultiplayerManager.OnSceneStarted	own	crates/game/src/multiplayer_manager.rs::Game::on_scene_started	missing: what a host sets up

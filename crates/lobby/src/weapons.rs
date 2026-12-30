@@ -4,6 +4,7 @@ use sf_maps::MapPack;
 use sf_protocol::wire::Reader;
 use sf_protocol::{MsgType, Packet, channel};
 
+use crate::clients::Player;
 use crate::lobby::Lobby;
 use crate::maps::{matches, plain};
 use crate::settings::{Settings, WeaponDrops};
@@ -138,36 +139,35 @@ impl Lobby {
         let mut reader = Reader::new(body);
         let (Some(player), Some(weapon)) = (reader.u8(), reader.u16()) else { return };
         let Some(client) = self.clients.at_mut(from) else { return };
-        if client.player_slot() != Some(player) || !self.world.take_weapon(weapon) {
-            return;
-        }
-        client.pickups_since_release += 1;
+        let Some(player) = client.player_mut(player).filter(|_| self.world.take_weapon(weapon)) else { return };
+        player.pickups_since_release += 1;
         self.broadcast(Packet::new(MsgType::WEAPON_WAS_PICKED_UP, body).on(channel::EVENTS));
     }
 
     /// Throwing again before the first throw's echo arrives would make a copy per request. After a second it is
     /// allowed anyway, so a missed pickup can't leave a player unable to throw.
-    fn may_release(&mut self, from: SocketAddr) -> bool {
+    fn may_release(&mut self, from: SocketAddr, is_meant: impl Fn(&Player) -> bool) -> bool {
         let now = self.now;
         let Some(client) = self.clients.at_mut(from) else { return false };
-        let repeated = client.released_at.is_some_and(|at| now - at < REPEATED_RELEASE_SECONDS);
-        if client.pickups_since_release == 0 && repeated {
-            return false;
-        }
-        client.pickups_since_release = 0;
-        client.released_at = Some(now);
+        let may = |player: &&mut Player| {
+            let repeated = player.released_at.is_some_and(|at| now - at < REPEATED_RELEASE_SECONDS);
+            is_meant(player) && (player.pickups_since_release > 0 || !repeated)
+        };
+        let releasing = client.players.iter_mut().filter(may).max_by_key(|player| player.pickups_since_release > 0);
+        let Some(player) = releasing else { return false };
+        (player.pickups_since_release, player.released_at) = (0, Some(now));
         true
     }
 
     pub(crate) fn drop_requested(&mut self, from: SocketAddr, body: &[u8]) {
-        if body.len() >= 7 && self.may_release(from) {
+        if body.len() >= 7 && self.may_release(from, |_| true) {
             let dropped = self.world.drop_weapon(body);
             self.broadcast(Packet::new(MsgType::WEAPON_DROPPED, &dropped));
         }
     }
 
     pub(crate) fn throw_requested(&mut self, from: SocketAddr, slot: u8, body: &[u8]) {
-        if body.len() >= 8 && self.may_release(from) {
+        if body.len() >= 8 && self.may_release(from, |player| player.slot == slot) {
             let thrown = self.world.throw_weapon(slot, body);
             self.broadcast(Packet::new(MsgType::WEAPON_THROWN, &thrown).on(channel::player_event(slot)));
         }
