@@ -176,6 +176,10 @@ SetScaleByRayCast.Start	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs
 ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::new	the values a script starts with
 ShrinkOverTime.Start	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::shrink	
 ShrinkOverTime.Update	port	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::update	
+SpawnObject..ctor	inline	crates/stage/src/scripts/spawn_object.rs::SpawnObject::new	the values a script starts with
+SpawnObject.GO	port	crates/stage/src/scripts/spawn_object.rs::SpawnObject::go	characters/src/spawn_object.rs is the one of a shot; mirrorLayers is set only there; has tests
+SpawnObject.Start	inline	crates/characters/src/shots.rs::Brawl::invoke_the_hit_event	who fired the shot
+SpawnObject.Update	inline	crates/stage/src/scripts/spawn_object.rs::SpawnObject::new	empty in the game
 SpawnObjectAfterDelay..ctor	inline	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	the values a script starts with
 SpawnObjectAfterDelay.Spawn	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::spawn	
 SpawnObjectAfterDelay.Start	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	

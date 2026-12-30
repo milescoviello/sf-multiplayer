@@ -257,6 +257,7 @@ pub enum Part {
         spawns: Vec<SnakeSpawn>,
     },
     DelayedSpawn(DelayedSpawn),
+    SpawnObject(SpawnObject),
     Explosion(Explosion),
     BlackHole,
     Snake(Snake),
@@ -574,6 +575,7 @@ pub enum CallAction {
     StartCounting,
     CountDown,
     Spawn,
+    SpawnObject,
     Explode { which: Option<usize> },
     Destroy,
     PlayMoves,
@@ -714,9 +716,15 @@ pub struct DelayedSpawn {
     pub removes_self: bool,
     pub waits_for_start: bool,
     pub turned: Option<[f32; 3]>,
-    #[serde(default)]
-    pub spares_its_maker: bool,
     pub makes: Option<EffectId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpawnObject {
+    pub obj: Option<EffectId>,
+    pub can_only_be_called_once: bool,
+    pub identity_rotation: bool,
+    pub mirror_layers: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

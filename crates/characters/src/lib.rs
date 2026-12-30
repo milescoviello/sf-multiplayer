@@ -60,6 +60,7 @@ mod shots;
 mod snake;
 mod snake_ai;
 mod solid_shot;
+mod spawn_object;
 mod spin;
 mod standing;
 mod step_controller;

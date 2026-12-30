@@ -37,6 +37,7 @@ mod set_position_by_ray_cast;
 mod set_scale_by_ray_cast;
 mod shrink_over_time;
 mod snake_spawner;
+mod spawn_object;
 mod spawn_object_after_delay;
 mod spawn_object_in_random_range;
 mod spin;
@@ -80,6 +81,7 @@ use set_position_by_ray_cast::SetPositionByRayCast;
 use set_scale_by_ray_cast::SetScaleByRayCast;
 pub use shrink_over_time::ShrinkOverTime;
 use snake_spawner::SnakeSpawner;
+use spawn_object::SpawnObject;
 use spawn_object_after_delay::SpawnObjectAfterDelay;
 use spawn_object_in_random_range::SpawnObjectInRandomRange;
 use spin::Spin;
@@ -284,6 +286,7 @@ fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         }
         Part::AreaSpawner(own) => Box::new(SpawnObjectInRandomRange::new(own)),
         Part::DelayedSpawn(own) => Box::new(SpawnObjectAfterDelay::start(own, moment)),
+        Part::SpawnObject(own) => Box::new(SpawnObject::new(*own)),
         Part::Destructible(own) => Box::new(DestructiblePiece::awake(own)),
         Part::SnakeSpawner { spawns } => {
             SnakeSpawner::start(spawns, moment);
