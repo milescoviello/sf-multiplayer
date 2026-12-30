@@ -67,7 +67,7 @@ impl LocalMatch {
     pub fn leave(&mut self, device: LocalDevice) {
         self.players.retain(|player| player.device != device);
         self.game.detach_device(device_of(device));
-        self.view.refresh_win_counter(&self.game);
+        self.view.refresh_win_texts(&self.game);
     }
 
     pub fn change_key(&mut self, key: Key, is_down: bool) {

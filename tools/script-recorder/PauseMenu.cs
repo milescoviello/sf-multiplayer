@@ -20,7 +20,7 @@ class PauseMenu
     static readonly InputControlType[] Buttons = { InputControlType.Command, InputControlType.Action1, InputControlType.Action2 };
 
     static Answers told;
-    static bool escape, mouse;
+    static bool mouse;
     static readonly HashSet<int> Keys = new HashSet<int>();
 
     readonly List<GameObject> all = new List<GameObject>();
@@ -39,7 +39,6 @@ class PauseMenu
     public static void Record(Answers answers)
     {
         told = answers;
-        Engine.On("Input::GetKeyDownInt", new Ask(code => (byte)(escape && code == (int)KeyCode.Escape ? 1 : 0)));
         Engine.On("Input::GetKeyInt", new Ask(code => (byte)((mouse && code == (int)KeyCode.Mouse0) || Keys.Contains(code) ? 1 : 0)));
         Engine.On("Input::GetMouseButton", new Ask(button => (byte)(Keys.Contains(-1 - button) ? 1 : 0)));
         Engine.On("Camera::get_main", new Give(() => Engine.Address(UnityEngine.Object.FindObjectOfType<Camera>())));
@@ -197,7 +196,8 @@ class PauseMenu
     void Step()
     {
         Objects.BeginAFrame(Dice.Of(1, 2) / 64f, Dice.Of(1, 2, 20, 40) / 64f);
-        escape = Dice.Chance(6);
+        Settings.WentDown.Clear();
+        if (Dice.Chance(6)) Settings.WentDown.Add(KeyCode.Escape);
         mouse = Dice.Chance(12);
         ChatManager.isTyping = Dice.Chance(10);
         Keys.Clear();

@@ -58,16 +58,23 @@ OnlineBox.Joined	port	crates/game/src/elsewhere/mod.rs::Game::box_joined
 OnlineBox.StartLoading	port	crates/game/src/online_box.rs::Game::start_loading
 OnlineBox.TickDisconnectTimer	port	crates/game/src/online_box.rs::Game::tick_disconnect_timer
 OnlineBox.PlayBoxAnimation	port	crates/game/src/online_box.rs::Game::play_the_animation_of_the_box
-LoadingScreenManager..ctor	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	the values a script starts with
-LoadingScreenManager.Awake	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one
-LoadingScreenManager.get_Instance	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one
-LoadingScreenManager.Update	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::fade
-LoadingScreenManager.ConnectionFailed	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::connection_failed
-LoadingScreenManager.LoadThenFail	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::load_then_fail
-LoadingScreenManager.LoadFail	own	crates/client/src/loading_screen_manager.rs::LoadFail::go_on	missing: the count of the errors, and enter for the help page
-LoadingScreenManager.<LoadFail>c__Iterator1.MoveNext	own	crates/client/src/loading_screen_manager.rs::LoadFail::go_on	missing: the count of the errors, and enter for the help page
-LoadingScreenManager.GetErrorMessageFor	port	crates/client/src/loading_screen_manager.rs#error_message_for
-LoadingScreenManager.ChangeLoadingScreenText	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::change_loading_screen_text
+LoadingScreenManager..ctor	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.Awake	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.get_Instance	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager..cctor	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	no error has been counted	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.Update	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::fade		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.ConnectionFailed	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::go_on_failing	one request	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.StartLoading	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::start_loading		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.StopLoading	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::stop_loading		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.LoadForSeconds	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::load_for_seconds		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.Load	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::load_for_seconds		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.<Load>c__Iterator0.MoveNext	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::update	the coroutine waits in Coroutines	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.LoadThenFail	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::load_then_fail		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.LoadFail	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::load_then_fail		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.<LoadFail>c__Iterator1.MoveNext	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::go_on_failing	nothing is told to the statistics of Unity	recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.GetErrorMessageFor	port	crates/client/src/loading_screen_manager.rs#error_message_for		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.ChangeLoadingScreenText	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::change_loading_screen_text		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
+LoadingScreenManager.GetMostFrequentError	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::get_most_frequent_error		recorded in crates/game/tests/scripts/answers.tsv#LoadingScreenManager
 StatLevel..ctor	inline	crates/game/src/stat_level.rs::StatLevel::start_stat_level	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#StatLevel
 StatLevel.Start	inline	crates/game/src/stat_level.rs::Game::update_the_stat_level	the level switches its text on after three seconds	recorded in crates/game/tests/scripts/answers.tsv#StatLevel
 StatLevel.Update	inline	crates/game/src/stat_level.rs::StatLevel::play_stats	adds up a time that nothing reads	recorded in crates/game/tests/scripts/answers.tsv#StatLevel

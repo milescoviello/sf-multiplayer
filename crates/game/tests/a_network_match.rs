@@ -80,7 +80,9 @@ fn a_guest_waits_for_the_host_to_end_a_round_and_to_start_the_next() {
     assert!(game.manager.still_in_menu && !game.manager.players_alive.contains(&fighter(&game, OTHER)));
     game.on_map_changed(MapWrapper::of_scene(NEXT), Some(OWN));
     let own = fighter(&game, OWN);
-    assert!(matches!(game.happened[..], [Happening::Won { winner: Some(winner), text: Some(_), .. }] if winner == own));
+    let is_won =
+        |what: &Happening| matches!(*what, Happening::Won { winner, text: Some(_), .. } if winner == Some(own));
+    assert!(game.happened.iter().any(is_won));
     assert_eq!((game.crown.crown_barrer, game.manager.last_winner), (Some(own), Some(own)));
     frames_until(&mut game, &Happening::ReadyUp);
     assert!(!game.manager.in_fight && game.time.manager_time == 0.0);
@@ -103,7 +105,7 @@ fn a_guest_waits_for_the_host_to_end_a_round_and_to_start_the_next() {
 fn without_a_word_from_the_host_the_fight_starts_by_itself() {
     let mut game = lobby();
     game.on_map_changed(MapWrapper::of_scene(NEXT), None);
-    assert!(matches!(game.happened[..], [Happening::Won { winner: None, text: None, .. }]));
+    assert!(game.happened.iter().any(|what| matches!(what, Happening::Won { winner: None, text: None, .. })));
     frames_until(&mut game, &Happening::ReadyUp);
     let waits = frames_until(&mut game, &Happening::CountsDown);
     assert!((205..=215).contains(&waits), "half a second and three more: {waits} frames");

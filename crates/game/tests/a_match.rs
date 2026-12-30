@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sf_characters::{Input, Limb, MAP, MovementAbility, START, SetMovementAbility, ValueCurve};
 use sf_game::invented::{BLOCKERS, BOX, DOOR, EDGE, LID, ROOM, files};
-use sf_game::{Controls, Device, Game, Happening, Script, WeaponsSpawn};
+use sf_game::{ConnectionErrorType, Controls, Device, Game, Happening, OnScreen, Script, WeaponsSpawn};
 use sf_maps::{Curve, Key};
 use sf_physics::math::Vec3;
 use sf_physics::unity::Local;
@@ -158,14 +158,16 @@ fn a_box_of_the_online_side_closes_once_everyone_is_in_it_for_half_a_second() {
         game.brawl.fighters[player].move_the_root_by(&game.brawl.anatomy, &mut game.stage, Vec3 { x: 0.0, ..away });
     };
     into_the_box(&mut game, 0);
-    assert!(!run(&mut game, 45).iter().any(|own| matches!(own, Happening::GoesOnline { .. })) && !blocks(&game));
+    let error = ConnectionErrorType::SteamNotInit;
+    let no_steam = Happening::OnScreen(OnScreen::LoadsThenFails { error, extra: String::new() });
+    assert!(!run(&mut game, 45).contains(&no_steam) && !blocks(&game));
     let lid = |game: &Game| game.brawl.levels[&START].place_of(LID as usize).position.y;
     let open = lid(&game);
     assert_eq!(game.particles_that_play_in_the_room().count(), 0);
     let mut closed_in = None;
     for frame in 1..=45 {
         (0..2).for_each(|player| into_the_box(&mut game, player));
-        if run(&mut game, 1).contains(&Happening::GoesOnline { hosts: true }) {
+        if run(&mut game, 1).contains(&no_steam) {
             closed_in = closed_in.or(Some(frame));
         }
     }
@@ -346,4 +348,13 @@ fn a_button_pressed_while_a_map_loads_is_lost() {
         (game.brawl.fighters[1].fighting.counter == 0.0, game.controller_handler.players.len())
     });
     assert_eq!(punched_and_joined, [(true, 3), (false, 2)]);
+}
+
+#[test]
+fn the_win_texts_change_when_someone_joins_and_not_in_every_frame() {
+    let mut game = with_two_players();
+    let change = Happening::OnScreen(OnScreen::WinTextsChange);
+    assert!(!run(&mut game, 5).contains(&change));
+    game.frame(FRAME, &press(&[Device::Gamepad(3)]));
+    assert_eq!(game.happened.iter().filter(|what| **what == change).count(), 1);
 }

@@ -11,7 +11,7 @@ open = ["main menu", "lobby list", "score", "level editor maps", "workshop maps"
 "countdown" = "crates/client/src/announcer.rs#fn count_down"
 "options" = "crates/client/src/options.rs#pub struct Options"
 "map name and author" = "crates/client/src/announcer.rs#fn assign_new_map"
-"win counter" = "crates/client/src/win_counter.rs#fn toggle"
+"win counter" = "crates/client/src/win_counter_ui.rs#fn toggle_win_counter_visibility"
 
 [[section.group]]
 name = "What they are made of"
@@ -29,7 +29,7 @@ scripts = ["AnimationSequence", "AspectFix", "BarsHandler", "Button", "CanvasSca
 "MatchmakingHandler" = "crates/game/src/matchmaking_handler.rs#fn on_random_server_joined"
 "OptionsHolder" = "crates/game/src/options_holder.rs#fn get_options_data"
 "CustomMapInfoSubscriberHandler" = "crates/client/src/announcer.rs#fn assign_new_map"
-"WinCounterUI" = "crates/client/src/win_counter.rs#fn refresh"
+"WinCounterUI" = "crates/client/src/win_counter_ui.rs#fn refresh_win_texts"
 "WinText" = "crates/client/src/announcer.rs#Wintext"
 "TMP_InputField" = "crates/client/src/announcer.rs#fn show_what_is_typed"
 

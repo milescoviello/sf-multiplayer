@@ -1,19 +1,9 @@
-use std::error::Error;
-
-use fastrand::Rng;
-use glam::{Affine3A, Vec3};
 use sf_game::{ConnectionErrorType, Passed};
-use sf_maps::draw::{Art, Scene};
-use sf_stage::Frame;
+use sf_stage::{Coroutines, Yield};
 
 use crate::board::Board;
-use crate::particles::Emitter;
-use crate::sight::{Seen, Sight};
 
-const RIG: &str = "RigidCam";
-const SECONDS_UNTIL_IT_SAYS_WHY: f32 = 1.0;
-const SECONDS_UNTIL_IT_IS_READ: f32 = 1.0;
-const SECONDS_TO_READ: f32 = 3.0;
+const HELP_WITH_THE_FIREWALL: &str = "https://support.steampowered.com/kb_article.php?ref=8571-GLVN-8711";
 
 fn error_message_for(error: ConnectionErrorType) -> &'static str {
     match error {
@@ -31,199 +21,243 @@ fn error_message_for(error: ConnectionErrorType) -> &'static str {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-enum LoadFail {
-    Waits { seconds: f32, error: ConnectionErrorType },
-    HasFailed { seconds: f32 },
-    IsRead { seconds: f32 },
-}
-
-#[derive(Clone, Copy, Debug)]
-enum Turn {
-    Waits(LoadFail),
-    Fails(ConnectionErrorType),
-    IsOver,
-}
-
-impl LoadFail {
-    fn go_on(self, &Passed { unscaled_seconds, realtime_seconds, .. }: &Passed) -> Turn {
-        match self {
-            Self::Waits { seconds, error } if seconds + realtime_seconds >= SECONDS_UNTIL_IT_SAYS_WHY => {
-                Turn::Fails(error)
-            }
-            Self::Waits { seconds, error } => Turn::Waits(Self::Waits { seconds: seconds + realtime_seconds, error }),
-            Self::HasFailed { seconds } if seconds + realtime_seconds < SECONDS_UNTIL_IT_IS_READ => {
-                Turn::Waits(Self::HasFailed { seconds: seconds + realtime_seconds })
-            }
-            Self::HasFailed { .. } => Turn::Waits(Self::IsRead { seconds: unscaled_seconds }),
-            Self::IsRead { seconds } if seconds < SECONDS_TO_READ => {
-                Turn::Waits(Self::IsRead { seconds: seconds + unscaled_seconds })
-            }
-            Self::IsRead { .. } => Turn::IsOver,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum After {
-    GoesOn,
-    StartsOver,
+pub enum LoadingRequest {
+    PlayPart,
+    StopPart,
+    PlayCrossPart,
+    Disconnect,
+    RestartGame,
+    ActivateGameOverlayToWebPage(&'static str),
 }
 
+#[derive(Clone, Debug)]
+struct LoadFail {
+    error: Option<ConnectionErrorType>,
+    extra_argument: String,
+    until: Until,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Until {
+    Failure { realtime: f32 },
+    Reading { realtime: f32 },
+    Restart { current_time: f32 },
+}
+
+#[derive(Clone, Debug)]
+enum Routine {
+    Load,
+    LoadFail(LoadFail),
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct LoadingScreenManager {
-    pub board: Board,
-    sight: Sight,
-    seen: Seen,
+    pub is_showing_loading_screen: bool,
     img: usize,
     error_text: usize,
-    part: Option<usize>,
-    cross_part: Option<usize>,
     alpha: f32,
-    part_is_playing: bool,
     since_stopped: f32,
-    is_showing_loading_screen: bool,
-    load_fail: Option<LoadFail>,
+    is_playing_disconnect: bool,
+    is_part_playing: bool,
+    connection_tries: Vec<(ConnectionErrorType, u16)>,
+    coroutines: Coroutines<Routine>,
+    realtime: f32,
+    requests: Vec<LoadingRequest>,
 }
 
 impl LoadingScreenManager {
-    pub fn new(art: &mut Art, rig: &Scene, first_spark: usize) -> Result<Self, Box<dyn Error>> {
-        let screen = art.screen(RIG)?;
-        let board = Board::new(art, screen);
-        let find = |name: &str| board.find(name).ok_or_else(|| format!("the loading screen has no {name}"));
-        let (img, error_text) = (find("Image")?, find("ErrorText")?);
-        let node = |name: &str| rig.nodes.iter().position(|node| node.name == name);
-        let (part, cross_part) = (node("Ring"), node("X"));
-        let sight = Sight::new(rig, first_spark);
-        let mut seen = sight.begin(&sight.placed.world, art.gravity()?, &mut Rng::new());
-        for node in [part, cross_part].into_iter().flatten() {
-            seen.emitter(&sight, node).into_iter().for_each(Emitter::stop);
-        }
-        Ok(Self {
-            board,
-            sight,
-            seen,
-            img,
-            error_text,
-            part,
-            cross_part,
-            alpha: 0.0,
-            part_is_playing: false,
-            since_stopped: 0.0,
-            is_showing_loading_screen: false,
-            load_fail: None,
-        })
+    pub fn new(board: &Board, img: usize, error_text: usize) -> Self {
+        Self { img, error_text, alpha: board.alpha(img), ..Self::default() }
     }
 
-    pub fn load_then_fail(&mut self, error: ConnectionErrorType) {
-        if self.load_fail.is_none() {
-            self.is_showing_loading_screen = true;
-            self.load_fail = Some(LoadFail::Waits { seconds: 0.0, error });
+    pub fn take_requests(&mut self) -> Vec<LoadingRequest> {
+        std::mem::take(&mut self.requests)
+    }
+
+    pub fn begin_a_frame(&mut self, passed: &Passed) {
+        self.realtime += passed.realtime_seconds;
+        self.coroutines.begin_a_frame(passed.seconds);
+    }
+
+    pub fn update(&mut self, board: &mut Board, passed: &Passed, return_was_pressed: bool) {
+        self.fade(board, passed.seconds);
+        for routine in self.coroutines.due_after_the_updates() {
+            match routine {
+                Routine::Load => self.is_showing_loading_screen = false,
+                Routine::LoadFail(own) => self.go_on_failing(board, own, passed.unscaled_seconds, return_was_pressed),
+            }
         }
     }
 
-    pub fn look_at_the_local_side(&mut self, is_local: bool) {
-        self.board.switch(0, is_local);
-    }
-
-    pub fn camera(&self) -> f32 {
-        self.board.position_of(0).z
-    }
-
-    pub fn update(&mut self, passed: &Passed) -> After {
-        let &Passed { seconds, unscaled_seconds, pause_time, .. } = passed;
-        self.fade(seconds);
-        let after = self.go_on_failing(passed);
-        self.board.step(Frame { seconds, unscaled_seconds, pause_time });
-        let slid = Vec3::Z * self.camera();
-        let world: Vec<Affine3A> =
-            self.sight.placed.world.iter().map(|world| Affine3A::from_translation(slid) * *world).collect();
-        self.seen.step(&self.sight, &world, seconds);
-        after
-    }
-
-    fn fade(&mut self, seconds: f32) {
+    fn fade(&mut self, board: &mut Board, seconds: f32) {
         const PER_SECOND: f32 = 2.0;
         const STAYS_FOR: f32 = 0.5;
         if self.is_showing_loading_screen {
             self.since_stopped = 0.0;
             self.alpha = (self.alpha + seconds * PER_SECOND).clamp(0.0, 1.0);
+            if !std::mem::replace(&mut self.is_part_playing, true) {
+                self.requests.push(LoadingRequest::PlayPart);
+            }
         } else {
             self.since_stopped += seconds;
             if self.since_stopped > STAYS_FOR {
                 self.alpha = (self.alpha - seconds * PER_SECOND).clamp(0.0, 1.0);
             }
-        }
-        self.board.set_alpha(self.img, self.alpha);
-        self.board.show(self.img, self.alpha > 0.0);
-        let shows = self.is_showing_loading_screen;
-        if std::mem::replace(&mut self.part_is_playing, shows) != shows
-            && let Some(part) = self.part.and_then(|part| self.seen.emitter(&self.sight, part))
-        {
-            part.let_emit(shows);
-            if shows {
-                part.play();
+            if std::mem::take(&mut self.is_part_playing) {
+                self.requests.push(LoadingRequest::StopPart);
             }
         }
+        board.set_alpha(self.img, self.alpha);
     }
 
-    fn go_on_failing(&mut self, passed: &Passed) -> After {
-        match self.load_fail.take().map(|load_fail| load_fail.go_on(passed)) {
-            None => {}
-            Some(Turn::Waits(load_fail)) => self.load_fail = Some(load_fail),
-            Some(Turn::Fails(error)) => {
-                self.connection_failed();
-                self.change_loading_screen_text(&format!("{}\n", error_message_for(error)));
-                self.load_fail = Some(LoadFail::HasFailed { seconds: 0.0 });
-            }
-            Some(Turn::IsOver) => {
-                self.is_showing_loading_screen = false;
-                return After::StartsOver;
-            }
+    pub fn start_loading(&mut self) {
+        self.is_showing_loading_screen = true;
+    }
+
+    pub fn stop_loading(&mut self, board: &mut Board) {
+        self.change_loading_screen_text(board, "");
+        self.is_showing_loading_screen = false;
+    }
+
+    pub fn load_for_seconds(&mut self, time: f32) {
+        self.is_showing_loading_screen = true;
+        self.coroutines.wait(Yield::WaitForSeconds(time), Routine::Load);
+    }
+
+    pub fn load_then_fail(&mut self, error: Option<ConnectionErrorType>, extra_argument: &str) {
+        const SECONDS_UNTIL_IT_FAILS: f32 = 1.0;
+        if std::mem::replace(&mut self.is_playing_disconnect, true) {
+            return;
         }
-        After::GoesOn
+        self.is_showing_loading_screen = true;
+        self.requests.push(LoadingRequest::Disconnect);
+        let until = Until::Failure { realtime: self.realtime + SECONDS_UNTIL_IT_FAILS };
+        let own = LoadFail { error, extra_argument: extra_argument.into(), until };
+        self.coroutines.wait(Yield::Null, Routine::LoadFail(own));
     }
 
-    fn connection_failed(&mut self) {
-        if let Some(cross) = self.cross_part.and_then(|cross| self.seen.emitter(&self.sight, cross)) {
-            cross.play();
+    fn go_on_failing(&mut self, board: &mut Board, mut own: LoadFail, unscaled_seconds: f32, return_was_pressed: bool) {
+        const SECONDS_AFTER_IT_HAS_FAILED: f32 = 1.0;
+        const SECONDS_TO_READ: f32 = 3.0;
+        match own.until {
+            Until::Failure { realtime } if self.realtime >= realtime => {
+                self.requests.push(LoadingRequest::PlayCrossPart);
+                if let Some(error) = own.error {
+                    self.tell_the_error(board, error, &own.extra_argument);
+                }
+                own.until = Until::Reading { realtime: self.realtime + SECONDS_AFTER_IT_HAS_FAILED };
+            }
+            Until::Reading { realtime } if self.realtime >= realtime => {
+                own.until = Until::Restart { current_time: if own.error.is_some() { 0.0 } else { SECONDS_TO_READ } };
+            }
+            _ => {}
+        }
+        if let Until::Restart { current_time } = &mut own.until {
+            if *current_time >= SECONDS_TO_READ {
+                (self.is_showing_loading_screen, self.is_playing_disconnect) = (false, false);
+                self.requests.push(LoadingRequest::RestartGame);
+                return;
+            }
+            if own.error == Some(ConnectionErrorType::NoConnectionToHost) && return_was_pressed {
+                self.requests.push(LoadingRequest::ActivateGameOverlayToWebPage(HELP_WITH_THE_FIREWALL));
+            }
+            *current_time += unscaled_seconds;
+        }
+        self.coroutines.wait(Yield::Null, Routine::LoadFail(own));
+    }
+
+    fn tell_the_error(&mut self, board: &mut Board, error: ConnectionErrorType, extra_argument: &str) {
+        self.change_loading_screen_text(board, &format!("{}\n{extra_argument}", error_message_for(error)));
+        match self.connection_tries.iter_mut().find(|(known, _)| *known == error) {
+            Some((_, tries)) => *tries = tries.wrapping_add(1),
+            None => self.connection_tries.push((error, 1)),
         }
     }
 
-    fn change_loading_screen_text(&mut self, text: &str) {
-        self.board.write_text(self.error_text, text);
-        self.board.show(self.error_text, true);
+    pub fn change_loading_screen_text(&self, board: &mut Board, text: &str) {
+        board.write_text(self.error_text, text);
+        board.show(self.error_text, true);
     }
 
-    pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {
-        self.sight.emitters(&self.seen, |node| self.sight.placed.shown[node])
+    pub fn get_most_frequent_error(&self) -> Option<ConnectionErrorType> {
+        let most = self.connection_tries.iter().map(|(_, tries)| *tries).max()?;
+        self.connection_tries.iter().find(|(_, tries)| *tries == most).map(|(error, _)| *error)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sf_game::{ConnectionErrorType, Passed};
+    use std::collections::HashMap;
 
-    use super::{LoadFail, Turn};
+    use sf_game::{ConnectionErrorType, Passed};
+    use sf_maps::draw::{Element, Screen};
+
+    use super::{LoadingRequest, LoadingScreenManager};
+    use crate::answers::{Answers, compare, yes};
+    use crate::board::Board;
+    use crate::invented_screen::{element, label, picture};
+
+    const ERRORS: [(&str, Option<ConnectionErrorType>); 10] = [
+        ("None", None),
+        ("TimeOut", Some(ConnectionErrorType::TimeOut)),
+        ("MatchFull", Some(ConnectionErrorType::MatchFull)),
+        ("NoConnection", Some(ConnectionErrorType::NoConnection)),
+        ("NoConnectionToHost", Some(ConnectionErrorType::NoConnectionToHost)),
+        ("Unknown", Some(ConnectionErrorType::Unknown)),
+        ("SteamNotInit", Some(ConnectionErrorType::SteamNotInit)),
+        ("InvalidVersion", Some(ConnectionErrorType::InvalidVersion)),
+        ("Kicked", Some(ConnectionErrorType::Kicked)),
+        ("DownloadFailure", Some(ConnectionErrorType::DownloadFailure)),
+    ];
+
+    fn tell(answers: &mut Answers, own: &mut LoadingScreenManager, board: &Board) {
+        for request in own.take_requests() {
+            match request {
+                LoadingRequest::PlayPart => answers.say("plays part"),
+                LoadingRequest::StopPart => answers.say("stops part"),
+                LoadingRequest::PlayCrossPart => answers.say("plays cross"),
+                LoadingRequest::Disconnect => answers.say("disconnects no"),
+                LoadingRequest::RestartGame => answers.say("restarts"),
+                LoadingRequest::ActivateGameOverlayToWebPage(page) => answers.say(format_args!("opens {page}")),
+            }
+        }
+        let text = board.label(1).map_or("", |label| &label.text).replace('\n', "|");
+        let (alpha, since) = (board.alpha(0).to_bits(), own.since_stopped.to_bits());
+        answers.say(format_args!("{} {alpha:08x} {since:08x}", yes(own.is_showing_loading_screen)));
+        let error = own.get_most_frequent_error();
+        let error = ERRORS.iter().find(|(_, known)| *known == error).map_or("", |(name, _)| *name);
+        answers.say(format_args!("{} {text} {error}", yes(board.is_on(1))));
+    }
 
     #[test]
-    fn it_says_why_after_a_second_and_starts_over_four_seconds_later() {
-        const FRAME: f32 = 1.0 / 64.0;
-        let passed = Passed { seconds: 0.0, unscaled_seconds: FRAME, realtime_seconds: FRAME, pause_time: 1.0 };
-        let mut now = LoadFail::Waits { seconds: 0.0, error: ConnectionErrorType::SteamNotInit };
-        let mut says_why_in = None;
-        for frame in 1.. {
-            now = match now.go_on(&passed) {
-                Turn::Waits(now) => now,
-                Turn::Fails(error) => {
-                    says_why_in = Some((frame, error));
-                    LoadFail::HasFailed { seconds: 0.0 }
+    fn it_loads_and_fails_as_in_the_game() {
+        compare("LoadingScreenManager", |dice, answers| {
+            dice.roll(1_000_000);
+            let mut img = Element { picture: Some(picture()), ..element(None, "img") };
+            img.picture = img.picture.map(|own| sf_maps::draw::Picture { color: [1.0, 1.0, 1.0, 0.0], ..own });
+            let text = Element { label: Some(label()), is_active: false, ..element(None, "error") };
+            let mut board = Board::with(Screen { elements: vec![img, text] }, &[], HashMap::new());
+            let mut own = LoadingScreenManager::new(&board, 0, 1);
+            for _ in 0..120 {
+                let seconds = dice.of(&[1.0, 2.0, 8.0]) / 64.0;
+                let unscaled_seconds = dice.of(&[1.0, 2.0, 8.0, 24.0]) / 64.0;
+                let passed = Passed { seconds, unscaled_seconds, realtime_seconds: unscaled_seconds, pause_time: 1.0 };
+                own.begin_a_frame(&passed);
+                let return_was_pressed = dice.one_in(5);
+                match dice.roll(24) {
+                    0 => own.load_for_seconds(dice.of(&[0.1, 0.5])),
+                    1 | 2 => {
+                        let (_, error) = dice.of(&ERRORS);
+                        own.load_then_fail(error, dice.of(&["", "more"]));
+                    }
+                    3 => own.start_loading(),
+                    4 => own.stop_loading(&mut board),
+                    _ => {}
                 }
-                Turn::IsOver => {
-                    assert_eq!(says_why_in, Some((64, ConnectionErrorType::SteamNotInit)));
-                    assert_eq!(frame, 64 + 64 + 3 * 64);
-                    return;
-                }
-            };
-        }
+                own.update(&mut board, &passed, return_was_pressed);
+                tell(answers, &mut own, &board);
+            }
+        });
     }
 }

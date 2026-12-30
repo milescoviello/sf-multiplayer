@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
-use sf_game::{ConnectionErrorType, Game, NonStaticOptions, Passed, Resolution, Script, WeaponSelectionHandler};
+use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Resolution, Script, WeaponSelectionHandler};
 use sf_incontrol::{Input, InputManager, Platform, TwoAxisInputControl, submit_and_cancel_of};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene};
@@ -23,7 +23,8 @@ use crate::boss_bars::BossBars;
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
 use crate::keys::Key;
-use crate::loading_screen_manager::{After, LoadingScreenManager};
+use crate::loading_screen::LoadingScreen;
+use crate::loading_screen_manager::LoadingRequest;
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice};
 use crate::local_match::LocalMatch;
 use crate::match_view::{MapTurn, MatchView};
@@ -82,7 +83,7 @@ struct Viewer {
     modifiers: ModifiersState,
     escape_was_pressed: bool,
     online_room: Option<OnlineRoom>,
-    loading_screen: Option<LoadingScreenManager>,
+    loading_screen: Option<LoadingScreen>,
     stat_level: Option<StatLevel>,
     speaker: Option<Speaker>,
     options: Options,
@@ -460,13 +461,13 @@ impl Viewer {
                 self.open.iter_mut().for_each(|open| open.painter.change_maps());
                 self.show_level();
             }
-            Some(MapTurn::GoOnline | MapTurn::Fail) | None => {}
+            None => {}
         }
         let online =
             Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds, pause_time: 1.0 };
         let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
         self.open.iter_mut().for_each(|open| open.painter.step(times.seconds));
-        let after = self.move_the_camera_rig(&times, turn);
+        let asked = self.move_the_camera_rig(&times);
         let shake = self.options.shake();
         let menu = self.update_the_menu(seconds);
         let mut room = Vec::new();
@@ -506,7 +507,7 @@ impl Viewer {
         let loose = || {
             let mut loose = Loose { menu: menu.clone(), noise: Some(game.picture_noise), ..view.loose(game) };
             loose.sheets.extend(room.clone().into_iter().chain(statistics.clone()).chain(loading.clone()));
-            loose.emitters.extend(self.loading_screen.iter().flat_map(LoadingScreenManager::emitters));
+            loose.emitters.extend(self.loading_screen.iter().flat_map(LoadingScreen::emitters));
             loose
         };
         self.frames_drawn += 1;
@@ -516,7 +517,7 @@ impl Viewer {
         }
         open.paint(&view.players_shown(game), loose());
         self.end_of_frame();
-        if after == After::StartsOver { self.restart() } else { Ok(()) }
+        self.do_what_the_loading_screen_asks(&asked)
     }
 
     fn update_the_menu(&mut self, seconds: f32) -> Arc<[Sheet]> {
@@ -554,22 +555,37 @@ impl Viewer {
         own.board.sheets(Some(View::clip_from_menu(aspect)))
     }
 
-    fn move_the_camera_rig(&mut self, passed: &Passed, turn: Option<MapTurn>) -> After {
-        let game = played(&mut self.online, &mut self.local_match).map(|(_, game)| game);
-        let is_local = game.is_none_or(|game| game.online_room.shows_the_local_side());
-        let (Some(open), Some(own)) = (&mut self.open, &mut self.loading_screen) else { return After::GoesOn };
-        let after = own.update(passed);
+    fn move_the_camera_rig(&mut self, passed: &Passed) -> Vec<LoadingRequest> {
+        let mut played = played(&mut self.online, &mut self.local_match);
+        let is_local = played.as_ref().is_none_or(|(_, game)| game.online_room.shows_the_local_side());
+        let on_the_screen = played.as_mut().map_or(vec![], |(view, _)| view.take_what_loads());
+        let (Some(open), Some(own)) = (&mut self.open, &mut self.loading_screen) else { return vec![] };
+        let mut asked = own.update(passed, self.input.key_down(sf_incontrol::KeyCode::Return));
         own.look_at_the_local_side(is_local);
-        match turn {
-            Some(MapTurn::GoOnline) => own.load_then_fail(ConnectionErrorType::SteamNotInit),
-            Some(MapTurn::Fail) => own.load_then_fail(ConnectionErrorType::DownloadFailure),
-            _ => {}
+        for what in &on_the_screen {
+            own.show(what);
         }
+        asked.extend(on_the_screen.contains(&OnScreen::Restarts).then_some(LoadingRequest::RestartGame));
         open.painter.view.slid = own.camera();
-        after
+        asked
+    }
+
+    fn do_what_the_loading_screen_asks(&mut self, asked: &[LoadingRequest]) -> Result<(), Box<dyn Error>> {
+        for request in asked {
+            match request {
+                LoadingRequest::RestartGame => self.restart()?,
+                LoadingRequest::ActivateGameOverlayToWebPage(page) => println!("help is at {page}"),
+                LoadingRequest::Disconnect
+                | LoadingRequest::PlayPart
+                | LoadingRequest::StopPart
+                | LoadingRequest::PlayCrossPart => {}
+            }
+        }
+        Ok(())
     }
 
     fn end_of_frame(&mut self) {
+        self.input.end_of_frame();
         self.pause_manager.iter_mut().for_each(PauseManager::end_of_frame);
         self.online_room.iter_mut().for_each(OnlineRoom::end_of_frame);
         self.loading_screen.iter_mut().for_each(|own| own.board.end_of_frame());
@@ -660,7 +676,7 @@ impl Viewer {
         if let Some((view, game)) = played(&mut self.online, &mut self.local_match) {
             let wins = view.win_counts(game);
             if let Some(announcer) = &mut view.show.props.announcer {
-                announcer.toggle_win_counter_visibility(applied.show_wins, wins);
+                announcer.toggle_win_counter_visibility(applied.show_wins, &wins);
             }
         }
         self.open.iter_mut().for_each(|open| open.apply_options(&applied));
@@ -759,7 +775,7 @@ impl Viewer {
 
     fn hang_the_loading_screen(&mut self, camera_rig: &Scene) -> Result<(), Box<dyn Error>> {
         let first_spark = played(&mut self.online, &mut self.local_match).map_or(0, |(view, _)| view.show.sparks());
-        self.loading_screen = Some(LoadingScreenManager::new(&mut self.art, camera_rig, first_spark)?);
+        self.loading_screen = Some(LoadingScreen::new(&mut self.art, camera_rig, first_spark)?);
         Ok(())
     }
 

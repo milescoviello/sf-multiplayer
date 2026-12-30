@@ -9,6 +9,7 @@ use crate::keys::Key;
 #[derive(Clone, Debug, Default)]
 pub struct UnityInput {
     keys: HashSet<KeyCode>,
+    went_down: HashSet<KeyCode>,
     mouse_buttons: HashSet<usize>,
     pads: Vec<GamePadState>,
     realtime_since_startup: f32,
@@ -24,11 +25,22 @@ impl UnityInput {
         match key {
             Key::Board(key) => {
                 if let Some(key) = key_code(key) {
+                    if is_down && !self.keys.contains(&key) {
+                        self.went_down.insert(key);
+                    }
                     change(&mut self.keys, key, is_down);
                 }
             }
             Key::Mouse(button) => change(&mut self.mouse_buttons, number_of(button), is_down),
         }
+    }
+
+    pub fn key_down(&self, key: KeyCode) -> bool {
+        self.went_down.contains(&key)
+    }
+
+    pub fn end_of_frame(&mut self) {
+        self.went_down.clear();
     }
 
     pub fn let_go(&mut self) {
@@ -223,5 +235,15 @@ mod tests {
         assert!(!held.key(KeyCode::RightShift));
         held.let_go();
         assert!(!held.mouse_button(1));
+    }
+
+    #[test]
+    fn a_key_goes_down_once_however_long_it_is_held() {
+        let mut held = UnityInput::default();
+        held.change(Key::Board(Pressed::Enter), true);
+        assert!(held.key_down(KeyCode::Return));
+        held.end_of_frame();
+        held.change(Key::Board(Pressed::Enter), true);
+        assert!(!held.key_down(KeyCode::Return) && held.key(KeyCode::Return));
     }
 }

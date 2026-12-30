@@ -300,6 +300,10 @@ impl Board {
         }
     }
 
+    pub fn alpha(&self, element: usize) -> f32 {
+        self.screen.elements[element].picture.as_ref().map_or(1.0, |picture| picture.color[3])
+    }
+
     pub fn set_alpha(&mut self, element: usize, alpha: f32) {
         if let Some(picture) = &mut self.screen.elements[element].picture {
             let before = std::mem::replace(&mut picture.color[3], alpha);
@@ -394,6 +398,10 @@ impl Board {
 
     pub fn write(&mut self, element: usize, text: &str, color: [f32; 4]) {
         self.write_text(element, text);
+        self.color_text(element, color);
+    }
+
+    pub fn color_text(&mut self, element: usize, color: [f32; 4]) {
         if let Some(label) = self.screen.elements[element].label.as_mut().filter(|label| !label.color.iter().eq(&color))
         {
             label.color = color;

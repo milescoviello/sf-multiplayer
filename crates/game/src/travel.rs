@@ -4,9 +4,11 @@ use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
 use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
 
+use crate::elsewhere::OnScreen;
 use crate::game::{Game, Happening};
 use crate::map_wrapper::MapWrapper;
 use crate::multiplayer_manager::arriving;
+use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
 
 const ONE_ABOVE: Vec3 = vec3(0.0, 1.0, 0.0);
 const LATE_COMERS_FALL_FROM: Vec3 = vec3(0.0, 12.0, 0.0);
@@ -221,7 +223,8 @@ impl Game {
 
     pub fn load_map_courotine(&mut self, map: &MapWrapper) {
         if map.find(&self.files.pack).is_none() {
-            self.happened.push(Happening::MapIsMissing);
+            let error = ConnectionErrorType::DownloadFailure;
+            self.show(OnScreen::LoadsThenFails { error, extra: String::new() });
             return;
         }
         self.manager.maps.asked_for = Some(map.clone());

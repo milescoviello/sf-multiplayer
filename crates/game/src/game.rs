@@ -49,7 +49,6 @@ pub struct Passed {
 pub enum Happening {
     Won { winner: Option<usize>, text: Option<usize>, sound: usize },
     MapLoads,
-    MapIsMissing,
     MapIsThere { scene: u32 },
     OldMapLeaves,
     MapComes,
@@ -57,7 +56,6 @@ pub enum Happening {
     ReadyUp,
     CountsDown,
     LeftATrail { player: usize, moved_by: Vec3 },
-    GoesOnline { hosts: bool },
     OnScreen(OnScreen),
 }
 

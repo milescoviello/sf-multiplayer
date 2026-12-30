@@ -7,7 +7,7 @@ use sf_stage::Frame;
 
 use crate::board::{Board, Sheet};
 use crate::count_down::CountDown;
-use crate::win_counter::WinCounter;
+use crate::win_counter_ui::WinCounterUI;
 
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
 const CARET: [f32; 4] = [0.196, 0.196, 0.196, 1.0];
@@ -39,7 +39,7 @@ pub struct Announcer {
     names: Vec<usize>,
     names_for: Option<f32>,
     map_info: MapInfo,
-    win_counter: WinCounter,
+    win_counter_ui: WinCounterUI,
     count_down: CountDown,
 }
 
@@ -56,8 +56,7 @@ impl Announcer {
         for ((name, color), number) in names.iter().zip(art.colors_of_the_names()?).zip(1..) {
             board.write(*name, &format!("PLAYER {number}"), color);
         }
-        let mut win_counter = WinCounter::new(&mut board)?;
-        win_counter.start(&mut board, art, false, [None; 4])?;
+        let win_counter_ui = WinCounterUI::new(&mut board, art)?;
         let words = art.words_for_winners()?;
         Ok(Self {
             board,
@@ -71,7 +70,7 @@ impl Announcer {
             names,
             names_for: None,
             map_info,
-            win_counter,
+            win_counter_ui,
             count_down,
         })
     }
@@ -86,12 +85,12 @@ impl Announcer {
         self.board.show(self.winner, false);
     }
 
-    pub fn toggle_win_counter_visibility(&mut self, visible: bool, wins: [Option<u32>; 4]) {
-        self.win_counter.toggle(&mut self.board, visible, wins);
+    pub fn toggle_win_counter_visibility(&mut self, is_visible: bool, wins: &[Option<u32>]) {
+        self.win_counter_ui.toggle_win_counter_visibility(&mut self.board, is_visible, wins);
     }
 
-    pub fn increment_win_counter(&mut self, wins: [Option<u32>; 4]) {
-        self.win_counter.increment(&mut self.board, wins);
+    pub fn refresh_win_texts(&mut self, wins: &[Option<u32>]) {
+        self.win_counter_ui.refresh_win_texts(&mut self.board, wins);
     }
 
     pub fn show_the_names(&mut self) {
@@ -186,7 +185,7 @@ mod tests {
     use crate::board::Board;
     use crate::count_down::CountDown;
     use crate::invented_screen::{self, picture};
-    use crate::win_counter::WinCounter;
+    use crate::win_counter_ui::WinCounterUI;
 
     fn element(name: &str) -> Element {
         let picture = Picture { filling: Filling::Solid, ..picture() };
@@ -206,7 +205,7 @@ mod tests {
             names: Vec::new(),
             names_for: None,
             map_info: MapInfo::default(),
-            win_counter: WinCounter::default(),
+            win_counter_ui: WinCounterUI::default(),
             count_down: CountDown::default(),
         }
     }

@@ -7,6 +7,7 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::clamp;
 
 use crate::controller_handler::Device;
+use crate::elsewhere::OnScreen;
 use crate::game::{Game, Happening};
 use crate::map_wrapper::MapWrapper;
 use crate::options_holder::WeaponsSpawn;
@@ -180,6 +181,7 @@ impl Game {
                 fighter.health_handler.first_death_flag = false;
             }
         }
+        self.show(OnScreen::WinTextsChange);
     }
 
     pub(crate) fn count_everyone_as_alive(&mut self) {
@@ -369,6 +371,7 @@ impl Game {
         }
         if let Some(winner) = self.manager.last_winner {
             self.brawl.fighters[winner].stats.wins += 1;
+            self.show(OnScreen::WinTextsChange);
         }
         self.enable_objects();
         self.manager.in_fight = false;
