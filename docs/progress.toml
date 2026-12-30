@@ -324,7 +324,7 @@ all_compared_in = ["plays/*", "moves/*", "touch/*"]
 "DragHandler" = "crates/characters/src/drag_handler.rs#fn update"
 "RigidbodyMovement" = "crates/characters/src/anatomy.rs#rigs_to_move"
 "CheckForGroundCollision" = "crates/characters/src/check_for_ground_collision.rs#fn collide"
-"StayInDimension" = "crates/stage/src/lib.rs#Locks::from_flags"
+"StayInDimension" = "crates/characters/src/stay_in_dimension.rs#fn late_update"
 "Controller" = "crates/characters/src/controller.rs#fn update"
 
 [[section.group]]
@@ -719,6 +719,21 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "the camera when it shakes" = ["matches/desert-crates-camera"]
 
 [[section.group]]
+name = "A recorded walk through the online room into a closing box"
+parts = ["time, map changes, wins and deaths", "every limb of the player", "what the scripts of the player know",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "test:a_box_of_the_online_side_closes_once_everyone_is_in_it_for_half_a_second"
+"every limb of the player" = "test:the_hip_comes_back_into_the_plane_and_its_collider_gets_its_place_there"
+"what the scripts of the player know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/online-room-manager"]
+"every limb of the player" = ["matches/online-room-players"]
+"what the scripts of the player know" = ["matches/online-room-scripts"]
+"the camera when it shakes" = ["matches/online-room-camera"]
+
+[[section.group]]
 name = "A recorded match with the saw, the laser and the ring of the boss"
 parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
   "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
@@ -943,17 +958,21 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 
 [[section.group]]
 name = "Frames of the online side of the join room"
-parts = ["the camera on its way there", "the boxes and their signs", "the dark screen", "what it says without Steam"]
+parts = ["the camera on its way there", "the boxes and their signs", "the lids of a box that closes", "the dark screen",
+  "what it says without Steam"]
 [section.group.proofs]
 "the camera on its way there" = "crates/client/src/window.rs#fn move_the_camera_rig"
 "the boxes and their signs" = "crates/client/src/online_room.rs#pub fn boards"
+"the lids of a box that closes" = "test:a_lid_fades_from_state_to_state_and_leaves_one_at_its_exact_exit_time"
 "the dark screen" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
 "what it says without Steam" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
 [section.group.compared_in]
 "the camera on its way there" = ["frames/online-room-240", "frames/online-room-245", "frames/online-room-260"]
 "the boxes and their signs" = ["frames/online-room-300", "frames/online-room-500"]
-"the dark screen" = ["frames/online-room-560", "frames/online-room-630", "frames/online-room-650"]
-"what it says without Steam" = ["frames/online-room-575", "frames/online-room-590", "frames/online-room-610"]
+"the lids of a box that closes" = ["frames/online-room-518", "frames/online-room-526", "frames/online-room-534"]
+"the dark screen" = ["frames/online-room-542", "frames/online-room-560", "frames/online-room-650"]
+"what it says without Steam" = ["frames/online-room-575", "frames/online-room-590", "frames/online-room-610",
+  "frames/online-room-630"]
 
 [[section.group]]
 name = "Frames of a map with hanging lasers that slides in"

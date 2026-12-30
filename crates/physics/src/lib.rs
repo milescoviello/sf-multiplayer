@@ -1,6 +1,7 @@
 //! The parts of NVIDIA PhysX that Stick Fight uses, ported to Rust. Licence: LICENSE in this folder.
 #![allow(clippy::many_single_char_names, clippy::similar_names)]
 
+pub mod blend;
 mod body;
 mod bounds;
 mod boxes;

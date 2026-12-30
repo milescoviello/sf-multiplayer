@@ -1,5 +1,6 @@
-use super::hierarchy::Hierarchy;
+use super::hierarchy::{Hierarchy, RawNode};
 use super::{MAIN_SCENE, TreeReader, components};
+use crate::draw::PARTICLE_SYSTEM;
 use crate::managed::{Record, Settings, Value, words_for_statistics};
 use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel, WeaponTiers};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
@@ -46,9 +47,11 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
         let blockers = reference(&settings.read(files, &script.at)?.values, "blockers")?;
         let blockers = pointers(files, &script.at, &[Value::Reference(blockers)])?;
         let blockers = in_the_tree(blockers.iter().filter_map(|object| solid.node_of(object)).collect());
+        let Some(particles) = first_with_particles(&solid, node) else { return fail("a box has no particles") };
+        let particles_in_the_room = (particles - room.start) as NodeId;
         let hosts = solid.nodes[node].object.name.to_lowercase() == "host";
         for (node, blockers) in in_the_tree(vec![node]).into_iter().zip(blockers) {
-            online_boxes.push(BoxOfTheRoom { node, blockers, hosts });
+            online_boxes.push(BoxOfTheRoom { node, blockers, particles_in_the_room, hosts });
         }
     }
     let named = |name: &str| {
@@ -71,6 +74,12 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
         camera: None,
         tree,
     })
+}
+
+fn first_with_particles(hierarchy: &Hierarchy, node: usize) -> Option<usize> {
+    let RawNode { components, children, .. } = &hierarchy.nodes[node];
+    let has_some = components.iter().any(|component| component.class == PARTICLE_SYSTEM);
+    if has_some { Some(node) } else { children.iter().find_map(|child| first_with_particles(hierarchy, *child)) }
 }
 
 fn list<'a>(settings: &'a Record, name: &str) -> Result<&'a [Value]> {

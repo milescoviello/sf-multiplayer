@@ -310,15 +310,12 @@ pub fn from_animated_degrees(degrees: Vec3) -> Quat {
     let turns = degrees.map(|degrees| 0.5 * (degrees * RADIANS_PER_DEGREE) * TURNS_PER_RADIAN);
     let [sx, sy, sz] = turns.map(|turns| wave(turns + -0.25)).to_array();
     let [cx, cy, cz] = turns.map(wave).to_array();
-    let turned = Quat {
+    Quat {
         x: cy * (sx * cz) + sy * (cx * sz),
         y: -(cy * (sx * sz)) + sy * (cx * cz),
         z: cy * (cx * sz) - sy * (sx * cz),
         w: cy * (cx * cz) + sy * (sx * sz),
-    };
-    let Quat { x, y, z, w } = turned;
-    let length = ((x * x + y * y) + (z * z + w * w)).sqrt();
-    Quat { x: x / length, y: y / length, z: z / length, w: w / length }
+    }
 }
 
 /// Unity's lanes add the squares in two ways, so x and z can be divided by another length than y and w.
@@ -426,7 +423,7 @@ fn capsule_along(axis: usize, object: Quat) -> Quat {
 
 #[cfg(test)]
 mod tests {
-    use super::from_animated_degrees;
+    use super::{from_animated_degrees, stored_rotation};
     use crate::math::vec3;
 
     #[test]
@@ -437,7 +434,7 @@ mod tests {
             (0xc163_6256, [0xbdfd_56fe, 0x3f7e_08a7]),
         ];
         for (degrees, wanted) in recorded {
-            let turned = from_animated_degrees(vec3(0.0, 0.0, f32::from_bits(degrees)));
+            let turned = stored_rotation(from_animated_degrees(vec3(0.0, 0.0, f32::from_bits(degrees))));
             assert_eq!([turned.x, turned.y, turned.z, turned.w].map(f32::to_bits), [0, 0, wanted[0], wanted[1]]);
         }
     }

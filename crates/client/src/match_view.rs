@@ -38,6 +38,7 @@ impl Drawn {
         MapNow {
             places: fight.places_on(level, |node| self.place_of(node)),
             looks: fight.looks_on(level, |node| self.place_of(node)),
+            playing_particles: vec![],
         }
     }
 }
@@ -216,8 +217,10 @@ impl MatchView {
             let leaves = game.map_that_leaves().filter(|level| game.brawl.levels.contains_key(level));
             [leaves.map(|level| self.shown.places(&fight, level)), Some(coming.places(&fight, MAP))]
         } else {
+            let is_in_the_room = matches!(self.shown, Drawn::Room { .. });
+            let playing = game.particles_that_play_in_the_room().filter(|_| is_in_the_room).collect();
             let level = if game.manager.still_in_menu { START } else { MAP };
-            [None, Some(self.shown.places(&fight, level))]
+            [None, Some(MapNow { playing_particles: playing, ..self.shown.places(&fight, level) })]
         }
     }
 

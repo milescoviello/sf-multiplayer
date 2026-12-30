@@ -760,7 +760,7 @@ fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {
     for part in nodes.iter_mut().flat_map(|node| &mut node.parts) {
         let moved = match part {
             Part::PathMover(mover) => mover.targets.clone(),
-            Part::Clip(clip) => clip.tracks.iter().map(|track| track.node).collect(),
+            Part::Animator(animator) => animator.tracks_mut().map(|track| track.node).collect(),
             _ => vec![],
         };
         for node in needed_nodes(part).into_iter().map(|node| *node).chain(moved) {
@@ -820,8 +820,10 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
         }
         Part::RandomObjects { nodes } => return renumber_nodes(nodes),
         Part::PathMover(mover) => return renumber_nodes(&mut mover.targets),
-        Part::Clip(clip) => {
-            clip.tracks.retain_mut(|track| new_id(track.node).map(|node| track.node = node).is_some());
+        Part::Animator(animator) => {
+            for track in animator.tracks_mut() {
+                track.node = new_id(track.node).unwrap_or_default();
+            }
             return;
         }
         Part::Snake(snake) => {

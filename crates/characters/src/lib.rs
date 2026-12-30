@@ -63,6 +63,7 @@ mod solid_shot;
 mod spawn_object;
 mod spin;
 mod standing;
+mod stay_in_dimension;
 mod step_controller;
 mod sticky_object;
 mod trigger_damage_once;

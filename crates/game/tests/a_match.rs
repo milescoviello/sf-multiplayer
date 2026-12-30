@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use sf_characters::{Input, Limb, MAP, MovementAbility, START, SetMovementAbility, ValueCurve};
-use sf_game::invented::{BLOCKERS, BOX, DOOR, EDGE, ROOM, files};
+use sf_game::invented::{BLOCKERS, BOX, DOOR, EDGE, LID, ROOM, files};
 use sf_game::{Controls, Device, Game, Happening, Script, WeaponsSpawn};
 use sf_maps::{Curve, Key};
 use sf_physics::math::Vec3;
+use sf_physics::unity::Local;
 
 const FRAME: f32 = 1.0 / 60.0;
 const FIRST: Device = Device::Keyboard;
@@ -158,6 +159,9 @@ fn a_box_of_the_online_side_closes_once_everyone_is_in_it_for_half_a_second() {
     };
     into_the_box(&mut game, 0);
     assert!(!run(&mut game, 45).iter().any(|own| matches!(own, Happening::GoesOnline { .. })) && !blocks(&game));
+    let lid = |game: &Game| game.brawl.levels[&START].place_of(LID as usize).position.y;
+    let open = lid(&game);
+    assert_eq!(game.particles_that_play_in_the_room().count(), 0);
     let mut closed_in = None;
     for frame in 1..=45 {
         (0..2).for_each(|player| into_the_box(&mut game, player));
@@ -166,7 +170,32 @@ fn a_box_of_the_online_side_closes_once_everyone_is_in_it_for_half_a_second() {
         }
     }
     assert!(matches!(closed_in, Some(30 | 31)), "{closed_in:?}");
-    assert!(blocks(&game) && !game.online_boxes[0].is_open);
+    assert!(blocks(&game));
+    run(&mut game, 60);
+    assert!(lid(&game) < open - 0.9, "from {open} to {}", lid(&game));
+    assert_eq!(game.particles_that_play_in_the_room().count(), 1);
+}
+
+#[test]
+fn the_hip_comes_back_into_the_plane_and_its_collider_gets_its_place_there() {
+    let mut game = with_two_players();
+    let hip = game.brawl.fighters[0].bodies[Limb::Hip as usize];
+    let node = game.brawl.anatomy.tree.nodes[game.brawl.anatomy.nodes[Limb::Hip as usize]].clone();
+    let shape = game.stage.scene.shapes_of(hip)[0];
+    let mut moved_colliders = 0;
+    for _ in 0..40 {
+        let by = Vec3 { x: 0.002, y: 0.37, z: 0.71 };
+        game.brawl.fighters[0].move_the_root_by(&game.brawl.anatomy, &mut game.stage, by);
+        let off_the_plane = game.stage.scene.shapes[shape].place;
+        game.brawl.late_update(&mut game.stage);
+        let kept = game.stage.scene.shapes[shape].place;
+        let own = Local { scale: Vec3::from_array(node.scale), ..game.stage.scene.local_of_the_object(hip) };
+        let object = game.stage.scene.parents[&hip].holding(own);
+        game.stage.place_colliders(hip, &node, &object);
+        assert_eq!((object.place().position.x, kept), (0.0, game.stage.scene.shapes[shape].place));
+        moved_colliders += usize::from(kept != off_the_plane);
+    }
+    assert!(moved_colliders > 0);
 }
 
 #[test]

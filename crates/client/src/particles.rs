@@ -192,6 +192,12 @@ impl Emitter {
         self.waits = amount(&self.system.delay, 0.0, self.random.f32());
     }
 
+    pub fn keep_playing(&mut self) {
+        if !self.playing {
+            self.play();
+        }
+    }
+
     pub fn stop(&mut self) {
         self.playing = false;
         self.particles.clear();

@@ -1,6 +1,6 @@
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::{Local, pose_rotation};
-use sf_physics::{BodyId, Locks, Push, Scene};
+use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use super::brawl::knock;
@@ -164,8 +164,8 @@ impl Fighter {
         self.bodies.iter().chain(self.held.iter().flat_map(|held| &held.bodies)).copied()
     }
 
-    /// The engine takes the rotation of a body whose root moves from the body, and of one that Unity holds on an axis from
-    /// its object, where Unity wrote it last. Each collider gets its place on the body anew, with other last bits.
+    /// The engine takes the rotation of a body whose root moves from the body. Each collider gets its place on the body
+    /// anew, with other last bits.
     pub fn move_the_root_by(&mut self, anatomy: &Anatomy, stage: &mut Stage, by: Vec3) {
         let objects: Vec<Local> = self.bodies.iter().map(|body| stage.scene.local_of_the_object(*body)).collect();
         self.holder.move_the_root_by(by);
@@ -174,10 +174,9 @@ impl Fighter {
             let held = self.holder.holding(Local { scale: Vec3::from_array(node.scale), ..object });
             let there = held.place();
             let scene = &mut stage.scene;
-            let own = &scene.bodies[*body];
-            let rotation = if own.locks == Locks::default() { own.pose().rotation } else { there.rotation };
-            let is_held = own.is_kinematic;
-            scene.place(*body, &Transform { rotation: pose_rotation(rotation), ..there });
+            let is_held = scene.bodies[*body].is_kinematic;
+            let rotation = pose_rotation(scene.bodies[*body].pose().rotation);
+            scene.place(*body, &Transform { rotation, ..there });
             if is_held {
                 scene.lead(*body, there.position);
             }

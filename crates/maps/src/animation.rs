@@ -41,6 +41,33 @@ pub struct Clip {
     pub tracks: Vec<Track>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Transition {
+    pub to: usize,
+    pub needs_flag: Option<bool>,
+    pub exit_time: Option<f32>,
+    pub seconds: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AnimatorState {
+    pub clip: Clip,
+    pub transitions: Vec<Transition>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Animator {
+    pub states: Vec<AnimatorState>,
+    pub starts_in: usize,
+    pub flag: bool,
+}
+
+impl Animator {
+    pub fn tracks_mut(&mut self) -> impl Iterator<Item = &mut Track> {
+        self.states.iter_mut().flat_map(|state| &mut state.clip.tracks)
+    }
+}
+
 #[derive(Debug)]
 struct Binding {
     path: u32,
@@ -110,15 +137,42 @@ fn skip_layer(data: &mut Reader) -> Result<()> {
     skip_flags(data, 2)
 }
 
-fn skip_transition(data: &mut Reader) -> Result<()> {
-    skip_list(data, 4)?;
-    skip_words(data, 7)?;
-    skip_flags(data, 2)?;
-    skip_words(data, 1)?;
-    skip_flags(data, 2)
+struct RawTransition {
+    own: Transition,
+    asks_for: Option<u32>,
 }
 
-fn skip_blend_node(data: &mut Reader) -> Result<()> {
+fn transition(data: &mut Reader) -> Result<RawTransition> {
+    const IF: u32 = 1;
+    const IF_NOT: u32 = 2;
+    let conditions = data.list(|data| {
+        let [mode, parameter] = [data.u32()?, data.u32()?];
+        skip_words(data, 2)?;
+        Ok((mode, parameter))
+    })?;
+    let (needs_flag, asks_for) = match conditions[..] {
+        [] => (None, None),
+        [(IF, parameter)] => (Some(true), Some(parameter)),
+        [(IF_NOT, parameter)] => (Some(false), Some(parameter)),
+        _ => return fail("an animator asks for more than one flag"),
+    };
+    let to = data.length()?;
+    skip_words(data, 3)?;
+    let [seconds, offset, exit_time] = data.floats()?;
+    let [has_an_exit, is_in_seconds] = [data.flag()?, data.flag()?];
+    data.align();
+    let interruption = data.u32()?;
+    skip_flags(data, 2)?;
+    if offset != 0.0 || !is_in_seconds || interruption != 0 {
+        return fail("an animator changes its state in an unknown way");
+    }
+    Ok(RawTransition {
+        own: Transition { to, needs_flag, exit_time: has_an_exit.then_some(exit_time), seconds },
+        asks_for,
+    })
+}
+
+fn clip_of_a_blend_node(data: &mut Reader) -> Result<usize> {
     skip_words(data, 3)?;
     for words_each in [1, 1, 2, 1, 2, 1] {
         skip_list(data, words_each)?;
@@ -126,16 +180,28 @@ fn skip_blend_node(data: &mut Reader) -> Result<()> {
     each(data, |data| skip_list(data, 1))?;
     skip_list(data, 1)?;
     skip_flags(data, 1)?;
-    skip_words(data, 3)?;
-    skip_flags(data, 1)
+    let clip = data.length()?;
+    skip_words(data, 2)?;
+    skip_flags(data, 1)?;
+    Ok(clip)
 }
 
-fn skip_state(data: &mut Reader) -> Result<()> {
-    each(data, skip_transition)?;
+struct RawState {
+    clip: usize,
+    transitions: Vec<RawTransition>,
+}
+
+fn state(data: &mut Reader) -> Result<RawState> {
+    let transitions = data.list(transition)?;
     skip_list(data, 1)?;
-    each(data, |data| each(data, skip_blend_node).map(drop))?;
-    skip_words(data, 9)?;
-    skip_flags(data, 4)
+    let clips = data.list(|data| data.list(clip_of_a_blend_node))?.concat();
+    skip_words(data, 7)?;
+    let [speed, offset] = data.floats()?;
+    skip_flags(data, 4)?;
+    match clips[..] {
+        [clip] if speed.to_bits() == 1.0_f32.to_bits() && offset == 0.0 => Ok(RawState { clip, transitions }),
+        _ => fail("a state of an animator does not just play one clip"),
+    }
 }
 
 fn skip_selector(data: &mut Reader) -> Result<()> {
@@ -148,7 +214,9 @@ fn skip_selector(data: &mut Reader) -> Result<()> {
 }
 
 struct Controller {
-    states: usize,
+    states: Vec<RawState>,
+    starts_in: usize,
+    flag: bool,
     clips: Vec<LocalPointer>,
 }
 
@@ -158,17 +226,23 @@ impl Controller {
         data.string()?;
         skip_words(&mut data, 1)?;
         each(&mut data, skip_layer)?;
-        let mut states = 0;
-        for _machine in 0..data.length()? {
-            states += each(&mut data, skip_state)?;
-            each(&mut data, skip_transition)?;
-            each(&mut data, skip_selector)?;
-            skip_words(&mut data, 2)?;
-        }
-        for words_each in [3, 3, 4, 3, 1, 1] {
+        let mut machines = data.list(|data| {
+            let states = data.list(state)?;
+            let from_any_state = data.list(transition)?;
+            each(data, skip_selector)?;
+            let starts_in = data.length()?;
+            skip_words(data, 1)?;
+            if from_any_state.is_empty() { Ok((states, starts_in)) } else { fail("an animator leaves any state") }
+        })?;
+        let parameters = data.list(|data| {
+            let parameter = data.u32()?;
+            skip_words(data, 2)?;
+            Ok(parameter)
+        })?;
+        for words_each in [3, 4, 3, 1, 1] {
             skip_list(&mut data, words_each)?;
         }
-        data.list(Reader::u8)?;
+        let flags = data.list(Reader::u8)?;
         data.list(|data| data.u32().and_then(|_| data.string()))?;
         let clips = data.list(Reader::pointer)?;
         for words_each in [4, 1, 3] {
@@ -176,7 +250,14 @@ impl Controller {
         }
         skip_flags(&mut data, 1)?;
         data.finish()?;
-        Ok(Self { states, clips })
+        let (Some((states, starts_in)), []) = (machines.pop(), &machines[..]) else {
+            return fail("an animator has more than one layer");
+        };
+        let mut asked_for = states.iter().flat_map(|state| &state.transitions).filter_map(|to| to.asks_for);
+        if parameters.len() != flags.len() || flags.len() > 1 || !asked_for.all(|flag| parameters.contains(&flag)) {
+            return fail("an animator has more than one flag");
+        }
+        Ok(Self { states, starts_in, flag: flags.first().is_some_and(|flag| *flag != 0), clips })
     }
 }
 
@@ -278,10 +359,11 @@ impl RawClip {
         Ok(Self { seconds, curves, bindings, events })
     }
 
-    fn on(self, hierarchy: &Hierarchy, animator: usize) -> Clip {
+    fn on(&self, hierarchy: &Hierarchy, animator: usize) -> Clip {
+        const SECONDS_WITHOUT_KEYS: f32 = 1.0;
         let mut below = HashMap::from([(crc32(""), animator)]);
         list_below(hierarchy, animator, "", &mut below);
-        let mut curves = self.curves.into_iter();
+        let mut curves = self.curves.iter().cloned();
         let mut tracks = Vec::new();
         for binding in &self.bindings {
             let own: Vec<_> = curves.by_ref().take(binding.curves()).collect();
@@ -289,18 +371,17 @@ impl RawClip {
                 tracks.push(Track { node: *node as NodeId, moves, axes });
             }
         }
-        Clip { seconds: self.seconds, tracks }
+        Clip { seconds: if self.seconds == 0.0 { SECONDS_WITHOUT_KEYS } else { self.seconds }, tracks }
     }
 }
 
-/// Only an animator with a single state plays its clip from the start and for ever. The others wait for what scripts ask.
 pub fn animator(files: &GameFiles, hierarchy: &Hierarchy, at: &Pointer) -> Result<Vec<Part>> {
     let mut data = at.read()?;
     let owner = hierarchy.owner(files, at, data.pointer()?)?;
     data.script_bool()?;
     data.pointer()?;
     let Some(controller) = files.follow(at, data.pointer()?)? else { return Ok(vec![]) };
-    let Controller { states, clips } = Controller::read(&controller)?;
+    let Controller { states, starts_in, flag, clips } = Controller::read(&controller)?;
     let clips = clips.into_iter().filter_map(|clip| files.follow(&controller, clip).transpose());
     let mut clips = clips.map(|clip| RawClip::read(&clip?)).collect::<Result<Vec<_>>>()?;
     let mut parts = Vec::new();
@@ -308,8 +389,14 @@ pub fn animator(files: &GameFiles, hierarchy: &Hierarchy, at: &Pointer) -> Resul
     if !events.is_empty() {
         parts.push(Part::AnimationEvents { events });
     }
-    if let (1, Some(clip), Some(owner)) = (states, clips.pop(), owner) {
-        parts.push(Part::Clip(clip.on(hierarchy, owner)));
+    if let Some(owner) = owner {
+        let state = |RawState { clip, transitions }: RawState| {
+            let Some(clip) = clips.get(clip) else { return fail("a state of an animator has no clip") };
+            let transitions = transitions.into_iter().map(|transition| transition.own).collect();
+            Ok(AnimatorState { clip: clip.on(hierarchy, owner), transitions })
+        };
+        let states = states.into_iter().map(state).collect::<Result<_>>()?;
+        parts.push(Part::Animator(Animator { states, starts_in, flag }));
     }
     Ok(parts)
 }

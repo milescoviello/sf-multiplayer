@@ -107,6 +107,26 @@ pub fn reciprocal_estimate(value: f32) -> f32 {
     if result < f64::from(f32::MIN_POSITIVE) { 0.0 * sign } else { result as f32 * sign }
 }
 
+/// Intel's `rsqrtps`, measured over every mantissa of two octaves: one over the root of the middle of one of 1024 steps,
+/// rounded to 13 bits.
+pub fn reciprocal_root_estimate(value: f32) -> f32 {
+    const WITHIN_A_STEP: u32 = 0x0000_1fff;
+    const MIDDLE: u32 = 0x0000_1000;
+    if value == 0.0 || value.is_subnormal() {
+        return f32::INFINITY.copysign(value);
+    }
+    if value.is_nan() || value < 0.0 {
+        return f32::from_bits(0xffc0_0000);
+    }
+    if value.is_infinite() {
+        return 0.0;
+    }
+    let middle_of_the_step = f32::from_bits(value.to_bits() & !WITHIN_A_STEP | MIDDLE);
+    let exact = f64::from(middle_of_the_step).sqrt().recip();
+    let octave = f64::from_bits(exact.to_bits() & 0xfff0_0000_0000_0000);
+    ((exact / octave * 4096.0).round() / 4096.0 * octave) as f32
+}
+
 impl Frame {
     pub fn of(transform: &Transform) -> Self {
         Self { rotation: Mat33::from_quat(transform.rotation), position: transform.position }
@@ -139,7 +159,7 @@ impl Frame {
 
 #[cfg(test)]
 mod tests {
-    use super::{dot4, is_dot4_below, reciprocal_estimate};
+    use super::{dot4, is_dot4_below, reciprocal_estimate, reciprocal_root_estimate};
     use crate::math::Quat;
 
     #[test]
@@ -167,6 +187,21 @@ mod tests {
         ];
         for (value, bits) in measured {
             assert_eq!(reciprocal_estimate(value).to_bits(), bits, "of {value:e}");
+        }
+    }
+    #[test]
+    fn the_estimate_of_a_root_has_the_processors_bits() {
+        let measured = [
+            (1.0, 0x3f7f_f000),
+            (1e30, 0x2690_2000),
+            (1e-30, 0x5863_5800),
+            (0.0, 0x7f80_0000),
+            (1e-39, 0x7f80_0000),
+            (f32::INFINITY, 0),
+            (-1.0, 0xffc0_0000),
+        ];
+        for (value, bits) in measured {
+            assert_eq!(reciprocal_root_estimate(value).to_bits(), bits, "of {value:e}");
         }
     }
 }

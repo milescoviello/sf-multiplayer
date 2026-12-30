@@ -108,6 +108,12 @@ impl Level {
         }
     }
 
+    pub fn set_flag(&mut self, node: usize, is_on: bool) {
+        for script in self.scripts_on(node) {
+            script.set_flag(is_on);
+        }
+    }
+
     pub fn switch(&mut self, stage: &mut Stage, node: usize, is_on: bool) {
         self.set_active(stage, node, is_on, 0.0);
     }

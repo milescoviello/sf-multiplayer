@@ -214,10 +214,10 @@ impl Game {
         }
         self.tell_the_fight_what_is_on();
         self.move_the_synced_objects(seconds);
+        self.update_the_online_boxes(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.brawl.update(&mut self.stage, moment);
         self.hear_the_events();
-        self.update_the_online_boxes(seconds);
         self.let_players_join(&controls.pressed);
         self.note_the_places_before_the_flight();
         self.move_the_players(seconds);
