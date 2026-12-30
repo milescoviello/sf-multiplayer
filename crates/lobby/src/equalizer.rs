@@ -22,8 +22,8 @@ fn is_evened(kind: MsgType) -> bool {
 impl Lobby {
     fn head_start(&self, client: &Client) -> f64 {
         let Some(comp) = self.settings.comp.as_ref().filter(|comp| comp.equalize_ping) else { return 0.0 };
-        let (Some(_), Some(own)) = (client.player_slot(), client.round_trip_ms) else { return 0.0 };
-        let slowest = self.clients.players().filter_map(|(_, player)| player.round_trip_ms).fold(own, f32::max);
+        let Some(own) = client.round_trip_ms.filter(|_| client.is_playing()) else { return 0.0 };
+        let slowest = self.clients.playing().filter_map(|player| player.round_trip_ms).fold(own, f32::max);
         (f64::from(slowest - own) / 2000.0).min(comp.equalize_at_most_ms / 1000.0)
     }
 

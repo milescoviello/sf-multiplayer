@@ -59,7 +59,7 @@ impl Lobby {
         let players: Vec<_> = self
             .clients
             .players()
-            .filter_map(|(slot, client)| Some((slot, client.reported?, client.last_input)))
+            .filter_map(|player| Some((player.slot, player.reported?, player.last_input)))
             .collect();
         let mut out = Writer::with_capacity(16 + players.len() * 17 + objects.len() * 28 + platforms.len() * 33);
         out.u32(self.snapshots.tick).u8(players.len() as u8);

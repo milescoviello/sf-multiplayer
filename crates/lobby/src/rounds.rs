@@ -33,7 +33,7 @@ struct Standing {
 
 impl Lobby {
     fn standing(&self) -> Standing {
-        let alive = self.clients.players().filter(|(_, client)| client.dead.is_none()).map(|(slot, _)| slot).collect();
+        let alive = self.clients.players().filter(|player| player.dead.is_none()).map(|player| player.slot).collect();
         Standing { players: self.clients.players().count(), alive }
     }
 
@@ -57,7 +57,7 @@ impl Lobby {
             client.ready = false;
             client.map_scene = u32::MAX;
             client.map_round_id = None;
-            client.spawned = false;
+            client.players.iter_mut().for_each(|player| player.spawned = false);
         }
     }
 
@@ -66,7 +66,7 @@ impl Lobby {
         if self.now < earliest || (self.settings.comp.is_some() && !self.full()) {
             return;
         }
-        let unready = self.clients.players().filter(|(_, client)| !client.ready).count();
+        let unready = self.clients.playing().filter(|client| !client.ready).count();
         if (unready > 0 || self.clients.players().next().is_none()) && self.now < latest {
             return;
         }
@@ -97,7 +97,8 @@ impl Lobby {
         }
         let reported = (|| {
             let mut data = Reader::new(body);
-            data.bytes(2)?;
+            let named = data.u8()?;
+            data.bytes(usize::from(named))?;
             let scene = data.u32()?;
             let round_id = data.u32();
             Some((scene, round_id))
@@ -143,11 +144,10 @@ impl Lobby {
         let waiting = self.round.match_on && !self.round.fighting;
         let now = self.now;
         let Some(client) = self.clients.at_mut(from) else { return };
-        let Some(slot) = client.player_slot() else { return };
-        if channel::slot_of(on_channel) != Some(slot) || waiting || client.dead.is_some() {
-            return;
-        }
-        client.dead = Some(now - client.one_way_seconds());
+        let at = now - client.one_way_seconds();
+        let Some(slot) = channel::slot_of(on_channel).filter(|_| client.is_playing()) else { return };
+        let Some(player) = client.player_mut(slot).filter(|player| !waiting && player.dead.is_none()) else { return };
+        player.dead = Some(at);
         self.world.kill_player(slot);
         if self.round.match_on {
             self.end_round_if_decided();
@@ -184,7 +184,7 @@ impl Lobby {
     }
 
     fn has_unplaced(&self) -> bool {
-        self.clients.players().any(|(slot, _)| !self.round.placed.contains(&slot))
+        self.clients.players().any(|player| !self.round.placed.contains(&player.slot))
     }
 
     pub(crate) fn restart_for_late_player(&mut self) {
@@ -192,7 +192,8 @@ impl Lobby {
         if self.settings.comp.is_none() || !in_fight || self.clients.players().count() < 2 {
             return;
         }
-        let late = self.has_unplaced() || self.clients.players().any(|(slot, _)| !self.round.fought_by.contains(&slot));
+        let late =
+            self.has_unplaced() || self.clients.players().any(|player| !self.round.fought_by.contains(&player.slot));
         if late {
             self.void_round("Both players are here: restarting the round.", self.settings.round_end_delay);
         }
@@ -213,7 +214,7 @@ impl Lobby {
         match standing.alive[..] {
             [survivor] => survivor,
             [] => {
-                let deaths = self.clients.players().filter_map(|(slot, client)| Some((slot, client.dead?)));
+                let deaths = self.clients.players().filter_map(|player| Some((player.slot, player.dead?)));
                 deaths.max_by(|a, b| a.1.total_cmp(&b.1)).map_or(NOBODY, |(slot, _)| slot)
             }
             _ => NOBODY,
@@ -252,10 +253,8 @@ impl Lobby {
     fn change_map(&mut self, winner: u8, start_after: f64) {
         self.round.map_round_id = self.round.map_round_id.wrapping_add(1);
         self.round.winner = (winner != NOBODY).then_some(winner);
-        for client in self.clients.iter_mut() {
-            client.dead = None;
-            client.pickups_since_release = 0;
-            client.released_at = None;
+        for player in self.clients.iter_mut().flat_map(|client| &mut client.players) {
+            (player.dead, player.pickups_since_release, player.released_at) = (None, 0, None);
         }
         self.log_map_change(winner);
         self.send_spawns();

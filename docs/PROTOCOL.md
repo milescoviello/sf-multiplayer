@@ -27,14 +27,14 @@ Total = 5 (prefix) + N (body) + 9 (suffix) = **N + 14**. Minimum packet = 14 byt
 |----|------|-----------|------------|-------|
 | 0  | Ping | both | empty | Server echoes as PingResponse |
 | 1  | PingResponse | server → client | empty | |
-| 2  | ClientJoined | server → all | `byte slot, u64 steamID` | Broadcast on new join |
+| 2  | ClientJoined | server → all | `byte slot, u64 steamID` | A seat is given, one message per seat. The newcomer hears of its second to fourth player too |
 | 3  | ClientRequestingAccepting | client → server | empty | First handshake step |
 | 4  | ClientAccepted | server → client | empty | Server says "you may proceed" |
 | 5  | ClientInit | server → client | lobby state + optional 4-byte options | Slot assignment, lobby state, and the current options trailer |
-| 6  | ClientRequestingIndex | client → server | `u64 steamID, byte playersAtThatPc, byte watchOnly?` | Asks for a slot. The stock game sends the first 9 bytes. `watchOnly` = 1 asks for a spectator seat; if none is free the answer is an `Announce` (42) with the reason. |
+| 6  | ClientRequestingIndex | client → server | `u64 steamID, byte playersAtThatPc, byte watchOnly?` | Asks for a slot for each of the 1 to 4 players at that computer; they share the Steam ID and get one `ClientInit` with the slot of the last one. Without room for all the answer is a `ClientInit` of one zero byte. The stock game sends the first 9 bytes. `watchOnly` = 1 asks for a spectator seat; if none is free the answer is an `Announce` (42) with the reason. |
 | 7  | ClientRequestingToSpawn | client → server | `byte slot, 6×f32 pos+euler` | Asks for spawn |
 | 8  | ClientSpawned | server → all | `byte slot, 6×f32 pos+euler, bool flag, i32 colorCount` | flag=0 revive, flag=1 forced die |
-| 9  | ClientReadyUp | client → server | `byte count, byte[count] slots, optional u32 scene, optional u32 round ID` | Ready handshake; older two-byte and scene-only forms remain valid |
+| 9  | ClientReadyUp | client → server | `byte count, byte[count] slots, optional u32 scene, optional u32 round ID` | Ready handshake for all players of a computer; the forms without round ID or scene remain valid |
 | 10 | PlayerUpdate | both | `i16 posY/100, i16 posZ/100, …` | 60Hz client→server, relayed to others |
 | 11 | PlayerTookDamage | client → server | `byte attackerIdx, f32 dmg, bool playFx, …, byte dmgType` | Broadcast to all (sender too, for killing-blow signal) |
 | 12 | PlayerTalked | client → server | UTF-8 string (raw, no length prefix) | Channel = `slot*2+3`. Relayed; also parsed for `/`-prefixed admin commands. |

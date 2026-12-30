@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use sf_protocol::Packet;
+use sf_protocol::{Packet, channel};
 
 use crate::clients::Client;
 use crate::lobby::{Lobby, Moment, OPERATOR};
@@ -18,7 +18,10 @@ impl Lobby {
         if text.starts_with('/') {
             self.typed(from, &text);
         }
-        if self.clients.at(from).is_some_and(|client| !client.spectator && packet.channel == client.event_channel()) {
+        let is_own_channel = |client: &Client| {
+            client.playing().iter().any(|player| channel::player_event(player.slot) == packet.channel)
+        };
+        if self.clients.at(from).is_some_and(is_own_channel) {
             self.broadcast_except(from, packet.from_user(0));
         }
     }
@@ -48,7 +51,7 @@ impl Lobby {
                 None => self.ping_line(),
             },
             "/discount" => {
-                let by = self.clients.at(from).and_then(|client| client.slot).unwrap_or_default();
+                let by = self.clients.at(from).and_then(Client::first_slot).unwrap_or_default();
                 match self.discount(by) {
                     Ok(()) => return,
                     Err(why) => why.to_owned(),
@@ -65,7 +68,7 @@ impl Lobby {
             "/map" => return self.map_command(from, argument),
             "/listmaps" | "/maps" => self.map_list(),
             "/players" => {
-                let alive = self.clients.players().filter(|(_, client)| client.dead.is_none()).count();
+                let alive = self.clients.players().filter(|player| player.dead.is_none()).count();
                 format!("Players: {} connected, {alive} alive", self.clients.joined().count())
             }
             "/lobbies" if self.other_lobbies.is_empty() => "No other lobbies running.".to_owned(),

@@ -191,7 +191,7 @@ impl Lobby {
 
     fn gameplay(&mut self, from: SocketAddr, packet: &Packet) {
         let Some(client) = self.clients.at(from).filter(|client| client.joined()) else { return };
-        let Some(slot) = client.slot else { return };
+        let Some(slot) = Self::speaker(client, packet.channel) else { return };
         match packet.kind {
             MsgType::PING_RESPONSE => return self.ping_response(from, packet.body),
             MsgType::CLIENT_REQUESTING_TO_SPAWN => return self.requesting_to_spawn(from, packet.body),
@@ -203,7 +203,7 @@ impl Lobby {
         }
         match packet.kind {
             MsgType::PLAYER_UPDATE => self.player_update(from, slot, packet),
-            MsgType::PLAYER_TOOK_DAMAGE => self.took_damage(from, slot, packet),
+            MsgType::PLAYER_TOOK_DAMAGE => self.took_damage(from, packet),
             MsgType::PLAYER_WON_WITH_RICOCHET => self.broadcast(packet.from_user(0)),
             MsgType::PLAYER_FALL_OUT => {
                 self.broadcast_except(from, packet.from_user(0));
@@ -234,6 +234,12 @@ impl Lobby {
         }
     }
 
+    /// Several players at one computer share its address, and each speaks on the channel of its slot. What comes on
+    /// another channel is from the first of them.
+    fn speaker(client: &Client, on_channel: u8) -> Option<u8> {
+        channel::slot_of(on_channel).filter(|slot| client.has_seat(*slot)).or_else(|| client.first_slot())
+    }
+
     fn client_left(&mut self, from: SocketAddr) {
         if let Some(client) = self.clients.remove(from) {
             self.departed(vec![client]);
@@ -254,11 +260,12 @@ impl Lobby {
     fn departed(&mut self, gone: Vec<Client>) {
         let mut player_left = false;
         for client in gone {
-            let Some(slot) = client.player_slot() else { continue };
-            player_left = true;
-            self.log.push(format!("{} left", color(slot)));
-            self.world.remove_player(slot);
-            self.tell_player_left(slot, client.steam_id);
+            for player in client.playing().iter().rev() {
+                player_left = true;
+                self.log.push(format!("{} left", color(player.slot)));
+                self.world.remove_player(player.slot);
+                self.tell_player_left(player.slot, client.steam_id);
+            }
         }
         if player_left {
             self.player_left_round();
@@ -274,14 +281,15 @@ impl Lobby {
         }
         let Some(client) = self.clients.at_mut(from) else { return };
         let steam_id = client.steam_id;
+        let Some(player) = client.player_mut(slot) else { return };
         if let Some(update) = PlayerUpdate::parse(packet.body) {
             let [y, z] = update.place;
-            client.reported = Some(crate::clients::Reported { at: self.now, y, z });
+            player.reported = Some(crate::clients::Reported { at: self.now, y, z });
             // An update names the weapon held after its shots, so an emptied gun reads as bare hands: the shots belong
             // to the weapon from the update before.
-            let weapon = client.weapon.or(update.report.weapon);
-            client.weapon = update.report.weapon;
-            if client.dead.is_none() {
+            let weapon = player.weapon.or(update.report.weapon);
+            player.weapon = update.report.weapon;
+            if player.dead.is_none() {
                 self.world.hear(slot, &update);
                 if let Some(weapon) = weapon {
                     self.world.shoot(slot, weapon, &update.shots);

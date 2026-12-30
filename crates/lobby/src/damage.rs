@@ -33,11 +33,13 @@ impl KillChecks {
 impl Lobby {
     /// The attacker's game decides a hit and reports it on the victim's channel; damage without an attacker comes from
     /// the victim itself. The echo is what applies it, so everyone gets it, the sender included.
-    pub(crate) fn took_damage(&mut self, from: SocketAddr, sender: u8, packet: &Packet) {
+    pub(crate) fn took_damage(&mut self, from: SocketAddr, packet: &Packet) {
         let mut reader = Reader::new(packet.body);
         let (Some(attacker), Some(damage)) = (reader.u8(), reader.f32()) else { return };
         let Some(victim) = channel::slot_of(packet.channel).filter(|slot| *slot < 4) else { return };
-        let involved = sender == attacker || sender == victim;
+        let Some(sender) = self.clients.at(from) else { return };
+        let is_the_attackers = sender.has_seat(attacker);
+        let involved = is_the_attackers || sender.has_seat(victim);
         if !involved || !(0.0..=MOST_DAMAGE).contains(&damage) || !(attacker < 4 || attacker == NOBODY) {
             return;
         }
@@ -49,7 +51,7 @@ impl Lobby {
             }
         }
         let killed = (damage - KILLING_BLOW).abs() < 0.01;
-        if killed && sender == attacker {
+        if killed && is_the_attackers {
             self.check_kill(attacker, victim, distance);
         } else if !killed {
             self.kills.hit_this_round.insert(victim);
@@ -62,7 +64,7 @@ impl Lobby {
 
     fn distance_between(&self, attacker: u8, victim: u8) -> Option<f32> {
         let place = |slot| -> Option<Reported> {
-            let reported = self.clients.in_slot(slot)?.reported?;
+            let reported = self.clients.players().find(|player| player.slot == slot)?.reported?;
             (self.now - reported.at < FRESH_POSITION).then_some(reported)
         };
         let (attacker, victim) = (place(attacker)?, place(victim)?);

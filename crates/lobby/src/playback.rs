@@ -149,7 +149,7 @@ impl Lobby {
         let recorded: Vec<u8> = replay.iter().flat_map(|replay| &replay.roster).map(|(slot, _)| *slot).collect();
         let free = |slot: &u8| {
             let mut others = self.clients.iter().filter(|client| client.address != from);
-            !recorded.contains(slot) && others.all(|client| client.slot != Some(*slot))
+            !recorded.contains(slot) && others.all(|client| !client.has_seat(*slot))
         };
         let slot = (0..4).rev().find(free)?;
         self.playback.viewers.remove(&from);

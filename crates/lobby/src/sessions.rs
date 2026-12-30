@@ -167,7 +167,9 @@ impl Lobby {
         if !owns_slot {
             return;
         }
-        client.last_input = sequence;
+        if let Some(player) = client.player_mut(slot) {
+            player.last_input = sequence;
+        }
         client.last_seen = now;
         if client.plugin.replace(from) != Some(from) {
             self.send_keyframe(from);

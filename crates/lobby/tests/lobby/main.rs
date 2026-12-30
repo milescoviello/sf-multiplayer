@@ -3,3 +3,4 @@ mod items;
 mod replays;
 mod rounds;
 mod sessions;
+mod together;
