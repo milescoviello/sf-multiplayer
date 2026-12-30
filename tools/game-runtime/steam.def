@@ -1,0 +1,27 @@
+LIBRARY CSteamworks
+EXPORTS
+    SteamClient_ = runner.exe.SteamClient_
+    ISteamUser_GetSteamID = runner.exe.ISteamUser_GetSteamID
+    ISteamUtils_GetServerRealTime = runner.exe.ISteamUtils_GetServerRealTime
+    ISteamFriends_GetFriendPersonaName = runner.exe.ISteamFriends_GetFriendPersonaName
+    ISteamFriends_RequestUserInformation = runner.exe.ISteamFriends_RequestUserInformation
+    ISteamNetworking_SendP2PPacket = runner.exe.ISteamNetworking_SendP2PPacket
+    ISteamNetworking_IsP2PPacketAvailable = runner.exe.ISteamNetworking_IsP2PPacketAvailable
+    ISteamNetworking_ReadP2PPacket = runner.exe.ISteamNetworking_ReadP2PPacket
+    ISteamNetworking_AcceptP2PSessionWithUser = runner.exe.ISteamNetworking_AcceptP2PSessionWithUser
+    ISteamNetworking_CloseP2PSessionWithUser = runner.exe.ISteamNetworking_CloseP2PSessionWithUser
+    ISteamNetworking_GetP2PSessionState = runner.exe.ISteamNetworking_GetP2PSessionState
+    ISteamMatchmaking_AddRequestLobbyListDistanceFilter = runner.exe.ISteamMatchmaking_AddRequestLobbyListDistanceFilter
+    ISteamMatchmaking_RequestLobbyList = runner.exe.ISteamMatchmaking_RequestLobbyList
+    ISteamMatchmaking_GetLobbyByIndex = runner.exe.ISteamMatchmaking_GetLobbyByIndex
+    ISteamMatchmaking_CreateLobby = runner.exe.ISteamMatchmaking_CreateLobby
+    ISteamMatchmaking_JoinLobby = runner.exe.ISteamMatchmaking_JoinLobby
+    ISteamMatchmaking_LeaveLobby = runner.exe.ISteamMatchmaking_LeaveLobby
+    ISteamMatchmaking_GetLobbyOwner = runner.exe.ISteamMatchmaking_GetLobbyOwner
+    ISteamMatchmaking_GetNumLobbyMembers = runner.exe.ISteamMatchmaking_GetNumLobbyMembers
+    ISteamMatchmaking_GetLobbyMemberByIndex = runner.exe.ISteamMatchmaking_GetLobbyMemberByIndex
+    ISteamMatchmaking_GetLobbyMemberLimit = runner.exe.ISteamMatchmaking_GetLobbyMemberLimit
+    ISteamMatchmaking_GetLobbyData = runner.exe.ISteamMatchmaking_GetLobbyData
+    ISteamMatchmaking_SetLobbyData = runner.exe.ISteamMatchmaking_SetLobbyData
+    ISteamMatchmaking_SetLobbyJoinable = runner.exe.ISteamMatchmaking_SetLobbyJoinable
+    ISteamMatchmaking_SetLobbyType = runner.exe.ISteamMatchmaking_SetLobbyType

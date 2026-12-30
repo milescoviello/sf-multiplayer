@@ -1841,6 +1841,7 @@ dependencies = [
  "sf-game",
  "sf-maps",
  "sf-physics",
+ "sf-protocol",
  "sf-stage",
  "sf-world",
 ]

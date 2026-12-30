@@ -1,0 +1,5 @@
+ClientStats..ctor	inline	crates/game/src/client_stats.rs::ClientStats::clear	the values it starts with	recorded in crates/game/tests/online/packets.tsv#ClientStats..ctor
+ClientStats..ctor#2	inline	crates/game/src/client_stats.rs::ClientStats::clear	its fields can be given	recorded in crates/game/tests/online/packets.tsv#ClientStats..ctor#2
+ClientStats.AddKill	port	crates/game/src/client_stats.rs::ClientStats::add_kill		recorded in crates/game/tests/online/packets.tsv#ClientStats.AddKill
+ClientStats.AddDeath	port	crates/game/src/client_stats.rs::ClientStats::add_death		recorded in crates/game/tests/online/packets.tsv#ClientStats.AddDeath
+ClientStats.Clear	port	crates/game/src/client_stats.rs::ClientStats::clear		recorded in crates/game/tests/online/packets.tsv#ClientStats.Clear

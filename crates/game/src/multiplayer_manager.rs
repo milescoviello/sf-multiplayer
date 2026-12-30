@@ -5,13 +5,37 @@ use sf_maps::Part;
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::{Guided, Level};
 
+use crate::connected_client_data::ConnectedClientData;
 use crate::controller_handler::Device;
 use crate::game::Game;
 use crate::level_selection::NextLevel;
+use crate::matchmaking_handler::MatchmakingHandler;
 use crate::network_player::NetworkPlayer;
+use crate::p2p_package_handler::P2PPackageHandler;
+use crate::steam::Steam;
+
+mod clients;
+mod numbers;
+mod passing_on;
+mod spawning;
+
+pub use clients::{KickResponse, MAX_SECONDS_UNTIL_AUTO_START};
+pub use numbers::{Dictionary, Shared};
+pub use spawning::NetworkSpawnable;
 
 #[derive(Clone, Debug, Default)]
 pub struct MultiplayerManager {
+    pub steam: Steam,
+    pub matchmaking_handler: MatchmakingHandler,
+    pub packet_handler: P2PPackageHandler,
+    pub connected_clients: Vec<Option<ConnectedClientData>>,
+    pub local_player_index: u8,
+    pub last_time_stamp: u32,
+    pub spawned_weapons: Dictionary<u16, Shared>,
+    pub spawned_syncable_objects: Dictionary<u16, Shared>,
+    pub destructible_pieces: Dictionary<[u32; 2], usize>,
+    pub destructible_pieces_runtime: Dictionary<u16, usize>,
+    pub network_spawnable_objects: Vec<NetworkSpawnable>,
     pub temp_pre_spawned_weapons: Vec<(usize, [f32; 2])>,
     pub places: BTreeMap<usize, usize>,
     synced_objects: Vec<Guided>,

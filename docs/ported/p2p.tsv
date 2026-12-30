@@ -8,11 +8,11 @@ P2PPackageHandler.ReadSocketMessages	missing		not ported yet
 P2PPackageHandler.CheckForPackagesOnChannel	port	crates/protocol/src/p2p.rs#check_for_packages_on_channel	channel reads, dispatch and initialization, pause and handler gates have tests; Lidgren status messages remain in #304
 P2PPackageHandler.ReadMessageBuffer	port	crates/protocol/src/p2p.rs#read_message_buffer	initialization, obsolete timestamp and payload parsing have tests
 P2PPackageHandler.CheckMessageType	port	crates/protocol/src/p2p.rs#check_message_type	all game switch branches and responses have tests
-P2PPackageHandler.SendP2PPacketToServer	own	crates/protocol/src/p2p.rs#send_p2p_packet_to_server	channel selection and framing have tests; socket send and ping tracking remain in #304
-P2PPackageHandler.GetChannelForMsgType	port	crates/protocol/src/p2p.rs#channel_for_msg_type	all game mappings have tests
-P2PPackageHandler.SendSocketP2PPacketToUser	own	crates/protocol/src/p2p.rs#send_socket_p2p_packet_to_user	u32::MAX timestamp framing has tests; socket send remains in #304
-P2PPackageHandler.WriteMessageBuffer	port	crates/protocol/src/p2p.rs#write_message	timestamp, type and payload layout have tests
-P2PPackageHandler.SendP2PPacketToUser	own	crates/protocol/src/p2p.rs#send_p2p_packet_to_user	both overloads share framing; socket send and ping tracking remain in #304
+P2PPackageHandler.SendP2PPacketToServer	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_p2p_packet_to_server		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.SendP2PPacketToServer
+P2PPackageHandler.GetChannelForMsgType	port	crates/protocol/src/p2p.rs#channel_for_msg_type		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.GetChannelForMsgType
+P2PPackageHandler.SendSocketP2PPacketToUser	missing		the sockets of a LAN match are not ported yet
+P2PPackageHandler.WriteMessageBuffer	port	crates/protocol/src/p2p.rs#write_message		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.WriteMessageBuffer
+P2PPackageHandler.SendP2PPacketToUser	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_p2p_packet_to_user		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.SendP2PPacketToUser
 P2PPackageHandler.SendSocketMessage	missing		not ported yet
 P2PPackageHandler.SendSocketMessage#2	missing		not ported yet
 P2PPackageHandler.ResumeNetworkTraffic	missing		not ported yet

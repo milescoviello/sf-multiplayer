@@ -1,0 +1,203 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using Steamworks;
+using UnityEngine;
+
+class Match
+{
+    const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+    readonly List<string> told = new List<string>();
+    readonly Dictionary<string, object> things = new Dictionary<string, object>();
+    readonly MultiplayerManager manager;
+    object it;
+    readonly GameManager game;
+
+    public Match()
+    {
+        Objects.Clear();
+        Steam.Clear();
+        Objects.Tell = Steam.Tell = told.Add;
+        manager = Objects.New<MultiplayerManager>("manager");
+        game = Objects.New<GameManager>("game");
+        var lobby = Objects.New<MatchmakingHandler>("lobby");
+        Set(lobby, "m_Lobby", new CSteamID(Steam.Lobby));
+        Set(typeof(MatchmakingHandler), "_instance", lobby);
+        var packets = Objects.New<P2PPackageHandler>("packets");
+        Set(packets, "mHasHandler", true);
+        Set(typeof(MultiplayerManager), "mPacketHandler", packets);
+        Set(typeof(MultiplayerManager), "mMatchmakingHandler", lobby);
+        Set(typeof(MultiplayerManager), "mGameManager", game);
+        Set(typeof(GameManager), "inFight", false);
+        Set(manager, "mDefaultWeaponPickUp", Objects.New<WeaponPickUp>("default weapon"));
+        Set(manager, "mDefaultSyncableObject", Objects.New<NetworkSyncableObject>("default object"));
+    }
+
+    public string Play(string steps)
+    {
+        foreach (string step in steps.Split(new[] { "; " }, StringSplitOptions.None))
+        {
+            string[] words = step.Split(' ');
+            if (!Prepare(words[0], words.Skip(1).ToArray())) Call(words[0], words.Skip(1).ToArray());
+        }
+        return string.Join("; ", told.ToArray());
+    }
+
+    bool Prepare(string what, string[] with)
+    {
+        switch (what)
+        {
+            case "own": Steam.Own = Steam.User(with[0]); return true;
+            case "owner": Steam.Owner = Steam.User(with[0]); return true;
+            case "members": Steam.Members.AddRange(with.Select(Steam.User)); return true;
+            case "limit": Steam.Limit = int.Parse(with[0]); return true;
+            case "realtime": Steam.RealTime = uint.Parse(with[0]); return true;
+            case "clients": Set(manager, "mConnectedClients", with.Select(Client).ToArray()); return true;
+            case "fight": Set(typeof(GameManager), "inFight", true); return true;
+            case "frame": Objects.Frame(float.Parse(with[0], CultureInfo.InvariantCulture)); return true;
+            case "player": Set(manager, "mLocalPlayerIndex", byte.Parse(with[0])); return true;
+            case "type": Set(typeof(MatchmakingHandler), "mLobbyType", Enum.Parse(typeof(ELobbyType), "k_ELobbyType" + with[0])); return true;
+            case "lobby": Set(Get(manager, "mMatchmakingHandler"), "m_Lobby", new CSteamID(ulong.Parse(with[0]))); return true;
+            case "weapon": ((Dictionary<ushort, WeaponPickUp>)Get(manager, "mSpawnedWeapons")).Add(ushort.Parse(with[0]), (WeaponPickUp)Thing(with[1], typeof(WeaponPickUp))); return true;
+            case "spawnables": Set(manager, "m_NetworkSpawnableObjects", with.Select(Spawnable).ToArray()); return true;
+            case "at": Objects.Time = float.Parse(with[0], CultureInfo.InvariantCulture); return true;
+            case "map": game.lastMapNumber = (MapWrapper)Value(with[0], typeof(MapWrapper)); return true;
+            case "saved": Set(game, "mSavedDevicesForNetwork", new List<CharacterActions>(new CharacterActions[int.Parse(with[0])])); return true;
+            case "alive": Set(game, "playersAlive", new List<Controller>(new Controller[int.Parse(with[0])])); return true;
+            case "make": it = Activator.CreateInstance(TypeCalled(with[0]), Any, null, Values(TypeCalled(with[0]).GetConstructors(Any), with.Skip(1).ToArray()), null); return true;
+            case "set": Set(Owner(with[0]), with[0].Split('.')[1], Value(with[1], FieldOf(Owner(with[0]), with[0].Split('.')[1]).FieldType)); return true;
+            case "pings": told.Add("pings " + string.Join(" ", ((ConnectedClientData[])Get(manager, "mConnectedClients")).Select(own => Text(Get(own, "mPingInMs"))).ToArray())); return true;
+            case "see": told.Add(with[0] + " " + Text(Get(manager, with[0]))); return true;
+            default: return false;
+        }
+    }
+
+    GameObject Spawnable(string name)
+    {
+        var own = (GameObject)Thing(name, typeof(GameObject));
+        if (name.StartsWith("Gun")) Objects.Part(own, typeof(WeaponPickUp));
+        return own;
+    }
+
+    object Thing(string name, Type type)
+    {
+        if (name == "default") return Get(manager, type == typeof(WeaponPickUp) ? "mDefaultWeaponPickUp" : "mDefaultSyncableObject");
+        if (!things.ContainsKey(name)) things[name] = type == typeof(GameObject) ? (object)Objects.New(name) : Objects.Part(Objects.New(name), type);
+        return things[name];
+    }
+
+    static ConnectedClientData Client(string who) =>
+        who == "." ? null : new ConnectedClientData { ClientID = new CSteamID(Steam.User(who)), Ready = who.EndsWith("+") };
+
+    static Type TypeCalled(string name) => typeof(MultiplayerManager).Assembly.GetType(name);
+
+    object Owner(string name)
+    {
+        if (!name.Contains(".")) return manager;
+        string owner = name.Split('.')[0];
+        return owner == "it" ? it : owner == "packets" ? Get(manager, "mPacketHandler") : TypeCalled(owner);
+    }
+
+    object[] Values(MethodBase[] all, string[] with)
+    {
+        ParameterInfo[] parameters = all.First(own => Takes(own, with)).GetParameters();
+        return parameters.Select((own, i) => i < with.Length ? Value(with[i], own.ParameterType) : own.DefaultValue).ToArray();
+    }
+
+    void Call(string name, string[] with)
+    {
+        object owner = Owner(name);
+        name = name.Split('.').Last();
+        MethodInfo[] all = ((owner as Type) ?? owner.GetType()).GetMethods(Any).Where(own => own.Name == name).ToArray();
+        MethodInfo method = all.First(own => Takes(own, with));
+        object[] values = Values(all, with);
+        object result;
+        try
+        {
+            result = method.Invoke(method.IsStatic ? null : owner, values);
+        }
+        catch (TargetInvocationException failed)
+        {
+            told.Add("throws " + failed.InnerException.GetType().Name);
+            if (Environment.GetEnvironmentVariable("SF_WHY") != null) Console.Error.WriteLine(name + ": " + failed.InnerException);
+            return;
+        }
+        if (method.ReturnType != typeof(void)) told.Add("gives " + Text(result));
+    }
+
+    static bool Takes(MethodBase method, string[] with)
+    {
+        ParameterInfo[] parameters = method.GetParameters();
+        return with.Length <= parameters.Length && parameters.Skip(with.Length).All(own => own.IsOptional)
+            && parameters.All(own => own.ParameterType != typeof(Lidgren.Network.NetConnection))
+            && with.Where((text, i) => Commas(parameters[i].ParameterType) != text.Split(':')[0].Count(own => own == ',')).Count() == 0;
+    }
+
+    static int Commas(Type type) =>
+        type == typeof(Vector3) ? 2 : type == typeof(Vector2) || type == typeof(MapInfoSyncableBase) ? 1 : 0;
+
+    object Value(string text, Type type)
+    {
+        if (type == typeof(MapInfoSyncableBase)) return SyncedPart.At(text);
+        if (type == typeof(MultiplayerManager)) return manager;
+        if (type == typeof(ClientStats)) return new ClientStats(1, 2, 3);
+        if (typeof(UnityEngine.Object).IsAssignableFrom(type)) return Thing(text, type);
+        if (type == typeof(MapWrapper)) return new MapWrapper { MapType = byte.Parse(text.Split(':')[0]), MapData = Bytes(text.Split(':')[1]) };
+        if (type == typeof(byte[])) return Bytes(text);
+        if (type == typeof(CSteamID)) return new CSteamID(Steam.User(text));
+        if (type == typeof(ulong) && text.StartsWith("USER")) return Steam.User(text.Substring(4));
+        if (type.IsEnum) return Enum.Parse(type, type == typeof(EP2PSend) ? "k_EP2PSend" + text : text);
+        if (type == typeof(Vector2)) return new Vector2(Part(text, 0), Part(text, 1));
+        if (type == typeof(Vector3)) return new Vector3(Part(text, 0), Part(text, 1), Part(text, 2));
+        return Convert.ChangeType(text, type, CultureInfo.InvariantCulture);
+    }
+
+    public static byte[] Bytes(string text) =>
+        Enumerable.Range(0, text.Length / 2).Select(i => Convert.ToByte(text.Substring(1 + 2 * i, 2), 16)).ToArray();
+
+    public static float Part(string text, int index) => float.Parse(text.Split(',')[index], CultureInfo.InvariantCulture);
+
+    static string Text(object own)
+    {
+        if (own == null) return "null";
+        if (own is ConnectedClientData client) return Steam.Name(client.ClientID.m_SteamID) + (client.Ready ? "+" : "");
+        if (own is UnityEngine.Object thing) return thing.name.Split(' ')[0];
+        if (own is CSteamID user) return Steam.Name(user.m_SteamID);
+        if (own is byte[] bytes) return "x" + BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+        if (own is ClientStats stats) return stats.Kills + " " + stats.Deaths + " " + stats.Points;
+        if (own is IDictionary all) return "[" + string.Join(" ", all.Keys.Cast<object>().Select(key => Text(key) + "=" + Text(all[key])).ToArray()) + "]";
+        if (own is Vector2 place) return place.x.ToString(CultureInfo.InvariantCulture) + "," + place.y.ToString(CultureInfo.InvariantCulture);
+        if (own is IEnumerable list && !(own is string)) return "[" + string.Join(" ", list.Cast<object>().Select(Text).ToArray()) + "]";
+        return Convert.ToString(own, CultureInfo.InvariantCulture);
+    }
+
+    static FieldInfo FieldOf(object own, string field) => ((own as Type) ?? own.GetType()).GetField(field, Any);
+
+    static object Get(object own, string field) => FieldOf(own, field).GetValue(own);
+
+    static void Set(object own, string field, object value) => FieldOf(own, field).SetValue(own is Type ? null : own, value);
+}
+
+class SyncedPart : MapInfoSyncableBase
+{
+    byte[] state;
+
+    public static SyncedPart At(string text)
+    {
+        string[] parts = text.Split(':');
+        var own = (SyncedPart)Objects.Part(Objects.New("part"), typeof(SyncedPart));
+        own.m_StartPos = new Vector2(Match.Part(parts[0], 0), Match.Part(parts[0], 1));
+        own.state = Match.Bytes(parts[1]);
+        return own;
+    }
+
+    protected override void Awake() { }
+
+    public override byte[] GetData() => state;
+
+    public override void SetData(byte[] data) { }
+}

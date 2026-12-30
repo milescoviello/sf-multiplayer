@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using Steamworks;
+
+static class Steam
+{
+    const ulong FirstUser = 0x01100001ffffff00;
+    public const ulong Lobby = 0x0184000000000077;
+    static readonly IntPtr Text = Marshal.AllocHGlobal(256);
+
+    public static Action<string> Tell = text => { };
+    public static ulong Own;
+    public static ulong Owner;
+    public static uint RealTime;
+    public static int Limit;
+    public static readonly List<ulong> Members = new List<ulong>();
+
+    delegate IntPtr Client();
+    delegate ulong Id();
+    delegate uint Now();
+    delegate IntPtr NameOf(ulong user);
+    delegate byte Send(ulong to, IntPtr data, uint count, int method, int channel);
+    delegate byte Close(ulong user);
+    delegate byte State(ulong user, IntPtr state);
+    delegate ulong OwnerOf(ulong lobby);
+    delegate int Count(ulong lobby);
+    delegate ulong Member(ulong lobby, int index);
+
+    public static ulong User(string name) => name == "-" ? 0 : FirstUser + name[0];
+
+    public static string Name(ulong user) => user == 0 ? "-" : ((char)(user - FirstUser)).ToString();
+
+    public static void Begin()
+    {
+        Engine.OnSteam("SteamClient_", new Client(() => Text));
+        Engine.OnSteam("ISteamUser_GetSteamID", new Id(() => Own));
+        Engine.OnSteam("ISteamUtils_GetServerRealTime", new Now(() => RealTime));
+        Engine.OnSteam("ISteamFriends_GetFriendPersonaName", new NameOf(WriteName));
+        Engine.OnSteam("ISteamNetworking_SendP2PPacket", new Send(TellThePacket));
+        Engine.OnSteam("ISteamNetworking_CloseP2PSessionWithUser", new Close(user => { Tell("closes " + Name(user)); return 1; }));
+        Engine.OnSteam("ISteamNetworking_GetP2PSessionState", new State((user, state) => 0));
+        Engine.OnSteam("ISteamMatchmaking_GetLobbyOwner", new OwnerOf(lobby => Owner));
+        Engine.OnSteam("ISteamMatchmaking_GetNumLobbyMembers", new Count(lobby => Members.Count));
+        Engine.OnSteam("ISteamMatchmaking_GetLobbyMemberLimit", new Count(lobby => Limit));
+        Engine.OnSteam("ISteamMatchmaking_GetLobbyMemberByIndex", new Member((lobby, index) => Members.ElementAtOrDefault(index)));
+    }
+
+    public static void Clear()
+    {
+        Own = Owner = User("a");
+        RealTime = 7;
+        Limit = 4;
+        Members.Clear();
+    }
+
+    static IntPtr WriteName(ulong user)
+    {
+        Marshal.WriteInt16(Text, (short)Name(user)[0]);
+        return Text;
+    }
+
+    static byte TellThePacket(ulong to, IntPtr data, uint count, int method, int channel)
+    {
+        var bytes = new byte[count];
+        Marshal.Copy(data, bytes, 0, bytes.Length);
+        string body = BitConverter.ToString(bytes).Replace("-", "").Substring(10).ToLowerInvariant();
+        Tell("to " + Name(to) + " " + (P2PPackageHandler.MsgType)bytes[4] + " x" + body + " at " + BitConverter.ToUInt32(bytes, 0)
+            + " " + ((EP2PSend)method).ToString().Substring("k_EP2PSend".Length) + " on " + channel);
+        return 1;
+    }
+}
