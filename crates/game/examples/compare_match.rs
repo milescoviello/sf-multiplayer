@@ -115,7 +115,7 @@ fn manager_of(game: &Game) -> Vec<String> {
         bits(game.time.time_scale),
         u8::from(manager.in_fight).to_string(),
         u8::from(manager.still_in_menu).to_string(),
-        manager.last_map_number.to_string(),
+        manager.last_map_number.scene().unwrap_or_default().to_string(),
         bits(manager.match_time),
         bits(manager.random_weapon_counter),
         bits(manager.maps_position().z),

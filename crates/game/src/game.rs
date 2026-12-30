@@ -9,6 +9,7 @@ use sf_world::GameFiles;
 use crate::controller_handler::{Controller, ControllerHandler, Device, MAX_PLAYERS};
 use crate::crown::Crown;
 use crate::game_manager::GameManager;
+use crate::hoard_handler::HoardHandler;
 use crate::level_selection::LevelSelection;
 use crate::map_selection_handler::MapSelectionHandler;
 use crate::multiplayer_manager::MultiplayerManager;
@@ -38,6 +39,7 @@ pub struct Passed {
 pub enum Happening {
     Won { winner: Option<usize>, text: Option<usize>, sound: usize },
     MapLoads,
+    MapIsMissing,
     MapIsThere { scene: u32 },
     OldMapLeaves,
     MapComes,
@@ -56,6 +58,7 @@ pub struct Game {
     pub options: OptionsHolder,
     pub time: TimeHandler,
     pub manager: GameManager,
+    pub hoard_handler: HoardHandler,
     pub controller_handler: ControllerHandler,
     pub level_selection: LevelSelection,
     pub map_selection_handler: MapSelectionHandler,
@@ -89,10 +92,14 @@ impl Game {
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
         stage.random = UnityRandom::new(seed);
         brawl.open_the_start_scene(&mut stage, start);
+        let level_selection = LevelSelection::new(files.pack.levels.clone());
+        let map_selection_handler =
+            MapSelectionHandler::start("", &files.pack.map_categories, vec![], &level_selection, &[])?;
         let door = brawl.place_of_the_level(START, start.door as usize).ok_or("the start scene has no door")?;
         Ok(Self {
             manager: GameManager::new(&start.travel),
-            map_selection_handler: MapSelectionHandler::new(&files.pack),
+            hoard_handler: HoardHandler::default(),
+            map_selection_handler,
             weapon_selection_handler: WeaponSelectionHandler::new(&files.pack),
             online_room: OnlineRoom::new(door),
             online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
@@ -102,7 +109,7 @@ impl Game {
             options: OptionsHolder::default(),
             time: TimeHandler::default(),
             controller_handler: ControllerHandler::default(),
-            level_selection: LevelSelection::default(),
+            level_selection,
             crown: Crown::default(),
             stat_level: None,
             stat_level_at: None,

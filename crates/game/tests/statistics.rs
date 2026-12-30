@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sf_characters::MAP;
 use sf_game::invented::{STATISTICS, files};
-use sf_game::{Controls, Device, Game, NextLevel};
+use sf_game::{Controls, Device, Game, MapWrapper};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -14,11 +14,11 @@ fn on_the_statistics_level() -> Game {
     let mut game = Game::new(Arc::new(files()), 3).expect("a start scene");
     let pressed = vec![Device::Keyboard, Device::Gamepad(0)];
     game.frame(FRAME, &Controls { pressed, inputs: vec![] });
-    game.start_match(Some(NextLevel::Statistics), true);
+    game.start_match(MapWrapper::of_scene(STATISTICS), true);
     while !game.manager.in_fight {
         frame(&mut game);
     }
-    assert_eq!(game.manager.last_map_number, STATISTICS);
+    assert_eq!(game.manager.last_map_number.scene(), Some(STATISTICS));
     game
 }
 
@@ -77,7 +77,7 @@ fn the_text_goes_with_the_map() {
     let mut game = on_the_statistics_level();
     next_text(&mut game);
     assert!(game.stat_level.is_some());
-    game.start_match(Some(NextLevel::Map(1)), true);
+    game.start_match(MapWrapper::of_scene(1), true);
     while !game.manager.in_fight {
         frame(&mut game);
     }

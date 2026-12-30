@@ -239,7 +239,8 @@ impl Match {
             }
             ["ChangeMap", map, winner] => {
                 let (kind, data) = map.split_once(':').expect("a kind and a map");
-                manager.change_map(number(kind), &bytes(data), number(winner));
+                let map = MapWrapper { map_type: number(kind), map_data: bytes(data) };
+                manager.change_map(&map, number(winner));
             }
             ["InvokeDestructionEvent", at] => manager.invoke_destruction_event(pair(at)),
             _ => return false,

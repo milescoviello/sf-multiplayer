@@ -19,6 +19,7 @@ pub enum MapTurn {
     Leave,
     Show,
     GoOnline,
+    Fail,
 }
 
 enum Drawn {
@@ -160,6 +161,7 @@ impl MatchView {
                 self.show.props.announcer.iter_mut().for_each(Announcer::count_down);
                 None
             }
+            Happening::MapIsMissing => Some(MapTurn::Fail),
             Happening::GoesOnline { .. } => Some(MapTurn::GoOnline),
             Happening::ReadyUp => None,
             Happening::LeftATrail { player, moved_by } => {

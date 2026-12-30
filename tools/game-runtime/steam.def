@@ -3,6 +3,7 @@ EXPORTS
     SteamClient_ = runner.exe.SteamClient_
     ISteamUser_GetSteamID = runner.exe.ISteamUser_GetSteamID
     ISteamUtils_GetServerRealTime = runner.exe.ISteamUtils_GetServerRealTime
+    ISteamFriends_GetPersonaName = runner.exe.ISteamFriends_GetPersonaName
     ISteamFriends_GetFriendPersonaName = runner.exe.ISteamFriends_GetFriendPersonaName
     ISteamFriends_RequestUserInformation = runner.exe.ISteamFriends_RequestUserInformation
     ISteamNetworking_SendP2PPacket = runner.exe.ISteamNetworking_SendP2PPacket

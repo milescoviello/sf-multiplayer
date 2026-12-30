@@ -2,8 +2,9 @@ use super::hierarchy::{Hierarchy, RawNode};
 use super::{MAIN_SCENE, TreeReader, components};
 use crate::draw::PARTICLE_SYSTEM;
 use crate::managed::{Record, Settings, Value, words_for_statistics};
-use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel, WeaponTiers};
+use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
+use crate::weapon_tiers::WeaponTiers;
 
 const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
 const UNDER_THE_MANAGER: [&str; 4] = ["LocalCanvas", "OnlineCanvas", "blocks", "Map"];

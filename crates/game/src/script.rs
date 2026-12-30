@@ -178,9 +178,9 @@ impl Script {
         if self.maps.is_empty() {
             return;
         }
-        let all = game.map_selection_handler.categories.iter_mut().flat_map(|category| &mut category.maps);
+        let all = game.map_selection_handler.categories.iter_mut().flat_map(|category| &mut category.category_maps);
         for map in all {
-            map.is_locally_active = self.maps.contains(&map.index);
+            map.is_locally_active = self.maps.contains(&map.map_index);
         }
     }
 

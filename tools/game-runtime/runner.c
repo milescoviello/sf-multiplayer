@@ -149,6 +149,7 @@ static void *same(void *own) { return own; }
     CALL(SteamClient_) \
     CALL(ISteamUser_GetSteamID) \
     CALL(ISteamUtils_GetServerRealTime) \
+    CALL(ISteamFriends_GetPersonaName) \
     CALL(ISteamFriends_GetFriendPersonaName) \
     CALL(ISteamFriends_RequestUserInformation) \
     CALL(ISteamNetworking_SendP2PPacket) \

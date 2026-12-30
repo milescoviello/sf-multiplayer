@@ -1,14 +1,14 @@
 GameManager..ctor	inline	crates/game/src/game_manager.rs::GameManager::new	the values a script starts with	alike in matches/three-maps-manager
 GameManager.Awake	inline	crates/game/src/game.rs::Game::new	finds the other parts of the game
 GameManager.Start	inline	crates/game/src/game.rs::Game::new	finds the other parts of the game
-GameManager.Update	own	crates/game/src/game_manager.rs::Game::update_the_manager	missing: how many computer players come
+GameManager.Update	port	crates/game/src/game_manager.rs::Game::update_the_manager		recorded in crates/game/tests/scripts/answers.tsv#GameManager.Update
 GameManager.AllButOnePlayersDied	port	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 GameManager.EnableObjects	port	crates/game/src/game_manager.rs::Game::enable_objects		alike in matches/three-maps-manager
 GameManager.DissarmPlayers	port	crates/game/src/travel.rs::Game::disarm_players
-GameManager.KillPlayer	own	crates/game/src/game_manager.rs::Game::kill_player	missing: what a host does in a network match
-GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map	missing: maps from the level editor
-GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: maps from the level editor
-GameManager.LoadMapCourotine	inline	crates/game/src/travel.rs::Game::load_map	starts the coroutine	alike in matches/three-maps-manager
+GameManager.KillPlayer	own	crates/game/src/game_manager.rs::Game::kill_player	missing: Controller.OnKilledEnemy and OnDeath, which count for achievements
+GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map_courotine	missing: maps from the level editor and the size of a map
+GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: maps from the level editor and the size of a map
+GameManager.LoadMapCourotine	port	crates/game/src/travel.rs::Game::load_map_courotine		alike in matches/three-maps-manager
 GameManager.OnLevelFinishedLoading	inline	crates/game/src/travel.rs::Game::load_the_scene_asked_for		alike in matches/three-maps-manager
 GameManager.MovePlayer	port	crates/game/src/travel.rs::Game::go_on_moving	the part for a network match has tests
 GameManager.<MovePlayer>c__Iterator6.MoveNext	port	crates/game/src/travel.rs::Game::go_on_moving	the part for a network match has tests
@@ -19,9 +19,9 @@ GameManager.<RemoveMap>c__Iterator2.MoveNext	port	crates/game/src/travel.rs::Gam
 GameManager.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player	
 GameManager.ReviveAllPlayers	port	crates/game/src/game_manager.rs::Game::revive_all_players		alike in matches/three-maps-manager
 GameManager.RevivePlayer	port	crates/game/src/game_manager.rs::Game::revive_player	who died just before a network match goes on has a test
-GameManager.SpawnRandomWeapon	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: what a host does in a network match
-GameManager.StartMapSequence	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: maps that have to be downloaded, the weapons a host numbers
-GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: maps that have to be downloaded, the weapons a host numbers
+GameManager.SpawnRandomWeapon	port	crates/game/src/game_manager.rs::Game::spawn_random_weapon	the host side calls MultiplayerManager.SpawnWeapon	alike in matches/three-maps-manager
+GameManager.StartMapSequence	inline	crates/game/src/travel.rs::Game::start_map_sequence	starts the coroutine	alike in matches/three-maps-manager
+GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: what is counted for achievements and the players' names over the map
 GameManager.StartMatch	own	crates/game/src/game_manager.rs::Game::start_match	missing: achievements
 ControllerHandler..ctor	inline	crates/game/src/controller_handler.rs::ControllerHandler::player	an empty list of players
 ControllerHandler.CreatePlayer	port	crates/game/src/controller_handler.rs::Game::create_player		alike in matches/three-maps-manager
@@ -31,10 +31,6 @@ ControllerHandler.ThereIsNoPlayerOnKeyBoard	inline	crates/game/src/controller_ha
 ControllerHandler.OnDeviceDetached	port	crates/game/src/controller_handler.rs::Game::detach_device
 ControllerHandler.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player	
 ControllerHandler.Update	port	crates/game/src/controller_handler.rs::Game::let_players_join		alike in matches/three-maps-manager
-LevelSelection.GetNextLevel	own	crates/game/src/level_selection.rs::LevelSelection::get_next_level	missing: maps a network match leaves out
-MapSelectionHandler.GetRandomLevel	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_random_next_level	custom maps and network filtering have tests	alike in matches/three-maps-manager
-MapSelectionHandler.InitMapList	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	saved categories, custom maps and saved choices have tests	alike in matches/three-maps-manager
-MapSelectionHandler.FindFreeWorldEnum	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_free_world_enum	the order of the worlds	alike in matches/three-maps-manager
 WeaponSelectionHandler.GenerateWeaponRarityArray	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::generate_weapon_rarities
 WeaponSelectionHandler.GetRandomWeaponIndex	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_random_weapon_index
 WeaponSelectionHandler.GetActiveStateForWeapon	port	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::get_active_state_for_weapon
@@ -54,7 +50,7 @@ GameManager.<StartCountdownAfterSeconds>c__Iterator4.MoveNext	port	crates/game/s
 GameManager.StartCountDown	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
 GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
 GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down; has tests
-GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby	only the maps of the game have a number
+GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby		recorded in crates/game/tests/scripts/answers.tsv#GameManager.IsInLobby
 OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missing: what it switches on and off
 OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with
 OnlineBox.Start	inline	crates/game/src/online_box.rs::OnlineBox::new	finds the other parts of the game
@@ -95,5 +91,24 @@ StatLevel.CheckForPunches	inline	crates/game/src/stat_level.rs::Game::check_for	
 StatLevel.CheckForBlocks	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
 StatLevel.CheckForBulletMissed	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
 StatLevel.CheckForCrownSteals	inline	crates/game/src/stat_level.rs::Game::check_for	with Check::who_and_how_many; has tests; the words come from the installed game
-GameManager.FindWeaponIdByName	port	crates/maps/src/model.rs::WeaponTiers::find_weapon_id_by_name	the game counts the third list without the first; here it is the number the next one reads
-GameManager.GetWeaponWithIndexAndOverFlow	port	crates/maps/src/model.rs::WeaponTiers::get_weapon_with_index_and_over_flow	has a test
+GameManager.FindWeaponIdByName	port	crates/maps/src/weapon_tiers.rs::WeaponTiers::find_weapon_id_by_name		recorded in crates/game/tests/scripts/answers.tsv#GameManager.FindWeaponByIndex
+GameManager.GetWeaponWithIndexAndOverFlow	port	crates/maps/src/weapon_tiers.rs::WeaponTiers::get_weapon_with_index_and_over_flow		recorded in crates/game/tests/scripts/answers.tsv#GameManager.FindWeaponByIndex
+GameManager.<StartMapSequence>c__Iterator0.<>m__0	inline	crates/game/src/travel.rs::Game::go_on_with_the_sequence	is_loading	alike in matches/three-maps-manager
+GameManager.FindWeaponByIndex	port	crates/maps/src/weapon_tiers.rs::WeaponTiers::find_weapon_by_index		recorded in crates/game/tests/scripts/answers.tsv#GameManager.FindWeaponByIndex
+GameManager.GetCurrentMap	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_map_number	recorded in crates/game/tests/scripts/answers.tsv#GameManager.IsInLobby
+GameManager.GetPlayersAlive	port	crates/game/src/game_manager.rs::Game::get_players_alive		recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
+GameManager.KillAllPlayers	port	crates/game/src/game_manager.rs::Game::kill_all_players		recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
+GameManager.KillAllPlayers#2	port	crates/game/src/game_manager.rs::Game::count_as_alive_who_plays_here		recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
+GameManager.SaveDevicesForNextGame	port	crates/game/src/game_manager.rs::Game::save_devices_for_next_game		recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
+GameManager.GetNextSavedDeviceForNetwork	port	crates/game/src/game_manager.rs::GameManager::get_next_saved_device_for_network	without a saved one any device plays	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
+GameManager.get_SavedDevicesForNetwork	inline	crates/game/src/game_manager.rs::GameManager::new	the field saved_devices_for_network	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
+GameManager.DisableAllPlayers	port	crates/game/src/game_manager.rs::Game::disable_all_players
+GameManager.get_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
+GameManager.set_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
+GameManager.RestartGame	own	crates/client/src/window.rs::Viewer::restart	missing: what was shown once stays away
+GameManager.OnMapSizeChanged	missing	the size of a map
+GameManager.InitAnalytics	missing	what the game counts for its makers
+GameManager.get_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	alike in matches/three-maps-manager
+GameManager.get_SpawnedWeapons	inline	crates/game/src/game_manager.rs::Game::drop_a_weapon	the list in the fight, which a black hole reads	alike in matches/three-maps-manager
+GameManager.GetDefaultBindings	inline	crates/incontrol/src/character_actions.rs::CharacterActions::create_with_any_bindings		recorded in crates/incontrol/tests/actions.tsv#6000
+GameManager..cctor	inline	crates/game/src/game_manager.rs::GameManager::new	the game starts in the menu	alike in matches/three-maps-manager

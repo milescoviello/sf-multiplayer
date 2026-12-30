@@ -10,6 +10,8 @@ mod weapons;
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::levels::Levels;
+use crate::managed::{Settings, Value};
 use crate::model::{GameMap, Makes, MapPack, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 pub(crate) use hierarchy::Hierarchy;
@@ -17,8 +19,6 @@ pub(crate) use tree::TreeReader;
 pub(crate) use weapons::drop_by_index;
 
 pub(crate) const MAIN_SCENE: &str = "level0";
-const WORLDS: [&str; 10] =
-    ["Woods", "Desert", "Factory", "Castle", "Winter", "Western", "Laser", "Lava", "Xmas", "Halloween"];
 
 pub struct Extracted {
     pub pack: MapPack,
@@ -39,15 +39,24 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     let mut makes = what_is_made(&mut reader, &prefabs)?;
     let weapons = weapons::weapons(&files, &main, &prefabs.character)?;
     let weapon_tiers = start_scene::weapon_tiers(&files, &main)?;
-    let mut pack = MapPack { physics: settings::physics(&files)?, weapons, weapon_tiers, maps: vec![], start: None };
-    for (world, scenes) in worlds(&main)? {
-        for (index, scene) in scenes.into_iter().enumerate() {
-            let map = map(&mut reader, scene, world, index + 1)?;
-            pack.maps.push(map);
+    let levels = levels(&files, &main)?;
+    let mut maps = Vec::new();
+    for (world, scenes) in levels.of_the_worlds() {
+        for (index, scene) in scenes.iter().enumerate() {
+            maps.push(map(&mut reader, *scene, world, index + 1)?);
         }
     }
-    pack.start = Some(start_scene::start_scene(&mut reader, &main)?);
+    let start = Some(start_scene::start_scene(&mut reader, &main)?);
     makes.effects = std::mem::take(&mut reader.effects);
+    let pack = MapPack {
+        physics: settings::physics(&files)?,
+        weapons,
+        levels,
+        map_categories: map_categories(&main)?,
+        weapon_tiers,
+        maps,
+        start,
+    };
     Ok(Extracted { pack, makes, ignored: reader.ignored.into_iter().collect() })
 }
 
@@ -143,13 +152,39 @@ pub(crate) fn prefabs(files: &GameFiles, main: &Hierarchy) -> Result<Prefabs> {
     })
 }
 
-fn worlds(main: &Hierarchy) -> Result<Vec<(&'static str, Vec<u32>)>> {
+fn levels(files: &GameFiles, main: &Hierarchy) -> Result<Levels> {
     let (_, selection) = main.find_script("LevelSelection")?;
-    let (_, mut data) = scripts::open(selection.at.read()?)?;
-    data.list(|data| Ok((data.i32()?, data.pointer()?)))?;
-    data.i32()?;
-    let lists = WORLDS.map(|world| data.list(Reader::u32).map(|scenes| (world, scenes)));
-    lists.into_iter().collect()
+    let settings = Settings::new(files).read(files, &selection.at)?.values;
+    let scenes = |name: &str| -> Result<Vec<u32>> {
+        let Value::List(scenes) = settings.get(name)? else { return fail(format!("{name} is no list")) };
+        let number = |scene: &Value| match scene {
+            Value::Integer(scene) => u32::try_from(*scene).or_else(|_| fail(format!("{name} has scene {scene}"))),
+            other => fail(format!("{name} has {other:?}")),
+        };
+        scenes.iter().map(number).collect()
+    };
+    Ok(Levels {
+        forest: scenes("forestLevels")?,
+        desert: scenes("desertLevels")?,
+        factory: scenes("factoryLevels")?,
+        castle: scenes("castleLevels")?,
+        winter: scenes("winterLevels")?,
+        western: scenes("westernLevels")?,
+        laser: scenes("laserLevels")?,
+        lava: scenes("lavaLevels")?,
+        xmas: scenes("xmasLevels")?,
+        halloween: scenes("halloweenLevels")?,
+        rare: scenes("rareLevels")?,
+        god: scenes("godLevels")?,
+        multiplayer_black_list: scenes("multiplayerBlackList")?,
+    })
+}
+
+fn map_categories(main: &Hierarchy) -> Result<Vec<String>> {
+    let (manager, _) = main.find_script("GameManager")?;
+    let is_a_category = |node: &usize| main.script(*node, "MapCategoryTAG").is_some();
+    let categories = main.active_descendants(manager).into_iter().filter(is_a_category);
+    Ok(categories.map(|node| main.nodes[node].object.name.clone()).collect())
 }
 
 fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Result<GameMap> {
