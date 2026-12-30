@@ -170,13 +170,26 @@ impl Game {
         self.hear_the_events();
     }
 
+    pub fn hand_over(&mut self, player: usize, weapon: usize) {
+        self.tell_the_fight_what_is_on();
+        self.brawl.hand_over(&mut self.stage, player, weapon);
+        self.hear_the_events();
+    }
+
     pub fn fly(&mut self, player: usize, ability: usize) {
         self.tell_the_fight_what_is_on();
         SetMovementAbility::set_ability(&mut self.brawl, player, ability);
         self.hear_the_events();
     }
 
+    /// Unity looks for what lies under the mouse before every `Update`. The ray meets nothing that matters, but the engine
+    /// brings its list of shapes up to date for it.
+    fn let_the_mouse_cast_its_ray(&mut self) {
+        self.stage.scene.update_who_was_placed();
+    }
+
     pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {
+        self.let_the_mouse_cast_its_ray();
         self.brawl.show_objects_between_steps(&mut self.stage, self.clock.share_of_a_step());
         for (device, input) in &controls.inputs {
             if let Some(player) = self.controller_handler.players.iter_mut().find(|player| player.device == *device) {

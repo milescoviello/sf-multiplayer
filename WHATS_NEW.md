@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: what a shot meets first
+
+- A shot whose way crosses several parts of a gun in the air meets them in the game's order, so it ends at the same place
+  to the last digit. The order comes from how the engine keeps the shapes that are new in its search tree: it is the same
+  here in every one of 6,298 recorded frames of five matches.
+
 ## 2026-12-29: guns that lie on a map after a map change
 
 - A map that goes is held body by body in the order of its file, and a script that joins later runs behind all others, as

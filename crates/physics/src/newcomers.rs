@@ -1,5 +1,6 @@
 use crate::math::{Vec3, vec3};
 use crate::population::ShapeId;
+use crate::queries::span_at;
 use crate::query_tree::Span;
 use crate::sse;
 
@@ -69,7 +70,7 @@ impl Newcomers {
         self.sorted.gone.clear();
         (self.sorted.ways, self.sorted.unordered) = Default::default();
         self.sorted.settled.clear();
-        self.sorted.settled.extend(self.settled.iter().map(|shape| (*shape, spans[*shape])));
+        self.sorted.settled.extend(self.settled.iter().map(|shape| (*shape, span_at(spans, *shape))));
     }
 
     pub fn all(&mut self) -> impl Iterator<Item = ShapeId> {

@@ -26,6 +26,7 @@ pub struct Script {
     acts: Vec<Act>,
     maps: Vec<String>,
     clock: Option<[f64; 2]>,
+    steps_of_the_tree: usize,
     recorded: Vec<Recorded>,
     frame: usize,
     controls: Controls,
@@ -88,7 +89,15 @@ impl Script {
                 acts.push(Act { frame, player, words: words.iter().map(ToString::to_string).collect() });
             }
         }
-        Ok(Self { acts, maps, clock: None, recorded: vec![], frame: 0, controls: Controls::default() })
+        Ok(Self {
+            acts,
+            maps,
+            clock: None,
+            steps_of_the_tree: 0,
+            recorded: vec![],
+            frame: 0,
+            controls: Controls::default(),
+        })
     }
 
     /// The real game runs as fast as it can while it is recorded, and parts of it follow the wall clock.
@@ -99,6 +108,9 @@ impl Script {
                 ["clock", now, fixed] => {
                     let [now, fixed] = [now, fixed].map(|word| u64::from_str_radix(word, 16).ok().map(f64::from_bits));
                     self.clock = now.zip(fixed).map(<[f64; 2]>::from);
+                }
+                ["tree", steps] => {
+                    self.steps_of_the_tree = steps.parse().map_err(|_| format!("not the steps of a tree: {line}"))?;
                 }
                 ["frame", _, seconds, unscaled_seconds, ..] => {
                     let times = bits(seconds).zip(bits(unscaled_seconds)).ok_or(format!("not a frame: {line}"))?;
@@ -131,9 +143,9 @@ impl Script {
     pub fn begin(&self, game: &mut Game) {
         const FRAMES_IN_THE_ROOM_BEFORE: usize = 300;
         const CLOSE_ENOUGH_IN_STEPS: f32 = 0.000_05;
+        const STEPS_TO_BEGIN_A_TREE: usize = 2;
         self.choose_the_maps(game);
         let Some([time, fixed_time]) = self.clock else { return };
-        game.stage.scene.settings.shapes_elsewhere = BODIES_OF_THE_RECORDER;
         game.stage.scene.count_bodies_elsewhere(BODIES_OF_THE_RECORDER);
         game.stage.scene.number_the_bodies_elsewhere();
         let mut clock = game.clock;
@@ -146,6 +158,10 @@ impl Script {
             waited += 1;
         }
         game.clock = clock;
+        game.stage.scene.add_shapes_elsewhere(BODIES_OF_THE_RECORDER);
+        for _ in 0..STEPS_TO_BEGIN_A_TREE + self.steps_of_the_tree {
+            game.stage.scene.index_after_a_step();
+        }
     }
 
     fn choose_the_maps(&self, game: &mut Game) {
@@ -176,22 +192,8 @@ impl Script {
         let passed = recorded.map_or_else(|| game.passed_in(FRAME_SECONDS), |recorded| recorded.passed);
         let controls = self.controls();
         game.fixed_update(&passed);
-        self.take(game);
         game.update(&passed, &controls);
         Some(passed)
-    }
-
-    fn take(&self, game: &mut Game) {
-        for Act { player, words, .. } in self.acts.iter().filter(|act| act.frame == self.frame + 1) {
-            if let [what, weapon] = &words[..]
-                && what == "take"
-                && let Some(fighter) = game.controller_handler.players.get(*player).map(|player| player.fighter)
-                && let Ok(weapon) = weapon.parse()
-            {
-                leave_nothing_to_chance_like_the_recorder(&mut game.brawl.anatomy, weapon);
-                game.brawl.fighters[fighter].take(weapon);
-            }
-        }
     }
 
     fn controls(&mut self) -> Controls {
@@ -228,7 +230,11 @@ impl Script {
                 }
                 continue;
             }
-            if words[0] == "take" {
+            if let ["take", weapon] = words[..] {
+                if let Some((player, weapon)) = fighter(*player).zip(weapon.parse().ok()) {
+                    leave_nothing_to_chance_like_the_recorder(&mut game.brawl.anatomy, weapon);
+                    game.hand_over(player, weapon);
+                }
                 continue;
             }
             if words[0] == "press" {

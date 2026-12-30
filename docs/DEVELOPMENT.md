@@ -84,7 +84,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   join with `press`, `hurt DAMAGE BY` is a hit by another player, `take` and `fly` do the same as in a play, and the match
   goes on over its maps. `maps NUMBER...`
   names the scenes it goes over instead of random ones. The recorder waits as long as the game does at 60 frames a
-  second. The matches are in `tools/character-recorder/matches`.
+  second, and writes with `tree` how far the engine is with its search tree when the match begins: when a new one is
+  ready decides in which order a cast meets shapes. The matches are in `tools/character-recorder/matches`.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
   and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, the

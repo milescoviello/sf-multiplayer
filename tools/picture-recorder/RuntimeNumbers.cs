@@ -48,7 +48,7 @@ namespace PictureRecorder
         private const int PropertyValues = 0x68;
         private const int PropertyHash = 0x88;
 
-        private static IntPtr EngineObject(UnityEngine.Object of)
+        public static IntPtr EngineObject(UnityEngine.Object of)
         {
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
             return (IntPtr)typeof(UnityEngine.Object).GetField("m_CachedPtr", hidden).GetValue(of);

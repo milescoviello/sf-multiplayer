@@ -130,6 +130,10 @@ impl Object {
         })
     }
 
+    pub(crate) fn depth(&self) -> usize {
+        self.own_and_parents.len()
+    }
+
     fn stretch(&self) -> Mat33 {
         let shapes = self.own_and_parents.iter().map(stretched);
         let whole = shapes.reduce(|inner, outer| Mat33 { columns: inner.columns.map(|side| through(&outer, side)) });

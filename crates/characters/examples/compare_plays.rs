@@ -282,7 +282,7 @@ fn compare(
     is_followed: bool,
 ) -> Outcome {
     let mut stage = Stage::new(settings);
-    stage.scene.settings.shapes_elsewhere = SHAPES_OF_THE_RECORDER;
+    stage.scene.add_shapes_elsewhere(SHAPES_OF_THE_RECORDER);
     let mut brawl = Brawl::new(anatomy.clone());
     brawl.hang_the_camera(&mut stage, camera);
     rest_the_camera(&brawl, &mut stage, steps);

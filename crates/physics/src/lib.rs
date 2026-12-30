@@ -28,6 +28,7 @@ pub mod math;
 mod merge;
 mod near;
 mod newcomers;
+mod pool;
 mod population;
 mod projection;
 mod queries;
