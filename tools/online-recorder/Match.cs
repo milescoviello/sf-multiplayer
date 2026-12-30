@@ -45,11 +45,19 @@ class Match
         Set(typeof(MatchmakingHandler), "mLobbyType", ELobbyType.k_ELobbyTypePrivate);
         Set(typeof(OnlineBox), "mJoined", false);
         Set(typeof(OptionsHolder), "maps", 0);
+        Set(typeof(MultiplayerManagerAssets), "<Instance>k__BackingField", Objects.New<MultiplayerManagerAssets>("assets"));
+        Set(typeof(LevelEditor.ResourcesManager), "_instance", Objects.New<LevelEditor.ResourcesManager>("resources"));
+        Set(typeof(P2PPackageHandler), "_instance", packets);
         Objects.New<OnlineRoom>("room");
         Objects.New<HostLeverHandler>("lever");
         Objects.New<LoadingScreenManager>("loading");
         Objects.New<LevelSelection>("levels");
         Objects.New<WinCounterUI>("wins");
+        var choice = Objects.New<WeaponSelectionHandler>("choice");
+        Set(choice, "m_WeaponObjects", Enumerable.Range(0, 8).Select(own => Others.Weapon("choice" + own)).ToArray());
+        Set(typeof(MultiplayerManager), "mWeaponSelectionHandler", choice);
+        Set(manager, "m_PlayerPrefab", Objects.New("player"));
+        Set(manager, "m_Colors", Enumerable.Range(0, 4).Select(Objects.Paint).ToArray());
         Set(typeof(WorkshopMapsLoader), "_instance", Objects.New<WorkshopMapsLoader>("workshop"));
         Set(manager, "mDefaultWeaponPickUp", Objects.New<WeaponPickUp>("default weapon"));
         Set(manager, "mDefaultSyncableObject", Objects.New<NetworkSyncableObject>("default object"));
@@ -89,9 +97,16 @@ class Match
             case "make": it = Activator.CreateInstance(TypeCalled(with[0]), Any, null, Values(TypeCalled(with[0]).GetConstructors(Any), with.Skip(1).ToArray()), null); return true;
             case "set": Set(Owner(with[0]), with[0].Split('.')[1], Value(with[1], FieldOf(Owner(with[0]), with[0].Split('.')[1]).FieldType)); return true;
             case "pings": told.Add("pings " + string.Join(" ", ((ConnectedClientData[])Get(manager, "mConnectedClients")).Select(own => Text(Get(own, "mPingInMs"))).ToArray())); return true;
+            case "tag": Objects.New<MapInfoOnlineTag>("tag"); return true;
+            case "needs": WorkshopMapsLoader.Instance.m_lastMapNeededDownloading = true; return true;
             case "look": told.Add(with[0] + " " + Text(Get(Owner(with[0]), with[0].Split('.')[1]))); return true;
+            case "numbers": told.Add("numbers " + string.Join(" ", ((Dictionary<ushort, WeaponPickUp>)Get(manager, "mSpawnedWeapons")).Values.Select(own => Text(own) + own.NetworkSpawnIndex).ToArray())); return true;
+            case "ground": Ground(with[0], with[1]); return true;
+            case "facts": SetFacts(ushort.Parse(with[0]), int.Parse(with[1]), int.Parse(with[2]), with[3] == "true"); return true;
+            case "part": manager.AddMapDataObject(SyncedPart.At(with[0]).GetStartPos(), SyncedPart.Last); return true;
+            case "synced": Objects.Part((GameObject)Thing(with[0], typeof(GameObject)), typeof(NetworkSyncableObject)); if (with.Length > 1) Objects.Part((GameObject)Thing(with[0], typeof(GameObject)), typeof(WeaponPickUp)); return true;
+            case "blocker": Objects.Part(((ConnectedClientData[])Get(manager, "mConnectedClients"))[int.Parse(with[0])].PlayerObject, typeof(BlockHandler)); return true;
             case "known": Know(ushort.Parse(with[0]), ushort.Parse(with[1]), with[2]); return true;
-            case "box": Set(manager, "mOnlineBox", Objects.New<OnlineBox>("box")); return true;
             case "here": Others.PlayersHere = int.Parse(with[0]); return true;
             case "custom": Others.CustomMaps = with.Select(ulong.Parse).ToArray(); return true;
             case "downloads": Others.NeedsToDownload = true; return true;
@@ -99,9 +114,25 @@ class Match
             case "bodies": Seat(with); return true;
             case "stats": SetStats(with); return true;
             case "wins": told.Add("wins " + string.Join(" ", ((ConnectedClientData[])Get(manager, "mConnectedClients")).Where(own => own != null && own.PlayerObject != null).Select(own => StatsOf(own.PlayerObject)).ToArray())); return true;
+            case "seats": told.Add("seats " + string.Join(" ", ((ConnectedClientData[])Get(manager, "mConnectedClients")).Select(own => own == null || own.PlayerObject == null ? "." : own.PlayerObject.name).ToArray()) + " / " + string.Join(" ", ((List<Controller>)Get(manager, "m_Players")).Select(own => own == null ? "." : own.name + own.playerID).ToArray())); return true;
             case "see": told.Add(with[0] + " " + Text(Get(manager, with[0]))); return true;
             default: return false;
         }
+    }
+
+    void Ground(string at, string name)
+    {
+        GameObject own = Others.Weapon(name);
+        Objects.Part(own, typeof(NetworkSyncableObject));
+        manager.AddPreSpawnedWeapon((Vector2)Value(at, typeof(Vector2)), own.GetComponent<WeaponPickUp>());
+    }
+
+    void SetFacts(ushort id, int weaponId, int ability, bool isUnending)
+    {
+        WeaponPickUp weapon = ((Dictionary<ushort, WeaponPickUp>)Get(manager, "mSpawnedWeapons"))[id];
+        weapon.id = weaponId;
+        weapon.sendTheMovementAbility = ability;
+        weapon.unEnding = isUnending;
     }
 
     void Know(ushort id, ushort syncIndex, string weaponId)
@@ -109,7 +140,7 @@ class Match
         GameObject own = Objects.New("weapon" + weaponId);
         var weapon = (WeaponPickUp)Objects.Part(own, typeof(WeaponPickUp));
         weapon.InitNetwork(id);
-        ((NetworkSyncableObject)Objects.Part(own, typeof(NetworkSyncableObject))).InitNetworkIndex(syncIndex, false);
+        Set(Objects.Part(own, typeof(NetworkSyncableObject)), "m_Index", syncIndex);
         ((Dictionary<ushort, WeaponPickUp>)Get(manager, "mSpawnedWeapons")).Add(id, weapon);
     }
 
@@ -162,6 +193,8 @@ class Match
     {
         if (!name.Contains(".")) return manager;
         string owner = name.Split('.')[0];
+        if (owner == "game") return game;
+        if (owner == "workshop") return WorkshopMapsLoader.Instance;
         return owner == "it" ? it : owner == "packets" ? Get(manager, "mPacketHandler") : TypeCalled(owner);
     }
 
@@ -228,7 +261,7 @@ class Match
 
     public static float Part(string text, int index) => float.Parse(text.Split(',')[index], CultureInfo.InvariantCulture);
 
-    static string Text(object own)
+    public static string Text(object own)
     {
         if (own == null) return "null";
         if (own is ConnectedClientData client) return Steam.Name(client.ClientID.m_SteamID) + (client.Ready ? "+" : "");
@@ -259,12 +292,14 @@ class SyncedPart : MapInfoSyncableBase
         var own = (SyncedPart)Objects.Part(Objects.New("part"), typeof(SyncedPart));
         own.m_StartPos = new Vector2(Match.Part(parts[0], 0), Match.Part(parts[0], 1));
         own.state = Match.Bytes(parts[1]);
-        return own;
+        return Last = own;
     }
+
+    public static SyncedPart Last { get; private set; }
 
     protected override void Awake() { }
 
     public override byte[] GetData() => state;
 
-    public override void SetData(byte[] data) { }
+    public override void SetData(byte[] data) => Objects.Tell("SetData " + Match.Text(m_StartPos) + " " + Match.Text(data));
 }

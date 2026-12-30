@@ -1,9 +1,11 @@
 use sf_characters::CharacterStats;
+use sf_physics::math::Vec3;
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, SteamId};
 
 use super::MultiplayerManager;
-use super::elsewhere::{AfterTheDownload, Elsewhere};
+use super::arriving::{on_weapon_there, spawn_player_dummy};
+use super::elsewhere::{AfterTheDownload, Elsewhere, WeaponToMake};
 use super::numbers::Shared;
 use crate::connected_client_data::ConnectedClientData;
 use crate::map_wrapper::MapWrapper;
@@ -24,6 +26,14 @@ pub(super) enum Routine {
     TimeOutIfNotInitialized { max_out: f32 },
     HostInit { until: f32, box_is_closed: bool },
     InitDataFromServer { until: f32, box_is_closed: bool, data: Vec<u8> },
+}
+
+pub fn start(game: &mut impl Elsewhere) {
+    game.disconnect(false);
+}
+
+pub fn on_match_start(game: &mut impl Elsewhere) {
+    game.start_count_down();
 }
 
 pub fn on_scene_started(game: &mut impl Elsewhere) {
@@ -192,17 +202,15 @@ fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) {
         }
         game.manager().connected_clients[seat] = Some(ConnectedClientData::new(client));
         let Some(stats) = stats else { continue };
-        let player = game.spawn_player_dummy(seat);
-        if let Some(client) = &mut game.manager().connected_clients[seat] {
-            client.player_object = Some(player);
-        }
+        let player = spawn_player_dummy(game, seat);
         if is_private {
             game.set_stats_of(player, stats);
         }
     }
     for (weapon_spawn_id, sync_index, weapon_id) in welcome.weapons {
         if weapon_id != NO_WEAPON {
-            game.spawn_weapon_with_overflow(weapon_id, weapon_spawn_id, sync_index);
+            let weapon = game.instantiate_weapon(WeaponToMake::WithOverflow(weapon_id), Vec3::ZERO, None);
+            on_weapon_there(game, weapon, weapon_spawn_id, sync_index, true);
         }
     }
     if is_private {

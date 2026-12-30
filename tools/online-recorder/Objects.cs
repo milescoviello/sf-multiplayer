@@ -15,6 +15,8 @@ static partial class Objects
     static readonly Dictionary<IntPtr, string> Names = new Dictionary<IntPtr, string>();
     static readonly List<UnityEngine.Object> All = new List<UnityEngine.Object>();
     static readonly List<KeyValuePair<IEnumerator, float>> Routines = new List<KeyValuePair<IEnumerator, float>>();
+    static readonly List<UnityEngine.Object> Doomed = new List<UnityEngine.Object>();
+    static readonly HashSet<IntPtr> Tags = new HashSet<IntPtr>();
     static int ids;
 
     public static Action<string> Tell = text => { };
@@ -33,6 +35,16 @@ static partial class Objects
     delegate void Switch(IntPtr own, byte on);
     delegate void Make(IntPtr own, IntPtr name);
     delegate IntPtr Copy(IntPtr own, IntPtr position, IntPtr rotation);
+    delegate void Look(IntPtr forward, IntPtr up, IntPtr rotation);
+    delegate IntPtr Collect(IntPtr own, IntPtr type, byte asArray, byte recursive, byte inactive, byte reverse, IntPtr list);
+    delegate IntPtr Seek(IntPtr own, IntPtr type, byte inactive);
+    delegate void Message(IntPtr own, IntPtr name, IntPtr value, int options);
+    delegate void Give(IntPtr own, IntPtr what);
+    delegate void AskColor(IntPtr material, int id, IntPtr color);
+    delegate void GiveColor(IntPtr own, IntPtr color);
+    delegate int Number(IntPtr name);
+    delegate void Limit(IntPtr own, float most);
+    delegate void Push(IntPtr own, IntPtr vector, int mode);
     delegate void Turn(IntPtr rotation, IntPtr angles);
 
     public static void Begin()
@@ -43,13 +55,27 @@ static partial class Objects
         Engine.On("Object::FindObjectsOfType", new Get(FindAll));
         Engine.On("Object::Destroy", new Destroy((own, seconds) => Remove((UnityEngine.Object)Engine.At(own))));
         Engine.On("Object::get_name", new Get(own => Engine.Address(NameOf(Engine.At(own)))));
+        Engine.On("Component::SendMessage", new Message((own, name, value, options) => Tell(Engine.At(name) + " " + Match.Text(Engine.At(value)))));
         Engine.On("Component::get_gameObject", new Get(own => Engine.Address(Holders[own])));
         Engine.On("Component::GetComponentFastPath", new Find((own, type, result) => FindPart(Holders[own], type, result)));
         Engine.On("GameObject::GetComponentFastPath", new Find((own, type, result) => FindPart((GameObject)Engine.At(own), type, result)));
         Engine.On("GameObject::Internal_AddComponentWithType", new Add((own, type) => Engine.Address(Part((GameObject)Engine.At(own), (Type)Engine.At(type)))));
         Engine.On("GameObject::Internal_CreateGameObject", new Make((own, name) => Enter((GameObject)Engine.At(own), (string)Engine.At(name))));
-        Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new Copy((own, position, rotation) => Engine.Address(CopyOf((UnityEngine.Object)Engine.At(own)))));
-        Engine.On("Behaviour::set_enabled", new Switch((own, on) => { }));
+        Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new Copy((own, position, rotation) => Engine.Address(Instantiate((UnityEngine.Object)Engine.At(own), position, rotation))));
+        Engine.On("Quaternion::INTERNAL_CALL_Internal_FromEulerRad", new Turn((angles, rotation) => WriteTurn(rotation, Numbers(angles, 3), 0f)));
+        Engine.On("Quaternion::INTERNAL_CALL_LookRotation", new Look((forward, up, rotation) => WriteTurn(rotation, Numbers(forward, 3), 2f)));
+        Engine.On("GameObject::GetComponentInChildren", new Seek((own, type, inactive) => Engine.Address(Parts[own].FirstOrDefault(part => ((Type)Engine.At(type)).IsInstanceOfType(part)))));
+        Engine.On("GameObject::GetComponentsInternal", new Collect((own, type, asArray, recursive, inactive, reverse, list) => Engine.Address(AllParts((GameObject)Engine.At(own), (Type)Engine.At(type)))));
+        Engine.On("Component::get_transform", new Get(own => own));
+        Engine.On("GameObject::get_tag", new Get(own => Engine.Address(Tags.Contains(own) ? "DontChangeColor" : "Untagged")));
+        Engine.On("Renderer::set_sharedMaterial", new Give((own, material) => Tell("colors a line of " + NameOf(Engine.At(own)) + " " + NameOf(Engine.At(material)))));
+        Engine.On("Material::INTERNAL_CALL_GetColorImpl", new AskColor((material, id, color) => Marshal.WriteInt32(color, NameOf(Engine.At(material))[1] - '0')));
+        Engine.On("SpriteRenderer::INTERNAL_set_color", new GiveColor((own, color) => Tell("colors a sprite of " + NameOf(Engine.At(own)) + " c" + Marshal.ReadInt32(color))));
+        Engine.On("Shader::PropertyToID", new Number(name => 1));
+        Engine.On("Rigidbody::set_maxAngularVelocity", new Limit((own, most) => Tell("lets " + NameOf(Engine.At(own)) + " spin " + most)));
+        Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Tell("pushes " + NameOf(Engine.At(own)) + " " + Text(Numbers(force, 3)) + " " + (ForceMode)mode)));
+        Engine.On("Rigidbody::INTERNAL_CALL_AddTorque", new Push((own, turn, mode) => Tell("turns " + NameOf(Engine.At(own)) + " " + Text(Numbers(turn, 3)) + " " + (ForceMode)mode)));
+        Engine.On("Behaviour::set_enabled", new Switch((own, on) => { if (Engine.At(own) is ConstantForce) Tell("switches the force of " + NameOf(Engine.At(own)) + (on != 0 ? " on" : " off")); }));
         Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { Start((IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
         Engine.On("Random::RandomRangeInt", new Roll((from, to) => NextRoll++));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_ToEulerRad", new Turn(TurnOfNothing));
@@ -68,6 +94,8 @@ static partial class Objects
         Names.Clear();
         All.Clear();
         Routines.Clear();
+        Tags.Clear();
+        Doomed.Clear();
         Time = Step = 0f;
         NextRoll = 1000;
     }
@@ -102,11 +130,21 @@ static partial class Objects
 
     static void Remove(UnityEngine.Object own)
     {
+        if (ReferenceEquals(own, null)) return;
         Tell("destroys " + NameOf(own) + (own is GameObject ? "" : "." + own.GetType().Name));
-        List<Component> parts;
-        if (own is GameObject && Parts.TryGetValue(Engine.Address(own), out parts))
-            foreach (Component part in parts) Forget(part);
-        Forget(own);
+        Doomed.Add(own);
+    }
+
+    static void EndTheFrame()
+    {
+        foreach (UnityEngine.Object own in Doomed)
+        {
+            List<Component> parts;
+            if (own is GameObject && Parts.TryGetValue(Engine.Address(own), out parts))
+                foreach (Component part in parts) Forget(part);
+            Forget(own);
+        }
+        Doomed.Clear();
     }
 
     static void Forget(UnityEngine.Object own)
@@ -144,10 +182,49 @@ static partial class Objects
         return copy;
     }
 
+    static UnityEngine.Object Instantiate(UnityEngine.Object own, IntPtr position, IntPtr rotation)
+    {
+        float[] turn = Numbers(rotation, 4);
+        string how = turn[3] == 1f ? "" : turn[3] == 0f ? " turned " + Text(turn.Take(3).ToArray()) : " facing " + Text(turn.Take(3).ToArray());
+        Tell("makes " + NameOf(own) + " at " + Text(Numbers(position, 3)) + how);
+        return NameOf(own) == "player" ? Body("player") : CopyOf(own);
+    }
+
+    static float[] Numbers(IntPtr at, int count)
+    {
+        var all = new float[count];
+        Marshal.Copy(at, all, 0, count);
+        return all;
+    }
+
+    static string Text(float[] all) => string.Join(",", all.Select(own => own.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)).ToArray());
+
+    static void WriteTurn(IntPtr rotation, float[] around, float kind) =>
+        Marshal.Copy(new[] { around[0], around[1], around[2], kind }, 0, rotation, 4);
+
+    static Array AllParts(GameObject on, Type type)
+    {
+        Component[] found = Parts[Engine.Address(on)].Where(part => type.IsInstanceOfType(part)).ToArray();
+        Array all = Array.CreateInstance(type, found.Length);
+        found.CopyTo(all, 0);
+        return all;
+    }
+
     public static GameObject Body(string name)
     {
         GameObject own = New(name);
-        foreach (Type part in new[] { typeof(Controller), typeof(CharacterStats), typeof(NetworkPlayer) }) Part(own, part);
+        foreach (Type part in new[] { typeof(Controller), typeof(CharacterStats), typeof(NetworkPlayer), typeof(CharacterInformation), typeof(HealthHandler), typeof(Fighting), typeof(LineRenderer), typeof(SpriteRenderer) })
+            Part(own, part);
+        GameObject child = New(name);
+        Holders[Engine.Address(Part(own, typeof(SpriteRenderer)))] = child;
+        Tags.Add(Engine.Address(child));
+        return own;
+    }
+
+    public static Material Paint(int number)
+    {
+        var own = (Material)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Material));
+        Enter(own, "c" + number);
         return own;
     }
 
@@ -161,6 +238,7 @@ static partial class Objects
 
     public static void Frame(float seconds)
     {
+        EndTheFrame();
         Step = seconds;
         Time += seconds;
         KeyValuePair<IEnumerator, float>[] all = Routines.ToArray();

@@ -98,6 +98,20 @@ impl MultiplayerManager {
         }
     }
 
+    pub fn spawned_weapon_objects(&self) -> Vec<Shared> {
+        let on_the_ground = self.temp_pre_spawned_weapons.iter().map(|(node, _)| Shared::Part(*node));
+        on_the_ground.chain(self.spawned_weapons.iter().map(|(_, weapon)| weapon)).collect()
+    }
+
+    pub fn add_map_data_object(&mut self, position: [f32; 2], node: usize) {
+        self.map_data_objects.push((node, position));
+    }
+
+    pub(super) fn get_object_to_sync(&self, position: [f32; 2]) -> Option<usize> {
+        let is_there = |own: &[f32; 2]| own.map(f32::to_bits) == position.map(f32::to_bits);
+        self.map_data_objects.iter().find(|(_, own)| is_there(own)).map(|(node, _)| *node)
+    }
+
     pub fn add_syncable_object(&mut self, index: u16, sync_object: Shared) -> Option<Shared> {
         let before = self.spawned_syncable_objects.set(index, sync_object);
         before.filter(|before| *before != sync_object && *before != Shared::Default)

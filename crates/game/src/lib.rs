@@ -48,6 +48,7 @@ pub use map_selection_handler::{
 pub use map_worlds_enum::MapWorldsEnum;
 pub use map_wrapper::{MapType, MapWrapper};
 pub use matchmaking_handler::{JoinChoice, MatchmakingHandler};
+pub use multiplayer_manager::elsewhere::ConnectionErrorType;
 pub use multiplayer_manager::{
     Dictionary, KickResponse, MAX_SECONDS_UNTIL_AUTO_START, MultiplayerManager, NetworkSpawnable, Shared,
 };

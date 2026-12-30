@@ -81,6 +81,14 @@ impl Vec3 {
         self.magnitude_squared().sqrt()
     }
 
+    pub fn is_the_same_as(self, other: Self) -> bool {
+        const SQUARE_OF_THE_LEAST_DIFFERENCE_A_SCRIPT_SEES: f32 = 9.999_999_4e-11;
+        let square = |difference: f32| f64::from(difference) * f64::from(difference);
+        let difference = self - other;
+        square(difference.x) + square(difference.y) + square(difference.z)
+            < SQUARE_OF_THE_LEAST_DIFFERENCE_A_SCRIPT_SEES.into()
+    }
+
     pub fn to_array(self) -> [f32; 3] {
         [self.x, self.y, self.z]
     }

@@ -1,6 +1,7 @@
 use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, SteamId};
 
+use super::MOST_PLAYERS;
 use super::elsewhere::{AfterTheDownload, ConnectionErrorType, Elsewhere};
 use super::joining::on_scene_started;
 use super::numbers::Shared;
@@ -9,7 +10,6 @@ use crate::p2p_package_handler::Way;
 use crate::steam::LobbyType;
 
 const VERSION_VALUE: &str = "25";
-const MAX_PLAYERS: usize = 4;
 
 pub fn remove_client_from_list(game: &mut impl Elsewhere, client: SteamId) -> bool {
     let mut is_removed = false;
@@ -19,11 +19,12 @@ pub fn remove_client_from_list(game: &mut impl Elsewhere, client: SteamId) -> bo
             continue;
         };
         own.client_id = SteamId::UNASSIGNED;
-        let player_object = own.player_object.take();
-        if let Some(player) = manager.players.get_mut(seat).and_then(Option::take) {
+        if let Some(player) = manager.players.get(seat).copied().flatten() {
             game.kill_player(player);
+            game.manager().players[seat] = None;
         }
-        if let Some(player) = player_object {
+        let client = game.manager().connected_clients[seat].as_mut();
+        if let Some(player) = client.and_then(|client| client.player_object.take()) {
             game.destroy_player(player);
         }
         is_removed = true;
@@ -84,6 +85,7 @@ pub fn on_map_changed(game: &mut impl Elsewhere, data: &[u8]) {
     manager.clear_destructible_pieces();
     manager.clear_syncable_objects();
     manager.clear_map_data_objects();
+    game.begin_to_load_a_map();
     let [winner, map_type, map_data @ ..] = data else { return };
     match *map_type {
         CUSTOM_LOCAL => return,
@@ -113,7 +115,7 @@ pub fn check_for_disconnected_players(game: &mut impl Elsewhere) {
 pub fn on_disconnected(game: &mut impl Elsewhere) {
     let manager = game.manager();
     manager.has_been_accepted_from_server = false;
-    let clients = std::mem::replace(&mut manager.connected_clients, vec![None; MAX_PLAYERS]);
+    let clients = std::mem::replace(&mut manager.connected_clients, vec![None; MOST_PLAYERS]);
     let players = manager.players.clone();
     for client in clients.into_iter().flatten() {
         if client.client_id.is_valid() {
@@ -128,7 +130,7 @@ pub fn on_disconnected(game: &mut impl Elsewhere) {
 
 pub fn on_kicked(game: &mut impl Elsewhere) {
     if !game.manager().is_server() {
-        game.disconnect();
+        game.disconnect(true);
     }
 }
 

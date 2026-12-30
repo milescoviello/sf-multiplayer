@@ -103,7 +103,7 @@ impl Game {
             weapon_selection_handler: WeaponSelectionHandler::new(&files.pack),
             online_room: OnlineRoom::new(door),
             online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
-            multiplayer_manager: MultiplayerManager::default(),
+            multiplayer_manager: MultiplayerManager::new(),
             stage,
             brawl,
             options: OptionsHolder::default(),

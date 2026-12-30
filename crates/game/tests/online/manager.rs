@@ -1,7 +1,9 @@
+use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use sf_characters::CharacterStats;
-use sf_game::multiplayer_manager::elsewhere::Elsewhere;
+use sf_game::multiplayer_manager::elsewhere::{Elsewhere, WeaponFacts};
 use sf_game::{
     ConnectedClientData, KickResponse, LobbyType, MAX_SECONDS_UNTIL_AUTO_START, MapWrapper, MultiplayerManager,
     NetworkSpawnable, Shared, Way,
@@ -13,6 +15,7 @@ use crate::{bytes, name, number, packet, user, yes};
 
 const LOBBY: SteamId = SteamId(0x0184_0000_0000_0077);
 const FIRST_ROLL: i32 = 1000;
+pub const FIRST_MADE: usize = 10_000;
 
 fn vector(text: &str) -> Vec3 {
     let all: Vec<f32> = text.split(',').map(number).collect();
@@ -28,9 +31,10 @@ pub fn thing(name: &str) -> Shared {
     if name == "default" { Shared::Default } else { Shared::Loose(usize::from(name.as_bytes()[0])) }
 }
 
-pub fn called(own: Shared) -> String {
+fn called(names: &[Option<String>], own: Shared) -> String {
     match own {
         Shared::Default => "default".into(),
+        Shared::Loose(own) if own >= FIRST_MADE => names[own - FIRST_MADE].clone().unwrap_or_else(|| "null".into()),
         Shared::Loose(own) | Shared::Part(own) => letter(own),
     }
 }
@@ -57,20 +61,28 @@ pub struct Match {
     pub lobby_data: BTreeMap<String, String>,
     pub has_a_box: bool,
     pub has_joined: bool,
+    pub has_a_tag: bool,
+    pub is_loading: bool,
+    pub last_map_needed_downloading: bool,
     pub maps_option: u8,
     pub names: Vec<Option<String>>,
     pub stats: BTreeMap<usize, CharacterStats>,
     pub known_weapons: BTreeMap<usize, (u16, u8)>,
-    next_roll: i32,
+    pub facts: BTreeMap<usize, WeaponFacts>,
+    pub numbered: BTreeMap<usize, u16>,
+    pub synced: Vec<(String, bool)>,
+    pub parts: Vec<String>,
+    pub player_ids: BTreeMap<usize, usize>,
+    pub doomed: Vec<usize>,
+    next_roll: Rc<Cell<i32>>,
     pub told: Vec<String>,
 }
 
 impl Match {
     pub fn new() -> Self {
-        let mut manager = MultiplayerManager::default();
+        let mut manager = MultiplayerManager::new();
         (manager.steam.own, manager.steam.lobby_owner, manager.steam.server_real_time) = (user("a"), user("a"), 7);
         manager.matchmaking_handler.lobby = LOBBY;
-        manager.players = vec![None; 4];
         manager.steam.lobby_member_limit = 4;
         let last_map = MapWrapper { map_type: 0, map_data: vec![0; 4] };
         let lobby_data =
@@ -80,7 +92,7 @@ impl Match {
             last_map,
             players_here: 1,
             lobby_data: lobby_data.into(),
-            next_roll: FIRST_ROLL,
+            next_roll: Rc::new(Cell::new(FIRST_ROLL)),
             ..Self::default()
         }
     }
@@ -91,6 +103,7 @@ impl Match {
             let is_known = self.prepare(&words)
                 || self.prepare_the_rest(&words)
                 || self.join_or_leave(&words)
+                || self.arrive(&words)
                 || self.pass_on(&words)
                 || self.spawn(&words)
                 || self.speak_of_clients(&words);
@@ -152,7 +165,12 @@ impl Match {
         true
     }
 
+    pub fn called(&self, own: Shared) -> String {
+        called(&self.names, own)
+    }
+
     fn look_at(&self, what: &str) -> String {
+        let called = |own: Shared| self.called(own);
         let manager = &self.manager;
         let key = |[y, z]: [u32; 2]| format!("{},{}", f32::from_bits(y), f32::from_bits(z));
         match what {
@@ -265,12 +283,14 @@ impl Match {
                 self.gives(id);
             }
             ["GetSyncedObject", index] => {
-                let own = manager.get_synced_object(number(index)).map_or("null".into(), called);
+                let own =
+                    manager.get_synced_object(number(index)).map_or("null".into(), |own| called(&self.names, own));
                 self.gives(own);
             }
             ["AddSyncableObject", index, own] => {
                 let gone = manager.add_syncable_object(number(index), thing(own));
-                self.destroys(gone, called);
+                let gone = gone.map(|gone| called(&self.names, gone));
+                self.destroys(gone, |gone| gone);
             }
             ["AddDestructiblePiece", at, own] => {
                 let own = usize::from(own.as_bytes()[0]);
@@ -290,7 +310,6 @@ impl Match {
                 manager.spawn_weapon(number(id), vector(at), *as_present == ["true"]);
             }
             ["CheckForGroundWeapons"] => manager.check_for_ground_weapons(),
-            ["RequestWeaponPickUp", id, seat] => manager.request_weapon_pick_up(number(id), number(seat)),
             ["OnPlayerRequestingWeaponPickUp", data] => manager.on_player_requesting_weapon_pick_up(&bytes(data)),
             ["OnPlayerRequestingWeaponDrop", data] => manager.on_player_requesting_weapon_drop(&bytes(data)),
             ["OnPlayerDroppedWeapon", data] => manager.on_player_dropped_weapon(&bytes(data)),
@@ -318,12 +337,13 @@ impl Match {
         true
     }
 
+    pub fn dice(&self) -> impl FnMut() -> i32 + use<> {
+        let next_roll = self.next_roll.clone();
+        move || next_roll.replace(next_roll.get() + 1)
+    }
+
     fn speak_of_clients(&mut self, words: &[&str]) -> bool {
-        let next_roll = &mut self.next_roll;
-        let mut roll = || {
-            *next_roll += 1;
-            *next_roll - 1
-        };
+        let mut roll = self.dice();
         let manager = &mut self.manager;
         match *words {
             ["GetPlayersInLobby", ref excluded @ ..] => {
