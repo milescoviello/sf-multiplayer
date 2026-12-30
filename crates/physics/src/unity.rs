@@ -20,6 +20,14 @@ pub struct Local {
     pub scale: Vec3,
 }
 
+fn place_below(own: Local, parents: &[Local]) -> Transform {
+    let own = Transform { rotation: own.rotation, position: own.position };
+    parents.iter().fold(own, |found, parent| Transform {
+        position: turned(parent.rotation, found.position.multiply(parent.scale)) + parent.position,
+        rotation: product(parent.rotation, mirrored(found.rotation, parent.scale)),
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Object {
     own_and_parents: Vec<Local>,
@@ -54,14 +62,12 @@ impl Object {
     }
 
     pub fn place(&self) -> Transform {
-        let mut steps = self.own_and_parents.iter();
-        let own = steps
-            .next()
-            .map_or(Transform::IDENTITY, |own| Transform { rotation: own.rotation, position: own.position });
-        steps.fold(own, |found, parent| Transform {
-            position: turned(parent.rotation, found.position.multiply(parent.scale)) + parent.position,
-            rotation: product(parent.rotation, mirrored(found.rotation, parent.scale)),
-        })
+        let place = self.own_and_parents.split_first().map(|(own, parents)| place_below(*own, parents));
+        place.unwrap_or(Transform::IDENTITY)
+    }
+
+    pub fn place_of_a_child(&self, own: Local) -> Transform {
+        place_below(own, &self.own_and_parents)
     }
 
     pub fn pose(&self) -> Transform {

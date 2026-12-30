@@ -47,27 +47,53 @@ impl Known {
 
 impl Reach {
     pub(crate) fn follow(&mut self, bodies: &[Body], shapes: &[Shape], contact_offset: f32) -> bool {
+        self.see_who_moved(bodies);
+        self.places.resize(shapes.len(), None);
+        self.poses.resize(shapes.len(), Transform::IDENTITY);
+        self.bounds.resize(shapes.len(), Bounds { low: [0; 3], high: [0; 3] });
         let mut has_changed = false;
+        for (id, shape) in shapes.iter().enumerate() {
+            let has_moved = shape.body.is_some_and(|body| self.bodies[body].has_moved);
+            if has_moved || self.places[id] != Some((shape.body, bits(&shape.place))) {
+                self.place(id, shape, contact_offset);
+                has_changed = true;
+            }
+        }
+        has_changed
+    }
+
+    /// No script runs within a step, so what stands still in the world and on its body stays there.
+    pub(crate) fn follow_the_bodies(
+        &mut self,
+        bodies: &[Body],
+        (shapes, shapes_of_bodies): (&[Shape], &[Vec<ShapeId>]),
+        contact_offset: f32,
+    ) -> bool {
+        self.see_who_moved(bodies);
+        let mut has_changed = false;
+        for (body, own) in shapes_of_bodies.iter().enumerate() {
+            if self.bodies[body].has_moved {
+                for id in own {
+                    self.place(*id, &shapes[*id], contact_offset);
+                }
+                has_changed |= !own.is_empty();
+            }
+        }
+        has_changed
+    }
+
+    fn see_who_moved(&mut self, bodies: &[Body]) {
         self.bodies.truncate(bodies.len());
         for (known, body) in self.bodies.iter_mut().zip(bodies) {
             known.follow(body);
         }
         self.bodies.extend(bodies[self.bodies.len()..].iter().map(Known::of));
-        self.places.resize(shapes.len(), None);
-        self.poses.resize(shapes.len(), Transform::IDENTITY);
-        self.bounds.resize(shapes.len(), Bounds { low: [0; 3], high: [0; 3] });
-        for (id, shape) in shapes.iter().enumerate() {
-            let body = shape.body.map(|body| &self.bodies[body]);
-            let place = Some((shape.body, bits(&shape.place)));
-            if self.places[id] == place && body.is_none_or(|body| !body.has_moved) {
-                continue;
-            }
-            has_changed = true;
-            self.places[id] = place;
-            self.poses[id] = body.map_or(shape.place, |body| body.pose.child(&shape.place));
-            self.bounds[id] = shape.form.bounds(&self.poses[id], contact_offset);
-        }
-        has_changed
+    }
+
+    fn place(&mut self, id: ShapeId, shape: &Shape, contact_offset: f32) {
+        self.places[id] = Some((shape.body, bits(&shape.place)));
+        self.poses[id] = shape.body.map_or(shape.place, |body| self.bodies[body].pose.child(&shape.place));
+        self.bounds[id] = shape.form.bounds(&self.poses[id], contact_offset);
     }
 
     pub(crate) fn poses(&self) -> &[Transform] {

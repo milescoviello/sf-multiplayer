@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use crate::scene::{Key, Pair, Scene, Touched};
 
 /// The engine reports the touches that go on from a list of their own, not by their numbers. A new touch counts from the
@@ -82,16 +80,18 @@ impl Scene {
     }
 
     fn by_two_owners<'a>(&self, keys: impl Iterator<Item = &'a Key>) -> Vec<Key> {
-        let mut places = BTreeMap::new();
-        let place = |key: &Key| {
-            let mut owners = self.owners(*key);
-            owners.sort_unstable();
-            let last = places.len();
-            (*places.entry(owners).or_insert(last), *key)
+        let owner = |shape: usize| self.shapes[shape].body.map_or(2 * shape + 1, |body| 2 * body);
+        let with_owners = |(turn, key): (usize, &Key)| {
+            let (one, other) = (owner(key.0), owner(key.1));
+            ((one.min(other), one.max(other)), turn, *key)
         };
-        let mut keys: Vec<(usize, Key)> = keys.map(place).collect();
-        keys.sort_by_key(|(place, _)| *place);
-        keys.into_iter().map(|(_, key)| key).collect()
+        let mut listed: Vec<_> = keys.enumerate().map(with_owners).collect();
+        listed.sort_unstable();
+        let shared = listed.chunk_by(|(one, ..), (other, ..)| one == other);
+        let mut turns: Vec<(usize, usize, Key)> =
+            shared.flat_map(|all| all.iter().map(|(_, turn, key)| (all[0].1, *turn, *key))).collect();
+        turns.sort_unstable();
+        turns.into_iter().map(|(.., key)| key).collect()
     }
 
     fn end_touches(&mut self, is_over: impl Fn(Option<&Pair>) -> bool) {

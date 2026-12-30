@@ -82,7 +82,7 @@ impl Body {
             (None, None) => Transform { rotation: stored_rotation(pose.rotation), ..pose },
             (None, Some(Local { position, rotation, .. })) => Transform { rotation, position },
             (Some(parent), None) => parent.kept(&pose),
-            (Some(parent), Some(local)) => parent.holding(local).place(),
+            (Some(parent), Some(local)) => parent.place_of_a_child(local),
         };
         place.point(self.center_in_body.position)
     }

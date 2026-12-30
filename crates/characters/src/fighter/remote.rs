@@ -152,7 +152,7 @@ impl Fighter {
     pub fn set_collision(&self, scene: &mut Scene, is_on: bool) {
         const MEETS_NOBODY: u8 = 18;
         for body in self.all_bodies() {
-            for shape in scene.shapes_of(body) {
+            for shape in scene.shapes_of(body).to_vec() {
                 if !KEPT_LAYERS.contains(&scene.shapes[shape].layer) {
                     scene.set_layer(shape, if is_on { self.layer } else { MEETS_NOBODY });
                 }

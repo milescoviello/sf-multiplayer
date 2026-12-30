@@ -335,7 +335,7 @@ impl Fighting {
             return;
         }
         let weapon_place = held.object(&fighter.holder, anatomy.armory[kind].node);
-        let grip = weapon_place.holding(held.grip).place();
+        let grip = weapon_place.place_of_a_child(held.grip);
         let own = &anatomy.tree.nodes[anatomy.nodes[Limb::RightHand as usize]];
         let hand_place = fighter.put(stage, (hand, own), &grip, anatomy.hand_scale);
         let tied = Self::attach_hand(stage, (hand, &hand_place), (weapon, &weapon_place));

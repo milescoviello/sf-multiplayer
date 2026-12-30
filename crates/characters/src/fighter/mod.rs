@@ -144,7 +144,7 @@ pub struct Fighter {
 }
 
 pub(crate) fn weigh(scene: &mut Scene, body: BodyId) {
-    let shapes = scene.shapes_of(body).into_iter().map(|shape| &scene.shapes[shape]);
+    let shapes = scene.shapes_of(body).iter().map(|shape| &scene.shapes[*shape]);
     let own = shapes.filter(|shape| !shape.is_trigger);
     let balance = Balance::of(scene.bodies[body].mass, own.map(|shape| (&shape.form, shape.place)));
     let place = scene.bodies[body].pose();

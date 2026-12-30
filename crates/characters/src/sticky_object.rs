@@ -123,7 +123,7 @@ impl StickyObject {
     fn stick_object(&self, brawl: &Brawl, scene: &Scene) -> StickObject {
         let Some(Sticks { holder, within }) = self.stick_object else { return StickObject::Gone };
         match holder.object(brawl, scene) {
-            Some(object) => StickObject::There(object.holding(within).place()),
+            Some(object) => StickObject::There(object.place_of_a_child(within)),
             None if holder.is_switched_off(brawl) => StickObject::SwitchedOff,
             None => StickObject::Gone,
         }
