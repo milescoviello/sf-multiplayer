@@ -1,4 +1,4 @@
-code = "2066a767993c819e"
+code = "875f5c1ddd4f2b96"
 
 [results]
 "matches/black-hole-bars" = [1077, 1077]
@@ -74,6 +74,13 @@ code = "2066a767993c819e"
 "matches/boss-weapons-53-to-57-players" = [1081, 1081]
 "matches/boss-weapons-53-to-57-scripts" = [1081, 1081]
 "matches/boss-weapons-53-to-57-weapons" = [1081, 1081]
+"matches/desert-crates-bars" = [680, 680]
+"matches/desert-crates-camera" = [685, 685]
+"matches/desert-crates-manager" = [685, 685]
+"matches/desert-crates-map-parts" = [11064, 11064]
+"matches/desert-crates-players" = [685, 685]
+"matches/desert-crates-scripts" = [685, 685]
+"matches/desert-crates-weapons" = [685, 685]
 "matches/gun-out-of-the-black-hole-bars" = [781, 781]
 "matches/gun-out-of-the-black-hole-bullets" = [332, 332]
 "matches/gun-out-of-the-black-hole-camera" = [786, 786]
