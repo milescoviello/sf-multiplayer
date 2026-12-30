@@ -382,6 +382,29 @@ fn a_body_whose_layer_was_written_while_it_was_held_gets_the_first_numbers() {
 }
 
 #[test]
+fn what_falls_asleep_gives_its_numbers_to_what_wakes_in_the_same_step() {
+    let mut scene = floor();
+    let sleeper = crate_at(&mut scene, 9.0, 0.5);
+    let tower = [0.5, 1.5].map(|y| crate_at(&mut scene, 0.0, y));
+    while !scene.bodies[tower[0]].sleep.asleep {
+        scene.bodies[sleeper].sleep.disturb();
+        run(&mut scene, 1);
+    }
+    let mut before = scene.clone();
+    while !scene.bodies[sleeper].sleep.asleep {
+        before = scene.clone();
+        run(&mut scene, 1);
+    }
+    let order_after = |mut scene: Scene| {
+        crate_at(&mut scene, 0.0, 2.5);
+        scene.step();
+        let upper = scene.touches().iter().map(|touch| touch.shapes.0.max(touch.shapes.1));
+        upper.filter(|shape| [2, 3].contains(shape)).collect::<Vec<_>>()
+    };
+    assert_eq!([order_after(before), order_after(scene)], [[3, 2], [3, 2]]);
+}
+
+#[test]
 fn contacts_end_in_whatever_way_a_held_body_goes_before_the_next_step() {
     type Goes = fn(&mut Scene, BodyId, BodyId);
     let ways: [Goes; 4] = [
