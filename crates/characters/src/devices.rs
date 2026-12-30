@@ -302,6 +302,7 @@ impl Brawl {
             self.tell_who_is_who(&mut device.level);
             device.age += frame.seconds;
             device.level.start_the_frame(stage, frame);
+            device.level.go_on_after_the_updates(stage);
             self.devices.insert(id, device);
             self.hear_the_device(stage, id);
             self.charge_the_beams(stage, id, frame.seconds);

@@ -247,6 +247,20 @@ fn add_a_foot(scene: &mut Scene, body: BodyId, x: f32) -> usize {
 }
 
 #[test]
+fn a_shape_that_goes_before_the_step_gives_its_number_back_at_once() {
+    let mut scene = floor();
+    let body = crate_at(&mut scene, 0.0, 1.0);
+    let [passing, lasting] = [0.0, 0.2].map(|x| add_a_foot(&mut scene, body, x));
+    scene.remove_shape(passing);
+    assert_eq!(add_a_foot(&mut scene, body, 0.0), passing);
+    run(&mut scene, 1);
+    scene.remove_shape(lasting);
+    assert!(add_a_foot(&mut scene, body, 0.4) > lasting);
+    run(&mut scene, 1);
+    assert_eq!(add_a_foot(&mut scene, body, 0.2), lasting);
+}
+
+#[test]
 fn shapes_go_by_the_order_they_were_made_in_also_when_they_take_old_numbers() {
     let mut scene = floor();
     let gone = crate_at(&mut scene, 0.0, 9.0);

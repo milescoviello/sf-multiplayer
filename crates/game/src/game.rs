@@ -221,6 +221,7 @@ impl Game {
         self.brawl.update(&mut self.stage, moment);
         self.hear_the_events();
         self.let_players_join(&controls.pressed);
+        self.go_on_with_the_routines();
         self.note_the_places_before_the_flight();
         self.move_the_players(seconds);
         self.update_the_stat_level(seconds);

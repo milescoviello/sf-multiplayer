@@ -99,6 +99,14 @@ impl Brawl {
         self.hear_the_levels(stage);
     }
 
+    pub(crate) fn go_on_with_the_levels(&mut self, stage: &mut Stage, updated: &[u64]) {
+        self.levels
+            .iter_mut()
+            .filter(|(id, _)| updated.contains(id))
+            .for_each(|(_, level)| level.go_on_after_the_updates(stage));
+        self.hear_the_levels(stage);
+    }
+
     pub(crate) fn end_the_frame_of_the_levels(&mut self, stage: &mut Stage) {
         self.levels.values_mut().for_each(|level| level.end_the_frame(stage));
         self.hear_the_levels(stage);

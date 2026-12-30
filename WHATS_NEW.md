@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: matches on maps nobody picked
+
+- Two scripted players now play random matches in the real game and here. Most of those tried so far are the same to the
+  last frame, about twenty seconds each. What made them come apart:
+- Pieces of a map that are held while it slides in, chains above all, come loose in the order of the engine again when the
+  map has many of them. That changed where they, and whoever stands on them, came to rest.
+- When two pieces are equally high, the one that the engine meets first is met first here too.
+- A button that is pressed in the frame in which the players leave the room counts, as in the game. It was lost before.
+
 ## 2026-12-30: crates slide as in the game when a touch next to them ends
 
 - Up to four touches are solved together. When one of them ends, the others go on with the grip of their neighbours, as in
