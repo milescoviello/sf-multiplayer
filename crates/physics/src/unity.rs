@@ -20,7 +20,7 @@ pub struct Local {
     pub scale: Vec3,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Object {
     own_and_parents: Vec<Local>,
 }

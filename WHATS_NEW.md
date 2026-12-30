@@ -3,6 +3,16 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: guns that are taken again
+
+- Thrown guns that a player picks up again, by hand, by touch or out of a black hole, now move as in the game to the last
+  bit, also in slow motion. All 85 results of the recorded matches are exact; two of the black hole match were not.
+- Four new recorded matches with guns that are thrown, dropped at the feet, taken far from the hand and pulled out of the
+  hole.
+- Touches reach the scripts in the order of the game: all that two bodies share at once, both of them in turn. The kicks
+  of the camera and the damage of several players in one step follow from that.
+- A part that hangs from a loose gun wakes and moves as in the game. While it slept, it changed the last bits of everyone.
+
 ## 2026-12-30: a newcomer sees the guns that lie around
 
 - Who joins while a round runs is told which guns fell from the sky or were dropped before. They were missing on that

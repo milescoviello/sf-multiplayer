@@ -1,0 +1,24 @@
+match
+steps 420
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 take 5
+at 100 1 take 8
+at 102 0 aim 1 0.3
+at 102 1 aim -1 0.2
+at 140 0 press throw
+at 142 0 release throw
+at 140 1 press throw
+at 142 1 release throw
+at 190 0 take 5
+at 190 1 take 8
+at 240 0 press throw
+at 242 0 release throw
+at 240 1 press throw
+at 242 1 release throw
+at 290 0 take 5
+at 290 1 take 1

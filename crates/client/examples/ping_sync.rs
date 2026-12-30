@@ -247,7 +247,11 @@ fn combat_step(clients: &mut [Client], step: usize) {
                 let game = &mut client.online.arena.game;
                 game.spawn_player(usize::from(slot), is_own, false);
                 if let Some(player) = game.controller_handler.player_with_id(usize::from(slot)) {
-                    game.brawl.fighters[player.fighter].carry_by(&mut game.stage.scene, vec3(0.0, 0.0, along));
+                    game.brawl.fighters[player.fighter].carry_by(
+                        &game.brawl.anatomy,
+                        &mut game.stage,
+                        vec3(0.0, 0.0, along),
+                    );
                 }
             }
         }

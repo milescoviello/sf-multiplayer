@@ -73,10 +73,14 @@ impl Brawl {
         self.shakes.push(shaken(camera.unwrap_or_default(), shake, own));
     }
 
-    pub(crate) fn shake_the_camera(&mut self, scene: &mut Scene) {
+    pub(crate) fn hear_the_shakes_of_the_fighters(&mut self) {
         for fighter in &mut self.fighters {
             self.shakes.append(&mut fighter.shakes);
         }
+    }
+
+    pub(crate) fn shake_the_camera(&mut self, scene: &mut Scene) {
+        self.hear_the_shakes_of_the_fighters();
         let shakes = std::mem::take(&mut self.shakes);
         let Some(Camera { ball, .. }) = self.camera else { return };
         for toward in shakes {

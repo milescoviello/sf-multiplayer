@@ -30,7 +30,6 @@ use sf_physics::{
 enum Making {
     Loaded,
     SwitchedOn,
-    SwitchedOnAgain,
 }
 
 impl Making {
@@ -38,7 +37,6 @@ impl Making {
         match self {
             Self::Loaded => 2,
             Self::SwitchedOn => 1,
-            Self::SwitchedOnAgain => 0,
         }
     }
 
@@ -46,7 +44,6 @@ impl Making {
         match self {
             Self::Loaded => 0,
             Self::SwitchedOn => 4,
-            Self::SwitchedOnAgain => 1,
         }
     }
 
@@ -159,7 +156,7 @@ impl Stage {
     }
 
     pub fn switch_on_again(&mut self, tree: &Tree, place: Transform, before: &[Option<Body>]) -> Added {
-        self.make(tree, Some(place), Making::SwitchedOnAgain, before)
+        self.make(tree, Some(place), Making::SwitchedOn, before)
     }
 
     pub fn switch_off(&mut self, tree: &Tree, added: &Added) {
@@ -375,9 +372,10 @@ impl Stage {
             Part::Collider(collider) if collider.enabled && !collider.trigger => outline(&collider.shape),
             _ => None,
         });
-        let shapes = self.scene.shapes.iter_mut().filter(|shape| shape.body == Some(body) && !shape.is_trigger);
-        for (shape, (center, outline)) in shapes.zip(outlines) {
-            shape.place = unity::place_in_body(object, object, vector(center), outline);
+        let shapes = self.scene.shapes_of(body).into_iter().filter(|shape| !self.scene.shapes[*shape].is_trigger);
+        let shapes: Vec<ShapeId> = shapes.collect();
+        for (shape, (center, outline)) in shapes.into_iter().zip(outlines) {
+            self.scene.shapes[shape].place = unity::place_in_body(object, object, vector(center), outline);
         }
     }
 
@@ -564,12 +562,14 @@ impl<'a> Builder<'a> {
             sleep: Sleep::default(),
         };
         let object = self.object(node);
-        match self.before.get(node).copied().flatten() {
-            Some(before) => {
-                let Body { push, spin_push, kick, spin_kick, sleep, .. } = made;
-                made = Body { push, spin_push, kick, spin_kick, sleep, ..before };
-            }
-            None => made.set_pose(&object.pose()),
+        made.set_pose(&object.pose());
+        if let Some(before) = self.before.get(node).copied().flatten() {
+            let Body { center_to_world, center_in_body, center_before, inverse_inertia, sleep, .. } = made;
+            let Body { push, spin_push, kick, spin_kick, .. } = made;
+            let of_the_engine =
+                Body { center_to_world, center_in_body, center_before, inverse_inertia, sleep, ..before };
+            made = Body { push, spin_push, kick, spin_kick, ..of_the_engine };
+            made.forget_its_speed_on_locked_axes();
         }
         let body = self.stage.scene.add(made);
         self.stage.scene.stored_places.insert(body, object.own());

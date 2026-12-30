@@ -4,7 +4,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::pose_rotation;
 use sf_physics::{
     Balance, Body, BodyId, Cast, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape,
-    Sleep, Surface,
+    Shown, Sleep, Surface,
 };
 
 const SURFACE: Surface = Surface {
@@ -240,6 +240,41 @@ fn numbers_of_shapes_that_left_together_come_back_highest_first() {
     assert_eq!([again(), again(), again(), again(), again()], [4, 3, 2, 1, 5]);
 }
 
+fn add_a_foot(scene: &mut Scene, body: BodyId, x: f32) -> usize {
+    let form = Form::Box { half: vec3(0.1, 0.5, 0.1) };
+    let place = at(x, 0.0);
+    scene.add_shape(Shape { body: Some(body), layer: 0, place, form, surface: SURFACE, is_trigger: false })
+}
+
+#[test]
+fn shapes_go_by_the_order_they_were_made_in_also_when_they_take_old_numbers() {
+    let mut scene = floor();
+    let gone = crate_at(&mut scene, 0.0, 9.0);
+    add_a_foot(&mut scene, gone, 0.4);
+    scene.remove(gone);
+    run(&mut scene, 1);
+    let own = crate_at(&mut scene, 0.0, 9.0);
+    let foot = add_a_foot(&mut scene, own, 0.4);
+    let shapes = scene.shapes_of(own);
+    assert!(shapes[1] == foot && shapes[0] > foot, "{shapes:?}");
+}
+
+#[test]
+fn all_that_two_bodies_share_is_told_at_once() {
+    let mut scene = floor();
+    let [one, other] = [-2.0, 2.0].map(|x| crate_at(&mut scene, x, 0.5));
+    for x in [-0.4, 0.4] {
+        for body in [one, other] {
+            add_a_foot(&mut scene, body, x);
+        }
+    }
+    run(&mut scene, 2);
+    let mut told: Vec<Option<BodyId>> = scene.touches().iter().map(|own| scene.shapes[own.shapes.0].body).collect();
+    assert_eq!(told.len(), 6);
+    told.dedup();
+    assert_eq!(told.len(), 2, "{told:?}");
+}
+
 #[test]
 fn a_pair_starts_with_the_older_body_whichever_shape_came_first() {
     let mut scene = floor();
@@ -412,6 +447,8 @@ fn objects_show_between_two_steps_while_their_bodies_stay_true() {
     scene.place(own, &at(5.0, 0.0));
     scene.show_objects_between_steps(0.25);
     assert!(is_near(along(&scene), 5.0), "what a script moves starts over");
+    assert!(scene.place_shown(own, Shown::BetweenSteps { share: 0.25 }).is_none());
+    assert!(scene.place_shown(own, Shown::WhereTheBodyIs).is_some(), "but it goes back to its body all the same");
     run(&mut scene, 1);
     scene.show_objects_between_steps(0.25);
     scene.stop_smoothing();
@@ -481,7 +518,7 @@ fn a_shape_that_leaves_its_layer_and_comes_back_before_a_step_touches_once() {
     let body = crate_at(&mut scene, 0.0, 0.5);
     scene.layers_met[1] = 0;
     run(&mut scene, 2);
-    let own = scene.shapes_of(body).next().expect("a crate");
+    let own = scene.shapes_of(body)[0];
     for layer in [1, 0, 1, 0] {
         scene.set_layer(own, layer);
     }

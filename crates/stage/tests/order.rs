@@ -76,6 +76,39 @@ fn a_body_that_comes_back_takes_its_own_collider_before_those_below_it() {
 }
 
 #[test]
+fn a_body_that_comes_back_keeps_its_speed_without_the_locked_axes_of_the_world_but_not_its_place() {
+    const FROZEN_TURNS_Y_AND_Z: u8 = 32 | 64;
+    let tree = Tree { name: "Shield".into(), nodes: vec![node(None, FROZEN_TURNS_Y_AND_Z)] };
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let added = stage.switch_on(&tree, Transform::IDENTITY);
+    let mut before = stage.scene.bodies[added.bodies[0].expect("a body")];
+    let tilted = Quat { x: 0.0, y: 0.6, z: 0.0, w: 0.8 };
+    before.set_pose(&Transform { rotation: tilted, position: vec3(0.0, 9.0, 0.0) });
+    (before.velocity, before.spin) = (vec3(4.0, 5.0, 6.0), vec3(1.0, 2.0, 3.0));
+    stage.switch_off(&tree, &added);
+    let added = stage.switch_on_again(&tree, Transform::IDENTITY, &[Some(before)]);
+    let back = stage.scene.bodies[added.bodies[0].expect("a body")];
+    assert_eq!((back.velocity, back.spin), (vec3(4.0, 5.0, 6.0), vec3(1.0, 0.0, 0.0)));
+    assert_eq!((back.pose().position, back.pose().rotation), (Vec3::ZERO, Quat::IDENTITY));
+}
+
+#[test]
+fn a_body_goes_along_with_the_one_it_hangs_from_only_in_the_step_in_which_it_sleeps() {
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let [above, below] = numbers(&stage.switch_on(&whip(1, FREE), Transform::IDENTITY))[..] else { panic!("two") };
+    stage.scene.bodies[above].velocity = vec3(3.0, 0.0, 0.0);
+    let mut moved_in = Vec::new();
+    for step in 0..60 {
+        let before = stage.scene.bodies[below].pose().position.x;
+        stage.step();
+        let along = stage.scene.bodies[below].pose().position.x - before;
+        assert!(along == 0.0 || (along - 0.05).abs() < 1e-4, "{along}");
+        moved_in.extend((along != 0.0).then_some(step));
+    }
+    assert!(moved_in.len() == 2 && moved_in[1] - moved_in[0] > 20, "{moved_in:?}");
+}
+
+#[test]
 fn a_held_body_whose_parent_moves_goes_through_its_center_of_mass_twice() {
     [FREE, FROZEN_ACROSS].into_iter().for_each(goes_through_its_center_of_mass_twice);
 }

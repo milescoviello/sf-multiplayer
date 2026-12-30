@@ -54,13 +54,14 @@ impl Scene {
         !self.smoothing.before.is_empty()
     }
 
+    /// An object that a script has placed is not shown between two steps, but the engine takes it back to its body.
     pub fn place_shown(&self, body: BodyId, shown: Shown) -> Option<Transform> {
-        let before = (*self.smoothing.before.get(&body)?)?;
-        let own = &self.bodies[body];
-        (!self.sleeps(body)).then(|| match shown {
-            Shown::BetweenSteps { share } => between(&before, &own.pose(), share),
-            Shown::WhereTheBodyIs => own.pose(),
-        })
+        let before = self.smoothing.before.get(&body).filter(|_| !self.sleeps(body))?;
+        let there = self.bodies[body].pose();
+        match shown {
+            Shown::BetweenSteps { share } => before.map(|before| between(&before, &there, share)),
+            Shown::WhereTheBodyIs => Some(there),
+        }
     }
 
     pub fn show_objects_between_steps(&mut self, share: f32) {

@@ -92,8 +92,8 @@ Fighting.<DoPunch>c__Iterator1..ctor	inline	crates/characters/src/fighting.rs::F
 Fighting.<DoPunch>c__Iterator1.MoveNext	port	crates/characters/src/fighting.rs::Fighting::do_punch	the client plays the sound; no weapon moves other bodies along (moveTheseAsWelk is empty for all)	alike in moves/*
 Fighting.<DoPunch>c__Iterator1.Dispose	inline	crates/characters/src/fighting.rs::Fighting::go_on_or_stop	the compiler wrote this part of the coroutine	alike in moves/*
 Fighting.<DoPunch>c__Iterator1.Reset	inline	crates/characters/src/fighting.rs::Fighting::start_do_punch	the compiler wrote this part of the coroutine; the game never calls it	alike in moves/*
-Fighting.<DoPunch>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_punching	the compiler wrote this part of the coroutine	alike in moves/*
-Fighting.<DoPunch>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_punching	the compiler wrote this part of the coroutine	alike in moves/*
+Fighting.<DoPunch>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_with_the_first_punch	the compiler wrote this part of the coroutine	alike in moves/*
+Fighting.<DoPunch>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_with_the_first_punch	the compiler wrote this part of the coroutine	alike in moves/*
 Fighting.SetFightState	port	crates/characters/src/fighting.rs::Fighting::set_fight_state	players elsewhere are not in the recorded fights
 Fighting.get_FightState	port	crates/characters/src/fighting.rs::Fighting::fight_state
 Fighting.DoFirstThings	inline	crates/characters/src/fighter/mod.rs::Fighter::new	empty in the game	alike in moves/*

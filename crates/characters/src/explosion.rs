@@ -97,7 +97,8 @@ impl Explosion {
         const EVERY_LAYER: i32 = -1;
         let is_of_this_root = self.root.is_some() && brawl.device_bodies.get(&body).copied() == self.root;
         let is_on_the_layer = || {
-            let mut shapes = stage.scene.shapes_of(body).map(|shape| i32::from(stage.scene.shapes[shape].layer));
+            let mut shapes =
+                stage.scene.shapes_of(body).into_iter().map(|shape| i32::from(stage.scene.shapes[shape].layer));
             shapes.any(|layer| layer == self.own.only_this_layer)
         };
         stage.scene.is_here(body) && !is_of_this_root && (self.own.only_this_layer == EVERY_LAYER || is_on_the_layer())

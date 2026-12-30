@@ -189,7 +189,7 @@ fn only_what_kills_shakes_the_camera() {
         arena.brawl.fighters[0].health_handler.health = 1.0;
         arena.play(1);
         assert!(arena.brawl.fighters[0].info.is_dead, "{hazard:?}");
-        arena.brawl.fighters[0].shakes.iter().any(|shake| (shake.magnitude() - 1.0).abs() < 1e-3)
+        arena.brawl.shakes.iter().any(|shake| (shake.magnitude() - 1.0).abs() < 1e-3)
     };
     assert_eq!([Hazard::Lava, Hazard::Edge].map(dies_on), [false, true]);
 }
@@ -301,7 +301,7 @@ fn a_weapon_thrown_in_by_a_spawner_is_solid_one_frame_later_than_one_that_was_la
     let Some(Thing::Loose(thrown_in)) = arena.brawl.spawn(&mut arena.stage, 0, place) else { panic!("a gun") };
     let mut is_solid = |frames: usize| {
         arena.play(frames);
-        [laid, thrown_in].map(|body| arena.stage.scene.shapes_of(body).count() > 0)
+        [laid, thrown_in].map(|body| !arena.stage.scene.shapes_of(body).is_empty())
     };
     assert_eq!([is_solid(18), is_solid(1), is_solid(1)], [[false, false], [true, false], [true, true]]);
 }

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use sf_maps::{CallAction, Makes, Part, Shake, Tree};
 use sf_physics::math::{Transform, Vec3, vec3};
+use sf_physics::script::direction;
 use sf_physics::unity::Object;
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Frame, Happening, Level, Stage};
@@ -380,8 +381,8 @@ impl Brawl {
         for ((damage, push, recoil), (target, _)) in hurts.collect::<Vec<_>>().into_iter().zip(struck) {
             HealthHandler::take_damage(self, stage, target, Damage::by_nobody(damage));
             let torso = self.fighters[target].bodies[Limb::Torso as usize];
-            let away = stage.scene.bodies[torso].pose().position - stage.scene.bodies[body].pose().position;
-            let toward = away * (1.0 / away.magnitude().max(f32::MIN_POSITIVE));
+            let away = stage.scene.bodies[torso].pose().position - stage.scene.place_of_the_object(body).position;
+            let toward = direction(away);
             stage.scene.bodies[torso].shove(toward * push, Push::Velocity);
             stage.scene.bodies[body].shove(-toward * recoil, Push::Velocity);
         }
