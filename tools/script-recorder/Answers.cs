@@ -78,6 +78,7 @@ class Answers : IDisposable
         if (value is bool yes) return yes ? "yes" : "no";
         if (value is byte[] bytes) return "x" + BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
         if (value is MapWrapper map) return map.MapType + ":" + Text(map.MapData);
+        if (value is SelectableWeapon weapon) return Text(weapon.Index) + " " + weapon.WeaponName + " " + Text(weapon.WeaponObject);
         if (value is UnityEngine.Object thing) return thing.name;
         if (value is IEnumerable list && !(value is string)) return "[" + string.Join(" ", list.Cast<object>().Select(Text).ToArray()) + "]";
         return Convert.ToString(value, CultureInfo.InvariantCulture);

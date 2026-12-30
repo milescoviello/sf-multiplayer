@@ -19,6 +19,9 @@ static class Program
             Levels.Record(answers);
             MapChoice.Record(answers);
             Managers.Record(answers);
+            WeaponChoice.Record(answers);
+            Options.Record(answers);
+            Statistics.Record(answers);
         }
         Environment.Exit(0);
         return 0;

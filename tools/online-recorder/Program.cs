@@ -11,6 +11,7 @@ static class Program
             Console.Error.WriteLine("usage: OnlineRecorder FILE.tsv...\nRuns the steps in the second column of each row in the game's own code and writes the answers into the third.");
             return 2;
         }
+        Objects.InWords = Match.Text;
         Objects.Begin();
         Steam.Begin();
         Others.Begin();

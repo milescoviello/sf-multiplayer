@@ -18,8 +18,10 @@ static partial class Objects
     static readonly List<UnityEngine.Object> Doomed = new List<UnityEngine.Object>();
     static readonly HashSet<IntPtr> Tags = new HashSet<IntPtr>();
     static int ids;
+    static Func<GameObject, GameObject[]> TakeOut = own => new[] { own };
 
     public static Action<string> Tell = text => { };
+    public static Func<object, string> InWords = Convert.ToString;
     public static float Time;
     public static int NextRoll;
 
@@ -55,7 +57,7 @@ static partial class Objects
         Engine.On("Object::FindObjectsOfType", new Get(FindAll));
         Engine.On("Object::Destroy", new Destroy((own, seconds) => Remove((UnityEngine.Object)Engine.At(own))));
         Engine.On("Object::get_name", new Get(own => Engine.Address(NameOf(Engine.At(own)))));
-        Engine.On("Component::SendMessage", new Message((own, name, value, options) => Tell(Engine.At(name) + " " + Match.Text(Engine.At(value)))));
+        Engine.On("Component::SendMessage", new Message((own, name, value, options) => Tell(Engine.At(name) + " " + InWords(Engine.At(value)))));
         Engine.On("Component::get_gameObject", new Get(own => Engine.Address(Holders[own])));
         Engine.On("Component::GetComponentFastPath", new Find((own, type, result) => FindPart(Holders[own], type, result)));
         Engine.On("GameObject::GetComponentFastPath", new Find((own, type, result) => FindPart((GameObject)Engine.At(own), type, result)));
@@ -135,13 +137,16 @@ static partial class Objects
         Doomed.Add(own);
     }
 
-    static void EndTheFrame()
+    public static void EndTheFrame()
     {
-        foreach (UnityEngine.Object own in Doomed)
+        foreach (UnityEngine.Object own in Doomed.Where(own => own != null).ToArray())
         {
-            List<Component> parts;
-            if (own is GameObject && Parts.TryGetValue(Engine.Address(own), out parts))
-                foreach (Component part in parts) Forget(part);
+            GameObject on = own as GameObject;
+            foreach (GameObject gone in ReferenceEquals(on, null) ? new GameObject[0] : TakeOut(on))
+            {
+                foreach (Component part in Parts[Engine.Address(gone)]) Forget(part);
+                Forget(gone);
+            }
             Forget(own);
         }
         Doomed.Clear();

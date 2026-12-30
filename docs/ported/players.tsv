@@ -154,7 +154,7 @@ Weapon.PlaySound	port	crates/characters/src/one_shot.rs::Fighter::play_a_shot	th
 Weapon.Shoot	port	crates/characters/src/weapon.rs::Weapon::shoot		alike in arms/*
 Weapon.ShootAfterDelay	inline	crates/characters/src/weapon.rs::Weapon::shoot	starts the coroutine	alike in arms/*
 Weapon.ActuallyShoot	port	crates/characters/src/weapon.rs::Weapon::actually_shoot	the shot itself is made in fighter/brawl.rs and shots.rs; shots that only hit a boss are alike in boss/ability-bullets
-Weapon.get_Rarity	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::init_weapon_list	a getter
+Weapon.get_Rarity	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::init_weapon_list	a getter	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
 HealthHandler..ctor	inline	crates/characters/src/health_handler.rs::HealthHandler::start	the values a script starts with	alike in hits/*
 HealthHandler.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in hits/*
 HealthHandler.Start	inline	crates/characters/src/health_handler.rs::HealthHandler::start	missing: finds the computer player
@@ -295,8 +295,6 @@ Weapons.Start	inline	crates/characters/src/armory.rs#armory	marks the weapons of
 Weapons.Update	inline	crates/characters/src/armory.rs#armory	marks the weapons of a player, empty in the game	alike in moves/*
 CharacterStats..ctor	inline	crates/characters/src/fighter/mod.rs::Fighter::new	everything starts at zero
 CharacterStats.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	empty in the game
-CharacterStats.GetString	missing		the game never calls it
-CharacterStats.SetRandomStats	missing		the game never calls it
 SetMovementAbility..ctor	inline	crates/characters/src/set_movement_ability.rs::SetMovementAbility::from_values	the values come from the character of the game	alike in boss/ability-*
 SetMovementAbility.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds the other parts of the player	alike in boss/ability-*
 SetMovementAbility.SetAbility	port	crates/characters/src/set_movement_ability.rs::SetMovementAbility::set_ability	Art::wings gives the wings the material of the ability	alike in matches/boss-bars, matches/boss-players

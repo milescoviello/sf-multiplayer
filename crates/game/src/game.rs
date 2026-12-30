@@ -94,13 +94,13 @@ impl Game {
         brawl.open_the_start_scene(&mut stage, start);
         let level_selection = LevelSelection::new(files.pack.levels.clone());
         let map_selection_handler =
-            MapSelectionHandler::start("", &files.pack.map_categories, vec![], &level_selection, &[])?;
+            MapSelectionHandler::start("", &files.pack.map_categories, (vec![], [[0.0; 4]; 2]), &level_selection, &[])?;
         let door = brawl.place_of_the_level(START, start.door as usize).ok_or("the start scene has no door")?;
         Ok(Self {
             manager: GameManager::new(&start.travel),
             hoard_handler: HoardHandler::default(),
             map_selection_handler,
-            weapon_selection_handler: WeaponSelectionHandler::new(&files.pack),
+            weapon_selection_handler: WeaponSelectionHandler::of_the_game(&files.pack, "")?,
             online_room: OnlineRoom::new(door),
             online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
             multiplayer_manager: MultiplayerManager::new(),
@@ -277,7 +277,7 @@ impl Game {
         self.brawl.is_in_the_menu = self.manager.still_in_menu;
         self.brawl.is_paused = self.is_paused;
         self.brawl.seats = if self.is_network_match() { MAX_PLAYERS } else { self.controller_handler.players.len() };
-        self.brawl.health_options = self.options.health;
+        self.brawl.health_options = self.options.health();
         self.brawl.picks_up_with_full_hands = self.options.pickup == 1;
         self.brawl.time_scale = self.time.time_scale;
         let plays_here =

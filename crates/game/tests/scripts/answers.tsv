@@ -2,9 +2,14 @@ LevelSelection.GetOrderedLevel	40	38cd53e02f78d18e
 LevelSelection.GetLevelsWithWorld	5	ca68b3d9737a918b
 LevelSelection.MakeMapWrapperOf	400	62164f40e90d99c8
 LevelSelection.GetNextLevel	40	d1930d29bf86a947
-MapSelectionHandler	60	f746834c24f65e4a
+MapSelectionHandler	60	f32df839aabaf9a4
 MapSelectionHandler.FindFreeWorldEnum	60	b34766ad8f45f1d3
 GameManager.FindWeaponByIndex	200	cf57f8ee3da9455f
 GameManager.KillAllPlayers	100	3c4f631cb6060303
 GameManager.Update	40	ad3ae1f7596cda61
 GameManager.IsInLobby	60	6f864c8b34bd4ddb
+WeaponSelectionHandler	80	48c5e32b2dd46696
+OptionsHolder	300	7177ecb2c8787c17
+StatLevel.Checks	300	fadc5965a35104fa
+StatLevel	6	c1bfb40c9fd00fdb
+CharacterStats.SetRandomStats	50	13d0d8f2972d00c3

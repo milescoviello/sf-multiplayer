@@ -1,5 +1,5 @@
 use sf_characters::{CharacterStats, MAP};
-use sf_maps::{StatPiece, StatWords};
+use sf_maps::{StatPiece, StatWords, UnityRandom};
 use sf_stage::Level;
 
 use crate::game::Game;
@@ -20,7 +20,7 @@ const fn most(name: &'static str, counts: Count) -> Check {
     Check { name, counts, looks_for_the_least: false }
 }
 
-const PLAY_STATS: [Check; 10] = [
+const CHECKS: [Check; 11] = [
     most("CheckForBestKiller", |stats| stats.kills),
     Check { name: "CheckForWorstKiller", counts: |stats| stats.kills, looks_for_the_least: true },
     most("CheckForFallOut", |stats| stats.falls),
@@ -31,7 +31,9 @@ const PLAY_STATS: [Check; 10] = [
     most("CheckForBlocks", |stats| stats.blocks),
     most("CheckForBulletMissed", |stats| stats.bullets_missed),
     most("CheckForCrownSteals", |stats| stats.crown_steals),
+    most("CheckForThrows", |stats| stats.weapons_thrown),
 ];
+const CHECKS_THAT_PLAY: usize = 10;
 
 #[derive(Clone, Debug)]
 enum PlayText {
@@ -105,9 +107,39 @@ impl PlayText {
 }
 
 impl StatLevel {
-    fn start_stat_level(now: f64) -> Self {
+    pub fn start_stat_level(now: f64) -> Self {
         const FIRST_AFTER: f64 = 1.0;
         Self { text: String::new(), next: 0, plays_next_at: now + FIRST_AFTER, texts: vec![] }
+    }
+
+    pub fn play_stats(
+        &mut self,
+        (seconds, now): (f32, f64),
+        words: &StatWords,
+        players: &[(usize, CharacterStats)],
+        random: &mut UnityRandom,
+    ) {
+        let texts = std::mem::take(&mut self.texts);
+        self.texts.extend(texts.into_iter().filter_map(|text| text.pass(&mut self.text, seconds, now)));
+        if self.next < CHECKS_THAT_PLAY && now >= self.plays_next_at {
+            let text = Self::check_for(self.next, words, players, random).chars().collect();
+            (self.next, self.plays_next_at) = (self.next + 1, now + TIME_BETWEEN_MESSAGES);
+            let begins = PlayText::Types { text, displayed: 0, t: 0.0 };
+            self.texts.extend(begins.pass(&mut self.text, seconds, now));
+        }
+    }
+
+    pub fn check_for(
+        check: usize,
+        words: &StatWords,
+        players: &[(usize, CharacterStats)],
+        random: &mut UnityRandom,
+    ) -> String {
+        let check = &CHECKS[check];
+        let wordings = words.wordings.get(check.name).map(Vec::as_slice).unwrap_or_default();
+        let choice = random.range(0, wordings.len() as i32) as usize;
+        let found = check.who_and_how_many(players);
+        wordings.get(choice).map_or_else(String::new, |wording| say(words, wording, found))
     }
 }
 
@@ -134,27 +166,17 @@ impl Game {
         }
         let now = self.clock.time;
         let mut own = self.stat_level.take().unwrap_or_else(|| StatLevel::start_stat_level(now));
-        let texts = std::mem::take(&mut own.texts);
-        own.texts.extend(texts.into_iter().filter_map(|text| text.pass(&mut own.text, seconds, now)));
-        if let Some(check) = PLAY_STATS.get(own.next).filter(|_| now >= own.plays_next_at) {
-            (own.next, own.plays_next_at) = (own.next + 1, now + TIME_BETWEEN_MESSAGES);
-            let text = self.check_for(check).chars().collect();
-            let begins = PlayText::Types { text, displayed: 0, t: 0.0 };
-            own.texts.extend(begins.pass(&mut own.text, seconds, now));
+        let files = self.files.clone();
+        if let Some(start) = &files.pack.start {
+            let players = self.players_newest_first();
+            own.play_stats((seconds, now), &start.words_for_statistics, &players, &mut self.stage.random);
         }
         self.stat_level = Some(own);
     }
 
-    fn check_for(&mut self, check: &Check) -> String {
-        let players = self.controller_handler.players.iter();
-        let stats = players.map(|player| (player.player_id, self.brawl.fighters[player.fighter].stats));
-        let found = check.who_and_how_many(&stats.collect::<Vec<_>>());
-        let files = self.files.clone();
-        let Some(words) = files.pack.start.as_ref().map(|start| &start.words_for_statistics) else {
-            return String::new();
-        };
-        let wordings = words.wordings.get(check.name).map(Vec::as_slice).unwrap_or_default();
-        let choice = self.stage.random.range(0, wordings.len() as i32) as usize;
-        wordings.get(choice).map_or_else(String::new, |wording| say(words, wording, found))
+    /// The engine lists objects by their numbers, and what comes later gets a lower one.
+    fn players_newest_first(&self) -> Vec<(usize, CharacterStats)> {
+        let players = self.controller_handler.players.iter().rev();
+        players.map(|player| (player.player_id, self.brawl.fighters[player.fighter].stats)).collect()
     }
 }

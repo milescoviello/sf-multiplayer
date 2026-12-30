@@ -52,7 +52,7 @@ pub struct Navigation {
     pub select_on_down: Option<Toggle>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MapCategoryUI {
     pub category_name: String,
     pub is_active: bool,
@@ -60,6 +60,7 @@ pub struct MapCategoryUI {
     pub category_maps: Vec<SingleMapUI>,
     pub category_toggle: ToggleUI,
     pub text: String,
+    pub panel_color: Option<[f32; 4]>,
 }
 
 impl MapCategoryUI {
@@ -71,6 +72,7 @@ impl MapCategoryUI {
             category_maps: vec![],
             category_toggle: ToggleUI { is_on: true, navigation: Navigation::default() },
             text: category_name.to_uppercase(),
+            panel_color: None,
         }
     }
 
@@ -104,6 +106,8 @@ pub struct Bumpers {
 pub struct MapSelectionHandler {
     pub categories: Vec<MapCategoryUI>,
     pub preset_maps: Vec<PresetMapCategoryUI>,
+    pub category_active_color: [f32; 4],
+    pub category_deactive_color: [f32; 4],
     pub random_order_maps: bool,
     pub active: bool,
     pub selector: [f32; 3],
@@ -125,6 +129,8 @@ impl Default for MapSelectionHandler {
         Self {
             categories: vec![],
             preset_maps: vec![],
+            category_active_color: [0.0; 4],
+            category_deactive_color: [0.0; 4],
             random_order_maps: false,
             active: false,
             selector: [0.0; 3],
@@ -147,11 +153,11 @@ impl MapSelectionHandler {
     pub fn start(
         saved_maps: &str,
         category_tags: &[String],
-        preset_maps: Vec<PresetMapCategoryUI>,
+        (preset_maps, [category_active_color, category_deactive_color]): (Vec<PresetMapCategoryUI>, [[f32; 4]; 2]),
         level_selection: &LevelSelection,
         local_levels: &[LocalWorkshopWrapper],
     ) -> Result<Self, String> {
-        let mut own = Self { preset_maps, ..Self::default() };
+        let mut own = Self { preset_maps, category_active_color, category_deactive_color, ..Self::default() };
         own.get_saved_data(saved_maps)?;
         own.init_map_list(category_tags, level_selection, local_levels);
         own.populate_page();
@@ -256,7 +262,11 @@ impl MapSelectionHandler {
             let mut category = MapCategoryUI::new(tag, index);
             category.is_active = self.saveable_categories().get(index).is_none_or(|saved| saved.category_active);
             category.category_toggle.is_on = category.is_active;
+            let is_active = category.is_active;
             self.add_new_category(category);
+            if self.has_saved_data {
+                self.update_category_color(index, is_active);
+            }
             let preset = self.get_preset_map_category_from_name(tag).cloned();
             let preset = match preset {
                 Some(preset) => preset,
@@ -453,8 +463,14 @@ impl MapSelectionHandler {
         category_toggle.is_on = !category_toggle.is_on;
         let (text, is_on) = (text.clone(), category_toggle.is_on);
         self.toggle_category_active(&text, is_on)?;
+        self.update_category_color(category, is_on);
         self.update_saved_data();
         Some(())
+    }
+
+    fn update_category_color(&mut self, category: usize, is_on: bool) {
+        let color = if is_on { self.category_active_color } else { self.category_deactive_color };
+        self.categories[category].panel_color = Some(color);
     }
 
     pub fn on_deselect(&mut self, [x, _, z]: [f32; 3]) {

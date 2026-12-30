@@ -27,7 +27,6 @@ static partial class Objects
     }
 
     static readonly Dictionary<IntPtr, Place> Places = new Dictionary<IntPtr, Place>();
-    static readonly List<UnityEngine.Object> Doomed = new List<UnityEngine.Object>();
 
     delegate int Count(IntPtr own);
     delegate IntPtr Named(IntPtr own, IntPtr name);
@@ -44,6 +43,8 @@ static partial class Objects
 
     public static void BeginTheTree()
     {
+        TakeOut = TakeOutOfTheTree;
+        Engine.On("Object::FindObjectsOfType", new Get(FindTheNewestFirst));
         Engine.On("Object::set_name", new Move((own, name) => Names[own] = (string)Engine.At(name)));
         Engine.On("Component::get_transform", new Get(own => Engine.Address(PlaceOf(Holders[own]).Own)));
         Engine.On("GameObject::get_transform", new Get(own => Engine.Address(PlaceOf(own).Own)));
@@ -71,7 +72,6 @@ static partial class Objects
         Engine.On("GameObject::GetComponentInParent", new FindAbove((own, type) => Engine.Address(OverIt(PlaceOf(own), type))));
         Engine.On("GameObject::GetComponentsInternal", new FindMany(FindParts));
         Engine.On("Component::GetComponentsForListInternal", new FillList((own, type, list) => Fill(PlaceOf(Holders[own]), type, list)));
-        Engine.On("Object::Destroy", new Destroy((own, seconds) => Doomed.Add((UnityEngine.Object)Engine.At(own))));
         Engine.On("Object::Internal_CloneSingle", new Get(own => Engine.Address(Clone((GameObject)Engine.At(own)))));
         Engine.On("Object::Internal_CloneSingleWithParent", new CloneIn((own, parent, stays) => CloneUnder(own, parent, stays)));
         Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new CloneAt((own, place, turn) => ClonedTo(own, Read(place))));
@@ -81,26 +81,13 @@ static partial class Objects
     {
         Clear();
         Places.Clear();
-        Doomed.Clear();
     }
 
-    public static void EndTheFrame()
+    static GameObject[] TakeOutOfTheTree(GameObject own)
     {
-        foreach (UnityEngine.Object own in Doomed.ToArray())
-        {
-            if (own == null) continue;
-            var on = own as GameObject;
-            if (ReferenceEquals(on, null)) { Forget(own); continue; }
-            Place place = PlaceOf(Engine.Address(on));
-            place.Above?.Below.Remove(place);
-            foreach (Place below in place.All.ToArray())
-            {
-                foreach (Component part in Parts[Engine.Address(below.Of)]) Forget(part);
-                Forget(below.Own);
-                Forget(below.Of);
-            }
-        }
-        Doomed.Clear();
+        Place place = PlaceOf(own);
+        place.Above?.Below.Remove(place);
+        return place.All.Select(below => below.Of).ToArray();
     }
 
     public static GameObject In(GameObject parent, string name)
@@ -117,6 +104,14 @@ static partial class Objects
         Place place = PlaceOf(Engine.Address(own));
         place.At = at;
         place.Size = size;
+    }
+
+    /// The engine lists objects by their numbers, and what a running game makes later gets a lower one.
+    static IntPtr FindTheNewestFirst(IntPtr type)
+    {
+        var kind = (Type)Engine.At(type);
+        UnityEngine.Object[] found = All.Where(own => kind.IsInstanceOfType(own)).Reverse().ToArray();
+        return Engine.Address(found);
     }
 
     static byte Flag(bool on) => (byte)(on ? 1 : 0);

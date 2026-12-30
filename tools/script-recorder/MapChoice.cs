@@ -66,6 +66,8 @@ static class MapChoice
         Answers.Set(loader, "m_AllLocalLevels", Dice.Some(0, 10, index => new LocalWorkshopWrapper("own " + index, "C:/levels/" + index, new byte[index])));
         var own = (MapSelectionHandler)Objects.Part(menu, typeof(MapSelectionHandler));
         Answers.Set(own, "m_LevelSelection", levels);
+        Answers.Set(own, "m_CategoryActiveColor", Color.red);
+        Answers.Set(own, "m_CategoryDeactiveColor", Color.blue);
         Answers.Set(own, "m_MapCell", Cell());
         Answers.Set(own, "m_RandomOrderMapsToggle", Objects.In<Toggle>(menu, "order"));
         Answers.Set(own, "m_Selector", Objects.In(menu, "selector").transform);
@@ -167,6 +169,7 @@ static class MapChoice
             foreach (SingleMapUI map in category.CategoryMaps) answers.Say(map.IsLocallyActive, map.MapName, map.CategoryName, map.MapIndex, map.MapTypeEnum);
             foreach (SingleMapUI map in category.GetMapsForPage(page, 8)) answers.Say(map.MapIndex, Links(own, map.MapToggle));
         }
+        foreach (Image panel in own.GetComponentsInChildren<Image>()) answers.Say(panel.color.r, panel.color.b);
         var selector = Answers.Get<RectTransform>(own, "m_Selector");
         if (selector != null) answers.Say(selector.position.x, selector.position.y, selector.position.z);
     }

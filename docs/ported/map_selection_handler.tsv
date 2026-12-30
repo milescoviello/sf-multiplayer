@@ -63,7 +63,7 @@ MapSelectionHandler.Awake	missing	the menu calls these functions
 MapSelectionHandler.InitReferences	missing	finds the other parts of the game
 MapSelectionHandler.InitListeners	missing	the menu calls these functions
 MapSelectionHandler.<InitListeners>m__1	missing	the menu calls these functions
-MapSelectionHandler.UpdateCategoryColor	missing	the color of a category
+MapSelectionHandler.UpdateCategoryColor	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_category_color		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI..ctor	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_game		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI..ctor#2	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_workshop		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI..ctor#3	port	crates/game/src/single_map_ui.rs::SingleMapUI::on_this_computer	the day of the file comes with the level	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler

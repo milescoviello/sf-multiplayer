@@ -86,7 +86,7 @@ fn the_clocks_of_a_match_go_as_in_the_game() {
         start(dice);
         let mut game = game();
         game.manager.seconds_before_suddendeath = dice.of(&[0.0, 25.0]);
-        game.options.weapons_spawn = WeaponsSpawn::Never;
+        game.options.weapons_spawn = WeaponsSpawn::NEVER;
         game.options.bots = dice.roll(11) as i32;
         for _ in 0..60 {
             game.manager.in_fight = !dice.one_in(15);

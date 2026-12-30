@@ -20,7 +20,7 @@ pub enum Request {
     Quit,
     ChangeOption(usize),
     Select(usize),
-    Deselect,
+    Deselect(usize),
     ToggleWeapon { element: usize, on: bool },
     ToggleWeaponCategory { element: usize, on: bool },
     Many(Vec<Request>),
@@ -174,7 +174,7 @@ impl PauseManager {
                 return Some(Request::Select(*element));
             }
             ("OnDeselect", Some(element)) if self.board.is_inside(*element, self.panels.weapon_selection.menu) => {
-                return Some(Request::Deselect);
+                return Some(Request::Deselect(*element));
             }
             ("OnSingleWeaponToggle", Some(element))
                 if self.board.is_inside(*element, self.panels.weapon_selection.menu) =>
@@ -425,12 +425,12 @@ mod tests {
         menu.board.switch(menu.panels.weapon_selection.animation, false);
         let selected = menu.panels.weapon_selection.menu;
         menu.event_system.set_selected(&mut menu.board, Some(selected));
-        assert_eq!(menu.check_keyboard_input(), Some(Request::Deselect));
+        assert_eq!(menu.check_keyboard_input(), Some(Request::Deselect(selected)));
     }
 
     #[test]
     fn simultaneous_ui_requests_keep_their_order() {
-        let requests = combine_requests(Some(Request::Select(2)), Some(Request::Deselect));
-        assert_eq!(requests, Some(Request::Many(vec![Request::Select(2), Request::Deselect])));
+        let requests = combine_requests(Some(Request::Select(2)), Some(Request::Deselect(3)));
+        assert_eq!(requests, Some(Request::Many(vec![Request::Select(2), Request::Deselect(3)])));
     }
 }
