@@ -147,12 +147,12 @@ impl MulAssign<f32> for Vec3 {
 }
 
 impl Quat {
+    pub const IDENTITY: Self = Self { x: 0.0, y: 0.0, z: 0.0, w: 1.0 };
+
     #[must_use]
     pub fn flushed(self) -> Self {
         Self { x: flushed(self.x), y: flushed(self.y), z: flushed(self.z), w: flushed(self.w) }
     }
-
-    pub const IDENTITY: Self = Self { x: 0.0, y: 0.0, z: 0.0, w: 1.0 };
 
     pub fn magnitude_squared(self) -> f32 {
         self.x * self.x + self.y * self.y + self.z * self.z + self.w * self.w

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Destructible, Direction, Key,
-    LavaFlow, Node, Part, PathMover, PhysicsSettings, Shape, StateAnimation, StateCurve, Surface, Tree,
+    LavaFlow, Node, Part, PathMover, PhysicsSettings, ShakeOnImpact, Shape, StateAnimation, StateCurve, Surface, Tree,
 };
 use sf_physics::Push;
 use sf_physics::math::vec3;
@@ -99,6 +99,29 @@ fn a_gun_that_lands_pushes_the_camera_down() {
     });
     let shakes: Vec<f32> = shakes.collect();
     assert!(shakes.first().is_some_and(|toward| *toward < -0.02), "{shakes:?}");
+}
+
+#[test]
+fn a_hard_landing_on_a_crate_pushes_the_camera_up_and_that_of_a_person_a_tenth_as_much() {
+    let own = ShakeOnImpact { ignore_rigidbodies: false, amount: 0.1, threshold: 7.0, scale_with_impact: false };
+    let shakes = |frames_before: usize, speed: f32, is_a_person: bool| {
+        let block = || block([1.0; 3], true);
+        let crate_ = node("Crate", [0.0; 3], vec![body(false), block(), Part::ShakeOnImpact(own)]);
+        let (mut stage, mut level) = level(vec![crate_, node("Foot", [0.0, 1.5, 0.0], vec![body(false), block()])]);
+        let foot = level.added.bodies[1].expect("a foot");
+        level.people = Arc::new(is_a_person.then_some((foot, 0)).into_iter().collect());
+        play(&mut stage, &mut level, frames_before);
+        stage.scene.bodies[foot].shove(vec3(0.0, -speed, 0.0), Push::Velocity);
+        play(&mut stage, &mut level, 10);
+        let shakes = level.happened.iter().filter_map(|happening| match happening {
+            Happening::Shake(shake) => Some(shake.to_array()),
+            _ => None,
+        });
+        shakes.collect::<Vec<_>>()
+    };
+    assert_eq!(shakes(40, 8.0, false), [[0.0, 0.1, 0.0]]);
+    assert_eq!(shakes(40, 8.0, true), [[0.0, 0.1 * 0.1, 0.0]]);
+    assert!(shakes(40, 6.0, false).is_empty() && shakes(10, 8.0, false).is_empty());
 }
 
 #[test]
@@ -329,6 +352,9 @@ fn the_picture_of_the_lava_moves_down_with_its_end() {
 #[test]
 fn a_ghost_platform_that_appears_starts_to_grow_in_the_next_frame() {
     let (mut stage, mut level) = ghost(false, 2.0);
+    for is_on in [false, true] {
+        level.switch(&mut stage, 0, is_on);
+    }
     let size = |level: &Level| level.tree.nodes[0].scale.map(f32::to_bits);
     let hidden = size(&level);
     let grows = (1..200).find(|_| {

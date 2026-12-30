@@ -54,6 +54,34 @@ fn what_is_switched_on_or_off_goes_from_the_leaves_to_the_root() {
 }
 
 #[test]
+fn a_map_that_goes_gives_up_the_numbers_of_its_fixed_colliders_before_those_of_its_bodies() {
+    let of_blocks = |blocks: [(f32, bool); 2]| {
+        let blocks = blocks.map(|(along, is_free)| {
+            let mut own = Node { position: [0.0, 0.0, along], ..node(Some(0), FREE) };
+            own.parts.retain(|_| is_free);
+            own.parts.push(block([0.0; 3]));
+            own
+        });
+        let map = Node { parts: vec![], ..node(None, FREE) };
+        Tree { name: "Map".into(), nodes: std::iter::once(map).chain(blocks).collect() }
+    };
+    let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
+    let mut first_of_a_pair_after = |blocks: [(f32, bool); 2]| {
+        Level::new(&mut stage, &of_blocks(blocks), Luck::of(|_, [least, _]| least)).leave(&mut stage);
+        stage.step();
+        let pair = Level::new(&mut stage, &of_blocks([(0.0, true), (0.9, true)]), Luck::of(|_, [least, _]| least));
+        stage.step();
+        let first = stage.scene.shapes[stage.scene.touches()[0].shapes.0].body;
+        let place = pair.added.bodies.iter().position(|body| *body == first);
+        pair.leave(&mut stage);
+        stage.step();
+        place
+    };
+    let of_both_orders = [[(0.0, true), (5.0, false)], [(0.0, false), (5.0, true)]].map(&mut first_of_a_pair_after);
+    assert_eq!(of_both_orders, [Some(1), Some(2)]);
+}
+
+#[test]
 fn a_frozen_body_is_carried_along_by_the_body_it_hangs_from() {
     let mut stage = Stage::new(&PhysicsSettings::default());
     let numbers = numbers(&stage.switch_on(&whip(1, FROZEN_ACROSS), Transform::IDENTITY));

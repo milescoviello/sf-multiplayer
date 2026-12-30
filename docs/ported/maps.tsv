@@ -173,6 +173,10 @@ SetPositionByRayCast.Start	inline	crates/stage/src/scripts/set_position_by_ray_c
 SetScaleByRayCast..ctor	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update	the values a script starts with	alike in scripts/SetScaleByRayCast
 SetScaleByRayCast.LateUpdate	port	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update		alike in scripts/SetScaleByRayCast
 SetScaleByRayCast.Start	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update	finds its own parts	alike in scripts/SetScaleByRayCast
+ShakeOnImpact..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::linked_part	the values of the files
+ShakeOnImpact.OnCollisionEnter	own	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::on_collision_enter	its clip is not played yet; has tests	alike in matches/desert-crates-camera
+ShakeOnImpact.Start	inline	crates/maps/src/extract/tree.rs::TreeReader::has_a_speaker	it looks for a speaker on its own object
+ShakeOnImpact.Update	port	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::update		alike in matches/desert-crates-camera
 ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::new	the values a script starts with
 ShrinkOverTime.Start	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::shrink	
 ShrinkOverTime.Update	port	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::update	

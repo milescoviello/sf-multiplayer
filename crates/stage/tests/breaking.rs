@@ -150,9 +150,13 @@ fn the_spawner_that_comes_last_in_the_file_throws_first() {
     let hatch = |file_order: i64, spawnable: u16| {
         let (start_delay, rate, random, limit, sync_position) = (0.0, 0.5, 0.0, 1, false);
         let spawner = Part::ObjectSpawner { spawnable, start_delay, rate, random, limit, sync_position };
-        Node { file_orders: vec![file_order], ..node("Hatch", None, [0.0; 3], vec![spawner]) }
+        Node { file_orders: vec![file_order], ..node("Hatch", Some(0), [0.0; 3], vec![spawner]) }
     };
-    let (mut stage, mut level) = level(vec![hatch(20, 1), hatch(30, 2), hatch(10, 3)]);
+    let map = node("Map", None, [0.0; 3], vec![]);
+    let (mut stage, mut level) = level(vec![map, hatch(20, 1), hatch(30, 2), hatch(10, 3)]);
+    for is_on in [false, true] {
+        level.switch(&mut stage, 0, is_on);
+    }
     level.is_in_the_menu = true;
     play(&mut stage, &mut level, 40);
     let thrown = level.happened.iter().filter_map(|happening| match happening {

@@ -3,6 +3,18 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: crates and doors move as in the game in a whole fight
+
+- The crates of the ten desert maps, twelve on a western map and twenty on a winter map are drawn between their last two
+  steps, as in the game. Slow motion turns that on for everything and off again at its end. The crates of a map that waited
+  through the end of it came in with other last digits, and moved the players with them.
+- A crate that is hit hard pushes the camera (`ShakeOnImpact`, on 559 crates). When a player lands on one, that undoes the
+  push of the landing, so the camera stays still there as in the game. The sound of the crate is still missing.
+- A chain or door that hangs still stays still: numbers too small for the engine become zero.
+- Scripts of a map that slides in run from the last to the first, and those of the start room from the first to the last.
+- A map that goes gives the engine's numbers back in the order of the game, so the crates of the next map lie the same.
+- One more recorded match, over two desert maps with 24 and 90 crates, is exact in all its 640 steps.
+
 ## 2026-12-30: guns that are taken again
 
 - Thrown guns that a player picks up again, by hand, by touch or out of a black hole, now move as in the game to the last

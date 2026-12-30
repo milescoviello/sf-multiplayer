@@ -307,6 +307,16 @@ fn a_pair_starts_with_the_body_whose_number_is_higher_also_when_both_come_back()
 }
 
 #[test]
+fn a_move_too_small_for_a_normal_number_is_none() {
+    let mut scene = Scene::new(Settings::default());
+    let door = crate_at(&mut scene, 0.0, 5.0);
+    scene.bodies[door].velocity.x = 4e-37;
+    run(&mut scene, 1);
+    let Body { velocity, center_to_world, .. } = scene.bodies[door];
+    assert_eq!([velocity.x, center_to_world.position.x], [4e-37, 0.0]);
+}
+
+#[test]
 fn a_script_is_told_the_mass_that_is_left_of_its_inverse() {
     let mut scene = Scene::new(Settings::default());
     let body = crate_at(&mut scene, 0.0, 0.0);
