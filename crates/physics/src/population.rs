@@ -10,7 +10,7 @@ use crate::scene::{BodyId, Form, Pair, Scene, Shape};
 pub type ShapeId = usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct JointId(usize);
+pub struct JointId(pub(crate) usize);
 
 /// A body that comes later takes the number of one that is gone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +86,8 @@ impl Scene {
     pub fn add_shape(&mut self, shape: Shape) -> ShapeId {
         let id = self.shape_ids.take();
         fill(&mut self.are_shapes_here, id, true);
+        self.shapes_made += 1;
+        fill(&mut self.shape_made_as, id, self.shapes_made);
         self.new_shapes.push(id);
         if shape.body.is_none() {
             self.fixed_numbers.insert(id, self.numbers.take());
@@ -107,6 +109,7 @@ impl Scene {
         }
         self.pass_by_the_world(&joint);
         let id = self.new_link(joint.bodies);
+        self.lists.add_joint(joint.bodies, id);
         self.joint_ids.push(id);
         self.joints.push(joint);
         id
@@ -203,9 +206,11 @@ impl Scene {
         }
     }
 
-    pub fn shapes_of(&self, body: BodyId) -> impl Iterator<Item = ShapeId> {
-        let is_own = move |shape: &ShapeId| self.shapes[*shape].body == Some(body) && self.are_shapes_here[*shape];
-        (0..self.shapes.len()).filter(is_own)
+    pub fn shapes_of(&self, body: BodyId) -> Vec<ShapeId> {
+        let is_own = |shape: &ShapeId| self.shapes[*shape].body == Some(body) && self.are_shapes_here[*shape];
+        let mut own: Vec<ShapeId> = (0..self.shapes.len()).filter(is_own).collect();
+        own.sort_unstable_by_key(|shape| self.shape_made_as[*shape]);
+        own
     }
 
     pub fn is_here(&self, body: BodyId) -> bool {
@@ -216,12 +221,12 @@ impl Scene {
         if !self.is_here(body) {
             return;
         }
+        for shape in self.shapes_of(body) {
+            self.remove_shape(shape);
+        }
         let held = self.joints.iter().zip(&self.joint_ids).filter(|(joint, _)| joint.bodies.contains(&Some(body)));
         for joint in held.map(|(_, id)| *id).collect::<Vec<_>>() {
             self.remove_joint(joint);
-        }
-        for shape in self.shapes_of(body).collect::<Vec<_>>() {
-            self.remove_shape(shape);
         }
         self.parents.remove(&body);
         self.hangs_from.retain(|own, above| *own != body && *above != body);
@@ -242,6 +247,7 @@ impl Scene {
         let Some(index) = self.joint_ids.iter().position(|known| *known == id) else { return };
         self.joint_ids.remove(index);
         let joint = self.joints.remove(index);
+        self.lists.remove_joint(joint.bodies, id);
         self.lost.push(Hold::Joint(id));
         for body in joint.bodies.into_iter().flatten() {
             let sleep = &mut self.bodies[body].sleep;

@@ -414,10 +414,14 @@ impl Game {
             moving.t = t + seconds;
             let at = |t: f32| evaluate(move_player_curve, t / *move_player_time);
             let delta_position = at(moving.t) - at(t);
-            self.brawl.fighters[player].carry_by(&mut self.stage.scene, movement_direction * delta_position);
+            self.brawl.fighters[player].carry_by(
+                &self.brawl.anatomy,
+                &mut self.stage,
+                movement_direction * delta_position,
+            );
         } else if animation.is_animating() {
             let remaining_distance = target_position + ONE_ABOVE - self.hip(player);
-            self.brawl.fighters[player].carry_by(&mut self.stage.scene, remaining_distance);
+            self.brawl.fighters[player].carry_by(&self.brawl.anatomy, &mut self.stage, remaining_distance);
         } else {
             if !self.is_network_match() {
                 self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, false);

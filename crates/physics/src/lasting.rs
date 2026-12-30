@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use crate::scene::{Key, Pair, Scene, Touched};
 
 /// The engine reports the touches that go on from a list of their own, not by their numbers. A new touch counts from the
@@ -44,8 +46,9 @@ impl Lasting {
 }
 
 impl Scene {
-    /// Unity reports new touches by the engine's pair numbers and then those that go on. Only the first hit of a fist
-    /// counts, and a foot stands on what it is told of last.
+    /// Unity reports new touches by the engine's pair numbers and then those that go on, but all that two bodies share
+    /// comes at once, where the first of it comes. Only the first hit of a fist counts, and a foot stands on what it is told
+    /// of last.
     pub(crate) fn note_touches(&mut self) {
         self.end_touches(|pair| pair.is_none_or(|pair| pair.id.is_none() && pair.id_until_now.is_none()));
         self.lasting.count_all();
@@ -68,14 +71,27 @@ impl Scene {
         }
         self.end_touches(|pair| pair.is_none_or(|pair| pair.contacts.is_empty()));
         let mut touched = std::mem::take(&mut self.touched).into_iter();
-        let told =
-            new.iter().chain(self.lasting.counted()).filter_map(|shapes| Some((*shapes, self.pairs.get(shapes)?)));
+        let told = self.by_two_owners(new.iter().chain(self.lasting.counted()));
+        let told = told.into_iter().filter_map(|shapes| Some((shapes, self.pairs.get(&shapes)?)));
         let told = told.map(|(shapes, Pair { contacts, has_just_met, .. })| {
             let mut kept = touched.next().map(|before| before.contacts).unwrap_or_default();
             kept.clone_from(contacts);
             Touched { shapes, contacts: kept, is_new: *has_just_met }
         });
         self.touched = told.collect();
+    }
+
+    fn by_two_owners<'a>(&self, keys: impl Iterator<Item = &'a Key>) -> Vec<Key> {
+        let mut places = BTreeMap::new();
+        let place = |key: &Key| {
+            let mut owners = self.owners(*key);
+            owners.sort_unstable();
+            let last = places.len();
+            (*places.entry(owners).or_insert(last), *key)
+        };
+        let mut keys: Vec<(usize, Key)> = keys.map(place).collect();
+        keys.sort_by_key(|(place, _)| *place);
+        keys.into_iter().map(|(_, key)| key).collect()
     }
 
     fn end_touches(&mut self, is_over: impl Fn(Option<&Pair>) -> bool) {

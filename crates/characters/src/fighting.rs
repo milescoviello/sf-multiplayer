@@ -80,6 +80,7 @@ pub(crate) struct DoPunch {
     multiplier: f32,
     t: f32,
     has_set_punch: bool,
+    pub(crate) turn: Option<u64>,
 }
 
 impl FromScript for Fighting {
@@ -428,7 +429,7 @@ impl Fighting {
     pub(crate) fn start_do_punch(fighter: &mut Fighter, rig: Rig, with: Option<usize>, multiplier: f32) {
         let Fighter { fighting: own, info, .. } = fighter;
         own.is_swinging_at_all = true;
-        let punch = DoPunch { rig, with, multiplier, t: 0.0, has_set_punch: false };
+        let punch = DoPunch { rig, with, multiplier, t: 0.0, has_set_punch: false, turn: None };
         own.go_on_or_stop(punch, info.is_dead);
     }
 
@@ -441,12 +442,16 @@ impl Fighting {
         (self.winding_up, self.is_swinging_at_all) = (false, false);
     }
 
-    pub(crate) fn go_on_punching(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
-        for mut punch in std::mem::take(&mut fighter.fighting.punches) {
-            Self::do_punch(fighter, anatomy, stage, &mut punch, seconds);
-            let is_dead = fighter.info.is_dead;
-            fighter.fighting.go_on_or_stop(punch, is_dead);
-        }
+    pub(crate) fn go_on_with_the_first_punch(
+        fighter: &mut Fighter,
+        anatomy: &Anatomy,
+        stage: &mut Stage,
+        seconds: f32,
+    ) {
+        let mut punch = DoPunch { turn: None, ..fighter.fighting.punches.remove(0) };
+        Self::do_punch(fighter, anatomy, stage, &mut punch, seconds);
+        let is_dead = fighter.info.is_dead;
+        fighter.fighting.go_on_or_stop(punch, is_dead);
     }
 
     /// Mono divides the step by the time of a punch in 64 bits.

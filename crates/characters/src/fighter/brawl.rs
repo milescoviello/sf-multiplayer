@@ -68,6 +68,7 @@ pub struct Brawl {
     pub blasts: Vec<Blast>,
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
+    punch_turns: u64,
     pub camera: Option<Camera>,
     pub time_scale: f32,
     pub makes_shared_things: bool,
@@ -121,6 +122,7 @@ impl Brawl {
             blasts: vec![],
             scorches: vec![],
             shakes: vec![],
+            punch_turns: 0,
             camera: None,
             time_scale: 1.0,
             makes_shared_things: true,
@@ -226,19 +228,17 @@ impl Brawl {
             level.follow_the_bodies(stage);
         }
         for fighter in present(&mut self.fighters) {
-            fighter.let_the_weapon_follow(&stage.scene, Shown::WhereTheBodyIs);
+            fighter.let_the_weapon_follow(&stage.scene);
         }
         for reached in self.what_the_volumes_reach(&stage.scene, &volumes) {
             self.feel(stage, reached);
+            self.hear_the_shakes_of_the_fighters();
         }
         for made in std::mem::take(&mut self.yet_to_begin) {
             self.begin(stage, made);
         }
         self.tear_the_glue(stage);
-        let bumps = self.collide(stage, &before);
-        for bump in bumps {
-            self.bump(stage, bump);
-        }
+        self.collide(stage, &before);
         self.tell_the_devices_what_touched(stage, &before);
         self.levels.values_mut().for_each(|level| level.after_the_step(stage, &before));
         self.hear_the_levels(stage);
@@ -260,17 +260,34 @@ impl Brawl {
 
     fn let_the_rest_follow(&mut self, stage: &Stage, shown: Shown) {
         for fighter in present(&mut self.fighters) {
-            fighter.let_the_weapon_follow(&stage.scene, shown);
+            fighter.show_the_smoothed_weapon(&stage.scene, shown);
         }
         for level in self.levels.values_mut() {
             level.show(&stage.scene, shown);
         }
     }
 
+    /// Unity goes on with what waits for the end of a step in the order in which it began to wait.
     pub fn swing(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
-        for fighter in present(&mut self.fighters) {
-            Fighting::go_on_punching(fighter, &self.anatomy, stage, seconds);
+        self.queue_the_punches();
+        let punches = self.fighters.iter().enumerate().filter(|(_, fighter)| !fighter.bodies.is_empty());
+        let mut turns: Vec<(Option<u64>, usize)> = punches
+            .flat_map(|(index, fighter)| fighter.fighting.punches.iter().map(move |punch| (punch.turn, index)))
+            .collect();
+        turns.sort_unstable();
+        for (_, index) in turns {
+            Fighting::go_on_with_the_first_punch(&mut self.fighters[index], &self.anatomy, stage, seconds);
+            self.queue_the_punches();
+            self.hear_the_shakes_of_the_fighters();
+        }
+    }
+
+    fn queue_the_punches(&mut self) {
+        let punches = self.fighters.iter_mut().flat_map(|fighter| &mut fighter.fighting.punches);
+        for punch in punches.filter(|punch| punch.turn.is_none()) {
+            punch.turn = Some(self.punch_turns);
+            self.punch_turns += 1;
         }
     }
 
@@ -383,14 +400,36 @@ impl Brawl {
         }
     }
 
-    fn collide(&mut self, stage: &mut Stage, before: &[Vec3]) -> Vec<Bump> {
-        let scene = &mut stage.scene;
-        let mut bumps = Vec::new();
-        let mut new = Vec::new();
-        let mut stays = Vec::new();
-        let mut collisions = Vec::new();
-        let mut rushes = Vec::new();
-        for Touched { shapes: (first, second), contacts, is_new } in scene.touches() {
+    /// The engine passes on touch by touch, each to both objects, and an object to its scripts in their order: the ground
+    /// check comes last, as `CharacterInformation` adds it to the limbs only when it starts.
+    fn collide(&mut self, stage: &mut Stage, before: &[Vec3]) {
+        for heard in self.what_is_heard_of(stage.scene.touches(), &stage.scene, before) {
+            match heard {
+                Heard::Thing { thing, other, rush } => {
+                    WeaponPickUp::on_collision_enter(self, stage, thing, other, rush);
+                }
+                Heard::Device(bump) => self.bump(stage, bump),
+                Heard::Fighter { touch, ground, is_new } => {
+                    if is_new {
+                        if let Some(thing) = touch.other.filter(|thing| self.is_a_weapon_to_pick_up(*thing)) {
+                            BodyPart::on_collision_enter(self, stage, touch.own.0, thing);
+                        }
+                        PunchForce::on_collision_enter(self, stage, &touch);
+                    } else if let Some(other) = touch.other {
+                        BodyPart::on_collision_stay(self, stage, touch.own_body, other);
+                    }
+                    if let Some(ground) = ground {
+                        CheckForGroundCollision::collide(self, stage, touch.own.0, &ground);
+                    }
+                }
+            }
+            self.hear_the_shakes_of_the_fighters();
+        }
+    }
+
+    fn what_is_heard_of(&mut self, touches: &[Touched], scene: &Scene, before: &[Vec3]) -> Vec<Heard> {
+        let mut heard = Vec::new();
+        for Touched { shapes: (first, second), contacts, is_new } in touches {
             let mut shapes = [*first, *second];
             shapes.sort_by_key(|shape| scene.shapes[*shape].body);
             let flips = shapes[0] != *first;
@@ -399,70 +438,56 @@ impl Brawl {
             let bodies = shapes.map(|shape| scene.shapes[shape].body);
             let speed = |body: Option<BodyId>| body.map_or(Vec3::ZERO, |body| before[body]);
             let rush = speed(bodies[0]) - speed(bodies[1]);
-            if *is_new {
-                for (own, other, rush) in [(0, 1, rush), (1, 0, -rush)] {
-                    let thing = bodies[own].filter(|thing| self.loose.contains_key(thing));
-                    rushes.extend(thing.map(|thing| (thing, bodies[other], rush)));
-                    let made = bodies[own].and_then(|body| Some((body, *self.device_bodies.get(&body)?)));
-                    bumps.extend(made.map(|(body, device)| Bump { device, body, other: bodies[other] }));
-                }
-            }
-            let speed = length(rush);
-            for (own, other, normal) in [(0, 1, normal), (1, 0, -normal)] {
+            let relative_velocity = length(rush);
+            for (own, other, normal, rush) in [(0, 1, normal, rush), (1, 0, -normal, -rush)] {
                 let Some(own_body) = bodies[own] else { continue };
+                if *is_new {
+                    if self.loose.contains_key(&own_body) {
+                        heard.push(Heard::Thing { thing: own_body, other: bodies[other], rush });
+                    }
+                    if let Some(device) = self.device_bodies.get(&own_body).copied() {
+                        heard.push(Heard::Device(Bump { device, body: own_body, other: bodies[other] }));
+                    }
+                }
                 let Some(own) = self.owners.get(&own_body).copied() else { continue };
                 let owner_of_other = bodies[other].and_then(|body| self.owners.get(&body));
                 if owner_of_other.is_some_and(|(fighter, _)| *fighter == own.0) {
                     continue;
                 }
-                if *is_new {
-                    new.push(punch_force::Collision {
-                        own,
-                        own_body,
-                        other: bodies[other],
-                        other_layer: scene.shapes[shapes[other]].layer,
-                        relative_velocity: speed,
-                        at: contact.point,
-                    });
-                } else {
-                    stays.extend(bodies[other].map(|other| (own_body, other)));
-                }
+                let is_owned = owner_of_other.is_some();
                 let shape = shapes[other];
-                let (index, Piece::Limb(limb)) = own else { continue };
+                let layer = scene.shapes[shape].layer;
+                let touch = punch_force::Collision {
+                    own,
+                    own_body,
+                    other: bodies[other],
+                    other_layer: layer,
+                    relative_velocity,
+                    at: contact.point,
+                };
+                let (index, Piece::Limb(limb)) = own else {
+                    heard.push(Heard::Fighter { touch, ground: None, is_new: *is_new });
+                    continue;
+                };
                 let wearer = self.wearer_of(shape);
                 let hazard = self.hazards.get(&shape).copied().or_else(|| wearer?.1.hazard());
-                let belongs_to_a_player = owner_of_other.is_some() || wearer.is_some();
+                let belongs_to_a_player = is_owned || wearer.is_some();
                 if *is_new && !belongs_to_a_player && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
                     self.fighters[index].events.push(Event::Stamped(contact.point));
                 }
-                let collision = Collision {
+                let ground = Collision {
                     limb,
                     hazard,
                     belongs_to_a_controller: belongs_to_a_player
                         || bodies[other].is_some_and(|body| self.snake_with(body).is_some()),
-                    layer: scene.shapes[shape].layer,
+                    layer,
                     normal,
                     point: contact.point,
                 };
-                collisions.push((index, collision));
+                heard.push(Heard::Fighter { touch, ground: Some(ground), is_new: *is_new });
             }
         }
-        for (fighter, collision) in collisions {
-            CheckForGroundCollision::collide(self, stage, fighter, &collision);
-        }
-        for (body, other) in stays {
-            BodyPart::on_collision_stay(self, stage, body, other);
-        }
-        for touch in new {
-            if let Some(thing) = touch.other.filter(|thing| self.is_a_weapon_to_pick_up(*thing)) {
-                BodyPart::on_collision_enter(self, stage, touch.own.0, thing);
-            }
-            PunchForce::on_collision_enter(self, stage, &touch);
-        }
-        for (body, other, rush) in rushes {
-            WeaponPickUp::on_collision_enter(self, stage, body, other, rush);
-        }
-        bumps
+        heard
     }
 
     pub(crate) fn push_all(&mut self, scene: &mut Scene, by: usize, pushes: Vec<(usize, Piece, Vec3)>) {
@@ -487,6 +512,12 @@ impl Brawl {
             }
         }
     }
+}
+
+enum Heard {
+    Thing { thing: BodyId, other: Option<BodyId>, rush: Vec3 },
+    Device(Bump),
+    Fighter { touch: punch_force::Collision, ground: Option<Collision>, is_new: bool },
 }
 
 fn present(fighters: &mut [Fighter]) -> impl Iterator<Item = &mut Fighter> {

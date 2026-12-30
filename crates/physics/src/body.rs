@@ -150,6 +150,13 @@ impl Body {
         self.set_pose(&pose);
     }
 
+    /// Unity makes the body in the engine anew when its object is switched, and gives it its speed without what is locked in
+    /// the world, not in the body.
+    pub fn forget_its_speed_on_locked_axes(&mut self) {
+        self.velocity = free_parts(self.locks.movement, self.velocity);
+        self.spin = free_parts(self.locks.rotation, self.spin);
+    }
+
     pub(crate) fn weigh(&mut self, balance: &Balance, object: &Transform) {
         self.set_balance(balance);
         if self.locks.rotation.contains(&true) {

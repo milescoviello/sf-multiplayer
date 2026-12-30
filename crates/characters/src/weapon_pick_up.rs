@@ -1,5 +1,6 @@
 use sf_maps::Part;
 use sf_physics::math::Vec3;
+use sf_physics::script::{direction, length};
 use sf_physics::{BodyId, Scene};
 use sf_stage::Stage;
 
@@ -81,7 +82,7 @@ impl WeaponPickUp {
         if own.since_drop_counter < 0.0 && std::mem::take(&mut own.was_dropped) {
             Self::enable_colliders_for_thrower(loose, stage);
         }
-        if loose.pick_up.can_deal_damage && stage.scene.bodies[body].velocity.magnitude() < HARMLESS_BELOW {
+        if loose.pick_up.can_deal_damage && length(stage.scene.bodies[body].velocity) < HARMLESS_BELOW {
             Self::enable_colliders_for_thrower(loose, stage);
             loose.pick_up.can_deal_damage = false;
         }
@@ -110,7 +111,7 @@ impl WeaponPickUp {
         const SOFTENED_BY: f32 = 20.0;
         let Some(own) = brawl.loose.get(&body).map(|loose| loose.pick_up.clone()) else { return };
         if let Some(other) = other
-            && away.magnitude() > LEAST_SPEED
+            && length(away) > LEAST_SPEED
             && own.can_deal_damage
         {
             if let Some(damager) = own.damager.filter(|_| brawl.body_part(other).is_some()) {
@@ -152,7 +153,7 @@ impl WeaponPickUp {
         if is_gun {
             BodyPart::take_damage_with_particle(brawl, stage, torso, wound(), DamageType::Other);
         }
-        let toward = away * (1.0 / away.magnitude());
+        let toward = direction(away);
         let pushes = [(struck, toward * FORCE), (torso, toward * FORCE_ON_THE_TORSO)];
         if brawl.is_network_match {
             let Some((fighter, Piece::Limb(limb))) = brawl.owners.get(&struck).copied() else { return };

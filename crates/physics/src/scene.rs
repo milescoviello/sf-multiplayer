@@ -27,7 +27,7 @@ use crate::sleep::Moving;
 use crate::smoothing::Smoothing;
 use crate::solver::Touch;
 use crate::sweep::{Changes, Sweep};
-use crate::unity::{Local, Object};
+use crate::unity::{Local, Object, pose_rotation};
 
 pub type BodyId = usize;
 
@@ -175,6 +175,8 @@ pub struct Scene {
     pub(crate) body_ids: Ids,
     pub(crate) bodies_made: usize,
     pub(crate) made_as: Vec<usize>,
+    pub(crate) shapes_made: usize,
+    pub(crate) shape_made_as: Vec<usize>,
     pub(crate) numbers: Ids,
     pub(crate) body_numbers: Vec<Option<usize>>,
     pub(crate) fixed_numbers: BTreeMap<usize, usize>,
@@ -235,6 +237,8 @@ impl Scene {
             body_ids: Ids::default(),
             bodies_made: 0,
             made_as: vec![],
+            shapes_made: 0,
+            shape_made_as: vec![],
             numbers: Ids::all_given_back(NUMBERS_GIVEN_BACK),
             body_numbers: vec![],
             fixed_numbers: BTreeMap::new(),
@@ -426,12 +430,22 @@ impl Scene {
         self.hangs_from.iter().map(|(body, above)| (*body, *above, place(body))).collect()
     }
 
+    /// While the engine puts the objects of its bodies where they are, a body hears that its parent moved only when it
+    /// sleeps. That moves it along by this one step and wakes it.
     fn follow_what_they_hang_from(&mut self, hanging: Vec<(BodyId, BodyId, Local)>) {
         for (body, above, local) in hanging {
-            let moved = self.parents[&body].moved_to(&self.bodies[above].pose());
+            let before = &self.parents[&body];
+            let moved = before.moved_to(&self.bodies[above].pose());
+            let has_moved = !self.bodies[above].sleep.asleep && (moved != *before || self.smoothing.has(above));
+            let own = &self.bodies[body];
+            let there = moved.holding(local).place();
+            let is_carried = own.sleep.asleep && !own.is_kinematic && has_moved;
+            if is_carried {
+                self.place(body, &Transform { rotation: pose_rotation(there.rotation), ..there });
+            }
             let own = &mut self.bodies[body];
-            if own.locks != Locks::default() && !own.sleep.asleep && !own.is_kinematic {
-                own.keep_locked(moved.holding(local).place().point(own.center_in_body.position));
+            if own.locks != Locks::default() && (is_carried || !own.sleep.asleep) && !own.is_kinematic {
+                own.keep_locked(there.point(own.center_in_body.position));
             }
             self.parents.insert(body, moved);
         }

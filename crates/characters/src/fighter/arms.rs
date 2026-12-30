@@ -256,13 +256,22 @@ impl Fighter {
         self.held.as_ref().map(|held| &anatomy.armory[held.weapon])
     }
 
-    pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene, shown: Shown) {
+    pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene) {
+        self.put_the_objects_of_the_weapon(|body| Some(scene.bodies[body].pose()));
+    }
+
+    /// Slow motion smooths only the bodies that are there when it begins, not a gun that is taken later.
+    pub(super) fn show_the_smoothed_weapon(&mut self, scene: &Scene, shown: Shown) {
+        self.put_the_objects_of_the_weapon(|body| scene.place_shown(body, shown));
+    }
+
+    fn put_the_objects_of_the_weapon(&mut self, place: impl Fn(BodyId) -> Option<Transform>) {
         let Some(held) = &mut self.held else { return };
         let bodies: Vec<_> = held.added.bodies.iter().copied().enumerate().collect();
         for (node, body) in bodies {
-            let (Some(body), Some(parent)) = (body, held.tree.nodes[node].parent) else { continue };
+            let Some(parent) = held.tree.nodes[node].parent else { continue };
+            let Some(there) = body.and_then(&place) else { continue };
             let above = held.object(&self.holder, parent as usize);
-            let there = scene.place_shown(body, shown).unwrap_or_else(|| scene.bodies[body].pose());
             held.put(node, above.local(&there, UNIT));
         }
     }

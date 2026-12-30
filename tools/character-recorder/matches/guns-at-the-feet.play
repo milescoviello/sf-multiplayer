@@ -1,0 +1,34 @@
+match
+steps 330
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 aim 0.15 -1
+at 100 1 aim -0.15 -1
+at 100 0 take 5
+at 104 1 take 5
+at 120 0 press throw
+at 122 0 release throw
+at 124 1 press throw
+at 126 1 release throw
+at 135 0 aim 0 1
+at 135 1 aim 0 1
+at 150 0 move 1 0
+at 156 0 move 0 0
+at 150 1 move -1 0
+at 156 1 move 0 0
+at 170 0 move -1 0
+at 180 0 move 0 0
+at 170 1 move 1 0
+at 180 1 move 0 0
+at 200 0 move 1 0
+at 212 0 move 0 0
+at 200 1 move -1 0
+at 212 1 move 0 0
+at 230 0 move -1 0
+at 245 0 move 0 0
+at 230 1 move 1 0
+at 245 1 move 0 0

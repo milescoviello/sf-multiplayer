@@ -152,7 +152,7 @@ impl Fighter {
     pub fn set_collision(&self, scene: &mut Scene, is_on: bool) {
         const MEETS_NOBODY: u8 = 18;
         for body in self.all_bodies() {
-            for shape in scene.shapes_of(body).collect::<Vec<_>>() {
+            for shape in scene.shapes_of(body) {
                 if !KEPT_LAYERS.contains(&scene.shapes[shape].layer) {
                     scene.set_layer(shape, if is_on { self.layer } else { MEETS_NOBODY });
                 }
@@ -188,19 +188,22 @@ impl Fighter {
         self.aim.hang_from(self.holder.clone());
     }
 
-    pub fn carry_by(&mut self, scene: &mut Scene, by: Vec3) {
-        for body in &self.bodies {
-            let pose = scene.bodies[*body].pose();
-            let stored = scene.stored_places.get(body).copied();
+    pub fn carry_by(&mut self, anatomy: &Anatomy, stage: &mut Stage, by: Vec3) {
+        for (body, node) in self.bodies.iter().zip(&anatomy.nodes) {
+            let node = &anatomy.tree.nodes[*node];
+            let pose = stage.scene.bodies[*body].pose();
+            let stored = stage.scene.stored_places.get(body).copied();
             let stored = stored.unwrap_or_else(|| self.holder.local(&pose, UNIT));
             let position = self.holder.inverse_point(self.holder.point(stored.position) + by);
             if position == stored.position {
                 continue;
             }
             let place = self.holder.point(position);
-            scene.place(*body, &Transform { position: place, rotation: pose_rotation(pose.rotation) });
-            scene.lead(*body, place);
-            scene.stored_places.insert(*body, Local { position, ..stored });
+            stage.scene.place(*body, &Transform { position: place, rotation: pose_rotation(pose.rotation) });
+            stage.scene.lead(*body, place);
+            stage.scene.stored_places.insert(*body, Local { position, ..stored });
+            let own = Local { position, scale: Vec3::from_array(node.scale), ..stored };
+            stage.place_colliders(*body, node, &self.holder.holding(own));
         }
         self.aim.move_by(by);
     }

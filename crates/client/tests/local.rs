@@ -95,7 +95,7 @@ fn whoever_changes_sides_in_the_room_leaves_a_fading_copy_behind() {
     playing.join(LocalDevice::Keyboard);
     (0..60).for_each(|_| assert_eq!(playing.step(FRAME), None));
     let game = &mut playing.game;
-    game.brawl.fighters[0].carry_by(&mut game.stage.scene, vec3(0.0, 0.0, AWAY));
+    game.brawl.fighters[0].carry_by(&game.brawl.anatomy, &mut game.stage, vec3(0.0, 0.0, AWAY));
     playing.step(FRAME);
     let shown = playing.view.players_shown(&playing.game);
     let [player, copy] = &shown[..] else { panic!("{} are shown", shown.len()) };
