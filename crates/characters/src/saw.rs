@@ -44,7 +44,7 @@ pub struct SawState {
     pub spin_started: f32,
     pub spin_delay: f32,
     pub particle: Option<Local>,
-    pub place: Transform,
+    pub hangs: Object,
     shell: Tree,
     shell_root: usize,
     added: Option<Added>,
@@ -53,9 +53,7 @@ pub struct SawState {
 impl SawState {
     pub(crate) fn new(saw: &Saw, holder: &Object) -> Self {
         Self {
-            place: above(&saw.shell, saw.shell_root, holder)
-                .holding(local_of(&saw.shell.nodes[saw.shell_root]))
-                .place(),
+            hangs: above(&saw.shell, saw.shell_root, holder).holding(local_of(&saw.shell.nodes[saw.shell_root])),
             shell: saw.shell.clone(),
             shell_root: saw.shell_root,
             added: None,
@@ -88,7 +86,7 @@ impl SawState {
         let world = Transform { position: saw.follows_to(followed), rotation: Quat::IDENTITY };
         let own = above.local(&world, UNIT);
         stage.put(&mut self.shell, holder.pose(), added, (self.shell_root, own));
-        self.place = above.place_of_a_child(own);
+        self.hangs = above.holding(own);
     }
 
     pub(crate) fn has_shell(&self, shape: ShapeId) -> bool {
@@ -132,7 +130,7 @@ pub fn object_for(anatomy: &crate::Anatomy, saw: &Saw, state: &SawState, node: u
         chain.push((current, local(anatomy, current)));
         current = anatomy.tree.nodes[current].parent.expect("a saw node has a parent") as usize;
     }
-    let mut object = Object::world().holding_at(&state.place, UNIT);
+    let mut object = state.hangs.clone();
     for (node, mut own) in chain.into_iter().rev() {
         if node == saw.spin {
             own.rotation = stored_rotation(turn_turn(own.rotation, state.spin));

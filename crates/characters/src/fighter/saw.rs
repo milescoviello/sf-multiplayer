@@ -1,9 +1,9 @@
 use sf_maps::evaluate;
-use sf_physics::Scene;
-use sf_physics::casts::Hit;
+use sf_physics::casts::{self, Hit};
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::{direction, turn_turn, turn_vector};
 use sf_physics::unity::{Object, from_euler_degrees, look_along, stored_rotation};
+use sf_physics::{Cast, Scene};
 use sf_stage::Stage;
 
 use super::Fighter;
@@ -12,7 +12,6 @@ use crate::anatomy::Anatomy;
 use crate::inside_unit_sphere::inside_unit_sphere;
 use crate::saw::{MutlipleRaycastParticles, Saw, SawState, local, object_for};
 
-const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
 const RAY_LENGTH: f32 = 0.8;
 const LONGEST_FRAME: f32 = 0.02;
 const UP: Vec3 = vec3(0.0, 1.0, 0.0);
@@ -48,7 +47,8 @@ fn update_spin(saw_state: &mut SawState, saw: &Saw, since_attack: f32, is_active
 }
 
 fn ray(scene: &mut Scene, from: Vec3, along: Vec3, mask: u32) -> Option<Hit> {
-    scene.nearest_on_a_ray(from, along, RAY_LENGTH, |shape| mask >> (shape.layer % 32) & 1 == 1).map(|(_, hit)| hit)
+    let cast = Cast { from, along: casts::direction(along), reach: RAY_LENGTH, radius: 0.0 };
+    scene.nearest(&cast, |shape| mask >> (shape.layer % 32) & 1 == 1).map(|(_, hit)| hit)
 }
 
 impl Fighter {
@@ -64,14 +64,13 @@ impl Fighter {
         saw_state.hit_value = lerp(saw_state.hit_value, 0.1, seconds * 15.0);
         saw_state.cutoff = lerp(saw_state.cutoff, 22000.0 * saw_state.hit_value, seconds * 25.0);
         saw_state.volume = lerp(saw_state.volume, saw_state.hit_value * 0.8, seconds * 25.0);
-        let root_object = Object::world().holding_at(&saw_state.place, UNIT);
         for tooth in teeth {
             let place = object_for(anatomy, &saw, saw_state, *tooth).place();
             let up = turn_vector(place.rotation, UP);
             let from = place.position - up * 0.5;
             let Some(hit) = ray(&mut stage.scene, from, up, *mask) else { continue };
             let particle_place = Transform { position: hit.point, rotation: look_along(hit.normal) };
-            saw_state.particle = Some(root_object.local(&particle_place, local(anatomy, saw.particle).scale));
+            saw_state.particle = Some(saw_state.hangs.local(&particle_place, local(anatomy, saw.particle).scale));
             saw_state.hit_value += (1.0 - saw_state.hit_value) * seconds * 8.0;
             events.push(Event::SawHit { at: hit.point, normal: hit.normal });
             shakes.push(direction(hit.point) * stage.random.value() * seconds);
