@@ -14,6 +14,9 @@ Rust server are shortened; the full text is in the [history of this file](https:
   hits, blocks, throws, shots and guns that are drawn or put away. Steps are heard a tenth of a second later, as in the
   game, and a gun that is dropped, a weapon that is parried and a bullet that hits have the sounds and the pitch of the game.
 - The sparks of a parry are where the game has them, each a bit away from the hit.
+- With real scatter in the recordings, more came to light. A weapon of the boss that turns into the next one is in the
+  hand in the same frame, held by every grab that still runs. Two weapons that hit each other push the camera in the order
+  of the engine. What is made in a step starts after the hits of that step, and the saw sends its rays before it turns.
 
 ## 2026-12-30: the golden swords that strike
 
