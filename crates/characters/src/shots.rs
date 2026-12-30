@@ -94,6 +94,7 @@ pub struct Shot {
     pub flights: Vec<Flight>,
     pub seconds: f32,
     pub(crate) shakes_at_start: Vec<(Transform, Shake)>,
+    pub(crate) shells_fly_for: f32,
     pub(crate) solid: Option<Tree>,
 }
 
@@ -169,7 +170,11 @@ impl Shot {
             lasts_seconds: f32::MAX,
             opens_after: None,
         });
-        Self { flights: flights.collect(), seconds: shot.seconds, shakes_at_start: vec![], solid: None }
+        let shells = shot.scene.particles.iter().map(|particles| &particles.system);
+        let shells = shells.filter(|shells| shells.collides && shells.plays_on_awake);
+        let shells_fly_for = shells.map(|shells| shells.start_lifetime.least()).fold(0.0, f32::max);
+        let (flights, seconds) = (flights.collect(), shot.seconds);
+        Self { flights, seconds, shakes_at_start: vec![], shells_fly_for, solid: None }
     }
 
     pub(crate) fn act_as(&mut self, tree: &Tree) {
@@ -276,12 +281,17 @@ impl Bullet {
 impl Brawl {
     pub fn fire(&mut self, stage: &mut Stage, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
         let root = Transform { position: vec3(0.0, from.y, from.z), rotation: stored_rotation(look_along(toward)) };
-        let shot = self.anatomy.armory.get(weapon)?.shot.as_ref();
-        if shot.is_some_and(|shot| !shot.flights.is_empty()) {
+        self.throw_out_shells(Source::Shot(weapon));
+        if self.anatomy.armory.get(weapon)?.shot.as_ref().is_some_and(|shot| !shot.flights.is_empty()) {
             self.fire_bullets(stage, Source::Shot(weapon), root, (Some(shooter), Some(shooter)));
             return None;
         }
         self.make_from(stage, Source::Shot(weapon), (from, root), Some(shooter), None)
+    }
+
+    pub(crate) fn throw_out_shells(&mut self, source: Source) {
+        let fly_for = self.shot_of(source).map_or(0.0, |shot| shot.shells_fly_for);
+        self.new_shells_fly_for = self.new_shells_fly_for.max(fly_for);
     }
 
     fn shot_of(&self, source: Source) -> Option<&Shot> {
@@ -338,23 +348,40 @@ impl Brawl {
         true
     }
 
+    /// Unity starts what a script makes in its `Update` in the same frame, and what a coroutine makes in the next one.
+    /// The guns that lie around cast their rays in between.
+    pub(crate) fn start_the_newest_shot(&mut self, stage: &mut Stage) {
+        let casts_rays = !self.loose.is_empty();
+        if let Some(solid) = self.volleys.last_mut().and_then(|volley| volley.solid.as_mut()) {
+            if casts_rays {
+                stage.scene.update_who_was_placed();
+            }
+            solid.start(stage);
+        }
+    }
+
     pub(crate) fn fly(&mut self, stage: &mut Stage) {
         for mut volley in std::mem::take(&mut self.volleys) {
             let flights = self.shot_of(volley.source).map_or_else(Vec::new, |shot| shot.flights.clone());
+            let mut solid = volley.solid.take();
+            if let Some(solid) = &mut solid {
+                solid.start(stage);
+            }
             for (index, flight) in flights.iter().enumerate() {
                 let mut bullet = volley.bullets[index];
                 if bullet.state != BulletState::Flies {
                     continue;
                 }
-                RayCastForward::fixed_update(self, stage, &volley, &mut bullet, flight);
+                RayCastForward::fixed_update(self, stage, (&volley, solid.as_mut()), &mut bullet, flight);
                 volley.bullets[index] = bullet;
-                if let Some(solid) = &mut volley.solid {
+                if let Some(solid) = solid.as_mut().filter(|_| bullet.state != BulletState::Flies) {
                     solid.follow(stage, &bullet, flight);
-                    if let Some(hidden) = flight.on_hit.hides.filter(|_| bullet.state != BulletState::Flies) {
+                    if let Some(hidden) = flight.on_hit.hides {
                         solid.remove(stage, hidden);
                     }
                 }
             }
+            volley.solid = solid;
             self.volleys.push(volley);
         }
         self.take_away_the_shots_that_were_hit();

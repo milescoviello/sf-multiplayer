@@ -109,6 +109,10 @@ impl Online {
         }
     }
 
+    pub fn note_where_the_mouse_is(&mut self, is_over_the_window: bool) {
+        self.arena.game.mouse_is_over_the_window = is_over_the_window;
+    }
+
     pub fn move_the_mouse(&mut self, pixels: Vec2) {
         if let Some(own) = &mut self.own {
             own.hands.move_the_mouse(pixels);

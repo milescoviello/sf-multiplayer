@@ -260,7 +260,7 @@ impl Scene {
         }
     }
 
-    pub(crate) fn shape_was_placed(&mut self, shape: ShapeId) {
+    pub fn shape_was_placed(&mut self, shape: ShapeId) {
         if !self.queries.placed.contains(&shape) {
             self.queries.placed.push(shape);
         }
@@ -287,6 +287,11 @@ impl Scene {
     /// decide when the engine has a new tree.
     pub fn add_shapes_elsewhere(&mut self, count: usize) {
         (ELSEWHERE..ELSEWHERE + count).for_each(|shape| self.queries.movable.add(shape));
+    }
+
+    pub fn say_the_tree_of_still_shapes_took(&mut self, work: usize, more_work: isize) {
+        self.queries.still.tree.say_it_took(work);
+        self.queries.still.more_work = more_work;
     }
 
     pub fn index_after_a_step(&mut self) {

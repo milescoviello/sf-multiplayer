@@ -78,6 +78,10 @@ impl Tree {
         self.work
     }
 
+    pub fn say_it_took(&mut self, work: usize) {
+        self.work = work;
+    }
+
     pub fn is_grown(&self) -> bool {
         self.unsplit.is_empty()
     }

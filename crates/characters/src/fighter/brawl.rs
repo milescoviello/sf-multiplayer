@@ -54,6 +54,8 @@ pub struct Brawl {
     pub(crate) taken: Vec<BodyId>,
     pub volleys: Vec<Volley>,
     pub(crate) shots_hit: Vec<ShapeId>,
+    shells_fly_for: f32,
+    pub(crate) new_shells_fly_for: f32,
     pub bursts: Vec<Burst>,
     pub(crate) volleys_fired: u64,
     pub random: fastrand::Rng,
@@ -82,12 +84,6 @@ pub struct Brawl {
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
 
-/// Particles that bounce off the world look for it at the end of a frame, and the engine brings its list of shapes up to
-/// date for them.
-fn let_the_particles_cast_their_rays(scene: &mut Scene) {
-    scene.update_who_was_placed();
-}
-
 impl Brawl {
     pub fn new(anatomy: Anatomy) -> Self {
         Self {
@@ -109,6 +105,8 @@ impl Brawl {
             taken: vec![],
             volleys: vec![],
             shots_hit: vec![],
+            shells_fly_for: 0.0,
+            new_shells_fly_for: 0.0,
             bursts: vec![],
             volleys_fired: 0,
             random: fastrand::Rng::with_seed(0),
@@ -283,8 +281,17 @@ impl Brawl {
         self.pass_the_late_update_of_the_snakes();
     }
 
+    /// The shells that shots throw out bounce off the world. They look for it at the end of a frame, from the one after the
+    /// shot on, and the engine brings its list of shapes up to date for them.
+    fn let_the_shells_cast_their_rays(&mut self, scene: &mut Scene) {
+        if self.shells_fly_for > 0.0 {
+            scene.update_who_was_placed();
+        }
+        self.shells_fly_for = self.shells_fly_for.max(std::mem::take(&mut self.new_shells_fly_for));
+    }
+
     pub fn end_of_frame(&mut self, stage: &mut Stage) {
-        let_the_particles_cast_their_rays(&mut stage.scene);
+        self.let_the_shells_cast_their_rays(&mut stage.scene);
         let Some(Unfinished { seconds, .. }) = self.unfinished.take() else { return };
         self.frame_seconds = Some(seconds);
         present(&mut self.fighters).for_each(Fighter::end_of_frame);
@@ -296,6 +303,7 @@ impl Brawl {
     pub fn update(&mut self, stage: &mut Stage, moment: Moment) {
         (self.frame_seconds, self.delta_time) = (Some(moment.seconds), moment.seconds);
         self.clock += f64::from(moment.seconds);
+        self.shells_fly_for -= moment.seconds;
         let (acts, made_before) = (self.lets_them_act(), self.devices_made);
         let frame = Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds };
         self.pass_the_levels(stage, frame);
@@ -311,12 +319,18 @@ impl Brawl {
         self.pass_the_shots(stage, moment.seconds);
         self.pass_the_devices(stage, frame, made_before);
         self.pass_the_glue(stage);
+        let fired_by_updates: Vec<usize> = self.fighters.iter().map(|fighter| fighter.fired.len()).collect();
         for fighter in present(&mut self.fighters) {
             fighter.resume_coroutines(&self.anatomy, stage, moment.seconds);
         }
-        for index in 0..self.fighters.len() {
-            for (weapon, [from, toward]) in std::mem::take(&mut self.fighters[index].fired) {
+        for (index, fired_by_its_update) in fired_by_updates.into_iter().enumerate() {
+            for (turn, (weapon, [from, toward])) in
+                std::mem::take(&mut self.fighters[index].fired).into_iter().enumerate()
+            {
                 self.fire(stage, index, weapon, from, toward);
+                if turn < fired_by_its_update {
+                    self.start_the_newest_shot(stage);
+                }
             }
         }
         self.note_the_weapons();

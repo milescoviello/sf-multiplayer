@@ -228,7 +228,7 @@ fn shot() -> Shot {
         lasts_seconds: f32::MAX,
         opens_after: None,
     };
-    Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![], solid: None }
+    Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![], shells_fly_for: 0.0, solid: None }
 }
 
 fn armament(number: usize, is_gun: bool) -> Armament {

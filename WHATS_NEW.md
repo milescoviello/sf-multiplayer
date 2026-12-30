@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: walls, shells and the mouse in the order of what a shot meets
+
+- A shot meets walls, blocks of other shots and guns in the game's order also while shells fly and while the mouse is
+  outside the window: Unity casts rays of its own then, and each one brings the engine's list up to date.
+- The order of the moving parts is the same here in all 6,250 recorded frames of five new matches with all guns of the
+  boss, that of the walls in 6,222. The rest is one to four frames in which the engine's search tree is ready earlier or
+  later than here, because the room behind the door of the start scene is still missing.
+- The recorder no longer closes the other games of a run when the first one ends.
+
 ## 2026-12-29: the walls of the boss are solid
 
 - The blocks that two guns of the boss fire stop bullets, guns and players on their way. Bullets and players went

@@ -14,6 +14,20 @@ pub enum Amount {
     Between { low: f32, high: f32 },
 }
 
+impl Amount {
+    pub fn least(&self) -> f32 {
+        let lowest = |scale: f32, curve: &Curve| {
+            curve.keys.iter().map(|key| key.value * scale).fold(f32::INFINITY, f32::min).min(f32::MAX)
+        };
+        match self {
+            Self::Constant(value) => *value,
+            Self::Curve { scale, curve } => lowest(*scale, curve),
+            Self::BetweenCurves { low_scale, low, .. } => lowest(*low_scale, low),
+            Self::Between { low, .. } => *low,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Gradient {
     pub colors: Vec<(f32, [f32; 3])>,

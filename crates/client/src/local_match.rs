@@ -82,6 +82,10 @@ impl LocalMatch {
         self.players.iter_mut().for_each(|player| player.hands.point_at(place));
     }
 
+    pub fn note_where_the_mouse_is(&mut self, is_over_the_window: bool) {
+        self.game.mouse_is_over_the_window = is_over_the_window;
+    }
+
     pub fn move_the_mouse(&mut self, pixels: Vec2) {
         self.players.iter_mut().for_each(|player| player.hands.move_the_mouse(pixels));
     }

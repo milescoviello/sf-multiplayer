@@ -9,6 +9,7 @@ use sf_stage::Stage;
 use crate::fighter::Brawl;
 use crate::projectile_collision::ProjectileCollision;
 use crate::shots::{Bullet, Flight, Holder, Volley};
+use crate::solid_shot::SolidShot;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RayCastForward {
@@ -48,12 +49,15 @@ impl RayCastForward {
     pub(crate) fn fixed_update(
         brawl: &mut Brawl,
         stage: &mut Stage,
-        volley: &Volley,
+        (volley, solid): (&Volley, Option<&mut SolidShot>),
         bullet: &mut Bullet,
         flight: &Flight,
     ) {
         let holder = Holder::new(flight, &volley.root);
         let ray = Self::move_on(bullet, &holder);
+        if let Some(solid) = solid {
+            solid.follow(stage, bullet, flight);
+        }
         let RayCastForward { mask, own, .. } = bullet.forward;
         let Some(hit) = brawl.first_hit(&mut stage.scene, &ray, mask, own.ignore_players) else { return };
         let struck = brawl.player_with(&stage.scene, hit.shape);

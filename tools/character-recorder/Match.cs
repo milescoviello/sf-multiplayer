@@ -27,6 +27,7 @@ namespace CharacterRecorder
         private readonly HashSet<string> _maps = new HashSet<string>();
         private readonly string _output;
         private int _frames;
+        private bool _mouseIsOverTheWindow = true;
 
         public Match(string file, string output) : base(file, output)
         {
@@ -122,6 +123,22 @@ namespace CharacterRecorder
             Out.WriteLine("unscaled " + Marshal.ReadInt64(Clock(), Unscaled).ToString("x16"));
         }
 
+        // Unity casts a ray for what lies under the mouse before every Update, but only while a camera shows that place.
+        private void NoteTheMouse()
+        {
+            bool isOver = Camera.allCameras.Any(IsUnderTheMouse);
+            if (isOver != _mouseIsOverTheWindow) Out.WriteLine("mouse " + (isOver ? "over" : "away"));
+            _mouseIsOverTheWindow = isOver;
+        }
+
+        private static bool IsUnderTheMouse(Camera camera)
+        {
+            Vector3 mouse = Display.RelativeMouseAt(Input.mousePosition);
+            if (camera.eventMask == 0) return false;
+            if (mouse == Vector3.zero) return camera.pixelRect.Contains(Input.mousePosition);
+            return (int)mouse.z == camera.targetDisplay && new Rect(0, 0, Screen.width, Screen.height).Contains(mouse);
+        }
+
         private static IntPtr Clock()
         {
             const int Managers = 0x142e8e0, TimeManager = 7;
@@ -138,6 +155,7 @@ namespace CharacterRecorder
                 yield return null;
                 NextFrame();
                 NoteTheUnscaledTime();
+                NoteTheMouse();
                 Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(Cameras()) : null;
                 yield return new WaitForEndOfFrame();
                 NoteTheMatch();
