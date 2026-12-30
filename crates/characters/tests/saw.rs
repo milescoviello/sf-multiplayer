@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
 use sf_characters::saw::Saw;
-use sf_characters::{Brawl, Limb, Moment};
+use sf_characters::{Brawl, BurstKind, Limb, Moment};
 use sf_maps::{Collider, Curve, Hazard, Node, Part, PhysicsSettings, Shape, Surface};
 use sf_physics::math::vec3;
 use sf_stage::Stage;
@@ -93,5 +93,8 @@ fn the_shell_of_the_saw_throws_bullets_back_until_the_saw_is_put_away() {
         let flies_back = brawl.volleys[0].bullets[0].toward().z < -0.9;
         let is_unhurt = brawl.fighters[0].health_handler.health > 99.0;
         assert_eq!([flies_back, is_unhurt], [has_its_saw; 2]);
+        if has_its_saw {
+            assert!(brawl.bursts.iter().any(|burst| burst.kind == BurstKind::Neither));
+        }
     }
 }

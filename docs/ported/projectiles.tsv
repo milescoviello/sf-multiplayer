@@ -1,7 +1,7 @@
 ProjectileCollision..ctor	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::new	the values a script starts with	alike in arms/*
 ProjectileCollision.Start	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::new	finds its own parts	alike in arms/*
 ProjectileCollision.Update	port	crates/characters/src/projectile_collision.rs::ProjectileCollision::update	the size of its look is scale_of_its_look
-ProjectileCollision.HitObject	own	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	missing: what the hit event switches (#317), a shot that meets another shot, statistics and achievements
+ProjectileCollision.HitObject	own	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	missing: the shot-destroys-shot part (#486), statistics and achievements
 ProjectileCollision.SendNetworkForceToObject	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	force_added; the message is written in net.rs
 ProjectileCollision.AddForce	port	crates/characters/src/projectile_collision.rs::ProjectileCollision::add_force	a shot without a shooter tells nobody online
 ProjectileCollision.PlayParticles	port	crates/characters/src/projectile_collision.rs::Bullet::play_particles	the client plays the sparks and the sound
@@ -15,7 +15,7 @@ ProjectileCollision.<DestroyAfterDelay>c__Iterator0.System.Collections.Generic.I
 ProjectileBounce..ctor	inline	crates/characters/src/projectile_bounce.rs::ProjectileBounce::new	the values a script starts with	alike in arms/*
 ProjectileBounce.Start	inline	crates/characters/src/projectile_bounce.rs::ProjectileBounce::new	finds its own parts	alike in arms/*
 ProjectileBounce.Update	inline	crates/characters/src/projectile_bounce.rs::ProjectileBounce::new	empty in the game	alike in arms/*
-ProjectileBounce.Bounce	own	crates/characters/src/projectile_bounce.rs::ProjectileBounce::bounce	missing: the bounce event (#317)
+ProjectileBounce.Bounce	own	crates/characters/src/projectile_bounce.rs::ProjectileBounce::bounce	the bounce event is carried by Burst and drawn by the client; the last wrong pixels are #477
 RayCastForward..ctor	inline	crates/characters/src/ray_cast_forward.rs::RayCastForward::start	the values a script starts with	alike in arms/*
 RayCastForward.Start	port	crates/characters/src/ray_cast_forward.rs::RayCastForward::start	the spread is drawn by chance and left out of the recordings
 RayCastForward.FixedUpdate	port	crates/characters/src/ray_cast_forward.rs::RayCastForward::fixed_update		alike in arms/*

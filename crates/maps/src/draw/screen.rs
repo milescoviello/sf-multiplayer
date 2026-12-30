@@ -177,10 +177,13 @@ fn text(settings: &Record, name: &str) -> Result<String> {
 }
 
 pub fn code_animation(settings: &Record) -> Result<CodeAnimation> {
-    if !calls(settings, "EndEvent")?.is_empty() {
-        return fail("an animation on the screen that calls something at its end");
-    }
-    Ok(CodeAnimation {
+    let (own, end) = code_animation_with_end(settings)?;
+    if end.is_empty() { Ok(own) } else { fail("an animation on the screen that calls something at its end") }
+}
+
+pub fn code_animation_with_end(settings: &Record) -> Result<(CodeAnimation, Vec<Value>)> {
+    let end = calls(settings, "EndEvent")?.to_vec();
+    let own = CodeAnimation {
         animates: if settings.integer("animationType")? == 0 { Animated::Scale } else { Animated::Position },
         looping: settings.flag("looping")?,
         play_on_awake: settings.flag("playOnAwake")?,
@@ -195,7 +198,8 @@ pub fn code_animation(settings: &Record) -> Result<CodeAnimation> {
         loops: settings.integer("loops")? as i32,
         on_end: Vec::new(),
         synced: false,
-    })
+    };
+    Ok((own, end))
 }
 
 fn record<'a>(settings: &'a Record, name: &str) -> Result<&'a Record> {

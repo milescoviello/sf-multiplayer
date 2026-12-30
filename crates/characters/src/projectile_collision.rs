@@ -11,7 +11,7 @@ use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::health_handler::DamageType;
 use crate::projectile_bounce::{EVERY_LAYER, turn_back};
 use crate::ray_cast_forward::RaycastHit;
-use crate::shots::{Bullet, BulletState, Burst, Flight, Holder, Volley};
+use crate::shots::{Bullet, BulletState, Burst, BurstKind, Flight, Holder, Volley};
 
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 
@@ -74,7 +74,7 @@ impl ProjectileCollision {
             bullet.forward.mask = EVERY_LAYER;
             bullet.play_particles(hit.at.normal);
             bullet.remove_particles(flight);
-            brawl.note_the_burst(volley, bullet, hit, None);
+            brawl.note_the_burst(volley, bullet, hit, None, BurstKind::Neither);
             return false;
         }
         let damager_has_control = volley.shooter.is_some_and(|damager| !brawl.fighters[damager].is_moved_elsewhere());
@@ -133,7 +133,7 @@ impl ProjectileCollision {
             brawl.invoke_the_hit_event(stage, volley, bullet, &flight.on_hit);
             brawl.leave_what_a_hit_makes(stage, rigidbody, (volley.shooter, bullet), &flight.on_hit);
         }
-        brawl.note_the_burst(volley, bullet, hit, force_added);
+        brawl.note_the_burst(volley, bullet, hit, force_added, BurstKind::Hit);
         false
     }
 
@@ -146,7 +146,7 @@ impl ProjectileCollision {
     ) -> bool {
         bounce.bounce(bullet, &hit.at, &Holder::new(flight, &volley.root));
         bullet.remove_particles(flight);
-        brawl.note_the_burst(volley, bullet, hit, None);
+        brawl.note_the_burst(volley, bullet, hit, None, BurstKind::Bounce);
         false
     }
 
@@ -220,7 +220,14 @@ impl Brawl {
         }
     }
 
-    fn note_the_burst(&mut self, volley: &Volley, bullet: &Bullet, hit: &RaycastHit, force_added: Option<Vec3>) {
+    fn note_the_burst(
+        &mut self,
+        volley: &Volley,
+        bullet: &Bullet,
+        hit: &RaycastHit,
+        force_added: Option<Vec3>,
+        kind: BurstKind,
+    ) {
         self.bursts.push(Burst {
             volley: volley.id,
             source: volley.source,
@@ -228,6 +235,7 @@ impl Brawl {
             after_seconds: volley.age,
             struck: hit.shape,
             force_added,
+            kind,
         });
     }
 }
@@ -248,7 +256,6 @@ impl Bullet {
         self.burst_toward = Some(toward);
     }
 
-    /// The game takes away every object with sparks at a hit, and for some bullets that is the bullet itself.
     fn remove_particles(&mut self, flight: &Flight) {
         if flight.settings.removes_particles {
             self.state = BulletState::Sits { seconds_left: 0.0, has_just_hit: false };

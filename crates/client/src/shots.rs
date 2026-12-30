@@ -2,16 +2,20 @@ use std::collections::HashMap;
 
 use fastrand::Rng;
 use glam::{Affine3A, Mat3A, Quat, Vec2, Vec3};
-use sf_characters::{Bullet, BulletState, Burst, Source, Volley};
-use sf_maps::draw::{Flight, Pictures, Shot};
-use sf_physics::math;
+use sf_characters::{Bullet, BulletState, Burst, BurstKind, Source, Volley};
+use sf_maps::draw::{
+    Flight, Node, Pictures, Scene, Shot, ShotAnimation, ShotComponent, ShotEvent, ShotEventAction, ShotEvents,
+};
+use sf_maps::{Animated, Call};
+use sf_physics::math::{self, Vec3 as PhysicsVec3, vec3 as physics_vec3};
+use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property};
 
 use crate::figure::Outline;
 use crate::noises::{Hum, Noise, Sounding};
 use crate::particles::Emitter;
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
-use crate::weapons::Model;
+use crate::weapons::{Model, Thing};
 
 const LEFT_BEHIND_BY_A_HIT: &str = "RemoveParticles";
 
@@ -27,6 +31,15 @@ struct Kind {
     flights: Vec<Flight>,
     bursts: Vec<Option<usize>>,
     ends_with_a_hit: Vec<usize>,
+    events: Vec<ShotEvents>,
+    parted: Vec<bool>,
+    animations: Vec<Option<ShotAnimation>>,
+    drawables: Vec<usize>,
+    drawable_enabled: Vec<bool>,
+    active: Vec<bool>,
+    particles: Vec<usize>,
+    particles_enabled: Vec<bool>,
+    locals: Vec<Affine3A>,
 }
 
 struct Flying {
@@ -35,6 +48,95 @@ struct Flying {
     root: Affine3A,
     bullets: Vec<Bullet>,
     seen: Seen,
+    world: Vec<Affine3A>,
+    active: Vec<bool>,
+    drawable_enabled: Vec<bool>,
+    particles_enabled: Vec<bool>,
+    locals: Vec<Affine3A>,
+    animations: Vec<Option<CodeAnimation>>,
+    pending_plays: Vec<usize>,
+    random: Rng,
+}
+
+fn is_active(parents: &[Option<usize>], states: &[bool], node: usize) -> bool {
+    std::iter::successors(Some(node), |node| parents[*node]).all(|node| states[node])
+}
+
+struct ShotAnimationTarget<'a> {
+    kind: &'a Kind,
+    flying: &'a mut Flying,
+    node: usize,
+    frame: Frame,
+}
+
+impl AnimationTarget for ShotAnimationTarget<'_> {
+    fn has_rect_transform(&self) -> bool {
+        false
+    }
+
+    fn get(&self, which: Property) -> PhysicsVec3 {
+        let animated = match which {
+            Property::LocalPosition | Property::AnchoredPosition => Animated::Position,
+            _ => Animated::Scale,
+        };
+        let value = property(&self.flying.locals[self.node], animated);
+        physics_vec3(value.x, value.y, value.z)
+    }
+
+    fn set(&mut self, which: Property, to: PhysicsVec3) {
+        let animated = match which {
+            Property::LocalPosition | Property::AnchoredPosition => Animated::Position,
+            _ => Animated::Scale,
+        };
+        set_property(&mut self.flying.locals[self.node], animated, Vec3::new(to.x, to.y, to.z));
+    }
+
+    fn set_active(&mut self, on: bool) {
+        let event =
+            ShotEvent { node: self.node, component: ShotComponent::Other, action: ShotEventAction::SetActive(on) };
+        self.flying.apply_event(self.kind, event, self.frame);
+    }
+
+    fn invoke(&mut self, _: &[Call]) {
+        let own = self.kind.animations[self.node].as_ref();
+        for event in own.iter().flat_map(|own| &own.on_end) {
+            self.flying.apply_event(self.kind, *event, self.frame);
+        }
+    }
+
+    fn random_value(&mut self) -> f32 {
+        let between = self.kind.animations[self.node].as_ref().and_then(|own| own.random_value);
+        between.map_or(1.0, |between| self.random_range(between))
+    }
+
+    fn random_range(&mut self, [low, high]: [f32; 2]) -> f32 {
+        low + (high - low) * self.flying.random.f32()
+    }
+}
+
+fn property(local: &Affine3A, animated: Animated) -> Vec3 {
+    let (scale, _, position) = local.to_scale_rotation_translation();
+    match animated {
+        Animated::Scale => scale,
+        Animated::Position => position,
+    }
+}
+
+fn set_property(local: &mut Affine3A, animated: Animated, to: Vec3) {
+    match animated {
+        Animated::Scale => {
+            let (_, rotation, _) = local.to_scale_rotation_translation();
+            local.matrix3 = Mat3A::from_quat(rotation) * Mat3A::from_diagonal(to);
+        }
+        Animated::Position => local.translation = to.into(),
+    }
+}
+
+fn reset_animation(kind: &Kind, local: &mut Affine3A, index: usize) {
+    let Some(animation) = &kind.animations[index] else { return };
+    let (scale, _, position) = kind.locals[index].to_scale_rotation_translation();
+    let base = if animation.own.animates == Animated::Scale { scale } else { position };
+    set_property(local, animation.own.animates, base);
 }
 
 pub struct Shots {
@@ -56,6 +158,45 @@ fn place(bullet: &Bullet) -> Affine3A {
     Affine3A::from_rotation_translation(turn, Vec3::from_array(bullet.at.to_array()))
 }
 
+fn part_scene(scene: &Scene, node: usize) -> Scene {
+    let mut own = scene.copy_of(node);
+    own.drawables.retain(|drawable| drawable.node == 0);
+    own.nodes.truncate(1);
+    own.nodes[0] = Node { active: true, scale: [1.0; 3], ..own.nodes[0].clone() };
+    own.drawables.iter_mut().for_each(|drawable| drawable.enabled = true);
+    own
+}
+
+fn needs_parts(shot: &Shot, flight: usize) -> bool {
+    let root = shot.flights[flight].node;
+    let has_events = shot.events.get(flight).is_some_and(|events| !events.hit.is_empty() || !events.bounce.is_empty());
+    let has_animation = shot.animations.iter().enumerate().any(|(node, animation)| {
+        animation.is_some()
+            && std::iter::successors(Some(node), |node: &usize| shot.scene.nodes[*node].parent)
+                .any(|above| above == root)
+    });
+    has_events || has_animation
+}
+
+pub fn shot_part_models(source: Source, shot: &Shot, flight: usize) -> Vec<(Model, Scene)> {
+    let Some(own) = shot.flights.get(flight) else { return vec![] };
+    if !needs_parts(shot, flight) {
+        return vec![(Model::Shot { source, flight: flight as u8 }, shot.scene.copy_of(own.node))];
+    }
+    let is_under = |node: usize| {
+        std::iter::successors(Some(node), |node: &usize| shot.scene.nodes[*node].parent).any(|above| above == own.node)
+    };
+    shot.scene
+        .drawables
+        .iter()
+        .filter(|drawable| is_under(drawable.node))
+        .map(|drawable| {
+            let model = Model::Part { of: Thing::Made(source), node: drawable.node as u16 };
+            (model, part_scene(&shot.scene, drawable.node))
+        })
+        .collect()
+}
+
 pub fn volleys<'a>(shots: &'a [Option<Shot>], pictures: &'a Pictures) -> impl Iterator<Item = (Source, &'a Shot)> {
     let shots = shots.iter().enumerate().filter_map(|(weapon, shot)| Some((Source::Shot(weapon), shot.as_ref()?)));
     let effects = pictures.effects.iter().enumerate().map(|(effect, shot)| (Source::Effect(effect), shot));
@@ -71,6 +212,21 @@ impl Kind {
             bursts: shot.flights.iter().map(|flight| first_child(flight.node)).collect(),
             flights: shot.flights.clone(),
             ends_with_a_hit: (0..nodes.len()).filter(is_left).collect(),
+            events: shot.events.clone(),
+            parted: (0..shot.flights.len()).map(|flight| needs_parts(shot, flight)).collect(),
+            animations: shot.animations.clone(),
+            drawables: shot.scene.drawables.iter().map(|drawable| drawable.node).collect(),
+            drawable_enabled: shot.scene.drawables.iter().map(|drawable| drawable.enabled).collect(),
+            active: nodes.iter().map(|node| node.active).collect(),
+            particles: shot.scene.particles.iter().map(|particles| particles.node).collect(),
+            particles_enabled: vec![true; shot.scene.particles.len()],
+            locals: nodes
+                .iter()
+                .map(|node| {
+                    let turn = Quat::from_array(node.rotation);
+                    Affine3A::from_scale_rotation_translation(node.scale.into(), turn, Vec3::from(node.position))
+                })
+                .collect(),
             sight: Sight::new(&shot.scene, first_spark),
         }
     }
@@ -79,19 +235,23 @@ impl Kind {
         self.flights.iter().position(|flight| self.sight.is_under(node, flight.node))
     }
 
-    fn is_gone(&self, node: usize, bullets: &[Bullet]) -> bool {
+    fn is_gone(&self, node: usize, bullets: &[Bullet], flying: &Flying) -> bool {
+        if !is_active(&self.sight.parents, &flying.active, node) {
+            return true;
+        }
         let Some(bullet) = self.bullet_of(node).map(|index| &bullets[index]) else { return false };
         let ended = || self.ends_with_a_hit.iter().any(|above| self.sight.is_under(node, *above));
         bullet.state == BulletState::Gone || (bullet.burst_toward.is_some() && ended())
     }
 
-    fn world(&self, root: Affine3A, bullets: &[Bullet]) -> Vec<Affine3A> {
-        self.sight.placed.changed(|node, mut placed| {
+    fn world(&self, root: Affine3A, bullets: &[Bullet], locals: &[Affine3A]) -> Vec<Affine3A> {
+        self.sight.placed.changed_with_locals(locals, |node, mut placed| {
             if node == 0 {
                 placed = root * placed;
             }
             if let Some(index) = self.flights.iter().position(|flight| flight.node == node) {
-                placed = place(&bullets[index]);
+                let (own_scale, ..) = locals[node].to_scale_rotation_translation();
+                placed = place(&bullets[index]) * Affine3A::from_scale(own_scale);
             }
             if let Some(index) = self.bursts.iter().position(|burst| *burst == Some(node)) {
                 let (scale, turn, _) = placed.to_scale_rotation_translation();
@@ -125,10 +285,42 @@ impl Shots {
         let (position, q) = (volley.root.position, volley.root.rotation);
         let turn = Quat::from_xyzw(q.x, q.y, q.z, q.w);
         let root = Affine3A::from_rotation_translation(turn, Vec3::from_array(position.to_array()));
-        let world = kind.world(root, &volley.bullets);
+        let active = kind.active.clone();
+        let locals = kind.locals.clone();
+        let world = kind.world(root, &volley.bullets, &locals);
         let seen = kind.sight.begin(&world, self.gravity, &mut self.random);
         let (id, source, bullets) = (volley.id, volley.source, volley.bullets.clone());
-        self.flying.push(Flying { volley: id, source, root, bullets, seen });
+        let (drawable_enabled, particles_enabled) = (kind.drawable_enabled.clone(), kind.particles_enabled.clone());
+        let mut flying = Flying {
+            volley: id,
+            source,
+            root,
+            bullets,
+            seen,
+            world,
+            active,
+            drawable_enabled,
+            particles_enabled,
+            locals,
+            animations: vec![None; kind.animations.len()],
+            pending_plays: vec![],
+            random: self.random.fork(),
+        };
+        for (index, own) in kind.animations.iter().enumerate() {
+            let Some(own) = own else { continue };
+            let settings = own.own.clone();
+            let active_here = is_active(&kind.sight.parents, &flying.active, index);
+            let animation = {
+                let mut target = ShotAnimationTarget { kind, flying: &mut flying, node: index, frame: Frame::of(0.0) };
+                let mut animation = CodeAnimation::awake(&settings, &mut target);
+                if own.enabled && active_here {
+                    animation.on_enable(Frame::of(0.0), &mut target);
+                }
+                animation
+            };
+            flying.animations[index] = Some(animation);
+        }
+        self.flying.push(flying);
     }
 
     pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], seconds: f32) {
@@ -144,6 +336,7 @@ impl Shots {
             self.begin(volley);
             self.last_seen = volley.id;
         }
+        let frame = Frame::of(seconds);
         for burst in bursts {
             if let Source::Shot(weapon) = burst.source {
                 let noise = Noise::Hit { weapon: weapon as u8, after_seconds: burst.after_seconds };
@@ -151,12 +344,12 @@ impl Shots {
             }
             let flying = self.flying.iter_mut().find(|flying| flying.volley == burst.volley);
             if let Some((flying, kind)) = flying.zip(self.kinds.get(&burst.source)) {
-                flying.burst(kind, burst.bullet);
+                flying.burst(kind, burst, frame);
             }
         }
         for flying in &mut self.flying {
             let Some(kind) = self.kinds.get(&flying.source) else { continue };
-            flying.step(kind, seconds);
+            flying.step(kind, frame);
         }
     }
 
@@ -171,41 +364,213 @@ impl Shots {
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
         const NOT_A_DEVICE: u64 = 1 << 62;
         self.each().flat_map(|(kind, flying)| {
-            let hums =
-                kind.sight.hums(&flying.seen, NOT_A_DEVICE | flying.volley, |node| kind.sight.placed.shown[node]);
+            let hums = kind.sight.hums(&flying.seen, NOT_A_DEVICE | flying.volley, |node| {
+                is_active(&kind.sight.parents, &flying.active, node)
+            });
             hums.map(|(_, hum)| hum)
         })
     }
 
     pub fn models(&self) -> impl Iterator<Item = (Model, Affine3A)> {
-        self.each().flat_map(|(_, flying)| {
-            let bullets = flying.bullets.iter().enumerate().filter(|(_, bullet)| bullet.state != BulletState::Gone);
-            bullets.map(|(flight, bullet)| (Model::Shot { source: flying.source, flight: flight as u8 }, place(bullet)))
+        self.each().flat_map(|(kind, flying)| {
+            let mut models = Vec::new();
+            for (flight, bullet) in flying.bullets.iter().enumerate() {
+                if bullet.state == BulletState::Gone {
+                    continue;
+                }
+                if !kind.parted[flight] {
+                    let node = kind.flights[flight].node;
+                    if !kind.is_gone(node, &flying.bullets, flying) {
+                        let model = Model::Shot { source: flying.source, flight: flight as u8 };
+                        models.push((model, place(bullet)));
+                    }
+                    continue;
+                }
+                for (index, node) in kind.drawables.iter().enumerate() {
+                    if kind.bullet_of(*node) != Some(flight)
+                        || !is_active(&kind.sight.parents, &flying.active, *node)
+                        || !flying.drawable_enabled[index]
+                        || kind.is_gone(*node, &flying.bullets, flying)
+                    {
+                        continue;
+                    }
+                    let model = Model::Part { of: Thing::Made(flying.source), node: *node as u16 };
+                    models.push((model, flying.world[*node]));
+                }
+            }
+            models
         })
     }
 
     pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {
         self.each().flat_map(|(kind, flying)| {
-            kind.sight
-                .emitters(&flying.seen, |node| kind.sight.placed.shown[node] && !kind.is_gone(node, &flying.bullets))
+            kind.sight.emitters(&flying.seen, |node| {
+                is_active(&kind.sight.parents, &flying.active, node) && !kind.is_gone(node, &flying.bullets, flying)
+            })
         })
     }
 
     pub fn ribbons(&self) -> impl Iterator<Item = (usize, Outline)> {
-        self.each()
-            .flat_map(|(kind, flying)| kind.sight.ribbons(&flying.seen, |node| !kind.is_gone(node, &flying.bullets)))
+        self.each().flat_map(|(kind, flying)| {
+            kind.sight.ribbons(&flying.seen, |node| !kind.is_gone(node, &flying.bullets, flying))
+        })
     }
 }
 
 impl Flying {
-    fn burst(&mut self, kind: &Kind, bullet: usize) {
-        let Some(burst) = kind.bursts[bullet] else { return };
-        self.seen.play(&kind.sight, |node| kind.sight.is_under(node, burst));
+    fn with_animation(
+        &mut self,
+        kind: &Kind,
+        index: usize,
+        frame: Frame,
+        act: impl FnOnce(&mut CodeAnimation, &mut ShotAnimationTarget<'_>),
+    ) {
+        if let Some(mut animation) = self.animations[index].take() {
+            let mut target = ShotAnimationTarget { kind, flying: self, node: index, frame };
+            act(&mut animation, &mut target);
+            if !is_active(&kind.sight.parents, &target.flying.active, index) {
+                animation.on_disable(&mut target);
+            }
+            self.animations[index] = Some(animation);
+            while let Some(pending) = self.pending_plays.iter().position(|pending| *pending == index) {
+                self.pending_plays.remove(pending);
+                self.play_animation(kind, index, frame);
+            }
+        }
     }
 
-    fn step(&mut self, kind: &Kind, seconds: f32) {
-        let world = kind.world(self.root, &self.bullets);
-        self.seen.step(&kind.sight, &world, seconds);
+    fn enable_animation(&mut self, kind: &Kind, index: usize, frame: Frame) {
+        if !is_active(&kind.sight.parents, &self.active, index) {
+            return;
+        }
+        self.with_animation(kind, index, frame, |animation, target| animation.on_enable(frame, target));
+    }
+
+    fn disable_animation(&mut self, kind: &Kind, index: usize, frame: Frame) {
+        self.with_animation(kind, index, frame, |animation, target| animation.on_disable(target));
+    }
+
+    fn play_animation(&mut self, kind: &Kind, index: usize, frame: Frame) {
+        if self.animations[index].is_none() {
+            self.pending_plays.push(index);
+            return;
+        }
+        if !is_active(&kind.sight.parents, &self.active, index) {
+            return;
+        }
+        self.with_animation(kind, index, frame, |animation, target| animation.play(frame, target));
+    }
+
+    fn burst(&mut self, kind: &Kind, burst: &Burst, frame: Frame) {
+        if let Some(spark) = kind.bursts[burst.bullet] {
+            self.seen.play(&kind.sight, |node| kind.sight.is_under(node, spark));
+        }
+        let own = &kind.events[burst.bullet];
+        let events = match burst.kind {
+            BurstKind::Hit => own.hit.as_slice(),
+            BurstKind::Bounce => own.bounce.as_slice(),
+            BurstKind::Neither => &[],
+        };
+        for event in events {
+            self.apply_event(kind, *event, frame);
+        }
+    }
+
+    fn set_active_event(&mut self, kind: &Kind, event: ShotEvent, on: bool, frame: Frame) {
+        self.active[event.node] = on;
+        for index in 0..self.animations.len() {
+            if !kind.sight.is_under(event.node, index) {
+                continue;
+            }
+            if on {
+                self.enable_animation(kind, index, frame);
+            } else {
+                self.disable_animation(kind, index, frame);
+            }
+        }
+        for (index, node) in kind.particles.iter().enumerate() {
+            if !kind.sight.is_under(event.node, *node) {
+                continue;
+            }
+            if let Some(emitter) = self.seen.emitter(&kind.sight, *node) {
+                if on && self.particles_enabled[index] {
+                    emitter.play();
+                } else if !on {
+                    emitter.stop();
+                }
+            }
+        }
+    }
+
+    fn set_enabled_event(&mut self, kind: &Kind, event: ShotEvent, on: bool, frame: Frame) {
+        if matches!(event.component, ShotComponent::Renderer | ShotComponent::Other) {
+            for (index, node) in kind.drawables.iter().enumerate() {
+                if *node == event.node {
+                    self.drawable_enabled[index] = on;
+                }
+            }
+        }
+        if event.component == ShotComponent::Particles
+            && let Some(index) = kind.particles.iter().position(|node| *node == event.node)
+        {
+            self.particles_enabled[index] = on;
+            if let Some(emitter) = self.seen.emitter(&kind.sight, event.node) {
+                if on { emitter.play() } else { emitter.stop() }
+            }
+        }
+        if event.component == ShotComponent::Animation {
+            if on {
+                self.enable_animation(kind, event.node, frame);
+            } else {
+                reset_animation(kind, &mut self.locals[event.node], event.node);
+            }
+        }
+    }
+
+    fn apply_event(&mut self, kind: &Kind, event: ShotEvent, frame: Frame) {
+        match event.action {
+            ShotEventAction::SetActive(on) => self.set_active_event(kind, event, on, frame),
+            ShotEventAction::SetEnabled(on) => self.set_enabled_event(kind, event, on, frame),
+            ShotEventAction::Play | ShotEventAction::Go => self.play_event(kind, event, frame),
+            ShotEventAction::Stop => {
+                if matches!(event.component, ShotComponent::Particles | ShotComponent::Other)
+                    && let Some(emitter) = self.seen.emitter(&kind.sight, event.node)
+                {
+                    emitter.stop();
+                }
+            }
+            ShotEventAction::Shake => {}
+        }
+    }
+
+    fn play_event(&mut self, kind: &Kind, event: ShotEvent, frame: Frame) {
+        match event.component {
+            ShotComponent::Particles | ShotComponent::Other => {
+                self.seen.play(&kind.sight, |node| node == event.node);
+            }
+            ShotComponent::Animation => self.play_animation(kind, event.node, frame),
+            ShotComponent::PlayMoves => {
+                self.seen.play(&kind.sight, |node| kind.sight.is_under(event.node, node));
+                for index in 0..self.animations.len() {
+                    if kind.sight.is_under(event.node, index) {
+                        self.play_animation(kind, index, frame);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn step(&mut self, kind: &Kind, frame: Frame) {
+        for index in 0..self.animations.len() {
+            self.with_animation(kind, index, frame, |animation, target| {
+                animation.after_the_updates(frame, target);
+                animation.end_of_frame(frame, target);
+            });
+        }
+        let world = kind.world(self.root, &self.bullets, &self.locals);
+        self.seen.step(&kind.sight, &world, frame.seconds);
+        self.world = world;
     }
 }
 
@@ -214,12 +579,17 @@ mod tests {
     use std::sync::Arc;
 
     use glam::{Mat3A, Quat};
-    use sf_characters::{Brawl, Source, puppet::puppet};
-    use sf_maps::PhysicsSettings;
+    use sf_characters::puppet::{GUN, puppet};
+    use sf_characters::{Brawl, Burst, BurstKind, Source};
+    use sf_maps::draw::{
+        Drawable, Look, Node, Pictures, Scene, Shot, ShotAnimation, ShotComponent, ShotEvent, ShotEventAction,
+        ShotEvents,
+    };
+    use sf_maps::{Animated, Curve, Key, PhysicsSettings};
     use sf_physics::math::{Quat as MathQuat, Transform, vec3};
     use sf_stage::Stage;
 
-    use super::place;
+    use super::{Shots, place};
 
     #[test]
     fn a_needle_keeps_its_recorded_roll_when_drawn() {
@@ -240,5 +610,89 @@ mod tests {
         let actual = placed.matrix3.to_cols_array();
         let wanted = expected.to_cols_array();
         assert!(actual.iter().zip(wanted).all(|(a, e)| (*a - e).abs() < 1e-6), "{actual:?}");
+    }
+
+    #[test]
+    fn the_parts_of_a_shot_fly_with_it_and_its_animation_plays_and_ends_as_in_the_game() {
+        let node = |parent, position, scale: f32| Node {
+            name: "part".to_owned(),
+            parent,
+            active: true,
+            position,
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [scale; 3],
+            scripts: vec![],
+            layer: 0,
+            mass: None,
+        };
+        let nodes = vec![node(None, [0.0; 3], 2.0), node(Some(0), [0.0, 1.0, 0.0], 1.0), node(Some(0), [0.0; 3], 1.0)];
+        let drawable = |node| Drawable {
+            node,
+            enabled: true,
+            look: Look::Mesh(None),
+            materials: vec![],
+            layer: 0,
+            order: 0,
+            place_in_file: 0,
+        };
+        let key = |time| Key { time, value: 3.0 * time, slope_in: 3.0, slope_out: 3.0 };
+        let grows = sf_maps::CodeAnimation {
+            animates: Animated::Position,
+            looping: true,
+            play_on_awake: true,
+            disables_object: false,
+            in_real_time: false,
+            axes: [false, true, false],
+            curve: Curve { keys: vec![key(0.0), key(1.0)] },
+            duration: 1.0,
+            random_duration: 0.0,
+            multiplier: 1.0,
+            first_delay: 0.0,
+            loops: 0,
+            on_end: vec![],
+            synced: false,
+        };
+        let switches =
+            |on| ShotEvent { node: 2, component: ShotComponent::Other, action: ShotEventAction::SetActive(on) };
+        let grows = ShotAnimation { own: grows, on_end: vec![switches(false)], random_value: None, enabled: true };
+        let mut anatomy = puppet();
+        let simulated = anatomy.armory[GUN].shot.clone().expect("the gun shoots");
+        let shot = Shot {
+            scene: Scene { nodes, drawables: vec![drawable(1), drawable(2)], ..Scene::default() },
+            flights: vec![simulated.flights[0].settings],
+            events: vec![ShotEvents { hit: vec![switches(true)], bounce: vec![] }],
+            animations: vec![None, Some(grows), None],
+            seconds: 5.0,
+        };
+        anatomy.bursts = Arc::new(vec![simulated]);
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut brawl = Brawl::new(anatomy);
+        let root = Transform { position: vec3(0.0, 4.0, 6.0), rotation: MathQuat::IDENTITY };
+        brawl.make(&mut stage, Source::Effect(0), root, None);
+        let mut shots = Shots::new(&[], &Pictures { effects: vec![shot], spawnables: vec![] }, 0.0);
+        let heights = |shots: &Shots| shots.models().map(|(_, at)| at.translation.y).collect::<Vec<_>>();
+        let is_near = |found: Vec<f32>, wanted: &[f32]| {
+            found.len() == wanted.len() && found.iter().zip(wanted).all(|(found, wanted)| (found - wanted).abs() < 1e-4)
+        };
+        shots.follow(&brawl.volleys, &[], 0.5);
+        assert!(is_near(heights(&shots), &[4.0 + 2.0 * (1.0 + 3.0 * 0.5), 4.0]), "{:?}", heights(&shots));
+        let hit = Burst {
+            volley: brawl.volleys[0].id,
+            source: Source::Effect(0),
+            bullet: 0,
+            after_seconds: 0.0,
+            struck: None,
+            force_added: None,
+            kind: BurstKind::Hit,
+        };
+        for _ in 0..2 {
+            shots.follow(&brawl.volleys, &[], 0.5);
+            shots.follow(&brawl.volleys, &[], 0.5);
+            assert_eq!(heights(&shots).len(), 1, "the end of the animation hides the other part");
+            shots.follow(&brawl.volleys, &[hit], 0.0);
+            assert_eq!(heights(&shots).len(), 2, "the hit shows it again");
+        }
+        shots.follow(&brawl.volleys, &[Burst { kind: BurstKind::Neither, ..hit }], 0.0);
+        assert_eq!(heights(&shots).len(), 2);
     }
 }

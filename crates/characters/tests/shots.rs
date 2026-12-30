@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, BulletState, Moment, Report, Shot};
+use sf_characters::{Brawl, BulletState, BurstKind, Moment, Report, Shot};
 use sf_maps::draw::{Flight, Gravity, ProjectileBounce};
 use sf_maps::{Body, Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
 use sf_physics::math::{Vec3, vec3};
@@ -84,6 +84,7 @@ fn a_bullet_that_hits_someone_counts_for_the_shooter_and_a_bounce_does_not() {
     let mut bouncy = Range::new(bounces, &[([0.0, 0.0, 5.5], [1.0, 50.0, 1.0])]);
     bouncy.fire(Vec3::ZERO, 8);
     assert_eq!(bouncy.brawl.fighters[0].stats.bullets_missed, 0);
+    assert!(bouncy.brawl.bursts.iter().any(|burst| burst.kind == BurstKind::Bounce));
 }
 
 #[test]

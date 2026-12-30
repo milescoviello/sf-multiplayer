@@ -35,7 +35,10 @@ pub use screen::{
     Along, Button, ChatRules, Click, Element, Filling, Frame, Label, Neighbours, OptionButton, Panel, PauseMenu,
     Picture, Screen, Upward, calls, code_animation,
 };
-pub use shots::{Flight, Gravity, ProjectileBounce, ProjectileCollision, RayCastForward, Shot};
+pub use shots::{
+    Flight, Gravity, ProjectileBounce, ProjectileCollision, RayCastForward, Shot, ShotAnimation, ShotComponent,
+    ShotEvent, ShotEventAction, ShotEvents,
+};
 pub use sprite::Sprite;
 pub(crate) use voice::AudioSource;
 pub use voice::Voice;
