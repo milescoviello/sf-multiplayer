@@ -50,3 +50,32 @@ fn draws_when_it_awakes(part: &Part) -> Option<[f32; 2]> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::{Node, Part};
+
+    use super::{Draw, in_the_order_of_waking};
+
+    #[test]
+    fn a_map_wakes_in_the_order_of_its_file_and_a_copy_from_the_last_to_the_first() {
+        let node = |file_orders: Vec<i64>| Node {
+            name: "Random".into(),
+            parent: None,
+            active: true,
+            layer: 0,
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            parts: file_orders.iter().map(|_| Part::RandomValue { min: 0.0, max: 1.0 }).collect(),
+            file_orders,
+        };
+        let nodes = [node(vec![30, 10]), node(vec![20]), node(vec![5])];
+        let order = |is_a_scene: bool| {
+            let draws = in_the_order_of_waking(&nodes, |node| node != 2, is_a_scene).into_iter();
+            draws.map(|Draw { node, place, .. }| (node, place)).collect::<Vec<_>>()
+        };
+        assert_eq!(order(true), [(0, 1), (1, 0), (0, 0)]);
+        assert_eq!(order(false), [(0, 0), (1, 0), (0, 1)]);
+    }
+}

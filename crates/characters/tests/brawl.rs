@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
 use sf_characters::{
-    BowHandler, Brawl, Clips, Damage, Event, HealthHandler, Input, Leftover, Limb, Moment, OneShot, Piece, Report,
-    Stance, Thing, Toss,
+    BowHandler, Brawl, Clips, Damage, EndOfTheRound, Event, HealthHandler, Input, Leftover, Limb, Moment, OneShot,
+    Piece, Report, Stance, Thing, Toss,
 };
 use sf_maps::draw::ShakingCamera;
 use sf_maps::{Body, Hazard, Makes, Node, Part, PhysicsSettings, UnityRandom};
@@ -122,6 +122,43 @@ fn a_punch_hurts() {
         other => panic!("{other:?}"),
     });
     assert_eq!(targets.collect::<Vec<_>>(), [(1, false, -1500.0), (1, true, -3000.0), (0, true, -1500.0)]);
+}
+
+#[test]
+fn a_step_is_heard_a_tenth_of_a_second_later_and_only_from_who_is_moved_here() {
+    let steps = |has_control: bool| {
+        let mut arena = Arena::new(&[0.0]);
+        arena.brawl.fighters[0].controller.has_control = has_control;
+        arena.inputs[0].movement = RIGHT;
+        let mut last = arena.brawl.fighters[0].info.left_side_forward;
+        let (mut stepped, mut heard) = (vec![], vec![]);
+        for frame in 0..60 {
+            arena.play(1);
+            let now = arena.brawl.fighters[0].info.left_side_forward;
+            stepped.extend((now != std::mem::replace(&mut last, now)).then_some(frame));
+            heard.extend(arena.heard(0).contains(&(Clips::Steps, 0.2)).then_some(frame));
+        }
+        (stepped, heard)
+    };
+    let (stepped, heard) = steps(true);
+    assert!(!heard.is_empty());
+    assert!(heard.iter().zip(&stepped).all(|(heard, stepped)| heard - stepped == 6), "{stepped:?} {heard:?}");
+    assert!(steps(false).1.is_empty());
+}
+
+#[test]
+fn the_hit_that_ends_a_round_leaves_the_numbers_of_the_end_to_the_match() {
+    let mut arena = Arena::new(&[2.0, -2.0]);
+    let kill = |arena: &mut Arena, players_alive: usize, draws: usize| {
+        arena.brawl.end_of_the_round = EndOfTheRound { players_alive, draws };
+        let before = arena.stage.random.clone();
+        arena.hurt(0, 500.0);
+        let mut passed = before.clone();
+        (0..100).find(|_| passed.state() == arena.stage.random.state() || passed.next_state() == 0).expect("few draws")
+    };
+    let of_the_death = kill(&mut arena, 3, 5);
+    let mut arena = Arena::new(&[2.0, -2.0]);
+    assert_eq!(kill(&mut arena, 2, 5), of_the_death + 5);
 }
 
 #[test]
@@ -402,6 +439,22 @@ fn a_weapon_of_the_boss_turns_into_the_next_one_after_a_shot() {
     let fighter = &arena.brawl.fighters[0];
     assert_eq!(fighter.held.as_ref().map(|held| held.weapon), Some(SWORD));
     assert!(fighter.fighting.counter < -1.9 && arena.brawl.loose.is_empty());
+}
+
+#[test]
+fn a_grab_that_still_runs_takes_hold_of_the_next_weapon_as_well() {
+    let grips = |takes: &[usize]| {
+        let mut arena = Arena::new(&[0.0]);
+        for weapon in takes {
+            arena.brawl.fighters[0].take(*weapon);
+            arena.play(1);
+        }
+        arena.play(30);
+        let fighter = &arena.brawl.fighters[0];
+        let ends = [fighter.bodies[Limb::RightHand as usize], fighter.held.as_ref().expect("a weapon").body()];
+        arena.stage.scene.joints.iter().filter(|joint| joint.bodies == ends.map(Some)).count()
+    };
+    assert_eq!([grips(&[SWORD]), grips(&[GUN, SWORD])], [1, 2]);
 }
 
 #[test]

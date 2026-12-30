@@ -529,3 +529,42 @@ fn present(fighters: &mut [Fighter]) -> impl Iterator<Item = &mut Fighter> {
 pub(crate) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {
     scene.bodies[body].shove(impulse, Push::Impulse);
 }
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::PhysicsSettings;
+    use sf_physics::math::{Quat, vec3};
+    use sf_physics::{Contact, Touched};
+
+    use super::*;
+    use crate::Toss;
+    use crate::puppet::{GUN, puppet};
+
+    #[test]
+    fn two_that_hit_each_other_hear_of_it_in_the_order_of_the_engine() {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut brawl = Brawl::new(puppet());
+        let mut lay =
+            |along: f32| brawl.lay(&mut stage, GUN, vec3(0.0, 5.0, along), Quat::IDENTITY, Toss::Falls).expect("a gun");
+        let guns = [lay(0.0), lay(3.0)];
+        let before = vec![Vec3::ZERO; stage.scene.bodies.len()];
+        let shape_of = |body: BodyId| {
+            let mut shapes = stage.scene.shapes.iter();
+            shapes.position(|shape| shape.body == Some(body)).expect("a solid gun")
+        };
+        let [first, second] = guns.map(shape_of);
+        for (shapes, expected) in [((first, second), guns), ((second, first), [guns[1], guns[0]])] {
+            let touched = Touched {
+                shapes,
+                contacts: vec![Contact { point: Vec3::ZERO, normal: UP, separation: 0.0 }],
+                is_new: true,
+            };
+            let heard = brawl.what_is_heard_of(&[touched], &stage.scene, &before);
+            let things = heard.iter().filter_map(|heard| match heard {
+                Heard::Thing { thing, .. } => Some(*thing),
+                _ => None,
+            });
+            assert_eq!(things.collect::<Vec<_>>(), expected);
+        }
+    }
+}

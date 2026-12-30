@@ -2,7 +2,7 @@ use sf_maps::evaluate;
 use sf_physics::casts::{self, Hit};
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::{direction, turn_turn, turn_vector};
-use sf_physics::unity::{Object, from_euler_degrees, look_along, stored_rotation};
+use sf_physics::unity::{from_euler_degrees, look_along, stored_rotation};
 use sf_physics::{Cast, Scene};
 use sf_stage::Stage;
 

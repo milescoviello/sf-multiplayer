@@ -22,3 +22,20 @@ impl Stage {
         PictureNoise::drawn(&mut self.random)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::UnityRandom;
+
+    use super::PictureNoise;
+
+    #[test]
+    fn three_cameras_draw_six_numbers_in_every_frame_and_the_main_one_first() {
+        let mut random = UnityRandom::new(7);
+        let mut same = random.clone();
+        let PictureNoise { main_camera, camera_pause, screenshot_camera } = PictureNoise::drawn(&mut random);
+        let drawn: Vec<f32> = (0..6).map(|_| same.value()).collect();
+        assert_eq!([main_camera, camera_pause, screenshot_camera].concat(), drawn);
+        assert_eq!(random.state(), same.state());
+    }
+}
