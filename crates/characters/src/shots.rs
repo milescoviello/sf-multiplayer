@@ -6,7 +6,7 @@ use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_a
 use sf_physics::{BodyId, ShapeId};
 use sf_stage::Stage;
 
-use crate::devices::{Source, Stuck, shakes, shakes_called};
+use crate::devices::{Source, Stuck, explosions, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
 use crate::projectile_bounce::ProjectileBounce;
@@ -69,16 +69,15 @@ impl OnHit {
                     found.opens = Opening::called_by(&impact.calls, tree);
                     let hidden = impact.calls.iter().find(|call| call.action == CallAction::SetActive { on: false });
                     found.hides = hidden.map(|call| call.node as usize);
-                    let explodes = impact.calls.iter().find(|call| call.action == CallAction::Explode);
                     found.shakes = impact.calls.iter().find_map(|call| match call.action {
                         CallAction::Shake { which } => shakes_called(tree, call.node as usize, which).next().copied(),
                         _ => None,
                     });
-                    found.explodes = explodes.and_then(|call| {
-                        tree.nodes[call.node as usize].parts.iter().find_map(|part| match part {
-                            Part::Explosion(explosion) => Some(*explosion),
-                            _ => None,
-                        })
+                    found.explodes = impact.calls.iter().find_map(|call| match call.action {
+                        CallAction::Explode { which } => {
+                            explosions(tree, call.node as usize).nth(which.unwrap_or_default()).copied()
+                        }
+                        _ => None,
                     });
                 }
                 Part::Sticks { makes } => found.sticks = Some(usize::from(*makes)),
@@ -409,7 +408,7 @@ impl Brawl {
             self.open(stage, &opening, bullet, volley.shooter);
         }
         if let Some(explosion) = on_hit.explodes {
-            self.blast(stage, bullet.at, &explosion, None, None);
+            crate::Explosion::new(&explosion, None).explode(self, stage, bullet.at);
         }
     }
 

@@ -1,4 +1,4 @@
-use sf_maps::{Explosion, Part};
+use sf_maps::Part;
 use sf_physics::Cast;
 use sf_physics::casts;
 use sf_physics::math::Vec3;
@@ -8,6 +8,7 @@ use sf_stage::{Level, Stage};
 
 use crate::body_part::{BodyPart, Wound};
 use crate::devices::{Scorch, explosions, parts};
+use crate::explosion::Explosion;
 use crate::fighter::Brawl;
 use crate::health_handler::DamageType;
 
@@ -78,7 +79,8 @@ impl Brawl {
         let forward = turn_vector(own.rotation, FORWARD);
         let holder = level.tree.nodes[beam.explosion].parent;
         let holder = holder.map_or_else(Object::world, |holder| level.object_of(holder as usize));
-        let explosions: Vec<Explosion> = explosions(&level.tree, beam.explosion).copied().collect();
+        let explosions = explosions(&level.tree, beam.explosion).map(|own| Explosion::new(own, None));
+        let explosions: Vec<Explosion> = explosions.collect();
         let [from, to] = beam.ends;
         let (reach, along) = (length(to - from), casts::direction(to - from));
         for (shape, hit) in stage.scene.all_in_the_way(&Cast { from, along, reach, radius: 0.0 }, |_| true) {
@@ -91,7 +93,7 @@ impl Brawl {
             self.scorches.push(Scorch { device: id, beam: index, at: hit.point, toward: hit.normal });
             let there = holder.point(holder.inverse_point(hit.point));
             for explosion in &explosions {
-                self.blast(stage, there, explosion, None, None);
+                explosion.explode(self, stage, there);
             }
             if let Some(body) = body {
                 let wound = Wound { damage: beam.damage, position: hit.point, direction: forward, damager: by };

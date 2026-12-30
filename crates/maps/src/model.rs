@@ -539,7 +539,7 @@ pub enum CallAction {
     StartCounting,
     CountDown,
     Spawn,
-    Explode,
+    Explode { which: Option<usize> },
     Destroy,
     PlayMoves,
     FireTimeEvent,
@@ -707,16 +707,16 @@ pub enum Faces {
 pub struct Explosion {
     pub radius: f32,
     pub force: f32,
-    pub object_force: f32,
-    pub object_velocity: f32,
+    pub non_player_force: f32,
+    pub non_player_velocity_change: f32,
     pub damage: f32,
-    pub at_start: bool,
-    pub repeats_for: f32,
-    pub stops_motion: bool,
-    #[serde(default)]
-    pub knocks_down_for: f32,
-    #[serde(default)]
-    pub shake: f32,
+    pub screen_shake_force: f32,
+    pub fall: f32,
+    pub auto: bool,
+    pub only_this_layer: i32,
+    pub spam: bool,
+    pub remove_force: bool,
+    pub stop_after: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: who an explosion belongs to
+
+- Only a thing with a fuse, such as a grenade, tells its explosion who threw it. A death by the spray or by a fire that sticks
+  counts for nobody, as in the game.
+- An event sets off the explosion it names and no longer every one on the same object.
+
 ## 2026-12-30: black holes to the digit
 
 - A black hole goes through everything there is in the order of the game, and pulls what fell from the sky or is dropped

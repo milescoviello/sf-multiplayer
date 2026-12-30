@@ -4,6 +4,11 @@ BlackHole.FixedUpdate	port	crates/characters/src/black_hole.rs::BlackHole::fixed
 BlackHole.OnDisabled	inline	crates/characters/src/black_hole.rs::Brawl::on_match_ended	nothing calls it: the message of the engine is OnDisable	alike in matches/black-hole-weapons
 BlackHole.OnMatchEnded	own	crates/characters/src/black_hole.rs::Brawl::on_match_ended	missing: the achievement
 BlackHole.Start	port	crates/characters/src/black_hole.rs::BlackHole::start	with Brawl::find_rigidbodies	alike in matches/black-hole-weapons
+DamagerHolder..ctor	inline	crates/characters/src/explosion.rs::Explosion::of_a_device	a mark: who made the object it is on	alike in blasts/*
+Explosion..ctor	inline	crates/characters/src/explosion.rs::Explosion::new	the values a script starts with	alike in blasts/*
+Explosion.Explode	port	crates/characters/src/explosion.rs::Explosion::explode	with overlap_sphere, concerns, reach and knock_down	alike in blasts/*
+Explosion.FixedUpdate	port	crates/characters/src/explosion.rs::Explosion::fixed_update		alike in blasts/*
+Explosion.Start	port	crates/characters/src/explosion.rs::Explosion::start		alike in blasts/*
 KillingFloor..ctor	inline	crates/characters/src/killing_floor.rs#all_of	the values a script starts with
 KillingFloor.Start	inline	crates/characters/src/killing_floor.rs#all_of	finds the other parts of the game
 KillingFloor.Update	port	crates/characters/src/killing_floor.rs::Brawl::pass_the_killing_floors	all of them are switched off in the game's maps, so none can be recorded

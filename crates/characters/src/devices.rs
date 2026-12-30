@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use sf_maps::{CallAction, Explosion, Makes, Part, Shake, Tree};
+use sf_maps::{CallAction, Makes, Part, Shake, Tree};
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, between, stored_rotation};
@@ -11,6 +11,7 @@ use crate::anatomy::Limb;
 use crate::beam::Beam;
 use crate::black_hole::BlackHole;
 use crate::body_part::{BodyPart, Wound};
+use crate::explosion::Explosion;
 use crate::fighter::{Brawl, Piece};
 use crate::glue::Glue;
 use crate::health_handler::{Damage, DamageType, HealthHandler};
@@ -36,6 +37,12 @@ pub struct Stuck {
     pub has_begun_to_push: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct ExplosionId {
+    node: usize,
+    place: usize,
+}
+
 #[derive(Clone, Debug)]
 pub struct Device {
     pub id: u64,
@@ -46,6 +53,7 @@ pub struct Device {
     pub(crate) black_hole: Option<BlackHole>,
     pub(crate) glue: Option<Glue>,
     pub(crate) beams: Vec<Beam>,
+    explosions: Vec<(ExplosionId, Explosion)>,
     size_at_birth: f32,
     age: f32,
     stuck: Option<Stuck>,
@@ -79,7 +87,7 @@ pub(crate) fn tree(makes: &Makes, source: Source) -> Option<&Tree> {
     }
 }
 
-pub(crate) fn explosions(tree: &Tree, node: usize) -> impl Iterator<Item = &Explosion> {
+pub(crate) fn explosions(tree: &Tree, node: usize) -> impl Iterator<Item = &sf_maps::Explosion> {
     tree.nodes[node].parts.iter().filter_map(|part| match part {
         Part::Explosion(explosion) => Some(explosion),
         _ => None,
@@ -189,6 +197,7 @@ impl Brawl {
             black_hole: BlackHole::of(&level, by),
             glue: None,
             beams: Beam::all_of(&level),
+            explosions: Self::explosions_of(&level, id, (source, by)),
             size_at_birth: tree.nodes.first()?.scale[0],
             age: 0.0,
             stuck,
@@ -237,34 +246,24 @@ impl Brawl {
     }
 
     pub(crate) fn push_the_devices(&mut self, stage: &mut Stage) {
-        let seconds = stage.scene.settings.step_seconds;
-        let mut repeated = Vec::new();
         for id in self.devices.keys().copied().filter(|id| !self.yet_to_begin.contains(id)).collect::<Vec<_>>() {
             let Some(mut device) = self.devices.remove(&id) else { continue };
             self.tell_who_is_who(&mut device.level);
             device.level.before_the_step(stage);
-            for (node, part) in parts(&device.level.tree) {
-                match part {
-                    Part::PushesWhatItSticksTo { force } => {
-                        let turn = device.level.place_of(0).rotation;
-                        // The script spends its first step on finding the body it is stuck to.
-                        let Some(stuck) = &mut device.stuck else { continue };
-                        if let Some(body) = stuck.body
-                            && std::mem::replace(&mut stuck.has_begun_to_push, true)
-                        {
-                            stage.scene.bodies[body].shove(turn_vector(turn, FORWARD) * *force, Push::Force);
-                        }
+            for (_, part) in parts(&device.level.tree) {
+                if let Part::PushesWhatItSticksTo { force } = part {
+                    let turn = device.level.place_of(0).rotation;
+                    // The script spends its first step on finding the body it is stuck to.
+                    let Some(stuck) = &mut device.stuck else { continue };
+                    if let Some(body) = stuck.body
+                        && std::mem::replace(&mut stuck.has_begun_to_push, true)
+                    {
+                        stage.scene.bodies[body].shove(turn_vector(turn, FORWARD) * *force, Push::Force);
                     }
-                    Part::Explosion(explosion) if device.age < explosion.repeats_for - seconds => {
-                        repeated.push((id, node, *explosion));
-                    }
-                    _ => {}
                 }
             }
             self.devices.insert(id, device);
-        }
-        for (id, node, explosion) in repeated {
-            self.explode(stage, id, node, &explosion);
+            self.at_the_explosions(stage, id, |_| true, Explosion::fixed_update);
         }
     }
 
@@ -282,12 +281,41 @@ impl Brawl {
         self.note_what_the_devices_have();
     }
 
-    fn explode(&mut self, stage: &mut Stage, id: u64, node: usize, explosion: &Explosion) {
-        let Some(device) = self.devices.get(&id) else { return };
-        let at = device.level.place_of(node).position;
-        let spares = device.level.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::SparesItsMaker));
-        let by = device.by;
-        self.blast(stage, at, explosion, by, by.filter(|_| spares));
+    /// `SpawnObjectAfterDelay` tells its owner to the first explosion of what it makes. A weapon tells it to none.
+    fn explosions_of(level: &Level, id: u64, (source, by): (Source, Option<usize>)) -> Vec<(ExplosionId, Explosion)> {
+        let mut damager = by.filter(|_| !matches!(source, Source::Shot(_)));
+        let mut found = Vec::new();
+        for node in 0..level.tree.nodes.len() {
+            let spares = level.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::SparesItsMaker));
+            for (place, own) in explosions(&level.tree, node).enumerate() {
+                let explosion = Explosion::new(own, damager.take()).of_a_device(id, by.filter(|_| spares));
+                found.push((ExplosionId { node, place }, explosion));
+            }
+        }
+        found
+    }
+
+    fn at_the_explosions(
+        &mut self,
+        stage: &mut Stage,
+        id: u64,
+        is_meant: impl Fn(&ExplosionId) -> bool,
+        act: fn(&mut Explosion, &mut Self, &mut Stage, Vec3),
+    ) {
+        let Some(mut explosions) = self.devices.get_mut(&id).map(|device| std::mem::take(&mut device.explosions))
+        else {
+            return;
+        };
+        for (of, own) in explosions.iter_mut().filter(|(of, _)| is_meant(of)) {
+            let Some(level) = self.devices.get(&id).map(|device| &device.level) else { return };
+            if level.is_active(of.node) {
+                let at = level.place_of(of.node).position;
+                act(own, self, stage, at);
+            }
+        }
+        if let Some(device) = self.devices.get_mut(&id) {
+            device.explosions = explosions;
+        }
     }
 
     /// The engine updates what a script makes from the next frame on.
@@ -332,12 +360,13 @@ impl Brawl {
         for node in 0..nodes {
             let Some(level) = self.devices.get(&id).map(|device| &device.level) else { return };
             let own = level.object_of(node);
-            let explosions: Vec<Explosion> =
-                explosions(&level.tree, node).filter(|own| own.at_start).copied().collect();
             let shakes: Vec<Shake> = shakes(&level.tree, node).filter(|own| own.at_start).copied().collect();
-            for explosion in &explosions {
-                self.explode(stage, id, node, explosion);
-            }
+            self.at_the_explosions(
+                stage,
+                id,
+                |of| of.node == node,
+                |own, brawl, stage, at| own.start(brawl, stage, at),
+            );
             for shake in &shakes {
                 self.shake_at_start(&stage.scene, shake, &own);
             }
@@ -370,10 +399,9 @@ impl Brawl {
         let Some(device) = self.devices.get(&id) else { return };
         let (own, tree) = (device.level.object_of(node), &device.level.tree);
         match action {
-            CallAction::Explode => {
-                for explosion in explosions(tree, node).filter(|own| !own.at_start).copied().collect::<Vec<_>>() {
-                    self.explode(stage, id, node, &explosion);
-                }
+            CallAction::Explode { which } => {
+                let is_meant = |of: &ExplosionId| of.node == node && which.is_none_or(|which| which == of.place);
+                self.at_the_explosions(stage, id, is_meant, |own, brawl, stage, at| own.explode(brawl, stage, at));
             }
             CallAction::KillAllOutOfRange => kill_all_out_of_range::go(self, stage, own.place().position),
             CallAction::Shake { which } => {

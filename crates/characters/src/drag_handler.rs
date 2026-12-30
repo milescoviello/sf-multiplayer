@@ -28,6 +28,10 @@ impl DragHandler {
         }
     }
 
+    pub(crate) fn set_drag_now(body: &mut Body, drag: f32) {
+        (body.drag, body.spin_drag) = (drag, drag);
+    }
+
     pub(crate) fn set_fallen_drag(&mut self) {
         self.is_fallen = true;
     }

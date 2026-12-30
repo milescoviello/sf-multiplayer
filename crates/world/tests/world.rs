@@ -71,14 +71,16 @@ fn blast() -> Tree {
     let explosion = Explosion {
         radius: 3.0,
         force: 800.0,
-        object_force: 10_000.0,
-        object_velocity: 1.0,
+        non_player_force: 10_000.0,
+        non_player_velocity_change: 1.0,
         damage: 5.0,
-        at_start: true,
-        repeats_for: 0.0,
-        stops_motion: false,
-        knocks_down_for: 0.0,
-        shake: 0.0,
+        screen_shake_force: 0.0,
+        fall: 0.0,
+        auto: true,
+        only_this_layer: -1,
+        spam: false,
+        remove_force: false,
+        stop_after: 0.0,
     };
     alone("Blast", vec![Part::Explosion(explosion), Part::RemoveAfter { seconds: 1.0 }])
 }
