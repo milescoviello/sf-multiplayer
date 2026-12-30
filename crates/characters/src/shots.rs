@@ -308,7 +308,7 @@ impl Brawl {
         (shooter, spared): (Option<usize>, Option<usize>),
     ) -> bool {
         let spared = spared.map(|spared| self.fighters[spared].layer);
-        let bullets = self.shot_of(source).map(|shot| {
+        let bullets = self.shot_of(source).filter(|shot| !shot.flights.is_empty()).map(|shot| {
             let mask = |flight: &Flight| {
                 let own = flight.settings.forward;
                 spared.filter(|_| !own.dont_change_mask).map_or(own.mask, |layer| !(1 << (layer % 32)))
@@ -328,7 +328,7 @@ impl Brawl {
             Source::Shot(weapon) => self.anatomy.armory[weapon].settings.charge,
             _ => 1.0,
         };
-        let Some(mut bullets) = bullets.filter(|bullets: &Vec<Bullet>| !bullets.is_empty()) else { return false };
+        let Some(mut bullets) = bullets else { return false };
         for bullet in &mut bullets {
             bullet.forward.speed *= charge;
             bullet.collision.own.damage *= charge;

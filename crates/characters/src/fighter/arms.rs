@@ -48,6 +48,7 @@ pub struct Held {
     pub(crate) drop_sound: i32,
     pub(crate) is_awake: bool,
     pub(crate) has_just_come_on: bool,
+    pub(crate) turn: Option<u64>,
 }
 
 impl Held {
@@ -98,6 +99,7 @@ impl Held {
             drop_sound: armament.settings.drop_sound,
             is_awake: false,
             has_just_come_on: false,
+            turn: None,
         }
     }
 

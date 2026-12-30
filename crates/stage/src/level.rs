@@ -87,13 +87,13 @@ pub enum Happening {
     Carry { body: BodyId, by: Vec3 },
     Called { node: usize, action: CallAction },
     Heard(MapSound),
-    PlayedOneShot { node: usize, clip: usize, volume: f32 },
+    PlayedOneShot { node: usize, clip: usize, volume: f32, pitch: Option<f32> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MapSound {
     GhostPlatform,
-    BreakingIce,
+    BreakingIce { clip: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,6 +115,7 @@ pub enum Materials {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Look {
     pub materials: Materials,
+    pub material: Option<usize>,
     pub texture_offset: Option<f32>,
     pub fades_to_volume: Option<f32>,
 }
@@ -156,7 +157,7 @@ pub struct Level {
     ranks: Vec<usize>,
     pub drawn_when_awake: BTreeMap<(usize, usize), f32>,
     pub(crate) distances_to_hit: BTreeMap<usize, f32>,
-    trigger_damages: Arc<[usize]>,
+    triggers: Arc<[usize]>,
     leaving: Vec<usize>,
     destroyed: Vec<usize>,
     frame: Frame,
@@ -164,8 +165,10 @@ pub struct Level {
     pub(crate) luck: Luck,
 }
 
-fn trigger_damages(tree: &Tree) -> Arc<[usize]> {
-    let is_one = |part: &Part| matches!(part, Part::BurnsInside { .. } | Part::TriggerDamageOnce { .. });
+fn triggers(tree: &Tree) -> Arc<[usize]> {
+    let is_one = |part: &Part| {
+        matches!(part, Part::BurnsInside { .. } | Part::TriggerDamageOnce { .. } | Part::ParticleTrigger { .. })
+    };
     (0..tree.nodes.len()).filter(|node| tree.nodes[*node].parts.iter().any(is_one)).collect()
 }
 
@@ -259,7 +262,7 @@ impl Level {
             ranks: (0..nodes).collect(),
             drawn_when_awake: BTreeMap::new(),
             distances_to_hit: BTreeMap::new(),
-            trigger_damages: trigger_damages(tree),
+            triggers: triggers(tree),
             leaving: vec![],
             destroyed: vec![],
             frame: Frame::of(0.0),
@@ -310,12 +313,12 @@ impl Level {
         is_active(&self.tree.nodes, node)
     }
 
-    pub fn has_trigger_damages(&self) -> bool {
-        !self.trigger_damages.is_empty()
+    pub fn has_triggers(&self) -> bool {
+        !self.triggers.is_empty()
     }
 
-    pub fn active_trigger_damages(&self) -> impl Iterator<Item = usize> {
-        self.trigger_damages.iter().copied().filter(|node| self.is_active(*node))
+    pub fn active_triggers(&self) -> impl Iterator<Item = usize> {
+        self.triggers.iter().copied().filter(|node| self.is_active(*node))
     }
 
     pub fn body_with(&self, node: usize) -> Option<(usize, BodyId)> {
@@ -461,6 +464,11 @@ impl Level {
 
     pub fn strike(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {
         self.run_at(stage, node, self.seconds_now, |script, moment| script.collide(moment, force, multiplier));
+    }
+
+    pub fn on_trigger_stay(&mut self, stage: &mut Stage, node: usize, body: BodyId) {
+        let step_seconds = stage.scene.settings.step_seconds;
+        self.run_at(stage, node, step_seconds, |script, moment| script.on_trigger_stay(moment, body));
     }
 
     pub fn break_at(&mut self, stage: &mut Stage, node: usize, force: Vec3, multiplier: f32) {

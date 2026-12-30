@@ -144,6 +144,24 @@ impl<'a> TreeReader<'a> {
         Ok(node.map(|node| AudioSource::of(self.files, node)).transpose()?.flatten().is_some())
     }
 
+    fn destructible(&mut self, hierarchy: &Hierarchy, at: &Pointer, data: &mut Reader) -> Result<Part> {
+        let base = synced(data)?;
+        let threshold = data.f32()?;
+        data.pointer()?;
+        let (simple, event) = (data.script_bool()?, data.script_bool()?);
+        let calls = scripts::event(data)?;
+        let audio = hierarchy.owner(self.files, at, data.pointer()?)?;
+        Ok(Part::Destructible(Destructible {
+            index: base.index,
+            threshold,
+            simple,
+            event,
+            middle: [0.0; 3],
+            calls: self.calls(hierarchy, at, calls)?,
+            ice_destruction_audio: audio.map(|node| node as NodeId),
+        }))
+    }
+
     fn linked_part(
         &mut self,
         hierarchy: &Hierarchy,
@@ -152,17 +170,7 @@ impl<'a> TreeReader<'a> {
         script: &str,
     ) -> Result<Option<Part>> {
         Ok(Some(match script {
-            "DestructiblePiece" => {
-                let base = synced(data)?;
-                let threshold = data.f32()?;
-                data.pointer()?;
-                let (simple, event) = (data.script_bool()?, data.script_bool()?);
-                let calls = scripts::event(data)?;
-                data.pointer()?;
-                let calls = self.calls(hierarchy, at, calls)?;
-                let middle = [0.0; 3];
-                Part::Destructible(Destructible { index: base.index, threshold, simple, event, middle, calls })
-            }
+            "DestructiblePiece" => self.destructible(hierarchy, at, data)?,
             "CollisionEvent" => {
                 let calls = scripts::event(data)?;
                 let ignore_seconds = data.f32()?;
@@ -678,6 +686,15 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
             Part::RayCast { mask }
         }
         "SetScaleByRayCast" => Part::SetScaleByRayCast,
+        "PlayRandomClip" => Part::PlayRandomClip { clips: data.list(Reader::pointer)?.len() as i32 },
+        "IceDestructionAudio" => Part::IceDestructionAudio { clips: data.list(Reader::pointer)?.len() as i32 },
+        "RandomMaterial" => Part::RandomMaterial { possible_materials: data.list(Reader::pointer)?.len() as i32 },
+        "ParticleTrigger" => {
+            data.pointer()?;
+            let (multiplier, cap) = (data.f32()?, data.u32()? as i32);
+            let clips = data.list(Reader::pointer)?.len() as i32;
+            Part::ParticleTrigger { multiplier, cap, clips }
+        }
         "TriggerDamageOnce" => {
             let [damage, force, shake] = data.floats()?;
             Part::TriggerDamageOnce { damage, force, shake }
@@ -840,7 +857,10 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
             snake.head = snake.head.and_then(new_id);
             return renumber_nodes(&mut snake.segments);
         }
-        Part::Destructible(piece) => &mut piece.calls,
+        Part::Destructible(piece) => {
+            piece.ice_destruction_audio = piece.ice_destruction_audio.and_then(new_id);
+            &mut piece.calls
+        }
         Part::CodeAnimation(animation) => &mut animation.on_end,
         Part::Impact(impact) => &mut impact.calls,
         Part::CollisionEvent { calls, .. } | Part::TimeEvent { calls, .. } | Part::OutOfBoundsEvent { calls, .. } => {

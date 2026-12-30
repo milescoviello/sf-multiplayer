@@ -1055,8 +1055,8 @@ open = ["lasers"]
 "ChainSounds" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
 "FlameAudioHandler" = "test:a_fire_is_heard_for_three_seconds"
 "MusicHandler" = "test:two_special_sources_and_menu_filter_follow_the_game"
-"GhostPlatformSound" = "test:map_sound_cooldowns_match_the_game"
-"IceDestructionAudio" = "test:map_sound_cooldowns_match_the_game"
+"GhostPlatformSound" = "test:a_ghost_platform_is_heard_once_in_a_tenth_of_a_second"
+"IceDestructionAudio" = "test:breaking_ice_is_heard_once_in_half_a_second"
 "lava" = "test:lava_volume_follows_its_pillar_audio"
 
 [[section]]

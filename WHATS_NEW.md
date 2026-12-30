@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: dust, clips and the countdown draw their numbers as well
+
+- Dust that someone rushes through, the clip of an explosion, a black hole or a snake, breaking ice, the paper of a present
+  and the digits of the countdown draw from the generator of the match now. Recorded matches end every frame of the fight
+  with the same state as the game.
+- The clip of breaking ice is the one that the map has drawn. Before, the client picked one by itself.
+- The weapon in a hand is updated after the scripts of all players, as in the game. It was updated together with the one
+  who holds it, so a saw shook the camera otherwise when the other player jumped in the same frame.
+
 ## 2026-12-30: matches on maps nobody picked
 
 - Two scripted players now play random matches in the real game and here. Most of those tried so far are the same to the

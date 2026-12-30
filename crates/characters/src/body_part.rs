@@ -281,6 +281,7 @@ mod tests {
             event: false,
             middle: [0.0, 1.0, 0.0],
             calls: vec![],
+            ice_destruction_audio: None,
         };
         let body = Body {
             file_order: 0,

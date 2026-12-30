@@ -12,7 +12,6 @@ const RIGHT_AFTER_THE_SHOT: f32 = 0.1;
 const NEAR_HIT_VOLUME: f32 = 0.2;
 const VARIATION: f32 = 0.05;
 const GHOST_COOLDOWN: f32 = 0.1;
-const ICE_COOLDOWN: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Noise {
@@ -29,14 +28,14 @@ pub enum Noise {
     Talks,
     TalksOn,
     GhostPlatform,
-    BreakingIce,
+    BreakingIce { clip: usize },
 }
 
 impl From<MapSound> for Noise {
     fn from(sound: MapSound) -> Self {
         match sound {
             MapSound::GhostPlatform => Self::GhostPlatform,
-            MapSound::BreakingIce => Self::BreakingIce,
+            MapSound::BreakingIce { clip } => Self::BreakingIce { clip },
         }
     }
 }
@@ -66,7 +65,6 @@ pub struct Noises {
     loaded: HashMap<SoundId, Arc<Sound>>,
     random: Rng,
     ghost_counter: f32,
-    ice_counter: f32,
 }
 
 fn clips_of(sounds: &FighterSounds, clips: Clips) -> &[SoundId] {
@@ -120,14 +118,14 @@ fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
         Noise::StopsTyping => (&sounds.typing_ends, 1.0),
         Noise::Talks => (&sounds.talks, 1.0),
         Noise::TalksOn => (&sounds.talks_on, 1.0),
-        Noise::GhostPlatform | Noise::BreakingIce => return vec![],
+        Noise::GhostPlatform | Noise::BreakingIce { .. } => return vec![],
     };
     vec![Cue { choices, volume }]
 }
 
 impl Noises {
     pub fn new(sounds: FighterSounds) -> Self {
-        Self { sounds, loaded: HashMap::new(), random: Rng::new(), ghost_counter: 0.0, ice_counter: 0.0 }
+        Self { sounds, loaded: HashMap::new(), random: Rng::new(), ghost_counter: 0.0 }
     }
 
     pub fn tone(&mut self, noise: Noise) -> Option<Tone> {
@@ -146,7 +144,6 @@ impl Noises {
 
     pub fn step(&mut self, seconds: f32) {
         self.ghost_counter += seconds;
-        self.ice_counter += seconds;
     }
 
     pub fn voices(
@@ -155,7 +152,7 @@ impl Noises {
         files: &Sounds,
         map: &MapSounds,
     ) -> sf_maps::Result<Vec<Voice>> {
-        if matches!(noise, Noise::GhostPlatform | Noise::BreakingIce) {
+        if matches!(noise, Noise::GhostPlatform | Noise::BreakingIce { .. }) {
             return self.map_voice(by, noise, map, files);
         }
         let cues = cues(&self.sounds, noise);
@@ -166,20 +163,10 @@ impl Noises {
         picked.into_iter().map(voice).collect()
     }
 
-    fn map_ready(&self, noise: Noise, cooldown: f32) -> bool {
-        match noise {
-            Noise::GhostPlatform => self.ghost_counter >= cooldown,
-            Noise::BreakingIce => self.ice_counter >= cooldown,
-            _ => false,
-        }
-    }
-
-    fn map_played(&mut self, noise: Noise) {
-        match noise {
-            Noise::GhostPlatform => self.ghost_counter = 0.0,
-            Noise::BreakingIce => self.ice_counter = 0.0,
-            _ => {}
-        }
+    fn platform_is_heard(&mut self) -> bool {
+        let is_heard = self.ghost_counter >= GHOST_COOLDOWN;
+        self.ghost_counter = if is_heard { 0.0 } else { self.ghost_counter };
+        is_heard
     }
 
     fn map_voice(
@@ -189,16 +176,12 @@ impl Noises {
         map: &MapSounds,
         files: &Sounds,
     ) -> sf_maps::Result<Vec<Voice>> {
-        let (choices, cooldown) = match noise {
-            Noise::GhostPlatform => (&map.ghost_platform, GHOST_COOLDOWN),
-            Noise::BreakingIce => (&map.ice_destruction, ICE_COOLDOWN),
-            _ => return Ok(vec![]),
+        let sound = match noise {
+            Noise::GhostPlatform if self.platform_is_heard() => self.random.choice(&map.ghost_platform),
+            Noise::BreakingIce { clip } => map.ice_destruction.get(clip),
+            _ => None,
         };
-        if !self.map_ready(noise, cooldown) {
-            return Ok(vec![]);
-        }
-        let Some(sound) = self.random.choice(choices).cloned() else { return Ok(vec![]) };
-        self.map_played(noise);
+        let Some(sound) = sound.cloned() else { return Ok(vec![]) };
         let origin = by.map_or(Origin::Game, Origin::Player);
         Ok(vec![Voice::new(self.load(&sound, files)?, 1.0).from(origin)])
     }
@@ -248,21 +231,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn map_sound_cooldowns_match_the_game() {
+    fn a_ghost_platform_is_heard_once_in_a_tenth_of_a_second() {
         let mut ghost = Noises::new(FighterSounds::default());
         ghost.step(0.09);
-        assert!(!ghost.map_ready(Noise::GhostPlatform, GHOST_COOLDOWN));
+        assert!(!ghost.platform_is_heard());
         ghost.step(0.02);
-        assert!(ghost.map_ready(Noise::GhostPlatform, GHOST_COOLDOWN));
-        ghost.map_played(Noise::GhostPlatform);
-        assert!(!ghost.map_ready(Noise::GhostPlatform, GHOST_COOLDOWN));
-
-        let mut ice = Noises::new(FighterSounds::default());
-        ice.step(0.49);
-        assert!(!ice.map_ready(Noise::BreakingIce, ICE_COOLDOWN));
-        ice.step(0.02);
-        assert!(ice.map_ready(Noise::BreakingIce, ICE_COOLDOWN));
-        ice.map_played(Noise::BreakingIce);
-        assert!(!ice.map_ready(Noise::BreakingIce, ICE_COOLDOWN));
+        assert!(ghost.platform_is_heard() && !ghost.platform_is_heard());
     }
 }

@@ -285,6 +285,20 @@ pub enum Part {
         min: [f32; 2],
         max: [f32; 2],
     },
+    PlayRandomClip {
+        clips: i32,
+    },
+    IceDestructionAudio {
+        clips: i32,
+    },
+    RandomMaterial {
+        possible_materials: i32,
+    },
+    ParticleTrigger {
+        multiplier: f32,
+        cap: i32,
+        clips: i32,
+    },
     TriggerDamageOnce {
         damage: f32,
         force: f32,
@@ -560,6 +574,7 @@ pub struct Destructible {
     pub event: bool,
     pub middle: [f32; 3],
     pub calls: Vec<Call>,
+    pub ice_destruction_audio: Option<NodeId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -593,6 +608,7 @@ pub enum CallAction {
     ForceEvent,
     Shake { which: Option<usize> },
     KillAllOutOfRange,
+    PlayDestruction,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

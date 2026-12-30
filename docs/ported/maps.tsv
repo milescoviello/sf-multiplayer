@@ -149,6 +149,9 @@ PillarHandler.OnCollisionStay	port	crates/stage/src/scripts/pillar_handler.rs::P
 PillarHandler.SetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::set_data	
 PillarHandler.Start	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start		alike in scripts/PillarHandler
 PillarHandler.Update	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::update		alike in scripts/PillarHandler
+RandomMaterial..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with
+RandomMaterial.Start	own	crates/stage/src/scripts/mod.rs#making	the material is drawn, and the client does not use it yet
+RandomMaterial.Update	inline	crates/stage/src/scripts/mod.rs#making	empty in the game
 RandomPitch..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::script_parts	the values of the files
 RandomPitch.Awake	own	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	the pitch is drawn, and the client does not use it yet
 RandomPitch.Update	inline	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	empty in the game

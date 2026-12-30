@@ -24,7 +24,15 @@ fn body(kinematic: bool) -> Part {
 
 fn ice() -> Part {
     let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
-    Part::Destructible(Destructible { index, threshold, simple: false, event: false, middle, calls: vec![] })
+    Part::Destructible(Destructible {
+        index,
+        threshold,
+        simple: false,
+        event: false,
+        middle,
+        calls: vec![],
+        ice_destruction_audio: None,
+    })
 }
 
 fn field() -> (Stage, Brawl) {

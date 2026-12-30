@@ -78,6 +78,7 @@ pub enum Routine {
     InitSyncedObjects { until: f64 },
     StartCountdownAfterSeconds { timer: f32 },
     CountDown { until: f64 },
+    Count,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -143,6 +144,7 @@ impl Game {
                 Routine::InitSyncedObjects { until } => self.let_the_players_go(until),
                 Routine::StartCountdownAfterSeconds { timer } => self.start_countdown_after_seconds(timer),
                 Routine::CountDown { until } => self.count_down(until),
+                Routine::Count => self.count(),
             }
         }
         self.manager.routines.extend(started_in_this_frame);

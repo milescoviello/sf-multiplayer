@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use sf_characters::EndOfTheRound;
+use sf_characters::{CountDown, EndOfTheRound};
 use sf_maps::Travel;
 use sf_physics::BodyId;
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -30,6 +30,7 @@ pub struct GameManager {
     pub presents: BTreeSet<BodyId>,
     spawned_last_weapon_on_left_side: bool,
     has_shown_the_win_text: bool,
+    count_down: CountDown,
     pub is_wait_text_shown: bool,
     playing_countdown: bool,
 }
@@ -54,6 +55,7 @@ impl GameManager {
             presents: BTreeSet::new(),
             spawned_last_weapon_on_left_side: false,
             has_shown_the_win_text: false,
+            count_down: CountDown::default(),
             is_wait_text_shown: false,
             playing_countdown: false,
         }
@@ -295,7 +297,15 @@ impl Game {
         }
         self.time.manager_time = 0.0;
         self.happened.extend([Happening::MapInfoHides, Happening::CountsDown]);
-        self.manager.routines.push(Routine::CountDown { until: self.realtime + COUNTS_FOR });
+        self.manager.count_down.countdown();
+        self.manager.routines.extend([Routine::Count, Routine::CountDown { until: self.realtime + COUNTS_FOR }]);
+    }
+
+    pub(crate) fn count(&mut self) {
+        self.manager.count_down.count(&mut self.stage.random, self.realtime_seconds);
+        if self.manager.count_down.is_counting() {
+            self.manager.routines.push(Routine::Count);
+        }
     }
 
     pub(crate) fn stop_the_countdown(&mut self) {

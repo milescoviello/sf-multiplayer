@@ -37,8 +37,17 @@ fn beside_the_screen(things: impl IntoIterator<Item = Node>) -> Vec<Node> {
 #[test]
 fn a_map_slides_in_and_lets_go_of_all_but_its_pieces() {
     let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
-    let piece =
-        |simple| Part::Destructible(Destructible { index, threshold, simple, event: false, middle, calls: vec![] });
+    let piece = |simple| {
+        Part::Destructible(Destructible {
+            index,
+            threshold,
+            simple,
+            event: false,
+            middle,
+            calls: vec![],
+            ice_destruction_audio: None,
+        })
+    };
     let with = |name, z, part| node(name, Some(0), [0.0, 5.0, z], body(false).into_iter().chain([part]).collect());
     let none = [0.0; 3];
     let pushed = ConstantForce { force: [0.0, 500.0, 0.0], relative_force: none, torque: none, relative_torque: none };
