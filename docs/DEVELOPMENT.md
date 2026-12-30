@@ -140,7 +140,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   On Linux the client needs the ALSA and libudev headers to build (`libasound2-dev`, `libudev-dev`, `alsa-lib-devel`,
   `libudev-devel`); `--silent` starts it without sound.
 - **Progress map:** counted from the code by `sf-progress` and published after every push to `main`; every pull request
-  gets a comment with what it changes. `docs/progress.toml` lists the parts and never says how far they are:
+  gets a comment with what it changes. `docs/progress/` lists the parts, a file for each section in the order of the
+  names, and never says how far they are:
   - a physics scene is green when its recording is in `crates/physics/tests`, new ones appear by themselves;
   - a script runs when code uses it, anything else names its proof, `file#words` or `test:name`, and `check.sh` fails
     when a proof is gone;

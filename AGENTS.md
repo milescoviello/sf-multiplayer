@@ -58,7 +58,7 @@ stale is not ready to merge.
 - Read the progress comment on the pull request before the merge. Nothing may stand under "Worse than before" except
   what the pull request makes worse on purpose and explains. "Drawn, not the same picture yet" for every map means the
   comparison did not run again.
-- A part of the game that is missing from `docs/progress.toml` is added by whoever finds it, and a renamed test or file
+- A part of the game that is missing from `docs/progress/` is added by whoever finds it, and a renamed test or file
   that proves a part is renamed there as well.
 - After the merge the `Progress` workflow on `main` has to pass: when it fails, the README keeps showing the old map.
 - The text above the map in the README and "Progress map" in DEVELOPMENT.md explain the colors and the rules. They change

@@ -1,0 +1,33 @@
+[[section]]
+title = "Modes and rules"
+kind = "extra"
+
+[[section.group]]
+name = "Match"
+parts = ["online versus", "rounds and points", "map order", "weapon spawns and which weapons are on",
+  "joining during a match", "chat commands", "crown and win screen"]
+open = ["health, regeneration and speed options", "boss and enemy maps", "workshop maps"]
+[section.group.proofs]
+"online versus" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
+"rounds and points" = "test:the_last_one_standing_starts_the_match_and_wins_the_round"
+"map order" = "test:chat_commands_find_maps_by_name"
+"weapon spawns and which weapons are on" = "test:the_pool_follows_the_settings_and_the_chat"
+"joining during a match" = "test:a_newcomer_loads_the_running_map_and_waits_when_two_are_fighting"
+"chat commands" = "test:chat_commands_find_maps_by_name"
+"crown and win screen" = "crates/game/src/game_manager.rs#fn kill_player"
+
+[[section.group]]
+name = "Lobbies"
+parts = ["public lobbies", "created lobbies"]
+open = ["invites"]
+[section.group.proofs]
+"public lobbies" = "test:the_list_is_sorted_and_reports_players"
+"created lobbies" = "test:players_find_create_and_restart_lobbies_through_one_port"
+
+[[section.group]]
+name = "Connection"
+parts = ["leaving and reconnecting", "watching a match"]
+open = ["two players in sync on fast and slow connections"]
+[section.group.proofs]
+"leaving and reconnecting" = "test:coming_back_takes_the_same_seat"
+"watching a match" = "test:a_client_that_only_watches_leaves_the_player_seats_free"

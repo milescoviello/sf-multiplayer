@@ -6,7 +6,7 @@ use std::process::Command;
 use serde::{Deserialize, Serialize};
 
 use crate::chart::{DONE, OPEN, RUNS, opened, text};
-use crate::list::List;
+use crate::list::{FOLDER, List};
 use crate::report::{AROUND_IT, Count, GAME};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -65,8 +65,19 @@ fn by_hand(list: &ByHand) -> [[usize; 3]; 2] {
     counts
 }
 
+/// The list was one file at first.
+fn list_at(root: &Path, commit: &str) -> Result<Option<String>, Box<dyn Error>> {
+    let show = |file: &str| git(root, &["show", &format!("{commit}:{file}")]);
+    if let Ok(text) = show("docs/progress.toml") {
+        return Ok(Some(text));
+    }
+    let files = git(root, &["ls-tree", "--name-only", commit, &format!("{FOLDER}/")])?;
+    let texts = files.lines().map(show).collect::<Result<Vec<_>, _>>()?;
+    Ok((!texts.is_empty()).then(|| texts.join("\n")))
+}
+
 fn measure(root: &Path, commit: &str, work: &Path) -> Result<Option<[[usize; 3]; 2]>, Box<dyn Error>> {
-    let Ok(text) = git(root, &["show", &format!("{commit}:docs/progress.toml")]) else { return Ok(None) };
+    let Some(text) = list_at(root, commit)? else { return Ok(None) };
     let Ok(list) = List::parse(&text) else { return Ok(Some(by_hand(&toml::from_str(&text)?))) };
     let tree = work.join(commit);
     let place = tree.to_string_lossy().into_owned();

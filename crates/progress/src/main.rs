@@ -24,10 +24,10 @@ const USAGE: &str = "usage:
 const SOURCE: &str = "https://github.com/milescoviello/sf-multiplayer/blob/main";
 
 pub(crate) fn list(root: &Path) -> Result<List, Box<dyn Error>> {
-    let list = List::parse(&std::fs::read_to_string(root.join("docs/progress.toml"))?)?;
+    let list = List::read(root)?;
     let missing = list.missing_proofs(root)?;
     if !missing.is_empty() {
-        return Err(format!("docs/progress.toml names proofs that do not exist: {missing:?}").into());
+        return Err(format!("docs/progress names proofs that do not exist: {missing:?}").into());
     }
     Ok(list)
 }

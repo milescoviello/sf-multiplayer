@@ -1,0 +1,68 @@
+[[section]]
+title = "Maps"
+kind = "game"
+
+[[section.group]]
+name = "Castle"
+compared_as = "maps/castle"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]
+
+[[section.group]]
+name = "Xmas"
+compared_as = "maps/xmas"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
+  "20"]
+
+[[section.group]]
+name = "Winter"
+compared_as = "maps/winter"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
+
+[[section.group]]
+name = "Factory"
+compared_as = "maps/factory"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+
+[[section.group]]
+name = "Halloween"
+compared_as = "maps/halloween"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+
+[[section.group]]
+name = "Desert"
+compared_as = "maps/desert"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Western"
+compared_as = "maps/western"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Lava"
+compared_as = "maps/lava"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+
+[[section.group]]
+name = "Laser"
+compared_as = "maps/laser"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+[[section.group]]
+name = "Woods"
+compared_as = "maps/woods"
+by = "crates/world/src/world.rs#impl World"
+parts = ["1", "2", "3", "4"]
+
+[[section.group]]
+name = "Fights in them"
+open = ["Castle", "Xmas", "Winter", "Factory", "Halloween", "Desert", "Western", "Lava", "Laser", "Woods"]

@@ -1,0 +1,107 @@
+[[section]]
+title = "Hazards and moving parts"
+kind = "game"
+
+[[section.group]]
+name = "Damage"
+scripts = ["KillingFloor", "LaserRaycast", "Explosion", "BlackHole", "CollisionEvent", "TriggerDamage",
+  "CollisionDamage", "DamageEvent", "DamagerHolder", "TriggerDamageOnce", "LavaFlow", "KIllAllOutOfRange",
+  "BluntCollision", "ParticleTrigger", "LaserSpecialBehaviour"]
+[section.group.compared_in]
+BlackHole = ["snk/*"]
+CollisionDamage = ["arms/*", "blasts/*"]
+DamageEvent = ["arms/*", "blasts/*"]
+DamagerHolder = ["arms/*", "blasts/*"]
+Explosion = ["arms/*", "blasts/*"]
+LaserRaycast = ["matches/boss-weapons-42-to-46-players"]
+KIllAllOutOfRange = ["matches/boss-ring-manager"]
+TriggerDamage = ["matches/lasers-*"]
+TriggerDamageOnce = ["matches/boss-weapons-53-to-57-players"]
+
+[[section.group]]
+name = "Moving parts"
+scripts = ["GhostPlatform", "MoveAlongPathUsingForce", "MoveObject", "PillarHandler", "Spin", "TreadMill",
+  "CodeAnimation", "CodeStateAnimation", "Gravity", "AddForce", "AddForceOverTime",
+  "AddForceToAllRigidbodyChildren", "AddForceToSticky", "SetRigidbodySettings", "FollowTransform",
+  "SetPositionByRayCast", "SetScaleByRayCast", "ShrinkOverTime", "Wobble", "WobbleTrigger", "WobbleRotation",
+  "MoveTransform", "Translate", "TreadmillPerson", "FollowRotation", "AddRandomTorqueAndForce", "LookAtVelocity",
+  "RandomScale", "ScaleRandomGameObjects", "ValueAnimation"]
+compared_as = "scripts/"
+[section.group.compared_in]
+AddForce = ["arms/*", "blasts/*"]
+AddForceToAllRigidbodyChildren = ["snk/*"]
+AddForceToSticky = ["arms/*"]
+Gravity = ["arms/*"]
+MoveTransform = ["arms/*"]
+ShrinkOverTime = ["arms/*"]
+Translate = ["matches/boss-weapons-53-to-57-players"]
+
+[[section.group]]
+name = "Spawning"
+scripts = ["FallingRock", "ObjectSpawner", "SnakeAI", "SnakeSpawner", "SpawnObject", "SpawnObjectAfterDelay",
+  "SpawnObjectInRandomRange", "SpawnStickyObject", "RemoveAfterSeconds", "RemoveOffScreen", "DestroyObject",
+  "ProjectileBounce", "ProjectileCollision", "RayCastForward", "InitWeaponPickUpOnAwake", "BombSpawn",
+  "SetRandomEnabledObjects"]
+[section.group.compared_in]
+BombSpawn = ["scripts/BombSpawn"]
+DestroyObject = ["arms/*", "blasts/*"]
+ObjectSpawner = ["scripts/ObjectSpawner"]
+ProjectileBounce = ["arms/*", "hits/*"]
+ProjectileCollision = ["arms/*", "hits/*"]
+RayCastForward = ["arms/*", "hits/*"]
+RemoveAfterSeconds = ["arms/*", "scripts/RemoveAfterSeconds"]
+SnakeAI = ["snk/*"]
+SnakeSpawner = ["snk/*"]
+SpawnObject = ["arms/*", "blasts/*"]
+SpawnObjectAfterDelay = ["scripts/SpawnObjectAfterDelay"]
+SpawnObjectInRandomRange = ["scripts/SpawnObjectInRandomRange"]
+SpawnStickyObject = ["arms/*", "blasts/*"]
+
+[[section.group]]
+name = "Breaking"
+scripts = ["DestructiblePiece", "Prop", "DestructibleObject", "DestructionGroup"]
+
+[[section.group]]
+name = "Bosses"
+scripts = ["BossHealth", "BossTimer", "HoardHandler"]
+[section.group.compared_in]
+BossHealth = ["matches/boss-bars"]
+BossTimer = ["matches/boss-bars"]
+
+[[section.group]]
+name = "Timers and switches"
+scripts = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "EnableObjectsPerPlayer",
+  "IgnorePlayerWhenOffScreen", "TimeHandler", "CountDown", "EnableAfterFrame", "EnableObject",
+  "EnableObjectIfActive", "RemoveOnLevelChange", "BlinkObject", "EnableObjectsOnAwake", "AnyInputEvent",
+  "OutOfBoundsEvent", "SelectMe", "OrigoMeBro"]
+compared_as = "scripts/"
+[section.group.proofs]
+"TimeHandler" = "crates/game/src/time_handler.rs#fn update"
+"CountDown" = "crates/client/src/count_down.rs#fn count_down"
+"RemoveOnLevelChange" = "crates/characters/src/scenes.rs#fn shrink_what_goes_with_the_level"
+[section.group.compared_in]
+EnableAfterFrame = ["arms/*"]
+EnableObject = ["arms/*"]
+EnableObjectIfActive = ["arms/*"]
+OutOfBoundsEvent = ["matches/boss-weapons-53-to-57-players"]
+TimeEvent = ["arms/*", "scripts/TimeEvent"]
+
+[[section.group]]
+name = "Weapons"
+scripts = ["WeaponCategoryTAG", "WeaponSelectionHandler"]
+[section.group.proofs]
+"WeaponSelectionHandler" = "crates/game/src/weapon_selection_handler.rs#fn get_random_weapon_index"
+
+[[section.group]]
+name = "Match and network"
+scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", "MultiplayerManager",
+  "P2PPackageHandler", "SyncableObjectManager", "ChatManager", "NetworkPlayer", "ConnectedClientData", "Crown",
+  "DisableIfPlayed", "MapInfoSyncableBase", "UpdateIndexHandler", "RigidBodyIndexHolder", "HostLeverHandler",
+  "OnlineBox", "OnlineRoom", "StatLevel"]
+[section.group.proofs]
+"StatLevel" = "test:the_statistics_name_who_did_the_most_and_who_the_least"
+"MultiplayerManager" = "crates/lobby/src/lobby.rs#impl Lobby"
+"P2PPackageHandler" = "crates/protocol/src/msg.rs#PLAYER_UPDATE"
+"SyncableObjectManager" = "crates/lobby/src/snapshot.rs#fn "
+"NetworkPlayer" = "crates/client/src/own.rs#fn pass_on"
+"ConnectedClientData" = "crates/lobby/src/clients.rs#pub struct Client"

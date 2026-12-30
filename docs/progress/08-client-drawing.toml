@@ -1,0 +1,54 @@
+[[section]]
+title = "Client: drawing"
+kind = "look"
+
+[[section.group]]
+name = "What it draws with"
+parts = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "dithering", "smooth edges",
+  "colour fringes", "vignette", "drawing order", "camera", "particles",
+  "stick figures", "weapons in hand", "trails", "muzzle flashes", "laser sights", "dust and wounds", "screen shake",
+  "map changes", "text", "winner and crown", "chat bubbles"]
+open = ["lines", "sliced sprites", "depth of field and motion blur of the pause menu"]
+[section.group.proofs]
+"Unlit/Color" = "crates/client/src/render/surfaces.rs#Unlit"
+"Standard" = "crates/client/src/render/surfaces.rs#Standard"
+"Sprites/Default" = "crates/client/src/render/surfaces.rs#Sprite"
+"bloom" = "crates/client/src/post_processing/bloom_component.rs#pub fn prepare"
+"colour grading" = "crates/client/src/post_processing/color_grading_component.rs#fn generate_lut"
+"dithering" = "crates/client/src/post_processing/dithering_component.rs#pub fn prepare"
+"smooth edges" = "crates/client/src/post_processing/fxaa_component.rs#pub fn render"
+"colour fringes" = "crates/client/src/post_processing/chromatic_aberration_component.rs#pub fn prepare"
+"vignette" = "crates/client/src/post_processing/vignette_component.rs#pub fn prepare"
+"drawing order" = "crates/client/src/render/forward_shader_render_loop.rs#pub fn back_to_front"
+"camera" = "crates/client/src/view.rs#fn clip_from_world"
+"particles" = "crates/client/src/particles.rs#fn step"
+"stick figures" = "crates/client/src/figure.rs#pub struct Figure"
+"weapons in hand" = "crates/client/src/fight.rs#fn in_hands"
+"trails" = "crates/client/src/trail.rs#pub struct Trail"
+"muzzle flashes" = "crates/client/src/devices.rs#flash"
+"laser sights" = "crates/client/src/fight.rs#on_the_root"
+"dust and wounds" = "crates/client/src/gestures.rs#fn bleed"
+"screen shake" = "crates/characters/src/shaking.rs#fn pull_back"
+"map changes" = "crates/client/src/match_view.rs#fn map_slid_to"
+"text" = "crates/client/src/letters.rs#pub fn lay"
+"winner and crown" = "crates/client/src/show.rs#fn crown"
+"chat bubbles" = "crates/client/src/talk.rs#fn say"
+
+[[section.group]]
+name = "Effects"
+scripts = ["AddFire", "AddShake", "BackGround", "Billboard", "BlockAnimation", "BlockParticle", "CameraColor",
+  "DamageParticle", "DynamicCam", "EnableParticleIfActive", "FadeSprite", "FootDust", "FootParticle", "HeadRenderer",
+  "JumpParticle", "LandParticle", "MimicRotationParticle", "MutlipleRaycastParticles", "ParryParticle",
+  "PlayParticles", "PostProcessingBehaviour", "PunchParticle", "RemoveParticles", "Renderers", "ScreenshakeHandler",
+  "SetColorWhenDamaged", "SetLinePositions", "SetPArticlesFree", "SetParticleColor", "SetValueAnimationByValocity",
+  "ShakeOnImpact", "SpikeRotateFromNormal"]
+[section.group.proofs]
+"AddShake" = "crates/characters/src/shaking.rs#fn shaken"
+"DamageParticle" = "crates/client/src/gestures.rs#DamageParticle"
+"FootDust" = "crates/characters/src/fighter/brawl.rs#Event::Stamped"
+"HeadRenderer" = "crates/client/src/figure.rs#head"
+"Renderers" = "crates/client/src/figure.rs#pub struct Figure"
+"ScreenshakeHandler" = "crates/characters/src/shaking.rs#fn pull_back"
+"ShakeOnImpact" = "crates/stage/src/scripts/shake_on_impact.rs#fn on_collision_enter"
+"PostProcessingBehaviour" = "crates/client/src/post_processing/post_processing_behaviour.rs#pub fn on_render_image"
+"SetLinePositions" = "crates/client/src/figure.rs#pub fn outline"

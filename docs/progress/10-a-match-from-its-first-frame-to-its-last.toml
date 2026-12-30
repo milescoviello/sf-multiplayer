@@ -1,0 +1,264 @@
+[[section]]
+title = "A match from its first frame to its last"
+kind = "game"
+
+[[section.group]]
+name = "A recorded match over three maps"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "test:the_next_map_replaces_the_last_one_and_only_one_death_counts_in_a_step"
+"every limb of both players" = "crates/game/src/game.rs#pub fn fixed_update"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every weapon that lies around" = "test:a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/three-maps-manager"]
+"every limb of both players" = ["matches/three-maps-players"]
+"what the scripts of both players know" = ["matches/three-maps-scripts"]
+"every weapon that lies around" = ["matches/three-maps-weapons"]
+"the camera when it shakes" = ["matches/three-maps-camera"]
+
+[[section.group]]
+name = "A recorded match over the ten maps with lasers"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the maps", "every weapon that lies around", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_laser_of_the_map_burns_who_stands_in_it_and_spares_who_travels"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the maps" = "crates/stage/src/level.rs#fn follow_the_bodies"
+"every weapon that lies around" = "crates/stage/src/lib.rs#fn weigh_the_holder_of"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/lasers-manager"]
+"every limb of both players" = ["matches/lasers-players"]
+"what the scripts of both players know" = ["matches/lasers-scripts"]
+"every body of the maps" = ["matches/lasers-map-parts"]
+"every weapon that lies around" = ["matches/lasers-weapons"]
+"the camera when it shakes" = ["matches/lasers-camera"]
+
+[[section.group]]
+name = "A recorded match among the crates of two desert maps"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the maps", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_body_comes_back_as_smoothed_as_it_was_when_it_went"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the maps" = "test:a_map_that_goes_gives_up_the_numbers_of_its_fixed_colliders_before_those_of_its_bodies"
+"the camera when it shakes" = "test:a_hard_landing_on_a_crate_pushes_the_camera_up_and_that_of_a_person_a_tenth_as_much"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/desert-crates-manager"]
+"every limb of both players" = ["matches/desert-crates-players"]
+"what the scripts of both players know" = ["matches/desert-crates-scripts"]
+"every body of the maps" = ["matches/desert-crates-map-parts"]
+"the camera when it shakes" = ["matches/desert-crates-camera"]
+
+[[section.group]]
+name = "A recorded walk through the online room into a closing box"
+parts = ["time, map changes, wins and deaths", "every limb of the player", "what the scripts of the player know",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "test:a_box_of_the_online_side_closes_once_everyone_is_in_it_for_half_a_second"
+"every limb of the player" = "test:the_hip_comes_back_into_the_plane_and_its_collider_gets_its_place_there"
+"what the scripts of the player know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/online-room-manager"]
+"every limb of the player" = ["matches/online-room-players"]
+"what the scripts of the player know" = ["matches/online-room-scripts"]
+"the camera when it shakes" = ["matches/online-room-camera"]
+
+[[section.group]]
+name = "A recorded match with the saw, the laser and the ring of the boss"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:the_shell_of_the_saw_burns_who_touches_it_but_not_its_owner"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-weapons-42-to-46-manager"]
+"every limb of both players" = ["matches/boss-weapons-42-to-46-players"]
+"what the scripts of both players know" = ["matches/boss-weapons-42-to-46-scripts"]
+"every weapon that lies around" = ["matches/boss-weapons-42-to-46-weapons"]
+"every bullet" = ["matches/boss-weapons-42-to-46-bullets"]
+"what the guns of the boss show" = ["matches/boss-weapons-42-to-46-guns"]
+"the bar of the boss" = ["matches/boss-weapons-42-to-46-bars"]
+"the camera when it shakes" = ["matches/boss-weapons-42-to-46-camera"]
+
+[[section.group]]
+name = "A recorded match with the bouncing gun of the boss"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:the_shell_of_the_saw_burns_who_touches_it_but_not_its_owner"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-bounce-gun-manager"]
+"every limb of both players" = ["matches/boss-bounce-gun-players"]
+"what the scripts of both players know" = ["matches/boss-bounce-gun-scripts"]
+"every weapon that lies around" = ["matches/boss-bounce-gun-weapons"]
+"every bullet" = ["matches/boss-bounce-gun-bullets"]
+"what the guns of the boss show" = ["matches/boss-bounce-gun-guns"]
+"the bar of the boss" = ["matches/boss-bounce-gun-bars"]
+"the camera when it shakes" = ["matches/boss-bounce-gun-camera"]
+
+[[section.group]]
+name = "A recorded match with the walls of the boss"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:the_shell_of_the_saw_burns_who_touches_it_but_not_its_owner"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:a_block_flies_with_its_shot_and_is_gone_where_the_shot_hits"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-weapons-47-to-52-manager"]
+"every limb of both players" = ["matches/boss-weapons-47-to-52-players"]
+"what the scripts of both players know" = ["matches/boss-weapons-47-to-52-scripts"]
+"every weapon that lies around" = ["matches/boss-weapons-47-to-52-weapons"]
+"every bullet" = ["matches/boss-weapons-47-to-52-bullets"]
+"what the guns of the boss show" = ["matches/boss-weapons-47-to-52-guns"]
+"the bar of the boss" = ["matches/boss-weapons-47-to-52-bars"]
+"the camera when it shakes" = ["matches/boss-weapons-47-to-52-camera"]
+
+[[section.group]]
+name = "A recorded match with the walls of the boss under fire"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:the_shell_of_the_saw_burns_who_touches_it_but_not_its_owner"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:a_shot_that_hits_the_block_of_another_shot_takes_that_one_away"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-walls-under-fire-manager"]
+"every limb of both players" = ["matches/boss-walls-under-fire-players"]
+"what the scripts of both players know" = ["matches/boss-walls-under-fire-scripts"]
+"every weapon that lies around" = ["matches/boss-walls-under-fire-weapons"]
+"every bullet" = ["matches/boss-walls-under-fire-bullets"]
+"what the guns of the boss show" = ["matches/boss-walls-under-fire-guns"]
+"the bar of the boss" = ["matches/boss-walls-under-fire-bars"]
+"the camera when it shakes" = ["matches/boss-walls-under-fire-camera"]
+
+[[section.group]]
+name = "A recorded match with the waves of the boss"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_wave_runs_ahead_hurts_everyone_once_and_ends_at_the_side_of_the_map"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-weapons-53-to-57-manager"]
+"every limb of both players" = ["matches/boss-weapons-53-to-57-players"]
+"what the scripts of both players know" = ["matches/boss-weapons-53-to-57-scripts"]
+"every weapon that lies around" = ["matches/boss-weapons-53-to-57-weapons"]
+"every bullet" = ["matches/boss-weapons-53-to-57-bullets"]
+"what the guns of the boss show" = ["matches/boss-weapons-53-to-57-guns"]
+"the bar of the boss" = ["matches/boss-weapons-53-to-57-bars"]
+"the camera when it shakes" = ["matches/boss-weapons-53-to-57-camera"]
+
+[[section.group]]
+name = "A recorded match with the ring of the boss"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the map", "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_ring_kills_everyone_who_is_not_in_it_and_cannot_fly"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the map" = "test:a_gun_that_lands_pushes_the_camera_down"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-ring-manager"]
+"every limb of both players" = ["matches/boss-ring-players"]
+"what the scripts of both players know" = ["matches/boss-ring-scripts"]
+"every body of the map" = ["matches/boss-ring-map-parts"]
+"every weapon that lies around" = ["matches/boss-ring-weapons"]
+"every bullet" = ["matches/boss-ring-bullets"]
+"what the guns of the boss show" = ["matches/boss-ring-guns"]
+"the bar of the boss" = ["matches/boss-ring-bars"]
+"the camera when it shakes" = ["matches/boss-ring-camera"]
+
+[[section.group]]
+name = "A recorded match with a black hole"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the map", "every weapon that lies around", "every bullet", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_black_hole_grows_pulls_and_kills_whom_it_reaches"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the map" = "crates/characters/src/black_hole.rs#fn tear_a_piece_off"
+"every weapon that lies around" = "test:a_black_hole_pulls_the_spawned_weapons_once_more_and_nothing_after_the_match"
+"every bullet" = "test:online_the_shooter_asks_the_server_for_a_black_hole"
+"the camera when it shakes" = "test:a_point_takes_three_numbers_and_never_a_second_try"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/black-hole-manager"]
+"every limb of both players" = ["matches/black-hole-players"]
+"what the scripts of both players know" = ["matches/black-hole-scripts"]
+"every body of the map" = ["matches/black-hole-map-parts"]
+"every weapon that lies around" = ["matches/black-hole-weapons"]
+"every bullet" = ["matches/black-hole-bullets"]
+"the camera when it shakes" = ["matches/black-hole-camera"]
+
+[[section.group]]
+name = "A recorded match with the same boss in two rounds"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the map", "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:the_wings_of_a_boss_beat_once_more_in_the_frame_that_takes_them_off"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the map" = "test:a_gun_that_lands_pushes_the_camera_down"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-twice-manager"]
+"every limb of both players" = ["matches/boss-twice-players"]
+"what the scripts of both players know" = ["matches/boss-twice-scripts"]
+"every body of the map" = ["matches/boss-twice-map-parts"]
+"every weapon that lies around" = ["matches/boss-twice-weapons"]
+"every bullet" = ["matches/boss-twice-bullets"]
+"what the guns of the boss show" = ["matches/boss-twice-guns"]
+"the bar of the boss" = ["matches/boss-twice-bars"]
+"the camera when it shakes" = ["matches/boss-twice-camera"]

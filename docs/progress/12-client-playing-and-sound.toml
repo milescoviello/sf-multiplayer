@@ -1,0 +1,72 @@
+[[section]]
+title = "Client: playing and sound"
+kind = "extra"
+
+[[section.group]]
+name = "Playing"
+parts = ["bullets", "characters", "keyboard and mouse", "local matches", "punches", "lava and falling out",
+  "picking up weapons", "shooting", "swords and throwing", "bullet hits", "ricochets", "explosions",
+  "grenades and rockets", "snakes", "beams", "glue", "needles", "black holes", "planted blades", "time bubbles",
+  "controller profiles", "controller sticks and buttons", "key bindings"]
+open = ["controllers", "boss weapons"]
+[section.group.proofs]
+"controller profiles" = "test:a_controller_finds_the_profile_that_the_library_finds"
+"controller sticks and buttons" = "test:controllers_give_the_input_that_they_give_in_the_game"
+"key bindings" = "test:the_actions_of_a_player_are_the_ones_of_the_game"
+"bullets" = "test:a_bullet_flies_as_fast_as_in_the_game_and_stays_at_the_nearest_wall"
+"characters" = "test:a_fighter_stands_and_walks_to_both_sides"
+"keyboard and mouse" = "test:a_held_key_jumps_and_punches_once"
+"local matches" = "test:two_players_on_one_computer_fight_and_the_next_map_comes"
+"punches" = "test:a_punch_hurts"
+"lava and falling out" = "test:lava_burns_edges_kill_and_nothing_does_between_fights"
+"picking up weapons" = "test:a_dropped_weapon_is_there_until_somebody_takes_it"
+"shooting" = "test:a_gun_is_picked_up_held_emptied_and_thrown_away"
+"swords and throwing" = "test:a_thrown_sword_hurts_and_a_swung_one_hurts_more"
+"bullet hits" = "test:a_bullet_hurts_and_a_fresh_block_sends_it_back"
+"ricochets" = "test:a_bouncing_bullet_comes_back_and_a_heavy_one_falls_and_slows_down"
+"explosions" = "test:a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near"
+"grenades and rockets" = "test:a_rocket_flies_ahead_and_blows_up_where_it_hits"
+"snakes" = "test:a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast"
+"beams" = "test:a_beam_burns_what_is_on_its_way_from_both_sides_but_not_its_owner"
+"glue" = "test:glue_holds_what_touches_it_until_it_is_pulled_too_hard"
+"needles" = "test:needles_fly_out_of_the_place_a_shot_hit_and_belong_to_nobody"
+"black holes" = "test:a_black_hole_grows_pulls_and_kills_whom_it_reaches"
+"planted blades" = "test:a_sword_that_sticks_hurts_from_behind_after_its_time_for_who_shot_it"
+"time bubbles" = "crates/characters/src/devices.rs#pub fn size"
+
+[[section.group]]
+name = "Online"
+parts = ["join and follow the map", "watch without a player seat", "crates from the server",
+  "weapons from the server", "join and play", "rounds and countdown", "chat", "moves at every ping"]
+open = ["two players in sync on fast and slow connections", "replays"]
+[section.group.proofs]
+"join and follow the map" = "test:players_and_a_spectator_see_the_same_match"
+"watch without a player seat" = "test:a_client_that_only_watches_leaves_the_player_seats_free"
+"crates from the server" = "test:a_spectator_sees_the_crate_of_the_map"
+"weapons from the server" = "test:a_dropped_weapon_leaps_and_then_follows_the_server_until_it_is_taken"
+"join and play" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
+"rounds and countdown" = "test:a_guest_waits_for_the_host_to_end_a_round_and_to_start_the_next"
+"chat" = "test:what_is_typed_is_said_politely"
+"moves at every ping" = "test:a_copy_follows_its_original_at_every_ping"
+
+[[section.group]]
+name = "Sound"
+scripts = ["AudioManager", "ChainSounds", "FlameAudioHandler", "GhostPlatformSound", "IceDestructionAudio",
+  "LaserAudioHandler", "LevelEditorSoundHandler", "MusicHandler", "PlayRandomClip", "RandomPitch", "SoundPan"]
+parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer", "lava", "volume options"]
+open = ["lasers"]
+[section.group.proofs]
+"reading every sound" = "crates/maps/src/sound/mod.rs#pub fn decode"
+"volume options" = "crates/client/src/options.rs#fn volumes"
+"music" = "test:every_song_plays_once_before_one_comes_again_and_the_first_opens"
+"weapons" = "crates/client/src/noises.rs#Noise::Shot"
+"characters" = "crates/client/src/noises.rs#Clips::Jumps"
+"explosions and devices" = "crates/client/src/devices.rs#fn hums"
+"moving chains" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
+"mixer" = "test:the_black_hole_drowns_everything_else"
+"ChainSounds" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
+"FlameAudioHandler" = "test:a_fire_is_heard_for_three_seconds"
+"MusicHandler" = "test:two_special_sources_and_menu_filter_follow_the_game"
+"GhostPlatformSound" = "test:a_ghost_platform_is_heard_once_in_a_tenth_of_a_second"
+"IceDestructionAudio" = "test:breaking_ice_is_heard_once_in_half_a_second"
+"lava" = "test:lava_volume_follows_its_pillar_audio"

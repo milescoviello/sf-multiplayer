@@ -1,0 +1,81 @@
+[[section]]
+title = "Physics"
+kind = "game"
+recordings = ["crates/physics/tests/recordings", "crates/physics/tests/casts"]
+
+[[section.group]]
+name = "Crates"
+scenes = ["box-drop-flat", "box-drop-tilted", "box-slope", "drop-bouncy", "drop-smooth", "drop-smooth-tilted",
+  "floor-five-tilted", "floor-four-rough", "floor-four-smooth", "air-touch-four-pairs", "air-touch-offset",
+  "air-touch-rough", "air-touch-smooth", "batch-offset", "batch-offset-rough", "batch-rough", "box-stack-ten",
+  "box-stack-two", "stack-five", "landing-eight-heights", "landing-bouncy-seven", "landing-thirteen",
+  "landing-off-centre", "pairs-hit-and-land", "pairs-hit-and-land-again", "pairs-among-singles",
+  "pairs-one-after-another", "lopsided", "crates-in-a-loop", "crates-between-planks", "four-columns",
+  "bricks-side-by-side", "turned-in-a-batch", "slide-in-a-batch", "corner-on-corner", "loosened-but-whole",
+  "hardly-turned", "tower-breaks-up", "row-breaks-up"]
+
+[[section.group]]
+name = "Joints"
+scenes = ["joint-ball", "joint-chain", "joint-cone", "joint-drive", "joint-drive-hinge", "joint-fixed", "joint-hinge",
+  "joint-hinge-tilted", "joint-limited", "joint-loose", "joint-skewed-axes", "joint-tilted-anchor",
+  "joint-tilted-pair", "projected-chain", "projected-from-the-world", "projected-frozen", "limit-arm", "limit-chain",
+  "limit-hand", "limit-knee", "limit-knee-other", "limit-swing-zero", "limit-tilted", "chains-in-two-tasks",
+  "chains-that-meet", "joint-made-later", "joint-that-holds-nothing", "joint-made-while-others-part",
+  "joint-from-a-new-body", "joint-gone-before-sleep", "joint-gone-while-asleep"]
+
+[[section.group]]
+name = "Motion"
+scenes = ["fall-free", "fall-damped-spin", "nested", "pushed-and-turned", "push-keeps-awake", "lands-on-a-kinematic",
+  "held-under-a-parent", "held-in-the-air", "held-let-go-backwards", "held-pair-falls-apart", "held-that-carries",
+  "held-wall-breaks", "held-with-locks", "held-off-center-under-a-load", "held-off-center-under-a-sleeper",
+  "held-wall-with-loose-ends", "held-wall-under-a-falling-block", "held-wall-that-parts-and-sleeps", "part-a-chain",
+  "remove-from-a-stack", "shoved-by-scripts", "twisted-by-scripts",
+  "blown-by-scripts", "zone", "zone-that-changes"]
+open = ["numbers of removed bodies used again"]
+
+[[section.group]]
+name = "What a cast meets first"
+parts = ["new shapes from step to step", "new walls", "the handles of the shapes"]
+[section.group.proofs]
+"new shapes from step to step" = "test:a_cast_meets_new_shapes_in_the_order_of_the_game_before_and_after_a_gun_is_thrown"
+"new walls" = "test:new_still_shapes_are_met_in_the_order_they_came_until_a_script_writes_a_place"
+"the handles of the shapes" = "test:the_table_is_walked_in_the_order_of_the_engine"
+
+[[section.group]]
+name = "Balls"
+scenes = ["sphere-bounce", "balls-collide", "balls-pile"]
+open = ["ball that rests on a crate"]
+
+[[section.group]]
+name = "Capsules"
+scenes = ["capsule-drop", "capsule-upright", "capsule-lying", "capsule-slanted", "capsule-sideways", "capsule-bounce",
+  "capsules-parallel", "ball-on-capsule"]
+open = ["capsules lying flat on a crate"]
+
+[[section.group]]
+name = "Engine maths"
+values = "crates/characters/tests/engine_values.txt"
+
+[[section.group]]
+name = "Rays"
+scenes = ["boxes-in-the-plane", "boxes-turned", "boxes-of-bodies", "balls", "capsules", "capsules-off-the-plane",
+  "hulls", "hulls-turned", "hulls-scaled"]
+
+[[section.group]]
+name = "Hulls"
+scenes = ["hull-falls", "hull-moves-with-capsule", "hull-on-hull", "hull-on-hull-2", "hull-on-hull-3",
+  "hull-on-hull-4", "hull-pile", "hull-pile-2", "hull-scaled-under-capsule", "hull-scaled-under-capsule-2",
+  "hull-scaled-under-capsule-3", "hull-scaled-under-crate", "hull-scaled-under-hull", "hull-under-ball",
+  "hull-under-capsule", "hull-under-crate", "hull-under-crate-2", "hull-under-crate-3", "hull-under-rolling-ball"]
+
+[[section.group]]
+name = "Shapes"
+by = "crates/characters/src/explosion.rs#fn distance"
+parts = ["overlaps"]
+all_compared_in = ["blasts/*"]
+
+[[section.group]]
+name = "Bodies"
+scenes = ["weights", "weights-scaled", "off-free", "off-held", "lock-all-turning", "lock-fall", "lock-fall-offcentre",
+  "lock-hit", "lock-land", "lock-land-tilted", "lock-rope", "lock-stack", "lock-turning"]
+open = ["continuous collision"]
