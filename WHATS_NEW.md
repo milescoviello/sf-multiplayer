@@ -14,6 +14,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
   turned the gun by a last digit.
 - Recorded matches press a button only when it was up in the frame before, as the real game counts it.
 
+## 2026-12-30: what stands on lava pillars and other held things
+
+- Contacts with two parts of the same pillar, platform or barrel are solved one by one, as in the game. They were put
+  together before, which dropped some of their points and threw whoever was stuck between two parts another way.
+- Contacts with a held thing that still moves keep their numbers until the next step when a round ends.
+
 ## 2026-12-30: blocks that wake while others come to rest
 
 - A block that wakes in the step in which another one falls asleep gets its contact numbers, as in the game. They decide

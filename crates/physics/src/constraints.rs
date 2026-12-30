@@ -300,8 +300,10 @@ impl Scene {
         for (index, Found { key, pair, owners }) in found.iter().enumerate() {
             let surfaces = [key.0, key.1].map(|shape| self.shapes[shape].surface);
             let points = pair.contacts.iter().map(|contact| Point { contact: *contact, surfaces });
-            let fits =
-                |last: &&mut Touching| last.owners == *owners && last.points.len() + pair.contacts.len() <= MOST_IN_ONE;
+            let is_one_held = owners.iter().flatten().any(|body| self.bodies[*body].is_kinematic);
+            let fits = |last: &&mut Touching| {
+                !is_one_held && last.owners == *owners && last.points.len() + pair.contacts.len() <= MOST_IN_ONE
+            };
             if let Some(last) = whole.last_mut().filter(fits) {
                 last.found.end = index + 1;
                 last.points.extend(points);

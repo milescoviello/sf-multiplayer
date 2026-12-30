@@ -1,4 +1,5 @@
-//! All contacts between the same two bodies share one constraint, and everything that never moves is one body.
+//! All contacts between the same two bodies share one constraint, and everything that never moves is one body. Only a held
+//! body is another one to the solver in each of its contacts, so those are never put together.
 
 use crate::friction::Surface;
 use crate::manifold::Contact;

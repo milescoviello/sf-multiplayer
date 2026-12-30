@@ -405,6 +405,29 @@ fn what_falls_asleep_gives_its_numbers_to_what_wakes_in_the_same_step() {
 }
 
 #[test]
+fn what_is_shared_with_a_held_body_that_is_awake_keeps_its_number_until_the_next_step() {
+    let order_after = |is_led: bool| {
+        let mut scene = floor();
+        let below = crate_at(&mut scene, 9.0, 0.5);
+        scene.set_kinematic(below, true);
+        let taken = [crate_at(&mut scene, 9.0, 1.5), crate_at(&mut scene, -9.0, 0.5)];
+        run(&mut scene, 3);
+        if is_led {
+            scene.lead(below, vec3(9.0, 0.5, 0.0));
+            run(&mut scene, 1);
+        }
+        for body in taken {
+            scene.set_kinematic(body, true);
+        }
+        let new = [-3.0, 3.0].map(|x| crate_at(&mut scene, x, 0.5));
+        run(&mut scene, 1);
+        let upper = scene.touches().iter().map(|touch| touch.shapes.0.max(touch.shapes.1));
+        upper.map(|shape| new.iter().position(|body| scene.shapes[shape].body == Some(*body))).collect::<Vec<_>>()
+    };
+    assert_eq!([true, false].map(order_after), [vec![Some(1), Some(0)], vec![Some(0), Some(1)]]);
+}
+
+#[test]
 fn contacts_end_in_whatever_way_a_held_body_goes_before_the_next_step() {
     type Goes = fn(&mut Scene, BodyId, BodyId);
     let ways: [Goes; 4] = [
