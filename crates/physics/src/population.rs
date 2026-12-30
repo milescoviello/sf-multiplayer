@@ -62,6 +62,18 @@ impl Scene {
         self.leaving_numbers.extend(numbers);
     }
 
+    pub fn put_the_numbers_off(&mut self, shapes: impl DoubleEndedIterator<Item = ShapeId>) {
+        for number in shapes.rev().filter_map(|shape| self.fixed_numbers.remove(&shape)) {
+            self.numbers.give_back(number);
+        }
+    }
+
+    pub fn number_the_fixed(&mut self, shapes: impl Iterator<Item = ShapeId>) {
+        for shape in shapes.filter(|shape| self.shapes[*shape].body.is_none()) {
+            self.fixed_numbers.insert(shape, self.numbers.take());
+        }
+    }
+
     pub fn made_as(&self, body: BodyId) -> usize {
         self.made_as[body]
     }

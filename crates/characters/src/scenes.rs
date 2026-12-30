@@ -1,4 +1,4 @@
-use sf_maps::{NodeId, StartScene, Tree};
+use sf_maps::{NodeId, StartScene};
 use sf_physics::math::Vec3;
 use sf_stage::{Level, ShrinkOverTime, Stage};
 
@@ -8,9 +8,15 @@ use crate::levels::{MAP, News};
 pub const START: u64 = u64::MAX;
 
 impl Brawl {
-    pub fn open_the_start_scene(&mut self, stage: &mut Stage, scene: &Tree) {
-        let level = Level::new(stage, scene, self.luck());
+    pub fn open_the_start_scene(&mut self, stage: &mut Stage, start: &StartScene) {
+        let luck = self.luck();
+        let Some(camera) = &start.camera else {
+            self.levels.insert(START, Level::new(stage, &start.tree, luck));
+            return;
+        };
+        let (level, bodies) = Level::new_with(stage, &start.tree, &camera.base, luck);
         self.levels.insert(START, level);
+        self.follow_with_the_camera(stage, camera, bodies);
     }
 
     pub fn open_the_start_scene_without_its_room(&mut self, stage: &mut Stage, start: &StartScene) {
@@ -23,7 +29,8 @@ impl Brawl {
         switch(&start.under_the_manager, false);
         switch(&start.enabled_on_start, true);
         switch(&start.disabled_on_start, false);
-        self.open_the_start_scene(stage, &scene);
+        let level = Level::new(stage, &scene, self.luck());
+        self.levels.insert(START, level);
     }
 
     pub fn set_the_map_aside(&mut self) -> Option<u64> {

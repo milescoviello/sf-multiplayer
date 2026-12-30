@@ -36,13 +36,13 @@ TargetHolder.Update	inline	crates/characters/src/sticky_object.rs::StickyObject:
 KillingFloor..ctor	inline	crates/characters/src/killing_floor.rs#all_of	the values a script starts with
 KillingFloor.Start	inline	crates/characters/src/killing_floor.rs#all_of	finds the other parts of the game
 KillingFloor.Update	port	crates/characters/src/killing_floor.rs::Brawl::pass_the_killing_floors	all of them are switched off in the game's maps, so none can be recorded
-ScreenshakeHandler..ctor	inline	crates/characters/src/shaking.rs::Brawl::hang_the_camera	the values a script starts with	alike in matches/lasers-camera
+ScreenshakeHandler..ctor	inline	crates/characters/src/shaking.rs::Brawl::follow_with_the_camera	the values a script starts with	alike in matches/lasers-camera
 ScreenshakeHandler.AddShake	port	crates/characters/src/shaking.rs#kick		alike in matches/lasers-camera
-ScreenshakeHandler.Awake	inline	crates/characters/src/shaking.rs::Brawl::hang_the_camera	a fight has one camera	alike in matches/lasers-camera
+ScreenshakeHandler.Awake	inline	crates/characters/src/shaking.rs::Brawl::follow_with_the_camera	a fight has one camera	alike in matches/lasers-camera
 ScreenshakeHandler.FixedUpdate	port	crates/characters/src/shaking.rs::Brawl::turn_the_camera_back		alike in matches/lasers-camera
-ScreenshakeHandler.Start	port	crates/characters/src/shaking.rs::Brawl::hang_the_camera		alike in matches/lasers-camera
+ScreenshakeHandler.Start	port	crates/characters/src/shaking.rs::Brawl::follow_with_the_camera		alike in matches/lasers-camera
 ScreenshakeHandler.Update	inline	crates/characters/src/shaking.rs::Brawl::turn_the_camera_back	empty in the game	alike in matches/lasers-camera
-ScreenshakeHandler.get_Instance	inline	crates/characters/src/shaking.rs::Brawl::hang_the_camera	a fight has one camera	alike in matches/lasers-camera
+ScreenshakeHandler.get_Instance	inline	crates/characters/src/shaking.rs::Brawl::follow_with_the_camera	a fight has one camera	alike in matches/lasers-camera
 TriggerDamage..ctor	inline	crates/characters/src/zones.rs::Brawl::volumes_of	the values a script starts with	alike in matches/lasers-players
 TriggerDamage.Awake	inline	crates/characters/src/zones.rs::Brawl::volumes	who holds the weapon it belongs to	alike in matches/lasers-players
 TriggerDamage.OnTriggerStay	port	crates/characters/src/zones.rs::Brawl::feel		alike in matches/lasers-players

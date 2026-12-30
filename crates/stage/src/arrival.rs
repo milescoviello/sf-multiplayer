@@ -129,22 +129,24 @@ impl Level {
         (0..self.tree.nodes.len()).filter(is_tied).collect()
     }
 
-    /// While the map slides, the game puts a copy in the place of each tied object. A copy loses its body at the end of
-    /// the frame and keeps its colliders. All of them take numbers, which decides those of the bodies that come back.
+    /// While the map slides, the game puts a copy in the place of each tied object before it switches that off. A copy
+    /// loses its body at the end of the frame, and only then its colliders take the numbers of fixed ones.
     fn put_copies_in_the_place_of_what_is_tied(&mut self, stage: &mut Stage, seconds: f32) {
         let tied = self.tied();
-        let copies: Vec<(usize, Tree)> = tied.iter().map(|node| (*node, self.copy_of(*node))).collect();
+        let copies: Vec<(usize, Tree)> = tied.into_iter().map(|node| (node, self.copy_of(node))).collect();
         let mut bodies = Vec::new();
-        for node in tied {
+        for (node, copy) in copies {
             bodies.extend(self.added.bodies[node].map(|_| stage.scene.number_of_a_passing_body()));
+            let mut copy = Self::copied(stage, &copy, self.luck.clone(), self.is_guest);
+            copy.distances_to_hit.clone_from(&self.distances_to_hit);
+            stage.scene.put_the_numbers_off(copy.added.shapes());
+            self.copies.insert(node, copy);
             self.set_active(stage, node, false, seconds);
         }
         stage.scene.give_numbers_back(bodies);
-        for (node, copy) in copies {
-            let mut copy = Self::copied(stage, &copy, self.luck.clone(), self.is_guest);
-            copy.distances_to_hit.clone_from(&self.distances_to_hit);
+        for copy in self.copies.values_mut() {
+            stage.scene.number_the_fixed(copy.added.shapes());
             copy.late_update(stage, seconds);
-            self.copies.insert(node, copy);
         }
     }
 

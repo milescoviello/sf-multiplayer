@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: heavy blocks after a map change
+
+- Bodies and colliders get the numbers of the game when a map comes or goes, and with them the order in which their
+  contacts are solved. Heavy blocks that touch several others, such as those between the walls of ice, move as in the
+  game on every map of a match. Before, that was so only on the first ones.
+
 ## 2026-12-30: buttons pressed while a map loads
 
 - A button that goes down in the frame in which the next map has loaded does nothing, as in the game, which reads all

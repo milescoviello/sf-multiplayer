@@ -1,11 +1,11 @@
-use sf_maps::{Node, Part};
+use sf_maps::{Node, NodeId, Part};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{angle_degrees, direction, length, turn_vector};
 use sf_physics::unity::Object;
 
 use crate::level::{Level, State};
 use crate::scripts::EnableObjectsPerPlayer;
-use crate::{Stage, is_under, local, object};
+use crate::{Stage, from_the_leaves, is_under, local, object};
 
 const NO_INDEX: u16 = u16::MAX;
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
@@ -138,8 +138,19 @@ impl Level {
     }
 
     pub fn leave(mut self, stage: &mut Stage) {
-        self.take_the_copies_away(stage);
-        stage.remove_what_has_no_body(&self.tree, &mut self.added);
+        self.give_up_what_has_no_body(stage);
         self.set_active(stage, 0, false, 0.0);
+    }
+
+    /// When the engine destroys a tree it gives up the fixed colliders before all bodies, and their numbers in that order.
+    /// A copy of what is tied is the last below the same parent.
+    fn give_up_what_has_no_body(&mut self, stage: &mut Stage) {
+        for node in from_the_leaves(&self.tree.nodes, &self.added.ranks, 0) {
+            let nodes = &self.tree.nodes;
+            let copies = self.copies.extract_if(.., |tied, _| nodes[*tied].parent == Some(node as NodeId));
+            copies.for_each(|(_, copy)| copy.leave(stage));
+            stage.remove_colliders_without_a_body(&self.tree, &mut self.added, node);
+        }
+        self.take_the_copies_away(stage);
     }
 }
