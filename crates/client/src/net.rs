@@ -518,6 +518,19 @@ impl Connection {
         }
     }
 
+    fn handle_client_init(&mut self, body: &[u8], timestamp: Option<u32>, events: &mut Vec<Event>) {
+        if body.first().is_some_and(|accepted| *accepted != 1) {
+            events.push(Event::NoSeat);
+        } else if let Some((slot, scene)) = welcome(body) {
+            self.phase = Phase::Joined { slot };
+            self.last_timestamp = timestamp.unwrap_or_else(unix_seconds);
+            events.push(Event::Joined { slot, scene, others: seated_before(body, slot) });
+            if let Some(options) = welcome_options(body) {
+                events.push(Event::OptionsChanged(options));
+            }
+        }
+    }
+
     fn handle(&mut self, datagram: &[u8], events: &mut Vec<Event>) {
         if let Some(accepted) = accepted_select_ack(datagram) {
             match self.phase {
@@ -533,14 +546,7 @@ impl Connection {
         match packet.kind {
             MsgType::CLIENT_ACCEPTED if matches!(self.phase, Phase::Accepting) => self.phase = Phase::Indexing,
             MsgType::CLIENT_INIT if matches!(self.phase, Phase::Indexing) => {
-                if let Some((slot, scene)) = welcome(packet.body) {
-                    self.phase = Phase::Joined { slot };
-                    self.last_timestamp = timestamp.unwrap_or_else(unix_seconds);
-                    events.push(Event::Joined { slot, scene, others: seated_before(packet.body, slot) });
-                    if let Some(options) = welcome_options(packet.body) {
-                        events.push(Event::OptionsChanged(options));
-                    }
-                }
+                self.handle_client_init(packet.body, timestamp, events);
             }
             MsgType::OPTIONS_CHANGED => events.extend(options_from_bytes(packet.body).map(Event::OptionsChanged)),
             MsgType::SESSION_TOKEN => self.note_session_token(&mut body),

@@ -39,6 +39,17 @@ fn a_full_lobby_and_strangers_get_nothing() {
 }
 
 #[test]
+fn a_request_beyond_the_four_game_slots_gets_the_game_refusal() {
+    let mut bench = Bench::new(settings());
+    for number in 0..4 {
+        bench.join(player(number));
+    }
+    let heard = bench.join(player(4));
+    let refusal = find(&heard, MsgType::CLIENT_INIT).expect("the game refusal");
+    assert_eq!(refusal.body, [0]);
+}
+
+#[test]
 fn a_client_that_only_watches_leaves_the_player_seats_free() {
     let watch = |bench: &mut Bench, number: u8| {
         let watcher = player(number);

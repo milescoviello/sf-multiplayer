@@ -19,7 +19,7 @@ impl Lobby {
     pub(crate) fn requesting_index(&mut self, from: SocketAddr, body: &[u8]) {
         let mut request = Reader::new(body);
         let Some(steam_id) = request.u64() else { return };
-        let _players_at_that_pc = request.u8();
+        let players_at_that_pc = request.u8().unwrap_or(1).clamp(1, SLOTS);
         let watch_only = request.u8() == Some(WATCH_ONLY);
         let earlier = self.clients.take_where(|client| {
             client.address != from && steam_id != 0 && client.steam_id == steam_id && client.slot.is_some()
@@ -32,6 +32,14 @@ impl Lobby {
         }
         let own_seat = self.clients.at(from).filter(|client| client.slot.is_some());
         let own_seat = own_seat.map(|client| (client.slot, client.spectator));
+        if kept_seat.is_none() && own_seat.is_none() {
+            let connected_players = self.clients.connected_players();
+            if connected_players + usize::from(players_at_that_pc) > usize::from(SLOTS) {
+                self.send(from, Packet::new(MsgType::CLIENT_INIT, &[0]).from_user(steam_id));
+                self.clients.remove(from);
+                return;
+            }
+        }
         let seat = if self.playback.is_on() {
             self.seat_viewer(from, steam_id).map(|slot| (Some(slot), true))
         } else {

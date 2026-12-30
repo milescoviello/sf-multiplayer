@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: a full lobby says so
+
+- Who joins a lobby whose four seats are taken gets the game's own refusal, and the Rust client says that there is no free
+  seat. It waited without a word before.
+
 ## 2026-12-30: walls, shells and the mouse in the order of what a shot meets
 
 - A shot meets walls, blocks of other shots and guns in the game's order also while shells fly and while the mouse is
