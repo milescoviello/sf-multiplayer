@@ -5,6 +5,8 @@ use sf_maps::draw::Element;
 use sf_physics::math;
 use sf_stage::{AnimationTarget, CodeAnimation, CodeStateAnimation, Frame, Property};
 
+use super::selectable::Selectable;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rect {
     pub is_active: bool,
@@ -17,6 +19,7 @@ pub struct Rect {
 
 #[derive(Clone)]
 pub struct Live {
+    pub selectable: Option<Selectable>,
     pub rect: Rect,
     pub tint: [f32; 4],
     pub held_at: Option<Vec3>,
@@ -70,7 +73,15 @@ impl Live {
             position: element.position.into(),
             scale: element.scale.into(),
         };
-        Self { rect, tint: [1.0; 4], held_at: None, was_seen: false, code_animation: None, state_animation: None }
+        Self {
+            selectable: element.button.as_ref().map(Selectable::of),
+            rect,
+            tint: [1.0; 4],
+            held_at: None,
+            was_seen: false,
+            code_animation: None,
+            state_animation: None,
+        }
     }
 
     fn animation<'a>(&'a mut self, element: &Element) -> Option<(&'a mut CodeAnimation, &'a mut Rect)> {

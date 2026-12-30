@@ -1,5 +1,6 @@
 use sf_maps::draw::Arrow;
 
+use crate::event_system::set_selected;
 use crate::pause_manager::{PauseManager, Request};
 use crate::select_me::Selection;
 
@@ -31,7 +32,7 @@ impl PauseManager {
         self.arrows[index].last_options_button = options_button.or(last_options_button);
         if selected == Some(element) {
             self.since_transition = 0.0;
-            self.event_system.set_selected(&mut self.board, None);
+            set_selected(self, None);
             self.selections.push(Selection::Arrow(index));
         }
     }
@@ -39,7 +40,7 @@ impl PauseManager {
     pub(crate) fn go_back_from_the_arrow(&mut self, index: usize) {
         let ArrowHandler { element, right, last_options_button, .. } = self.arrows[index];
         let Some(last) = last_options_button else { return };
-        self.event_system.set_selected(&mut self.board, Some(self.options_buttons[last].button));
+        set_selected(self, Some(self.options_buttons[last].button));
         let options_button = &mut self.options_buttons[last];
         if options_button.locked {
             return;

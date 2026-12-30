@@ -4,16 +4,20 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
 use glam::{Affine3A, Mat4, Quat, Vec2, Vec3, Vec3A};
-use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Sprite};
+use sf_maps::draw::{Art, Button, Filling, Font, Label, Picture, Screen, Sprite, Trigger};
+use sf_physics::math;
 use sf_stage::Frame;
 
 use crate::letters::{Corner, end_of, lay, tail};
 
 mod filled;
 mod live;
+mod selectable;
 
 use filled::Fill;
 use live::{Live, Rect};
+use selectable::Reactions;
+pub use selectable::{Pressed, Selectable};
 
 type Corners = [Vec3; 4];
 
@@ -73,6 +77,7 @@ pub struct Board {
     changes: usize,
     unfinished: Option<[Frame; 2]>,
     kept: RefCell<Option<Kept>>,
+    reactions: Reactions,
 }
 
 #[derive(Clone)]
@@ -81,6 +86,7 @@ struct Kept {
     changes: usize,
     seen_by: Option<Mat4>,
     sheets: Arc<[Sheet]>,
+    hit: Option<(Vec2, [u32; 2], Option<usize>)>,
 }
 
 #[derive(Default)]
@@ -179,7 +185,13 @@ impl Board {
             changes: 0,
             unfinished: None,
             kept: RefCell::default(),
+            reactions: Reactions::default(),
         };
+        for element in board.buttons_in(0) {
+            if board.is_seen(element) {
+                board.on_enable(element);
+            }
+        }
         board.wake(Frame { seconds: 0.0, unscaled_seconds: 0.0 });
         board
     }
@@ -209,9 +221,12 @@ impl Board {
         self.screen.elements[element].button.as_ref()
     }
 
-    pub fn button_above(&self, element: usize) -> Option<usize> {
-        let mut above = std::iter::successors(Some(element), |element| self.screen.elements[*element].parent);
-        above.find(|element| self.button(*element).is_some())
+    pub fn triggers(&self, element: usize) -> Option<&Vec<Trigger>> {
+        self.screen.elements[element].triggers.as_ref()
+    }
+
+    pub fn with_all_above(&self, element: usize) -> Vec<usize> {
+        std::iter::successors(Some(element), |own| self.screen.elements[*own].parent).collect()
     }
 
     pub fn buttons_in(&self, element: usize) -> Vec<usize> {
@@ -295,10 +310,6 @@ impl Board {
         self.states[element].rect.position
     }
 
-    pub fn tint(&mut self, element: usize, color: [f32; 4]) {
-        self.states[element].tint = color;
-    }
-
     pub fn write_text(&mut self, element: usize, text: &str) {
         if let Some(label) = self.screen.elements[element].label.as_mut().filter(|label| label.text != text) {
             label.text = text.into();
@@ -362,7 +373,9 @@ impl Board {
     }
 
     pub fn show(&mut self, element: usize, is_active: bool) {
-        self.states[element].rect.is_active = is_active;
+        if self.is_on(element) != is_active {
+            self.switch_with_the_buttons(element, is_active);
+        }
     }
 
     pub fn switch(&mut self, element: usize, is_on: bool) {
@@ -414,6 +427,7 @@ impl Board {
         self.end_of_frame();
         let frame_of_animations = if is_paused { Frame::of(frame.seconds) } else { frame };
         self.wake(frame_of_animations);
+        self.go_on_with_the_fades();
         let seen = self.are_seen();
         for (state, _) in self.states.iter_mut().zip(seen).filter(|(_, is_seen)| *is_seen) {
             state.step(frame, frame_of_animations);
@@ -499,21 +513,22 @@ impl Board {
         (cutout.image, Ink::Image, quads)
     }
 
-    pub fn sheets(&self, seen_by: Option<Mat4>) -> Arc<[Sheet]> {
-        let looks_like = |(state, (rect, tint, held_at)): (&Live, &(Rect, [f32; 4], Option<Vec3>))| {
+    fn looks_as_in(&self, kept: &Kept) -> bool {
+        let is_alike = |(state, (rect, tint, held_at)): (&Live, &(Rect, [f32; 4], Option<Vec3>))| {
             (&state.rect, state.tint, state.held_at) == (rect, *tint, *held_at)
         };
-        let is_the_same = |kept: &&Kept| {
-            (kept.changes, kept.seen_by) == (self.changes, seen_by)
-                && self.states.iter().zip(&kept.looks).all(looks_like)
-        };
+        kept.changes == self.changes && self.states.iter().zip(&kept.looks).all(is_alike)
+    }
+
+    pub fn sheets(&self, seen_by: Option<Mat4>) -> Arc<[Sheet]> {
+        let is_the_same = |kept: &&Kept| kept.seen_by == seen_by && self.looks_as_in(kept);
         if let Some(kept) = self.kept.borrow().as_ref().filter(is_the_same) {
             return kept.sheets.clone();
         }
         let is_in_view = |sheet: &Sheet| seen_by.is_none_or(|clip_from_world| sheet.is_in_view(clip_from_world));
         let sheets: Arc<[Sheet]> = self.all_sheets().into_iter().filter(is_in_view).collect();
         let looks = self.states.iter().map(|state| (state.rect.clone(), state.tint, state.held_at)).collect();
-        self.kept.replace(Some(Kept { looks, changes: self.changes, seen_by, sheets: sheets.clone() }));
+        self.kept.replace(Some(Kept { looks, changes: self.changes, seen_by, sheets: sheets.clone(), hit: None }));
         sheets
     }
 
@@ -548,10 +563,23 @@ impl Board {
         solid
     }
 
-    pub fn hit_test(&self, cursor: Vec2, clip_from_world: Mat4, size: [u32; 2]) -> Option<usize> {
-        if size[0] == 0 || size[1] == 0 {
-            return None;
+    pub fn raycast(&self, cursor: Vec2, clip_from_world: Mat4, size: [u32; 2]) -> Option<usize> {
+        let mut kept = self.kept.borrow_mut();
+        let is_the_same = |kept: &&mut Kept| kept.seen_by == Some(clip_from_world) && self.looks_as_in(kept);
+        let Some(kept) = kept.as_mut().filter(is_the_same) else {
+            return self.find_under(cursor, clip_from_world, size);
+        };
+        match kept.hit {
+            Some((at, of, hit)) if (at, of) == (cursor, size) => hit,
+            _ => {
+                let hit = self.find_under(cursor, clip_from_world, size);
+                kept.hit = Some((cursor, size, hit));
+                hit
+            }
         }
+    }
+
+    fn find_under(&self, cursor: Vec2, clip_from_world: Mat4, size: [u32; 2]) -> Option<usize> {
         let on_screen = |at: Vec3| {
             let clip = clip_from_world.project_point3(at);
             Vec2::new((clip.x * 0.5 + 0.5) * size[0] as f32, (0.5 - clip.y * 0.5) * size[1] as f32)
@@ -560,11 +588,31 @@ impl Board {
             let [a, b, c, d] = corners.map(on_screen);
             in_triangle(cursor, [a, b, c]) || in_triangle(cursor, [a, c, d])
         };
-        let is_hit = |sheet: &Sheet| {
-            sheet.masks.iter().all(|mask| is_under(*mask))
-                && sheet.quads.iter().any(|quad| is_under(quad.map(|(at, _)| at)))
+        let seen = self.are_seen();
+        let laid = self.lay_out(&seen);
+        let is_hit = |element: &usize| {
+            seen[*element]
+                && self.screen.elements[*element].takes_the_pointer
+                && is_under(laid[*element].corners())
+                && laid[*element].masks.iter().all(|mask| is_under(*mask))
         };
-        self.all_sheets().into_iter().rev().find(is_hit).map(|sheet| sheet.element)
+        (0..laid.len()).rev().find(is_hit)
+    }
+
+    pub fn middle_of_the_frame(&self, element: usize) -> math::Vec3 {
+        let Laid { world, rect: [low, high], .. } = self.lay_alone(element);
+        math::Vec3::from_array(world.transform_point3(((low + high) * 0.5).extend(0.0)).to_array())
+    }
+
+    pub fn point_on_the_edge(&self, element: usize, way: math::Vec3) -> math::Vec3 {
+        let Laid { world, rect: [low, high], .. } = self.lay_alone(element);
+        let edge = (low + high) * 0.5 + (high - low) * (Vec2::new(way.x, way.y) * 0.5);
+        math::Vec3::from_array(world.transform_point3(edge.extend(0.0)).to_array())
+    }
+
+    pub fn turned_with(&self, element: usize, way: math::Vec3) -> math::Vec3 {
+        let (_, turn, _) = self.lay_alone(element).world.to_scale_rotation_translation();
+        math::Vec3::from_array((turn * Vec3::from_array(way.to_array())).to_array())
     }
 
     pub fn images(&self) -> impl Iterator<Item = usize> {
@@ -578,35 +626,21 @@ mod tests {
     use std::collections::HashMap;
 
     use glam::{Mat4, Vec2, Vec3};
-    use sf_maps::draw::{Button, Click, Element, Filling, Frame as Place, Neighbours, Picture, Screen};
+    use sf_maps::draw::{Element, Frame as Place, Screen};
     use sf_maps::{Animated, CodeAnimation, Curve, Key, StateAnimation, StateCurve};
     use sf_stage::Frame;
 
     use super::Board;
-    use crate::event_system::EventSystem;
+    use crate::invented_screen::{self, button, picture};
 
     const HALF: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.5 };
     const STEP: Frame = Frame { seconds: 0.0, unscaled_seconds: 0.01 };
 
     fn element(parent: Option<usize>, position: [f32; 2], size: [f32; 2]) -> Element {
-        let picture = Picture { sprite: None, color: [1.0; 4], filling: Filling::Whole, keeps_its_shape: false };
         Element {
-            name: String::new(),
-            parent,
-            is_active: true,
             frame: Some(Place { anchors: [[0.0; 2], [1.0; 2]], position, size, pivot: [0.5; 2] }),
-            position: [0.0; 3],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: [1.0; 3],
-            label: None,
-            picture: parent.map(|_| picture),
-            code_animation: None,
-            state_animation: None,
-            is_mask: false,
-            stays_at_origin: false,
-            selects_itself: false,
-            button: None,
-            colors_by_id: None,
+            picture: parent.map(|_| picture()),
+            ..invented_screen::element(parent, "")
         }
     }
 
@@ -692,7 +726,7 @@ mod tests {
         let child = Element { state_animation: Some(slides(false)), ..element(Some(0), [10.0, 0.0], [0.0, 0.0]) };
         let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), child]);
         let changes: [fn(&mut Board); 6] = [
-            |board| board.tint(1, [0.5; 4]),
+            |board| board.states[1].tint = [0.5; 4],
             |board| board.switch(1, true),
             |board| board.step(STEP, false),
             |board| board.hold_at(1, Vec3::ONE),
@@ -747,36 +781,13 @@ mod tests {
 
     #[test]
     fn a_button_is_hit_only_where_the_mask_leaves_it() {
-        let button = Button {
-            normal: [1.0; 4],
-            highlighted: [0.0, 0.0, 0.0, 1.0],
-            pressed: [0.5; 4],
-            graphic: 2,
-            neighbours: Neighbours::default(),
-            on_click: Vec::new(),
-            on_select: vec![Click { element: None, method: "OnSelect".into(), flag: false, number: 0 }],
-            on_deselect: vec![Click { element: None, method: "OnDeselect".into(), flag: false, number: 0 }],
-        };
         let mask = Element { is_mask: true, picture: None, ..element(Some(0), [0.0; 2], [-1.0, 0.0]) };
-        let child = Element { button: Some(button), ..element(Some(1), [0.0; 2], [1.0, 0.0]) };
+        let child = Element { button: Some(button(2)), ..element(Some(1), [0.0; 2], [1.0, 0.0]) };
         let mut board = board(vec![element(None, [0.0; 2], [2.0, 2.0]), mask, child]);
-        let mut events = EventSystem::default();
-        let color = |board: &Board| board.all_sheets()[0].color;
-        events.point_at(&mut board, Vec2::new(10.0, 50.0), Mat4::IDENTITY, [100, 100]);
-        assert_eq!(color(&board), [1.0; 4]);
-        events.point_at(&mut board, Vec2::new(50.0, 50.0), Mat4::IDENTITY, [100, 100]);
-        assert_eq!(color(&board), [0.0, 0.0, 0.0, 1.0]);
-        events.press(&mut board);
-        assert_eq!(color(&board), [0.5; 4]);
-        assert_eq!(events.release(&mut board), Some(2));
-        assert_eq!(color(&board), [0.0, 0.0, 0.0, 1.0]);
-        let queued = events.take_events();
-        assert_eq!(queued.len(), 1);
-        assert_eq!(queued[0].method, "OnSelect");
-        assert_eq!(queued[0].element, Some(2));
-        events.set_selected(&mut board, None);
-        let queued = events.take_events();
-        assert_eq!(queued.len(), 1);
-        assert_eq!(queued[0].method, "OnDeselect");
+        let under = |board: &Board, x: f32| board.raycast(Vec2::new(x, 50.0), Mat4::IDENTITY, [100, 100]);
+        board.sheets(Some(Mat4::IDENTITY));
+        assert_eq!((under(&board, 10.0), under(&board, 50.0), under(&board, 50.0)), (Some(0), Some(2), Some(2)));
+        board.show(2, false);
+        assert_eq!(under(&board, 50.0), Some(1));
     }
 }

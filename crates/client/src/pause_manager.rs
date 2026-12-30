@@ -1,11 +1,12 @@
+use glam::{Mat4, Vec2};
 use sf_game::{Preferences, Resolution};
-use sf_incontrol::Input;
-use sf_maps::draw::{Click, Panel, PauseMenu};
+use sf_incontrol::{Input, Tick, TwoAxisInputControl};
+use sf_maps::draw::{Click, MenuScript, Panel, PauseMenu};
 use sf_stage::Frame;
 
 use crate::arrow_handler::ArrowHandler;
 use crate::board::Board;
-use crate::event_system::EventSystem;
+use crate::event_system::{self, EventSystem, Moment, Mouse, Scene, set_selected};
 use crate::keybinding_button_handler::KeybindingButtonHandler;
 use crate::options_button::OptionsButton;
 use crate::resolution_setting;
@@ -48,6 +49,15 @@ pub struct Presses<'a> {
     pub left_mouse_button: bool,
     pub is_typing: bool,
     pub devices: &'a [Pad],
+    pub mouse: &'a Mouse,
+    pub active: ActiveDevice<'a>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ActiveDevice<'a> {
+    pub direction: &'a TwoAxisInputControl,
+    pub submit_and_cancel: [bool; 2],
+    pub tick: Tick,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +65,8 @@ enum Script {
     SelectMe(usize),
     Arrow(usize),
     Keybindings,
+    InputModule,
+    EventSystem,
 }
 
 pub struct PauseManager {
@@ -76,6 +88,7 @@ pub struct PauseManager {
     pub(crate) selections: Vec<Selection>,
     pub(crate) requests: Vec<Request>,
     scripts: Vec<Script>,
+    view: (Mat4, [u32; 2]),
     pauses_that_end: Vec<f32>,
     realtime: f32,
     panels: Panels,
@@ -87,11 +100,16 @@ impl PauseManager {
         let PauseMenu { pause, options, game_settings, keybindings, weapon_selection, map_selection, .. } = *menu;
         let arrows: Vec<ArrowHandler> = menu.arrows.iter().map(ArrowHandler::new).collect();
         let handler = KeybindingButtonHandler::new(&menu.keybinding_handler);
-        let mut scripts: Vec<(usize, Script)> =
-            board.who_selects_itself().map(|element| (element, Script::SelectMe(element))).collect();
-        scripts.extend(arrows.iter().enumerate().map(|(index, arrow)| (arrow.element, Script::Arrow(index))));
-        scripts.push((handler.element, Script::Keybindings));
-        scripts.sort_by_key(|(element, _)| *element);
+        let scripts = menu.update_order.iter().filter_map(|script| match *script {
+            MenuScript::SelectMe(element) => Some(Script::SelectMe(element)),
+            MenuScript::ArrowHandler(element) => {
+                arrows.iter().position(|arrow| arrow.element == element).map(Script::Arrow)
+            }
+            MenuScript::KeybindingButtonHandler => Some(Script::Keybindings),
+            MenuScript::InControlInputModule => Some(Script::InputModule),
+            MenuScript::EventSystem => Some(Script::EventSystem),
+        });
+        let scripts = scripts.collect();
         let mut own = Self {
             board,
             event_system: EventSystem::default(),
@@ -110,7 +128,8 @@ impl PauseManager {
             arrows,
             selections: vec![],
             requests: vec![],
-            scripts: scripts.into_iter().map(|(_, script)| script).collect(),
+            scripts,
+            view: (Mat4::IDENTITY, [0; 2]),
             pauses_that_end: vec![],
             realtime: 0.0,
             panels: Panels { pause, options, game_settings, keybindings, weapon_selection, map_selection },
@@ -137,6 +156,11 @@ impl PauseManager {
 
     pub fn begin_a_frame(&mut self, frame: Frame) {
         self.realtime += frame.unscaled_seconds;
+        self.board.begin_a_frame(frame.unscaled_seconds);
+    }
+
+    pub fn look_through(&mut self, clip_from_menu: Mat4, size: [u32; 2]) {
+        self.view = (clip_from_menu, size);
     }
 
     pub fn update(&mut self, frame: Frame, presses: Presses, input: &impl Input) {
@@ -154,6 +178,17 @@ impl PauseManager {
                 Script::Keybindings if self.board.is_seen(self.keybindings.element) => {
                     self.update_the_keybindings(input);
                 }
+                Script::InputModule => {
+                    self.event_system.module.update(presses.active.direction, presses.active.tick);
+                }
+                Script::EventSystem => {
+                    let moment = Moment {
+                        mouse: presses.mouse,
+                        submit_and_cancel: presses.active.submit_and_cancel,
+                        realtime_since_startup: self.realtime,
+                    };
+                    event_system::update(self, moment);
+                }
                 _ => {}
             }
         }
@@ -164,7 +199,7 @@ impl PauseManager {
     pub fn end_of_frame(&mut self) {
         for selection in std::mem::take(&mut self.selections) {
             match selection {
-                Selection::SelectMe(element) => self.event_system.set_selected(&mut self.board, Some(element)),
+                Selection::SelectMe(element) => set_selected(self, Some(element)),
                 Selection::Arrow(index) => self.go_back_from_the_arrow(index),
             }
         }
@@ -172,9 +207,6 @@ impl PauseManager {
     }
 
     pub fn take_requests(&mut self) -> Vec<Request> {
-        for event in self.event_system.take_events() {
-            self.invoke(&event);
-        }
         std::mem::take(&mut self.requests)
     }
 
@@ -195,7 +227,7 @@ impl PauseManager {
         } else {
             return if self.is_paused { self.resume() } else { self.pause_the_game() };
         }
-        self.event_system.set_selected(&mut self.board, None);
+        set_selected(self, None);
     }
 
     fn check_controller_input(&mut self, devices: &[Pad]) {
@@ -224,12 +256,6 @@ impl PauseManager {
         self.is_blurred = true;
         if !self.rights.is_network_match {
             self.pause_time = 0.0;
-        }
-    }
-
-    pub fn click(&mut self, element: usize) {
-        for call in self.board.button(element).map(|button| button.on_click.clone()).unwrap_or_default() {
-            self.invoke(&call);
         }
     }
 
@@ -368,8 +394,11 @@ impl PauseManager {
 
     pub fn pause(&mut self) {
         self.fix_shit(self.panels.pause.menu);
-        let buttons = self.board.buttons_in(self.panels.pause.menu);
-        self.event_system.deselect(&mut self.board, &buttons);
+        for button in self.board.buttons_in(self.panels.pause.menu) {
+            if self.board.is_seen(button) {
+                self.board.deselect(button);
+            }
+        }
         self.put_away(self.panels.pause, false);
         self.put_away(self.panels.options, true);
         self.put_away(self.panels.keybindings, true);
@@ -440,6 +469,25 @@ impl PauseManager {
         if self.pauses_that_end.len() < waiting && !self.is_paused {
             (self.is_blurred, self.pause_time) = (false, 1.0);
         }
+    }
+}
+
+impl Scene for PauseManager {
+    fn event_system(&mut self) -> &mut EventSystem {
+        &mut self.event_system
+    }
+
+    fn board(&mut self) -> &mut Board {
+        &mut self.board
+    }
+
+    fn raycast(&mut self, position: Vec2) -> Option<usize> {
+        let (clip_from_menu, size) = self.view;
+        self.board.raycast(position, clip_from_menu, size)
+    }
+
+    fn call(&mut self, click: &Click) {
+        self.invoke(click);
     }
 }
 

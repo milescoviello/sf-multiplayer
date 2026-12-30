@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use glam::Vec2;
 use sf_game::{ConnectionErrorType, Game, NonStaticOptions, Passed, Resolution, Script, WeaponSelectionHandler};
-use sf_incontrol::Input;
+use sf_incontrol::{Input, InputManager, Platform, TwoAxisInputControl, submit_and_cancel_of};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene};
 use sf_maps::editor::CustomLevel;
@@ -20,11 +20,11 @@ use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::board::{Board, Sheet};
 use crate::boss_bars::BossBars;
+use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
-use crate::held_keys::HeldKeys;
 use crate::keys::Key;
 use crate::loading_screen_manager::{After, LoadingScreenManager};
-use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice, direction_of};
+use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice};
 use crate::local_match::LocalMatch;
 use crate::match_view::{MapTurn, MatchView};
 use crate::net::Role;
@@ -32,15 +32,17 @@ use crate::online::Online;
 use crate::online_room::OnlineRoom;
 use crate::options::Options;
 use crate::painter::{Loose, Painter, Shown, Weaponry};
-use crate::pause_manager::{PauseManager, Presses, Request};
+use crate::pause_manager::{ActiveDevice, PauseManager, Presses, Request};
 use crate::picture;
 use crate::pictures::{NOISE_SEED, recorded_numbers};
 use crate::render::{Gpu, Player};
 use crate::replay::Replay;
+use crate::select_me::Pad;
 use crate::speaker::Speaker;
 use crate::stat_level::StatLevel;
 use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
+use crate::unity_input::UnityInput;
 use crate::view::View;
 use crate::weapon_choices::WeaponChoices;
 
@@ -74,10 +76,11 @@ struct Viewer {
     replay: Option<Replay>,
     replay_sink: Option<std::net::UdpSocket>,
     pause_manager: Option<PauseManager>,
-    held: HeldKeys,
+    input: UnityInput,
+    input_manager: InputManager,
+    mouse: Mouse,
     modifiers: ModifiersState,
     escape_was_pressed: bool,
-    buttons_pressed: Vec<(gilrs::GamepadId, gilrs::Button)>,
     online_room: Option<OnlineRoom>,
     loading_screen: Option<LoadingScreenManager>,
     stat_level: Option<StatLevel>,
@@ -108,10 +111,11 @@ impl Viewer {
             replay: None,
             replay_sink: None,
             pause_manager: None,
-            held: HeldKeys::default(),
+            input: UnityInput::default(),
+            input_manager: InputManager::new(Platform::new("Windows 10", 0), &UnityInput::default()),
+            mouse: Mouse::default(),
             modifiers: ModifiersState::empty(),
             escape_was_pressed: false,
-            buttons_pressed: vec![],
             online_room: None,
             loading_screen: None,
             stat_level: None,
@@ -516,19 +520,33 @@ impl Viewer {
 
     fn update_the_menu(&mut self, seconds: f32) -> Arc<[Sheet]> {
         let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) else { return Arc::default() };
-        let aspect = open.config.width as f32 / open.config.height as f32;
+        let size = [open.config.width, open.config.height];
+        let aspect = size[0] as f32 / size[1] as f32;
         own.board.fill_the_view(aspect);
+        own.look_through(View::clip_from_menu(aspect), size);
         own.rights.is_network_match = self.online.is_some();
+        self.input.begin_a_frame(seconds, self.joins.as_ref().map_or(vec![], Joins::pads));
+        self.input_manager.update_internal(&self.input);
+        self.mouse.position =
+            if self.cursor_is_over_the_window { open.in_the_picture(self.cursor) } else { Vec2::splat(-1.0) };
+        let (devices, nothing) =
+            (self.input_manager.devices().map(Pad::from).collect::<Vec<_>>(), TwoAxisInputControl::default());
+        let active = self.input_manager.active_device();
         let presses = Presses {
             escape: std::mem::take(&mut self.escape_was_pressed),
-            left_mouse_button: self.held.mouse_button(0),
+            left_mouse_button: self.input.mouse_button(0),
             is_typing: self.online.as_ref().is_some_and(Online::is_typing),
-            devices: &self.joins.as_ref().map_or(vec![], |joins| joins.pads(&self.buttons_pressed)),
+            devices: &devices,
+            mouse: &std::mem::take(&mut self.mouse),
+            active: ActiveDevice {
+                direction: active.map_or(&nothing, |device| device.direction()),
+                submit_and_cancel: active.map_or([false; 2], submit_and_cancel_of),
+                tick: self.input_manager.tick(&self.input),
+            },
         };
-        self.buttons_pressed.clear();
         let frame = Frame { seconds: seconds * own.pause_time, unscaled_seconds: seconds };
         own.begin_a_frame(frame);
-        own.update(frame, presses, &self.held);
+        own.update(frame, presses, &self.input);
         open.painter.is_blurred = own.is_blurred;
         self.local_match.iter_mut().for_each(|playing| playing.pause(own.pause_time, own.is_paused));
         own.board.sheets(Some(View::clip_from_menu(aspect)))
@@ -683,34 +701,19 @@ impl Viewer {
         Ok(())
     }
 
+    fn note_the_click(&mut self, button: MouseButton, is_down: bool) {
+        let button = match button {
+            MouseButton::Left => InputButton::Left,
+            MouseButton::Right => InputButton::Right,
+            MouseButton::Middle => InputButton::Middle,
+            _ => return,
+        };
+        let went = if is_down { &mut self.mouse.went_down } else { &mut self.mouse.went_up };
+        went[button as usize] = true;
+    }
+
     fn is_paused(&self) -> bool {
         self.pause_manager.as_ref().is_some_and(|menu| menu.is_paused)
-    }
-
-    fn point_at_the_menu(&mut self) {
-        let (Some(open), Some(menu)) = (&self.open, &mut self.pause_manager) else { return };
-        let size = [open.config.width, open.config.height];
-        let clip_from_menu = View::clip_from_menu(size[0] as f32 / size[1] as f32);
-        menu.event_system.point_at(&mut menu.board, open.in_the_picture(self.cursor), clip_from_menu, size);
-    }
-
-    fn click_in_the_menu(&mut self, is_down: bool) {
-        self.point_at_the_menu();
-        let Some(menu) = &mut self.pause_manager else { return };
-        if is_down {
-            menu.event_system.press(&mut menu.board);
-        } else if let Some(element) = menu.event_system.release(&mut menu.board) {
-            menu.click(element);
-        }
-    }
-
-    fn move_in_the_menu(&mut self, button: gilrs::Button) {
-        let Some(menu) = self.pause_manager.as_mut().filter(|menu| menu.is_paused) else { return };
-        if let Some(direction) = direction_of(button) {
-            menu.event_system.move_selection(&mut menu.board, direction);
-        } else if let Some(element) = menu.event_system.current_selected().filter(|_| button == gilrs::Button::South) {
-            menu.click(element);
-        }
     }
 
     fn do_what_the_menu_asks(&mut self, events: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
@@ -820,10 +823,8 @@ impl ApplicationHandler for Viewer {
         let pad_events = self.joins.as_mut().map_or(Vec::new(), Joins::events);
         for event in pad_events {
             match event {
-                JoinEvent::Pressed(id, button) => {
+                JoinEvent::Pressed(id) => {
                     self.local_match.iter_mut().for_each(|playing| playing.join(LocalDevice::Pad(id)));
-                    self.move_in_the_menu(button);
-                    self.buttons_pressed.push((id, button));
                 }
                 JoinEvent::Disconnected(id) => {
                     self.local_match.iter_mut().for_each(|playing| playing.leave(LocalDevice::Pad(id)));
@@ -873,15 +874,13 @@ impl ApplicationHandler for Viewer {
             }
             WindowEvent::Focused(false) => {
                 self.let_go_of_all_keys();
-                self.held.let_go();
+                self.input.let_go();
             }
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::MouseInput { state, button, .. } => {
-                self.held.change(Key::Mouse(button), state == ElementState::Pressed);
+                self.input.change(Key::Mouse(button), state == ElementState::Pressed);
+                self.note_the_click(button, state == ElementState::Pressed);
                 if self.is_paused() {
-                    if button == MouseButton::Left {
-                        self.click_in_the_menu(state == ElementState::Pressed);
-                    }
                     return;
                 }
                 let result = self.change_key(Key::Mouse(button), state == ElementState::Pressed);
@@ -896,7 +895,6 @@ impl ApplicationHandler for Viewer {
                 self.move_the_mouse(cursor - self.cursor);
                 self.cursor = cursor;
                 self.cursor_is_over_the_window = true;
-                self.point_at_the_menu();
             }
             WindowEvent::CursorLeft { .. } => self.cursor_is_over_the_window = false,
             WindowEvent::MouseWheel { delta, .. } if !plays => {
@@ -912,7 +910,7 @@ impl ApplicationHandler for Viewer {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
                     let is_down = event.state == ElementState::Pressed;
-                    self.held.change(Key::Board(key), is_down);
+                    self.input.change(Key::Board(key), is_down);
                     self.join_from_key(key, is_down, event.repeat);
                     let result = self.type_or_press(key, is_down, event.text.as_deref(), event.repeat);
                     self.stop_on(result, events);

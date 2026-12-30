@@ -13,7 +13,7 @@ impl Vector2 {
         f64::from(self.sqr_magnitude() as f32).sqrt() as f32
     }
 
-    fn sqr_magnitude(self) -> f64 {
+    pub(crate) fn sqr_magnitude(self) -> f64 {
         let (x, y) = (f64::from(self.x), f64::from(self.y));
         x * x + y * y
     }

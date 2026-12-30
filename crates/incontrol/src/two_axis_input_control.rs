@@ -142,7 +142,7 @@ impl TwoAxisInputControl {
         self.update_with_axes(control.this_value.x, control.this_value.y, tick);
     }
 
-    pub(crate) fn update_with_axes(&mut self, x: f32, y: f32, tick: Tick) {
+    pub fn update_with_axes(&mut self, x: f32, y: f32, tick: Tick) {
         self.last_state = self.this_state;
         self.last_value = self.this_value;
         self.this_value = if self.raw {

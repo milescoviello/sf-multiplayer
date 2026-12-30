@@ -24,6 +24,7 @@ static class Program
             Options.Record(answers);
             Statistics.Record(answers);
             PauseMenu.Record(answers);
+            Pointing.Record(answers);
         }
         Environment.Exit(0);
         return 0;

@@ -7,7 +7,6 @@ pub enum Yield {
 
 #[derive(Clone, Debug)]
 enum Until {
-    AfterTheUpdates,
     Time(f64),
     EndOfFrame,
 }
@@ -31,7 +30,7 @@ impl<R> Coroutines<R> {
 
     pub fn wait(&mut self, what: Yield, routine: R) {
         let until = match what {
-            Yield::Null => Until::AfterTheUpdates,
+            Yield::Null => Until::Time(self.time),
             Yield::WaitForSeconds(seconds) => Until::Time(self.time + f64::from(seconds)),
             Yield::WaitForEndOfFrame => Until::EndOfFrame,
         };
@@ -40,15 +39,20 @@ impl<R> Coroutines<R> {
 
     pub fn due_after_the_updates(&mut self) -> Vec<R> {
         let time = self.time;
-        self.take(|until| match until {
-            Until::AfterTheUpdates => true,
-            Until::Time(due) => *due <= time,
-            Until::EndOfFrame => false,
-        })
+        let mut due: Vec<(f64, R)> = Vec::new();
+        let is_due = |(until, _): &mut (Until, R)| matches!(until, Until::Time(due) if *due <= time);
+        for (until, routine) in self.waiting.extract_if(.., is_due) {
+            if let Until::Time(at) = until {
+                due.push((at, routine));
+            }
+        }
+        due.sort_by(|(one, _), (other, _)| one.total_cmp(other));
+        due.into_iter().map(|(_, routine)| routine).collect()
     }
 
     pub fn due_at_the_end_of_the_frame(&mut self) -> Vec<R> {
-        self.take(|until| matches!(until, Until::EndOfFrame))
+        let is_due = |(until, _): &mut (Until, R)| matches!(until, Until::EndOfFrame);
+        self.waiting.extract_if(.., is_due).map(|(_, routine)| routine).collect()
     }
 
     pub fn wait_for_the_end_of_the_frame(&self) -> bool {
@@ -62,8 +66,22 @@ impl<R> Coroutines<R> {
     pub fn stop_all(&mut self) {
         self.waiting.clear();
     }
+}
 
-    fn take(&mut self, is_due: impl Fn(&Until) -> bool) -> Vec<R> {
-        self.waiting.extract_if(.., |(until, _)| is_due(until)).map(|(_, routine)| routine).collect()
+#[cfg(test)]
+mod tests {
+    use super::{Coroutines, Yield};
+
+    #[test]
+    fn what_waits_for_a_frame_goes_before_what_came_due_in_between() {
+        let mut coroutines = Coroutines::default();
+        coroutines.wait(Yield::WaitForSeconds(0.25), "late");
+        coroutines.wait(Yield::Null, "next frame");
+        coroutines.wait(Yield::WaitForEndOfFrame, "end");
+        coroutines.wait(Yield::Null, "after it");
+        coroutines.pass(0.25);
+        assert_eq!(coroutines.due_after_the_updates(), ["next frame", "after it", "late"]);
+        assert_eq!(coroutines.due_at_the_end_of_the_frame(), ["end"]);
+        assert!(coroutines.is_empty());
     }
 }

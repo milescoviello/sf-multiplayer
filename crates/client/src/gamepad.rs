@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use gilrs::{Axis, Button, Gamepad as GilrsGamepad, Gilrs, GilrsBuilder};
+use sf_incontrol::{GamePadButton, RawState};
 
 const LOWER_DEAD_ZONE: f32 = 0.2;
 const UPPER_DEAD_ZONE: f32 = 0.9;
@@ -38,7 +39,7 @@ fn trigger_value(value: f32) -> f32 {
     }
 }
 
-pub(crate) fn circular_dead_zone(x: f32, y: f32) -> [f32; 2] {
+fn circular_dead_zone(x: f32, y: f32) -> [f32; 2] {
     let magnitude = x.hypot(y);
     if magnitude < LOWER_DEAD_ZONE {
         return [0.0; 2];
@@ -74,6 +75,35 @@ fn button_value(gamepad: &GilrsGamepad, button: Button) -> f32 {
     match button {
         Button::LeftTrigger2 | Button::RightTrigger2 => trigger_value(value),
         _ => value,
+    }
+}
+
+pub(crate) fn raw_state_of(gamepad: &GilrsGamepad) -> RawState {
+    const PRESSED: f32 = 0.5;
+    const BUTTONS: [(Button, GamePadButton); 14] = [
+        (Button::DPadUp, GamePadButton::DPadUp),
+        (Button::DPadDown, GamePadButton::DPadDown),
+        (Button::DPadLeft, GamePadButton::DPadLeft),
+        (Button::DPadRight, GamePadButton::DPadRight),
+        (Button::Start, GamePadButton::Start),
+        (Button::Select, GamePadButton::Back),
+        (Button::LeftThumb, GamePadButton::LeftStick),
+        (Button::RightThumb, GamePadButton::RightStick),
+        (Button::LeftTrigger, GamePadButton::LeftShoulder),
+        (Button::RightTrigger, GamePadButton::RightShoulder),
+        (ACTION1, GamePadButton::A),
+        (Button::East, GamePadButton::B),
+        (ACTION3, GamePadButton::X),
+        (ACTION4, GamePadButton::Y),
+    ];
+    let pressed = BUTTONS.iter().filter(|(button, _)| button_value(gamepad, *button) > PRESSED);
+    let thumb = |axes: [Axis; 2]| axes.map(|axis| (axis_value(gamepad, axis) * f32::from(i16::MAX)) as i16);
+    RawState {
+        buttons: pressed.fold(0, |all, (_, button)| all | *button as u16),
+        triggers: [Button::LeftTrigger2, Button::RightTrigger2]
+            .map(|button| (button_value(gamepad, button) * f32::from(u8::MAX)) as u8),
+        left_thumb: thumb([Axis::LeftStickX, Axis::LeftStickY]),
+        right_thumb: thumb([Axis::RightStickX, Axis::RightStickY]),
     }
 }
 

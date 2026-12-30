@@ -1,19 +1,19 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
 use glam::Vec2;
 use sf_game::{OptionsHolder, Preferences, Resolution};
-use sf_incontrol::{GamePadState, Input, KeyCode};
-use sf_maps::draw::{
-    Along, Arrow, Button, Element, Filling, Keybindings, Label, Neighbours, OptionButton, Panel, PauseMenu, Picture,
-    Screen, Upward,
-};
+use sf_incontrol::{GamePadState, Input, KeyCode, Tick, TwoAxisInputControl};
+use sf_maps::draw::{Arrow, Keybindings, MenuScript, OptionButton, Panel, PauseMenu, Screen};
 use sf_maps::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve};
 use sf_stage::Frame;
 
-use super::{PauseManager, Presses, Request, Rights};
+use super::{ActiveDevice, PauseManager, Presses, Request, Rights};
 use crate::answers::{Answers, compare, list, yes};
 use crate::board::Board;
 use crate::dice::Dice;
+use crate::event_system::{Mouse, set_selected};
+use crate::invented_screen::{button, element, label, picture};
 use crate::select_me::Pad;
 
 const CALLS: [&str; 12] = [
@@ -76,6 +76,14 @@ impl Input for Hands {
     fn set_vibration(&self, _: usize, _: f32, _: f32) {}
 }
 
+fn idle(devices: &[Pad]) -> Presses<'_> {
+    static UNTOUCHED: OnceLock<(Mouse, TwoAxisInputControl)> = OnceLock::new();
+    let (mouse, direction) = UNTOUCHED.get_or_init(Default::default);
+    let tick = Tick { number: 0, realtime_since_startup: 0.0, invert_y_axis: false };
+    let active = ActiveDevice { direction, submit_and_cancel: [false; 2], tick };
+    Presses { escape: false, left_mouse_button: false, is_typing: false, devices, mouse, active }
+}
+
 fn still() -> Curve {
     Curve { keys: vec![] }
 }
@@ -91,24 +99,7 @@ struct Builder {
 
 impl Builder {
     fn add(&mut self, parent: Option<usize>, name: &str) -> usize {
-        self.screen.elements.push(Element {
-            name: name.into(),
-            parent,
-            is_active: true,
-            frame: None,
-            position: [0.0; 3],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: [1.0; 3],
-            label: None,
-            picture: None,
-            code_animation: None,
-            state_animation: None,
-            is_mask: false,
-            stays_at_origin: false,
-            selects_itself: false,
-            button: None,
-            colors_by_id: None,
-        });
+        self.screen.elements.push(element(parent, name));
         self.screen.elements.len() - 1
     }
 
@@ -133,37 +124,13 @@ impl Builder {
         let own = self.add(Some(parent), name);
         let element = &mut self.screen.elements[own];
         element.selects_itself = selects_itself;
-        element.button = Some(Button {
-            normal: [1.0; 4],
-            highlighted: [0.5; 4],
-            pressed: [0.25; 4],
-            graphic: own,
-            neighbours: Neighbours::default(),
-            on_click: vec![],
-            on_select: vec![],
-            on_deselect: vec![],
-        });
+        element.button = Some(button(own));
         own
     }
 
     fn text(&mut self, parent: usize, name: &str) -> usize {
         let own = self.add(Some(parent), name);
-        self.screen.elements[own].label = Some(Label {
-            text: String::new(),
-            font: 0,
-            size: 0.0,
-            units_per_point: 1.0,
-            line_spacing: 0.0,
-            fits_between: None,
-            color: [1.0; 4],
-            is_bold: false,
-            is_italic: false,
-            along: Along::Left,
-            upward: Upward::Top,
-            wraps: false,
-            is_cut: false,
-            margins: [0.0; 4],
-        });
+        self.screen.elements[own].label = Some(label());
         own
     }
 
@@ -176,8 +143,7 @@ impl Builder {
             self.screen.elements[text].position = [1.0, 100.0 * (text + 1) as f32, 0.0];
             if !dice.one_in(3) {
                 let lock = self.add(Some(button), dice.of(&["Lock", "lock"]));
-                self.screen.elements[lock].picture =
-                    Some(Picture { sprite: None, color: [1.0; 4], filling: Filling::Whole, keeps_its_shape: false });
+                self.screen.elements[lock].picture = Some(picture());
             }
             self.options_buttons.push(OptionButton { row: row.into(), parent, button, text, values });
         }
@@ -228,7 +194,14 @@ impl Builder {
         let map_selection = self.panel(menu, "Maps");
         self.button(map_selection.menu, "BackButtonMap", true);
         let handler = keybindings.menu;
+        let mut scripts: Vec<(usize, MenuScript)> = vec![(handler, MenuScript::KeybindingButtonHandler)];
+        let elements = self.screen.elements.iter().enumerate();
+        let select_me = elements.filter(|(_, element)| element.selects_itself);
+        scripts.extend(select_me.map(|(element, _)| (element, MenuScript::SelectMe(element))));
+        scripts.extend(self.arrows.iter().map(|arrow| (arrow.element, MenuScript::ArrowHandler(arrow.element))));
+        scripts.sort_by_key(|(element, _)| *element);
         let menu = PauseMenu {
+            update_order: scripts.into_iter().map(|(_, script)| script).collect(),
             screen: self.screen,
             options_buttons: self.options_buttons,
             arrows: self.arrows,
@@ -310,7 +283,7 @@ impl Menu {
         self.own.begin_a_frame(frame);
         let devices = [0, 1].map(|pad| self.press(pad, dice));
         self.act(dice, answers);
-        let presses = Presses { escape, left_mouse_button, is_typing, devices: &devices };
+        let presses = Presses { escape, left_mouse_button, is_typing, ..idle(&devices) };
         self.own.update(frame, presses, &hands);
         self.own.end_of_frame();
         self.answer_the_requests(answers);
@@ -343,7 +316,7 @@ impl Menu {
                 let there: Vec<usize> =
                     own.board.buttons_in(0).into_iter().filter(|button| own.board.is_seen(*button)).collect();
                 if !there.is_empty() {
-                    own.event_system.set_selected(&mut own.board, Some(dice.of(&there)));
+                    set_selected(own, Some(dice.of(&there)));
                 }
             }
             1 => {
@@ -418,7 +391,7 @@ fn the_menu_does_what_it_does_in_the_game() {
 fn a_pause_ends_a_moment_after_the_menu_is_closed() {
     let mut menu = Builder::default().build(&mut Dice::begin("a pause"));
     let own = &mut menu.own;
-    let escape = Presses { escape: true, left_mouse_button: false, is_typing: false, devices: &[] };
+    let escape = Presses { escape: true, ..idle(&[]) };
     let (frame, hands) = (Frame { seconds: TICK, unscaled_seconds: TICK }, Hands(None));
     own.update(frame, escape, &hands);
     assert!(own.is_paused && own.is_blurred && own.pause_time == 0.0);
