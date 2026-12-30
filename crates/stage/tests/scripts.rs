@@ -217,7 +217,8 @@ fn a_delayed_animation_counts_down_first_and_then_moves_twice_in_one_frame() {
 fn a_hit_within_the_frame_starts_an_animation_that_moves_twice_in_it() {
     let calls = vec![Call { node: 0, action: CallAction::PlayAnimation }];
     let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
-    let piece = Destructible { index, threshold, simple: false, event: true, middle, calls };
+    let piece =
+        Destructible { index, threshold, simple: false, event: true, middle, calls, ice_destruction_audio: None };
     let parts = vec![Part::Destructible(piece), Part::CodeAnimation(rise(false, 0.0, vec![]))];
     let (mut stage, mut level) = level(vec![still([0.0; 3], parts)]);
     level.start_the_frame(&mut stage, Frame::of(FRAME_SECONDS));

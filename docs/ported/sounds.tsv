@@ -3,10 +3,13 @@ GhostPlatformSound.Awake	inline	crates/maps/src/sound/map.rs::Sounds::read_sound
 GhostPlatformSound.PlaySound	port	crates/client/src/noises.rs::Noises::map_voice	clip choice and cooldown have tests
 GhostPlatformSound.Update	port	crates/client/src/noises.rs::Noises::step
 GhostPlatformSound.get_Instance	inline	crates/maps/src/sound/map.rs::Sounds::map_sounds	the level-zero handler stays available
-IceDestructionAudio..ctor	inline	crates/client/src/noises.rs::Noises::new	the values a script starts with
+IceDestructionAudio..ctor	inline	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::awake	the values a script starts with
 IceDestructionAudio.Awake	inline	crates/maps/src/sound/map.rs::Sounds::read_sound_scripts	finds the clips
-IceDestructionAudio.PlayDestruction	port	crates/client/src/noises.rs::Noises::map_voice	clip choice and cooldown have tests
-IceDestructionAudio.Update	port	crates/client/src/noises.rs::Noises::step
+IceDestructionAudio.PlayDestruction	port	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::play_destruction	the client plays the clip that is drawn here
+IceDestructionAudio.Update	port	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::update
+PlayRandomClip..ctor	inline	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start	the values a script starts with
+PlayRandomClip.Start	own	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start	the clip is drawn, and the client picks another one
+PlayRandomClip.Update	inline	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start	empty in the game
 MusicHandler..ctor	inline	crates/client/src/music.rs::Music::new	the values a script starts with
 MusicHandler.Awake	inline	crates/client/src/music.rs::Music::new	finds the songs and shuffles them
 MusicHandler.FadeOutVolume	port	crates/client/src/music.rs::Music::fade_out_volume	all three voices have a regression test

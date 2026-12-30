@@ -20,6 +20,7 @@ mod falling_rock;
 mod follow_transform;
 mod ghost_platform;
 mod help_up;
+mod ice_destruction_audio;
 mod ignore_player_when_off_screen;
 mod lava_flow;
 mod look_at_velocity;
@@ -27,7 +28,9 @@ mod move_along_path_using_force;
 mod move_object;
 mod object_spawner;
 mod out_of_bounds_event;
+mod particle_trigger;
 mod pillar_handler;
+mod play_random_clip;
 mod random_scale;
 mod random_variation;
 mod ray_cast;
@@ -68,6 +71,7 @@ use falling_rock::FallingRock;
 use follow_transform::FollowTransform;
 use ghost_platform::GhostPlatform;
 use help_up::HelpUp;
+use ice_destruction_audio::IceDestructionAudio;
 use ignore_player_when_off_screen::IgnorePlayerWhenOffScreen;
 use lava_flow::LavaFlow;
 use look_at_velocity::LookAtVelocity;
@@ -75,7 +79,9 @@ use move_along_path_using_force::MoveAlongPathUsingForce;
 use move_object::MoveObject;
 use object_spawner::ObjectSpawner;
 use out_of_bounds_event::OutOfBoundsEvent;
+use particle_trigger::ParticleTrigger;
 use pillar_handler::PillarHandler;
+use play_random_clip::PlayRandomClip;
 use random_scale::RandomScale;
 use random_variation::RandomVariation;
 use ray_cast::RayCast;
@@ -142,6 +148,7 @@ pub trait Script: Copied + Send {
     fn fixed_update(&mut self, _: &mut Moment) {}
     fn on_collision_enter(&mut self, _: &mut Moment, _: &Touch) {}
     fn on_collision_stay(&mut self, _: &mut Moment, _: &Touch) {}
+    fn on_trigger_stay(&mut self, _: &mut Moment, _: BodyId) {}
     fn update(&mut self, _: &mut Moment) {}
     fn after_the_updates(&mut self, _: &mut Moment) {}
     fn play_clips(&mut self, _: &mut Moment) {}
@@ -269,6 +276,8 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         }
         Part::RemoveAfter { seconds } => Box::new(RemoveAfterSeconds { time: *seconds }),
         Part::ShakeOnImpact(own) => Box::new(ShakeOnImpact::new(*own)),
+        Part::IceDestructionAudio { clips } => Box::new(IceDestructionAudio::awake(*clips)),
+        Part::ParticleTrigger { clips, .. } => Box::new(ParticleTrigger::start(*clips)),
         Part::Shrinks { seconds } => Box::new(ShrinkOverTime::new(*seconds)),
         Part::RemovedOffScreen => Box::new(RemoveOffScreen::default()),
         Part::GathersWhatIsBelow => {
@@ -306,6 +315,14 @@ fn making(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         }
         Part::RandomVariation { scale, position, rotation } => {
             RandomVariation::start([*scale, *position, *rotation], moment);
+            return None;
+        }
+        Part::PlayRandomClip { clips } => {
+            PlayRandomClip::start(*clips, moment);
+            return None;
+        }
+        Part::RandomMaterial { possible_materials } => {
+            moment.look().material = Some(moment.draw_whole([0, *possible_materials]) as usize);
             return None;
         }
         Part::RandomObjects { nodes } => {

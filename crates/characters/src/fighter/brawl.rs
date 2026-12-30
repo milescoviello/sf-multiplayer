@@ -47,6 +47,7 @@ pub struct Brawl {
     pub ends_with_the_last_one: bool,
     pub is_network_match: bool,
     pub end_of_the_round: EndOfTheRound,
+    pub realtime_seconds: Option<f32>,
     pub seats: usize,
     pub health_options: HealthOptions,
     pub picks_up_with_full_hands: bool,
@@ -70,6 +71,7 @@ pub struct Brawl {
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
     punch_turns: u64,
+    weapon_turns: u64,
     pub camera: Option<Camera>,
     pub time_scale: f32,
     pub makes_shared_things: bool,
@@ -100,6 +102,7 @@ impl Brawl {
             ends_with_the_last_one: false,
             is_network_match: false,
             end_of_the_round: EndOfTheRound::default(),
+            realtime_seconds: None,
             seats: 0,
             health_options: HealthOptions::default(),
             picks_up_with_full_hands: false,
@@ -123,6 +126,7 @@ impl Brawl {
             scorches: vec![],
             shakes: vec![],
             punch_turns: 0,
+            weapon_turns: 0,
             camera: None,
             time_scale: 1.0,
             makes_shared_things: true,
@@ -227,7 +231,7 @@ impl Brawl {
             .collect();
         stage.scene.step();
         self.let_the_devices_follow(stage);
-        for level in self.levels.values_mut().filter(|level| level.has_trigger_damages()) {
+        for level in self.levels.values_mut().filter(|level| level.has_triggers()) {
             level.follow_the_bodies(stage);
         }
         for fighter in present(&mut self.fighters) {
@@ -286,6 +290,24 @@ impl Brawl {
             self.hear_the_shakes_of_the_fighters();
         }
         self.shake_the_camera(&mut stage.scene);
+    }
+
+    /// The engine updates what comes on later behind everything that is on already, so the weapon of one player waits for
+    /// the scripts of all of them.
+    fn update_the_weapons(&mut self, stage: &mut Stage, seconds: f32) {
+        for held in self.fighters.iter_mut().filter_map(|fighter| fighter.held.as_mut()) {
+            held.turn.get_or_insert_with(|| {
+                self.weapon_turns += 1;
+                self.weapon_turns
+            });
+        }
+        let held = self.fighters.iter().enumerate();
+        let mut turns: Vec<(Option<u64>, usize)> =
+            held.filter_map(|(index, fighter)| Some((fighter.held.as_ref()?.turn, index))).collect();
+        turns.sort_unstable();
+        for (_, index) in turns {
+            self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds);
+        }
     }
 
     fn queue_the_punches(&mut self) {
@@ -349,14 +371,16 @@ impl Brawl {
                 self.fighters[index].every_frame(&self.anatomy, stage, moment, acts, &statics);
             }
         }
+        self.update_the_weapons(stage, moment.seconds);
         self.pass_the_loose(stage, moment.seconds);
         self.lay_down_what_was_tossed(stage);
         self.pass_the_shots(stage, moment.seconds);
         self.pass_the_devices(stage, frame, made_before);
         self.pass_the_glue(stage);
         let fired_by_updates: Vec<usize> = self.fighters.iter().map(|fighter| fighter.fired.len()).collect();
+        let realtime_seconds = self.realtime_seconds.take().unwrap_or(moment.real_seconds);
         for fighter in present(&mut self.fighters) {
-            fighter.resume_coroutines(&self.anatomy, stage, moment.seconds);
+            fighter.resume_coroutines(&self.anatomy, stage, (moment.seconds, realtime_seconds));
         }
         for (index, fired_by_its_update) in fired_by_updates.into_iter().enumerate() {
             for (turn, (weapon, [from, toward])) in

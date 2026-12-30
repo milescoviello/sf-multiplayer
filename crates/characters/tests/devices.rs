@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
 use sf_characters::{Brawl, Event, Limb, MAP, Moment, Source, Toss};
+use sf_maps::draw::{Scene, Shot as Shown};
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive, Explosion, Give,
     Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, SpawnObject, Surface, Tree,
@@ -479,4 +480,15 @@ fn a_ring_kills_everyone_who_is_not_in_it_and_cannot_fly() {
     field.make(Source::Effect(0), at, None);
     field.pass(20);
     assert_eq!([0, 1, 2].map(|player| field.brawl.fighters[player].info.is_dead), [false, true, false]);
+}
+
+#[test]
+fn an_effect_without_bullets_draws_the_numbers_of_its_animations_once() {
+    let mut field = Field::new(hole(), &[0.0]);
+    let shown = Shown { scene: Scene::default(), flights: vec![], events: vec![], animations: vec![], seconds: 1.0 };
+    field.brawl.anatomy = field.brawl.anatomy.clone().with_bursts(&[shown]);
+    let mut before = field.stage.random.clone();
+    field.make(Source::Effect(0), vec3(0.0, 9.0, 0.0), None);
+    before.next_state();
+    assert_eq!(field.stage.random.state(), before.state());
 }

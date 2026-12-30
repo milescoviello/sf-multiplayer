@@ -41,7 +41,7 @@ impl Script for ShakeOnImpact {
                 num = clamp((speed - threshold) / threshold, 0.0, 1.0);
             }
             let clip = moment.draw_whole([0, impact_clips]) as usize;
-            moment.happened.push(Happening::PlayedOneShot { node: moment.node, clip, volume: num });
+            moment.happened.push(Happening::PlayedOneShot { node: moment.node, clip, volume: num, pitch: None });
         }
         moment.happened.push(Happening::Shake(-direction(touch.rush) * num * amount));
     }

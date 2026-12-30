@@ -44,7 +44,15 @@ fn block() -> Part {
 
 fn piece() -> Part {
     let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
-    Part::Destructible(Destructible { index, threshold, simple: false, event: false, middle, calls: vec![] })
+    Part::Destructible(Destructible {
+        index,
+        threshold,
+        simple: false,
+        event: false,
+        middle,
+        calls: vec![],
+        ice_destruction_audio: Some(5),
+    })
 }
 
 fn level(nodes: Vec<Node>) -> (Stage, Level) {
@@ -67,7 +75,9 @@ fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
     let mut prop = node("Prop", Some(0), [0.0, 1.0, 0.0], vec![Part::Prop]);
     prop.scale = [2.0; 3];
     let group = node("Group", None, [0.0; 3], vec![Part::GathersWhatIsBelow]);
-    let (mut stage, mut level) = level(vec![group, at(0.0), at(1.5), at(9.0), prop]);
+    let audio = node("IceDestructionAudio", None, [0.0; 3], vec![Part::IceDestructionAudio { clips: 3 }]);
+    let (mut stage, mut level) = level(vec![group, at(0.0), at(1.5), at(9.0), prop, audio]);
+    play(&mut stage, &mut level, 31);
     let held = |stage: &Stage, level: &Level| {
         [1, 2, 3].map(|node: usize| stage.scene.bodies[level.added.bodies[node].expect("a piece")].is_kinematic)
     };
@@ -76,12 +86,29 @@ fn a_hard_hit_lets_the_pieces_go_that_are_near_enough() {
     assert_eq!(held(&stage, &level), [true; 3]);
     level.strike(&mut stage, 1, vec3(0.0, -16.0, 0.0), 1.0);
     assert_eq!(held(&stage, &level), [false, false, true]);
-    assert!(matches!(level.happened[0], Happening::Heard(MapSound::BreakingIce)));
+    let is_heard = |what: &Happening| matches!(what, Happening::Heard(MapSound::BreakingIce { clip: 0..3 }));
+    assert_eq!(level.happened.iter().filter(|what| is_heard(what)).count(), 1);
     play(&mut stage, &mut level, 1);
     assert!(level.happened.iter().any(|happening| matches!(happening, Happening::Gone { node: 4 })));
     let speed = |node: usize| stage.scene.bodies[level.added.bodies[node].expect("a piece")].velocity.y;
     let share = 1.0 - 1.5 / 2.0;
     assert!((speed(2) - (-16.0 * share * 300.0 / 10.0 - 20.0 * 0.01666)).abs() < 1e-3, "{}", speed(2));
+}
+
+#[test]
+fn breaking_ice_is_heard_once_in_half_a_second() {
+    let at = |z: f32| node("Piece", Some(0), [0.0, 0.0, z], vec![body(true), block(), piece()]);
+    let mut nodes = vec![node("Group", None, [0.0; 3], vec![Part::GathersWhatIsBelow])];
+    nodes.extend([0.0, 9.0, 18.0, 27.0].map(at));
+    nodes.push(node("IceDestructionAudio", None, [0.0; 3], vec![Part::IceDestructionAudio { clips: 3 }]));
+    let (mut stage, mut level) = level(nodes);
+    let mut heard_after = |piece: usize, frames: usize| {
+        play(&mut stage, &mut level, frames);
+        level.happened.clear();
+        level.strike(&mut stage, piece, vec3(0.0, -16.0, 0.0), 1.0);
+        level.happened.iter().filter(|what| matches!(what, Happening::Heard(_))).count()
+    };
+    assert_eq!([heard_after(1, 29), heard_after(2, 2), heard_after(3, 28), heard_after(4, 3)], [0, 1, 0, 1]);
 }
 
 #[test]

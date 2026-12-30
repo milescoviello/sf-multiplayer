@@ -147,6 +147,27 @@ fn a_step_is_heard_a_tenth_of_a_second_later_and_only_from_who_is_moved_here() {
 }
 
 #[test]
+fn the_weapon_of_one_player_draws_after_the_scripts_of_all_of_them() {
+    let mut arena = Arena::new(&[2.0, -2.0]);
+    let settings = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings;
+    (settings.is_energy_based, settings.seconds_of_use, settings.shake) = (true, 9.0, 1.0);
+    arena.brawl.fighters[0].take(GUN);
+    arena.inputs[0].punch_held = true;
+    arena.play(60);
+    arena.events(1);
+    let mut before = arena.stage.random.clone();
+    arena.inputs[1].jump_pressed = true;
+    arena.play(1);
+    let heard = std::mem::take(&mut arena.brawl.fighters[1].events);
+    let chosen = heard.iter().find_map(|event| match event {
+        Event::PlayedOneShot(OneShot { clips: Clips::Jumps, chosen, .. }) => Some(*chosen),
+        _ => None,
+    });
+    assert_eq!(chosen, Some(before.range(0, 3) as usize));
+    assert_ne!(before.state(), arena.stage.random.state(), "the weapon draws for its shaking");
+}
+
+#[test]
 fn the_hit_that_ends_a_round_leaves_the_numbers_of_the_end_to_the_match() {
     let mut arena = Arena::new(&[2.0, -2.0]);
     let kill = |arena: &mut Arena, players_alive: usize, draws: usize| {

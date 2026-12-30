@@ -44,7 +44,8 @@ fn map() -> GameMap {
     let (send_rate, sync_rotation, only_initial_state, stops_when_kinematic) = (5.0, true, false, false);
     let synced = Synced { index: CRATE, send_rate, sync_rotation, only_initial_state, stops_when_kinematic };
     let (threshold, simple, event, middle) = (8.0, true, false, [0.0; 3]);
-    let piece = Destructible { index: ICE, threshold, simple, event, middle, calls: vec![] };
+    let piece =
+        Destructible { index: ICE, threshold, simple, event, middle, calls: vec![], ice_destruction_audio: None };
     let nodes = vec![
         Node { position: [0.0, 0.0, -40.0], ..node("Map", 0.0, 0.0, vec![]) },
         node("Floor", 0.0, -5.5, vec![block([10.0, 1.0, 60.0])]),

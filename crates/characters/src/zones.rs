@@ -7,7 +7,7 @@ use sf_physics::{BodyId, Cast, Form, Push, Scene, ShapeId};
 use sf_stage::{Level, Stage};
 
 use crate::body_part::BodyPart;
-use crate::fighter::Brawl;
+use crate::fighter::{Brawl, Piece};
 use crate::loose::KEPT_LAYERS;
 use crate::trigger_damage_once::TriggerDamageOnce;
 
@@ -19,6 +19,7 @@ pub enum Effect {
     Burns { damage_per_second: f32, push_per_second: f32 },
     Blows { force: f32, range: f32 },
     DamagesOnce,
+    RaisesDust,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -59,6 +60,7 @@ pub(crate) struct Volume {
 
 pub(crate) struct Reached {
     carrier: Carrier,
+    shape: ShapeId,
     body: BodyId,
     effect: Effect,
     toward: Vec3,
@@ -99,13 +101,14 @@ impl Brawl {
     }
 
     fn volumes_of(level: &Level, carried_by: impl Fn(usize) -> Carrier) -> impl Iterator<Item = Volume> {
-        level.active_trigger_damages().filter_map(move |node| {
+        level.active_triggers().filter_map(move |node| {
             let parts = &level.tree.nodes[node].parts;
             let effect = parts.iter().find_map(|part| match *part {
                 Part::BurnsInside { damage_per_second, push_per_second } => {
                     Some(Effect::Burns { damage_per_second, push_per_second })
                 }
                 Part::TriggerDamageOnce { .. } => Some(Effect::DamagesOnce),
+                Part::ParticleTrigger { .. } => Some(Effect::RaisesDust),
                 _ => None,
             })?;
             let (center, size) = parts.iter().find_map(|part| match part {
@@ -160,7 +163,7 @@ impl Brawl {
             let toward = turn_vector(rotation, FORWARD);
             for shape in inside.iter().filter(|shape| scene.still_meets(zone, **shape)) {
                 let Some(body) = scene.shapes[*shape].body else { continue };
-                found.push(Reached { carrier: *carrier, body, effect: *effect, toward });
+                found.push(Reached { carrier: *carrier, shape: *shape, body, effect: *effect, toward });
             }
         }
         found
@@ -179,7 +182,22 @@ impl Brawl {
         Some(place.rotation)
     }
 
-    pub(crate) fn feel(&mut self, stage: &mut Stage, Reached { carrier, body, effect, toward }: Reached) {
+    fn is_on_the_object_of_its_body(&self, shape: ShapeId, body: BodyId) -> bool {
+        let added = match self.owners.get(&body) {
+            Some((_, Piece::Limb(_))) => return true,
+            Some((fighter, Piece::Weapon)) => self.fighters[*fighter].held.as_ref().map(|held| &held.added),
+            None => {
+                let of_a_device = self.device_bodies.get(&body).and_then(|device| self.devices.get(device));
+                let on_a_map = || self.levels.values().find(|level| level.node_of(body).is_some());
+                let loose = self.loose.get(&body).map(|loose| &loose.added);
+                let lies = || loose.or_else(|| Some(&self.empties.get(&body)?.added));
+                lies().or_else(|| Some(&of_a_device.map(|device| &device.level).or_else(on_a_map)?.added))
+            }
+        };
+        added.is_some_and(|added| added.is_on_the_object_of_a_body(shape))
+    }
+
+    pub(crate) fn feel(&mut self, stage: &mut Stage, Reached { carrier, shape, body, effect, toward }: Reached) {
         let struck = self.owners.get(&body).copied();
         let by = if let Carrier::Fighter(index) = carrier { Some(index) } else { None };
         match effect {
@@ -203,6 +221,14 @@ impl Brawl {
                     TriggerDamageOnce::on_trigger_stay(self, stage, (id, node), body, toward);
                 }
             }
+            Effect::RaisesDust => {
+                if let Carrier::Level { id, node } = carrier
+                    && self.is_on_the_object_of_its_body(shape, body)
+                    && let Some(level) = self.levels.get_mut(&id)
+                {
+                    level.on_trigger_stay(stage, node, body);
+                }
+            }
             Effect::Blows { force, range } => {
                 let held = by.and_then(|by| self.fighters[by].held.as_ref());
                 let Some(weapon) = held.map(crate::Held::body) else { return };
@@ -223,7 +249,10 @@ mod tests {
     use sf_maps::{Collider, Node, Part, Shape, Surface, Tree};
     use sf_physics::math::vec3;
 
+    use sf_stage::{Frame, Happening};
+
     use super::{Carrier, Effect, Reached};
+    use crate::News;
     use crate::puppet::two_players;
 
     #[test]
@@ -231,29 +260,35 @@ mod tests {
         let (mut stage, mut brawl) = two_players(false);
         let effect = Effect::Burns { damage_per_second: 100.0, push_per_second: 0.0 };
         let body = brawl.fighters[1].bodies[8];
-        brawl.feel(&mut stage, Reached { carrier: Carrier::Fighter(0), body, effect, toward: vec3(0.0, 0.0, 1.0) });
+        brawl.feel(
+            &mut stage,
+            Reached { carrier: Carrier::Fighter(0), shape: 0, body, effect, toward: vec3(0.0, 0.0, 1.0) },
+        );
         let own = &brawl.fighters[1];
         assert!(own.health_handler.health < 100.0 && own.controller.damager.is_none());
+    }
+
+    fn trigger_at(along: f32, does: Part) -> Node {
+        let shape = Shape::Box { center: [0.0; 3], size: [4.0, 40.0, 4.0] };
+        let surface = Surface::default();
+        let collider = Collider { file_order: 0, shape, trigger: true, enabled: true, surface, hazard: None };
+        Node {
+            name: "Trigger".into(),
+            parent: None,
+            active: true,
+            layer: 0,
+            position: [0.0, 0.0, along],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            parts: vec![Part::Collider(collider), does],
+            file_orders: vec![],
+        }
     }
 
     #[test]
     fn a_laser_of_the_map_burns_who_stands_in_it_and_spares_who_travels() {
         let (mut stage, mut brawl) = two_players(false);
-        let shape = Shape::Box { center: [0.0; 3], size: [4.0, 40.0, 4.0] };
-        let surface = Surface::default();
-        let collider = Collider { file_order: 0, shape, trigger: true, enabled: true, surface, hazard: None };
-        let burns = Part::BurnsInside { damage_per_second: 100.0, push_per_second: 0.0 };
-        let laser = Node {
-            name: "Laser".into(),
-            parent: None,
-            active: true,
-            layer: 0,
-            position: [0.0, 0.0, -5.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: [1.0; 3],
-            parts: vec![Part::Collider(collider), burns],
-            file_orders: vec![],
-        };
+        let laser = trigger_at(-5.0, Part::BurnsInside { damage_per_second: 100.0, push_per_second: 0.0 });
         brawl.enter(&mut stage, &Tree { name: "Map".into(), nodes: vec![laser] });
         let health =
             |brawl: &crate::Brawl| brawl.fighters.iter().map(|own| own.health_handler.health).collect::<Vec<_>>();
@@ -265,5 +300,26 @@ mod tests {
         brawl.step(&mut stage);
         let [outside, inside] = [0, 1].map(|index| health(&brawl)[index]);
         assert!(outside > 99.0 && inside < 99.0, "{outside} and {inside}");
+    }
+
+    #[test]
+    fn who_rushes_through_dust_is_heard_once_in_half_a_second_and_draws_three_numbers() {
+        let (mut stage, mut brawl) = two_players(false);
+        let dust = trigger_at(-5.0, Part::ParticleTrigger { multiplier: 0.05, cap: 3, clips: 1 });
+        brawl.enter(&mut stage, &Tree { name: "Map".into(), nodes: vec![dust] });
+        brawl.levels.values_mut().for_each(|level| level.update(&mut stage, Frame::of(0.6)));
+        let mut draws_at = |speed: f32| {
+            for body in brawl.fighters[1].bodies.clone() {
+                stage.scene.bodies[body].velocity = vec3(0.0, speed, 0.0);
+            }
+            let mut before = stage.random.clone();
+            brawl.step(&mut stage);
+            (0..100).find(|_| before.state() == stage.random.state() || before.next_state() == 0).expect("few draws")
+        };
+        assert_eq!([draws_at(9.0), draws_at(12.0), draws_at(12.0)], [0, 3, 0]);
+        let heard = brawl.news.iter().filter(|news| {
+            matches!(news, News::Happened { what: Happening::PlayedOneShot { clip: 0, pitch: Some(_), .. }, .. })
+        });
+        assert_eq!(heard.count(), 1);
     }
 }

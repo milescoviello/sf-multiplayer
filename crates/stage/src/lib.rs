@@ -124,6 +124,10 @@ impl Added {
         own.filter_map(|own| own.solid.map(|(solid, ..)| solid))
     }
 
+    pub fn is_on_the_object_of_a_body(&self, shape: ShapeId) -> bool {
+        self.node_of(shape).is_some_and(|node| self.bodies[node].is_some())
+    }
+
     pub fn node_of(&self, shape: ShapeId) -> Option<usize> {
         self.colliders.iter().find(|own| own.solid.is_some_and(|(solid, ..)| solid == shape)).map(|own| own.node)
     }

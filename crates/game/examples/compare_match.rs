@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use sf_characters::{BulletState, Limb, PhaseText, SetMovementAbility, recorded};
 use sf_game::{Game, Script, state_of_the_generator};
-use sf_maps::{Node, Part};
+use sf_maps::{Node, Part, UnityRandom};
 use sf_physics::math::{Quat, Transform, vec3};
 use sf_stage::Level;
 use sf_world::GameFiles;
@@ -343,6 +343,7 @@ fn compare_parts(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
     }
 }
 
+/// A frame starts from the state that the one before it ended with, so the first one has nothing to start from.
 fn compare_the_generator(game: &Game, frame: usize, recorded: &Frame, found: &mut Comparison) {
     const FAR: usize = 2000;
     let Some(wanted) = recorded.generator else { return };
@@ -351,12 +352,16 @@ fn compare_the_generator(game: &Game, frame: usize, recorded: &Frame, found: &mu
         found.random[0] += 1;
         return;
     }
-    let mut ours = game.stage.random.clone();
-    let missing = (1..FAR).find(|_| {
-        ours.next_state();
-        ours.state() == wanted
-    });
-    found.note("generator", || format!("frame {frame}: draws that are missing: {missing:?}"));
+    let draws_until = |mut from: UnityRandom, to: [u32; 4]| {
+        (1..FAR).find(|_| {
+            from.next_state();
+            from.state() == to
+        })
+    };
+    let ours = &game.stage.random;
+    let missing = draws_until(ours.clone(), wanted);
+    let too_many = draws_until(UnityRandom::from_state(wanted), ours.state());
+    found.note("generator", || format!("frame {frame}: draws that are missing: {missing:?}, too many: {too_many:?}"));
 }
 
 fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) -> Result<Comparison, String> {
@@ -381,7 +386,9 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
             stand_as_recorded(&mut game, &recorded.limbs);
         }
         compare_parts(&game, frame, recorded, &mut found);
-        compare_the_generator(&game, frame, recorded, &mut found);
+        if index > 0 {
+            compare_the_generator(&game, frame, recorded, &mut found);
+        }
     }
     Ok(found)
 }

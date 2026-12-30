@@ -33,7 +33,7 @@ pub struct Loose {
     pub pick_up: WeaponPickUp,
     removed_after: Option<f32>,
     tree: Tree,
-    added: Added,
+    pub(crate) added: Added,
     pub(crate) shrinks: Option<ShrinkOverTime>,
     turns_into_its_motion: bool,
     pub(crate) starts_in_the_next_frame: bool,
@@ -43,7 +43,7 @@ pub struct Loose {
 pub struct Empty {
     pub weapon: usize,
     tree: Tree,
-    added: Added,
+    pub(crate) added: Added,
     leftover: Option<Leftover>,
     pub(crate) shrinks: Option<ShrinkOverTime>,
 }

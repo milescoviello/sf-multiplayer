@@ -62,10 +62,14 @@ LaserRaycast.<RayCasts>c__Iterator0.Dispose	inline	crates/characters/src/beam.rs
 LaserRaycast.<RayCasts>c__Iterator0.Reset	inline	crates/characters/src/beam.rs::Brawl::charge_the_beams	the compiler wrote this part of the coroutine; the game never calls it	alike in matches/boss-weapons-42-to-46-players
 LaserRaycast.<RayCasts>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/beam.rs::Brawl::send_the_beams_back	the compiler wrote this part of the coroutine	alike in matches/boss-weapons-42-to-46-players
 LaserRaycast.<RayCasts>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/beam.rs::Brawl::send_the_beams_back	the compiler wrote this part of the coroutine	alike in matches/boss-weapons-42-to-46-players
-MutlipleRaycastParticles..ctor	inline	crates/characters/src/saw.rs::Saw::of	the values a script starts with
-MutlipleRaycastParticles.Start	inline	crates/characters/src/saw.rs::Saw::of	finds its own parts
-MutlipleRaycastParticles.Update	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	its pushes are the same in matches/boss-weapons-42-to-46 until the dust of a ParticleTrigger draws first
-MutlipleRaycastParticles.RayCast	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	its pushes are the same in matches/boss-weapons-42-to-46 until the dust of a ParticleTrigger draws first
+MutlipleRaycastParticles..ctor	inline	crates/characters/src/saw.rs::Saw::of	the values a script starts with	alike in matches/boss-weapons-42-to-46-camera
+MutlipleRaycastParticles.Start	inline	crates/characters/src/saw.rs::Saw::of	finds its own parts	alike in matches/boss-weapons-42-to-46-camera
+MutlipleRaycastParticles.Update	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw		alike in matches/boss-weapons-42-to-46-camera
+MutlipleRaycastParticles.RayCast	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw		alike in matches/boss-weapons-42-to-46-camera
+ParticleTrigger..ctor	inline	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::start	the values a script starts with
+ParticleTrigger.Start	inline	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::start	finds its own speaker
+ParticleTrigger.Update	port	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::update
+ParticleTrigger.OnTriggerStay	own	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::on_trigger_stay	the sound and its numbers; no dust rises yet
 NoRotation..ctor	inline	crates/characters/src/saw.rs::SawState::late_update	the values a script starts with	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.Start	inline	crates/characters/src/saw.rs::SawState::late_update	empty in the game	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.LateUpdate	inline	crates/characters/src/saw.rs::SawState::late_update		alike in matches/boss-weapons-42-to-46-weapons

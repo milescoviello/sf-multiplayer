@@ -73,6 +73,7 @@ pub struct Game {
     pub places_before_the_flight: Vec<(usize, [Transform; Limb::ALL.len()])>,
     pub picture_noise: PictureNoise,
     pub(crate) realtime: f64,
+    pub(crate) realtime_seconds: f32,
     pub(crate) unscaled_seconds: f32,
     unfinished_seconds: Option<f32>,
     pub clock: TimeManager,
@@ -114,6 +115,7 @@ impl Game {
             places_before_the_flight: vec![],
             picture_noise: PictureNoise::default(),
             realtime: 0.0,
+            realtime_seconds: 0.0,
             unscaled_seconds: 0.0,
             unfinished_seconds: None,
             clock: TimeManager::new(files.pack.physics.step_seconds),
@@ -142,6 +144,7 @@ impl Game {
         self.end_of_frame();
         self.manager.routines_to_resume = self.manager.routines.len();
         self.realtime += f64::from(passed.realtime_seconds);
+        self.realtime_seconds = passed.realtime_seconds;
         self.load_the_scene_asked_for();
         self.pass_the_fixed_steps(passed);
         self.unscaled_seconds = passed.unscaled_seconds;
@@ -252,6 +255,7 @@ impl Game {
     fn tell_the_fight_what_is_on(&mut self) {
         self.brawl.is_fight_on = self.manager.in_fight;
         self.brawl.end_of_the_round = self.end_of_the_round();
+        self.brawl.realtime_seconds = Some(self.realtime_seconds);
         self.brawl.is_in_the_menu = self.manager.still_in_menu;
         self.brawl.is_paused = self.is_paused;
         self.brawl.seats = if self.is_network_match() { MAX_PLAYERS } else { self.controller_handler.players.len() };

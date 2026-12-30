@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
+use sf_maps::UnityRandom;
 
+use crate::CountDown;
 use crate::fighter::Held;
 use crate::weapon::Weapon;
 
@@ -15,6 +17,10 @@ pub struct BossTimer {
     pub phase_ring: f32,
     pub text: Option<PhaseText>,
     has_switched: bool,
+    #[serde(skip)]
+    starts_to_count: bool,
+    #[serde(skip)]
+    count: CountDown,
 }
 
 impl BossTimer {
@@ -35,8 +41,16 @@ impl BossTimer {
         };
         let ends = f64::from(weapon.lasts_seconds) - f64::from(passed) < 1.0 && !self.has_switched;
         self.has_switched |= ends;
+        self.starts_to_count |= ends;
         self.text = Some(if counter < 0.0 { PhaseText::Wait } else { PhaseText::Name { weapon: held.weapon } });
         ends
+    }
+
+    pub(crate) fn count_down(&mut self, random: &mut UnityRandom, realtime_seconds: f32) {
+        self.count.count(random, realtime_seconds);
+        if std::mem::take(&mut self.starts_to_count) {
+            self.count.countdown();
+        }
     }
 }
 
