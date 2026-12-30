@@ -49,6 +49,7 @@ namespace CharacterRecorder
                 harmony.Patch(typeof(GameManager).GetMethod(name, Hidden), Own("NoteTheDraw"));
             }
             harmony.Patch(typeof(BlackHole).GetMethod("FixedUpdate", Hidden), Own("NoteTheDraw"));
+            harmony.Patch(typeof(Blink).GetMethod("LeaveTrail"), Own("NoteTheDrawOfTheRoom"));
         }
 
         private static HarmonyMethod Own(string name)
@@ -66,6 +67,11 @@ namespace CharacterRecorder
         {
             __result = Time.frameCount < Until[__instance];
             return false;
+        }
+
+        private static void NoteTheDrawOfTheRoom(MethodBase __originalMethod)
+        {
+            if (!UnityEngine.Object.FindObjectOfType<OnlineRoom>().hasStarted) NoteTheDraw(__originalMethod);
         }
 
         private static void NoteTheDraw(MethodBase __originalMethod)

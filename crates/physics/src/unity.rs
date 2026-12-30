@@ -42,6 +42,12 @@ impl Object {
         self.own_and_parents[0]
     }
 
+    pub fn move_the_root_by(&mut self, by: Vec3) {
+        if let Some(root) = self.own_and_parents.last_mut() {
+            root.position += by;
+        }
+    }
+
     #[must_use]
     pub fn holding(&self, own: Local) -> Self {
         Self::new(own, self.own_and_parents.iter().copied())

@@ -1,11 +1,12 @@
 use super::hierarchy::Hierarchy;
 use super::{MAIN_SCENE, TreeReader};
 use crate::managed::{Record, Settings, Value, words_for_statistics};
-use crate::model::{Animated, NodeId, StartScene, StateAnimation, StateCurve, Travel};
+use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, StateCurve, Travel};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
 const UNDER_THE_MANAGER: [&str; 3] = ["LocalCanvas", "blocks", "Map"];
+const SWITCHES_THE_ROOM_ON: &str = "EnableObjects";
 pub(crate) const STATISTICS_SCENE: u32 = 102;
 
 pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<StartScene> {
@@ -22,7 +23,14 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
     for name in UNDER_THE_MANAGER {
         under_the_manager.push(solid.hang(main.branch(files, name)?, holder));
     }
+    let room = under_the_manager[UNDER_THE_MANAGER.len() - 1]..solid.nodes.len();
+    solid.hang(main.branch(files, SWITCHES_THE_ROOM_ON)?, holder);
     let (tree, places) = reader.tree_and_places(MAIN_SCENE, &solid)?;
+    let within_the_room = |place: &NodeId| {
+        let place = *place as usize;
+        room.contains(&place).then(|| (place - room.start) as NodeId)
+    };
+    let places_in_the_room = places.iter().map(within_the_room).collect();
     let in_the_tree = |nodes: Vec<usize>| -> Vec<NodeId> {
         let kept = |node: usize| places.iter().position(|place| *place as usize == node);
         nodes.into_iter().filter_map(kept).map(|node| node as NodeId).collect()
@@ -32,16 +40,29 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
         let objects = pointers(files, &manager.at, list(&game, name)?)?;
         Ok(in_the_tree(objects.iter().filter_map(|object| solid.node_of(object)).collect()))
     };
+    let mut online_boxes = Vec::new();
+    for node in 0..solid.nodes.len() {
+        let Some(script) = solid.script(node, "OnlineBox") else { continue };
+        let blockers = reference(&settings.read(files, &script.at)?.values, "blockers")?;
+        let blockers = pointers(files, &script.at, &[Value::Reference(blockers)])?;
+        let blockers = in_the_tree(blockers.iter().filter_map(|object| solid.node_of(object)).collect());
+        let hosts = solid.nodes[node].object.name.to_lowercase() == "host";
+        for (node, blockers) in in_the_tree(vec![node]).into_iter().zip(blockers) {
+            online_boxes.push(BoxOfTheRoom { node, blockers, hosts });
+        }
+    }
     let named = |name: &str| {
         let node = tree.nodes.iter().position(|node| node.name == name);
         node.map_or_else(|| fail(format!("no {name} in the start scene")), |node| Ok(node as NodeId))
     };
     Ok(StartScene {
         room: named("Map")?,
+        places_in_the_room,
         door: named("Door")?,
         under_the_manager: in_the_tree(under_the_manager),
         enabled_on_start: switched("enableOnStart")?,
         disabled_on_start: switched("disableOnStart")?,
+        online_boxes,
         travel: travel(files, &settings, main)?,
         words_for_winners: words_for_winners(files, &settings, main)?,
         words_for_statistics: words_for_statistics(files)?,

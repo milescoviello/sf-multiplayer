@@ -234,6 +234,17 @@ impl Board {
         self.buttons_in(inside).into_iter().rfind(selects)
     }
 
+    pub fn set_alpha(&mut self, element: usize, alpha: f32) {
+        if let Some(picture) = &mut self.screen.elements[element].picture {
+            let before = std::mem::replace(&mut picture.color[3], alpha);
+            self.changes += usize::from(before.to_bits() != alpha.to_bits());
+        }
+    }
+
+    pub fn position_of(&self, element: usize) -> Vec3 {
+        self.states[element].rect.position
+    }
+
     pub fn tint(&mut self, element: usize, color: [f32; 4]) {
         self.states[element].tint = color;
     }

@@ -1,13 +1,16 @@
 use sf_characters::puppet::puppet;
 use sf_maps::{
-    Animated, Body, Collider, Curve, GameMap, Key, MapPack, Node, NodeId, Part, PhysicsSettings, Shape, StartScene,
-    StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
+    Animated, Body, BoxOfTheRoom, Collider, Curve, GameMap, Key, MapPack, Node, NodeId, Part, PhysicsSettings, Shape,
+    StartScene, StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
 };
 use sf_world::GameFiles;
 
 pub const ROOM: NodeId = 2;
 pub const DOOR: NodeId = 4;
 pub const EDGE: NodeId = 0;
+pub const HOST_BOX: NodeId = 5;
+pub const BLOCKERS: NodeId = 6;
+pub const BOX: [f32; 3] = [0.0, 1.0, 12.0];
 pub const STATISTICS: u32 = 102;
 pub const WEAPON_ON_THE_MAP: [f32; 3] = [0.0, 6.0, 1.0];
 
@@ -78,14 +81,18 @@ fn start_scene() -> StartScene {
         node("Map", Some(1), [0.0; 3], one, vec![]),
         node("Floor", Some(ROOM), [0.0, -0.5, 0.0], [4.0, 1.0, 60.0], vec![solid()]),
         node("Door", Some(ROOM), [0.0, 1.0, -14.0], [4.0, 3.0, 0.5], vec![solid(), door_moves]),
+        node("Host", Some(ROOM), BOX, one, vec![]),
+        node("Blockers", Some(HOST_BOX), [0.0, 4.0, 0.0], one, vec![solid()]),
     ];
     StartScene {
         tree: Tree { name: "start".into(), nodes },
         room: ROOM,
+        places_in_the_room: vec![None, None, Some(0), Some(1), Some(2), Some(3), Some(4)],
         door: DOOR,
         under_the_manager: vec![ROOM],
         enabled_on_start: vec![EDGE],
         disabled_on_start: vec![],
+        online_boxes: vec![BoxOfTheRoom { node: HOST_BOX, blockers: BLOCKERS, hosts: true }],
         travel: Travel {
             map: slides([false, false, true], [40.0, 0.0], [0.0, 40.0], true),
             starts_at: [0.0, 0.0, -40.0],

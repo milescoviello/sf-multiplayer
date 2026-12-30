@@ -9,11 +9,12 @@ pub struct View {
     pub center: Vec2,
     pub zoom: f32,
     pub shaken_by: Vec2,
+    pub slid: f32,
 }
 
 impl Default for View {
     fn default() -> Self {
-        Self { center: Vec2::ZERO, zoom: 1.0, shaken_by: Vec2::ZERO }
+        Self { center: Vec2::ZERO, zoom: 1.0, shaken_by: Vec2::ZERO, slid: 0.0 }
     }
 }
 
@@ -22,8 +23,12 @@ impl View {
         aspect.max(NARROWEST_ASPECT) * HALF_HEIGHT / aspect / self.zoom
     }
 
+    pub fn looks_at(&self) -> Vec2 {
+        self.center + self.shaken_by - Vec2::X * self.slid
+    }
+
     pub fn clip_from_world(&self, aspect: f32) -> Mat4 {
-        clip_from_world(self.center + self.shaken_by, self.half_height(aspect), aspect)
+        clip_from_world(self.looks_at(), self.half_height(aspect), aspect)
     }
 
     pub fn clip_from_menu(aspect: f32) -> Mat4 {

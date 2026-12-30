@@ -1,0 +1,13 @@
+match
+steps 660
+pictures 100 232 240 245 260 300 500 560 575 590 610 630 650
+player 0
+at 5 0 press throw
+at 7 0 release throw
+at 100 0 move 1 0
+at 380 0 move 0 0
+at 400 0 move -1 0
+at 425 0 move 1 0
+at 439 0 press jump
+at 451 0 release jump
+at 465 0 move 0 0

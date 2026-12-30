@@ -1,5 +1,6 @@
 use super::{Art, Scene};
 use crate::extract::hierarchy::Hierarchy;
+use crate::extract::start_scene::reference;
 use crate::extract::{MAIN_SCENE, prefabs};
 use crate::managed::Value;
 use crate::unity::{Pointer, Result, fail};
@@ -51,9 +52,24 @@ impl Art {
         if level == 0 { self.waiting_room() } else { self.scene(level) }
     }
 
+    pub fn camera_rig(&mut self) -> Result<Scene> {
+        let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
+        let rig = main.branch(&self.files, "RigidCam")?;
+        self.read(&rig)
+    }
+
     fn waiting_room(&mut self) -> Result<Scene> {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let room = main.branch(&self.files, "Map")?;
+        let mut room = main.branch(&self.files, "Map")?;
+        for script in main.nodes.iter().flat_map(|node| &node.components) {
+            if script.script.as_deref() == Some("EnableObject") {
+                let settings = self.settings.read(&self.files, &script.at)?.values;
+                let switched_on = self.files.follow(&script.at, reference(&settings, "go")?)?;
+                if let Some(node) = switched_on.and_then(|object| room.node_of(&object)) {
+                    room.nodes[node].object.active = true;
+                }
+            }
+        }
         self.read(&room)
     }
 

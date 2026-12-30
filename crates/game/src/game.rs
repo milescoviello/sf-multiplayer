@@ -12,6 +12,7 @@ use crate::game_manager::GameManager;
 use crate::level_selection::LevelSelection;
 use crate::map_selection_handler::MapSelectionHandler;
 use crate::multiplayer_manager::MultiplayerManager;
+use crate::online_box::OnlineBox;
 use crate::online_room::OnlineRoom;
 use crate::options_holder::OptionsHolder;
 use crate::stat_level::StatLevel;
@@ -43,6 +44,7 @@ pub enum Happening {
     ReadyUp,
     CountsDown,
     LeftATrail { player: usize, moved_by: Vec3 },
+    GoesOnline { hosts: bool },
 }
 
 #[derive(Clone)]
@@ -58,6 +60,7 @@ pub struct Game {
     pub map_selection_handler: MapSelectionHandler,
     pub weapon_selection_handler: WeaponSelectionHandler,
     pub online_room: OnlineRoom,
+    pub online_boxes: Vec<OnlineBox>,
     pub multiplayer_manager: MultiplayerManager,
     pub crown: Crown,
     pub stat_level: Option<StatLevel>,
@@ -92,6 +95,7 @@ impl Game {
             map_selection_handler: MapSelectionHandler::new(&files.pack),
             weapon_selection_handler: WeaponSelectionHandler::new(&files.pack),
             online_room: OnlineRoom::new(door),
+            online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
             multiplayer_manager: MultiplayerManager::default(),
             stage,
             brawl,
@@ -213,6 +217,7 @@ impl Game {
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.brawl.update(&mut self.stage, moment);
         self.hear_the_events();
+        self.update_the_online_boxes(seconds);
         self.let_players_join(&controls.pressed);
         self.note_the_places_before_the_flight();
         self.move_the_players(seconds);

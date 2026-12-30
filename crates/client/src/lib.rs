@@ -18,6 +18,7 @@ pub mod letters;
 pub mod level_creator;
 pub mod level_manager;
 pub mod line;
+pub mod loading_screen_manager;
 pub mod local;
 pub mod local_match;
 pub mod match_view;
