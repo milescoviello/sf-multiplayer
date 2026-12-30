@@ -154,6 +154,9 @@ pub trait Script: Copied + Send {
     fn play_clips(&mut self, _: &mut Moment) {}
     fn late_update(&mut self, _: &mut Moment) {}
     fn end_of_frame(&mut self, _: &mut Moment) {}
+    fn waits_for_the_end_of_the_frame(&self) -> bool {
+        false
+    }
     fn on_enable(&mut self, _: &mut Moment) {}
     fn on_disable(&mut self, _: &mut Moment) {}
     fn called(&mut self, _: CallAction, _: &mut Moment) {}

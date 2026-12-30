@@ -461,7 +461,9 @@ impl Scene {
         self.bodies[body].set_pose(pose);
         self.bodies[body].center_before = None;
         self.stored_places.remove(&body);
-        self.start_smoothing_over(body);
+        if !self.bodies[body].is_kinematic {
+            self.start_smoothing_over(body);
+        }
         self.body_was_placed(body);
         self.bodies[body].sleep.disturb();
         self.forget_what_touched(body);

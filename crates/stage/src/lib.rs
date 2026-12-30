@@ -353,7 +353,7 @@ impl Stage {
                 let now = &self.scene.bodies[body];
                 if change == Change::Size && now.is_kinematic {
                     self.scene.lead_to(body, &Transform { rotation: place.rotation.normalized(), ..place });
-                } else if node != top && now.is_kinematic {
+                } else if now.is_kinematic {
                     self.scene.lead(body, place.position);
                 }
                 self.scene.stored_places.insert(body, own.own());

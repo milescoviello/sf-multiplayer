@@ -123,6 +123,10 @@ impl Script for CodeStateAnimation {
         self.end_of_frame(moment.frame(), moment);
     }
 
+    fn waits_for_the_end_of_the_frame(&self) -> bool {
+        self.coroutines.wait_for_the_end_of_the_frame()
+    }
+
     fn on_disable(&mut self, _: &mut Moment) {
         self.stop_all_coroutines();
     }
