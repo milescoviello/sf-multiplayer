@@ -12,6 +12,13 @@ pub type ShapeId = usize;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct JointId(usize);
 
+/// A body that comes later takes the number of one that is gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BodyReference {
+    body: BodyId,
+    made_as: usize,
+}
+
 impl Scene {
     pub fn count_bodies_elsewhere(&mut self, count: usize) {
         self.bodies_elsewhere = count;
@@ -47,6 +54,18 @@ impl Scene {
 
     pub fn give_numbers_back(&mut self, numbers: impl IntoIterator<Item = usize>) {
         self.leaving_numbers.extend(numbers);
+    }
+
+    pub fn made_as(&self, body: BodyId) -> usize {
+        self.made_as[body]
+    }
+
+    pub fn reference_to(&self, body: BodyId) -> BodyReference {
+        BodyReference { body, made_as: self.made_as[body] }
+    }
+
+    pub fn referred(&self, to: BodyReference) -> Option<BodyId> {
+        (self.is_here(to.body) && self.made_as[to.body] == to.made_as).then_some(to.body)
     }
 
     pub fn add(&mut self, body: Body) -> BodyId {

@@ -153,7 +153,7 @@ impl Game {
             return String::new();
         };
         let wordings = words.wordings.get(check.name).map(Vec::as_slice).unwrap_or_default();
-        let choice = self.random.range(0, wordings.len() as i32) as usize;
+        let choice = self.brawl.unity_random.range(0, wordings.len() as i32) as usize;
         wordings.get(choice).map_or_else(String::new, |wording| say(words, wording, found))
     }
 }

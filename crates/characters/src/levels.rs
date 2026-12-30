@@ -141,6 +141,16 @@ impl Brawl {
         }
     }
 
+    /// A piece that breaks in a step shakes the camera in the same step.
+    pub(crate) fn hear_the_shakes_of_the_levels(&mut self) {
+        for level in self.levels.values_mut() {
+            let shakes = level.happened.extract_if(.., |what| matches!(what, Happening::Shake(_)));
+            self.shakes.extend(
+                shakes.filter_map(|what| if let Happening::Shake(toward) = what { Some(toward) } else { None }),
+            );
+        }
+    }
+
     pub(crate) fn carry(&mut self, stage: &mut Stage, body: BodyId, by: Vec3) {
         let of_devices = self.devices.values_mut().map(|device| &mut device.level);
         let holder = self.levels.values_mut().chain(of_devices).find_map(|level| Some((level.node_of(body)?, level)));

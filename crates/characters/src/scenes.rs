@@ -60,6 +60,13 @@ impl Brawl {
         self.is_in_the_menu || self.is_fight_on && !(self.ends_with_the_last_one && self.is_decided())
     }
 
+    /// The last death of a match empties the list inside the hit, and a black hole that dealt it goes on with an empty one.
+    pub(crate) fn forget_the_spawned_weapons_if_it_is_over(&mut self) {
+        if self.ends_with_the_last_one && self.is_decided() {
+            self.spawned_weapons.clear();
+        }
+    }
+
     fn is_decided(&self) -> bool {
         let present = || self.fighters.iter().filter(|fighter| !fighter.bodies.is_empty());
         present().any(|fighter| fighter.info.is_dead) && present().filter(|fighter| !fighter.info.is_dead).count() <= 1

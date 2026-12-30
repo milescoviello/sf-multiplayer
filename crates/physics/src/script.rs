@@ -12,6 +12,15 @@ fn narrow([x, y, z]: [f64; 3]) -> Vec3 {
     vec3(x as f32, y as f32, z as f32)
 }
 
+pub fn product<const FACTORS: usize>(factors: [f32; FACTORS]) -> f64 {
+    factors.into_iter().map(f64::from).product()
+}
+
+pub fn sum_of_products(products: [&[f32]; 2]) -> f32 {
+    let [one, other] = products.map(|factors| factors.iter().copied().map(f64::from).product::<f64>());
+    (one + other) as f32
+}
+
 pub fn cos(radians: f32) -> f32 {
     f64::from(radians).cos() as f32
 }

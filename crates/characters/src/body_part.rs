@@ -182,11 +182,12 @@ impl Brawl {
 
     pub(crate) fn drop_the_weapon_of(&mut self, stage: &mut Stage, index: usize) {
         super::Fighting::drop_weapon(&mut self.fighters[index], &self.anatomy, stage);
-        self.lay_what_was_dropped_by(index);
+        self.lay_what_was_dropped_by(&stage.scene, index);
     }
 
-    pub(crate) fn lay_what_was_dropped_by(&mut self, index: usize) {
+    pub(crate) fn lay_what_was_dropped_by(&mut self, scene: &Scene, index: usize) {
         if let Some(loose) = self.fighters[index].tossed.take() {
+            self.insert_into_black_hole(scene, loose.body);
             self.loose.insert(loose.body, loose);
         }
         self.note_the_weapons();

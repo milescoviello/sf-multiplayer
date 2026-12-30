@@ -175,7 +175,8 @@ impl HealthHandler {
         if !statics.is_network_match {
             if killing_blow && fighter.controller.has_control {
                 Self::die(fighter, &brawl.anatomy, stage, &statics);
-                brawl.lay_what_was_dropped_by(target);
+                brawl.lay_what_was_dropped_by(&stage.scene, target);
+                brawl.forget_the_spawned_weapons_if_it_is_over();
             }
         } else if killing_blow || statics.time - health.last_send > BETWEEN_SENDS {
             health.last_send = statics.time;
@@ -208,7 +209,8 @@ impl HealthHandler {
         fighter.grab_handler.grab_strength -= damage / DAMAGE_PER_GRAB_STRENGTH;
         if own.health <= 0.0 {
             Self::die(fighter, &brawl.anatomy, stage, &statics);
-            brawl.lay_what_was_dropped_by(target);
+            brawl.lay_what_was_dropped_by(&stage.scene, target);
+            brawl.forget_the_spawned_weapons_if_it_is_over();
         }
     }
 
