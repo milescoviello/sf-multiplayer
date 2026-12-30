@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use crate::casts::{Hit, ray, thick_ray};
 use crate::math::{Transform, Vec3, vec3};
 use crate::newcomers::Newcomers;
+use crate::pool::{Handles, Pool};
 use crate::population::ShapeId;
 use crate::query_tree::{Span, Tree};
 use crate::scene::{BodyId, Scene, Shape};
@@ -10,6 +11,7 @@ use crate::sse;
 
 const STEPS_FOR_A_NEW_TREE: usize = 97;
 const MARGIN: f32 = 0.01;
+const ELSEWHERE: ShapeId = usize::MAX / 2;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Cast {
@@ -35,23 +37,23 @@ impl Growing {
 
 #[derive(Clone, Debug, Default)]
 struct Index {
-    shapes: Vec<ShapeId>,
+    pool: Pool,
     tree: Tree,
     growing: Option<Growing>,
     more_work: isize,
     has_changed: bool,
     needs_a_new_tree: bool,
     newcomers: Newcomers,
-    new_since_it_grows: Vec<ShapeId>,
-    new_before_it_grew: Vec<ShapeId>,
+    new_since_it_grows: Handles,
+    new_before_it_grew: Handles,
 }
 
 impl Index {
     fn add(&mut self, shape: ShapeId) {
         self.has_changed = true;
-        self.shapes.push(shape);
+        let handle = self.pool.add(shape);
         self.needs_a_new_tree = true;
-        self.new_since_it_grows.push(shape);
+        self.new_since_it_grows.insert(handle);
         self.newcomers.add(shape);
     }
 
@@ -66,26 +68,26 @@ impl Index {
 
     fn remove(&mut self, shape: ShapeId) {
         self.has_changed = true;
-        if let Some(place) = self.shapes.iter().position(|known| *known == shape) {
-            self.shapes.swap_remove(place);
+        if let Some(handle) = self.pool.remove(shape) {
+            self.new_since_it_grows.remove(handle);
+            self.new_before_it_grew.remove(handle);
         }
         self.needs_a_new_tree = true;
         self.tree.forget(shape);
         self.newcomers.remove(shape);
-        self.new_since_it_grows.retain(|known| *known != shape);
-        self.new_before_it_grew.retain(|known| *known != shape);
         if let Some(growing) = &mut self.growing {
             growing.tree().forget(shape);
         }
     }
 
-    fn everything(&self, spans: &[Span], elsewhere: usize) -> Tree {
-        let own = self.shapes.iter().map(|shape| (Some(*shape), spans[*shape]));
-        Tree::of(own.chain((0..elsewhere).map(|place| (None, far_away(place)))))
+    fn everything(&self, spans: &[Span]) -> Tree {
+        Tree::of(
+            self.pool.shapes().map(|shape| (Some(shape).filter(|shape| *shape < ELSEWHERE), span_at(spans, shape))),
+        )
     }
 
-    fn with_everything(&self, spans: &[Span], elsewhere: usize) -> Self {
-        let planned = self.everything(spans, elsewhere);
+    fn with_everything(&self, spans: &[Span]) -> Self {
+        let planned = self.everything(spans);
         let mut tree = planned.clone();
         tree.grow(usize::MAX);
         let count = tree.len().cast_signed();
@@ -96,18 +98,18 @@ impl Index {
             more_work -= 1;
         }
         let growing = (count > 0).then_some(Growing::Planned(planned));
-        Self { shapes: self.shapes.clone(), tree, growing, more_work, needs_a_new_tree: true, ..Self::default() }
+        Self { pool: self.pool.clone(), tree, growing, more_work, needs_a_new_tree: true, ..Self::default() }
     }
 
-    fn is_ready_after_growing(&mut self, spans: &[Span], elsewhere: usize) -> bool {
-        if !self.needs_a_new_tree || self.shapes.is_empty() {
+    fn is_ready_after_growing(&mut self, spans: &[Span]) -> bool {
+        if !self.needs_a_new_tree || self.pool.is_empty() {
             return false;
         }
         self.has_changed = true;
         self.growing = Some(match self.growing.take() {
             None => {
-                self.new_before_it_grew = std::mem::take(&mut self.new_since_it_grows);
-                Growing::Planned(self.everything(spans, elsewhere))
+                std::mem::swap(&mut self.new_before_it_grew, &mut self.new_since_it_grows);
+                Growing::Planned(self.everything(spans))
             }
             Some(Growing::Planned(tree)) => {
                 let work = self.expected_work(tree.len());
@@ -142,9 +144,10 @@ impl Index {
         if is_ready && let Some(Growing::Started { tree: grown, steps, .. }) = self.growing.take() {
             self.more_work += steps.cmp(&STEPS_FOR_A_NEW_TREE) as isize;
             self.tree = grown;
-            for shape in std::mem::take(&mut self.new_before_it_grew) {
+            for shape in self.new_before_it_grew.iter().filter_map(|handle| self.pool.shape(handle)) {
                 self.newcomers.remove(shape);
             }
+            self.new_before_it_grew.clear();
             self.needs_a_new_tree = !self.new_since_it_grows.is_empty();
         }
         self.tree.refit(spans);
@@ -153,14 +156,15 @@ impl Index {
 
     fn inside(&mut self, room: &Span, spans: &[Span]) -> Vec<ShapeId> {
         let mut found = self.tree.inside(room);
-        found.extend(self.newcomers.all().filter(|shape| spans[*shape].meets(room)));
+        found.extend(self.newcomers.all().filter(|shape| *shape < ELSEWHERE && spans[*shape].meets(room)));
         found
     }
 
     fn along_into(&mut self, cast: &Cast, spans: &[Span], found: &mut Vec<ShapeId>, waiting: &mut Vec<usize>) {
         let way = cast.way();
         self.tree.along_into(cast.along, &way, found, waiting);
-        found.extend(self.newcomers.along(cast.along).filter(|shape| spans[*shape].meets(&way)));
+        let newcomers = self.newcomers.along(cast.along);
+        found.extend(newcomers.filter(|shape| *shape < ELSEWHERE && spans[*shape].meets(&way)));
     }
 }
 
@@ -172,6 +176,10 @@ fn steps_to_grow(planned: &Tree, work: usize) -> usize {
         steps += 1;
     }
     steps
+}
+
+pub(crate) fn span_at(spans: &[Span], shape: ShapeId) -> Span {
+    shape.checked_sub(ELSEWHERE).map_or_else(|| spans[shape], far_away)
 }
 
 fn far_away(place: usize) -> Span {
@@ -204,7 +212,7 @@ pub struct Queries {
     spans: Vec<Span>,
     placed: Vec<ShapeId>,
     owned: BTreeMap<BodyId, Vec<ShapeId>>,
-    active: Vec<BodyId>,
+    pub(crate) active: Vec<BodyId>,
 }
 
 impl Queries {
@@ -269,15 +277,28 @@ impl Scene {
         self.queries.index_of(self.shapes[shape].body.is_some()).update(shape);
     }
 
-    fn update_who_was_placed(&mut self) {
+    pub fn update_who_was_placed(&mut self) {
         for shape in std::mem::take(&mut self.queries.placed) {
             self.update_a_shape(shape);
         }
     }
 
-    pub(crate) fn index_after_a_step(&mut self) {
+    /// A program that records the game puts bodies of its own far away from everything. No cast meets them, but they
+    /// decide when the engine has a new tree.
+    pub fn add_shapes_elsewhere(&mut self, count: usize) {
+        (ELSEWHERE..ELSEWHERE + count).for_each(|shape| self.queries.movable.add(shape));
+    }
+
+    pub fn index_after_a_step(&mut self) {
         let mut active = std::mem::take(&mut self.queries.active);
-        let is_awake = |body: BodyId| self.is_here(body) && !self.bodies[body].sleep.asleep;
+        let is_awake = |body: BodyId| {
+            let rests = if self.bodies[body].is_kinematic {
+                !self.settling.contains_key(&body)
+            } else {
+                self.bodies[body].sleep.asleep
+            };
+            self.is_here(body) && !rests
+        };
         let mut at = 0;
         while at < active.len() {
             if is_awake(active[at]) {
@@ -300,7 +321,7 @@ impl Scene {
         self.update_who_was_placed();
         let Queries { still, movable, spans, .. } = &mut self.queries;
         for index in [still, movable] {
-            let is_ready = index.is_ready_after_growing(spans, self.settings.shapes_elsewhere);
+            let is_ready = index.is_ready_after_growing(spans);
             index.commit(spans, is_ready);
         }
     }
@@ -308,7 +329,7 @@ impl Scene {
     pub fn index_everything(&mut self) {
         let Queries { still, movable, spans, .. } = &mut self.queries;
         for index in [still, movable] {
-            *index = index.with_everything(spans, self.settings.shapes_elsewhere);
+            *index = index.with_everything(spans);
         }
     }
 

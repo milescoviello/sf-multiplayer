@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::pose_rotation;
 use sf_physics::{
-    Balance, Body, BodyId, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape, Sleep,
-    Surface,
+    Balance, Body, BodyId, Cast, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape,
+    Sleep, Surface,
 };
 
 const SURFACE: Surface = Surface {
@@ -497,4 +497,53 @@ fn a_body_that_is_weighed_all_the_time_slips_where_another_holds_on() {
     };
     let [held, slipped] = [slides(false), slides(true)];
     assert!(held.abs() * 2.0 < slipped, "{held} {slipped}");
+}
+
+#[test]
+fn a_cast_meets_new_shapes_in_the_order_of_the_game_before_and_after_a_gun_is_thrown() {
+    const LIES_AT_X: [f32; 5] = [37.0, 26.0, 64.0, 32.0, 51.0];
+    const RECORDED_BEFORE_THE_THROW: [[f32; 4]; 3] =
+        [[26.0, 37.0, 64.0, 32.0], [64.0, 26.0, 37.0, 32.0], [37.0, 64.0, 26.0, 32.0]];
+    const STEPS_UNTIL_THE_GUN_IN_THE_HAND_LEFT_THE_LIST: usize = 3;
+    const RECORDED_AFTER_THE_THROW: [[f32; 5]; 5] = [
+        [37.0, 64.0, 26.0, 32.0, 51.0],
+        [32.0, 37.0, 64.0, 26.0, 51.0],
+        [26.0, 32.0, 37.0, 64.0, 51.0],
+        [64.0, 26.0, 32.0, 37.0, 51.0],
+        [37.0, 64.0, 26.0, 32.0, 51.0],
+    ];
+    let mut scene = Scene::new(Settings { gravity: Vec3::ZERO, ..Settings::default() });
+    scene.add_shapes_elsewhere(400);
+    (0..2).for_each(|_| scene.index_after_a_step());
+    let locked = Locks { movement: [true, false, false], ..Locks::default() };
+    let gun_in_the_hand = crate_at(&mut scene, 0.0, 50.0);
+    let shape_in_the_hand = scene.shapes.len() - 1;
+    for x in &LIES_AT_X[..4] {
+        let gun = crate_at(&mut scene, *x, 0.0);
+        scene.bodies[gun].locks = locked;
+    }
+    let met = |scene: &mut Scene| {
+        let along = Cast { from: Vec3::ZERO, along: vec3(1.0, 0.0, 0.0), reach: 100.0, radius: 0.0 };
+        let hits = scene.all_in_the_way(&along, |_| true);
+        hits.iter().map(|(_, hit)| (hit.point.x + HALF.x).round()).collect::<Vec<_>>()
+    };
+    met(&mut scene);
+    for _ in 0..STEPS_UNTIL_THE_GUN_IN_THE_HAND_LEFT_THE_LIST {
+        scene.step();
+        met(&mut scene);
+    }
+    scene.remove_shape(shape_in_the_hand);
+    assert_eq!(met(&mut scene), RECORDED_BEFORE_THE_THROW[0]);
+    for recorded in &RECORDED_BEFORE_THE_THROW[1..] {
+        scene.step();
+        assert_eq!(met(&mut scene), recorded);
+    }
+    let thrown = crate_at(&mut scene, LIES_AT_X[4], 0.0);
+    scene.bodies[thrown].locks = locked;
+    scene.remove(gun_in_the_hand);
+    assert_eq!(met(&mut scene), RECORDED_AFTER_THE_THROW[0]);
+    for recorded in &RECORDED_AFTER_THE_THROW[1..] {
+        scene.step();
+        assert_eq!(met(&mut scene), recorded);
+    }
 }

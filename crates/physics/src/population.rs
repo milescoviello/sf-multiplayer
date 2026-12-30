@@ -56,6 +56,11 @@ impl Scene {
         fill(&mut self.bodies, id, body);
         let number = Some(self.numbers.take());
         fill(&mut self.body_numbers, id, number);
+        self.bodies_made += 1;
+        fill(&mut self.made_as, id, self.bodies_made);
+        if !self.bodies[id].sleep.asleep {
+            self.queries.active.push(id);
+        }
         id
     }
 
@@ -69,6 +74,7 @@ impl Scene {
         fill(&mut self.shapes, id, shape);
         self.reach.forget(id);
         self.index_a_shape(id);
+        self.shape_was_placed(id);
         id
     }
 
@@ -204,6 +210,9 @@ impl Scene {
         self.settling.remove(&body);
         self.led_by_their_objects.remove(&body);
         self.are_bodies_here[body] = false;
+        if let Some(place) = self.queries.active.iter().position(|active| *active == body) {
+            self.queries.active.swap_remove(place);
+        }
         self.leaving_bodies.push(body);
         self.leaving_numbers.extend(self.body_numbers[body].take());
     }

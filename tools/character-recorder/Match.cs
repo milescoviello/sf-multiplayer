@@ -86,6 +86,7 @@ namespace CharacterRecorder
             Random.InitState(Seed);
             if (_maps.Count > 0) ChooseTheMaps();
             NoteTheClock();
+            NoteTheTree();
             // The game sets this right after it asks Steam for the player's number, which fails without Steam.
             typeof(GameManager).GetField("m_AnalyticsTrigger", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, AnalytcisTrigger.Instance);
         }
@@ -104,6 +105,15 @@ namespace CharacterRecorder
         {
             const int Now = 0x60, Fixed = 0x30;
             Out.WriteLine("clock " + Marshal.ReadInt64(Clock(), Now).ToString("x16") + " " + Marshal.ReadInt64(Clock(), Fixed).ToString("x16"));
+        }
+
+        // The engine grows a new search tree over many steps, and in which order a cast meets shapes depends on when.
+        private void NoteTheTree()
+        {
+            const int Actor = 0x60, Scene = 0x50, TreeOfMovingShapes = 0x1530, Steps = 0x54;
+            IntPtr body = RuntimeNumbers.EngineObject(UnityEngine.Object.FindObjectOfType<Rigidbody>());
+            IntPtr scene = Marshal.ReadIntPtr(Marshal.ReadIntPtr(body, Actor), Scene);
+            Out.WriteLine("tree " + Marshal.ReadInt32(Marshal.ReadIntPtr(scene, TreeOfMovingShapes), Steps));
         }
 
         private void NoteTheUnscaledTime()

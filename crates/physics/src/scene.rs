@@ -40,7 +40,6 @@ pub struct Settings {
     pub contact_offset: f32,
     pub position_iterations: u8,
     pub velocity_iterations: u8,
-    pub shapes_elsewhere: usize,
 }
 
 impl Default for Settings {
@@ -53,7 +52,6 @@ impl Default for Settings {
             contact_offset: 0.01,
             position_iterations: 6,
             velocity_iterations: 1,
-            shapes_elsewhere: 0,
         }
     }
 }
@@ -175,6 +173,8 @@ pub struct Scene {
     pub(crate) lasting: Lasting,
     pub(crate) pair_ids: Ids,
     pub(crate) body_ids: Ids,
+    pub(crate) bodies_made: usize,
+    pub(crate) made_as: Vec<usize>,
     pub(crate) numbers: Ids,
     pub(crate) body_numbers: Vec<Option<usize>>,
     pub(crate) fixed_numbers: BTreeMap<usize, usize>,
@@ -233,6 +233,8 @@ impl Scene {
             lasting: Lasting::default(),
             pair_ids: Ids::default(),
             body_ids: Ids::default(),
+            bodies_made: 0,
+            made_as: vec![],
             numbers: Ids::all_given_back(NUMBERS_GIVEN_BACK),
             body_numbers: vec![],
             fixed_numbers: BTreeMap::new(),
@@ -394,12 +396,15 @@ impl Scene {
         }
     }
 
+    /// Unity keeps its bodies in lists by how deep their objects hang, new ones last, and goes through them in that order.
     fn locked_centers(&mut self) -> Vec<(BodyId, Vec3)> {
         let is_locked = |body: &Body| body.locks != Locks::default();
         let center = |(id, body): (BodyId, &Body)| {
             (id, body.held_center(self.parents.get(&id), self.stored_places.get(&id).copied()))
         };
-        let centers = self.bodies.iter().enumerate().filter(|(_, body)| is_locked(body)).map(center).collect();
+        let mut centers: Vec<(BodyId, Vec3)> =
+            self.bodies.iter().enumerate().filter(|(_, body)| is_locked(body)).map(center).collect();
+        centers.sort_unstable_by_key(|(id, _)| (self.parents.get(id).map_or(0, Object::depth), self.made_as[*id]));
         let was_placed = |body: BodyId| is_locked(&self.bodies[body]) && !self.bodies[body].sleep.asleep;
         let has_moved = |body: BodyId| !self.bodies[body].is_kinematic && !self.bodies[body].sleep.asleep;
         self.stored_places.retain(|body, _| !has_moved(*body));
@@ -447,6 +452,9 @@ impl Scene {
         if !self.bodies[body].is_kinematic {
             self.bodies[body].weigh(balance, object);
             self.forget_what_touched(body);
+            if self.bodies[body].locks != Locks::default() {
+                self.body_was_placed(body);
+            }
         }
     }
 

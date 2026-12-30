@@ -81,6 +81,12 @@ pub struct Brawl {
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
 
+/// Particles that bounce off the world look for it at the end of a frame, and the engine brings its list of shapes up to
+/// date for them.
+fn let_the_particles_cast_their_rays(scene: &mut Scene) {
+    scene.update_who_was_placed();
+}
+
 impl Brawl {
     pub fn new(anatomy: Anatomy) -> Self {
         Self {
@@ -276,6 +282,7 @@ impl Brawl {
     }
 
     pub fn end_of_frame(&mut self, stage: &mut Stage) {
+        let_the_particles_cast_their_rays(&mut stage.scene);
         let Some(Unfinished { seconds, .. }) = self.unfinished.take() else { return };
         self.frame_seconds = Some(seconds);
         present(&mut self.fighters).for_each(Fighter::end_of_frame);
@@ -315,6 +322,15 @@ impl Brawl {
         self.follow_the_ball(&stage.scene);
         self.unfinished = Some(Unfinished { seconds: moment.seconds, made_before });
         self.frame_seconds = None;
+    }
+
+    pub fn hand_over(&mut self, stage: &mut Stage, player: usize, weapon: usize) {
+        let fighter = &mut self.fighters[player];
+        Fighting::pick_up_weapon(fighter, &self.anatomy, stage, weapon, self.delta_time);
+        fighter.held.iter_mut().for_each(|held| held.waits_for_the_next_frame = false);
+        self.lay_down_what_was_tossed(stage);
+        self.note_the_weapons();
+        self.aim_the_zones(stage);
     }
 
     pub(crate) fn statics(&self) -> Statics {
