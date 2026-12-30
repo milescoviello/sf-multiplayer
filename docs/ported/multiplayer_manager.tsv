@@ -1,14 +1,14 @@
-MultiplayerManager.SendMessageToAllClients	port	crates/lobby/src/clients.rs#recipients	recipient filtering and deduplication have tests
+MultiplayerManager.SendMessageToAllClients	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::send_message_to_all_clients		recorded in crates/game/tests/online/manager.tsv#SendMessageToAllClients
 MultiplayerManager.AddClientToList	port	crates/lobby/src/handshake.rs::Lobby::add_client_to_list	with seats_for and welcome_in; who comes back keeps the seat; has tests
 MultiplayerManager.RemoveClientFromList	port	crates/lobby/src/lobby.rs::Lobby::departed	with Clients::remove; the last slot of a computer first; has tests
-MultiplayerManager.OnPlayerMoved	own	crates/lobby/src/sending.rs::Lobby::broadcast_where	broadcast integration remains in #304
-MultiplayerManager.GetConnectedPlayers	port	crates/lobby/src/clients.rs::Clients::connected_players	assigned nonzero Steam IDs have tests
+MultiplayerManager.OnPlayerMoved	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_moved		recorded in crates/game/tests/online/manager.tsv#OnPlayerMoved
+MultiplayerManager.GetConnectedPlayers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::get_connected_players		recorded in crates/game/tests/online/manager.tsv#GetConnectedPlayers
 MultiplayerManager.OnPlayerRequestingIndex	port	crates/lobby/src/handshake.rs::Lobby::requesting_index	one to four players at a computer, the refusal and one callback have tests
-MultiplayerManager.OnPlayerRequestingToSpawn	own	crates/lobby/src/handshake.rs::Lobby::requesting_to_spawn	who comes while a map loads plays its round; the game lets them wait
-MultiplayerManager.OnClientReadyUp	own	crates/lobby/src/rounds.rs::Lobby::ready_up	also reads the scene and the round a client is ready for
-MultiplayerManager.CheckReadyPlayers	own	crates/lobby/src/rounds.rs::Lobby::start_when_ready	also starts without a client that takes too long
-MultiplayerManager.UnReadyAllPlayers	inline	crates/lobby/src/rounds.rs::Lobby::open_start_window	
-MultiplayerManager.GetPlayersInLobby	inline	crates/lobby/src/handshake.rs::Lobby::requesting_to_spawn	
+MultiplayerManager.OnPlayerRequestingToSpawn	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_requesting_to_spawn		recorded in crates/game/tests/online/manager.tsv#OnPlayerRequestingToSpawn
+MultiplayerManager.OnClientReadyUp	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_client_ready_up		recorded in crates/game/tests/online/manager.tsv#OnClientReadyUp
+MultiplayerManager.CheckReadyPlayers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::check_ready_players		recorded in crates/game/tests/online/manager.tsv#CheckReadyPlayers
+MultiplayerManager.UnReadyAllPlayers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::un_ready_all_players		recorded in crates/game/tests/online/manager.tsv#UnReadyAllPlayers
+MultiplayerManager.GetPlayersInLobby	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::get_players_in_lobby		recorded in crates/game/tests/online/manager.tsv#GetPlayersInLobby
 MultiplayerManager.OnInitFromServer	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; initialization remains in #478
 MultiplayerManager.InitDataFromServerRecieved	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; the rest of initialization remains in #478
 MultiplayerManager.OnSceneStarted	own	crates/game/src/multiplayer_manager.rs::Game::on_scene_started	missing: what a host sets up
@@ -16,15 +16,67 @@ MultiplayerManager.OnPlayerSpawned	port	crates/game/src/multiplayer_manager.rs::
 MultiplayerManager.SpawnPlayerDummy	port	crates/game/src/multiplayer_manager.rs::Game::spawn_player_dummy	has tests
 MultiplayerManager.OnMapChanged	own	crates/game/src/multiplayer_manager.rs::Game::on_map_changed	missing: maps that have to be downloaded
 MultiplayerManager.OnMatchStart	inline	crates/client/src/online.rs::Online::handle	
-MultiplayerManager.ReadyUp	own	crates/client/src/online.rs::Online::ready_up	missing: what a host does
+MultiplayerManager.ReadyUp	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ready_up		recorded in crates/game/tests/online/manager.tsv#ReadyUp
 MultiplayerManager.InitSyncedObjects	port	crates/game/src/multiplayer_manager.rs::Game::init_synced_objects	has tests
-MultiplayerManager.AddPreSpawnedWeapon	inline	crates/game/src/multiplayer_manager.rs::Game::note_what_the_map_shares	
+MultiplayerManager.AddPreSpawnedWeapon	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_pre_spawned_weapon		recorded in crates/game/tests/online/manager.tsv#AddPreSpawnedWeapon
 MultiplayerManager.AddMapDataObject	inline	crates/game/src/multiplayer_manager.rs::Game::note_what_the_map_shares	
 MultiplayerManager.OnMapDataRecieved	port	crates/game/src/multiplayer_manager.rs::Game::on_map_data_recieved	
 MultiplayerManager.GetObjectToSync	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_data_recieved	
 MultiplayerManager.OnMapInfoRecieved	port	crates/game/src/multiplayer_manager.rs::Game::on_map_info_recieved	
 MultiplayerManager.OnGroundWeaponsInit	port	crates/client/src/weapons.rs::Weapons::number	has tests
 MultiplayerManager.OnWeaponWasPickedUp	port	crates/client/src/weapons.rs::Weapons::take	with Online::handle; has tests
-MultiplayerManager.ClearWeapons	port	crates/client/src/weapons.rs::Weapons::forget_all	
-MultiplayerManager.ClearSyncableObjects	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_changed	
+MultiplayerManager.ClearWeapons	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_weapons		recorded in crates/game/tests/online/manager.tsv#ClearWeapons
+MultiplayerManager.ClearSyncableObjects	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_syncable_objects		recorded in crates/game/tests/online/manager.tsv#ClearSyncableObjects
 MultiplayerManager.GetStatusData	own	crates/lobby/src/handshake.rs::Lobby::init_body	the guns with World::spawned_weapons; missing: the statistics (#518)
+MultiplayerManager.get_IsServer	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::is_server		recorded in crates/game/tests/online/manager.tsv#get_IsServer
+MultiplayerManager.get_IsAllowedToChangeOptions	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::is_allowed_to_change_options		recorded in crates/game/tests/online/manager.tsv#get_IsAllowedToChangeOptions
+MultiplayerManager.get_mServerID	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::request_player_index	Steam::lobby_owner	recorded in crates/game/tests/online/manager.tsv#get_mServerID
+MultiplayerManager.get_LocalPlayerIndex	inline	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::spawn_player	the field local_player_index	recorded in crates/game/tests/online/manager.tsv#get_LocalPlayerIndex
+MultiplayerManager.get_ConnectedClients	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::get_players_in_lobby	the field connected_clients	recorded in crates/game/tests/online/manager.tsv#get_ConnectedClients
+MultiplayerManager.get_k_MAX_SECONDS_UNTIL_AUTO_START	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ready_up	the constant MAX_SECONDS_UNTIL_AUTO_START beside it	recorded in crates/game/tests/online/manager.tsv#get_k_MAX_SECONDS_UNTIL_AUTO_START
+MultiplayerManager.KickPlayer	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::kick_player		recorded in crates/game/tests/online/manager.tsv#KickPlayer
+MultiplayerManager.OnPlayerJoined	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_player_joined		recorded in crates/game/tests/online/manager.tsv#OnPlayerJoined
+MultiplayerManager.OnPlayerKicked	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_player_joined	only writes to the log in the game	recorded in crates/game/tests/online/manager.tsv#OnPlayerKicked
+MultiplayerManager.OnClientJoined	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_client_joined		recorded in crates/game/tests/online/manager.tsv#OnClientJoined
+MultiplayerManager.UpdatePingForUser	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::update_ping_for_user		recorded in crates/game/tests/online/manager.tsv#UpdatePingForUser
+MultiplayerManager.PingAllUsers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ping_all_users		recorded in crates/game/tests/online/manager.tsv#PingAllUsers
+MultiplayerManager.PingUser	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ping_user		recorded in crates/game/tests/online/manager.tsv#PingUser
+MultiplayerManager.GetNextWeaponSpawnID	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_next_weapon_spawn_id		recorded in crates/game/tests/online/manager.tsv#GetNextWeaponSpawnID
+MultiplayerManager.GetNextSyncableObjectSpawnID	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_next_syncable_object_spawn_id		recorded in crates/game/tests/online/manager.tsv#GetNextSyncableObjectSpawnID
+MultiplayerManager.GetNextRuntimeDestructiblePieceSpawnID	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_next_runtime_destructible_piece_spawn_id		recorded in crates/game/tests/online/manager.tsv#GetNextRuntimeDestructiblePieceSpawnID
+MultiplayerManager.GetSyncedObject	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_synced_object		recorded in crates/game/tests/online/manager.tsv#GetSyncedObject
+MultiplayerManager.AddSyncableObject	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_syncable_object		recorded in crates/game/tests/online/manager.tsv#AddSyncableObject
+MultiplayerManager.AddDestructiblePiece	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_destructible_piece		recorded in crates/game/tests/online/manager.tsv#AddDestructiblePiece
+MultiplayerManager.AddDestructiblePiece#2	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_runtime_destructible_piece		recorded in crates/game/tests/online/manager.tsv#AddDestructiblePiece#2
+MultiplayerManager.ClearDestructiblePieces	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_destructible_pieces		recorded in crates/game/tests/online/manager.tsv#ClearDestructiblePieces
+MultiplayerManager.SpawnWeapon	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::spawn_weapon		recorded in crates/game/tests/online/manager.tsv#SpawnWeapon
+MultiplayerManager.CheckForGroundWeapons	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::check_for_ground_weapons		recorded in crates/game/tests/online/manager.tsv#CheckForGroundWeapons
+MultiplayerManager.RequestWeaponPickUp	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::request_weapon_pick_up		recorded in crates/game/tests/online/manager.tsv#RequestWeaponPickUp
+MultiplayerManager.OnPlayerRequestingWeaponPickUp	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_requesting_weapon_pick_up		recorded in crates/game/tests/online/manager.tsv#OnPlayerRequestingWeaponPickUp
+MultiplayerManager.OnPlayerRequestingWeaponDrop	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_requesting_weapon_drop		recorded in crates/game/tests/online/manager.tsv#OnPlayerRequestingWeaponDrop
+MultiplayerManager.OnPlayerDroppedWeapon	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_dropped_weapon		recorded in crates/game/tests/online/manager.tsv#OnPlayerDroppedWeapon
+MultiplayerManager.OnPlayerThrowWeapon	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_throw_weapon		recorded in crates/game/tests/online/manager.tsv#OnPlayerThrowWeapon
+MultiplayerManager.FindIndexOfNetworkObject	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::find_index_of_network_object		recorded in crates/game/tests/online/manager.tsv#FindIndexOfNetworkObject
+MultiplayerManager.GetSpawnableNetworkObjectByIndex	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::get_spawnable_network_object_by_index		recorded in crates/game/tests/online/manager.tsv#GetSpawnableNetworkObjectByIndex
+MultiplayerManager.SpawnObject	inline	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::spawn_object	a single angle turns around x	recorded in crates/game/tests/online/manager.tsv#SpawnObject
+MultiplayerManager.SpawnObject#2	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::spawn_object		recorded in crates/game/tests/online/manager.tsv#SpawnObject#2
+MultiplayerManager.SpawnPlayer	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::spawn_player		recorded in crates/game/tests/online/manager.tsv#SpawnPlayer
+MultiplayerManager.SpawnAllPlayersOnThisMachine	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::spawn_all_players_on_this_machine		recorded in crates/game/tests/online/manager.tsv#SpawnAllPlayersOnThisMachine
+MultiplayerManager.RequestSpawnPlayer	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::request_spawn_player		recorded in crates/game/tests/online/manager.tsv#RequestSpawnPlayer
+MultiplayerManager.OnPlayerTalked	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_talked		recorded in crates/game/tests/online/manager.tsv#OnPlayerTalked
+MultiplayerManager.OnPlayerFallOut	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_fall_out		recorded in crates/game/tests/online/manager.tsv#OnPlayerFallOut
+MultiplayerManager.OnPlayerTookDamage	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_took_damage		recorded in crates/game/tests/online/manager.tsv#OnPlayerTookDamage
+MultiplayerManager.OnPlayerAddedForce	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_added_force		recorded in crates/game/tests/online/manager.tsv#OnPlayerAddedForce
+MultiplayerManager.OnPlayerAddedLavaForce	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_added_lava_force		recorded in crates/game/tests/online/manager.tsv#OnPlayerAddedLavaForce
+MultiplayerManager.OnPlayerBlockedAddedForce	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_blocked_added_force		recorded in crates/game/tests/online/manager.tsv#OnPlayerBlockedAddedForce
+MultiplayerManager.OnPlayerWonWithRicochet	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_player_won_with_ricochet		recorded in crates/game/tests/online/manager.tsv#OnPlayerWonWithRicochet
+MultiplayerManager.OnObjectMoved	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_object_moved		recorded in crates/game/tests/online/manager.tsv#OnObjectMoved
+MultiplayerManager.OnDestructibleDestroyed	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::on_destructible_destroyed		recorded in crates/game/tests/online/manager.tsv#OnDestructibleDestroyed
+MultiplayerManager.SendObjectHello	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::send_object_hello		recorded in crates/game/tests/online/manager.tsv#SendObjectHello
+MultiplayerManager.SyncObjectHello	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::sync_object_hello		recorded in crates/game/tests/online/manager.tsv#SyncObjectHello
+MultiplayerManager.OptionsChanged	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::options_changed		recorded in crates/game/tests/online/manager.tsv#OptionsChanged
+MultiplayerManager.SendMapInfo	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::send_map_info		recorded in crates/game/tests/online/manager.tsv#SendMapInfo
+MultiplayerManager.SyncMapData	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::sync_map_data		recorded in crates/game/tests/online/manager.tsv#SyncMapData
+MultiplayerManager.ChangeMap	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::change_map		recorded in crates/game/tests/online/manager.tsv#ChangeMap
+MultiplayerManager.InvokeDestructionEvent	port	crates/game/src/multiplayer_manager/passing_on.rs::MultiplayerManager::invoke_destruction_event		recorded in crates/game/tests/online/manager.tsv#InvokeDestructionEvent
+MultiplayerManager.RequestPlayerIndex	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::request_player_index		recorded in crates/game/tests/online/manager.tsv#RequestPlayerIndex

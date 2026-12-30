@@ -82,10 +82,20 @@ pub enum Dispatch {
     Ignore,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SendMethod {
+    Unreliable,
+    UnreliableNoDelay,
+    #[default]
+    Reliable,
+    ReliableWithBuffering,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutgoingPacket {
     pub remote: u64,
     pub channel: u8,
+    pub method: SendMethod,
     pub bytes: Vec<u8>,
 }
 
@@ -192,28 +202,6 @@ pub fn check_message_type(data: &[u8], kind: MsgType, remote: u64) -> Result<Dis
         _ => return Err(kind),
     }
     Ok(Dispatch::Handler { kind, body: data.to_vec(), remote })
-}
-
-pub fn send_p2p_packet_to_user(remote: u64, data: &[u8], kind: MsgType, timestamp: u32, channel: u8) -> OutgoingPacket {
-    OutgoingPacket { remote, channel, bytes: write_message(data, kind, timestamp) }
-}
-
-pub fn send_socket_p2p_packet_to_user(remote: u64, data: &[u8], kind: MsgType, channel: u8) -> OutgoingPacket {
-    send_p2p_packet_to_user(remote, data, kind, u32::MAX, channel)
-}
-
-pub fn send_p2p_packet_to_server(
-    lobby_owner: u64,
-    data: &[u8],
-    kind: MsgType,
-    timestamp: u32,
-    channel: Option<u8>,
-) -> Result<OutgoingPacket, MsgType> {
-    let channel = match channel {
-        Some(channel) => channel,
-        None => channel_for_msg_type(kind)?,
-    };
-    Ok(send_p2p_packet_to_user(lobby_owner, data, kind, timestamp, channel))
 }
 
 #[cfg(test)]
@@ -417,20 +405,5 @@ mod tests {
             dispatched,
             vec![Dispatch::Handler { kind: MsgType::CLIENT_ACCEPTED, body: Vec::new(), remote: 42 }]
         );
-    }
-
-    #[test]
-    fn send_functions_preserve_channel_and_socket_timestamp() {
-        let sent = send_p2p_packet_to_user(42, &[1, 2, 3], MsgType::MAP_CHANGE, 0x0102_0304, 1);
-        assert_eq!(sent.remote, 42);
-        assert_eq!(sent.channel, 1);
-        assert_eq!(sent.bytes, [4, 3, 2, 1, 18, 1, 2, 3]);
-        let socket = send_socket_p2p_packet_to_user(42, &[1, 2, 3], MsgType::MAP_CHANGE, 1);
-        assert_eq!(&socket.bytes[..5], [255, 255, 255, 255, 18]);
-        let automatic = send_p2p_packet_to_server(42, &[], MsgType::MAP_CHANGE, 7, None).expect("a channel");
-        assert_eq!(automatic.channel, 1);
-        let overridden = send_p2p_packet_to_server(42, &[], MsgType::MAP_CHANGE, 7, Some(0)).expect("a channel");
-        assert_eq!(overridden.channel, 0);
-        assert_eq!(send_p2p_packet_to_server(42, &[], MsgType::PLAYER_UPDATE, 7, None), Err(MsgType::PLAYER_UPDATE));
     }
 }

@@ -137,7 +137,65 @@ __declspec(dllexport) uint32_t XInputGamePadGetState(uint32_t index, struct pad 
 
 __declspec(dllexport) void XInputGamePadSetState(uint32_t index, float left, float right) {}
 
+static void answer(Mono *name, const void *call) {
+    char *text = mono_string_to_utf8(name);
+    mono_add_internal_call(text, call);
+    g_free(text);
+}
+
+static void *same(void *own) { return own; }
+
+#define STEAM(CALL) \
+    CALL(SteamClient_) \
+    CALL(ISteamUser_GetSteamID) \
+    CALL(ISteamUtils_GetServerRealTime) \
+    CALL(ISteamFriends_GetFriendPersonaName) \
+    CALL(ISteamFriends_RequestUserInformation) \
+    CALL(ISteamNetworking_SendP2PPacket) \
+    CALL(ISteamNetworking_IsP2PPacketAvailable) \
+    CALL(ISteamNetworking_ReadP2PPacket) \
+    CALL(ISteamNetworking_AcceptP2PSessionWithUser) \
+    CALL(ISteamNetworking_CloseP2PSessionWithUser) \
+    CALL(ISteamNetworking_GetP2PSessionState) \
+    CALL(ISteamMatchmaking_AddRequestLobbyListDistanceFilter) \
+    CALL(ISteamMatchmaking_RequestLobbyList) \
+    CALL(ISteamMatchmaking_GetLobbyByIndex) \
+    CALL(ISteamMatchmaking_CreateLobby) \
+    CALL(ISteamMatchmaking_JoinLobby) \
+    CALL(ISteamMatchmaking_LeaveLobby) \
+    CALL(ISteamMatchmaking_GetLobbyOwner) \
+    CALL(ISteamMatchmaking_GetNumLobbyMembers) \
+    CALL(ISteamMatchmaking_GetLobbyMemberByIndex) \
+    CALL(ISteamMatchmaking_GetLobbyMemberLimit) \
+    CALL(ISteamMatchmaking_GetLobbyData) \
+    CALL(ISteamMatchmaking_SetLobbyData) \
+    CALL(ISteamMatchmaking_SetLobbyJoinable) \
+    CALL(ISteamMatchmaking_SetLobbyType)
+
+#define ENTRY(name) \
+    const void *on_##name; \
+    __asm__(".section .drectve\n.ascii \" -export:" #name "\"\n.text\n.globl " #name "\n" #name ":\njmp *on_" #name "(%rip)\n");
+STEAM(ENTRY)
+
+static void answer_steam(Mono *name, const void *call) {
+#define SLOT(name) {#name, &on_##name},
+    static const struct { const char *name; const void **slot; } slots[] = {STEAM(SLOT)};
+    char *text = mono_string_to_utf8(name);
+    size_t i = 0;
+    while (i < sizeof slots / sizeof *slots && strcmp(slots[i].name, text)) i++;
+    if (i == sizeof slots / sizeof *slots) {
+        fprintf(stderr, "no call %s of Steam\n", text);
+        exit(1);
+    }
+    *slots[i].slot = call;
+    g_free(text);
+}
+
 static const struct { const char *name; const void *call; } calls[] = {
+    {"Engine::Answer", answer},
+    {"Engine::AnswerSteam", answer_steam},
+    {"Engine::Address", same},
+    {"Engine::At", same},
     {"Engine::SetNumber", set_number},
     {"Engine::SetText", set_text},
     {"Engine::SetPad", set_pad},

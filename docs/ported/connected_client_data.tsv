@@ -1,0 +1,9 @@
+ConnectedClientData..ctor	port	crates/game/src/connected_client_data.rs::ConnectedClientData::new		recorded in crates/game/tests/online/packets.tsv#ConnectedClientData..ctor
+ConnectedClientData.SetControl	port	crates/game/src/connected_client_data.rs::ConnectedClientData::set_control		recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.SetControl
+ConnectedClientData.get_ControlledLocally	port	crates/game/src/connected_client_data.rs::ConnectedClientData::controlled_locally		recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.get_ControlledLocally
+ConnectedClientData.get_PlayerName	port	crates/game/src/connected_client_data.rs::ConnectedClientData::player_name		recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.get_PlayerName
+ConnectedClientData.get_Spawned	port	crates/game/src/connected_client_data.rs::ConnectedClientData::spawned		recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.get_Spawned
+ConnectedClientData.UpdatePing	port	crates/game/src/connected_client_data.rs::ConnectedClientData::update_ping		recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.UpdatePing
+ConnectedClientData.get_Ping	port	crates/game/src/connected_client_data.rs::ConnectedClientData::ping		recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.get_Ping
+ConnectedClientData.get_Stats	inline	crates/game/src/connected_client_data.rs::ConnectedClientData::new	the field stats, empty at first	recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.get_Stats
+ConnectedClientData.set_Stats	inline	crates/game/src/connected_client_data.rs::ConnectedClientData::new	the field stats	recorded in crates/game/tests/online/packets.tsv#ConnectedClientData.set_Stats

@@ -22,7 +22,6 @@ pub mod loading_screen_manager;
 pub mod local;
 pub mod local_match;
 pub mod match_view;
-pub mod matchmaking_handler;
 pub mod mixer;
 pub mod music;
 pub mod net;

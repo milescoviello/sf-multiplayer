@@ -12,7 +12,9 @@ shift 2
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 x86_64-w64-mingw32-gcc -O2 -Wall -Werror -Wno-unused-parameter -o "$build/runner.exe" "$here/runner.c"
-x86_64-w64-mingw32-gcc -shared -nostdlib -Wl,--entry=0 -o "$build/XInputInterface64.dll" "$here/xinput.def"
+for library in XInputInterface64:xinput CSteamworks:steam; do
+    x86_64-w64-mingw32-gcc -shared -nostdlib -Wl,--entry=0 -o "$build/${library%:*}.dll" "$here/${library#*:}.def"
+done
 dotnet build -c Release -v quiet --nologo -p:GameData="$data" -o "$build/program" "$project"
 program=("$build"/program/*.exe)
 export WINEPREFIX=${WINEPREFIX:-$build/prefix} WINEDEBUG=${WINEDEBUG:--all} WINEDLLOVERRIDES="mscoree,mshtml="

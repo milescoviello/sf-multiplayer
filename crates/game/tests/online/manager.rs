@@ -1,0 +1,352 @@
+use sf_game::{
+    ConnectedClientData, KickResponse, LobbyType, MAX_SECONDS_UNTIL_AUTO_START, MultiplayerManager, NetworkSpawnable,
+    Shared, Way,
+};
+use sf_physics::math::{Vec3, vec3};
+use sf_protocol::SteamId;
+
+use crate::{bytes, name, number, packet, user, yes};
+
+const LOBBY: SteamId = SteamId(0x0184_0000_0000_0077);
+const FIRST_ROLL: i32 = 1000;
+
+fn vector(text: &str) -> Vec3 {
+    let all: Vec<f32> = text.split(',').map(number).collect();
+    vec3(all[0], all[1], all[2])
+}
+
+fn pair(text: &str) -> [f32; 2] {
+    let (y, z) = text.split_once(',').expect("two numbers");
+    [number(y), number(z)]
+}
+
+fn thing(name: &str) -> Shared {
+    if name == "default" { Shared::Default } else { Shared::Loose(usize::from(name.as_bytes()[0])) }
+}
+
+fn called(own: Shared) -> String {
+    match own {
+        Shared::Default => "default".into(),
+        Shared::Loose(own) | Shared::Part(own) => letter(own),
+    }
+}
+
+fn letter(own: usize) -> String {
+    char::from(own as u8).into()
+}
+
+fn list<T>(all: impl Iterator<Item = (String, T)>, name: impl Fn(T) -> String) -> String {
+    let all: Vec<String> = all.map(|(key, value)| format!("{key}={}", name(value))).collect();
+    format!("[{}]", all.join(" "))
+}
+
+pub struct Match {
+    manager: MultiplayerManager,
+    in_fight: bool,
+    is_in_lobby: bool,
+    players_alive: usize,
+    saved_devices: usize,
+    lobby_type: LobbyType,
+    next_roll: i32,
+    told: Vec<String>,
+}
+
+impl Match {
+    pub fn new() -> Self {
+        let mut manager = MultiplayerManager::default();
+        (manager.steam.own, manager.steam.lobby_owner, manager.steam.server_real_time) = (user("a"), user("a"), 7);
+        manager.matchmaking_handler.lobby = LOBBY;
+        Self {
+            manager,
+            in_fight: false,
+            is_in_lobby: false,
+            players_alive: 0,
+            saved_devices: 0,
+            lobby_type: LobbyType::default(),
+            next_roll: FIRST_ROLL,
+            told: vec![],
+        }
+    }
+
+    pub fn play(mut self, steps: &str) -> String {
+        for step in steps.split("; ") {
+            let words: Vec<&str> = step.split(' ').collect();
+            let is_known =
+                self.prepare(&words) || self.pass_on(&words) || self.spawn(&words) || self.speak_of_clients(&words);
+            assert!(is_known, "no step {step}");
+            self.tell_the_packets();
+        }
+        self.told.join("; ")
+    }
+
+    fn tell_the_packets(&mut self) {
+        let sent = std::mem::take(&mut self.manager.packet_handler.outbox);
+        self.told.extend(sent.into_iter().map(packet));
+    }
+
+    fn gives(&mut self, own: impl std::fmt::Display) {
+        self.told.push(format!("gives {own}"));
+    }
+
+    fn destroys<T>(&mut self, own: Option<T>, name: impl Fn(T) -> String) {
+        self.told.extend(own.map(|own| format!("destroys {}", name(own))));
+    }
+
+    fn prepare(&mut self, words: &[&str]) -> bool {
+        let manager = &mut self.manager;
+        match *words {
+            ["own", own] => manager.steam.own = user(own),
+            ["owner", owner] => manager.steam.lobby_owner = user(owner),
+            ["realtime", time] => manager.steam.server_real_time = number(time),
+            ["lobby", lobby] => manager.matchmaking_handler.lobby = SteamId(number(lobby)),
+            ["map", map] => self.is_in_lobby = map == "0:x00000000",
+            ["alive", count] => self.players_alive = number(count),
+            ["saved", count] => self.saved_devices = number(count),
+            ["fight"] => self.in_fight = true,
+            ["player", seat] => manager.local_player_index = number(seat),
+            ["at", time] => manager.packet_handler.unscaled_time = number(time),
+            ["type", "Private"] => self.lobby_type = LobbyType::Private,
+            ["type", "FriendsOnly"] => self.lobby_type = LobbyType::FriendsOnly,
+            ["type", "Public"] => self.lobby_type = LobbyType::Public,
+            ["weapon", index, own] => _ = manager.spawned_weapons.set(number(index), thing(own)),
+            ["clients", ref clients @ ..] => {
+                let client = |who: &&str| {
+                    let mut own = ConnectedClientData::new(user(who));
+                    own.ready = who.ends_with('+');
+                    own
+                };
+                manager.connected_clients = clients.iter().map(|who| (*who != ".").then(|| client(who))).collect();
+            }
+            ["spawnables", ref names @ ..] => {
+                let object =
+                    |name: &&str| NetworkSpawnable { name: (*name).into(), is_a_weapon: name.starts_with("Gun") };
+                manager.network_spawnable_objects = names.iter().map(object).collect();
+            }
+            ["see", what] => self.told.push(format!("{what} {}", self.look_at(what))),
+            _ => return false,
+        }
+        true
+    }
+
+    fn look_at(&self, what: &str) -> String {
+        let manager = &self.manager;
+        let key = |[y, z]: [u32; 2]| format!("{},{}", f32::from_bits(y), f32::from_bits(z));
+        match what {
+            "mConnectedClients" => self.clients(),
+            "mSpawnedWeapons" => list(manager.spawned_weapons.iter().map(|(id, own)| (id.to_string(), own)), called),
+            "mSpawnedSyncableObjects" => {
+                list(manager.spawned_syncable_objects.iter().map(|(id, own)| (id.to_string(), own)), called)
+            }
+            "mDestructiblePieces" => list(manager.destructible_pieces.iter().map(|(at, own)| (key(at), own)), letter),
+            "mDestructiblePiecesRuntime" => {
+                list(manager.destructible_pieces_runtime.iter().map(|(id, own)| (id.to_string(), own)), letter)
+            }
+            "mTempPreSpawnedWeapons" => {
+                let all = manager.temp_pre_spawned_weapons.iter().map(|(own, at)| (key(at.map(f32::to_bits)), *own));
+                list(all, letter)
+            }
+            _ => panic!("no field {what}"),
+        }
+    }
+
+    fn clients(&self) -> String {
+        let client = |own: &Option<ConnectedClientData>| {
+            let own = own.as_ref();
+            own.map_or("null".into(), |own| name(own.client_id) + if own.ready { "+" } else { "" })
+        };
+        format!("[{}]", self.manager.connected_clients.iter().map(client).collect::<Vec<_>>().join(" "))
+    }
+
+    fn pass_on(&mut self, words: &[&str]) -> bool {
+        let manager = &mut self.manager;
+        match *words {
+            ["SendMessageToAllClients", data, kind] => {
+                manager.send_message_to_all_clients(&bytes(data), crate::kind(kind), false, None, Way::default());
+            }
+            ["SendMessageToAllClients", data, kind, ignores] => {
+                manager.send_message_to_all_clients(
+                    &bytes(data),
+                    crate::kind(kind),
+                    ignores == "true",
+                    None,
+                    Way::default(),
+                );
+            }
+            ["SendMessageToAllClients", data, kind, ignores, left_out, method, channel] => {
+                let way = Way { method: crate::method(method), channel: number(channel) };
+                let left_out = Some(user(&left_out["USER".len()..]));
+                manager.send_message_to_all_clients(&bytes(data), crate::kind(kind), ignores == "true", left_out, way);
+            }
+            ["OnPlayerMoved", data, channel] => manager.on_player_moved(&bytes(data), number(channel), None),
+            ["OnPlayerMoved", data, channel, seat] => {
+                manager.on_player_moved(&bytes(data), number(channel), Some(number(seat)));
+            }
+            ["OnPlayerTalked", data, channel, seat] => {
+                manager.on_player_talked(&bytes(data), number(channel), number(seat));
+            }
+            ["OnPlayerFallOut", data, channel] => manager.on_player_fall_out(&bytes(data), number(channel), None),
+            ["OnPlayerFallOut", data, channel, seat] => {
+                manager.on_player_fall_out(&bytes(data), number(channel), Some(number(seat)));
+            }
+            ["OnPlayerTookDamage", data, channel, seat] => {
+                manager.on_player_took_damage(&bytes(data), number(channel), number(seat));
+            }
+            ["OnPlayerAddedForce", data, channel] => manager.on_player_added_force(&bytes(data), number(channel)),
+            ["OnPlayerAddedLavaForce", data, channel] => {
+                manager.on_player_added_lava_force(&bytes(data), number(channel));
+            }
+            ["OnPlayerBlockedAddedForce", data, channel] => {
+                manager.on_player_blocked_added_force(&bytes(data), number(channel));
+            }
+            ["OnPlayerWonWithRicochet", data, channel] => {
+                manager.on_player_won_with_ricochet(&bytes(data), number(channel));
+            }
+            ["OnObjectMoved", data, channel] => manager.on_object_moved(&bytes(data), number(channel)),
+            ["OnDestructibleDestroyed", data, channel] => {
+                manager.on_destructible_destroyed(&bytes(data), number(channel));
+            }
+            ["SendObjectHello", data, channel] => manager.send_object_hello(&bytes(data), number(channel)),
+            ["SyncObjectHello", data, channel] => manager.sync_object_hello(&bytes(data), number(channel)),
+            ["OptionsChanged", data] => manager.options_changed(&bytes(data)),
+            ["SendMapInfo", data] => manager.send_map_info(&bytes(data)),
+            ["SyncMapData", part] => {
+                let (at, state) = part.split_once(':').expect("a place and a state");
+                manager.sync_map_data(pair(at), &bytes(state));
+            }
+            ["ChangeMap", map, winner] => {
+                let (kind, data) = map.split_once(':').expect("a kind and a map");
+                manager.change_map(number(kind), &bytes(data), number(winner));
+            }
+            ["InvokeDestructionEvent", at] => manager.invoke_destruction_event(pair(at)),
+            _ => return false,
+        }
+        true
+    }
+
+    fn spawn(&mut self, words: &[&str]) -> bool {
+        let manager = &mut self.manager;
+        match *words {
+            ["GetNextWeaponSpawnID", ref from_end @ ..] => {
+                let id = manager.get_next_weapon_spawn_id(*from_end == ["true"]);
+                self.gives(id);
+            }
+            ["GetNextSyncableObjectSpawnID", ref from_end @ ..] => {
+                let id = manager.get_next_syncable_object_spawn_id(*from_end == ["true"]);
+                self.gives(id);
+            }
+            ["GetNextRuntimeDestructiblePieceSpawnID"] => {
+                let id = manager.get_next_runtime_destructible_piece_spawn_id().expect("a free number");
+                self.gives(id);
+            }
+            ["GetSyncedObject", index] => {
+                let own = manager.get_synced_object(number(index)).map_or("null".into(), called);
+                self.gives(own);
+            }
+            ["AddSyncableObject", index, own] => {
+                let gone = manager.add_syncable_object(number(index), thing(own));
+                self.destroys(gone, called);
+            }
+            ["AddDestructiblePiece", at, own] => {
+                let own = usize::from(own.as_bytes()[0]);
+                let gone = if at.contains(',') {
+                    manager.add_destructible_piece(pair(at), own)
+                } else {
+                    manager.add_runtime_destructible_piece(number(at), own)
+                };
+                self.destroys(gone, letter);
+            }
+            ["AddPreSpawnedWeapon", at, own] => manager.add_pre_spawned_weapon(pair(at), thing(own)),
+            ["OnPlayerKicked", ..] => {}
+            ["ClearWeapons"] => manager.clear_weapons(),
+            ["ClearSyncableObjects"] => manager.clear_syncable_objects(),
+            ["ClearDestructiblePieces"] => manager.clear_destructible_pieces(),
+            ["SpawnWeapon", id, at, ref as_present @ ..] => {
+                manager.spawn_weapon(number(id), vector(at), *as_present == ["true"]);
+            }
+            ["CheckForGroundWeapons"] => manager.check_for_ground_weapons(),
+            ["RequestWeaponPickUp", id, seat] => manager.request_weapon_pick_up(number(id), number(seat)),
+            ["OnPlayerRequestingWeaponPickUp", data] => manager.on_player_requesting_weapon_pick_up(&bytes(data)),
+            ["OnPlayerRequestingWeaponDrop", data] => manager.on_player_requesting_weapon_drop(&bytes(data)),
+            ["OnPlayerDroppedWeapon", data] => manager.on_player_dropped_weapon(&bytes(data)),
+            ["OnPlayerThrowWeapon", data, channel] => manager.on_player_throw_weapon(&bytes(data), number(channel)),
+            ["FindIndexOfNetworkObject", name] => {
+                let index = manager.find_index_of_network_object(name).expect("an object of the list");
+                self.gives(index);
+            }
+            ["GetSpawnableNetworkObjectByIndex", index] => {
+                let name = manager.get_spawnable_network_object_by_index(number(index)).map(|own| own.name.clone());
+                self.gives(name.expect("an object of the list"));
+            }
+            ["SpawnObject", name, at, turn, synced] => {
+                let turn = if turn.contains(',') { vector(turn) } else { vec3(number(turn), 0.0, 0.0) };
+                manager.spawn_object(name, vector(at), turn, synced == "true").expect("an object of the list");
+            }
+            ["OnPlayerRequestingToSpawn", data] => {
+                manager.on_player_requesting_to_spawn(&bytes(data), self.is_in_lobby);
+            }
+            ["SpawnPlayer"] => manager.spawn_player(),
+            ["SpawnAllPlayersOnThisMachine"] => manager.spawn_all_players_on_this_machine(),
+            ["RequestSpawnPlayer", is_in_lobby] => manager.request_spawn_player(is_in_lobby == "true"),
+            _ => return false,
+        }
+        true
+    }
+
+    fn speak_of_clients(&mut self, words: &[&str]) -> bool {
+        let next_roll = &mut self.next_roll;
+        let mut roll = || {
+            *next_roll += 1;
+            *next_roll - 1
+        };
+        let manager = &mut self.manager;
+        match *words {
+            ["GetPlayersInLobby", ref excluded @ ..] => {
+                let count = manager.get_players_in_lobby(*excluded == ["true"]);
+                self.gives(count);
+            }
+            ["GetConnectedPlayers"] => {
+                let count = manager.get_connected_players();
+                self.gives(count);
+            }
+            ["get_IsServer"] => {
+                let own = yes(manager.is_server());
+                self.gives(own);
+            }
+            ["get_IsAllowedToChangeOptions"] => {
+                let own = yes(manager.is_allowed_to_change_options(self.lobby_type));
+                self.gives(own);
+            }
+            ["get_mServerID"] => {
+                let own = name(manager.steam.lobby_owner);
+                self.gives(own);
+            }
+            ["get_LocalPlayerIndex"] => {
+                let own = manager.local_player_index;
+                self.gives(own);
+            }
+            ["get_ConnectedClients"] => {
+                let own = self.clients();
+                self.gives(own);
+            }
+            ["UnReadyAllPlayers"] => manager.un_ready_all_players(),
+            ["ReadyUp"] => manager.ready_up(),
+            ["CheckReadyPlayers"] => manager.check_ready_players(),
+            ["OnClientReadyUp", data] => manager.on_client_ready_up(&bytes(data), self.in_fight),
+            ["KickPlayer", seat, "IdleTooLong"] => manager.kick_player(number(seat), KickResponse::IdleTooLong),
+            ["KickPlayer", seat, _] => manager.kick_player(number(seat), KickResponse::DidNotRecievePackages),
+            ["OnPlayerJoined", own] => manager.on_player_joined(user(own)),
+            ["OnClientJoined", data] => manager.on_client_joined(&bytes(data), &mut roll),
+            ["RequestPlayerIndex"] => manager.request_player_index(self.saved_devices, self.players_alive),
+            ["PingAllUsers"] => manager.ping_all_users(&mut roll),
+            ["PingUser", own] => manager.ping_user(user(own), roll()),
+            ["UpdatePingForUser", own, ping] => manager.update_ping_for_user(user(&own["USER".len()..]), number(ping)),
+            ["pings"] => {
+                let pings = manager.connected_clients.iter().flatten().map(|own| own.ping_in_ms.to_string());
+                self.told.push(format!("pings {}", pings.collect::<Vec<_>>().join(" ")));
+            }
+            ["get_k_MAX_SECONDS_UNTIL_AUTO_START"] => self.gives(MAX_SECONDS_UNTIL_AUTO_START),
+            _ => return false,
+        }
+        true
+    }
+}

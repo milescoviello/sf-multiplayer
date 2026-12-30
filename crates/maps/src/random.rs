@@ -49,7 +49,7 @@ impl UnityRandom {
     }
 
     pub fn range(&mut self, min: i32, max: i32) -> i32 {
-        if max - min == 0 {
+        if max == min {
             return min;
         }
         let r = i64::from(self.next_state());

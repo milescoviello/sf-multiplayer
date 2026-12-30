@@ -68,6 +68,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   controller name gets, of every control during 6,000 frames of random input, and of the actions of a player while keys
   are bound anew. They are the files in `crates/incontrol/tests`; `SF_TEXTS=FOLDER` also writes the texts behind the
   fingerprints. It needs Wine, mingw-w64 and the .NET SDK.
+- **Online:** `tools/game-runtime/run.sh "<game folder>/StickFight_Data" tools/online-recorder FILE.tsv...` runs the game's
+  online classes the same way, with a stand-in for Steam and for Unity's objects, and invented users `a`, `b`, `c`. Each
+  row of a file is a name, steps and the answers: `own`, `owner`, `clients a b+ - .` and the like set the scene (`+` is
+  ready, `-` a seat that was left, `.` one nobody had), every other step calls the function of that name. The recorder
+  writes the answers, among them every packet that is sent, and `crates/game/tests/online` takes the same steps in Rust.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,

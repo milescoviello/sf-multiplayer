@@ -10,6 +10,7 @@ publish.workspace = true
 sf-characters.workspace = true
 sf-maps.workspace = true
 sf-physics.workspace = true
+sf-protocol.workspace = true
 sf-stage.workspace = true
 sf-world.workspace = true
 serde.workspace = true
