@@ -13,6 +13,7 @@ use sf_stage::Stage;
 const FRAME: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
 const RIGHT: [f32; 2] = [1.0, 0.0];
 const LEFT: [f32; 2] = [-1.0, 0.0];
+const RIGHT_AND_UP: Vec3 = vec3(0.0, 2.0, -3.0);
 
 struct Arena {
     stage: Stage,
@@ -206,6 +207,27 @@ fn someone_elsewhere_only_jumps_on_after_the_first_frame_of_a_jump() {
     arena.play(1);
     assert!(matches!(arena.events(0)[..], [Event::Jumped { off_a_wall: false }]));
     assert_eq!(arena.brawl.fighters[0].controller.movement_state(), GROUND_JUMP);
+}
+
+#[test]
+fn a_gun_that_is_put_away_keeps_its_speed_until_the_next_map() {
+    let speed_when_taken_again = |is_another_map: bool| {
+        let mut arena = Arena::new(&[0.0]);
+        let take = |arena: &mut Arena, weapon: usize| {
+            arena.brawl.fighters[0].take(weapon);
+            arena.brawl.every_frame(&mut arena.stage, FRAME);
+            arena.brawl.fighters[0].held.as_ref().expect("a weapon").body()
+        };
+        let gun = take(&mut arena, GUN);
+        arena.stage.scene.bodies[gun].velocity = RIGHT_AND_UP;
+        take(&mut arena, SWORD);
+        for on in [true, false].into_iter().filter(|_| is_another_map) {
+            arena.brawl.fighters[0].hold(&arena.brawl.anatomy, &mut arena.stage, on);
+        }
+        let gun = take(&mut arena, GUN);
+        arena.stage.scene.bodies[gun].velocity
+    };
+    assert_eq!([false, true].map(speed_when_taken_again), [RIGHT_AND_UP, Vec3::ZERO]);
 }
 
 #[test]

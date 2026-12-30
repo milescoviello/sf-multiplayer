@@ -1,4 +1,4 @@
-code = "f212f161f58f949e"
+code = "aacfe003cbe32abe"
 
 [results]
 "matches/boss-bars" = [1587, 1587]
@@ -24,6 +24,15 @@ code = "f212f161f58f949e"
 "matches/boss-ring-scripts" = [657, 657]
 "matches/boss-ring-weapons" = [657, 657]
 "matches/boss-scripts" = [1592, 1592]
+"matches/boss-twice-bars" = [1272, 1272]
+"matches/boss-twice-bullets" = [867, 867]
+"matches/boss-twice-camera" = [1277, 1277]
+"matches/boss-twice-guns" = [529, 529]
+"matches/boss-twice-manager" = [1277, 1277]
+"matches/boss-twice-map-parts" = [3655, 3664]
+"matches/boss-twice-players" = [1277, 1277]
+"matches/boss-twice-scripts" = [1277, 1277]
+"matches/boss-twice-weapons" = [1162, 1277]
 "matches/boss-weapons" = [1592, 1592]
 "matches/boss-weapons-42-to-46-bars" = [1074, 1074]
 "matches/boss-weapons-42-to-46-bullets" = [559, 559]

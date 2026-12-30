@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
-use sf_characters::{Input, Limb, MAP, MovementAbility, START, SetMovementAbility};
+use sf_characters::{Input, Limb, MAP, MovementAbility, START, SetMovementAbility, ValueCurve};
 use sf_game::invented::{DOOR, EDGE, ROOM, files};
 use sf_game::{Controls, Device, Game, Happening, Script, WeaponsSpawn};
+use sf_maps::{Curve, Key};
 use sf_physics::math::Vec3;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -215,4 +216,32 @@ fn a_new_boss_wakes_the_dead_and_is_a_player_again_on_the_next_map() {
     let boss = &game.brawl.fighters[0];
     assert!(game.manager.in_fight && !boss.controller.can_fly && boss.movement_ability.ability.is_none());
     assert_eq!(boss.health_handler.boss_health_z, 100.0);
+}
+
+#[test]
+fn the_wings_of_a_boss_beat_once_more_in_the_frame_that_takes_them_off() {
+    let mut game = with_two_players();
+    let flies = MovementAbility { can_fly: true, fly_speed: 0.4, max_hp: 250.0, show_hp_bar: true };
+    let key = |at: f32| Key { time: at, value: at, slope_in: 1.0, slope_out: 1.0 };
+    let animation = Curve { keys: vec![key(0.0), key(1.0)] };
+    let rises = ValueCurve { animation, duration: 100.0, wait_duration: 0.0 };
+    let boss = &mut game.brawl.fighters[0].movement_ability;
+    (boss.abilities, boss.wings.value_animation.curves) = (vec![flies], vec![rises; 3]);
+    SetMovementAbility::set_ability(&mut game.brawl, 0, 0);
+    run(&mut game, 60);
+    game.hurt(1, 500.0, Some(0));
+    let beat = |game: &Game| game.brawl.fighters[0].movement_ability.wings.wobble.input_velocity;
+    let mut before = beat(&game);
+    for _ in 0..200 {
+        if game.brawl.fighters[0].movement_ability.ability.is_none() {
+            break;
+        }
+        before = beat(&game);
+        run(&mut game, 1);
+    }
+    assert!(game.brawl.fighters[0].movement_ability.ability.is_none());
+    assert!(before > 0.0 && beat(&game) > before, "{before} {}", beat(&game));
+    before = beat(&game);
+    run(&mut game, 1);
+    assert_eq!(before.to_bits(), beat(&game).to_bits());
 }
