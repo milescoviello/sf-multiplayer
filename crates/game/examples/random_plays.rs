@@ -96,7 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let game = Game::new(Arc::new(GameFiles::read(data.as_ref())?), 1)?;
     let categories = &game.map_selection_handler.categories;
     let maps: Vec<String> =
-        categories.iter().flat_map(|category| &category.maps).map(|map| map.index.clone()).collect();
+        categories.iter().flat_map(|category| &category.category_maps).map(|map| map.map_index.clone()).collect();
     let with_weapons = options.iter().any(|option| option == "--weapons");
     std::fs::create_dir_all(&folder)?;
     for seed in first..first + count {

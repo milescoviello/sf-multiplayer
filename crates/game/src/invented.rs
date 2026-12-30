@@ -1,8 +1,8 @@
 use sf_characters::puppet::puppet;
 use sf_maps::animation::{Animator, AnimatorState, Clip, Moves, Stretch, Track, Transition};
 use sf_maps::{
-    Animated, Body, BoxOfTheRoom, Collider, Curve, GameMap, Key, MapPack, Node, NodeId, Part, PhysicsSettings, Shape,
-    StartScene, StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
+    Animated, Body, BoxOfTheRoom, Collider, Curve, GameMap, Key, Levels, MapPack, Node, NodeId, Part, PhysicsSettings,
+    Shape, StartScene, StatPiece, StatWords, StateAnimation, StateCurve, Surface, Travel, Tree, Weapon,
 };
 use sf_world::GameFiles;
 
@@ -181,6 +181,8 @@ pub fn files() -> GameFiles {
     let physics = PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() };
     let weapon = Weapon { id: 0, rarity: 5, selected: true, ..Weapon::default() };
     let pack = MapPack {
+        levels: Levels { forest: vec![1, 2], ..Levels::default() },
+        map_categories: vec!["Woods".into()],
         physics,
         maps: vec![map(1, 0.0), map_with_a_gun(2, 3.0)],
         weapons: vec![weapon],

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use glam::Vec2;
 use sf_characters::{DamageType, Event, PickedUp, SetMovementAbility};
-use sf_game::Happening;
+use sf_game::{Happening, MapWrapper};
 use sf_maps::draw::Art;
 use sf_world::GameFiles;
 use winit::keyboard::KeyCode;
@@ -159,8 +159,7 @@ impl Online {
                 (self.is_ready, self.is_called) = (false, false);
                 self.weapons.forget_all();
                 self.arena.forget_the_numbers();
-                let next = self.arena.game.level_of(scene);
-                self.arena.game.on_map_changed(next, winner.map(usize::from));
+                self.arena.game.on_map_changed(MapWrapper::of_scene(scene), winner.map(usize::from));
             }
             News::FightStarts => self.start_the_match(),
             News::PlayerSpawned { slot, waits } => self.spawn(slot, waits),
@@ -241,12 +240,12 @@ impl Online {
         println!("joined as slot {slot}");
         self.own = self.plays().then(|| Own::new(slot, self.own_settings));
         let game = &mut self.arena.game;
-        game.manager.last_map_number = scene;
+        game.manager.last_map_number = MapWrapper::of_scene(scene);
         for other in others {
             game.spawn_player_dummy(usize::from(*other));
         }
         if !game.is_in_lobby() {
-            game.start_match(Some(game.level_of(scene)), false);
+            game.start_match(MapWrapper::of_scene(scene), false);
         }
     }
 
@@ -380,7 +379,7 @@ impl Online {
         if self.is_called {
             self.start_the_match();
         }
-        let scene = self.arena.game.manager.last_map_number;
+        let scene = self.arena.game.manager.last_map_number.scene().unwrap_or_default();
         let round_id = self.pending_map.and_then(|change| change.round_id);
         if self.pending_map.is_some_and(|change| change.scene == scene) {
             self.pending_map = None;

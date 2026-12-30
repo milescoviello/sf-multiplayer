@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
-static class Objects
+static partial class Objects
 {
     const int IdAt = 8;
     static readonly FieldInfo Native = typeof(UnityEngine.Object).GetField("m_CachedPtr", BindingFlags.Instance | BindingFlags.NonPublic);

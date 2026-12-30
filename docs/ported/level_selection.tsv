@@ -1,0 +1,14 @@
+LevelSelection..ctor	inline	crates/game/src/level_selection.rs::LevelSelection::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+LevelSelection.Start	inline	crates/game/src/level_selection.rs::LevelSelection::new	the number of maps and the forced one are never read
+LevelSelection.RemoveAllLocalMapsFromWorkshopCycle	port	crates/game/src/level_selection.rs::LevelSelection::remove_all_local_maps_from_workshop_cycle		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+LevelSelection.GetAllCustomMapsActive	port	crates/game/src/level_selection.rs::LevelSelection::get_all_custom_maps_active		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+LevelSelection.GetOrderedLevel	port	crates/game/src/level_selection.rs::LevelSelection::get_ordered_level		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetOrderedLevel
+LevelSelection.GetNextLevel	port	crates/game/src/level_selection.rs::LevelSelection::get_next_level		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+LevelSelection.MakeMapWrapperOf	port	crates/game/src/level_selection.rs::LevelSelection::make_map_wrapper_of		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.MakeMapWrapperOf
+LevelSelection.GetLevelsWithWorld	port	crates/game/src/level_selection.rs::LevelSelection::get_levels_with_world		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetLevelsWithWorld
+LevelSelection.IsDownloadingMaps	port	crates/game/src/level_selection.rs::LevelSelection::is_downloading_maps		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+LevelSelection.LastMapNeededDownloading	port	crates/game/src/level_selection.rs::LevelSelection::last_map_needed_downloading		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+LevelSelection.LoadCustomLevel	missing	maps from the level editor
+LevelSelection.SetNewCustomMapCycle	missing	only writes to the log
+LevelSelection.GetImageDataForMapWithIndex	missing	the pictures of the maps
+LevelSelection.AddMapImage	missing	the pictures of the maps

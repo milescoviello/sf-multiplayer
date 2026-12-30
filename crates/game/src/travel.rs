@@ -1,11 +1,11 @@
 use sf_characters::{Fighting, Limb, MAP, START, SetMovementAbility};
-use sf_maps::{Call, ConstantForce, Curve, GameMap, Travel, evaluate};
+use sf_maps::{Call, ConstantForce, Curve, Travel, evaluate};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
 use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
 
 use crate::game::{Game, Happening};
-use crate::level_selection::NextLevel;
+use crate::map_wrapper::MapWrapper;
 
 const ONE_ABOVE: Vec3 = vec3(0.0, 1.0, 0.0);
 const LATE_COMERS_FALL_FROM: Vec3 = vec3(0.0, 12.0, 0.0);
@@ -42,7 +42,7 @@ pub struct Maps {
     following: Vec<u64>,
     move_player_curve: Curve,
     move_player_time: f32,
-    asked_for: Option<NextLevel>,
+    asked_for: Option<MapWrapper>,
     old: Option<u64>,
     has_come: bool,
     lets_things_shrink: bool,
@@ -68,9 +68,9 @@ impl Maps {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum Routine {
-    StartMapSequence { next: NextLevel, move_players: bool, at: Sequence },
+    StartMapSequence { next: MapWrapper, move_players: bool, at: Sequence },
     LoadMap { at: Loading },
     RemoveMap { map: u64, until: f64 },
     PrepareMapForTravel { until: f64 },
@@ -119,7 +119,7 @@ impl Game {
     }
 
     pub fn current_map_info(&self) -> Option<u64> {
-        if self.is_loading() { self.map_that_leaves() } else { Some(MAP) }
+        if self.manager.is_loading { self.map_that_leaves() } else { Some(MAP) }
     }
 
     pub(crate) fn update_the_maps(&mut self, seconds: f32) {
@@ -176,14 +176,15 @@ impl Game {
         self.manager.routines.retain(|routine| matches!(routine, Routine::RemoveMap { .. }));
         self.manager.moving.clear();
         self.manager.maps.asked_for = None;
+        self.manager.is_loading = false;
         self.stop_the_countdown();
     }
 
-    pub(crate) fn start_map_sequence(&mut self, next: NextLevel, move_players: bool) {
+    pub(crate) fn start_map_sequence(&mut self, next: MapWrapper, move_players: bool) {
         self.go_on_with_the_sequence(next, move_players, Sequence::SlowsDown);
     }
 
-    fn go_on_with_the_sequence(&mut self, next: NextLevel, move_players: bool, at: Sequence) {
+    fn go_on_with_the_sequence(&mut self, next: MapWrapper, move_players: bool, at: Sequence) {
         const SLOWEST: f32 = 0.01;
         const SLOWS_PER_SECOND: f32 = 3.0;
         const NEW_MAP_COMES_AFTER: f64 = 1.1;
@@ -194,16 +195,20 @@ impl Game {
             }
             Sequence::SlowsDown => {
                 self.leave_the_map();
-                self.manager.maps.asked_for = Some(next);
-                self.happened.push(Happening::MapLoads);
-                self.manager.routines.push(Routine::LoadMap { at: Loading::Waits });
+                self.manager.is_loading = true;
+                if !self.level_selection.is_downloading_maps() && !self.level_selection.last_map_needed_downloading() {
+                    self.load_map_courotine(&next);
+                }
                 Sequence::IsLoading
             }
-            Sequence::IsLoading if self.is_loading() => Sequence::IsLoading,
+            Sequence::IsLoading if self.manager.is_loading => Sequence::IsLoading,
             Sequence::IsLoading => Sequence::HasLoaded,
             Sequence::HasLoaded => {
+                if self.is_network_match() {
+                    self.multiplayer_manager.check_for_ground_weapons();
+                }
                 self.happened.push(Happening::OldMapLeaves);
-                self.send_the_players_to_the_map(next, move_players);
+                self.send_the_players_to_the_map(&next, move_players);
                 self.remove_the_old_map();
                 Sequence::Waits { until: self.realtime + NEW_MAP_COMES_AFTER }
             }
@@ -213,8 +218,14 @@ impl Game {
         self.manager.routines.push(Routine::StartMapSequence { next, move_players, at });
     }
 
-    fn is_loading(&self) -> bool {
-        self.manager.routines.iter().any(|routine| matches!(routine, Routine::LoadMap { .. }))
+    pub fn load_map_courotine(&mut self, map: &MapWrapper) {
+        if map.find(&self.files.pack).is_none() {
+            self.happened.push(Happening::MapIsMissing);
+            return;
+        }
+        self.manager.maps.asked_for = Some(map.clone());
+        self.happened.push(Happening::MapLoads);
+        self.manager.routines.push(Routine::LoadMap { at: Loading::Waits });
     }
 
     fn leave_the_map(&mut self) {
@@ -248,11 +259,11 @@ impl Game {
             self.manager.maps.following.iter_mut().filter(|map| **map == MAP).for_each(|map| *map = old);
         }
         let files = self.files.clone();
-        if let Some(map) = map_of(&files.pack, &self.map_selection_handler.workshop_maps, next) {
+        if let Some(map) = next.find(&files.pack) {
             self.brawl.load(&mut self.stage, &map.tree);
             self.happened.push(Happening::MapIsThere { scene: map.scene });
             self.note_what_the_map_shares();
-            self.note_the_stat_level(next, set_aside);
+            self.note_the_stat_level(&next, set_aside);
         }
     }
 
@@ -261,15 +272,16 @@ impl Game {
             self.manager.routines.push(Routine::LoadMap { at: Loading::IsThere });
             return;
         }
+        self.manager.is_loading = false;
         let share_of_a_step = self.clock.share_of_a_step();
         if let Some(map) = self.brawl.levels.get_mut(&MAP) {
             map.cues.push(Cue::Hide { share_of_a_step });
         }
     }
 
-    fn send_the_players_to_the_map(&mut self, next: NextLevel, move_players: bool) {
+    fn send_the_players_to_the_map(&mut self, next: &MapWrapper, move_players: bool) {
         let files = self.files.clone();
-        let Some(map) = map_of(&files.pack, &self.map_selection_handler.workshop_maps, next).cloned() else { return };
+        let Some(map) = next.find(&files.pack) else { return };
         self.manager.dont_spawn_items = map.no_weapon_drops;
         self.manager.extra_spawn_weapon_time = map.extra_weapon_delay;
         for (place, player) in self.controller_handler.players.clone().into_iter().enumerate() {
@@ -326,9 +338,8 @@ impl Game {
         self.brawl.unload(&mut self.stage, map);
     }
 
-    fn let_the_map_come(&mut self, next: NextLevel) {
+    fn let_the_map_come(&mut self, next: MapWrapper) {
         const TIED_FOR: f64 = 1.0;
-        let scene = map_of(&self.files.pack, &self.map_selection_handler.workshop_maps, next).map(|map| map.scene);
         self.manager.maps.animation.state1 = false;
         self.manager.maps.has_come = true;
         self.manager.maps.following.push(MAP);
@@ -336,7 +347,7 @@ impl Game {
             map.cues.push(Cue::SlideIn);
         }
         self.manager.routines.push(Routine::PrepareMapForTravel { until: self.realtime + TIED_FOR });
-        self.manager.last_map_number = scene.unwrap_or(self.manager.last_map_number);
+        self.manager.last_map_number = next;
         self.happened.push(Happening::MapComes);
     }
 
@@ -438,18 +449,5 @@ impl Game {
     fn hip(&self, player: usize) -> Vec3 {
         let hip = self.brawl.fighters[player].bodies[Limb::Hip as usize];
         self.stage.scene.bodies[hip].pose().position
-    }
-}
-
-fn map_of<'a>(
-    pack: &'a sf_maps::MapPack,
-    workshop_maps: &'a [crate::map_selection_handler::SingleMap],
-    next: NextLevel,
-) -> Option<&'a GameMap> {
-    match next {
-        NextLevel::Statistics => pack.start.as_ref().map(|start| &start.statistics),
-        NextLevel::Map(scene) => pack.maps.iter().find(|map| map.scene == scene),
-        NextLevel::CustomMap(index) => pack.maps.get(index),
-        NextLevel::WorkshopMap(index) => workshop_maps.get(index).map(|map| &map.game_map),
     }
 }

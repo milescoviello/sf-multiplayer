@@ -1,75 +1,75 @@
-MapSelectionHandler..ctor	own	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	constructor composition remains open
-MapSelectionHandler.<GetMaps>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<InitListeners>m__1	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.Activate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::activate		
-MapSelectionHandler.AddNewCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_category		
-MapSelectionHandler.AddNewMap	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_map		
-MapSelectionHandler.AddNewMap#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_map		
-MapSelectionHandler.AddRuntimeListenersForCategoryToggle	missing		Unity listener setup remains open
-MapSelectionHandler.AddRuntimeListenersForSingleMapToggle	missing		Unity listener setup remains open
-MapSelectionHandler.ApplyNewPreviewTexture	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::apply_new_preview_texture		
-MapSelectionHandler.Awake	own	crates/game/src/map_selection_handler.rs::MapSelectionHandler::new	constructor composition remains open
-MapSelectionHandler.CheckMaxPages	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::check_max_pages		
-MapSelectionHandler.ClearPage	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::populate_page		
-MapSelectionHandler.CustomMapsWasLoaded	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::custom_maps_was_loaded		
-MapSelectionHandler.DeActivate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::deactivate		
-MapSelectionHandler.DecrementIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::decrement_index		
-MapSelectionHandler.DisableCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::disable_category		
-MapSelectionHandler.FindCategoryByName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_category_by_name		
-MapSelectionHandler.FindIndexOfMapIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_index_of_map_index		
-MapSelectionHandler.FindIndexOfMapIndex#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_index_of_map_index_by_name		
-MapSelectionHandler.FindSavedCategoryByName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_saved_category_by_name		
-MapSelectionHandler.FindSingleMapByIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_single_map_by_index		
-MapSelectionHandler.GetMaps	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_maps		
-MapSelectionHandler.GetPresetMapCategoryFromName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_preset_map_category_from_name		
-MapSelectionHandler.GetSavedData	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_saved_data		
-MapSelectionHandler.IncrementIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::increment_index		
-MapSelectionHandler.IndexWasUpdated	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::index_was_updated		
-MapSelectionHandler.InitInstances	missing		Unity singleton setup remains open
-MapSelectionHandler.InitListeners	missing		Unity listener setup remains open
-MapSelectionHandler.InitReferences	missing		Unity component references remain open
-MapSelectionHandler.InjectCustomMaps	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::inject_custom_maps		
-MapSelectionHandler.ListenForControllerInput	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input		
-MapSelectionHandler.OnDeselect	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_deselect		
-MapSelectionHandler.OnLeftArrowClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_left_arrow_clicked		
-MapSelectionHandler.OnMapCategoryToggle	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_map_category_toggle		
-MapSelectionHandler.OnPreview	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		
-MapSelectionHandler.OnPreview#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		
-MapSelectionHandler.OnRandomOrderMapsToggleClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_random_order_maps_toggle_clicked		
-MapSelectionHandler.OnRightArrowClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_right_arrow_clicked		
-MapSelectionHandler.OnSelect	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_select		
-MapSelectionHandler.OnSingleMapToggle	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_single_map_toggle		
-MapSelectionHandler.PopulatePage	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::populate_page		
-MapSelectionHandler.SelectUI	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::select_map		
-MapSelectionHandler.Start	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::start		
-MapSelectionHandler.ToggleCategoryActive	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::toggle_category_active		
-MapSelectionHandler.ToggleMapActive	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::toggle_map_active		
-MapSelectionHandler.Update	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update		
-MapSelectionHandler.UpdateCategoryColor	missing		Unity color setup remains open
-MapSelectionHandler.UpdateSavedData	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_saved_data		
-MapSelectionHandler.UpdateUINavigation	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_ui_navigation		
-MapSelectionHandler.get_Active	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::is_active		
-MapSelectionHandler.get_Instance	missing		Unity singleton accessor remains open
-MapSelectionHandler.set_Instance	missing		Unity singleton setter remains open
-MapSelectionHandler.<AddRuntimeListenersForCategoryToggle>c__AnonStorey2..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<AddRuntimeListenersForCategoryToggle>c__AnonStorey2.<>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<AddRuntimeListenersForSingleMapToggle>c__AnonStorey1..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<AddRuntimeListenersForSingleMapToggle>c__AnonStorey1.<>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<DisableCategory>c__AnonStorey6..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<DisableCategory>c__AnonStorey6.<>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<GetMaps>c__AnonStorey0..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<GetMaps>c__AnonStorey0.<>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<GetRandomLevel>c__AnonStorey3..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<GetRandomLevel>c__AnonStorey3.<>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<GetRandomLevel>c__AnonStorey3.<>m__1	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<GetRandomLevel>c__AnonStorey4..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<GetRandomLevel>c__AnonStorey4.<>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<SelectUI>c__AnonStorey5..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.<SelectUI>c__AnonStorey5.<>m__0	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.MapCategoryUI..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.MapCategoryUI.AddMapToCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_map_to_category		
-MapSelectionHandler.MapCategoryUI.ChangeName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::change_category_name		
-MapSelectionHandler.MapCategoryUI.GetMapsForPage	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_maps_for_page		
-MapSelectionHandler.PresetMapCategoryUI..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.SaveableCategory..ctor	missing		Unity-only or compiler-generated setup remains open
-MapSelectionHandler.SavedMaps..ctor	missing		Unity-only or compiler-generated setup remains open
+MapSelectionHandler..ctor	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.Start	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::start		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.InitInstances	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::start	takes the custom maps as arguments	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.GetSavedData	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_saved_data		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.UpdateSavedData	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_saved_data		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.InitMapList	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::init_map_list	with maps_on_this_computer and maps_of_a_world	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.GetPresetMapCategoryFromName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_preset_map_category_from_name		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.FindFreeWorldEnum	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_free_world_enum		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.FindFreeWorldEnum
+MapSelectionHandler.CheckMaxPages	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::check_max_pages		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.PopulatePage	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::populate_page		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.ClearPage	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::populate_page		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.AddRuntimeListenersForSingleMapToggle	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_single_map_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.<AddRuntimeListenersForSingleMapToggle>c__AnonStorey1.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_single_map_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.AddRuntimeListenersForCategoryToggle	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_map_category_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.<AddRuntimeListenersForCategoryToggle>c__AnonStorey2.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_map_category_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnPreview	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview
+MapSelectionHandler.OnPreview#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview
+MapSelectionHandler.ApplyNewPreviewTexture	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview	the picture is drawn from previewed_map
+MapSelectionHandler.FindCategoryByName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_category_by_name		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.AddNewMap	inline	crates/game/src/map_selection_handler.rs::MapCategoryUI::add_map_to_category		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.AddNewMap#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_map		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.AddNewCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_category		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.ToggleCategoryActive	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::toggle_category_active		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.CustomMapsWasLoaded	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::custom_maps_was_loaded		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.InjectCustomMaps	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::inject_custom_maps		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.FindSingleMapByIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_single_map_by_index		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.GetRandomLevel	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_random_level	with maps_to_draw_from and next_in_order	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey3.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::maps_to_draw_from		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey3.<>m__1	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::maps_to_draw_from		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.<GetRandomLevel>c__AnonStorey4.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::next_in_order		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.SelectUI	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::select_ui		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.<SelectUI>c__AnonStorey5.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::select_ui		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnSingleMapToggle	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_single_map_toggle		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.ToggleMapActive	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::toggle_map_active		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnMapCategoryToggle	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_map_category_toggle		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnSelect	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::select_ui		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnDeselect	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_deselect		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnRandomOrderMapsToggleClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_random_order_maps_toggle_clicked		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnRightArrowClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_right_arrow_clicked		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.OnLeftArrowClicked	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_left_arrow_clicked		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.IndexWasUpdated	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::index_was_updated		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.UpdateUINavigation	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_ui_navigation		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.IncrementIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::increment_index		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.DecrementIndex	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::decrement_index		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.FindIndexOfMapIndex	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::maps_on_this_computer		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.FindIndexOfMapIndex#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_index_of_map_index		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.FindSavedCategoryByName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_saved_category_by_name		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.DisableCategory	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::disable_category		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+MapSelectionHandler.<DisableCategory>c__AnonStorey6.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::disable_category		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+MapSelectionHandler.GetMaps	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_maps		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+MapSelectionHandler.<GetMaps>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_maps		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+MapSelectionHandler.<GetMaps>c__AnonStorey0.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::get_maps		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
+MapSelectionHandler.MapCategoryUI..ctor	port	crates/game/src/map_selection_handler.rs::MapCategoryUI::new		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.MapCategoryUI.AddMapToCategory	port	crates/game/src/map_selection_handler.rs::MapCategoryUI::add_map_to_category		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.MapCategoryUI.ChangeName	port	crates/game/src/map_selection_handler.rs::MapCategoryUI::change_name		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.MapCategoryUI.GetMapsForPage	port	crates/game/src/map_selection_handler.rs::MapCategoryUI::get_maps_for_page		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.Update	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input
+MapSelectionHandler.ListenForControllerInput	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input
+MapSelectionHandler.Activate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::activate
+MapSelectionHandler.DeActivate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::deactivate
+MapSelectionHandler.get_Active	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::default	the field active
+MapSelectionHandler.Awake	missing	the menu calls these functions
+MapSelectionHandler.InitReferences	missing	finds the other parts of the game
+MapSelectionHandler.InitListeners	missing	the menu calls these functions
+MapSelectionHandler.<InitListeners>m__1	missing	the menu calls these functions
+MapSelectionHandler.UpdateCategoryColor	missing	the color of a category
+SingleMapUI..ctor	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_game		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+SingleMapUI..ctor#2	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_workshop		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+SingleMapUI..ctor#3	port	crates/game/src/single_map_ui.rs::SingleMapUI::on_this_computer	the day of the file comes with the level	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+SingleMapUI.AddToggle	port	crates/game/src/single_map_ui.rs::SingleMapUI::add_toggle		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+SingleMapUI.GetImageData	port	crates/game/src/single_map_ui.rs::SingleMapUI::get_image_data
+SingleMapUI.get_MapToggle	inline	crates/game/src/single_map_ui.rs::SingleMapUI::add_toggle	the field map_toggle	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+SingleMapUI.set_MapToggle	inline	crates/game/src/single_map_ui.rs::SingleMapUI::add_toggle	the field map_toggle	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.get_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.set_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler

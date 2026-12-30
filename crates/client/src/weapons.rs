@@ -258,7 +258,7 @@ mod tests {
     use glam::{Vec2, Vec3};
     use sf_characters::PickedUp;
     use sf_game::invented::{WEAPON_ON_THE_MAP, files};
-    use sf_game::{Happening, NextLevel};
+    use sf_game::{Happening, MapWrapper};
 
     use super::{Appears, Ids, MapWeapon, NewWeapon, Weapons, Writer, drop_request, throw_request};
     use crate::arena::Arena;
@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn weapons_of_the_map_lie_there_until_the_server_says_otherwise() {
         let (mut weapons, mut arena) = (Weapons::default(), arena());
-        arena.game.on_map_changed(NextLevel::Map(2), None);
+        arena.game.on_map_changed(MapWrapper::of_scene(2), None);
         while !arena.game.happened.contains(&Happening::ReadyUp) {
             pass(&mut weapons, &mut arena, 1);
         }

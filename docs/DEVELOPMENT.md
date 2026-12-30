@@ -73,6 +73,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   row of a file is a name, steps and the answers: `own`, `owner`, `clients a b+ - .` and the like set the scene (`+` is
   ready, `-` a seat that was left, `.` one nobody had), every other step calls the function of that name. The recorder
   writes the answers, among them every packet that is sent, and `crates/game/tests/online` takes the same steps in Rust.
+- **Scripts:** `tools/game-runtime/run.sh "<game folder>/StickFight_Data" tools/script-recorder OUT_FILE` lets other scripts of
+  the game take thousands of random steps the same way, menus with all their buttons included: `Tree.cs` stands in for
+  objects inside each other, copies of them, and what is destroyed at the end of a frame. Each row is a script, its steps
+  and a fingerprint of all it answered. `crates/game/tests/scripts` takes the same steps with the same dice in Rust.
+  `SF_TEXTS=FOLDER` keeps the answers of either side to lay them beside each other, `SF_WHY=1` prints why a step failed.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,

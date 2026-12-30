@@ -1,0 +1,26 @@
+using System;
+
+static class Program
+{
+    static int Main(string[] arguments)
+    {
+        if (arguments.Length != 1)
+        {
+            Console.Error.WriteLine("usage: ScriptRecorder OUT_FILE\nLets the game's own scripts take random steps and writes a fingerprint of what each of them answered.");
+            return 2;
+        }
+        Objects.Begin();
+        Objects.BeginTheTree();
+        Settings.Begin();
+        Steam.Begin();
+        UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
+        using (var answers = new Answers(arguments[0]))
+        {
+            Levels.Record(answers);
+            MapChoice.Record(answers);
+            Managers.Record(answers);
+        }
+        Environment.Exit(0);
+        return 0;
+    }
+}

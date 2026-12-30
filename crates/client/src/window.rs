@@ -439,7 +439,7 @@ impl Viewer {
                 self.open.iter_mut().for_each(|open| open.painter.change_maps());
                 self.show_level();
             }
-            Some(MapTurn::GoOnline) | None => {}
+            Some(MapTurn::GoOnline | MapTurn::Fail) | None => {}
         }
         let online = Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds };
         let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
@@ -511,8 +511,10 @@ impl Viewer {
         let (Some(open), Some(own)) = (&mut self.open, &mut self.loading_screen) else { return After::GoesOn };
         let after = own.update(passed);
         own.look_at_the_local_side(is_local);
-        if turn == Some(MapTurn::GoOnline) {
-            own.load_then_fail(ConnectionErrorType::SteamNotInit);
+        match turn {
+            Some(MapTurn::GoOnline) => own.load_then_fail(ConnectionErrorType::SteamNotInit),
+            Some(MapTurn::Fail) => own.load_then_fail(ConnectionErrorType::DownloadFailure),
+            _ => {}
         }
         open.painter.view.slid = own.camera();
         after

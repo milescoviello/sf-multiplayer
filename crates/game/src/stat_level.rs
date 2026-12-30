@@ -3,7 +3,7 @@ use sf_maps::{StatPiece, StatWords};
 use sf_stage::Level;
 
 use crate::game::Game;
-use crate::level_selection::NextLevel;
+use crate::map_wrapper::MapWrapper;
 
 const STAT_LEVEL: &str = "StatLevel";
 const TIME_BETWEEN_MESSAGES: f64 = 8.0;
@@ -112,9 +112,10 @@ impl StatLevel {
 }
 
 impl Game {
-    pub(crate) fn note_the_stat_level(&mut self, next: NextLevel, set_aside: Option<u64>) {
+    pub(crate) fn note_the_stat_level(&mut self, next: &MapWrapper, set_aside: Option<u64>) {
         let named = |map: &Level| map.tree.nodes.iter().position(|node| node.name == STAT_LEVEL);
-        self.stat_level_at = if next == NextLevel::Statistics {
+        let statistics = self.start_scene().map(|start| start.statistics.scene);
+        self.stat_level_at = if statistics.is_some() && next.scene() == statistics {
             self.brawl.levels.get(&MAP).and_then(named).map(|node| (MAP, node))
         } else {
             self.stat_level_at.and_then(|(_, node)| Some((set_aside?, node)))

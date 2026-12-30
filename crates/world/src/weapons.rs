@@ -75,8 +75,7 @@ impl World {
 
     pub fn spawned_weapons(&self) -> Vec<u8> {
         let tiers = &self.files.pack.weapon_tiers;
-        let known =
-            self.lying().filter_map(|gun| Some((gun.number, gun.object, tiers.find_weapon_id_by_name(gun.name)?)));
+        let known = self.lying().filter_map(|gun| Some((gun.number, gun.object, tiers.number_of(gun.name)?)));
         let known: Vec<_> = known.collect();
         let mut out = Writer::with_capacity(2 + known.len() * 5);
         out.u16(known.len() as u16);
@@ -89,7 +88,7 @@ impl World {
     /// `GameManager` lists no laser, god pistol or flying snake, so its newcomers never see one that lies there.
     pub fn spawned_weapons_without_an_id(&self) -> Vec<Vec<u8>> {
         let tiers = &self.files.pack.weapon_tiers;
-        let unknown = self.lying().filter(|gun| tiers.find_weapon_id_by_name(gun.name).is_none());
+        let unknown = self.lying().filter(|gun| tiers.number_of(gun.name).is_none());
         unknown
             .map(|gun| spawned((gun.weapon as u8, gun.at.y as i8, gun.at.z as i8), (gun.number, gun.object), false))
             .collect()

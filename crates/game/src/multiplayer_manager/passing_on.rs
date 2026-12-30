@@ -2,6 +2,7 @@ use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, SteamId};
 
 use super::MultiplayerManager;
+use crate::map_wrapper::MapWrapper;
 use crate::p2p_package_handler::Way;
 
 impl MultiplayerManager {
@@ -121,13 +122,13 @@ impl MultiplayerManager {
         self.send_message_to_all_clients(&data.finish(), MsgType::MAP_INFO_SYNC, true, None, Way::default());
     }
 
-    pub fn change_map(&mut self, map_type: u8, map_data: &[u8], index_of_winner: u8) {
+    pub fn change_map(&mut self, next_level: &MapWrapper, index_of_winner: u8) {
         if !self.is_server() {
             return;
         }
         self.un_ready_all_players();
         let mut data = Writer::default();
-        data.u8(index_of_winner).u8(map_type).bytes(map_data);
+        data.u8(index_of_winner).u8(next_level.map_type).bytes(&next_level.map_data);
         self.send_message_to_all_clients(&data.finish(), MsgType::MAP_CHANGE, false, None, Way::default());
     }
 

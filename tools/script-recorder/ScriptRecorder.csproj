@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net35</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../online-recorder/Engine.cs;../online-recorder/Objects.cs;../online-recorder/Steam.cs" />
+    <Reference Include="Assembly-CSharp"><HintPath>$(GameData)/Managed/Assembly-CSharp.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(GameData)/Managed/Assembly-CSharp-firstpass.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="TextMeshPro"><HintPath>$(GameData)/Managed/TextMeshPro-1.0.55.56.0b9.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(GameData)/Managed/UnityEngine.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(GameData)/Managed/UnityEngine.UI.dll</HintPath><Private>False</Private></Reference>
+  </ItemGroup>
+</Project>

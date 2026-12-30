@@ -68,7 +68,7 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     assert_eq!(run(&mut game, 45), [Happening::MapComes]);
     run(&mut game, 70);
     assert!(game.manager.in_fight && !game.brawl.fighters[0].info.is_dead);
-    assert_eq!((game.manager.last_map_number, game.manager.players_alive.len()), (1, 2));
+    assert_eq!((game.manager.last_map_number.scene(), game.manager.players_alive.len()), (Some(1), 2));
     for (player, along) in [(0, 5.0), (1, -5.0)] {
         assert!((place(&game, player, Limb::Hip).z - along).abs() < 0.5);
     }
@@ -88,7 +88,7 @@ fn the_next_map_replaces_the_last_one_and_only_one_death_counts_in_a_step() {
     game.hurt(0, 500.0, Some(1));
     assert!(game.brawl.fighters[1].info.is_dead && !game.brawl.fighters[0].info.is_dead);
     run(&mut game, 300);
-    assert_eq!((game.manager.last_map_number, game.manager.in_fight), (2, true));
+    assert_eq!((game.manager.last_map_number.scene(), game.manager.in_fight), (Some(2), true));
     let maps: Vec<u64> = game.brawl.levels.keys().copied().collect();
     assert_eq!(maps, [MAP, START]);
     assert!(game.brawl.levels[&MAP].tree.nodes[0].position[2].abs() < 1e-6, "the map stands in the middle");
@@ -335,14 +335,13 @@ fn a_button_pressed_while_a_map_loads_is_lost() {
     let mut game = with_two_players();
     game.hurt(0, 500.0, Some(1));
     let is_there = |happening: &Happening| matches!(happening, Happening::MapIsThere { .. });
-    let mut before = [game.clone(), game.clone()];
+    let mut before = (Box::new(game.clone()), Box::new(game.clone()));
     while !run(&mut game, 1).iter().any(is_there) {
-        let [_, last] = before;
-        before = [last, game.clone()];
+        before = (before.1, Box::new(game.clone()));
     }
     let punch = Input { punch_pressed: true, ..Input::default() };
     let controls = Controls { pressed: vec![Device::Gamepad(1)], inputs: vec![(SECOND, punch)] };
-    let punched_and_joined = before.map(|mut game| {
+    let punched_and_joined = [before.0, before.1].map(|mut game| {
         game.frame(FRAME, &controls);
         (game.brawl.fighters[1].fighting.counter == 0.0, game.controller_handler.players.len())
     });

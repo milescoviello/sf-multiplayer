@@ -200,7 +200,7 @@ pub(crate) fn write_observation(
     let observer_position =
         scene.bodies[brawl.fighters[observer_hip].bodies[Limb::Hip as usize]].center_to_world.position;
     let mut writer = BufferWriter::new(output)?;
-    writer.put(game.manager.last_map_number as f32);
+    writer.put(game.manager.last_map_number.scene().unwrap_or_default() as f32);
     writer.put(controllers.len() as f32);
     writer.put(
         brawl

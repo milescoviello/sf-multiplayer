@@ -24,6 +24,7 @@ static class Steam
     delegate IntPtr NameOf(ulong user);
     delegate byte Send(ulong to, IntPtr data, uint count, int method, int channel);
     delegate byte Close(ulong user);
+    delegate byte Known(ulong user, byte nameOnly);
     delegate byte State(ulong user, IntPtr state);
     delegate ulong OwnerOf(ulong lobby);
     delegate int Count(ulong lobby);
@@ -41,7 +42,9 @@ static class Steam
         Engine.OnSteam("SteamClient_", new Client(() => Text));
         Engine.OnSteam("ISteamUser_GetSteamID", new Id(() => Own));
         Engine.OnSteam("ISteamUtils_GetServerRealTime", new Now(() => RealTime));
+        Engine.OnSteam("ISteamFriends_GetPersonaName", new Client(() => WriteName(Own)));
         Engine.OnSteam("ISteamFriends_GetFriendPersonaName", new NameOf(WriteName));
+        Engine.OnSteam("ISteamFriends_RequestUserInformation", new Known((user, nameOnly) => 0));
         Engine.OnSteam("ISteamNetworking_SendP2PPacket", new Send(TellThePacket));
         Engine.OnSteam("ISteamNetworking_CloseP2PSessionWithUser", new Close(user => { Tell("closes " + Name(user)); return 1; }));
         Engine.OnSteam("ISteamNetworking_GetP2PSessionState", new State((user, state) => 0));

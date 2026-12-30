@@ -8,7 +8,7 @@ use sf_stage::{Guided, Level};
 use crate::connected_client_data::ConnectedClientData;
 use crate::controller_handler::Device;
 use crate::game::Game;
-use crate::level_selection::NextLevel;
+use crate::map_wrapper::MapWrapper;
 use crate::matchmaking_handler::MatchmakingHandler;
 use crate::network_player::NetworkPlayer;
 use crate::p2p_package_handler::P2PPackageHandler;
@@ -100,18 +100,13 @@ impl Game {
         }
     }
 
-    pub fn level_of(&self, scene: u32) -> NextLevel {
-        let statistics = self.start_scene().map(|start| start.statistics.scene);
-        if statistics == Some(scene) { NextLevel::Statistics } else { NextLevel::Map(scene) }
-    }
-
     pub fn remove_client(&mut self, player_id: usize) {
         if let Some(fighter) = self.controller_handler.player_with_id(player_id).map(|player| player.fighter) {
             self.remove_player(fighter);
         }
     }
 
-    pub fn on_map_changed(&mut self, next: NextLevel, winner: Option<usize>) {
+    pub fn on_map_changed(&mut self, next: MapWrapper, winner: Option<usize>) {
         self.multiplayer_manager.synced_objects.clear();
         self.stop_the_travel_underway();
         self.network_all_players_died_but_one(next, winner);

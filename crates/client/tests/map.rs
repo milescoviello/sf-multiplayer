@@ -4,8 +4,8 @@ use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::MAP;
 use sf_client::arena::Arena;
 use sf_client::net::BrokenPiece;
-use sf_game::Happening;
 use sf_game::invented::files;
+use sf_game::{Happening, MapWrapper};
 use sf_maps::{Body, Collider, Destructible, GameMap, Node, Part, Shape, Surface, Synced, Tree};
 use sf_world::GameFiles;
 
@@ -62,7 +62,7 @@ fn steps(arena: &mut Arena, frames: usize) {
 }
 
 fn go_to(arena: &mut Arena, scene: u32) {
-    let next = arena.game.level_of(scene);
+    let next = MapWrapper::of_scene(scene);
     arena.game.on_map_changed(next, None);
     while !arena.game.happened.contains(&Happening::ReadyUp) {
         arena.step(FRAME, None);
