@@ -321,6 +321,7 @@ impl Brawl {
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         self.update(stage, moment);
+        self.go_on_grabbing(stage);
         self.resume_coroutines(stage);
         self.late_update(stage);
         self.end_of_frame(stage);
@@ -337,6 +338,7 @@ impl Brawl {
             fighter.late_update(&self.anatomy, stage);
         }
         self.pass_the_late_update_of_the_snakes();
+        self.aim_the_zones(stage);
     }
 
     /// The shells that shots throw out bounce off the world. They look for it at the end of a frame, from the one after the
@@ -386,7 +388,6 @@ impl Brawl {
             self.start_the_newest_shot(stage);
         }
         self.note_the_weapons();
-        self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
         let realtime_seconds = self.realtime_seconds.take().unwrap_or(moment.real_seconds);
         let seconds = moment.seconds;
@@ -394,7 +395,14 @@ impl Brawl {
         self.frame_seconds = None;
     }
 
-    /// Unity goes on with coroutines once the `Update` of everything is over.
+    /// Unity goes on with coroutines once the `Update` of everything is over, first with those that wait only for a frame.
+    pub fn go_on_grabbing(&mut self, stage: &mut Stage) {
+        let Some(Unfinished { seconds, .. }) = self.unfinished else { return };
+        for fighter in present(&mut self.fighters) {
+            Fighting::go_on_grabbing(fighter, &self.anatomy, stage, seconds);
+        }
+    }
+
     pub fn resume_coroutines(&mut self, stage: &mut Stage) {
         let Some(Unfinished { seconds, realtime_seconds, .. }) = self.unfinished else { return };
         self.frame_seconds = Some(seconds);
@@ -405,7 +413,6 @@ impl Brawl {
             self.fire(stage, index, weapon, from, toward);
         }
         self.note_the_weapons();
-        self.aim_the_zones(stage);
         self.frame_seconds = None;
     }
 
@@ -421,7 +428,6 @@ impl Brawl {
         Fighting::pick_up_weapon(fighter, &self.anatomy, stage, weapon, self.delta_time);
         self.lay_down_what_was_tossed(stage);
         self.note_the_weapons();
-        self.aim_the_zones(stage);
     }
 
     pub(crate) fn statics(&self) -> Statics {

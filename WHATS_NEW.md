@@ -3,6 +3,17 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: weapons that are taken on the way to the next map
+
+- Who picks up a weapon while flying to the next map takes it along like the own limbs, held still until the landing. It
+  fell behind before, and the arm that holds it stood otherwise after the landing.
+- The aim follows the player at the end of each frame of the flight, as in the game, not in the middle of it.
+- What a weapon reaches while it is used, such as the flames of a flamethrower, starts switched off, and the weapon is
+  weighed again when it comes on. It counted as on from the start before, so it stayed off when it was used at once.
+- The beam of a laser gun is aimed once, at the end of a frame. It was aimed right after the gun was taken as well, which
+  turned the gun by a last digit.
+- Recorded matches press a button only when it was up in the frame before, as the real game counts it.
+
 ## 2026-12-30: blocks that wake while others come to rest
 
 - A block that wakes in the step in which another one falls asleep gets its contact numbers, as in the game. They decide

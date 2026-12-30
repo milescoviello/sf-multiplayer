@@ -123,6 +123,8 @@ impl Fighter {
 
     /// The game also holds the weapons that are switched off, and the engine clears the speed of a body that is held.
     pub fn hold(&mut self, anatomy: &Anatomy, stage: &mut Stage, on: bool) {
+        self.is_held_still = on;
+        self.put_away.values_mut().for_each(|held| held.hold_still(on));
         for body in self.put_away.values_mut().flat_map(|held| held.before.iter_mut().flatten()) {
             (body.is_kinematic, body.velocity, body.spin) = (on, Vec3::ZERO, Vec3::ZERO);
         }
@@ -143,8 +145,10 @@ impl Fighter {
                 weigh(&mut stage.scene, *body);
             }
         }
-        for body in self.held.iter().flat_map(|held| &held.bodies) {
-            stage.scene.set_kinematic(*body, on);
+        if let Some(held) = &mut self.held {
+            for node in 0..held.tree.nodes.len() {
+                stage.set_kinematic(&mut held.tree, Some(self.holder.pose()), &mut held.added, (node, on));
+            }
         }
     }
 
@@ -204,7 +208,17 @@ impl Fighter {
             let own = Local { position, scale: Vec3::from_array(node.scale), ..stored };
             stage.place_colliders(*body, node, &self.holder.holding(own));
         }
-        self.aim.move_by(by);
+        self.carry_the_weapon_by(stage, by);
+    }
+
+    fn carry_the_weapon_by(&mut self, stage: &mut Stage, by: Vec3) {
+        for node in 0..self.held.as_ref().map_or(0, |held| held.tree.nodes.len()) {
+            let Some(held) = self.held.as_ref().filter(|held| held.added.bodies[node].is_some()) else { continue };
+            let Some(parent) = held.tree.nodes[node].parent else { continue };
+            let (above, own) = (held.object(&self.holder, parent as usize), held.place_of(node));
+            let position = above.inverse_point(above.point(own.position) + by);
+            self.put_a_part_of_the_weapon(stage, node, Local { position, ..own });
+        }
     }
 
     pub fn stop_acting(&mut self) {

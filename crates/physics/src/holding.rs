@@ -47,6 +47,13 @@ impl Scene {
         self.lead_to(body, &Transform { rotation, position });
     }
 
+    pub fn lead_the_turn(&mut self, body: BodyId, rotation: Quat) {
+        let own = &self.bodies[body];
+        let from = self.targets.get(&body).unwrap_or(&own.center_to_world);
+        let position = from.child(&own.center_in_body.inverse()).position;
+        self.lead_to(body, &Transform { rotation: rotation.normalized(), position });
+    }
+
     pub fn lead_to(&mut self, body: BodyId, place: &Transform) {
         self.targets.insert(body, place.child(&self.bodies[body].center_in_body));
         self.led_by_their_objects.insert(body);

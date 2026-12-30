@@ -18,6 +18,7 @@ use crate::options_holder::OptionsHolder;
 use crate::stat_level::StatLevel;
 use crate::time_handler::TimeHandler;
 use crate::time_manager::TimeManager;
+use crate::travel::Moving;
 use crate::weapon_selection_handler::WeaponSelectionHandler;
 
 #[derive(Clone, Debug, Default)]
@@ -220,13 +221,14 @@ impl Game {
         self.update_the_online_boxes(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.brawl.update(&mut self.stage, moment);
+        self.move_the_players(seconds, false);
+        self.brawl.go_on_grabbing(&mut self.stage);
         self.hear_the_events();
         if !are_presses_lost {
             self.let_players_join(&controls.pressed);
         }
         self.go_on_with_the_routines();
-        self.note_the_places_before_the_flight();
-        self.move_the_players(seconds);
+        self.move_the_players(seconds, true);
         self.update_the_stat_level(seconds);
         self.unfinished_seconds = Some(seconds);
     }
@@ -252,12 +254,13 @@ impl Game {
         self.end_the_frame_of_the_maps(seconds);
     }
 
-    fn note_the_places_before_the_flight(&mut self) {
+    pub(crate) fn note_the_places_before_the_flight(&mut self, moving: &[Moving]) {
         let place = |player: usize| {
             let bodies = &self.brawl.fighters[player].bodies;
             (player, Limb::ALL.map(|limb| self.stage.scene.place_of_the_object(bodies[limb as usize])))
         };
-        self.places_before_the_flight = self.manager.moving.iter().map(|moving| place(moving.player)).collect();
+        let places: Vec<_> = moving.iter().map(|moving| place(moving.player)).collect();
+        self.places_before_the_flight.extend(places);
     }
 
     fn tell_the_fight_what_is_on(&mut self) {
