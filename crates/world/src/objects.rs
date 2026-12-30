@@ -11,6 +11,7 @@ use crate::world::{Event, World};
 
 const HUNDREDTHS: f32 = 100.0;
 const LOST_BELOW: f32 = -30.0;
+const SILENT_BELOW: f32 = -50.0;
 const NOTICEABLE: f32 = 0.01;
 const KEPT_ALIVE_SECONDS: f64 = 3.0;
 const UP: Vec3 = Vec3 { x: 0.0, y: 1.0, z: 0.0 };
@@ -66,7 +67,7 @@ pub(crate) struct Followed {
     sent: Vec3,
     moved_at: f64,
     since_update: f32,
-    was_moving: bool,
+    is_listening: bool,
     chased: Option<u8>,
     told_at: f64,
 }
@@ -85,7 +86,7 @@ impl World {
             sent: self.place_of(thing).map_or(Vec3::ZERO, |place| place.position),
             moved_at: self.now,
             since_update: 0.0,
-            was_moving: true,
+            is_listening: true,
             chased: None,
             told_at: f64::NEG_INFINITY,
         });
@@ -219,8 +220,8 @@ impl World {
                 continue;
             }
             own.since_update = 0.0;
-            let moves = self.body_of(own.thing).is_some_and(is_moving);
-            if let Some(place) = self.place_of(own.thing).filter(|_| moves || own.was_moving) {
+            if let Some(place) = self.place_of(own.thing).filter(|_| own.is_listening) {
+                own.is_listening = place.position.y >= SILENT_BELOW;
                 let state = ObjectState::at(own.index, &place);
                 let mut body = Writer::with_capacity(10);
                 body.u16(own.index);
@@ -230,7 +231,6 @@ impl World {
                 let kind = MsgType::OBJECT_UPDATE;
                 self.events.push(Event { kind, channel: channel::OBJECT_UPDATE, body: body.finish() });
             }
-            own.was_moving = moves;
         }
         self.followed = followed;
     }

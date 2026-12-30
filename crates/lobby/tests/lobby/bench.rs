@@ -67,7 +67,11 @@ pub fn settings() -> Settings {
 
 impl Bench {
     pub fn new(settings: Settings) -> Self {
-        let lobby = Lobby::new(settings, Arc::new(files()), 7).expect("the settings are valid");
+        Self::with(settings, files())
+    }
+
+    pub fn with(settings: Settings, files: GameFiles) -> Self {
+        let lobby = Lobby::new(settings, Arc::new(files), 7).expect("the settings are valid");
         Self { lobby, now: 100.0 }
     }
 

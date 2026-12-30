@@ -27,3 +27,4 @@ MultiplayerManager.OnGroundWeaponsInit	port	crates/client/src/weapons.rs::Weapon
 MultiplayerManager.OnWeaponWasPickedUp	port	crates/client/src/weapons.rs::Weapons::take	with Online::handle; has tests
 MultiplayerManager.ClearWeapons	port	crates/client/src/weapons.rs::Weapons::forget_all	
 MultiplayerManager.ClearSyncableObjects	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_changed	
+MultiplayerManager.GetStatusData	own	crates/lobby/src/handshake.rs::Lobby::init_body	the guns with World::spawned_weapons; missing: the statistics (#518)

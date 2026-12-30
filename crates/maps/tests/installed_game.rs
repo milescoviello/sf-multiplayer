@@ -6,6 +6,9 @@ fn every_map_script_is_read_to_its_last_byte() {
     let game = std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA is set");
     let sf_maps::Extracted { pack, makes, .. } = sf_maps::extract(game.as_ref()).expect("the game's files are read");
     assert_eq!((pack.maps.len(), pack.weapons.len(), makes.spawnables.len()), (120, 36, 18));
+    let tiers = &pack.weapon_tiers;
+    let lists = [&tiers.weapons, &tiers.weapons_t2, &tiers.weapons_t3, &tiers.special_tier];
+    assert_eq!(lists.map(Vec::len), [13, 12, 10, 4]);
     assert!((pack.physics.gravity - -20.0).abs() < f32::EPSILON);
     assert!((pack.physics.step_seconds - 1.0 / 60.0).abs() < 1e-4);
     assert!(pack.maps.iter().all(|map| map.spawn_points.len() == 4));

@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: a newcomer sees the guns that lie around
+
+- Who joins while a round runs is told which guns fell from the sky or were dropped before. They were missing on that
+  screen, and others picked up something that could not be seen there.
+- In the game itself a newcomer gets the wrong gun for ten kinds, and none for the laser, the god pistol and the flying snake.
+  Here it is always the gun that lies there.
+- The place of a gun is sent five times a second also when it lies still, as in the game, so one that was missed is
+  corrected.
+
 ## 2026-12-30: several players at one computer
 
 - Up to four players at one computer join an online lobby together, as in the game: one request, one welcome, a seat for
