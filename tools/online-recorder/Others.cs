@@ -15,7 +15,11 @@ static class Others
     {
         { typeof(GameManager), typeof(OfTheGame) },
         { typeof(MatchmakingHandler), typeof(OfTheLobby) },
-        { typeof(MultiplayerManager), typeof(OfTheManager) },
+        { typeof(WeaponPickUp), typeof(OfAPickup) },
+        { typeof(Fighting), typeof(OfAFighter) },
+        { typeof(HealthHandler), typeof(OfTheHealth) },
+        { typeof(Controller), typeof(OfTheController) },
+        { typeof(BlockHandler), typeof(OfABlock) },
         { typeof(OnlineBox), typeof(OfTheBox) },
         { typeof(OnlineRoom), typeof(OfTheRoom) },
         { typeof(HostLeverHandler), typeof(OfTheLever) },
@@ -39,20 +43,36 @@ static class Others
 
     static string Name(UnityEngine.Object own) => own == null ? "null" : own.name;
 
+    public static GameObject Weapon(string name)
+    {
+        GameObject own = Objects.New(name);
+        foreach (Type part in new[] { typeof(WeaponPickUp), typeof(Rigidbody), typeof(ConstantForce) }) Objects.Part(own, part);
+        return own;
+    }
+
     static string Hex(byte[] bytes) => "x" + BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
 
     static string Map(MapWrapper map) => map.MapType + ":" + Hex(map.MapData);
 
     static class OfTheGame
     {
-        static void KillPlayer(GameManager game, Controller player) => Tell("KillPlayer " + Name(player));
+        static void KillPlayer(GameManager game, Controller player)
+        {
+            int seat = UnityEngine.Object.FindObjectOfType<MultiplayerManager>().PlayerControllers.IndexOf(player);
+            Tell("KillPlayer " + Name(player) + " in seat " + seat);
+        }
+
         static int KillAllPlayers(GameManager game, bool network) { Tell("KillAllPlayers"); return PlayersHere; }
         static void DisableAllPlayers(GameManager game) => Tell("DisableAllPlayers");
         static void SaveDevicesForNextGame(GameManager game, List<Controller> players) => Tell("SaveDevicesForNextGame " + string.Join(" ", players.Select(own => Name(own)).ToArray()));
         static void NetworkAllPlayersDiedButOne(GameManager game, MapWrapper map, byte winner) => Tell("NetworkAllPlayersDiedButOne " + Map(map) + " " + winner);
         static void StartMatch(GameManager game, MapWrapper map, bool movePlayers) => Tell("StartMatch " + Map(map) + " " + movePlayers);
+        static void StartCountDown(GameManager game) => Tell("StartCountDown");
+        static void RevivePlayer(GameManager game, Controller player, bool newMap) => Tell("RevivePlayer " + Name(player));
+        static CharacterActions GetNextSavedDeviceForNetwork(GameManager game) { Tell("GetNextSavedDeviceForNetwork"); return null; }
+        static GameObject FindWeaponByIndex(GameManager game, int index) => Weapon("number" + index);
         static byte FindWeaponIdByName(GameManager game, string name) => byte.Parse(name.Substring("weapon".Length));
-        static GameObject GetWeaponWithIndexAndOverFlow(GameManager game, byte id) { GameObject own = Objects.New("weapon" + id); Objects.Part(own, typeof(WeaponPickUp)); return own; }
+        static GameObject GetWeaponWithIndexAndOverFlow(GameManager game, byte id) => Weapon("weapon" + id);
     }
 
     static class OfTheLobby
@@ -61,16 +81,32 @@ static class Others
         static bool Disconnect(MatchmakingHandler lobby, bool showScreen) { Tell("Disconnect " + showScreen); return showScreen; }
     }
 
-    static class OfTheManager
+    static class OfAPickup
     {
-        static GameObject SpawnPlayerDummy(MultiplayerManager manager, byte seat)
+        static void ChangeToPresent(WeaponPickUp weapon) => Tell("ChangeToPresent " + Name(weapon));
+    }
+
+    static class OfAFighter
+    {
+        static void PickUpWeapon(Fighting fighter, int id, GameObject weapon) => Tell("PickUpWeapon " + Name(fighter) + " " + id);
+        static void SetMovementAbility(Fighting fighter, int ability) => Tell("SetMovementAbility " + Name(fighter) + " " + ability);
+    }
+
+    static class OfTheHealth
+    {
+        static void ForcedDie(HealthHandler health)
         {
-            Tell("SpawnPlayerDummy " + seat);
-            return Objects.Body("dummy" + seat);
+            ConnectedClientData[] clients = UnityEngine.Object.FindObjectOfType<MultiplayerManager>().ConnectedClients;
+            int client = Array.FindIndex(clients, own => own != null && own.PlayerObject == health.gameObject);
+            Tell("ForcedDie " + Name(health) + " of client " + client);
         }
 
-        static void OnWeaponSpawned(MultiplayerManager manager, WeaponPickUp weapon, ushort id, ushort syncIndex, bool initSyncableObject) =>
-            Tell("OnWeaponSpawned " + Name(weapon) + " " + id + " " + syncIndex);
+    }
+
+    static class OfTheController
+    {
+        static void SetCollision(Controller player, bool enabled) => Tell("SetCollision " + Name(player) + " " + enabled);
+        static void TakeLocalControl(Controller player, CharacterActions actions) => Tell("Controller.TakeLocalControl " + Name(player));
     }
 
     static class OfTheBox
@@ -99,6 +135,7 @@ static class Others
     {
         static void Init(OnlinePlayerUI ui) => Tell("Init");
         static void TextStay(OnlinePlayerUI ui) => Tell("TextStay");
+        static void OnUpdated(OnlinePlayerUI ui) => Tell("OnUpdated");
     }
 
     static class OfTheWinCounter
@@ -129,11 +166,20 @@ static class Others
     static class OfAPlayer
     {
         static void SetActive(NetworkPlayer player, bool active) => Tell("SetActive " + Name(player));
+        static void TakeLocalControl(NetworkPlayer player) => Tell("NetworkPlayer.TakeLocalControl " + Name(player));
     }
 
     static class OfAnObject
     {
         static void UpdateHost(NetworkSyncableObject own) => Tell("UpdateHost " + Name(own));
+        static void Init(NetworkSyncableObject own) => Tell("Init " + Name(own));
+        static void InitNetworkIndex(NetworkSyncableObject own, ushort index, bool syncRotation, float dontSync) =>
+            Tell("InitNetworkIndex " + Name(own) + " " + index + " " + syncRotation + " " + dontSync);
+    }
+
+    static class OfABlock
+    {
+        static void DoBlock(BlockHandler own) => Tell("DoBlock " + Name(own));
     }
 
     static class OfTheAnalytics

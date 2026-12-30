@@ -6,8 +6,8 @@ use super::MultiplayerManager;
 use super::numbers::Shared;
 use crate::p2p_package_handler::Way;
 
-const WEAPON: u8 = 1;
-const SHALL_SYNC_POSITION: u8 = 2;
+pub(super) const WEAPON: u8 = 1;
+pub(super) const SHALL_SYNC_POSITION: u8 = 2;
 const WITHOUT_A_TURN: Vec3 = Vec3::ZERO;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,7 +52,7 @@ impl MultiplayerManager {
         self.send_message_to_all_clients(&data.finish(), MsgType::GROUND_WEAPONS_INIT, false, None, Way::default());
     }
 
-    pub fn request_weapon_pick_up(&mut self, weapon_spawn_id: u16, index: u8) {
+    pub(super) fn ask_for_a_weapon(&mut self, weapon_spawn_id: u16, index: u8) {
         let mut data = Writer::default();
         data.u8(index).u16(weapon_spawn_id);
         self.send_to_server(&data.finish(), MsgType::CLIENT_REQUESTING_WEAPON_PICK_UP);

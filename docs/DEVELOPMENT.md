@@ -72,7 +72,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   online classes the same way, with a stand-in for Steam and for Unity's objects, and invented users `a`, `b`, `c`. Each
   row of a file is a name, steps and the answers: `own`, `owner`, `clients a b+ - .` and the like set the scene (`+` is
   ready, `-` a seat that was left, `.` one nobody had), every other step calls the function of that name. The recorder
-  writes the answers, among them every packet that is sent, and `crates/game/tests/online` takes the same steps in Rust.
+  writes the answers, among them every packet that is sent and every call into another class of the game, and
+  `crates/game/tests/online` takes the same steps in Rust. An object that is destroyed lives until the next `frame`.
 - **Scripts:** `tools/game-runtime/run.sh "<game folder>/StickFight_Data" tools/script-recorder OUT_FILE` lets other scripts of
   the game take thousands of random steps the same way, menus with all their buttons included: `Tree.cs` stands in for
   objects inside each other, copies of them, and what is destroyed at the end of a frame. Each row is a script, its steps

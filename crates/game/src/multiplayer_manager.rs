@@ -14,6 +14,7 @@ use crate::network_player::NetworkPlayer;
 use crate::p2p_package_handler::P2PPackageHandler;
 use crate::steam::{LobbyType, Steam};
 
+pub mod arriving;
 mod clients;
 pub mod elsewhere;
 pub mod joining;
@@ -51,6 +52,19 @@ pub struct MultiplayerManager {
     pub places: BTreeMap<usize, usize>,
     synced_objects: Vec<Guided>,
     map_data_objects: Vec<(usize, [f32; 2])>,
+}
+
+const MOST_PLAYERS: usize = 4;
+
+impl MultiplayerManager {
+    pub fn new() -> Self {
+        Self { connected_clients: vec![None; MOST_PLAYERS], players: vec![None; MOST_PLAYERS], ..Self::default() }
+    }
+
+    pub fn awake(&mut self) {
+        self.is_network_match = false;
+        self.last_time_stamp = 0;
+    }
 }
 
 impl Game {

@@ -82,3 +82,8 @@ fn clients_pings_and_packets_are_those_of_the_game() {
 fn joining_hosting_and_leaving_go_as_in_the_game() {
     compare(include_str!("joining.tsv"), |steps| manager::Match::new().play(steps));
 }
+
+#[test]
+fn players_weapons_and_objects_arrive_as_in_the_game() {
+    compare(include_str!("spawning.tsv"), |steps| manager::Match::new().play(steps));
+}

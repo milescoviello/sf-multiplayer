@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
-use sf_game::{Game, Passed, Script};
+use sf_game::{ConnectionErrorType, Game, Passed, Script};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene};
 use sf_maps::editor::CustomLevel;
@@ -21,7 +21,7 @@ use crate::board::Board;
 use crate::boss_bars::BossBars;
 use crate::fight::Fight;
 use crate::keys::Key;
-use crate::loading_screen_manager::{After, ConnectionErrorType, LoadingScreenManager};
+use crate::loading_screen_manager::{After, LoadingScreenManager};
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice, presses_of};
 use crate::local_match::LocalMatch;
 use crate::match_view::{MapTurn, MatchView};

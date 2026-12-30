@@ -2,7 +2,7 @@ use std::error::Error;
 
 use fastrand::Rng;
 use glam::{Affine3A, Vec3};
-use sf_game::Passed;
+use sf_game::{ConnectionErrorType, Passed};
 use sf_maps::draw::{Art, Scene};
 use sf_stage::Frame;
 
@@ -14,19 +14,6 @@ const RIG: &str = "RigidCam";
 const SECONDS_UNTIL_IT_SAYS_WHY: f32 = 1.0;
 const SECONDS_UNTIL_IT_IS_READ: f32 = 1.0;
 const SECONDS_TO_READ: f32 = 3.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ConnectionErrorType {
-    TimeOut,
-    MatchFull,
-    NoConnection,
-    NoConnectionToHost,
-    Unknown,
-    SteamNotInit,
-    InvalidVersion,
-    Kicked,
-    DownloadFailure,
-}
 
 fn error_message_for(error: ConnectionErrorType) -> &'static str {
     match error {
@@ -214,9 +201,9 @@ impl LoadingScreenManager {
 
 #[cfg(test)]
 mod tests {
-    use sf_game::Passed;
+    use sf_game::{ConnectionErrorType, Passed};
 
-    use super::{ConnectionErrorType, LoadFail, Turn};
+    use super::{LoadFail, Turn};
 
     #[test]
     fn it_says_why_after_a_second_and_starts_over_four_seconds_later() {

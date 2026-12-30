@@ -12,19 +12,19 @@ MultiplayerManager.GetPlayersInLobby	port	crates/game/src/multiplayer_manager/cl
 MultiplayerManager.OnInitFromServer	port	crates/game/src/multiplayer_manager/joining.rs#on_init_from_server		recorded in crates/game/tests/online/joining.tsv#OnInitFromServer
 MultiplayerManager.InitDataFromServerRecieved	port	crates/game/src/multiplayer_manager/joining.rs#init_data_from_server_recieved		recorded in crates/game/tests/online/joining.tsv#InitDataFromServerRecieved
 MultiplayerManager.OnSceneStarted	port	crates/game/src/multiplayer_manager/joining.rs#on_scene_started		recorded in crates/game/tests/online/joining.tsv#OnSceneStarted
-MultiplayerManager.OnPlayerSpawned	port	crates/game/src/multiplayer_manager.rs::Game::on_player_spawned	with spawn_player; has tests
-MultiplayerManager.SpawnPlayerDummy	port	crates/game/src/multiplayer_manager.rs::Game::spawn_player_dummy	has tests
+MultiplayerManager.OnPlayerSpawned	port	crates/game/src/multiplayer_manager/arriving.rs#on_player_spawned		recorded in crates/game/tests/online/spawning.tsv#OnPlayerSpawned
+MultiplayerManager.SpawnPlayerDummy	port	crates/game/src/multiplayer_manager/arriving.rs#spawn_player_dummy		recorded in crates/game/tests/online/spawning.tsv#SpawnPlayerDummy
 MultiplayerManager.OnMapChanged	port	crates/game/src/multiplayer_manager/leaving.rs#on_map_changed		recorded in crates/game/tests/online/joining.tsv#OnMapChanged
-MultiplayerManager.OnMatchStart	inline	crates/client/src/online.rs::Online::handle	
+MultiplayerManager.OnMatchStart	port	crates/game/src/multiplayer_manager/joining.rs#on_match_start		recorded in crates/game/tests/online/spawning.tsv#OnMatchStart
 MultiplayerManager.ReadyUp	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ready_up		recorded in crates/game/tests/online/manager.tsv#ReadyUp
-MultiplayerManager.InitSyncedObjects	port	crates/game/src/multiplayer_manager.rs::Game::init_synced_objects	has tests
+MultiplayerManager.InitSyncedObjects	port	crates/game/src/multiplayer_manager/arriving.rs#init_synced_objects		recorded in crates/game/tests/online/spawning.tsv#InitSyncedObjects
 MultiplayerManager.AddPreSpawnedWeapon	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_pre_spawned_weapon		recorded in crates/game/tests/online/manager.tsv#AddPreSpawnedWeapon
-MultiplayerManager.AddMapDataObject	inline	crates/game/src/multiplayer_manager.rs::Game::note_what_the_map_shares	
-MultiplayerManager.OnMapDataRecieved	port	crates/game/src/multiplayer_manager.rs::Game::on_map_data_recieved	
-MultiplayerManager.GetObjectToSync	inline	crates/game/src/multiplayer_manager.rs::Game::on_map_data_recieved	
-MultiplayerManager.OnMapInfoRecieved	port	crates/game/src/multiplayer_manager.rs::Game::on_map_info_recieved	
-MultiplayerManager.OnGroundWeaponsInit	port	crates/client/src/weapons.rs::Weapons::number	has tests
-MultiplayerManager.OnWeaponWasPickedUp	port	crates/client/src/weapons.rs::Weapons::take	with Online::handle; has tests
+MultiplayerManager.AddMapDataObject	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_map_data_object		recorded in crates/game/tests/online/spawning.tsv#OnMapDataRecieved
+MultiplayerManager.OnMapDataRecieved	port	crates/game/src/multiplayer_manager/arriving.rs#on_map_data_recieved		recorded in crates/game/tests/online/spawning.tsv#OnMapDataRecieved
+MultiplayerManager.GetObjectToSync	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_object_to_sync		recorded in crates/game/tests/online/spawning.tsv#OnMapDataRecieved
+MultiplayerManager.OnMapInfoRecieved	port	crates/game/src/multiplayer_manager/arriving.rs#on_map_info_recieved		recorded in crates/game/tests/online/spawning.tsv#OnMapInfoRecieved
+MultiplayerManager.OnGroundWeaponsInit	port	crates/game/src/multiplayer_manager/arriving.rs#on_ground_weapons_init		recorded in crates/game/tests/online/spawning.tsv#OnGroundWeaponsInit
+MultiplayerManager.OnWeaponWasPickedUp	port	crates/game/src/multiplayer_manager/arriving.rs#on_weapon_was_picked_up		recorded in crates/game/tests/online/spawning.tsv#OnWeaponWasPickedUp
 MultiplayerManager.ClearWeapons	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_weapons		recorded in crates/game/tests/online/manager.tsv#ClearWeapons
 MultiplayerManager.ClearSyncableObjects	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_syncable_objects		recorded in crates/game/tests/online/manager.tsv#ClearSyncableObjects
 MultiplayerManager.GetStatusData	port	crates/game/src/multiplayer_manager/joining.rs#get_status_data		recorded in crates/game/tests/online/joining.tsv#GetStatusData
@@ -51,7 +51,7 @@ MultiplayerManager.AddDestructiblePiece#2	port	crates/game/src/multiplayer_manag
 MultiplayerManager.ClearDestructiblePieces	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_destructible_pieces		recorded in crates/game/tests/online/manager.tsv#ClearDestructiblePieces
 MultiplayerManager.SpawnWeapon	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::spawn_weapon		recorded in crates/game/tests/online/manager.tsv#SpawnWeapon
 MultiplayerManager.CheckForGroundWeapons	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::check_for_ground_weapons		recorded in crates/game/tests/online/manager.tsv#CheckForGroundWeapons
-MultiplayerManager.RequestWeaponPickUp	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::request_weapon_pick_up		recorded in crates/game/tests/online/manager.tsv#RequestWeaponPickUp
+MultiplayerManager.RequestWeaponPickUp	port	crates/game/src/multiplayer_manager/arriving.rs#request_weapon_pick_up	with ask_for_a_weapon for a client	recorded in crates/game/tests/online/manager.tsv#RequestWeaponPickUp
 MultiplayerManager.OnPlayerRequestingWeaponPickUp	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_requesting_weapon_pick_up		recorded in crates/game/tests/online/manager.tsv#OnPlayerRequestingWeaponPickUp
 MultiplayerManager.OnPlayerRequestingWeaponDrop	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_requesting_weapon_drop		recorded in crates/game/tests/online/manager.tsv#OnPlayerRequestingWeaponDrop
 MultiplayerManager.OnPlayerDroppedWeapon	port	crates/game/src/multiplayer_manager/spawning.rs::MultiplayerManager::on_player_dropped_weapon		recorded in crates/game/tests/online/manager.tsv#OnPlayerDroppedWeapon
@@ -105,3 +105,23 @@ MultiplayerManager.<OnMapChanged>c__AnonStorey4.<>m__0	inline	crates/game/src/mu
 MultiplayerManager.get_LastTimeStamp	inline	crates/game/src/multiplayer_manager/joining.rs#on_scene_started	the field last_time_stamp	recorded in crates/game/tests/online/joining.tsv#OnSceneStarted
 MultiplayerManager.set_LastTimeStamp	inline	crates/game/src/multiplayer_manager/joining.rs#on_scene_started	the field last_time_stamp	recorded in crates/game/tests/online/joining.tsv#OnSceneStarted
 MultiplayerManager.get_HasBeenInitializedFromServer	inline	crates/game/src/multiplayer_manager/joining.rs#on_client_accepted_by_server	the field has_been_initialized_from_server	recorded in crates/game/tests/online/joining.tsv#InitDataFromServerRecieved
+MultiplayerManager.UpdateLocalClientsData	port	crates/game/src/multiplayer_manager/arriving.rs#update_local_clients_data		recorded in crates/game/tests/online/spawning.tsv#UpdateLocalClientsData
+MultiplayerManager.OnWeaponSpawned	port	crates/game/src/multiplayer_manager/arriving.rs#on_weapon_spawned		recorded in crates/game/tests/online/spawning.tsv#OnWeaponSpawned
+MultiplayerManager.OnWeaponSpawned#2	port	crates/game/src/multiplayer_manager/arriving.rs#on_weapon_there		recorded in crates/game/tests/online/spawning.tsv#OnWeaponSpawned#2
+MultiplayerManager.OnWeaponDropped	port	crates/game/src/multiplayer_manager/arriving.rs#on_weapon_dropped		recorded in crates/game/tests/online/spawning.tsv#OnWeaponDropped
+MultiplayerManager.OnObjectSpawned	port	crates/game/src/multiplayer_manager/arriving.rs#on_object_spawned		recorded in crates/game/tests/online/spawning.tsv#OnObjectSpawned
+MultiplayerManager.ClearMapDataObjects	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::clear_map_data_objects		recorded in crates/game/tests/online/spawning.tsv#ClearMapDataObjects
+MultiplayerManager.DoBlockForPlayer	port	crates/game/src/multiplayer_manager/arriving.rs#do_block_for_player		recorded in crates/game/tests/online/spawning.tsv#DoBlockForPlayer
+MultiplayerManager.UpdateUI	port	crates/game/src/multiplayer_manager/arriving.rs#update_ui		recorded in crates/game/tests/online/spawning.tsv#UpdateUI
+MultiplayerManager.CleanUpPlayers	port	crates/game/src/multiplayer_manager/arriving.rs#clean_up_players		recorded in crates/game/tests/online/spawning.tsv#CleanUpPlayers
+MultiplayerManager.Update	inline	crates/game/src/multiplayer_manager/joining.rs#go_on	does something only in Unity's editor	recorded in crates/game/tests/online/spawning.tsv#Update
+MultiplayerManager.OnGUI	inline	crates/game/src/multiplayer_manager/joining.rs#go_on	does something only in Unity's editor	recorded in crates/game/tests/online/spawning.tsv#OnGUI
+MultiplayerManager.get_SpawnedWeapons	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::spawned_weapon_objects		recorded in crates/game/tests/online/spawning.tsv#get_SpawnedWeapons
+MultiplayerManager.Awake	port	crates/game/src/multiplayer_manager.rs::MultiplayerManager::awake		recorded in crates/game/tests/online/spawning.tsv#Awake
+MultiplayerManager.Start	port	crates/game/src/multiplayer_manager/joining.rs#start		recorded in crates/game/tests/online/spawning.tsv#Start
+MultiplayerManager..ctor	port	crates/game/src/multiplayer_manager.rs::MultiplayerManager::new		recorded in crates/game/tests/online/spawning.tsv#..ctor
+MultiplayerManager.GetGUIInfo	inline	crates/game/src/multiplayer_manager/arriving.rs#update_ui	gives an empty text	recorded in crates/game/tests/online/spawning.tsv#GetGUIInfo
+MultiplayerManager.HasFlag	inline	crates/game/src/multiplayer_manager/arriving.rs#on_object_spawned	one bit of the kind	recorded in crates/game/tests/online/spawning.tsv#OnObjectSpawned
+MultiplayerManager.AssignBox	inline	crates/game/src/multiplayer_manager/joining.rs#host_init	Elsewhere::has_a_box	recorded in crates/game/tests/online/joining.tsv#HostInit
+MultiplayerManager.get_PlayerControllers	inline	crates/game/src/multiplayer_manager/leaving.rs#on_disconnected	the field players	recorded in crates/game/tests/online/joining.tsv#OnDisconnected
+MultiplayerManager.get_DefaultSyncableObject	inline	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_syncable_object	Shared::Default	recorded in crates/game/tests/online/manager.tsv#AddSyncableObject
