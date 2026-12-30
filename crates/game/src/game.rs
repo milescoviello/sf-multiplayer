@@ -87,10 +87,7 @@ impl Game {
         let mut brawl = Brawl::new(files.anatomy.clone());
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
         stage.random = UnityRandom::new(seed);
-        if let Some(camera) = &start.camera {
-            brawl.hang_the_camera(&mut stage, camera);
-        }
-        brawl.open_the_start_scene(&mut stage, &start.tree);
+        brawl.open_the_start_scene(&mut stage, start);
         let door = brawl.place_of_the_level(START, start.door as usize).ok_or("the start scene has no door")?;
         Ok(Self {
             manager: GameManager::new(&start.travel),

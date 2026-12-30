@@ -212,3 +212,43 @@ fn a_varied_part_grows_first_then_turns_and_moves_last() {
     };
     assert_eq!(pose(&level.added), pose(&added));
 }
+
+#[test]
+fn what_a_group_gathers_goes_behind_what_stands_in_it_already() {
+    let empty = |parent: Option<u32>, parts: Vec<Part>| Node { parts, ..node(parent, FREE) };
+    let nodes = vec![
+        empty(None, vec![Part::GathersWhatIsBelow]),
+        empty(Some(0), vec![]),
+        node(Some(1), FREE),
+        node(Some(0), FREE),
+    ];
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let tree = Tree { name: "Group".into(), nodes };
+    let level = Level::new(&mut stage, &tree, Luck::of(|_, [least, _]| least));
+    let [gathered, stood_there] = [2, 3].map(|node| level.added.bodies[node].expect("a body"));
+    level.leave(&mut stage);
+    stage.step();
+    let pair = Tree { name: "Pair".into(), nodes: vec![node(None, FREE), node(None, FREE)] };
+    assert_eq!(numbers(&stage.load(&pair, None)), [gathered, stood_there]);
+}
+
+#[test]
+fn two_trees_of_one_scene_are_made_in_the_order_of_their_file() {
+    let at = |order: i64| {
+        let mut own = node(None, FREE);
+        own.parts.push(block([0.0; 3]));
+        for part in &mut own.parts {
+            match part {
+                Part::Body(body) => body.file_order = order,
+                Part::Collider(collider) => collider.file_order = 10 - order,
+                _ => {}
+            }
+        }
+        Tree { name: "Tree".into(), nodes: vec![own] }
+    };
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let (level, beside) = Level::new_with(&mut stage, &at(2), &at(1), Luck::of(|_, [least, _]| least));
+    let (own, beside) = (level.added.bodies[0].expect("a body"), beside[0].expect("a body"));
+    assert_eq!([beside, own], [0, 1]);
+    assert_eq!([own, beside].map(|body| stage.scene.shapes_of(body).to_vec()), [[0], [1]]);
+}

@@ -19,7 +19,9 @@ pub use scripts::{
     torque_into_the_velocity,
 };
 
-use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree, UnityRandom};
+use sf_maps::{
+    Collider, Combine, ConstantForce, Joint, Motion, Node, NodeId, Part, PhysicsSettings, Shape, Tree, UnityRandom,
+};
 use sf_physics::cook::Convex;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{self, Local, Object, Outline};
@@ -56,6 +58,7 @@ impl Making {
     fn in_order<'a, T>(
         self,
         nodes: &'a [Node],
+        ranks: &[usize],
         wanted: impl Fn(&'a Part) -> Option<(i64, &'a T)>,
     ) -> Vec<(usize, &'a T)> {
         let parts = nodes.iter().enumerate().flat_map(|(node, own)| own.parts.iter().map(move |part| (node, part)));
@@ -64,23 +67,23 @@ impl Making {
         if self == Self::Loaded {
             found.sort_by_key(|(order, node, _)| (*order, *node));
         } else {
-            found.sort_by_cached_key(|(_, node, _)| leaves_first(nodes, *node));
+            found.sort_by_cached_key(|(_, node, _)| leaves_first(nodes, ranks, *node));
         }
         found.into_iter().map(|(_, node, part)| (node, part)).collect()
     }
 }
 
-fn leaves_first(nodes: &[Node], node: usize) -> Vec<usize> {
+fn leaves_first(nodes: &[Node], ranks: &[usize], node: usize) -> Vec<usize> {
     let above = |node: &usize| nodes[*node].parent.map(|parent| parent as usize);
-    let mut path: Vec<usize> = std::iter::successors(Some(node), above).collect();
+    let mut path: Vec<usize> = std::iter::successors(Some(node), above).map(|node| ranks[node]).collect();
     path.reverse();
     path.push(usize::MAX);
     path
 }
 
-fn from_the_leaves(nodes: &[Node], top: usize) -> Vec<usize> {
+fn from_the_leaves(nodes: &[Node], ranks: &[usize], top: usize) -> Vec<usize> {
     let mut found: Vec<usize> = (top..nodes.len()).filter(|node| is_under(nodes, *node, top)).collect();
-    found.sort_by_cached_key(|node| leaves_first(nodes, *node));
+    found.sort_by_cached_key(|node| leaves_first(nodes, ranks, *node));
     found
 }
 
@@ -103,6 +106,7 @@ pub struct Added {
     pub bodies: Vec<Option<BodyId>>,
     colliders: Vec<Attached>,
     joints: Vec<(usize, JointId)>,
+    ranks: Vec<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -126,12 +130,27 @@ impl Added {
         own.filter_map(|own| own.solid.map(|(solid, ..)| solid))
     }
 
+    fn shapes(&self) -> impl DoubleEndedIterator<Item = ShapeId> {
+        self.colliders.iter().filter_map(|own| own.solid.map(|(solid, ..)| solid))
+    }
+
     pub fn is_on_the_object_of_a_body(&self, shape: ShapeId) -> bool {
         self.node_of(shape).is_some_and(|node| self.bodies[node].is_some())
     }
 
     pub fn node_of(&self, shape: ShapeId) -> Option<usize> {
         self.colliders.iter().find(|own| own.solid.is_some_and(|(solid, ..)| solid == shape)).map(|own| own.node)
+    }
+
+    fn split_off(&mut self, first: usize) -> Self {
+        let colliders = self.colliders.extract_if(.., |own| own.node >= first);
+        let joints = self.joints.extract_if(.., |(node, _)| *node >= first);
+        Self {
+            bodies: self.bodies.split_off(first),
+            colliders: colliders.map(|own| Attached { node: own.node - first, ..own }).collect(),
+            joints: joints.map(|(node, joint)| (node - first, joint)).collect(),
+            ranks: self.ranks.split_off(first).into_iter().map(|rank| rank - first).collect(),
+        }
     }
 }
 
@@ -162,6 +181,22 @@ impl Stage {
         self.make(tree, place, Making::Loaded, &[])
     }
 
+    /// The engine makes what is in one scene file in the order of that file, whichever tree it belongs to.
+    pub(crate) fn load_together(&mut self, [first, second]: [&Tree; 2]) -> [Added; 2] {
+        let in_the_first = first.nodes.len();
+        let mut both = first.clone();
+        both.nodes.extend(
+            second
+                .nodes
+                .iter()
+                .cloned()
+                .map(|node| Node { parent: node.parent.map(|parent| parent + in_the_first as NodeId), ..node }),
+        );
+        let mut first = self.load(&both, None);
+        let second = first.split_off(in_the_first);
+        [first, second]
+    }
+
     pub fn switch_on(&mut self, tree: &Tree, place: Transform) -> Added {
         self.make(tree, Some(place), Making::SwitchedOn, &[])
     }
@@ -171,14 +206,14 @@ impl Stage {
     }
 
     pub fn switch_off(&mut self, tree: &Tree, added: &Added) {
-        for body in from_the_leaves(&tree.nodes, 0).into_iter().filter_map(|node| added.bodies[node]) {
+        for body in from_the_leaves(&tree.nodes, &added.ranks, 0).into_iter().filter_map(|node| added.bodies[node]) {
             self.remove(body);
         }
     }
 
     fn make(&mut self, tree: &Tree, place: Option<Transform>, making: Making, before: &[Option<Body>]) -> Added {
         let nodes = &tree.nodes;
-        let nothing = Added { bodies: vec![None; nodes.len()], ..Added::default() };
+        let nothing = Added { bodies: vec![None; nodes.len()], ranks: (0..nodes.len()).collect(), ..Added::default() };
         let mut builder = Builder { before, ..Builder::of(self, tree, place, making, nothing) };
         builder.raise(|_| true);
         builder.added
@@ -220,13 +255,10 @@ impl Stage {
         }
     }
 
-    /// When the engine destroys a tree it gives up the fixed colliders before all bodies, and their numbers in that order.
-    pub(crate) fn remove_what_has_no_body(&mut self, tree: &Tree, added: &mut Added) {
+    fn remove_colliders_without_a_body(&mut self, tree: &Tree, added: &mut Added, node: usize) {
         let mut builder = Builder::of(self, tree, None, Making::SwitchedOn, std::mem::take(added));
-        for node in from_the_leaves(&tree.nodes, 0) {
-            if builder.holder(node).is_none() {
-                builder.remove_colliders(node);
-            }
+        if builder.holder(node).is_none() {
+            builder.remove_colliders(node);
         }
         *added = builder.added;
     }
@@ -259,7 +291,7 @@ impl Stage {
     }
 
     fn remember_who_is_smoothed(&self, tree: &mut Tree, added: &Added, top: usize) {
-        for node in from_the_leaves(&tree.nodes, top) {
+        for node in from_the_leaves(&tree.nodes, &added.ranks, top) {
             let Some(body) = added.bodies[node] else { continue };
             for part in &mut tree.nodes[node].parts {
                 if let Part::Body(own) = part {
@@ -500,7 +532,7 @@ impl<'a> Builder<'a> {
 
     fn raise(&mut self, is_here: impl Fn(usize) -> bool) {
         let nodes = self.nodes;
-        for (node, body) in self.making.in_order(nodes, |part| match part {
+        for (node, body) in self.making.in_order(nodes, &self.added.ranks, |part| match part {
             Part::Body(body) => Some((body.file_order, body)),
             _ => None,
         }) {
@@ -514,14 +546,14 @@ impl<'a> Builder<'a> {
                 self.stage.scene.hangs_from.insert(body, above);
             }
         }
-        let mut colliders = self.making.in_order(nodes, |part| match part {
+        let mut colliders = self.making.in_order(nodes, &self.added.ranks, |part| match part {
             Part::Collider(collider) => Some((collider.file_order, collider)),
             _ => None,
         });
         if self.making != Making::Loaded {
             colliders.sort_by_cached_key(|(node, _)| {
                 let holder = self.holder(*node);
-                (holder.map_or((true, vec![]), |holder| (false, leaves_first(nodes, holder))), *node)
+                (holder.map_or((true, vec![]), |holder| (false, leaves_first(nodes, &self.added.ranks, holder))), *node)
             });
         }
         for (node, collider) in colliders {
@@ -536,7 +568,7 @@ impl<'a> Builder<'a> {
                 }
             }
         }
-        for (node, joint) in self.making.in_order(nodes, |part| match part {
+        for (node, joint) in self.making.in_order(nodes, &self.added.ranks, |part| match part {
             Part::Joint(joint) => Some((joint.file_order, joint)),
             _ => None,
         }) {
@@ -548,7 +580,7 @@ impl<'a> Builder<'a> {
     }
 
     fn clear(&mut self, top: usize) {
-        for node in from_the_leaves(self.nodes, top) {
+        for node in from_the_leaves(self.nodes, &self.added.ranks, top) {
             for (_, joint) in self.added.joints.extract_if(.., |(own, _)| *own == node) {
                 self.stage.scene.remove_joint(joint);
             }

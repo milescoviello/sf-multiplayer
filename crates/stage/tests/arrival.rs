@@ -144,3 +144,40 @@ fn a_copy_without_a_body_stands_in_for_what_hangs_while_the_map_slides() {
     let wanted = [(None, [false; 2]), (Some(false), [false, true]), (Some(true), [true; 2])];
     assert_eq!(cues.map(|cue| seen(&mut level, cue)), wanted);
 }
+
+fn with_a_lamp(others: Vec<Node>) -> (Stage, Level) {
+    let hanging = body(false).into_iter().chain([Part::Joint(rope())]).collect();
+    let lamp = node("Lamp", Some(0), [0.0, 5.0, 0.0], hanging);
+    let nodes = [node("Map", None, [0.0; 3], vec![]), lamp].into_iter().chain(others).collect();
+    let mut stage = Stage::new(&PhysicsSettings { layer_masks: vec![u32::MAX; 32], ..PhysicsSettings::default() });
+    let level = Level::new(&mut stage, &Tree { name: "Map".into(), nodes }, Luck::of(|_, [least, _]| least));
+    (stage, level)
+}
+
+fn follow(stage: &mut Stage, level: &mut Level, cue: Cue) {
+    level.cues.push(cue);
+    level.update(stage, Frame::of(stage.scene.settings.step_seconds));
+    level.step(stage);
+}
+
+#[test]
+fn a_copy_is_made_before_what_hangs_is_switched_off() {
+    let (mut stage, mut level) = with_a_lamp(vec![]);
+    let numbers = [Cue::Hide { share_of_a_step: 0.5 }, Cue::SlideIn, Cue::LetGo].map(|cue| {
+        follow(&mut stage, &mut level, cue);
+        level.added.shapes_at(1).collect::<Vec<_>>()
+    });
+    assert_eq!(numbers, [vec![], vec![], vec![0]]);
+}
+
+#[test]
+fn a_copy_leaves_behind_the_fixed_colliders_of_its_map() {
+    let [_, collider] = body(false);
+    let (mut stage, mut level) = with_a_lamp(vec![node("Ground", Some(0), [0.0; 3], vec![collider])]);
+    follow(&mut stage, &mut level, Cue::Hide { share_of_a_step: 0.5 });
+    follow(&mut stage, &mut level, Cue::SlideIn);
+    level.leave(&mut stage);
+    stage.step();
+    let [of_the_copy, of_the_ground] = [stage.scene.take_a_number(), stage.scene.take_a_number()];
+    assert!(of_the_copy < of_the_ground, "{of_the_copy} {of_the_ground}");
+}

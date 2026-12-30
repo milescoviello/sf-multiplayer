@@ -159,7 +159,6 @@ pub struct Level {
     pub(crate) is_loading_a_scene: bool,
     joined: usize,
     pub(crate) has_been_on: Vec<bool>,
-    ranks: Vec<usize>,
     pub drawn_when_awake: BTreeMap<(usize, usize), f32>,
     pub(crate) distances_to_hit: BTreeMap<usize, f32>,
     triggers: Arc<[usize]>,
@@ -201,7 +200,6 @@ pub struct Moment<'a> {
     pub distances_to_hit: &'a mut BTreeMap<usize, f32>,
     looks: &'a mut BTreeMap<usize, Look>,
     state1: Option<bool>,
-    ranks: &'a mut Vec<usize>,
     drawn_when_awake: &'a BTreeMap<(usize, usize), f32>,
     place: usize,
     luck: &'a mut Luck,
@@ -222,12 +220,23 @@ impl Level {
         level
     }
 
+    pub fn new_with(stage: &mut Stage, tree: &Tree, beside: &Tree, luck: Luck) -> (Self, Vec<Option<BodyId>>) {
+        let [beside, added] = stage.load_together([beside, tree]);
+        let mut level = Self::of(tree, added, luck).started_as_a_scene(stage);
+        level.update(stage, Frame::of(0.0));
+        (level, beside.bodies)
+    }
+
     /// The game loads a map before the steps of a frame and updates its scripts for the first time after them.
     pub fn load(stage: &mut Stage, tree: &Tree, luck: Luck, is_guest: bool) -> Self {
-        let mut level = Self { is_guest, is_loading_a_scene: true, ..Self::build(stage, tree, luck) };
-        level.start(stage, Frame::of(0.0));
-        level.is_loading_a_scene = false;
-        level
+        Self { is_guest, ..Self::build(stage, tree, luck) }.started_as_a_scene(stage)
+    }
+
+    fn started_as_a_scene(mut self, stage: &mut Stage) -> Self {
+        self.is_loading_a_scene = true;
+        self.start(stage, Frame::of(0.0));
+        self.is_loading_a_scene = false;
+        self
     }
 
     pub(crate) fn copied(stage: &mut Stage, tree: &Tree, luck: Luck, is_guest: bool) -> Self {
@@ -241,10 +250,14 @@ impl Level {
     }
 
     fn build(stage: &mut Stage, tree: &Tree, luck: Luck) -> Self {
+        Self::of(tree, stage.load(tree, None), luck)
+    }
+
+    fn of(tree: &Tree, added: Added, luck: Luck) -> Self {
         let nodes = tree.nodes.len();
         Self {
             tree: tree.clone(),
-            added: stage.load(tree, None),
+            added,
             people: Arc::default(),
             is_fight_on: false,
             is_in_the_menu: false,
@@ -264,7 +277,6 @@ impl Level {
             is_loading_a_scene: false,
             joined: 0,
             has_been_on: vec![false; nodes],
-            ranks: (0..nodes).collect(),
             drawn_when_awake: BTreeMap::new(),
             distances_to_hit: BTreeMap::new(),
             triggers: triggers(tree),
@@ -685,7 +697,6 @@ impl Level {
             state1: None,
             distances_to_hit: &mut self.distances_to_hit,
             looks: &mut self.looks,
-            ranks: &mut self.ranks,
             drawn_when_awake: &self.drawn_when_awake,
             place: 0,
             luck: &mut self.luck,
@@ -824,14 +835,14 @@ impl Moment<'_> {
             let is_child = |child: &usize| self.tree.nodes[*child].parent == Some(node as NodeId);
             let mut children: Vec<usize> =
                 (0..self.tree.nodes.len()).filter(is_child).filter(|child| self.tree.nodes[*child].active).collect();
-            children.sort_by_key(|child| Reverse(self.ranks[*child]));
+            children.sort_by_key(|child| Reverse(self.added.ranks[*child]));
             open.extend(children);
         }
         found
     }
 
     pub fn give_to(&mut self, node: usize, parent: usize, there: Local) {
-        self.ranks[node] = self.ranks.iter().max().map_or(0, |last| last + 1);
+        self.added.ranks[node] = self.added.ranks.iter().max().map_or(0, |last| last + 1);
         let own = &mut self.tree.nodes[node];
         let Quat { x, y, z, w } = there.rotation;
         own.parent = Some(parent as NodeId);

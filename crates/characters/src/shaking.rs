@@ -36,9 +36,18 @@ fn vector([x, y, z]: [f32; 3]) -> Vec3 {
 impl Brawl {
     /// The shaking camera hangs in the same world as the fighters, and the engine solves its joint together with theirs.
     pub fn hang_the_camera(&mut self, stage: &mut Stage, camera: &ShakingCamera) {
+        let bodies = stage.add(&camera.base, None);
+        self.follow_with_the_camera(stage, camera, bodies);
+    }
+
+    pub(crate) fn follow_with_the_camera(
+        &mut self,
+        stage: &mut Stage,
+        camera: &ShakingCamera,
+        bodies: Vec<Option<BodyId>>,
+    ) {
         const TOP_SPIN: f32 = 10_000.0;
-        let ball = stage.add(&camera.base, None).into_iter().flatten().next();
-        self.camera = ball.map(|ball| {
+        self.camera = bodies.into_iter().flatten().next().map(|ball| {
             stage.scene.bodies[ball].top_spin = TOP_SPIN;
             Camera {
                 ball,
