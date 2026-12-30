@@ -134,9 +134,12 @@ impl Scene {
         changed.sleep = if on { Sleep::RESTING } else { Sleep::default() };
     }
 
-    /// A held body falls asleep at once, and then the engine gives up what it shares with others that do not move.
+    /// A held body falls asleep at once, and then the engine gives up what it shares with others that sleep or never move.
     fn let_go_if_held(&mut self, at: usize, body: BodyId) {
-        let moves = |shape: usize| self.movable(shape).is_some_and(|other| other != body);
+        let moves = |shape: usize| {
+            let other = self.shapes[shape].body.filter(|other| *other != body);
+            other.is_some_and(|other| !self.bodies[other].is_kinematic || !self.sleeps(other))
+        };
         let key = self.met_early[at].key;
         if moves(key.0) || moves(key.1) {
             return;

@@ -302,16 +302,7 @@ impl Fighter {
 
     pub(super) fn put_a_part_of_the_weapon(&mut self, stage: &mut Stage, node: usize, there: Local) {
         let Some(held) = &mut self.held else { return };
-        let before = held.place_of(node);
         stage.put(&mut held.tree, self.holder.pose(), &held.added, (node, there));
-        let place = held.object(&self.holder, node).place();
-        let body = held.added.bodies[node].filter(|body| stage.scene.bodies[*body].is_kinematic);
-        if let Some(body) = body.filter(|_| before.position != there.position) {
-            stage.scene.lead(body, place.position);
-        }
-        if let Some(body) = body.filter(|_| before.rotation != there.rotation) {
-            stage.scene.lead_the_turn(body, place.rotation);
-        }
     }
 
     pub(crate) fn put(

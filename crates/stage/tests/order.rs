@@ -141,6 +141,29 @@ fn a_held_body_whose_parent_moves_goes_through_its_center_of_mass_twice() {
     [FREE, FROZEN_ACROSS].into_iter().for_each(goes_through_its_center_of_mass_twice);
 }
 
+#[test]
+fn what_is_held_keeps_its_new_place_and_its_turn_when_it_gets_both_at_once() {
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let mut tree = whip(1, FREE);
+    let mut added = stage.switch_on(&tree, Transform::IDENTITY);
+    for node in [0, 1] {
+        stage.set_kinematic(&mut tree, None, &mut added, (node, true));
+    }
+    let quarter = Quat { x: 0.5_f32.sqrt(), y: 0.0, z: 0.0, w: 0.5_f32.sqrt() };
+    let there = Local { position: vec3(0.0, 0.0, 2.0), rotation: quarter, scale: vec3(1.0, 1.0, 1.0) };
+    stage.put(&mut tree, None, &added, (0, there));
+    stage.step();
+    let found = numbers_of_both(&added).map(|body| stage.scene.bodies[body].pose());
+    let is_near = |found: f32, wanted: f32| (found - wanted).abs() < 1e-6;
+    assert!(found.iter().all(|pose| is_near(pose.rotation.x, quarter.x) && is_near(pose.rotation.w, quarter.w)));
+    let places = found.map(|pose| pose.position);
+    assert!(is_near(places[0].z, 2.0) && is_near(places[1].y, -1.0) && is_near(places[1].z, 2.0), "{places:?}");
+}
+
+fn numbers_of_both(added: &Added) -> [usize; 2] {
+    [0, 1].map(|node| added.bodies[node].expect("a body"))
+}
+
 fn goes_through_its_center_of_mass_twice(constraints: u8) {
     let mut stage = Stage::new(&PhysicsSettings::default());
     let mut tree = whip(1, constraints);

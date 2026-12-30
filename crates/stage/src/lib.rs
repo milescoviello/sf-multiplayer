@@ -90,6 +90,7 @@ fn from_the_leaves(nodes: &[Node], ranks: &[usize], top: usize) -> Vec<usize> {
 #[derive(Clone, Copy, PartialEq)]
 enum Change {
     Place,
+    Turn,
     Size,
 }
 
@@ -322,7 +323,7 @@ impl Stage {
         let Quat { x, y, z, w } = there.rotation;
         tree.nodes[node].rotation = [x, y, z, w];
         if before.rotation != there.rotation {
-            self.write(tree, root, added, (node, Change::Place), |now, below, object| {
+            self.write(tree, root, added, (node, Change::Turn), |now, below, object| {
                 if below { object } else { Transform { rotation: object.rotation, ..now } }
             });
         }
@@ -336,7 +337,7 @@ impl Stage {
         self.write(tree, root, added, (top, Change::Size), |_, _, object| object);
     }
 
-    /// The engine also leads a held body to its new place when its parent moves, and turns it as well when its size changes.
+    /// The engine makes a target for a held body of what a write changed, and a turn also moves what hangs below.
     fn write(
         &mut self,
         tree: &Tree,
@@ -350,11 +351,12 @@ impl Stage {
                 let own = object(&tree.nodes, root, node);
                 let place = written(self.scene.bodies[body].pose(), node != top, own.place());
                 self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
-                let now = &self.scene.bodies[body];
-                if change == Change::Size && now.is_kinematic {
-                    self.scene.lead_to(body, &Transform { rotation: place.rotation.normalized(), ..place });
-                } else if now.is_kinematic {
-                    self.scene.lead(body, place.position);
+                if self.scene.bodies[body].is_kinematic {
+                    match change {
+                        Change::Place => self.scene.lead(body, place.position),
+                        Change::Turn if node == top => self.scene.lead_the_turn(body, place.rotation),
+                        _ => self.scene.lead_to(body, &Transform { rotation: place.rotation.normalized(), ..place }),
+                    }
                 }
                 self.scene.stored_places.insert(body, own.own());
                 if let Some(parent) = tree.nodes[node].parent {
