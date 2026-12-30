@@ -127,8 +127,16 @@ impl Weapon {
             WeaponPart::invoke(&mut held.parts, &armament.events.swing_event, frame, random);
             (held.can_shoot, held.since_shot) = (false, counter);
         }
+        let mut draw_once = |durations: &[f32]| {
+            for longest in durations.iter().filter(|_| !held.is_awake) {
+                random.between(0.0, *longest);
+            }
+        };
+        draw_once(&armament.durations_of_what_it_needs);
+        draw_once(&armament.durations_of_its_parts);
         held.parts.iter_mut().for_each(|part| part.awake(random));
         Held {
+            is_awake: true,
             has_its_zone_on: true,
             grasp: None,
             waits_for_the_next_frame: false,
@@ -159,7 +167,9 @@ impl Weapon {
             fighter.fighting.counter = -settings.rests_seconds_once_lost;
         }
         Fighting::dissarm(fighter, stage);
-        fighter.takes = settings.turns_into;
+        if let Some(next) = settings.turns_into {
+            Fighting::pick_up_weapon(fighter, anatomy, stage, next, fighter.frame.seconds);
+        }
     }
 
     /// A script goes on to the end of its `Update` when that takes its own object away.

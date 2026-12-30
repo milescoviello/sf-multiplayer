@@ -324,9 +324,9 @@ impl Fighting {
         }
         let mut held = Held { bodies, added, bullets_left: armament.settings.start_bullets, ..kept };
         held.saw.iter_mut().for_each(|saw| saw.switch_on(stage, &fighter.holder, fighter.layer));
+        fighter.play_one_shot(&mut stage.random, Clips::Draws { weapon }, armament.settings.draw_sounds, 1.0);
         fighter.held =
             Some(Weapon::on_enable(held, armament, fighter.fighting.counter, fighter.frame, &mut stage.random));
-        fighter.play_one_shot(&mut stage.random, Clips::Draws { weapon }, armament.settings.draw_sounds, 1.0);
         if armament.settings.phase_name.is_some() {
             fighter.movement_ability.boss_timer.connect_weapon(Some(&armament.settings));
             fighter.events.push(Event::PhaseBegan);

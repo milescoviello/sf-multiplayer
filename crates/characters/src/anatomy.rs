@@ -119,11 +119,22 @@ fn is_active(parts: &[CharacterPart], part: usize) -> bool {
     std::iter::successors(Some(part), |part| parts[*part].parent).all(|part| parts[part].active)
 }
 
-fn random_durations(parts: &[CharacterPart]) -> Result<Vec<f32>> {
-    let awake = parts.iter().enumerate().filter(|(index, _)| is_active(parts, *index));
-    let scripts = awake.flat_map(|(_, part)| &part.scripts);
-    let animations = scripts.filter(|script| script.script.name.as_ref() == "CodeAnimation");
+fn random_durations<'a>(awake: impl Iterator<Item = &'a CharacterPart>) -> Result<Vec<f32>> {
+    let animations =
+        awake.flat_map(|part| &part.scripts).filter(|script| script.script.name.as_ref() == "CodeAnimation");
     animations.map(|script| script.values.number("aditionalRandomDuration")).collect()
+}
+
+pub(crate) fn random_durations_below(
+    parts: &[CharacterPart],
+    top: usize,
+    counts: impl Fn(usize) -> bool,
+) -> Result<Vec<f32>> {
+    let above = |part: usize| std::iter::successors(Some(part), |part| parts[*part].parent);
+    let is_below = |part: &usize| above(*part).any(|above| above == top);
+    let is_active = |part: &usize| above(*part).take_while(|above| *above != top).all(|above| parts[above].active);
+    let awake = (top..parts.len()).filter(|part| is_below(part) && is_active(part) && counts(*part));
+    random_durations(awake.map(|part| &parts[part]))
 }
 
 fn parry_particles(parts: &[CharacterPart]) -> usize {
@@ -202,7 +213,9 @@ impl Anatomy {
             movement,
             joint_animations,
             knee_forces,
-            random_durations: random_durations(parts)?,
+            random_durations: random_durations(
+                parts.iter().enumerate().filter(|(index, _)| is_active(parts, *index)).map(|(_, part)| part),
+            )?,
             parry_particles: parry_particles(parts),
             nodes,
         })

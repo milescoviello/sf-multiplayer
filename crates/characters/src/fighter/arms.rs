@@ -48,6 +48,7 @@ pub struct Held {
     pub saw: Option<SawState>,
     pub(crate) punch_forces: Vec<(usize, PunchForce)>,
     pub(crate) drop_sound: i32,
+    pub(crate) is_awake: bool,
 }
 
 impl Held {
@@ -98,6 +99,7 @@ impl Held {
             saw: armament.saw.as_ref().map(|saw| SawState::new(saw, holder)),
             punch_forces: armament.punch_forces.clone(),
             drop_sound: armament.settings.drop_sound,
+            is_awake: false,
         }
     }
 

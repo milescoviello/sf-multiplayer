@@ -77,6 +77,10 @@ impl WeaponEvents {
         Ok(Self { swing_event, ready_to_shoot_event, parts: called.collect::<Result<_>>()? })
     }
 
+    pub(crate) fn has_part(&self, part: usize) -> bool {
+        self.parts.iter().any(|called| called.part == part)
+    }
+
     pub(crate) fn parts(&self) -> Vec<WeaponPart> {
         let part = |CalledPart { part, is_active, scale, animation }: &CalledPart| {
             let (has_started, is_awake) = (false, false);

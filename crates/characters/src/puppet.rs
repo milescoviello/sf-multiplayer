@@ -287,6 +287,8 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         shot: is_gun.then(shot),
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(None, lies), bar(0)] }),
         saw: None,
+        durations_of_what_it_needs: vec![],
+        durations_of_its_parts: vec![],
     }
 }
 
