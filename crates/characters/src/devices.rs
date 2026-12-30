@@ -9,7 +9,7 @@ use sf_stage::{Frame, Happening, Level, Stage};
 
 use crate::anatomy::Limb;
 use crate::beam::Beam;
-use crate::black_hole::Hole;
+use crate::black_hole::BlackHole;
 use crate::body_part::{BodyPart, Wound};
 use crate::fighter::{Brawl, Piece};
 use crate::glue::Glue;
@@ -43,7 +43,7 @@ pub struct Device {
     pub by: Option<usize>,
     pub level: Level,
     pub snake: Option<Mind>,
-    pub hole: Option<Hole>,
+    pub(crate) black_hole: Option<BlackHole>,
     pub(crate) glue: Option<Glue>,
     pub(crate) beams: Vec<Beam>,
     size_at_birth: f32,
@@ -109,6 +109,11 @@ impl Device {
 
     pub fn size(&self) -> f32 {
         self.level.tree.nodes[0].scale[0] / self.size_at_birth
+    }
+
+    pub fn size_of_the_hole(&self) -> Option<f32> {
+        let (hole, _) = parts(&self.level.tree).find(|(_, part)| matches!(part, Part::BlackHole))?;
+        Some(self.level.tree.nodes[hole].scale[0])
     }
 
     pub fn sight_lengths(&self) -> impl Iterator<Item = f32> {
@@ -181,7 +186,7 @@ impl Brawl {
             source,
             by,
             snake,
-            hole: Hole::of(&level, by),
+            black_hole: BlackHole::of(&level, by),
             glue: None,
             beams: Beam::all_of(&level),
             size_at_birth: tree.nodes.first()?.scale[0],
@@ -316,9 +321,6 @@ impl Brawl {
         for id in self.devices.keys().copied().collect::<Vec<_>>() {
             let Some(device) = self.devices.get_mut(&id) else { continue };
             device.level.end_the_frame(stage);
-            if let Some(hole) = &mut device.hole {
-                hole.measure(&device.level);
-            }
             self.hear_the_device(stage, id);
             self.send_the_beams_back(stage, id);
         }

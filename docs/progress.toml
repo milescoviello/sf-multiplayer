@@ -847,6 +847,27 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "the camera when it shakes" = ["matches/boss-ring-camera"]
 
 [[section.group]]
+name = "A recorded match with a black hole"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the map", "every weapon that lies around", "every bullet", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_black_hole_grows_pulls_and_kills_whom_it_reaches"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the map" = "crates/characters/src/black_hole.rs#fn tear_a_piece_off"
+"every weapon that lies around" = "test:a_black_hole_pulls_the_spawned_weapons_once_more_and_nothing_after_the_match"
+"every bullet" = "test:online_the_shooter_asks_the_server_for_a_black_hole"
+"the camera when it shakes" = "test:a_point_takes_three_numbers_and_never_a_second_try"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/black-hole-manager"]
+"every limb of both players" = ["matches/black-hole-players"]
+"what the scripts of both players know" = ["matches/black-hole-scripts"]
+"every body of the map" = ["matches/black-hole-map-parts"]
+"every weapon that lies around" = ["matches/black-hole-weapons"]
+"every bullet" = ["matches/black-hole-bullets"]
+"the camera when it shakes" = ["matches/black-hole-camera"]
+
+[[section.group]]
 name = "A recorded match with the same boss in two rounds"
 parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
   "every body of the map", "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",

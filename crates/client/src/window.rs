@@ -169,7 +169,7 @@ fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dy
     const SEED: i32 = 1;
     let mut art = Art::open(game_data)?;
     let mut local_match = LocalMatch::open(&mut art, game_data)?;
-    local_match.game.random = UnityRandom::new(SEED);
+    local_match.game.brawl.unity_random = UnityRandom::new(SEED);
     local_match.follow_a_script(script);
     let mut viewer = Viewer::new(game_data, art, 0, None, None);
     viewer.local_match = Some(local_match);

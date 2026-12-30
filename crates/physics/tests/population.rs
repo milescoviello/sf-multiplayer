@@ -124,6 +124,19 @@ fn a_new_crate_takes_the_number_of_a_removed_one_and_lands() {
 }
 
 #[test]
+fn a_reference_ends_with_its_body_although_another_takes_the_number() {
+    let mut scene = floor();
+    let gone = crate_at(&mut scene, 0.0, 2.0);
+    let reference = scene.reference_to(gone);
+    assert_eq!(scene.referred(reference), Some(gone));
+    scene.remove(gone);
+    assert_eq!(scene.referred(reference), None);
+    run(&mut scene, 1);
+    let next = crate_at(&mut scene, 0.0, 2.0);
+    assert_eq!((next, scene.referred(reference)), (gone, None));
+}
+
+#[test]
 fn a_touch_is_told_until_the_step_in_which_its_body_falls_asleep() {
     let mut scene = floor();
     let own = crate_at(&mut scene, 0.0, 0.5);

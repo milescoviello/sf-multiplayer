@@ -50,7 +50,6 @@ pub struct Game {
     pub files: Arc<GameFiles>,
     pub stage: Stage,
     pub brawl: Brawl,
-    pub random: UnityRandom,
     pub options: OptionsHolder,
     pub time: TimeHandler,
     pub manager: GameManager,
@@ -82,6 +81,7 @@ impl Game {
         stage.scene.number_from_zero();
         let mut brawl = Brawl::new(files.anatomy.clone());
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
+        brawl.unity_random = UnityRandom::new(seed);
         if let Some(camera) = &start.camera {
             brawl.hang_the_camera(&mut stage, camera);
         }
@@ -95,7 +95,6 @@ impl Game {
             multiplayer_manager: MultiplayerManager::default(),
             stage,
             brawl,
-            random: UnityRandom::new(seed),
             options: OptionsHolder::default(),
             time: TimeHandler::default(),
             controller_handler: ControllerHandler::default(),

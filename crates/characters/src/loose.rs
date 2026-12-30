@@ -272,6 +272,7 @@ impl Brawl {
         let made = lay(&self.anatomy, stage, weapon, &Transform { position: at, rotation }, (toss, self.delta_time))?;
         let body = made.body;
         self.loose.insert(body, made);
+        self.insert_into_black_hole(&stage.scene, body);
         Some(body)
     }
 
@@ -338,6 +339,9 @@ impl Brawl {
         }
         self.empties.extend(self.fighters.iter_mut().filter_map(|fighter| fighter.emptied.take()));
         let tossed = self.fighters.iter_mut().filter_map(|fighter| fighter.tossed.take());
-        self.loose.extend(tossed.map(|loose| (loose.body, loose)));
+        for loose in tossed.collect::<Vec<_>>() {
+            self.insert_into_black_hole(&stage.scene, loose.body);
+            self.loose.insert(loose.body, loose);
+        }
     }
 }

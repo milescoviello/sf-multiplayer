@@ -83,6 +83,10 @@ impl Brawl {
             let ball = &mut scene.bodies[ball];
             ball.shove(kick(ball.velocity, toward), Push::Velocity);
         }
+    }
+
+    pub(crate) fn turn_the_camera_back(&self, scene: &mut Scene) {
+        let Some(Camera { ball, .. }) = self.camera else { return };
         if self.time_scale < 1.0 {
             scene.bodies[ball].spin *= KEPT_IN_SLOW_TIME;
             scene.slow_down(ball, KEPT_IN_SLOW_TIME);

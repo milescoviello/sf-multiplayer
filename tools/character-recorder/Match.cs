@@ -48,6 +48,7 @@ namespace CharacterRecorder
             {
                 harmony.Patch(typeof(GameManager).GetMethod(name, Hidden), Own("NoteTheDraw"));
             }
+            harmony.Patch(typeof(BlackHole).GetMethod("FixedUpdate", Hidden), Own("NoteTheDraw"));
         }
 
         private static HarmonyMethod Own(string name)

@@ -177,7 +177,7 @@ WeaponPickUp..ctor	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp:
 WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the network hears of weapons on a map from Game::note_what_the_map_shares
 WeaponPickUp.InitGroundWeapon	inline	crates/stage/src/scripts/weapon_pick_up.rs::WeaponPickUp::new	calls Awake for weapons that lie on a map
 WeaponPickUp.InitNetwork	inline	crates/client/src/weapons.rs::Weapons::add	missing: the number is kept beside the weapon
-WeaponPickUp.InsertIntoBlackHole	own	crates/characters/src/black_hole.rs::Brawl::swallow_the_rest	an open hole takes every weapon that lies around
+WeaponPickUp.InsertIntoBlackHole	port	crates/characters/src/black_hole.rs::Brawl::insert_into_black_hole		alike in matches/black-hole-weapons
 WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
 WeaponPickUp.OnDestroy	port	crates/client/src/speaker.rs::Speaker::boss_weapon_is_gone	told by News::BossWeaponIsGone, also when the map leaves with the weapon
 WeaponPickUp.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::on_collision_enter	with deal_damage; no recording has a thrown weapon that hits someone

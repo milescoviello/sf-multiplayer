@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-use sf_maps::Hazard;
+use sf_maps::{Hazard, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
-use sf_physics::{BodyId, Push, Scene, ShapeId, Shown, Touched};
+use sf_physics::{BodyId, BodyReference, Push, Scene, ShapeId, Shown, Touched};
 use sf_stage::{Frame, Level, Luck, Stage};
 
 use super::rig::{UP, angle_degrees, length};
@@ -59,6 +59,8 @@ pub struct Brawl {
     pub bursts: Vec<Burst>,
     pub(crate) volleys_fired: u64,
     pub random: fastrand::Rng,
+    pub unity_random: UnityRandom,
+    pub spawned_weapons: Vec<BodyReference>,
     pub clock: f64,
     pub devices: BTreeMap<u64, Device>,
     pub levels: BTreeMap<u64, Level>,
@@ -110,6 +112,8 @@ impl Brawl {
             bursts: vec![],
             volleys_fired: 0,
             random: fastrand::Rng::with_seed(0),
+            unity_random: UnityRandom::new(0),
+            spawned_weapons: vec![],
             clock: 0.0,
             devices: BTreeMap::new(),
             levels: BTreeMap::new(),
@@ -190,6 +194,8 @@ impl Brawl {
     pub fn move_bodies(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         stage.push();
+        self.shake_the_camera(&mut stage.scene);
+        self.turn_the_camera_back(&mut stage.scene);
         self.prepare_the_levels();
         self.levels.values_mut().for_each(|level| level.before_the_step(stage));
         let statics = self.statics();
@@ -199,8 +205,11 @@ impl Brawl {
         self.turn_the_empties_upright(&mut stage.scene);
         self.is_in_a_step = true;
         self.fly(stage);
+        self.hear_the_shakes_of_the_levels();
         self.push_the_devices(stage);
-        self.pull_into_the_holes(stage);
+        self.shake_the_camera(&mut stage.scene);
+        self.update_the_black_holes(stage);
+        self.hear_the_shakes_of_the_levels();
         self.is_in_a_step = false;
         let before: Vec<Vec3> = stage.scene.bodies.iter().map(|body| body.velocity).collect();
         self.shake_the_camera(&mut stage.scene);

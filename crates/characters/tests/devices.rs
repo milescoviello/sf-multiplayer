@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, Event, Limb, MAP, Moment, Source};
+use sf_characters::{Brawl, Event, Limb, MAP, Moment, Source, Toss};
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive, Explosion, Give,
     Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, Surface, Tree,
@@ -357,7 +357,7 @@ fn a_black_hole_counts_the_step_it_is_born_in() {
     let mut field = Field::new(hole(), &[0.0]);
     let id = field.make(Source::Effect(0), vec3(0.0, 3.0, 4.0), None);
     let share = PhysicsSettings::default().step_seconds / 4.0;
-    let size = field.brawl.devices[&id].hole.as_ref().map(|hole| hole.size).expect("a hole");
+    let size = field.brawl.devices[&id].size_of_the_hole().expect("a hole");
     assert!((size / (3.0 * share * share * 4.0) - 1.0).abs() < 0.01, "{size}");
 }
 
@@ -370,6 +370,40 @@ fn a_black_hole_grows_pulls_and_kills_whom_it_reaches() {
     assert!(field.torso(0).z > before.z + 0.2, "{:?} from {before:?}", field.torso(0));
     field.pass(60);
     assert!(field.brawl.fighters[0].info.is_dead && field.is_unhurt(1));
+}
+
+#[test]
+fn a_black_hole_pulls_the_spawned_weapons_once_more_and_nothing_after_the_match() {
+    let mut field = Field::new(hole(), &[]);
+    let [spawned, other] = [-4.0, 4.0].map(|along| {
+        let body = field.brawl.lay(&mut field.stage, GUN, vec3(0.0, 9.0, along), Quat::IDENTITY, Toss::Falls);
+        body.expect("a gun that falls")
+    });
+    field.brawl.spawned_weapons.push(field.stage.scene.reference_to(spawned));
+    field.make(Source::Effect(0), vec3(0.0, 9.0, 0.0), None);
+    let kept = |field: &Field, body: usize| field.stage.scene.bodies[body].velocity.y;
+    field.pass(20);
+    let share = kept(&field, spawned) / kept(&field, other);
+    assert!((0.4..0.7).contains(&share), "{share}");
+
+    field.brawl.on_match_ended();
+    let before = [spawned, other].map(|body| kept(&field, body));
+    field.pass(1);
+    let [spawned, other] = [spawned, other].map(|body| kept(&field, body));
+    assert!(spawned < before[0] - 0.2 && other < before[1] - 0.2, "{spawned} {other} from {before:?}");
+}
+
+#[test]
+fn a_gun_dropped_beside_an_open_black_hole_joins_the_spawned_ones() {
+    let mut field = Field::new(hole(), &[]);
+    let lay = |field: &mut Field| {
+        field.brawl.lay(&mut field.stage, GUN, vec3(0.0, 9.0, 4.0), Quat::IDENTITY, Toss::Falls).expect("a gun")
+    };
+    lay(&mut field);
+    field.make(Source::Effect(0), vec3(0.0, 9.0, 0.0), None);
+    assert_eq!(field.brawl.spawned_weapons, []);
+    let dropped = lay(&mut field);
+    assert_eq!(field.brawl.spawned_weapons, [field.stage.scene.reference_to(dropped)]);
 }
 
 #[test]

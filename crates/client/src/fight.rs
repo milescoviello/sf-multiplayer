@@ -172,7 +172,7 @@ impl<'a> Fight<'a> {
                 bodies: bodies.map(|(_, body)| (*body).map(|body| self.place_of(body))).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),
-                hole: device.hole.as_ref().map(|hole| hole.size),
+                hole: device.size_of_the_hole(),
                 beams: device.sight_lengths().collect(),
                 translated: device.translated().map(|object| matrix_of(&object)).collect(),
                 on_the_root: vec![],

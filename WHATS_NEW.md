@@ -3,6 +3,17 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: black holes to the digit
+
+- A black hole goes through everything there is in the order of the game, and pulls what fell from the sky or is dropped
+  beside it twice as hard as other guns. It pulled every gun twice as hard before.
+- It lets go when the match ends. It went on pulling while the map left.
+- Its shake takes three numbers from the game's generator, and a shot that breaks a piece shakes the camera in the same
+  step, one step earlier than before.
+- In a recorded match on a map with 65 breaking pieces and five guns the match, the camera, every piece, every gun and
+  every shot are the same here in all 1,082 frames, bit for bit. The players are up to frame 582, when one of them picks
+  a gun up beside the ice (#513).
+
 ## 2026-12-30: a full lobby says so
 
 - Who joins a lobby whose four seats are taken gets the game's own refusal, and the Rust client says that there is no free

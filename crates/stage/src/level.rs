@@ -387,6 +387,10 @@ impl Level {
         found.into_iter().map(|(_, node)| node).collect()
     }
 
+    pub fn bodies_in_the_order_of_the_file(&self, is_sought: impl Fn(&Part) -> bool) -> impl Iterator<Item = BodyId> {
+        self.in_the_order_of_the_file(is_sought).into_iter().filter_map(|node| self.added.bodies[node])
+    }
+
     pub fn remove_after(&mut self, node: usize, seconds: f32) {
         self.add_script(node, Box::new(RemoveAfterSeconds { time: seconds }));
     }

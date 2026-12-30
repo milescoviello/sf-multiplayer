@@ -199,7 +199,7 @@ impl Script {
             return None;
         }
         if let Some(random) = recorded.as_ref().and_then(|recorded| recorded.random.clone()) {
-            game.random = random;
+            game.brawl.unity_random = random;
         }
         if let Some(Recorded { passed, unscaled_time: Some(unscaled_time), .. }) = recorded {
             game.clock.unscaled_time = unscaled_time - f64::from(passed.unscaled_seconds);
