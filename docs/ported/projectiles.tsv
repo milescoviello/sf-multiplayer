@@ -1,7 +1,7 @@
 ProjectileCollision..ctor	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::new	the values a script starts with	alike in arms/*
 ProjectileCollision.Start	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::new	finds its own parts	alike in arms/*
 ProjectileCollision.Update	port	crates/characters/src/projectile_collision.rs::ProjectileCollision::update	the size of its look is scale_of_its_look
-ProjectileCollision.HitObject	own	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	missing: the shot-destroys-shot part (#486), statistics and achievements
+ProjectileCollision.HitObject	own	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	missing: statistics and achievements
 ProjectileCollision.SendNetworkForceToObject	inline	crates/characters/src/projectile_collision.rs::ProjectileCollision::hit_object	force_added; the message is written in net.rs
 ProjectileCollision.AddForce	port	crates/characters/src/projectile_collision.rs::ProjectileCollision::add_force	a shot without a shooter tells nobody online
 ProjectileCollision.PlayParticles	port	crates/characters/src/projectile_collision.rs::Bullet::play_particles	the client plays the sparks and the sound

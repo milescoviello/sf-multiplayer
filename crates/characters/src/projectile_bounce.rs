@@ -31,9 +31,9 @@ impl ProjectileBounce {
 }
 
 pub(crate) fn turn_back(bullet: &mut Bullet, hit: &Hit, holder: &Holder) {
-    bullet.turn = holder.turned(look_along(reflect(bullet.toward(), hit.normal)));
-    bullet.turn = holder.levelled(bullet.turn);
-    bullet.at = holder.moved(hit.point);
+    bullet.turn_to(look_along(reflect(bullet.toward(), hit.normal)), holder);
+    bullet.level(holder);
+    bullet.stand_at(hit.point, holder);
 }
 
 fn reflect(direction: Vec3, normal: Vec3) -> Vec3 {
