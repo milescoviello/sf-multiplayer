@@ -19,7 +19,10 @@ fn known(report: &Report) -> Known<'_> {
 
 fn totals(words: &str, kinds: &[Kind], base: &Report, head: &Report) -> String {
     let (before, after) = (base.count(kinds), head.count(kinds));
-    let one = |Count { done, runs, all }: Count| format!("{done} of {all}, {runs} running");
+    let one = |Count { done, runs, uncalled, all }: Count| {
+        let uncalled = if uncalled == 0 { String::new() } else { format!(", {uncalled} never called") };
+        format!("{done} of {all}, {runs} running{uncalled}")
+    };
     if before == after {
         format!("- {words}: {}\n", one(after))
     } else {

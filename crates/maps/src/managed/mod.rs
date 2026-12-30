@@ -1,3 +1,4 @@
+mod calls;
 mod layout;
 mod metadata;
 mod methods;
@@ -5,10 +6,11 @@ mod value;
 mod wordings;
 mod words;
 
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-pub use methods::Methods;
+pub use methods::{Method, Methods};
 pub use value::{Record, Value};
 
 use crate::model::StatWords;
@@ -59,7 +61,25 @@ pub(crate) fn words_for_statistics(files: &GameFiles) -> Result<StatWords> {
 }
 
 pub fn methods_of_the_game(game_data: &Path) -> Result<Methods> {
-    methods::methods(&std::fs::read(game_data.join(LIBRARIES).join(GAME_CODE))?)
+    let libraries = game_data.join(LIBRARIES);
+    let mut names = HashSet::new();
+    for library in files_of(&libraries)?.iter().filter(|library| has_ending(library, "dll")) {
+        names.extend(calls::texts(&std::fs::read(library)?)?);
+    }
+    for file in files_of(game_data)?.iter().filter(|file| has_ending(file, "assets") || file.extension().is_none()) {
+        names.extend(calls::names_in_an_asset_file(&std::fs::read(file)?));
+    }
+    methods::methods(&std::fs::read(libraries.join(GAME_CODE))?, names)
+}
+
+fn files_of(folder: &Path) -> Result<Vec<PathBuf>> {
+    let files = std::fs::read_dir(folder)?.map(|entry| entry.map(|entry| entry.path()));
+    let files: Vec<PathBuf> = files.collect::<std::io::Result<_>>()?;
+    Ok(files.into_iter().filter(|path| path.is_file()).collect())
+}
+
+fn has_ending(file: &Path, ending: &str) -> bool {
+    file.extension().is_some_and(|own| own == ending)
 }
 
 pub fn count_scripts_and_errors(game_data: &Path) -> Result<(usize, Vec<(String, String)>)> {

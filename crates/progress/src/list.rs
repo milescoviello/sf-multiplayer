@@ -256,6 +256,7 @@ impl List {
             let port = methods.ported_to(method, code);
             let is_exact = |proof: &String| proof_is_exact(root, proof, game, pictures);
             let state = match &port {
+                None if !method.is_called => State::Uncalled,
                 None => State::Open,
                 Some(port) if port.proof.as_ref().is_some_and(is_exact) => State::Done,
                 Some(_) => State::Runs,

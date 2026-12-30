@@ -40,11 +40,19 @@ pub struct Method<'a> {
     pub class: &'a str,
     pub name: &'a str,
     pub bytes: usize,
+    pub is_called: bool,
+}
+
+#[derive(Debug, PartialEq)]
+struct Listed {
+    name: String,
+    bytes: usize,
+    is_called: bool,
 }
 
 #[derive(Default)]
 pub struct Methods {
-    bytes: BTreeMap<String, Vec<(String, usize)>>,
+    listed: BTreeMap<String, Vec<Listed>>,
     answers: BTreeMap<String, Answer>,
 }
 
@@ -68,16 +76,18 @@ impl Methods {
     fn list(&mut self, text: &str) -> Result<(), Box<dyn Error>> {
         for line in text.lines().filter(|line| !line.is_empty()) {
             let (class, methods) = line.split_once('\t').map_or((line, ""), |(class, methods)| (class, methods));
-            let sized = |method: &str| -> Result<(String, usize), Box<dyn Error>> {
-                let (name, bytes) = method.rsplit_once(':').ok_or_else(|| format!("no size: {method}"))?;
-                Ok((name.into(), bytes.parse()?))
+            let listed = |method: &str| -> Result<Listed, Box<dyn Error>> {
+                let called = method.strip_suffix(":uncalled");
+                let (name, bytes) =
+                    called.unwrap_or(method).rsplit_once(':').ok_or_else(|| format!("no size: {method}"))?;
+                Ok(Listed { name: name.into(), bytes: bytes.parse()?, is_called: called.is_none() })
             };
             let methods = if methods.is_empty() {
                 Vec::new()
             } else {
-                methods.split(' ').map(sized).collect::<Result<_, _>>()?
+                methods.split(' ').map(listed).collect::<Result<_, _>>()?
             };
-            if self.bytes.insert(class.into(), methods).is_some() {
+            if self.listed.insert(class.into(), methods).is_some() {
                 return Err(format!("two inventories for {class}").into());
             }
         }
@@ -137,11 +147,7 @@ impl Methods {
                     _ => return Err(format!("not an answer: {line}").into()),
                 }
             };
-            let known = self
-                .bytes
-                .iter()
-                .any(|(class, methods)| methods.iter().any(|(method, _)| format!("{class}.{method}") == name));
-            if !known {
+            if self.inventory_of(name).is_none() {
                 return Err(format!("the game has no method {name}").into());
             }
             if self.answers.insert(name.into(), answer).is_some() {
@@ -161,12 +167,17 @@ impl Methods {
     }
 
     pub fn classes(&self) -> impl Iterator<Item = &String> {
-        self.bytes.keys()
+        self.listed.keys()
     }
 
     pub fn of<'a>(&'a self, class: &'a str) -> impl Iterator<Item = Method<'a>> {
-        let methods = self.bytes.get(class).into_iter().flatten();
-        methods.map(move |(name, bytes)| Method { class, name, bytes: *bytes })
+        let methods = self.listed.get(class).into_iter().flatten();
+        methods.map(move |Listed { name, bytes, is_called }| Method {
+            class,
+            name,
+            bytes: *bytes,
+            is_called: *is_called,
+        })
     }
 
     pub fn ported_to(&self, method: &Method, code: &Code) -> Option<Port> {
@@ -209,11 +220,9 @@ impl Methods {
     }
 
     fn inventory_of(&self, full_name: &str) -> Option<(&str, usize)> {
-        self.bytes.iter().find_map(|(class, methods)| {
-            methods
-                .iter()
-                .find(|(method, _)| format!("{class}.{method}") == full_name)
-                .map(|(_, bytes)| (class.as_str(), *bytes))
+        self.listed.iter().find_map(|(class, methods)| {
+            let own = full_name.strip_prefix(class.as_str())?.strip_prefix('.')?;
+            methods.iter().find(|method| method.name == own).map(|method| (class.as_str(), method.bytes))
         })
     }
 }
@@ -225,7 +234,7 @@ pub fn left(root: &Path, class: Option<&&str>) -> Result<String, Box<dyn Error>>
     let mut open = Vec::new();
     for section in report.sections.iter().filter(|section| section.kind == Kind::Code) {
         for part in section.groups.iter().flat_map(|group| &group.parts) {
-            if part.state == State::Done {
+            if [State::Done, State::Uncalled].contains(&part.state) {
                 continue;
             }
             let (class_name, bytes) = if let Some(class_name) = part.name.strip_suffix(" (no methods)") {
@@ -270,7 +279,8 @@ mod tests {
 
     fn methods() -> Methods {
         let mut methods = Methods::default();
-        let inventory = "A\t.ctor:7 Awake:1 Load:20 Show:7\nA.<Load>c__Iterator0\t.ctor:7 Dispose:15 MoveNext:90";
+        let inventory =
+            "A\t.ctor:7 Awake:1 Load:20 Show:7 Hide:9:uncalled\nA.<Load>c__Iterator0\t.ctor:7 Dispose:15 MoveNext:90";
         methods.list(inventory).expect("an inventory");
         methods
     }
@@ -281,6 +291,14 @@ mod tests {
         let empty: Vec<&str> =
             methods.of("A").filter(|method| method.does_nothing().is_some()).map(|method| method.name).collect();
         assert_eq!(empty, [".ctor", "Awake"]);
+    }
+
+    #[test]
+    fn the_list_tells_what_nothing_calls() {
+        let methods = methods();
+        let uncalled: Vec<&str> =
+            methods.of("A").filter(|method| !method.is_called).map(|method| method.name).collect();
+        assert_eq!(uncalled, ["Hide"]);
     }
 
     #[test]

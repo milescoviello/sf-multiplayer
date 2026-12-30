@@ -176,7 +176,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     verdict. `cargo run -p sf-progress -- todo [CLASS]` lists every unfinished method, the largest first;
   - no row is needed for what has no code of its own: a method that is empty in the game (no code, only a return, or a
     constructor that only calls the one of its parent) is green, what the compiler makes around a coroutine has the color
-    of the coroutine's `MoveNext`, and a type without methods is green when there is a type of that name in Rust.
+    of the coroutine's `MoveNext`, and a type without methods is green when there is a type of that name in Rust;
+  - `methods.tsv` marks a method `uncalled` when no instruction of the game's code refers to it, no text in the game's
+    libraries and no name in its scenes, prefabs and assets is the same as its name, it is no message of Unity, no
+    constructor, neither virtual nor an override, and no attribute asks for it. Without a counterpart it is blue, with a
+    number of its own. What is called only by such a method stays open.
 
   `cargo run -p sf-progress -- site OUT_DIR` makes the pages locally. Parts of the game that are missing from the list
   belong into it.
