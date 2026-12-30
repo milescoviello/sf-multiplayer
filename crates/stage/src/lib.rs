@@ -269,16 +269,16 @@ impl Stage {
         (node, there): (usize, Local),
     ) {
         let (root, before) = (root.into(), local(&tree.nodes[node]));
+        tree.nodes[node].position = there.position.to_array();
         if before.position != there.position {
-            tree.nodes[node].position = there.position.to_array();
             self.write(tree, root, added, (node, Change::Place), |now, _, object| Transform {
                 position: object.position,
                 ..now
             });
         }
+        let Quat { x, y, z, w } = there.rotation;
+        tree.nodes[node].rotation = [x, y, z, w];
         if before.rotation != there.rotation {
-            let Quat { x, y, z, w } = there.rotation;
-            tree.nodes[node].rotation = [x, y, z, w];
             self.write(tree, root, added, (node, Change::Place), |now, below, object| {
                 if below { object } else { Transform { rotation: object.rotation, ..now } }
             });

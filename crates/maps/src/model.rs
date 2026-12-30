@@ -64,6 +64,7 @@ pub struct StartScene {
 pub struct BoxOfTheRoom {
     pub node: NodeId,
     pub blockers: NodeId,
+    pub particles_in_the_room: NodeId,
     pub hosts: bool,
 }
 
@@ -205,7 +206,7 @@ pub enum Part {
     AnimationEvents {
         events: Vec<crate::animation::AnimationEvent>,
     },
-    Clip(crate::animation::Clip),
+    Animator(crate::animation::Animator),
     CountsDown {
         shows: [NodeId; 4],
         seconds_each: f32,

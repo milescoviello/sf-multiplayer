@@ -55,6 +55,7 @@ pub struct Loose<'a> {
 pub struct MapNow {
     pub places: HashMap<usize, Affine3A>,
     pub looks: HashMap<usize, Look>,
+    pub playing_particles: Vec<usize>,
 }
 
 impl MapNow {
@@ -257,10 +258,19 @@ impl Painter {
         Some(world)
     }
 
-    fn move_objects(&mut self, mut map: Map, MapNow { places, looks }: &MapNow) -> (Map, Vec<Affine3A>) {
+    fn move_objects(
+        &mut self,
+        mut map: Map,
+        MapNow { places, looks, playing_particles }: &MapNow,
+    ) -> (Map, Vec<Affine3A>) {
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
+            }
+        }
+        for (node, emitter) in map.particles.iter().zip(&mut map.swarm.emitters) {
+            if playing_particles.contains(node) {
+                emitter.keep_playing();
             }
         }
         let world = map.stage.place_nodes(places.clone());

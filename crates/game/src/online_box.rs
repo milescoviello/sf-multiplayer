@@ -7,7 +7,6 @@ const SECONDS_UNTIL_IT_CLOSES: f32 = 0.5;
 
 #[derive(Clone, Debug)]
 pub struct OnlineBox {
-    pub is_open: bool,
     all_players_are_in: bool,
     counter: f32,
     done: bool,
@@ -16,11 +15,15 @@ pub struct OnlineBox {
 
 impl OnlineBox {
     pub(crate) fn new(own: BoxOfTheRoom) -> Self {
-        Self { is_open: false, all_players_are_in: false, counter: 0.0, done: false, own }
+        Self { all_players_are_in: false, counter: 0.0, done: false, own }
     }
 }
 
 impl Game {
+    pub fn particles_that_play_in_the_room(&self) -> impl Iterator<Item = usize> {
+        self.online_boxes.iter().filter(|own| own.done).map(|own| own.own.particles_in_the_room as usize)
+    }
+
     pub(crate) fn update_the_online_boxes(&mut self, seconds: f32) {
         for index in 0..self.online_boxes.len() {
             let node = self.online_boxes[index].own.node as usize;
@@ -38,9 +41,10 @@ impl Game {
         let runs = own.all_players_are_in && is_someone_alive;
         own.counter = (own.counter + if runs { seconds } else { -seconds }).clamp(0.0, 1.0);
         let closes = own.counter > SECONDS_UNTIL_IT_CLOSES;
-        (own.is_open, own.done) = (!closes, closes);
-        let BoxOfTheRoom { blockers, hosts, .. } = own.own;
+        own.done = closes;
+        let BoxOfTheRoom { node, blockers, hosts, .. } = own.own;
         if let Some(scene) = self.brawl.levels.get_mut(&START) {
+            scene.set_flag(node as usize, !closes);
             scene.switch(&mut self.stage, blockers as usize, closes);
         }
         if closes {

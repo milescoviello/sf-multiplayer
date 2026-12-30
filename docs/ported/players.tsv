@@ -351,3 +351,9 @@ WobbleRotation.Update	port	crates/characters/src/wobble_rotation.rs::WobbleRotat
 FollowRotation..ctor	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	has no values
 FollowRotation.Start	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	empty in the game
 FollowRotation.Update	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	the parts of a weapon that turn with the aim
+StayInDimension..ctor	inline	crates/characters/src/stay_in_dimension.rs::StayInDimension::late_update	the values of the files
+StayInDimension.Start	inline	crates/characters/src/stay_in_dimension.rs::StayInDimension::late_update	empty in the game
+StayInDimension.LateUpdate	port	crates/characters/src/stay_in_dimension.rs::StayInDimension::late_update	the hip; what sights turn to is Fighter::aim_the_sight	alike in matches/online-room-players
+KeepLocalPositionButStayInDimention..ctor	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the values of the files
+KeepLocalPositionButStayInDimention.Start	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the place is that of the files
+KeepLocalPositionButStayInDimention.LateUpdate	port	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight

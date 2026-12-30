@@ -22,6 +22,7 @@ use crate::punch_force::{self, PunchForce};
 use crate::saw::SawState;
 use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
+use crate::stay_in_dimension::StayInDimension;
 use crate::weapon_pick_up::WeaponPickUp;
 
 pub(crate) const FIRST_LAYER: u8 = 8;
@@ -164,6 +165,7 @@ impl Brawl {
         self.move_over(&mut stage.scene, &bodies, &holder);
         let mut fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
         fighter.is_network_match = self.is_network_match;
+        StayInDimension::late_update(&fighter, &self.anatomy, stage);
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,
             None => self.fighters.push(fighter),

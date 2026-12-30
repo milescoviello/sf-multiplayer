@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: the lids of the online boxes
+
+- The two lids of each box in the online room move with the game's own animation: they hang open, and close when everyone
+  has been in the box for half a second, while the particles above it play. They stayed open before.
+- A player who runs into a lid, stands on it or is shut in by it moves as in the game. A new recorded match, a walk through
+  the door and into a box, is exact in all its 659 frames.
+- After a move of a whole player at once the hip comes back into the plane as in the game, and its collider with it.
+
 ## 2026-12-30: crates and doors move as in the game in a whole fight
 
 - The crates of the ten desert maps, twelve on a western map and twenty on a winter map are drawn between their last two
@@ -50,7 +58,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - The camera follows to the other side, and so does the view when everyone comes back.
 - Once everyone has been in a box for half a second it closes. Without Steam the game then goes dark, says "STEAM is not
   initialized" and starts over, and so does the Rust client.
-- Whoever goes through the door runs on there as in the game to the last digit, up to the boxes. Their lids do not move yet.
+- Whoever goes through the door runs on there as in the game to the last digit.
 - In matches the search trees of the engine are now ready in the same frame as in the game, in all 6,281 frames of five
   matches.
 

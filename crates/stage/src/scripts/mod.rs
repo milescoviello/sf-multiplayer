@@ -3,9 +3,9 @@ mod add_force_over_time;
 mod add_force_to_all_rigidbody_children;
 mod animation_events;
 mod animation_target;
+mod animator;
 mod billboard;
 mod blink_object;
-mod clip;
 mod code_animation;
 mod code_state_animation;
 mod collision_event;
@@ -55,6 +55,7 @@ use add_force::AddForce;
 use add_force_over_time::AddForceOverTime;
 use add_force_to_all_rigidbody_children::AddForceToAllRigidbodyChildren;
 use animation_events::AnimationEvents;
+use animator::Animator;
 use billboard::Billboard;
 use blink_object::BlinkObject;
 use collision_event::CollisionEvent;
@@ -152,6 +153,7 @@ pub trait Script: Copied + Send {
     fn collide(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
     fn network_force_destruction(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
     fn set_state1(&mut self, _: bool) {}
+    fn set_flag(&mut self, _: bool) {}
     fn weapon_pick_up(&mut self) -> Option<&mut WeaponPickUp> {
         None
     }
@@ -180,7 +182,7 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
     Some(match part {
         Part::CodeAnimation(own) => Box::new(CodeAnimation::awake(own, moment)),
         Part::StateAnimation(own) => Box::new(CodeStateAnimation::start(own, moment)),
-        Part::Clip(clip) => Box::new(clip::Player::new(clip, moment)),
+        Part::Animator(own) => Box::new(Animator::new(own, moment)),
         Part::AnimationEvents { events } => Box::new(AnimationEvents::of(events)),
         Part::FacesTheCamera => Box::new(Billboard),
         Part::Spin { degrees_per_second, start_seconds, delay, curve } => {

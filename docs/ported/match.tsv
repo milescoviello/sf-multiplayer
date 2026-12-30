@@ -59,7 +59,7 @@ OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missin
 OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with
 OnlineBox.Start	inline	crates/game/src/online_box.rs::OnlineBox::new	finds the other parts of the game
 OnlineBox.CheckPlayers	port	crates/game/src/online_box.rs::Game::check_players
-OnlineBox.Update	own	crates/game/src/online_box.rs::Game::update_a_box	missing: the lids, the particles and the time until it gives up
+OnlineBox.Update	own	crates/game/src/online_box.rs::Game::update_a_box	missing: the time until it gives up; has tests
 OnlineBox.Awake	missing
 OnlineBox.Joined	missing
 OnlineBox.StartLoading	missing

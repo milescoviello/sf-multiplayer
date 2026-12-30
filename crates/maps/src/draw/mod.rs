@@ -24,6 +24,7 @@ pub use image::{Image, PixelFormat};
 pub use made::{Pictures, ShakingCamera};
 pub use material::{Material, Texturing};
 pub use mesh::{Mesh, Vertex};
+pub(crate) use particles::PARTICLE_SYSTEM;
 pub use particles::{
     Amount, Burst, Gradient, Limit, Moment, Noise, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Tint,
 };
@@ -429,7 +430,7 @@ impl Art {
             voices.extend(self.voice(index, raw)?);
             glows.extend(self.glows(hierarchy, raw)?);
             beam_ends.extend(self.beam_end(hierarchy, raw)?.map(|end| (index, end)));
-            let system = raw.components.iter().find(|part| part.class == particles::PARTICLE_SYSTEM);
+            let system = raw.components.iter().find(|part| part.class == PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
                 let owner = |pointer| hierarchy.owner(&self.files, &system.at, pointer);
                 let system = particles::particle_system(system.at.read()?, owner)?;

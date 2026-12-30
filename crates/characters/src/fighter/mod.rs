@@ -7,7 +7,7 @@ mod saw;
 
 use std::collections::BTreeMap;
 
-use sf_physics::math::{Transform, Vec3, vec3};
+use sf_physics::math::Vec3;
 use sf_physics::unity::Object;
 use sf_physics::{Balance, BodyId, Push, Scene};
 use sf_stage::{Frame, Stage};
@@ -30,6 +30,7 @@ use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
 use crate::loose::{Empty, Loose};
 use crate::set_color_when_damaged::SetColorWhenDamaged;
 use crate::set_movement_ability::SetMovementAbility;
+use crate::stay_in_dimension::StayInDimension;
 use crate::wings::Wings;
 use crate::{
     CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RigidbodySettings,
@@ -196,27 +197,7 @@ impl Fighter {
             bodies,
         };
         fighter.movement_ability.boss_health.attach_boss(&fighter.health_handler);
-        fighter.keep_the_hip_in_line(scene);
         fighter
-    }
-
-    /// The game writes the hip's place anew each frame, and the engine takes no notice unless that changes it.
-    fn keep_the_hip_in_line(&self, scene: &mut Scene) {
-        let hip = self.body(Limb::Hip);
-        let local = scene.local_of_the_object(hip).position;
-        let Vec3 { y, z, .. } = self.holder.point(local);
-        let kept = self.holder.inverse_point(vec3(0.0, y, z));
-        if kept != local {
-            let body = &mut scene.bodies[hip];
-            let rotation = body.pose().rotation.normalized();
-            body.set_pose(&Transform { position: self.holder.point(kept), rotation });
-            body.sleep.disturb();
-            scene.start_smoothing_over(hip);
-            scene.body_was_placed(hip);
-            if let Some(object) = scene.stored_places.get_mut(&hip) {
-                object.position = kept;
-            }
-        }
     }
 
     pub(crate) fn body(&self, limb: Limb) -> BodyId {
@@ -315,7 +296,7 @@ impl Fighter {
             part.start(&self.health_handler);
             part.late_update(&self.health_handler);
         }
-        self.keep_the_hip_in_line(&mut stage.scene);
+        StayInDimension::late_update(self, anatomy, stage);
         self.carry_the_aim(&stage.scene);
         if let Some(held) = &mut self.held
             && let Some((saw, state)) = anatomy.armory[held.weapon].saw.as_ref().zip(held.saw.as_mut())
