@@ -161,11 +161,11 @@ impl Constraint {
 }
 
 impl Side {
-    fn new([a, b]: [&Mover; 2], Held { points, patch, .. }: &Held, rates: &Rates, four: bool) -> Self {
+    fn new([a, b]: [&Mover; 2], Held { points, surface, patch, .. }: &Held, rates: &Rates, four: bool) -> Self {
         let normal = points[0].normal;
         let squared = if four { 1.0 } else { sse::dot(normal, normal) };
         let masses = [a.inverse_mass * squared, -b.inverse_mass * squared];
-        let surface = patch.surface;
+        let surface = *surface;
         Self {
             normal,
             points: points.iter().map(|point| row(point, normal, masses, [a, b], surface, rates, four)).collect(),

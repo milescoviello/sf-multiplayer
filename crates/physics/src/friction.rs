@@ -77,16 +77,19 @@ pub struct Patch {
 pub struct Held {
     normal: Vec3,
     pub points: Vec<Contact>,
+    pub surface: Surface,
     pub patch: Patch,
 }
 
 /// A bug of the engine: of four constraints solved at once it drops the patches that nothing touches any more from the
-/// lists of points but not from the patches, so points hold on to the anchors of the wrong patch.
+/// lists of points but not from the patches, so points hold on to the anchors of the wrong patch. How well they hold still
+/// comes from the points.
 pub fn held(old: &[Patch], points: &[Point], [a, b]: [&Transform; 2], four_at_once: bool) -> Vec<Held> {
     let mut patches: Vec<Held> = Vec::with_capacity(old.len() + 1);
     for patch in old {
         if !patch.broken && patch.anchors.0[0].is_some() && still_fits(patch, a, b) {
-            patches.push(Held { normal: a.rotation.rotate(patch.normals[0]), points: vec![], patch: *patch });
+            let normal = a.rotation.rotate(patch.normals[0]);
+            patches.push(Held { normal, points: vec![], surface: patch.surface, patch: *patch });
         }
     }
     let mut rest = points;
@@ -98,7 +101,7 @@ pub fn held(old: &[Patch], points: &[Point], [a, b]: [&Transform; 2], four_at_on
         if index == patches.len() {
             let own = [a.rotation.rotate_inverse(normal), b.rotation.rotate_inverse(normal)];
             let patch = Patch { normals: own, surface, anchors: Anchors::default(), broken: false };
-            patches.push(Held { normal, points: vec![], patch });
+            patches.push(Held { normal, points: vec![], surface, patch });
         }
         patches[index].points.splice(0..0, stretch.iter().map(|point| point.contact));
     }
@@ -113,6 +116,7 @@ pub fn held(old: &[Patch], points: &[Point], [a, b]: [&Transform; 2], four_at_on
     for index in 0..patches.len() {
         if !patches[index].points.is_empty() {
             patches[kept].points = std::mem::take(&mut patches[index].points);
+            patches[kept].surface = patches[index].surface;
             kept += 1;
         }
     }
@@ -181,4 +185,49 @@ fn grow(patch: &mut Patch, contacts: &[Contact], a: &Transform, b: &Transform) {
 
 fn into(frame: &Transform, place: Vec3) -> Vec3 {
     frame.rotation.rotate_inverse(place - frame.position)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Combine, Patch, Surface, held};
+    use crate::manifold::Contact;
+    use crate::math::{Transform, Vec3, vec3};
+    use crate::merge::Point;
+
+    fn with_friction(friction: f32) -> Surface {
+        Surface {
+            static_friction: friction,
+            dynamic_friction: friction,
+            bounce: 0.0,
+            friction_combine: Combine::Minimum,
+            bounce_combine: Combine::Average,
+        }
+    }
+
+    fn touches(normal: Vec3, surface: Surface, places: [Vec3; 2]) -> [Point; 2] {
+        places.map(|point| Point { contact: Contact { point, normal, separation: 0.0 }, surfaces: [surface; 2] })
+    }
+
+    #[test]
+    fn four_at_once_take_the_anchors_of_the_touch_before_but_keep_their_own_friction() {
+        const UP: Vec3 = vec3(0.0, 1.0, 0.0);
+        const TO_THE_SIDE: Vec3 = vec3(1.0, 0.0, 0.0);
+        const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
+        let (rough, smooth) = (with_friction(0.6), with_friction(0.0));
+        let frames = [&Transform::IDENTITY; 2];
+        let on_the_ground = touches(UP, rough, [vec3(0.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0)]);
+        let at_the_wall = touches(TO_THE_SIDE, smooth, [vec3(1.0, 0.0, 0.0), vec3(1.0, 1.0, 0.0)]);
+        let ended = held(&[], &touches(FORWARD, rough, [Vec3::ZERO, UP]), frames, false)[0].patch;
+        let now = [on_the_ground, at_the_wall].concat();
+
+        let own = |four_at_once: bool| -> Vec<(Vec3, f32, Vec3)> {
+            let held = held(&[ended], &now, frames, four_at_once);
+            let second_anchor = |patch: &Patch| patch.anchors.iter().nth(1).expect("two anchors").on_a;
+            held.iter()
+                .map(|held| (held.points[0].normal, held.surface.static_friction, second_anchor(&held.patch)))
+                .collect()
+        };
+        assert_eq!(own(false), [(UP, 0.6, vec3(0.0, 0.0, 1.0)), (TO_THE_SIDE, 0.0, vec3(1.0, 1.0, 0.0))]);
+        assert_eq!(own(true), [(UP, 0.6, UP), (TO_THE_SIDE, 0.0, vec3(0.0, 0.0, 1.0))]);
+    }
 }
