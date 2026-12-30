@@ -1,19 +1,18 @@
-use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::rc::Rc;
 
 use sf_characters::CharacterStats;
+use sf_game::multiplayer_manager::clients;
 use sf_game::multiplayer_manager::elsewhere::{Elsewhere, WeaponFacts};
 use sf_game::{
     ConnectedClientData, KickResponse, LobbyType, MAX_SECONDS_UNTIL_AUTO_START, MapWrapper, MultiplayerManager,
-    NetworkSpawnable, Shared, Way,
+    NetworkSpawnable, OptionsHolder, Shared, Way,
 };
 use sf_physics::math::{Vec3, vec3};
 use sf_protocol::SteamId;
 
 use crate::{bytes, name, number, packet, user, yes};
 
-const LOBBY: SteamId = SteamId(0x0184_0000_0000_0077);
+pub const LOBBY: SteamId = SteamId(0x0184_0000_0000_0077);
 const FIRST_ROLL: i32 = 1000;
 pub const FIRST_MADE: usize = 10_000;
 
@@ -74,7 +73,12 @@ pub struct Match {
     pub parts: Vec<String>,
     pub player_ids: BTreeMap<usize, usize>,
     pub doomed: Vec<usize>,
-    next_roll: Rc<Cell<i32>>,
+    pub next_roll: i32,
+    pub shows_the_loading_screen: bool,
+    pub is_there_a_box: bool,
+    pub logs: bool,
+    pub seconds: f32,
+    pub options: OptionsHolder,
     pub told: Vec<String>,
 }
 
@@ -83,6 +87,8 @@ impl Match {
         let mut manager = MultiplayerManager::new();
         (manager.steam.own, manager.steam.lobby_owner, manager.steam.server_real_time) = (user("a"), user("a"), 7);
         manager.matchmaking_handler.lobby = LOBBY;
+        manager.steam.is_initialized = true;
+        manager.packet_handler.has_handler = true;
         manager.steam.lobby_member_limit = 4;
         let last_map = MapWrapper { map_type: 0, map_data: vec![0; 4] };
         let lobby_data =
@@ -92,12 +98,13 @@ impl Match {
             last_map,
             players_here: 1,
             lobby_data: lobby_data.into(),
-            next_roll: Rc::new(Cell::new(FIRST_ROLL)),
+            next_roll: FIRST_ROLL,
             ..Self::default()
         }
     }
 
     pub fn play(mut self, steps: &str) -> String {
+        self.know_the_lobby(LOBBY);
         for step in steps.split("; ") {
             let words: Vec<&str> = step.split(' ').collect();
             let is_known = self.prepare(&words)
@@ -106,7 +113,12 @@ impl Match {
                 || self.arrive(&words)
                 || self.pass_on(&words)
                 || self.spawn(&words)
-                || self.speak_of_clients(&words);
+                || self.speak_of_clients(&words)
+                || self.prepare_steam(&words)
+                || self.speak_of_the_lobby(&words)
+                || self.handle_packets(&words)
+                || self.read_packets(&words)
+                || self.count_what_is_sent(&words);
             assert!(is_known, "no step {step}");
             self.tell_the_packets();
         }
@@ -142,9 +154,9 @@ impl Match {
             ["fight"] => self.in_fight = true,
             ["player", seat] => manager.local_player_index = number(seat),
             ["at", time] => manager.packet_handler.unscaled_time = number(time),
-            ["type", "Private"] => manager.lobby_type = LobbyType::Private,
-            ["type", "FriendsOnly"] => manager.lobby_type = LobbyType::FriendsOnly,
-            ["type", "Public"] => manager.lobby_type = LobbyType::Public,
+            ["type", "Private"] => manager.matchmaking_handler.lobby_type = LobbyType::Private,
+            ["type", "FriendsOnly"] => manager.matchmaking_handler.lobby_type = LobbyType::FriendsOnly,
+            ["type", "Public"] => manager.matchmaking_handler.lobby_type = LobbyType::Public,
             ["weapon", index, own] => _ = manager.spawned_weapons.set(number(index), thing(own)),
             ["clients", ref clients @ ..] => {
                 let client = |who: &&str| {
@@ -337,13 +349,7 @@ impl Match {
         true
     }
 
-    pub fn dice(&self) -> impl FnMut() -> i32 + use<> {
-        let next_roll = self.next_roll.clone();
-        move || next_roll.replace(next_roll.get() + 1)
-    }
-
     fn speak_of_clients(&mut self, words: &[&str]) -> bool {
-        let mut roll = self.dice();
         let manager = &mut self.manager;
         match *words {
             ["GetPlayersInLobby", ref excluded @ ..] => {
@@ -381,10 +387,11 @@ impl Match {
             ["KickPlayer", seat, "IdleTooLong"] => manager.kick_player(number(seat), KickResponse::IdleTooLong),
             ["KickPlayer", seat, _] => manager.kick_player(number(seat), KickResponse::DidNotRecievePackages),
             ["OnPlayerJoined", own] => manager.on_player_joined(user(own)),
-            ["OnClientJoined", data] => manager.on_client_joined(&bytes(data), &mut roll),
+            ["OnClientJoined", data] => clients::on_client_joined(self, &bytes(data)),
             ["RequestPlayerIndex"] => manager.request_player_index(self.saved_devices, self.players_alive),
-            ["PingAllUsers"] => manager.ping_all_users(&mut roll),
-            ["PingUser", own] => manager.ping_user(user(own), roll()),
+            ["PingAllUsers"] => clients::ping_all_users(self),
+            ["PingUser", own] => clients::ping_user(self, user(own)),
+            ["FlushChannel", channel] => manager.flush_channel(number(channel)),
             ["UpdatePingForUser", own, ping] => manager.update_ping_for_user(user(&own["USER".len()..]), number(ping)),
             ["pings"] => {
                 let pings = manager.connected_clients.iter().flatten().map(|own| own.ping_in_ms.to_string());

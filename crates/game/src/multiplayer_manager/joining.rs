@@ -9,6 +9,7 @@ use super::elsewhere::{AfterTheDownload, Elsewhere, WeaponToMake};
 use super::numbers::Shared;
 use crate::connected_client_data::ConnectedClientData;
 use crate::map_wrapper::MapWrapper;
+use crate::matchmaking_handler::{disconnect, set_lobby_joinable, try_reconnect};
 use crate::p2p_package_handler::Way;
 use crate::steam::LobbyType;
 
@@ -29,7 +30,8 @@ pub(super) enum Routine {
 }
 
 pub fn start(game: &mut impl Elsewhere) {
-    game.disconnect(false);
+    game.manager().packet_handler.init();
+    disconnect(game, false);
 }
 
 pub fn on_match_start(game: &mut impl Elsewhere) {
@@ -38,7 +40,7 @@ pub fn on_match_start(game: &mut impl Elsewhere) {
 
 pub fn on_scene_started(game: &mut impl Elsewhere) {
     let manager = game.manager();
-    manager.is_network_match = true;
+    manager.matchmaking_handler.is_network_match = true;
     manager.last_time_stamp = manager.steam.server_real_time;
     manager.clear_weapons();
     manager.clear_destructible_pieces();
@@ -101,7 +103,7 @@ fn close_the_box(game: &mut impl Elsewhere) {
 
 fn become_the_host(game: &mut impl Elsewhere) {
     game.go_back();
-    if game.manager().lobby_type != LobbyType::Public {
+    if game.manager().matchmaking_handler.lobby_type != LobbyType::Public {
         game.set_lever_active();
     }
     let players_here = game.kill_all_players();
@@ -115,14 +117,14 @@ fn become_the_host(game: &mut impl Elsewhere) {
         game.manager().spawn_all_players_on_this_machine();
     }
     game.let_the_text_stay();
-    game.set_lobby_joinable(true);
+    set_lobby_joinable(game);
 }
 
 pub fn on_init_from_server(game: &mut impl Elsewhere, data: &[u8]) {
     const ACCEPTED: u8 = 1;
     game.init_the_ui();
     if data.first() != Some(&ACCEPTED) {
-        game.try_reconnect();
+        try_reconnect(game);
         return;
     }
     game.box_joined();
@@ -193,7 +195,7 @@ fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) {
     game.kill_all_players();
     let (seat_count, own) = (game.manager().connected_clients.len(), game.manager().steam.own);
     let Some(welcome) = Welcome::read(data, seat_count, own) else { return };
-    let is_private = game.manager().lobby_type != LobbyType::Public;
+    let is_private = game.manager().matchmaking_handler.lobby_type != LobbyType::Public;
     game.set_last_map_number(welcome.map.clone());
     let is_in_lobby = game.is_in_lobby();
     for (seat, (client, stats)) in welcome.clients.into_iter().enumerate() {
@@ -360,13 +362,13 @@ pub fn go_on(game: &mut impl Elsewhere, delta_time: f32) {
                 if game.manager().has_been_accepted_from_server {
                     continue;
                 }
-                if now < max_out { wait_to_be_accepted(game.manager(), max_out, time) } else { game.try_reconnect() }
+                if now < max_out { wait_to_be_accepted(game.manager(), max_out, time) } else { try_reconnect(game) }
             }
             Routine::TimeOutIfNotInitialized { max_out } => {
                 if game.manager().has_been_initialized_from_server {
                     continue;
                 }
-                if now < max_out { game.manager().routines.push(routine) } else { game.try_reconnect() }
+                if now < max_out { game.manager().routines.push(routine) } else { try_reconnect(game) }
             }
             Routine::HostInit { until, .. } | Routine::InitDataFromServer { until, .. } if now < until => {
                 game.manager().routines.push(routine);

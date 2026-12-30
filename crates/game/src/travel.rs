@@ -362,6 +362,7 @@ impl Game {
             map.cues.push(Cue::LetGo);
         }
         if self.is_network_match() {
+            self.multiplayer_manager.packet_handler.statistics.start_recording();
             self.time.manager_time = 0.0;
             self.happened.push(Happening::ReadyUp);
             self.manager.routines.push(Routine::InitSyncedObjects { until: self.realtime + SYNCED_AFTER });

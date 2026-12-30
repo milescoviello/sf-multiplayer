@@ -2,6 +2,7 @@ use sf_protocol::wire::{Reader, Writer};
 use sf_protocol::{MsgType, SteamId};
 
 use super::MultiplayerManager;
+use super::elsewhere::Elsewhere;
 use crate::connected_client_data::ConnectedClientData;
 use crate::p2p_package_handler::Way;
 use crate::steam::LobbyType;
@@ -20,7 +21,7 @@ impl MultiplayerManager {
     }
 
     pub fn is_allowed_to_change_options(&self) -> bool {
-        self.is_server() && self.lobby_type != LobbyType::Public
+        self.is_server() && self.matchmaking_handler.lobby_type != LobbyType::Public
     }
 
     pub(super) fn assigned(&self) -> impl Iterator<Item = &ConnectedClientData> {
@@ -99,14 +100,6 @@ impl MultiplayerManager {
         self.send_to(user, &[], MsgType::PING);
     }
 
-    pub fn on_client_joined(&mut self, data: &[u8], roll: &mut impl FnMut() -> i32) {
-        let mut data = Reader::new(data);
-        let Some((seat, client)) = data.u8().zip(data.u64()) else { return };
-        let Some(place) = self.connected_clients.get_mut(usize::from(seat)) else { return };
-        *place = Some(ConnectedClientData::new(SteamId(client)));
-        self.ping_all_users(roll);
-    }
-
     pub fn request_player_index(&mut self, saved_devices: usize, players_alive: usize) {
         let players_here = if saved_devices > 0 { saved_devices } else { players_alive };
         let mut data = Writer::default();
@@ -129,16 +122,30 @@ impl MultiplayerManager {
         }
     }
 
-    pub fn ping_all_users(&mut self, roll: &mut impl FnMut() -> i32) {
-        let own = self.steam.own;
-        let all = self.connected_clients.iter().flatten().map(|client| client.client_id);
-        let others: Vec<SteamId> = all.filter(|client| client.is_valid() && *client != own).collect();
-        for user in others {
-            self.ping_user(user, roll());
-        }
+    pub fn flush_channel(&mut self, channel: u8) {
+        self.packet_handler.inbox.remove(&channel);
     }
+}
 
-    pub fn ping_user(&mut self, user: SteamId, identifier: i32) {
-        self.send_to(user, &identifier.to_le_bytes(), MsgType::PING);
+pub fn on_client_joined(game: &mut impl Elsewhere, data: &[u8]) {
+    let mut data = Reader::new(data);
+    let Some((seat, client)) = data.u8().zip(data.u64()) else { return };
+    let Some(place) = game.manager().connected_clients.get_mut(usize::from(seat)) else { return };
+    *place = Some(ConnectedClientData::new(SteamId(client)));
+    ping_all_users(game);
+}
+
+pub fn ping_all_users(game: &mut impl Elsewhere) {
+    let manager = game.manager();
+    let own = manager.steam.own;
+    let all = manager.connected_clients.iter().flatten().map(|client| client.client_id);
+    let others: Vec<SteamId> = all.filter(|client| client.is_valid() && *client != own).collect();
+    for user in others {
+        ping_user(game, user);
     }
+}
+
+pub fn ping_user(game: &mut impl Elsewhere, user: SteamId) {
+    let identifier = game.random_range(i32::MIN, i32::MAX);
+    game.manager().send_to(user, &identifier.to_le_bytes(), MsgType::PING);
 }

@@ -37,10 +37,10 @@ MultiplayerManager.get_k_MAX_SECONDS_UNTIL_AUTO_START	inline	crates/game/src/mul
 MultiplayerManager.KickPlayer	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::kick_player		recorded in crates/game/tests/online/manager.tsv#KickPlayer
 MultiplayerManager.OnPlayerJoined	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_player_joined		recorded in crates/game/tests/online/manager.tsv#OnPlayerJoined
 MultiplayerManager.OnPlayerKicked	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_player_joined	only writes to the log in the game	recorded in crates/game/tests/online/manager.tsv#OnPlayerKicked
-MultiplayerManager.OnClientJoined	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::on_client_joined		recorded in crates/game/tests/online/manager.tsv#OnClientJoined
+MultiplayerManager.OnClientJoined	port	crates/game/src/multiplayer_manager/clients.rs#on_client_joined		recorded in crates/game/tests/online/manager.tsv#OnClientJoined
 MultiplayerManager.UpdatePingForUser	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::update_ping_for_user		recorded in crates/game/tests/online/manager.tsv#UpdatePingForUser
-MultiplayerManager.PingAllUsers	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ping_all_users		recorded in crates/game/tests/online/manager.tsv#PingAllUsers
-MultiplayerManager.PingUser	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ping_user		recorded in crates/game/tests/online/manager.tsv#PingUser
+MultiplayerManager.PingAllUsers	port	crates/game/src/multiplayer_manager/clients.rs#ping_all_users		recorded in crates/game/tests/online/manager.tsv#PingAllUsers
+MultiplayerManager.PingUser	port	crates/game/src/multiplayer_manager/clients.rs#ping_user		recorded in crates/game/tests/online/manager.tsv#PingUser
 MultiplayerManager.GetNextWeaponSpawnID	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_next_weapon_spawn_id		recorded in crates/game/tests/online/manager.tsv#GetNextWeaponSpawnID
 MultiplayerManager.GetNextSyncableObjectSpawnID	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_next_syncable_object_spawn_id		recorded in crates/game/tests/online/manager.tsv#GetNextSyncableObjectSpawnID
 MultiplayerManager.GetNextRuntimeDestructiblePieceSpawnID	port	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::get_next_runtime_destructible_piece_spawn_id		recorded in crates/game/tests/online/manager.tsv#GetNextRuntimeDestructiblePieceSpawnID
@@ -125,3 +125,4 @@ MultiplayerManager.HasFlag	inline	crates/game/src/multiplayer_manager/arriving.r
 MultiplayerManager.AssignBox	inline	crates/game/src/multiplayer_manager/joining.rs#host_init	Elsewhere::has_a_box	recorded in crates/game/tests/online/joining.tsv#HostInit
 MultiplayerManager.get_PlayerControllers	inline	crates/game/src/multiplayer_manager/leaving.rs#on_disconnected	the field players	recorded in crates/game/tests/online/joining.tsv#OnDisconnected
 MultiplayerManager.get_DefaultSyncableObject	inline	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_syncable_object	Shared::Default	recorded in crates/game/tests/online/manager.tsv#AddSyncableObject
+MultiplayerManager.FlushChannel	port	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::flush_channel		recorded in crates/game/tests/online/lobbies.tsv#FlushChannel

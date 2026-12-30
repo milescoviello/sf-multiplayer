@@ -6,7 +6,7 @@ use crate::map_wrapper::MapWrapper;
 use crate::p2p_package_handler::Way;
 
 impl MultiplayerManager {
-    pub(super) fn send_to(&mut self, user: SteamId, data: &[u8], kind: MsgType) {
+    pub(crate) fn send_to(&mut self, user: SteamId, data: &[u8], kind: MsgType) {
         self.packet_handler.send_p2p_packet_to_user(&self.steam, user, data, kind, Way::default());
     }
 

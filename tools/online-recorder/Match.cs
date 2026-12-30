@@ -14,6 +14,7 @@ class Match
     readonly List<string> told = new List<string>();
     readonly Dictionary<string, object> things = new Dictionary<string, object>();
     readonly MultiplayerManager manager;
+    readonly P2PStatistics statistics;
     object it;
     readonly GameManager game;
 
@@ -30,9 +31,20 @@ class Match
         var lobby = Objects.New<MatchmakingHandler>("lobby");
         Set(lobby, "m_Lobby", new CSteamID(Steam.Lobby));
         Set(typeof(MatchmakingHandler), "_instance", lobby);
+        Set(typeof(MatchmakingHandler), "mHasTriedJoiningOnline", false);
+        Set(typeof(MatchmakingHandler), "mIsNetworkMatch", false);
+        Set(typeof(OptionsHolder), "HP", 1);
+        Set(lobby, "mMultiplayerManager", manager);
+        foreach (string answer in new[] { "OnLobbyEnterCallResult", "OnLobbyMatchListCallResult", "OnLobbyCreatedCallResult" })
+            Set(lobby, answer, Activator.CreateInstance(FieldOf(lobby, answer).FieldType, new object[] { null }));
         var packets = Objects.New<P2PPackageHandler>("packets");
         Set(packets, "mHasHandler", true);
+        Set(packets, "mNetworkHandler", manager);
         Set(typeof(MultiplayerManager), "mPacketHandler", packets);
+        statistics = Objects.New<P2PStatistics>("statistics");
+        Set(typeof(P2PStatistics), "mPackageTypeStats", new Dictionary<P2PPackageHandler.MsgType, PacketTypeStatisticsWrap>());
+        Set(typeof(P2PStatistics), "mIsRecording", false);
+        Call("statistics.Awake", new string[0]);
         Set(typeof(MultiplayerManager), "mMatchmakingHandler", lobby);
         Set(typeof(MultiplayerManager), "mGameManager", game);
         Set(typeof(GameManager), "inFight", false);
@@ -99,6 +111,13 @@ class Match
             case "pings": told.Add("pings " + string.Join(" ", ((ConnectedClientData[])Get(manager, "mConnectedClients")).Select(own => Text(Get(own, "mPingInMs"))).ToArray())); return true;
             case "tag": Objects.New<MapInfoOnlineTag>("tag"); return true;
             case "needs": WorkshopMapsLoader.Instance.m_lastMapNeededDownloading = true; return true;
+            case "steamless": Set(Objects.FirstOf<SteamManager>(), "m_bInitialized", false); return true;
+            case "roll": Objects.NextRoll = int.Parse(with[0]); return true;
+            case "mail": Steam.Post(int.Parse(with[0]), Steam.User(with[1]), Bytes(with[2])); return true;
+            case "found": Find(with); return true;
+            case "event": Hear(with[0], with.Skip(1).ToArray()); return true;
+            case "log": Objects.Logs = true; return true;
+            case "box": Set(Objects.New<OnlineBox>("box"), "mLoadingScreenManager", Objects.FirstOf<LoadingScreenManager>()); return true;
             case "look": told.Add(with[0] + " " + Text(Get(Owner(with[0]), with[0].Split('.')[1]))); return true;
             case "numbers": told.Add("numbers " + string.Join(" ", ((Dictionary<ushort, WeaponPickUp>)Get(manager, "mSpawnedWeapons")).Values.Select(own => Text(own) + own.NetworkSpawnIndex).ToArray())); return true;
             case "ground": Ground(with[0], with[1]); return true;
@@ -142,6 +161,15 @@ class Match
         weapon.InitNetwork(id);
         Set(Objects.Part(own, typeof(NetworkSyncableObject)), "m_Index", syncIndex);
         ((Dictionary<ushort, WeaponPickUp>)Get(manager, "mSpawnedWeapons")).Add(id, weapon);
+    }
+
+    static void Find(string[] lobbies)
+    {
+        foreach (string[] own in lobbies.Select(own => own.Split(':')))
+        {
+            Steam.Found.Add(ulong.Parse(own[0]));
+            Steam.LobbyData[own[0] + " Version"] = own[1];
+        }
     }
 
     void Seat(string[] names)
@@ -194,6 +222,10 @@ class Match
         if (!name.Contains(".")) return manager;
         string owner = name.Split('.')[0];
         if (owner == "game") return game;
+        if (owner == "manager") return manager;
+        if (owner == "statistics") return statistics;
+        if (owner == "loading") return Objects.FirstOf<LoadingScreenManager>();
+        if (owner == "lobby") return MatchmakingHandler.Instance ?? Objects.FirstOf<MatchmakingHandler>();
         if (owner == "workshop") return WorkshopMapsLoader.Instance;
         return owner == "it" ? it : owner == "packets" ? Get(manager, "mPacketHandler") : TypeCalled(owner);
     }
@@ -213,18 +245,39 @@ class Match
         MethodInfo method = all.FirstOrDefault(own => Takes(own, with));
         if (method == null) throw new InvalidOperationException("no step " + name + " " + string.Join(" ", with));
         object[] values = Values(all, with);
-        object result;
+        object result = null;
+        if (Try(name, () => result = method.Invoke(method.IsStatic ? null : owner, values)) && method.ReturnType != typeof(void)) told.Add("gives " + Text(result));
+    }
+
+    bool Try(string name, Action call)
+    {
         try
         {
-            result = method.Invoke(method.IsStatic ? null : owner, values);
+            call();
+            return true;
         }
         catch (TargetInvocationException failed)
         {
             told.Add("throws " + failed.InnerException.GetType().Name);
             if (Environment.GetEnvironmentVariable("SF_WHY") != null) Console.Error.WriteLine(name + ": " + failed.InnerException);
-            return;
+            return false;
         }
-        if (method.ReturnType != typeof(void)) told.Add("gives " + Text(result));
+    }
+
+    void Hear(string kind, string[] with)
+    {
+        foreach (string owner in new[] { "lobby.", "packets." })
+        {
+            object own = Owner(owner);
+            foreach (FieldInfo field in own.GetType().GetFields(Any).Where(field => field.FieldType.Name.StartsWith("Callback`") && field.FieldType.GetGenericArguments()[0].Name == kind))
+            {
+                object callback = field.GetValue(own);
+                if (callback == null) continue;
+                Type type = field.FieldType.GetGenericArguments()[0];
+                object heard = with.Length > 0 ? Value(with[0], type) : Activator.CreateInstance(type);
+                Try(kind, () => ((Delegate)Get(callback, "m_Func")).DynamicInvoke(heard));
+            }
+        }
     }
 
     static bool Takes(MethodBase method, string[] with)
@@ -242,6 +295,15 @@ class Match
     {
         if (type == typeof(MapInfoSyncableBase)) return SyncedPart.At(text);
         if (type == typeof(MultiplayerManager)) return manager;
+        if (text == "null") return null;
+        if (type == typeof(CSteamID) && text.Length > 1) return new CSteamID(ulong.Parse(text));
+        if (type == typeof(CallResult<LobbyEnter_t>.APIDispatchDelegate)) return new CallResult<LobbyEnter_t>.APIDispatchDelegate(manager.OnServerJoined);
+        if (type == typeof(LobbyMatchList_t)) return new LobbyMatchList_t { m_nLobbiesMatching = uint.Parse(text) };
+        if (type == typeof(LobbyChatUpdate_t)) return new LobbyChatUpdate_t { m_ulSteamIDMakingChange = Steam.User(text.Split(':')[0]), m_rgfChatMemberStateChange = uint.Parse(text.Split(':')[1]) };
+        if (type == typeof(GameLobbyJoinRequested_t)) return new GameLobbyJoinRequested_t { m_steamIDLobby = new CSteamID(ulong.Parse(text.Split(':')[0])), m_steamIDFriend = new CSteamID(Steam.User(text.Split(':')[1])) };
+        if (type == typeof(PersonaStateChange_t)) return new PersonaStateChange_t { m_ulSteamID = Steam.User(text) };
+        if (type == typeof(P2PSessionRequest_t)) return new P2PSessionRequest_t { m_steamIDRemote = new CSteamID(Steam.User(text)) };
+        if (type == typeof(P2PSessionConnectFail_t)) return new P2PSessionConnectFail_t { m_steamIDRemote = new CSteamID(Steam.User(text)), m_eP2PSessionError = 4 };
         if (type == typeof(LobbyEnter_t)) return new LobbyEnter_t { m_ulSteamIDLobby = ulong.Parse(text) };
         if (type == typeof(LobbyCreated_t)) return new LobbyCreated_t { m_eResult = (EResult)int.Parse(text.Split(':')[0]), m_ulSteamIDLobby = ulong.Parse(text.Split(':')[1]) };
         if (type == typeof(ClientStats)) return new ClientStats(1, 2, 3);
@@ -250,7 +312,7 @@ class Match
         if (type == typeof(byte[])) return Bytes(text);
         if (type == typeof(CSteamID)) return new CSteamID(Steam.User(text));
         if (type == typeof(ulong) && text.StartsWith("USER")) return Steam.User(text.Substring(4));
-        if (type.IsEnum) return Enum.Parse(type, type == typeof(EP2PSend) ? "k_EP2PSend" + text : text);
+        if (type.IsEnum) return Enum.Parse(type, type == typeof(EP2PSend) ? "k_EP2PSend" + text : type == typeof(ELobbyType) ? "k_ELobbyType" + text : text);
         if (type == typeof(Vector2)) return new Vector2(Part(text, 0), Part(text, 1));
         if (type == typeof(Vector3)) return new Vector3(Part(text, 0), Part(text, 1), Part(text, 2));
         return Convert.ChangeType(text, type, CultureInfo.InvariantCulture);

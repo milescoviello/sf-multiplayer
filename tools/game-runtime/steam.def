@@ -6,6 +6,12 @@ EXPORTS
     ISteamFriends_GetPersonaName = runner.exe.ISteamFriends_GetPersonaName
     ISteamFriends_GetFriendPersonaName = runner.exe.ISteamFriends_GetFriendPersonaName
     ISteamFriends_RequestUserInformation = runner.exe.ISteamFriends_RequestUserInformation
+    ISteamFriends_GetSmallFriendAvatar = runner.exe.ISteamFriends_GetSmallFriendAvatar
+    ISteamUtils_GetImageRGBA = runner.exe.ISteamUtils_GetImageRGBA
+    RegisterCallback = runner.exe.RegisterCallback
+    UnregisterCallback = runner.exe.UnregisterCallback
+    RegisterCallResult = runner.exe.RegisterCallResult
+    UnregisterCallResult = runner.exe.UnregisterCallResult
     ISteamNetworking_SendP2PPacket = runner.exe.ISteamNetworking_SendP2PPacket
     ISteamNetworking_IsP2PPacketAvailable = runner.exe.ISteamNetworking_IsP2PPacketAvailable
     ISteamNetworking_ReadP2PPacket = runner.exe.ISteamNetworking_ReadP2PPacket

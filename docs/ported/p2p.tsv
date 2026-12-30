@@ -1,24 +1,24 @@
-P2PPackageHandler..ctor	missing		not ported yet
-P2PPackageHandler.Awake	missing		not ported yet
-P2PPackageHandler.Init	missing		not ported yet
-P2PPackageHandler.OnEnable	missing		not ported yet
-P2PPackageHandler.Update	missing		not ported yet
-P2PPackageHandler.CheckForPackagesOnChannelInMainMenu	port	crates/protocol/src/p2p.rs#check_for_packages_on_channel_in_main_menu	main-menu handler bypass has tests
-P2PPackageHandler.ReadSocketMessages	missing		not ported yet
-P2PPackageHandler.CheckForPackagesOnChannel	port	crates/protocol/src/p2p.rs#check_for_packages_on_channel	channel reads, dispatch and initialization, pause and handler gates have tests; Lidgren status messages remain in #304
-P2PPackageHandler.ReadMessageBuffer	port	crates/protocol/src/p2p.rs#read_message_buffer	initialization, obsolete timestamp and payload parsing have tests
-P2PPackageHandler.CheckMessageType	port	crates/protocol/src/p2p.rs#check_message_type	all game switch branches and responses have tests
+P2PPackageHandler..ctor	inline	crates/game/src/multiplayer_manager.rs::MultiplayerManager::new	Default: no handler yet, nothing paused	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.Awake
+P2PPackageHandler.Awake	inline	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::init	the handler is made with its manager	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.Awake
+P2PPackageHandler.Init	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::init		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.Init
+P2PPackageHandler.OnEnable	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::on_enable		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.OnEnable
+P2PPackageHandler.Update	port	crates/game/src/p2p_package_handler.rs#update		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.Update
+P2PPackageHandler.CheckForPackagesOnChannelInMainMenu	port	crates/game/src/p2p_package_handler.rs#check_for_packages_on_channel_in_main_menu		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.CheckForPackagesOnChannelInMainMenu
+P2PPackageHandler.ReadSocketMessages	missing		the sockets of a LAN match are not ported yet
+P2PPackageHandler.CheckForPackagesOnChannel	port	crates/game/src/p2p_package_handler.rs#check_for_packages_on_channel		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.CheckForPackagesOnChannel
+P2PPackageHandler.ReadMessageBuffer	port	crates/game/src/p2p_package_handler.rs#read_message_buffer	with read_message	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.ReadMessageBuffer
+P2PPackageHandler.CheckMessageType	port	crates/game/src/p2p_package_handler.rs#check_message_type		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.CheckMessageType
 P2PPackageHandler.SendP2PPacketToServer	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_p2p_packet_to_server		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.SendP2PPacketToServer
 P2PPackageHandler.GetChannelForMsgType	port	crates/protocol/src/p2p.rs#channel_for_msg_type		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.GetChannelForMsgType
 P2PPackageHandler.SendSocketP2PPacketToUser	missing		the sockets of a LAN match are not ported yet
 P2PPackageHandler.WriteMessageBuffer	port	crates/protocol/src/p2p.rs#write_message		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.WriteMessageBuffer
-P2PPackageHandler.SendP2PPacketToUser	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_p2p_packet_to_user		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.SendP2PPacketToUser
-P2PPackageHandler.SendSocketMessage	missing		not ported yet
-P2PPackageHandler.SendSocketMessage#2	missing		not ported yet
-P2PPackageHandler.ResumeNetworkTraffic	missing		not ported yet
-P2PPackageHandler.PauseNetworkTraffic	missing		not ported yet
-P2PPackageHandler.OnP2PSessionConnectFail	missing		not ported yet
-P2PPackageHandler.OnP2PSessionRequest	missing		not ported yet
-P2PPackageHandler.OnPersoneStateChanged	missing		not ported yet
-P2PPackageHandler.OnSocketStatusCallback	missing		not ported yet
-P2PPackageHandler.get_Instance	missing		not ported yet
+P2PPackageHandler.SendP2PPacketToUser	missing		the sockets of a LAN match are not ported yet
+P2PPackageHandler.SendSocketMessage#2	missing		the sockets of a LAN match are not ported yet
+P2PPackageHandler.ResumeNetworkTraffic	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::resume_network_traffic		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.PauseNetworkTraffic
+P2PPackageHandler.PauseNetworkTraffic	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::pause_network_traffic		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.PauseNetworkTraffic
+P2PPackageHandler.OnP2PSessionConnectFail	inline	crates/game/src/callback.rs::Callback::run	only writes to the log in the game	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.OnP2PSessionConnectFail
+P2PPackageHandler.OnP2PSessionRequest	port	crates/game/src/p2p_package_handler.rs#on_p2p_session_request		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.OnP2PSessionRequest
+P2PPackageHandler.OnPersoneStateChanged	inline	crates/game/src/callback.rs::Callback::run	only writes to the log in the game, which never registers it	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.OnPersoneStateChanged
+P2PPackageHandler.OnSocketStatusCallback	inline	crates/game/src/callback.rs::Callback::run	Thrown::NotImplemented	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.OnEnable
+P2PPackageHandler.get_Instance	inline	crates/game/src/p2p_package_handler.rs#update	the field packet_handler of the manager	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.Update
+P2PPackageHandler.SendP2PPacketToUser#2	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_p2p_packet_to_user		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.SendP2PPacketToUser

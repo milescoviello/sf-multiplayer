@@ -6,10 +6,11 @@ use super::elsewhere::{AfterTheDownload, ConnectionErrorType, Elsewhere};
 use super::joining::on_scene_started;
 use super::numbers::Shared;
 use crate::map_wrapper::MapWrapper;
+use crate::matchmaking_handler::{
+    LOBBY_TYPE_KEY, MatchmakingHandler, VERSION_KEY, VERSION_VALUE, disconnect, set_new_lobby_type,
+};
 use crate::p2p_package_handler::Way;
-use crate::steam::LobbyType;
-
-const VERSION_VALUE: &str = "25";
+use crate::steam::{LobbyType, SteamRequest};
 
 pub fn remove_client_from_list(game: &mut impl Elsewhere, client: SteamId) -> bool {
     let mut is_removed = false;
@@ -35,7 +36,7 @@ pub fn remove_client_from_list(game: &mut impl Elsewhere, client: SteamId) -> bo
 
 pub fn on_player_left(game: &mut impl Elsewhere, user: SteamId) {
     remove_client_from_list(game, user);
-    game.close_session(user);
+    game.ask_steam(SteamRequest::CloseP2PSessionWithUser(user));
     if !game.manager().is_server() {
         return;
     }
@@ -106,7 +107,9 @@ pub fn check_for_disconnected_players(game: &mut impl Elsewhere) {
     for seat in 0..game.manager().connected_clients.len() {
         let manager = game.manager();
         let client = manager.client_id(seat).filter(|client| *client != SteamId::UNASSIGNED);
-        if let Some(client) = client.filter(|client| !manager.steam.is_user_inside_my_lobby(*client)) {
+        if let Some(client) =
+            client.filter(|client| !MatchmakingHandler::is_user_inside_my_lobby(&manager.steam, *client))
+        {
             remove_client_from_list(game, client);
         }
     }
@@ -119,7 +122,7 @@ pub fn on_disconnected(game: &mut impl Elsewhere) {
     let players = manager.players.clone();
     for client in clients.into_iter().flatten() {
         if client.client_id.is_valid() {
-            game.close_session(client.client_id);
+            game.ask_steam(SteamRequest::CloseP2PSessionWithUser(client.client_id));
         }
         if let Some(player) = client.player_object {
             game.destroy_player(player);
@@ -130,20 +133,15 @@ pub fn on_disconnected(game: &mut impl Elsewhere) {
 
 pub fn on_kicked(game: &mut impl Elsewhere) {
     if !game.manager().is_server() {
-        game.disconnect(true);
+        disconnect(game, true);
     }
 }
 
-pub fn on_server_joined(
-    game: &mut impl Elsewhere,
-    io_failure: bool,
-    lobby: SteamId,
-    version: &str,
-    lobby_type: LobbyType,
-) {
+pub fn on_server_joined(game: &mut impl Elsewhere, io_failure: bool, lobby: SteamId) {
     if io_failure {
         return;
     }
+    let version = game.manager().steam.get_lobby_data(lobby, VERSION_KEY);
     if version != VERSION_VALUE {
         let extra = format!("Host: {version} Your: {VERSION_VALUE}");
         game.load_then_fail(ConnectionErrorType::InvalidVersion, extra);
@@ -151,7 +149,9 @@ pub fn on_server_joined(
     }
     let manager = game.manager();
     manager.matchmaking_handler.client_init_lobby_and_owner(lobby);
-    manager.lobby_type = lobby_type;
+    let Some(lobby_type) = LobbyType::with_name(manager.steam.get_lobby_data(lobby, LOBBY_TYPE_KEY)) else { return };
+    set_new_lobby_type(game, lobby_type);
+    let manager = game.manager();
     for member in manager.steam.lobby_members.clone() {
         manager.send_to(member, &[], MsgType::PING);
     }
@@ -174,10 +174,10 @@ pub fn on_server_created(game: &mut impl Elsewhere, io_failure: bool, result: u3
         game.load_then_fail(error, String::new());
         return;
     }
-    let lobby_type = game.manager().lobby_type;
-    game.set_lobby_data("LobbyType", lobby_type.name());
-    game.set_lobby_data("Version", VERSION_VALUE);
-    game.set_lobby_joinable(false);
+    let lobby_type = game.manager().matchmaking_handler.lobby_type.name();
+    game.ask_steam(SteamRequest::SetLobbyData { lobby, key: LOBBY_TYPE_KEY, value: lobby_type });
+    game.ask_steam(SteamRequest::SetLobbyData { lobby, key: VERSION_KEY, value: VERSION_VALUE });
+    game.ask_steam(SteamRequest::SetLobbyJoinable { lobby, is_joinable: false });
     game.manager().matchmaking_handler.client_init_lobby_and_owner(lobby);
     on_socket_server_created(game);
 }
@@ -188,6 +188,6 @@ pub fn on_socket_server_created(game: &mut impl Elsewhere) {
 }
 
 pub fn on_socket_server_joined(game: &mut impl Elsewhere) {
-    game.manager().lobby_type = LobbyType::Public;
+    set_new_lobby_type(game, LobbyType::Public);
     on_scene_started(game);
 }

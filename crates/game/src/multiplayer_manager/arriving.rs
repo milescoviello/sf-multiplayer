@@ -2,6 +2,7 @@ use sf_physics::math::{Vec3, vec3};
 use sf_protocol::MsgType;
 use sf_protocol::wire::Reader;
 
+use super::clients::ping_all_users;
 use super::elsewhere::{Elsewhere, Leap, Syncing, WeaponFacts, WeaponToMake};
 use super::numbers::Shared;
 use super::spawning::{SHALL_SYNC_POSITION, WEAPON};
@@ -83,7 +84,7 @@ fn sync(game: &mut impl Elsewhere, object: Shared, syncing: Syncing) {
     }
 }
 
-pub fn on_weapon_spawned(game: &mut impl Elsewhere, data: &[u8], roll: &mut impl FnMut() -> i32) {
+pub fn on_weapon_spawned(game: &mut impl Elsewhere, data: &[u8]) {
     const AS_PRESENT: u8 = 1;
     let mut data = Reader::new(data);
     let (Some(weapon), Some(y), Some(z)) = (data.u8(), data.i8(), data.i8()) else { return };
@@ -93,7 +94,7 @@ pub fn on_weapon_spawned(game: &mut impl Elsewhere, data: &[u8], roll: &mut impl
     enter_the_list(game, weapon, weapon_spawn_id);
     let syncing = Syncing { index, sync_rotation: false, dont_sync_for_seconds: 0.0, glides_like_a_weapon: true };
     sync(game, weapon, syncing);
-    game.manager().ping_all_users(roll);
+    ping_all_users(game);
     if how == AS_PRESENT {
         game.change_to_present(weapon);
     }
