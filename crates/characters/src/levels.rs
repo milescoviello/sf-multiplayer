@@ -1,13 +1,11 @@
-use std::collections::BTreeMap;
-
 use sf_maps::{Part, Tree};
 use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::{pose_rotation, stored_rotation};
-use sf_stage::{Frame, Happening, Level, Luck, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, People, Stage};
 
 use crate::devices::Source;
-use crate::fighter::Brawl;
+use crate::fighter::{Brawl, Piece};
 use crate::killing_floor;
 
 pub const MAP: u64 = 0;
@@ -80,7 +78,10 @@ impl Brawl {
     }
 
     pub(crate) fn prepare_the_levels(&mut self) {
-        let people: BTreeMap<BodyId, usize> = self.owners.iter().map(|(body, (index, _))| (*body, *index)).collect();
+        let limbs =
+            self.fighters.iter().enumerate().flat_map(|(index, own)| own.bodies.iter().map(move |rig| (*rig, index)));
+        let weapons = self.owners.iter().filter(|(_, (_, piece))| *piece == Piece::Weapon);
+        let people: People = limbs.chain(weapons.map(|(rig, (index, _))| (*rig, *index))).collect();
         self.people = people.into();
         if self.levels.is_empty() {
             return;
@@ -93,9 +94,9 @@ impl Brawl {
         self.hazards = self.levels.values().flat_map(Level::hazards).collect();
     }
 
-    pub(crate) fn pass_the_levels(&mut self, stage: &mut Stage, frame: Frame) {
-        self.prepare_the_levels();
-        self.levels.values_mut().for_each(|level| level.start_the_frame(stage, frame));
+    pub(crate) fn pass_the_levels(&mut self, stage: &mut Stage, frame: Frame, are_next: impl Fn(u64) -> bool) {
+        let next = self.levels.iter_mut().filter(|(id, _)| are_next(**id));
+        next.for_each(|(_, level)| level.start_the_frame(stage, frame));
         self.hear_the_levels(stage);
     }
 

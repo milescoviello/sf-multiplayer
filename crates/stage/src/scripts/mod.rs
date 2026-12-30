@@ -124,7 +124,7 @@ pub struct Touch {
 
 impl Touch {
     fn by_a_person(&self, moment: &Moment) -> Option<usize> {
-        moment.people.get(&self.by?).copied()
+        moment.people.owner_of(self.by?)
     }
 }
 

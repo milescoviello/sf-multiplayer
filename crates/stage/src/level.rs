@@ -8,6 +8,7 @@ use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, ShapeId};
 
 use crate::arrival::Cue;
+use crate::people::People;
 use crate::scripts::{
     RemoveAfterSeconds, RemoveOffScreen, Script, ShrinkOverTime, Touch, WeaponPickUp, act_on_an_object,
     execution_order, script_of,
@@ -35,6 +36,10 @@ pub struct Luck(Option<Box<dyn Draw>>);
 impl Luck {
     pub fn of(draw: impl FnMut(usize, [f32; 2]) -> f32 + Clone + Send + 'static) -> Self {
         Self(Some(Box::new(draw)))
+    }
+
+    pub(crate) fn is_told(&self) -> bool {
+        self.0.is_some()
     }
 
     pub fn draw(&mut self, random: &mut UnityRandom, node: usize, between: [f32; 2]) -> f32 {
@@ -135,7 +140,7 @@ struct Turn {
 pub struct Level {
     pub tree: Tree,
     pub added: Added,
-    pub people: Arc<BTreeMap<BodyId, usize>>,
+    pub people: Arc<People>,
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_online: bool,
@@ -182,7 +187,7 @@ pub struct Moment<'a> {
     pub stage: &'a mut Stage,
     pub tree: &'a mut Tree,
     pub added: &'a mut Added,
-    pub people: &'a BTreeMap<BodyId, usize>,
+    pub people: &'a People,
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_online: bool,
@@ -548,6 +553,7 @@ impl Level {
 
     fn start_the_scripts(&mut self, stage: &mut Stage, under: usize, seconds: f32) {
         self.draw_for_those_who_awake(stage, under);
+        let mut set_aside = self.set_the_draws_of_the_start_aside(stage, under);
         for node in under..self.tree.nodes.len() {
             if !is_under(&self.tree.nodes, node, under) || !is_active(&self.tree.nodes, node) {
                 continue;
@@ -562,6 +568,8 @@ impl Level {
             places.sort_by_key(|place| !is_awake_first(&self.tree.nodes[node].parts[*place]));
             for place in places {
                 let part = self.tree.nodes[node].parts[place].clone();
+                let then = set_aside.remove(&(node, place));
+                let now = then.map(|then| std::mem::replace(&mut stage.random, then));
                 let mut moment = self.moment(stage, node, seconds);
                 moment.place = place;
                 let mut script = script_of(&part, &mut moment);
@@ -569,6 +577,9 @@ impl Level {
                     script.on_enable(&mut moment);
                 }
                 let asked = moment.asked;
+                if let Some(now) = now {
+                    stage.random = now;
+                }
                 if let Some(script) = script {
                     let index = self.scripts.len();
                     let file_order = self.tree.nodes[node].file_orders.get(place).copied().unwrap_or_default();
