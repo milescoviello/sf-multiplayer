@@ -1,4 +1,4 @@
-use sf_maps::animation::{Animator as Own, Clip, Moves, Stretch, Track, Transition};
+use sf_maps::animation::{Animator as Own, Clip, Moves, Stretch, Switch, Track, Transition};
 use sf_physics::blend::{blended, blended_rotation};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, from_animated_degrees, stored_rotation};
@@ -27,6 +27,12 @@ struct Animated {
     usual: Local,
 }
 
+#[derive(Clone, Copy)]
+struct Switched {
+    node: usize,
+    is_usually_on: bool,
+}
+
 #[derive(Clone)]
 pub struct Animator {
     own: Own,
@@ -34,6 +40,7 @@ pub struct Animator {
     now: Playing,
     fade: Option<Fade>,
     animated: Vec<Animated>,
+    switched: Vec<Switched>,
 }
 
 fn value(stretches: &[Stretch], at: f32) -> f32 {
@@ -61,8 +68,11 @@ impl Animator {
                 animated.push(Animated { node, moves, usual: local(&moment.tree.nodes[node]) });
             }
         }
+        let is_usually_on = |node: usize| moment.tree.nodes[node].active;
+        let switched = own.switched_nodes().into_iter().map(|node| node as usize);
+        let switched = switched.map(|node| Switched { node, is_usually_on: is_usually_on(node) }).collect();
         let now = Playing { state: own.starts_in, rounds: 0.0 };
-        let animator = Self { own: own.clone(), flag: own.flag, now, fade: None, animated };
+        let animator = Self { own: own.clone(), flag: own.flag, now, fade: None, animated, switched };
         animator.show(moment);
         animator
     }
@@ -123,6 +133,19 @@ impl Animator {
                 }
             };
             moment.write_to(node, to);
+        }
+        self.switch(moment);
+    }
+
+    fn switch(&self, moment: &mut Moment) {
+        let Clip { seconds, switches, .. } = self.clip(self.now.state);
+        let at = self.now.rounds.fract() * seconds;
+        for Switched { node, is_usually_on } in &self.switched {
+            let own = switches.iter().find(|switch: &&Switch| switch.node as usize == *node);
+            let is_on = own.map_or(*is_usually_on, |switch| value(&switch.is_on, at) != 0.0);
+            if is_on != moment.tree.nodes[*node].active {
+                moment.set_active(*node, is_on);
+            }
         }
     }
 }

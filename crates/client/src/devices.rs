@@ -36,7 +36,8 @@ pub struct Made {
     pub size: f32,
     pub hole: Option<f32>,
     pub beams: Vec<f32>,
-    pub translated: Vec<Affine3A>,
+    pub moved_parts: Vec<Affine3A>,
+    pub switched_parts: Vec<bool>,
     pub on_the_root: Vec<(usize, Affine3A)>,
     pub switched_on: Vec<usize>,
     pub switched_off: Vec<usize>,
@@ -63,7 +64,8 @@ struct Kind {
     active: Vec<bool>,
     enabled_after: Vec<(usize, f32)>,
     beams: Vec<usize>,
-    translated: Vec<usize>,
+    moved_parts: Vec<usize>,
+    switched_parts: Vec<usize>,
     beam_ends: Vec<(usize, usize)>,
     hole: Option<usize>,
     flash: Option<usize>,
@@ -80,6 +82,7 @@ struct Shown {
     age: f32,
     switched_on: Vec<usize>,
     switched_off: Vec<usize>,
+    switched_parts: Vec<bool>,
     flashes: u32,
     hole: Option<f32>,
 }
@@ -140,7 +143,8 @@ impl Kind {
             active: scene.nodes.iter().map(|node| node.active).collect(),
             enabled_after: scene.enabled_after.clone(),
             beams: nodes().filter(|node| runs(node, "SetScaleByRayCast")).collect(),
-            translated: nodes().filter(|node| runs(node, "Translate")).collect(),
+            moved_parts: nodes().filter(|node| runs(node, "Translate") || scene.animated.contains(node)).collect(),
+            switched_parts: scene.switched.iter().copied().collect(),
             beam_ends: scene.beam_ends.clone(),
             hole: nodes().find(|node| runs(node, "BlackHole")),
             flash,
@@ -154,6 +158,10 @@ impl Kind {
     fn is_shown(&self, node: usize, shown: &Shown) -> bool {
         let is_on = |node: &usize| {
             let is_late = || self.enabled_after.iter().any(|(own, after)| own == node && shown.age >= *after);
+            let switched = self.switched_parts.iter().position(|own| own == node);
+            if let Some(is_on) = switched.and_then(|index| shown.switched_parts.get(index)) {
+                return *is_on;
+            }
             let is_on = self.active[*node] || shown.switched_on.contains(node) || is_late();
             is_on && !shown.switched_off.contains(node)
         };
@@ -181,8 +189,8 @@ impl Kind {
             {
                 return made.root * *local;
             }
-            let translated = self.translated.iter().position(|own| *own == node);
-            if let Some(place) = translated.and_then(|index| made.translated.get(index)) {
+            let moved_part = self.moved_parts.iter().position(|own| *own == node);
+            if let Some(place) = moved_part.and_then(|index| made.moved_parts.get(index)) {
                 return *place;
             }
             let body = self.bodies.iter().position(|body| *body == node);
@@ -233,6 +241,7 @@ impl Devices {
                 age: 0.0,
                 switched_on: vec![],
                 switched_off: vec![],
+                switched_parts: vec![],
                 flashes: 0,
                 hole: None,
             });
@@ -240,6 +249,12 @@ impl Devices {
             shown.saw.clone_from(&made.saw);
             shown.switched_on.clone_from(&made.switched_on);
             shown.switched_off.clone_from(&made.switched_off);
+            let before = std::mem::replace(&mut shown.switched_parts, made.switched_parts.clone());
+            for (index, part) in kind.switched_parts.iter().enumerate() {
+                if made.switched_parts[index] && !before.get(index).is_some_and(|was_on| *was_on) {
+                    shown.seen.play(&kind.sight, |node| kind.sight.is_under(node, *part));
+                }
+            }
             if made.flashes > shown.flashes {
                 let is_flash = |node: usize| kind.flash.is_some_and(|flash| kind.sight.is_under(node, flash));
                 shown.seen.play(&kind.sight, is_flash);
@@ -333,5 +348,62 @@ impl Devices {
             });
             kind.sight.ribbons(&shown.seen, |_| true).chain(lines)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::{Affine3A, Vec3};
+    use sf_characters::Source;
+    use sf_maps::draw::{Node, Scene};
+
+    use super::{Devices, Made, Thing};
+
+    fn node(parent: Option<usize>, active: bool) -> Node {
+        Node {
+            name: String::new(),
+            parent,
+            active,
+            position: [0.0; 3],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+            scripts: vec![],
+            layer: 0,
+            mass: None,
+        }
+    }
+
+    #[test]
+    fn what_an_animator_moves_and_switches_on_is_drawn_there_and_from_then_on() {
+        let nodes = vec![node(None, true), node(Some(0), true), node(Some(1), false)];
+        let scene = Scene { nodes, animated: [1].into(), switched: [2].into(), ..Scene::default() };
+        let thing = Thing::Made(Source::Effect(0));
+        let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
+        let mut seen_after = |away: f32, is_on: bool| {
+            let made = Made {
+                id: 1,
+                saw: None,
+                thing,
+                root: Affine3A::from_translation(Vec3::Y),
+                bodies: vec![],
+                is_hurting: false,
+                size: 1.0,
+                hole: None,
+                beams: vec![],
+                moved_parts: vec![Affine3A::from_translation(Vec3::new(0.0, 1.0, away))],
+                switched_parts: vec![is_on],
+                on_the_root: vec![],
+                switched_on: vec![],
+                switched_off: vec![],
+                flashes: 0,
+                glows: false,
+            };
+            devices.follow(&[made], &[], 0.1);
+            let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
+            ([1, 2].map(|part| shown.world[part].translation.z), kind.is_shown(2, shown))
+        };
+        assert_eq!(seen_after(-25.0, false), ([-25.0; 2], false));
+        assert_eq!(seen_after(-3.0, true), ([-3.0; 2], true));
+        assert_eq!(seen_after(0.0, false), ([0.0; 2], false));
     }
 }
