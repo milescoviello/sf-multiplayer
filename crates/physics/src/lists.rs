@@ -117,7 +117,7 @@ impl Scene {
         self.shapes[shape].body.map_or(Owner::Ground(shape), Owner::Body)
     }
 
-    pub(crate) fn owners(&self, key: Key) -> [Owner; 2] {
+    fn owners(&self, key: Key) -> [Owner; 2] {
         [self.owner(key.0), self.owner(key.1)]
     }
 

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use crate::body::UNIT;
 use crate::math::{Quat, Transform};
 use crate::trig::sine;
-use crate::unity::{Local, Object, stored_rotation};
+use crate::unity::{Local, stored_rotation};
 use crate::{BodyId, Scene};
 
 /// The engine smooths objects and never bodies. Scripts read the objects, so what they do in slow motion depends on it.
@@ -95,7 +95,9 @@ impl Scene {
 
     pub fn place_of_the_object(&self, body: BodyId) -> Transform {
         let local = self.local_of_the_object(body);
-        self.parents.get(&body).map_or_else(|| Object::world().holding(local), |parent| parent.holding(local)).place()
+        self.parents.get(&body).map_or(Transform { rotation: local.rotation, position: local.position }, |parent| {
+            parent.place_of_a_child(local)
+        })
     }
 }
 

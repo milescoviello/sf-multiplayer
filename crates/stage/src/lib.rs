@@ -372,7 +372,7 @@ impl Stage {
             Part::Collider(collider) if collider.enabled && !collider.trigger => outline(&collider.shape),
             _ => None,
         });
-        let shapes = self.scene.shapes_of(body).into_iter().filter(|shape| !self.scene.shapes[*shape].is_trigger);
+        let shapes = self.scene.shapes_of(body).iter().copied().filter(|shape| !self.scene.shapes[*shape].is_trigger);
         let shapes: Vec<ShapeId> = shapes.collect();
         for (shape, (center, outline)) in shapes.into_iter().zip(outlines) {
             self.scene.shapes[shape].place = unity::place_in_body(object, object, vector(center), outline);

@@ -73,6 +73,7 @@ impl Scene {
         fill(&mut self.are_bodies_here, id, true);
         self.groups.add_body(id);
         fill(&mut self.bodies, id, body);
+        fill(&mut self.shapes_of_bodies, id, vec![]);
         let number = Some(self.numbers.take());
         fill(&mut self.body_numbers, id, number);
         self.bodies_made += 1;
@@ -86,11 +87,10 @@ impl Scene {
     pub fn add_shape(&mut self, shape: Shape) -> ShapeId {
         let id = self.shape_ids.take();
         fill(&mut self.are_shapes_here, id, true);
-        self.shapes_made += 1;
-        fill(&mut self.shape_made_as, id, self.shapes_made);
         self.new_shapes.push(id);
-        if shape.body.is_none() {
-            self.fixed_numbers.insert(id, self.numbers.take());
+        match shape.body {
+            Some(body) => self.shapes_of_bodies[body].push(id),
+            None => drop(self.fixed_numbers.insert(id, self.numbers.take())),
         }
         fill(&mut self.shapes, id, shape);
         self.reach.forget(id);
@@ -206,11 +206,8 @@ impl Scene {
         }
     }
 
-    pub fn shapes_of(&self, body: BodyId) -> Vec<ShapeId> {
-        let is_own = |shape: &ShapeId| self.shapes[*shape].body == Some(body) && self.are_shapes_here[*shape];
-        let mut own: Vec<ShapeId> = (0..self.shapes.len()).filter(is_own).collect();
-        own.sort_unstable_by_key(|shape| self.shape_made_as[*shape]);
-        own
+    pub fn shapes_of(&self, body: BodyId) -> &[ShapeId] {
+        &self.shapes_of_bodies[body]
     }
 
     pub fn is_here(&self, body: BodyId) -> bool {
@@ -221,7 +218,7 @@ impl Scene {
         if !self.is_here(body) {
             return;
         }
-        for shape in self.shapes_of(body) {
+        for shape in self.shapes_of(body).to_vec() {
             self.remove_shape(shape);
         }
         let held = self.joints.iter().zip(&self.joint_ids).filter(|(joint, _)| joint.bodies.contains(&Some(body)));
@@ -291,7 +288,9 @@ impl Scene {
             self.sweep.remove(shape);
         }
         self.drop_a_shape(shape);
-        self.shapes[shape].body = None;
+        if let Some(body) = self.shapes[shape].body.take() {
+            self.shapes_of_bodies[body].retain(|own| *own != shape);
+        }
         self.leaving_shapes.push(shape);
         self.leaving_numbers.extend(self.fixed_numbers.remove(&shape));
     }

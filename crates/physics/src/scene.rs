@@ -175,8 +175,7 @@ pub struct Scene {
     pub(crate) body_ids: Ids,
     pub(crate) bodies_made: usize,
     pub(crate) made_as: Vec<usize>,
-    pub(crate) shapes_made: usize,
-    pub(crate) shape_made_as: Vec<usize>,
+    pub(crate) shapes_of_bodies: Vec<Vec<ShapeId>>,
     pub(crate) numbers: Ids,
     pub(crate) body_numbers: Vec<Option<usize>>,
     pub(crate) fixed_numbers: BTreeMap<usize, usize>,
@@ -237,8 +236,7 @@ impl Scene {
             body_ids: Ids::default(),
             bodies_made: 0,
             made_as: vec![],
-            shapes_made: 0,
-            shape_made_as: vec![],
+            shapes_of_bodies: vec![],
             numbers: Ids::all_given_back(NUMBERS_GIVEN_BACK),
             body_numbers: vec![],
             fixed_numbers: BTreeMap::new(),
@@ -436,16 +434,19 @@ impl Scene {
         for (body, above, local) in hanging {
             let before = &self.parents[&body];
             let moved = before.moved_to(&self.bodies[above].pose());
-            let has_moved = !self.bodies[above].sleep.asleep && (moved != *before || self.smoothing.has(above));
             let own = &self.bodies[body];
-            let there = moved.holding(local).place();
-            let is_carried = own.sleep.asleep && !own.is_kinematic && has_moved;
-            if is_carried {
-                self.place(body, &Transform { rotation: pose_rotation(there.rotation), ..there });
-            }
-            let own = &mut self.bodies[body];
-            if own.locks != Locks::default() && (is_carried || !own.sleep.asleep) && !own.is_kinematic {
-                own.keep_locked(there.point(own.center_in_body.position));
+            let hears_of_it = || moved != *before || self.smoothing.has(above);
+            let is_carried = own.sleep.asleep && !self.bodies[above].sleep.asleep && hears_of_it();
+            let is_put_back = own.locks != Locks::default() && (is_carried || !own.sleep.asleep);
+            if !own.is_kinematic && (is_carried || is_put_back) {
+                let there = moved.place_of_a_child(local);
+                if is_carried {
+                    self.place(body, &Transform { rotation: pose_rotation(there.rotation), ..there });
+                }
+                if is_put_back {
+                    let own = &mut self.bodies[body];
+                    own.keep_locked(there.point(own.center_in_body.position));
+                }
             }
             self.parents.insert(body, moved);
         }
@@ -507,11 +508,17 @@ impl Scene {
     }
 
     fn find_pairs_after_the_step(&mut self) {
-        self.find_pairs(&[], vec![]);
+        let shapes = (&self.shapes[..], &self.shapes_of_bodies[..]);
+        let has_moved = self.reach.follow_the_bodies(&self.bodies, shapes, self.settings.contact_offset);
+        self.pair_up(has_moved, &[], vec![]);
     }
 
-    fn find_pairs(&mut self, created: &[usize], mut early: Vec<Early>) {
+    fn find_pairs(&mut self, created: &[usize], early: Vec<Early>) {
         let has_moved = self.reach.follow(&self.bodies, &self.shapes, self.settings.contact_offset);
+        self.pair_up(has_moved, created, early);
+    }
+
+    fn pair_up(&mut self, has_moved: bool, created: &[usize], mut early: Vec<Early>) {
         let body_of = |shape: usize| self.shapes[shape].body;
         let Changes { met, lost } = if has_moved || !created.is_empty() {
             self.sweep.update(self.reach.bounds(), body_of, created)
@@ -571,7 +578,8 @@ impl Scene {
         }
         let is_filtered_anew =
             |shape: &usize| self.shapes[*shape].body.is_some_and(|body| filtered_anew.contains(&body));
-        let active = self.pairs.keys().filter(|key| !self.is_idle(key)).flat_map(|key| [key.0, key.1]);
+        let active =
+            self.pairs.keys().filter(|key| !is_idle(&self.shapes, &self.bodies, key)).flat_map(|key| [key.0, key.1]);
         let paired: BTreeSet<usize> = active.chain((0..self.shapes.len()).filter(is_filtered_anew)).collect();
         let place = |shape: usize| {
             let own = &self.shapes[shape];
@@ -585,10 +593,13 @@ impl Scene {
     }
 
     fn find_contacts(&mut self, poses: &[Transform]) -> Vec<Key> {
-        let (idle, active): (Vec<_>, Vec<_>) = self.pairs.keys().partition(|key| self.is_idle(key));
-        for key in &idle {
-            if let Some(pair) = self.pairs.get_mut(key) {
+        let (mut idle, mut active) = (Vec::new(), Vec::new());
+        for (key, pair) in &mut self.pairs {
+            if is_idle(&self.shapes, &self.bodies, key) {
                 pair.has_just_met = false;
+                idle.push(*key);
+            } else {
+                active.push(*key);
             }
         }
         self.touch(&active, poses, true);
@@ -598,19 +609,26 @@ impl Scene {
 
     fn touch(&mut self, keys: &[Key], poses: &[Transform], is_first_this_step: bool) {
         let reach = self.settings.contact_offset + self.settings.contact_offset;
-        let mut met = Vec::new();
+        let (mut met, mut parted) = (Vec::new(), Vec::new());
         self.number(keys);
-        for key in keys {
+        let mut wanted = keys.iter().peekable();
+        for (key, pair) in &mut self.pairs {
+            while wanted.next_if(|own| *own < key).is_some() {}
+            if wanted.next_if_eq(&key).is_none() {
+                continue;
+            }
             let forms = [&self.shapes[key.0].form, &self.shapes[key.1].form];
-            let Some(pair) = self.pairs.get_mut(key) else { continue };
             let touched = !pair.contacts.is_empty() || std::mem::take(&mut pair.has_met_before);
             pair.contacts = contacts::between(&mut pair.manifold, forms, [&poses[key.0], &poses[key.1]], reach);
             pair.has_just_met = !touched;
             match (touched, pair.contacts.is_empty()) {
                 (false, false) => met.push((pair.id, *key)),
-                (true, true) => self.lose(*key),
+                (true, true) => parted.push(*key),
                 _ => {}
             }
+        }
+        for key in parted {
+            self.lose(key);
         }
         met.sort_unstable();
         self.regroup(&met, is_first_this_step);
@@ -658,13 +676,6 @@ impl Scene {
         }
     }
 
-    fn is_idle(&self, key: &Key) -> bool {
-        [key.0, key.1].iter().filter_map(|shape| self.shapes[*shape].body).all(|body| {
-            let body = &self.bodies[body];
-            body.is_kinematic || body.sleep.asleep && body.sleep.is_due()
-        })
-    }
-
     fn resting(&self) -> Vec<bool> {
         let mut is_awake = vec![false; self.groups.ids_until_now()];
         for (id, body) in self.bodies.iter().enumerate() {
@@ -692,12 +703,8 @@ impl Scene {
     }
 
     fn forget_who_sleeps(&mut self) {
-        let idle: Vec<Key> = self.pairs.keys().filter(|key| self.is_idle(key)).copied().collect();
-        for key in idle {
-            if let Some(pair) = self.pairs.get_mut(&key) {
-                pair.forget();
-            }
-        }
+        let idle = self.pairs.iter_mut().filter(|(key, _)| is_idle(&self.shapes, &self.bodies, key));
+        idle.for_each(|(_, pair)| pair.forget());
     }
 
     fn wake_who_was_left(&mut self) {
@@ -794,4 +801,11 @@ impl Pair {
     pub(crate) fn forget(&mut self) {
         (self.manifold, self.patches) = (Manifold::default(), vec![]);
     }
+}
+
+fn is_idle(shapes: &[Shape], bodies: &[Body], key: &Key) -> bool {
+    [key.0, key.1].iter().filter_map(|shape| shapes[*shape].body).all(|body| {
+        let body = &bodies[body];
+        body.is_kinematic || body.sleep.asleep && body.sleep.is_due()
+    })
 }

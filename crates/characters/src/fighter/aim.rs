@@ -71,7 +71,7 @@ impl Aim {
 
     fn target(&self, base: &Object) -> Transform {
         let position = vec3(0.0, 0.0, self.distance);
-        base.holding(Local { position, rotation: Quat::IDENTITY, scale: UNIT }).place()
+        base.place_of_a_child(Local { position, rotation: Quat::IDENTITY, scale: UNIT })
     }
 
     fn place(&mut self) {

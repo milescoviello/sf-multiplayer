@@ -212,7 +212,7 @@ impl Bullet {
         let is_held = flight.own_and_parents.len() > 1;
         let own = flight.own_and_parents[0];
         let own = if is_held { own } else { Local { position: root.position, rotation: root.rotation, ..own } };
-        let place = if is_held { holder.0.holding(own).place() } else { *root };
+        let place = if is_held { holder.0.place_of_a_child(own) } else { *root };
         let settings = &flight.settings;
         let ray = sf_maps::draw::RayCastForward { mask, ..settings.forward };
         let mut bullet = Self {

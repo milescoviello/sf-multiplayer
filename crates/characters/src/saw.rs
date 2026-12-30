@@ -88,7 +88,7 @@ impl SawState {
         let world = Transform { position: saw.follows_to(followed), rotation: Quat::IDENTITY };
         let own = above.local(&world, UNIT);
         stage.put(&mut self.shell, holder.pose(), added, (self.shell_root, own));
-        self.place = above.holding(own).place();
+        self.place = above.place_of_a_child(own);
     }
 
     pub(crate) fn has_shell(&self, shape: ShapeId) -> bool {
