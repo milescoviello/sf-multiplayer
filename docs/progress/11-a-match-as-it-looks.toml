@@ -1,0 +1,59 @@
+[[section]]
+title = "A match as it looks"
+kind = "look"
+
+[[section.group]]
+name = "Frames of a recorded match"
+parts = ["the start room with two players", "a jump while the camera shakes", "a punch", "a hit and the winner's words",
+  "the flight to the next map", "a map that slides in", "a map with its name", "a weapon that lies on a map",
+  "the second map"]
+[section.group.proofs]
+"the start room with two players" = "crates/client/src/window.rs#fn go_through_a_match"
+"a jump while the camera shakes" = "crates/client/src/window.rs#fn go_through_a_match"
+"a punch" = "crates/client/src/window.rs#fn go_through_a_match"
+"a hit and the winner's words" = "crates/client/src/window.rs#fn go_through_a_match"
+"the flight to the next map" = "crates/client/src/window.rs#fn go_through_a_match"
+"a map that slides in" = "crates/client/src/window.rs#fn go_through_a_match"
+"a map with its name" = "crates/client/src/window.rs#fn go_through_a_match"
+"a weapon that lies on a map" = "crates/client/src/window.rs#fn go_through_a_match"
+"the second map" = "crates/client/src/window.rs#fn go_through_a_match"
+[section.group.compared_in]
+"the start room with two players" = ["frames/three-maps-60"]
+"a jump while the camera shakes" = ["frames/three-maps-150"]
+"a punch" = ["frames/three-maps-765"]
+"a hit and the winner's words" = ["frames/three-maps-201", "frames/three-maps-204", "frames/three-maps-230"]
+"the flight to the next map" = ["frames/three-maps-262", "frames/three-maps-300"]
+"a map that slides in" = ["frames/three-maps-340"]
+"a map with its name" = ["frames/three-maps-385", "frames/three-maps-420"]
+"a weapon that lies on a map" = ["frames/three-maps-700"]
+"the second map" = ["frames/three-maps-1000"]
+
+[[section.group]]
+name = "Frames of the online side of the join room"
+parts = ["the camera on its way there", "the boxes and their signs", "the lids of a box that closes", "the dark screen",
+  "what it says without Steam"]
+[section.group.proofs]
+"the camera on its way there" = "crates/client/src/window.rs#fn move_the_camera_rig"
+"the boxes and their signs" = "crates/client/src/online_room.rs#pub fn boards"
+"the lids of a box that closes" = "test:a_lid_fades_from_state_to_state_and_leaves_one_at_its_exact_exit_time"
+"the dark screen" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
+"what it says without Steam" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
+[section.group.compared_in]
+"the camera on its way there" = ["frames/online-room-240", "frames/online-room-245", "frames/online-room-260"]
+"the boxes and their signs" = ["frames/online-room-300", "frames/online-room-500"]
+"the lids of a box that closes" = ["frames/online-room-518", "frames/online-room-526", "frames/online-room-534"]
+"the dark screen" = ["frames/online-room-542", "frames/online-room-560", "frames/online-room-650"]
+"what it says without Steam" = ["frames/online-room-575", "frames/online-room-590", "frames/online-room-610",
+  "frames/online-room-630"]
+
+[[section.group]]
+name = "Frames of a map with hanging lasers that slides in"
+parts = ["the lasers come in with the map", "a player in front of them", "the map stands still"]
+[section.group.proofs]
+"the lasers come in with the map" = "test:a_copy_without_a_body_stands_in_for_what_hangs_while_the_map_slides"
+"a player in front of them" = "crates/client/src/fight.rs#pub fn places_on"
+"the map stands still" = "crates/client/src/fight.rs#pub fn places_on"
+[section.group.compared_in]
+"the lasers come in with the map" = ["frames/slide-254", "frames/slide-258", "frames/slide-268", "frames/slide-275"]
+"a player in front of them" = ["frames/slide-262"]
+"the map stands still" = ["frames/slide-285", "frames/slide-300", "frames/slide-320"]

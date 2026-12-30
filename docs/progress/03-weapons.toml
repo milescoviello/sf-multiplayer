@@ -1,0 +1,81 @@
+[[section]]
+title = "Weapons"
+kind = "game"
+
+[[section.group]]
+name = "Pistols"
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Pistol", "Revolver", "Deagle", "Uzi", "God pistol"]
+[section.group.compared_in]
+"Pistol" = ["arms/w00", "hits/pistol"]
+"Revolver" = ["arms/w06", "hits/revolver", "bl3/revolver"]
+"Deagle" = ["arms/w61", "hits/deagle"]
+"Uzi" = ["arms/w16"]
+"God pistol" = ["arms/w31", "blasts/god"]
+
+[[section.group]]
+name = "Rifles"
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Ak 47", "M16", "M1", "Sniper", "Sawed off", "Military shotgun", "Bouncer"]
+[section.group.compared_in]
+"Ak 47" = ["arms/w01", "hits/ak"]
+"M16" = ["arms/w60"]
+"M1" = ["arms/w32", "hits/m1"]
+"Sniper" = ["arms/w05", "hits/sniper", "bl3/sniper"]
+"Sawed off" = ["arms/w62"]
+"Military shotgun" = ["arms/w10", "hits/shotgun", "bl3/shotgun"]
+"Bouncer" = ["arms/w20", "hits/bouncer"]
+
+[[section.group]]
+name = "Explosives"
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Grenade launcher", "Thruster", "Rpg"]
+[section.group.compared_in]
+"Grenade launcher" = ["arms/w03", "blasts/grenade"]
+"Thruster" = ["arms/w12", "bl3/thruster"]
+"Rpg" = ["arms/w22", "bl3/rpg"]
+
+[[section.group]]
+name = "Snake"
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Gun", "Shotgun", "Grenade", "Launcher", "Snake minigun", "Flying snake"]
+[section.group.compared_in]
+"Gun" = ["arms/w24", "snk/s24"]
+"Shotgun" = ["arms/w37", "snk/s37"]
+"Grenade" = ["arms/w25", "blasts/snakegrenade", "snk/s25"]
+"Launcher" = ["arms/w26", "snk/s26"]
+"Snake minigun" = ["arms/w33", "snk/s33"]
+"Flying snake" = ["arms/w64", "snk/s64"]
+
+[[section.group]]
+name = "Lava"
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Spike ball", "Beam", "Stream", "Spray", "Spike gun"]
+[section.group.compared_in]
+"Spike ball" = ["arms/w38", "hits/spikes", "bl3/spikes"]
+"Beam" = ["arms/w39", "bl3/beam"]
+"Stream" = ["arms/w35", "bl3/stream"]
+"Spray" = ["arms/w36", "bl3/spray"]
+"Spike gun" = ["arms/w40", "snk/w40"]
+
+[[section.group]]
+name = "Melee"
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Sword", "Blink dagger", "Spear"]
+[section.group.compared_in]
+"Sword" = ["arms/w02"]
+"Blink dagger" = ["arms/w04"]
+"Spear" = ["arms/w63"]
+
+[[section.group]]
+name = "Other"
+by = "crates/characters/src/armory.rs#fn armament"
+parts = ["Time bubble", "Laser", "Ice gun", "Black hole", "Glue gun", "Minigun", "Flame thrower"]
+[section.group.compared_in]
+"Time bubble" = ["arms/w21", "bl3/bubble"]
+"Laser" = ["arms/w14", "hits/laser"]
+"Ice gun" = ["arms/w07", "hits/ice", "bl3/ice"]
+"Black hole" = ["arms/w41", "snk/w41"]
+"Glue gun" = ["arms/w27", "snk/w27"]
+"Minigun" = ["arms/w19"]
+"Flame thrower" = ["arms/w23", "blasts/flame"]

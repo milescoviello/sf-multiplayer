@@ -15,6 +15,8 @@ const PICTURES: (&str, &[&str]) = ("docs/compared/pictures.toml", &["client", "m
 const FRAMES: (&str, &[&str]) =
     ("docs/compared/frames.toml", &["characters", "client", "game", "maps", "physics", "stage"]);
 
+pub const FOLDER: &str = "docs/progress";
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct List {
@@ -217,6 +219,14 @@ impl Section {
 const NEW: &str = "New";
 
 impl List {
+    pub fn read(root: &Path) -> Result<Self, Box<dyn Error>> {
+        let files = std::fs::read_dir(root.join(FOLDER))?.map(|file| file.map(|file| file.path()));
+        let mut files = files.collect::<std::io::Result<Vec<_>>>()?;
+        files.sort_unstable();
+        let texts = files.iter().map(std::fs::read_to_string).collect::<std::io::Result<Vec<_>>>()?;
+        Ok(Self::parse(&texts.join("\n"))?)
+    }
+
     pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
         toml::from_str(text)
     }
@@ -345,6 +355,8 @@ impl List {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::{Facts, Group, List, Results};
     use crate::code::tests::code;
     use crate::report::{Kind, State};
@@ -365,7 +377,8 @@ mod tests {
 
     #[test]
     fn every_proof_belongs_to_a_part() {
-        let list: List = toml::from_str(include_str!("../../../docs/progress.toml")).expect("the list");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let list = List::read(&root).expect("the list");
         for group in list.section.iter().flat_map(|section| &section.group) {
             let mut proven = group.proofs.keys().chain(group.compared_in.keys());
             let stale = proven.find(|name| !group.scripts.contains(name) && !group.parts.contains(name));

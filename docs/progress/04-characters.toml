@@ -1,0 +1,65 @@
+[[section]]
+title = "Characters"
+kind = "game"
+
+[[section.group]]
+name = "Body"
+scripts = ["CharacterInformation", "RigidbodySettings", "Hip", "HealthHandler", "Head", "Torso", "LeftArm",
+  "LeftElbow", "LeftHand", "LeftKnee", "LeftLeg", "RightArm", "RightElbow", "RightHand", "RightKnee", "RightLeg",
+  "BodyPart", "FallOutPart", "CharacterStats"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+[section.group.proofs]
+"LeftArm" = "crates/characters/src/anatomy.rs#LeftArm"
+"LeftElbow" = "crates/characters/src/anatomy.rs#LeftElbow"
+"LeftHand" = "crates/characters/src/anatomy.rs#LeftHand"
+"LeftKnee" = "crates/characters/src/anatomy.rs#LeftKnee"
+"LeftLeg" = "crates/characters/src/anatomy.rs#LeftLeg"
+"RightArm" = "crates/characters/src/anatomy.rs#RightArm"
+"RightElbow" = "crates/characters/src/anatomy.rs#RightElbow"
+"RightHand" = "crates/characters/src/anatomy.rs#RightHand"
+"RightKnee" = "crates/characters/src/anatomy.rs#RightKnee"
+"RightLeg" = "crates/characters/src/anatomy.rs#RightLeg"
+
+[[section.group]]
+name = "Movement"
+scripts = ["Movement", "Standing", "Balance", "DragHandler", "StepController", "Rotation", "RigidbodyMovement",
+  "CheckForGroundCollision", "StayInDimension", "Controller", "KeepUpUsingDot", "HelpUp", "SetMovementAbility",
+  "MovementAbility", "Walkable", "NoRotation", "KeepLocalPositionButStayInDimention", "CharacterActions",
+  "PlayerActions"]
+open = ["ControllerHandler"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+[section.group.proofs]
+"DragHandler" = "crates/characters/src/drag_handler.rs#fn update"
+"RigidbodyMovement" = "crates/characters/src/anatomy.rs#rigs_to_move"
+"CheckForGroundCollision" = "crates/characters/src/check_for_ground_collision.rs#fn collide"
+"StayInDimension" = "crates/characters/src/stay_in_dimension.rs#fn late_update"
+"Controller" = "crates/characters/src/controller.rs#fn update"
+
+[[section.group]]
+name = "Fighting"
+scripts = ["BlockHandler", "AimTarget", "Fighting", "PunchForce", "Blink", "GrabHandler", "Grabber", "Armor",
+  "ReachForPlayer", "TargetHolder", "TeamHolder"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+
+[[section.group]]
+name = "Weapons in hand"
+scripts = ["Weapon", "Weapons", "WeaponPickUp", "StickyObject", "Glue", "IceEffect", "IsBeingThrown",
+  "BowHandler", "ArrowHandler", "Shoot"]
+all_compared_in = ["arms/*"]
+
+[[section.group]]
+name = "Posing"
+scripts = ["JointAnimation", "Animations", "RigidWobble"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+[section.group.proofs]
+"Animations" = "crates/characters/src/animations.rs#fn run"
+
+[[section.group]]
+name = "Enemies"
+scripts = ["AI", "RemoveAI", "RayCast"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]
+
+[[section.group]]
+name = "Forces"
+scripts = ["ForceEvent", "AddForceByTrigger", "AttachObject", "AddForceByWobble"]
+all_compared_in = ["plays/*", "moves/*", "touch/*"]

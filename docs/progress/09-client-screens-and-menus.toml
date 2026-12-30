@@ -1,0 +1,42 @@
+[[section]]
+title = "Client: screens and menus"
+kind = "look"
+
+[[section.group]]
+name = "Screens"
+parts = ["win text", "countdown", "options", "map name and author", "win counter"]
+open = ["main menu", "lobby list", "score", "level editor maps", "workshop maps", "custom map authors", "online win history"]
+[section.group.proofs]
+"win text" = "crates/client/src/announcer.rs#fn praise"
+"countdown" = "crates/client/src/announcer.rs#fn count_down"
+"options" = "crates/client/src/options.rs#pub struct Options"
+"map name and author" = "crates/client/src/announcer.rs#fn assign_new_map"
+"win counter" = "crates/client/src/win_counter.rs#fn toggle"
+
+[[section.group]]
+name = "What they are made of"
+scripts = ["AnimationSequence", "AspectFix", "BarsHandler", "Button", "CanvasScaler", "ContentSizeFitter",
+  "CustomMapInfoSubscriberHandler", "EventSystem", "GraphicRaycaster", "GridLayoutGroup", "HorizontalLayoutGroup",
+  "Image", "KeybindingButtonHandler", "KeybindingText", "LoadingScreenManager", "MapCategoryTAG",
+  "MapSelectionHandler", "MapSelectionPreviewUI", "Maps", "Mask", "MatchmakingHandler", "OnlinePlayerUI",
+  "OptionsButton", "OptionsHolder", "PauseManager", "RectMask2D", "ResolutionSetting", "ScrollRect", "Scrollbar",
+  "ServerLobbyTextUI", "SetImageColor", "SetImageColorByID", "SetTextColorOnSelected", "SingleWeaponCellUI",
+  "TMP_InputField", "TextMeshPro", "TextMeshProUGUI", "Toggle", "VerticalLayoutGroup", "Vicotory", "WhiteTextOnHover",
+  "WinCounterUI", "WinText"]
+[section.group.proofs]
+"Maps" = "crates/game/src/travel.rs#fn update_the_maps"
+"MapSelectionHandler" = "crates/game/src/map_selection_handler.rs#fn get_random_next_level"
+"OptionsHolder" = "crates/game/src/options_holder.rs#fn get_options_data"
+"CustomMapInfoSubscriberHandler" = "crates/client/src/announcer.rs#fn assign_new_map"
+"WinCounterUI" = "crates/client/src/win_counter.rs#fn refresh"
+"WinText" = "crates/client/src/announcer.rs#Wintext"
+"TMP_InputField" = "crates/client/src/announcer.rs#fn show_what_is_typed"
+
+[[section.group]]
+name = "Level editor"
+scripts = ["DialougePanelUI", "EditorCameraHandler", "EditorLoadSaveUI", "EditorSystemUI", "EditorToolsUI",
+  "EditorWeaponUI", "ExtendedInputModule", "GhostGun", "InterfaceManager", "LevelButtonUI", "LevelCreator",
+  "LevelManager", "MapSizeHandler", "PlayingInEditorManager", "PlaytestingUI", "PopulateToolButtons",
+  "StickFightDirectoryPaths", "ThemeButtonsUI", "ThemeHandler", "ToolButtonUI", "WelcomeHandler",
+  "WorkshopMapsLoader"]
+open = ["ResourcesManager"]
