@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: crates slide as in the game when a touch next to them ends
+
+- Up to four touches are solved together. When one of them ends, the others go on with the grip of their neighbours, as in
+  the game's engine, but each keeps the friction of its own surfaces. Here they took over that of the neighbour as well.
+
 ## 2026-12-30: one generator for every random number, as in the game
 
 - Everything of a match draws from one generator now, in the order of the game: where guns fall, which map comes next, how
