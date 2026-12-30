@@ -317,12 +317,14 @@ impl Fighting {
     fn set_weapon(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
         let armament = &anatomy.armory[weapon];
         let place = fighter.holder.pose();
-        let (kept, added) = match fighter.put_away.remove(&weapon) {
-            Some(kept) => {
-                let added = stage.switch_on_again(&kept.tree, place, &kept.before);
-                (kept, added)
-            }
-            None => (Held::new(weapon, armament, &fighter.holder), stage.switch_on(&armament.tree, place)),
+        let (kept, added) = if let Some(kept) = fighter.put_away.remove(&weapon) {
+            let added = stage.switch_on_again(&kept.tree, place, &kept.before);
+            (kept, added)
+        } else {
+            let mut held = Held::new(weapon, armament, &fighter.holder);
+            held.hold_still(fighter.is_held_still);
+            let added = stage.switch_on(&held.tree, place);
+            (held, added)
         };
         let bodies: Vec<BodyId> = added.bodies[armament.node..].iter().copied().flatten().collect();
         let is_own = |shape: &&mut Shape| shape.body.is_some_and(|body| bodies.contains(&body));

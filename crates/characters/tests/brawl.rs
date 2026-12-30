@@ -5,7 +5,7 @@ use std::sync::Arc;
 use sf_characters::puppet::{GUN, SWORD, ground, puppet};
 use sf_characters::{
     BowHandler, Brawl, Clips, Damage, EndOfTheRound, Event, HealthHandler, Input, Leftover, Limb, Moment, OneShot,
-    Piece, Report, Stance, Thing, Toss,
+    Piece, Report, Stance, Thing, Toss, Zone,
 };
 use sf_maps::draw::ShakingCamera;
 use sf_maps::{Body, Hazard, Makes, Node, Part, PhysicsSettings, UnityRandom};
@@ -478,6 +478,76 @@ fn a_weapon_of_the_boss_turns_into_the_next_one_after_a_shot() {
     let fighter = &arena.brawl.fighters[0];
     assert_eq!(fighter.held.as_ref().map(|held| held.weapon), Some(SWORD));
     assert!(fighter.fighting.counter < -1.9 && arena.brawl.loose.is_empty());
+}
+
+#[test]
+fn a_zone_that_is_off_in_the_file_comes_on_when_the_weapon_is_used_at_once() {
+    const SIGHT: usize = 7;
+    let zone_is_on = |is_used_at_once: bool| {
+        let mut arena = Arena::new(&[0.0]);
+        let armament = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN];
+        (armament.settings.is_energy_based, armament.settings.seconds_of_use) = (true, 9.0);
+        let mut sight = armament.tree.nodes[2].clone();
+        sight.active = false;
+        sight.parts.iter_mut().for_each(|part| {
+            if let Part::Collider(own) = part {
+                own.trigger = true;
+            }
+        });
+        armament.tree.nodes.push(sight);
+        armament.parts = vec![0, 1, 2, SIGHT];
+        let (stops_at_layers, trigger) = (None, None);
+        armament.zone = Some(Zone { part: SIGHT, at: armament.grip, is_always_on: false, stops_at_layers, trigger });
+        arena.inputs[0].punch_held = is_used_at_once;
+        arena.play(1);
+        arena.brawl.fighters[0].take(GUN);
+        arena.play(3);
+        let gun = arena.brawl.fighters[0].held.as_ref().expect("a gun").body();
+        arena.stage.scene.shapes.iter().any(|shape| shape.is_trigger && shape.body == Some(gun))
+    };
+    assert_eq!([zone_is_on(true), zone_is_on(false)], [true, false]);
+}
+
+#[test]
+fn a_sight_is_aimed_only_once_everything_has_updated() {
+    let mut arena = Arena::new(&[0.0]);
+    let armament = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN];
+    let (stops_at_layers, trigger) = (Some(u32::MAX), None);
+    armament.zone = Some(Zone { part: 2, at: armament.grip, is_always_on: true, stops_at_layers, trigger });
+    armament.parts = vec![0, 1, 2];
+    arena.play(1);
+    let is_aimed = |arena: &Arena| arena.brawl.fighters[0].held.as_ref().is_some_and(|held| held.reach.is_some());
+    arena.brawl.step(&mut arena.stage);
+    arena.brawl.update(&mut arena.stage, FRAME);
+    arena.brawl.hand_over(&mut arena.stage, 0, GUN);
+    arena.brawl.resume_coroutines(&mut arena.stage);
+    let before = is_aimed(&arena);
+    arena.brawl.late_update(&mut arena.stage);
+    assert_eq!([before, is_aimed(&arena)], [false, true]);
+}
+
+#[test]
+fn a_weapon_that_is_taken_in_flight_is_held_still_and_moved_along() {
+    let mut arena = Arena::new(&[0.0]);
+    let anatomy = arena.brawl.anatomy.clone();
+    let hand = arena.brawl.fighters[0].bodies[Limb::RightHand as usize];
+    arena.brawl.fighters[0].hold(&anatomy, &mut arena.stage, true);
+    arena.brawl.hand_over(&mut arena.stage, 0, GUN);
+    arena.play(3);
+    let gun = arena.brawl.fighters[0].held.as_ref().expect("a gun").body();
+    let place = |arena: &Arena, body: usize| arena.stage.scene.bodies[body].pose();
+    let (aim, before) = (arena.brawl.fighters[0].aim.at(), [gun, hand].map(|body| place(&arena, body)));
+    arena.brawl.fighters[0].carry_by(&anatomy, &mut arena.stage, RIGHT_AND_UP);
+    let moved = [gun, hand].map(|body| place(&arena, body).position);
+    assert!(moved.iter().zip(&before).all(|(now, before)| (*now - before.position - RIGHT_AND_UP).magnitude() < 1e-5));
+    assert_eq!(arena.brawl.fighters[0].aim.at(), aim, "the aim follows at the end of the frame");
+    arena.brawl.step(&mut arena.stage);
+    let [now, then] = [place(&arena, hand).rotation, before[1].rotation];
+    let turned = (now.x * then.x + now.y * then.y + now.z * then.z + now.w * then.w).abs();
+    assert!(turned > 0.99999, "the hand turned back: {turned}");
+    assert!(arena.stage.scene.bodies[gun].is_kinematic);
+    arena.brawl.fighters[0].hold(&anatomy, &mut arena.stage, false);
+    assert!(!arena.stage.scene.bodies[gun].is_kinematic);
 }
 
 #[test]

@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use sf_characters::Input;
 use sf_maps::UnityRandom;
 
@@ -29,6 +31,7 @@ pub struct Script {
     recorded: Vec<Recorded>,
     frame: usize,
     controls: Controls,
+    held: BTreeSet<(usize, String)>,
 }
 
 fn bits(word: &str) -> Option<f32> {
@@ -43,15 +46,21 @@ fn act(input: &mut Input, words: &[&str]) -> bool {
     match words {
         ["move", x, y] => input.movement = [number(x), number(y)],
         ["aim", x, y] => input.aim = [number(x), number(y)],
-        ["press", "jump"] => input.jump_pressed = true,
-        ["press", "punch"] => (input.punch_pressed, input.punch_held) = (true, true),
-        ["release", "punch"] => input.punch_held = false,
-        ["press", "throw"] => input.throw_pressed = true,
-        ["release", "jump" | "throw"] => {}
+        [way @ ("press" | "release"), "punch"] => input.punch_held = *way == "press",
+        ["press" | "release", "jump" | "throw"] => {}
         [way @ ("press" | "release"), "block"] => input.block_held = *way == "press",
         _ => return false,
     }
     true
+}
+
+fn press(input: &mut Input, button: &str) {
+    match button {
+        "jump" => input.jump_pressed = true,
+        "punch" => input.punch_pressed = true,
+        "throw" => input.throw_pressed = true,
+        _ => {}
+    }
 }
 
 pub fn state_of_the_generator(words: &[&str]) -> Option<[u32; 4]> {
@@ -86,6 +95,7 @@ impl Script {
             recorded: vec![],
             frame: 0,
             controls: Controls::default(),
+            held: BTreeSet::new(),
         })
     }
 
@@ -214,9 +224,9 @@ impl Script {
 
     fn act(&mut self, game: &mut Game) {
         self.frame += 1;
+        let mut turns = vec![];
         for Act { player, words, .. } in self.acts.iter().filter(|act| act.frame == self.frame) {
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
-            let device = Device::Gamepad(*player);
             let fighter = |player: usize| Some(game.controller_handler.players.get(player)?.fighter);
             if let ["fly", ability] = words[..] {
                 if let Some((player, ability)) = fighter(*player).zip(ability.parse().ok()) {
@@ -237,9 +247,22 @@ impl Script {
                 }
                 continue;
             }
-            if words[0] == "press" {
-                self.controls.pressed.push(device);
+            turns.push((*player, words.iter().map(ToString::to_string).collect()));
+        }
+        self.turn_the_controls(&turns);
+    }
+
+    /// A button that is still down is not pressed again, also when it was let go and pressed within one frame.
+    fn turn_the_controls(&mut self, turns: &[(usize, Vec<String>)]) {
+        let held_before = self.held.clone();
+        for (player, words) in turns {
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            match words[..] {
+                ["press", button] => _ = self.held.insert((*player, button.to_owned())),
+                ["release", button] => _ = self.held.remove(&(*player, button.to_owned())),
+                _ => {}
             }
+            let device = Device::Gamepad(*player);
             if !self.controls.inputs.iter().any(|(own, _)| *own == device) {
                 self.controls.inputs.push((device, Input::default()));
             }
@@ -247,5 +270,32 @@ impl Script {
                 act(input, &words);
             }
         }
+        for (player, button) in self.held.difference(&held_before) {
+            let device = Device::Gamepad(*player);
+            self.controls.pressed.push(device);
+            let inputs = self.controls.inputs.iter_mut().filter(|(own, _)| *own == device);
+            inputs.for_each(|(_, input)| press(input, button));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Script;
+
+    #[test]
+    fn a_button_counts_as_pressed_only_when_it_was_up_in_the_frame_before() {
+        let mut script = Script::read("match\nsteps 1\nplayer 0\n").expect("a play");
+        let mut pressed = |turns: &[&str]| {
+            let turns = turns.iter().map(|turn| (0, turn.split(' ').map(str::to_owned).collect()));
+            script.turn_the_controls(&turns.collect::<Vec<_>>());
+            let now = script.controls();
+            (now.inputs[0].1.punch_pressed, now.inputs[0].1.punch_held)
+        };
+        assert_eq!(pressed(&["press punch"]), (true, true));
+        assert_eq!(pressed(&["press punch"]), (false, true));
+        assert_eq!(pressed(&["release punch", "press punch"]), (false, true));
+        assert_eq!(pressed(&["release punch"]), (false, false));
+        assert_eq!(pressed(&["press punch"]), (true, true));
     }
 }

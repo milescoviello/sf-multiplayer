@@ -1,4 +1,4 @@
-use sf_maps::{Node, Tree};
+use sf_maps::{Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, pose_rotation, stored_rotation};
 use sf_physics::{Body, BodyId, Scene, Shown, script};
@@ -25,7 +25,6 @@ pub struct Held {
     pub bodies: Vec<BodyId>,
     pub(crate) before: Vec<Option<Body>>,
     pub is_active: bool,
-    pub(crate) has_its_zone_on: bool,
     pub(crate) body_part: Option<BodyPart>,
     pub grip: Local,
     pub(crate) tree: Tree,
@@ -76,7 +75,6 @@ impl Held {
             bodies: vec![],
             before: vec![],
             is_active: false,
-            has_its_zone_on: true,
             body_part: armament.body_part,
             grip: armament.grip,
             tree: armament.tree.clone(),
@@ -112,6 +110,14 @@ impl Held {
         match self.tree.nodes[node].parent {
             Some(parent) => self.object(holder, parent as usize).holding(self.place_of(node)),
             None => holder.clone(),
+        }
+    }
+
+    pub(crate) fn hold_still(&mut self, on: bool) {
+        for part in self.tree.nodes.iter_mut().flat_map(|node| &mut node.parts) {
+            if let Part::Body(own) = part {
+                own.kinematic = on;
+            }
         }
     }
 
@@ -151,8 +157,8 @@ impl Fighter {
             return;
         }
         let Some(node) = armament.node_of_the_zone() else { return };
-        if held.has_its_zone_on != held.is_active {
-            held.has_its_zone_on = held.is_active;
+        if held.tree.nodes[node].active != held.is_active {
+            held.tree.nodes[node].active = held.is_active;
             stage.switch_triggers(&held.tree, self.holder.pose(), &mut held.added, node, held.is_active);
         }
     }
@@ -289,9 +295,23 @@ impl Fighter {
     }
 
     pub(crate) fn put_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, place: &Transform) {
+        let there = self.holder.local(place, UNIT);
+        let Some(node) = self.armament(anatomy).map(|armament| armament.node) else { return };
+        self.put_a_part_of_the_weapon(stage, node, there);
+    }
+
+    pub(super) fn put_a_part_of_the_weapon(&mut self, stage: &mut Stage, node: usize, there: Local) {
         let Some(held) = &mut self.held else { return };
-        let node = anatomy.armory[held.weapon].node;
-        stage.put(&mut held.tree, self.holder.pose(), &held.added, (node, self.holder.local(place, UNIT)));
+        let before = held.place_of(node);
+        stage.put(&mut held.tree, self.holder.pose(), &held.added, (node, there));
+        let place = held.object(&self.holder, node).place();
+        let body = held.added.bodies[node].filter(|body| stage.scene.bodies[*body].is_kinematic);
+        if let Some(body) = body.filter(|_| before.position != there.position) {
+            stage.scene.lead(body, place.position);
+        }
+        if let Some(body) = body.filter(|_| before.rotation != there.rotation) {
+            stage.scene.lead_the_turn(body, place.rotation);
+        }
     }
 
     pub(crate) fn put(
@@ -307,6 +327,10 @@ impl Fighter {
         stage.scene.place(body, &Transform { position: there.position, rotation: turned });
         let position = stage.scene.bodies[body].pose().position;
         stage.scene.place(body, &Transform { position, rotation: pose_rotation(there.rotation) });
+        if stage.scene.bodies[body].is_kinematic {
+            stage.scene.lead(body, there.position);
+            stage.scene.lead_the_turn(body, there.rotation);
+        }
         stage.place_colliders(body, node, &object);
         object
     }

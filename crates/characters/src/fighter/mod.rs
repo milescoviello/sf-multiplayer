@@ -133,6 +133,7 @@ pub struct Fighter {
     pub asks_before_throwing: bool,
     pub random_at_its_death: Option<UnityRandom>,
     pub held: Option<Held>,
+    pub(crate) is_held_still: bool,
     pub(crate) put_away: BTreeMap<usize, Held>,
     pub(crate) layer: u8,
     pub aim: Aim,
@@ -185,6 +186,7 @@ impl Fighter {
             asks_before_throwing: false,
             random_at_its_death: None,
             held: None,
+            is_held_still: false,
             put_away: BTreeMap::new(),
             layer,
             aim: Aim::new(anatomy, holder.clone(), scene.bodies[bodies[Limb::Neck as usize]].pose().position),
@@ -278,7 +280,6 @@ impl Fighter {
     ) {
         Weapon::shoot_after_delay(self, anatomy, stage, seconds);
         StepController::play_step_sound(self, &mut stage.random);
-        Fighting::go_on_grabbing(self, anatomy, stage, seconds);
         self.movement_ability.boss_timer.count_down(&mut stage.random, realtime_seconds);
     }
 
@@ -320,6 +321,7 @@ impl Fighter {
     }
 
     pub(super) fn late_update(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
+        self.fighting.grabs.iter_mut().for_each(|grab| grab.waits_for_the_next_frame = false);
         let parts = self.body_parts.iter_mut().chain(self.held.iter_mut().filter_map(|held| held.body_part.as_mut()));
         for part in parts {
             part.start(&self.health_handler);

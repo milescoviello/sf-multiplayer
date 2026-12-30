@@ -395,9 +395,12 @@ impl Game {
     }
 
     /// The engine goes on with coroutines after all updates, so the wings of a boss beat once more in the frame that takes
-    /// them off.
-    pub(crate) fn move_the_players(&mut self, seconds: f32) {
-        for mut moving in std::mem::take(&mut self.manager.moving) {
+    /// them off. The oldest go first: who flies already is moved before a hand reaches for a weapon.
+    pub(crate) fn move_the_players(&mut self, seconds: f32, have_just_started: bool) {
+        let moving: Vec<Moving> =
+            self.manager.moving.extract_if(.., |moving| moving.is_new == have_just_started).collect();
+        self.note_the_places_before_the_flight(&moving);
+        for mut moving in moving {
             if std::mem::take(&mut moving.is_new) {
                 SetMovementAbility::reset(&mut self.brawl.fighters[moving.player]);
             }
