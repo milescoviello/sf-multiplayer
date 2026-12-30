@@ -281,6 +281,7 @@ impl Brawl {
             self.queue_the_punches();
             self.hear_the_shakes_of_the_fighters();
         }
+        self.shake_the_camera(&mut stage.scene);
     }
 
     fn queue_the_punches(&mut self) {
