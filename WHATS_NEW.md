@@ -29,6 +29,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Things that hang swing, stop and turn over as in the game when players climb on them. They held on to players' feet
   before, because the game forgets such a contact each time a laser beam changes its length.
 - While a map slides in or out, a copy stands in for each thing that hangs, and its laser stops at whoever is in the way.
+- The screen shows these copies too: hanging lasers came in only once the map stood still.
 - A recorded match over all ten laser maps plays the same here in all 3,643 frames, bit for bit.
 
 ## 2026-12-29: the look and the music of the boss

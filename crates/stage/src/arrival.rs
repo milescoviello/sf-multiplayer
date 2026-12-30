@@ -1,4 +1,4 @@
-use sf_maps::{Part, Tree};
+use sf_maps::{Node, Part, Tree};
 use sf_physics::math::Vec3;
 use sf_physics::{Scene, Shown, between};
 
@@ -133,18 +133,18 @@ impl Level {
     /// the frame and keeps its colliders. All of them take numbers, which decides those of the bodies that come back.
     fn put_copies_in_the_place_of_what_is_tied(&mut self, stage: &mut Stage, seconds: f32) {
         let tied = self.tied();
-        let copies: Vec<Tree> = tied.iter().map(|node| self.copy_of(*node)).collect();
+        let copies: Vec<(usize, Tree)> = tied.iter().map(|node| (*node, self.copy_of(*node))).collect();
         let mut bodies = Vec::new();
         for node in tied {
             bodies.extend(self.added.bodies[node].map(|_| stage.scene.number_of_a_passing_body()));
             self.set_active(stage, node, false, seconds);
         }
         stage.scene.give_numbers_back(bodies);
-        for copy in copies {
+        for (node, copy) in copies {
             let mut copy = Self::load(stage, &copy, self.luck.clone(), self.is_guest);
             copy.distances_to_hit.clone_from(&self.distances_to_hit);
             copy.late_update(stage, seconds);
-            self.copies.push(copy);
+            self.copies.insert(node, copy);
         }
     }
 
@@ -160,8 +160,13 @@ impl Level {
         copy
     }
 
+    pub fn nodes_that_show(&self, node: usize) -> &[Node] {
+        let copy = self.copies.iter().find(|(tied, _)| is_under(&self.tree.nodes, node, **tied));
+        copy.map_or(&self.tree.nodes, |(_, copy)| &copy.tree.nodes)
+    }
+
     pub(crate) fn take_the_copies_away(&mut self, stage: &mut Stage) {
-        for copy in std::mem::take(&mut self.copies) {
+        for copy in std::mem::take(&mut self.copies).into_values() {
             copy.leave(stage);
         }
     }

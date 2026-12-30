@@ -844,6 +844,18 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 "a weapon that lies on a map" = ["frames/three-maps-700"]
 "the second map" = ["frames/three-maps-1000"]
 
+[[section.group]]
+name = "Frames of a map with hanging lasers that slides in"
+parts = ["the lasers come in with the map", "a player in front of them", "the map stands still"]
+[section.group.proofs]
+"the lasers come in with the map" = "test:a_copy_without_a_body_stands_in_for_what_hangs_while_the_map_slides"
+"a player in front of them" = "crates/client/src/fight.rs#pub fn places_on"
+"the map stands still" = "crates/client/src/fight.rs#pub fn places_on"
+[section.group.compared_in]
+"the lasers come in with the map" = ["frames/slide-254", "frames/slide-258", "frames/slide-268", "frames/slide-275"]
+"a player in front of them" = ["frames/slide-262"]
+"the map stands still" = ["frames/slide-285", "frames/slide-300", "frames/slide-320"]
+
 [[section]]
 title = "Client: playing and sound"
 kind = "extra"

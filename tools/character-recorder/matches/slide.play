@@ -1,0 +1,11 @@
+match
+steps 420
+maps 68
+pictures 254 258 262 268 275 285 300 320
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 hurt 500 1
