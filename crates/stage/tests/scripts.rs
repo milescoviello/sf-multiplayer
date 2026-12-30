@@ -1,11 +1,11 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Combine, Curve, Destructible, Direction, Key,
     LavaFlow, Node, Part, PathMover, PhysicsSettings, ShakeOnImpact, Shape, StateAnimation, StateCurve, Surface, Tree,
 };
-use sf_physics::Push;
 use sf_physics::math::vec3;
+use sf_physics::{Push, Shown};
 use sf_stage::{Frame, Happening, Level, Luck, MapSound, Materials, Stage};
 
 const FRAME_SECONDS: f32 = 1.0 / 60.0;
@@ -258,6 +258,50 @@ fn a_platform_that_is_touched_shakes_and_then_falls_without_colliders() {
     play(&mut stage, &mut level, 120);
     assert_eq!(level.added.colliders_of(0), 0);
     assert!(level.tree.nodes[0].position[1] < -1.0);
+}
+
+#[test]
+fn platforms_fall_in_the_order_in_which_they_began_to_shake() {
+    let platform = |node: u32| {
+        let calls = vec![Call { node, action: CallAction::PlayAnimation }];
+        let (index, threshold, middle) = (0, 8.0, [0.0; 3]);
+        let piece =
+            Destructible { index, threshold, simple: false, event: true, middle, calls, ice_destruction_audio: None };
+        let animation = rise(false, 0.0, vec![Call { node, action: CallAction::RockFall }]);
+        still(
+            [0.0, 0.0, 9.0 * node as f32],
+            vec![body(true), Part::Destructible(piece), Part::CodeAnimation(animation)],
+        )
+    };
+    let drawn = Arc::new(Mutex::new(vec![]));
+    let luck = {
+        let drawn = drawn.clone();
+        Luck::of(move |node, [least, _]| {
+            drawn.lock().expect("the draws").push(node);
+            least
+        })
+    };
+    let mut stage = Stage::new(&PhysicsSettings { step_seconds: 0.01666, ..PhysicsSettings::default() });
+    let tree = Tree { name: "Level".into(), nodes: [0, 1].map(platform).into() };
+    let mut level = Level::new(&mut stage, &tree, luck);
+    drawn.lock().expect("the draws").clear();
+    level.start_the_frame(&mut stage, Frame::of(FRAME_SECONDS));
+    for node in [1, 0] {
+        level.strike(&mut stage, node, vec3(0.0, -20.0, 0.0), 1.0);
+    }
+    level.end_the_frame(&mut stage);
+    play(&mut stage, &mut level, 60);
+    assert_eq!(*drawn.lock().expect("the draws"), [1, 1, 0, 0]);
+}
+
+#[test]
+fn a_held_body_that_a_script_moves_is_shown_between_two_steps() {
+    let (mut stage, mut level) =
+        level(vec![still([0.0; 3], vec![body(true), Part::CodeAnimation(rise(true, 0.0, vec![]))])]);
+    stage.scene.smooth_every_object();
+    play(&mut stage, &mut level, 5);
+    let own = level.added.bodies[0].expect("a body");
+    assert!(stage.scene.place_shown(own, Shown::BetweenSteps { share: 0.5 }).is_some());
 }
 
 fn ghost(start_on: bool, seconds: f32) -> (Stage, Level) {

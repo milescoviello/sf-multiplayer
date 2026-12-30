@@ -123,6 +123,10 @@ impl Script for CodeAnimation {
         self.end_of_frame(moment.frame(), moment);
     }
 
+    fn waits_for_the_end_of_the_frame(&self) -> bool {
+        self.coroutines.wait_for_the_end_of_the_frame()
+    }
+
     fn called(&mut self, action: CallAction, moment: &mut Moment) {
         if matches!(action, CallAction::RockGo | CallAction::PlayAnimation) {
             self.play(moment.frame(), moment);

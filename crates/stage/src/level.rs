@@ -156,6 +156,7 @@ pub struct Level {
     scripts_at: Vec<Vec<usize>>,
     orders: Vec<(i32, i64)>,
     turns: BTreeMap<Turn, usize>,
+    wait_for_the_end_of_the_frame: Vec<usize>,
     pub(crate) is_loading_a_scene: bool,
     joined: usize,
     pub(crate) has_been_on: Vec<bool>,
@@ -274,6 +275,7 @@ impl Level {
             scripts_at: vec![vec![]; nodes],
             orders: vec![],
             turns: BTreeMap::new(),
+            wait_for_the_end_of_the_frame: vec![],
             is_loading_a_scene: false,
             joined: 0,
             has_been_on: vec![false; nodes],
@@ -548,7 +550,9 @@ impl Level {
 
     pub fn end_the_frame(&mut self, stage: &mut Stage) {
         self.copies.values_mut().for_each(|copy| copy.end_the_frame(stage));
-        self.run(stage, self.frame.seconds, |script, moment| script.end_of_frame(moment));
+        for index in std::mem::take(&mut self.wait_for_the_end_of_the_frame) {
+            self.run_one(stage, index, self.frame.seconds, &|script, moment| script.end_of_frame(moment));
+        }
     }
 
     fn remove_what_leaves(&mut self, stage: &mut Stage) {
@@ -599,6 +603,7 @@ impl Level {
                     self.join(index);
                     self.scripts_at[node].push(index);
                     self.scripts.push((node, Some(script)));
+                    self.note_if_it_waits(index);
                 }
                 self.act(stage, seconds, asked);
             }
@@ -709,6 +714,16 @@ impl Level {
         }
     }
 
+    /// The engine goes on with what waits for the end of a frame in the order in which it began to wait.
+    fn note_if_it_waits(&mut self, index: usize) {
+        let waits = self.scripts[index].1.as_ref().is_some_and(|script| script.waits_for_the_end_of_the_frame());
+        if !waits {
+            self.wait_for_the_end_of_the_frame.retain(|waiting| *waiting != index);
+        } else if !self.wait_for_the_end_of_the_frame.contains(&index) {
+            self.wait_for_the_end_of_the_frame.push(index);
+        }
+    }
+
     pub(crate) fn run_at(
         &mut self,
         stage: &mut Stage,
@@ -731,6 +746,7 @@ impl Level {
         act(&mut *script, &mut moment);
         let (asked, state1) = (moment.asked, moment.state1);
         self.scripts[index].1 = Some(script);
+        self.note_if_it_waits(index);
         if let Some(on) = state1 {
             for index in &self.scripts_at[node] {
                 self.scripts[*index].1.iter_mut().for_each(|script| script.set_state1(on));

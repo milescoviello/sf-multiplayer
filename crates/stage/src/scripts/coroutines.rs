@@ -51,6 +51,10 @@ impl<R> Coroutines<R> {
         self.take(|until| matches!(until, Until::EndOfFrame))
     }
 
+    pub fn wait_for_the_end_of_the_frame(&self) -> bool {
+        self.waiting.iter().any(|(until, _)| matches!(until, Until::EndOfFrame))
+    }
+
     pub fn stop_all(&mut self) {
         self.waiting.clear();
     }

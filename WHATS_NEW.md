@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: falling platforms and slow motion
+
+- Platforms that begin to fall in the same frame get their random pushes in the order in which they were stepped on, as in
+  the game. They went by the order of the map before, and swapped them.
+- Platforms and barrels that a script moves are shown between two steps in slow motion like everything else. They stood
+  still until the next step before, by less than a pixel.
+
 ## 2026-12-30: heavy blocks after a map change
 
 - Bodies and colliders get the numbers of the game when a map comes or goes, and with them the order in which their
