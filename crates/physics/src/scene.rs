@@ -329,6 +329,7 @@ impl Scene {
                 continue;
             }
             let motion = motions.of(id);
+            let motion = Motion { velocity: motion.velocity.flushed(), spin: motion.spin.flushed() };
             body.advance(motion.velocity, motion.spin, step_seconds);
             let moving = Moving {
                 velocity: motion.velocity,

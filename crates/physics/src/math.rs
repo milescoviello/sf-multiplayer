@@ -42,8 +42,18 @@ impl Index<usize> for Vec3 {
     }
 }
 
+/// The engine simulates with flush to zero: a result too small for a normal number becomes zero and keeps its sign.
+fn flushed(value: f32) -> f32 {
+    if value.is_subnormal() { 0.0_f32.copysign(value) } else { value }
+}
+
 impl Vec3 {
     pub const ZERO: Self = vec3(0.0, 0.0, 0.0);
+
+    #[must_use]
+    pub fn flushed(self) -> Self {
+        self.map(flushed)
+    }
 
     pub fn dot(self, other: Self) -> f32 {
         self.x * other.x + self.y * other.y + self.z * other.z
@@ -137,6 +147,11 @@ impl MulAssign<f32> for Vec3 {
 }
 
 impl Quat {
+    #[must_use]
+    pub fn flushed(self) -> Self {
+        Self { x: flushed(self.x), y: flushed(self.y), z: flushed(self.z), w: flushed(self.w) }
+    }
+
     pub const IDENTITY: Self = Self { x: 0.0, y: 0.0, z: 0.0, w: 1.0 };
 
     pub fn magnitude_squared(self) -> f32 {

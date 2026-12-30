@@ -179,8 +179,8 @@ impl Body {
         let kept = |drag: f32| (1.0 - drag * seconds).max(0.0);
         self.velocity *= kept(self.drag);
         self.spin *= kept(self.spin_drag);
-        self.velocity = limited(self.velocity, TOP_SPEED);
-        self.spin = limited(self.spin, self.top_spin);
+        self.velocity = limited(self.velocity, TOP_SPEED).flushed();
+        self.spin = limited(self.spin, self.top_spin).flushed();
     }
 
     pub fn world_inverse_inertia(&self) -> Mat33 {
@@ -188,8 +188,9 @@ impl Body {
     }
 
     pub fn advance(&mut self, velocity: Vec3, spin: Vec3, seconds: f32) {
-        self.center_to_world.position += velocity * seconds;
-        self.center_to_world.rotation = turned(self.center_to_world.rotation, spin, seconds);
+        let position = self.center_to_world.position + (velocity * seconds).flushed();
+        self.center_to_world.position = position.flushed();
+        self.center_to_world.rotation = turned(self.center_to_world.rotation, spin, seconds).flushed();
     }
 }
 
@@ -210,7 +211,7 @@ fn turned(rotation: Quat, spin: Vec3, seconds: f32) -> Quat {
         speed = TOP_MOTION;
     }
     let half_turn = seconds * speed * 0.5;
-    let axis = spin * (sine(half_turn) / speed);
+    let axis = (spin * (sine(half_turn) / speed)).flushed();
     let change = Quat { x: axis.x, y: axis.y, z: axis.z, w: 0.0 };
     (change * rotation + rotation * cosine(half_turn)).normalized()
 }
