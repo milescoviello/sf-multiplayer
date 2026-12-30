@@ -968,7 +968,7 @@ open = ["controllers", "boss weapons"]
 "glue" = "test:glue_holds_what_touches_it_until_it_is_pulled_too_hard"
 "needles" = "test:needles_fly_out_of_the_place_a_shot_hit_and_belong_to_nobody"
 "black holes" = "test:a_black_hole_grows_pulls_and_kills_whom_it_reaches"
-"planted blades" = "crates/characters/src/devices.rs#Stuck"
+"planted blades" = "test:a_sword_that_sticks_hurts_from_behind_after_its_time_for_who_shot_it"
 "time bubbles" = "crates/characters/src/devices.rs#pub fn size"
 
 [[section.group]]

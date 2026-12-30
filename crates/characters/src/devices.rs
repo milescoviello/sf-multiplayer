@@ -2,39 +2,27 @@ use std::collections::BTreeMap;
 
 use sf_maps::{CallAction, Makes, Part, Shake, Tree};
 use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::script::turn_vector;
-use sf_physics::unity::{Local, Object, between, stored_rotation};
+use sf_physics::unity::Object;
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Frame, Happening, Level, Stage};
 
 use crate::anatomy::Limb;
 use crate::beam::Beam;
 use crate::black_hole::BlackHole;
-use crate::body_part::{BodyPart, Wound};
 use crate::explosion::Explosion;
 use crate::fighter::{Brawl, Piece};
 use crate::glue::Glue;
-use crate::health_handler::{Damage, DamageType, HealthHandler};
+use crate::health_handler::{Damage, HealthHandler};
 use crate::kill_all_out_of_range;
 use crate::snake::Mind;
+use crate::sticky_object::StickyObject;
 use crate::trigger_damage_once::TriggerDamageOnce;
-
-const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
-const RIGHT: Vec3 = Vec3 { x: 1.0, y: 0.0, z: 0.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Source {
     Shot(usize),
     Effect(usize),
     Spawned(usize),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Stuck {
-    pub body: Option<BodyId>,
-    pub place: Local,
-    pub by: Option<usize>,
-    pub has_begun_to_push: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -56,7 +44,7 @@ pub struct Device {
     explosions: Vec<(ExplosionId, Explosion)>,
     size_at_birth: f32,
     age: f32,
-    stuck: Option<Stuck>,
+    pub(crate) sticky: Option<StickyObject>,
     pub(crate) trigger_damages_once: BTreeMap<usize, TriggerDamageOnce>,
 }
 
@@ -134,25 +122,6 @@ impl Device {
         let nodes = self.level.tree.nodes.iter().enumerate();
         nodes.filter(move |(_, node)| node.parts.iter().any(moves)).map(|(node, _)| self.level.object_of(node))
     }
-
-    fn stick_to(&mut self, stage: &mut Stage, holder: &Object, seconds: f32) {
-        let Some(Stuck { place, .. }) = self.stuck else { return };
-        let settings = parts(&self.level.tree).find_map(|(_, part)| match part {
-            Part::StaysStuck { aside, keeps_rotation, turns_per_second } => {
-                Some((*aside, (!keeps_rotation).then_some(*turns_per_second)))
-            }
-            _ => None,
-        });
-        let (aside, turns_per_second) = settings.unwrap_or_default();
-        let at = holder.holding(place).place();
-        let mut root = self.root();
-        root.position = at.position + RIGHT * aside;
-        if let Some(turns_per_second) = turns_per_second {
-            let share = (seconds * turns_per_second).clamp(0.0, 1.0);
-            root.rotation = stored_rotation(between(root.rotation, at.rotation, share));
-        }
-        self.level.write(stage, 0, root);
-    }
 }
 
 impl Brawl {
@@ -166,7 +135,7 @@ impl Brawl {
         source: Source,
         (born_at, root): (Vec3, Transform),
         by: Option<usize>,
-        stuck: Option<Stuck>,
+        sticky: Option<StickyObject>,
     ) -> Option<u64> {
         self.throw_out_shells(source);
         if matches!(source, Source::Effect(_)) && self.fire_bullets(stage, source, root, (None, None)) {
@@ -200,7 +169,7 @@ impl Brawl {
             explosions: Self::explosions_of(&level, id, (source, by)),
             size_at_birth: tree.nodes.first()?.scale[0],
             age: 0.0,
-            stuck,
+            sticky,
             trigger_damages_once: BTreeMap::new(),
             level,
         };
@@ -226,7 +195,8 @@ impl Brawl {
         if let Some(device) = self.device_bodies.get(&body).and_then(|device| self.devices.get(device)) {
             return Some(device.level.object_of(device.level.node_of(body)?));
         }
-        Some(Object::world().holding_at(&pose, vec3(1.0, 1.0, 1.0)))
+        let on_a_map = self.levels.values().find_map(|map| Some(map.object_of(map.node_of(body)?)));
+        on_a_map.or_else(|| Some(Object::world().holding_at(&pose, vec3(1.0, 1.0, 1.0))))
     }
 
     pub fn unmake(&mut self, stage: &mut Stage, id: u64) {
@@ -250,19 +220,8 @@ impl Brawl {
             let Some(mut device) = self.devices.remove(&id) else { continue };
             self.tell_who_is_who(&mut device.level);
             device.level.before_the_step(stage);
-            for (_, part) in parts(&device.level.tree) {
-                if let Part::PushesWhatItSticksTo { force } = part {
-                    let turn = device.level.place_of(0).rotation;
-                    // The script spends its first step on finding the body it is stuck to.
-                    let Some(stuck) = &mut device.stuck else { continue };
-                    if let Some(body) = stuck.body
-                        && std::mem::replace(&mut stuck.has_begun_to_push, true)
-                    {
-                        stage.scene.bodies[body].shove(turn_vector(turn, FORWARD) * *force, Push::Force);
-                    }
-                }
-            }
             self.devices.insert(id, device);
+            self.push_what_it_sticks_to(stage, id);
             self.at_the_explosions(stage, id, |_| true, Explosion::fixed_update);
         }
     }
@@ -321,14 +280,9 @@ impl Brawl {
     /// The engine updates what a script makes from the next frame on.
     pub(crate) fn pass_the_devices(&mut self, stage: &mut Stage, frame: Frame, made_before: u64) {
         for id in self.devices.keys().copied().filter(|id| *id <= made_before).collect::<Vec<_>>() {
-            let stuck_to = self.devices.get(&id).and_then(|device| device.stuck?.body);
-            let holder = stuck_to.map_or_else(|| Some(Object::world()), |body| self.object_of(&stage.scene, body));
+            self.update_the_sticky_object(stage, id, frame.seconds);
             let Some(mut device) = self.devices.remove(&id) else { continue };
             self.tell_who_is_who(&mut device.level);
-            match holder {
-                Some(holder) => device.stick_to(stage, &holder, frame.seconds),
-                None => device.level.destroy(0),
-            }
             device.age += frame.seconds;
             device.level.start_the_frame(stage, frame);
             self.devices.insert(id, device);
@@ -410,36 +364,7 @@ impl Brawl {
                     self.shake_by(&shake, &own);
                 }
             }
-            CallAction::Wound | CallAction::Shove => {
-                let Some(Stuck { body: Some(body), by: Some(by), .. }) = device.stuck else { return };
-                let is_wound = |part: &&Part| matches!(part, Part::WoundsWhatItSticksTo { .. });
-                let wounds = action == CallAction::Wound;
-                let called = tree.nodes[node].parts.iter().filter(|part| is_wound(part) == wounds);
-                for part in called.cloned().collect::<Vec<_>>() {
-                    self.work_on_the_target(stage, &part, own.place(), (by, body));
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn work_on_the_target(&mut self, stage: &mut Stage, part: &Part, own: Transform, (by, body): (usize, BodyId)) {
-        let forward = turn_vector(own.rotation, FORWARD);
-        let struck = self.owners.get(&body).copied();
-        match *part {
-            Part::WoundsWhatItSticksTo { damage, from_behind } => {
-                let toward = if from_behind { -forward } else { forward };
-                let wound = Wound { damage, position: own.position, direction: toward, damager: Some(by) };
-                BodyPart::take_damage_with_particle(self, stage, body, wound, DamageType::Other);
-            }
-            Part::ShovesWhatItSticksTo { force, torso_force } => {
-                let torso = struck.map(|(target, _)| self.fighters[target].bodies[Limb::Torso as usize]);
-                for (body, force) in [(Some(body), force), (torso, torso_force)] {
-                    if let Some(body) = body.map(|body| &mut stage.scene.bodies[body]) {
-                        body.shove(forward * force, Push::Impulse);
-                    }
-                }
-            }
+            CallAction::DamageEvent | CallAction::ForceEvent => self.call_the_target(stage, (id, node), action),
             _ => {}
         }
     }
