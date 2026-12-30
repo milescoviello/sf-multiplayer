@@ -135,7 +135,7 @@ impl Level {
         }
         stage.scene.give_numbers_back(bodies);
         for (node, copy) in copies {
-            let mut copy = Self::load(stage, &copy, self.luck.clone(), self.is_guest);
+            let mut copy = Self::copied(stage, &copy, self.luck.clone(), self.is_guest);
             copy.distances_to_hit.clone_from(&self.distances_to_hit);
             copy.late_update(stage, seconds);
             self.copies.insert(node, copy);

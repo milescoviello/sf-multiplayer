@@ -4,10 +4,11 @@ use std::rc::Rc;
 use super::components as unity_part;
 use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::scripts::{self, EventCall};
+use crate::draw::AudioSource;
 use crate::model::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
-    Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, Snake, SnakeSpawn, SpawnObject, StateAnimation, Synced,
-    Tree,
+    Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, ShakeOnImpact, Snake, SnakeSpawn, SpawnObject,
+    StateAnimation, Synced, Tree,
 };
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
@@ -138,6 +139,11 @@ impl<'a> TreeReader<'a> {
         Ok(vec![part])
     }
 
+    fn has_a_speaker(&self, hierarchy: &Hierarchy, at: &Pointer) -> Result<bool> {
+        let node = hierarchy.node_of(at).map(|node| &hierarchy.nodes[node]);
+        Ok(node.map(|node| AudioSource::of(self.files, node)).transpose()?.flatten().is_some())
+    }
+
     fn linked_part(
         &mut self,
         hierarchy: &Hierarchy,
@@ -193,6 +199,14 @@ impl<'a> TreeReader<'a> {
                 let (identity_rotation, mirror_layers) = (data.script_bool()?, data.script_bool()?);
                 let obj = self.effect(at, object)?;
                 Part::SpawnObject(SpawnObject { obj, can_only_be_called_once, identity_rotation, mirror_layers })
+            }
+            "ShakeOnImpact" => {
+                let ignore_rigidbodies = data.script_bool()?;
+                let [amount, threshold] = data.floats()?;
+                let has_clips = !data.list(Reader::pointer)?.is_empty();
+                let has_a_speaker = !data.pointer()?.is_null() || self.has_a_speaker(hierarchy, at)?;
+                let scale_with_impact = data.script_bool()? && has_clips && has_a_speaker;
+                Part::ShakeOnImpact(ShakeOnImpact { ignore_rigidbodies, amount, threshold, scale_with_impact })
             }
             "LaserRaycast" => {
                 data.u32()?;

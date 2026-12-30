@@ -35,6 +35,7 @@ mod remove_after_seconds;
 mod remove_off_screen;
 mod set_position_by_ray_cast;
 mod set_scale_by_ray_cast;
+mod shake_on_impact;
 mod shrink_over_time;
 mod snake_spawner;
 mod spawn_object;
@@ -79,6 +80,7 @@ use random_variation::RandomVariation;
 use ray_cast::RayCast;
 use set_position_by_ray_cast::SetPositionByRayCast;
 use set_scale_by_ray_cast::SetScaleByRayCast;
+use shake_on_impact::ShakeOnImpact;
 pub use shrink_over_time::ShrinkOverTime;
 use snake_spawner::SnakeSpawner;
 use spawn_object::SpawnObject;
@@ -261,6 +263,7 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             Box::new(OutOfBoundsEvent { event: calls.clone(), min: *min, max: *max, has_called_event: false })
         }
         Part::RemoveAfter { seconds } => Box::new(RemoveAfterSeconds { time: *seconds }),
+        Part::ShakeOnImpact(own) => Box::new(ShakeOnImpact::new(*own)),
         Part::Shrinks { seconds } => Box::new(ShrinkOverTime::new(*seconds)),
         Part::RemovedOffScreen => Box::new(RemoveOffScreen::default()),
         Part::GathersWhatIsBelow => {

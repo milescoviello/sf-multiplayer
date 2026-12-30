@@ -312,6 +312,7 @@ pub enum Part {
     },
     KillingFloor,
     Impact(Impact),
+    ShakeOnImpact(ShakeOnImpact),
     SpawnStickyObject {
         sticky_object: EffectId,
     },
@@ -725,6 +726,14 @@ pub struct SpawnObject {
     pub can_only_be_called_once: bool,
     pub identity_rotation: bool,
     pub mirror_layers: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ShakeOnImpact {
+    pub ignore_rigidbodies: bool,
+    pub amount: f32,
+    pub threshold: f32,
+    pub scale_with_impact: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
