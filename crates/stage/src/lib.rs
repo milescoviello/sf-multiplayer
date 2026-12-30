@@ -209,6 +209,17 @@ impl Stage {
         }
     }
 
+    /// When the engine destroys a tree it gives up the fixed colliders before all bodies, and their numbers in that order.
+    pub(crate) fn remove_what_has_no_body(&mut self, tree: &Tree, added: &mut Added) {
+        let mut builder = Builder::of(self, tree, None, Making::SwitchedOn, std::mem::take(added));
+        for node in from_the_leaves(&tree.nodes, 0) {
+            if builder.holder(node).is_none() {
+                builder.remove_colliders(node);
+            }
+        }
+        *added = builder.added;
+    }
+
     pub fn take_apart(&mut self, tree: &mut Tree, place: Option<Transform>, added: &mut Added, top: usize) {
         for (_, joint) in added.joints.extract_if(.., |(node, _)| is_under(&tree.nodes, *node, top)) {
             self.scene.remove_joint(joint);
