@@ -137,6 +137,7 @@ impl Weapon {
         held.parts.iter_mut().for_each(|part| part.awake(random));
         Held {
             is_awake: true,
+            has_just_come_on: true,
             has_its_zone_on: true,
             grasp: None,
             waits_for_the_next_frame: false,

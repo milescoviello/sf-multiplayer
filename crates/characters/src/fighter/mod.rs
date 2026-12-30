@@ -235,6 +235,7 @@ impl Fighter {
     ) {
         let Moment { seconds, real_seconds } = moment;
         self.frame = Frame { seconds, unscaled_seconds: real_seconds };
+        self.held.iter_mut().for_each(|held| held.has_just_come_on = false);
         if self.is_disarmed {
             Fighting::drop_weapon(self, anatomy, stage);
         }
@@ -247,12 +248,7 @@ impl Fighter {
         if acts && !self.info.is_dead {
             Controller::update(self, anatomy, stage, seconds, statics.is_typing);
         }
-        Weapon::update(self, anatomy, stage, seconds);
-        self.switch_the_zone(anatomy, stage);
-        self.spin_the_barrel(anatomy, stage, seconds);
-        self.update_saw(anatomy, stage, seconds);
-        self.hold_the_bow(anatomy, stage);
-        self.turn_the_grip(anatomy);
+        self.update_the_weapon(anatomy, stage, seconds);
         StepController::update(self, &stage.scene, seconds);
         anatomy.balance.update(self, &mut stage.scene, seconds);
         HealthHandler::update(self, anatomy, stage, statics, seconds);
@@ -280,11 +276,29 @@ impl Fighter {
         self.held.iter_mut().flat_map(|held| &mut held.parts).for_each(|part| part.end_of_frame(frame));
     }
 
+    /// Unity updates what is switched on during the updates of a frame only from the next frame on.
+    fn update_the_weapon(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+        let updates: [fn(&mut Self, &Anatomy, &mut Stage, f32); 6] = [
+            Weapon::update,
+            |own, anatomy, stage, _| own.switch_the_zone(anatomy, stage),
+            Self::spin_the_barrel,
+            Self::update_saw,
+            |own, anatomy, stage, _| own.hold_the_bow(anatomy, stage),
+            |own, anatomy, _, _| own.turn_the_grip(anatomy),
+        ];
+        for update in updates {
+            if self.held.as_ref().is_some_and(|held| !held.has_just_come_on) {
+                update(self, anatomy, stage, seconds);
+            }
+        }
+    }
+
     fn update_the_bar(&mut self, anatomy: &Anatomy, seconds: f32) {
         let is_shown = self.movement_ability.shows_the_bar();
         let SetMovementAbility { boss_health, boss_timer, .. } = &mut self.movement_ability;
         boss_health.update(&self.health_handler, is_shown, seconds);
-        let Some(held) = self.held.as_ref().filter(|_| boss_timer.is_active) else { return };
+        let updates = |held: &&Held| boss_timer.is_active && !held.has_just_come_on;
+        let Some(held) = self.held.as_ref().filter(updates) else { return };
         let is_ending = boss_timer.update(&anatomy.armory[held.weapon].settings, held, self.fighting.counter);
         if is_ending {
             self.events.push(Event::PhaseEnds);

@@ -49,6 +49,7 @@ pub struct Held {
     pub(crate) punch_forces: Vec<(usize, PunchForce)>,
     pub(crate) drop_sound: i32,
     pub(crate) is_awake: bool,
+    pub(crate) has_just_come_on: bool,
 }
 
 impl Held {
@@ -100,6 +101,7 @@ impl Held {
             punch_forces: armament.punch_forces.clone(),
             drop_sound: armament.settings.drop_sound,
             is_awake: false,
+            has_just_come_on: false,
         }
     }
 
