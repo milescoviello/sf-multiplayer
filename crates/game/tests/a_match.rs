@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sf_characters::{Input, Limb, MAP, MovementAbility, START, SetMovementAbility, ValueCurve};
-use sf_game::invented::{DOOR, EDGE, ROOM, files};
+use sf_game::invented::{BLOCKERS, BOX, DOOR, EDGE, ROOM, files};
 use sf_game::{Controls, Device, Game, Happening, Script, WeaponsSpawn};
 use sf_maps::{Curve, Key};
 use sf_physics::math::Vec3;
@@ -146,6 +146,43 @@ fn the_door_opens_when_everyone_stands_at_it() {
     run(&mut game, 90);
     assert_eq!(game.online_room.players_close_enough, 2);
     assert!(height(&game) > 3.0, "it opened to {}", height(&game));
+}
+
+#[test]
+fn a_box_of_the_online_side_closes_once_everyone_is_in_it_for_half_a_second() {
+    let mut game = with_two_players();
+    let blocks = |game: &Game| game.brawl.levels[&START].is_active(BLOCKERS as usize);
+    let into_the_box = |game: &mut Game, player: usize| {
+        let away = Vec3 { x: 0.0, y: BOX[1], z: BOX[2] } - place(game, player, Limb::Torso);
+        game.brawl.fighters[player].move_the_root_by(&game.brawl.anatomy, &mut game.stage, Vec3 { x: 0.0, ..away });
+    };
+    into_the_box(&mut game, 0);
+    assert!(!run(&mut game, 45).iter().any(|own| matches!(own, Happening::GoesOnline { .. })) && !blocks(&game));
+    let mut closed_in = None;
+    for frame in 1..=45 {
+        (0..2).for_each(|player| into_the_box(&mut game, player));
+        if run(&mut game, 1).contains(&Happening::GoesOnline { hosts: true }) {
+            closed_in = closed_in.or(Some(frame));
+        }
+    }
+    assert!(matches!(closed_in, Some(30 | 31)), "{closed_in:?}");
+    assert!(blocks(&game) && !game.online_boxes[0].is_open);
+}
+
+#[test]
+fn a_player_whose_root_moves_keeps_its_shape_and_its_speed() {
+    const BY: Vec3 = Vec3 { x: 0.0, y: 2.0, z: 5.0 };
+    let mut game = with_two_players();
+    let of = |game: &Game| {
+        let bodies = &game.brawl.fighters[0].bodies;
+        let own = |limb: Limb| (place(game, 0, limb), game.stage.scene.bodies[bodies[limb as usize]].velocity);
+        Limb::ALL.map(own)
+    };
+    let before = of(&game);
+    game.brawl.fighters[0].move_the_root_by(&game.brawl.anatomy, &mut game.stage, BY);
+    for ((place, speed), (from, before)) in of(&game).into_iter().zip(before) {
+        assert!((place - from - BY).magnitude() < 1e-5 && speed == before);
+    }
 }
 
 #[test]

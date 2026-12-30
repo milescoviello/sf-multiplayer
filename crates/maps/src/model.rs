@@ -20,16 +20,25 @@ pub struct MapPack {
 pub struct StartScene {
     pub tree: Tree,
     pub room: NodeId,
+    pub places_in_the_room: Vec<Option<NodeId>>,
     pub door: NodeId,
     pub under_the_manager: Vec<NodeId>,
     pub enabled_on_start: Vec<NodeId>,
     pub disabled_on_start: Vec<NodeId>,
+    pub online_boxes: Vec<BoxOfTheRoom>,
     pub travel: Travel,
     pub words_for_winners: Vec<String>,
     pub words_for_statistics: StatWords,
     pub sounds_for_winners: usize,
     pub statistics: GameMap,
     pub camera: Option<ShakingCamera>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct BoxOfTheRoom {
+    pub node: NodeId,
+    pub blockers: NodeId,
+    pub hosts: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

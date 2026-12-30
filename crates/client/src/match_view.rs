@@ -18,17 +18,18 @@ pub enum MapTurn {
     Load(u32),
     Leave,
     Show,
+    GoOnline,
 }
 
 enum Drawn {
-    Room { first_node: usize },
+    Room { places: Vec<Option<NodeId>> },
     Map { places_in_file: Vec<NodeId> },
 }
 
 impl Drawn {
     fn place_of(&self, node: usize) -> Option<usize> {
         match self {
-            Self::Room { first_node } => node.checked_sub(*first_node),
+            Self::Room { places } => places.get(node).copied().flatten().map(|place| place as usize),
             Self::Map { places_in_file } => places_in_file.get(node).map(|place| *place as usize),
         }
     }
@@ -61,11 +62,11 @@ fn level_with_the_boss_weapon(maps: &[GameMap], ability: usize) -> Option<u32> {
 
 impl MatchView {
     pub fn new(props: Props, game: &Game) -> Self {
-        let first_node = game.start_scene().map_or(0, |start| start.room as usize);
+        let places = game.start_scene().map_or_else(Vec::new, |start| start.places_in_the_room.clone());
         Self {
             show: Show::new(props),
             map_hums: MapHums::default(),
-            shown: Drawn::Room { first_node },
+            shown: Drawn::Room { places },
             coming: None,
             coming_map_name: None,
             held_before: [None; sf_game::MAX_PLAYERS],
@@ -160,6 +161,7 @@ impl MatchView {
                 self.show.props.announcer.iter_mut().for_each(Announcer::count_down);
                 None
             }
+            Happening::GoesOnline { .. } => Some(MapTurn::GoOnline),
             Happening::ReadyUp => None,
             Happening::LeftATrail { player, moved_by } => {
                 let fight = Fight::of(game);

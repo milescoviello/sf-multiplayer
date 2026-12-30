@@ -31,6 +31,10 @@ impl OnlineRoom {
         }
     }
 
+    pub fn shows_the_local_side(&self) -> bool {
+        self.has_started || !self.is_enabled || !self.players_in_online_room
+    }
+
     pub(crate) fn go_back(&mut self) {
         self.is_enabled = false;
     }
@@ -82,12 +86,12 @@ impl Game {
             let along = side + self.brawl.unity_random.between(-1.0, 1.0);
             let by = vec3(0.0, up, along) - self.torso(player);
             self.happened.push(Happening::LeftATrail { player, moved_by: by });
-            self.brawl.fighters[player].carry_by(&mut self.stage.scene, by);
+            self.brawl.fighters[player].move_the_root_by(&self.brawl.anatomy, &mut self.stage, by);
         }
     }
 
-    fn torso(&self, player: usize) -> Vec3 {
+    pub(crate) fn torso(&self, player: usize) -> Vec3 {
         let torso = self.brawl.fighters[player].bodies[Limb::Torso as usize];
-        self.stage.scene.bodies[torso].pose().position
+        self.stage.scene.place_of_the_object(torso).position
     }
 }

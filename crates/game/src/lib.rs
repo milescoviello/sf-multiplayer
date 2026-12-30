@@ -9,6 +9,7 @@ mod map_selection_handler;
 mod multiplayer_manager;
 mod network_player;
 mod observation;
+mod online_box;
 mod online_room;
 mod options_holder;
 mod reward;
@@ -32,6 +33,7 @@ pub use observation::{
     OBSERVATION_FLOATS, OBSERVATION_FLOATS_PER_PLAYER, OBSERVATION_GROUND_RAYS, OBSERVATION_LOOSE_WEAPONS,
     OBSERVATION_PLAYERS, OBSERVATION_PROJECTILES,
 };
+pub use online_box::OnlineBox;
 pub use online_room::OnlineRoom;
 pub use options_holder::{AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, WeaponsSpawn};
 pub use reward::{PlayerReward, Reward};

@@ -924,6 +924,20 @@ parts = ["the start room with two players", "a jump while the camera shakes", "a
 "the second map" = ["frames/three-maps-1000"]
 
 [[section.group]]
+name = "Frames of the online side of the join room"
+parts = ["the camera on its way there", "the boxes and their signs", "the dark screen", "what it says without Steam"]
+[section.group.proofs]
+"the camera on its way there" = "crates/client/src/window.rs#fn move_the_camera_rig"
+"the boxes and their signs" = "crates/client/src/online_room.rs#pub fn boards"
+"the dark screen" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
+"what it says without Steam" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
+[section.group.compared_in]
+"the camera on its way there" = ["frames/online-room-240", "frames/online-room-245", "frames/online-room-260"]
+"the boxes and their signs" = ["frames/online-room-300", "frames/online-room-500"]
+"the dark screen" = ["frames/online-room-560", "frames/online-room-630", "frames/online-room-650"]
+"what it says without Steam" = ["frames/online-room-575", "frames/online-room-590", "frames/online-room-610"]
+
+[[section.group]]
 name = "Frames of a map with hanging lasers that slides in"
 parts = ["the lasers come in with the map", "a player in front of them", "the map stands still"]
 [section.group.proofs]

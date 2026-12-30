@@ -5,9 +5,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
-use sf_game::{Game, Script};
+use sf_game::{Game, Passed, Script};
 use sf_maps::UnityRandom;
-use sf_maps::draw::Art;
+use sf_maps::draw::{Art, Scene};
 use sf_maps::editor::CustomLevel;
 use sf_stage::Frame;
 use winit::application::ApplicationHandler;
@@ -21,6 +21,7 @@ use crate::board::Board;
 use crate::boss_bars::BossBars;
 use crate::fight::Fight;
 use crate::keys::Key;
+use crate::loading_screen_manager::{After, ConnectionErrorType, LoadingScreenManager};
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice, presses_of};
 use crate::local_match::LocalMatch;
 use crate::match_view::{MapTurn, MatchView};
@@ -72,6 +73,7 @@ struct Viewer {
     replay_sink: Option<std::net::UdpSocket>,
     pause_manager: Option<PauseManager>,
     online_room: Option<OnlineRoom>,
+    loading_screen: Option<LoadingScreenManager>,
     stat_level: Option<StatLevel>,
     speaker: Option<Speaker>,
     options: Options,
@@ -101,6 +103,7 @@ impl Viewer {
             replay_sink: None,
             pause_manager: None,
             online_room: None,
+            loading_screen: None,
             stat_level: None,
             speaker,
             options: Options::default(),
@@ -297,7 +300,7 @@ impl Open {
     fn place_under(&self, cursor: Vec2) -> Vec2 {
         let middle = Vec2::new(self.config.width as f32, self.config.height as f32) / 2.0;
         let away = (cursor - middle) * self.units_per_pixel();
-        let center = self.painter.view.center + self.painter.view.shaken_by;
+        let center = self.painter.view.looks_at();
         Vec2::new(center.y - away.y, center.x - away.x)
     }
 
@@ -436,10 +439,12 @@ impl Viewer {
                 self.open.iter_mut().for_each(|open| open.painter.change_maps());
                 self.show_level();
             }
-            None => {}
+            Some(MapTurn::GoOnline) | None => {}
         }
-        let seconds_passed = self.local_match.as_ref().map_or(seconds * pace, LocalMatch::seconds_passed);
-        self.open.iter_mut().for_each(|open| open.painter.step(seconds_passed));
+        let online = Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds };
+        let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
+        self.open.iter_mut().for_each(|open| open.painter.step(times.seconds));
+        let after = self.move_the_camera_rig(&times, turn);
         let shake = self.options.shake();
         let mut menu = Arc::default();
         if let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) {
@@ -450,12 +455,12 @@ impl Viewer {
             open.painter.is_blurred = own.is_blurred;
             self.local_match.iter_mut().for_each(|playing| playing.pause(own.pause_time, own.is_paused));
         }
-        let mut room = None;
+        let mut room = Vec::new();
         if let (Some(playing), Some(own)) =
             (self.local_match.as_ref().filter(|playing| playing.is_in_the_room()), &mut self.online_room)
         {
             own.update(Frame::of(seconds), &playing.game.online_room);
-            room = Some(own.board.sheets(None));
+            room.extend(own.boards().map(|board| board.sheets(None)));
         }
         let mut statistics = None;
         if let (Some((_, game)), Some(own)) = (played(&mut self.online, &mut self.local_match), &mut self.stat_level)
@@ -466,7 +471,7 @@ impl Viewer {
         }
         let (Some(open), Some((view, game))) = (&mut self.open, played(&mut self.online, &mut self.local_match)) else {
             if let Some(open) = &mut self.open {
-                open.paint(&[], Loose { menu, sheets: room.into_iter().collect(), ..Loose::default() });
+                open.paint(&[], Loose { menu, sheets: room, ..Loose::default() });
             }
             self.end_of_frame();
             return Ok(());
@@ -483,9 +488,11 @@ impl Viewer {
         self.speaker.iter().for_each(|speaker| speaker.hum(view.hums()));
         open.painter.slide(view.map_slid_to(game));
         open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
+        let loading = self.loading_screen.as_ref().map(|own| own.board.sheets(None));
         let loose = || {
             let mut loose = Loose { menu: menu.clone(), ..view.loose(game) };
-            loose.sheets.extend(room.clone().into_iter().chain(statistics.clone()));
+            loose.sheets.extend(room.clone().into_iter().chain(statistics.clone()).chain(loading.clone()));
+            loose.emitters.extend(self.loading_screen.iter().flat_map(LoadingScreenManager::emitters));
             loose
         };
         self.frames_drawn += 1;
@@ -495,12 +502,26 @@ impl Viewer {
         }
         open.paint(&view.players_shown(game), loose());
         self.end_of_frame();
-        Ok(())
+        if after == After::StartsOver { self.restart() } else { Ok(()) }
+    }
+
+    fn move_the_camera_rig(&mut self, passed: &Passed, turn: Option<MapTurn>) -> After {
+        let game = played(&mut self.online, &mut self.local_match).map(|(_, game)| game);
+        let is_local = game.is_none_or(|game| game.online_room.shows_the_local_side());
+        let (Some(open), Some(own)) = (&mut self.open, &mut self.loading_screen) else { return After::GoesOn };
+        let after = own.update(passed);
+        own.look_at_the_local_side(is_local);
+        if turn == Some(MapTurn::GoOnline) {
+            own.load_then_fail(ConnectionErrorType::SteamNotInit);
+        }
+        open.painter.view.slid = own.camera();
+        after
     }
 
     fn end_of_frame(&mut self) {
         self.pause_manager.iter_mut().for_each(|own| own.board.end_of_frame());
-        self.online_room.iter_mut().for_each(|own| own.board.end_of_frame());
+        self.online_room.iter_mut().for_each(OnlineRoom::end_of_frame);
+        self.loading_screen.iter_mut().for_each(|own| own.board.end_of_frame());
         self.stat_level.iter_mut().for_each(|own| own.board.end_of_frame());
     }
 
@@ -708,8 +729,16 @@ impl Viewer {
         let mut pause_manager = PauseManager::new(Board::new(&self.art, menu.screen.clone()), &menu);
         self.options.write_labels(&mut pause_manager.board);
         self.pause_manager = Some(pause_manager);
+        let camera_rig = self.art.camera_rig()?;
+        self.hang_the_loading_screen(&camera_rig)?;
         self.load()?;
         self.apply_options();
+        Ok(())
+    }
+
+    fn hang_the_loading_screen(&mut self, camera_rig: &Scene) -> Result<(), Box<dyn Error>> {
+        let first_spark = played(&mut self.online, &mut self.local_match).map_or(0, |(view, _)| view.show.sparks());
+        self.loading_screen = Some(LoadingScreenManager::new(&mut self.art, camera_rig, first_spark)?);
         Ok(())
     }
 
@@ -730,6 +759,7 @@ impl ApplicationHandler for Viewer {
             let character = self.art.character()?;
             let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
             let (crown, (_, pictures), wings) = (self.art.crown()?, self.art.makes()?, self.art.wings()?);
+            let camera_rig = self.art.camera_rig()?;
             let mut resolutions = open
                 .window
                 .current_monitor()
@@ -751,16 +781,19 @@ impl ApplicationHandler for Viewer {
                 let size = open.window.inner_size();
                 resolutions.push([size.width, size.height]);
             }
+            self.hang_the_loading_screen(&camera_rig)?;
             let menu = self.art.pause_menu()?;
             let mut pause_manager = PauseManager::new(Board::new(&self.art, menu.screen.clone()), &menu);
             pause_manager.is_network_match = self.online.is_some();
             let menu = &mut self.pause_manager.insert(pause_manager).board;
             let painter = &mut self.open.insert(open).painter;
             painter.meet_players(&self.art, &character);
-            painter.meet_weapons(&self.art, &character, Weaponry { dropped, present, crown, shots, pictures, wings });
+            let weaponry = Weaponry { dropped, present, crown, shots, pictures, wings, camera_rig };
+            painter.meet_weapons(&self.art, &character, weaponry);
             let online_room = self.online_room.insert(OnlineRoom::new(&mut self.art)?);
             let stat_level = self.stat_level.insert(StatLevel::new(&mut self.art)?);
-            let mut boards = vec![&*menu, &online_room.board, &stat_level.board];
+            let mut boards = vec![&*menu, &stat_level.board];
+            boards.extend(online_room.boards().chain(self.loading_screen.iter().map(|own| &own.board)));
             if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
                 let show = &view.show;
                 boards.extend(show.props.talk.iter().flat_map(Talk::boards));

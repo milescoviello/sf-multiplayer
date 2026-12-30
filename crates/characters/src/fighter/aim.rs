@@ -56,6 +56,11 @@ impl Aim {
         self.place();
     }
 
+    pub(super) fn hang_from(&mut self, holder: Object) {
+        self.holder = holder;
+        self.place();
+    }
+
     pub(super) fn move_by(&mut self, by: Vec3) {
         self.carry_to(self.holder.point(self.from) + by);
     }

@@ -44,9 +44,9 @@ Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_
 Maps.Update	inline	crates/game/src/travel.rs::Game::update_the_maps		alike in matches/three-maps-manager
 MapInfo.FixedUpdate	inline	crates/game/src/travel.rs::Game::move_the_maps
 OnlineRoom.Start	port	crates/game/src/online_room.rs::OnlineRoom::new
-OnlineRoom.Update	own	crates/game/src/online_room.rs::Game::update_the_online_room	missing: the camera follows to the other side
+OnlineRoom.Update	port	crates/game/src/online_room.rs::Game::update_the_online_room	the camera follows OnlineRoom::shows_the_local_side
 OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room
-OnlineRoom.CheckDoor	own	crates/game/src/online_room.rs::Game::check_door	missing: the camera
+OnlineRoom.CheckDoor	port	crates/game/src/online_room.rs::Game::check_door	with switch_the_room; the client shows both counters
 RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around and what a map marks
 GameManager.NetworkAllPlayersDiedButOne	port	crates/game/src/game_manager.rs::Game::network_all_players_died_but_one	has tests
 GameManager.StartCountdownAfterSeconds	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds	has tests
@@ -55,7 +55,26 @@ GameManager.StartCountDown	port	crates/game/src/game_manager.rs::Game::start_cou
 GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
 GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down; has tests
 GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby	only the maps of the game have a number
-OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missing: what it switches on and off, the camera
+OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missing: what it switches on and off
+OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with
+OnlineBox.Start	inline	crates/game/src/online_box.rs::OnlineBox::new	finds the other parts of the game
+OnlineBox.CheckPlayers	port	crates/game/src/online_box.rs::Game::check_players
+OnlineBox.Update	own	crates/game/src/online_box.rs::Game::update_a_box	missing: the lids, the particles and the time until it gives up
+OnlineBox.Awake	missing
+OnlineBox.Joined	missing
+OnlineBox.StartLoading	missing
+OnlineBox.TickDisconnectTimer	missing
+OnlineBox.PlayBoxAnimation	missing
+LoadingScreenManager..ctor	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	the values a script starts with
+LoadingScreenManager.Awake	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one
+LoadingScreenManager.get_Instance	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one
+LoadingScreenManager.Update	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::fade
+LoadingScreenManager.ConnectionFailed	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::connection_failed
+LoadingScreenManager.LoadThenFail	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::load_then_fail
+LoadingScreenManager.LoadFail	own	crates/client/src/loading_screen_manager.rs::LoadFail::go_on	missing: the count of the errors, and enter for the help page
+LoadingScreenManager.<LoadFail>c__Iterator1.MoveNext	own	crates/client/src/loading_screen_manager.rs::LoadFail::go_on	missing: the count of the errors, and enter for the help page
+LoadingScreenManager.GetErrorMessageFor	port	crates/client/src/loading_screen_manager.rs#error_message_for
+LoadingScreenManager.ChangeLoadingScreenText	port	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::change_loading_screen_text
 StatLevel..ctor	inline	crates/game/src/stat_level.rs::StatLevel::start_stat_level	
 StatLevel.Start	inline	crates/game/src/stat_level.rs::Game::update_the_stat_level	the level switches its text on after three seconds
 StatLevel.Update	missing		adds up a time that nothing reads

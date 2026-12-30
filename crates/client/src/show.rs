@@ -170,6 +170,10 @@ impl Show {
         shots.hums().chain(devices.hums()).chain(fire.iter().map(Fire::hum))
     }
 
+    pub fn sparks(&self) -> usize {
+        self.props.gestures.sparks
+    }
+
     pub fn take_noises(&mut self) -> Vec<Sounding> {
         std::mem::take(&mut self.noises)
     }

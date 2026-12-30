@@ -139,12 +139,14 @@ impl Script {
                 ["draws", before, ref state @ ..] => {
                     let state = state.iter().filter_map(|word| word.parse::<i64>().ok()).map(|word| word as u32);
                     let state = <[u32; 4]>::try_from(state.collect::<Vec<_>>()).ok().map(UnityRandom::from_state);
-                    let follows_the_sound_of_a_death = before == "AllButOnePlayersDied";
+                    let drawn_before = match before {
+                        "AllButOnePlayersDied" => 1,
+                        "LeaveTrail" => 2,
+                        _ => 0,
+                    };
                     if let Some(frame) = self.recorded.last_mut().filter(|frame| frame.random.is_none()) {
-                        frame.random = match state {
-                            Some(state) if follows_the_sound_of_a_death => Some(state.before_the_last_draw()),
-                            state => state,
-                        };
+                        frame.random =
+                            state.map(|state| (0..drawn_before).fold(state, |state, _| state.before_the_last_draw()));
                     }
                 }
                 _ => {}
@@ -154,18 +156,22 @@ impl Script {
     }
 
     pub fn begin(&self, game: &mut Game) {
-        const FRAMES_IN_THE_ROOM_BEFORE: usize = 300;
+        const FRAMES_BEFORE_THE_BODIES_OF_THE_RECORDER: usize = 130;
+        const FRAMES_AFTER_THEM: usize = 170;
         const CLOSE_ENOUGH_IN_STEPS: f32 = 0.000_05;
         const STEPS_TO_BEGIN_A_TREE: usize = 2;
         const WORK_FOR_THE_TREE_OF_THE_MENU: usize = 152;
         self.choose_the_maps(game);
         let Some([time, fixed_time]) = self.clock else { return };
+        for _ in 0..FRAMES_BEFORE_THE_BODIES_OF_THE_RECORDER {
+            game.frame(FRAME_SECONDS, &Controls::default());
+        }
         game.stage.scene.count_bodies_elsewhere(BODIES_OF_THE_RECORDER);
         game.stage.scene.number_the_bodies_elsewhere();
         let mut clock = game.clock;
         (clock.time, clock.fixed_time) = (time, fixed_time);
         let mut waited = 0;
-        while waited < FRAMES_IN_THE_ROOM_BEFORE
+        while waited < FRAMES_AFTER_THEM
             || (game.clock.share_of_a_step() - clock.share_of_a_step()).abs() > CLOSE_ENOUGH_IN_STEPS
         {
             game.frame(FRAME_SECONDS, &Controls::default());

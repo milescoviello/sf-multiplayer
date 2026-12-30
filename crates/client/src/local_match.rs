@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use glam::Vec2;
-use sf_game::{Controls, Device, Game, Script};
+use sf_game::{Controls, Device, Game, Passed, Script};
 use sf_maps::draw::Art;
 use sf_world::GameFiles;
 
@@ -22,7 +22,7 @@ pub struct LocalMatch {
     pub view: MatchView,
     players: Vec<Held>,
     pressed: Vec<Device>,
-    seconds_passed: f32,
+    passed: Passed,
     script: Option<Script>,
 }
 
@@ -48,7 +48,7 @@ impl LocalMatch {
             game,
             players: vec![],
             pressed: vec![],
-            seconds_passed: 0.0,
+            passed: Passed { seconds: 0.0, unscaled_seconds: 0.0, realtime_seconds: 0.0 },
             script: None,
         })
     }
@@ -98,8 +98,8 @@ impl LocalMatch {
         self.game.time.time_scale
     }
 
-    pub fn seconds_passed(&self) -> f32 {
-        self.seconds_passed
+    pub fn passed(&self) -> Passed {
+        self.passed
     }
 
     pub fn is_in_the_room(&self) -> bool {
@@ -126,7 +126,7 @@ impl LocalMatch {
             self.game.frame(unscaled_seconds, &controls);
             self.game.passed_in(unscaled_seconds)
         };
-        self.seconds_passed = passed.seconds;
+        self.passed = passed;
         self.view.show_the_frame(&mut self.game, &passed)
     }
 

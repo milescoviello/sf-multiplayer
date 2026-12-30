@@ -3,6 +3,17 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: the online side of the join room
+
+- The room behind the door is there: its floor and walls, the two boxes with their signs, and the counter on the way back.
+  Whoever went through the door fell out of the room before.
+- The camera follows to the other side, and so does the view when everyone comes back.
+- Once everyone has been in a box for half a second it closes. Without Steam the game then goes dark, says "STEAM is not
+  initialized" and starts over, and so does the Rust client.
+- Whoever goes through the door runs on there as in the game to the last digit, up to the boxes. Their lids do not move yet.
+- In matches the search trees of the engine are now ready in the same frame as in the game, in all 6,281 frames of five
+  matches.
+
 ## 2026-12-30: what sticks
 
 - A rocket, blade or flame that sticks to something that breaks stays where it is, and one on a player who goes is gone,
@@ -36,8 +47,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - A shot meets walls, blocks of other shots and guns in the game's order also while shells fly and while the mouse is
   outside the window: Unity casts rays of its own then, and each one brings the engine's list up to date.
 - The order of the moving parts is the same here in all 6,250 recorded frames of five new matches with all guns of the
-  boss, that of the walls in 6,222. The rest is one to four frames in which the engine's search tree is ready earlier or
-  later than here, because the room behind the door of the start scene is still missing.
+  boss, that of the walls in 6,222.
 - The recorder no longer closes the other games of a run when the first one ends.
 
 ## 2026-12-29: the walls of the boss are solid

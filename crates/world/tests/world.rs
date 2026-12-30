@@ -110,10 +110,12 @@ fn start_scene() -> StartScene {
     StartScene {
         tree: Tree { name: "start".into(), nodes: vec![wall("Barriers", WALL_Z), wall("Map", 1.0)] },
         room: 1,
+        places_in_the_room: vec![None, Some(0)],
         door: 1,
         under_the_manager: vec![1],
         enabled_on_start: vec![],
         disabled_on_start: vec![],
+        online_boxes: vec![],
         travel,
         words_for_statistics: StatWords::default(),
         words_for_winners: vec![],
