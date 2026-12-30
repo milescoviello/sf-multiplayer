@@ -1,3 +1,4 @@
+use sf_maps::UnityRandom;
 use sf_physics::Scene;
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::Stage;
@@ -44,7 +45,7 @@ impl Controller {
 
     pub(crate) fn update(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32, is_typing: bool) {
         if !fighter.controller.has_control {
-            Self::apply_movement_state(fighter, anatomy, &mut stage.scene, seconds);
+            Self::apply_movement_state(fighter, anatomy, stage, seconds);
             return;
         }
         if !fighter.controller.is_ai && !is_typing {
@@ -66,10 +67,10 @@ impl Controller {
         if fighter.controller.can_fly {
             Self::fly(fighter, anatomy, &mut stage.scene, vec3(0.0, up, -across), seconds);
         } else {
-            let scene = &mut stage.scene;
             if input.jump_pressed {
-                Self::jump(fighter, scene, false, false);
+                Self::jump(fighter, stage, false, false);
             }
+            let scene = &mut stage.scene;
             if across < -STICK_MOVED {
                 Self::left(fighter, anatomy, scene, seconds);
                 fighter.controller.movement_state |= LEFT;
@@ -120,15 +121,15 @@ impl Controller {
             Fighting::attack(fighter, anatomy, stage);
         }
         if input.block_held {
-            Self::start_block(fighter);
+            Self::start_block(fighter, &mut stage.random);
         } else {
             fighter.block_handler.end_block();
         }
     }
 
-    fn start_block(fighter: &mut Fighter) {
+    fn start_block(fighter: &mut Fighter, random: &mut UnityRandom) {
         if fighter.held.is_none() && fighter.info.since_fallen > 0.0 {
-            BlockHandler::start_block(fighter);
+            BlockHandler::start_block(fighter, random);
         }
     }
 
@@ -153,7 +154,7 @@ impl Controller {
         fighter.info.pace_state = 1;
     }
 
-    fn jump(fighter: &mut Fighter, scene: &mut Scene, force: bool, force_wall_jump: bool) {
+    fn jump(fighter: &mut Fighter, stage: &mut Stage, force: bool, force_wall_jump: bool) {
         const STILL_NEAR: f32 = 0.2;
         const BETWEEN_JUMPS: f32 = 0.3;
         let is_anchored = fighter.grab_handler.is_holding_something_anchored;
@@ -171,7 +172,7 @@ impl Controller {
         }
         let info = &mut fighter.info;
         (info.since_grounded, info.since_wall, info.since_jumped) = (1.0, 1.0, 0.0);
-        let is_a_wall_jump = Movement::jump(fighter, scene, force, force_wall_jump);
+        let is_a_wall_jump = Movement::jump(fighter, stage, force, force_wall_jump);
         fighter.controller.movement_state = if is_a_wall_jump { WALL_JUMP } else { GROUND_JUMP };
     }
 
@@ -180,15 +181,16 @@ impl Controller {
     }
 
     /// A jump leaves only `GROUND_JUMP` behind, so someone elsewhere jumps again in every frame until the next report.
-    fn apply_movement_state(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+    fn apply_movement_state(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let movement_state = fighter.controller.movement_state;
         let has_flag = |flag: u8| movement_state & flag == flag;
         if has_flag(WALL_JUMP) {
-            Self::jump(fighter, scene, true, true);
+            Self::jump(fighter, stage, true, true);
         }
         if has_flag(GROUND_JUMP) {
-            Self::jump(fighter, scene, true, false);
+            Self::jump(fighter, stage, true, false);
         }
+        let scene = &mut stage.scene;
         if has_flag(LEFT) {
             Self::left(fighter, anatomy, scene, seconds);
         }

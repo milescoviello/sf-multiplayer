@@ -5,7 +5,7 @@ use std::sync::Arc;
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Pictures, Scene, Shot};
-use sf_stage::Look;
+use sf_stage::{Look, PictureNoise};
 
 use crate::board::{Board, Sheet, middle_of};
 use crate::devices::{self, things};
@@ -49,6 +49,7 @@ pub struct Loose<'a> {
     pub ribbons: Vec<(usize, Outline)>,
     pub sheets: Vec<Arc<[Sheet]>>,
     pub menu: Arc<[Sheet]>,
+    pub noise: Option<PictureNoise>,
 }
 
 #[derive(Default)]
@@ -306,6 +307,7 @@ impl Painter {
             self.main_effects.start_noise_again();
             self.menu_effects.start_noise_again();
         }
+        let noise = loose.noise.unwrap_or_else(|| PictureNoise::drawn(&mut self.random));
         let aspect = size[0] as f32 / size[1] as f32;
         let clip_from_world = turned_over(self.view.clip_from_world(aspect));
         let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
@@ -359,7 +361,7 @@ impl Painter {
         }
         if self.shown == Shown::Screen {
             let effects = if self.is_blurred { &mut self.blurred_effects } else { &mut self.main_effects };
-            effects.on_render_image(gpu, &mut recording, scene, screen, &mut self.random);
+            effects.on_render_image(gpu, &mut recording, scene, screen, noise.main_camera);
             if let Some(sheets) = sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
                 let clip_from_menu = turned_over(View::clip_from_menu(aspect));
                 let frame =
@@ -367,7 +369,7 @@ impl Painter {
                 let mut drawing = self.menu_camera.begin((gpu, surfaces), frame, &mut recording);
                 sheets.draw(&mut drawing, &loose.menu, (clip_from_menu, size));
             }
-            self.menu_effects.on_render_image(gpu, &mut recording, screen, finished, &mut self.random);
+            self.menu_effects.on_render_image(gpu, &mut recording, screen, finished, noise.camera_pause);
         }
         recording
     }

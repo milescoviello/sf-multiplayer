@@ -1,8 +1,13 @@
 use std::path::PathBuf;
 
+use sf_characters::{Clips, OneShot};
 use sf_client::mixer::Tone;
 use sf_client::noises::{Noise, Noises, Sounding};
 use sf_maps::sound::{MapSounds, Sounds};
+
+fn one_shot(clips: Clips, volume: f32) -> Noise {
+    Noise::OneShot(OneShot { clips, chosen: 0, volume, tone: None })
+}
 
 #[test]
 #[ignore = "needs the game's files in SF_GAME_DATA"]
@@ -26,19 +31,13 @@ fn a_shot_varies_and_a_hit_right_after_it_is_quieter() {
     {
         assert!((0.95..0.98).contains(&low) && (1.02..=1.05).contains(&high), "{low} to {high}");
     }
-    assert_eq!(heard(Noise::Hit { weapon: 0, after_seconds: 0.05 }), (vec![0.2], None));
-    assert_eq!(heard(Noise::Hit { weapon: 0, after_seconds: 0.5 }), (vec![1.0], None));
+    assert_eq!(heard(Noise::Hit { weapon: 0, after_seconds: 0.05, heard: [Some(0), None] }), (vec![0.2], None));
+    assert_eq!(heard(Noise::Hit { weapon: 0, after_seconds: 0.5, heard: [Some(0), None] }), (vec![1.0], None));
     let lists = [
-        (Noise::Jumped, 1.0),
-        (Noise::Landed, 0.4),
-        (Noise::Stepped { strength: 0.5 }, 0.1),
-        (Noise::Swung, 0.5),
-        (Noise::Struck { weapon: None }, 1.0),
-        (Noise::Struck { weapon: Some(2) }, 1.0),
-        (Noise::Parried, 1.0),
-        (Noise::BlockStarted, 1.0),
+        (one_shot(Clips::Lands, 0.4), 0.4),
+        (one_shot(Clips::Punches { weapon: Some(2) }, 1.0), 1.0),
+        (Noise::Struck, 1.0),
         (Noise::Blocked, 1.0),
-        (Noise::Died, 1.0),
         (Noise::FellOut, 1.0),
         (Noise::StartsTyping, 1.0),
         (Noise::StopsTyping, 1.0),

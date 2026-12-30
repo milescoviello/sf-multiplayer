@@ -6,9 +6,10 @@ use sf_physics::script::{direction, turn_turn, turn_vector};
 use sf_physics::unity::{Object, from_euler_degrees, look_along, stored_rotation};
 use sf_stage::Stage;
 
-use super::{Fighter, in_a_ball};
+use super::Fighter;
 use crate::Event;
 use crate::anatomy::Anatomy;
+use crate::inside_unit_sphere::inside_unit_sphere;
 use crate::saw::{MutlipleRaycastParticles, Saw, SawState, local, object_for};
 
 const UNIT: Vec3 = vec3(1.0, 1.0, 1.0);
@@ -53,7 +54,7 @@ fn ray(scene: &mut Scene, from: Vec3, along: Vec3, mask: u32) -> Option<Hit> {
 impl Fighter {
     pub(super) fn update_saw(&mut self, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let since_attack = self.fighting.counter;
-        let Fighter { held, random, shakes, events, .. } = self;
+        let Fighter { held, shakes, events, .. } = self;
         let Some(held) = held.as_mut() else { return };
         let Some(saw) = anatomy.armory[held.weapon].saw.clone() else { return };
         let is_active = held.is_active;
@@ -74,9 +75,9 @@ impl Fighter {
             saw_state.particle = Some(root_object.local(&particle_place, local(anatomy, saw.particle).scale));
             saw_state.hit_value += (1.0 - saw_state.hit_value) * seconds * 8.0;
             events.push(Event::SawHit { at: hit.point, normal: hit.normal });
-            shakes.push(direction(hit.point) * random.f32() * seconds);
+            shakes.push(direction(hit.point) * stage.random.value() * seconds);
         }
-        shakes.push(in_a_ball(random) * (seconds * 0.2));
+        shakes.push(inside_unit_sphere(&mut stage.random) * seconds * 0.2);
     }
 }
 

@@ -203,10 +203,16 @@ impl<'a> TreeReader<'a> {
             "ShakeOnImpact" => {
                 let ignore_rigidbodies = data.script_bool()?;
                 let [amount, threshold] = data.floats()?;
-                let has_clips = !data.list(Reader::pointer)?.is_empty();
+                let clips = data.list(Reader::pointer)?.len() as i32;
                 let has_a_speaker = !data.pointer()?.is_null() || self.has_a_speaker(hierarchy, at)?;
-                let scale_with_impact = data.script_bool()? && has_clips && has_a_speaker;
-                Part::ShakeOnImpact(ShakeOnImpact { ignore_rigidbodies, amount, threshold, scale_with_impact })
+                let (scale_with_impact, impact_clips) = (data.script_bool()?, if has_a_speaker { clips } else { 0 });
+                Part::ShakeOnImpact(ShakeOnImpact {
+                    ignore_rigidbodies,
+                    amount,
+                    threshold,
+                    scale_with_impact,
+                    impact_clips,
+                })
             }
             "LaserRaycast" => {
                 data.u32()?;
@@ -580,6 +586,10 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             let [send_rate, value, value_cap] = data.floats()?;
             let is_stood_on = data.script_bool()?;
             Part::Pillar { value, value_cap, is_stood_on, multiplier: data.f32()?, send_rate }
+        }
+        "RandomPitch" => {
+            let [min, max] = data.floats()?;
+            Part::RandomPitch { min, max }
         }
         "RandomValue" => {
             let [_, min, max] = data.floats()?;

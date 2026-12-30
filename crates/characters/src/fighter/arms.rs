@@ -47,6 +47,7 @@ pub struct Held {
     pub(crate) leftover: Option<Leftover>,
     pub saw: Option<SawState>,
     pub(crate) punch_forces: Vec<(usize, PunchForce)>,
+    pub(crate) drop_sound: i32,
 }
 
 impl Held {
@@ -96,6 +97,7 @@ impl Held {
             leftover: armament.leftover,
             saw: armament.saw.as_ref().map(|saw| SawState::new(saw, holder)),
             punch_forces: armament.punch_forces.clone(),
+            drop_sound: armament.settings.drop_sound,
         }
     }
 
@@ -114,16 +116,6 @@ impl Held {
     fn put(&mut self, node: usize, Local { position, rotation: Quat { x, y, z, w }, .. }: Local) {
         let own = &mut self.tree.nodes[node];
         (own.position, own.rotation) = (position.to_array(), [x, y, z, w]);
-    }
-}
-
-pub(crate) fn in_a_ball(random: &mut fastrand::Rng) -> Vec3 {
-    let mut side = || random.f32() * 2.0 - 1.0;
-    loop {
-        let found = vec3(side(), side(), side());
-        if found.magnitude_squared() <= 1.0 {
-            return found;
-        }
     }
 }
 

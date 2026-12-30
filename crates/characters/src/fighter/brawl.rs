@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-use sf_maps::{Hazard, UnityRandom};
+use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, BodyReference, Push, Scene, ShapeId, Shown, Touched};
@@ -9,7 +9,6 @@ use sf_stage::{Frame, Level, Luck, Stage};
 
 use super::rig::{UP, angle_degrees, length};
 use super::{Event, Fighter, Moment, Piece, PushKind, Statics};
-use crate::Fighting;
 use crate::anatomy::{Anatomy, Limb};
 use crate::body_part::BodyPart;
 use crate::check_for_ground_collision::{CheckForGroundCollision, Collision};
@@ -24,6 +23,7 @@ use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
 use crate::stay_in_dimension::StayInDimension;
 use crate::weapon_pick_up::WeaponPickUp;
+use crate::{EndOfTheRound, Fighting};
 
 pub(crate) const FIRST_LAYER: u8 = 8;
 const FLAT_ENOUGH: f32 = 70.0;
@@ -45,6 +45,7 @@ pub struct Brawl {
     pub is_typing: bool,
     pub ends_with_the_last_one: bool,
     pub is_network_match: bool,
+    pub end_of_the_round: EndOfTheRound,
     pub seats: usize,
     pub health_options: HealthOptions,
     pub picks_up_with_full_hands: bool,
@@ -59,8 +60,6 @@ pub struct Brawl {
     pub(crate) new_shells_fly_for: f32,
     pub bursts: Vec<Burst>,
     pub(crate) volleys_fired: u64,
-    pub random: fastrand::Rng,
-    pub unity_random: UnityRandom,
     pub spawned_weapons: Vec<BodyReference>,
     pub clock: f64,
     pub devices: BTreeMap<u64, Device>,
@@ -99,6 +98,7 @@ impl Brawl {
             is_typing: false,
             ends_with_the_last_one: false,
             is_network_match: false,
+            end_of_the_round: EndOfTheRound::default(),
             seats: 0,
             health_options: HealthOptions::default(),
             picks_up_with_full_hands: false,
@@ -113,8 +113,6 @@ impl Brawl {
             new_shells_fly_for: 0.0,
             bursts: vec![],
             volleys_fired: 0,
-            random: fastrand::Rng::with_seed(0),
-            unity_random: UnityRandom::new(0),
             spawned_weapons: vec![],
             clock: 0.0,
             devices: BTreeMap::new(),
@@ -152,6 +150,9 @@ impl Brawl {
         let place = Transform { position: born_at, rotation: Quat::IDENTITY };
         let found = stage.add(&self.anatomy.tree, Some(place));
         let bodies: Vec<BodyId> = self.anatomy.nodes.iter().map(|node| found[*node]).collect::<Option<_>>()?;
+        for longest in &self.anatomy.random_durations {
+            stage.random.between(0.0, *longest);
+        }
         let free = self.fighters.iter().position(|fighter| fighter.bodies.is_empty());
         let index = free.unwrap_or(self.fighters.len());
         self.owners.extend(bodies.iter().zip(Limb::ALL).map(|(body, limb)| (*body, (index, Piece::Limb(limb)))));
@@ -204,7 +205,7 @@ impl Brawl {
         self.levels.values_mut().for_each(|level| level.before_the_step(stage));
         let statics = self.statics();
         for fighter in present(&mut self.fighters) {
-            fighter.before_the_step(&self.anatomy, &mut stage.scene, seconds, statics);
+            fighter.before_the_step(&self.anatomy, stage, seconds, statics);
         }
         self.turn_the_empties_upright(&mut stage.scene);
         self.is_in_a_step = true;

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START, SetMovementAbility};
 use sf_maps::{StartScene, UnityRandom};
 use sf_physics::math::{Transform, Vec3};
-use sf_stage::Stage;
+use sf_stage::{PictureNoise, Stage};
 use sf_world::GameFiles;
 
 use crate::controller_handler::{Controller, ControllerHandler, Device, MAX_PLAYERS};
@@ -71,6 +71,7 @@ pub struct Game {
     pub events: Vec<(usize, Event)>,
     /// The game sets the lines of a player before it moves them to the next map in the same frame.
     pub places_before_the_flight: Vec<(usize, [Transform; Limb::ALL.len()])>,
+    pub picture_noise: PictureNoise,
     pub(crate) realtime: f64,
     pub(crate) unscaled_seconds: f32,
     unfinished_seconds: Option<f32>,
@@ -84,7 +85,7 @@ impl Game {
         stage.scene.number_from_zero();
         let mut brawl = Brawl::new(files.anatomy.clone());
         (brawl.is_fight_on, brawl.is_in_the_menu, brawl.ends_with_the_last_one) = (false, true, true);
-        brawl.unity_random = UnityRandom::new(seed);
+        stage.random = UnityRandom::new(seed);
         if let Some(camera) = &start.camera {
             brawl.hang_the_camera(&mut stage, camera);
         }
@@ -111,6 +112,7 @@ impl Game {
             happened: vec![],
             events: vec![],
             places_before_the_flight: vec![],
+            picture_noise: PictureNoise::default(),
             realtime: 0.0,
             unscaled_seconds: 0.0,
             unfinished_seconds: None,
@@ -227,6 +229,7 @@ impl Game {
 
     pub fn late_update(&mut self) {
         self.brawl.late_update(&mut self.stage);
+        self.picture_noise = self.stage.draw_the_noise_of_the_picture();
     }
 
     /// The engine draws a frame before its end, so a frame ends when the next one begins.
@@ -247,6 +250,7 @@ impl Game {
 
     fn tell_the_fight_what_is_on(&mut self) {
         self.brawl.is_fight_on = self.manager.in_fight;
+        self.brawl.end_of_the_round = self.end_of_the_round();
         self.brawl.is_in_the_menu = self.manager.still_in_menu;
         self.brawl.is_paused = self.is_paused;
         self.brawl.seats = if self.is_network_match() { MAX_PLAYERS } else { self.controller_handler.players.len() };
@@ -262,20 +266,18 @@ impl Game {
     }
 
     fn hear_the_events(&mut self) {
-        let (mut dead, mut has_a_new_boss) = (Vec::new(), false);
-        for (index, fighter) in self.brawl.fighters.iter_mut().enumerate() {
-            for event in fighter.events.drain(..) {
-                dead.extend((event == Event::Died).then_some(index));
-                has_a_new_boss |= event == Event::BecameTheBoss;
-                self.events.push((index, event));
-            }
-        }
+        let fighters = self.brawl.fighters.iter_mut().enumerate();
+        let heard = fighters.flat_map(|(index, fighter)| fighter.events.drain(..).map(move |event| (index, event)));
+        let mut heard: Vec<(usize, Event)> = heard.collect();
+        let has_a_new_boss = heard.iter().any(|(_, event)| *event == Event::BecameTheBoss);
         if has_a_new_boss {
             self.count_everyone_as_alive();
         }
-        for player in dead {
-            self.draw_for_the_sound_of_a_death();
-            self.kill_player(player);
+        for (player, event) in &heard {
+            if *event == Event::Died {
+                self.kill_player(*player);
+            }
         }
+        self.events.append(&mut heard);
     }
 }

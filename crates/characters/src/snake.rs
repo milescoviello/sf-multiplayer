@@ -1,4 +1,4 @@
-use sf_maps::{Part, Snake, Tree};
+use sf_maps::{Part, Snake, Tree, UnityRandom};
 use sf_physics::BodyId;
 use sf_stage::{Luck, Stage};
 
@@ -17,7 +17,7 @@ pub struct Mind {
 }
 
 impl Mind {
-    pub fn new(snake: &Snake, tree: &Tree, bodies: &[Option<BodyId>], luck: &mut Luck) -> Self {
+    pub fn new(snake: &Snake, tree: &Tree, bodies: &[Option<BodyId>], luck: (&mut Luck, &mut UnityRandom)) -> Self {
         let parts = || {
             let bodies = tree.nodes.iter().zip(bodies);
             bodies.flat_map(|(node, body)| node.parts.iter().map(move |part| (*body, part)))
@@ -96,7 +96,7 @@ impl Brawl {
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::{Node, Part, Snake, Tree};
+    use sf_maps::{Node, Part, Snake, Tree, UnityRandom};
 
     use sf_stage::Luck;
 
@@ -131,7 +131,8 @@ mod tests {
             file_orders: vec![],
         };
         let tree = Tree { name: "snake".into(), nodes: vec![root] };
-        let mut mind = Mind::new(&snake, &tree, &[Some(0)], &mut Luck::of(|_, [least, _]| least));
+        let mut mind =
+            Mind::new(&snake, &tree, &[Some(0)], (&mut Luck::of(|_, [least, _]| least), &mut UnityRandom::new(0)));
         let mut weakness_at = |health: f32| {
             mind.health_handler.health = health;
             mind.body_parts[0].1.late_update(&mind.health_handler);

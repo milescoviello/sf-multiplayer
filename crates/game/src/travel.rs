@@ -32,14 +32,6 @@ impl AnimationTarget for Holder {
     fn set_active(&mut self, _: bool) {}
 
     fn invoke(&mut self, _: &[Call]) {}
-
-    fn random_value(&mut self) -> f32 {
-        0.0
-    }
-
-    fn random_range(&mut self, [low, _]: [f32; 2]) -> f32 {
-        low
-    }
 }
 
 #[derive(Clone)]

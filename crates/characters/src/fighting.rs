@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
-use sf_maps::{Drive, Give, Joint, Motion};
+use sf_maps::{Drive, Give, Joint, Motion, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{angle_degrees, cross, turn_vector};
 use sf_physics::unity::{Object, euler_degrees, look_along};
@@ -14,7 +14,7 @@ use super::fighter::rig::{FORWARD, RIGHT, UP, accelerate, accelerate_spin, direc
 use super::fighter::{Event, FIRST_LAYER, Fighter, Held, Piece, Stance};
 use super::loose::{KEPT_LAYERS, Toss, lay_empty};
 use super::punch_force::PunchForce;
-use super::{FromScript, Weapon, WeaponPart, curve, records};
+use super::{Clips, FromScript, Weapon, WeaponPart, count, curve, records};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MoveTheseAsWell {
@@ -39,6 +39,8 @@ pub struct Fighting {
     pub full_auto: bool,
     pub extra_hit_cooldown: f32,
     pub movement_multiplier: f32,
+    pub swings: i32,
+    pub throws: i32,
     #[serde(skip)]
     pub counter: f32,
     #[serde(skip)]
@@ -101,6 +103,8 @@ impl FromScript for Fighting {
             extra_hit_cooldown: values.number("extraHitCD")?,
             movement_multiplier: values.number("movementMultiplier")?,
             aiming_vector: FORWARD,
+            swings: count(values, "swings")?,
+            throws: count(values, "throws")?,
             ..Self::default()
         })
     }
@@ -181,7 +185,7 @@ impl Fighting {
             if fighter.fighting.counter > BETWEEN_PUNCHES && fighter.fighting.punch_cd > 0.0 {
                 fighter.fighting.just_attacked = true;
                 Self::punch(fighter);
-                let varies = fighter.random_between(0.9, 1.1);
+                let varies = stage.random.between(0.9, 1.1);
                 let own = &mut fighter.fighting;
                 (own.counter, own.punch_cd) = (0.0, 0.0 - own.extra_hit_cooldown * varies);
             }
@@ -196,6 +200,7 @@ impl Fighting {
             Weapon::shoot(fighter, anatomy, stage);
             fighter.stats.bullets_shot += 1;
         } else {
+            fighter.play_a_shot(&mut stage.random, weapon, settings);
             let (own, torso) = (Rig::Weapon(weapon), Rig::Limb(Limb::Torso));
             Self::start_do_punch(fighter, own, Some(weapon), WEAPON_SHARE * settings.swing_force_multiplier);
             Self::start_do_punch(fighter, torso, Some(weapon), TORSO_SHARE * settings.swing_force_multiplier);
@@ -231,6 +236,9 @@ impl Fighting {
         let at = fighter.aim.at() - toward * BEHIND_THE_AIM;
         let at = vec3(0.0, at.y, at.z);
         fighter.events.push(Event::Threw { weapon, at, toward, aim });
+        if !fighter.asks_before_throwing {
+            fighter.play_one_shot(&mut stage.random, Clips::Throws, fighter.fighting.throws, 1.0);
+        }
         let toss = Toss::Flies { by: usize::from(fighter.layer - FIRST_LAYER), aim };
         fighter.toss(
             anatomy,
@@ -276,6 +284,8 @@ impl Fighting {
         held.saw.iter_mut().for_each(|saw| saw.switch_off(stage, &fighter.holder));
         held.parts.iter_mut().for_each(WeaponPart::on_disable);
         fighter.movement_ability.boss_timer.connect_weapon(None);
+        let clips = Clips::Drops { weapon: held.weapon };
+        fighter.play_one_shot(&mut stage.random, clips, held.drop_sound, 1.0);
         fighter.put_away.insert(held.weapon, held);
     }
 
@@ -314,7 +324,9 @@ impl Fighting {
         }
         let mut held = Held { bodies, added, bullets_left: armament.settings.start_bullets, ..kept };
         held.saw.iter_mut().for_each(|saw| saw.switch_on(stage, &fighter.holder, fighter.layer));
-        fighter.held = Some(Weapon::on_enable(held, armament, fighter.fighting.counter, fighter.frame));
+        fighter.held =
+            Some(Weapon::on_enable(held, armament, fighter.fighting.counter, fighter.frame, &mut stage.random));
+        fighter.play_one_shot(&mut stage.random, Clips::Draws { weapon }, armament.settings.draw_sounds, 1.0);
         if armament.settings.phase_name.is_some() {
             fighter.movement_ability.boss_timer.connect_weapon(Some(&armament.settings));
             fighter.events.push(Event::PhaseBegan);
@@ -499,6 +511,7 @@ impl Fighting {
     }
 
     fn come_out(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, rig: Rig) {
+        fighter.play_one_shot(&mut stage.random, Clips::Swings, fighter.fighting.swings, 0.5);
         fighter.fighting.since_punch = 0.0;
         let piece = match rig {
             Rig::Limb(limb) => Piece::Limb(limb),
@@ -510,17 +523,17 @@ impl Fighting {
         }
         fighter.fighting.is_swinging = true;
         if let Rig::Weapon(weapon) = rig {
-            Weapon::call_swing_event(fighter, anatomy, &mut stage.scene, weapon);
+            Weapon::call_swing_event(fighter, anatomy, stage, weapon);
             if anatomy.armory[weapon].settings.shoots_when_swung {
                 Weapon::shoot(fighter, anatomy, stage);
             }
         }
     }
 
-    pub(crate) fn set_fight_state(fighter: &mut Fighter, anatomy: &Anatomy, state: Stance) {
+    pub(crate) fn set_fight_state(fighter: &mut Fighter, anatomy: &Anatomy, random: &mut UnityRandom, state: Stance) {
         match state {
             Stance::Idle | Stance::Attacks => fighter.block_handler.end_block(),
-            Stance::Blocks => BlockHandler::start_block(fighter),
+            Stance::Blocks => BlockHandler::start_block(fighter, random),
         }
         if fighter.armament(anatomy).is_some_and(|armament| armament.settings.is_energy_based) {
             Self::activate_weapon(fighter, state == Stance::Attacks);

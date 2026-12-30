@@ -1,5 +1,4 @@
 use bytemuck::{Pod, Zeroable};
-use sf_maps::UnityRandom;
 use sf_maps::draw::{Image, PostProcessingProfile, Vignette};
 
 use super::bloom_component::{BloomComponent, texel_of};
@@ -103,7 +102,7 @@ impl PostProcessingBehaviour {
         recording: &mut Recording,
         source: &Target,
         destination: &Target,
-        random: &mut UnityRandom,
+        offset_of_the_noise: [f32; 2],
     ) {
         let size = source.size();
         if std::mem::replace(&mut self.size, size) != size {
@@ -117,7 +116,7 @@ impl PostProcessingBehaviour {
         self.chromatic_aberration.iter().for_each(|component| component.prepare(&mut uber));
         self.color_grading.prepare(&mut uber);
         self.vignette.iter().for_each(|settings| vignette_component::prepare(settings, &mut uber));
-        let dithering = self.dithering.as_mut().map(|component| component.prepare(size, random));
+        let dithering = self.dithering.as_mut().map(|component| component.prepare(size, offset_of_the_noise));
         let spectrum = self.chromatic_aberration.as_ref().map_or(source, |component| &component.spectrum);
         let lut = &self.color_grading.baked_lut;
         if self.has_antialiasing {

@@ -357,7 +357,7 @@ namespace CharacterRecorder
             }
         }
 
-        private static void Take(Fighting fighting, int weapon)
+        protected virtual void Take(Fighting fighting, int weapon)
         {
             fighting.PickUpWeapon(weapon, null);
             fighting.weapon.spread = 0f;

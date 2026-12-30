@@ -24,14 +24,6 @@ impl AnimationTarget for Label {
     fn set_active(&mut self, _: bool) {}
 
     fn invoke(&mut self, _: &[Call]) {}
-
-    fn random_value(&mut self) -> f32 {
-        1.0
-    }
-
-    fn random_range(&mut self, [least, _]: [f32; 2]) -> f32 {
-        least
-    }
 }
 
 fn switch(animates: Animated, starts_in_first: bool) -> StateAnimation {

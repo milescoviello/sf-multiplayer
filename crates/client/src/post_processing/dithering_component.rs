@@ -1,4 +1,3 @@
-use sf_maps::UnityRandom;
 use sf_maps::draw::Image;
 
 use crate::render::{Gpu, Target};
@@ -25,12 +24,11 @@ impl DitheringComponent {
         self.texture_index = 0;
     }
 
-    pub fn prepare(&mut self, [width, height]: [u32; 2], random: &mut UnityRandom) -> Dithering<'_> {
+    pub fn prepare(&mut self, [width, height]: [u32; 2], offset: [f32; 2]) -> Dithering<'_> {
         self.texture_index += 1;
         if self.texture_index >= self.noise_textures.len() {
             self.texture_index = 0;
         }
-        let offset = [random.value(), random.value()];
         let texture = &self.noise_textures[self.texture_index];
         let [noise_width, noise_height] = texture.size();
         let scale = [width as f32 / noise_width as f32, height as f32 / noise_height as f32];

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::draw::{calls, code_animation};
 use sf_maps::managed::{Record, Value};
-use sf_maps::{Call, CharacterPart, Result, fail};
+use sf_maps::{Call, CharacterPart, Result, UnityRandom, fail};
 use sf_physics::math::Vec3;
 use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property};
 
@@ -31,6 +31,7 @@ pub struct WeaponPart {
     pub part: usize,
     pub is_active: bool,
     pub scale: Vec3,
+    has_started: bool,
     is_awake: bool,
     animation: Option<CodeAnimation>,
 }
@@ -78,9 +79,16 @@ impl WeaponEvents {
 
     pub(crate) fn parts(&self) -> Vec<WeaponPart> {
         let part = |CalledPart { part, is_active, scale, animation }: &CalledPart| {
-            let mut own =
-                WeaponPart { part: *part, is_active: *is_active, scale: *scale, is_awake: false, animation: None };
-            own.animation = animation.as_ref().map(|animation| CodeAnimation::awake(animation, &mut own));
+            let (has_started, is_awake) = (false, false);
+            let mut own = WeaponPart {
+                part: *part,
+                is_active: *is_active,
+                scale: *scale,
+                has_started,
+                is_awake,
+                animation: None,
+            };
+            own.animation = animation.as_ref().map(|animation| CodeAnimation::awake(animation, [1.0, 0.0], &mut own));
             own
         };
         self.parts.iter().map(part).collect()
@@ -88,7 +96,7 @@ impl WeaponEvents {
 }
 
 impl WeaponPart {
-    pub(crate) fn invoke(parts: &mut [Self], event: &[WeaponCall], frame: Frame) {
+    pub(crate) fn invoke(parts: &mut [Self], event: &[WeaponCall], frame: Frame, random: &mut UnityRandom) {
         for call in event {
             let Some(own) = parts.iter_mut().find(|own| own.part == call.part()) else { continue };
             match *call {
@@ -98,17 +106,27 @@ impl WeaponPart {
                     }
                     own.is_active = on;
                 }
-                WeaponCall::Play { .. } if own.is_active => own.animate(|animation, own| animation.play(frame, own)),
+                WeaponCall::Play { .. } if own.is_active => {
+                    if !std::mem::replace(&mut own.has_started, true) {
+                        own.wake(random);
+                    }
+                    own.animate(|animation, own| animation.play(frame, own));
+                }
                 WeaponCall::Play { .. } => {}
             }
         }
     }
 
     /// A weapon calls its parts before the engine has woken them. `Play` wakes them itself, and the engine once more.
-    pub(crate) fn awake(&mut self) {
-        if !std::mem::replace(&mut self.is_awake, true) {
-            self.animate(CodeAnimation::awake_again);
+    pub(crate) fn awake(&mut self, random: &mut UnityRandom) {
+        if self.is_active && !std::mem::replace(&mut self.is_awake, true) {
+            self.has_started = true;
+            self.wake(random);
         }
+    }
+
+    fn wake(&mut self, random: &mut UnityRandom) {
+        self.animate(|animation, own| animation.awake_again(|[low, high]| random.between(low, high), own));
     }
 
     pub fn is_animated(&self) -> bool {
@@ -149,19 +167,11 @@ impl AnimationTarget for WeaponPart {
     }
 
     fn invoke(&mut self, _: &[Call]) {}
-
-    fn random_value(&mut self) -> f32 {
-        1.0
-    }
-
-    fn random_range(&mut self, [low, _]: [f32; 2]) -> f32 {
-        low
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use sf_maps::{Animated, Curve, Key};
+    use sf_maps::{Animated, Curve, Key, UnityRandom};
     use sf_physics::math::vec3;
     use sf_stage::Frame;
 
@@ -194,9 +204,10 @@ mod tests {
         };
         let mut parts = events.parts();
         let frame = Frame::of(0.25);
-        WeaponPart::invoke(&mut parts, &events.swing_event, frame);
+        let random = &mut UnityRandom::new(0);
+        WeaponPart::invoke(&mut parts, &events.swing_event, frame, random);
         assert!(!parts[0].is_active);
-        WeaponPart::invoke(&mut parts, &events.ready_to_shoot_event, frame);
+        WeaponPart::invoke(&mut parts, &events.ready_to_shoot_event, frame, random);
         assert!(parts[0].is_active && (parts[0].scale.x - 1.0).abs() < 1e-6);
         parts[0].end_of_frame(frame);
         assert!((parts[0].scale.x - 2.0).abs() < 1e-6);

@@ -1,4 +1,4 @@
-use sf_maps::draw;
+use sf_maps::{UnityRandom, draw};
 use sf_physics::casts::{self, Hit};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::length;
@@ -35,7 +35,7 @@ impl RayCastForward {
         Self { speed: own.speed, mask: own.mask, own, last_position: Vec3::ZERO }
     }
 
-    pub(crate) fn start(own: draw::RayCastForward, bullet: &mut Bullet, holder: &Holder, random: &mut fastrand::Rng) {
+    pub(crate) fn start(own: draw::RayCastForward, bullet: &mut Bullet, holder: &Holder, random: &mut UnityRandom) {
         bullet.stand_at(vec3(0.0, bullet.at.y, bullet.at.z), holder);
         if !own.ignore_rotation {
             bullet.turn_to(scattered(bullet.turn, own.spread, random), holder);
@@ -96,8 +96,8 @@ impl RayCastForward {
     }
 }
 
-fn scattered(turn: Quat, degrees: f32, random: &mut fastrand::Rng) -> Quat {
-    let mut off = |angle: f32| angle + (random.f32() * 2.0 - 1.0) * degrees;
+fn scattered(turn: Quat, degrees: f32, random: &mut UnityRandom) -> Quat {
+    let mut off = |angle: f32| angle + random.between(-degrees, degrees);
     let Vec3 { x, y, z } = euler_degrees(turn);
     from_euler_degrees([off(x), off(y), off(z)])
 }
@@ -129,6 +129,7 @@ impl Brawl {
 
 #[cfg(test)]
 mod tests {
+    use sf_maps::UnityRandom;
     use sf_physics::math::{Quat, Transform, Vec3, vec3};
     use sf_physics::unity::Local;
 
@@ -153,7 +154,7 @@ mod tests {
         flight.settings.forward.speed = 60.0;
         let [y, z, turn_y, turn_z] = [0x3fba_e370, 0x409e_77f9, 0x3f7f_c922, 0x3d27_91d9].map(f32::from_bits);
         let root = Transform { position: vec3(0.0, y, z), rotation: Quat { x: 0.0, y: turn_y, z: turn_z, w: 0.0 } };
-        let mut bullet = Bullet::new(0, &flight, &root, 0, &mut fastrand::Rng::with_seed(0));
+        let mut bullet = Bullet::new(0, &flight, &root, 0, &mut UnityRandom::new(0));
         for wanted in RECORDED_PLACES_AND_DIRECTIONS {
             RayCastForward::move_on(&mut bullet, &Holder::new(&flight, &root));
             let toward = bullet.toward();

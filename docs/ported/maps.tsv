@@ -149,12 +149,15 @@ PillarHandler.OnCollisionStay	port	crates/stage/src/scripts/pillar_handler.rs::P
 PillarHandler.SetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::set_data	
 PillarHandler.Start	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start		alike in scripts/PillarHandler
 PillarHandler.Update	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::update		alike in scripts/PillarHandler
+RandomPitch..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::script_parts	the values of the files
+RandomPitch.Awake	own	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	the pitch is drawn, and the client does not use it yet
+RandomPitch.Update	inline	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	empty in the game
 RandomScale..ctor	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	the values a script starts with
 RandomScale.Awake	port	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	
 RandomScale.Update	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	empty in the game
-RandomValue..ctor	inline	crates/stage/src/level.rs::Moment::random_value	the values a script starts with	alike in scripts/RandomValue
-RandomValue.Awake	port	crates/stage/src/level.rs::Moment::random_value	drawn when a script asks for it first	alike in scripts/RandomValue
-RandomValue.Update	inline	crates/stage/src/level.rs::Moment::random_value	empty in the game	alike in scripts/RandomValue
+RandomValue..ctor	inline	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	the values a script starts with	alike in scripts/RandomValue
+RandomValue.Awake	port	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	in the order in which the map awakes	alike in scripts/RandomValue
+RandomValue.Update	inline	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	empty in the game	alike in scripts/RandomValue
 RandomVariation..ctor	inline	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	the values a script starts with
 RandomVariation.Start	port	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	
 RandomVariation.Update	inline	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	empty in the game
@@ -174,7 +177,7 @@ SetScaleByRayCast..ctor	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs
 SetScaleByRayCast.LateUpdate	port	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update		alike in scripts/SetScaleByRayCast
 SetScaleByRayCast.Start	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update	finds its own parts	alike in scripts/SetScaleByRayCast
 ShakeOnImpact..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::linked_part	the values of the files
-ShakeOnImpact.OnCollisionEnter	own	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::on_collision_enter	its clip is not played yet; has tests	alike in matches/desert-crates-camera
+ShakeOnImpact.OnCollisionEnter	own	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::on_collision_enter	its clip is drawn here and not played yet; has tests	alike in matches/desert-crates-camera
 ShakeOnImpact.Start	inline	crates/maps/src/extract/tree.rs::TreeReader::has_a_speaker	it looks for a speaker on its own object
 ShakeOnImpact.Update	port	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::update		alike in matches/desert-crates-camera
 ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::new	the values a script starts with

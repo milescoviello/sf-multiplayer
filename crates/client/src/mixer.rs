@@ -30,7 +30,6 @@ pub struct Tone {
 pub struct Voice {
     sound: Arc<Sound>,
     at: f64,
-    waits: f32,
     pub volume: f32,
     pub pitch: f32,
     repeats: bool,
@@ -100,7 +99,7 @@ impl Tone {
 impl Voice {
     pub fn new(sound: Arc<Sound>, volume: f32) -> Self {
         let (origin, bus) = (Origin::Game, Bus::Effects);
-        Self { sound, at: 0.0, waits: 0.0, volume, pitch: 1.0, repeats: false, origin, bus, filters: [0.0; SIDES] }
+        Self { sound, at: 0.0, volume, pitch: 1.0, repeats: false, origin, bus, filters: [0.0; SIDES] }
     }
 
     #[must_use]
@@ -116,11 +115,6 @@ impl Voice {
     #[must_use]
     pub fn repeating(self) -> Self {
         Self { repeats: true, ..self }
-    }
-
-    #[must_use]
-    pub fn after(self, seconds: f32) -> Self {
-        Self { waits: seconds, ..self }
     }
 
     #[must_use]
@@ -150,8 +144,6 @@ impl Voice {
     }
 
     fn add_to(&mut self, out: &mut [Frame], rate: u32, tone: Tone) {
-        let late = ((self.waits * rate as f32) as usize).min(out.len());
-        self.waits -= late as f32 / rate as f32;
         let step = f64::from(self.pitch * tone.pitch) * f64::from(self.sound.rate) / f64::from(rate);
         let sides = tone.sides();
         let coefficient = if tone.cutoff.is_finite() {
@@ -159,7 +151,7 @@ impl Voice {
         } else {
             1.0
         };
-        for frame in &mut out[late..] {
+        for frame in out.iter_mut() {
             if self.is_over() {
                 return;
             }
@@ -342,12 +334,12 @@ mod tests {
     }
 
     #[test]
-    fn a_source_changes_what_it_already_plays_and_a_sound_can_wait() {
-        let voice = Voice::new(steady(16_384), 1.0).from(Origin::Player(1)).after(0.01);
+    fn a_source_changes_what_it_already_plays() {
+        let voice = Voice::new(steady(16_384), 1.0).from(Origin::Player(1));
         let mut mixer = Mixer { voices: vec![voice], ..Mixer::default() };
         let mut out = [[0.0; 2]; 20];
         mixer.fill(&mut out, 1000);
-        assert_eq!((out[9], out[10]), ([0.0; 2], [0.5; 2]));
+        assert_eq!(out[0], [0.5; 2]);
         mixer.tones.insert(Origin::Player(1), Tone { volume: 0.5, cutoff: f32::INFINITY, pitch: 1.0, pan: 1.0 });
         mixer.fill(&mut out, 1000);
         assert_eq!(out[0], [0.0, 0.25]);

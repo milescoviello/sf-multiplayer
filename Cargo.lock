@@ -1796,7 +1796,6 @@ dependencies = [
 name = "sf-characters"
 version = "1.0.0"
 dependencies = [
- "fastrand",
  "serde",
  "sf-characters",
  "sf-maps",
@@ -1929,7 +1928,6 @@ dependencies = [
 name = "sf-world"
 version = "1.0.0"
 dependencies = [
- "fastrand",
  "glam",
  "serde",
  "sf-characters",

@@ -1,4 +1,4 @@
-use sf_maps::draw;
+use sf_maps::{UnityRandom, draw};
 use sf_physics::casts::Hit;
 use sf_physics::math::Vec3;
 use sf_physics::script::dot;
@@ -19,13 +19,13 @@ impl ProjectileBounce {
         Self { bounces: own.bounces, lose_team_on_bounce: own.lose_team_on_bounce }
     }
 
-    pub(crate) fn bounce(mut self, bullet: &mut Bullet, hit: &Hit, holder: &Holder) {
+    pub(crate) fn bounce(mut self, bullet: &mut Bullet, random: &mut UnityRandom, hit: &Hit, holder: &Holder) {
         self.bounces -= 1;
         turn_back(bullet, hit, holder);
         if self.lose_team_on_bounce {
             bullet.forward.mask = EVERY_LAYER;
         }
-        bullet.play_particles(hit.normal);
+        bullet.play_particles(random, hit.normal);
         bullet.bounce = (self.bounces >= 0).then_some(self);
     }
 }

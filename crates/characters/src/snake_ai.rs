@@ -1,4 +1,4 @@
-use sf_maps::Snake;
+use sf_maps::{Snake, UnityRandom};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::{cos, direction, distance};
 use sf_physics::{BodyId, Push, Scene};
@@ -32,7 +32,7 @@ fn accelerate(scene: &mut Scene, body: BodyId, by: Vec3) {
 }
 
 impl SnakeAI {
-    pub(crate) fn awake(own: &Snake, bodies: &[Option<BodyId>], luck: &mut Luck) -> Self {
+    pub(crate) fn awake(own: &Snake, bodies: &[Option<BodyId>], luck: (&mut Luck, &mut UnityRandom)) -> Self {
         let body = |node: &u32| bodies.get(*node as usize).copied().flatten();
         let mut made = Self {
             target: None,
@@ -50,10 +50,10 @@ impl SnakeAI {
         made
     }
 
-    fn set_stats(&mut self, luck: &mut Luck) {
-        self.random_offset = luck.draw_whole([0, 10]);
-        self.movement_speed *= luck.draw([0.9, 1.1]);
-        self.random_speed = luck.draw([0.25, 2.0]);
+    fn set_stats(&mut self, (luck, random): (&mut Luck, &mut UnityRandom)) {
+        self.random_offset = luck.draw_whole(random, 0, [0, 10]);
+        self.movement_speed *= luck.draw(random, 0, [0.9, 1.1]);
+        self.random_speed = luck.draw(random, 0, [0.25, 2.0]);
     }
 
     /// Snakes differ in rhythm and pace by chance, which a recording of the game can only be compared without.

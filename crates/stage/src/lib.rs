@@ -1,19 +1,23 @@
 use std::sync::Arc;
 
 mod arrival;
+mod awake_draws;
 mod guest;
 mod level;
+mod picture_noise;
 mod scripts;
 
 pub use arrival::Cue;
+pub use awake_draws::draws_of_a_copy;
 pub use guest::Guided;
 pub use level::{Frame, Happening, Level, Look, Luck, MapSound, Materials, State};
+pub use picture_noise::PictureNoise;
 pub use scripts::{
     AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, Property, ShrinkOverTime, Yield,
     torque_into_the_velocity,
 };
 
-use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree};
+use sf_maps::{Collider, Combine, ConstantForce, Joint, Motion, Node, Part, PhysicsSettings, Shape, Tree, UnityRandom};
 use sf_physics::cook::Convex;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{self, Local, Object, Outline};
@@ -87,6 +91,7 @@ enum Change {
 #[derive(Clone)]
 pub struct Stage {
     pub scene: Scene,
+    pub random: UnityRandom,
     pub left_out: Vec<String>,
     constant_forces: Vec<(BodyId, ConstantForce)>,
 }
@@ -140,7 +145,7 @@ impl Stage {
         for (met, mask) in scene.layers_met.iter_mut().zip(&settings.layer_masks) {
             *met = *mask;
         }
-        Self { scene, left_out: vec![], constant_forces: vec![] }
+        Self { scene, random: UnityRandom::new(0), left_out: vec![], constant_forces: vec![] }
     }
 
     pub fn add(&mut self, tree: &Tree, place: Option<Transform>) -> Vec<Option<BodyId>> {

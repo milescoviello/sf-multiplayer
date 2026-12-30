@@ -150,7 +150,9 @@ impl<'a> Fight<'a> {
                 };
                 own(Gesture::Swings { at, toward: self.aim(slot)? })
             }
-            Event::Clashed { target, at, .. } => (self.slot_of(*target)?, Gesture::Parries { at: drawn(*at) }),
+            Event::Clashed { target, sparks } => {
+                (self.slot_of(*target)?, Gesture::Parries { sparks: sparks.iter().map(|at| drawn(*at)).collect() })
+            }
             Event::Bled { at, toward, damage } => {
                 own(Gesture::Bleeds { at: drawn(*at), toward: flat(*toward), damage: *damage })
             }

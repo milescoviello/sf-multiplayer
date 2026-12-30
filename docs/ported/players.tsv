@@ -39,7 +39,13 @@ Balance.StayBalanced	port	crates/characters/src/balance.rs::Balance::stay_balanc
 StepController..ctor	inline	crates/characters/src/step_controller.rs::StepController::from_values	the values a script starts with	alike in moves/*
 StepController.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 StepController.Update	port	crates/characters/src/step_controller.rs::StepController::update		alike in moves/*
-StepController.PlayStepSound	own	crates/client/src/show.rs#noise_of	missing: the sound comes a tenth of a second after the step
+StepController.PlayStepSound	port	crates/characters/src/step_controller.rs::StepController::play_step_sound	the client plays the clip that is drawn here
+StepController.<PlayStepSound>c__Iterator0..ctor	inline	crates/characters/src/step_controller.rs::StepController::update	the compiler wrote this part of the coroutine
+StepController.<PlayStepSound>c__Iterator0.MoveNext	port	crates/characters/src/step_controller.rs::StepController::play_step_sound	
+StepController.<PlayStepSound>c__Iterator0.Dispose	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine
+StepController.<PlayStepSound>c__Iterator0.Reset	inline	crates/characters/src/step_controller.rs::StepController::update	the compiler wrote this part of the coroutine; the game never calls it
+StepController.<PlayStepSound>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine
+StepController.<PlayStepSound>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/step_controller.rs::StepController::play_step_sound	the compiler wrote this part of the coroutine
 JointAnimation..ctor	inline	crates/characters/src/joint_animation.rs::JointAnimation::from_values	the values a script starts with	alike in moves/*
 JointAnimation.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 JointAnimation.Update	inline	crates/characters/src/joint_animation.rs::JointAnimation::animate	empty in the game	alike in moves/*
@@ -117,7 +123,7 @@ BlockHandler.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	fin
 BlockHandler.Update	port	crates/characters/src/block_handler.rs::BlockHandler::update		alike in moves/*
 BlockHandler.StartBlock	port	crates/characters/src/block_handler.rs::BlockHandler::start_block	the client plays the sound	alike in moves/*
 BlockHandler.EndBlock	port	crates/characters/src/block_handler.rs::BlockHandler::end_block		alike in moves/*
-BlockHandler.DoBlock	own	crates/client/src/show.rs::Show::block	missing: the time of the block for the achievement
+BlockHandler.DoBlock	own	crates/characters/src/block_handler.rs::BlockHandler::do_block	missing: the time of the block for the achievement
 BlockAnimation..ctor	inline	crates/characters/src/block_animation.rs::BlockAnimation::default	the values a script starts with	alike in moves/*
 BlockAnimation.Update	own	crates/characters/src/block_animation.rs::BlockAnimation::update	missing: the two arcs beside the player
 Controller.Attack	inline	crates/characters/src/fighting.rs::Fighting::attack	calls Fighting.Attack	alike in moves/*
@@ -144,7 +150,7 @@ Weapon.OnDisable	port	crates/characters/src/fighting.rs::Fighting::dissarm		alik
 Weapon.CallSwingEvent	port	crates/characters/src/weapon.rs::Weapon::call_swing_event	the calls are read in weapon_events.rs; the one of the dagger blinks	alike in matches/boss-weapons-42-to-46-guns
 Weapon.Disarm	port	crates/characters/src/weapon.rs::Weapon::disarm	the next weapon is taken at the end of the same frame	alike in arms/*
 Weapon.Update	port	crates/characters/src/weapon.rs::Weapon::update	the client plays the loops	alike in matches/boss-weapons-42-to-46-guns
-Weapon.PlaySound	inline	crates/client/src/noises.rs#cues	the client plays the sound
+Weapon.PlaySound	port	crates/characters/src/one_shot.rs::Fighter::play_a_shot	the client plays the clip that is drawn here; has tests
 Weapon.Shoot	port	crates/characters/src/weapon.rs::Weapon::shoot		alike in arms/*
 Weapon.ShootAfterDelay	inline	crates/characters/src/weapon.rs::Weapon::shoot	starts the coroutine	alike in arms/*
 Weapon.ActuallyShoot	port	crates/characters/src/weapon.rs::Weapon::actually_shoot	the shot itself is made in fighter/brawl.rs and shots.rs; shots that only hit a boss are alike in boss/ability-bullets
@@ -155,7 +161,7 @@ HealthHandler.Start	inline	crates/characters/src/health_handler.rs::HealthHandle
 HealthHandler.Update	port	crates/characters/src/health_handler.rs::HealthHandler::update	no recording has health that comes back
 HealthHandler.TakeDamage	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage	missing: how a computer player reacts, the damage taken for the achievements
 HealthHandler.TakeDamage#2	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage_from_network	missing: the damage taken for the achievements
-HealthHandler.FallOut	inline	crates/client/src/noises.rs#cues	the client plays the sound
+HealthHandler.FallOut	port	crates/characters/src/health_handler.rs::HealthHandler::fall_out	the client plays the clip that is drawn here
 HealthHandler.DealLavaDamage	port	crates/characters/src/health_handler.rs::HealthHandler::deal_lava_damage	the client sends the push
 HealthHandler.DiedWithinSeconds	port	crates/characters/src/health_handler.rs::HealthHandler::died_within_seconds	who joins a running match
 HealthHandler.ForcedDie	port	crates/characters/src/health_handler.rs::HealthHandler::forced_die	

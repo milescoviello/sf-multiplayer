@@ -2,11 +2,12 @@ use sf_maps::draw::{ProjectileCollision, RayCastForward};
 use sf_maps::{Body, Collider, Curve, Drive, Give, Joint, Key, Motion, Node, Part, Shape, Surface, Tree};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
+use sf_stage::Coroutines;
 
 use crate::{
-    Anatomy, Armament, Balance, BodyPart, CharacterInformation, Fighting, Flight, GrabHandler, HealthHandler, Limb,
-    Movement, OnHit, PunchForce, RigidbodyMovement, RigidbodySettings, Rotation, SetMovementAbility, Shot, Standing,
-    StepController, Weapon, WeaponEvents,
+    Anatomy, Armament, Balance, BlockHandler, BodyPart, CharacterInformation, Fighting, Flight, GrabHandler,
+    HealthHandler, Limb, Movement, OnHit, PunchForce, RigidbodyMovement, RigidbodySettings, Rotation,
+    SetMovementAbility, Shot, Standing, StepController, Weapon, WeaponEvents,
 };
 
 const FROZEN_ACROSS: u8 = 2;
@@ -171,6 +172,12 @@ fn weapon(is_gun: bool) -> Weapon {
         rests_seconds_once_lost: 0.0,
         phase_name: None,
         needed_objects: vec![],
+        clips: 2,
+        draw_sounds: 1,
+        drop_sound: 0,
+        can_no_change_pitch: false,
+        pitch_fix: 1.0,
+        volume_fix: 1.0,
     }
 }
 
@@ -215,6 +222,8 @@ fn shot() -> Shot {
             never_stop: false,
             stop_moving_when_hit_something: false,
             give_local_damage_only: false,
+            clips: 3,
+            clips2: 0,
         },
         bounce: None,
         gravity: None,
@@ -228,7 +237,15 @@ fn shot() -> Shot {
         lasts_seconds: f32::MAX,
         spawns_after: None,
     };
-    Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![], shells_fly_for: 0.0, solid: None }
+    Shot {
+        flights: vec![flight],
+        seconds: 5.0,
+        shakes_at_start: vec![],
+        draws_when_awake: vec![],
+        turns: vec![0],
+        shells_fly_for: 0.0,
+        solid: None,
+    }
 }
 
 fn armament(number: usize, is_gun: bool) -> Armament {
@@ -306,6 +323,7 @@ pub fn puppet() -> Anatomy {
             jump_force_multiplier: 20.0,
             jump_time: 0.0,
             fly_velocity: Vec3::ZERO,
+            jump_clips: 3,
         },
         rotation: Rotation { looking_right: true, rotation_force: 5000.0 },
         rigidbody_settings: RigidbodySettings {
@@ -316,17 +334,32 @@ pub fn puppet() -> Anatomy {
             fallen: false,
         },
         grab_handler: GrabHandler::default(),
-        step_controller: StepController { leg_angle: 40.0, switch_time: 0.2, counter: 0.0 },
+        block_handler: BlockHandler { clips: 1, block_connect_clips: 1, ..BlockHandler::default() },
+        step_controller: StepController {
+            leg_angle: 40.0,
+            switch_time: 0.2,
+            steps: 4,
+            counter: 0.0,
+            coroutines: Coroutines::default(),
+        },
         balance: Balance { balance_force: 1.0 },
         fighting: Fighting {
             punch_force: 100_000.0,
             punch_curve: curve(&[(0.0, 0.0), (0.2, 1.0), (1.0, 0.0)]),
             punch_time: 0.15,
+            swings: 3,
+            throws: 2,
             movement_multiplier: 1.0,
             ..Fighting::default()
         },
         punch_forces: Limb::ALL
-            .map(|limb| (!matches!(limb, Limb::Head | Limb::Neck | Limb::Torso | Limb::Hip)).then(PunchForce::default))
+            .map(|limb| {
+                (!matches!(limb, Limb::Head | Limb::Neck | Limb::Torso | Limb::Hip)).then(|| PunchForce {
+                    clips: 5,
+                    clips_block: 1,
+                    ..PunchForce::default()
+                })
+            })
             .into(),
         health_handler: HealthHandler::start(100.0, 5.0, true),
         movement_ability: SetMovementAbility::default(),
@@ -342,6 +375,8 @@ pub fn puppet() -> Anatomy {
             (Limb::LeftKnee as usize, vec3(0.0, -600.0, 0.0)),
             (Limb::RightKnee as usize, vec3(0.0, -600.0, 0.0)),
         ],
+        random_durations: vec![0.0; 3],
+        parry_particles: 2,
     }
 }
 

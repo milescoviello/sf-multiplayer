@@ -1,4 +1,4 @@
-use sf_maps::draw;
+use sf_maps::{UnityRandom, draw};
 use sf_physics::math::Vec3;
 use sf_physics::script::direction;
 use sf_physics::unity::look_along;
@@ -6,6 +6,7 @@ use sf_physics::{BodyId, Push, Scene};
 use sf_stage::Stage;
 
 use crate::anatomy::Limb;
+use crate::block_handler::BlockHandler;
 use crate::body_part::{BodyPart, Wound};
 use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::health_handler::DamageType;
@@ -21,11 +22,12 @@ pub struct ProjectileCollision {
     done: bool,
     damage_scale: f32,
     life_counter: f32,
+    heard: [Option<usize>; 2],
 }
 
 impl ProjectileCollision {
     pub(crate) fn new(own: draw::ProjectileCollision) -> Self {
-        Self { own, done: false, damage_scale: 1.0, life_counter: 0.0 }
+        Self { own, done: false, damage_scale: 1.0, life_counter: 0.0, heard: [None; 2] }
     }
 
     pub(crate) fn update(&mut self, seconds: f32) {
@@ -72,7 +74,7 @@ impl ProjectileCollision {
         if hit.shape.is_some_and(|shape| brawl.wearer_of(shape).is_some()) {
             turn_back(bullet, &hit.at, &holder);
             bullet.forward.mask = EVERY_LAYER;
-            bullet.play_particles(hit.at.normal);
+            bullet.play_particles(&mut stage.random, hit.at.normal);
             bullet.remove_particles(flight);
             brawl.note_the_burst(volley, bullet, hit, None, BurstKind::Neither);
             return false;
@@ -89,7 +91,7 @@ impl ProjectileCollision {
             }
             if stage.scene.bodies[rigidbody].is_kinematic {
                 if let Some(bounce) = bullet.bounce {
-                    return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+                    return Self::bounces(brawl, stage, (volley, flight), bullet, (bounce, hit));
                 }
                 force_added = damager_has_control.then(|| bullet.toward() * own.force);
             } else {
@@ -104,13 +106,14 @@ impl ProjectileCollision {
                     bullet.forward.mask = !(1 << (blocker.layer % 32));
                     let noted_by = volley.shooter.unwrap_or(target);
                     brawl.fighters[noted_by].events.push(Event::Deflected { target });
+                    BlockHandler::do_block(&mut brawl.fighters[target], &mut stage.random);
                     bullet.remove_particles(flight);
                     return true;
                 }
                 if has_body_part {
                     brawl.damage_a_body_part(stage, volley, bullet, rigidbody, hit);
                 } else if let Some(bounce) = bullet.bounce {
-                    return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+                    return Self::bounces(brawl, stage, (volley, flight), bullet, (bounce, hit));
                 } else if let Some(damager) = volley.shooter {
                     brawl.fighters[damager].stats.bullets_missed += 1;
                 }
@@ -119,7 +122,7 @@ impl ProjectileCollision {
         } else {
             brawl.shots_hit.extend(hit.shape);
             if let Some(bounce) = bullet.bounce {
-                return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+                return Self::bounces(brawl, stage, (volley, flight), bullet, (bounce, hit));
             }
             if let Some(damager) = volley.shooter {
                 brawl.fighters[damager].stats.bullets_missed += 1;
@@ -131,7 +134,7 @@ impl ProjectileCollision {
             bullet.stand_at(hit.at.point, &holder);
         }
         bullet.collision.done = true;
-        bullet.play_particles(hit.at.normal);
+        bullet.play_particles(&mut stage.random, hit.at.normal);
         bullet.remove_particles(flight);
         if bullet.state != BulletState::Flies {
             brawl.invoke_the_hit_event(stage, volley, bullet, &flight.on_hit);
@@ -143,12 +146,12 @@ impl ProjectileCollision {
 
     fn bounces(
         brawl: &mut Brawl,
-        volley: &Volley,
+        stage: &mut Stage,
+        (volley, flight): (&Volley, &Flight),
         bullet: &mut Bullet,
-        flight: &Flight,
         (bounce, hit): (crate::projectile_bounce::ProjectileBounce, &RaycastHit),
     ) -> bool {
-        bounce.bounce(bullet, &hit.at, &Holder::new(flight, &volley.root));
+        bounce.bounce(bullet, &mut stage.random, &hit.at, &Holder::new(flight, &volley.root));
         bullet.remove_particles(flight);
         brawl.note_the_burst(volley, bullet, hit, None, BurstKind::Bounce);
         false
@@ -237,6 +240,7 @@ impl Brawl {
             source: volley.source,
             bullet: bullet.index,
             after_seconds: volley.age,
+            heard: bullet.collision.heard,
             struck: hit.shape,
             force_added,
             kind,
@@ -256,8 +260,11 @@ impl Bullet {
         }
     }
 
-    pub(crate) fn play_particles(&mut self, toward: Vec3) {
+    pub(crate) fn play_particles(&mut self, random: &mut UnityRandom, toward: Vec3) {
         self.burst_toward = Some(toward);
+        let own = self.collision.own;
+        self.collision.heard =
+            [own.clips, own.clips2].map(|clips| (clips > 0).then(|| random.range(0, clips) as usize));
     }
 
     fn remove_particles(&mut self, flight: &Flight) {

@@ -36,7 +36,7 @@ impl BlackHole {
 
     fn fixed_update(&mut self, brawl: &mut Brawl, stage: &mut Stage, (at, x): (Vec3, f32)) {
         let seconds = stage.scene.settings.step_seconds;
-        brawl.shakes.push(inside_unit_sphere(&mut brawl.unity_random) * x * seconds * 4.0);
+        brawl.shakes.push(inside_unit_sphere(&mut stage.random) * x * seconds * 4.0);
         brawl.shake_the_camera(&mut stage.scene);
         for player in 0..brawl.fighters.len() {
             self.pull_a_player(brawl, stage, (player, at, x));

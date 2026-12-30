@@ -16,6 +16,7 @@ pub struct WeaponSounds {
     pub drawn: Vec<SoundId>,
     pub put_away: Vec<SoundId>,
     pub cuts: Vec<SoundId>,
+    pub clashes: Vec<SoundId>,
 }
 
 #[derive(Default)]
@@ -104,9 +105,9 @@ impl Sounds {
         let choices = |name: &str| self.choices(&weapon.at, &settings, name);
         let Value::Reference(shot) = settings.get("projectile")? else { return fail("a weapon that shoots no object") };
         let shot = self.files.follow(&weapon.at, *shot)?;
-        let cuts = match character.script(held, "PunchForce") {
-            Some(blade) => self.choices(&blade.at, &self.settings.read(&self.files, &blade.at)?.values, "clips")?,
-            None => vec![],
+        let of_the_blade = |name: &str| match character.script(held, "PunchForce") {
+            Some(blade) => self.choices(&blade.at, &self.settings.read(&self.files, &blade.at)?.values, name),
+            None => Ok(vec![]),
         };
         let (hits, hit_volume) = shot.map_or(Ok((vec![], 0.0)), |shot| self.hits(&shot))?;
         Ok(WeaponSounds {
@@ -118,7 +119,8 @@ impl Sounds {
             hit_volume,
             drawn: choices("drawSounds")?,
             put_away: choices("dropSound")?,
-            cuts,
+            cuts: of_the_blade("clips")?,
+            clashes: of_the_blade("clipsBlock")?,
         })
     }
 

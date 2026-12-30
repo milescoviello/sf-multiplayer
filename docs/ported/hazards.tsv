@@ -64,8 +64,8 @@ LaserRaycast.<RayCasts>c__Iterator0.System.Collections.Generic.IEnumerator<objec
 LaserRaycast.<RayCasts>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/beam.rs::Brawl::send_the_beams_back	the compiler wrote this part of the coroutine	alike in matches/boss-weapons-42-to-46-players
 MutlipleRaycastParticles..ctor	inline	crates/characters/src/saw.rs::Saw::of	the values a script starts with
 MutlipleRaycastParticles.Start	inline	crates/characters/src/saw.rs::Saw::of	finds its own parts
-MutlipleRaycastParticles.Update	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	shakes by chance, so the recorder turns it off
-MutlipleRaycastParticles.RayCast	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	shakes by chance, so the recorder turns it off
+MutlipleRaycastParticles.Update	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	shakes by chance, so only the recorded matches have it
+MutlipleRaycastParticles.RayCast	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw	shakes by chance, so only the recorded matches have it
 NoRotation..ctor	inline	crates/characters/src/saw.rs::SawState::late_update	the values a script starts with	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.Start	inline	crates/characters/src/saw.rs::SawState::late_update	empty in the game	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.LateUpdate	inline	crates/characters/src/saw.rs::SawState::late_update		alike in matches/boss-weapons-42-to-46-weapons

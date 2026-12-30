@@ -57,14 +57,6 @@ impl AnimationTarget for Rect {
     }
 
     fn invoke(&mut self, _: &[Call]) {}
-
-    fn random_value(&mut self) -> f32 {
-        1.0
-    }
-
-    fn random_range(&mut self, [low, high]: [f32; 2]) -> f32 {
-        low + Rng::new().f32() * (high - low)
-    }
 }
 
 impl Live {
@@ -84,7 +76,11 @@ impl Live {
     fn animation<'a>(&'a mut self, element: &Element) -> Option<(&'a mut CodeAnimation, &'a mut Rect)> {
         let own = element.code_animation.as_ref()?;
         let rect = &mut self.rect;
-        Some((self.code_animation.get_or_insert_with(|| CodeAnimation::awake(own, rect)), rect))
+        Some((
+            self.code_animation
+                .get_or_insert_with(|| CodeAnimation::awake(own, [1.0, Rng::new().f32() * own.random_duration], rect)),
+            rect,
+        ))
     }
 
     pub fn wake(&mut self, element: &Element, is_seen: bool, frame: Frame) {

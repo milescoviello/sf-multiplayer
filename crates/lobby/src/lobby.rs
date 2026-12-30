@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use sf_maps::UnityRandom;
 use sf_protocol::{MsgType, Packet, channel};
 use sf_world::{GameFiles, PlayerUpdate, World};
 
@@ -66,7 +67,7 @@ impl Lobby {
         settings.validate()?;
         let mut random = fastrand::Rng::with_seed(seed);
         let lobby = Self {
-            world: World::new(files.clone(), random.fork()),
+            world: World::new(files.clone(), UnityRandom::new(random.i32(..))),
             random,
             now: 0.0,
             unix: 0,

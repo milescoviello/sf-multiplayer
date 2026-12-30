@@ -3,12 +3,13 @@ use sf_maps::Result;
 use sf_maps::managed::Record;
 use sf_physics::Scene;
 use sf_physics::math::{Vec3, vec3};
+use sf_stage::Stage;
 
 use super::anatomy::{Anatomy, Limb};
 use super::fighter::rig::{DOWN, FORWARD, UP, accelerate, change_velocity};
 use super::fighter::{Event, Fighter};
 use super::rigidbody_movement::RigidbodyMovement;
-use super::{FromScript, records};
+use super::{Clips, FromScript, count, records};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Movement {
@@ -17,6 +18,7 @@ pub struct Movement {
     pub jump_force_multiplier: f32,
     pub jump_time: f32,
     pub fly_velocity: Vec3,
+    pub jump_clips: i32,
 }
 
 impl FromScript for Movement {
@@ -33,6 +35,7 @@ impl FromScript for Movement {
             jump_force_multiplier: values.number("jumpForceMultiplier")?,
             jump_time: values.number("jumpTime")?,
             fly_velocity: vec3(x, y, z),
+            jump_clips: count(values, "jumpClips")?,
         })
     }
 }
@@ -117,8 +120,9 @@ impl Movement {
         Self::add_force_to_all(fighter, anatomy, scene, direction, Some(stick), seconds);
     }
 
-    pub(crate) fn jump(fighter: &mut Fighter, scene: &mut Scene, force: bool, force_wall_jump: bool) -> bool {
-        let is_a_wall_jump = Self::do_jump(fighter, scene, force, force_wall_jump);
+    pub(crate) fn jump(fighter: &mut Fighter, stage: &mut Stage, force: bool, force_wall_jump: bool) -> bool {
+        let is_a_wall_jump = Self::do_jump(fighter, &mut stage.scene, force, force_wall_jump);
+        fighter.play_one_shot(&mut stage.random, Clips::Jumps, fighter.movement.jump_clips, 1.0);
         fighter.events.push(Event::Jumped { off_a_wall: is_a_wall_jump });
         is_a_wall_jump
     }

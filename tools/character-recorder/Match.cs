@@ -20,7 +20,6 @@ namespace CharacterRecorder
         private const int Seed = 1;
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private static readonly FieldInfo Counter = typeof(GameManager).GetField("randomWeaponCounter", Hidden);
-        private static readonly List<string> Drawn = new List<string>();
         private static readonly Dictionary<WaitForSecondsRealtime, int> Until = new Dictionary<WaitForSecondsRealtime, int>();
 
         private readonly HashSet<int> _pictures = new HashSet<int>();
@@ -44,12 +43,6 @@ namespace CharacterRecorder
         {
             harmony.Patch(typeof(WaitForSecondsRealtime).GetConstructor(new[] { typeof(float) }), null, Own("CountInFrames"));
             harmony.Patch(typeof(WaitForSecondsRealtime).GetProperty("keepWaiting").GetGetMethod(), Own("KeepWaiting"));
-            foreach (string name in new[] { "AllButOnePlayersDied", "SpawnRandomWeapon" })
-            {
-                harmony.Patch(typeof(GameManager).GetMethod(name, Hidden), Own("NoteTheDraw"));
-            }
-            harmony.Patch(typeof(BlackHole).GetMethod("FixedUpdate", Hidden), Own("NoteTheDraw"));
-            harmony.Patch(typeof(Blink).GetMethod("LeaveTrail"), Own("NoteTheDrawOfTheRoom"));
         }
 
         private static HarmonyMethod Own(string name)
@@ -69,16 +62,22 @@ namespace CharacterRecorder
             return false;
         }
 
-        private static void NoteTheDrawOfTheRoom(MethodBase __originalMethod)
-        {
-            if (!UnityEngine.Object.FindObjectOfType<OnlineRoom>().hasStarted) NoteTheDraw(__originalMethod);
-        }
-
-        private static void NoteTheDraw(MethodBase __originalMethod)
+        private static string Generator()
         {
             string state = JsonUtility.ToJson(Random.state);
             foreach (string mark in new[] { "{", "}", "\"", "s0:", "s1:", "s2:", "s3:" }) state = state.Replace(mark, "");
-            Drawn.Add("draws " + __originalMethod.Name + " " + state.Replace(',', ' '));
+            return state.Replace(',', ' ');
+        }
+
+        private void NoteTheGenerator()
+        {
+            Out.WriteLine("random " + Generator());
+        }
+
+        // The generator is recorded, so a match keeps what shots do by chance.
+        protected override void Take(Fighting fighting, int weapon)
+        {
+            fighting.PickUpWeapon(weapon, null);
         }
 
         protected override void AddPlayer(string[] words)
@@ -95,6 +94,7 @@ namespace CharacterRecorder
             if (_maps.Count > 0) ChooseTheMaps();
             NoteTheClock();
             NoteTheTree();
+            NoteTheGenerator();
             // The game sets this right after it asks Steam for the player's number, which fails without Steam.
             typeof(GameManager).GetField("m_AnalyticsTrigger", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, AnalytcisTrigger.Instance);
         }
@@ -163,9 +163,10 @@ namespace CharacterRecorder
                 NextFrame();
                 NoteTheUnscaledTime();
                 NoteTheMouse();
-                Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(Cameras()) : null;
+                Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(null, Cameras()) : null;
                 yield return new WaitForEndOfFrame();
                 NoteTheMatch();
+                NoteTheGenerator();
                 if (exposure != null) Keep(exposure);
             }
         }
@@ -213,8 +214,6 @@ namespace CharacterRecorder
         {
             NoteThePlayers();
             NoteThings();
-            foreach (string line in Drawn) Out.WriteLine(line);
-            Drawn.Clear();
             GameManager manager = GameManager.Instance;
             var map = BitConverter.ToInt32(manager.lastMapNumber.MapData, 0);
             Out.WriteLine("match " + Bits.Of(TimeHandler.managerTime) + " " + Bits.Of(Time.timeScale)

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use sf_characters::{BulletState, Limb, PhaseText, SetMovementAbility, recorded};
-use sf_game::{Game, Script};
+use sf_game::{Game, Script, state_of_the_generator};
 use sf_maps::{Node, Part};
 use sf_physics::math::{Quat, Transform, vec3};
 use sf_stage::Level;
@@ -28,6 +28,7 @@ struct Frame {
     parts: Vec<(String, bool, [f32; 7])>,
     states: Vec<(usize, Vec<f32>)>,
     camera: Option<Motion>,
+    generator: Option<[u32; 4]>,
 }
 
 fn bits(word: &str) -> f32 {
@@ -50,6 +51,7 @@ fn recorded_frames(steps: &str) -> Vec<Frame> {
         let last: Option<&mut Frame> = frames.last_mut();
         match (words.as_slice(), last) {
             (["frame", ..], _) => frames.push(Frame::default()),
+            (["random", state @ ..], Some(frame)) => frame.generator = state_of_the_generator(state),
             (["info", index, states @ ..], Some(frame)) => {
                 player = index.parse().unwrap_or(0);
                 frame.states.push((player, recorded::read_info(states)));
@@ -58,7 +60,6 @@ fn recorded_frames(steps: &str) -> Vec<Frame> {
                 let own = frame.states.last_mut().into_iter();
                 own.for_each(|(_, own)| own.extend(recorded::read_fight(states)));
             }
-            (["draws", ..], _) => {}
             (["match", manager @ ..], Some(frame)) => {
                 frame.manager = manager.iter().map(ToString::to_string).collect();
             }
@@ -134,6 +135,7 @@ struct Comparison {
     bars: [usize; 2],
     guns: [usize; 2],
     bullets: [usize; 2],
+    random: [usize; 2],
 }
 
 impl Comparison {
@@ -341,6 +343,22 @@ fn compare_parts(game: &Game, frame: usize, recorded: &Frame, found: &mut Compar
     }
 }
 
+fn compare_the_generator(game: &Game, frame: usize, recorded: &Frame, found: &mut Comparison) {
+    const FAR: usize = 2000;
+    let Some(wanted) = recorded.generator else { return };
+    found.random[1] += 1;
+    if game.stage.random.state() == wanted {
+        found.random[0] += 1;
+        return;
+    }
+    let mut ours = game.stage.random.clone();
+    let missing = (1..FAR).find(|_| {
+        ours.next_state();
+        ours.state() == wanted
+    });
+    found.note("generator", || format!("frame {frame}: draws that are missing: {missing:?}"));
+}
+
 fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) -> Result<Comparison, String> {
     let mut game = Game::new(files.clone(), SEED)?;
     let mut script = Script::read(play)?.with_the_frames_of(steps)?;
@@ -363,6 +381,7 @@ fn compare(files: &Arc<GameFiles>, [play, steps]: [&str; 2], is_followed: bool) 
             stand_as_recorded(&mut game, &recorded.limbs);
         }
         compare_parts(&game, frame, recorded, &mut found);
+        compare_the_generator(&game, frame, recorded, &mut found);
     }
     Ok(found)
 }
@@ -392,6 +411,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ("bars", found.bars),
                 ("guns", found.guns),
                 ("bullets", found.bullets),
+                ("random", found.random),
             ];
             for (what, [alike, all]) in results.into_iter().filter(|(_, [_, all])| *all > 0) {
                 if is_followed {

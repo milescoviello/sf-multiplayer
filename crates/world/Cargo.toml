@@ -7,7 +7,6 @@ license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
-fastrand.workspace = true
 glam.workspace = true
 serde.workspace = true
 sf-characters.workspace = true

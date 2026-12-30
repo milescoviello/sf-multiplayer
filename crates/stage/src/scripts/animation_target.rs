@@ -17,8 +17,6 @@ pub trait AnimationTarget {
     fn set(&mut self, property: Property, to: Vec3);
     fn set_active(&mut self, on: bool);
     fn invoke(&mut self, event: &[Call]);
-    fn random_value(&mut self) -> f32;
-    fn random_range(&mut self, between: [f32; 2]) -> f32;
 }
 
 impl AnimationTarget for Moment<'_> {
@@ -49,14 +47,6 @@ impl AnimationTarget for Moment<'_> {
 
     fn invoke(&mut self, event: &[Call]) {
         self.asked.extend(event.iter().cloned());
-    }
-
-    fn random_value(&mut self) -> f32 {
-        self.random_value()
-    }
-
-    fn random_range(&mut self, between: [f32; 2]) -> f32 {
-        self.draw(between)
     }
 }
 

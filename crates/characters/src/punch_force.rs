@@ -5,11 +5,13 @@ use sf_physics::math::Vec3;
 use sf_physics::{BodyId, Scene};
 use sf_stage::Stage;
 
-use super::FromScript;
 use super::anatomy::Limb;
+use super::block_handler::BlockHandler;
 use super::body_part::{BodyPart, Wound};
 use super::fighter::brawl::knock;
 use super::fighter::{Brawl, Event, Fighter, Piece};
+use super::{Clips, FromScript, count};
+use crate::inside_unit_sphere::inside_unit_sphere;
 
 const FORCE: f32 = 15.0;
 const BETWEEN_HITS: f32 = 0.2;
@@ -25,6 +27,8 @@ pub struct PunchForce {
     pub(crate) me_counter: f32,
     pub(crate) effect_cd: f32,
     pub(crate) has_hit_ground_yet: bool,
+    pub clips: i32,
+    pub clips_block: i32,
 }
 
 impl Default for PunchForce {
@@ -38,6 +42,8 @@ impl Default for PunchForce {
             me_counter: 0.0,
             effect_cd: 0.0,
             has_hit_ground_yet: false,
+            clips: 0,
+            clips_block: 0,
         }
     }
 }
@@ -61,6 +67,8 @@ impl FromScript for PunchForce {
             unblockable: values.flag("unblockable")?,
             only_me: values.flag("onlyMe")?,
             stop_hit_on_ground_collision: values.flag("stopHitOnGroundCollision")?,
+            clips: count(values, "clips")?,
+            clips_block: count(values, "clipsBlock")?,
             ..Self::default()
         })
     }
@@ -169,20 +177,28 @@ impl PunchForce {
                     let force = -toward * force * 1000.0;
                     knock(&mut stage.scene, me.body(Limb::Torso), force);
                     me.events.push(Event::Blocked { target, force });
+                    BlockHandler::do_block(other, &mut stage.random);
                     other.stats.blocks += 1;
                 }
             } else if !self.unblockable && other.fighting.clashes_with(&me.fighting) {
-                me.events.push(Event::Clashed { target, at, with: piece });
+                let clips = Clips::Parries { weapon: me.weapon_of(piece) };
+                let length = me.punch_force_of(own_body).map_or(0, |own| own.clips_block);
+                me.play_one_shot(&mut stage.random, clips, length, 1.0);
+                let mut spark = || at + inside_unit_sphere(&mut stage.random) * 0.3;
+                let sparks = (0..brawl.anatomy.parry_particles).map(|_| spark()).collect();
+                me.events.push(Event::Clashed { target, sparks });
                 knock(&mut stage.scene, me.body(Limb::Torso), toward * (force * -self.force_multiplier) * 200.0);
             } else if let Some(own) = me.punch_force_of(own_body) {
                 own.effect_cd = 0.0;
+                let length = own.clips;
                 let Some(part) = part else { return brawl.push_all(&mut stage.scene, index, pushes) };
                 let torso = Piece::Limb(Limb::Torso);
                 me.fighting.counter = COUNTER_AFTER_A_HIT;
                 me.stats.punches_landed += 1;
                 if acts {
+                    let clips = Clips::Punches { weapon: me.weapon_of(piece) };
+                    me.play_one_shot(&mut stage.random, clips, length, 1.0);
                     me.shakes.push(toward * force * 0.02);
-                    me.events.push(Event::Struck { with: piece });
                 }
                 (me.info.since_grounded, me.standing.gravity, other.standing.gravity) = (0.0, 0.0, 0.0);
                 pushes.push((target, torso, toward * (force * self.force_multiplier * part.weakness) * 200.0));

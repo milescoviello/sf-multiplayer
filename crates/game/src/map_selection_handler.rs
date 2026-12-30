@@ -173,6 +173,10 @@ impl MapSelectionHandler {
         }
     }
 
+    pub(crate) fn has_a_map(&self) -> bool {
+        !self.random_candidates(false, &[], false).is_empty()
+    }
+
     pub fn get_random_level(&mut self, random: &mut UnityRandom) -> Option<u32> {
         self.get_random_next_level(random, true, &[], false).map(|next| match next {
             NextLevel::Map(scene) => scene,

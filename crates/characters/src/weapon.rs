@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
-use sf_maps::{Curve, Result};
-use sf_physics::Scene;
+use sf_maps::{Curve, Result, UnityRandom};
 use sf_physics::math::vec3;
 use sf_physics::script::turn_vector;
 use sf_stage::{Frame, Stage};
@@ -10,9 +9,10 @@ use super::anatomy::Anatomy;
 use super::armory::{Armament, Leftover};
 use super::body_part::BodyPart;
 use super::fighter::rig::FORWARD;
-use super::fighter::{Event, Fighter, Held, in_a_ball};
+use super::fighter::{Event, Fighter, Held};
 use super::fighting::Fighting;
-use super::{FromScript, WeaponPart, curve};
+use super::{FromScript, WeaponPart, count, curve};
+use crate::inside_unit_sphere::inside_unit_sphere;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Weapon {
@@ -51,6 +51,12 @@ pub struct Weapon {
     pub phase_name: Option<String>,
     #[serde(default)]
     pub needed_objects: Vec<usize>,
+    pub clips: i32,
+    pub draw_sounds: i32,
+    pub drop_sound: i32,
+    pub can_no_change_pitch: bool,
+    pub pitch_fix: f32,
+    pub volume_fix: f32,
 }
 
 impl FromScript for Weapon {
@@ -96,20 +102,32 @@ impl FromScript for Weapon {
             rests_seconds_once_lost: values.number("cantShootNextFor")?,
             phase_name: values.part("bossTimer")?.map(|_| values.text("phaseName").map(str::to_owned)).transpose()?,
             needed_objects: values.parts("neededObjects")?.into_iter().flatten().collect(),
+            clips: count(values, "clips")?,
+            draw_sounds: count(values, "drawSounds")?,
+            drop_sound: count(values, "dropSound")?,
+            can_no_change_pitch: values.flag("canNoChangePitch")?,
+            pitch_fix: values.number("pitchFix")?,
+            volume_fix: values.number("volumeFix")?,
         })
     }
 }
 
 impl Weapon {
-    pub(crate) fn on_enable(mut held: Held, armament: &Armament, counter: f32, frame: Frame) -> Held {
+    pub(crate) fn on_enable(
+        mut held: Held,
+        armament: &Armament,
+        counter: f32,
+        frame: Frame,
+        random: &mut UnityRandom,
+    ) -> Held {
         held.body_part.iter_mut().for_each(BodyPart::on_enable);
         if counter > 0.0 {
-            WeaponPart::invoke(&mut held.parts, &armament.events.ready_to_shoot_event, frame);
+            WeaponPart::invoke(&mut held.parts, &armament.events.ready_to_shoot_event, frame, random);
         } else if armament.settings.lasts_seconds != 0.0 {
-            WeaponPart::invoke(&mut held.parts, &armament.events.swing_event, frame);
+            WeaponPart::invoke(&mut held.parts, &armament.events.swing_event, frame, random);
             (held.can_shoot, held.since_shot) = (false, counter);
         }
-        held.parts.iter_mut().for_each(WeaponPart::awake);
+        held.parts.iter_mut().for_each(|part| part.awake(random));
         Held {
             has_its_zone_on: true,
             grasp: None,
@@ -123,15 +141,15 @@ impl Weapon {
         }
     }
 
-    pub(crate) fn call_swing_event(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, weapon: usize) {
+    pub(crate) fn call_swing_event(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
         const BLINKS_BY: f32 = 3.0;
         if fighter.armament(anatomy).is_some_and(|armament| armament.blinks) {
-            fighter.blink(scene, fighter.aim.forward * BLINKS_BY);
+            fighter.blink(&mut stage.scene, fighter.aim.forward * BLINKS_BY);
             fighter.events.push(Event::LeftATrail);
         }
         let frame = fighter.frame;
         if let Some(own) = fighter.own_weapon(weapon) {
-            WeaponPart::invoke(&mut own.parts, &anatomy.armory[weapon].events.swing_event, frame);
+            WeaponPart::invoke(&mut own.parts, &anatomy.armory[weapon].events.swing_event, frame, &mut stage.random);
         }
     }
 
@@ -167,7 +185,7 @@ impl Weapon {
             own.since_shot += seconds;
             if own.since_shot > settings.cooldown && !own.can_shoot {
                 own.can_shoot = true;
-                WeaponPart::invoke(&mut own.parts, &armament.events.ready_to_shoot_event, frame);
+                WeaponPart::invoke(&mut own.parts, &armament.events.ready_to_shoot_event, frame, &mut stage.random);
             }
         }
         if fighter.own_weapon(weapon).is_some_and(|own| own.seconds_of_use_left < 0.0) {
@@ -177,7 +195,7 @@ impl Weapon {
         if let Some(own) = fighter.own_weapon(weapon).filter(|own| own.is_active) {
             own.seconds_of_use_left -= seconds;
             let forward = turn_vector(own.object(&holder, armament.node).place().rotation, FORWARD);
-            let shake = (forward + in_a_ball(&mut fighter.random)) * (seconds * settings.shake);
+            let shake = (forward + inside_unit_sphere(&mut stage.random)) * seconds * settings.shake;
             fighter.shakes.push(shake);
         }
     }
@@ -222,14 +240,14 @@ impl Weapon {
                 }
             }
         }
-        Self::call_swing_event(fighter, anatomy, &mut stage.scene, weapon);
+        Self::call_swing_event(fighter, anatomy, stage, weapon);
         let holder = fighter.holder.clone();
         let Some(own) = fighter.own_weapon(weapon) else { return };
         own.can_shoot = false;
         let place = own.object(&holder, armament.node);
         let from = armament.muzzle.iter().rev().fold(place.clone(), |above, own| above.holding(*own)).place().position;
         let forward = turn_vector(place.place().rotation, FORWARD);
-        let mut off = || fighter.random_between(-settings.spread, settings.spread);
+        let mut off = || stage.random.between(-settings.spread, settings.spread);
         let mut toward = vec3(0.0, forward.y + off(), forward.z + off());
         if settings.shoots_where_aimed {
             toward = fighter.aim.forward;
@@ -237,6 +255,7 @@ impl Weapon {
         toward.x = 0.0;
         fighter.recoil_of(anatomy, &mut stage.scene, weapon, toward);
         fighter.fired.push((weapon, [from, toward]));
+        fighter.play_a_shot(&mut stage.random, weapon, settings);
         fighter.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
     }
 }

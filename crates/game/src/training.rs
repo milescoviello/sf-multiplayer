@@ -287,7 +287,7 @@ impl TrainingMatch {
 
     pub fn note(&self, hasher: &mut impl Hasher) {
         let game = &self.game;
-        game.brawl.unity_random.clone().next_state().hash(hasher);
+        game.stage.random.clone().next_state().hash(hasher);
         game.clock.time.to_bits().hash(hasher);
         game.clock.fixed_time.to_bits().hash(hasher);
         game.time.manager_time.to_bits().hash(hasher);

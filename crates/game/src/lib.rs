@@ -37,7 +37,7 @@ pub use online_box::OnlineBox;
 pub use online_room::OnlineRoom;
 pub use options_holder::{AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, WeaponsSpawn};
 pub use reward::{PlayerReward, Reward};
-pub use script::Script;
+pub use script::{Script, state_of_the_generator};
 pub use stat_level::StatLevel;
 pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;

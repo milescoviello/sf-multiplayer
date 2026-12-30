@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use fastrand::Rng;
-use sf_maps::sound::{Bus, FighterSounds, MapSounds, Sound, SoundId, Sounds};
+use sf_characters::{Clips, OneShot};
+use sf_maps::sound::{Bus, FighterSounds, MapSounds, Sound, SoundId, Sounds, WeaponSounds};
 use sf_stage::MapSound;
 
 use crate::mixer::{Origin, Tone, Voice};
@@ -10,27 +11,18 @@ use crate::mixer::{Origin, Tone, Voice};
 const RIGHT_AFTER_THE_SHOT: f32 = 0.1;
 const NEAR_HIT_VOLUME: f32 = 0.2;
 const VARIATION: f32 = 0.05;
-const STEP_SOUNDS_AFTER: f32 = 0.1;
 const GHOST_COOLDOWN: f32 = 0.1;
 const ICE_COOLDOWN: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Noise {
+    OneShot(OneShot),
     Shot { weapon: u8 },
-    Hit { weapon: u8, after_seconds: f32 },
-    Drawn { weapon: u8 },
-    PutAway { weapon: u8 },
-    Struck { weapon: Option<u8> },
-    Stepped { strength: f32 },
+    Hit { weapon: u8, after_seconds: f32, heard: [Option<usize>; 2] },
+    Struck,
     Thrown,
     Won { choice: Option<usize> },
-    Jumped,
-    Landed,
-    Swung,
-    Parried,
-    BlockStarted,
     Blocked,
-    Died,
     FellOut,
     StartsTyping,
     StopsTyping,
@@ -77,35 +69,52 @@ pub struct Noises {
     ice_counter: f32,
 }
 
+fn clips_of(sounds: &FighterSounds, clips: Clips) -> &[SoundId] {
+    let of = |weapon: usize, list: fn(&WeaponSounds) -> &[SoundId]| sounds.weapons.get(weapon).map_or(&[][..], list);
+    match clips {
+        Clips::Jumps => &sounds.jumps,
+        Clips::Lands => &sounds.lands,
+        Clips::Steps => &sounds.steps,
+        Clips::Throws => &sounds.throws,
+        Clips::Swings => &sounds.swings,
+        Clips::Deaths => &sounds.deaths,
+        Clips::Blocks => &sounds.block_starts,
+        Clips::BlockConnects => &sounds.blocks,
+        Clips::Punches { weapon: None } => &sounds.hits,
+        Clips::Punches { weapon: Some(weapon) } => of(weapon, |own| &own.cuts),
+        Clips::Parries { weapon: None } => &sounds.parries,
+        Clips::Parries { weapon: Some(weapon) } => of(weapon, |own| &own.clashes),
+        Clips::Shots { weapon } => of(weapon, |own| &own.shots),
+        Clips::Draws { weapon } => of(weapon, |own| &own.drawn),
+        Clips::Drops { weapon } => of(weapon, |own| &own.put_away),
+    }
+}
+
 fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
     let weapon = |weapon: u8| sounds.weapons.get(usize::from(weapon));
-    let (choices, volume) = match noise {
-        Noise::Hit { weapon: held, after_seconds } => {
+    let (choices, volume): (&[SoundId], f32) = match noise {
+        Noise::OneShot(OneShot { clips, chosen, volume, .. }) => {
+            let chosen = clips_of(sounds, clips).get(chosen).map(std::slice::from_ref);
+            (chosen.unwrap_or_default(), volume)
+        }
+        Noise::Hit { weapon: held, after_seconds, heard } => {
             let Some(sounds) = weapon(held) else { return vec![] };
             let near = if after_seconds < RIGHT_AFTER_THE_SHOT { NEAR_HIT_VOLUME } else { 1.0 };
             let volume = sounds.hit_volume * near;
-            return sounds.hits.iter().map(|choices| Cue { choices, volume }).collect();
+            let chosen = sounds.hits.iter().zip(heard).filter_map(|(choices, chosen)| choices.get(chosen?));
+            return chosen.map(|sound| Cue { choices: std::slice::from_ref(sound), volume }).collect();
         }
         Noise::Shot { weapon: held } => {
             let Some(sounds) = weapon(held) else { return vec![] };
             (&sounds.shots, sounds.shot_volume)
         }
-        Noise::Drawn { weapon: held } => (weapon(held).map_or(&sounds.throws, |own| &own.drawn), 1.0),
-        Noise::PutAway { weapon: held } => (weapon(held).map_or(&sounds.throws, |own| &own.put_away), 1.0),
-        Noise::Struck { weapon: held } => (held.and_then(weapon).map_or(&sounds.hits, |own| &own.cuts), 1.0),
-        Noise::Stepped { strength } => (&sounds.steps, 0.2 * strength),
+        Noise::Struck => (&sounds.hits, 1.0),
         Noise::Thrown => (&sounds.throws, 1.0),
         Noise::Won { choice } => {
             let chosen = choice.and_then(|choice| sounds.wins.get(choice)).map(std::slice::from_ref);
             return vec![Cue { choices: chosen.unwrap_or(&sounds.wins), volume: sounds.win_volume }];
         }
-        Noise::Jumped => (&sounds.jumps, 1.0),
-        Noise::Landed => (&sounds.lands, 0.4),
-        Noise::Swung => (&sounds.swings, 0.5),
-        Noise::Parried => (&sounds.parries, 1.0),
-        Noise::BlockStarted => (&sounds.block_starts, 1.0),
         Noise::Blocked => (&sounds.blocks, 1.0),
-        Noise::Died => (&sounds.deaths, 1.0),
         Noise::FellOut => (&sounds.deaths_outside, 1.0),
         Noise::StartsTyping => (&sounds.typing_starts, 1.0),
         Noise::StopsTyping => (&sounds.typing_ends, 1.0),
@@ -122,6 +131,9 @@ impl Noises {
     }
 
     pub fn tone(&mut self, noise: Noise) -> Option<Tone> {
+        if let Noise::OneShot(OneShot { tone, .. }) = noise {
+            return tone.map(|tone| Tone { pitch: tone.pitch, volume: tone.volume, cutoff: f32::INFINITY, pan: 0.0 });
+        }
         let Noise::Shot { weapon } = noise else { return None };
         let sounds = self.sounds.weapons.get(usize::from(weapon))?;
         let mut varied = || (1.0 + (self.random.f32() * 2.0 - 1.0) * VARIATION) * sounds.shot_pitch;
@@ -149,11 +161,8 @@ impl Noises {
         let cues = cues(&self.sounds, noise);
         let picked = cues.into_iter().filter_map(|cue| Some((self.random.choice(cue.choices)?.clone(), cue.volume)));
         let picked: Vec<(SoundId, f32)> = picked.collect();
-        let waits = if matches!(noise, Noise::Stepped { .. }) { STEP_SOUNDS_AFTER } else { 0.0 };
         let origin = by.map_or(Origin::Game, Origin::Player);
-        let voice = |(sound, volume): (SoundId, f32)| {
-            Ok(Voice::new(self.load(&sound, files)?, volume).after(waits).from(origin))
-        };
+        let voice = |(sound, volume): (SoundId, f32)| Ok(Voice::new(self.load(&sound, files)?, volume).from(origin));
         picked.into_iter().map(voice).collect()
     }
 
@@ -215,7 +224,9 @@ impl Noises {
         let fights = [jumps, lands, steps, swings, hits, parries, block_starts, blocks, deaths, throws, wins];
         let chats = [typing_starts, typing_ends, talks, talks_on];
         let weapons = self.sounds.weapons.iter().flat_map(|weapon| {
-            [&weapon.shots, &weapon.drawn, &weapon.put_away, &weapon.cuts].into_iter().chain(&weapon.hits)
+            [&weapon.shots, &weapon.drawn, &weapon.put_away, &weapon.cuts, &weapon.clashes]
+                .into_iter()
+                .chain(&weapon.hits)
         });
         let mut all = fights
             .into_iter()
