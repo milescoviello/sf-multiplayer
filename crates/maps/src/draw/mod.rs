@@ -15,7 +15,7 @@ mod sprite;
 mod voice;
 mod weapons;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -44,9 +44,11 @@ pub use sprite::Sprite;
 pub(crate) use voice::AudioSource;
 pub use voice::Voice;
 
+use crate::animation::{ANIMATOR, animator};
 use crate::extract::components::{BODY, body};
 use crate::extract::hierarchy::{Hierarchy, RawNode};
 use crate::managed::{Settings, Value};
+use crate::model::Part;
 use crate::unity::{FormatError, GameFiles, LocalPointer, Pointer, Result, fail};
 
 #[derive(Clone)]
@@ -74,6 +76,8 @@ pub struct Scene {
     pub follows: Vec<(usize, usize)>,
     pub enabled_after: Vec<(usize, f32)>,
     pub beam_ends: Vec<(usize, usize)>,
+    pub animated: BTreeSet<usize>,
+    pub switched: BTreeSet<usize>,
     pub glows: Vec<usize>,
     pub ghosts: Vec<Ghost>,
     pub voices: Vec<Voice>,
@@ -399,6 +403,7 @@ impl Art {
         let (mut follows, mut sprays) = (Vec::new(), Vec::new());
         let (mut enabled_after, mut beam_ends) = (Vec::new(), Vec::new());
         let (mut glows, mut voices) = (Vec::new(), Vec::new());
+        let (mut animated, mut switched) = (BTreeSet::new(), BTreeSet::new());
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             let needed = self.needed_objects(hierarchy, raw)?;
             if !needed.is_empty() {
@@ -437,6 +442,14 @@ impl Art {
                 particles.push(Particles { node: index, system, look });
             }
         }
+        for component in hierarchy.nodes.iter().flat_map(|raw| &raw.components).filter(|part| part.class == ANIMATOR) {
+            for part in animator(&self.files, hierarchy, &component.at)? {
+                if let Part::Animator(own) = part {
+                    animated.extend(own.moved_nodes().into_iter().map(|node| node as usize));
+                    switched.extend(own.switched_nodes().into_iter().map(|node| node as usize));
+                }
+            }
+        }
         let mut ghosts = Vec::new();
         for (index, raw) in hierarchy.nodes.iter().enumerate() {
             ghosts.extend(self.ghost(index, raw)?);
@@ -455,6 +468,8 @@ impl Art {
             sprays,
             enabled_after,
             beam_ends,
+            animated,
+            switched,
             glows,
             ghosts,
             voices,

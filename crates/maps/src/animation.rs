@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -6,6 +6,8 @@ use crate::extract::hierarchy::Hierarchy;
 use crate::model::{NodeId, Part};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 
+pub(crate) const ANIMATOR: i32 = 95;
+const GAME_OBJECT: i32 = 1;
 const TRANSFORM: i32 = 4;
 const FLOATS_OF_A_PLACE: usize = 10;
 
@@ -36,9 +38,16 @@ pub struct Track {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Switch {
+    pub node: NodeId,
+    pub is_on: Vec<Stretch>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Clip {
     pub seconds: f32,
     pub tracks: Vec<Track>,
+    pub switches: Vec<Switch>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -63,8 +72,18 @@ pub struct Animator {
 }
 
 impl Animator {
-    pub fn tracks_mut(&mut self) -> impl Iterator<Item = &mut Track> {
-        self.states.iter_mut().flat_map(|state| &mut state.clip.tracks)
+    pub fn nodes_mut(&mut self) -> impl Iterator<Item = &mut NodeId> {
+        self.states.iter_mut().flat_map(|AnimatorState { clip: Clip { tracks, switches, .. }, .. }| {
+            tracks.iter_mut().map(|track| &mut track.node).chain(switches.iter_mut().map(|switch| &mut switch.node))
+        })
+    }
+
+    pub fn moved_nodes(&self) -> BTreeSet<NodeId> {
+        self.states.iter().flat_map(|state| &state.clip.tracks).map(|track| track.node).collect()
+    }
+
+    pub fn switched_nodes(&self) -> BTreeSet<NodeId> {
+        self.states.iter().flat_map(|state| &state.clip.switches).map(|switch| switch.node).collect()
     }
 }
 
@@ -91,6 +110,10 @@ impl Binding {
             (TRANSFORM, 4) => Some(Moves::Degrees),
             _ => None,
         }
+    }
+
+    fn switches(&self) -> bool {
+        (self.class, self.attribute) == (GAME_OBJECT, crc32("m_IsActive"))
     }
 
     fn curves(&self) -> usize {
@@ -364,14 +387,17 @@ impl RawClip {
         let mut below = HashMap::from([(crc32(""), animator)]);
         list_below(hierarchy, animator, "", &mut below);
         let mut curves = self.curves.iter().cloned();
-        let mut tracks = Vec::new();
+        let (mut tracks, mut switches) = (Vec::new(), Vec::new());
         for binding in &self.bindings {
-            let own: Vec<_> = curves.by_ref().take(binding.curves()).collect();
-            if let (Some(moves), Some(node), Ok(axes)) = (binding.moves(), below.get(&binding.path), own.try_into()) {
-                tracks.push(Track { node: *node as NodeId, moves, axes });
+            let mut own: Vec<_> = curves.by_ref().take(binding.curves()).collect();
+            let Some(node) = below.get(&binding.path).map(|node| *node as NodeId) else { continue };
+            if binding.switches() {
+                switches.extend(own.pop().map(|is_on| Switch { node, is_on }));
+            } else if let (Some(moves), Ok(axes)) = (binding.moves(), own.try_into()) {
+                tracks.push(Track { node, moves, axes });
             }
         }
-        Clip { seconds: if self.seconds == 0.0 { SECONDS_WITHOUT_KEYS } else { self.seconds }, tracks }
+        Clip { seconds: if self.seconds == 0.0 { SECONDS_WITHOUT_KEYS } else { self.seconds }, tracks, switches }
     }
 }
 

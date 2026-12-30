@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: the golden swords that strike
+
+- The swords that the golden sword and the small holy gun send fly in from far away and grow in their first second, with
+  the sparks at their end, as in the game. They were there at once in their full size before.
+
 ## 2026-12-30: the lids of the online boxes
 
 - The two lids of each box in the online room move with the game's own animation: they hang open, and close when everyone

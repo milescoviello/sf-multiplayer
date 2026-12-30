@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use sf_maps::animation::Animator;
 use sf_maps::{CallAction, Makes, Part, Shake, Tree};
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::direction;
@@ -118,10 +119,23 @@ impl Device {
         self.level.tree.nodes.iter().filter(move |node| node.parts.iter().any(is_sight)).map(|node| node.scale[2])
     }
 
-    pub fn translated(&self) -> impl Iterator<Item = Object> {
-        let moves = |part: &Part| matches!(part, Part::Translate { .. });
-        let nodes = self.level.tree.nodes.iter().enumerate();
-        nodes.filter(move |(_, node)| node.parts.iter().any(moves)).map(|(node, _)| self.level.object_of(node))
+    fn animators(&self) -> impl Iterator<Item = &Animator> {
+        parts(&self.level.tree).filter_map(|(_, part)| match part {
+            Part::Animator(own) => Some(own),
+            _ => None,
+        })
+    }
+
+    pub fn moved_parts(&self) -> Vec<Object> {
+        let translated = parts(&self.level.tree).filter(|(_, part)| matches!(part, Part::Translate { .. }));
+        let mut moved: BTreeSet<usize> = translated.map(|(node, _)| node).collect();
+        moved.extend(self.animators().flat_map(Animator::moved_nodes).map(|node| node as usize));
+        moved.into_iter().map(|node| self.level.object_of(node)).collect()
+    }
+
+    pub fn switched_parts(&self) -> Vec<bool> {
+        let switched: BTreeSet<_> = self.animators().flat_map(Animator::switched_nodes).collect();
+        switched.into_iter().map(|node| self.level.tree.nodes[node as usize].active).collect()
     }
 }
 

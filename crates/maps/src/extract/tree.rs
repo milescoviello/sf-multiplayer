@@ -4,6 +4,7 @@ use std::rc::Rc;
 use super::components as unity_part;
 use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::scripts::{self, EventCall};
+use crate::animation::{ANIMATOR, animator};
 use crate::draw::AudioSource;
 use crate::model::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
@@ -91,7 +92,6 @@ impl<'a> TreeReader<'a> {
     }
 
     fn parts(&mut self, hierarchy: &Hierarchy, component: &Component) -> Result<Vec<Part>> {
-        const ANIMATOR: i32 = 95;
         let at = &component.at;
         let joint = |raw: unity_part::RawJoint| -> Result<Part> {
             let connected = hierarchy.owner(self.files, at, raw.connected)?.map(|node| node as NodeId);
@@ -112,7 +112,7 @@ impl<'a> TreeReader<'a> {
                 let Some(script) = component.script.clone() else { return Ok(vec![]) };
                 return self.script_parts(hierarchy, at, &script);
             }
-            ANIMATOR => return crate::animation::animator(self.files, hierarchy, at),
+            ANIMATOR => return animator(self.files, hierarchy, at),
             _ => return Ok(vec![]),
         }])
     }
@@ -760,7 +760,7 @@ fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {
     for part in nodes.iter_mut().flat_map(|node| &mut node.parts) {
         let moved = match part {
             Part::PathMover(mover) => mover.targets.clone(),
-            Part::Animator(animator) => animator.tracks_mut().map(|track| track.node).collect(),
+            Part::Animator(animator) => animator.nodes_mut().map(|node| *node).collect(),
             _ => vec![],
         };
         for node in needed_nodes(part).into_iter().map(|node| *node).chain(moved) {
@@ -821,8 +821,8 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
         Part::RandomObjects { nodes } => return renumber_nodes(nodes),
         Part::PathMover(mover) => return renumber_nodes(&mut mover.targets),
         Part::Animator(animator) => {
-            for track in animator.tracks_mut() {
-                track.node = new_id(track.node).unwrap_or_default();
+            for node in animator.nodes_mut() {
+                *node = new_id(*node).unwrap_or_default();
             }
             return;
         }
