@@ -1,11 +1,37 @@
-MatchmakingHandler.OnRandomServerJoinFailed	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::on_random_server_join_failed	distance retry and create-lobby fallback have tests
-MatchmakingHandler.JoinRandomServer	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::join_random_server	socket and Steam request selection have tests
-MatchmakingHandler.OnRandomServerJoined	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::on_random_server_joined	version, banned-lobby and random selection have tests
-MatchmakingHandler.JoinServer	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::join_server	join callback and tried-joining state have tests
-MatchmakingHandler.Disconnect	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::disconnect	lobby clearing and show-screen result have tests
-MatchmakingHandler.OnLobbyCreated	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::on_lobby_created	lobby assignment has tests
-MatchmakingHandler.ClientInitLobbyAndOwner	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::client_init_lobby_and_owner	lobby and owner initialization have tests
-MatchmakingHandler.get_IsInsideLobby	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::is_inside_lobby	lobby validity has tests
-MatchmakingHandler.CreateSteamLobby	own	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::on_random_server_join_failed	Steam lobby creation remains in #304
-MatchmakingHandler.Awake	missing		Unity and Steam initialization remains in #304
-MatchmakingHandler.OnEnable	missing		Steam callbacks remain in #304
+MatchmakingHandler.OnRandomServerJoinFailed	port	crates/game/src/matchmaking_handler.rs#on_random_server_join_failed		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnRandomServerJoinFailed
+MatchmakingHandler.JoinRandomServer	port	crates/game/src/matchmaking_handler.rs#join_random_server		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.JoinRandomServer
+MatchmakingHandler.OnRandomServerJoined	port	crates/game/src/matchmaking_handler.rs#on_random_server_joined		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnRandomServerJoined
+MatchmakingHandler.JoinServer	port	crates/game/src/matchmaking_handler.rs#join_server		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.JoinServer
+MatchmakingHandler.Disconnect	port	crates/game/src/matchmaking_handler.rs#disconnect		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.Disconnect
+MatchmakingHandler.OnLobbyCreated	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::on_lobby_created		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnLobbyCreated
+MatchmakingHandler.ClientInitLobbyAndOwner	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::client_init_lobby_and_owner		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.ClientInitLobbyAndOwner
+MatchmakingHandler.get_IsInsideLobby	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::is_inside_lobby		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.get_IsInsideLobby
+MatchmakingHandler.CreateSteamLobby	port	crates/game/src/matchmaking_handler.rs#create_steam_lobby		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.CreateSteamLobby
+MatchmakingHandler.Awake	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::awake		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.Awake
+MatchmakingHandler.OnEnable	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::on_enable		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnEnable
+MatchmakingHandler.get_IsHost	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::is_host		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.get_IsHost
+MatchmakingHandler.get_LobbyOwner	inline	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::is_host	Steam::lobby_owner	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.get_LobbyOwner
+MatchmakingHandler.get_CurrentLobby	inline	crates/game/src/matchmaking_handler.rs#try_reconnect	the field lobby	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.get_CurrentLobby
+MatchmakingHandler.GetValueFromLobby	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::get_value_from_lobby		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.GetValueFromLobby
+MatchmakingHandler.OnLobbyEnter	inline	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::client_init_lobby_and_owner	JoinServer always replaces it with OnServerJoined	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnLobbyEnter
+MatchmakingHandler.OnLobbyChatUpdate	port	crates/game/src/matchmaking_handler.rs#on_lobby_chat_update		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnLobbyChatUpdate
+MatchmakingHandler.OnLobbyJoinRequest	port	crates/game/src/matchmaking_handler.rs#on_lobby_join_request		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnLobbyJoinRequest
+MatchmakingHandler.JoinSpecificServer	port	crates/game/src/matchmaking_handler.rs#join_specific_server		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.JoinSpecificServer
+MatchmakingHandler.IsUserInsideMyLobby	port	crates/game/src/matchmaking_handler.rs::MatchmakingHandler::is_user_inside_my_lobby		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.IsUserInsideMyLobby
+MatchmakingHandler.SetLobbyJoinable	port	crates/game/src/matchmaking_handler.rs#set_lobby_joinable		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.SetLobbyJoinable
+MatchmakingHandler.SetNewLobbyType	port	crates/game/src/matchmaking_handler.rs#set_new_lobby_type		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.SetNewLobbyType
+MatchmakingHandler.SetNetworkMatch	inline	crates/game/src/multiplayer_manager/joining.rs#on_scene_started	the field is_network_match	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.SetNetworkMatch
+MatchmakingHandler.ChangeLobbyType	port	crates/game/src/matchmaking_handler.rs#change_lobby_type		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.ChangeLobbyType
+MatchmakingHandler.TryReconnect	port	crates/game/src/matchmaking_handler.rs#try_reconnect		recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.TryReconnect
+MatchmakingHandler.get_LobbyType	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::is_allowed_to_change_options	the field lobby_type	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.get_LobbyType
+MatchmakingHandler.get_RunningOnSockets	inline	crates/game/src/matchmaking_handler.rs#join_random_server	never: the scene of the game has it off	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.get_RunningOnSockets
+MatchmakingHandler..ctor	inline	crates/game/src/multiplayer_manager.rs::MultiplayerManager::new	Default: no lobby and nothing banned	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.TryReconnect
+MatchmakingHandler.get_Instance	inline	crates/game/src/matchmaking_handler.rs#disconnect	the field matchmaking_handler of the manager	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.Disconnect
+MatchmakingHandler.get_HasTriedJoiningOnline	inline	crates/game/src/matchmaking_handler.rs#join_server	the field has_tried_joining_online	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.JoinServer
+MatchmakingHandler.get_IsNetworkMatch	inline	crates/game/src/multiplayer_manager/joining.rs#on_scene_started	the field is_network_match	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.SetNetworkMatch
+MatchmakingHandler.set_RunningOnSockets	inline	crates/game/src/matchmaking_handler.rs#create_steam_lobby	never on: the scene of the game has it off	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.get_RunningOnSockets
+MatchmakingHandler.OnLobbyInvite	inline	crates/game/src/callback.rs::Callback::run	Thrown::NotImplemented	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnEnable
+MatchmakingHandler.OnLobbyChatMsg	inline	crates/game/src/callback.rs::Callback::run	Thrown::NotImplemented	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnEnable
+MatchmakingHandler.OnLobbyGameCreated	inline	crates/game/src/callback.rs::Callback::run	Thrown::NotImplemented	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnEnable
+MatchmakingHandler.OnLobbyDataUpdate	inline	crates/game/src/callback.rs::Callback::run	only writes to the log in the game	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnEnable
+MatchmakingHandler.JoinDefaultSocketServer	missing		the sockets of a LAN match are not ported yet

@@ -1,0 +1,16 @@
+P2PStatistics.BytesWasSent	port	crates/game/src/p2p_statistics.rs::P2PStatistics::bytes_was_sent		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.BytesWasSent
+P2PStatistics.StartRecording	port	crates/game/src/p2p_statistics.rs::P2PStatistics::start_recording		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StartRecording
+P2PStatistics.Update	port	crates/game/src/p2p_statistics.rs::P2PStatistics::update		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.Update
+P2PStatistics.StopRecording	port	crates/game/src/p2p_statistics.rs::P2PStatistics::stop_recording	gives what the game writes to the log	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording
+P2PStatistics..cctor	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::start_recording	Default: nothing counted	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.BytesWasSent
+P2PStatistics..ctor	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::update	the constant INTERVAL	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.Update
+P2PStatistics.Awake	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::bytes_was_sent	a type gets its count with its first packet	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording
+P2PStatistics.TickInterval	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::update		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.Update
+P2PStatistics.PrintSentBytes	port	crates/game/src/p2p_statistics.rs::P2PStatistics::count_the_interval		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.Update
+P2PStatistics.ResetBytes	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::start_recording		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StartRecording
+P2PStatistics.PrintMessageTypes	port	crates/game/src/p2p_statistics.rs::P2PStatistics::take_the_types		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording
+PacketTypeStatisticsWrap..ctor	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::bytes_was_sent	Default	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording
+PacketTypeStatisticsWrap.AddPackage	port	crates/game/src/p2p_statistics.rs::PacketTypeStatistics::add_package		recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording
+PacketTypeStatisticsWrap.Clear	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::take_the_types	the counts are taken out	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording
+PacketTypeStatisticsWrap.get_NumberOfPackages	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::take_the_types	the field number_of_packages	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording
+PacketTypeStatisticsWrap.get_AmountOfDataSent	inline	crates/game/src/p2p_statistics.rs::P2PStatistics::take_the_types	the field amount_of_data_sent	recorded in crates/game/tests/online/lobbies.tsv#P2PStatistics.StopRecording

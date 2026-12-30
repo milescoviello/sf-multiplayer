@@ -12,10 +12,10 @@ use crate::map_wrapper::MapWrapper;
 use crate::matchmaking_handler::MatchmakingHandler;
 use crate::network_player::NetworkPlayer;
 use crate::p2p_package_handler::P2PPackageHandler;
-use crate::steam::{LobbyType, Steam};
+use crate::steam::Steam;
 
 pub mod arriving;
-mod clients;
+pub mod clients;
 pub mod elsewhere;
 pub mod joining;
 pub mod leaving;
@@ -35,8 +35,6 @@ pub struct MultiplayerManager {
     pub connected_clients: Vec<Option<ConnectedClientData>>,
     pub local_player_index: u8,
     pub last_time_stamp: u32,
-    pub lobby_type: LobbyType,
-    pub is_network_match: bool,
     pub players: Vec<Option<usize>>,
     pub has_been_initialized_from_server: bool,
     pub has_been_accepted_from_server: bool,
@@ -62,7 +60,7 @@ impl MultiplayerManager {
     }
 
     pub fn awake(&mut self) {
-        self.is_network_match = false;
+        self.matchmaking_handler.is_network_match = false;
         self.last_time_stamp = 0;
     }
 }

@@ -328,6 +328,7 @@ impl Game {
 
     pub(crate) fn network_all_players_died_but_one(&mut self, next: MapWrapper, winner: Option<usize>) {
         self.online_room.has_started = true;
+        self.multiplayer_manager.packet_handler.statistics.stop_recording();
         let winner = winner.and_then(|winner| self.controller_handler.player_with_id(winner));
         let winner = winner.map(|winner| winner.fighter);
         let text = winner.map(|winner| {

@@ -47,6 +47,7 @@ static partial class Objects
     delegate int Number(IntPtr name);
     delegate void Limit(IntPtr own, float most);
     delegate void Push(IntPtr own, IntPtr vector, int mode);
+    delegate void Note(int level, IntPtr text, IntPtr about);
     delegate void Turn(IntPtr rotation, IntPtr angles);
 
     public static void Begin()
@@ -85,9 +86,11 @@ static partial class Objects
         Engine.On("Time::get_unscaledTime", new GetShare(() => Time));
         Engine.On("Time::get_deltaTime", new GetShare(() => Step));
         Engine.On("Application::get_isEditor", new GetFlag(() => 0));
+        Engine.On("DebugLogHandler::Internal_Log", new Note((level, text, about) => { if (Logs) Tell("logs " + Engine.At(text)); }));
     }
 
     public static float Step { get; private set; }
+    public static bool Logs;
 
     public static void Clear()
     {
@@ -100,6 +103,7 @@ static partial class Objects
         Doomed.Clear();
         Time = Step = 0f;
         NextRoll = 1000;
+        Logs = false;
     }
 
     public static GameObject New(string name)
@@ -110,6 +114,8 @@ static partial class Objects
     }
 
     public static T New<T>(string name) where T : Component => (T)Part(New(name), typeof(T));
+
+    public static T FirstOf<T>() where T : UnityEngine.Object => All.OfType<T>().First();
 
     static void Enter(UnityEngine.Object own, string name)
     {

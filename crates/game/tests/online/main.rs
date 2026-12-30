@@ -4,6 +4,7 @@ use sf_protocol::p2p::{OutgoingPacket, SendMethod};
 use sf_protocol::{MsgType, SteamId};
 
 mod joining;
+mod lobbies;
 mod manager;
 mod packets;
 
@@ -14,7 +15,11 @@ pub fn user(name: &str) -> SteamId {
 }
 
 pub fn name(user: SteamId) -> String {
-    if user == SteamId::UNASSIGNED { "-".into() } else { char::from((user.0 - FIRST_USER) as u8).into() }
+    match user.0.checked_sub(FIRST_USER).and_then(|letter| u8::try_from(letter).ok()) {
+        Some(letter) => char::from(letter).into(),
+        None if user == SteamId::UNASSIGNED => "-".into(),
+        None => user.0.to_string(),
+    }
 }
 
 pub fn bytes(text: &str) -> Vec<u8> {
@@ -76,6 +81,11 @@ fn the_manager_does_and_sends_what_the_game_does() {
 #[test]
 fn clients_pings_and_packets_are_those_of_the_game() {
     compare(include_str!("packets.tsv"), |steps| packets::Packets::new().play(steps));
+}
+
+#[test]
+fn lobbies_are_found_and_packets_read_as_in_the_game() {
+    compare(include_str!("lobbies.tsv"), |steps| manager::Match::new().play(steps));
 }
 
 #[test]

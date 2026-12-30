@@ -3,13 +3,14 @@ use sf_game::multiplayer_manager::elsewhere::{
     AfterTheDownload, ConnectionErrorType, Elsewhere, Leap, Syncing, WeaponFacts, WeaponToMake,
 };
 use sf_game::multiplayer_manager::{arriving, joining, leaving};
-use sf_game::{ConnectedClientData, LobbyType, MapWrapper, MultiplayerManager, Shared};
+use sf_game::{ConnectedClientData, MapWrapper, MultiplayerManager, Shared, SteamRequest};
 use sf_physics::math::Vec3;
 use sf_protocol::SteamId;
 
+use crate::lobbies::asked;
 use crate::manager::thing;
 use crate::manager::{FIRST_MADE, Match};
-use crate::{bytes, hex, name, number, user, yes};
+use crate::{bytes, hex, number, user, yes};
 
 const PLAYER_PARTS: usize = 1000;
 
@@ -203,7 +204,7 @@ impl Match {
             }
             ["look", "OptionsHolder.maps"] => self.told.push(format!("OptionsHolder.maps {}", self.maps_option)),
             ["look", what @ "MatchmakingHandler.mIsNetworkMatch"] => {
-                self.told.push(format!("{what} {}", title(self.manager.is_network_match)));
+                self.told.push(format!("{what} {}", title(self.manager.matchmaking_handler.is_network_match)));
             }
             ["tag"] => self.has_a_tag = true,
             ["needs"] => self.last_map_needed_downloading = true,
@@ -225,7 +226,8 @@ impl Match {
                 for player in std::mem::take(&mut self.doomed) {
                     self.names[player] = None;
                 }
-                joining::go_on(self, number(seconds));
+                self.seconds = number(seconds);
+                joining::go_on(self, self.seconds);
             }
             ["RemoveClientFromList", own] => {
                 let is_removed = leaving::remove_client_from_list(self, user(own));
@@ -253,10 +255,9 @@ impl Match {
             ["OnPlayerRequestingIndex", data] => joining::on_player_requesting_index(self, &bytes(data)),
             ["OnInitFromServer", data] => joining::on_init_from_server(self, &bytes(data)),
             ["OnServerJoined", lobby, io_failure] => {
-                let version = self.lobby_data["Version"].clone();
-                assert_eq!(self.lobby_data["LobbyType"], LobbyType::Public.name());
                 let lobby = SteamId(number(lobby));
-                leaving::on_server_joined(self, io_failure == "true", lobby, &version, LobbyType::Public);
+                self.know_the_lobby(lobby);
+                leaving::on_server_joined(self, io_failure == "true", lobby);
             }
             ["OnServerCreated", created, io_failure] => {
                 let (result, lobby) = created.split_once(':').expect("a result and a lobby");
@@ -282,10 +283,7 @@ impl Match {
                 let player = self.body(name);
                 arriving::update_local_clients_data(self, number(seat), player);
             }
-            ["OnWeaponSpawned", data] => {
-                let mut roll = self.dice();
-                arriving::on_weapon_spawned(self, &bytes(data), &mut roll);
-            }
+            ["OnWeaponSpawned", data] => arriving::on_weapon_spawned(self, &bytes(data)),
             ["OnWeaponSpawned", name, id, index, ref how @ ..] => {
                 let weapon = Shared::Loose(FIRST_MADE + self.body(name));
                 arriving::on_weapon_there(self, weapon, number(id), number(index), how.is_empty());
@@ -601,24 +599,24 @@ impl Elsewhere for Match {
         self.maps_option = maps;
     }
 
-    fn close_session(&mut self, user: SteamId) {
-        self.tell(format!("closes {}", name(user)));
+    fn ask_steam(&mut self, request: SteamRequest) {
+        self.tell(asked(&request));
     }
 
-    fn set_lobby_joinable(&mut self, is_joinable: bool) {
-        self.tell(format!("SetLobbyJoinable {}", title(is_joinable)));
+    fn random_range(&mut self, _: i32, _: i32) -> i32 {
+        self.next_roll += 1;
+        self.next_roll - 1
     }
 
-    fn set_lobby_data(&mut self, key: &str, value: &str) {
-        self.lobby_data.insert(key.into(), value.into());
-        self.tell(format!("SetLobbyData {key} {value}"));
+    fn restart_game(&mut self) {
+        self.tell("RestartGame");
     }
 
-    fn disconnect(&mut self, show_screen: bool) {
-        self.tell(format!("Disconnect {}", title(show_screen)));
+    fn start_loading_at_a_box(&mut self) {
+        self.shows_the_loading_screen |= self.is_there_a_box;
     }
 
-    fn try_reconnect(&mut self) {
-        self.tell("TryReconnect");
+    fn default_settings(&mut self) {
+        self.options.default_settings();
     }
 }

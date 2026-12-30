@@ -1,3 +1,4 @@
+pub mod callback;
 mod client_stats;
 mod connected_client_data;
 mod controller_handler;
@@ -11,14 +12,15 @@ mod level_selection;
 mod map_selection_handler;
 mod map_worlds_enum;
 mod map_wrapper;
-mod matchmaking_handler;
+pub mod matchmaking_handler;
 pub mod multiplayer_manager;
 mod network_player;
 mod observation;
 mod online_box;
 mod online_room;
 mod options_holder;
-mod p2p_package_handler;
+pub mod p2p_package_handler;
+mod p2p_statistics;
 mod ping_handler;
 mod reward;
 mod script;
@@ -48,7 +50,7 @@ pub use map_selection_handler::{
 };
 pub use map_worlds_enum::MapWorldsEnum;
 pub use map_wrapper::{MapType, MapWrapper};
-pub use matchmaking_handler::{JoinChoice, MatchmakingHandler};
+pub use matchmaking_handler::{ConnectionType, MatchmakingHandler};
 pub use multiplayer_manager::elsewhere::ConnectionErrorType;
 pub use multiplayer_manager::{
     Dictionary, KickResponse, MAX_SECONDS_UNTIL_AUTO_START, MultiplayerManager, NetworkSpawnable, Shared,
@@ -64,12 +66,13 @@ pub use options_holder::{
     AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, Resolution, WeaponsSpawn,
 };
 pub use p2p_package_handler::{P2PPackageHandler, Way};
+pub use p2p_statistics::{P2PStatistics, PacketTypeStatistics, SentInAMatch};
 pub use ping_handler::{PingHandler, PingMessage};
 pub use reward::{PlayerReward, Reward};
 pub use script::{Script, state_of_the_generator};
 pub use single_map_ui::{LocalWorkshopWrapper, SingleMapUI};
 pub use stat_level::StatLevel;
-pub use steam::{LobbyType, Steam};
+pub use steam::{LobbyDistanceFilter, LobbyType, Steam, SteamRequest};
 pub use time_handler::TimeHandler;
 pub use time_manager::TimeManager;
 pub use training::{Action, ActionLimits, TrainingMatch};

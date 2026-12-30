@@ -1,10 +1,10 @@
 use sf_characters::CharacterStats;
 use sf_physics::math::Vec3;
-use sf_protocol::SteamId;
 
 use super::MultiplayerManager;
 use super::numbers::Shared;
 use crate::map_wrapper::MapWrapper;
+use crate::steam::SteamRequest;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConnectionErrorType {
@@ -72,6 +72,7 @@ pub trait Elsewhere {
     fn begin_to_load_a_map(&mut self);
     fn network_all_players_died_but_one(&mut self, map: MapWrapper, winner: u8);
     fn start_count_down(&mut self);
+    fn restart_game(&mut self);
     fn start_match_without_a_flight(&mut self, map: MapWrapper);
 
     fn instantiate_player(&mut self, position: Vec3, euler_angles: Vec3) -> usize;
@@ -108,6 +109,7 @@ pub trait Elsewhere {
     fn has_a_box(&self) -> bool;
     fn play_box_animation(&mut self);
     fn box_joined(&mut self);
+    fn start_loading_at_a_box(&mut self);
     fn init_the_ui(&mut self);
     fn let_the_text_stay(&mut self);
     fn update_the_ui(&mut self);
@@ -123,12 +125,10 @@ pub trait Elsewhere {
     fn new_map_cycle_loaded(&mut self, maps: &[u64], then: AfterTheDownload) -> bool;
 
     fn options_data(&self) -> [u8; 4];
+    fn default_settings(&mut self);
     fn network_options_changed(&mut self, data: &[u8]);
     fn network_map_changed(&mut self, maps: u8);
 
-    fn close_session(&mut self, user: SteamId);
-    fn set_lobby_joinable(&mut self, is_joinable: bool);
-    fn set_lobby_data(&mut self, key: &str, value: &str);
-    fn disconnect(&mut self, show_screen: bool);
-    fn try_reconnect(&mut self);
+    fn ask_steam(&mut self, request: SteamRequest);
+    fn random_range(&mut self, from: i32, to: i32) -> i32;
 }

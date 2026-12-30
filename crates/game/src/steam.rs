@@ -12,6 +12,10 @@ pub enum LobbyType {
 }
 
 impl LobbyType {
+    pub fn with_name(name: &str) -> Option<Self> {
+        [Self::Private, Self::FriendsOnly, Self::Public, Self::Invisible].into_iter().find(|own| own.name() == name)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Private => "k_ELobbyTypePrivate",
@@ -22,18 +26,45 @@ impl LobbyType {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LobbyDistanceFilter {
+    #[default]
+    Close,
+    Default,
+    Far,
+    Worldwide,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SteamRequest {
+    AddRequestLobbyListDistanceFilter(LobbyDistanceFilter),
+    RequestLobbyList,
+    CreateLobby { lobby_type: LobbyType, max_players: usize },
+    JoinLobby(SteamId),
+    LeaveLobby(SteamId),
+    SetLobbyType { lobby: SteamId, lobby_type: LobbyType },
+    SetLobbyJoinable { lobby: SteamId, is_joinable: bool },
+    SetLobbyData { lobby: SteamId, key: &'static str, value: &'static str },
+    AcceptP2PSessionWithUser(SteamId),
+    CloseP2PSessionWithUser(SteamId),
+    RequestUserInformation(SteamId),
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Steam {
+    pub is_initialized: bool,
     pub own: SteamId,
     pub lobby_owner: SteamId,
     pub lobby_members: Vec<SteamId>,
     pub lobby_member_limit: usize,
     pub server_real_time: u32,
     pub persona_names: BTreeMap<SteamId, String>,
+    pub lobbies_found: Vec<SteamId>,
+    pub lobby_data: BTreeMap<SteamId, BTreeMap<String, String>>,
 }
 
 impl Steam {
-    pub fn is_user_inside_my_lobby(&self, user: SteamId) -> bool {
-        self.lobby_members.iter().take(self.lobby_member_limit).any(|member| *member == user)
+    pub fn get_lobby_data(&self, lobby: SteamId, key: &str) -> &str {
+        self.lobby_data.get(&lobby).and_then(|data| data.get(key)).map_or("", String::as_str)
     }
 }

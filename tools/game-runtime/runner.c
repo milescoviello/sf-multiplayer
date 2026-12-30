@@ -152,6 +152,12 @@ static void *same(void *own) { return own; }
     CALL(ISteamFriends_GetPersonaName) \
     CALL(ISteamFriends_GetFriendPersonaName) \
     CALL(ISteamFriends_RequestUserInformation) \
+    CALL(ISteamFriends_GetSmallFriendAvatar) \
+    CALL(ISteamUtils_GetImageRGBA) \
+    CALL(RegisterCallback) \
+    CALL(UnregisterCallback) \
+    CALL(RegisterCallResult) \
+    CALL(UnregisterCallResult) \
     CALL(ISteamNetworking_SendP2PPacket) \
     CALL(ISteamNetworking_IsP2PPacketAvailable) \
     CALL(ISteamNetworking_ReadP2PPacket) \

@@ -26,6 +26,7 @@ scripts = ["AnimationSequence", "AspectFix", "BarsHandler", "Button", "CanvasSca
 [section.group.proofs]
 "Maps" = "crates/game/src/travel.rs#fn update_the_maps"
 "MapSelectionHandler" = "crates/game/src/map_selection_handler.rs#fn get_random_level"
+"MatchmakingHandler" = "crates/game/src/matchmaking_handler.rs#fn on_random_server_joined"
 "OptionsHolder" = "crates/game/src/options_holder.rs#fn get_options_data"
 "CustomMapInfoSubscriberHandler" = "crates/client/src/announcer.rs#fn assign_new_map"
 "WinCounterUI" = "crates/client/src/win_counter.rs#fn refresh"

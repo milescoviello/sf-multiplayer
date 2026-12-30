@@ -19,7 +19,7 @@ Update	Update
 OnGUI	OnGUI	
 get_SpawnedWeapons	ground 1.5,2 x; OnWeaponDropped x0796000bfb329c03000800; get_SpawnedWeapons	makes number6 at 0,1.5,-12.69 facing 0,0.5,-1; InitNetworkIndex number6 8 False 0.3; switches the force of number6 off; lets number6 spin 100; pushes number6 0,25,0 VelocityChange; turns number6 50,0,0 VelocityChange; gives [x number6]
 Awake	realtime 9; OnSocketServerCreated; look MatchmakingHandler.mIsNetworkMatch; get_LastTimeStamp; Awake; look MatchmakingHandler.mIsNetworkMatch; get_LastTimeStamp	RemoveAllLocalMapsFromWorkshopCycle; Init; GoBack; SetLeverActive; KillAllPlayers; to a ClientSpawned x0000000000000000000000000000000000000000000000000000 at 9 Reliable on 0; TextStay; SetLobbyJoinable True; MatchmakingHandler.mIsNetworkMatch True; gives 9; MatchmakingHandler.mIsNetworkMatch False; gives 0
-Start	Start	Disconnect False
+Start	Start	SaveDevicesForNextGame null null null null; leaves 109212290963734647
 OnMatchStart	OnMatchStart x	StartCountDown
 ..ctor	see mConnectedClients; seats; see mSpawnedWeapons; see mSpawnedSyncableObjects; get_LocalPlayerIndex; get_HasBeenInitializedFromServer	mConnectedClients [null null null null]; seats . . . . / . . . .; mSpawnedWeapons []; mSpawnedSyncableObjects []; gives 0; gives False
 GetGUIInfo	GetGUIInfo	gives 

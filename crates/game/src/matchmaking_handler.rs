@@ -1,29 +1,34 @@
 use sf_protocol::SteamId;
 
-use crate::steam::Steam;
+use crate::multiplayer_manager::elsewhere::{ConnectionErrorType, Elsewhere};
+use crate::multiplayer_manager::leaving::{on_disconnected, on_player_left};
+use crate::steam::{LobbyDistanceFilter, LobbyType, Steam, SteamRequest};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum JoinChoice {
-    Ignored,
-    RequestLobbyList { distance_filter: u8 },
-    JoinDefaultSocket,
-    JoinLobby { lobby: SteamId },
-    CreateLobby { max_players: u8, private_lobby: bool },
+pub const LOBBY_TYPE_KEY: &str = "LobbyType";
+pub const VERSION_KEY: &str = "Version";
+pub const VERSION_VALUE: &str = "25";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ConnectionType {
+    #[default]
+    Quickmatch,
+    Specific,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct MatchmakingHandler {
-    pub distance_filter: u8,
-    pub banned_lobbies: Vec<SteamId>,
-    pub running_on_sockets: bool,
     pub lobby: SteamId,
+    pub lobby_type: LobbyType,
+    pub current_distance_filter: LobbyDistanceFilter,
+    pub current_connection_type: ConnectionType,
     pub has_tried_joining_online: bool,
+    pub is_network_match: bool,
+    pub(crate) hears_steam: bool,
+    number_of_failed_attempts: u32,
+    banned_lobbies: Vec<SteamId>,
 }
 
 impl MatchmakingHandler {
-    pub const CLOSE: u8 = 0;
-    pub const DEFAULT: u8 = 1;
-
     pub fn is_inside_lobby(&self) -> bool {
         self.lobby.is_valid() && self.lobby.is_lobby()
     }
@@ -32,122 +37,162 @@ impl MatchmakingHandler {
         self.is_inside_lobby() && steam.lobby_owner == steam.own
     }
 
-    pub fn on_lobby_created(&mut self, lobby: SteamId) {
-        self.lobby = lobby;
+    pub fn awake(&mut self) {
+        self.current_distance_filter = LobbyDistanceFilter::Close;
+    }
+
+    pub fn on_enable(&mut self, steam: &Steam) {
+        self.hears_steam = steam.is_initialized;
+    }
+
+    pub fn on_lobby_created(&mut self, current_lobby: SteamId) {
+        self.lobby = current_lobby;
     }
 
     pub fn client_init_lobby_and_owner(&mut self, lobby: SteamId) {
         self.lobby = lobby;
     }
 
-    pub fn disconnect(&mut self, show_screen: bool) -> bool {
-        if !self.is_inside_lobby() {
-            return false;
-        }
-        self.lobby = SteamId::UNASSIGNED;
-        show_screen
+    pub fn get_value_from_lobby<'a>(&self, steam: &'a Steam, key: &str) -> &'a str {
+        steam.get_lobby_data(self.lobby, key)
     }
 
-    pub fn join_server(&mut self, lobby: SteamId) -> JoinChoice {
-        self.disconnect(!self.is_inside_lobby());
-        self.has_tried_joining_online = true;
-        JoinChoice::JoinLobby { lobby }
-    }
-
-    pub fn join_random_server(&mut self) -> JoinChoice {
-        if self.running_on_sockets {
-            return JoinChoice::JoinDefaultSocket;
-        }
-        JoinChoice::RequestLobbyList { distance_filter: self.distance_filter }
-    }
-
-    pub fn on_random_server_join_failed(&mut self) -> JoinChoice {
-        if self.distance_filter < Self::DEFAULT {
-            self.distance_filter += 1;
-            return self.join_random_server();
-        }
-        self.distance_filter = Self::CLOSE;
-        JoinChoice::CreateLobby { max_players: 4, private_lobby: false }
-    }
-
-    pub fn on_random_server_joined(
-        &mut self,
-        io_failure: bool,
-        current_version: &str,
-        lobby_versions: &[(SteamId, &str)],
-        random_index: usize,
-    ) -> JoinChoice {
-        if io_failure {
-            return JoinChoice::Ignored;
-        }
-        if lobby_versions.is_empty() {
-            return self.on_random_server_join_failed();
-        }
-        let candidates: Vec<SteamId> = lobby_versions
-            .iter()
-            .filter(|(lobby, version)| *version == current_version && !self.banned_lobbies.contains(lobby))
-            .map(|(lobby, _)| *lobby)
-            .collect();
-        if candidates.is_empty() {
-            return self.on_random_server_join_failed();
-        }
-        self.join_server(candidates[random_index])
+    pub fn is_user_inside_my_lobby(steam: &Steam, requestee: SteamId) -> bool {
+        steam.lobby_members.iter().take(steam.lobby_member_limit).any(|member| *member == requestee)
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const fn lobby(number: u64) -> SteamId {
-        SteamId(0x0184_0000_0000_0000 + number)
+pub fn create_steam_lobby(game: &mut impl Elsewhere, max_players: usize, private_lobby: bool) {
+    if !game.manager().steam.is_initialized {
+        game.load_then_fail(ConnectionErrorType::SteamNotInit, String::new());
+        return;
     }
+    let lobby_type = if private_lobby { LobbyType::FriendsOnly } else { LobbyType::Public };
+    set_new_lobby_type(game, lobby_type);
+    game.ask_steam(SteamRequest::CreateLobby { lobby_type, max_players });
+}
 
-    #[test]
-    fn random_join_filters_version_and_banned_and_preserves_order() {
-        let mut matchmaking = MatchmakingHandler::default();
-        let versions = [(lobby(11), "1.0"), (lobby(22), "2.0"), (lobby(33), "1.0"), (lobby(44), "1.0")];
-        matchmaking.banned_lobbies = vec![lobby(33)];
-        let choice = matchmaking.on_random_server_joined(false, "1.0", &versions, 1);
-        assert_eq!(choice, JoinChoice::JoinLobby { lobby: lobby(44) });
-        assert!(matchmaking.has_tried_joining_online);
-        assert_eq!(matchmaking.lobby, SteamId::UNASSIGNED);
-        matchmaking.on_lobby_created(lobby(44));
-        assert!(matchmaking.is_inside_lobby());
+pub fn set_new_lobby_type(game: &mut impl Elsewhere, lobby_type: LobbyType) {
+    game.manager().matchmaking_handler.lobby_type = lobby_type;
+    if lobby_type == LobbyType::Public {
+        game.default_settings();
     }
+}
 
-    #[test]
-    fn random_join_retries_distance_then_creates_lobby() {
-        let mut matchmaking = MatchmakingHandler::default();
-        let first = matchmaking.on_random_server_joined(false, "1.0", &[], 0);
-        assert_eq!(first, JoinChoice::RequestLobbyList { distance_filter: MatchmakingHandler::DEFAULT });
-        assert_eq!(matchmaking.distance_filter, MatchmakingHandler::DEFAULT);
-        let second = matchmaking.on_random_server_joined(false, "1.0", &[], 0);
-        assert_eq!(second, JoinChoice::CreateLobby { max_players: 4, private_lobby: false });
-        assert_eq!(matchmaking.distance_filter, MatchmakingHandler::CLOSE);
+pub fn join_random_server(game: &mut impl Elsewhere) {
+    let manager = game.manager();
+    if !manager.steam.is_initialized {
+        game.load_then_fail(ConnectionErrorType::SteamNotInit, String::new());
+        return;
     }
+    let own = &mut manager.matchmaking_handler;
+    own.current_connection_type = ConnectionType::Quickmatch;
+    let as_far_as = own.current_distance_filter;
+    game.ask_steam(SteamRequest::AddRequestLobbyListDistanceFilter(as_far_as));
+    game.ask_steam(SteamRequest::RequestLobbyList);
+}
 
-    #[test]
-    fn random_join_ignores_io_failure_and_disconnects() {
-        let mut matchmaking = MatchmakingHandler::default();
-        matchmaking.client_init_lobby_and_owner(lobby(55));
-        assert_eq!(matchmaking.on_random_server_joined(true, "1.0", &[], 0), JoinChoice::Ignored);
-        assert_eq!(matchmaking.lobby, lobby(55));
-        assert_eq!(matchmaking.join_server(lobby(66)), JoinChoice::JoinLobby { lobby: lobby(66) });
-        assert_eq!(matchmaking.lobby, SteamId::UNASSIGNED);
-        assert!(matchmaking.has_tried_joining_online);
-        matchmaking.client_init_lobby_and_owner(lobby(77));
-        assert!(matchmaking.disconnect(true));
-        assert_eq!(matchmaking.lobby, SteamId::UNASSIGNED);
-        matchmaking.client_init_lobby_and_owner(lobby(88));
-        assert!(!matchmaking.disconnect(false));
-        assert_eq!(matchmaking.lobby, SteamId::UNASSIGNED);
+pub fn on_random_server_join_failed(game: &mut impl Elsewhere) {
+    const MOST_PLAYERS: usize = 4;
+    let filter = &mut game.manager().matchmaking_handler.current_distance_filter;
+    if *filter < LobbyDistanceFilter::Default {
+        *filter = LobbyDistanceFilter::Default;
+        join_random_server(game);
+    } else {
+        *filter = LobbyDistanceFilter::Close;
+        create_steam_lobby(game, MOST_PLAYERS, false);
     }
+}
 
-    #[test]
-    fn socket_join_uses_default_server() {
-        let mut matchmaking = MatchmakingHandler { running_on_sockets: true, ..MatchmakingHandler::default() };
-        assert_eq!(matchmaking.join_random_server(), JoinChoice::JoinDefaultSocket);
-        assert!(!matchmaking.has_tried_joining_online);
+pub fn on_random_server_joined(game: &mut impl Elsewhere, io_failure: bool) {
+    if io_failure {
+        return;
     }
+    let manager = game.manager();
+    let steam = &manager.steam;
+    let is_like_ours = |lobby: &SteamId| steam.get_lobby_data(*lobby, VERSION_KEY) == VERSION_VALUE;
+    let mut lobbies: Vec<SteamId> = steam.lobbies_found.iter().copied().filter(is_like_ours).collect();
+    for banned in &manager.matchmaking_handler.banned_lobbies {
+        if let Some(place) = lobbies.iter().position(|lobby| lobby == banned) {
+            lobbies.remove(place);
+        }
+    }
+    if lobbies.is_empty() {
+        on_random_server_join_failed(game);
+        return;
+    }
+    let index = game.random_range(0, lobbies.len() as i32);
+    join_server(game, lobbies[index as usize]);
+}
+
+pub fn join_server(game: &mut impl Elsewhere, lobby: SteamId) {
+    let is_outside = !game.manager().matchmaking_handler.is_inside_lobby();
+    disconnect(game, is_outside);
+    game.ask_steam(SteamRequest::JoinLobby(lobby));
+    game.manager().matchmaking_handler.has_tried_joining_online = true;
+}
+
+pub fn join_specific_server(game: &mut impl Elsewhere, lobby: SteamId) {
+    game.manager().matchmaking_handler.current_connection_type = ConnectionType::Specific;
+    join_server(game, lobby);
+}
+
+pub fn disconnect(game: &mut impl Elsewhere, show_screen: bool) -> bool {
+    if !game.manager().matchmaking_handler.is_inside_lobby() {
+        return false;
+    }
+    on_disconnected(game);
+    let lobby = std::mem::take(&mut game.manager().matchmaking_handler.lobby);
+    game.ask_steam(SteamRequest::LeaveLobby(lobby));
+    if show_screen {
+        game.restart_game();
+    }
+    show_screen
+}
+
+pub fn try_reconnect(game: &mut impl Elsewhere) {
+    const FAILED_ATTEMPTS_UNTIL_EXIT: u32 = 10;
+    let own = &mut game.manager().matchmaking_handler;
+    let lobby = own.lobby;
+    if own.number_of_failed_attempts >= FAILED_ATTEMPTS_UNTIL_EXIT
+        || own.current_connection_type == ConnectionType::Specific
+    {
+        game.load_then_fail(ConnectionErrorType::NoConnectionToHost, String::new());
+        let own = &mut game.manager().matchmaking_handler;
+        own.number_of_failed_attempts = 0;
+        own.banned_lobbies.clear();
+        return;
+    }
+    disconnect(game, false);
+    let own = &mut game.manager().matchmaking_handler;
+    own.number_of_failed_attempts += 1;
+    own.banned_lobbies.push(lobby);
+    join_random_server(game);
+}
+
+pub fn on_lobby_chat_update(game: &mut impl Elsewhere, user: SteamId, change: u32) {
+    const ENTERED: u32 = 1;
+    const LEFT: u32 = 2;
+    const DISCONNECTED: u32 = 4;
+    const BANNED: u32 = 16;
+    match change {
+        ENTERED => game.manager().on_player_joined(user),
+        LEFT | DISCONNECTED | BANNED => on_player_left(game, user),
+        _ => {}
+    }
+}
+
+pub fn on_lobby_join_request(game: &mut impl Elsewhere, lobby: SteamId) {
+    game.start_loading_at_a_box();
+    join_specific_server(game, lobby);
+}
+
+pub fn set_lobby_joinable(game: &mut impl Elsewhere) {
+    let lobby = game.manager().matchmaking_handler.lobby;
+    game.ask_steam(SteamRequest::SetLobbyJoinable { lobby, is_joinable: true });
+}
+
+pub fn change_lobby_type(game: &mut impl Elsewhere, lobby_type: LobbyType) {
+    let lobby = game.manager().matchmaking_handler.lobby;
+    game.ask_steam(SteamRequest::SetLobbyType { lobby, lobby_type });
 }

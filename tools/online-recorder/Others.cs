@@ -14,7 +14,6 @@ static class Others
     static readonly Dictionary<Type, Type> StandIns = new Dictionary<Type, Type>
     {
         { typeof(GameManager), typeof(OfTheGame) },
-        { typeof(MatchmakingHandler), typeof(OfTheLobby) },
         { typeof(WeaponPickUp), typeof(OfAPickup) },
         { typeof(Fighting), typeof(OfAFighter) },
         { typeof(HealthHandler), typeof(OfTheHealth) },
@@ -67,18 +66,13 @@ static class Others
         static void SaveDevicesForNextGame(GameManager game, List<Controller> players) => Tell("SaveDevicesForNextGame " + string.Join(" ", players.Select(own => Name(own)).ToArray()));
         static void NetworkAllPlayersDiedButOne(GameManager game, MapWrapper map, byte winner) => Tell("NetworkAllPlayersDiedButOne " + Map(map) + " " + winner);
         static void StartMatch(GameManager game, MapWrapper map, bool movePlayers) => Tell("StartMatch " + Map(map) + " " + movePlayers);
+        static void RestartGame(GameManager game) => Tell("RestartGame");
         static void StartCountDown(GameManager game) => Tell("StartCountDown");
         static void RevivePlayer(GameManager game, Controller player, bool newMap) => Tell("RevivePlayer " + Name(player));
         static CharacterActions GetNextSavedDeviceForNetwork(GameManager game) { Tell("GetNextSavedDeviceForNetwork"); return null; }
         static GameObject FindWeaponByIndex(GameManager game, int index) => Weapon("number" + index);
         static byte FindWeaponIdByName(GameManager game, string name) => byte.Parse(name.Substring("weapon".Length));
         static GameObject GetWeaponWithIndexAndOverFlow(GameManager game, byte id) => Weapon("weapon" + id);
-    }
-
-    static class OfTheLobby
-    {
-        static void TryReconnect(MatchmakingHandler lobby) => Tell("TryReconnect");
-        static bool Disconnect(MatchmakingHandler lobby, bool showScreen) { Tell("Disconnect " + showScreen); return showScreen; }
     }
 
     static class OfAPickup
