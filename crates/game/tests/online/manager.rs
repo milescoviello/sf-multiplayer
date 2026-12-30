@@ -10,13 +10,15 @@ use sf_game::{
 use sf_physics::math::{Vec3, vec3};
 use sf_protocol::SteamId;
 
+use crate::players::Figure;
+use crate::things::Piece;
 use crate::{bytes, name, number, packet, user, yes};
 
 pub const LOBBY: SteamId = SteamId(0x0184_0000_0000_0077);
 const FIRST_ROLL: i32 = 1000;
 pub const FIRST_MADE: usize = 10_000;
 
-fn vector(text: &str) -> Vec3 {
+pub fn vector(text: &str) -> Vec3 {
     let all: Vec<f32> = text.split(',').map(number).collect();
     vec3(all[0], all[1], all[2])
 }
@@ -69,7 +71,8 @@ pub struct Match {
     pub known_weapons: BTreeMap<usize, (u16, u8)>,
     pub facts: BTreeMap<usize, WeaponFacts>,
     pub numbered: BTreeMap<usize, u16>,
-    pub synced: Vec<(String, bool)>,
+    pub pieces: BTreeMap<Shared, Piece>,
+    pub fight_seconds: f32,
     pub parts: Vec<String>,
     pub player_ids: BTreeMap<usize, usize>,
     pub doomed: Vec<usize>,
@@ -77,7 +80,11 @@ pub struct Match {
     pub shows_the_loading_screen: bool,
     pub is_there_a_box: bool,
     pub logs: bool,
+    pub steam_refuses: bool,
+    pub it: (Vec3, String),
+    pub figures: BTreeMap<usize, Figure>,
     pub seconds: f32,
+    pub now: f32,
     pub options: OptionsHolder,
     pub told: Vec<String>,
 }
@@ -111,10 +118,17 @@ impl Match {
                 || self.prepare_the_rest(&words)
                 || self.join_or_leave(&words)
                 || self.arrive(&words)
+                || self.hear(&words)
                 || self.pass_on(&words)
                 || self.spawn(&words)
                 || self.speak_of_clients(&words)
                 || self.prepare_steam(&words)
+                || self.dress(&words)
+                || self.look_at_a_player(&words)
+                || self.prepare_a_thing(&words)
+                || self.look_at_a_thing(&words)
+                || self.play_a_thing(&words)
+                || self.play_a_player(&words)
                 || self.speak_of_the_lobby(&words)
                 || self.handle_packets(&words)
                 || self.read_packets(&words)
@@ -322,7 +336,6 @@ impl Match {
                 manager.spawn_weapon(number(id), vector(at), *as_present == ["true"]);
             }
             ["CheckForGroundWeapons"] => manager.check_for_ground_weapons(),
-            ["OnPlayerRequestingWeaponPickUp", data] => manager.on_player_requesting_weapon_pick_up(&bytes(data)),
             ["OnPlayerRequestingWeaponDrop", data] => manager.on_player_requesting_weapon_drop(&bytes(data)),
             ["OnPlayerDroppedWeapon", data] => manager.on_player_dropped_weapon(&bytes(data)),
             ["OnPlayerThrowWeapon", data, channel] => manager.on_player_throw_weapon(&bytes(data), number(channel)),
@@ -383,11 +396,9 @@ impl Match {
             ["UnReadyAllPlayers"] => manager.un_ready_all_players(),
             ["ReadyUp"] => manager.ready_up(),
             ["CheckReadyPlayers"] => manager.check_ready_players(),
-            ["OnClientReadyUp", data] => manager.on_client_ready_up(&bytes(data), self.in_fight),
             ["KickPlayer", seat, "IdleTooLong"] => manager.kick_player(number(seat), KickResponse::IdleTooLong),
             ["KickPlayer", seat, _] => manager.kick_player(number(seat), KickResponse::DidNotRecievePackages),
             ["OnPlayerJoined", own] => manager.on_player_joined(user(own)),
-            ["OnClientJoined", data] => clients::on_client_joined(self, &bytes(data)),
             ["RequestPlayerIndex"] => manager.request_player_index(self.saved_devices, self.players_alive),
             ["PingAllUsers"] => clients::ping_all_users(self),
             ["PingUser", own] => clients::ping_user(self, user(own)),

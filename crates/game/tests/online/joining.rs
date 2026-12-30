@@ -1,8 +1,8 @@
 use sf_characters::CharacterStats;
 use sf_game::multiplayer_manager::elsewhere::{
-    AfterTheDownload, ConnectionErrorType, Elsewhere, Leap, Syncing, WeaponFacts, WeaponToMake,
+    AfterTheDownload, ConnectionErrorType, Elsewhere, Leap, WeaponFacts, WeaponToMake,
 };
-use sf_game::multiplayer_manager::{arriving, joining, leaving};
+use sf_game::multiplayer_manager::{arriving, clients, joining, leaving};
 use sf_game::{ConnectedClientData, MapWrapper, MultiplayerManager, Shared, SteamRequest};
 use sf_physics::math::Vec3;
 use sf_protocol::SteamId;
@@ -110,7 +110,7 @@ fn number_of(object: Shared) -> usize {
 }
 
 impl Match {
-    fn tell(&mut self, what: impl Into<String>) {
+    pub fn tell(&mut self, what: impl Into<String>) {
         self.tell_the_packets();
         self.told.push(what.into());
     }
@@ -120,7 +120,7 @@ impl Match {
         self.names.len() - 1
     }
 
-    fn name_of(&self, player: usize) -> &str {
+    pub fn name_of(&self, player: usize) -> &str {
         self.names[player].as_deref().unwrap_or("null")
     }
 
@@ -173,7 +173,6 @@ impl Match {
                 self.manager.add_map_data_object([number(y), number(z)], self.parts.len());
                 self.parts.push(at.into());
             }
-            ["synced", name, ref weapon @ ..] => self.synced.push((name.into(), !weapon.is_empty())),
             ["blocker", _] => {}
             ["numbers"] => {
                 let weapons: Vec<Shared> = self.manager.spawned_weapons.iter().map(|(_, own)| own).collect();
@@ -227,6 +226,7 @@ impl Match {
                     self.names[player] = None;
                 }
                 self.seconds = number(seconds);
+                self.now += self.seconds;
                 joining::go_on(self, self.seconds);
             }
             ["RemoveClientFromList", own] => {
@@ -236,8 +236,6 @@ impl Match {
             ["OnPlayerLeft", own] => leaving::on_player_left(self, user(own)),
             ["CheckForDisconnectedPlayers"] => leaving::check_for_disconnected_players(self),
             ["SendCustomMapsCycleToClients"] => leaving::send_custom_maps_cycle_to_clients(self),
-            ["OnNewWorkshopMapsRecieved", data] => leaving::on_new_workshop_maps_recieved(self, &bytes(data)),
-            ["OnMapChanged", data] => leaving::on_map_changed(self, &bytes(data)),
             ["OnDisconnected"] => leaving::on_disconnected(self),
             ["OnKicked", _] => leaving::on_kicked(self),
             ["OnClientAcceptedByServer"] => joining::on_client_accepted_by_server(self),
@@ -252,7 +250,6 @@ impl Match {
                 let data = joining::get_status_data(self, &prefix);
                 self.gives(hex(&data));
             }
-            ["OnPlayerRequestingIndex", data] => joining::on_player_requesting_index(self, &bytes(data)),
             ["OnInitFromServer", data] => joining::on_init_from_server(self, &bytes(data)),
             ["OnServerJoined", lobby, io_failure] => {
                 let lobby = SteamId(number(lobby));
@@ -272,9 +269,30 @@ impl Match {
 }
 
 impl Match {
+    pub fn hear(&mut self, words: &[&str]) -> bool {
+        let result = match *words {
+            ["OnNewWorkshopMapsRecieved", data] => leaving::on_new_workshop_maps_recieved(self, &bytes(data)),
+            ["OnMapChanged", data] => leaving::on_map_changed(self, &bytes(data)),
+            ["OnPlayerRequestingIndex", data] => joining::on_player_requesting_index(self, &bytes(data)),
+            ["OnPlayerSpawned", data] => arriving::on_player_spawned(self, &bytes(data)),
+            ["OnWeaponSpawned", data] => arriving::on_weapon_spawned(self, &bytes(data)),
+            ["OnWeaponDropped", data] => arriving::on_weapon_dropped(self, &bytes(data)),
+            ["OnObjectSpawned", data] => arriving::on_object_spawned(self, &bytes(data)),
+            ["OnGroundWeaponsInit", data] => arriving::on_ground_weapons_init(self, &bytes(data)),
+            ["OnWeaponWasPickedUp", data] => arriving::on_weapon_was_picked_up(self, &bytes(data)),
+            ["OnMapDataRecieved", data] => arriving::on_map_data_recieved(self, &bytes(data)),
+            ["DoBlockForPlayer", seat] => arriving::do_block_for_player(self, number(seat)),
+            ["OnClientJoined", data] => clients::on_client_joined(self, &bytes(data)),
+            ["OnClientReadyUp", data] => self.manager.on_client_ready_up(&bytes(data), self.in_fight),
+            ["OnPlayerRequestingWeaponPickUp", data] => self.manager.on_player_requesting_weapon_pick_up(&bytes(data)),
+            _ => return false,
+        };
+        self.throws(result);
+        true
+    }
+
     pub fn arrive(&mut self, words: &[&str]) -> bool {
         match *words {
-            ["OnPlayerSpawned", data] => arriving::on_player_spawned(self, &bytes(data)),
             ["SpawnPlayerDummy", seat] => {
                 let player = arriving::spawn_player_dummy(self, number(seat));
                 self.gives(self.name_of(player).to_owned());
@@ -283,21 +301,14 @@ impl Match {
                 let player = self.body(name);
                 arriving::update_local_clients_data(self, number(seat), player);
             }
-            ["OnWeaponSpawned", data] => arriving::on_weapon_spawned(self, &bytes(data)),
             ["OnWeaponSpawned", name, id, index, ref how @ ..] => {
                 let weapon = Shared::Loose(FIRST_MADE + self.body(name));
                 arriving::on_weapon_there(self, weapon, number(id), number(index), how.is_empty());
             }
-            ["OnWeaponDropped", data] => arriving::on_weapon_dropped(self, &bytes(data)),
-            ["OnObjectSpawned", data] => arriving::on_object_spawned(self, &bytes(data)),
-            ["OnGroundWeaponsInit", data] => arriving::on_ground_weapons_init(self, &bytes(data)),
-            ["OnWeaponWasPickedUp", data] => arriving::on_weapon_was_picked_up(self, &bytes(data)),
             ["RequestWeaponPickUp", id, seat] => arriving::request_weapon_pick_up(self, number(id), number(seat)),
-            ["OnMapDataRecieved", data] => arriving::on_map_data_recieved(self, &bytes(data)),
             ["OnMapInfoRecieved", data] => arriving::on_map_info_recieved(self, &bytes(data)),
             ["ClearMapDataObjects"] => self.manager.clear_map_data_objects(),
             ["InitSyncedObjects"] => arriving::init_synced_objects(self),
-            ["DoBlockForPlayer", seat] => arriving::do_block_for_player(self, number(seat)),
             ["CleanUpPlayers"] => arriving::clean_up_players(self),
             ["UpdateUI"] => arriving::update_ui(self),
             ["get_SpawnedWeapons"] => {
@@ -399,7 +410,6 @@ impl Elsewhere for Match {
     fn take_local_control(&mut self, player: usize) {
         self.tell("GetNextSavedDeviceForNetwork");
         self.tell(format!("Controller.TakeLocalControl {}", self.name_of(player)));
-        self.tell(format!("NetworkPlayer.TakeLocalControl {}", self.name_of(player)));
     }
 
     fn revive_player(&mut self, player: usize) {
@@ -424,10 +434,6 @@ impl Elsewhere for Match {
 
     fn set_movement_ability(&mut self, player: usize, ability: i32) {
         self.tell(format!("SetMovementAbility {} {ability}", self.name_of(player)));
-    }
-
-    fn set_active(&mut self, player: usize) {
-        self.tell(format!("SetActive {}", self.name_of(player)));
     }
 
     fn destroy_player(&mut self, player: usize) {
@@ -462,13 +468,6 @@ impl Elsewhere for Match {
         self.numbered.insert(number_of(weapon), weapon_spawn_id);
     }
 
-    fn init_network_index(&mut self, object: Shared, syncing: Syncing) {
-        let Syncing { index, sync_rotation, dont_sync_for_seconds, glides_like_a_weapon } = syncing;
-        assert_ne!(sync_rotation, glides_like_a_weapon);
-        let turns = title(sync_rotation);
-        self.tell(format!("InitNetworkIndex {} {index} {turns} {dont_sync_for_seconds}", self.called(object)));
-    }
-
     fn stop_syncing(&mut self, weapon: Shared) {
         self.tell(format!("destroys {}.NetworkSyncableObject", self.called(weapon)));
     }
@@ -493,15 +492,6 @@ impl Elsewhere for Match {
         self.tell(format!("destroys {}", self.called(object)));
     }
 
-    fn synced_objects_without_weapons(&self) -> Vec<Shared> {
-        let others = self.synced.iter().enumerate().filter(|(_, (_, is_a_weapon))| !is_a_weapon);
-        others.map(|(at, _)| Shared::Part(at)).collect()
-    }
-
-    fn init_synced_object(&mut self, object: Shared) {
-        self.tell(format!("Init {}", self.synced[number_of(object)].0));
-    }
-
     fn set_map_data(&mut self, node: usize, state: &[u8]) {
         self.tell(format!("SetData {} {}", self.parts[node], hex(state)));
     }
@@ -520,10 +510,6 @@ impl Elsewhere for Match {
     fn sync_index_of(&self, weapon: Shared) -> u16 {
         let Shared::Loose(weapon) = weapon else { panic!("{weapon:?} is no weapon") };
         self.known_weapons[&weapon].0
-    }
-
-    fn update_host(&mut self, synced: Shared) {
-        self.tell(format!("UpdateHost {}", self.called(synced)));
     }
 
     fn has_a_box(&self) -> bool {
@@ -591,16 +577,18 @@ impl Elsewhere for Match {
         [0; 4]
     }
 
-    fn network_options_changed(&mut self, data: &[u8]) {
+    fn network_options_changed(&mut self, data: &[u8]) -> Option<()> {
         self.tell(format!("NetworkOptionsChanged {}", hex(data)));
+        Some(())
     }
 
     fn network_map_changed(&mut self, maps: u8) {
         self.maps_option = maps;
     }
 
-    fn ask_steam(&mut self, request: SteamRequest) {
+    fn ask_steam(&mut self, request: SteamRequest) -> bool {
         self.tell(asked(&request));
+        !self.steam_refuses
     }
 
     fn random_range(&mut self, _: i32, _: i32) -> i32 {

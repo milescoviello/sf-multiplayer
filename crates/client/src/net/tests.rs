@@ -62,7 +62,7 @@ fn report_body_preserves_fixed_buffer_and_send_time() {
     let (_, _, sent) = player_update(&one).expect("a report with send time");
     assert_eq!(sent, Some(42));
     let error = report_body(&state, &[shot, shot], 42).expect_err("fixed buffer overflow");
-    assert_eq!((error.written, error.capacity), (21, 22));
+    assert_eq!((error.written, error.capacity), (28, 22));
 }
 
 #[test]

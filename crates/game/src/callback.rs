@@ -22,6 +22,12 @@ pub enum Thrown {
     NotImplemented,
     MessageIsNotSetUp(MsgType),
     EndOfTheMessage,
+    PackageIsTooBig,
+    NullReference,
+    IndexOutOfRange,
+    ArgumentOutOfRange,
+    WrongArgument,
+    Fail,
 }
 
 impl Callback {

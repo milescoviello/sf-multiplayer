@@ -4,6 +4,8 @@ use sf_physics::math::Vec3;
 use super::MultiplayerManager;
 use super::numbers::Shared;
 use crate::map_wrapper::MapWrapper;
+use crate::network_player::body::Body;
+use crate::network_syncable_object::things::Things;
 use crate::steam::SteamRequest;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,14 +43,6 @@ pub struct WeaponFacts {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Syncing {
-    pub index: u16,
-    pub sync_rotation: bool,
-    pub dont_sync_for_seconds: f32,
-    pub glides_like_a_weapon: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Leap {
     pub velocity: Vec3,
     pub spin: Vec3,
@@ -56,7 +50,7 @@ pub struct Leap {
 }
 
 /// A call can lead back into the manager, so its functions reach it through the game and never borrow it across one.
-pub trait Elsewhere {
+pub trait Elsewhere: Body + Things {
     fn manager(&mut self) -> &mut MultiplayerManager;
 
     fn kill_player(&mut self, player: usize);
@@ -78,7 +72,6 @@ pub trait Elsewhere {
     fn instantiate_player(&mut self, position: Vec3, euler_angles: Vec3) -> usize;
     fn color_player(&mut self, player: usize, seat: usize);
     fn seat_player(&mut self, player: usize, seat: usize);
-    fn set_active(&mut self, player: usize);
     fn take_local_control(&mut self, player: usize);
     fn revive_player(&mut self, player: usize);
     fn forced_die(&mut self, player: usize);
@@ -92,19 +85,15 @@ pub trait Elsewhere {
     fn instantiate_weapon(&mut self, weapon: WeaponToMake, position: Vec3, toward: Option<Vec3>) -> Shared;
     fn instantiate_network_object(&mut self, index: u16, position: Vec3, euler_angles: Vec3) -> Shared;
     fn init_network(&mut self, weapon: Shared, weapon_spawn_id: u16);
-    fn init_network_index(&mut self, object: Shared, syncing: Syncing);
     fn stop_syncing(&mut self, weapon: Shared);
     fn leap(&mut self, weapon: Shared, leap: Leap);
     fn change_to_present(&mut self, weapon: Shared);
     fn weapon_facts(&self, weapon: Shared) -> WeaponFacts;
     fn destroy(&mut self, object: Shared);
-    fn synced_objects_without_weapons(&self) -> Vec<Shared>;
-    fn init_synced_object(&mut self, object: Shared);
     fn set_map_data(&mut self, node: usize, state: &[u8]);
     fn recieve_map_info(&mut self, info: &[u8]);
     fn find_weapon_id(&self, weapon: Shared) -> Option<u8>;
     fn sync_index_of(&self, weapon: Shared) -> u16;
-    fn update_host(&mut self, synced: Shared);
 
     fn has_a_box(&self) -> bool;
     fn play_box_animation(&mut self);
@@ -126,9 +115,9 @@ pub trait Elsewhere {
 
     fn options_data(&self) -> [u8; 4];
     fn default_settings(&mut self);
-    fn network_options_changed(&mut self, data: &[u8]);
+    fn network_options_changed(&mut self, data: &[u8]) -> Option<()>;
     fn network_map_changed(&mut self, maps: u8);
 
-    fn ask_steam(&mut self, request: SteamRequest);
+    fn ask_steam(&mut self, request: SteamRequest) -> bool;
     fn random_range(&mut self, from: i32, to: i32) -> i32;
 }

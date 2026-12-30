@@ -73,10 +73,6 @@ pub struct OutgoingPacket {
     pub bytes: Vec<u8>,
 }
 
-pub trait PacketSource {
-    fn read_packet(&mut self, channel: u8) -> Option<(Vec<u8>, u64)>;
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

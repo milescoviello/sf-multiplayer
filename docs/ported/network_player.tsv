@@ -1,18 +1,69 @@
-NetworkPlayer.CreateNetworkPositionPackage	port	crates/client/src/network_player.rs#create_network_position_package	rig averaging and vector quantization have tests
-NetworkPlayer.CreateNetworkWeaponPackage	port	crates/client/src/network_player.rs#create_network_weapon_package	fight-state projectile selection has tests
-NetworkPlayer.SendNewClientStatePackage	port	crates/client/src/network_player.rs#send_new_client_state_package	fixed-buffer allocation, write order and send-time extension have tests; overflow skips send like the game
-NetworkPlayer.SyncClientState	port	crates/game/src/network_player.rs::Game::sync_client_state	the message is read in crates/client/src/net.rs; has tests
-NetworkPlayer.LerpLocalDummy	port	crates/game/src/network_player.rs::NetworkPlayer::lerp_local_dummy	has tests
-NetworkPlayer.CalculateDifference	inline	crates/game/src/network_player.rs::Game::sync_client_state	
-NetworkPlayer.ListenForPositionPackages	port	crates/client/src/net.rs::Connection::listen_for_position_packages	obsolete filtering and player update dispatch have tests; socket polling remains in #304
-NetworkPlayer.NetworkPositionPackage.get_Size	port	crates/client/src/network_player.rs::NetworkPositionPackage::size
-NetworkPlayer.NetworkWeaponPackage.get_Size	port	crates/client/src/network_player.rs::NetworkWeaponPackage::size
-NetworkPlayer..ctor	inline	crates/game/src/network_player.rs::NetworkPlayer::new	the values a script starts with
-NetworkPlayer.FixedUpdate	inline	crates/game/src/network_player.rs::Game::lerp_the_dummies	
-NetworkPlayer.InitRigidBodies	inline	crates/game/src/multiplayer_manager.rs::Game::on_player_spawned	players from elsewhere hang still until their first message
-NetworkPlayer.SetActive	port	crates/game/src/network_player.rs::Game::set_active	has tests
-NetworkPlayer.SyncClienthealth	port	crates/game/src/network_player.rs::Game::sync_client_health	sounds and wounds are in crates/client/src/online.rs
-NetworkPlayer.SyncClientForceAdded	port	crates/game/src/network_player.rs::Game::sync_client_force_added	has tests
-NetworkPlayer.ListenForDeadPackages	inline	crates/game/src/network_player.rs::Game::listens	the dead and who waits for the next round only talk and fall out
-NetworkPlayer.TickSyncPos	inline	crates/client/src/own.rs::Own::tell	
-NetworkPlayer.TickSyncDeath	own	crates/client/src/own.rs::Own::tick_sync_death	sooner while the server has not confirmed the death, as its messages can get lost
+NetworkPlayer.CreateNetworkPositionPackage	port	crates/game/src/network_player/sending.rs#create_network_position_package		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.CreateNetworkPositionPackage
+NetworkPlayer.CreateNetworkWeaponPackage	port	crates/game/src/network_player/sending.rs#create_network_weapon_package		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage
+NetworkPlayer.SendNewClientStatePackage	port	crates/game/src/network_player/sending.rs#send_new_client_state_package		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage
+NetworkPlayer.SyncClientState	port	crates/game/src/network_player/listening.rs#sync_client_state	with read_state	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForPositionPackages
+NetworkPlayer.LerpLocalDummy	port	crates/game/src/network_player.rs#lerp_local_dummy		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.LerpLocalDummy
+NetworkPlayer.CalculateDifference	inline	crates/game/src/network_player/listening.rs#sync_client_state		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForPositionPackages
+NetworkPlayer.ListenForPositionPackages	port	crates/game/src/network_player/listening.rs#listen_for_position_packages		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForPositionPackages
+NetworkPlayer.NetworkPositionPackage.get_Size	port	crates/game/src/network_player/packages.rs::NetworkPositionPackage::size		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage
+NetworkPlayer.NetworkWeaponPackage.get_Size	port	crates/game/src/network_player/packages.rs::NetworkWeaponPackage::size		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage with too many shots
+NetworkPlayer..ctor	inline	crates/game/src/network_player.rs::NetworkPlayer::new	the values a script starts with	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Start
+NetworkPlayer.FixedUpdate	port	crates/game/src/network_player.rs#fixed_update		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.FixedUpdate
+NetworkPlayer.InitRigidBodies	port	crates/game/src/network_player.rs#hold_the_limbs	a limb is known by its place in the list	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Start
+NetworkPlayer.SetActive	port	crates/game/src/network_player.rs#set_active		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SetActive
+NetworkPlayer.SyncClienthealth	port	crates/game/src/network_player/listening.rs#sync_client_health		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.SyncClientForceAdded	port	crates/game/src/network_player/listening.rs#sync_client_force_added	with push	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.ListenForDeadPackages	port	crates/game/src/network_player/listening.rs#listen_for_dead_packages		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForDeadPackages
+NetworkPlayer.TickSyncPos	port	crates/game/src/network_player/sending.rs#tick_sync_pos		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Update sends
+NetworkPlayer.TickSyncDeath	port	crates/game/src/network_player/sending.rs#tick_sync_death		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Update while dead
+NetworkPlayer.InitNetworkSpawnID	port	crates/game/src/network_player.rs::NetworkPlayer::init_network_spawn_id		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.InitNetworkSpawnID
+NetworkPlayer.Start	port	crates/game/src/network_player.rs#start		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Start
+NetworkPlayer.TakeLocalControl	port	crates/game/src/network_player.rs#take_local_control		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.TakeLocalControl
+NetworkPlayer.ListenForEventPackages	port	crates/game/src/network_player/listening.rs#listen_for_event_packages		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.ListenForChatMessages	port	crates/game/src/network_player/listening.rs#listen_for_chat_messages		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForChatMessages
+NetworkPlayer.SyncClientChat	port	crates/game/src/network_player/listening.rs#sync_client_chat		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SyncClientChat
+NetworkPlayer.FlushChannels	port	crates/game/src/network_player.rs#flush_channels		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.FlushChannels
+NetworkPlayer.FallOut	port	crates/game/src/network_player/sending.rs#fall_out		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.FallOut
+NetworkPlayer.UnitWasDamaged	port	crates/game/src/network_player/sending.rs#unit_was_damaged		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.UnitWasDamaged
+NetworkPlayer.ThrowWeapon	port	crates/game/src/network_player/sending.rs#throw_weapon		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ThrowWeapon
+NetworkPlayer.DropWeapon	port	crates/game/src/network_player/sending.rs#drop_weapon		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.DropWeapon
+NetworkPlayer.WonWithRicochet	port	crates/game/src/network_player/sending.rs#won_with_ricochet		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.WonWithRicochet
+NetworkPlayer.SendAddedForceAndPlayBlock	port	crates/game/src/network_player/sending.rs#send_added_force_and_play_block		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendAddedForceAndPlayBlock
+NetworkPlayer.SendAddedLavaForce	port	crates/game/src/network_player/sending.rs#send_added_lava_force		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendAddedLavaForce
+NetworkPlayer.SendAddedForce	port	crates/game/src/network_player/sending.rs#send_added_force		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendAddedForce
+NetworkPlayer.OnTalked	port	crates/game/src/network_player/sending.rs#on_talked		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.OnTalked
+NetworkPlayer.Awake	inline	crates/game/src/network_player.rs::NetworkPlayer::new	its own parts are asked of Body	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Start
+NetworkPlayer.Update	port	crates/game/src/network_player.rs#update		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Update sends
+NetworkPlayer.get_IsServer	inline	crates/game/src/network_player/sending.rs#throw_weapon	MultiplayerManager::is_server	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ThrowWeapon of the host
+NetworkPlayer.get_NetworkSpawnID	port	crates/game/src/network_player.rs::NetworkPlayer::network_spawn_id		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.InitNetworkSpawnID
+NetworkPlayer.get_HasLocalControl	inline	crates/game/src/network_player.rs#take_local_control	the field has_local_control	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.TakeLocalControl
+NetworkPlayer.ResetCurrentSendTickTime	inline	crates/game/src/network_player/sending.rs#tick_sync_pos		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Update sends
+NetworkPlayer.TickCurrentSendTime	inline	crates/game/src/network_player/sending.rs#tick_sync_pos		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Update sends
+NetworkPlayer.ResetCurrentSendDeathTickTime	inline	crates/game/src/network_player/sending.rs#tick_sync_death		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Update while dead
+NetworkPlayer.TickCurrentSendDeathTime	inline	crates/game/src/network_player/sending.rs#tick_sync_death		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Update while dead
+NetworkPlayer.SyncClientBlockForceAdded	port	crates/game/src/network_player/listening.rs#sync_client_block_force_added		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.SyncClientLavaForceAdded	port	crates/game/src/network_player/listening.rs#sync_client_lava_force_added	with push	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.SyncClientFallOut	port	crates/game/src/network_player/listening.rs#sync_client_fall_out		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.SyncClientWonWithRicochet	port	crates/game/src/network_player/listening.rs#sync_client_won_with_ricochet		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.SyncClientWeaponThrow	port	crates/game/src/network_player/listening.rs#sync_client_weapon_throw	with read_throw	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+NetworkPlayer.DelaySyncingBy	port	crates/game/src/network_player.rs::NetworkPlayer::delay_syncing_by		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.FixedUpdate
+ShortVector2..ctor	port	crates/game/src/rounded_vectors.rs::ShortVector2::of	nothing in the game asks for its big numbers	recorded in crates/game/tests/online/players.tsv#ShortVector2
+ShortVector2..ctor#2	port	crates/game/src/rounded_vectors.rs::ShortVector2::new		recorded in crates/game/tests/online/players.tsv#ShortVector2
+ShortVector2..ctor#3	inline	crates/game/src/network_player/listening.rs#read_throw	its two fields	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+ShortVector2.get_X	inline	crates/game/src/network_player/packages.rs#write_state	the field x	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage
+ShortVector2.get_Y	inline	crates/game/src/network_player/packages.rs#write_state	the field y	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage
+ByteVector2..ctor	port	crates/game/src/rounded_vectors.rs::ByteVector2::of		recorded in crates/game/tests/online/players.tsv#ByteVector2
+ByteVector2..ctor#2	port	crates/game/src/rounded_vectors.rs::ByteVector2::with_big_numbers		recorded in crates/game/tests/online/players.tsv#ByteVector2
+ByteVector2..ctor#3	port	crates/game/src/rounded_vectors.rs::ByteVector2::new		recorded in crates/game/tests/online/players.tsv#ByteVector2
+ByteVector2..ctor#4	inline	crates/game/src/network_player/listening.rs#read_throw	its two fields	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.ListenForEventPackages
+ByteVector2.get_X	inline	crates/game/src/network_player/packages.rs#write_state	the field x	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage
+ByteVector2.get_Y	inline	crates/game/src/network_player/packages.rs#write_state	the field y	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.SendNewClientStatePackage
+ShortVector2.ToVector3	port	crates/game/src/rounded_vectors.rs::ShortVector2::to_vector3		recorded in crates/game/tests/online/players.tsv#ShortVector2.ToVector3
+ByteVector2.ToVector3	port	crates/game/src/rounded_vectors.rs::ByteVector2::to_vector3		recorded in crates/game/tests/online/players.tsv#ByteVector2.ToVector3
+ShortVector2.ToString	port	crates/game/src/rounded_vectors.rs::ShortVector2::fmt		recorded in crates/game/tests/online/players.tsv#ShortVector2.ToVector3
+ByteVector2.get_UsingBigNumbers	inline	crates/game/src/rounded_vectors.rs::ByteVector2::with_big_numbers	never set in the game	recorded in crates/game/tests/online/players.tsv#ByteVector2.ToVector3
+NetworkPlayer.<WonWithRicochet>m__0	inline	crates/game/src/network_player/sending.rs#won_with_ricochet		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.WonWithRicochet
+NetworkPlayer.get_FallOutParticleSystem	inline	crates/game/src/network_player/listening.rs#sync_client_fall_out	Body::play_the_fall	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.FallOut
+RigidBodyIndexHolder..ctor	inline	crates/game/src/network_player.rs#hold_the_limbs		recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Start
+RigidBodyIndexHolder.InitIndex	inline	crates/game/src/network_player.rs#hold_the_limbs	a limb is known by its place in the list	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Start
+RigidBodyIndexHolder.get_Index	inline	crates/game/src/network_player.rs#hold_the_limbs	a limb is known by its place in the list	recorded in crates/game/tests/online/players.tsv#NetworkPlayer.Start

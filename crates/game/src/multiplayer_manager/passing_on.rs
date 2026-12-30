@@ -10,7 +10,7 @@ impl MultiplayerManager {
         self.packet_handler.send_p2p_packet_to_user(&self.steam, user, data, kind, Way::default());
     }
 
-    pub(super) fn send_to_server(&mut self, data: &[u8], kind: MsgType) {
+    pub(crate) fn send_to_server(&mut self, data: &[u8], kind: MsgType) {
         self.packet_handler.send_p2p_packet_to_server(&self.steam, data, kind, None);
     }
 

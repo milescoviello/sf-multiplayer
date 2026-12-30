@@ -1,9 +1,11 @@
 use sf_physics::math::Vec3;
 use sf_protocol::MsgType;
-use sf_protocol::wire::{Reader, Writer};
+use sf_protocol::wire::Writer;
 
 use super::MultiplayerManager;
 use super::numbers::Shared;
+use crate::binary_reader::BinaryReader;
+use crate::callback::Thrown;
 use crate::p2p_package_handler::Way;
 
 pub(super) const WEAPON: u8 = 1;
@@ -58,12 +60,14 @@ impl MultiplayerManager {
         self.send_to_server(&data.finish(), MsgType::CLIENT_REQUESTING_WEAPON_PICK_UP);
     }
 
-    pub fn on_player_requesting_weapon_pick_up(&mut self, data: &[u8]) {
-        let mut request = Reader::new(data);
-        let weapon = request.u8().and_then(|_| request.u16()).and_then(|number| self.spawned_weapons.get(number));
+    pub fn on_player_requesting_weapon_pick_up(&mut self, data: &[u8]) -> Result<(), Thrown> {
+        let mut request = BinaryReader::new(data);
+        request.u8()?;
+        let weapon = self.spawned_weapons.get(request.u16()?);
         if weapon.is_some_and(|weapon| weapon != Shared::Default) {
             self.send_message_to_all_clients(data, MsgType::WEAPON_WAS_PICKED_UP, false, None, Way::default());
         }
+        Ok(())
     }
 
     pub fn on_player_requesting_weapon_drop(&mut self, data: &[u8]) {

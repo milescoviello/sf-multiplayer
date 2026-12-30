@@ -61,19 +61,28 @@ impl Match {
         self.manager.steam.lobby_data.insert(lobby, self.lobby_data.clone());
     }
 
-    fn throws(&mut self, result: Result<(), Thrown>) {
+    pub fn throws(&mut self, result: Result<(), Thrown>) {
         let Err(thrown) = result else { return };
         self.tell_the_packets();
         self.told.push(match thrown {
             Thrown::NotImplemented => "throws NotImplementedException".into(),
-            Thrown::MessageIsNotSetUp(_) => "throws Exception".into(),
+            Thrown::MessageIsNotSetUp(_) | Thrown::Fail => "throws Exception".into(),
             Thrown::EndOfTheMessage => "throws EndOfStreamException".into(),
+            Thrown::PackageIsTooBig => "throws NotSupportedException".into(),
+            Thrown::NullReference => "throws NullReferenceException".into(),
+            Thrown::IndexOutOfRange => "throws IndexOutOfRangeException".into(),
+            Thrown::ArgumentOutOfRange => "throws ArgumentOutOfRangeException".into(),
+            Thrown::WrongArgument => "throws ArgumentException".into(),
         });
     }
 
     pub fn prepare_steam(&mut self, words: &[&str]) -> bool {
         let manager = &mut self.manager;
         match *words {
+            ["refuses"] => self.steam_refuses = true,
+            ["set", "P2PStatistics.mbytesSentTotal", total] => {
+                manager.packet_handler.statistics.bytes_sent_total = number(total);
+            }
             ["steamless"] => manager.steam.is_initialized = false,
             ["roll", roll] => self.next_roll = number(roll),
             ["mail", channel, from, data] => {
@@ -252,11 +261,25 @@ impl Match {
     }
 }
 
+fn seven_digits(own: f32) -> String {
+    const LARGEST_WITHOUT_AN_EXPONENT: i32 = 6;
+    let digits = format!("{own:.6e}");
+    let (digits, exponent) = digits.split_once('e').expect("an exponent");
+    let exponent: i32 = number(exponent);
+    if exponent > LARGEST_WITHOUT_AN_EXPONENT {
+        return format!("{}E+{exponent:02}", digits.trim_end_matches('0').trim_end_matches('.'));
+    }
+    let decimals = usize::try_from(LARGEST_WITHOUT_AN_EXPONENT - exponent).expect("some decimals");
+    let own = format!("{own:.decimals$}");
+    if own.contains('.') { own.trim_end_matches('0').trim_end_matches('.').into() } else { own }
+}
+
 fn in_words(sent: &SentInAMatch) -> Vec<String> {
     let SentInAMatch { kilobits, kilobits_at_the_peak, seconds, packages, kilobits_per_second, of_each_type } = sent;
     let head = format!(
         "logs MATCH FINISHED! Total kB data sent this match {kilobits}  With a peak of: {kilobits_at_the_peak}kb/s \
-         Lasted: {seconds} Seconds AND {packages} Total packages was sent!   AVG kbps: {kilobits_per_second}"
+         Lasted: {seconds} Seconds AND {packages} Total packages was sent!   AVG kbps: {}",
+        seven_digits(*kilobits_per_second)
     );
     let of_a_type = |(kind, own): &(MsgType, PacketTypeStatistics)| {
         let kilobits = (own.amount_of_data_sent * 8) as f32 / 1000.0;

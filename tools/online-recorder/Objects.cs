@@ -78,7 +78,7 @@ static partial class Objects
         Engine.On("Rigidbody::set_maxAngularVelocity", new Limit((own, most) => Tell("lets " + NameOf(Engine.At(own)) + " spin " + most)));
         Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Tell("pushes " + NameOf(Engine.At(own)) + " " + Text(Numbers(force, 3)) + " " + (ForceMode)mode)));
         Engine.On("Rigidbody::INTERNAL_CALL_AddTorque", new Push((own, turn, mode) => Tell("turns " + NameOf(Engine.At(own)) + " " + Text(Numbers(turn, 3)) + " " + (ForceMode)mode)));
-        Engine.On("Behaviour::set_enabled", new Switch((own, on) => { if (Engine.At(own) is ConstantForce) Tell("switches the force of " + NameOf(Engine.At(own)) + (on != 0 ? " on" : " off")); }));
+        Engine.On("Behaviour::set_enabled", new Switch((own, on) => { if (Engine.At(own) is ChatManager) Tell("switches " + NameOf(Engine.At(own)) + (on != 0 ? " on" : " off")); if (Engine.At(own) is ConstantForce) Tell("switches the force of " + NameOf(Engine.At(own)) + (on != 0 ? " on" : " off")); }));
         Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { Start((IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
         Engine.On("Random::RandomRangeInt", new Roll((from, to) => NextRoll++));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_ToEulerRad", new Turn(TurnOfNothing));
@@ -114,6 +114,8 @@ static partial class Objects
     }
 
     public static T New<T>(string name) where T : Component => (T)Part(New(name), typeof(T));
+
+    public static IEnumerable<T> Every<T>() where T : UnityEngine.Object => All.OfType<T>();
 
     public static T FirstOf<T>() where T : UnityEngine.Object => All.OfType<T>().First();
 
@@ -221,6 +223,8 @@ static partial class Objects
         return all;
     }
 
+    static partial void GiveLimbs(GameObject body);
+
     public static GameObject Body(string name)
     {
         GameObject own = New(name);
@@ -229,6 +233,7 @@ static partial class Objects
         GameObject child = New(name);
         Holders[Engine.Address(Part(own, typeof(SpriteRenderer)))] = child;
         Tags.Add(Engine.Address(child));
+        GiveLimbs(own);
         return own;
     }
 

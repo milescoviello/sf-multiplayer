@@ -1,5 +1,6 @@
 use glam::{Quat, Vec2, Vec3};
 use sf_characters::{PickedUp, Source, Toss};
+use sf_game::{ByteVector2, ShortVector2};
 use sf_physics::BodyId;
 use sf_physics::math::vec3;
 use sf_protocol::wire::{Reader, Writer};
@@ -102,14 +103,14 @@ impl NewWeapon {
 }
 
 fn put_place(body: &mut Writer, at: Vec2, toward: Vec2) {
-    let [up, across] = (at * HUNDREDTHS).to_array().map(|part| part as i16);
-    body.i16(up).i16(across);
+    let at = ShortVector2::new(at.to_array());
+    body.i16(at.x).i16(at.y);
     put_direction(body, toward);
 }
 
 fn put_direction(body: &mut Writer, toward: Vec2) {
-    let [up, across] = (toward * HUNDREDTHS).to_array().map(|part| part as i8);
-    body.i8(up).i8(across);
+    let toward = ByteVector2::new(toward.to_array());
+    body.i8(toward.x).i8(toward.y);
 }
 
 pub fn drop_request(weapon: u8, at: Vec2, toward: Vec2) -> Vec<u8> {

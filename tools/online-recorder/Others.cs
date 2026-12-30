@@ -28,8 +28,9 @@ static class Others
         { typeof(LevelSelection), typeof(OfTheLevels) },
         { typeof(WorkshopMapsLoader), typeof(OfTheWorkshop) },
         { typeof(OptionsHolder), typeof(OfTheOptions) },
-        { typeof(NetworkPlayer), typeof(OfAPlayer) },
-        { typeof(NetworkSyncableObject), typeof(OfAnObject) },
+        { typeof(ChatManager), typeof(OfTheChat) },
+        { typeof(PunchForce), typeof(OfTheFist) },
+        { typeof(SteamStatsAndAchievements), typeof(OfTheAchievements) },
         { typeof(UnityEngine.Analytics.Analytics), typeof(OfTheAnalytics) },
     };
 
@@ -84,6 +85,12 @@ static class Others
     {
         static void PickUpWeapon(Fighting fighter, int id, GameObject weapon) => Tell("PickUpWeapon " + Name(fighter) + " " + id);
         static void SetMovementAbility(Fighting fighter, int ability) => Tell("SetMovementAbility " + Name(fighter) + " " + ability);
+        static void SetFightState(Fighting fighter, byte state) => Tell("SetFightState " + Name(fighter) + " " + state);
+        static void NetworkPickUpWeapon(Fighting fighter, byte weapon) => Tell("NetworkPickUpWeapon " + Name(fighter) + " " + weapon);
+        static void FirePackages(Fighting fighter, ProjectilePackageStruct[] shots, byte weapon) =>
+            Tell("FirePackages " + Name(fighter) + " [" + string.Join(" ", shots.Select(own => own.shootPosition.X + "," + own.shootPosition.Y + ":" + own.shootVector.X + "," + own.shootVector.Y + ":" + own.syncIndex).ToArray()) + "] " + weapon);
+        static void NetworkThrowWeapon(Fighting fighter, bool justDrop, byte weapon, Vector3 position, Vector3 rotation, Vector3 aim, ushort spawnIndex, ushort syncIndex) =>
+            Tell("NetworkThrowWeapon " + Name(fighter) + " " + justDrop + " " + weapon + " " + Objects.Bits(position) + " " + Objects.Bits(rotation) + " " + Objects.Bits(aim) + " " + spawnIndex + " " + syncIndex);
     }
 
     static class OfTheHealth
@@ -95,11 +102,29 @@ static class Others
             Tell("ForcedDie " + Name(health) + " of client " + client);
         }
 
+        static void TakeDamage(HealthHandler health, float damage, byte attacker, bool hasControl) =>
+            Tell("TakeDamage " + Name(health) + " " + Objects.Bits(damage) + " by " + attacker + " " + hasControl);
+    }
+
+    static class OfTheChat
+    {
+        static void Talk(ChatManager chat, string text) => Tell("Talk " + Name(chat) + " " + text);
+    }
+
+    static class OfTheFist
+    {
+        static void PlayPunchSound(PunchForce fist) => Tell("PlayPunchSound " + Name(fist));
+    }
+
+    static class OfTheAchievements
+    {
+        static void UnlockAchievement(SteamStatsAndAchievements all, SteamStatsAndAchievements.EAchievement own) => Tell("unlocks " + own);
     }
 
     static class OfTheController
     {
         static void SetCollision(Controller player, bool enabled) => Tell("SetCollision " + Name(player) + " " + enabled);
+        static void OnFallOut(Controller player) => Tell("OnFallOut " + Name(player));
         static void TakeLocalControl(Controller player, CharacterActions actions) => Tell("Controller.TakeLocalControl " + Name(player));
     }
 
@@ -155,20 +180,6 @@ static class Others
     static class OfTheOptions
     {
         static void NetworkOptionsChanged(byte[] data) => Tell("NetworkOptionsChanged " + Hex(data));
-    }
-
-    static class OfAPlayer
-    {
-        static void SetActive(NetworkPlayer player, bool active) => Tell("SetActive " + Name(player));
-        static void TakeLocalControl(NetworkPlayer player) => Tell("NetworkPlayer.TakeLocalControl " + Name(player));
-    }
-
-    static class OfAnObject
-    {
-        static void UpdateHost(NetworkSyncableObject own) => Tell("UpdateHost " + Name(own));
-        static void Init(NetworkSyncableObject own) => Tell("Init " + Name(own));
-        static void InitNetworkIndex(NetworkSyncableObject own, ushort index, bool syncRotation, float dontSync) =>
-            Tell("InitNetworkIndex " + Name(own) + " " + index + " " + syncRotation + " " + dontSync);
     }
 
     static class OfABlock

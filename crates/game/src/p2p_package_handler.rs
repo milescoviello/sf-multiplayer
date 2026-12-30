@@ -70,7 +70,7 @@ impl P2PPackageHandler {
         self.send_p2p_packet_to_user(steam, steam.lobby_owner, data, kind, way);
     }
 
-    fn read_p2p_packet(&mut self, channel: u8) -> Option<(SteamId, Vec<u8>)> {
+    pub(crate) fn read_p2p_packet(&mut self, channel: u8) -> Option<(SteamId, Vec<u8>)> {
         self.inbox.get_mut(&channel)?.pop_front()
     }
 }
@@ -127,32 +127,32 @@ pub fn check_message_type(
         MsgType::PING if data.is_empty() => {}
         MsgType::PING => game.manager().send_to(remote, data, MsgType::PING_RESPONSE),
         MsgType::PING_RESPONSE => game.manager().ping_message_recieved(remote, data),
-        MsgType::CLIENT_JOINED => clients::on_client_joined(game, data),
+        MsgType::CLIENT_JOINED => clients::on_client_joined(game, data)?,
         MsgType::CLIENT_INIT => joining::on_init_from_server(game, data),
         MsgType::CLIENT_REQUESTING_ACCEPTING => game.manager().send_to(remote, &[], MsgType::CLIENT_ACCEPTED),
         MsgType::CLIENT_ACCEPTED => joining::on_client_accepted_by_server(game),
-        MsgType::CLIENT_REQUESTING_INDEX => joining::on_player_requesting_index(game, data),
+        MsgType::CLIENT_REQUESTING_INDEX => joining::on_player_requesting_index(game, data)?,
         MsgType::CLIENT_REQUESTING_TO_SPAWN => {
             let is_in_lobby = game.is_in_lobby();
             game.manager().on_player_requesting_to_spawn(data, is_in_lobby);
         }
-        MsgType::CLIENT_SPAWNED => arriving::on_player_spawned(game, data),
-        MsgType::MAP_CHANGE => leaving::on_map_changed(game, data),
-        MsgType::WEAPON_SPAWNED => arriving::on_weapon_spawned(game, data),
-        MsgType::WEAPON_WAS_PICKED_UP => arriving::on_weapon_was_picked_up(game, data),
-        MsgType::CLIENT_REQUESTING_WEAPON_PICK_UP => game.manager().on_player_requesting_weapon_pick_up(data),
+        MsgType::CLIENT_SPAWNED => arriving::on_player_spawned(game, data)?,
+        MsgType::MAP_CHANGE => leaving::on_map_changed(game, data)?,
+        MsgType::WEAPON_SPAWNED => arriving::on_weapon_spawned(game, data)?,
+        MsgType::WEAPON_WAS_PICKED_UP => arriving::on_weapon_was_picked_up(game, data)?,
+        MsgType::CLIENT_REQUESTING_WEAPON_PICK_UP => game.manager().on_player_requesting_weapon_pick_up(data)?,
         MsgType::CLIENT_REQUEST_WEAPON_DROP => game.manager().on_player_requesting_weapon_drop(data),
-        MsgType::WEAPON_DROPPED => arriving::on_weapon_dropped(game, data),
-        MsgType::OBJECT_SPAWNED => arriving::on_object_spawned(game, data),
-        MsgType::GROUND_WEAPONS_INIT => arriving::on_ground_weapons_init(game, data),
+        MsgType::WEAPON_DROPPED => arriving::on_weapon_dropped(game, data)?,
+        MsgType::OBJECT_SPAWNED => arriving::on_object_spawned(game, data)?,
+        MsgType::GROUND_WEAPONS_INIT => arriving::on_ground_weapons_init(game, data)?,
         MsgType::MAP_INFO => arriving::on_map_info_recieved(game, data),
-        MsgType::MAP_INFO_SYNC => arriving::on_map_data_recieved(game, data),
-        MsgType::WORKSHOP_MAPS_LOADED => leaving::on_new_workshop_maps_recieved(game, data),
-        MsgType::OPTIONS_CHANGED => game.network_options_changed(data),
+        MsgType::MAP_INFO_SYNC => arriving::on_map_data_recieved(game, data)?,
+        MsgType::WORKSHOP_MAPS_LOADED => leaving::on_new_workshop_maps_recieved(game, data)?,
+        MsgType::OPTIONS_CHANGED => game.network_options_changed(data).ok_or(Thrown::EndOfTheMessage)?,
         MsgType::KICK_PLAYER => leaving::on_kicked(game),
         MsgType::CLIENT_READY_UP => {
             let is_in_fight = game.is_in_fight();
-            game.manager().on_client_ready_up(data, is_in_fight);
+            game.manager().on_client_ready_up(data, is_in_fight)?;
         }
         MsgType::START_MATCH => joining::on_match_start(game),
         _ => return Err(Thrown::MessageIsNotSetUp(kind)),
@@ -167,7 +167,9 @@ pub fn on_p2p_session_request(game: &mut impl Elsewhere, remote: SteamId) {
     {
         return;
     }
-    game.ask_steam(SteamRequest::AcceptP2PSessionWithUser(remote));
+    let is_accepted = game.ask_steam(SteamRequest::AcceptP2PSessionWithUser(remote));
     game.ask_steam(SteamRequest::RequestUserInformation(remote));
-    game.manager().send_to(remote, &[], MsgType::PING);
+    if is_accepted {
+        game.manager().send_to(remote, &[], MsgType::PING);
+    }
 }

@@ -15,6 +15,7 @@ static class Steam
     public static ulong Owner;
     public static uint RealTime;
     public static int Limit;
+    public static bool Refuses;
     public static readonly Dictionary<string, string> LobbyData = new Dictionary<string, string>();
     public static readonly List<ulong> Members = new List<ulong>();
     public static readonly List<ulong> Found = new List<ulong>();
@@ -72,7 +73,7 @@ static class Steam
         Engine.OnSteam("ISteamFriends_RequestUserInformation", new Inform((user, onlyTheName) => { Tell("asks about " + Name(user)); return 0; }));
         Engine.OnSteam("ISteamFriends_GetSmallFriendAvatar", new Count(user => 1));
         Engine.OnSteam("ISteamUtils_GetImageRGBA", new Picture((image, into, size) => 1));
-        Engine.OnSteam("ISteamNetworking_AcceptP2PSessionWithUser", new Close(user => { Tell("accepts " + Name(user)); return 1; }));
+        Engine.OnSteam("ISteamNetworking_AcceptP2PSessionWithUser", new Close(user => { Tell("accepts " + Name(user)); return (byte)(Refuses ? 0 : 1); }));
         Engine.OnSteam("ISteamNetworking_IsP2PPacketAvailable", new Peek(IsThereMail));
         Engine.OnSteam("ISteamNetworking_ReadP2PPacket", new Read(TakeMail));
         Engine.OnSteam("ISteamMatchmaking_AddRequestLobbyListDistanceFilter", new Filter(distance => Tell("looks as far as " + distance)));
@@ -101,6 +102,7 @@ static class Steam
         Own = Owner = User("a");
         RealTime = 7;
         Limit = 4;
+        Refuses = false;
         Members.Clear();
         LobbyData.Clear();
         Found.Clear();

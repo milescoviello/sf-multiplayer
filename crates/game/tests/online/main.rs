@@ -7,6 +7,8 @@ mod joining;
 mod lobbies;
 mod manager;
 mod packets;
+mod players;
+mod things;
 
 const FIRST_USER: u64 = 0x0110_0001_ffff_ff00;
 
@@ -86,6 +88,21 @@ fn clients_pings_and_packets_are_those_of_the_game() {
 #[test]
 fn lobbies_are_found_and_packets_read_as_in_the_game() {
     compare(include_str!("lobbies.tsv"), |steps| manager::Match::new().play(steps));
+}
+
+#[test]
+fn players_send_and_hear_as_in_the_game() {
+    compare(include_str!("players.tsv"), |steps| manager::Match::new().play(steps));
+}
+
+#[test]
+fn what_the_host_moves_goes_as_in_the_game() {
+    compare(include_str!("things.tsv"), |steps| manager::Match::new().play(steps));
+}
+
+#[test]
+fn broken_messages_stop_what_they_stop_in_the_game() {
+    compare(include_str!("broken.tsv"), |steps| manager::Match::new().play(steps));
 }
 
 #[test]
