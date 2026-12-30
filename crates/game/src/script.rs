@@ -201,12 +201,12 @@ impl Script {
         let now = self.controls.clone();
         self.controls.pressed.clear();
         for (_, input) in &mut self.controls.inputs {
-            (input.jump_pressed, input.punch_pressed, input.throw_pressed) = (false, false, false);
+            *input = input.without_new_presses();
         }
         now
     }
 
-    /// The recorder acts between `Update` and `LateUpdate`.
+    /// The recorder acts after every `Update` and before the coroutines that wait for a time.
     pub fn end_the_frame(&mut self, game: &mut Game) {
         self.act(game);
         game.late_update();

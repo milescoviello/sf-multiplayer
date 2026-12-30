@@ -51,6 +51,13 @@ pub struct Input {
     pub mouse: Option<[f32; 2]>,
 }
 
+impl Input {
+    #[must_use]
+    pub fn without_new_presses(self) -> Self {
+        Self { jump_pressed: false, punch_pressed: false, throw_pressed: false, ..self }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {
     Limb(Limb),
@@ -263,7 +270,6 @@ impl Fighter {
         }
     }
 
-    /// Unity goes on with coroutines once the `Update` of everything is over, the weapons that lie around included.
     pub(super) fn resume_coroutines(
         &mut self,
         anatomy: &Anatomy,

@@ -203,9 +203,10 @@ impl Game {
     pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {
         self.let_the_mouse_cast_its_ray();
         self.brawl.show_objects_between_steps(&mut self.stage, self.clock.share_of_a_step());
+        let are_presses_lost = self.were_the_buttons_read_already();
         for (device, input) in &controls.inputs {
             if let Some(player) = self.controller_handler.players.iter_mut().find(|player| player.device == *device) {
-                player.input = *input;
+                player.input = if are_presses_lost { input.without_new_presses() } else { *input };
             }
         }
         self.update_the_manager(seconds);
@@ -223,7 +224,9 @@ impl Game {
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.brawl.update(&mut self.stage, moment);
         self.hear_the_events();
-        self.let_players_join(&controls.pressed);
+        if !are_presses_lost {
+            self.let_players_join(&controls.pressed);
+        }
         self.go_on_with_the_routines();
         self.note_the_places_before_the_flight();
         self.move_the_players(seconds);
@@ -231,7 +234,15 @@ impl Game {
         self.unfinished_seconds = Some(seconds);
     }
 
+    /// The game reads the buttons once more when a map has loaded, before any player looks at them. What was pressed since
+    /// the last frame is no new press after that.
+    fn were_the_buttons_read_already(&self) -> bool {
+        self.happened.iter().any(|happening| matches!(happening, Happening::MapIsThere { .. }))
+    }
+
     pub fn late_update(&mut self) {
+        self.brawl.resume_coroutines(&mut self.stage);
+        self.hear_the_events();
         self.brawl.late_update(&mut self.stage);
         self.picture_noise = self.stage.draw_the_noise_of_the_picture();
     }

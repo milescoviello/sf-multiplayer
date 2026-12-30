@@ -147,6 +147,24 @@ fn a_step_is_heard_a_tenth_of_a_second_later_and_only_from_who_is_moved_here() {
 }
 
 #[test]
+fn a_step_is_heard_only_after_everything_has_updated() {
+    let mut arena = Arena::new(&[0.0]);
+    let has_stepped = |arena: &mut Arena| arena.heard(0).iter().any(|(clips, _)| *clips == Clips::Steps);
+    let mut heard = [0, 0];
+    for _ in 0..60 {
+        arena.brawl.step(&mut arena.stage);
+        arena.brawl.fighters[0].input.movement = RIGHT;
+        arena.brawl.update(&mut arena.stage, FRAME);
+        heard[0] += usize::from(has_stepped(&mut arena));
+        arena.brawl.resume_coroutines(&mut arena.stage);
+        heard[1] += usize::from(has_stepped(&mut arena));
+        arena.brawl.late_update(&mut arena.stage);
+        arena.brawl.end_of_frame(&mut arena.stage);
+    }
+    assert!(heard[0] == 0 && heard[1] > 0, "{heard:?}");
+}
+
+#[test]
 fn the_weapon_of_one_player_draws_after_the_scripts_of_all_of_them() {
     let mut arena = Arena::new(&[2.0, -2.0]);
     let settings = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].settings;

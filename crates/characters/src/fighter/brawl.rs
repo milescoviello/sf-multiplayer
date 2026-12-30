@@ -32,6 +32,7 @@ const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 #[derive(Clone, Debug)]
 struct Unfinished {
     seconds: f32,
+    realtime_seconds: f32,
     made_before: u64,
     updated_levels: Vec<u64>,
 }
@@ -320,12 +321,13 @@ impl Brawl {
 
     pub fn every_frame(&mut self, stage: &mut Stage, moment: Moment) {
         self.update(stage, moment);
+        self.resume_coroutines(stage);
         self.late_update(stage);
         self.end_of_frame(stage);
     }
 
     pub fn late_update(&mut self, stage: &mut Stage) {
-        if let Some(Unfinished { seconds, made_before, updated_levels }) = self.unfinished.clone() {
+        if let Some(Unfinished { seconds, made_before, updated_levels, .. }) = self.unfinished.clone() {
             self.frame_seconds = Some(seconds);
             self.go_on_with_the_levels(stage, &updated_levels);
             self.frame_seconds = None;
@@ -379,32 +381,44 @@ impl Brawl {
         self.pass_the_shots(stage, moment.seconds);
         self.pass_the_devices(stage, frame, made_before);
         self.pass_the_glue(stage);
-        let fired_by_updates: Vec<usize> = self.fighters.iter().map(|fighter| fighter.fired.len()).collect();
-        let realtime_seconds = self.realtime_seconds.take().unwrap_or(moment.real_seconds);
-        for fighter in present(&mut self.fighters) {
-            fighter.resume_coroutines(&self.anatomy, stage, (moment.seconds, realtime_seconds));
-        }
-        for (index, fired_by_its_update) in fired_by_updates.into_iter().enumerate() {
-            for (turn, (weapon, [from, toward])) in
-                std::mem::take(&mut self.fighters[index].fired).into_iter().enumerate()
-            {
-                self.fire(stage, index, weapon, from, toward);
-                if turn < fired_by_its_update {
-                    self.start_the_newest_shot(stage);
-                }
-            }
+        for (index, [from, toward], weapon) in self.shots_just_fired() {
+            self.fire(stage, index, weapon, from, toward);
+            self.start_the_newest_shot(stage);
         }
         self.note_the_weapons();
         self.aim_the_zones(stage);
         self.follow_the_ball(&stage.scene);
-        self.unfinished = Some(Unfinished { seconds: moment.seconds, made_before, updated_levels });
+        let realtime_seconds = self.realtime_seconds.take().unwrap_or(moment.real_seconds);
+        let seconds = moment.seconds;
+        self.unfinished = Some(Unfinished { seconds, realtime_seconds, made_before, updated_levels });
         self.frame_seconds = None;
+    }
+
+    /// Unity goes on with coroutines once the `Update` of everything is over.
+    pub fn resume_coroutines(&mut self, stage: &mut Stage) {
+        let Some(Unfinished { seconds, realtime_seconds, .. }) = self.unfinished else { return };
+        self.frame_seconds = Some(seconds);
+        for fighter in present(&mut self.fighters) {
+            fighter.resume_coroutines(&self.anatomy, stage, (seconds, realtime_seconds));
+        }
+        for (index, [from, toward], weapon) in self.shots_just_fired() {
+            self.fire(stage, index, weapon, from, toward);
+        }
+        self.note_the_weapons();
+        self.aim_the_zones(stage);
+        self.frame_seconds = None;
+    }
+
+    fn shots_just_fired(&mut self) -> Vec<(usize, [Vec3; 2], usize)> {
+        let fired = |(index, fighter): (usize, &mut Fighter)| {
+            std::mem::take(&mut fighter.fired).into_iter().map(move |(weapon, way)| (index, way, weapon))
+        };
+        self.fighters.iter_mut().enumerate().flat_map(fired).collect()
     }
 
     pub fn hand_over(&mut self, stage: &mut Stage, player: usize, weapon: usize) {
         let fighter = &mut self.fighters[player];
         Fighting::pick_up_weapon(fighter, &self.anatomy, stage, weapon, self.delta_time);
-        fighter.fighting.grabs.iter_mut().for_each(|grab| grab.waits_for_the_next_frame = false);
         self.lay_down_what_was_tossed(stage);
         self.note_the_weapons();
         self.aim_the_zones(stage);

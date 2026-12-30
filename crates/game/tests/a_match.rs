@@ -329,3 +329,22 @@ fn a_button_pressed_in_the_frame_that_leaves_the_room_still_counts() {
     assert_eq!(counter_after(before.clone(), punch), 0.0);
     assert!(counter_after(before, Input::default()) > 0.0 && counter_after(game, punch) > 0.0);
 }
+
+#[test]
+fn a_button_pressed_while_a_map_loads_is_lost() {
+    let mut game = with_two_players();
+    game.hurt(0, 500.0, Some(1));
+    let is_there = |happening: &Happening| matches!(happening, Happening::MapIsThere { .. });
+    let mut before = [game.clone(), game.clone()];
+    while !run(&mut game, 1).iter().any(is_there) {
+        let [_, last] = before;
+        before = [last, game.clone()];
+    }
+    let punch = Input { punch_pressed: true, ..Input::default() };
+    let controls = Controls { pressed: vec![Device::Gamepad(1)], inputs: vec![(SECOND, punch)] };
+    let punched_and_joined = before.map(|mut game| {
+        game.frame(FRAME, &controls);
+        (game.brawl.fighters[1].fighting.counter == 0.0, game.controller_handler.players.len())
+    });
+    assert_eq!(punched_and_joined, [(true, 3), (false, 2)]);
+}
