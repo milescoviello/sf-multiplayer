@@ -262,7 +262,7 @@ impl Stage {
         self.write(tree, root, added, (top, Change::Size), |_, _, object| object);
     }
 
-    /// The engine also leads a held body to its new place when its parent moves, unless it has frozen axes.
+    /// The engine also leads a held body to its new place when its parent moves, and turns it as well when its size changes.
     fn write(
         &mut self,
         tree: &Tree,
@@ -277,7 +277,9 @@ impl Stage {
                 let place = written(self.scene.bodies[body].pose(), node != top, own.place());
                 self.scene.place(body, &Transform { rotation: unity::pose_rotation(place.rotation), ..place });
                 let now = &self.scene.bodies[body];
-                if node != top && now.is_kinematic && now.locks == Locks::default() {
+                if change == Change::Size && now.is_kinematic {
+                    self.scene.lead_to(body, &Transform { rotation: place.rotation.normalized(), ..place });
+                } else if node != top && now.is_kinematic {
                     self.scene.lead(body, place.position);
                 }
                 self.scene.stored_places.insert(body, own.own());
