@@ -757,7 +757,7 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "every limb of both players" = "test:the_shell_of_the_saw_burns_who_touches_it_but_not_its_owner"
 "what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
 "every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
-"every bullet" = "test:only_a_shot_that_keeps_its_own_mask_passes_what_the_mask_leaves_out"
+"every bullet" = "test:a_block_flies_with_its_shot_and_is_gone_where_the_shot_hits"
 "what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
 "the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
 "the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
@@ -770,6 +770,30 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "what the guns of the boss show" = ["matches/boss-weapons-47-to-52-guns"]
 "the bar of the boss" = ["matches/boss-weapons-47-to-52-bars"]
 "the camera when it shakes" = ["matches/boss-weapons-47-to-52-camera"]
+
+[[section.group]]
+name = "A recorded match with the walls of the boss under fire"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every weapon that lies around", "every bullet", "what the guns of the boss show", "the bar of the boss",
+  "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:the_shell_of_the_saw_burns_who_touches_it_but_not_its_owner"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every weapon that lies around" = "test:a_weapon_from_the_sky_counts_from_the_frame_after_it_is_made"
+"every bullet" = "test:a_shot_that_hits_the_block_of_another_shot_takes_that_one_away"
+"what the guns of the boss show" = "test:a_gun_hides_after_a_shot_and_grows_back_once_it_is_ready"
+"the bar of the boss" = "crates/characters/src/boss_health.rs#pub(crate) fn update"
+"the camera when it shakes" = "test:a_beam_comes_back_at_the_end_of_the_frame"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/boss-walls-under-fire-manager"]
+"every limb of both players" = ["matches/boss-walls-under-fire-players"]
+"what the scripts of both players know" = ["matches/boss-walls-under-fire-scripts"]
+"every weapon that lies around" = ["matches/boss-walls-under-fire-weapons"]
+"every bullet" = ["matches/boss-walls-under-fire-bullets"]
+"what the guns of the boss show" = ["matches/boss-walls-under-fire-guns"]
+"the bar of the boss" = ["matches/boss-walls-under-fire-bars"]
+"the camera when it shakes" = ["matches/boss-walls-under-fire-camera"]
 
 [[section.group]]
 name = "A recorded match with the waves of the boss"

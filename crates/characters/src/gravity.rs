@@ -1,7 +1,7 @@
 use sf_maps::draw;
 use sf_physics::math::{Vec3, vec3};
 
-use crate::shots::Holder;
+use crate::shots::{Bullet, Holder};
 
 const DOWN: Vec3 = vec3(0.0, -1.0, 0.0);
 
@@ -17,10 +17,11 @@ impl Gravity {
         Self { amount: own.amount, force: own.force, enabled: true }
     }
 
-    pub(crate) fn update(&mut self, position: &mut Vec3, holder: &Holder, seconds: f32) {
-        if self.enabled {
-            self.force += seconds * self.amount;
-            *position = holder.moved(*position + DOWN * self.force * seconds);
+    pub(crate) fn update(bullet: &mut Bullet, holder: &Holder, seconds: f32) {
+        if let Some(own) = bullet.gravity.as_mut().filter(|own| own.enabled) {
+            own.force += seconds * own.amount;
+            let fall = DOWN * own.force * seconds;
+            bullet.stand_at(bullet.at + fall, holder);
         }
     }
 }

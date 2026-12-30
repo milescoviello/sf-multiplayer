@@ -114,7 +114,11 @@ impl Added {
     }
 
     pub fn has_shape(&self, shape: ShapeId) -> bool {
-        self.colliders.iter().any(|own| own.solid.is_some_and(|(solid, ..)| solid == shape))
+        self.node_of(shape).is_some()
+    }
+
+    pub fn node_of(&self, shape: ShapeId) -> Option<usize> {
+        self.colliders.iter().find(|own| own.solid.is_some_and(|(solid, ..)| solid == shape)).map(|own| own.node)
     }
 }
 

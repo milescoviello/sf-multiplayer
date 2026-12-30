@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use sf_characters::puppet::{GUN, ground, puppet};
-use sf_characters::{Brawl, BulletState, BurstKind, Moment, Report, Shot};
+use sf_characters::{Brawl, BulletState, BurstKind, Moment, Report, Shot, Source};
 use sf_maps::draw::{Flight, Gravity, ProjectileBounce};
-use sf_maps::{Body, Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
-use sf_physics::math::{Vec3, vec3};
+use sf_maps::{Body, Call, CallAction, Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::Stage;
 
 const ALONG: Vec3 = vec3(0.0, 0.0, 1.0);
@@ -157,6 +157,86 @@ fn every_pellet_goes_after_its_own_time() {
     assert_eq!(states(&range), [BulletState::Gone, BulletState::Flies]);
     range.pass(4);
     assert!(range.brawl.volleys.is_empty());
+}
+
+const HEIGHTS_OF_THE_BLOCKS: [f32; 2] = [0.0, 3.0];
+
+fn range_with_blocks(speed: f32, walls: &[([f32; 3], [f32; 3])]) -> Range {
+    let bullet_with_a_block = |bullet: u32, height: f32| {
+        let block = bullet + 1;
+        let hides_it = Call { node: block, action: CallAction::SetActive { on: false } };
+        let impact = Impact {
+            never_stops: false,
+            removed_after: None,
+            makes: None,
+            calls: vec![hides_it],
+            faces: Faces::default(),
+        };
+        let mut nodes = [node(Some(0), vec![Part::Impact(impact)]), node(Some(bullet), vec![])];
+        nodes[0].position = [0.0, height, 0.0];
+        nodes[1].parts.clone_from(&ground([0.0; 3], [1.0; 3]).nodes[0].parts);
+        nodes
+    };
+    let mut nodes = vec![node(None, vec![])];
+    for (bullet, height) in [1, 3].into_iter().zip(HEIGHTS_OF_THE_BLOCKS) {
+        nodes.extend(bullet_with_a_block(bullet, height));
+    }
+    let mut anatomy = puppet();
+    let shot = Arc::make_mut(&mut anatomy.armory)[GUN].shot.as_mut().expect("the gun shoots");
+    anatomy.bursts = Arc::new(vec![shot.clone()]);
+    let still = shot.flights[0].own_and_parents[0];
+    shot.flights = HEIGHTS_OF_THE_BLOCKS
+        .map(|height| {
+            let mut flight = shot.flights[0].clone();
+            flight.settings.forward.speed = speed;
+            let own = sf_physics::unity::Local { position: vec3(0.0, height, 0.0), ..still };
+            flight.own_and_parents = vec![own, still];
+            flight
+        })
+        .into();
+    let mut shots = vec![None; GUN];
+    shots.push(Some(Tree { name: "wall".into(), nodes }));
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    for (at, size) in walls {
+        stage.add(&ground(*at, *size), None);
+    }
+    let mut brawl = Brawl::new(anatomy.with_makes(Makes { shots, ..Makes::default() }));
+    brawl.join(&mut stage, vec3(0.0, 40.0, -20.0));
+    Range { stage, brawl }
+}
+
+fn first_met_along(range: &mut Range, height: f32) -> Option<f32> {
+    let met = range.stage.scene.nearest_on_a_ray(vec3(0.0, height, 0.0), ALONG, 50.0, |_| true);
+    met.map(|(_, hit)| hit.distance)
+}
+
+#[test]
+fn a_shot_that_hits_the_block_of_another_shot_takes_that_one_away() {
+    let mut range = range_with_blocks(1.0, &[]);
+    range.brawl.fire(&mut range.stage, 0, GUN, ALONG * 10.0, ALONG);
+    range.pass(1);
+    assert!(HEIGHTS_OF_THE_BLOCKS.iter().all(|height| first_met_along(&mut range, *height).is_some()));
+    let root = Transform { position: Vec3::ZERO, rotation: Quat::IDENTITY };
+    range.brawl.make(&mut range.stage, Source::Effect(0), root, None);
+    range.pass(10);
+    let states = |range: &Range, volley: usize| -> Vec<BulletState> {
+        range.brawl.volleys[volley].bullets.iter().map(|bullet| bullet.state).collect()
+    };
+    assert_eq!(states(&range, 0), [BulletState::Gone, BulletState::Flies]);
+    assert_ne!(states(&range, 1), [BulletState::Flies]);
+    let met = HEIGHTS_OF_THE_BLOCKS.map(|height| first_met_along(&mut range, height).is_some());
+    assert_eq!(met, [false, true]);
+}
+
+#[test]
+fn a_block_flies_with_its_shot_and_is_gone_where_the_shot_hits() {
+    let mut range = range_with_blocks(60.0, &[([0.0, 0.0, 20.0], [1.0, 50.0, 1.0])]);
+    range.brawl.fire(&mut range.stage, 0, GUN, ALONG * 2.0, ALONG);
+    let front = |range: &mut Range| first_met_along(range, HEIGHTS_OF_THE_BLOCKS[1]).expect("a block or the wall");
+    range.pass(4);
+    assert!((front(&mut range) - (2.0 + 4.0 * 0.0166 * 60.0 - 0.5)).abs() < 1e-3, "{}", front(&mut range));
+    range.pass(16);
+    assert!((front(&mut range) - 19.5).abs() < 1e-3, "{}", front(&mut range));
 }
 
 #[test]

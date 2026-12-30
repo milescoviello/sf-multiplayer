@@ -1,6 +1,6 @@
 use sf_maps::draw;
 use sf_physics::casts::{self, Hit};
-use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::length;
 use sf_physics::unity::{euler_degrees, from_euler_degrees};
 use sf_physics::{Cast, Scene, ShapeId};
@@ -30,18 +30,17 @@ struct Ray {
 }
 
 impl RayCastForward {
-    pub(crate) fn start(
-        own: draw::RayCastForward,
-        place: &mut Transform,
-        holder: &Holder,
-        random: &mut fastrand::Rng,
-    ) -> Self {
-        place.position = holder.moved(vec3(0.0, place.position.y, place.position.z));
+    pub(crate) fn new(own: draw::RayCastForward) -> Self {
+        Self { speed: own.speed, mask: own.mask, own, last_position: Vec3::ZERO }
+    }
+
+    pub(crate) fn start(own: draw::RayCastForward, bullet: &mut Bullet, holder: &Holder, random: &mut fastrand::Rng) {
+        bullet.stand_at(vec3(0.0, bullet.at.y, bullet.at.z), holder);
         if !own.ignore_rotation {
-            place.rotation = holder.turned(scattered(place.rotation, own.spread, random));
-            place.rotation = holder.levelled(place.rotation);
+            bullet.turn_to(scattered(bullet.turn, own.spread, random), holder);
+            bullet.level(holder);
         }
-        Self { speed: own.speed, mask: own.mask, own, last_position: place.position }
+        bullet.forward.last_position = bullet.at;
     }
 
     /// After a bounce the next ray starts behind the wall, where the shot had already been moved to. The game does the
@@ -76,9 +75,9 @@ impl RayCastForward {
         const SECONDS_PER_STEP: f32 = 0.0166;
         let own = bullet.forward.own;
         if !own.ignore_rotation {
-            bullet.turn = holder.levelled(bullet.turn);
+            bullet.level(holder);
         }
-        bullet.at = holder.moved(bullet.at + bullet.toward() * (SECONDS_PER_STEP * bullet.forward.speed));
+        bullet.stand_at(bullet.at + bullet.toward() * (SECONDS_PER_STEP * bullet.forward.speed), holder);
         let direction = bullet.at - bullet.forward.last_position;
         if own.friction != 0.0 {
             let [speed, friction] = [bullet.forward.speed, own.friction].map(f64::from);

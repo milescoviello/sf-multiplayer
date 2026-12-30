@@ -61,7 +61,7 @@ impl ProjectileCollision {
         let holder = Holder::new(flight, &volley.root);
         if own.stop_moving_when_hit_something {
             bullet.state = BulletState::Sits { seconds_left: f32::MAX, has_just_hit: true };
-            bullet.at = holder.moved(hit.at.point);
+            bullet.stand_at(hit.at.point, &holder);
             return false;
         }
         let rigidbody = hit.shape.and_then(|shape| stage.scene.shapes[shape].body);
@@ -100,7 +100,7 @@ impl ProjectileCollision {
                     && brawl.blocks(target, normalized)
                 {
                     let blocker = &mut brawl.fighters[target];
-                    bullet.turn = holder.turned(look_along(blocker.aim.forward));
+                    bullet.turn_to(look_along(blocker.aim.forward), &holder);
                     bullet.forward.mask = !(1 << (blocker.layer % 32));
                     let noted_by = volley.shooter.unwrap_or(target);
                     brawl.fighters[noted_by].events.push(Event::Deflected { target });
@@ -116,15 +116,19 @@ impl ProjectileCollision {
                 }
                 force_added = Self::add_force(brawl, stage, volley, bullet, rigidbody);
             }
-        } else if let Some(bounce) = bullet.bounce {
-            return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
-        } else if let Some(damager) = volley.shooter {
-            brawl.fighters[damager].stats.bullets_missed += 1;
+        } else {
+            brawl.shots_hit.extend(hit.shape);
+            if let Some(bounce) = bullet.bounce {
+                return Self::bounces(brawl, volley, bullet, flight, (bounce, hit));
+            }
+            if let Some(damager) = volley.shooter {
+                brawl.fighters[damager].stats.bullets_missed += 1;
+            }
         }
         if !own.never_stop {
             bullet.state =
                 BulletState::Sits { seconds_left: own.seconds_to_destroy_after_collision, has_just_hit: true };
-            bullet.at = holder.moved(hit.at.point);
+            bullet.stand_at(hit.at.point, &holder);
         }
         bullet.collision.done = true;
         bullet.play_particles(hit.at.normal);

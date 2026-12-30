@@ -221,13 +221,14 @@ fn shot() -> Shot {
         removes_particles: false,
     };
     let flight = Flight {
-        own_and_parents: vec![],
+        node: 0,
+        own_and_parents: vec![Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: vec3(1.0, 1.0, 1.0) }],
         settings,
         on_hit: OnHit::default(),
         lasts_seconds: f32::MAX,
         opens_after: None,
     };
-    Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![] }
+    Shot { flights: vec![flight], seconds: 5.0, shakes_at_start: vec![], solid: None }
 }
 
 fn armament(number: usize, is_gun: bool) -> Armament {
