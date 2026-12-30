@@ -152,6 +152,7 @@ pub struct Level {
     pub(crate) distances_to_hit: BTreeMap<usize, f32>,
     trigger_damages: Arc<[usize]>,
     leaving: Vec<usize>,
+    destroyed: Vec<usize>,
     frame: Frame,
     seconds_now: f32,
     pub(crate) luck: Luck,
@@ -245,6 +246,7 @@ impl Level {
             distances_to_hit: BTreeMap::new(),
             trigger_damages: trigger_damages(tree),
             leaving: vec![],
+            destroyed: vec![],
             frame: Frame::of(0.0),
             seconds_now: 0.0,
             luck,
@@ -345,6 +347,10 @@ impl Level {
 
     pub fn nodes_under(&self, top: usize) -> Vec<usize> {
         (top..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)).collect()
+    }
+
+    pub fn is_destroyed(&self, node: usize) -> bool {
+        self.destroyed.iter().any(|top| is_under(&self.tree.nodes, node, *top))
     }
 
     pub fn destroy(&mut self, node: usize) {
@@ -506,6 +512,7 @@ impl Level {
                 self.scripts_at[node].iter().for_each(|script| self.scripts[*script].1 = None);
                 self.scripts_at[node].clear();
             }
+            self.destroyed.push(top);
             self.happened.push(Happening::Gone { node: top });
         }
     }

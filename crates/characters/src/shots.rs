@@ -6,13 +6,14 @@ use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_a
 use sf_physics::{BodyId, ShapeId};
 use sf_stage::Stage;
 
-use crate::devices::{Source, Stuck, explosions, shakes, shakes_called};
+use crate::devices::{Source, explosions, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
 use crate::projectile_bounce::ProjectileBounce;
 use crate::projectile_collision::ProjectileCollision;
 use crate::ray_cast_forward::RayCastForward;
 use crate::solid_shot::{SolidShot, solid_parts};
+use crate::sticky_object::SpawnStickyObject;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
@@ -51,7 +52,7 @@ impl Opening {
 pub struct OnHit {
     pub makes: Option<usize>,
     pub faces: Faces,
-    pub sticks: Option<usize>,
+    pub(crate) spawn_sticky_object: Option<SpawnStickyObject>,
     pub explodes: Option<Explosion>,
     pub shakes: Option<Shake>,
     pub opens: Option<Opening>,
@@ -80,7 +81,9 @@ impl OnHit {
                         _ => None,
                     });
                 }
-                Part::Sticks { makes } => found.sticks = Some(usize::from(*makes)),
+                Part::SpawnStickyObject { sticky_object } => {
+                    found.spawn_sticky_object = Some(SpawnStickyObject { sticky_object: usize::from(*sticky_object) });
+                }
                 _ => {}
             }
         }
@@ -440,11 +443,8 @@ impl Brawl {
                 }
             }
         }
-        if let Some(effect) = on_hit.sticks {
-            let holder = body.and_then(|body| self.object_of(&stage.scene, body)).unwrap_or_else(Object::world);
-            let within = holder.local(&place, vec3(1.0, 1.0, 1.0));
-            let stuck = Stuck { body, place: within, by: shooter, has_begun_to_push: false };
-            self.make_from(stage, Source::Effect(effect), (place.position, place), None, Some(stuck));
+        if let Some(spawn_sticky_object) = on_hit.spawn_sticky_object {
+            spawn_sticky_object.hit(self, stage, &place, (body, shooter));
         }
     }
 

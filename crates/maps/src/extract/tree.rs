@@ -184,7 +184,7 @@ impl<'a> TreeReader<'a> {
             "SpawnStickyObject" => {
                 let object = data.pointer()?;
                 let Some(makes) = self.effect(at, object)? else { return Ok(None) };
-                Part::Sticks { makes }
+                Part::SpawnStickyObject { sticky_object: makes }
             }
             "SpawnObject" => {
                 let object = data.pointer()?;
@@ -521,8 +521,8 @@ impl<'a> TreeReader<'a> {
                 },
                 (Some("DestroyObject"), "GO") => CallAction::Destroy,
                 (Some("PlayMoveAnimations"), "GO") => CallAction::PlayMoves,
-                (Some("DamageEvent"), "GO") => CallAction::Wound,
-                (Some("ForceEvent"), "GO") => CallAction::Shove,
+                (Some("DamageEvent"), "GO") => CallAction::DamageEvent,
+                (Some("ForceEvent"), "GO") => CallAction::ForceEvent,
                 (Some("AddShake"), "Shake") => CallAction::Shake {
                     which: Self::place_among_its_kind(&hierarchy.nodes[node], "AddShake", target.as_ref())?,
                 },
@@ -621,16 +621,16 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
 
 fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
     Ok(Some(match script {
-        "DamageEvent" => Part::WoundsWhatItSticksTo { damage: data.f32()?, from_behind: data.script_bool()? },
-        "ForceEvent" => Part::ShovesWhatItSticksTo { force: data.f32()?, torso_force: data.f32()? },
-        "AddForceToSticky" => Part::PushesWhatItSticksTo { force: data.f32()? },
+        "DamageEvent" => Part::DamageEvent { damage: data.f32()?, inverse: data.script_bool()? },
+        "ForceEvent" => Part::ForceEvent { force: data.f32()?, torso_force: data.f32()? },
+        "AddForceToSticky" => Part::AddForceToSticky { force: data.f32()? },
         "StickyObject" => {
             data.pointer()?;
             data.pointer()?;
-            let keeps_rotation = data.script_bool()?;
-            let [turns_per_second, aside] = data.floats()?;
+            let ignore_rotation = data.script_bool()?;
+            let [rotation_speed, offset] = data.floats()?;
             data.pointer()?;
-            Part::StaysStuck { keeps_rotation, turns_per_second, aside }
+            Part::StickyObject { ignore_rotation, rotation_speed, offset }
         }
         "CollisionDamage" => {
             let [damage, push, recoil] = data.floats()?;

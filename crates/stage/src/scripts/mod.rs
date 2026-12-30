@@ -312,8 +312,8 @@ pub fn act_on_an_object(action: CallAction, moment: &mut Moment) {
         CallAction::EnableCollider { on } => moment.switch_colliders(on),
         CallAction::Explode { .. }
         | CallAction::Shake { .. }
-        | CallAction::Wound
-        | CallAction::Shove
+        | CallAction::DamageEvent
+        | CallAction::ForceEvent
         | CallAction::KillAllOutOfRange => {
             moment.happened.push(Happening::Called { node: moment.node, action });
         }

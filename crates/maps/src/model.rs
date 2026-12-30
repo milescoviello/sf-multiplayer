@@ -276,24 +276,24 @@ pub enum Part {
     },
     KillingFloor,
     Impact(Impact),
-    Sticks {
-        makes: EffectId,
+    SpawnStickyObject {
+        sticky_object: EffectId,
     },
-    WoundsWhatItSticksTo {
+    DamageEvent {
         damage: f32,
-        from_behind: bool,
+        inverse: bool,
     },
-    ShovesWhatItSticksTo {
+    ForceEvent {
         force: f32,
         torso_force: f32,
     },
-    PushesWhatItSticksTo {
+    AddForceToSticky {
         force: f32,
     },
-    StaysStuck {
-        keeps_rotation: bool,
-        turns_per_second: f32,
-        aside: f32,
+    StickyObject {
+        ignore_rotation: bool,
+        rotation_speed: f32,
+        offset: f32,
     },
     HurtsWhatItTouches {
         damage: f32,
@@ -546,8 +546,8 @@ pub enum CallAction {
     StopTimeEvent,
     StopAndHideTimeEvent,
     EnableCollider { on: bool },
-    Wound,
-    Shove,
+    DamageEvent,
+    ForceEvent,
     Shake { which: Option<usize> },
     KillAllOutOfRange,
 }

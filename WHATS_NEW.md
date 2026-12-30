@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: what sticks
+
+- A rocket, blade or flame that sticks to something that breaks stays where it is, and one on a player who goes is gone,
+  as in the game. It vanished in both cases.
+- What sticks to a turned or stretched part of a map keeps its place on it to the last digit.
+
 ## 2026-12-30: who an explosion belongs to
 
 - Only a thing with a fuse, such as a grenade, tells its explosion who threw it. A death by the spray or by a fire that sticks

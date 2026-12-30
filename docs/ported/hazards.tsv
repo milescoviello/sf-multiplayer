@@ -9,6 +9,30 @@ Explosion..ctor	inline	crates/characters/src/explosion.rs::Explosion::new	the va
 Explosion.Explode	port	crates/characters/src/explosion.rs::Explosion::explode	with overlap_sphere, concerns, reach and knock_down	alike in blasts/*
 Explosion.FixedUpdate	port	crates/characters/src/explosion.rs::Explosion::fixed_update		alike in blasts/*
 Explosion.Start	port	crates/characters/src/explosion.rs::Explosion::start		alike in blasts/*
+AddForceToSticky..ctor	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	the values a script starts with	alike in arms/*
+AddForceToSticky.FixedUpdate	port	crates/characters/src/sticky_object.rs::AddForceToSticky::fixed_update		alike in arms/*
+AddForceToSticky.Start	inline	crates/characters/src/sticky_object.rs::Brawl::push_what_it_sticks_to	finds the other scripts of its object	alike in arms/*
+DamageEvent..ctor	inline	crates/characters/src/sticky_object.rs::Brawl::call_the_target	the values a script starts with	alike in arms/*
+DamageEvent.GO	port	crates/characters/src/sticky_object.rs::DamageEvent::go		alike in arms/*
+DamageEvent.Start	inline	crates/characters/src/sticky_object.rs::Brawl::call_the_target	finds the other scripts of its object	alike in arms/*
+DamageEvent.Update	inline	crates/characters/src/sticky_object.rs::Brawl::call_the_target	empty in the game	alike in arms/*
+ForceEvent..ctor	inline	crates/characters/src/sticky_object.rs::Brawl::call_the_target	the values a script starts with	alike in arms/*
+ForceEvent.GO	port	crates/characters/src/sticky_object.rs::ForceEvent::go		alike in arms/*
+ForceEvent.Start	inline	crates/characters/src/sticky_object.rs::Brawl::call_the_target	finds the other scripts of its object	alike in arms/*
+ForceEvent.Update	inline	crates/characters/src/sticky_object.rs::Brawl::call_the_target	empty in the game	alike in arms/*
+SpawnStickyObject..ctor	inline	crates/characters/src/sticky_object.rs::SpawnStickyObject::hit	the values a script starts with	alike in arms/*
+SpawnStickyObject.Hit	port	crates/characters/src/sticky_object.rs::SpawnStickyObject::hit		alike in arms/*
+SpawnStickyObject.Start	inline	crates/characters/src/sticky_object.rs::SpawnStickyObject::hit	empty in the game	alike in arms/*
+SpawnStickyObject.Update	inline	crates/characters/src/sticky_object.rs::SpawnStickyObject::hit	empty in the game	alike in arms/*
+StickyObject..ctor	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	the values a script starts with	alike in arms/*
+StickyObject.OnDestroy	inline	crates/characters/src/sticky_object.rs::StickyObject::stick_object	what it sticks to is a part of it here, so it goes with it	alike in arms/*
+StickyObject.Start	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	empty in the game	alike in arms/*
+StickyObject.Stick	port	crates/characters/src/sticky_object.rs::StickyObject::stick	every sticky thing is made for one hit, so it sticks once	alike in arms/*
+StickyObject.Update	port	crates/characters/src/sticky_object.rs::StickyObject::update		alike in arms/*
+TargetHolder..ctor	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	the values a script starts with	alike in arms/*
+TargetHolder.Set	inline	crates/characters/src/sticky_object.rs::StickyObject::stick		alike in arms/*
+TargetHolder.Start	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	empty in the game	alike in arms/*
+TargetHolder.Update	inline	crates/characters/src/sticky_object.rs::StickyObject::stick	empty in the game	alike in arms/*
 KillingFloor..ctor	inline	crates/characters/src/killing_floor.rs#all_of	the values a script starts with
 KillingFloor.Start	inline	crates/characters/src/killing_floor.rs#all_of	finds the other parts of the game
 KillingFloor.Update	port	crates/characters/src/killing_floor.rs::Brawl::pass_the_killing_floors	all of them are switched off in the game's maps, so none can be recorded
