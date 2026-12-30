@@ -614,6 +614,7 @@ scripts = ["AddFire", "AddShake", "BackGround", "Billboard", "BlockAnimation", "
 "HeadRenderer" = "crates/client/src/figure.rs#head"
 "Renderers" = "crates/client/src/figure.rs#pub struct Figure"
 "ScreenshakeHandler" = "crates/characters/src/shaking.rs#fn pull_back"
+"ShakeOnImpact" = "crates/stage/src/scripts/shake_on_impact.rs#fn on_collision_enter"
 "PostProcessingBehaviour" = "crates/client/src/post_processing/post_processing_behaviour.rs#pub fn on_render_image"
 "SetLinePositions" = "crates/client/src/figure.rs#pub fn outline"
 
@@ -699,6 +700,23 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "every body of the maps" = ["matches/lasers-map-parts"]
 "every weapon that lies around" = ["matches/lasers-weapons"]
 "the camera when it shakes" = ["matches/lasers-camera"]
+
+[[section.group]]
+name = "A recorded match among the crates of two desert maps"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every body of the maps", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "test:a_body_comes_back_as_smoothed_as_it_was_when_it_went"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every body of the maps" = "test:a_map_that_goes_gives_up_the_numbers_of_its_fixed_colliders_before_those_of_its_bodies"
+"the camera when it shakes" = "test:a_hard_landing_on_a_crate_pushes_the_camera_up_and_that_of_a_person_a_tenth_as_much"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/desert-crates-manager"]
+"every limb of both players" = ["matches/desert-crates-players"]
+"what the scripts of both players know" = ["matches/desert-crates-scripts"]
+"every body of the maps" = ["matches/desert-crates-map-parts"]
+"the camera when it shakes" = ["matches/desert-crates-camera"]
 
 [[section.group]]
 name = "A recorded match with the saw, the laser and the ring of the boss"

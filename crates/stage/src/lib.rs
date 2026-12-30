@@ -209,6 +209,17 @@ impl Stage {
         }
     }
 
+    /// When the engine destroys a tree it gives up the fixed colliders before all bodies, and their numbers in that order.
+    pub(crate) fn remove_what_has_no_body(&mut self, tree: &Tree, added: &mut Added) {
+        let mut builder = Builder::of(self, tree, None, Making::SwitchedOn, std::mem::take(added));
+        for node in from_the_leaves(&tree.nodes, 0) {
+            if builder.holder(node).is_none() {
+                builder.remove_colliders(node);
+            }
+        }
+        *added = builder.added;
+    }
+
     pub fn take_apart(&mut self, tree: &mut Tree, place: Option<Transform>, added: &mut Added, top: usize) {
         for (_, joint) in added.joints.extract_if(.., |(node, _)| is_under(&tree.nodes, *node, top)) {
             self.scene.remove_joint(joint);
@@ -224,6 +235,9 @@ impl Stage {
         (node, on): (usize, bool),
     ) {
         tree.nodes[node].active = on;
+        if !on {
+            self.remember_who_is_smoothed(tree, added, node);
+        }
         let mut builder = Builder::of(self, tree, place, Making::SwitchedOn, std::mem::take(added));
         if on {
             builder.raise(|below| is_under(&tree.nodes, below, node));
@@ -231,6 +245,17 @@ impl Stage {
             builder.clear(node);
         }
         *added = builder.added;
+    }
+
+    fn remember_who_is_smoothed(&self, tree: &mut Tree, added: &Added, top: usize) {
+        for node in from_the_leaves(&tree.nodes, top) {
+            let Some(body) = added.bodies[node] else { continue };
+            for part in &mut tree.nodes[node].parts {
+                if let Part::Body(own) = part {
+                    own.is_smoothed = self.scene.smooths(body);
+                }
+            }
+        }
     }
 
     /// Scripts write the position first and then the rotation, and a write that changes nothing never reaches the engine.
@@ -571,7 +596,11 @@ impl<'a> Builder<'a> {
             made = Body { push, spin_push, kick, spin_kick, ..of_the_engine };
             made.forget_its_speed_on_locked_axes();
         }
+        let is_smoothed = body.is_smoothed;
         let body = self.stage.scene.add(made);
+        if is_smoothed {
+            self.stage.scene.smooth(body);
+        }
         self.stage.scene.stored_places.insert(body, object.own());
         if let Some(parent) = self.nodes[node].parent {
             self.stage.scene.parents.insert(body, self.object(parent as usize));

@@ -316,7 +316,6 @@ impl Brawl {
     }
 
     pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
-        self.shrink_the_loose(stage, seconds);
         for loose in self.loose.values_mut() {
             if !std::mem::take(&mut loose.starts_in_the_next_frame) {
                 loose.update(stage, seconds);
@@ -326,6 +325,7 @@ impl Brawl {
             let Empty { tree, added, leftover, .. } = empty;
             Leftover::pass(leftover, tree, added, stage, seconds);
         }
+        self.shrink_the_loose(stage, seconds);
         let is_over = |loose: &&Loose| loose.removed_after.is_some_and(|left| left < 0.0);
         let gone: Vec<BodyId> = self.loose.values().filter(is_over).map(|loose| loose.body).collect();
         for body in gone {

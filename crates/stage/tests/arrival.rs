@@ -2,6 +2,7 @@ use sf_maps::{
     Body, Collider, ConstantForce, Destructible, Drive, Give, Joint, Motion, Node, Part, PhysicsSettings, Shape,
     Surface, Tree,
 };
+use sf_physics::Scene;
 use sf_physics::math::vec3;
 use sf_stage::{Cue, Frame, Level, Luck, Stage};
 
@@ -64,6 +65,24 @@ fn a_smoothed_body_goes_away_between_its_last_two_places() {
     let (_, level) = arrived(beside_the_screen(two));
     let [plain, smoothed] = [1, 2].map(|node| level.place_of(node).position.y);
     assert!(plain < smoothed && smoothed < 5.0, "{plain} {smoothed}");
+}
+
+#[test]
+fn a_body_comes_back_as_smoothed_as_it_was_when_it_went() {
+    let crates = [(false, 0.0), (true, 5.0)];
+    let crates = crates.map(|(is_smoothed, z)| node("Crate", Some(0), [0.0, 5.0, z], body(is_smoothed).into()));
+    let tree = Tree { name: "Map".into(), nodes: beside_the_screen(crates) };
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let mut level = Level::new(&mut stage, &tree, Luck::of(|_, [least, _]| least));
+    let mut smoothed_after = |change: fn(&mut Scene)| {
+        change(&mut stage.scene);
+        level.switch(&mut stage, 0, false);
+        level.switch(&mut stage, 0, true);
+        [1, 2].map(|node| stage.scene.smooths(level.added.bodies[node].expect("a body")))
+    };
+    assert_eq!(smoothed_after(|_| ()), [false, true]);
+    assert_eq!(smoothed_after(Scene::smooth_every_object), [true, true]);
+    assert_eq!(smoothed_after(Scene::stop_smoothing), [false, false]);
 }
 
 fn rope() -> Joint {

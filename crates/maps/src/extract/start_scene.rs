@@ -5,7 +5,7 @@ use crate::model::{Animated, BoxOfTheRoom, NodeId, StartScene, StateAnimation, S
 use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 
 const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
-const UNDER_THE_MANAGER: [&str; 3] = ["LocalCanvas", "blocks", "Map"];
+const UNDER_THE_MANAGER: [&str; 4] = ["LocalCanvas", "OnlineCanvas", "blocks", "Map"];
 const SWITCHES_THE_ROOM_ON: &str = "EnableObjects";
 pub(crate) const STATISTICS_SCENE: u32 = 102;
 

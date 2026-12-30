@@ -115,14 +115,15 @@ pub struct Look {
     pub fades_to_volume: Option<f32>,
 }
 
-/// The engine starts scripts in the order of the file and then runs them from the last one to the first. That shows in the
-/// numbers of the contacts, the frame in which a ghost platform starts to grow, and where the lava on a pillar ends. What
-/// a script adds or switches on later comes behind everything that runs already.
+/// The engine runs the scripts of a scene that it loads in the order of the file. What is copied or switched on together
+/// runs from the last one to the first, behind everything that runs already. A map is hidden once before it slides in, so
+/// this is how its scripts run in the fight. It shows in the numbers of the contacts, the frame in which a ghost platform
+/// starts to grow, and where the lava on a pillar ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Turn {
     execution_order: i32,
     joined: usize,
-    latest_first: Reverse<(i64, usize)>,
+    in_its_batch: (i64, i64),
 }
 
 #[derive(Clone)]
@@ -141,10 +142,11 @@ pub struct Level {
     pub looks: BTreeMap<usize, Look>,
     pub(crate) has_just_slid: bool,
     pub(crate) copies: BTreeMap<usize, Level>,
-    pub(crate) poses_before: Vec<Option<Transform>>,
     scripts: Vec<(usize, Option<Box<dyn Script>>)>,
     scripts_at: Vec<Vec<usize>>,
+    orders: Vec<(i32, i64)>,
     turns: BTreeMap<Turn, usize>,
+    is_loading_a_scene: bool,
     joined: usize,
     has_been_on: Vec<bool>,
     ranks: Vec<usize>,
@@ -209,6 +211,13 @@ impl Level {
 
     /// The game loads a map before the steps of a frame and updates its scripts for the first time after them.
     pub fn load(stage: &mut Stage, tree: &Tree, luck: Luck, is_guest: bool) -> Self {
+        let mut level = Self { is_guest, is_loading_a_scene: true, ..Self::build(stage, tree, luck) };
+        level.start(stage, Frame::of(0.0));
+        level.is_loading_a_scene = false;
+        level
+    }
+
+    pub(crate) fn copied(stage: &mut Stage, tree: &Tree, luck: Luck, is_guest: bool) -> Self {
         let mut level = Self { is_guest, ..Self::build(stage, tree, luck) };
         level.start(stage, Frame::of(0.0));
         level
@@ -235,10 +244,11 @@ impl Level {
             looks: BTreeMap::new(),
             has_just_slid: false,
             copies: BTreeMap::new(),
-            poses_before: vec![],
             scripts: vec![],
             scripts_at: vec![vec![]; nodes],
+            orders: vec![],
             turns: BTreeMap::new(),
+            is_loading_a_scene: false,
             joined: 0,
             has_been_on: vec![false; nodes],
             ranks: (0..nodes).collect(),
@@ -279,10 +289,6 @@ impl Level {
         self.copies.values_mut().for_each(|copy| copy.slides_to = self.slides_to);
         self.copies.values_mut().for_each(|copy| copy.before_the_step(stage));
         self.slide(stage);
-        if !self.is_fight_on {
-            let poses = self.added.bodies.iter().map(|body| Some(stage.scene.bodies[(*body)?].pose()));
-            self.poses_before = poses.collect();
-        }
         self.run(stage, self.seconds_now, |script, moment| script.fixed_update(moment));
     }
 
@@ -404,20 +410,23 @@ impl Level {
     fn add_script(&mut self, node: usize, script: Box<dyn Script>) {
         self.joined += 1;
         let index = self.scripts.len();
-        self.join(0, (0, index));
+        self.orders.push((0, 0));
+        self.join(index);
         self.scripts_at[node].push(index);
         self.scripts.push((node, Some(script)));
     }
 
-    fn join(&mut self, execution_order: i32, (file_order, script): (i64, usize)) {
-        let turn = Turn { execution_order, joined: self.joined, latest_first: Reverse((file_order, script)) };
-        self.turns.insert(turn, script);
+    fn join(&mut self, script: usize) {
+        let (execution_order, file_order) = self.orders[script];
+        let direction = if self.is_loading_a_scene { 1 } else { -1 };
+        let in_its_batch = (direction * file_order, direction * script as i64);
+        self.turns.insert(Turn { execution_order, joined: self.joined, in_its_batch }, script);
     }
 
     fn join_again(&mut self, node: usize) {
         let is_back = |_: &Turn, script: &mut usize| self.scripts_at[node].contains(script);
-        for (turn, _) in self.turns.extract_if(.., is_back).collect::<Vec<_>>() {
-            self.join(turn.execution_order, turn.latest_first.0);
+        for (_, script) in self.turns.extract_if(.., is_back).collect::<Vec<_>>() {
+            self.join(script);
         }
     }
 
@@ -541,7 +550,8 @@ impl Level {
                 if let Some(script) = script {
                     let index = self.scripts.len();
                     let file_order = self.tree.nodes[node].file_orders.get(place).copied().unwrap_or_default();
-                    self.join(execution_order(&part), (file_order, index));
+                    self.orders.push((execution_order(&part), file_order));
+                    self.join(index);
                     self.scripts_at[node].push(index);
                     self.scripts.push((node, Some(script)));
                 }
@@ -878,8 +888,9 @@ mod tests {
         let mut stage = Stage::new(&PhysicsSettings::default());
         let tree = Tree { name: "Map".into(), nodes: [90, 50, 70].map(node).into() };
         let mut level = Level::load(&mut stage, &tree, Luck::of(|_, [low, _]| low), false);
+        assert_eq!(nodes_in_turn(&level), [1, 2, 0], "a scene runs from its first script to its last");
         level.start(&mut stage, Frame::of(0.0));
-        assert_eq!(nodes_in_turn(&level), [0, 2, 1]);
+        assert_eq!(nodes_in_turn(&level), [0, 2, 1], "what is switched on runs the other way round");
 
         level.shrink_what_goes_with_the_level();
         assert_eq!(nodes_in_turn(&level), [0, 2, 1, 1, 2, 0]);

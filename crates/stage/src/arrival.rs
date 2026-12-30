@@ -1,6 +1,6 @@
 use sf_maps::{Node, Part, Tree};
 use sf_physics::math::Vec3;
-use sf_physics::{Scene, Shown, between};
+use sf_physics::{Scene, Shown};
 
 use crate::level::{Frame, Level};
 use crate::{Stage, is_under, local};
@@ -75,12 +75,10 @@ impl Level {
     /// A smoothed body is shown between its last two places, and where it is shown when the map goes is where it stays.
     fn stop_between_two_steps(&mut self, stage: &mut Stage, share: f32) {
         for node in 0..self.tree.nodes.len() {
-            let Some(body) = self.added.bodies[node].map(|body| &stage.scene.bodies[body]) else { continue };
-            if let Some(before) = self.poses_before.get(node).copied().flatten()
-                && self.is_smoothed(node)
-                && !body.is_kinematic
+            let Some(body) = self.added.bodies[node] else { continue };
+            if let Some(there) = stage.scene.place_shown(body, Shown::BetweenSteps { share })
+                && !stage.scene.bodies[body].is_kinematic
             {
-                let there = between(&before, &body.pose(), share);
                 self.stand_at(node, &there);
             }
         }
@@ -88,8 +86,8 @@ impl Level {
 
     /// The engine takes smoothed objects back to their bodies before a step, which rounds their places while they slide.
     fn stand_where_the_bodies_are(&mut self, stage: &Stage) {
-        for node in (0..self.tree.nodes.len()).filter(|node| self.is_smoothed(*node)).collect::<Vec<_>>() {
-            if let Some(body) = self.added.bodies[node] {
+        for node in 0..self.tree.nodes.len() {
+            if let Some(body) = self.added.bodies[node].filter(|body| stage.scene.smooths(*body)) {
                 self.stand_at(node, &stage.scene.bodies[body].pose());
             }
         }
@@ -102,10 +100,6 @@ impl Level {
                 self.stand_at(node, &there);
             }
         }
-    }
-
-    fn is_smoothed(&self, node: usize) -> bool {
-        self.tree.nodes[node].parts.iter().any(|part| matches!(part, Part::Body(own) if own.is_smoothed))
     }
 
     pub fn set_state1(&mut self, node: usize, is_on: bool) {
@@ -141,7 +135,7 @@ impl Level {
         }
         stage.scene.give_numbers_back(bodies);
         for (node, copy) in copies {
-            let mut copy = Self::load(stage, &copy, self.luck.clone(), self.is_guest);
+            let mut copy = Self::copied(stage, &copy, self.luck.clone(), self.is_guest);
             copy.distances_to_hit.clone_from(&self.distances_to_hit);
             copy.late_update(stage, seconds);
             self.copies.insert(node, copy);
