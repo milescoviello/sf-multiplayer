@@ -13,14 +13,16 @@ const MOMENT: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
 const BLAST: Explosion = Explosion {
     radius: 3.0,
     force: 800.0,
-    object_force: 300.0,
-    object_velocity: 1.0,
+    non_player_force: 300.0,
+    non_player_velocity_change: 1.0,
     damage: 2.0,
-    at_start: true,
-    repeats_for: 0.0,
-    stops_motion: false,
-    knocks_down_for: 0.0,
-    shake: 0.0,
+    screen_shake_force: 0.0,
+    fall: 0.0,
+    auto: true,
+    only_this_layer: -1,
+    spam: false,
+    remove_force: false,
+    stop_after: 0.0,
 };
 
 fn node(parent: Option<u32>, at: [f32; 3], parts: Vec<Part>) -> Node {
@@ -105,6 +107,20 @@ impl Field {
 
 fn blast() -> Tree {
     tree(vec![node(None, [0.0; 3], vec![Part::Explosion(BLAST), Part::RemoveAfter { seconds: 0.5 }])])
+}
+
+#[test]
+fn only_what_has_a_fuse_tells_its_owner_to_the_explosion() {
+    let two = vec![Part::Explosion(Explosion { damage: 0.0, ..BLAST }), Part::Explosion(BLAST)];
+    let makes = Makes { effects: vec![blast(), tree(vec![node(None, [0.0; 3], two)])], ..Makes::default() };
+    let owner_after = |effect: usize| {
+        let mut field = Field::new(makes.clone(), &[0.0, 20.0]);
+        let at = field.torso(0) + vec3(0.0, 0.0, 1.5);
+        field.make(Source::Effect(effect), at, Some(1));
+        assert!(!field.is_unhurt(0));
+        field.brawl.fighters[0].controller.damager
+    };
+    assert_eq!([owner_after(0), owner_after(1)], [Some(1), None]);
 }
 
 #[test]
@@ -225,7 +241,11 @@ fn a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast() {
     let away = field.stage.scene.bodies[head].pose().position - field.torso(0);
     assert!(bitten && away.magnitude() < 2.5, "{away:?} {}", field.health(0));
     let at = field.stage.scene.bodies[head].pose().position;
-    field.brawl.blast(&mut field.stage, at, &Explosion { damage: 40.0, ..BLAST }, None, None);
+    sf_characters::Explosion::new(&Explosion { damage: 40.0, ..BLAST }, None).explode(
+        &mut field.brawl,
+        &mut field.stage,
+        at,
+    );
     assert!(field.brawl.devices[&id].snake.as_ref().is_some_and(|snake| snake.is_dead));
 }
 

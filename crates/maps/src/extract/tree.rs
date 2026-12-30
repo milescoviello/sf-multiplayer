@@ -516,7 +516,9 @@ impl<'a> TreeReader<'a> {
                 (Some("SpawnObjectAfterDelay"), "StartCounting") => CallAction::StartCounting,
                 (Some("CountDown"), "Countdown") => CallAction::CountDown,
                 (Some("SpawnObjectAfterDelay"), "Spawn") | (Some("SpawnObject"), "GO") => CallAction::Spawn,
-                (Some("Explosion"), "Explode") => CallAction::Explode,
+                (Some("Explosion"), "Explode") => CallAction::Explode {
+                    which: Self::place_among_its_kind(&hierarchy.nodes[node], "Explosion", target.as_ref())?,
+                },
                 (Some("DestroyObject"), "GO") => CallAction::Destroy,
                 (Some("PlayMoveAnimations"), "GO") => CallAction::PlayMoves,
                 (Some("DamageEvent"), "GO") => CallAction::Wound,
@@ -686,23 +688,22 @@ fn skip_flags(data: &mut Reader, count: usize) -> Result<()> {
 }
 
 fn explosion(data: &mut Reader) -> Result<Explosion> {
-    let [radius, force, object_force, object_velocity, damage, shake, knocks_down_for] = data.floats()?;
+    let [radius, force, non_player_force, non_player_velocity_change, damage, screen_shake_force, fall] =
+        data.floats()?;
     data.pointer()?;
-    let at_start = data.script_bool()?;
-    data.i32()?;
-    let (repeats, stops_motion) = (data.script_bool()?, data.script_bool()?);
-    let repeats_for = data.f32()? * f32::from(u8::from(repeats));
     Ok(Explosion {
         radius,
         force,
-        object_force,
-        object_velocity,
+        non_player_force,
+        non_player_velocity_change,
         damage,
-        at_start,
-        repeats_for,
-        stops_motion,
-        knocks_down_for,
-        shake,
+        screen_shake_force,
+        fall,
+        auto: data.script_bool()?,
+        only_this_layer: data.i32()?,
+        spam: data.script_bool()?,
+        remove_force: data.script_bool()?,
+        stop_after: data.f32()?,
     })
 }
 

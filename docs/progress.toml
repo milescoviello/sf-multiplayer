@@ -129,7 +129,7 @@ scenes = ["hull-falls", "hull-moves-with-capsule", "hull-on-hull", "hull-on-hull
 
 [[section.group]]
 name = "Shapes"
-by = "crates/characters/src/blast.rs#fn distance"
+by = "crates/characters/src/explosion.rs#fn distance"
 parts = ["overlaps"]
 all_compared_in = ["blasts/*"]
 

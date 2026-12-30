@@ -68,20 +68,22 @@ fn an_explosion_breaks_the_ice_and_moves_it() {
     let explosion = Explosion {
         radius: 3.0,
         force: 800.0,
-        object_force: 10_000.0,
-        object_velocity: 1.0,
+        non_player_force: 10_000.0,
+        non_player_velocity_change: 1.0,
         damage: 50.0,
-        at_start: true,
-        repeats_for: 0.0,
-        stops_motion: false,
-        knocks_down_for: 0.0,
-        shake: 0.0,
+        screen_shake_force: 0.0,
+        fall: 0.0,
+        auto: true,
+        only_this_layer: -1,
+        spam: false,
+        remove_force: false,
+        stop_after: 0.0,
     };
     pass(&mut stage, &mut brawl, 30);
     let ice = |brawl: &Brawl| brawl.levels[&MAP].place_of(3).position;
     let before = ice(&brawl);
     assert_eq!(before.to_array(), [0.0, 6.0, -6.0], "held ice stays up");
-    brawl.blast(&mut stage, vec3(0.0, 6.0, -7.0), &explosion, None, None);
+    sf_characters::Explosion::new(&explosion, None).explode(&mut brawl, &mut stage, vec3(0.0, 6.0, -7.0));
     pass(&mut stage, &mut brawl, 60);
     assert!(ice(&brawl).y < 2.0, "{:?}", ice(&brawl));
 }

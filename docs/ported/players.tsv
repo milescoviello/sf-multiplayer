@@ -60,7 +60,7 @@ DragHandler.Start	inline	crates/characters/src/drag_handler.rs::DragHandler::of	
 DragHandler.Update	port	crates/characters/src/drag_handler.rs::DragHandler::update		alike in blasts/*
 DragHandler.SetFallenDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_fallen_drag		alike in blasts/*
 DragHandler.SetStandingDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_standing_drag		alike in blasts/*
-DragHandler.setDragNow	inline	crates/characters/src/blast.rs::Brawl::blast	an explosion sets both drags to 2	alike in blasts/*
+DragHandler.setDragNow	port	crates/characters/src/drag_handler.rs::DragHandler::set_drag_now		alike in blasts/*
 DragHandler.SetDrag	missing		nothing calls it
 DragHandler.SetFallenDragNow	missing		nothing calls it
 Controller..ctor	inline	crates/characters/src/controller.rs::Controller::default	the values a script starts with	alike in moves/*

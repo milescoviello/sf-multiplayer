@@ -310,7 +310,7 @@ pub fn act_on_an_object(action: CallAction, moment: &mut Moment) {
         CallAction::RockFall => FallingRock::fall(moment),
         CallAction::SetKinematic { on } => moment.set_kinematic(moment.node, on),
         CallAction::EnableCollider { on } => moment.switch_colliders(on),
-        CallAction::Explode
+        CallAction::Explode { .. }
         | CallAction::Shake { .. }
         | CallAction::Wound
         | CallAction::Shove
