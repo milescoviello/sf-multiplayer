@@ -114,6 +114,10 @@ impl Clients {
         self.list.iter()
     }
 
+    pub fn connected_players(&self) -> usize {
+        self.iter().filter(|client| client.steam_id != 0).count()
+    }
+
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Client> {
         self.list.iter_mut()
     }
@@ -219,6 +223,15 @@ mod tests {
         assert_eq!(clients.at(address).unwrap().steam_id, 20);
         assert!(clients.remove(address).is_some());
         assert!(clients.remove(address).is_none());
+    }
+
+    #[test]
+    fn connected_players_ignore_unassigned_ids() {
+        let mut clients = Clients::default();
+        clients.add(client("127.0.0.1:1001", 0));
+        clients.add(client("127.0.0.1:1002", 10));
+        clients.add(client("127.0.0.1:1003", 20));
+        assert_eq!(clients.connected_players(), 2);
     }
 
     #[test]

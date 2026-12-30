@@ -2,7 +2,10 @@ MultiplayerManager.SendMessageToAllClients	port	crates/lobby/src/clients.rs#reci
 MultiplayerManager.AddClientToList	port	crates/lobby/src/clients.rs::Clients::add	address replacement and insertion have tests
 MultiplayerManager.RemoveClientFromList	port	crates/lobby/src/clients.rs::Clients::remove	address removal has tests
 MultiplayerManager.OnPlayerMoved	own	crates/lobby/src/sending.rs::Lobby::broadcast_where	broadcast integration remains in #304
-MultiplayerManager.GetConnectedPlayers	own	crates/lobby/src/clients.rs::Clients::iter	connected-client enumeration remains in #304
+MultiplayerManager.GetConnectedPlayers	port	crates/lobby/src/clients.rs::Clients::connected_players	assigned nonzero Steam IDs have tests
+MultiplayerManager.OnPlayerRequestingIndex	own	crates/lobby/src/handshake.rs::Lobby::requesting_index	four-slot refusal ported; multiple players at one PC remain
+MultiplayerManager.OnInitFromServer	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; initialization remains in #478
+MultiplayerManager.InitDataFromServerRecieved	own	crates/client/src/net.rs::Connection::handle	refusal handling ported; the rest of initialization remains in #478
 MultiplayerManager.OnSceneStarted	own	crates/game/src/multiplayer_manager.rs::Game::on_scene_started	missing: what a host sets up
 MultiplayerManager.OnPlayerSpawned	port	crates/game/src/multiplayer_manager.rs::Game::on_player_spawned	with spawn_player; has tests
 MultiplayerManager.SpawnPlayerDummy	port	crates/game/src/multiplayer_manager.rs::Game::spawn_player_dummy	has tests

@@ -107,6 +107,16 @@ fn position_listener_drops_only_obsolete_updates() {
 }
 
 #[test]
+fn refused_init_means_no_free_seat() {
+    let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
+    let address = server.local_addr().expect("an address");
+    let mut client = Connection::open(address, "MAIN", 1001, Role::Plays).expect("a client");
+    client.phase = super::Phase::Indexing;
+    let init = Packet::new(MsgType::CLIENT_INIT, &[0]).encode(0);
+    assert_eq!(client.inject(&init), [Event::NoSeat]);
+}
+
+#[test]
 fn replay_init_preserves_zero_timestamps() {
     let server = UdpSocket::bind("127.0.0.1:0").expect("a server socket");
     let address = server.local_addr().expect("an address");
