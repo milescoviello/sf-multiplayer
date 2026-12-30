@@ -1,6 +1,6 @@
 match
-steps 1160
-maps 59 60 61
+steps 3300
+maps 59 60 61 62 63 64 65 66 68 70
 player 0
 player 1
 at 5 0 press throw
@@ -11,3 +11,8 @@ at 100 0 hurt 500 1
 at 330 0 move 1 0
 at 330 1 move 1 0
 at 900 0 move -1 0
+at 1500 1 move -1 0
+at 2100 0 move 1 0
+at 2100 1 move 1 0
+at 2150 0 press jump
+at 2154 0 release jump

@@ -174,6 +174,7 @@ impl<'a> Fight<'a> {
                 size: device.size(),
                 hole: device.hole.as_ref().map(|hole| hole.size),
                 beams: device.sight_lengths().collect(),
+                translated: device.translated().map(|object| matrix_of(&object)).collect(),
                 on_the_root: vec![],
                 switched_on: vec![],
                 switched_off: vec![],
@@ -232,6 +233,7 @@ impl<'a> Fight<'a> {
             size: 1.0,
             hole: None,
             beams: vec![],
+            translated: vec![],
             on_the_root: spun.into_iter().chain(reached).chain(aimed).collect(),
             switched_on: zone
                 .filter(|(_, reach)| reach.is_on)
@@ -280,6 +282,7 @@ impl<'a> Fight<'a> {
             size: 1.0,
             hole: None,
             beams: vec![],
+            translated: vec![],
             on_the_root: feathers.chain(mask).collect(),
             switched_on: vec![],
             switched_off: vec![],

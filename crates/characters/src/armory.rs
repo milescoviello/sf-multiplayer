@@ -105,7 +105,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         node,
         parts: kept.clone(),
         grip: local(grip),
-        grip_follows_the_aim: carries(grip, "FollowTransform").then_some(grip_part),
+        grip_follows_the_aim: carries(grip, "FollowRotation").then_some(grip_part),
         aimers: kept.iter().copied().filter(|part| within(*part) && carries(&parts[*part], "FollowRotation")).collect(),
         muzzle: muzzle.map(Iterator::collect).unwrap_or_default(),
         events: events(parts, weapon)?,

@@ -397,3 +397,45 @@ fn needles_fly_out_of_the_place_a_shot_hit_and_belong_to_nobody() {
     assert!(field.health(0) < 99.0, "{}", field.health(0));
     assert_eq!(field.brawl.fighters[0].controller.damager, None);
 }
+
+#[test]
+fn a_wave_runs_ahead_hurts_everyone_once_and_ends_at_the_side_of_the_map() {
+    let shape = Shape::Box { center: [0.0; 3], size: [2.0, 8.0, 1.0] };
+    let surface = Surface::default();
+    let collider = Collider { file_order: 0, shape, trigger: true, enabled: true, surface, hazard: None };
+    let calls = vec![Call { node: 1, action: CallAction::EnableCollider { on: false } }];
+    let (seconds_to_start, seconds_before_starting, start_curve) = (0.0, 0.0, Curve { keys: vec![] });
+    let runs =
+        Part::Translate { move_vector: [0.0, 0.0, 15.0], start_curve, seconds_to_start, seconds_before_starting };
+    let wave = tree(vec![
+        node(None, [0.0; 3], vec![runs, Part::OutOfBoundsEvent { calls, min: [-9.0; 2], max: [9.0; 2] }]),
+        node(
+            Some(0),
+            [0.0; 3],
+            vec![Part::Collider(collider), Part::TriggerDamageOnce { damage: 35.0, force: 5.0, shake: 1.0 }],
+        ),
+    ]);
+    let mut field = Field::new(Makes { effects: vec![wave], ..Makes::default() }, &[0.0, 5.0, 12.0]);
+    let id = field.make(Source::Effect(0), vec3(0.0, 1.0, -3.0), None);
+    field.pass(75);
+    let ran_to = field.brawl.devices[&id].root().position.z;
+    assert!((ran_to - 15.75).abs() < 0.01, "{ran_to}");
+    assert_eq!([0, 1, 2].map(|player| field.health(player)), [65.0, 65.0, 100.0]);
+}
+
+#[test]
+fn a_ring_kills_everyone_who_is_not_in_it_and_cannot_fly() {
+    let kills = vec![Call { node: 0, action: CallAction::KillAllOutOfRange }];
+    let (seconds, disable_after, repeat, once, enabled) = (0.1, 9.0, false, false, true);
+    let ring = tree(vec![node(
+        None,
+        [0.0; 3],
+        vec![Part::TimeEvent { seconds, calls: kills, repeat, disable_after, once, enabled }],
+    )]);
+    let mut field = Field::new(Makes { effects: vec![ring], ..Makes::default() }, &[0.0, 5.0, 12.0]);
+    field.brawl.fighters[2].controller.can_fly = true;
+    let at = field.torso(0);
+    field.make(Source::Effect(0), at, None);
+    field.pass(20);
+    assert_eq!([0, 1, 2].map(|player| field.brawl.fighters[player].info.is_dead), [false, true, false]);
+}

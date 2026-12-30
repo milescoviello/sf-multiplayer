@@ -34,3 +34,17 @@ MutlipleRaycastParticles.RayCast	port	crates/characters/src/fighter/saw.rs::Figh
 NoRotation..ctor	inline	crates/characters/src/saw.rs::SawState::late_update	the values a script starts with	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.Start	inline	crates/characters/src/saw.rs::SawState::late_update	empty in the game	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.LateUpdate	inline	crates/characters/src/saw.rs::SawState::late_update		alike in matches/boss-weapons-42-to-46-weapons
+Translate..ctor	inline	crates/stage/src/scripts/translate.rs::Translate::start	the values a script starts with	alike in matches/boss-weapons-53-to-57-players
+Translate.Start	port	crates/stage/src/scripts/translate.rs::Translate::start		alike in matches/boss-weapons-53-to-57-players
+Translate.FixedUpdate	port	crates/stage/src/scripts/translate.rs::Translate::fixed_update		alike in matches/boss-weapons-53-to-57-players
+OutOfBoundsEvent..ctor	inline	crates/stage/src/scripts/out_of_bounds_event.rs::OutOfBoundsEvent::update	has no values	alike in matches/boss-weapons-53-to-57-players
+OutOfBoundsEvent.Start	inline	crates/stage/src/scripts/out_of_bounds_event.rs::OutOfBoundsEvent::update	empty in the game	alike in matches/boss-weapons-53-to-57-players
+OutOfBoundsEvent.Update	port	crates/stage/src/scripts/out_of_bounds_event.rs::OutOfBoundsEvent::update		alike in matches/boss-weapons-53-to-57-players
+OutOfBoundsEvent.Go	port	crates/stage/src/scripts/out_of_bounds_event.rs::OutOfBoundsEvent::go		alike in matches/boss-weapons-53-to-57-players
+TriggerDamageOnce..ctor	inline	crates/characters/src/trigger_damage_once.rs::TriggerDamageOnce::on_trigger_stay	the values a script starts with	alike in matches/boss-weapons-53-to-57-players
+TriggerDamageOnce.Awake	inline	crates/characters/src/trigger_damage_once.rs::TriggerDamageOnce::on_trigger_stay	nobody holds what carries it in the game	alike in matches/boss-weapons-53-to-57-players
+TriggerDamageOnce.OnTriggerStay	port	crates/characters/src/trigger_damage_once.rs::TriggerDamageOnce::on_trigger_stay		alike in matches/boss-weapons-53-to-57-players
+KIllAllOutOfRange..ctor	inline	crates/characters/src/kill_all_out_of_range.rs#go	has no values	alike in matches/boss-ring-manager
+KIllAllOutOfRange.Start	inline	crates/characters/src/kill_all_out_of_range.rs#go	empty in the game	alike in matches/boss-ring-manager
+KIllAllOutOfRange.Update	inline	crates/characters/src/kill_all_out_of_range.rs#go	empty in the game	alike in matches/boss-ring-manager
+KIllAllOutOfRange.GO	port	crates/characters/src/kill_all_out_of_range.rs#go		alike in matches/boss-ring-manager

@@ -13,7 +13,7 @@ pub struct AnimationEvents {
 impl AnimationEvents {
     pub fn of(events: &[AnimationEvent]) -> Self {
         let action = |event: &AnimationEvent| match event.function.as_str() {
-            "Shake" => Some((event.time, CallAction::Shake)),
+            "Shake" => Some((event.time, CallAction::Shake { which: None })),
             _ => None,
         };
         Self { left: events.iter().filter_map(action).collect(), seconds: 0.0 }

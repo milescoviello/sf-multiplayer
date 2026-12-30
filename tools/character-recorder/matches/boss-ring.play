@@ -1,0 +1,15 @@
+match
+steps 570
+maps 43
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 hurt 500 1
+at 380 0 fly 2
+at 390 0 take 55
+at 392 0 aim 0.2 -1
+at 410 0 press punch
+at 420 0 release punch

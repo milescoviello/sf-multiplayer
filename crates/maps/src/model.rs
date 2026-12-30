@@ -233,6 +233,22 @@ pub enum Part {
     SteadyMove {
         speed: f32,
     },
+    Translate {
+        move_vector: [f32; 3],
+        start_curve: Curve,
+        seconds_to_start: f32,
+        seconds_before_starting: f32,
+    },
+    OutOfBoundsEvent {
+        calls: Vec<Call>,
+        min: [f32; 2],
+        max: [f32; 2],
+    },
+    TriggerDamageOnce {
+        damage: f32,
+        force: f32,
+        shake: f32,
+    },
     RemovedOffScreen,
     RemovedOnLevelChange,
     RandomObjects {
@@ -532,7 +548,8 @@ pub enum CallAction {
     EnableCollider { on: bool },
     Wound,
     Shove,
-    Shake,
+    Shake { which: Option<usize> },
+    KillAllOutOfRange,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

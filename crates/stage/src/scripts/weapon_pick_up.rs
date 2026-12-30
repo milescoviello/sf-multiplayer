@@ -51,7 +51,7 @@ impl Script for WeaponPickUp {
     fn on_collision_enter(&mut self, moment: &mut Moment, touch: &Touch) {
         const SHAKE: f32 = 0.1;
         const SOFTENED_BY: f32 = 20.0;
-        moment.happened.push(Happening::Shake((touch.rush * SHAKE).map(|part| part / SOFTENED_BY)));
+        moment.happened.push(Happening::Shake((-touch.rush * SHAKE).map(|part| part / SOFTENED_BY)));
     }
 
     fn update(&mut self, moment: &mut Moment) {

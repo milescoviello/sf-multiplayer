@@ -15,11 +15,11 @@ struct Act {
     words: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Recorded {
     passed: Passed,
     unscaled_time: Option<f64>,
-    random: Option<[u32; 4]>,
+    random: Option<UnityRandom>,
 }
 
 pub struct Script {
@@ -111,10 +111,15 @@ impl Script {
                         frame.unscaled_time = u64::from_str_radix(time, 16).ok().map(f64::from_bits);
                     }
                 }
-                ["draws", _, ref state @ ..] => {
+                ["draws", before, ref state @ ..] => {
                     let state = state.iter().filter_map(|word| word.parse::<i64>().ok()).map(|word| word as u32);
-                    if let Some(frame) = self.recorded.last_mut() {
-                        frame.random = frame.random.or(<[u32; 4]>::try_from(state.collect::<Vec<_>>()).ok());
+                    let state = <[u32; 4]>::try_from(state.collect::<Vec<_>>()).ok().map(UnityRandom::from_state);
+                    let follows_the_sound_of_a_death = before == "AllButOnePlayersDied";
+                    if let Some(frame) = self.recorded.last_mut().filter(|frame| frame.random.is_none()) {
+                        frame.random = match state {
+                            Some(state) if follows_the_sound_of_a_death => Some(state.before_the_last_draw()),
+                            state => state,
+                        };
                     }
                 }
                 _ => {}
@@ -158,12 +163,12 @@ impl Script {
     }
 
     pub fn step(&mut self, game: &mut Game) -> Option<Passed> {
-        let recorded = self.recorded.get(self.frame).copied();
+        let recorded = self.recorded.get(self.frame).cloned();
         if recorded.is_none() && self.clock.is_some() {
             return None;
         }
-        if let Some([x, y, z, w]) = recorded.and_then(|recorded| recorded.random) {
-            game.random = UnityRandom::from_state([x, y, z, w]);
+        if let Some(random) = recorded.as_ref().and_then(|recorded| recorded.random.clone()) {
+            game.random = random;
         }
         if let Some(Recorded { passed, unscaled_time: Some(unscaled_time), .. }) = recorded {
             game.clock.unscaled_time = unscaled_time - f64::from(passed.unscaled_seconds);

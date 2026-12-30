@@ -6,7 +6,7 @@ use sf_physics::unity::{Local, Object, euler_degrees, from_euler_degrees, look_a
 use sf_physics::{BodyId, Scene, ShapeId};
 use sf_stage::Stage;
 
-use crate::devices::{Source, Stuck, shakes};
+use crate::devices::{Source, Stuck, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
 use crate::projectile_bounce::ProjectileBounce;
@@ -65,10 +65,8 @@ impl OnHit {
                     found.faces = impact.faces;
                     found.opens = Opening::called_by(&impact.calls, tree);
                     let explodes = impact.calls.iter().find(|call| call.action == CallAction::Explode);
-                    let shakes = impact.calls.iter().filter(|call| call.action == CallAction::Shake);
-                    let mut shakes = shakes.flat_map(|call| &tree.nodes[call.node as usize].parts);
-                    found.shakes = shakes.find_map(|part| match part {
-                        Part::ShakesTheCamera(shake) => Some(*shake),
+                    found.shakes = impact.calls.iter().find_map(|call| match call.action {
+                        CallAction::Shake { which } => shakes_called(tree, call.node as usize, which).next().copied(),
                         _ => None,
                     });
                     found.explodes = explodes.and_then(|call| {

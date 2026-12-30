@@ -172,6 +172,11 @@ impl<'a> TreeReader<'a> {
                 let disable_after = disable_after.min(f32::MAX);
                 Part::TimeEvent { seconds, calls, repeat, disable_after, once, enabled: true }
             }
+            "OutOfBoundsEvent" => {
+                let calls = scripts::event(data)?;
+                let calls = self.calls(hierarchy, at, calls)?;
+                Part::OutOfBoundsEvent { calls, min: data.floats()?, max: data.floats()? }
+            }
             "CodeAnimation" => self.code_animation(hierarchy, at, data)?,
             "MoveAlongPathUsingForce" => self.path_mover(hierarchy, at, data)?,
             "SnakeAI" => self.snake(hierarchy, at, data)?,
@@ -482,6 +487,17 @@ impl<'a> TreeReader<'a> {
         Ok(index)
     }
 
+    fn place_among_its_kind(node: &RawNode, script: &str, target: Option<&Pointer>) -> Result<Option<usize>> {
+        let mut place = 0;
+        for own in node.components.iter().filter(|own| own.script.as_deref() == Some(script)) {
+            if target.is_some_and(|target| target.key() == own.at.key()) {
+                return Ok(Some(place));
+            }
+            place += usize::from(scripts::open(own.at.read()?)?.0);
+        }
+        Ok(None)
+    }
+
     fn calls(&mut self, hierarchy: &Hierarchy, at: &Pointer, calls: Vec<EventCall>) -> Result<Vec<Call>> {
         let mut found = Vec::new();
         for call in calls {
@@ -505,7 +521,10 @@ impl<'a> TreeReader<'a> {
                 (Some("PlayMoveAnimations"), "GO") => CallAction::PlayMoves,
                 (Some("DamageEvent"), "GO") => CallAction::Wound,
                 (Some("ForceEvent"), "GO") => CallAction::Shove,
-                (Some("AddShake"), "Shake") => CallAction::Shake,
+                (Some("AddShake"), "Shake") => CallAction::Shake {
+                    which: Self::place_among_its_kind(&hierarchy.nodes[node], "AddShake", target.as_ref())?,
+                },
+                (Some("KIllAllOutOfRange"), "GO") => CallAction::KillAllOutOfRange,
                 (Some("TimeEvent"), "Go") => CallAction::FireTimeEvent,
                 (Some("TimeEvent"), "Stop") => CallAction::StopTimeEvent,
                 (Some("TimeEvent"), "StopAndHide") => CallAction::StopAndHideTimeEvent,
@@ -575,6 +594,13 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             Part::LaunchForce { velocity, whole_tree: true, own_forward: data.script_bool()? }
         }
         "MoveObject" => Part::SteadyMove { speed: data.f32()? },
+        "Translate" => {
+            let move_vector = data.floats()?;
+            let start_curve = scripts::curve(data)?;
+            let [seconds_to_start, seconds_before_starting] = data.floats()?;
+            data.script_bool()?;
+            Part::Translate { move_vector, start_curve, seconds_to_start, seconds_before_starting }
+        }
         "RemoveOffScreen" => Part::RemovedOffScreen,
         "RemoveOnLevelChange" => Part::RemovedOnLevelChange,
         "WeaponPickUp" => weapon_pickup(data)?,
@@ -639,6 +665,10 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
             Part::RayCast { mask }
         }
         "SetScaleByRayCast" => Part::SetScaleByRayCast,
+        "TriggerDamageOnce" => {
+            let [damage, force, shake] = data.floats()?;
+            Part::TriggerDamageOnce { damage, force, shake }
+        }
         "TriggerDamage" => Part::BurnsInside { damage_per_second: data.f32()?, push_per_second: data.f32()? },
         "DamagerHolder" => {
             data.pointer()?;
@@ -799,7 +829,9 @@ fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
         Part::Destructible(piece) => &mut piece.calls,
         Part::CodeAnimation(animation) => &mut animation.on_end,
         Part::Impact(impact) => &mut impact.calls,
-        Part::CollisionEvent { calls, .. } | Part::TimeEvent { calls, .. } => calls,
+        Part::CollisionEvent { calls, .. } | Part::TimeEvent { calls, .. } | Part::OutOfBoundsEvent { calls, .. } => {
+            calls
+        }
         other => {
             for node in needed_nodes(other) {
                 *node = new_id(*node).unwrap_or_default();

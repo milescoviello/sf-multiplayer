@@ -253,6 +253,7 @@ impl Game {
             self.count_everyone_as_alive();
         }
         for player in dead {
+            self.draw_for_the_sound_of_a_death();
             self.kill_player(player);
         }
     }

@@ -315,7 +315,6 @@ impl Fighter {
             part.late_update(&self.health_handler);
         }
         self.keep_the_hip_in_line(&mut stage.scene);
-        self.move_the_grip(anatomy);
         self.carry_the_aim(&stage.scene);
         if let Some(held) = &mut self.held
             && let Some((saw, state)) = anatomy.armory[held.weapon].saw.as_ref().zip(held.saw.as_mut())

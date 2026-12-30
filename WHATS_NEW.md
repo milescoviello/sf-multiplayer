@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-29: the waves and the ring of the boss
+
+- The waves of the boss run along the ground to both sides and hurt everyone they pass once: 35 damage and a push up.
+- Three seconds after the ring of the boss appears on the ground, everyone who is not in it and cannot fly is dead.
+- The hand of the boss goes to its gun and no longer beside it.
+- A gun that lies on a map pushes the camera down when it lands. It pushed it up.
+- Two recorded matches with them play the same here in all 1,738 frames, bit for bit.
+
 ## 2026-12-29: the guns of the boss
 
 - A gun of the boss hides after its shot and grows back once it is ready.
@@ -12,8 +20,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - A dropped gun flies and lands as in the game, and one that falls from the sky gets solid at the right moment.
 - A player who stands still keeps the contacts of the feet for exactly as long as in the game, and a bullet pushes a gun
   to the last digit as hard: the engine tells a mass of 60 as 59.999996.
-- Two recorded matches with six guns of the boss play the same here in all 2,208 frames, bit for bit. Two more follow
-  the game for 819 and 863 frames: the waves (#485) and the walls (#486) of the boss are still missing.
+- Two recorded matches with six guns of the boss play the same here in all 2,208 frames, bit for bit. One more follows
+  the game for 863 frames: the walls of the boss (#486) are still missing.
 - Of 2,073,600 pixels, 334 are wrong in a frame with a gun that hides, 423,190 before.
 
 ## 2026-12-29: all ten laser maps are the game's
