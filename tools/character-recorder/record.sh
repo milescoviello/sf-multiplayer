@@ -23,10 +23,11 @@ trap 'rm -rf "$work" "$game/BepInEx/plugins/CharacterRecorder.dll"' EXIT
 export work out game
 export -f windows_path
 cd "$game"
-# The game often hangs while it quits, and its processes outlive the runner.
+# The game often hangs while it quits, and its processes outlive the runner. When its main thread is gone, only the
+# other threads still tell the environment.
 close() {
     for process in /proc/[0-9]*; do
-        if { tr '\0' '\n' < "$process/environ"; } 2>/dev/null | grep -qxF "SF_CHARACTER_OUT=$1" \
+        if grep -qzxF "SF_CHARACTER_OUT=$1" "$process"/task/*/environ 2>/dev/null \
             && [ "$(readlink "$process/exe")" != "$(readlink "/proc/$$/exe")" ]; then
             kill -9 "${process#/proc/}" 2>/dev/null || true
         fi

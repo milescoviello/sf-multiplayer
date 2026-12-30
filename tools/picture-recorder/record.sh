@@ -30,9 +30,10 @@ timeout -k 5 "${SF_PICTURE_SECONDS:-300}" "$SF_PROTON" run "$game/StickFight.exe
     -screen-fullscreen 0 -logFile "$out/unity.log" > "$out/run.log" 2>&1 < /dev/null &
 runner=$!
 while [ ! -e "$out/done" ] && kill -0 "$runner" 2>/dev/null; do sleep 1; done
-# The game often hangs while it quits, and its processes outlive the runner.
+# The game often hangs while it quits, and its processes outlive the runner. When its main thread is gone, only the
+# other threads still tell the environment.
 for process in /proc/[0-9]*; do
-    if { tr '\0' '\n' < "$process/environ"; } 2>/dev/null | grep -qxF "SF_PICTURE_OUT=$SF_PICTURE_OUT" \
+    if grep -qzxF "SF_PICTURE_OUT=$SF_PICTURE_OUT" "$process"/task/*/environ 2>/dev/null \
         && [ "$(readlink "$process/exe")" != "$(readlink "/proc/$$/exe")" ]; then
         kill -9 "${process#/proc/}" 2>/dev/null || true
     fi

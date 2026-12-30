@@ -1,10 +1,12 @@
 #!/bin/bash
-# usage: client-test.sh TEST_DIR LOBBY SECONDS [MAP...]
-# Runs a server with two hidden bot clients in LOBBY. TEST_DIR holds sf-server, server.toml (listening on
-# 127.0.0.1:1338, with a status page), the control token in `token`, and two installs of the game with the
-# player plugins and StickFightGym.dll in c1 and c2. SF_PROTON names Proton's `proton` script.
 set -u
-if [ $# -lt 3 ]; then sed -n '2,5s/^# //p' "$0"; exit 1; fi
+if [ $# -lt 3 ]; then
+  echo "usage: client-test.sh TEST_DIR LOBBY SECONDS [MAP...]
+Runs a server with two hidden bot clients in LOBBY. TEST_DIR holds sf-server, server.toml (listening on
+127.0.0.1:1338, with a status page), the control token in token, and two installs of the game with the
+player plugins and StickFightGym.dll in c1 and c2. SF_PROTON names Proton's proton script."
+  exit 1
+fi
 tools=$(cd "$(dirname "$0")" && pwd)
 cd "$1" || exit 1
 lobby=$2 seconds=$3
@@ -15,7 +17,7 @@ export SF_TEST_PREFIX_ROOT=$here SF_HEADLESS=1 SF_SMOOTH_TRACE=1
 
 clients() {
   for process in /proc/[0-9]*; do
-    { tr '\0' '\n' < "$process/environ"; } 2>/dev/null | grep -q "^STEAM_COMPAT_DATA_PATH=$here/prefix-c" && echo "${process#/proc/}"
+    grep -qz "^STEAM_COMPAT_DATA_PATH=$here/prefix-c" "$process"/task/*/environ 2>/dev/null && echo "${process#/proc/}"
   done
 }
 stop() {
