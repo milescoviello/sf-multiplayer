@@ -4,7 +4,7 @@ use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::pose_rotation;
 use sf_physics::{
     Balance, Body, BodyId, Cast, Combine, Form, Freedom, Give, Joint, JointId, Locks, Push, Scene, Settings, Shape,
-    Shown, Sleep, Surface,
+    Shown, Sleep, Surface, Zone,
 };
 
 const SURFACE: Surface = Surface {
@@ -257,6 +257,8 @@ fn shapes_go_by_the_order_they_were_made_in_also_when_they_take_old_numbers() {
     let foot = add_a_foot(&mut scene, own, 0.4);
     let shapes = scene.shapes_of(own);
     assert!(shapes[1] == foot && shapes[0] > foot, "{shapes:?}");
+    let zone = Zone { body: None, place: at(0.0, 9.0), half: vec3(9.0, 1.0, 1.0), layer: 0 };
+    assert_eq!(scene.shapes_inside(&zone), shapes);
 }
 
 #[test]

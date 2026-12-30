@@ -58,6 +58,7 @@ impl Boxed {
 }
 
 impl Scene {
+    /// Unity tells what stays in a trigger by the address of each shape, and those of a player lie as they were made.
     pub fn shapes_inside(&self, zone: &Zone) -> Vec<ShapeId> {
         let boxed = Boxed { place: self.place_of_the_zone(zone), half: zone.half };
         let meets = |shape: &Shape| {
@@ -65,7 +66,10 @@ impl Scene {
             is_another && self.do_layers_meet(zone.layer, shape.layer)
         };
         let met = self.shapes.iter().enumerate().filter(|(_, shape)| meets(shape));
-        met.filter(|(_, shape)| boxed.overlaps(&shape.form, &self.pose_of(shape))).map(|(id, _)| id).collect()
+        let inside = met.filter(|(_, shape)| boxed.overlaps(&shape.form, &self.pose_of(shape)));
+        let mut inside: Vec<ShapeId> = inside.map(|(id, _)| id).collect();
+        inside.sort_unstable_by_key(|id| self.shapes_made_as[*id]);
+        inside
     }
 
     /// The game reports what is inside a trigger at the start of a step, unless the bounds have parted by its end.

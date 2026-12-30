@@ -87,6 +87,8 @@ impl Scene {
     pub fn add_shape(&mut self, shape: Shape) -> ShapeId {
         let id = self.shape_ids.take();
         fill(&mut self.are_shapes_here, id, true);
+        self.shapes_made += 1;
+        fill(&mut self.shapes_made_as, id, self.shapes_made);
         self.new_shapes.push(id);
         match shape.body {
             Some(body) => self.shapes_of_bodies[body].push(id),

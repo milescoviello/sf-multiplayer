@@ -141,9 +141,9 @@ fn a_step_is_heard_a_tenth_of_a_second_later_and_only_from_who_is_moved_here() {
         (stepped, heard)
     };
     let (stepped, heard) = steps(true);
-    assert!(!heard.is_empty());
+    assert_ne!(heard, [] as [i32; 0]);
     assert!(heard.iter().zip(&stepped).all(|(heard, stepped)| heard - stepped == 6), "{stepped:?} {heard:?}");
-    assert!(steps(false).1.is_empty());
+    assert_eq!(steps(false).1, [] as [i32; 0]);
 }
 
 #[test]
