@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: blocks that wake while others come to rest
+
+- A block that wakes in the step in which another one falls asleep gets its contact numbers, as in the game. They decide
+  the order in which contacts are solved and which limb touches the edge of a map first.
+
 ## 2026-12-30: falling platforms and slow motion
 
 - Platforms that begin to fall in the same frame get their random pushes in the order in which they were stepped on, as in

@@ -305,10 +305,10 @@ impl Scene {
         let is_in_a_sleeping_group = |body: &usize| self.bodies[*body].sleep.asleep && rested[*body];
         sleepers.extend((0..self.bodies.len()).filter(is_in_a_sleeping_group));
         let idle = self.find_contacts(&poses);
+        self.give_back_ids_of_sleepers(&self.resting());
         let resting = self.wake(idle, &poses);
         self.groups.note_who_woke(sleepers.iter().copied().filter(|body| !resting[*body]));
         let Settings { gravity, step_seconds, .. } = self.settings;
-        self.give_back_ids_of_sleepers(&resting);
         for (body, resting) in self.bodies.iter_mut().zip(resting) {
             body.sleep.asleep = resting;
             if resting {
