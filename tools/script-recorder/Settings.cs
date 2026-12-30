@@ -16,6 +16,7 @@ static class Settings
     delegate int Kept(IntPtr name, int otherwise);
     delegate IntPtr KeptText(IntPtr name, IntPtr otherwise);
     delegate byte Knows(IntPtr name);
+    delegate void Forget(IntPtr name);
     delegate IntPtr WriteDown(IntPtr own, byte pretty);
     delegate IntPtr ReadBack(IntPtr text, IntPtr type);
     delegate int Range(int from, int to);
@@ -30,6 +31,7 @@ static class Settings
         Engine.On("PlayerPrefs::GetInt", new Kept((name, otherwise) => Preferences.TryGetValue(Text(name), out object kept) ? (int)kept : otherwise));
         Engine.On("PlayerPrefs::GetString", new KeptText((name, otherwise) => Preferences.TryGetValue(Text(name), out object kept) ? Engine.Address(kept) : otherwise));
         Engine.On("PlayerPrefs::HasKey", new Knows(name => (byte)(Preferences.ContainsKey(Text(name)) ? 1 : 0)));
+        Engine.On("PlayerPrefs::DeleteKey", new Forget(name => Preferences.Remove(Text(name))));
         Engine.On("JsonUtility::ToJson", new WriteDown((own, pretty) => Engine.Address(Write(Engine.At(own)))));
         Engine.On("JsonUtility::FromJson", new ReadBack((text, type) => Engine.Address(Copy(Written[Text(text)]))));
         Engine.On("Random::RandomRangeInt", new Range(Draw));

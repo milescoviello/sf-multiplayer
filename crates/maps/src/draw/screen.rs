@@ -89,6 +89,7 @@ pub struct Click {
     pub element: Option<usize>,
     pub method: String,
     pub flag: bool,
+    pub number: i32,
 }
 
 #[derive(Clone, Debug)]
@@ -145,9 +146,27 @@ pub struct Panel {
     pub animation: usize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arrow {
+    pub element: usize,
+    pub both_arrows: usize,
+    pub right: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Keybindings {
+    pub handler: usize,
+    pub keybind_hud: usize,
+    pub waiting_hud: usize,
+    pub texts: Vec<(usize, String)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct PauseMenu {
     pub screen: Screen,
+    pub options_buttons: Vec<OptionButton>,
+    pub arrows: Vec<Arrow>,
+    pub keybinding_handler: Keybindings,
     pub pause: Panel,
     pub options: Panel,
     pub game_settings: Panel,
@@ -519,6 +538,7 @@ impl Art {
                 element: branch.owner(&self.files, at, reference(call, "m_Target")?)?,
                 method: text(call, "m_MethodName")?,
                 flag: record(call, "m_Arguments")?.flag("m_BoolArgument")?,
+                number: record(call, "m_Arguments")?.integer("m_IntArgument")? as i32,
             })
         };
         let element = |settings: &Record, name: &str| branch.owner(&self.files, &part.at, reference(settings, name)?);
@@ -609,6 +629,9 @@ impl Art {
         let hidden_on_unpause = branch.owner(&self.files, &at, reference(&settings, "HideOnUnpause")?)?;
         Ok(PauseMenu {
             screen: self.screen("Menu")?,
+            options_buttons: self.option_buttons("Menu")?,
+            arrows: self.arrows(&branch)?,
+            keybinding_handler: self.keybinding_handler(&branch)?,
             pause,
             options,
             game_settings,
@@ -617,6 +640,33 @@ impl Art {
             map_selection,
             hidden_on_unpause,
         })
+    }
+
+    fn arrows(&mut self, branch: &Hierarchy) -> Result<Vec<Arrow>> {
+        let mut arrows = Vec::new();
+        for element in 0..branch.nodes.len() {
+            let Some(script) = branch.script(element, "ArrowHandler") else { continue };
+            let Some(both_arrows) = branch.nodes[element].parent else { return fail("an arrow hangs in the air") };
+            let right = self.settings.read(&self.files, &script.at)?.values.flag("right")?;
+            arrows.push(Arrow { element, both_arrows, right });
+        }
+        Ok(arrows)
+    }
+
+    fn keybinding_handler(&mut self, branch: &Hierarchy) -> Result<Keybindings> {
+        let (handler, script) = branch.find_script("KeybindingButtonHandler")?;
+        let settings = self.settings.read(&self.files, &script.at)?.values;
+        let hud = |name: &str| {
+            let owner = branch.owner(&self.files, &script.at, reference(&settings, name)?)?;
+            owner.map_or_else(|| fail(format!("{name} is not in the menu")), Ok)
+        };
+        let (keybind_hud, waiting_hud) = (hud("KeybindHud")?, hud("WaitingHud")?);
+        let mut texts = Vec::new();
+        for element in 0..branch.nodes.len() {
+            let Some(script) = branch.script(element, "KeybindingText") else { continue };
+            texts.push((element, text(&self.settings.read(&self.files, &script.at)?.values, "Keybinding")?));
+        }
+        Ok(Keybindings { handler, keybind_hud, waiting_hud, texts })
     }
 
     pub fn blurred_profile(&mut self) -> Result<PostProcessingProfile> {

@@ -1,10 +1,17 @@
 pub mod announcer;
+#[cfg(test)]
+#[path = "../../game/tests/scripts/answers.rs"]
+mod answers;
 pub mod arena;
+pub mod arrow_handler;
 pub mod audio_manager;
 pub mod board;
 pub mod boss_bars;
 pub mod count_down;
 pub mod devices;
+#[cfg(test)]
+#[path = "../../game/tests/scripts/dice.rs"]
+mod dice;
 pub mod editor_load_save;
 pub mod editor_load_save_ui;
 pub mod event_system;
@@ -12,7 +19,10 @@ pub mod fight;
 pub mod figure;
 pub mod gamepad;
 pub mod gestures;
+pub mod held_keys;
 pub mod hums;
+pub mod keybinding_button_handler;
+pub mod keybinding_text;
 pub mod keys;
 pub mod letters;
 pub mod level_creator;
@@ -30,6 +40,7 @@ pub mod noises;
 pub mod online;
 pub mod online_room;
 pub mod options;
+pub mod options_button;
 pub mod own;
 pub mod painter;
 pub mod particles;
@@ -40,6 +51,8 @@ pub mod place;
 mod post_processing;
 pub mod render;
 pub mod replay;
+pub mod resolution_setting;
+pub mod select_me;
 pub mod shots;
 pub mod show;
 pub mod sight;

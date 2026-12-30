@@ -81,8 +81,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **Scripts:** `tools/game-runtime/run.sh "<game folder>/StickFight_Data" tools/script-recorder OUT_FILE` lets other scripts of
   the game take thousands of random steps the same way, menus with all their buttons included: `Tree.cs` stands in for
   objects inside each other, copies of them, and what is destroyed at the end of a frame. Each row is a script, its steps
-  and a fingerprint of all it answered. `crates/game/tests/scripts` takes the same steps with the same dice in Rust.
-  `SF_TEXTS=FOLDER` keeps the answers of either side to lay them beside each other, `SF_WHY=1` prints why a step failed.
+  and a fingerprint of all it answered. `crates/game/tests/scripts` takes the same steps with the same dice in Rust, and so
+  do the tests of the menus in `sf-client`.
+  `SF_TEXTS=FOLDER` keeps the answers of either side to lay them beside each other, `SF_WHY=1` prints why a step failed, `SF_ONLY=NAME`
+  records only the scripts whose name begins so.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
   characters in the game and records every limb after each step. A play is text: `ground` and `player` lines, then
   `at FRAME PLAYER` with `move X Y`, `aim X Y`, `press` or `release` of `jump`, `punch`, `block` or `throw`,
@@ -132,8 +134,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   without arguments it prints its usage, which also lists the controls. Escape and a controller's Start open and close
   the menu; only its QUIT GAME ends the game. A level number behind the folder opens that level to look at.
   `--watch HOST:PORT LOBBY` joins a lobby and follows it, `--play HOST:PORT LOBBY` plays in it. A local match needs
-  no server: the client plays it with `sf-game`. Settings persist in `sf-client/options.json` under the user config directory;
-  `SF_CLIENT_OPTIONS` overrides that path.
+  no server: the client plays it with `sf-game`. Settings and keys persist in `sf-client/options.json` under the user config
+  directory, with the names and numbers the game saves them by; `SF_CLIENT_OPTIONS` overrides that path.
   `--pictures FOLDER LEVEL...` draws the frozen first moment of each level in a window and saves two pictures: without
   effects, and as on the screen. `--custom FOLDER NAME` opens NAME from FOLDER, a directory of editor maps with one Level.bin per map folder. `--workshop FOLDER ITEM` opens ITEM from FOLDER, a Steam workshop content folder of app 674940, reading the first file in its folder. `--replay FILE` plays a recorded .sfrp match back in the client window. `--match FILE.play FOLDER FRAME...` plays a match by the lines of a `.play` file of `character-recorder`, frame by frame like the recording FILE.steps, and saves a picture of each FRAME. `--speed FILE.play` plays the same match in the window without VSync and without a limit, and prints the pictures a second and the slowest picture of each map. The pictures to compare them with come from the real game:
   `tools/picture-recorder/record.sh GAME_DIR OUT_DIR LEVEL...`. They hold game art and stay local. The recorder

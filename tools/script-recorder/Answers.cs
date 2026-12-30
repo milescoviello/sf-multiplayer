@@ -21,6 +21,7 @@ class Answers : IDisposable
 
     public void Row(string script, int steps, Action<int> step)
     {
+        if (!script.StartsWith(Environment.GetEnvironmentVariable("SF_ONLY") ?? "")) return;
         text.Length = 0;
         Dice.Begin(script);
         for (int i = 0; i < steps; i++)

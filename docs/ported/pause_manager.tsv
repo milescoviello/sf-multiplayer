@@ -1,0 +1,62 @@
+PauseManager.Start	inline	crates/client/src/pause_manager.rs::PauseManager::new	switching buttons off does nothing	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.Update	port	crates/client/src/pause_manager.rs::PauseManager::update		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.CheckKeyboardInput	port	crates/client/src/pause_manager.rs::PauseManager::check_keyboard_input		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.CheckControllerInput	port	crates/client/src/pause_manager.rs::PauseManager::check_controller_input		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.OpenMapSelect	port	crates/client/src/pause_manager.rs::PauseManager::open_map_select		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.CloseMapSelect	port	crates/client/src/pause_manager.rs::PauseManager::close_map_select		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.OpenWeaponSelect	port	crates/client/src/pause_manager.rs::PauseManager::open_weapon_select		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.CloseWeaponSelect	port	crates/client/src/pause_manager.rs::PauseManager::close_weapon_select		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.Resume	port	crates/client/src/pause_manager.rs::PauseManager::resume		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.Pause	port	crates/client/src/pause_manager.rs::PauseManager::pause		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.Options	port	crates/client/src/pause_manager.rs::PauseManager::options		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.GameSettings	port	crates/client/src/pause_manager.rs::PauseManager::game_settings		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.Keybindings	port	crates/client/src/pause_manager.rs::PauseManager::keybindings		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.BackToPause	port	crates/client/src/pause_manager.rs::PauseManager::back_to_pause		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.FixShit	port	crates/client/src/pause_manager.rs::PauseManager::fix_shit		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.Restart	port	crates/client/src/pause_manager.rs::PauseManager::restart	without the message to the maker of the engine	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.Quit	port	crates/client/src/pause_manager.rs::PauseManager::quit	without the message to the maker of the engine	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.EndPause	inline	crates/client/src/pause_manager.rs::PauseManager::resume	the coroutine waits in pauses_that_end	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.<EndPause>c__Iterator2.MoveNext	port	crates/client/src/pause_manager.rs::PauseManager::end_pause		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.AddOnMapSelectOpenAction	inline	crates/client/src/pause_manager.rs::PauseManager::open_map_select	Request::OpenMapSelect	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.AddOnMapSelectCloseAction	inline	crates/client/src/pause_manager.rs::PauseManager::close_map_select	Request::CloseMapSelect	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.SetButtonState	inline	crates/client/src/pause_manager.rs::PauseManager::new	the game only calls it with false, which does nothing	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+PauseManager.GoToLevelEditor	own	crates/client/src/pause_manager.rs::PauseManager::go_to_level_editor	missing: the editor is not opened yet
+PauseManager.StartPause	missing		nothing calls it
+PauseManager.<StartPause>c__Iterator1.MoveNext	missing		nothing calls it
+PauseManager.ToOptions	missing		nothing calls it
+PauseManager.<ToOptions>c__Iterator3.MoveNext	missing		nothing calls it
+PauseManager.ToPause	missing		nothing calls it
+PauseManager.<ToPause>c__Iterator4.MoveNext	missing		nothing calls it
+SelectMe.Awake	inline	crates/client/src/pause_manager.rs::PauseManager::new	every script knows the menu it is in	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+SelectMe.Start	inline	crates/client/src/pause_manager.rs::PauseManager::new	every script knows the menu it is in	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+SelectMe.Update	port	crates/client/src/select_me.rs::PauseManager::update_select_me		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+SelectMe.Select	port	crates/client/src/select_me.rs::PauseManager::select		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+SelectMe.SetSelected	inline	crates/client/src/select_me.rs::PauseManager::select	the coroutine waits in selections	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+SelectMe.<SetSelected>c__Iterator0.MoveNext	inline	crates/client/src/pause_manager.rs::PauseManager::end_of_frame		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+SelectMe.CheckUsable	port	crates/client/src/select_me.rs::PauseManager::check_usable		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+ArrowHandler.Awake	inline	crates/client/src/arrow_handler.rs::ArrowHandler::new		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+ArrowHandler.Update	port	crates/client/src/arrow_handler.rs::PauseManager::update_the_arrow		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+ArrowHandler.SetSelected	inline	crates/client/src/arrow_handler.rs::PauseManager::update_the_arrow	the coroutine waits in selections	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+ArrowHandler.<SetSelected>c__Iterator0.MoveNext	port	crates/client/src/arrow_handler.rs::PauseManager::go_back_from_the_arrow		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.Start	port	crates/client/src/options_button.rs::OptionsButton::start		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.Init	port	crates/client/src/options_button.rs::OptionsButton::init		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.LockButton	port	crates/client/src/options_button.rs::OptionsButton::lock_button		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.UnlockButton	port	crates/client/src/options_button.rs::OptionsButton::unlock_button		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.MoveIndexRight	port	crates/client/src/options_button.rs::OptionsButton::move_index_right		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.MoveIndexLeft	port	crates/client/src/options_button.rs::OptionsButton::move_index_left		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.FindObject	port	crates/client/src/board.rs::Board::find_object		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.get_Locked	inline	crates/client/src/options_button.rs::OptionsButton::init	the field locked	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+OptionsButton.OpenWeaponScreen	port	crates/client/src/pause_manager.rs::PauseManager::open_weapon_screen		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.Update	port	crates/client/src/keybinding_button_handler.rs::PauseManager::update_the_keybindings		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.GetInput	port	crates/client/src/keybinding_button_handler.rs#get_input		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.ExitWaitingState	port	crates/client/src/keybinding_button_handler.rs::PauseManager::exit_waiting_state		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.WaitForInput	inline	crates/client/src/keybinding_button_handler.rs::PauseManager::setup_action		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.SetupAction#2	port	crates/client/src/keybinding_button_handler.rs::PauseManager::setup_action		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.SetupAction	inline	crates/client/src/pause_manager.rs::PauseManager::invoke	what a button calls	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.SetupActionAlt	inline	crates/client/src/pause_manager.rs::PauseManager::invoke	what a button calls	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingButtonHandler.SetKeybinding	own	crates/client/src/keybinding_button_handler.rs::PauseManager::update_the_keybindings	missing: the keys of someone who already plays
+KeybindingButtonHandler.ResetBindings	own	crates/client/src/keybinding_button_handler.rs::PauseManager::reset_bindings	missing: the keys of someone who already plays
+KeybindingText.OnEnable	inline	crates/client/src/pause_manager.rs::PauseManager::set_active		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+KeybindingText.UpdateText	port	crates/client/src/keybinding_text.rs::KeybindingText::update_text		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
+ResolutionSetting.Awake	port	crates/client/src/resolution_setting.rs#awake		recorded in crates/game/tests/scripts/answers.tsv#ResolutionSetting
+ResolutionSetting.<Awake>m__0	inline	crates/game/src/options_holder.rs::OptionsHolder::sorted_resolutions		recorded in crates/game/tests/scripts/answers.tsv#ResolutionSetting

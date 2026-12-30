@@ -49,6 +49,10 @@ impl CodeAnimation {
         self.current_loops = self.own.loops;
     }
 
+    pub fn is_playing(&self) -> bool {
+        !self.coroutines.is_empty()
+    }
+
     pub fn after_the_updates(&mut self, frame: Frame, target: &mut impl AnimationTarget) {
         for state in self.coroutines.due_after_the_updates() {
             self.animation(state, frame, target);

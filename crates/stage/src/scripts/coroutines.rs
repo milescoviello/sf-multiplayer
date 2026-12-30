@@ -55,6 +55,10 @@ impl<R> Coroutines<R> {
         self.waiting.iter().any(|(until, _)| matches!(until, Until::EndOfFrame))
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
+    }
+
     pub fn stop_all(&mut self) {
         self.waiting.clear();
     }

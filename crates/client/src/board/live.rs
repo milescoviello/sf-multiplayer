@@ -112,6 +112,10 @@ impl Live {
         }
     }
 
+    pub fn is_playing(&self) -> bool {
+        self.code_animation.as_ref().is_some_and(CodeAnimation::is_playing)
+    }
+
     pub fn state1(&mut self) -> Option<&mut bool> {
         self.state_animation.as_mut().map(|animation| &mut animation.state1)
     }

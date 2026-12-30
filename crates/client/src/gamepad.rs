@@ -38,7 +38,7 @@ fn trigger_value(value: f32) -> f32 {
     }
 }
 
-fn circular_dead_zone(x: f32, y: f32) -> [f32; 2] {
+pub(crate) fn circular_dead_zone(x: f32, y: f32) -> [f32; 2] {
     let magnitude = x.hypot(y);
     if magnitude < LOWER_DEAD_ZONE {
         return [0.0; 2];

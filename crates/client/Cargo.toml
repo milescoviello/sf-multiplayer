@@ -17,6 +17,7 @@ pollster = "0.4"
 serde_json.workspace = true
 sf-characters.workspace = true
 sf-game.workspace = true
+sf-incontrol.workspace = true
 sf-maps.workspace = true
 sf-physics.workspace = true
 sf-protocol.workspace = true

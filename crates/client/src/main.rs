@@ -26,7 +26,7 @@ B or F and uses A and D to run, W to jump, S to duck, the mouse to aim, its left
 right button to block. Each gamepad joins by pressing any of its buttons. Without a gamepad, the arrow keys join a second
 keyboard player: it moves and jumps with the arrows, punches with Right Shift, throws with Right Control, blocks with
 Right Alt and aims in the direction it runs.
-Escape opens and closes the menu, F11 toggles fullscreen.
+Escape opens and closes the menu, Alt and Enter toggle fullscreen.
 LEVEL opens one level to look at: arrow keys change the level, drag and scroll to look around, R resets the view and E
 switches the effects.
 SF_CLIENT_OPTIONS overrides the options file path.

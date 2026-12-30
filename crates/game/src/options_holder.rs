@@ -154,13 +154,7 @@ impl OptionsHolder {
             resolution: Resolution::default(),
             fullscreen: self.fullscreen == 0,
         };
-        let mut list: Vec<Resolution> = Vec::new();
-        for resolution in resolutions {
-            if !list.contains(resolution) {
-                list.push(*resolution);
-            }
-        }
-        sort(&mut list, &|one, other| one.width.cmp(&other.width));
+        let list = Self::sorted_resolutions(resolutions);
         let chosen = usize::try_from(self.resolution_index).ok().and_then(|index| list.get(index));
         if let Some(resolution) = chosen {
             applied.resolution = *resolution;
@@ -168,6 +162,17 @@ impl OptionsHolder {
         }
         preferences.insert("Resolution".into(), list.len() as i32 - 1);
         if list.is_empty() { None } else { self.check_options(preferences, resolutions, network) }
+    }
+
+    pub fn sorted_resolutions(resolutions: &[Resolution]) -> Vec<Resolution> {
+        let mut list: Vec<Resolution> = Vec::new();
+        for resolution in resolutions {
+            if !list.contains(resolution) {
+                list.push(*resolution);
+            }
+        }
+        sort(&mut list, &|one, other| one.width.cmp(&other.width));
+        list
     }
 
     pub fn get_options_data(&self, preferences: &Preferences) -> [u8; 4] {
