@@ -20,6 +20,7 @@ pub enum LocalDevice {
     Keyboard,
     KeyboardSecond,
     Pad(gilrs::GamepadId),
+    Bot(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +71,9 @@ pub fn settings_for(device: LocalDevice) -> HandsSettings {
         }
         LocalDevice::KeyboardSecond => {
             HandsSettings { bindings: Bindings::local_second(), gamepad: GamepadChoice::None, has_mouse: false }
+        }
+        LocalDevice::Bot(_) => {
+            HandsSettings { bindings: Bindings::none(), gamepad: GamepadChoice::None, has_mouse: false }
         }
         LocalDevice::Pad(id) => {
             HandsSettings { bindings: Bindings::none(), gamepad: GamepadChoice::Device(id), has_mouse: false }

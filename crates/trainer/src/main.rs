@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use sf_trainer::bot::Bot;
-use sf_trainer::compare::{Fighter, Score, compare};
+use sf_trainer::compare::{Score, compare};
+use sf_trainer::foresight::Foresight;
+use sf_trainer::head::Fighter;
 use sf_trainer::settings::Settings;
 use sf_trainer::training::Training;
 use sf_world::GameFiles;
@@ -14,6 +16,8 @@ use signal_hook::flag;
 const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare GAME_DATA ONE.bot OTHER.bot [FIGHTS]";
 const FIGHTS: usize = 1000;
 const SPARRING: &str = "sparring";
+const THINKING_AHEAD: &str = "think:";
+const DECISIVE: &str = "decisive:";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -65,7 +69,18 @@ fn train(data: &str, folder: &str, settings: Option<&str>) -> Result<(), String>
 }
 
 fn fighter(name: &str) -> Result<Fighter, String> {
-    if name == SPARRING { Ok(Fighter::Sparring) } else { Ok(Fighter::Bot(Box::new(Bot::load(Path::new(name))?))) }
+    if name == SPARRING {
+        return Ok(Fighter::Sparring);
+    }
+    let load = |path: &str| Bot::load(Path::new(path)).map(Arc::new);
+    if let Some((decisiveness, path)) = name.strip_prefix(DECISIVE).and_then(|rest| rest.split_once(':')) {
+        let decisiveness = decisiveness.parse().map_err(|_| USAGE)?;
+        return Ok(Fighter::Decisive(load(path)?, decisiveness));
+    }
+    match name.strip_prefix(THINKING_AHEAD) {
+        Some(path) => Ok(Fighter::ThinkingAhead(load(path)?, Foresight::default())),
+        None => Ok(Fighter::Bot(load(name)?)),
+    }
 }
 
 fn compare_bots(data: &str, names: [&str; 2], fights: usize) -> Result<(), String> {

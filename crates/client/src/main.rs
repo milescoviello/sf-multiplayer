@@ -1,6 +1,7 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
+use sf_client::bots::Bots;
 use sf_client::link::{Role, user_with_account};
 use sf_client::pictures;
 use sf_client::speaker::Speaker;
@@ -19,6 +20,7 @@ usage: sf-client GAME_DATA [--silent]
        sf-client GAME_DATA --replay FILE [--silent]
        sf-client GAME_DATA --match PLAY FOLDER FRAME...
        sf-client GAME_DATA --speed PLAY
+       sf-client GAME_DATA --bots FOLDER [think | sparring | me | me-think | OTHER.bot]
 
 GAME_DATA is the StickFight_Data folder of the installed game. Alone it starts the game: everyone who presses a key or a
 button joins, up to four players, and the match starts when one is left. The keyboard player joins with W, A, S, D, C, V,
@@ -42,6 +44,10 @@ LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
 --match plays a match by the lines of PLAY.play, frame by frame like the recording PLAY.steps, and saves FRAME.png in
 FOLDER for each FRAME.
 --speed plays the same match without a limit and prints the pictures a second and the slowest picture of each map.
+--bots shows the newest bot of a training in FOLDER fighting itself, the fixed opponent or another bot; with
+think it plays every choice on for a moment before it decides, and the other one does not. With
+me it fights whoever sits at the keyboard, with me-think it thinks ahead as well. After each
+round it takes the bot saved last. Whoever joins fights along.
 --silent plays no music.";
 
 fn speaker(data: &str, silent: bool) -> Option<Speaker> {
@@ -93,7 +99,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                 Album { recording: play.into(), folder: folder.into(), frames },
             )
         }
-        [data] if !data.starts_with("--") => window::go_local(Path::new(data), speaker(data, silent)),
+        [data, "--bots", folder, ref other @ ..] if other.len() < 2 => {
+            let bots = Bots::open(Path::new(folder), other.first().copied())?;
+            window::go_local(Path::new(data), speaker(data, silent), Some(bots))
+        }
+        [data] if !data.starts_with("--") => window::go_local(Path::new(data), speaker(data, silent), None),
         [data, level] => window::run(Path::new(data), level.parse()?, speaker(data, silent)),
         _ => {
             eprintln!("{USAGE}");

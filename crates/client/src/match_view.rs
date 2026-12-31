@@ -50,6 +50,7 @@ pub struct MatchView {
     shown: Drawn,
     coming: Option<Drawn>,
     coming_map_name: Option<String>,
+    caption: Option<String>,
     lost_boss_weapons: Vec<u32>,
     on_the_loading_screen: Vec<OnScreen>,
 }
@@ -71,6 +72,7 @@ impl MatchView {
             shown: Drawn::Room { places },
             coming: None,
             coming_map_name: None,
+            caption: None,
             lost_boss_weapons: vec![],
             on_the_loading_screen: vec![],
         }
@@ -95,6 +97,16 @@ impl MatchView {
         }
     }
 
+    pub fn name_the_players(&mut self, names: &[String], caption: &str) {
+        if self.caption.as_deref() != Some(caption)
+            && let Some(announcer) = &mut self.show.props.announcer
+        {
+            announcer.name_the_players(names);
+            announcer.assign_author_text(caption);
+        }
+        self.caption = Some(caption.into());
+    }
+
     pub fn show_the_frame(&mut self, game: &mut Game, passed: &Passed) -> Option<MapTurn> {
         let Passed { seconds, unscaled_seconds, realtime_seconds, pause_time } = *passed;
         let frame = Frame { seconds, unscaled_seconds, pause_time };
@@ -113,6 +125,10 @@ impl MatchView {
         let level = level.and_then(|level| game.brawl.levels.get(&level));
         self.map_sounds.update(level, &game.stage, seconds);
         if let Some(announcer) = &mut self.show.props.announcer {
+            if self.caption.is_some() {
+                let fight = Fight::of(game);
+                announcer.follow_the_names_all_the_time(|slot| fight.torso(slot));
+            }
             announcer.step(frame, realtime_seconds);
         }
         if let Some(bars) = &mut self.show.props.boss_bars {
@@ -153,7 +169,7 @@ impl MatchView {
                 if let Some(name) = self.coming_map_name.take()
                     && let Some(announcer) = &mut self.show.props.announcer
                 {
-                    announcer.assign_new_map(&name, "Landfall");
+                    announcer.assign_new_map(&name, self.caption.as_deref().unwrap_or("Landfall"));
                 }
                 Some(MapTurn::Leave)
             }
@@ -164,6 +180,7 @@ impl MatchView {
                 }
                 Some(MapTurn::Show)
             }
+            Happening::MapInfoHides if self.caption.is_some() => None,
             Happening::MapInfoHides => {
                 self.show.props.announcer.iter_mut().for_each(Announcer::hide_map_info);
                 None

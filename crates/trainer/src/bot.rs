@@ -3,12 +3,12 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::actions::LOGITS;
-use crate::features::FEATURES;
 use crate::file;
 use crate::network::{Network, Shape};
 use crate::settings::Settings;
+use crate::sight::FEATURES;
 
-const KIND: &str = "sf-bot 1";
+const KIND: &str = "sf-bot 4";
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct About {

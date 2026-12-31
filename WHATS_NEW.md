@@ -3,6 +3,17 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: bots that find their way, and a window to watch and fight them
+
+- Bots train under every setting of a match and see much more: the way around walls, pits, lasers and other dangers, snakes,
+  the real direction of a weapon, and what happened a moment ago. They begin with a few rules written by hand (block what
+  is about to hit, run with punches, take weapons, shoot only when it hits) and learn from there. Trainings from before
+  cannot go on.
+- A bot can think ahead: it plays a dozen choices on for a moment and takes the best. Without more training such a bot won
+  71 of 72 fights against itself. Trainings learn from what it finds.
+- `sf-client GAME_DATA --bots FOLDER` shows the newest bot of a training in a window, with its generation, and
+  `--bots FOLDER me-think` lets it fight whoever sits at the keyboard.
+
 ## 2026-12-31: kills, falls and wins count for the achievements
 
 - The client without Unity counts what a player does for the 28 achievements of the game: kills in a row and in a round,

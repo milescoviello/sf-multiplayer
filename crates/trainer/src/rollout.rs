@@ -1,17 +1,23 @@
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
-use crate::actions::{Choice, LOGITS, draw};
-use crate::arena::{Arena, Ending};
-use crate::features::FEATURES;
+use crate::actions::{Choice, LOGITS, Urge, draw, usual_shares};
+use crate::aim::{self, Aims};
+use crate::arena::{Arena, Ending, no_aims};
+use crate::habits::Habits;
+use crate::instinct::instinct;
 use crate::league::{League, OlderBot};
 use crate::network::{Activations, Network, Sparse};
-use crate::settings::Settings;
+use crate::settings::{LeagueSettings, Settings};
+use crate::sight::FEATURES;
+use crate::starts::Starts;
 
 #[derive(Clone, Debug, Default)]
 pub struct Samples {
     ends: Vec<usize>,
     columns: Vec<u16>,
     values: Vec<f32>,
+    pub urges: Vec<Urge>,
     pub choices: Vec<Choice>,
     pub log_shares: Vec<f32>,
     pub worths: Vec<f32>,
@@ -31,6 +37,7 @@ impl Samples {
         self.ends.clear();
         self.columns.clear();
         self.values.clear();
+        self.urges.clear();
         self.choices.clear();
         self.log_shares.clear();
         self.worths.clear();
@@ -42,12 +49,13 @@ impl Samples {
         Sparse { columns: &self.columns[place.clone()], values: &self.values[place] }
     }
 
-    pub fn push(&mut self, features: &[f32], choice: Choice, log_share: f32, worth: f32) -> usize {
+    pub fn push(&mut self, features: &[f32], urge: Urge, choice: Choice, log_share: f32, worth: f32) -> usize {
         for (column, value) in features.iter().enumerate().filter(|(_, value)| **value != 0.0) {
             self.columns.push(column as u16);
             self.values.push(*value);
         }
         self.ends.push(self.columns.len());
+        self.urges.push(urge);
         self.choices.push(choice);
         self.log_shares.push(log_share);
         self.worths.push(worth);
@@ -60,16 +68,22 @@ impl Samples {
 pub struct Tally {
     pub fights: u64,
     pub fights_nobody_won: u64,
+    pub broken_matches: u64,
     pub decisions_in_fights: u64,
     pub against_older_bots: Vec<(u64, f32)>,
+    pub against_the_fixed_opponent: Vec<f32>,
+    pub habits: Habits,
 }
 
 impl Tally {
     pub fn add(&mut self, other: Self) {
         self.fights += other.fights;
         self.fights_nobody_won += other.fights_nobody_won;
+        self.broken_matches += other.broken_matches;
         self.decisions_in_fights += other.decisions_in_fights;
         self.against_older_bots.extend(other.against_older_bots);
+        self.against_the_fixed_opponent.extend(other.against_the_fixed_opponent);
+        self.habits.add(&other.habits);
     }
 }
 
@@ -100,7 +114,25 @@ pub struct Table {
     pub tally: Result<Tally, String>,
     pub took: Duration,
     random: fastrand::Rng,
-    opponent: Option<OlderBot>,
+    opponent: Opponent,
+    seat_of_the_learner: usize,
+}
+
+enum Opponent {
+    Itself,
+    Older(OlderBot),
+    Fixed,
+}
+
+impl Opponent {
+    fn choose(league: &League, settings: &LeagueSettings, random: &mut fastrand::Rng) -> Self {
+        let place = random.f32();
+        if place < settings.share_against_the_fixed_opponent {
+            return Self::Fixed;
+        }
+        let is_older = place < settings.share_against_the_fixed_opponent + settings.share_against_older_bots;
+        league.choose(random).filter(|_| is_older).map_or(Self::Itself, Self::Older)
+    }
 }
 
 pub struct Mind {
@@ -115,7 +147,7 @@ impl Mind {
         Self { at: Activations::of(network.shape), features: vec![0.0; FEATURES], columns: vec![], values: vec![] }
     }
 
-    pub fn think(&mut self, network: &Network) -> (&[f32], f32) {
+    pub fn think(&mut self, network: &Network, urge: Urge) -> (&[f32], f32) {
         self.columns.clear();
         self.values.clear();
         for (column, value) in self.features.iter().enumerate().filter(|(_, value)| **value != 0.0) {
@@ -123,6 +155,9 @@ impl Mind {
             self.values.push(*value);
         }
         network.forward(Sparse { columns: &self.columns, values: &self.values }, &mut self.at);
+        for (output, usual) in self.at.outputs.iter_mut().zip(usual_shares(urge)) {
+            *output += usual.max(f32::MIN_POSITIVE).ln();
+        }
         (&self.at.outputs[..LOGITS], self.at.outputs[LOGITS])
     }
 }
@@ -135,66 +170,75 @@ impl Table {
             tally: Ok(Tally::default()),
             took: Duration::ZERO,
             random: fastrand::Rng::with_seed(seed),
-            opponent: None,
+            opponent: Opponent::Itself,
+            seat_of_the_learner: 0,
         }
     }
 
-    pub fn play(&mut self, network: &Network, league: &League, settings: &Settings) {
+    pub fn play(&mut self, network: &Network, league: &League, starts: &Starts, settings: &Settings) {
         let began = Instant::now();
-        self.tally = self.fight(network, league, settings);
+        let fight = AssertUnwindSafe(|| self.fight(network, league, starts, settings));
+        self.tally = catch_unwind(fight).unwrap_or_else(|_| self.give_up_a_broken_match(starts));
         self.took = began.elapsed();
     }
 
-    fn fight(&mut self, network: &Network, league: &League, settings: &Settings) -> Result<Tally, String> {
+    // The game's physics now and then ends in numbers that are none. That costs this match and not the training.
+    fn give_up_a_broken_match(&mut self, starts: &Starts) -> Result<Tally, String> {
         self.samples.clear();
-        let players = settings.players;
+        self.opponent = Opponent::Itself;
+        self.arena.begin_again(starts)?;
+        Ok(Tally { broken_matches: 1, ..Tally::default() })
+    }
+
+    fn fight(
+        &mut self,
+        network: &Network,
+        league: &League,
+        starts: &Starts,
+        settings: &Settings,
+    ) -> Result<Tally, String> {
+        self.samples.clear();
+        let players = self.arena.players;
         let mut tally = Tally::default();
         let mut tracks: Vec<Track> = (0..players).map(|_| Track::default()).collect();
         let mut mind = Mind::of(network);
         for _ in 0..settings.decisions_per_round_of_learning {
-            let mut choices = vec![Choice::default(); players];
-            let mut toward = vec![[1.0, 0.0]; players];
-            let mut learns = vec![false; players];
-            for seat in 0..players {
-                if !self.arena.is_alive(seat) {
-                    continue;
-                }
-                toward[seat] = self.arena.look(seat, &mut mind.features)?;
-                let older = self.opponent.as_ref().filter(|_| seat > 0);
-                let (logits, worth) = mind.think(older.map_or(network, |bot| &bot.network));
-                let (choice, log_share) = draw(logits, &mut self.random);
-                choices[seat] = choice;
-                if older.is_none() {
-                    learns[seat] = true;
-                    tracks[seat].samples.push(self.samples.push(&mind.features, choice, log_share, worth));
-                }
-            }
-            let turn = self.arena.step(&choices, &toward)?;
+            let (choices, aims, learns) = self.decide(network, &mut tracks, &mut mind);
+            let turn = self.arena.step(&choices, &aims);
             for seat in (0..players).filter(|seat| learns[*seat]) {
                 let is_end = turn.ending.is_some() || !self.arena.is_alive(seat);
                 tracks[seat].rewards.push(turn.rewards[seat]);
                 tracks[seat].is_end.push(is_end);
             }
             tally.decisions_in_fights += 1;
-            if let Some(ending) = turn.ending {
-                tally.fights += 1;
-                tally.fights_nobody_won += u64::from(ending == Ending::Undecided);
-                if let Some(bot) = &self.opponent {
-                    let score = match ending {
-                        Ending::Won(0) => 1.0,
-                        Ending::Won(_) => 0.0,
-                        Ending::Undecided => 0.5,
-                    };
-                    tally.against_older_bots.push((bot.name, score));
-                }
-                self.opponent = league.choose(settings.league.share_against_older_bots, &mut self.random);
+            for (seat, habits) in turn.habits.iter().enumerate().filter(|(seat, _)| learns[*seat]) {
+                tally.habits.add(habits);
+                tally.habits.fights += u64::from(turn.ending.is_some() || !self.arena.is_alive(seat));
             }
+            let is_lost = !matches!(self.opponent, Opponent::Itself) && !self.arena.is_alive(self.seat_of_the_learner);
+            if turn.ending.is_none() && !is_lost {
+                continue;
+            }
+            tally.fights += 1;
+            tally.fights_nobody_won += u64::from(turn.ending == Some(Ending::Undecided));
+            let score = match turn.ending {
+                Some(Ending::Won(seat)) if seat == self.seat_of_the_learner => 1.0,
+                Some(Ending::Undecided) => 0.5,
+                Some(Ending::Won(_)) | None => 0.0,
+            };
+            match &self.opponent {
+                Opponent::Itself => {}
+                Opponent::Older(bot) => tally.against_older_bots.push((bot.name, score)),
+                Opponent::Fixed => tally.against_the_fixed_opponent.push(score),
+            }
+            self.opponent = Opponent::choose(league, &settings.league, &mut self.random);
+            self.seat_of_the_learner = self.random.usize(..players);
+            self.arena.begin_again(starts)?;
         }
         for (seat, track) in tracks.iter().enumerate() {
-            let goes_on = track.is_end.last().is_some_and(|is_end| !is_end);
-            let worth = if goes_on {
-                self.arena.look(seat, &mut mind.features)?;
-                mind.think(network).1
+            let worth = if track.is_end.last().is_some_and(|is_end| !is_end) {
+                self.arena.look(seat, &mut mind.features);
+                mind.think(network, self.arena.urge(seat)).1
             } else {
                 0.0
             };
@@ -202,18 +246,50 @@ impl Table {
         }
         Ok(tally)
     }
+
+    fn decide(
+        &mut self,
+        network: &Network,
+        tracks: &mut [Track],
+        mind: &mut Mind,
+    ) -> (Vec<Choice>, Vec<Aims>, Vec<bool>) {
+        let players = self.arena.players;
+        let (mut choices, mut aims) = (vec![Choice::default(); players], no_aims(players));
+        let mut learns = vec![false; players];
+        for seat in (0..players).filter(|seat| self.arena.is_alive(*seat)).collect::<Vec<_>>() {
+            if matches!(self.opponent, Opponent::Fixed) && seat != self.seat_of_the_learner {
+                choices[seat] = instinct(&self.arena.game, &self.arena.eyes, seat);
+                aims[seat] = aim::aims(&self.arena.game, seat);
+                continue;
+            }
+            aims[seat] = self.arena.look(seat, &mut mind.features);
+            let urge = self.arena.urge(seat);
+            let older = match &self.opponent {
+                Opponent::Older(bot) if seat != self.seat_of_the_learner => Some(&bot.network),
+                _ => None,
+            };
+            let (logits, worth) = mind.think(older.map_or(network, |older| older), urge);
+            let (choice, log_share) = draw(logits, &mut self.random);
+            choices[seat] = choice;
+            if older.is_none() {
+                learns[seat] = true;
+                tracks[seat].samples.push(self.samples.push(&mind.features, urge, choice, log_share, worth));
+            }
+        }
+        (choices, aims, learns)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Samples, Track};
-    use crate::actions::Choice;
+    use crate::actions::{Choice, Urge};
 
     #[test]
     fn a_reward_reaches_back_to_what_led_there_but_not_into_the_fight_before() {
         let mut samples = Samples::default();
         for worth in [0.0, 0.5, 0.25] {
-            samples.push(&[0.0, 1.0, 0.0, 2.0], Choice::default(), 0.0, worth);
+            samples.push(&[0.0, 1.0, 0.0, 2.0], Urge::default(), Choice::default(), 0.0, worth);
         }
         let track = Track { samples: vec![0, 1, 2], rewards: vec![1.0, 0.0, -1.0], is_end: vec![true, false, false] };
         track.weigh(&mut samples, 0.5, 0.5, 0.5);

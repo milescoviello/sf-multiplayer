@@ -1,7 +1,10 @@
 use std::fmt;
 
-use sf_characters::Limb;
-use sf_game::{Game, PlayerReward};
+use sf_game::Game;
+
+use crate::aim::living_enemies;
+use crate::outcome::{Outcome, fighter_in};
+use crate::view::hip;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Habits {
@@ -24,23 +27,22 @@ pub struct Habits {
 }
 
 impl Habits {
-    pub(crate) fn note(&mut self, game: &Game, seat: usize, own: &PlayerReward) {
-        let players = &game.controller_handler.players;
-        let fighter = &game.brawl.fighters[players[seat].fighter];
-        self.frames += u64::from(!fighter.info.is_dead);
-        self.frames_with_a_weapon += u64::from(!fighter.info.is_dead && fighter.held.is_some());
+    pub(crate) fn note(&mut self, game: &Game, seat: usize, own: &Outcome, was_alive: bool) {
+        let fighter = fighter_in(game, seat);
+        self.frames += u64::from(was_alive);
+        self.frames_with_a_weapon += u64::from(was_alive && fighter.held.is_some());
         let damage = if fighter.held.is_some() { &mut self.damage_with_a_weapon } else { &mut self.damage_by_hand };
         *damage += f64::from(own.damage_dealt);
         self.damage_taken += f64::from(own.damage_taken);
         self.kills += u64::from(own.kills);
         self.deaths += u64::from(own.deaths);
         self.falls += u64::from(own.falls);
-        self.shots += u64::from(own.bullets_shot);
-        self.hits += u64::from(own.bullets_hit);
-        self.punches += u64::from(own.punches_landed);
+        self.shots += u64::from(own.shots);
+        self.hits += u64::from(own.hits);
+        self.punches += u64::from(own.punches);
         self.blocks += u64::from(own.blocks);
-        self.weapons += u64::from(own.weapons_picked_up);
-        if own.bullets_shot > 0
+        self.weapons += u64::from(own.weapons);
+        if own.shots > 0
             && let Some(degrees) = degrees_off(game, seat)
         {
             self.degrees_off += f64::from(degrees);
@@ -69,21 +71,30 @@ impl Habits {
 }
 
 fn degrees_off(game: &Game, seat: usize) -> Option<f32> {
-    let players = &game.controller_handler.players;
-    let hip = |fighter: usize| {
-        let body = game.brawl.fighters[fighter].bodies[Limb::Hip as usize];
-        game.stage.scene.bodies[body].center_to_world.position
-    };
-    let own = players[seat].fighter;
-    let aim = game.brawl.fighters[own].aim.forward;
-    let others = players.iter().filter(|player| player.fighter != own);
-    let living = others.filter(|player| !game.brawl.fighters[player.fighter].info.is_dead);
-    let angles = living.map(|player| {
-        let away = hip(player.fighter) - hip(own);
+    let from = hip(game, seat).0;
+    let aim = fighter_in(game, seat).aim.forward;
+    let angles = living_enemies(game, seat).into_iter().map(|enemy| {
+        let away = hip(game, enemy).0 - from;
         let (across, along) = (aim.y * away.z - aim.z * away.y, aim.y * away.y + aim.z * away.z);
         across.atan2(along).abs().to_degrees()
     });
     angles.min_by(f32::total_cmp)
+}
+
+impl Habits {
+    pub fn numbers(&self) -> [f64; 7] {
+        let share = |part: f64, whole: f64| if whole > 0.0 { part / whole } else { 0.0 };
+        let per_fight = |count: u64| share(count as f64, self.fights as f64);
+        [
+            share(self.frames_with_a_weapon as f64, self.frames as f64),
+            share(self.hits as f64, self.shots as f64),
+            share(self.degrees_off, self.shots_with_a_target as f64),
+            per_fight(self.punches),
+            per_fight(self.blocks),
+            per_fight(self.weapons),
+            per_fight(self.falls),
+        ]
+    }
 }
 
 impl fmt::Display for Habits {

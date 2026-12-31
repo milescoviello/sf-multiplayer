@@ -25,9 +25,9 @@ impl Default for League {
 }
 
 impl League {
-    pub fn choose(&self, share: f32, random: &mut fastrand::Rng) -> Option<OlderBot> {
+    pub fn choose(&self, random: &mut fastrand::Rng) -> Option<OlderBot> {
         const EVERY_BOT_AT_LEAST: f32 = 0.05;
-        if self.bots.is_empty() || random.f32() >= share {
+        if self.bots.is_empty() {
             return None;
         }
         let weight = |bot: &OlderBot| (1.0 - bot.lost_share).powi(2) + EVERY_BOT_AT_LEAST;
@@ -80,10 +80,9 @@ mod tests {
         }
         assert!(league.bots[0].lost_share > 0.9 && league.bots[1].lost_share < 0.1);
         let mut random = fastrand::Rng::with_seed(2);
-        let met = (0..1000).filter_map(|_| league.choose(1.0, &mut random));
+        let met = (0..1000).filter_map(|_| league.choose(&mut random));
         let hard = met.filter(|bot| bot.name == 2).count();
         assert!(hard > 850, "{hard}");
-        assert!((0..100).all(|_| league.choose(0.0, &mut random).is_none()));
         assert_eq!(league.keep(3, network(), 2), Some(1), "the easiest goes");
     }
 }
