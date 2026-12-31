@@ -103,6 +103,7 @@ pub struct Painter {
     menu_effects: ScreenEffects,
     random: UnityRandom,
     random_seed: Option<i32>,
+    pub draws_particles: bool,
     camera: Camera,
     menu_camera: Camera,
     output: wgpu::TextureFormat,
@@ -142,6 +143,7 @@ impl Painter {
             menu_effects: ScreenEffects::new(&gpu, output, &menu, &noise, art.images()),
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
+            draws_particles: random_seed.is_none(),
             output,
             map: None,
             next_map: None,
@@ -353,11 +355,10 @@ impl Painter {
             if let Some(ribbons) = ribbons {
                 ribbons.draw(drawing, &loose.ribbons, true);
             }
-            let draws_particles = self.random_seed.is_none();
-            if let Some(Map { sparks, swarm, .. }) = self.map.as_ref().filter(|_| draws_particles) {
+            if let Some(Map { sparks, swarm, .. }) = self.map.as_ref().filter(|_| self.draws_particles) {
                 sparks.draw(drawing, swarm.emitters.iter().enumerate());
             }
-            if let Some(sparks) = shot_sparks.as_ref().filter(|_| draws_particles) {
+            if let Some(sparks) = shot_sparks.as_ref().filter(|_| self.draws_particles) {
                 sparks.draw(drawing, loose.emitters);
             }
             if let Some(figures) = figures {

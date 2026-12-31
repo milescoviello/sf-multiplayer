@@ -11,11 +11,13 @@ namespace PictureRecorder
         private readonly Camera[] _cameras;
         private readonly RenderTexture _target = new RenderTexture(Shot.Width, Shot.Height, 24, RenderTextureFormat.ARGB32);
         private readonly int? _seed;
+        private readonly bool _keepsParticles;
         private Random.State _random;
 
-        public Exposure(int? seed, params Camera[] cameras)
+        public Exposure(int? seed, bool keepsParticles, params Camera[] cameras)
         {
             _seed = seed;
+            _keepsParticles = keepsParticles;
             _cameras = cameras;
             foreach (Camera view in cameras)
             {
@@ -34,7 +36,7 @@ namespace PictureRecorder
             Camera.onPreCull -= Begin;
             view.orthographicSize = Shot.HalfHeight;
             // Particles have random numbers of their own.
-            foreach (ParticleSystem particles in Object.FindObjectsOfType<ParticleSystem>()) particles.Clear(false);
+            if (!_keepsParticles) foreach (ParticleSystem particles in Object.FindObjectsOfType<ParticleSystem>()) particles.Clear(false);
             _random = Random.state;
             if (_seed.HasValue) Random.InitState(_seed.Value);
         }

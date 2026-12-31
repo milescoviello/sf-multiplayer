@@ -69,7 +69,7 @@ namespace PictureRecorder
                 // The first picture after a level loads ends in other last bits on two levels. In play the effects run in
                 // every frame, so a later one counts.
                 yield return null;
-                var exposure = new Exposure(Shot.Seed, shown, menu);
+                var exposure = new Exposure(Shot.Seed, false, shown, menu);
                 yield return new WaitForEndOfFrame();
                 exposure.Save(Path.Combine(folder, map + "-screen.png"));
                 if (map == maps[0])

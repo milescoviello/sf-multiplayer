@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: bullets leave the right trail
+
+- In the client without Unity the glowing trail of a bullet begins at the muzzle and goes out when the bullet has hit, as
+  in the game. It began too short and stayed as a dot in the air for up to ten seconds.
+
 ## 2026-12-31: blinking lasers, spikes and lava as in the game
 
 - In the client without Unity a part that a map switches on while it is played is drawn: blinking lasers, spikes, lava
