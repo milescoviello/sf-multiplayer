@@ -1,7 +1,7 @@
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_stage::{PhysicsAnimation, Surroundings};
 
-use crate::code_animation::curve;
+use crate::curves::curve;
 use crate::dice::Dice;
 use crate::level_selection::start;
 use crate::{Answers, compare, yes};

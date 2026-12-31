@@ -6,7 +6,7 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
 use sf_stage::{Frame, Happening, Level, Luck, MapSound, Materials, Side, Stage, fade_the_sound_of_lava};
 
-use crate::code_animation::curve;
+use crate::curves::curve;
 use crate::dice::Dice;
 use crate::level_selection::start;
 use crate::{Answers, compare, hex, list, yes};

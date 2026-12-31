@@ -237,7 +237,8 @@ impl Fighter {
         self.keep_the_weapon_upright(anatomy, scene);
         Fighting::fixed_update(self, scene);
         Wings::fixed_update(self, scene);
-        GrabHandler::fixed_update(self, seconds);
+        let torso = self.body(Limb::Torso);
+        self.grab_handler.fixed_update(&mut self.info, (scene, torso), seconds);
         self.info.ground_checkers.iter_mut().for_each(CheckForGroundCollision::fixed_update);
     }
 
@@ -359,7 +360,7 @@ impl Fighter {
         (self.health_handler.health, self.health_handler.since_spawn) = (HEALTH, 0.0);
         self.info.is_dead &= self.health_handler.first_death_flag;
         self.info.since_fallen = UP_ALREADY;
-        GrabHandler::end_grab(self);
+        self.grab_handler.end_grab(&mut self.info);
         self.controller.damager = None;
     }
 

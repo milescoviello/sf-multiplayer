@@ -3,6 +3,7 @@ mod answers;
 mod chat_manager;
 mod code_animation;
 mod crown;
+mod curves;
 mod dice;
 mod game_manager;
 mod level_files;

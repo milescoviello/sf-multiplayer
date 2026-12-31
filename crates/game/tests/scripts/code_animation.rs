@@ -1,7 +1,8 @@
-use sf_maps::{Animated, Call, Curve, Key, StateAnimation, StateCurve, UnityRandom};
+use sf_maps::{Animated, Call, StateAnimation, StateCurve, UnityRandom};
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::{AnimationTarget, CodeAnimation, CodeStateAnimation, Frame, Property};
 
+use crate::curves::curve;
 use crate::dice::Dice;
 use crate::level_selection::start;
 use crate::{Answers, compare, hex, yes};
@@ -51,19 +52,6 @@ impl AnimationTarget for Place {
     fn invoke(&mut self, _: &[Call]) {
         self.ends += 1;
     }
-}
-
-pub fn curve(dice: &mut Dice) -> Curve {
-    let pauses = dice.some(1, 3, |dice, _| dice.of(&[0.25, 0.5]));
-    let mut time = 0.0;
-    let mut times = vec![0.0];
-    for pause in pauses {
-        time += pause;
-        times.push(time);
-    }
-    let (slope_in, slope_out) = (f32::INFINITY, f32::INFINITY);
-    let value = |dice: &mut Dice| dice.of(&[-2.0, -0.5, 0.0, 0.3, 1.0, 1.7]);
-    Curve { keys: times.into_iter().map(|time| Key { time, value: value(dice), slope_in, slope_out }).collect() }
 }
 
 fn place(dice: &mut Dice) -> (UnityRandom, &'static str, Place) {
