@@ -17,8 +17,8 @@ pub use people::People;
 pub use picture_noise::PictureNoise;
 pub use scripts::{
     AnimationTarget, CodeAnimation, CodeStateAnimation, Coroutines, IceDestructionAudio, PhysicsAnimation,
-    PlayMoveAnimations, PlayRandomClip, Played, Property, ShrinkOverTime, Surroundings, Yield, fade_the_sound_of_lava,
-    torque_into_the_velocity,
+    PlayMoveAnimations, PlayRandomClip, Played, Property, RigidWobble, ShrinkOverTime, Surroundings, Wobble,
+    WobbleRotation, WobbleTrigger, Yield, fade_the_sound_of_lava, torque_into_the_velocity,
 };
 
 use sf_maps::{

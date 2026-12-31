@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: bushes sway
+
+- In the client without Unity the bushes of 21 maps lean over when somebody runs through them and swing back, as in the
+  game. They stood still before.
+
 ## 2026-12-31: blocking shows its shield
 
 - In the client without Unity whoever blocks now has the two arcs of light in front of them, as in the game: they grow and

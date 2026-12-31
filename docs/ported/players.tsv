@@ -372,18 +372,18 @@ AddForceWhenLookingDown.Start	inline	crates/characters/src/add_force_when_lookin
 AddForceWhenLookingDown.FixedUpdate	port	crates/characters/src/add_force_when_looking_down.rs::AddForceWhenLookingDown::force		recorded in crates/game/tests/scripts/answers.tsv#Fighter.AddForceWhenLookingDown
 ForceRotation.Enable	port	crates/characters/src/force_rotation.rs::ForceRotation::enable		recorded in crates/game/tests/scripts/answers.tsv#Fighter.ForceRotation
 ForceRotation.Disable	port	crates/characters/src/force_rotation.rs::ForceRotation::disable		recorded in crates/game/tests/scripts/answers.tsv#Fighter.ForceRotation
-Wobble..ctor	inline	crates/characters/src/wobble.rs::Wobble::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-Wobble.Start	inline	crates/characters/src/wobble.rs::Wobble::from_values	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-Wobble.FixedUpdate	port	crates/characters/src/wobble.rs::Wobble::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-WobbleRotation..ctor	inline	crates/characters/src/wobble_rotation.rs::WobbleRotation::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-WobbleRotation.Start	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::start	with starting_from	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-WobbleRotation.Update	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::update	with local_rotation	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-WobbleTrigger..ctor	inline	crates/characters/src/wobble.rs::WobbleTrigger::on_trigger_stay	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-WobbleTrigger.Start	inline	crates/characters/src/wobble.rs::WobbleTrigger::on_trigger_stay	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-WobbleTrigger.OnTriggerStay	port	crates/characters/src/wobble.rs::WobbleTrigger::on_trigger_stay	the grass of the maps does not wobble in the client yet	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-RigidWobble..ctor	inline	crates/characters/src/wobble.rs::RigidWobble::update	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-RigidWobble.Start	inline	crates/characters/src/wobble.rs::RigidWobble::update	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
-RigidWobble.Update	port	crates/characters/src/wobble.rs::RigidWobble::update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+Wobble..ctor	inline	crates/characters/src/wings.rs::Wobble::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+Wobble.Start	inline	crates/characters/src/wings.rs::Wobble::from_values	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+Wobble.FixedUpdate	port	crates/stage/src/scripts/wobble.rs::Wobble::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleRotation..ctor	inline	crates/characters/src/wings.rs::WobbleRotation::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleRotation.Start	port	crates/stage/src/scripts/wobble_rotation.rs::WobbleRotation::starting_from		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleRotation.Update	port	crates/stage/src/scripts/wobble_rotation.rs::WobbleRotation::update	with local_rotation	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleTrigger..ctor	inline	crates/stage/src/scripts/wobble.rs::WobbleTrigger::on_trigger_stay	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleTrigger.Start	inline	crates/stage/src/scripts/wobble.rs::WobbleTrigger::on_trigger_stay	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleTrigger.OnTriggerStay	port	crates/stage/src/scripts/wobble.rs::WobbleTrigger::on_trigger_stay	with WobbleOfAMap	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+RigidWobble..ctor	inline	crates/stage/src/scripts/wobble.rs::RigidWobble::update	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+RigidWobble.Start	inline	crates/stage/src/scripts/wobble.rs::RigidWobble::update	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+RigidWobble.Update	port	crates/stage/src/scripts/wobble.rs::RigidWobble::update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
 DragHandler..ctor	inline	crates/characters/src/drag_handler.rs::DragHandler::of	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
 DragHandler.Start	inline	crates/characters/src/drag_handler.rs::DragHandler::of	finds its own body	recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
 DragHandler.Update	port	crates/characters/src/drag_handler.rs::DragHandler::update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler

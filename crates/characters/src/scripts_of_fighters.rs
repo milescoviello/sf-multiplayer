@@ -1,16 +1,15 @@
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
+use sf_stage::{RigidWobble, Wobble, WobbleRotation, WobbleTrigger};
 
 use crate::answers::{Answers, compare, yes};
 use crate::block_animation::{BlockAnimation, Tint};
 use crate::dice::Dice;
 use crate::drag_handler::DragHandler;
 use crate::puppet::{puppet, two_players};
-use crate::wobble_rotation::WobbleRotation;
 use crate::{
-    AddCircularForce, AddForceWhenLookingDown, BowHandler, ForceRotation, Hip, KeepUpUsingDot, RigidWobble,
-    TorqueDirection, Wobble, WobbleTrigger,
+    AddCircularForce, AddForceWhenLookingDown, BowHandler, ForceRotation, Hip, KeepUpUsingDot, TorqueDirection,
 };
 
 const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
@@ -126,7 +125,7 @@ fn what_wobbles_is_pushed_and_turns() {
             if dice.chance() {
                 RigidWobble::update(&mut wobble, velocity);
             }
-            rotation.update(&wobble, seconds);
+            rotation.update(wobble.current_value, seconds);
             let numbers = words(&[wobble.input_velocity, wobble.current_velocity, wobble.current_value]);
             told.say(format_args!("{numbers} {}", turn_in_words(stored_rotation(rotation.local_rotation()))));
         }

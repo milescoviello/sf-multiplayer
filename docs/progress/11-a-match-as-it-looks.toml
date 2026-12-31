@@ -72,3 +72,17 @@ parts = ["a shield as it grows", "a shield in white and in the color of the play
   "frames/shield-140", "frames/shield-160"]
 "a shield that is gone" = ["frames/shield-172", "frames/shield-180"]
 "two shields" = ["frames/shield-212", "frames/shield-218", "frames/shield-230"]
+
+[[section.group]]
+name = "Frames of bushes that sway"
+parts = ["the bushes come in with the map", "bushes that somebody runs through", "bushes that swing back"]
+[section.group.proofs]
+"the bushes come in with the map" = "crates/client/src/fight.rs#pub fn places_on"
+"bushes that somebody runs through" = "crates/stage/src/scripts/wobble.rs#pub fn on_trigger_stay"
+"bushes that swing back" = "crates/stage/src/scripts/wobble.rs#pub fn fixed_update"
+[section.group.compared_in]
+"the bushes come in with the map" = ["frames/bushes-262", "frames/bushes-275"]
+"bushes that somebody runs through" = ["frames/bushes-290", "frames/bushes-300", "frames/bushes-310", "frames/bushes-320",
+  "frames/bushes-330", "frames/bushes-345"]
+"bushes that swing back" = ["frames/bushes-360", "frames/bushes-375", "frames/bushes-390", "frames/bushes-405",
+  "frames/bushes-420", "frames/bushes-440", "frames/bushes-460", "frames/bushes-480", "frames/bushes-500"]

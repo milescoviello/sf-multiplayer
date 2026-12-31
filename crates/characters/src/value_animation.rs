@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Curve, Result};
+use sf_stage::Wobble;
 
-use crate::wobble::Wobble;
 use crate::{FromScript, records};
 
 const RISES: usize = 0;

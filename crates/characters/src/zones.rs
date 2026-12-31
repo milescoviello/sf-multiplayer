@@ -19,7 +19,7 @@ pub enum Effect {
     Burns { damage_per_second: f32, push_per_second: f32 },
     Blows { force: f32, range: f32 },
     DamagesOnce,
-    RaisesDust,
+    TellsTheMap,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -108,7 +108,7 @@ impl Brawl {
                     Some(Effect::Burns { damage_per_second, push_per_second })
                 }
                 Part::TriggerDamageOnce { .. } => Some(Effect::DamagesOnce),
-                Part::ParticleTrigger { .. } => Some(Effect::RaisesDust),
+                Part::ParticleTrigger { .. } | Part::WobbleTrigger { .. } => Some(Effect::TellsTheMap),
                 _ => None,
             })?;
             let (center, size) = parts.iter().find_map(|part| match part {
@@ -221,7 +221,7 @@ impl Brawl {
                     TriggerDamageOnce::on_trigger_stay(self, stage, (id, node), body, toward);
                 }
             }
-            Effect::RaisesDust => {
+            Effect::TellsTheMap => {
                 if let Carrier::Level { id, node } = carrier
                     && self.is_on_the_object_of_its_body(shape, body)
                     && let Some(level) = self.levels.get_mut(&id)
@@ -321,5 +321,29 @@ mod tests {
             matches!(news, News::Happened { what: Happening::PlayedOneShot { clip: 0, pitch: Some(_), .. }, .. })
         });
         assert_eq!(heard.count(), 1);
+    }
+
+    #[test]
+    fn a_bush_leans_the_way_somebody_runs_through_it() {
+        let (mut stage, mut brawl) = two_players(false);
+        let mut trigger = trigger_at(-5.0, Part::WobbleTrigger { multiplier: 0.001 });
+        trigger.parts.push(Part::Wobble {
+            friction: 0.9,
+            movement_multiplier: 2.0,
+            input_velocity: 0.0,
+            lerp_back_speed: 0.1,
+        });
+        let sways = Part::WobbleRotation { wobble: 0, rotation_amount: 10.0, save_start_value: false, speed: 0.0 };
+        let pivot = Node { parts: vec![sways], ..trigger.clone() };
+        brawl.enter(&mut stage, &Tree { name: "Map".into(), nodes: vec![trigger, pivot] });
+        for _ in 0..3 {
+            for body in brawl.fighters[1].bodies.clone() {
+                stage.scene.bodies[body].velocity = vec3(0.0, 0.0, 9.0);
+            }
+            brawl.step(&mut stage);
+            brawl.levels.values_mut().for_each(|level| level.update(&mut stage, Frame::of(0.02)));
+        }
+        let turned = brawl.levels.values().map(|level| level.object_of(1).place().rotation.x).next();
+        assert!(turned.is_some_and(|turned| turned > 0.0), "{turned:?}");
     }
 }

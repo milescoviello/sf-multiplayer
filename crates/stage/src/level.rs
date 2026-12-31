@@ -160,6 +160,7 @@ pub struct Level {
     pub(crate) has_been_on: Vec<bool>,
     pub drawn_when_awake: BTreeMap<(usize, usize), f32>,
     pub(crate) distances_to_hit: BTreeMap<usize, f32>,
+    wobbles: BTreeMap<usize, f32>,
     triggers: Arc<[usize]>,
     leaving: Vec<usize>,
     destroyed: Vec<usize>,
@@ -171,7 +172,13 @@ pub struct Level {
 
 fn triggers(tree: &Tree) -> Arc<[usize]> {
     let is_one = |part: &Part| {
-        matches!(part, Part::BurnsInside { .. } | Part::TriggerDamageOnce { .. } | Part::ParticleTrigger { .. })
+        matches!(
+            part,
+            Part::BurnsInside { .. }
+                | Part::TriggerDamageOnce { .. }
+                | Part::ParticleTrigger { .. }
+                | Part::WobbleTrigger { .. }
+        )
     };
     (0..tree.nodes.len()).filter(|node| tree.nodes[*node].parts.iter().any(is_one)).collect()
 }
@@ -255,6 +262,7 @@ impl Level {
             has_been_on: vec![false; nodes],
             drawn_when_awake: BTreeMap::new(),
             distances_to_hit: BTreeMap::new(),
+            wobbles: BTreeMap::new(),
             triggers: triggers(tree),
             leaving: vec![],
             destroyed: vec![],
@@ -707,6 +715,7 @@ impl Level {
             asked: vec![],
             state1: None,
             distances_to_hit: &mut self.distances_to_hit,
+            wobbles: &mut self.wobbles,
             looks: &mut self.looks,
             drawn_when_awake: &self.drawn_when_awake,
             place: 0,

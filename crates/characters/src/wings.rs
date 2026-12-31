@@ -1,14 +1,15 @@
 use serde::{Deserialize, Serialize};
+use sf_maps::managed::Record;
 use sf_maps::{CharacterPart, Result};
+use sf_physics::math::Quat;
 use sf_physics::{Push, Scene};
+use sf_stage::{Wobble, WobbleRotation};
 
 use crate::add_force_by_wobble::AddForceByWobble;
 use crate::anatomy::Limb;
 use crate::armory::carries;
 use crate::fighter::Fighter;
 use crate::value_animation::ValueAnimation;
-use crate::wobble::Wobble;
-use crate::wobble_rotation::WobbleRotation;
 use crate::{FromScript, read};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -21,6 +22,34 @@ pub struct Wings {
     pub wobble_rotations: Vec<WobbleRotation>,
 }
 
+impl FromScript for Wobble {
+    const SCRIPT: &'static str = "Wobble";
+
+    fn from_values(values: &Record) -> Result<Self> {
+        Ok(Self {
+            friction: values.number("friction")?,
+            movement_multiplier: values.number("movementMultiplier")?,
+            input_velocity: values.number("inputVelocity")?,
+            current_velocity: values.number("currentVelocity")?,
+            current_value: values.number("currentValue")?,
+            lerp_back_speed: values.number("lerpBackSpeed")?,
+        })
+    }
+}
+
+impl FromScript for WobbleRotation {
+    const SCRIPT: &'static str = "WobbleRotation";
+
+    fn from_values(values: &Record) -> Result<Self> {
+        Ok(Self {
+            rotation_amount: values.number("rotationAmount")?,
+            save_start_value: values.flag("saveStartValue")?,
+            speed: values.number("speed")?,
+            ..Self::default()
+        })
+    }
+}
+
 impl Wings {
     pub(crate) fn read(parts: &[CharacterPart]) -> Result<Self> {
         fn first<S: FromScript>(parts: &[CharacterPart]) -> Result<Option<S>> {
@@ -30,7 +59,8 @@ impl Wings {
         let is_on_the_head = |part: &CharacterPart| part.parent == Some(root) && carries(part, "FollowTransform");
         let wobble_rotations = parts.iter().enumerate().filter_map(|(index, part)| {
             let rotation = read::<WobbleRotation>(part).transpose()?;
-            Some(rotation.map(|rotation| rotation.start(index, part)))
+            let [x, y, z, w] = part.rotation;
+            Some(rotation.map(|own| WobbleRotation { part: index, ..own.starting_from(Quat { x, y, z, w }) }))
         });
         Ok(Self {
             root,
@@ -62,6 +92,6 @@ impl Wings {
         let wings = &mut fighter.movement_ability.wings;
         wings.value_animation.update(&mut wings.wobble, seconds);
         wings.value_animation.set_by_velocity(upward);
-        wings.wobble_rotations.iter_mut().for_each(|rotation| rotation.update(&wings.wobble, seconds));
+        wings.wobble_rotations.iter_mut().for_each(|rotation| rotation.update(wings.wobble.current_value, seconds));
     }
 }

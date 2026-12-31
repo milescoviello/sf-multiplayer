@@ -276,6 +276,14 @@ impl<'a> TreeReader<'a> {
                 let seconds = data.f32()?;
                 owner(data.pointer()?)?.map(|node| Part::Enables { node, seconds })
             }
+            "WobbleRotation" => {
+                let told = owner(data.pointer()?)?;
+                let rotation_amount = data.f32()?;
+                let save_start_value = data.script_bool()?;
+                let speed = data.f32()?;
+                let wobble = told.or_else(|| wobble_beside(hierarchy, at).map(|node| node as NodeId));
+                wobble.map(|wobble| Part::WobbleRotation { wobble, rotation_amount, save_start_value, speed })
+            }
             "SetPositionByRayCast" => owner(data.pointer()?)?.map(|node| Part::SetPositionByRayCast { target: node }),
             "BlinkObject" => {
                 let node = owner(data.pointer()?)?;
@@ -621,6 +629,11 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
             Part::LaunchForce { velocity, whole_tree: true, own_forward: data.script_bool()? }
         }
         "MoveObject" => Part::SteadyMove { speed: data.f32()? },
+        "Wobble" => {
+            let [friction, movement_multiplier, input_velocity, _, _, lerp_back_speed] = data.floats()?;
+            Part::Wobble { friction, movement_multiplier, input_velocity, lerp_back_speed }
+        }
+        "WobbleTrigger" => Part::WobbleTrigger { multiplier: data.f32()? },
         "Translate" => {
             let move_vector = data.floats()?;
             let start_curve = scripts::curve(data)?;
@@ -712,6 +725,11 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
         }
         _ => return Ok(None),
     }))
+}
+
+fn wobble_beside(hierarchy: &Hierarchy, own: &Pointer) -> Option<usize> {
+    let parent = hierarchy.nodes[hierarchy.node_of(own)?].parent?;
+    hierarchy.active_descendants(parent).into_iter().find(|node| hierarchy.script(*node, "Wobble").is_some())
 }
 
 fn skip_flags(data: &mut Reader, count: usize) -> Result<()> {
@@ -847,6 +865,7 @@ fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
         | Part::Enables { node, .. }
         | Part::SetPositionByRayCast { target: node }
         | Part::Blinks { node, .. }
+        | Part::WobbleRotation { wobble: node, .. }
         | Part::Follows { node, .. } => vec![node],
         Part::Beam { from, to, explosion, .. } => vec![from, to, explosion],
         Part::LavaFlow(LavaFlow { burning, start, end, source, .. }) => vec![burning, start, end, source],
@@ -923,8 +942,10 @@ mod tests {
             once: false,
             enabled: true,
         };
+        let sways =
+            |wobble| Part::WobbleRotation { wobble, rotation_amount: 10.0, save_start_value: false, speed: 0.0 };
         let (nodes, places) = prune(vec![
-            node(None, vec![event]),
+            node(None, vec![event, sways(4)]),
             node(Some(0), vec![]),
             node(Some(0), vec![]),
             node(Some(2), vec![]),
@@ -935,5 +956,6 @@ mod tests {
         assert_eq!(places, [0, 2, 3, 4]);
         let Part::TimeEvent { calls, .. } = &nodes[0].parts[0] else { panic!("the event is gone") };
         assert_eq!(calls, &[call(3)]);
+        assert!(matches!(nodes[0].parts[1], Part::WobbleRotation { wobble: 3, .. }));
     }
 }
