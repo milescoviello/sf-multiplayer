@@ -1,0 +1,86 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use sf_game::invented::files;
+use sf_trainer::bot::Bot;
+use sf_trainer::compare::compare;
+use sf_trainer::settings::{LeagueSettings, LearningSettings, Settings};
+use sf_trainer::training::Training;
+
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("sf-train-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&path).expect("a folder");
+        Self(path)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).expect("the folder goes");
+    }
+}
+
+fn settings() -> Settings {
+    Settings {
+        threads: 2,
+        matches_per_thread: 2,
+        decisions_per_round_of_learning: 40,
+        longest_fight_seconds: 1.0,
+        hidden: [16, 16],
+        learning: LearningSettings { batch: 64, ..LearningSettings::default() },
+        league: LeagueSettings { share_against_older_bots: 0.5, keep_a_bot_every: 2, most_bots: 2 },
+        ..Settings::default()
+    }
+}
+
+#[test]
+fn bots_learn_by_fighting_each_other_and_the_same_seed_makes_the_same_bot() {
+    let (one, other) = (Folder::new("one"), Folder::new("other"));
+    let files = Arc::new(files());
+    let mut trainings =
+        [&one, &other].map(|folder| Training::start(&files, &folder.0, Some(settings())).expect("a training"));
+    let first = trainings[0].learner.network.clone();
+    for _ in 0..3 {
+        let [tally, _] = trainings.each_mut().map(|training| training.round().expect("a round").0);
+        assert!(tally.fights > 0);
+    }
+    let [one, other] = &trainings;
+    assert_ne!(first, one.learner.network, "it learned something");
+    assert!(one.learner.network.weights.iter().all(|weight| weight.is_finite()));
+    assert_eq!(one.learner, other.learner);
+    assert_eq!((one.totals.rounds, one.totals), (3, other.totals));
+    assert_eq!(one.league.bots.iter().map(|bot| bot.name).collect::<Vec<_>>(), [0, 2]);
+}
+
+#[test]
+fn a_training_goes_on_where_it_was_stopped() {
+    let folder = Folder::new("stopped");
+    let files = Arc::new(files());
+    let mut before = Training::start(&files, &folder.0, Some(settings())).expect("a training");
+    before.round().expect("a round");
+    before.run(&AtomicBool::new(true)).expect("it stops at once and saves");
+    let mut after = Training::start(&files, &folder.0, None).expect("the same training");
+    assert_eq!((after.settings, after.totals), (settings(), before.totals));
+    assert_eq!(after.learner, before.learner);
+    after.round().expect("another round");
+    assert_eq!(after.totals.rounds, 2);
+    let larger = Settings { hidden: [17, 16], ..settings() };
+    assert!(Training::start(&files, &folder.0, Some(larger)).is_err(), "a network of another size");
+}
+
+#[test]
+fn two_bots_are_compared_over_as_many_fights_as_asked() {
+    let folder = Folder::new("compared");
+    let files = Arc::new(files());
+    let training = Training::start(&files, &folder.0, Some(settings())).expect("a training");
+    training.save().expect("saved");
+    let [newest, first] =
+        ["newest.bot", "bots/0000000.bot"].map(|name| Bot::load(&folder.0.join(name)).expect("a bot"));
+    let score = compare(&files, [&newest, &first], 7).expect("a score");
+    assert_eq!(score.wins.iter().sum::<usize>() + score.undecided, 7);
+    assert_eq!(compare(&files, [&newest, &first], 7), Ok(score), "the same fights again");
+}

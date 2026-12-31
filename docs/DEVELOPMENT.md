@@ -136,6 +136,23 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   OBSERVATION_FLOATS, in match-major then observer order, and writes rewards in match order. A fingerprint stays the
   same as long as no bit of a body changes. Compare them before and after a change that must not change the game: rare
   cases show in them that no recording has.
+- **Training bots:** `sf-train` lets bots learn by fighting each other on the game's own maps, on the processor alone.
+  `RUSTFLAGS="-C target-cpu=native" cargo build --release -p sf-trainer`, then
+  `target/release/sf-train "<game folder>/StickFight_Data" FOLDER [SETTINGS.toml]`. It goes on until Ctrl+C or SIGTERM,
+  saves every minute and at the end, and the same command goes on where it stopped. FOLDER then holds `settings.toml`
+  with every setting, `progress.csv` with a line every ten seconds, `newest.bot`, and in `bots/` the bot after every
+  100 rounds; `0000000.bot` is the one that has learned nothing. A changed `settings.toml` counts from the next start;
+  only `hidden`, the size of the network, needs a new folder.
+  - `players` (2 to 4), `frames_per_decision`, `reaction_seconds` and `max_aim_turn_degrees_per_second` say what the bots
+    play and how fast they may be; `[reward]` what counts for them; `threads` and `matches_per_thread` how much of the
+    machine they get (0 threads are all of them).
+  - Every match plays with the game's option for maps in random order, so the bots meet all of them from the start.
+  - A quarter of the matches (`[league] share_against_older_bots`) is against older bots, most often those that are still
+    hard to beat. `rating` goes up as long as these lose; the bot that has learned nothing starts at 1000.
+  - `sf-train compare "<game folder>/StickFight_Data" ONE.bot OTHER.bot [FIGHTS]` lets two bots fight, 1,000 times
+    unless told otherwise, and prints who won how often. This and not the reward says whether a training helped.
+  - The learning is PPO with a network of two hidden layers, written for this and without a library. The same seed, settings
+    and number of threads give the same bot, unless the training was stopped in between.
 - **Two players on a slow line:** `cargo run --release -p sf-client --example ping_sync -- GAME_DATA [SECONDS] [DELAY_MS]
   [JITTER_MS] [LOST_PERCENT]` lets two clients without a window fight over a server of their own. One is 10 ms away, the
   other as far as asked, and both lines lose that share of the packets. It prints the maps and deaths each of them saw,
