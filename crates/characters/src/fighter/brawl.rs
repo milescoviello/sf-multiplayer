@@ -472,7 +472,7 @@ impl Brawl {
         let Some(Unfinished { seconds, realtime_seconds, .. }) = self.unfinished else { return };
         self.frame_seconds = Some(seconds);
         for fighter in present(&mut self.fighters) {
-            fighter.resume_coroutines(&self.anatomy, stage, (seconds, realtime_seconds));
+            fighter.resume_coroutines(&self.anatomy, stage, realtime_seconds);
         }
         for (index, fired) in self.shots_just_fired() {
             self.fire_what_was_shot(stage, index, fired);

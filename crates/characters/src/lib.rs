@@ -49,6 +49,8 @@ mod fighters_grab;
 #[cfg(test)]
 mod fighters_hurt_each_other;
 mod fighting;
+#[cfg(test)]
+mod fights_over_the_network;
 mod force_rotation;
 mod grab_handler;
 mod grabber;
@@ -101,6 +103,8 @@ mod value_animation;
 mod weapon;
 mod weapon_events;
 mod weapon_pick_up;
+#[cfg(test)]
+mod weapons_shoot;
 #[cfg(test)]
 mod weapons_that_lie;
 mod wings;

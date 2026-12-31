@@ -53,6 +53,8 @@ static partial class Fighters
         Sounds.Told = words => told.Say("plays", words[2], words[3]);
         answers.Row("HealthHandler", 400, _ => Fight());
         RecordWhatLies(answers);
+        RecordTheNetwork(answers);
+        RecordTheShots(answers);
         foreach (Action one in undo) one();
         Answers.Set(typeof(SteamStatsAndAchievements), "_instance", null);
         Answers.Set(typeof(WorkshopStateHandler), "mIsPlaytestMode", false);

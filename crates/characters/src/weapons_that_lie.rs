@@ -18,11 +18,11 @@ use crate::{AI, Hit, Limb, MAP, MovementAbility, Outcome, Struck, ThrownWeapon};
 
 const HOLLOW: u8 = 20;
 
-fn rush(dice: &mut Dice) -> f32 {
+pub(crate) fn rush(dice: &mut Dice) -> f32 {
     (dice.roll(90) as f32 - 45.0) / 3.0
 }
 
-fn bring_the_fighters(dice: &mut Dice) -> (Stage, Brawl, Round) {
+pub(crate) fn bring_the_fighters(dice: &mut Dice) -> (Stage, Brawl, Round) {
     let (mut stage, mut brawl, round) = begin(dice);
     for own in &mut brawl.fighters {
         let part = &mut own.body_parts[Limb::Torso as usize];
@@ -57,7 +57,7 @@ fn lay(brawl: &mut Brawl, stage: &mut Stage, weapon: usize, at: Vec3) -> BodyId 
     body
 }
 
-fn thrust(stage: &Stage, body: BodyId) -> String {
+pub(crate) fn thrust(stage: &Stage, body: BodyId) -> String {
     let body = &stage.scene.bodies[body];
     [body.push, body.kick].map(|push| words(push + Vec3::ZERO)).join(" ")
 }

@@ -62,6 +62,11 @@ impl WeaponPickUp {
         [self.was_dropped, self.is_thrown, self.can_deal_damage, self.active_colliders]
     }
 
+    #[cfg(test)]
+    pub(crate) fn damager(&self) -> Option<usize> {
+        self.damager
+    }
+
     pub fn is_flying(&self) -> bool {
         self.is_thrown || self.can_deal_damage
     }

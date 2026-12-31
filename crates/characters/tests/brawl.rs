@@ -574,15 +574,22 @@ fn a_burst_that_was_cut_short_goes_on_with_the_next_gun_of_its_kind() {
     arena.brawl.fighters[0].take(GUN);
     arena.play(30);
     arena.inputs[0].punch_pressed = true;
-    let mut shots = [0; 3];
+    let mut shots = [[0; 2]; 3];
     for (shots, takes) in shots.iter_mut().zip([None, Some(SWORD), Some(GUN)]) {
         if let Some(weapon) = takes {
             arena.brawl.fighters[0].take(weapon);
         }
         arena.play(if takes.is_some() { 30 } else { 2 });
-        *shots = arena.events(0).iter().filter(|event| matches!(event, Event::Shot { .. })).count();
+        let events = std::mem::take(&mut arena.brawl.fighters[0].events);
+        let count = |is_one: fn(&Event) -> bool| events.iter().filter(|event| is_one(event)).count();
+        let heard = |event: &Event| matches!(event, Event::PlayedOneShot(OneShot { clips: Clips::Shots { .. }, .. }));
+        *shots = [count(heard), count(|event| matches!(event, Event::Shot { .. }))];
     }
-    assert_eq!((shots, arena.brawl.fighters[0].stats.bullets_shot), ([1, 0, 2], 1), "a burst counts once");
+    assert_eq!(
+        (shots, arena.brawl.fighters[0].stats.bullets_shot),
+        ([[1, 1], [0, 0], [2, 0]], 1),
+        "a burst counts and is told once"
+    );
 }
 
 #[test]

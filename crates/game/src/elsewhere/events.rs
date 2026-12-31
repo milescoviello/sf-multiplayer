@@ -12,11 +12,9 @@ use crate::destructible_piece::send_destruct_message;
 use crate::game::Game;
 use crate::multiplayer_manager::Shared;
 use crate::multiplayer_manager::arriving::request_weapon_pick_up;
-use crate::network_player::packages::ProjectilePackage;
 use crate::network_player::sending;
 use crate::network_syncable_object;
 use crate::network_syncable_object::things::Things;
-use crate::rounded_vectors::{ByteVector2, ShortVector2};
 
 fn index_of(weapon: usize) -> u8 {
     weapon as u8 + 1
@@ -153,9 +151,9 @@ impl Game {
             Event::Shot { from, toward, .. } => {
                 let snakes = self.numbers_of_new_snakes.get_mut(&player);
                 let sync_index = snakes.and_then(VecDeque::pop_front).unwrap_or(NO_SNAKE);
-                let (shoot_position, shoot_vector) = (ShortVector2::of(*from), ByteVector2::of(*toward));
-                let package = ProjectilePackage { shoot_position, shoot_vector, sync_index };
-                self.projectile_packages.entry(player).or_default().push(package);
+                let has_control = self.brawl.fighters[player].controller.has_control;
+                let packages = self.projectile_packages.entry(player).or_default();
+                packages.add_new(has_control, [*from, *toward], sync_index);
             }
             Event::Dropped { weapon, at } => sending::drop_weapon(self, index_of(*weapon), *at, AHEAD),
             Event::Threw { weapon, at, toward, aim } => {

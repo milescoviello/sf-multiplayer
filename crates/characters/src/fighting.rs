@@ -16,6 +16,7 @@ use super::loose::{KEPT_LAYERS, Toss, lay, lay_empty};
 use super::network::PackageFire;
 use super::punch_force::PunchForce;
 use super::{Clips, FromScript, Weapon, WeaponPart, count, curve, records};
+use crate::weapon::ShotBy;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MoveTheseAsWell {
@@ -210,7 +211,7 @@ impl Fighting {
         }
         (fighter.fighting.counter, fighter.fighting.just_attacked) = (0.0, true);
         if settings.is_gun {
-            Weapon::shoot(fighter, anatomy, stage, None);
+            Weapon::shoot(fighter, anatomy, stage, ShotBy::Attack);
             fighter.stats.bullets_shot += 1;
         } else {
             fighter.play_a_shot(&mut stage.random, weapon, settings);
@@ -558,7 +559,7 @@ impl Fighting {
         if let Rig::Weapon(weapon) = rig {
             Weapon::call_swing_event(fighter, anatomy, stage, weapon);
             if anatomy.armory[weapon].settings.shoots_when_swung {
-                Weapon::shoot(fighter, anatomy, stage, None);
+                Weapon::shoot(fighter, anatomy, stage, ShotBy::Weapon);
             }
         }
     }

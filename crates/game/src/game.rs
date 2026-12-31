@@ -23,7 +23,7 @@ use crate::matchmaking_handler;
 use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
 use crate::multiplayer_manager::{MultiplayerManager, Shared, joining};
 use crate::network_player::NetworkPlayer;
-use crate::network_player::packages::ProjectilePackage;
+use crate::network_player::packages::ProjectilePackages;
 use crate::network_syncable_object::NetworkSyncableObject;
 use crate::online_box::{Joining, OnlineBox};
 use crate::online_room::OnlineRoom;
@@ -86,7 +86,7 @@ pub struct Game {
     pub syncables: BTreeMap<Shared, NetworkSyncableObject>,
     pub steam_requests: Vec<SteamRequest>,
     pub thrown: Vec<Thrown>,
-    pub(crate) projectile_packages: BTreeMap<usize, Vec<ProjectilePackage>>,
+    pub(crate) projectile_packages: BTreeMap<usize, ProjectilePackages>,
     pub(crate) numbers_of_new_snakes: BTreeMap<usize, VecDeque<u16>>,
     pub(crate) weapon_spawn_ids: BTreeMap<Shared, u16>,
     pub(crate) all_rigid_bodies: BTreeMap<Shared, Vec<BodyId>>,
