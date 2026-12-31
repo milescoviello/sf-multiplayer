@@ -9,7 +9,7 @@ use crate::answers::{Answers, compare, list, yes};
 use crate::dice::Dice;
 use crate::{
     DeviceChange, DrivenDevice, GamePadState, Input, InputManager, KeyCode, LogMessageType, Platform, Tick,
-    TouchManager,
+    TouchManager, Vector2,
 };
 
 const KEYS: [KeyCode; 10] = [
@@ -335,4 +335,75 @@ pub fn tell_the_cube(manager: &mut InputManager, delta_time: f32, dice: &mut Dic
     tell(answers, "cube", CubeController.update(manager, delta_time));
     answers.say(yes(manager.touch_manager().is_some_and(TouchManager::controls_enabled)));
     CubeController.on_gui(manager, &mut Window { dice, answers });
+}
+
+#[derive(Clone, Debug, Default)]
+struct Stick(Rc<Cell<Vector2>>);
+
+const WAYS: [InputControlType; 4] = [
+    InputControlType::LeftStickUp,
+    InputControlType::LeftStickDown,
+    InputControlType::LeftStickLeft,
+    InputControlType::LeftStickRight,
+];
+
+impl DrivenDevice for Stick {
+    fn name(&self) -> &'static str {
+        "a stick"
+    }
+
+    fn add_the_controls(&self, device: &mut InputDevice) {
+        for (index, way) in WAYS.into_iter().enumerate() {
+            device.add_control(way, format!("way {index}"));
+        }
+    }
+
+    fn update(&mut self, device: &mut InputDevice, _: &dyn Input, tick: Tick, _: f32) {
+        device.update_left_stick_with_value(self.0.get(), tick);
+        device.commit(tick);
+    }
+}
+
+#[test]
+fn a_stick_moves_the_focus_from_button_to_button() {
+    compare("InterfaceMovement", |dice, answers| {
+        dice.roll(1_000_000);
+        let mut desk = Desk::default();
+        let mut manager = InputManager::new(Platform::new("Nothing", 0), &desk);
+        let stick = Stick::default();
+        manager.attach_at_the_setup(Box::new(stick.clone()));
+        let mut places = vec![];
+        let mut buttons: Vec<Button> = (0..4)
+            .map(|_| {
+                places.push(spot(dice));
+                let [up, down, left, right] = [(); 4].map(|()| dice.of(&[Some(0), Some(1), Some(2), Some(3), None]));
+                Button { up, down, left, right, alpha: 0.0 }
+            })
+            .collect();
+        let mut own = ButtonManager::awake(0);
+        let mut focus = sf_physics::math::Vec3::ZERO;
+        for _ in 0..40 {
+            let seconds = dice.of(&[1.0 / 64.0, 0.3]);
+            desk.realtime += dice.of(&[1.0, 8.0, 30.0]) / 64.0;
+            if dice.one_in(3) {
+                stick.0.set(Vector2 { x: dice.of(&[0.0, 1.0, -1.0, 0.6]), y: dice.of(&[0.0, 1.0, -1.0, -0.4]) });
+            }
+            manager.update_internal(&desk).expect("no native library, nothing fails");
+            match own.update(&buttons, &manager, manager.tick(&desk)) {
+                Ok(log) => log.into_iter().for_each(|log| answers.say(format_args!("logs {log}"))),
+                Err(_) => answers.ask("the manager", None),
+            }
+            for (index, button) in buttons.iter_mut().enumerate() {
+                button.update(index == own.focused_button, seconds);
+            }
+            focus = follow_the_focus(focus, places[own.focused_button], seconds);
+            let alphas = bits(buttons.iter().map(|button| button.alpha));
+            answers.say(format_args!("button {} {alphas} {}", own.focused_button, bits(focus.to_array())));
+        }
+    });
+}
+
+fn spot(dice: &mut Dice) -> sf_physics::math::Vec3 {
+    let [x, y, z] = [(); 3].map(|()| (dice.roll(4001) as i32 - 2000) as f32 / 7.0);
+    sf_physics::math::Vec3 { x, y, z }
 }

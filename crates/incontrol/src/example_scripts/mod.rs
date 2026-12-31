@@ -4,6 +4,7 @@ use crate::{Color, InputControl, InputControlType, InputDevice, Rect};
 
 mod basic;
 mod bindings;
+mod interface_movement;
 mod keyboard_and_mouse;
 mod multiplayer_basic;
 mod multiplayer_with_bindings;
@@ -14,6 +15,7 @@ mod virtual_device;
 
 pub use basic::BasicExample;
 pub use bindings::BindingsExample;
+pub use interface_movement::{Button, ButtonManager, follow_the_focus};
 pub use keyboard_and_mouse::what_the_cube_says;
 pub use multiplayer_basic::{Player, PlayerManager};
 pub use multiplayer_with_bindings::{PlayerManagerWithBindings, PlayerWithBindings};

@@ -149,3 +149,9 @@ ChatController	40	bd96a7bbee7e43ab
 InControl.Examples	200	ee6df621bef2d13d
 TouchExample	80	dafe23a5c5a9252b
 InControl.VirtualDevice	200	744e0fa3ca48ac64
+InterfaceMovement	120	103b7e20a6038f7c
+DebugExtensions	100	c1a360868fcd463a
+ExampleWheelController	60	2753f29a666ff7a6
+SteamDataAttribution	150	2e4b6858b967ba54
+TMPro.TMP_TextEventHandler	100	b9db435313967dd3
+TMPro.TMP_DigitValidator	100	b3226e2340cb3153

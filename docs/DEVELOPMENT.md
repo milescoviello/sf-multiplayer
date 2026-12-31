@@ -85,7 +85,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   objects inside each other, copies of them, and what is destroyed at the end of a frame, and `Drawing.cs` for the graphics
   card: it writes down each call that the effects on the finished picture make. Each row is a script, its steps
   and a fingerprint of all it answered. `crates/game/tests/scripts` takes the same steps with the same dice in Rust, and so
-  do the tests of the menus in `sf-client`, of `crates/incontrol`, `crates/poly2tri` and `crates/text-examples`.
+  do the tests of the menus in `sf-client`, of `crates/incontrol`, `crates/poly2tri` and `crates/unused-scripts`.
   `SF_TEXTS=FOLDER` keeps the answers of either side to lay them beside each other, `SF_WHY=1` prints why a step failed, `SF_ONLY=NAME`
   records only the scripts whose name begins so.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real

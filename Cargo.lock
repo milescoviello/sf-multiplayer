@@ -1949,15 +1949,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sf-text-examples"
-version = "1.0.0"
-dependencies = [
- "sf-maps",
- "sf-physics",
- "sf-runtime",
-]
-
-[[package]]
 name = "sf-trainer"
 version = "1.0.0"
 dependencies = [
@@ -1972,6 +1963,15 @@ dependencies = [
  "sf-world",
  "signal-hook",
  "toml",
+]
+
+[[package]]
+name = "sf-unused-scripts"
+version = "1.0.0"
+dependencies = [
+ "sf-maps",
+ "sf-physics",
+ "sf-runtime",
 ]
 
 [[package]]

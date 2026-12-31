@@ -17,7 +17,8 @@ static class TextExamples
     static IEnumerator routine;
     static float glow;
     static Matrix4x4 around;
-    static int character, word, link, frameRate;
+    static int character, word, line, link, frameRate;
+    static Camera seenBy;
     static bool isOver;
     static Vector3 onThePlane;
     static DateTime now;
@@ -37,6 +38,7 @@ static class TextExamples
             Engine.Instead(typeof(TMP_TextUtilities), new Func<RectTransform, Vector3, Camera, bool>(IsIntersectingRectTransform).Method),
             Engine.Instead(typeof(TMP_TextUtilities), new Func<TMP_Text, Vector3, Camera, bool, int>(FindIntersectingCharacter).Method),
             Engine.Instead(typeof(TMP_TextUtilities), new Func<TMP_Text, Vector3, Camera, int>(FindIntersectingWord).Method),
+            Engine.Instead(typeof(TMP_TextUtilities), new Func<TMP_Text, Vector3, Camera, int>(FindIntersectingLine).Method),
             Engine.Instead(typeof(TMP_TextUtilities), new Func<TMP_Text, Vector3, Camera, int>(FindIntersectingLink).Method),
             Engine.Instead(typeof(RectTransformUtility), typeof(TextExamples).GetMethod("ScreenPointToWorldPointInRectangle", BindingFlags.Static | BindingFlags.NonPublic)),
             Engine.Instead(typeof(DateTime), new Func<DateTime>(get_Now).Method),
@@ -67,6 +69,8 @@ static class TextExamples
         answers.Row("TMPro.Examples.CameraController", 120, _ => Follow());
         answers.Row("EnvMapAnimator", 30, _ => TurnTheEnvironment());
         answers.Row("ChatController", 40, _ => Chat());
+        answers.Row("TMPro.TMP_TextEventHandler", 100, _ => TellWhatIsUnderThePointer());
+        answers.Row("TMPro.TMP_DigitValidator", 100, _ => Validate());
         foreach (Action one in undo.Reverse()) one();
         Objects.Take = null;
         Texts.Leave();
@@ -85,7 +89,13 @@ static class TextExamples
 
     static void set_targetFrameRate(int value) => frameRate = value;
 
-    static bool IsIntersectingRectTransform(RectTransform own, Vector3 at, Camera eye) => isOver;
+    static bool IsIntersectingRectTransform(RectTransform own, Vector3 at, Camera eye)
+    {
+        seenBy = eye;
+        return isOver;
+    }
+
+    static int FindIntersectingLine(TMP_Text own, Vector3 at, Camera eye) => line;
 
     static int FindIntersectingCharacter(TMP_Text own, Vector3 at, Camera eye, bool visibleOnly) => character;
 
@@ -626,6 +636,41 @@ static class TextExamples
             Objects.BeginAFrame(Pace(), 0f);
             Go();
         }
+    }
+
+    static void TellWhatIsUnderThePointer()
+    {
+        Begin();
+        bool isOnACanvas = Dice.Chance(), hasACanvas = !Dice.Chance(3);
+        Texts.Seen = Dice.Chance() ? Objects.New<Camera>("the canvas's eye") : null;
+        TMP_Text label = isOnACanvas ? (TMP_Text)Texts.Text<TextMeshProUGUI>("label") : Texts.Text<TextMeshPro>("label");
+        if (hasACanvas) label.transform.SetParent(Objects.New<Canvas>("canvas").transform, false);
+        Texts.LayOut(label);
+        for (int i = 0; i < label.textInfo.lineCount; i++) if (Dice.Chance(6)) label.textInfo.lineInfo[i].characterCount += 4;
+        var own = (TMP_TextEventHandler)Objects.Part(label.gameObject, typeof(TMP_TextEventHandler));
+        own.onCharacterSelection.AddListener((letter, at) => told.Say("letter", letter, at));
+        own.onWordSelection.AddListener((text, at, length) => told.Say("word", text, at, length));
+        own.onLineSelection.AddListener((text, at, length) => told.Say("line", text, at, length));
+        own.onLinkSelection.AddListener((id, text, at) => told.Say("link", id, text, at));
+        Objects.Send(own, "Awake");
+        for (int i = 0; i < 12; i++)
+        {
+            Point(label);
+            line = Dice.Roll(label.textInfo.lineCount + 1) - 1;
+            told.Try("this", () => Objects.Send(own, "LateUpdate"));
+            told.Say("seen by", seenBy == null ? null : seenBy);
+            ((IPointerEnterHandler)own).OnPointerEnter(null);
+            ((IPointerExitHandler)own).OnPointerExit(null);
+        }
+    }
+
+    static void Validate()
+    {
+        string text = "12";
+        int at = Dice.Roll(5);
+        char letter = Dice.Of('0', '5', '9', '/', ':', 'a', '\u0663');
+        char found = Objects.Bare<TMP_DigitValidator>("digits").Validate(ref text, ref at, letter);
+        told.Say((int)found, at, text);
     }
 
     static void Chat()

@@ -1467,6 +1467,12 @@ InControl.XboxOneWin10Profile..ctor	port	crates/incontrol/src/profiles/xbox.rs#x
 InControl.XboxOneWinProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbox_one_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWinProfile
 InControl.XiamoiMacProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#xiamoi_mac_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XiamoiMacProfile
 InControl.XiamoiWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#xiamoi_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XiamoiWinProfile
+InterfaceMovement.Button.Start	inline	crates/incontrol/src/example_scripts/interface_movement.rs::Button::update	the color is handed out	recorded in crates/game/tests/scripts/answers.tsv#InterfaceMovement
+InterfaceMovement.Button.Update	port	crates/incontrol/src/example_scripts/interface_movement.rs::Button::update		recorded in crates/game/tests/scripts/answers.tsv#InterfaceMovement
+InterfaceMovement.ButtonFocus.Update	port	crates/incontrol/src/example_scripts/interface_movement.rs#follow_the_focus		recorded in crates/game/tests/scripts/answers.tsv#InterfaceMovement
+InterfaceMovement.ButtonManager.Awake	port	crates/incontrol/src/example_scripts/interface_movement.rs::ButtonManager::awake		recorded in crates/game/tests/scripts/answers.tsv#InterfaceMovement
+InterfaceMovement.ButtonManager.MoveFocusTo	port	crates/incontrol/src/example_scripts/interface_movement.rs::ButtonManager::move_focus_to		recorded in crates/game/tests/scripts/answers.tsv#InterfaceMovement
+InterfaceMovement.ButtonManager.Update	port	crates/incontrol/src/example_scripts/interface_movement.rs::ButtonManager::update		recorded in crates/game/tests/scripts/answers.tsv#InterfaceMovement
 KeybindingInfo..ctor	inline	crates/incontrol/src/keybinding_info.rs::KeybindingInfo::from_player_pref	an enum of key and mouse	recorded in crates/incontrol/tests/actions.tsv#6000
 KeybindingInfo..ctor#2	inline	crates/incontrol/src/keybinding_info.rs::KeybindingInfo::from_player_pref	an enum of key and mouse	recorded in crates/incontrol/tests/actions.tsv#6000
 KeybindingInfo..ctor#3	inline	crates/incontrol/src/keybinding_info.rs::KeybindingInfo::from_player_pref	an enum of key and mouse	recorded in crates/incontrol/tests/actions.tsv#6000
