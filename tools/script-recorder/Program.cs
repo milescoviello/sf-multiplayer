@@ -14,6 +14,7 @@ static class Program
         Objects.BeginTheTree();
         Objects.BeginTheRoutines();
         Curves.Begin();
+        Sounds.Begin();
         Settings.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -27,6 +28,7 @@ static class Program
             Statistics.Record(answers);
             Moving.Record(answers);
             Effects.Record(answers);
+            Sounds.Record(answers);
             Screens.Record(answers);
             Menus.Record(answers);
             PauseMenu.Record(answers);

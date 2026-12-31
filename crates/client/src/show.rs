@@ -4,16 +4,19 @@ use std::sync::Arc;
 
 use glam::{Affine3A, Quat, Vec3, Vec3A};
 use sf_characters::{Burst, Event};
-use sf_maps::draw::Art;
+use sf_maps::draw::{Art, Voice};
 
 use crate::announcer::Announcer;
 use crate::boss_bars::BossBars;
 use crate::devices::{Devices, Lit, things};
 use crate::fight::{Fight, SawHit, drawn};
 use crate::figure::in_hand;
+use crate::flame_audio_handler::FlameAudioHandler;
 use crate::gestures::{Gesture, Gestures};
-use crate::hums::Fire;
-use crate::noises::{Hum, Noise, Sounding};
+use crate::ghost_platform_sound::GhostPlatformSound;
+use crate::map_sounds::{hum_of, source_of, taken_from};
+use crate::mixer::Origin;
+use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
 use crate::painter::Loose;
 use crate::render::Player;
 use crate::shots::Shots;
@@ -30,6 +33,33 @@ pub struct Props {
     pub boss_bars: Option<BossBars>,
     pub crown: Affine3A,
     pub fire: Option<Fire>,
+    pub ghost: Option<Ghost>,
+}
+
+const BURNS_FOR_SECONDS: f32 = 3.0;
+const OF_THE_FIRE: u64 = 1 << 60;
+const OF_THE_GHOST_PLATFORM: u64 = 1 << 59;
+
+pub struct Fire {
+    voice: Voice,
+    handler: FlameAudioHandler,
+}
+
+pub struct Ghost {
+    voice: Voice,
+    handler: GhostPlatformSound,
+}
+
+impl Fire {
+    fn new(voice: Voice) -> Self {
+        Self { handler: FlameAudioHandler::start(source_of(&voice)), voice }
+    }
+}
+
+impl Ghost {
+    fn new(voice: Voice) -> Self {
+        Self { handler: GhostPlatformSound::awake(source_of(&voice)), voice }
+    }
 }
 
 impl Props {
@@ -50,6 +80,7 @@ impl Props {
             talk: Some(Talk::new(art)?),
             boss_bars: Some(BossBars::new(art)?),
             fire: Some(Fire::new(art.fire()?)),
+            ghost: Some(Ghost::new(art.ghost_platform()?)),
             crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
         })
     }
@@ -65,13 +96,22 @@ pub struct Show {
     crown_at: Option<Vec3>,
     heads: HashMap<u8, Vec3>,
     noises: Vec<Sounding>,
+    one_shots: Vec<SoundOfAThing>,
     saw_hits: Vec<SawHit>,
     copies: Vec<FadingCopy>,
 }
 
 impl Show {
     pub fn new(props: Props) -> Self {
-        Self { props, crown_at: None, heads: HashMap::new(), noises: vec![], saw_hits: vec![], copies: vec![] }
+        Self {
+            props,
+            crown_at: None,
+            heads: HashMap::new(),
+            noises: vec![],
+            one_shots: vec![],
+            saw_hits: vec![],
+            copies: vec![],
+        }
     }
 
     pub fn color(&self, slot: u8) -> [f32; 4] {
@@ -142,11 +182,14 @@ impl Show {
         let things: Vec<_> = fight.made().chain(fight.in_hands(&hits)).chain(fight.wings()).collect();
         self.props.devices.follow(&things, lit, seconds);
         let is_new = self.props.devices.take_new_fire();
-        if let Some(fire) = &mut self.props.fire {
+        if let Some(Fire { handler, .. }) = &mut self.props.fire {
             if is_new {
-                fire.feed();
+                handler.add_fire(BURNS_FOR_SECONDS);
             }
-            fire.step(seconds);
+            handler.update(seconds);
+        }
+        if let Some(Ghost { handler, .. }) = &mut self.props.ghost {
+            handler.update(seconds);
         }
         for seat in &fight.seats {
             let color = self.color(seat.slot);
@@ -156,6 +199,17 @@ impl Show {
         self.noises.extend(self.props.shots.take_noises());
     }
 
+    pub fn play_the_ghost_platform(&mut self) {
+        if let Some(Ghost { voice, handler }) = &mut self.props.ghost {
+            handler.play_sound();
+            self.one_shots.extend(taken_from(&mut handler.au, voice.bus, Origin::Thing(OF_THE_GHOST_PLATFORM, 0)));
+        }
+    }
+
+    pub fn take_one_shots(&mut self) -> Vec<SoundOfAThing> {
+        std::mem::take(&mut self.one_shots)
+    }
+
     pub fn end_of_frame(&mut self) {
         self.props.announcer.iter_mut().for_each(Announcer::end_of_frame);
         self.props.talk.iter_mut().for_each(Talk::end_of_frame);
@@ -163,8 +217,13 @@ impl Show {
     }
 
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
-        let Props { shots, devices, fire, .. } = &self.props;
-        shots.hums().chain(devices.hums()).chain(fire.iter().map(Fire::hum))
+        let Props { shots, devices, fire, ghost, .. } = &self.props;
+        let fire = fire.iter().map(|Fire { voice, handler }| hum_of(voice, &handler.au, Origin::Thing(OF_THE_FIRE, 0)));
+        let ghost = ghost.iter().map(|Ghost { voice, handler }| Hum {
+            sound: None,
+            ..hum_of(voice, &handler.au, Origin::Thing(OF_THE_GHOST_PLATFORM, 0))
+        });
+        shots.hums().chain(devices.hums()).chain(fire).chain(ghost)
     }
 
     pub fn sparks(&self) -> usize {

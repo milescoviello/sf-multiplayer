@@ -185,7 +185,7 @@ WeaponPickUp.InitGroundWeapon	inline	crates/stage/src/scripts/weapon_pick_up.rs:
 WeaponPickUp.InitNetwork	port	crates/game/src/elsewhere/mod.rs#init_network	the number is kept beside the weapon
 WeaponPickUp.InsertIntoBlackHole	port	crates/characters/src/black_hole.rs::Brawl::insert_into_black_hole		alike in matches/black-hole-weapons
 WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
-WeaponPickUp.OnDestroy	port	crates/client/src/speaker.rs::Speaker::boss_weapon_is_gone	told by News::BossWeaponIsGone, also when the map leaves with the weapon
+WeaponPickUp.OnDestroy	port	crates/client/src/weapon_pick_up.rs#on_destroy	told by News::BossWeaponIsGone, also when the map leaves with the weapon	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
 WeaponPickUp.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::on_collision_enter	with deal_damage; no recording has a thrown weapon that hits someone
 WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::enable_colliders_for_thrower		alike in arms/*
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons

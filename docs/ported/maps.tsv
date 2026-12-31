@@ -6,10 +6,9 @@ AddForceOverTime.Start	inline	crates/stage/src/scripts/add_force_over_time.rs::A
 AddForceToAllRigidbodyChildren..ctor	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	the values a script starts with
 AddForceToAllRigidbodyChildren.Start	port	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	
 AddForceToAllRigidbodyChildren.Update	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	empty in the game
-AudioManager..ctor	inline	crates/client/src/audio_manager.rs::AudioManager::new	the values a script starts with
-AudioManager.SetMixers	port	crates/client/src/audio_manager.rs::AudioManager::set_mixers
-AudioManager.Start	inline	crates/client/src/audio_manager.rs::AudioManager::start	empty in the game
-AudioManager.Update	port	crates/client/src/audio_manager.rs::AudioManager::update
+AudioManager..ctor	inline	crates/client/src/audio_manager.rs::AudioManager::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#AudioManager
+AudioManager.SetMixers	port	crates/client/src/audio_manager.rs::AudioManager::set_mixers		recorded in crates/game/tests/scripts/answers.tsv#AudioManager
+AudioManager.Update	port	crates/client/src/audio_manager.rs::AudioManager::update		recorded in crates/game/tests/scripts/answers.tsv#AudioManager
 Billboard..ctor	inline	crates/stage/src/scripts/billboard.rs::Billboard::late_update	the values a script starts with	alike in scripts/Billboard
 Billboard.LateUpdate	port	crates/stage/src/scripts/billboard.rs::Billboard::late_update		alike in scripts/Billboard
 Billboard.Start	inline	crates/stage/src/scripts/billboard.rs::Billboard::late_update	empty in the game	alike in scripts/Billboard
@@ -137,9 +136,8 @@ PillarHandler.Update	port	crates/stage/src/scripts/pillar_handler.rs::PillarHand
 RandomMaterial..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with
 RandomMaterial.Start	own	crates/stage/src/scripts/mod.rs#making	the material is drawn, and the client does not use it yet
 RandomMaterial.Update	inline	crates/stage/src/scripts/mod.rs#making	empty in the game
-RandomPitch..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::script_parts	the values of the files
-RandomPitch.Awake	own	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	the pitch is drawn, and the client does not use it yet
-RandomPitch.Update	inline	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	empty in the game
+RandomPitch..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::script_parts	the values of the files	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+RandomPitch.Awake	port	crates/client/src/random_pitch.rs#awake	drawn in awake_draws.rs	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 RandomScale..ctor	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	the values a script starts with
 RandomScale.Awake	port	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	
 RandomScale.Update	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	empty in the game
@@ -165,7 +163,7 @@ SetScaleByRayCast..ctor	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs
 SetScaleByRayCast.LateUpdate	port	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update		alike in scripts/SetScaleByRayCast
 SetScaleByRayCast.Start	inline	crates/stage/src/scripts/set_scale_by_ray_cast.rs::SetScaleByRayCast::late_update	finds its own parts	alike in scripts/SetScaleByRayCast
 ShakeOnImpact..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::linked_part	the values of the files
-ShakeOnImpact.OnCollisionEnter	own	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::on_collision_enter	its clip is drawn here and not played yet; has tests	alike in matches/desert-crates-camera
+ShakeOnImpact.OnCollisionEnter	port	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::on_collision_enter		alike in matches/desert-crates-camera
 ShakeOnImpact.Start	inline	crates/maps/src/extract/tree.rs::TreeReader::has_a_speaker	it looks for a speaker on its own object
 ShakeOnImpact.Update	port	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::update		alike in matches/desert-crates-camera
 ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::new	the values a script starts with

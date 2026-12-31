@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use sf_game::{NonStaticOptions, OptionsHolder, Preferences, Resolution};
 
-use crate::mixer::Volumes;
+use crate::audio_manager::Volumes;
 
 #[derive(Clone, Debug)]
 pub struct Options {

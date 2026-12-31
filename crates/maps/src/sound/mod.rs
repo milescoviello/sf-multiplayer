@@ -1,6 +1,5 @@
 mod buses;
 mod fighter;
-mod map;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -11,10 +10,11 @@ use lewton::samples::InterleavedSamples;
 
 pub use buses::{Bus, Buses, Duck};
 pub use fighter::{FighterSounds, WeaponSounds};
-pub use map::MapSounds;
 
+use crate::draw::AudioSource;
 use crate::extract::MAIN_SCENE;
 use crate::extract::hierarchy::Hierarchy;
+use crate::extract::start_scene::reference;
 use crate::managed::{Settings, Value};
 use crate::unity::{GameFiles, Pointer, Reader, Result, fail};
 
@@ -146,14 +146,37 @@ pub struct SoundId {
 }
 
 impl SoundId {
+    pub fn new(file: &str, path: i64) -> Self {
+        Self { file: file.into(), path }
+    }
+
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+
     pub(crate) fn of(at: &Pointer) -> Self {
         Self { file: Arc::from(&*at.file_name), path: at.path }
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
 pub struct Song {
     pub sound: SoundId,
     pub volume: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SongSource {
+    pub volume: f32,
+    pub pitch: f32,
+    pub loops: bool,
+    pub cutoff: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Music {
+    pub songs: Vec<Song>,
+    pub sources: [SongSource; 3],
 }
 
 pub struct Sounds {
@@ -172,9 +195,9 @@ impl Sounds {
         Ok(self.files.follow(from, *target)?.map(|at| SoundId::of(&at)))
     }
 
-    pub fn songs(&self) -> Result<Vec<Song>> {
+    pub fn music(&self) -> Result<Music> {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let (_, handler) = main.find_script("MusicHandler")?;
+        let (node, handler) = main.find_script("MusicHandler")?;
         let settings = self.settings.read(&self.files, &handler.at)?.values;
         let Value::List(songs) = settings.get("myMusic")? else { return fail("no list of songs") };
         let mut found = Vec::new();
@@ -185,35 +208,15 @@ impl Sounds {
             };
             found.push(Song { sound, volume: song.number("volume")? });
         }
-        Ok(found)
-    }
-
-    pub fn song_of_level(&self, number: u32) -> Result<Option<SoundId>> {
-        let level = format!("level{number}");
-        let scene = Hierarchy::scene(&self.files, &level)?;
-        let Some(info) = (0..scene.nodes.len()).find_map(|node| scene.script(node, "MapInfo")) else {
-            return Ok(None);
+        let source = |node: Option<usize>| {
+            let source = node.map(|node| AudioSource::of(&self.files, &main.nodes[node])).transpose()?.flatten();
+            let Some(AudioSource { volume, pitch, loops, cutoff, .. }) = source else {
+                return fail("the music has too few sources");
+            };
+            Ok(SongSource { volume, pitch, loops, cutoff })
         };
-        let settings = self.settings.read(&self.files, &info.at)?.values;
-        let song = self.sound_of(&info.at, settings.get("mapMusic")?);
-        self.files.close(&level);
-        song
-    }
-
-    pub fn song_and_sound_of_the_boss_weapon(&self, number: u32) -> Result<[Option<SoundId>; 2]> {
-        let level = format!("level{number}");
-        let scene = Hierarchy::scene(&self.files, &level)?;
-        let mut found = [None, None];
-        for pick_up in (0..scene.nodes.len()).filter_map(|node| scene.script(node, "WeaponPickUp")) {
-            let settings = self.settings.read(&self.files, &pick_up.at)?.values;
-            if settings.integer("sendTheMovementAbility")? >= 0 {
-                let [song, sound] =
-                    ["specialMusic", "soundEffect"].map(|name| self.sound_of(&pick_up.at, settings.get(name)?));
-                found = [song?, sound?];
-            }
-        }
-        self.files.close(&level);
-        Ok(found)
+        let special = |name: &str| source(main.owner(&self.files, &handler.at, reference(&settings, name)?)?);
+        Ok(Music { songs: found, sources: [source(Some(node))?, special("specialAu")?, special("specialAu2")?] })
     }
 
     pub fn load(&self, sound: &SoundId) -> Result<Sound> {

@@ -1,24 +1,41 @@
-GhostPlatformSound..ctor	inline	crates/client/src/noises.rs::Noises::new	the values a script starts with
-GhostPlatformSound.Awake	inline	crates/maps/src/sound/map.rs::Sounds::read_sound_scripts	finds the audio source
-GhostPlatformSound.PlaySound	port	crates/client/src/noises.rs::Noises::map_voice	clip choice and cooldown have tests
-GhostPlatformSound.Update	port	crates/client/src/noises.rs::Noises::step
-GhostPlatformSound.get_Instance	inline	crates/maps/src/sound/map.rs::Sounds::map_sounds	the level-zero handler stays available
-IceDestructionAudio..ctor	inline	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::awake	the values a script starts with
-IceDestructionAudio.Awake	inline	crates/maps/src/sound/map.rs::Sounds::read_sound_scripts	finds the clips
-IceDestructionAudio.PlayDestruction	port	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::play_destruction	the client plays the clip that is drawn here
-IceDestructionAudio.Update	port	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::update
-PlayRandomClip..ctor	inline	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start	the values a script starts with
-PlayRandomClip.Start	own	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start	the clip is drawn, and the client picks another one
-PlayRandomClip.Update	inline	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start	empty in the game
-MusicHandler..ctor	inline	crates/client/src/music.rs::Music::new	the values a script starts with
-MusicHandler.Awake	inline	crates/client/src/music.rs::Music::new	finds the songs and shuffles them
-MusicHandler.FadeOutVolume	port	crates/client/src/music.rs::Music::fade_out_volume	all three voices have a regression test
-MusicHandler.PlayNext	port	crates/client/src/music.rs::Music::play_next	increment and wrap have song-order tests
-MusicHandler.PlaySpecialSong	port	crates/client/src/music.rs::Music::play_special	two sources and fade types have tests
-MusicHandler.RandomizeArray	port	crates/client/src/music.rs::Music::shuffle	alike in music tests
-MusicHandler.SpecialSongUpdate	port	crates/client/src/music.rs::Music::special_song_update	two sources and pitch fades have tests
-MusicHandler.Start	inline	crates/client/src/music.rs::Music::new	empty in the game
-MusicHandler.StartMusic	port	crates/client/src/music.rs::Music::start_music	the first song starts explicitly
-MusicHandler.StopPlayingSpecialSong	port	crates/client/src/music.rs::Music::stop_playing_special_song	both special sources stop fading in
-MusicHandler.Update	port	crates/client/src/music.rs::Music::update	menu and pause filtering have tests
-MusicHandler.get_Instance	missing		not ported yet
+GhostPlatformSound..ctor	inline	crates/client/src/ghost_platform_sound.rs::GhostPlatformSound::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+GhostPlatformSound.Awake	port	crates/client/src/ghost_platform_sound.rs::GhostPlatformSound::awake		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+GhostPlatformSound.PlaySound	port	crates/client/src/ghost_platform_sound.rs::GhostPlatformSound::play_sound		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+GhostPlatformSound.Update	port	crates/client/src/ghost_platform_sound.rs::GhostPlatformSound::update		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+GhostPlatformSound.get_Instance	inline	crates/client/src/show.rs::Show::play_the_ghost_platform	the client has one	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+IceDestructionAudio..ctor	inline	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+IceDestructionAudio.Awake	port	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::awake		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+IceDestructionAudio.PlayDestruction	port	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::play_destruction		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+IceDestructionAudio.Update	port	crates/stage/src/scripts/ice_destruction_audio.rs::IceDestructionAudio::count		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+PlayRandomClip..ctor	inline	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+PlayRandomClip.Start	port	crates/stage/src/scripts/play_random_clip.rs::PlayRandomClip::start		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+MusicHandler..ctor	inline	crates/client/src/music_handler.rs::MusicHandler::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.Awake	port	crates/client/src/music_handler.rs::MusicHandler::awake		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.FadeOutVolume	port	crates/client/src/music_handler.rs::MusicHandler::fade_out_volume		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.PlayNext	port	crates/client/src/music_handler.rs::MusicHandler::play_next		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.PlaySpecialSong	port	crates/client/src/music_handler.rs::MusicHandler::play_special_song		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.RandomizeArray	port	crates/client/src/music_handler.rs::MusicHandler::randomize_array		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.SpecialSongUpdate	port	crates/client/src/music_handler.rs::MusicHandler::special_song_update		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.StartMusic	port	crates/client/src/music_handler.rs::MusicHandler::start_music		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.StopPlayingSpecialSong	port	crates/client/src/music_handler.rs::MusicHandler::stop_playing_special_song		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.Update	port	crates/client/src/music_handler.rs::MusicHandler::update		recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicHandler.get_Instance	inline	crates/client/src/soundtrack.rs::Soundtrack::update	the client has one	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+MusicClip..ctor	inline	crates/maps/src/sound/mod.rs::Sounds::music	a song and its volume from the files	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
+ChainSounds..ctor	inline	crates/maps/src/draw/voice.rs::Art::voice	the values of the files	recorded in crates/game/tests/scripts/answers.tsv#ChainSounds
+ChainSounds.Start	port	crates/client/src/chain_sounds.rs::ChainSounds::start		recorded in crates/game/tests/scripts/answers.tsv#ChainSounds
+ChainSounds.Update	port	crates/client/src/chain_sounds.rs::ChainSounds::update		recorded in crates/game/tests/scripts/answers.tsv#ChainSounds
+FlameAudioHandler..cctor	inline	crates/client/src/flame_audio_handler.rs::FlameAudioHandler::start	no fire burns at first	recorded in crates/game/tests/scripts/answers.tsv#FlameAudioHandler
+FlameAudioHandler..ctor	inline	crates/client/src/flame_audio_handler.rs::FlameAudioHandler::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#FlameAudioHandler
+FlameAudioHandler.AddFire	port	crates/client/src/flame_audio_handler.rs::FlameAudioHandler::add_fire		recorded in crates/game/tests/scripts/answers.tsv#FlameAudioHandler
+FlameAudioHandler.Start	port	crates/client/src/flame_audio_handler.rs::FlameAudioHandler::start		recorded in crates/game/tests/scripts/answers.tsv#FlameAudioHandler
+FlameAudioHandler.Update	port	crates/client/src/flame_audio_handler.rs::FlameAudioHandler::update		recorded in crates/game/tests/scripts/answers.tsv#FlameAudioHandler
+AddFire..ctor	inline	crates/client/src/show.rs::Show::follow	nothing to set	recorded in crates/game/tests/scripts/answers.tsv#FlameAudioHandler
+AddFire.Start	inline	crates/client/src/show.rs::Show::follow	for each new fire	recorded in crates/game/tests/scripts/answers.tsv#FlameAudioHandler
+LaserAudioHandler..ctor	inline	crates/client/src/laser_audio_handler.rs#update	nothing to set	recorded in crates/game/tests/scripts/answers.tsv#LaserAudioHandler
+LaserAudioHandler.Start	inline	crates/maps/src/draw/voice.rs::Art::laser	finds its sources and its ray	recorded in crates/game/tests/scripts/answers.tsv#LaserAudioHandler
+LaserAudioHandler.Update	port	crates/client/src/laser_audio_handler.rs#update		recorded in crates/game/tests/scripts/answers.tsv#LaserAudioHandler
+SoundPan..ctor	inline	crates/client/src/sound_pan.rs#update	nothing to set	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+SoundPan.Start	inline	crates/client/src/map_sounds.rs#source_of	finds its source	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+SoundPan.Update	port	crates/client/src/sound_pan.rs#update		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
+MapInfo.Start	own	crates/client/src/map_info.rs#start	missing: whether bots may come, which only the horde mode asks
+DisableIfPlayed.Start	own	crates/client/src/soundtrack.rs::Soundtrack::new	the music starts with the client; the title it hides is not there yet

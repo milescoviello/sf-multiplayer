@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: the client without Unity plays every sound of a map
+
+- Crates, stones and other things that fall are heard, each at its own pitch and from its side. They were silent before.
+- Lasers sound higher or lower with the length of their beam, and chains get louder as fast as in the game.
+- The music follows the frames of the game: songs, fading for a boss and the muffled sound of the menus are calculated as
+  in the game.
+
 ## 2026-12-30: the online lobby in the client without Unity
 
 - The join room changes when a match goes online, as in the game: the waiting text and the lever with "RANDOM PLAYERS CAN

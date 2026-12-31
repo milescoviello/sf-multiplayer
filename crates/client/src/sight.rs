@@ -1,6 +1,6 @@
 use fastrand::Rng;
 use glam::Affine3A;
-use sf_maps::draw::{Particles, Scene, TrailLook, Voice};
+use sf_maps::draw::{OneShots, Particles, Scene, TrailLook, Voice};
 use sf_maps::sound::SoundId;
 
 use crate::figure::Outline;
@@ -18,12 +18,18 @@ pub struct Sight {
     first_spark: usize,
     trails: Vec<(usize, TrailLook)>,
     voices: Vec<Voice>,
+    laughs: Vec<OneShots>,
 }
 
 pub struct Seen {
     swarm: Swarm,
     trails: Vec<Trail>,
     says: Vec<(SoundId, f32)>,
+}
+
+fn is_heard_at_once(scene: &Scene, voice: &Voice) -> bool {
+    let laughs = |own: &OneShots| own.at_the_start && own.source == voice.node && !own.clips.is_empty();
+    voice.plays_at_once && voice.sound.is_some() || scene.one_shots.iter().any(laughs)
 }
 
 impl Sight {
@@ -33,7 +39,8 @@ impl Sight {
             parents: scene.nodes.iter().map(|node| node.parent).collect(),
             trails: scene.trails.iter().filter(|(node, _)| placed.shown[*node]).cloned().collect(),
             scene: Scene { nodes: scene.nodes.clone(), particles: scene.particles.clone(), ..Scene::default() },
-            voices: scene.voices.clone(),
+            voices: scene.voices.iter().filter(|voice| is_heard_at_once(scene, voice)).cloned().collect(),
+            laughs: scene.one_shots.iter().filter(|own| own.at_the_start).cloned().collect(),
             first_spark,
             placed,
         }
@@ -59,9 +66,13 @@ impl Sight {
         let particles: Vec<&Particles> = self.scene.particles.iter().collect();
         let trails = self.trails.iter().map(|(node, look)| Trail::new(look.clone(), world[*node].translation.into()));
         let trails = trails.collect();
-        let says = self.voices.iter().map(|voice| {
+        let says = self.voices.iter().filter_map(|voice| {
             let [low, high] = voice.pitch_varies;
-            (voice.sounds[random.usize(..voice.sounds.len())].clone(), low + (high - low) * random.f32())
+            let sound = match self.laughs.iter().find(|own| own.source == voice.node) {
+                Some(laughs) => random.choice(&laughs.clips).cloned(),
+                None => voice.sound.clone(),
+            };
+            Some((sound?, low + (high - low) * random.f32()))
         });
         let says = says.collect();
         Seen { trails, says, swarm: Swarm::new(&self.scene, &particles, world, gravity, || random.u64(..)) }
@@ -77,7 +88,7 @@ impl Sight {
         voices.filter(move |(_, (voice, _))| is_heard(voice.node)).map(move |(index, (voice, (sound, pitch)))| {
             let tone = Tone { volume: voice.volume, cutoff: voice.cutoff, pitch: voice.pitch * pitch, pan: voice.pan };
             let origin = Origin::Thing(thing, index as u16);
-            (voice.node, Hum { origin, sound: sound.clone(), loops: voice.loops, bus: voice.bus, tone })
+            (voice.node, Hum { origin, sound: Some(sound.clone()), loops: voice.loops, bus: voice.bus, tone })
         })
     }
 

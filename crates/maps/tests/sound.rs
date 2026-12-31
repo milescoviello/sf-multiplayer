@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use sf_maps::draw::Art;
 use sf_maps::sound::Sounds;
 
 #[test]
@@ -21,10 +22,11 @@ fn every_sound_of_the_game_decodes() {
 fn six_songs_play_everywhere_and_four_levels_have_their_own() {
     let data = PathBuf::from(std::env::var("SF_GAME_DATA").expect("SF_GAME_DATA"));
     let sounds = Sounds::open(&data).expect("the game's files");
-    let songs = sounds.songs().expect("the songs");
+    let songs = sounds.music().expect("the songs").songs;
     assert_eq!(songs.len(), 6);
     assert!(songs.iter().all(|song| (song.volume - 0.8).abs() < 1e-6));
-    let own = |level: &u32| sounds.song_of_level(*level).expect("a level").is_some();
+    let art = Art::open(&data).expect("the game's files");
+    let own = |level: &u32| art.songs_of(*level).expect("a level").of_the_map.is_some();
     assert_eq!((1..=124).filter(own).collect::<Vec<_>>(), [92, 95, 98, 101]);
 }
 

@@ -53,20 +53,27 @@ open = ["two players in sync on fast and slow connections", "replays"]
 name = "Sound"
 scripts = ["AudioManager", "ChainSounds", "FlameAudioHandler", "GhostPlatformSound", "IceDestructionAudio",
   "LaserAudioHandler", "LevelEditorSoundHandler", "MusicHandler", "PlayRandomClip", "RandomPitch", "SoundPan"]
-parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer", "lava", "volume options"]
-open = ["lasers"]
+parts = ["reading every sound", "music", "weapons", "characters", "explosions and devices", "moving chains", "mixer", "lava", "lasers", "volume options",
+  "things that fall"]
 [section.group.proofs]
 "reading every sound" = "crates/maps/src/sound/mod.rs#pub fn decode"
 "volume options" = "crates/client/src/options.rs#fn volumes"
-"music" = "test:every_song_plays_once_before_one_comes_again_and_the_first_opens"
+"music" = "test:the_music_plays_as_in_the_game"
 "weapons" = "crates/client/src/noises.rs#Clips::Shots"
 "characters" = "crates/client/src/noises.rs#Clips::Jumps"
 "explosions and devices" = "crates/client/src/devices.rs#fn hums"
-"moving chains" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
+"moving chains" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"
+"lasers" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"
+"things that fall" = "test:a_crate_is_heard_through_its_own_source_once_its_map_is_there"
 "mixer" = "test:the_black_hole_drowns_everything_else"
-"ChainSounds" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"
-"FlameAudioHandler" = "test:a_fire_is_heard_for_three_seconds"
-"MusicHandler" = "test:two_special_sources_and_menu_filter_follow_the_game"
-"GhostPlatformSound" = "test:a_ghost_platform_is_heard_once_in_a_tenth_of_a_second"
-"IceDestructionAudio" = "test:breaking_ice_is_heard_once_in_half_a_second"
-"lava" = "test:lava_volume_follows_its_pillar_audio"
+"AudioManager" = "test:the_mixer_follows_the_options_as_in_the_game"
+"ChainSounds" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"
+"LaserAudioHandler" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"
+"PlayRandomClip" = "test:things_on_the_map_sound_as_in_the_game"
+"RandomPitch" = "test:things_on_the_map_sound_as_in_the_game"
+"SoundPan" = "test:things_on_the_map_sound_as_in_the_game"
+"FlameAudioHandler" = "test:chains_flames_and_lasers_are_as_loud_as_in_the_game"
+"MusicHandler" = "test:the_music_plays_as_in_the_game"
+"GhostPlatformSound" = "test:things_on_the_map_sound_as_in_the_game"
+"IceDestructionAudio" = "test:things_on_the_map_sound_as_in_the_game"
+"lava" = "test:lava_sets_the_volume_of_the_sound_at_its_pillar"

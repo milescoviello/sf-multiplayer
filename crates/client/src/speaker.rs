@@ -1,32 +1,35 @@
+use std::cell::Cell;
 use std::error::Error;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use sf_maps::sound::{MapSounds, SoundId, Sounds};
+use sf_maps::Curve;
+use sf_maps::sound::{Music, SoundId, Sounds};
 
-use crate::mixer::{Mixer, Origin, Voice, Volumes};
-use crate::music::Music;
-use crate::noises::{Hum, Noises, Sounding};
+use crate::mixer::{Mixer, MusicNow, Origin, Voice};
+use crate::noises::{Hum, Noises, SoundOfAThing, Sounding};
 
 const TICK: Duration = Duration::from_millis(20);
-const SOUND_OF_THE_BOSS_WEAPON: f32 = 0.6;
 
 enum Order {
-    EnterLevel(u32),
-    BossWeaponIsGone { level: u32 },
-    MusicState { in_menu: bool, paused: bool, pace: f32 },
     Make(Sounding),
+    Play(Vec<SoundOfAThing>),
     Hum(Vec<Hum>),
-    Volumes(Volumes),
+    PlaySong { source: usize, song: SoundId },
+    Music(MusicNow),
+    Prepare(Vec<SoundId>),
 }
 
 pub struct Speaker {
     orders: Sender<Order>,
     _stream: cpal::Stream,
-    last_music_state: Mutex<(bool, bool, f32)>,
+    music: Receiver<(Music, Curve)>,
+    songs_over: Arc<AtomicU64>,
+    songs_begun: Cell<u64>,
 }
 
 fn stream(mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, Box<dyn Error>> {
@@ -51,79 +54,58 @@ fn stream(mixer: Arc<Mutex<Mixer>>) -> Result<cpal::Stream, Box<dyn Error>> {
     Ok(stream)
 }
 
-fn play(data: &Path, mixer: &Mutex<Mixer>, orders: &Receiver<Order>) -> sf_maps::Result<()> {
-    let sounds = Sounds::open(data)?;
-    let songs = sounds.songs()?;
-    let mut music = Music::new(songs.iter().map(|song| song.volume).collect(), fastrand::u64(..));
+fn play(
+    game_data: &Path,
+    mixer: &Mutex<Mixer>,
+    (orders, started): (&Receiver<Order>, &Sender<(Music, Curve)>),
+    songs_over: &AtomicU64,
+) -> sf_maps::Result<()> {
+    let sounds = &Sounds::open(game_data)?;
+    let (music, buses) = (sounds.music()?, sounds.buses()?);
+    let loops = music.sources.map(|source| source.loops);
+    let _ = started.send((music, buses.decibels_of_an_option.clone()));
     let mut noises = Noises::new(sounds.fighter()?);
-    let mut map_sounds = MapSounds::default();
-    let mut music_state = (true, false, 1.0);
-    let mut last = Instant::now();
-    mixer.lock().unwrap_or_else(PoisonError::into_inner).set_buses(sounds.buses()?);
+    let mut songs_begun = 0;
     let held = || mixer.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(song) = songs.first() {
-        let song = Arc::new(sounds.load(&song.sound)?);
-        music.start_music(&mut held(), song);
-    }
+    held().buses = buses;
     loop {
         match orders.recv_timeout(TICK) {
             Ok(Order::Make(sounding)) => {
-                let (voices, tone) = (noises.voices(sounding, &sounds, &map_sounds)?, Noises::tone(sounding.noise));
+                let (voices, tone) = (noises.voices(sounding, sounds)?, Noises::tone(sounding.noise));
                 let mut mixer = held();
                 mixer.voices.extend(voices);
                 mixer.tones.extend(sounding.by.map(Origin::Player).zip(tone));
             }
+            Ok(Order::Play(one_shots)) => {
+                let voices = one_shots.iter().map(|own| noises.voice_of(own, sounds)).collect::<Result<Vec<_>, _>>()?;
+                held().voices.extend(voices);
+            }
             Ok(Order::Hum(hums)) => {
                 let is_known = |hum: &&Hum| !held().tones.contains_key(&hum.origin);
                 let new: Vec<&Hum> = hums.iter().filter(is_known).collect();
-                let new = new.into_iter().map(|hum| noises.hums(hum, &sounds)).collect::<Result<Vec<_>, _>>()?;
+                let new = new.into_iter().map(|hum| noises.hums(hum, sounds)).collect::<Result<Vec<_>, _>>()?;
                 let mut mixer = held();
-                mixer.voices.extend(new);
+                mixer.voices.extend(new.into_iter().flatten());
                 mixer.silence(|origin| {
                     matches!(origin, Origin::Thing(..)) && !hums.iter().any(|hum| hum.origin == *origin)
                 });
                 mixer.tones.extend(hums.iter().map(|hum| (hum.origin, hum.tone)));
             }
-            Ok(Order::Volumes(volumes)) => {
-                let mut mixer = held();
-                mixer.set_volumes(volumes);
+            Ok(Order::PlaySong { source, song }) => {
+                let voice = Voice::new(noises.load(&song, sounds)?, 1.0);
+                songs_begun += u64::from(source == 0);
+                held().songs[source] = Some(if loops[source] { voice.repeating() } else { voice });
             }
-            Ok(Order::EnterLevel(level)) => {
-                map_sounds = sounds.map_sounds(level)?;
-                let song = sounds.song_of_level(level)?.map(|song| sounds.load(&song)).transpose()?;
-                if let Some(song) = song {
-                    music.play_special(&mut held(), Arc::new(song), 0, 0);
-                } else {
-                    music.stop_playing_special_song();
-                }
-            }
-            Ok(Order::BossWeaponIsGone { level }) => {
-                let load = |sound: Option<SoundId>| sound.map(|sound| sounds.load(&sound).map(Arc::new)).transpose();
-                let [song, sound] = sounds.song_and_sound_of_the_boss_weapon(level)?.map(load);
-                let (song, sound) = (song?, sound?);
-                let mut mixer = held();
-                if let Some(song) = song {
-                    music.play_special(&mut mixer, song, 0, 1);
-                }
-                let sound = sound.map(|sound| Voice::new(sound, SOUND_OF_THE_BOSS_WEAPON).from_the_special_song());
-                mixer.voices.extend(sound);
-            }
-            Ok(Order::MusicState { in_menu, paused, pace }) => music_state = (in_menu, paused, pace),
+            Ok(Order::Music(now)) => held().follow(&now),
+            Ok(Order::Prepare(soon)) => noises.prepare(soon),
             Err(RecvTimeoutError::Timeout) => {
-                noises.load_next(&sounds, &map_sounds)?;
+                noises.load_next(sounds)?;
             }
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
         }
-        let elapsed = last.elapsed().as_secs_f32();
-        noises.step(elapsed);
-        let wanted = music.wants(&held());
-        if let Some(index) = wanted {
-            let song = Arc::new(sounds.load(&songs[index].sound)?);
-            music.play_next(&mut held(), song);
+        if held().songs[0].as_ref().is_some_and(Voice::is_over) {
+            songs_over.store(songs_begun, Ordering::Relaxed);
         }
-        let (in_menu, paused, pace) = music_state;
-        music.update(&mut held(), elapsed * pace, elapsed, in_menu, paused);
-        last = Instant::now();
     }
 }
 
@@ -131,43 +113,51 @@ impl Speaker {
     pub fn new(game_data: PathBuf) -> Result<Self, Box<dyn Error>> {
         let mixer = Arc::new(Mutex::new(Mixer::default()));
         let stream = stream(mixer.clone())?;
+        let songs_over = Arc::new(AtomicU64::new(0));
         let (orders, received) = channel();
+        let (started, music) = channel();
+        let over = songs_over.clone();
         std::thread::Builder::new().name("sound".into()).spawn(move || {
-            if let Err(error) = play(&game_data, &mixer, &received) {
+            if let Err(error) = play(&game_data, &mixer, (&received, &started), &over) {
                 eprintln!("the sound stops: {error}");
             }
         })?;
-        Ok(Self { orders, _stream: stream, last_music_state: Mutex::new((true, false, 1.0)) })
+        Ok(Self { orders, _stream: stream, music, songs_over, songs_begun: Cell::new(0) })
     }
 
     fn order(&self, order: Order) {
         let _ = self.orders.send(order);
     }
 
-    pub fn set_volumes(&self, volumes: Volumes) {
-        self.order(Order::Volumes(volumes));
+    pub fn take_the_music(&self) -> Option<(Music, Curve)> {
+        self.music.try_recv().ok()
     }
 
-    pub fn enter_level(&self, level: u32) {
-        self.order(Order::EnterLevel(level));
+    pub fn is_the_song_over(&self) -> bool {
+        self.songs_begun.get() > 0 && self.songs_over.load(Ordering::Relaxed) == self.songs_begun.get()
     }
 
-    pub fn boss_weapon_is_gone(&self, level: u32) {
-        self.order(Order::BossWeaponIsGone { level });
+    pub fn play_song(&self, source: usize, song: SoundId) {
+        self.songs_begun.set(self.songs_begun.get() + u64::from(source == 0));
+        self.order(Order::PlaySong { source, song });
     }
 
-    pub fn music_state(&self, in_menu: bool, paused: bool, pace: f32) {
-        let state = (in_menu, paused, pace);
-        let mut last = self.last_music_state.lock().unwrap_or_else(PoisonError::into_inner);
-        if *last == state {
-            return;
-        }
-        *last = state;
-        self.order(Order::MusicState { in_menu, paused, pace });
+    pub fn follow_the_music(&self, now: MusicNow) {
+        self.order(Order::Music(now));
+    }
+
+    pub fn prepare(&self, soon: Vec<SoundId>) {
+        self.order(Order::Prepare(soon));
     }
 
     pub fn make(&self, sounding: Sounding) {
         self.order(Order::Make(sounding));
+    }
+
+    pub fn play(&self, one_shots: Vec<SoundOfAThing>) {
+        if !one_shots.is_empty() {
+            self.order(Order::Play(one_shots));
+        }
     }
 
     pub fn hum(&self, hums: Vec<Hum>) {

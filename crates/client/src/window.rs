@@ -10,7 +10,7 @@ use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
 use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Resolution, Script, WeaponSelectionHandler};
 use sf_incontrol::{Input, InputManager, Platform, TwoAxisInputControl, submit_and_cancel_of};
 use sf_maps::UnityRandom;
-use sf_maps::draw::{Art, Scene};
+use sf_maps::draw::{Art, Scene, Songs};
 use sf_maps::editor::CustomLevel;
 use sf_protocol::SteamId;
 use sf_stage::Frame;
@@ -32,6 +32,7 @@ use crate::loading_screen_manager::LoadingRequest;
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice};
 use crate::local_match::LocalMatch;
 use crate::match_view::{MapTurn, MatchView};
+use crate::music_handler::Seconds;
 use crate::online::Online;
 use crate::online_room::OnlineRoom;
 use crate::options::Options;
@@ -42,6 +43,7 @@ use crate::pictures::{NOISE_SEED, recorded_numbers};
 use crate::render::{Gpu, Player};
 use crate::replay::Replay;
 use crate::select_me::Pad;
+use crate::soundtrack::Soundtrack;
 use crate::speaker::Speaker;
 use crate::stat_level::StatLevel;
 use crate::stopwatch::Stopwatch;
@@ -88,6 +90,9 @@ struct Viewer {
     loading_screen: Option<LoadingScreen>,
     stat_level: Option<StatLevel>,
     speaker: Option<Speaker>,
+    soundtrack: Option<Soundtrack>,
+    random: UnityRandom,
+    songs: Songs,
     options: Options,
     weapon_choices: WeaponChoices,
     open: Option<Open>,
@@ -122,6 +127,9 @@ impl Viewer {
             loading_screen: None,
             stat_level: None,
             speaker,
+            soundtrack: None,
+            random: UnityRandom::new(fastrand::i32(..)),
+            songs: Songs::default(),
             options: Options::default(),
             weapon_choices: WeaponChoices::default(),
             open: None,
@@ -403,8 +411,11 @@ impl Viewer {
             }
         }
         if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
-            view.map_hums.enter(&scene);
+            view.map_sounds.enter(&scene);
+            let sounds = view.map_sounds.sounds();
+            self.speaker.iter().for_each(|speaker| speaker.prepare(sounds.clone()));
         }
+        self.songs = scene.songs.clone();
         let gravity = self.art.gravity()?;
         if comes_later {
             open.painter.prepare(&self.art, &scene, gravity);
@@ -416,8 +427,8 @@ impl Viewer {
 
     fn show_level(&mut self) {
         let Some(open) = &mut self.open else { return };
-        if let Some(speaker) = &self.speaker {
-            speaker.enter_level(self.level);
+        if let Some(soundtrack) = &mut self.soundtrack {
+            soundtrack.enter_a_map(&self.songs);
         }
         let title = if self.custom.is_some() {
             format!("Stick Fight, {}", self.custom_name)
@@ -426,6 +437,21 @@ impl Viewer {
         };
         open.window.set_title(&title);
         open.window.request_redraw();
+    }
+
+    fn update_the_music(&mut self, times: &Passed, is_quieted: bool) {
+        let Some(speaker) = &self.speaker else { return };
+        let random = match (&mut self.online, &mut self.local_match) {
+            (Some(online), _) => &mut online.game.stage.random,
+            (None, Some(local_match)) => &mut local_match.game.stage.random,
+            (None, None) => &mut self.random,
+        };
+        if self.soundtrack.is_none() {
+            self.soundtrack = speaker.take_the_music().map(|(music, curve)| Soundtrack::new(music, curve, random));
+            self.soundtrack.iter_mut().for_each(|own| own.set_volumes(self.options.volumes()));
+        }
+        let seconds = Seconds { delta: times.seconds, unscaled: times.unscaled_seconds };
+        self.soundtrack.iter_mut().for_each(|own| own.update(speaker, seconds, is_quieted, random));
     }
 
     fn draw(&mut self) -> Result<(), Box<dyn Error>> {
@@ -437,7 +463,6 @@ impl Viewer {
         let since_the_last = open.last_frame.elapsed().as_secs_f32().min(LONGEST_FRAME);
         let seconds = if self.album.is_some() { FRAME_OF_A_RECORDING } else { since_the_last };
         open.last_frame = Instant::now();
-        self.speaker.iter().for_each(|speaker| speaker.music_state(in_menu, paused, pace));
         if let (Some(replay), Some(online)) = (&mut self.replay, &mut self.online)
             && online.has_a_seat()
         {
@@ -470,6 +495,7 @@ impl Viewer {
         let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
         self.open.iter_mut().for_each(|open| open.painter.step(times.seconds));
         let asked = self.move_the_camera_rig(&times);
+        self.update_the_music(&times, in_menu || paused);
         let shake = self.options.shake();
         let menu = self.update_the_menu(seconds);
         let mut room = Vec::new();
@@ -491,16 +517,19 @@ impl Viewer {
             self.end_of_frame();
             return Ok(());
         };
-        if let Some(world) = open.painter.move_maps(&view.maps(game)) {
-            view.map_hums.follow(&world);
-        }
+        open.painter.move_maps(&view.maps(game));
         for noise in view.take_noises() {
             self.speaker.iter().for_each(|speaker| speaker.make(noise));
         }
         for level in view.take_lost_boss_weapons() {
-            self.speaker.iter().for_each(|speaker| speaker.boss_weapon_is_gone(level));
+            let songs = self.art.songs_of(level)?;
+            self.soundtrack.iter_mut().for_each(|soundtrack| soundtrack.boss_weapon_is_gone(songs.clone()));
         }
-        self.speaker.iter().for_each(|speaker| speaker.hum(view.hums()));
+        let one_shots = view.take_one_shots();
+        if let Some(speaker) = &self.speaker {
+            speaker.play(one_shots);
+            speaker.hum(view.hums());
+        }
         open.painter.slide(view.map_slid_to(game));
         open.painter.view.shaken_by = Fight::of(game).shaken_by() * shake;
         let loading = self.loading_screen.as_ref().map(|own| own.board.sheets(None));
@@ -669,8 +698,8 @@ impl Viewer {
         if self.stopwatch.is_some() {
             self.options.lift_the_limits();
         }
-        if let Some(speaker) = &self.speaker {
-            speaker.set_volumes(self.options.volumes());
+        if let Some(soundtrack) = &mut self.soundtrack {
+            soundtrack.set_volumes(self.options.volumes());
         }
         let Some(applied) = self.options.applied else { return };
         if let Some((view, game)) = played(&mut self.online, &mut self.local_match) {
