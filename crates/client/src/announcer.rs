@@ -26,11 +26,17 @@ pub struct Announcer {
     map_info: CustomMapInfoSubscriberHandler,
     win_counter_ui: WinCounterUI,
     digits: [usize; 4],
+    last_applied_scale: f32,
 }
 
 pub fn digits_of(board: &Board) -> Result<[usize; 4], String> {
     let digit = |name: &str| board.find(name).ok_or_else(|| format!("nothing to count down with: no {name}"));
     Ok([digit("3")?, digit("2")?, digit("1")?, digit("Fight")?])
+}
+
+fn grown(Vec3 { x, y, z }: Vec3, before: f32, scale: f32) -> Vec3 {
+    let grown = |side: f32| (f64::from(side) / f64::from(before) * f64::from(scale)) as f32;
+    Vec3::new(grown(x), grown(y), z)
 }
 
 impl Announcer {
@@ -61,6 +67,7 @@ impl Announcer {
             map_info,
             win_counter_ui,
             digits,
+            last_applied_scale: 1.0,
         })
     }
 
@@ -70,8 +77,11 @@ impl Announcer {
         self.board.show(self.winner, true);
     }
 
-    pub fn stop_praising(&mut self) {
+    pub fn change_map_size(&mut self, scale: f32) {
+        const CANVAS: usize = 0;
         self.board.show(self.winner, false);
+        let before = std::mem::replace(&mut self.last_applied_scale, scale);
+        self.board.scale(CANVAS, grown(self.board.scale_of(CANVAS), before, scale));
     }
 
     pub fn toggle_win_counter_visibility(&mut self, is_visible: bool, wins: &[Option<u32>]) {
@@ -154,5 +164,49 @@ impl Announcer {
 
     pub fn sheets(&self) -> Arc<[Sheet]> {
         self.board.sheets(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+    use sf_physics::math::vec3;
+
+    use super::grown;
+    use crate::answers::{compare, list};
+    use crate::back_ground::BackGround;
+    use crate::dice::Dice;
+
+    fn some(dice: &mut Dice, parts: f32) -> f32 {
+        (1 + dice.roll(40)) as f32 / parts
+    }
+
+    fn side(dice: &mut Dice, parts: f32) -> [f32; 3] {
+        std::array::from_fn(|_| some(dice, parts))
+    }
+
+    #[test]
+    fn canvas_bars_and_backgrounds_grow_with_the_map_as_in_the_game() {
+        compare("MapSizeOnTheScreen", |dice, answers| {
+            dice.roll(1_000_000);
+            let mut canvas = Vec3::from(side(dice, 300.0));
+            let mut backgrounds: [BackGround; 2] = std::array::from_fn(|_| {
+                let [x, y, z] = side(dice, 13.0);
+                BackGround::start(vec3(0.0, 0.0, 0.0), vec3(x, y, z), vec![], 1.0)
+            });
+            let mut before = 1.0;
+            for _ in 0..6 {
+                let choices = [10.0, some(dice, 3.0), some(dice, 0.7)];
+                let scale = dice.of(&choices) / 10.0;
+                answers.ask("OnMapSizeChanged", Some("nothing".into()));
+                canvas = grown(canvas, std::mem::replace(&mut before, scale), scale);
+                for own in &mut backgrounds {
+                    own.grow_with_the_map(scale);
+                }
+                let backgrounds = backgrounds.iter().flat_map(|own| own.local_scale.to_array());
+                let sides = canvas.to_array().into_iter().chain([1.0, scale, scale]).chain(backgrounds);
+                answers.say(format_args!("no {}", list(sides.map(|side| format!("{:08x}", side.to_bits())))));
+            }
+        });
     }
 }

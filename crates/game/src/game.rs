@@ -8,6 +8,7 @@ use sf_physics::math::{Transform, Vec3};
 use sf_stage::{PictureNoise, Stage};
 use sf_world::GameFiles;
 
+use crate::aspect_fix::AspectFix;
 use crate::callback::Thrown;
 use crate::chat_manager::Chat;
 use crate::controller_handler::{ControllerHandler, Device, MAX_PLAYERS};
@@ -52,7 +53,7 @@ pub struct Passed {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Happening {
     Won { winner: Option<usize>, text: Option<usize>, sound: usize },
-    MapLoads,
+    MapSizeChanges { scale: f32 },
     MapIsThere { scene: u32 },
     OldMapLeaves,
     MapComes,
@@ -108,6 +109,7 @@ pub struct Game {
     /// The game sets the lines of a player before it moves them to the next map in the same frame.
     pub places_before_the_flight: Vec<(usize, [Transform; Limb::ALL.len()])>,
     pub picture_noise: PictureNoise,
+    pub camera: AspectFix,
     pub(crate) realtime: f64,
     pub(crate) realtime_seconds: f32,
     pub(crate) unscaled_seconds: f32,
@@ -170,6 +172,7 @@ impl Game {
             events: vec![],
             places_before_the_flight: vec![],
             picture_noise: PictureNoise::default(),
+            camera: AspectFix::default(),
             realtime: 0.0,
             realtime_seconds: 0.0,
             unscaled_seconds: 0.0,
@@ -231,6 +234,7 @@ impl Game {
             self.fixed_update_the_network_players();
             self.brawl.step(&mut self.stage);
             self.hear_the_events();
+            self.camera.fixed_update(None);
         }
     }
 

@@ -4,12 +4,14 @@ use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
 use sf_stage::{AnimationTarget, CodeStateAnimation, Cue, Frame, Property};
 
+use crate::aspect_fix::USUAL_MAP_SIZE;
 use crate::elsewhere::OnScreen;
 use crate::game::{Game, Happening};
 use crate::map_wrapper::MapWrapper;
 use crate::multiplayer_manager::arriving;
 use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
 
+const EDGE: &str = "Death";
 const ONE_ABOVE: Vec3 = vec3(0.0, 1.0, 0.0);
 const LATE_COMERS_FALL_FROM: Vec3 = vec3(0.0, 12.0, 0.0);
 const THE_DEAD_WAIT_AT: Vec3 = vec3(0.0, -100.0, 0.0);
@@ -222,14 +224,27 @@ impl Game {
     }
 
     pub fn load_map_courotine(&mut self, map: &MapWrapper) {
-        if map.find(&self.files.pack).is_none() {
+        let Some(found) = map.find(&self.files.pack) else {
             let error = ConnectionErrorType::DownloadFailure;
             self.show(OnScreen::LoadsThenFails { error, extra: String::new() });
             return;
-        }
+        };
+        let size = found.map_size.unwrap_or(USUAL_MAP_SIZE);
         self.manager.maps.asked_for = Some(map.clone());
-        self.happened.push(Happening::MapLoads);
+        self.on_map_size_changed(size);
         self.manager.routines.push(Routine::LoadMap { at: Loading::Waits });
+    }
+
+    pub fn on_map_size_changed(&mut self, new_size: f32) {
+        let scale = new_size / USUAL_MAP_SIZE;
+        self.camera.set_map_size(new_size);
+        if let Some(scene) = self.brawl.levels.get_mut(&START)
+            && let Some(edge) = scene.tree.nodes.iter().position(|node| node.name == EDGE && node.parent.is_none())
+        {
+            scene.act_at(&mut self.stage, edge, 0.0, |edge| edge.set_scale(edge.node, vec3(1.0, scale, scale)));
+        }
+        self.happened.push(Happening::MapSizeChanges { scale });
+        self.manager.last_applied_scale = scale;
     }
 
     fn leave_the_map(&mut self) {

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
+use sf_game::aspect_fix::USUAL_MAP_SIZE;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
 use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Preferences, Resolution, Script, WeaponSelectionHandler};
@@ -372,6 +373,9 @@ impl Viewer {
         if let Some(custom) = &self.custom {
             let scene = self.art.custom_scene(custom)?;
             let gravity = self.art.gravity()?;
+            let scale = custom.map_size_unless_missing().map_or(1.0, |size| size / USUAL_MAP_SIZE);
+            open.painter.change_map_size(scale);
+            open.painter.view.zoom_of_the_map = scale;
             if comes_later {
                 open.painter.prepare(&self.art, &scene, gravity);
             } else {
@@ -461,6 +465,7 @@ impl Viewer {
         let online = self.online.as_mut().map(|online| online.step(seconds, inputs, preferences));
         let online_turn = online.transpose()?.flatten();
         let turn = online_turn.or_else(|| self.local_match.as_mut()?.step(seconds, inputs, preferences));
+        self.look_at_the_whole_map();
         match turn {
             Some(MapTurn::Load(level)) => {
                 self.level = level;
@@ -532,6 +537,15 @@ impl Viewer {
         self.do_what_the_loading_screen_asks(&asked)
     }
 
+    fn look_at_the_whole_map(&mut self) {
+        if let (Some(open), Some((_, game))) = (&mut self.open, played(&mut self.online, &mut self.local_match)) {
+            open.painter.change_map_size(game.manager.last_applied_scale);
+            // The recorder of matches holds the camera at the size of a usual map.
+            let is_compared = self.album.is_some();
+            open.painter.view.zoom_of_the_map = if is_compared { 1.0 } else { game.camera.zoom() };
+        }
+    }
+
     fn update_the_menu(&mut self, seconds: f32) -> Arc<[Sheet]> {
         let (Some(open), Some(own)) = (&mut self.open, &mut self.pause_manager) else { return Arc::default() };
         let size = [open.config.width, open.config.height];
@@ -572,10 +586,12 @@ impl Viewer {
     fn move_the_camera_rig(&mut self, passed: &Passed) -> Vec<LoadingRequest> {
         let mut played = played(&mut self.online, &mut self.local_match);
         let is_local = played.as_ref().is_none_or(|(_, game)| game.online_room.shows_the_local_side());
+        let scale = played.as_ref().map_or(1.0, |(_, game)| game.manager.last_applied_scale);
         let on_the_screen = played.as_mut().map_or(vec![], |(view, _)| view.take_what_loads());
         let (Some(open), Some(own)) = (&mut self.open, &mut self.loading_screen) else { return vec![] };
         let mut asked = own.update(passed, self.inputs.unity.key_down(sf_incontrol::KeyCode::Return));
         own.look_at_the_local_side(is_local);
+        own.stretch_the_bars(scale);
         for what in &on_the_screen {
             own.show(what);
         }
@@ -712,7 +728,8 @@ impl Viewer {
             }
             KeyCode::KeyR if !is_online => {
                 if let Some(open) = &mut self.open {
-                    open.painter.view = View::default();
+                    let zoom_of_the_map = open.painter.view.zoom_of_the_map;
+                    open.painter.view = View { zoom_of_the_map, ..View::default() };
                 }
             }
             KeyCode::Enter if self.modifiers.alt_key() => {

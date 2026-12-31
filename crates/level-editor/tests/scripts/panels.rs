@@ -2,9 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use sf_game::WorkshopMapsLoader;
+use sf_game::aspect_fix::AspectFix;
 use sf_game::workshop::{ItemDetails, ItemState, Items, QueryCompleted, Workshop as Shopping};
 use sf_incontrol::KeyCode;
-use sf_level_editor::aspect_fix::AspectFix;
 use sf_level_editor::dialouge_panel_ui::{Choice, Deed, DialougePanelUI};
 use sf_level_editor::editor::{Editor, Engine};
 use sf_level_editor::editor_camera_handler::EditorCameraHandler;

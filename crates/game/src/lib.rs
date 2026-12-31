@@ -1,4 +1,5 @@
 pub mod analytics_events;
+pub mod aspect_fix;
 mod binary_reader;
 pub mod callback;
 pub mod chat_manager;

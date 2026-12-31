@@ -20,6 +20,7 @@ pub struct LoadingScreen {
     seen: Seen,
     part: Option<usize>,
     cross_part: Option<usize>,
+    bars: usize,
 }
 
 impl LoadingScreen {
@@ -27,6 +28,7 @@ impl LoadingScreen {
         let screen = art.screen(RIG)?;
         let board = Board::new(art, screen);
         let find = |name: &str| board.find(name).ok_or_else(|| format!("the loading screen has no {name}"));
+        let bars = find("Bars")?;
         let manager = LoadingScreenManager::new(&board, find("Image")?, find("ErrorText")?);
         let node = |name: &str| rig.nodes.iter().position(|node| node.name == name);
         let (part, cross_part) = (node("Ring"), node("X"));
@@ -35,7 +37,7 @@ impl LoadingScreen {
         for node in [part, cross_part].into_iter().flatten() {
             seen.emitter(&sight, node).into_iter().for_each(Emitter::stop);
         }
-        Ok(Self { board, manager, sight, seen, part, cross_part })
+        Ok(Self { board, manager, sight, seen, part, cross_part, bars })
     }
 
     pub fn show(&mut self, what: &OnScreen) {
@@ -51,6 +53,10 @@ impl LoadingScreen {
 
     pub fn look_at_the_local_side(&mut self, is_local: bool) {
         self.board.switch(0, is_local);
+    }
+
+    pub fn stretch_the_bars(&mut self, scale: f32) {
+        self.board.scale(self.bars, Vec3::new(1.0, scale, scale));
     }
 
     pub fn camera(&self) -> f32 {

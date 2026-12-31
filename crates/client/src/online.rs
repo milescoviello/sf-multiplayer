@@ -146,7 +146,7 @@ impl Online {
         }
         let fight = Fight::of(&self.game);
         if let Some(announcer) = announcer {
-            if self.game.happened.contains(&Happening::MapLoads) {
+            if self.game.happened.iter().any(|own| matches!(own, Happening::MapSizeChanges { .. })) {
                 announcer.show_the_names();
             }
             announcer.tell_someone_loads(self.game.manager.is_wait_text_shown);

@@ -62,7 +62,10 @@ fn the_last_one_standing_in_the_room_wins_and_the_first_map_slides_in() {
     assert!(!game.manager.in_fight && game.manager.still_in_menu && game.time.manager_time < 1.0);
     let happened = run(&mut game, 85);
     assert!(happened.is_empty() && game.time.time_scale < 0.02, "time slows down first");
-    assert_eq!(run(&mut game, 30), [Happening::MapLoads, Happening::MapIsThere { scene: 1 }, Happening::OldMapLeaves]);
+    assert_eq!(
+        run(&mut game, 30),
+        [Happening::MapSizeChanges { scale: 1.0 }, Happening::MapIsThere { scene: 1 }, Happening::OldMapLeaves]
+    );
     assert!(!game.manager.still_in_menu && !game.brawl.levels[&START].tree.nodes[ROOM as usize].active);
     assert!(game.brawl.levels[&START].tree.nodes[EDGE as usize].active, "the edges come with the first fight");
     assert_eq!(run(&mut game, 45), [Happening::MapComes]);
@@ -117,7 +120,7 @@ fn a_weapon_that_lies_around_shrinks_for_a_second_when_the_map_changes() {
     run(&mut game, 355);
     assert!(!game.brawl.loose.is_empty());
     game.hurt(0, 500.0, Some(1));
-    assert!((0..200).any(|_| run(&mut game, 1).contains(&Happening::MapLoads)));
+    assert!((0..200).any(|_| run(&mut game, 1).contains(&Happening::MapSizeChanges { scale: 1.0 })));
     run(&mut game, 60);
     assert!(!game.brawl.loose.is_empty());
     run(&mut game, 2);
@@ -357,4 +360,19 @@ fn the_win_texts_change_when_someone_joins_and_not_in_every_frame() {
     assert!(!run(&mut game, 5).contains(&change));
     game.frame(FRAME, &press(&[Device::Gamepad(3)]));
     assert_eq!(game.happened.iter().filter(|what| **what == change).count(), 1);
+}
+
+#[test]
+fn a_large_map_is_seen_whole_and_ends_farther_away() {
+    let mut files = files();
+    files.pack.maps[0].map_size = Some(20.0);
+    let mut game = Game::new(Arc::new(files), 3).expect("a start scene");
+    game.frame(FRAME, &press(&[FIRST, SECOND]));
+    run(&mut game, 120);
+    assert!((game.camera.zoom() - 1.0).abs() < 1e-3, "the room has the usual size");
+    game.hurt(0, 500.0, Some(1));
+    let happened = run(&mut game, 300);
+    assert!(happened.contains(&Happening::MapSizeChanges { scale: 2.0 }));
+    assert_eq!(game.brawl.levels[&START].tree.nodes[EDGE as usize].scale, [1.0, 2.0, 2.0]);
+    assert!((game.camera.zoom() - 2.0).abs() < 1e-3 && game.manager.last_applied_scale > 1.9);
 }

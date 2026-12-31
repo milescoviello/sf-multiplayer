@@ -567,11 +567,11 @@ ScreenshotHandler.CaptureScreenshot	port	crates/level-editor/src/screenshot_hand
 ScreenshotHandler.ScaleTexture	port	crates/level-editor/src/screenshot_handler.rs#scale_texture		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.ScreenshotHandler
 ScreenshotHandler.RenderFrameAndCaptureScreenshot	inline	crates/level-editor/src/screenshot_handler.rs#render_frame_and_capture_screenshot	it ends in its first step	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.ScreenshotHandler
 ScreenshotHandler.<RenderFrameAndCaptureScreenshot>c__Iterator0.MoveNext	port	crates/level-editor/src/screenshot_handler.rs#render_frame_and_capture_screenshot		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.ScreenshotHandler
-AspectFix..ctor	inline	crates/level-editor/src/aspect_fix.rs::AspectFix::default	the values it starts with	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
-AspectFix.Start	inline	crates/level-editor/src/aspect_fix.rs::AspectFix::update_size	the camera is handed in	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
-AspectFix.FixedUpdate	inline	crates/level-editor/src/aspect_fix.rs::AspectFix::update_size	the only step of it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
-AspectFix.SetMapSize	port	crates/level-editor/src/aspect_fix.rs::AspectFix::set_map_size		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
-AspectFix.UpdateSize	port	crates/level-editor/src/aspect_fix.rs::AspectFix::update_size		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
+AspectFix..ctor	inline	crates/game/src/aspect_fix.rs::AspectFix::default	the values it starts with	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
+AspectFix.Start	inline	crates/game/src/aspect_fix.rs::AspectFix::update_size	the camera is handed in	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
+AspectFix.FixedUpdate	port	crates/game/src/aspect_fix.rs::AspectFix::fixed_update	the size itself is asked for with orthographic_size	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
+AspectFix.SetMapSize	port	crates/game/src/aspect_fix.rs::AspectFix::set_map_size		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
+AspectFix.UpdateSize	port	crates/game/src/aspect_fix.rs::AspectFix::update_size		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
 LevelEditorSprite..ctor	inline	crates/level-editor/src/level_editor_sprite.rs#start	no values of its own	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
 LevelEditorSprite.Start	port	crates/level-editor/src/level_editor_sprite.rs#start		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.AspectFix
 SaveableLevelObject..ctor	inline	crates/maps/src/editor.rs::SaveableLevelObject::has_valid_seed	the values it starts with are written where it is made	recorded in crates/game/tests/scripts/answers.tsv#EditorLoadSave.SerializeLevel

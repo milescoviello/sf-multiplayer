@@ -217,6 +217,16 @@ impl Board {
         self.states[element].held_at = Some(at);
     }
 
+    pub fn scale_of(&self, element: usize) -> Vec3 {
+        self.states[element].rect.scale
+    }
+
+    pub fn scale(&mut self, element: usize, scale: Vec3) {
+        if std::mem::replace(&mut self.states[element].rect.scale, scale) != scale {
+            self.changes += 1;
+        }
+    }
+
     pub fn turn_to(&mut self, element: usize, turn: Quat) {
         if self.states[element].turned_to.replace(turn) != Some(turn) {
             self.changes += 1;

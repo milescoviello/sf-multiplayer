@@ -5,7 +5,7 @@ use sf_maps::draw::Scene;
 use sf_physics::math::{self, vec3};
 use sf_physics::unity::{Local, Object};
 
-const BACKGROUND_AT: Vec3 = Vec3::new(15.0, 0.0, 0.0);
+pub const BACKGROUND_AT: Vec3 = Vec3::new(15.0, 0.0, 0.0);
 
 struct Step {
     parent: Option<usize>,

@@ -1,8 +1,8 @@
+use sf_game::aspect_fix::{AspectFix, EditorsMapSize};
 use sf_game::{MapWrapper, WorkshopMapsLoader};
 use sf_maps::editor::CustomLevel;
 
 use crate::action::Action;
-use crate::aspect_fix::{AspectFix, EditorsMapSize};
 use crate::dialouge_panel_ui::{Choice, Deed, DialougePanelUI};
 use crate::editor_camera_handler::EditorCameraHandler;
 use crate::editor_load_save::EditorLoadSave;

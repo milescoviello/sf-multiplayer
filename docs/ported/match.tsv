@@ -6,8 +6,8 @@ GameManager.AllButOnePlayersDied	port	crates/game/src/game_manager.rs::Game::all
 GameManager.EnableObjects	port	crates/game/src/game_manager.rs::Game::enable_objects		alike in matches/three-maps-manager
 GameManager.DissarmPlayers	port	crates/game/src/travel.rs::Game::disarm_players
 GameManager.KillPlayer	own	crates/game/src/game_manager.rs::Game::kill_player	missing: what the host sends to Unity Analytics
-GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map_courotine	missing: maps from the level editor and the size of a map
-GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: maps from the level editor and the size of a map
+GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map_courotine	missing: a proof for maps from the level editor
+GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: a proof for maps from the level editor
 GameManager.LoadMapCourotine	port	crates/game/src/travel.rs::Game::load_map_courotine		alike in matches/three-maps-manager
 GameManager.OnLevelFinishedLoading	inline	crates/game/src/travel.rs::Game::load_the_scene_asked_for		alike in matches/three-maps-manager
 GameManager.MovePlayer	port	crates/game/src/travel.rs::Game::go_on_moving	the part for a network match has tests
@@ -109,7 +109,7 @@ GameManager.DisableAllPlayers	port	crates/game/src/game_manager.rs::Game::disabl
 GameManager.get_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
 GameManager.set_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
 GameManager.RestartGame	own	crates/client/src/window.rs::Viewer::restart	missing: what was shown once stays away
-GameManager.OnMapSizeChanged	missing	the size of a map
+GameManager.OnMapSizeChanged	port	crates/game/src/travel.rs::Game::on_map_size_changed	canvas, bars and backgrounds grow in the client, with the row MapSizeOnTheScreen	recorded in crates/game/tests/scripts/answers.tsv#GameManager.OnMapSizeChanged
 GameManager.InitAnalytics	missing	what the game counts for its makers
 GameManager.get_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	alike in matches/three-maps-manager
 GameManager.get_SpawnedWeapons	inline	crates/game/src/game_manager.rs::Game::drop_a_weapon	the list in the fight, which a black hole reads	alike in matches/three-maps-manager

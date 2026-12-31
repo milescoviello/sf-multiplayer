@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use sf_game::aspect_fix::{AspectFix, EditorsMapSize};
 use sf_game::{MapType, MapWrapper, WorkshopMapsLoader};
-use sf_level_editor::aspect_fix::{AspectFix, EditorsMapSize};
 use sf_level_editor::custom_level_wrapper::CustomLevelWrapper;
 use sf_level_editor::level_editor_sprite;
 use sf_level_editor::level_manager::LevelManager;

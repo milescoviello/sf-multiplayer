@@ -215,6 +215,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
         spawn_points,
         no_weapon_drops,
         extra_weapon_delay,
+        map_size: None,
         tree,
         places_in_file,
         meta_data,

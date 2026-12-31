@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use sf_game::invented::files;
+use sf_characters::START;
+use sf_game::invented::{EDGE, files};
 use sf_game::{Controls, Device, Game, MapWrapper, WeaponsSpawn};
 use sf_maps::WeaponTiers;
 
@@ -109,5 +110,26 @@ fn only_the_first_scene_is_the_lobby() {
         game.manager.last_map_number = MapWrapper { map_type, map_data };
         answers.say(in_words(&game.manager.last_map_number));
         answers.ask("IsInLobby", Some(yes(game.is_in_lobby()).into()));
+    });
+}
+
+#[test]
+fn a_large_map_moves_the_camera_and_the_edge_as_in_the_game() {
+    fn some(dice: &mut Dice, parts: f32) -> f32 {
+        (1 + dice.roll(40)) as f32 / parts
+    }
+    compare("GameManager.OnMapSizeChanged", |dice, answers| {
+        start(dice);
+        let mut game = game();
+        let _sides_of_the_canvas_and_two_backgrounds: [f32; 9] = std::array::from_fn(|_| some(dice, 1.0));
+        for _ in 0..6 {
+            let sizes = [10.0, some(dice, 3.0), some(dice, 0.7)];
+            game.on_map_size_changed(dice.of(&sizes));
+            answers.ask("OnMapSizeChanged", Some("nothing".into()));
+            let [scale, size] = [game.manager.last_applied_scale, game.camera.map_size()].map(f32::to_bits);
+            let edge = game.brawl.levels[&START].tree.nodes[EDGE as usize].scale;
+            let edge = list(edge.map(|side| format!("{:08x}", side.to_bits())));
+            answers.say(format_args!("{scale:08x} {size:08x} {edge}"));
+        }
     });
 }
