@@ -131,23 +131,15 @@ impl<'a> Writing<'a> {
         let scale = size * label.units_per_point / font.point_size * font.scale;
         Self { font, label, scale, width: (high.x - low.x).max(0.0) }
     }
-
-    fn end(&self, text: &str) -> f32 {
-        self.line(text).0.letters.last().map_or(0.0, |letter| letter.to)
-    }
 }
 
-pub fn tail<'a>(font: &Font, label: &'a Label, rect: [Vec2; 2]) -> &'a str {
-    let writing = Writing::new(font, label, label.size, in_the_margins(label, rect));
-    let mut starts = label.text.char_indices().map(|(start, _)| &label.text[start..]);
-    starts.find(|text| writing.end(text) <= writing.width).unwrap_or_default()
-}
-
-pub fn end_of(font: &Font, label: &Label, rect: [Vec2; 2]) -> [Vec2; 2] {
+pub fn place_of_a_letter(font: &Font, label: &Label, rect: [Vec2; 2], letter: usize) -> [Vec2; 2] {
     let [low, high] = in_the_margins(label, rect);
     let writing = Writing::new(font, label, label.size, [low, high]);
     let (middle, half) = (low.midpoint(high).y, writing.height(1) / 2.0);
-    let along = low.x + writing.end(&label.text);
+    let (line, _) = writing.line(&label.text);
+    let behind_the_last = line.letters.last().map_or(0.0, |own| own.to);
+    let along = low.x + line.letters.get(letter).map_or(behind_the_last, |own| own.from);
     [Vec2::new(along, middle - half), Vec2::new(along, middle + half)]
 }
 
@@ -202,7 +194,7 @@ mod tests {
     use glam::Vec2;
     use sf_maps::draw::{Along, Font, Glyph, Label, Upward};
 
-    use super::{Corner, end_of, lay, tail};
+    use super::{Corner, lay, place_of_a_letter};
 
     fn font() -> Font {
         let glyph = |advance: f32| Glyph {
@@ -291,8 +283,10 @@ mod tests {
     }
 
     #[test]
-    fn typed_text_keeps_its_end_in_sight() {
-        assert_eq!(end_of(&font(), &label("AB A"), ROOM), [Vec2::new(16.0, -12.0), Vec2::new(16.0, 12.0)]);
-        assert_eq!(tail(&font(), &label("AAABAAAA"), ROOM), "BAAAA");
+    fn a_caret_stands_before_its_letter_or_behind_the_last() {
+        for (letter, along) in [(0, -50.0), (3, -4.0), (4, 16.0), (9, 16.0)] {
+            let [low, high] = place_of_a_letter(&font(), &label("AB A"), ROOM, letter);
+            assert_eq!([low, high], [Vec2::new(along, -12.0), Vec2::new(along, 12.0)], "letter {letter}");
+        }
     }
 }

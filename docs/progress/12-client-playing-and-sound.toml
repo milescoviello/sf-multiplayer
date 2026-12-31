@@ -46,7 +46,7 @@ open = ["two players in sync on fast and slow connections", "replays"]
 "weapons from the server" = "test:a_weapon_has_one_number_from_the_sky_through_a_hand_back_to_the_ground"
 "join and play" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
 "rounds and countdown" = "test:a_death_in_the_lobby_takes_both_games_to_the_same_fight"
-"chat" = "test:what_is_typed_is_said_politely"
+"chat" = "test:rude_words_are_replaced_as_in_the_game"
 "moves at every ping" = "test:both_games_see_where_the_others_run"
 
 [[section.group]]

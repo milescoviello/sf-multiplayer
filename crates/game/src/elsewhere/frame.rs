@@ -40,6 +40,7 @@ impl Game {
         for player in waiting.collect::<Vec<_>>() {
             network_player::start(self, player);
         }
+        self.start_the_chat_managers();
         for object in self.active_synced_objects() {
             if !std::mem::replace(&mut self.syncable(object).has_started, true) {
                 network_syncable_object::start(self, object);

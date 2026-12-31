@@ -109,6 +109,7 @@ pub use fighting::{Fighting, MoveTheseAsWell};
 pub use force_rotation::ForceRotation;
 pub use grab_handler::GrabHandler;
 pub use health_handler::{Damage, DamageType, HealthHandler, HealthOptions, KILLING_BLOW};
+pub use inside_unit_sphere::inside_unit_sphere;
 pub use joint_animation::JointAnimation;
 pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 pub use levels::{MAP, News, Thing};

@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use fastrand::Rng;
 use sf_characters::{Clips, OneShot};
+use sf_game::chat_manager::ChatClip;
 use sf_maps::sound::{Bus, FighterSounds, MapSounds, Sound, SoundId, Sounds, WeaponSounds};
 use sf_stage::MapSound;
 
@@ -17,10 +18,7 @@ pub enum Noise {
     OneShot(OneShot),
     Hit { weapon: u8, after_seconds: f32, heard: [Option<usize>; 2] },
     Won { choice: Option<usize> },
-    StartsTyping,
-    StopsTyping,
-    Talks,
-    TalksOn,
+    Chats(ChatClip),
     GhostPlatform,
     BreakingIce { clip: usize },
 }
@@ -100,10 +98,10 @@ fn cues(sounds: &FighterSounds, noise: Noise) -> Vec<Cue<'_>> {
             let chosen = choice.and_then(|choice| sounds.wins.get(choice)).map(std::slice::from_ref);
             return vec![Cue { choices: chosen.unwrap_or(&sounds.wins), volume: sounds.win_volume }];
         }
-        Noise::StartsTyping => (&sounds.typing_starts, 1.0),
-        Noise::StopsTyping => (&sounds.typing_ends, 1.0),
-        Noise::Talks => (&sounds.talks, 1.0),
-        Noise::TalksOn => (&sounds.talks_on, 1.0),
+        Noise::Chats(ChatClip::StartType) => (&sounds.typing_starts, 1.0),
+        Noise::Chats(ChatClip::EndType) => (&sounds.typing_ends, 1.0),
+        Noise::Chats(ChatClip::StartBubble) => (&sounds.talks, 1.0),
+        Noise::Chats(ChatClip::UpdateBubble) => (&sounds.talks_on, 1.0),
         Noise::GhostPlatform | Noise::BreakingIce { .. } => return vec![],
     };
     vec![Cue { choices, volume }]

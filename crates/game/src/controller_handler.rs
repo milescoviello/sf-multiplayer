@@ -93,6 +93,7 @@ impl Game {
         self.manager.forget_player(fighter);
         self.crown.forget(fighter);
         self.network_players.remove(&fighter);
+        self.chat.managers.remove(&fighter);
         self.projectile_packages.remove(&fighter);
         self.brawl.leave(&mut self.stage, fighter);
     }

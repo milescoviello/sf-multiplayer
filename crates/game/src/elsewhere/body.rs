@@ -2,6 +2,7 @@ use sf_characters::{Fighting, HealthHandler, Limb, NetworkShot, PushKind, Stance
 use sf_physics::math::Vec3;
 
 use super::OnScreen;
+use crate::chat_manager::{self, Chatting};
 use crate::game::Game;
 use crate::multiplayer_manager::Shared;
 use crate::multiplayer_manager::arriving::on_weapon_there;
@@ -178,18 +179,15 @@ impl Body for Game {
     }
 
     fn shows_chat(&self) -> bool {
-        const OFF: i32 = 1;
-        self.options.chat != OFF
+        !self.is_chat_off()
     }
 
     fn enable_chat(&mut self, player: usize, is_enabled: bool) {
-        self.show(OnScreen::ChatIsEnabled { player, is_enabled });
+        self.chat.managers.entry(player).or_default().is_enabled = is_enabled;
     }
 
     fn talk(&mut self, player: usize, text: &str) {
-        const SHAKE: Vec3 = Vec3 { x: 0.0, y: 0.3, z: 0.0 };
-        self.brawl.shakes.push(SHAKE);
-        self.show(OnScreen::Talks { player, text: text.into() });
+        chat_manager::talk(self, player, text);
     }
 
     fn unlock_achievement(&mut self, achievement: Achievement) {

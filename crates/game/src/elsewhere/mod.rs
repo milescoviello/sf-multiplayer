@@ -4,6 +4,7 @@ use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{from_euler_degrees, look_along};
 use sf_stage::{Level, State};
 
+use crate::chat_manager::{ChatClip, ChatManager};
 use crate::controller_handler::Device;
 use crate::game::{Game, Happening};
 use crate::level_selection::LevelSelection;
@@ -16,6 +17,7 @@ use crate::network_player::{self, body::Achievement};
 use crate::steam::SteamRequest;
 
 mod body;
+mod chat;
 mod events;
 mod frame;
 mod things;
@@ -26,8 +28,8 @@ pub enum OnScreen {
     Bleeds { player: usize, place: Vec3, toward: Vec3 },
     Falls { player: usize, rotation: [f32; 4], place: Vec3 },
     Blocks { player: usize },
-    ChatIsEnabled { player: usize, is_enabled: bool },
-    Talks { player: usize, text: String },
+    PlaysInTheChat { player: usize, clip: ChatClip },
+    BubbleBobs { player: usize },
     Unlocks(Achievement),
     PlayersChange,
     WinTextsChange,
@@ -133,6 +135,7 @@ impl Elsewhere for Game {
         }
         let player = self.brawl.join(&mut self.stage, position)?;
         self.brawl.fighters[player].controller.has_control = false;
+        self.chat.managers.insert(player, ChatManager::awake(self.is_network_match()));
         Some(player)
     }
 

@@ -32,7 +32,7 @@ open = ["lines", "sliced sprites", "depth of field and motion blur of the pause 
 "map changes" = "crates/client/src/match_view.rs#fn map_slid_to"
 "text" = "crates/client/src/letters.rs#pub fn lay"
 "winner and crown" = "crates/client/src/show.rs#fn crown"
-"chat bubbles" = "crates/client/src/talk.rs#fn say"
+"chat bubbles" = "test:players_type_and_talk_as_in_the_game"
 
 [[section.group]]
 name = "Effects"

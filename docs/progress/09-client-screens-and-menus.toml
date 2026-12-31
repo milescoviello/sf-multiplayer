@@ -31,7 +31,7 @@ scripts = ["AnimationSequence", "AspectFix", "BarsHandler", "Button", "CanvasSca
 "CustomMapInfoSubscriberHandler" = "crates/client/src/announcer.rs#fn assign_new_map"
 "WinCounterUI" = "crates/client/src/win_counter_ui.rs#fn refresh_win_texts"
 "WinText" = "crates/client/src/announcer.rs#Wintext"
-"TMP_InputField" = "crates/client/src/announcer.rs#fn show_what_is_typed"
+"TMP_InputField" = "test:keys_edit_the_text_as_in_the_game"
 
 [[section.group]]
 name = "Level editor"

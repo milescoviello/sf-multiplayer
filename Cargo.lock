@@ -1840,6 +1840,7 @@ dependencies = [
  "serde_json",
  "sf-characters",
  "sf-game",
+ "sf-incontrol",
  "sf-maps",
  "sf-physics",
  "sf-protocol",

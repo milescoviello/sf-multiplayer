@@ -1,9 +1,11 @@
-ChatManager.Awake	own	crates/client/src/talk.rs::Talk::new	network-match gating remains in #304
-ChatManager.Start	own	crates/client/src/talk.rs::Talk::new	UI and audio references remain in #304
-ChatManager.Update	own	crates/client/src/online.rs::Online::press	focus, shake and option gating remain in #304
-ChatManager.StartTyping	port	crates/client/src/talk.rs::Talk::press	typing start and empty-input behavior have tests
-ChatManager.StopTyping	port	crates/client/src/talk.rs::Talk::press	message filtering and empty-input behavior have tests
-ChatManager.SendChatMessage	port	crates/client/src/online.rs::Online::press	local send and local bubble have tests
-ChatManager.Talk	port	crates/client/src/talk.rs::Talk::say	UTF-16 bubble duration has tests
-ChatManager.ReplaceUnacceptableWords	port	crates/maps/src/draw/screen.rs::ChatRules::polite	category replacement has tests
-DontBeRude.CensorString	port	crates/maps/src/draw/screen.rs::ChatRules::polite	word-list replacement has tests
+ChatManager..ctor	inline	crates/game/src/chat_manager.rs::ChatManager::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.Awake	port	crates/game/src/chat_manager.rs::ChatManager::awake		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.Start	port	crates/game/src/chat_manager.rs#start	the client finds the parts it draws	recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.Update	port	crates/game/src/chat_manager.rs#update		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.StartTyping	port	crates/game/src/chat_manager.rs#start_typing		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.StopTyping	port	crates/game/src/chat_manager.rs#stop_typing		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.SendChatMessage	port	crates/game/src/chat_manager.rs#send_chat_message		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.Talk	port	crates/game/src/chat_manager.rs#talk		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+ChatManager.ReplaceUnacceptableWords	port	crates/game/src/chat_manager.rs#replace_unacceptable_words		recorded in crates/game/tests/scripts/answers.tsv#ChatManager
+DontBeRude..ctor	port	crates/maps/src/draw/screen.rs::Art::dont_be_rude	reads the words from the code of the game; their order changes nothing
+DontBeRude.CensorString	port	crates/maps/src/draw/dont_be_rude.rs::DontBeRude::censor_string		recorded in crates/game/tests/scripts/answers.tsv#DontBeRude

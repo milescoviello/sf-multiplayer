@@ -5,6 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use glam::Vec2;
+use sf_game::chat_manager::KeysDown;
+use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
 use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Resolution, Script, WeaponSelectionHandler};
 use sf_incontrol::{Input, InputManager, Platform, TwoAxisInputControl, submit_and_cancel_of};
 use sf_maps::UnityRandom;
@@ -44,7 +46,7 @@ use crate::speaker::Speaker;
 use crate::stat_level::StatLevel;
 use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
-use crate::unity_input::UnityInput;
+use crate::unity_input::{UnityInput, key_code};
 use crate::view::View;
 use crate::weapon_choices::WeaponChoices;
 
@@ -443,6 +445,12 @@ impl Viewer {
         }
         let under_the_mouse = open.place_under(self.cursor);
         self.look_at(under_the_mouse);
+        let keys_down = KeysDown {
+            return_key: self.input.key_down(sf_incontrol::KeyCode::Return),
+            escape: self.input.key_down(sf_incontrol::KeyCode::Escape),
+            any: self.input.any_key_down(),
+        };
+        self.online.iter_mut().for_each(|online| online.note_the_keys(keys_down));
         let online_turn = self.online.as_mut().map(|online| online.step(seconds)).transpose()?.flatten();
         let turn = online_turn.or_else(|| self.local_match.as_mut()?.step(seconds));
         match turn {
@@ -546,6 +554,7 @@ impl Viewer {
         own.update(frame, presses, &self.input);
         open.painter.is_blurred = own.is_blurred;
         self.local_match.iter_mut().for_each(|playing| playing.pause(own.pause_time, own.is_paused));
+        self.online.iter_mut().for_each(|online| online.game.is_paused = own.is_paused);
         own.board.sheets(Some(View::clip_from_menu(aspect)))
     }
 
@@ -584,18 +593,19 @@ impl Viewer {
         self.stat_level.iter_mut().for_each(|own| own.board.end_of_frame());
     }
 
-    fn type_or_press(
-        &mut self,
-        key: KeyCode,
-        is_down: bool,
-        letters: Option<&str>,
-        is_repeated: bool,
-    ) -> Result<(), Box<dyn Error>> {
-        if let Some(online) = self.online.as_mut().filter(|online| online.plays() && is_down)
-            && !(key == KeyCode::Enter && is_repeated)
-            && online.press(key, letters)?
-        {
-            return Ok(());
+    fn type_or_press(&mut self, key: KeyCode, is_down: bool, letters: Option<&str>) -> Result<(), Box<dyn Error>> {
+        if let Some(online) = self.online.as_mut().filter(|online| online.plays() && is_down) {
+            let held = self.modifiers;
+            let modifiers =
+                EventModifiers { shift: held.shift_key(), control: held.control_key(), alt: held.alt_key() };
+            online.type_a_key(KeyEvent { key_code: key_code(key), character: None, modifiers });
+            for letter in letters.unwrap_or_default().chars() {
+                online.type_a_key(KeyEvent { key_code: None, character: Some(letter), modifiers });
+            }
+            if online.is_typing() {
+                online.change_key(Key::Board(key), is_down);
+                return Ok(());
+            }
         }
         self.change_key(Key::Board(key), is_down)
     }
@@ -920,7 +930,7 @@ impl ApplicationHandler for Viewer {
                     let is_down = event.state == ElementState::Pressed;
                     self.input.change(Key::Board(key), is_down);
                     self.join_from_key(key, is_down, event.repeat);
-                    let result = self.type_or_press(key, is_down, event.text.as_deref(), event.repeat);
+                    let result = self.type_or_press(key, is_down, event.text.as_deref());
                     self.stop_on(result, events);
                 }
             }

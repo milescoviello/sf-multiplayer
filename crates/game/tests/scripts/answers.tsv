@@ -32,3 +32,6 @@ SetTextColorOnSelected	20	4aad72b5be1110b0
 SetImageColor	20	4c880e0a27fcd875
 MapSelectionHandler.Listen	60	1776731de2124c12
 PauseManager.Waits	30	ef17da6781ba8c8e
+DontBeRude	200	49189a4c08df1696
+TMP_InputField	100	bc5dea8f8d463379
+ChatManager	60	447dbb4c800ebc00

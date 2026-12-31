@@ -1,7 +1,9 @@
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::sync::Arc;
 
 use glam::Vec3;
+use sf_game::chat_manager::Chat;
 use sf_maps::draw::Art;
 use sf_stage::Frame;
 
@@ -10,8 +12,6 @@ use crate::count_down::CountDown;
 use crate::win_counter_ui::WinCounterUI;
 
 const NAMES: [&str; 4] = ["Player1Text", "Player2Text", "Player3Text", "Player4Text"];
-const CARET: [f32; 4] = [0.196, 0.196, 0.196, 1.0];
-const BLINKS_PER_SECOND: f32 = 0.85;
 
 #[derive(Default)]
 struct MapInfo {
@@ -34,7 +34,6 @@ pub struct Announcer {
     loading: usize,
     field: usize,
     typed: usize,
-    typing_for: Option<f32>,
     words: Vec<String>,
     names: Vec<usize>,
     names_for: Option<f32>,
@@ -65,7 +64,6 @@ impl Announcer {
             loading,
             field,
             typed,
-            typing_for: None,
             words,
             names,
             names_for: None,
@@ -147,17 +145,13 @@ impl Announcer {
         self.board.switch(self.loading, is_loading);
     }
 
-    pub fn show_what_is_typed(&mut self, text: Option<&str>, seconds: f32) {
-        self.board.show(self.field, text.is_some());
-        self.board.switch(self.field, text.is_none());
-        let Some(text) = text else {
-            self.typing_for = None;
-            return self.board.type_text(self.typed, "", None);
-        };
-        let typing_for = self.typing_for.get_or_insert(0.0);
-        let is_lit = (*typing_for * BLINKS_PER_SECOND).fract() < 0.5;
-        *typing_for += seconds;
-        self.board.type_text(self.typed, text, is_lit.then_some(CARET));
+    pub fn letters_to_type_with(&self) -> BTreeSet<char> {
+        self.board.letters_of(self.typed)
+    }
+
+    pub fn show_the_chat_field(&mut self, chat: &mut Chat) {
+        self.board.switch(self.field, chat.field_is_in_state1);
+        self.board.type_text(self.typed, &mut chat.field);
     }
 
     pub fn step(&mut self, frame: Frame, realtime_seconds: f32) {
@@ -199,7 +193,6 @@ mod tests {
             loading: 0,
             field: 0,
             typed: 0,
-            typing_for: None,
             words: Vec::new(),
             names: Vec::new(),
             names_for: None,
@@ -215,18 +208,6 @@ mod tests {
         let board = Board::with(Screen { elements }, &[], HashMap::new());
         let info = MapInfo::new(&board).expect("the map-info references exist");
         assert_eq!((info.animation, info.name, info.author), (0, 1, 2));
-    }
-
-    #[test]
-    fn the_typing_field_is_hidden_without_text() {
-        let board = Board::with(Screen { elements: vec![element("field")] }, &[], HashMap::new());
-        let mut announcer = announcer(board);
-        announcer.show_what_is_typed(None, 0.0);
-        assert_eq!(announcer.sheets().len(), 0);
-        announcer.show_what_is_typed(Some("hello"), 0.0);
-        assert_ne!(announcer.sheets().len(), 0);
-        announcer.show_what_is_typed(None, 0.0);
-        assert_eq!(announcer.sheets().len(), 0);
     }
 
     #[test]

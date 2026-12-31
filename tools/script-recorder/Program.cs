@@ -28,6 +28,7 @@ static class Program
             Menus.Record(answers);
             PauseMenu.Record(answers);
             Pointing.Record(answers);
+            Chat.Record(answers);
         }
         Environment.Exit(0);
         return 0;

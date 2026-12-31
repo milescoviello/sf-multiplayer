@@ -106,18 +106,20 @@ static partial class Objects
         Logs = false;
     }
 
-    public static GameObject New(string name)
-    {
-        var own = (GameObject)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(GameObject));
-        Enter(own, name);
-        return own;
-    }
+    public static GameObject New(string name) => Bare<GameObject>(name);
 
     public static T New<T>(string name) where T : Component => (T)Part(New(name), typeof(T));
 
     public static IEnumerable<T> Every<T>() where T : UnityEngine.Object => All.OfType<T>();
 
     public static T FirstOf<T>() where T : UnityEngine.Object => All.OfType<T>().First();
+
+    public static T Bare<T>(string name) where T : UnityEngine.Object
+    {
+        var own = (T)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(T));
+        Enter(own, name);
+        return own;
+    }
 
     static void Enter(UnityEngine.Object own, string name)
     {

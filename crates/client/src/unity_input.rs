@@ -11,6 +11,7 @@ pub struct UnityInput {
     keys: HashSet<KeyCode>,
     went_down: HashSet<KeyCode>,
     mouse_buttons: HashSet<usize>,
+    any_key_went_down: bool,
     pads: Vec<GamePadState>,
     realtime_since_startup: f32,
 }
@@ -22,6 +23,7 @@ impl UnityInput {
     }
 
     pub fn change(&mut self, key: Key, is_down: bool) {
+        self.any_key_went_down |= is_down && !self.is_held(key);
         match key {
             Key::Board(key) => {
                 if let Some(key) = key_code(key) {
@@ -35,12 +37,24 @@ impl UnityInput {
         }
     }
 
+    fn is_held(&self, key: Key) -> bool {
+        match key {
+            Key::Board(key) => key_code(key).is_some_and(|key| self.keys.contains(&key)),
+            Key::Mouse(button) => self.mouse_buttons.contains(&number_of(button)),
+        }
+    }
+
+    pub fn any_key_down(&self) -> bool {
+        self.any_key_went_down
+    }
+
     pub fn key_down(&self, key: KeyCode) -> bool {
         self.went_down.contains(&key)
     }
 
     pub fn end_of_frame(&mut self) {
         self.went_down.clear();
+        self.any_key_went_down = false;
     }
 
     pub fn let_go(&mut self) {
@@ -104,7 +118,7 @@ fn number_of(button: MouseButton) -> usize {
     }
 }
 
-fn key_code(key: Pressed) -> Option<KeyCode> {
+pub fn key_code(key: Pressed) -> Option<KeyCode> {
     KEYS.iter().find(|(own, _)| *own == key).map(|(_, code)| *code)
 }
 
@@ -241,9 +255,9 @@ mod tests {
     fn a_key_goes_down_once_however_long_it_is_held() {
         let mut held = UnityInput::default();
         held.change(Key::Board(Pressed::Enter), true);
-        assert!(held.key_down(KeyCode::Return));
+        assert!(held.key_down(KeyCode::Return) && held.any_key_down());
         held.end_of_frame();
         held.change(Key::Board(Pressed::Enter), true);
-        assert!(!held.key_down(KeyCode::Return) && held.key(KeyCode::Return));
+        assert!(!held.key_down(KeyCode::Return) && !held.any_key_down() && held.key(KeyCode::Return));
     }
 }
