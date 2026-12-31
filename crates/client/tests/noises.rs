@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use sf_characters::{Clips, OneShot};
 use sf_client::noises::{Noise, Noises, Sounding};
+use sf_game::chat_manager::ChatClip;
 use sf_maps::sound::{MapSounds, Sounds};
 
 fn one_shot(clips: Clips, volume: f32) -> Noise {
@@ -26,10 +27,10 @@ fn a_hit_right_after_the_shot_is_quieter() {
         (one_shot(Clips::Punches { weapon: Some(2) }, 1.0), 1.0),
         (one_shot(Clips::Punches { weapon: None }, 1.0), 1.0),
         (one_shot(Clips::BlockConnects, 1.0), 1.0),
-        (Noise::StartsTyping, 1.0),
-        (Noise::StopsTyping, 1.0),
-        (Noise::Talks, 1.0),
-        (Noise::TalksOn, 1.0),
+        (Noise::Chats(ChatClip::StartType), 1.0),
+        (Noise::Chats(ChatClip::EndType), 1.0),
+        (Noise::Chats(ChatClip::StartBubble), 1.0),
+        (Noise::Chats(ChatClip::UpdateBubble), 1.0),
     ];
     for (noise, volume) in lists {
         assert_eq!(heard(noise), (vec![volume], None), "{noise:?}");

@@ -1,3 +1,4 @@
+mod dont_be_rude;
 mod font;
 mod image;
 mod made;
@@ -20,6 +21,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 
+pub use dont_be_rude::DontBeRude;
 pub use font::{Font, Glyph};
 pub use image::{Image, PixelFormat};
 pub use made::{Pictures, ShakingCamera};
@@ -34,8 +36,8 @@ pub use post_processing_profile::{
 };
 pub use renderer::{Drawable, LineLook, Look, ParticleLook, ParticleShape, SpriteLook, TrailLook};
 pub use screen::{
-    Along, Arrow, ChatRules, Element, Filling, Frame, Keybindings, Label, MenuScript, OptionButton, Panel, PauseMenu,
-    Picture, Screen, Upward, calls, code_animation,
+    Along, Arrow, Element, Filling, Frame, Keybindings, Label, MenuScript, OptionButton, Panel, PauseMenu, Picture,
+    Screen, Upward, calls, code_animation,
 };
 pub use selectable::{Button, Click, EventTriggerType, Navigation, Neighbours, Toggle, Trigger};
 pub use shots::{

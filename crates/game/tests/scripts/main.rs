@@ -1,4 +1,5 @@
 mod answers;
+mod chat_manager;
 mod code_animation;
 mod crown;
 mod dice;
@@ -9,6 +10,7 @@ mod options_holder;
 mod physics_animation;
 mod play_move_animations;
 mod stat_level;
+mod tmp_input_field;
 mod weapon_selection_handler;
 
 use std::fmt::Write;

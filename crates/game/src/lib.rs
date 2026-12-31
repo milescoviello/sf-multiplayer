@@ -1,5 +1,6 @@
 mod binary_reader;
 pub mod callback;
+pub mod chat_manager;
 mod client_stats;
 mod connected_client_data;
 mod controller_handler;
@@ -39,6 +40,7 @@ mod steam;
 pub mod syncable_object_manager;
 mod time_handler;
 mod time_manager;
+pub mod tmp_input_field;
 mod training;
 mod travel;
 mod update_index_handler;

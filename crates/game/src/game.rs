@@ -9,6 +9,7 @@ use sf_stage::{PictureNoise, Stage};
 use sf_world::GameFiles;
 
 use crate::callback::Thrown;
+use crate::chat_manager::Chat;
 use crate::controller_handler::{ControllerHandler, Device, MAX_PLAYERS};
 use crate::crown::Crown;
 use crate::elsewhere::OnScreen;
@@ -77,6 +78,7 @@ pub struct Game {
     pub online_boxes: Vec<OnlineBox>,
     pub multiplayer_manager: MultiplayerManager,
     pub network_players: BTreeMap<usize, NetworkPlayer>,
+    pub chat: Chat,
     pub syncables: BTreeMap<Shared, NetworkSyncableObject>,
     pub steam_requests: Vec<SteamRequest>,
     pub thrown: Vec<Thrown>,
@@ -132,6 +134,7 @@ impl Game {
             online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
             multiplayer_manager: MultiplayerManager::with_spawnables(&brawl.anatomy.makes.spawnables),
             network_players: BTreeMap::new(),
+            chat: Chat::default(),
             syncables: BTreeMap::new(),
             steam_requests: vec![],
             thrown: vec![],
@@ -199,6 +202,7 @@ impl Game {
         self.start_what_was_made();
         self.pass_the_fixed_steps(passed);
         self.unscaled_seconds = passed.unscaled_seconds;
+        self.chat.field.on_update_selected(self.realtime as f32);
     }
 
     fn forget_the_last_frame(&mut self) {
@@ -298,6 +302,7 @@ impl Game {
             self.brawl.update_up_to_the_controller(&mut self.stage, player, &underway);
             self.update_a_network_player(player);
             self.brawl.update_from_the_controller_on(&mut self.stage, player, &underway);
+            self.update_a_chat_manager(player, moment.seconds);
         }
         self.update_the_synced_objects(moment.seconds);
         self.brawl.finish_the_update(&mut self.stage, underway);
@@ -314,6 +319,8 @@ impl Game {
         self.hear_the_events();
         self.brawl.late_update(&mut self.stage);
         self.late_update_the_synced_objects();
+        self.chat.field.go_on_blinking();
+        self.chat.field.late_update();
         self.picture_noise = self.stage.draw_the_noise_of_the_picture();
     }
 
@@ -323,6 +330,7 @@ impl Game {
         self.brawl.end_of_frame(&mut self.stage);
         self.hear_the_events();
         self.end_the_frame_of_the_maps(seconds);
+        self.chat.field.end_of_frame();
     }
 
     pub(crate) fn note_the_places_before_the_flight(&mut self, moving: &[Moving]) {

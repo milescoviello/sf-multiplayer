@@ -68,6 +68,18 @@ fn glyph(settings: &Record) -> Result<Option<(char, Glyph)>> {
     Ok(letter(settings, "id")?.map(|letter| (letter, glyph)))
 }
 
+/// TextMeshPro gives these to every font whose file lacks them.
+fn add_the_spaces(glyphs: &mut HashMap<char, Glyph>) {
+    const NO_BREAK_SPACE: char = '\u{a0}';
+    const ZERO_WIDTH_SPACE: char = '\u{200b}';
+    const WORD_JOINER: char = '\u{2060}';
+    let Some(space) = glyphs.get(&' ').copied() else { return };
+    let without_a_width = Glyph { size: [0.0, space.size[1]], advance: 0.0, ..space };
+    glyphs.entry(NO_BREAK_SPACE).or_insert(space);
+    glyphs.entry(ZERO_WIDTH_SPACE).or_insert(without_a_width);
+    glyphs.entry(WORD_JOINER).or_insert(without_a_width);
+}
+
 impl Art {
     pub fn fonts(&self) -> &[Font] {
         &self.fonts.items
@@ -91,6 +103,8 @@ impl Art {
             }
         }
         let glyphs: Result<Vec<_>> = records(&settings, "m_glyphInfoList")?.into_iter().map(glyph).collect();
+        let mut glyphs = glyphs?.into_iter().flatten().collect();
+        add_the_spaces(&mut glyphs);
         let (spread, weight_ratio) = (of_material("_GradientScale")?, of_material("_ScaleRatioA")?);
         let dilate = of_material("_FaceDilate")?;
         let found = Font {
@@ -104,7 +118,7 @@ impl Art {
             ascender: face.number("Ascender")?,
             descender: face.number("Descender")?,
             padding: face.number("Padding")?,
-            glyphs: glyphs?.into_iter().flatten().collect(),
+            glyphs,
             kerning,
             bold_weight: of_material("_WeightBold")? / 4.0 + dilate,
             bold_padding: settings.number("boldStyle")? / 4.0 * spread * weight_ratio,
@@ -115,5 +129,25 @@ impl Art {
             weight_ratio,
         };
         self.fonts.place(&at, || Ok(found)).map(Some)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Glyph, add_the_spaces};
+
+    #[test]
+    fn every_font_has_the_spaces_and_keeps_its_own() {
+        let glyph = |advance: f32| Glyph {
+            from_the_top_left: [0.0; 2],
+            size: [advance, 20.0],
+            offset: [0.0; 2],
+            advance,
+            scale: 1.0,
+        };
+        let mut glyphs = [(' ', glyph(5.0)), ('\u{200b}', glyph(1.0))].into();
+        add_the_spaces(&mut glyphs);
+        let advances = ['\u{a0}', '\u{200b}', '\u{2060}'].map(|letter| glyphs[&letter].advance.to_bits());
+        assert_eq!(advances, [5.0, 1.0, 0.0].map(f32::to_bits));
     }
 }

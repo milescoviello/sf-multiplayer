@@ -9,7 +9,7 @@ fn random_unit_vector(random: &mut UnityRandom) -> Vec3 {
     vec3(cosine(turn) * radius, sine(turn) * radius, z)
 }
 
-pub(crate) fn inside_unit_sphere(random: &mut UnityRandom) -> Vec3 {
+pub fn inside_unit_sphere(random: &mut UnityRandom) -> Vec3 {
     let toward = random_unit_vector(random);
     toward * cube_root(random.value())
 }

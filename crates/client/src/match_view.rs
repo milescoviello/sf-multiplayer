@@ -199,9 +199,14 @@ impl MatchView {
             OnScreen::Blocks { player } => {
                 fight.slot_of(*player).into_iter().for_each(|slot| self.show.block(&fight, slot));
             }
-            OnScreen::Talks { player, text } => {
+            OnScreen::PlaysInTheChat { player, clip } => {
                 let Some(slot) = fight.slot_of(*player) else { return };
-                self.show.talk(slot, text);
+                self.show.sound(slot, Noise::Chats(*clip));
+            }
+            OnScreen::BubbleBobs { player } => {
+                if let Some((slot, talk)) = fight.slot_of(*player).zip(self.show.props.talk.as_mut()) {
+                    talk.bob(slot);
+                }
             }
             _ => {}
         }

@@ -1,3 +1,4 @@
+use super::dont_be_rude::DontBeRude;
 use super::selectable::{Button, Trigger};
 use super::{Art, Drawable, Look, PostProcessingProfile};
 use crate::extract::MAIN_SCENE;
@@ -99,20 +100,6 @@ pub struct OptionButton {
     pub button: usize,
     pub text: usize,
     pub values: Vec<String>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct ChatRules {
-    pub rude: Vec<Vec<String>>,
-    pub instead: Vec<String>,
-}
-
-impl ChatRules {
-    pub fn polite<'a>(&'a self, text: &'a str) -> &'a str {
-        let lower = text.to_lowercase();
-        let is_rude = |words: &Vec<String>| words.iter().any(|word| lower.contains(&word.to_lowercase()));
-        self.rude.iter().position(is_rude).map_or(text, |kind| &self.instead[kind])
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -421,7 +408,7 @@ impl Art {
             picture,
             code_animation,
             state_animation,
-            is_mask: script("Mask").is_some(),
+            is_mask: ["Mask", "RectMask2D"].into_iter().any(|name| script(name).is_some()),
             stays_at_origin: script("OrigoMeBro").is_some(),
             selects_itself: script("SelectMe").is_some(),
             button: None,
@@ -602,12 +589,12 @@ impl Art {
         start_scene::words_for_winners(&self.files, &self.settings, &Hierarchy::scene(&self.files, MAIN_SCENE)?)
     }
 
-    pub fn chat_rules(&self) -> Result<ChatRules> {
+    pub fn dont_be_rude(&self) -> Result<DontBeRude> {
         let mut lists = lists_of_a_new(&self.files, "DontBeRude")?;
-        let Some(instead) = lists.pop().filter(|instead| instead.len() == lists.len()) else {
+        let Some(good_words) = lists.pop().filter(|instead| instead.len() == lists.len()) else {
             return fail("the rules for the chat are not as expected");
         };
-        Ok(ChatRules { rude: lists, instead })
+        Ok(DontBeRude { bad_words: lists, good_words })
     }
 
     pub fn colors_of_the_names(&self) -> Result<Vec<[f32; 4]>> {

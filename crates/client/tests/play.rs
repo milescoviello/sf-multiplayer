@@ -15,15 +15,18 @@ use sf_client::noises::{Noise, Sounding};
 use sf_client::online::Online;
 use sf_client::shots::Shots;
 use sf_client::show::Props;
+use sf_game::chat_manager::{ChatClip, KeysDown};
 use sf_game::invented::{DOOR, ROOM, files};
 use sf_game::network_player::sending::on_talked;
+use sf_game::tmp_input_field::KeyEvent;
+use sf_incontrol::KeyCode;
 use sf_maps::draw::{Pictures, Scene};
 use sf_maps::{Part, Synced};
 use sf_protocol::{MsgType, Packet};
 use sf_server::{Config, Server};
 use sf_world::GameFiles;
 use winit::event::MouseButton;
-use winit::keyboard::KeyCode;
+use winit::keyboard::KeyCode as Pressed;
 
 const GRAVITY: f32 = -20.0;
 const FRAME: f32 = 1.0 / 60.0;
@@ -116,8 +119,8 @@ fn attack(player: &mut Online, slot: u8, frame: u32) {
         return;
     };
     let away = other - own;
-    player.change_key(Key::Board(KeyCode::KeyD), away.y < -0.7);
-    player.change_key(Key::Board(KeyCode::KeyA), away.y > 0.7);
+    player.change_key(Key::Board(Pressed::KeyD), away.y < -0.7);
+    player.change_key(Key::Board(Pressed::KeyA), away.y > 0.7);
     player.change_key(Key::Mouse(MouseButton::Left), away.length() < 2.0 && frame.is_multiple_of(20));
     player.look_at(own + Vec2::new(0.1, away.y));
 }
@@ -188,6 +191,14 @@ fn wait_until(clients: &mut [Online], is_true: impl Fn(&[Online]) -> bool) {
     }
 }
 
+fn press(clients: &mut [Online], key_code: KeyCode) {
+    let is = |key| key == key_code;
+    clients[0].type_a_key(KeyEvent { key_code: Some(key_code), ..KeyEvent::default() });
+    clients[0].note_the_keys(KeysDown { return_key: is(KeyCode::Return), escape: is(KeyCode::Escape), any: true });
+    step_all(clients);
+    clients[0].note_the_keys(KeysDown::default());
+}
+
 #[test]
 fn a_spectator_sees_who_plays_and_hears_what_they_say() {
     let running = Running::new("players = 2, spectators = 1, record = false");
@@ -196,13 +207,21 @@ fn a_spectator_sees_who_plays_and_hears_what_they_say() {
     clients.push(running.join(1003, Role::OnlyWatches));
     let sees_the_player = |clients: &[Online]| Fight::of(&clients[1].game).neck(0).is_some();
     wait_until(&mut clients, sees_the_player);
-    let player = clients[0].game.controller_handler.players[0].fighter;
-    on_talked(&mut clients[0].game, player, "hello");
+    clients[0].game.chat.field.letters_of_the_font = ('a'..='z').collect();
+    press(&mut clients, KeyCode::Return);
+    assert!(clients[0].is_typing());
+    for letter in "hello".chars() {
+        clients[0].type_a_key(KeyEvent { character: Some(letter), ..KeyEvent::default() });
+    }
+    press(&mut clients, KeyCode::Return);
+    assert!(!clients[0].is_typing());
     let is_heard = (0..300).any(|_| {
         step_all(&mut clients);
-        clients[1].view.take_noises().contains(&Sounding { by: Some(0), noise: Noise::Talks })
+        clients[1].view.take_noises().contains(&Sounding { by: Some(0), noise: Noise::Chats(ChatClip::StartBubble) })
     });
     assert!(is_heard);
+    let shown = clients[1].game.chat.managers.values().map(|own| own.text.as_str()).collect::<Vec<_>>();
+    assert_eq!(shown, ["hello"]);
     assert!(clients[1].game.controller_handler.players.iter().all(|player| player.player_id == 0));
 }
 
