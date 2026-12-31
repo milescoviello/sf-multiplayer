@@ -20,3 +20,15 @@ WinCounterUI	200	9b4ee1456a3a48ae
 PauseManager	80	cb15969437500a8f
 ResolutionSetting	200	dcc544069daa8bd7
 InControlInputModule	120	76c9497beeac24f5
+PhysicsAnimation	200	f5f23de71b3c8729
+PlayMoveAnimations	100	5f79fb71c2e3c850
+MapSelectionPreviewUI	60	c6f43bd86ab8a099
+AnimationSequence	200	820a372052994939
+OnlinePlayerUI	100	01835b2185cd65b5
+Crown	100	8b1ab103b2e19427
+ServerLobbyTextUI	20	6f1f5c3c5767b939
+WhiteTextOnHover	100	7adfd3870452cb47
+SetTextColorOnSelected	20	4aad72b5be1110b0
+SetImageColor	20	4c880e0a27fcd875
+MapSelectionHandler.Listen	60	1776731de2124c12
+PauseManager.Waits	30	ef17da6781ba8c8e

@@ -8,10 +8,9 @@ mod execute_events;
 mod pointer;
 mod selectable;
 
-pub use pointer::{InputButton, Mouse};
+pub use pointer::{InputButton, Mouse, PointerEventData};
 
 use execute_events::{execute, execute_hierarchy, get_event_handler};
-use pointer::PointerEventData;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MoveDirection {

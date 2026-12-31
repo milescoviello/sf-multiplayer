@@ -29,7 +29,9 @@ mod move_object;
 mod object_spawner;
 mod out_of_bounds_event;
 mod particle_trigger;
+mod physics_animation;
 mod pillar_handler;
+mod play_move_animations;
 mod play_random_clip;
 mod random_scale;
 mod random_variation;
@@ -107,6 +109,8 @@ pub use code_state_animation::CodeStateAnimation;
 pub use coroutines::{Coroutines, Yield};
 pub(crate) use enable_objects_per_player::EnableObjectsPerPlayer;
 pub use look_at_velocity::torque_into_the_velocity;
+pub use physics_animation::{PhysicsAnimation, Surroundings};
+pub use play_move_animations::{PlayMoveAnimations, Played};
 pub(crate) use remove_after_seconds::RemoveAfterSeconds;
 pub(crate) use remove_off_screen::RemoveOffScreen;
 

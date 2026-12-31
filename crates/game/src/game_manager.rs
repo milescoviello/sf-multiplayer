@@ -231,7 +231,7 @@ impl Game {
             return;
         };
         if self.crown.crown_barrer == Some(player) {
-            self.crown.set_new_king(damager);
+            self.crown.set_new_king(Some(damager));
             self.brawl.fighters[damager].stats.crown_steals += 1;
         }
         self.brawl.fighters[damager].stats.kills += 1;
@@ -324,7 +324,7 @@ impl Game {
         let Some(next) = self.get_next_level() else { return };
         self.start_match(next, true);
         if let Some(winner) = winner {
-            self.crown.set_new_king(winner);
+            self.crown.set_new_king(Some(winner));
         }
     }
 
@@ -334,7 +334,7 @@ impl Game {
         let winner = winner.and_then(|winner| self.controller_handler.player_with_id(winner));
         let winner = winner.map(|winner| winner.fighter);
         let text = winner.map(|winner| {
-            self.crown.set_new_king(winner);
+            self.crown.set_new_king(Some(winner));
             self.manager.last_winner = Some(winner);
             let text = self.get_random_win_text();
             self.draw_for_the_animation_of_the_win_text();

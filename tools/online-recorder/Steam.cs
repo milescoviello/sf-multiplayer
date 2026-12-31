@@ -18,6 +18,7 @@ static class Steam
     public static bool Refuses;
     public static readonly Dictionary<string, string> LobbyData = new Dictionary<string, string>();
     public static readonly List<ulong> Members = new List<ulong>();
+    public static readonly HashSet<ulong> Strangers = new HashSet<ulong>();
     public static readonly List<ulong> Found = new List<ulong>();
     static readonly Dictionary<int, Queue<KeyValuePair<ulong, byte[]>>> Mail = new Dictionary<int, Queue<KeyValuePair<ulong, byte[]>>>();
 
@@ -61,7 +62,7 @@ static class Steam
         Engine.OnSteam("ISteamUser_GetSteamID", new Id(() => Own));
         Engine.OnSteam("ISteamUtils_GetServerRealTime", new Now(() => RealTime));
         Engine.OnSteam("ISteamFriends_GetPersonaName", new Client(() => WriteName(Own)));
-        Engine.OnSteam("ISteamFriends_GetFriendPersonaName", new NameOf(WriteName));
+        Engine.OnSteam("ISteamFriends_GetFriendPersonaName", new NameOf(user => Strangers.Contains(user) ? WriteText("") : WriteName(user)));
         Engine.OnSteam("ISteamFriends_RequestUserInformation", new Known((user, nameOnly) => 0));
         Engine.OnSteam("ISteamNetworking_SendP2PPacket", new Send(TellThePacket));
         Engine.OnSteam("ISteamNetworking_CloseP2PSessionWithUser", new Close(user => { Tell("closes " + Name(user)); return 1; }));
@@ -70,7 +71,7 @@ static class Steam
         Engine.OnSteam("UnregisterCallback", new Ignore(own => { }));
         Engine.OnSteam("RegisterCallResult", new Register((own, call) => { }));
         Engine.OnSteam("UnregisterCallResult", new Register((own, call) => { }));
-        Engine.OnSteam("ISteamFriends_RequestUserInformation", new Inform((user, onlyTheName) => { Tell("asks about " + Name(user)); return 0; }));
+        Engine.OnSteam("ISteamFriends_RequestUserInformation", new Inform((user, onlyTheName) => { Tell("asks about " + Name(user)); return (byte)(Strangers.Contains(user) ? 1 : 0); }));
         Engine.OnSteam("ISteamFriends_GetSmallFriendAvatar", new Count(user => 1));
         Engine.OnSteam("ISteamUtils_GetImageRGBA", new Picture((image, into, size) => 1));
         Engine.OnSteam("ISteamNetworking_AcceptP2PSessionWithUser", new Close(user => { Tell("accepts " + Name(user)); return (byte)(Refuses ? 0 : 1); }));

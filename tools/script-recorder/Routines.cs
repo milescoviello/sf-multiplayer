@@ -24,6 +24,8 @@ static partial class Objects
 
     public static float Real;
 
+    public static int HowManyWait => AllWaiting.Count;
+
     delegate void SetNumber(float value);
 
     public static void BeginTheRoutines()
@@ -74,9 +76,10 @@ static partial class Objects
         Real += unscaled;
     }
 
-    /// The engine keeps what waits in the order of the time it is due, and what only waits for a frame is due at once.
+    /// The engine keeps what waits in the order of the time it is due, and what only waits for a frame is due at once. What it
+    /// has to ask in every frame goes to the end of the line each time.
     public static void GoOnWithTheRoutines() =>
-        Resume(AllWaiting.Where(waiting => !waiting.ForTheEnd && waiting.Since < frame && Time >= waiting.Due && (waiting.Own == null || !waiting.Own.keepWaiting))
+        Resume(AllWaiting.Where(waiting => !waiting.ForTheEnd && waiting.Since < frame && Time >= waiting.Due)
             .OrderBy(waiting => waiting.Due));
 
     public static void BeginAFrameWithTheRoutines(float seconds)
@@ -90,12 +93,17 @@ static partial class Objects
     {
         Resume(AllWaiting.Where(waiting => waiting.ForTheEnd));
         EndTheFrame();
+        AllWaiting.RemoveAll(waiting => waiting.On == null);
     }
 
     static void Resume(IEnumerable<Waiting> due)
     {
         foreach (Waiting waiting in due.ToArray())
-            if (AllWaiting.Remove(waiting)) GoOn(waiting.On, waiting.Routine);
+        {
+            if (!AllWaiting.Remove(waiting)) continue;
+            if (waiting.Own == null || !waiting.Own.keepWaiting) GoOn(waiting.On, waiting.Routine);
+            else AllWaiting.Add(new Waiting { On = waiting.On, Routine = waiting.Routine, Since = frame, Due = Time, Own = waiting.Own });
+        }
     }
 
     /// The engine writes what went wrong into its log and forgets the coroutine.

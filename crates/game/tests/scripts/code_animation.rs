@@ -53,7 +53,7 @@ impl AnimationTarget for Place {
     }
 }
 
-fn curve(dice: &mut Dice) -> Curve {
+pub fn curve(dice: &mut Dice) -> Curve {
     let pauses = dice.some(1, 3, |dice, _| dice.of(&[0.25, 0.5]));
     let mut time = 0.0;
     let mut times = vec![0.0];

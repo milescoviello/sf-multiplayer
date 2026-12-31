@@ -179,12 +179,11 @@ mod tests {
     use std::collections::HashMap;
 
     use sf_maps::draw::{Element, Filling, Frame, Picture, Screen};
-    use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve};
 
     use super::{Announcer, MapInfo};
     use crate::board::Board;
     use crate::count_down::CountDown;
-    use crate::invented_screen::{self, picture};
+    use crate::invented_screen::{self, picture, state_animation};
     use crate::win_counter_ui::WinCounterUI;
 
     fn element(name: &str) -> Element {
@@ -207,22 +206,6 @@ mod tests {
             map_info: MapInfo::default(),
             win_counter_ui: WinCounterUI::default(),
             count_down: CountDown::default(),
-        }
-    }
-
-    fn state_animation() -> StateAnimation {
-        let key = |time, value| Key { time, value, slope_in: 0.0, slope_out: 0.0 };
-        let curve = Curve { keys: vec![key(0.0, 0.0), key(1.0, 1.0)] };
-        let state = StateCurve { curve, duration: 0.4, multiplier: 1.0 };
-        StateAnimation {
-            animates: Animated::Position,
-            starts_in_first: true,
-            rect_scale: false,
-            scale_with_time_scale: false,
-            dont_play_for: 0.0,
-            axes: [true, false, false],
-            first: state.clone(),
-            second: state,
         }
     }
 

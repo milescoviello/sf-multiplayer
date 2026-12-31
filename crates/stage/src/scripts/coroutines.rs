@@ -69,6 +69,10 @@ impl<R> Coroutines<R> {
         self.waiting.iter().any(|own| matches!(own.until, Until::EndOfFrame))
     }
 
+    pub fn how_many_wait(&self) -> usize {
+        self.waiting.len()
+    }
+
     pub fn stop_all(&mut self) {
         self.waiting.clear();
     }

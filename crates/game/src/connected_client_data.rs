@@ -27,7 +27,7 @@ impl ConnectedClientData {
     }
 
     pub fn player_name<'a>(&self, steam: &'a Steam) -> &'a str {
-        steam.persona_names.get(&self.client_id).map_or("", String::as_str)
+        steam.get_friend_persona_name(self.client_id)
     }
 
     pub fn spawned(&self) -> bool {

@@ -87,3 +87,17 @@ KIllAllOutOfRange..ctor	inline	crates/characters/src/kill_all_out_of_range.rs#go
 KIllAllOutOfRange.Start	inline	crates/characters/src/kill_all_out_of_range.rs#go	empty in the game	alike in matches/boss-ring-manager
 KIllAllOutOfRange.Update	inline	crates/characters/src/kill_all_out_of_range.rs#go	empty in the game	alike in matches/boss-ring-manager
 KIllAllOutOfRange.GO	port	crates/characters/src/kill_all_out_of_range.rs#go		alike in matches/boss-ring-manager
+PhysicsAnimation..ctor	inline	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PhysicsAnimation.Start	port	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::start		recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PhysicsAnimation.Update	port	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::update		recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PhysicsAnimation.Stop	port	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::stop		recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PhysicsAnimation.Play	port	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::play		recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PhysicsAnimation.GetDirection	port	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::get_direction		recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PhysicsAnimation.PlayAnimation	inline	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::play	the coroutine waits in Coroutines	recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PhysicsAnimation.<PlayAnimation>c__Iterator0.MoveNext	port	crates/stage/src/scripts/physics_animation.rs::PhysicsAnimation::play_animation		recorded in crates/game/tests/scripts/answers.tsv#PhysicsAnimation
+PlayMoveAnimations..ctor	inline	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
+PlayMoveAnimations.Start	port	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::start		recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
+PlayMoveAnimations.GO	port	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::go		recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
+PlayMoveAnimations.Stop	port	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::stop		recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
+PlayMoveAnimations.PlayThings	inline	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::go	the coroutine waits in Coroutines	recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
+PlayMoveAnimations.<PlayThings>c__Iterator0.MoveNext	port	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::play_things		recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations

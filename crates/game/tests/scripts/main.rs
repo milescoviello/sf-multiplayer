@@ -1,10 +1,13 @@
 mod answers;
 mod code_animation;
+mod crown;
 mod dice;
 mod game_manager;
 mod level_selection;
 mod map_selection_handler;
 mod options_holder;
+mod physics_animation;
+mod play_move_animations;
 mod stat_level;
 mod weapon_selection_handler;
 

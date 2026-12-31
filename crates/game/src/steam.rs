@@ -64,6 +64,15 @@ pub struct Steam {
 }
 
 impl Steam {
+    pub fn get_friend_persona_name(&self, user: SteamId) -> &str {
+        self.persona_names.get(&user).map_or("", String::as_str)
+    }
+
+    pub(crate) fn request_user_information(&self, user: SteamId, requests: &mut Vec<SteamRequest>) -> bool {
+        requests.push(SteamRequest::RequestUserInformation(user));
+        !self.persona_names.contains_key(&user)
+    }
+
     pub fn get_lobby_data(&self, lobby: SteamId, key: &str) -> &str {
         self.lobby_data.get(&lobby).and_then(|data| data.get(key)).map_or("", String::as_str)
     }

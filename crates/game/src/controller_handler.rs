@@ -91,9 +91,7 @@ impl Game {
         self.manager.players_alive.retain(|alive| *alive != fighter);
         self.controller_handler.players.retain(|player| player.fighter != fighter);
         self.manager.forget_player(fighter);
-        if self.crown.crown_barrer == Some(fighter) {
-            self.crown.crown_barrer = None;
-        }
+        self.crown.forget(fighter);
         self.network_players.remove(&fighter);
         self.projectile_packages.remove(&fighter);
         self.brawl.leave(&mut self.stage, fighter);

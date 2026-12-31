@@ -1,0 +1,66 @@
+AnimationSequence..ctor	inline	crates/client/src/animation_sequence.rs::AnimationSequence::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.Update	port	crates/client/src/animation_sequence.rs::AnimationSequence::update		recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.Play	port	crates/client/src/animation_sequence.rs::AnimationSequence::play		recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.Play#2	port	crates/client/src/animation_sequence.rs::AnimationSequence::play_to		recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.PlayAnimations	port	crates/client/src/animation_sequence.rs::AnimationSequence::play_animations		recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.PlayOpenAnimations	inline	crates/client/src/animation_sequence.rs::AnimationSequence::start		recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.PlayCloseAnimations	inline	crates/client/src/animation_sequence.rs::AnimationSequence::start		recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.<PlayAnimations>c__Iterator0.MoveNext	inline	crates/client/src/animation_sequence.rs::AnimationSequence::play_the_next	with wait_for_the_next	recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.<PlayOpenAnimations>c__Iterator1.MoveNext	inline	crates/client/src/animation_sequence.rs::AnimationSequence::play_the_next	with wait_for_the_next	recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+AnimationSequence.<PlayCloseAnimations>c__Iterator2.MoveNext	inline	crates/client/src/animation_sequence.rs::AnimationSequence::play_the_next	with wait_for_the_next	recorded in crates/game/tests/scripts/answers.tsv#AnimationSequence
+OnlinePlayerUI..ctor	inline	crates/client/src/online_player_ui.rs::OnlinePlayerUI::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.Awake	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::awake		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.Update	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::update		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.OnUpdated	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::on_updated		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.Init	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::init		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.TextStay	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::text_stay		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.Populate	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::populate		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.Hide	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::hide		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.ShowText	inline	crates/client/src/online_player_ui.rs::OnlinePlayerUI::populate	the coroutine waits in Coroutines	recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+OnlinePlayerUI.<ShowText>c__Iterator0.MoveNext	port	crates/client/src/online_player_ui.rs::OnlinePlayerUI::show_text		recorded in crates/game/tests/scripts/answers.tsv#OnlinePlayerUI
+ServerLobbyTextUI..ctor	inline	crates/client/src/server_lobby_text_ui.rs#on_enable	nothing is kept	recorded in crates/game/tests/scripts/answers.tsv#ServerLobbyTextUI
+ServerLobbyTextUI.Awake	inline	crates/client/src/server_lobby_text_ui.rs#on_enable	the text is an argument	recorded in crates/game/tests/scripts/answers.tsv#ServerLobbyTextUI
+ServerLobbyTextUI.OnEnable	port	crates/client/src/server_lobby_text_ui.rs#on_enable		recorded in crates/game/tests/scripts/answers.tsv#ServerLobbyTextUI
+SetTextColorOnSelected..ctor	inline	crates/client/src/set_text_color_on_selected.rs::SetTextColorOnSelected::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#SetTextColorOnSelected
+SetTextColorOnSelected.Start	port	crates/client/src/set_text_color_on_selected.rs::SetTextColorOnSelected::start		recorded in crates/game/tests/scripts/answers.tsv#SetTextColorOnSelected
+SetImageColor..ctor	inline	crates/client/src/set_image_color.rs#awake	nothing is kept	recorded in crates/game/tests/scripts/answers.tsv#SetImageColor
+SetImageColor.Awake	port	crates/client/src/set_image_color.rs#awake		recorded in crates/game/tests/scripts/answers.tsv#SetImageColor
+WhiteTextOnHover..ctor	inline	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.Start	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::start		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.Update	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::update		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.BeginHover	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::begin_hover		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.EndHover	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::end_hover		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.BeginSelect	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::begin_select		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.EndSelect	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::end_select		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.OnPointerEnter	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::on_pointer_enter		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+WhiteTextOnHover.OnPointerExit	port	crates/client/src/white_text_on_hover.rs::WhiteTextOnHover::on_pointer_exit		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+ExtendedInputModule..ctor	inline	crates/client/src/extended_input_module.rs::ExtendedInputModule::get_pointer_event_data	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+ExtendedInputModule.Awake	inline	crates/client/src/extended_input_module.rs::ExtendedInputModule::get_pointer_event_data	there is one	recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+ExtendedInputModule.GetPointerEventData	port	crates/client/src/extended_input_module.rs::ExtendedInputModule::get_pointer_event_data		recorded in crates/game/tests/scripts/answers.tsv#WhiteTextOnHover
+SingleWeaponCellUI..ctor	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.Init	port	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.GetAuthor	port	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::get_author		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.GetDate	port	crates/game/src/single_weapon_cell_ui.rs#get_date		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.GetDescription	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	always empty	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.AssignPreview	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::wait_for_the_authors	the preview is a part of the menu	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.OnPointerEnter	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview	what the cell calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.WaitingForLove	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::get_author	the user waits in waits_for_the_name_of	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.<WaitingForLove>c__Iterator0.MoveNext	port	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::waiting_for_love		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.get_ImageData	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.set_ImageData	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.get_MapIndex	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.set_MapIndex	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.get_MapName	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.set_MapName	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.get_Description	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.set_Description	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.get_Author	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.set_Author	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.get_DateTime	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+SingleWeaponCellUI.set_DateTime	inline	crates/game/src/single_weapon_cell_ui.rs::SingleWeaponCellUI::init	a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionPreviewUI..ctor	inline	crates/game/src/map_selection_preview_ui.rs::MapSelectionPreviewUI::assign_new_preview	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionPreviewUI.Awake	inline	crates/game/src/map_selection_preview_ui.rs::MapSelectionPreviewUI::assign_text	the text is a field	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionPreviewUI.AssignNewPreview	port	crates/game/src/map_selection_preview_ui.rs::MapSelectionPreviewUI::assign_new_preview		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionPreviewUI.AssignTexture	inline	crates/game/src/map_selection_preview_ui.rs::MapSelectionPreviewUI::assign_new_preview	a picture that is there is drawn white	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionPreviewUI.AssignText	port	crates/game/src/map_selection_preview_ui.rs::MapSelectionPreviewUI::assign_text		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionPreviewUI.TextUpdated	port	crates/game/src/map_selection_preview_ui.rs::MapSelectionPreviewUI::text_updated		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI

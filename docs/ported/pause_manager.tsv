@@ -21,12 +21,6 @@ PauseManager.AddOnMapSelectOpenAction	inline	crates/client/src/pause_manager.rs:
 PauseManager.AddOnMapSelectCloseAction	inline	crates/client/src/pause_manager.rs::PauseManager::close_map_select	Request::CloseMapSelect	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 PauseManager.SetButtonState	inline	crates/client/src/pause_manager.rs::PauseManager::new	the game only calls it with false, which does nothing	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 PauseManager.GoToLevelEditor	own	crates/client/src/pause_manager.rs::PauseManager::go_to_level_editor	missing: the editor is not opened yet
-PauseManager.StartPause	missing		nothing calls it
-PauseManager.<StartPause>c__Iterator1.MoveNext	missing		nothing calls it
-PauseManager.ToOptions	missing		nothing calls it
-PauseManager.<ToOptions>c__Iterator3.MoveNext	missing		nothing calls it
-PauseManager.ToPause	missing		nothing calls it
-PauseManager.<ToPause>c__Iterator4.MoveNext	missing		nothing calls it
 SelectMe.Awake	inline	crates/client/src/pause_manager.rs::PauseManager::new	every script knows the menu it is in	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 SelectMe.Start	inline	crates/client/src/pause_manager.rs::PauseManager::new	every script knows the menu it is in	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 SelectMe.Update	port	crates/client/src/select_me.rs::PauseManager::update_select_me		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
@@ -60,3 +54,9 @@ KeybindingText.OnEnable	inline	crates/client/src/pause_manager.rs::PauseManager:
 KeybindingText.UpdateText	port	crates/client/src/keybinding_text.rs::KeybindingText::update_text		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 ResolutionSetting.Awake	port	crates/client/src/resolution_setting.rs#awake		recorded in crates/game/tests/scripts/answers.tsv#ResolutionSetting
 ResolutionSetting.<Awake>m__0	inline	crates/game/src/options_holder.rs::OptionsHolder::sorted_resolutions		recorded in crates/game/tests/scripts/answers.tsv#ResolutionSetting
+PauseManager.StartPause	port	crates/client/src/pause_manager.rs::PauseManager::start_pause		recorded in crates/game/tests/scripts/answers.tsv#PauseManager.Waits
+PauseManager.<StartPause>c__Iterator1.MoveNext	inline	crates/client/src/pause_manager.rs::PauseManager::end_pause	only waits	recorded in crates/game/tests/scripts/answers.tsv#PauseManager.Waits
+PauseManager.ToOptions	port	crates/client/src/pause_manager.rs::PauseManager::to_options		recorded in crates/game/tests/scripts/answers.tsv#PauseManager.Waits
+PauseManager.<ToOptions>c__Iterator3.MoveNext	inline	crates/client/src/pause_manager.rs::PauseManager::end_pause	only waits	recorded in crates/game/tests/scripts/answers.tsv#PauseManager.Waits
+PauseManager.ToPause	port	crates/client/src/pause_manager.rs::PauseManager::to_pause		recorded in crates/game/tests/scripts/answers.tsv#PauseManager.Waits
+PauseManager.<ToPause>c__Iterator4.MoveNext	inline	crates/client/src/pause_manager.rs::PauseManager::end_pause	only waits	recorded in crates/game/tests/scripts/answers.tsv#PauseManager.Waits

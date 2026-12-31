@@ -25,6 +25,7 @@ static class Program
             Statistics.Record(answers);
             Moving.Record(answers);
             Screens.Record(answers);
+            Menus.Record(answers);
             PauseMenu.Record(answers);
             Pointing.Record(answers);
         }

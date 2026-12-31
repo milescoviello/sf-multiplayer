@@ -10,5 +10,7 @@ LevelSelection.IsDownloadingMaps	port	crates/game/src/level_selection.rs::LevelS
 LevelSelection.LastMapNeededDownloading	port	crates/game/src/level_selection.rs::LevelSelection::last_map_needed_downloading		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
 LevelSelection.LoadCustomLevel	missing	maps from the level editor
 LevelSelection.SetNewCustomMapCycle	missing	only writes to the log
-LevelSelection.GetImageDataForMapWithIndex	missing	the pictures of the maps
-LevelSelection.AddMapImage	missing	the pictures of the maps
+LevelSelection.GetImageDataForMapWithIndex	port	crates/game/src/level_selection.rs::LevelSelection::get_image_data_for_map_with_index		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+LevelSelection.AddMapImage	port	crates/game/src/level_selection.rs::LevelSelection::add_map_image		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+LevelSelection.<AddMapImage>c__AnonStorey0.<>m__0	inline	crates/game/src/level_selection.rs::LevelSelection::add_map_image		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+LevelSelection.ImageData..ctor	inline	crates/game/src/level_selection.rs::LevelSelection::new	no picture is there yet	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI

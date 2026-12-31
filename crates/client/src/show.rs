@@ -176,8 +176,12 @@ impl Show {
     }
 
     /// The crown goes to the head in `Update`, and the head to its body only after that, in `LateUpdate`.
-    pub fn crown(&mut self, fight: &Fight, king: Option<u8>) {
-        self.crown_at = king.and_then(|king| self.heads.get(&king).copied());
+    pub fn head_before_the_late_update(&self, slot: u8) -> Option<Vec3> {
+        self.heads.get(&slot).copied()
+    }
+
+    pub fn crown(&mut self, fight: &Fight, position: Option<Vec3>) {
+        self.crown_at = position;
         self.heads = fight.seats.iter().filter_map(|seat| Some((seat.slot, fight.head(seat.slot)?))).collect();
     }
 

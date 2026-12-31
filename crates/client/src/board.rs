@@ -209,6 +209,10 @@ impl Board {
         state.rect.scale = Vec3::splat(HEIGHT / HEIGHT_IN_PIXELS);
     }
 
+    pub fn held_at(&self, element: usize) -> Option<Vec3> {
+        self.states[element].held_at
+    }
+
     pub fn hold_at(&mut self, element: usize, at: Vec3) {
         self.states[element].held_at = Some(at);
     }
