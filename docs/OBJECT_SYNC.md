@@ -17,6 +17,10 @@ are the game's own classes.
 - A client's bullet or punch pushes a crate through `ForceAdded`: `PlayerForceAdded` (13) on channel 11, which the
   server applies to its crate.
 - An object below -50 sends one last update and stops.
+- A client moves an object at the distance to its new place divided by the time since the last update, and goes on at that
+  speed until the next one. Updates that arrive in a burst would throw it far away. So `Link` of the client without Unity
+  passes them on as far apart as a host sends them, on the clock of the game, and repeats the last one while the server
+  says nothing about what lies still.
 - Snakes send their target instead of a place: `[u16 object][u8 slot]`, 255 for nobody, at most every 0.5 s. Each client
   moves its own snake after that target.
 

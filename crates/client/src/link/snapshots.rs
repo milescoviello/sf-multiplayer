@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, HashMap};
-use std::time::{Duration, Instant};
 
 use sf_game::{Game, ShortVector2, Things};
 use sf_protocol::wire::{Reader, Writer};
@@ -47,8 +46,8 @@ fn snapshot(body: &[u8]) -> Option<Snapshot<'_>> {
 
 #[derive(Debug, Default)]
 struct Told {
-    waiting: Option<Vec<u8>>,
-    passed_at: Option<Instant>,
+    latest: Vec<u8>,
+    passed_at: Option<f64>,
 }
 
 #[derive(Debug, Default)]
@@ -70,7 +69,7 @@ impl Snapshots {
             for ShortVector2 { x, y } in [position, up].map(ShortVector2::new) {
                 message.i16(x).i16(y);
             }
-            self.objects.entry(index).or_default().waiting = Some(message.finish());
+            self.objects.entry(index).or_default().latest = message.finish();
         }
         platforms.into_iter().filter_map(|(key, state)| self.platform(key, state, game)).collect()
     }
@@ -89,17 +88,32 @@ impl Snapshots {
         Some(message.finish())
     }
 
-    /// The game divides by the time between two updates of an object, so it gets them as far apart as its host sends them.
-    pub fn objects_due(&mut self, now: Instant, game: &mut Game) -> Vec<Vec<u8>> {
+    pub fn hold_an_object(&mut self, message: &[u8]) -> bool {
+        const BYTES_OF_A_PLACE: usize = 10;
+        let is_a_place = message.len() == BYTES_OF_A_PLACE;
+        if let Some(index) = Reader::new(message).u16().filter(|_| is_a_place) {
+            self.objects.entry(index).or_default().latest = message.to_vec();
+        }
+        is_a_place
+    }
+
+    /// The game divides by the time between two updates of an object and flies on at that speed until the next one. So it
+    /// gets them as far apart on its own clock as its host sends them, and the last one again when the server is silent
+    /// about what lies still.
+    pub fn objects_due(&mut self, game: &mut Game) -> Vec<Vec<u8>> {
+        let now = game.clock.unscaled_time;
         let mut due = Vec::new();
-        for (index, told) in self.objects.iter_mut().filter(|(_, told)| told.waiting.is_some()) {
-            let Some(object) = game.multiplayer_manager.get_synced_object(*index) else { continue };
-            let interval = Duration::from_secs_f32(1.0 / game.syncable(object).send_rate_per_second);
+        self.objects.retain(|index, told| {
+            let Some(object) = game.multiplayer_manager.get_synced_object(*index) else {
+                return told.passed_at.is_none();
+            };
+            let interval = f64::from(1.0 / game.syncable(object).send_rate_per_second);
             if told.passed_at.is_none_or(|before| now >= before + interval) {
                 told.passed_at = Some(now);
-                due.extend(told.waiting.take());
+                due.push(told.latest.clone());
             }
-        }
+            true
+        });
         due
     }
 }
