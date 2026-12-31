@@ -51,6 +51,17 @@ impl WeaponPickUp {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn numbers(&self) -> [f32; 5] {
+        let Self { counter, cant_be_pickled_up_for, since_drop_counter, since_throw, current_dead_time, .. } = *self;
+        [counter, cant_be_pickled_up_for, since_drop_counter, since_throw, current_dead_time]
+    }
+
+    #[cfg(test)]
+    pub(crate) fn flags(&self) -> [bool; 4] {
+        [self.was_dropped, self.is_thrown, self.can_deal_damage, self.active_colliders]
+    }
+
     pub fn is_flying(&self) -> bool {
         self.is_thrown || self.can_deal_damage
     }
@@ -299,18 +310,15 @@ impl BodyPart {
     pub(crate) fn on_collision_enter(brawl: &mut Brawl, stage: &mut Stage, index: usize, body: BodyId) {
         const ASKS_AGAIN_AFTER: f32 = 0.5;
         let (fighter, now) = (&brawl.fighters[index], brawl.clock as f32);
-        let is_free = fighter.held.is_none() || brawl.picks_up_with_full_hands;
-        if fighter.info.is_dead || !fighter.controller.has_control || fighter.controller.can_fly || !is_free {
+        let has_a_free_hand = fighter.held.is_none() || brawl.picks_up_with_full_hands;
+        if fighter.info.is_dead || !fighter.controller.has_control || fighter.controller.can_fly {
             return;
         }
         if fighter.controller.is_ai && fighter.ai.as_ref().is_some_and(|ai| !ai.go_for_guns) {
             return;
         }
-        let Some(PickUp { lying, weapon, un_ending, ability, current_dead_time }) =
-            brawl.weapon_that_can_be_taken(body)
-        else {
-            return;
-        };
+        let found = brawl.weapon_that_can_be_taken(body).filter(|found| has_a_free_hand || found.ability.is_some());
+        let Some(PickUp { lying, weapon, un_ending, ability, current_dead_time }) = found else { return };
         if stage.side.is_online() {
             if now > current_dead_time {
                 brawl.delay_by(body, lying, ASKS_AGAIN_AFTER);

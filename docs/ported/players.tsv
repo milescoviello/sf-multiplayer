@@ -166,21 +166,23 @@ BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_upda
 BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
-BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start
+BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start	recorded in crates/game/tests/scripts/answers.tsv#BodyPart.OnCollisionEnter
 BodyPart.KineticEnergy	port	crates/characters/src/body_part.rs::BodyPart::kinetic_energy	the game throws its result away	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
 WeaponPickUp..ctor	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the values a script starts with	alike in matches/three-maps-weapons
-WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the network hears of weapons on a map from Game::note_what_the_map_shares
-WeaponPickUp.InitGroundWeapon	inline	crates/stage/src/scripts/weapon_pick_up.rs::WeaponPickUp::new	calls Awake for weapons that lie on a map
+WeaponPickUp.Start	inline	crates/characters/src/black_hole.rs::Brawl::insert_into_black_hole	called when a weapon is laid down	alike in matches/black-hole-weapons
+WeaponPickUp.get_IsGroundWeapon	port	crates/maps/src/model.rs::Part::is_ground_weapon		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
+WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the network hears of weapons on a map from Game::note_what_the_map_shares	recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
+WeaponPickUp.InitGroundWeapon	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	calls Awake	recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
 WeaponPickUp.InitNetwork	port	crates/game/src/elsewhere/mod.rs#init_network	the number is kept beside the weapon
 WeaponPickUp.InsertIntoBlackHole	port	crates/characters/src/black_hole.rs::Brawl::insert_into_black_hole		alike in matches/black-hole-weapons
 WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
 WeaponPickUp.OnDestroy	port	crates/client/src/weapon_pick_up.rs#on_destroy	told by News::BossWeaponIsGone, also when the map leaves with the weapon	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
-WeaponPickUp.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::on_collision_enter	with deal_damage; no recording has a thrown weapon that hits someone
+WeaponPickUp.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::on_collision_enter	with deal_damage	recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
 WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::enable_colliders_for_thrower		alike in arms/*
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
-WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by	online only
+WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
 WeaponPickUp.ChangeToPresent	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: the present itself in place of the weapon
 Controller..cctor	inline	crates/client/src/hands.rs::Hands::new	the mouse aims from the start	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 Controller.Start	port	crates/characters/src/controller.rs::Controller::start	its parts know each other; the match itself knows whether it is online	recorded in crates/game/tests/scripts/answers.tsv#Controller.Start
@@ -202,7 +204,7 @@ Blink.Start	inline	crates/characters/src/armory.rs#armament	finds its own parts	
 Blink.Update	inline	crates/characters/src/armory.rs#armament	empty in the game	alike in arms/*
 Blink.DoBlink	inline	crates/characters/src/fighter/arms.rs::Fighter::blink	the client draws the copy	alike in arms/*
 Blink.LeaveTrail	inline	crates/client/src/show.rs::Show::leave_a_trail	no recording shows the copy
-Blink.Go	missing		a thrown weapon that takes its thrower along
+Blink.Go	port	crates/characters/src/thrown_weapon.rs#go		recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
 FadeSprite..ctor	inline	crates/client/src/show.rs::Show::leave_a_trail	the values a script starts with
 FadeSprite.Start	inline	crates/client/src/show.rs::Show::leave_a_trail	finds its own parts
 FadeSprite.Update	port	crates/client/src/show.rs::Show::fade_the_copies	no recording shows the copy
@@ -415,3 +417,8 @@ RemoveAI..ctor	inline	crates/characters/src/remove_ai.rs::RemoveAI::start		recor
 RemoveAI.Start	port	crates/characters/src/remove_ai.rs::RemoveAI::start		recorded in crates/game/tests/scripts/answers.tsv#RemoveAI
 RemoveAI.removeMe	inline	crates/characters/src/remove_ai.rs::RemoveAI::start	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#RemoveAI
 RemoveAI.<removeMe>c__Iterator0.MoveNext	port	crates/characters/src/remove_ai.rs::RemoveAI::remove_me		recorded in crates/game/tests/scripts/answers.tsv#RemoveAI
+ThrownWeapon..ctor	inline	crates/characters/src/thrown_weapon.rs::ThrownWeapon::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
+ThrownWeapon.Start	port	crates/characters/src/thrown_weapon.rs::ThrownWeapon::start		recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
+ThrownWeapon.LateUpdate	port	crates/characters/src/thrown_weapon.rs::ThrownWeapon::late_update	what the ray meets is handed in	recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
+ThrownWeapon.Stick	port	crates/characters/src/thrown_weapon.rs::ThrownWeapon::stick	with strike, lie and pierced	recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
+ThrownWeapon.OnDestroy	inline	crates/characters/src/thrown_weapon.rs::ThrownWeapon::start	what it sticks to is a part of it	recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon

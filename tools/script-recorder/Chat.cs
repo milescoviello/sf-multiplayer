@@ -25,7 +25,7 @@ static partial class Chat
         Engine.On("Event::Cleanup", new Forget(own => { }));
         Engine.On("Input::get_anyKeyDown", new Flag(() => (byte)(Settings.WentDown.Count > 0 ? 1 : 0)));
         Sounds.Told = answers.Say;
-        Engine.On("Random::INTERNAL_get_insideUnitSphere", new Draw(vector => Objects.Write(vector, new Vector3(Dice.Roll(9), Dice.Roll(9), Dice.Roll(9)) / 8f)));
+        Engine.On("Random::INTERNAL_get_insideUnitSphere", new Draw(vector => Objects.Write(vector, InsideTheSphere())));
         Engine.Instead(typeof(ScreenshakeHandler), new Action<ScreenshakeHandler, Vector3>(AddShake).Method);
         Engine.Instead(typeof(CodeAnimation), new Action<CodeAnimation>(Play).Method);
         Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer, string>(OnTalked).Method);
@@ -35,6 +35,8 @@ static partial class Chat
         answers.Row("TMP_InputField", 100, _ => Type());
         Sounds.Told = words => { };
     }
+
+    public static Func<Vector3> InsideTheSphere = () => new Vector3(Dice.Roll(9), Dice.Roll(9), Dice.Roll(9)) / 8f;
 
     static void AddShake(ScreenshakeHandler own, Vector3 direction) => told.Say("shakes", direction.x, direction.y, direction.z);
 

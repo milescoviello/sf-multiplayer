@@ -138,9 +138,11 @@ impl Brawl {
     }
 
     fn weapons_everyone_knows(&self, scene: &Scene) -> Vec<BodyReference> {
-        let lie_on_the_map =
-            |part: &Part| matches!(part, Part::WeaponPickup { fly_up_after, .. } if *fly_up_after >= f32::MAX);
-        let map = self.levels.get(&MAP).into_iter().flat_map(|map| map.bodies_in_the_order_of_the_file(lie_on_the_map));
+        let map = self
+            .levels
+            .get(&MAP)
+            .into_iter()
+            .flat_map(|map| map.bodies_in_the_order_of_the_file(Part::is_ground_weapon));
         map.chain(self.loose.keys().copied()).map(|body| scene.reference_to(body)).collect()
     }
 

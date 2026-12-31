@@ -89,11 +89,14 @@ mod stay_in_dimension;
 mod steam_stats_and_achievements;
 mod step_controller;
 mod sticky_object;
+mod thrown_weapon;
 mod trigger_damage_once;
 mod value_animation;
 mod weapon;
 mod weapon_events;
 mod weapon_pick_up;
+#[cfg(test)]
+mod weapons_that_lie;
 mod wings;
 mod zones;
 
@@ -160,6 +163,7 @@ pub use steam_stats_and_achievements::{
     AchievementData, EAchievement, ELevelGroup, EResult, SteamStatsAndAchievements, SteamUserStats, UserStatsRequest,
 };
 pub use step_controller::StepController;
+pub use thrown_weapon::{Hit, Outcome, Struck, ThrownWeapon};
 pub use value_animation::{ValueAnimation, ValueCurve};
 pub use weapon::{NetworkShot, Weapon};
 pub use weapon_events::{WeaponEvents, WeaponPart};

@@ -7,7 +7,7 @@ using UnityEngine;
 
 /// Two fighters that hurt each other: `HealthHandler`, `BodyPart` and `BlockHandler` with `Controller`, `GrabHandler` and
 /// `CharacterInformation`. Weapons, the network and the end of a round only say that they were asked.
-static class Fighters
+static partial class Fighters
 {
     const int DeathClips = 4, BlockConnectClips = 3;
 
@@ -52,6 +52,7 @@ static class Fighters
         Action<object[]> tellTheSound = Sounds.Told;
         Sounds.Told = words => told.Say("plays", words[2], words[3]);
         answers.Row("HealthHandler", 400, _ => Fight());
+        RecordWhatLies(answers);
         foreach (Action one in undo) one();
         Answers.Set(typeof(SteamStatsAndAchievements), "_instance", null);
         Answers.Set(typeof(WorkshopStateHandler), "mIsPlaytestMode", false);
@@ -119,10 +120,8 @@ static class Fighters
 
     static AudioClip[] Clips(int count) => Enumerable.Range(0, count).Select(at => Objects.Bare<AudioClip>("clip" + at)).ToArray();
 
-    static void Fight()
+    static void Prepare(bool isOnline)
     {
-        Levels.Start();
-        bool isOnline = Dice.Chance();
         Answers.Set(typeof(MatchmakingHandler), "mIsNetworkMatch", isOnline);
         Answers.Set(typeof(GameManager), "_instance", Objects.New<GameManager>("manager"));
         var clients = new List<ConnectedClientData>();
@@ -159,10 +158,16 @@ static class Fighters
         }
         var manager = Objects.New<MultiplayerManager>("network");
         Answers.Set(manager, "mConnectedClients", clients.ToArray());
+        Choose();
+    }
+
+    static void Fight()
+    {
+        Levels.Start();
+        Prepare(Dice.Chance());
         GameObject heavy = Objects.New("heavy");
         foreach (Type part in new[] { typeof(Rigidbody), typeof(MeshRenderer) }) Objects.Part(heavy, part);
         piece = Objects.Part(heavy, typeof(DestructiblePiece)) as DestructiblePiece;
-        Choose();
         for (int i = 0; i < 25; i++)
         {
             int own = Dice.Roll(2), what = Dice.Roll(21);

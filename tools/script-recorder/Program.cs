@@ -30,6 +30,7 @@ static class Program
         MainScene.Begin();
         Rooms.Begin();
         Computers.Begin();
+        MapScripts.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         using (var answers = new Answers(arguments[0]))
         {

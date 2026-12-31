@@ -19,7 +19,7 @@ static class Moving
     {
         told = answers;
         Engine.Instead(typeof(MultiplayerManager), new Action<MultiplayerManager, byte[]>(SendMapInfo).Method);
-        Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Pushed(Objects.Read(force), mode)));
+        Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Pushed((Rigidbody)Engine.At(own), Objects.Read(force), mode)));
         Engine.On("Transform::INTERNAL_CALL_TransformDirection", new Bring((own, from, to) => Objects.Write(to, Directed(own, Objects.Read(from)))));
         answers.Row("PhysicsAnimation", 200, _ => Shove());
         answers.Row("PlayMoveAnimations", 100, _ => PlayAll());
@@ -148,7 +148,7 @@ static class Moving
         }
     }
 
-    public static Action<Vector3, ForceMode> Pushed = TellAPush;
+    public static Action<Rigidbody, Vector3, ForceMode> Pushed = (own, force, mode) => TellAPush(force, mode);
 
     public static void TellAPush(Vector3 force, ForceMode mode) => told.Say("pushes", force.x, force.y, force.z, (int)mode);
 

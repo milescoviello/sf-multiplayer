@@ -16,9 +16,10 @@ static partial class MapScripts
     delegate void Switch(IntPtr own, byte on);
     delegate void AskOffset(IntPtr own, int name, IntPtr offset);
 
+    public static void Begin() => Engine.On("Collider::set_enabled", new Switch((own, on) => Switched[Engine.At(own)] = on != 0));
+
     static void RecordPlatforms()
     {
-        Engine.On("Collider::set_enabled", new Switch((own, on) => Switched[Engine.At(own)] = on != 0));
         Engine.On("ParticleSystem/EmissionModule::SetEnabled", new Switch((own, on) => Switched[Engine.At(own)] = on != 0));
         Engine.On("Renderer::get_material", new Take(own => Engine.Address(Menus.Drawn[Engine.At(own)])));
         Engine.On("Material::INTERNAL_CALL_GetTextureScaleAndOffsetImpl", new AskOffset((own, name, value) => Objects.Write(new IntPtr(value.ToInt64() + 8), new Vector2(offset, 0f))));

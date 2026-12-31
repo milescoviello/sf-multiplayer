@@ -90,6 +90,16 @@ impl Loose {
         named(&self.tree, &self.added)
     }
 
+    #[cfg(test)]
+    pub(crate) fn nodes(&self) -> &[Node] {
+        &self.tree.nodes
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_removed_after_a_while(&self) -> bool {
+        self.removed_after.is_some()
+    }
+
     fn place(&self, scene: &Scene) -> Transform {
         scene.place_of_the_object(self.body)
     }

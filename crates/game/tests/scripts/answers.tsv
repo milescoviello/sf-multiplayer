@@ -196,3 +196,6 @@ CustomLevelWrapper	20	a3d515f6ab1c30cd
 RemoveAI	10	e0ecebd33edf7d6a
 HoardHandler	80	9a90ebe9b09932cd
 AI	150	4ceaec664cb228f3
+WeaponPickUp	300	b52da2a63b4ca56c
+BodyPart.OnCollisionEnter	1500	e8ca2c2f0b2251b9
+ThrownWeapon	600	02bab4fe864230d1
