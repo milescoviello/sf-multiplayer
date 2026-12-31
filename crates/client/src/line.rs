@@ -92,7 +92,7 @@ impl Shape {
         let turn = if is_the_end { PI } else { -PI } / steps as f32;
         for step in 0..=steps {
             let rim = center + Vec2::from_angle(turn * step as f32).rotate(self.sides[index]) * half;
-            strip.extend(if is_the_end { [rim, center] } else { [center, rim] });
+            strip.extend(if is_the_end { [center, rim] } else { [rim, center] });
         }
     }
 }
@@ -128,7 +128,9 @@ impl Line<'_> {
             }
         }
         let corners: Vec<Vec2> = strip.into_iter().map(|corner| Vec2::new(-corner.x, corner.y)).collect();
-        let triangles = (2..corners.len() as u32).map(|last| [last - 2, last - 1, last]).collect();
+        let facing_one_way =
+            |last: u32| if last.is_multiple_of(2) { [last - 1, last - 2, last] } else { [last - 2, last - 1, last] };
+        let triangles = (2..corners.len() as u32).map(facing_one_way).collect();
         Outline { corners, triangles }
     }
 }
@@ -140,12 +142,15 @@ mod tests {
     use super::Line;
     use crate::figure::Outline;
 
+    fn turned_areas(outline: &Outline) -> impl Iterator<Item = f32> {
+        outline.triangles.iter().map(|triangle| {
+            let [a, b, c] = triangle.map(|corner| outline.corners[corner as usize]);
+            (b - a).perp_dot(c - a) / 2.0
+        })
+    }
+
     fn area(outline: &Outline) -> f32 {
-        let triangle = |[a, b, c]: &[u32; 3]| {
-            let [a, b, c] = [a, b, c].map(|corner| outline.corners[*corner as usize]);
-            (b - a).perp_dot(c - a).abs() / 2.0
-        };
-        outline.triangles.iter().map(triangle).sum()
+        turned_areas(outline).map(f32::abs).sum()
     }
 
     fn reach(outline: &Outline, toward: Vec2) -> f32 {
@@ -171,6 +176,13 @@ mod tests {
         let inside = Vec2::new(3.5, 0.5);
         let farthest = smooth.corners.iter().map(|corner| corner.distance(inside)).filter(|away| *away < 1.5);
         assert!((farthest.fold(0.0, f32::max) - 1.0).abs() < 1e-4, "the rim lies one width around the inner corner");
+    }
+
+    #[test]
+    fn a_material_that_shows_one_side_shows_the_whole_line() {
+        let points = [Vec2::ZERO, Vec2::X * 4.0, Vec2::new(8.0, 1.0), Vec2::new(12.0, -1.0)];
+        let line = Line { points: &points, corner_vertices: 4, cap_vertices: 9 }.outline(|_| 0.5);
+        assert!(turned_areas(&line).all(|area| area > -1e-6), "{:?}", turned_areas(&line).collect::<Vec<_>>());
     }
 
     #[test]

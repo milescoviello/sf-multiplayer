@@ -1,0 +1,19 @@
+match
+steps 330
+pictures 150 180
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 60 0 aim 1 0.3
+at 60 1 aim -1 0
+at 65 0 take 25
+at 80 0 press punch
+at 84 0 release punch
+at 120 0 press punch
+at 124 0 release punch
+at 160 1 take 33
+at 180 1 press punch
+at 200 1 release punch

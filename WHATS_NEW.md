@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: snakes are whole again
+
+- In the client without Unity a snake is one smooth line with round ends, as in the game. Every second triangle of its
+  body was missing.
+
 ## 2026-12-31: the end of a round, one to one
 
 - In the client without Unity the offer to subscribe to a map of the Workshop comes up when a round on it is over, and

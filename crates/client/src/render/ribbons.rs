@@ -22,11 +22,11 @@ impl Ribbons {
         Self { materials }
     }
 
-    pub fn draw(&self, drawing: &mut Drawing<'_>, ribbons: impl IntoIterator<Item = (usize, Outline)>) {
+    pub fn draw(&self, drawing: &mut Drawing<'_>, ribbons: &[(usize, Outline)], are_see_through: bool) {
         let rows = Mat4::IDENTITY.transpose().to_cols_array_2d();
         for (material, outline) in ribbons {
-            let Some((paint, image)) = self.materials.get(material).and_then(Option::as_ref) else { continue };
-            if outline.triangles.is_empty() {
+            let Some((paint, image)) = self.materials.get(*material).and_then(Option::as_ref) else { continue };
+            if outline.triangles.is_empty() || paint.shading.is_see_through() != are_see_through {
                 continue;
             }
             let corner = |corner: &glam::Vec2| Vertex {
