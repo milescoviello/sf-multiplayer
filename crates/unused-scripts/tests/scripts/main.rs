@@ -9,6 +9,7 @@ mod bosses;
 mod camera;
 mod dynamic_cam;
 mod followers;
+mod fractures;
 mod leftovers;
 mod letters;
 mod library;
