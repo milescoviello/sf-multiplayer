@@ -707,3 +707,47 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sf_maps::PhysicsSettings;
+    use sf_physics::math::vec3;
+    use sf_stage::Stage;
+
+    use super::Brawl;
+    use crate::puppet::{GUN, SWORD, puppet};
+
+    fn with_a_gun() -> (Brawl, Stage) {
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut brawl = Brawl::new(puppet());
+        brawl.join(&mut stage, vec3(0.0, 1.0, 0.0));
+        brawl.hand_over(&mut stage, 0, GUN);
+        (brawl, stage)
+    }
+
+    #[test]
+    fn a_gun_that_is_dropped_for_another_one_updates_before_it() {
+        let (mut brawl, mut stage) = with_a_gun();
+        brawl.hand_over(&mut stage, 0, SWORD);
+        brawl.lay_down_what_was_tossed(&mut stage);
+        let lying = brawl.loose.values().next().expect("the gun").turn;
+        assert!(lying < brawl.fighters[0].held.as_ref().expect("the sword").turn);
+    }
+
+    #[test]
+    fn a_gun_that_is_held_still_stays_where_slow_motion_showed_it_last() {
+        let (mut brawl, mut stage) = with_a_gun();
+        let anatomy = brawl.anatomy.clone();
+        stage.scene.smooth_every_object();
+        brawl.step(&mut stage);
+        brawl.step(&mut stage);
+        brawl.show_objects_between_steps(&mut stage, 0.5);
+        let shown = |brawl: &Brawl| brawl.fighters[0].weapon_object(&anatomy).expect("the gun").place().position;
+        let before = shown(&brawl);
+        brawl.fighters[0].hold(&anatomy, &mut stage, true);
+        stage.scene.stop_smoothing();
+        brawl.step(&mut stage);
+        let gun = brawl.fighters[0].held.as_ref().expect("the gun").body();
+        assert!(shown(&brawl) == before && stage.scene.bodies[gun].pose().position != before);
+    }
+}

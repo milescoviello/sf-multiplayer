@@ -692,3 +692,17 @@ fn new_still_shapes_are_met_in_the_order_they_came_until_a_script_writes_a_place
     scene.shape_was_placed(shapes[0]);
     assert_eq!(met(&mut scene), [32.0, 26.0, 64.0, 37.0, 51.0]);
 }
+
+#[test]
+fn a_hit_on_a_part_of_a_body_tells_the_layer_of_the_body() {
+    const HOLLOW: u8 = 20;
+    let mut scene = floor();
+    let body = crate_at(&mut scene, 0.0, 3.0);
+    let shape = scene.shapes_of(body)[0];
+    scene.shapes[shape].layer = HOLLOW;
+    scene.bodies[body].layer = 8;
+    assert_eq!(scene.layer_of_the_object_hit(shape), 8);
+    let ground = scene.shapes.iter().position(|shape| shape.body.is_none()).expect("the ground");
+    scene.shapes[ground].layer = HOLLOW;
+    assert_eq!(scene.layer_of_the_object_hit(ground), HOLLOW);
+}

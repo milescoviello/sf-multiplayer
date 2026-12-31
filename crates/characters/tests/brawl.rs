@@ -509,6 +509,22 @@ fn a_zone_that_is_off_in_the_file_comes_on_when_the_weapon_is_used_at_once() {
 }
 
 #[test]
+fn a_zone_that_is_on_in_the_file_works_for_the_step_after_its_weapon_was_taken() {
+    let mut arena = Arena::new(&[0.0]);
+    let armament = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN];
+    let (stops_at_layers, trigger) = (None, None);
+    armament.zone = Some(Zone { part: 2, at: armament.grip, is_always_on: false, stops_at_layers, trigger });
+    armament.parts = vec![0, 1, 2];
+    arena.brawl.hand_over(&mut arena.stage, 0, GUN);
+    let is_on =
+        |arena: &Arena| arena.brawl.fighters[0].held.as_ref().and_then(|held| held.reach).map(|reach| reach.is_on);
+    arena.brawl.late_update(&mut arena.stage);
+    let at_once = is_on(&arena);
+    arena.play(2);
+    assert_eq!([at_once, is_on(&arena)], [Some(true), Some(false)]);
+}
+
+#[test]
 fn a_sight_is_aimed_only_once_everything_has_updated() {
     let mut arena = Arena::new(&[0.0]);
     let armament = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN];

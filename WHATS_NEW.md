@@ -13,6 +13,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - A bot that wants to go up punches upward as it jumps, which carries it 4.9 high instead of 2.2, at every frame rate. It
   punched at the ground before and got only 1.4. Half of all starts now reach a high place before the first weapon falls,
   also over platforms that come and go.
+## 2026-12-31: guns that are swapped fly as in the game
+
+- In the client without Unity a gun that is dropped for another one flies up like in the game, hovers over what lies below it
+  also when that is another gun, and a fan or a flame thrower already works in the moment it is taken.
+- A gun fires in the direction in which slow motion showed it last, not in the one it had before.
 
 ## 2026-12-31: the right thing in front
 
