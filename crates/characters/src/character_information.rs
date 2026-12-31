@@ -76,6 +76,10 @@ impl CharacterInformation {
         fighter.info.since_grounded = 0.0;
     }
 
+    pub fn fall(&mut self, time: f32) {
+        self.since_fallen = -time;
+    }
+
     fn check_if_grounded(&mut self, head: Vec3) {
         const JUST_JUMPED: f32 = 0.2;
         self.is_grounded = false;

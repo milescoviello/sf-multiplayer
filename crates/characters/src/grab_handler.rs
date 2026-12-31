@@ -30,12 +30,18 @@ impl FromScript for GrabHandler {
 
 impl GrabHandler {
     pub(crate) fn fixed_update(fighter: &mut Fighter, seconds: f32) {
-        const GROWS_PER_SECOND: f32 = 0.3;
+        const GROWS_PER_SECOND: f64 = 0.3_f32 as f64;
         let strength = &mut fighter.grab_handler.grab_strength;
-        *strength = (*strength + seconds * GROWS_PER_SECOND).clamp(-0.5, 1.0);
+        let grown = f64::from(*strength) + f64::from(seconds) * GROWS_PER_SECOND;
+        *strength = (grown as f32).clamp(-0.5, 1.0);
         if *strength < 0.0 {
             Self::end_grab(fighter);
         }
+    }
+
+    pub(crate) fn weaken(&mut self, damage: f32) {
+        const DAMAGE_PER_STRENGTH: f64 = 25.0;
+        self.grab_strength = (f64::from(self.grab_strength) - f64::from(damage) / DAMAGE_PER_STRENGTH) as f32;
     }
 
     pub(crate) fn end_grab(fighter: &mut Fighter) {

@@ -22,7 +22,7 @@ static class Sounds
     static readonly Dictionary<string, float> Mixed = new Dictionary<string, float>();
     static readonly List<UnityEngine.Object> KeptAlive = new List<UnityEngine.Object>();
     static float cutoff;
-    static Vector3 speed;
+    public static Vector3 Speed;
     static Answers told;
 
     delegate void SetNumber(IntPtr own, float value);
@@ -54,7 +54,7 @@ static class Sounds
         Engine.On("AudioSource::PlayOneShot", new PlayOneShot((own, clip, volume) => Told(new[] { "plays", Engine.At(own), Engine.At(clip), volume })));
         Engine.On("AudioLowPassFilter::get_cutoffFrequency", new Number(own => cutoff));
         Engine.On("AudioLowPassFilter::set_cutoffFrequency", new SetNumber((own, value) => cutoff = value));
-        Engine.On("Rigidbody::INTERNAL_get_velocity", new Give((own, value) => Objects.Write(value, speed)));
+        Engine.On("Rigidbody::INTERNAL_get_velocity", new Give((own, value) => Objects.Write(value, Speed)));
         Engine.On("Audio.AudioMixer::SetFloat", new SetMixed((own, name, value) => { Mixed[(string)Engine.At(name)] = value; return 1; }));
         Engine.On("Audio.AudioMixer::GetFloat", new GetMixed((own, name, value) => { Marshal.Copy(new[] { Mixed[(string)Engine.At(name)] }, 0, value, 1); return 1; }));
     }
@@ -193,7 +193,7 @@ static class Sounds
         for (int frame = 0; frame < 10; frame++)
         {
             Objects.BeginAFrame(Dice.Of(1, 2, 8) / 64f, 1 / 64f);
-            speed = new Vector3(Dice.Roll(9) - 4, Dice.Roll(9) / 3f, Dice.Roll(9) / 7f);
+            Speed = new Vector3(Dice.Roll(9) - 4, Dice.Roll(9) / 3f, Dice.Roll(9) / 7f);
             Answers.Call(own, "Update");
             Say("chain", au);
             Objects.EndAFrame();

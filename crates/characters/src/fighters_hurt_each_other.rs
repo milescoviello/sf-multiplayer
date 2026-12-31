@@ -1,0 +1,257 @@
+use sf_maps::UnityRandom;
+use sf_physics::math::{Quat, Transform, Vec3, vec3};
+use sf_stage::{Level, Luck, Stage};
+
+use crate::anatomy::Limb;
+use crate::answers::{Answers, compare, list, yes};
+use crate::block_handler::BlockHandler;
+use crate::body_part::{BodyPart, Wound};
+use crate::dice::Dice;
+use crate::fighter::{Brawl, Event};
+use crate::fighting::Fighting;
+use crate::health_handler::{Damage, DamageType, HealthHandler, HealthOptions};
+use crate::memory_bucket::BlockData;
+use crate::puppet::{SWORD, heavy_piece, two_players};
+use crate::{EMemoryBucketType, MAP, OneShot};
+
+const FLESH_AND_GUN: [Limb; 2] = [Limb::LeftArm, Limb::RightArm];
+
+fn bits(value: f32) -> String {
+    format!("{:08x}", value.to_bits())
+}
+
+fn words(value: Vec3) -> String {
+    [value.x, value.y, value.z].map(bits).join(",")
+}
+
+fn way(dice: &mut Dice) -> Vec3 {
+    let y = (dice.roll(9) as f32 - 4.0) / 4.0;
+    vec3(0.0, y, (dice.roll(9) as f32 - 4.0) / 4.0)
+}
+
+fn some_damage(dice: &mut Dice) -> f32 {
+    if dice.one_in(6) { 666.666 } else { dice.roll(400) as f32 / 7.0 }
+}
+
+fn choose(brawl: &mut Brawl, dice: &mut Dice) {
+    let hp = dice.of(&[100.0, 200.0, 300.0, 25.0]);
+    brawl.health_options = HealthOptions { hp, regenerates: dice.roll(2) == 1 };
+    brawl.is_fight_on = !dice.one_in(6);
+    brawl.is_in_the_menu = dice.one_in(6);
+}
+
+fn name(dmg_type: DamageType) -> &'static str {
+    match dmg_type {
+        DamageType::Punch => "Punch",
+        DamageType::LocalDamage => "LocalDamage",
+        DamageType::Other => "Other",
+    }
+}
+
+fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, is_online: bool, told: &mut Answers) {
+    match event {
+        Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } => {
+            let blood = particles_toward.map_or_else(|| "no blood".into(), words);
+            let (damage, killing_blow, dmg_type) = (bits(*damage), yes(*killing_blow), name(*dmg_type));
+            told.say(format_args!("tells of {index} {damage} {killing_blow} {dmg_type} {blood}"));
+        }
+        Event::PlayedOneShot(OneShot { chosen, volume, .. }) => {
+            told.say(format_args!("plays clip{chosen} {}", bits(*volume)));
+        }
+        Event::Died => told.say(format_args!("dies {index}")),
+        Event::TookDamage { damage } => brawl.fighters[index].controller.on_take_damage(*damage, 0.0),
+        Event::Burned { force } => {
+            if is_online {
+                told.say(format_args!("tells of a push {index} {} VelocityChange", words(*force)));
+            }
+            told.say(format_args!("pushes {} 2", words(*force).replace(',', " ")));
+        }
+        Event::Bled { at, speed, drops, .. } => {
+            told.say(format_args!("flies at {}", bits(*speed)));
+            told.say(format_args!("bleeds {drops} {}", words(*at)));
+        }
+        _ => {}
+    }
+}
+
+fn tell_what_happened(brawl: &mut Brawl, index: usize, is_online: bool, told: &mut Answers) {
+    for event in std::mem::take(&mut brawl.fighters[index].events) {
+        tell_the_event(brawl, index, &event, is_online, told);
+    }
+}
+
+fn arm(brawl: &mut Brawl, stage: &mut Stage, index: usize) {
+    if brawl.fighters[index].held.is_none() {
+        let random = stage.random.clone();
+        Fighting::pick_up_weapon(&mut brawl.fighters[index], &brawl.anatomy, stage, SWORD, 0.02);
+        brawl.note_the_weapons();
+        brawl.fighters[index].events.clear();
+        stage.random = random;
+    }
+}
+
+fn pass(brawl: &mut Brawl, stage: &mut Stage, (index, is_online): (usize, bool), dice: &mut Dice, told: &mut Answers) {
+    let seconds = (1 + dice.roll(8)) as f32 / 60.0;
+    let height = if dice.one_in(12) { -250.0 } else { 1.0 };
+    let head = brawl.fighters[index].body(Limb::Head);
+    let rotation = stage.scene.place_of_the_object(head).rotation;
+    stage.scene.place(head, &Transform { position: vec3(0.0, height, 0.0), rotation });
+    brawl.time_since_level_load += seconds;
+    brawl.clock = f64::from(brawl.time_since_level_load);
+    for index in 0..2 {
+        let statics = brawl.statics(stage.side);
+        HealthHandler::update(&mut brawl.fighters[index], &brawl.anatomy, stage, &statics, seconds);
+        tell_what_happened(brawl, index, is_online, told);
+    }
+}
+
+fn crush(brawl: &mut Brawl, stage: &mut Stage, (index, limb): (usize, Limb), damager: Option<usize>, dice: &mut Dice) {
+    let mass = dice.of(&[650.0, 750.0, 800.0]);
+    let is_kinematic = dice.one_in(6);
+    let at = |y: f32| Transform { position: vec3(0.0, y, 0.0), rotation: Quat::IDENTITY };
+    let level = brawl.levels.get_mut(&MAP).expect("a map");
+    level.write(stage, 0, at(dice.roll(9) as f32 / 7.0));
+    let piece = level.bodies().next().expect("a piece");
+    let heights = FLESH_AND_GUN.map(|_| at(dice.roll(5) as f32 / 7.0));
+    let own = &brawl.fighters[index];
+    own.bodies.iter().for_each(|body| stage.scene.place(*body, &heights[0]));
+    stage.scene.place(own.body(FLESH_AND_GUN[1]), &heights[1]);
+    let body = own.body(limb);
+    let it = &mut stage.scene.bodies[piece];
+    (it.mass, it.inverse_mass, it.is_kinematic) = (mass, 1.0 / mass, is_kinematic);
+    brawl.note_who_struck(piece, damager);
+    BodyPart::on_collision_stay(brawl, stage, body, piece);
+}
+
+fn hurt(
+    brawl: &mut Brawl,
+    stage: &mut Stage,
+    (index, what, is_online): (usize, u32, bool),
+    dice: &mut Dice,
+    told: &mut Answers,
+) {
+    let other = dice.roll(2) as usize;
+    let damager = (!dice.one_in(3)).then_some(other);
+    let dmg_type = dice.of(&[DamageType::Punch, DamageType::LocalDamage, DamageType::Other]);
+    let limb = FLESH_AND_GUN[dice.roll(2) as usize];
+    let body = brawl.fighters[index].body(limb);
+    let mut is_hurt = None;
+    match what {
+        0..=2 => pass(brawl, stage, (index, is_online), dice, told),
+        3 | 4 => {
+            let (damage, bleeds) = (some_damage(dice), dice.chance());
+            way(dice);
+            let toward = way(dice);
+            let own = Damage { damage, damager, dmg_type, particles_toward: bleeds.then_some(toward) };
+            is_hurt = Some(HealthHandler::take_damage(brawl, stage, index, own));
+        }
+        5 => HealthHandler::take_damage_from_network(brawl, stage, index, some_damage(dice), Some(other)),
+        6 => HealthHandler::deal_lava_damage(brawl, stage, index, way(dice)),
+        7 => HealthHandler::fall_out(&mut brawl.fighters[index], &mut stage.random),
+        8 => {
+            if dice.one_in(3) {
+                HealthHandler::forced_die(&mut brawl.fighters[index], &brawl.anatomy, stage, brawl.clock);
+            }
+        }
+        9 => choose(brawl, dice),
+        10 => {
+            let own = &mut brawl.fighters[index];
+            own.info.is_dead = false;
+            own.health_handler.health = 100.0;
+            own.health_handler.since_spawn = dice.roll(3) as f32 / 2.0;
+            own.health_handler.boss_health_z = dice.of(&[100.0, 100.0, 400.0]);
+        }
+        11 => arm(brawl, stage, index),
+        12 => BodyPart::take_damage(brawl, stage, body, some_damage(dice), damager),
+        13 | 14 => {
+            let (damage, position, direction) = (some_damage(dice), way(dice), way(dice));
+            let wound = Wound { damage, position, direction, damager };
+            if what == 13 {
+                BodyPart::take_damage_with_particle(brawl, stage, body, wound, dmg_type);
+            } else {
+                BodyPart::take_physical_damage_with_particle(brawl, stage, body, wound);
+            }
+        }
+        15 => {
+            let own = &mut brawl.fighters[index];
+            let part = &mut own.body_parts[limb as usize];
+            if dice.chance() { part.on_enable() } else { part.late_update(&own.health_handler) }
+        }
+        16 => {
+            let info = &mut brawl.fighters[index].info;
+            info.fall(dice.roll(40) as f32 / 7.0);
+            told.say(bits(info.since_fallen));
+        }
+        17 => {
+            let mass = dice.roll(700) as f32 / 0.9;
+            let share = dice.some(3, 3, |dice, _| dice.roll(90) as f32 / 7.0);
+            let velocity = vec3(share[0], share[1], share[2]);
+            told.ask("KineticEnergy", Some(bits(BodyPart::kinetic_energy(mass, velocity))));
+        }
+        18 => BlockHandler::do_block(brawl, &mut stage.random, index),
+        _ => crush(brawl, stage, (index, limb), damager, dice),
+    }
+    tell_what_happened(brawl, index, is_online, told);
+    if let Some(is_hurt) = is_hurt {
+        told.say(yes(is_hurt));
+    }
+}
+
+fn tell(brawl: &mut Brawl, index: usize, told: &mut Answers) {
+    let now = brawl.clock;
+    let own = &mut brawl.fighters[index];
+    let memory = own.controller.get_memory_bucket(EMemoryBucketType::Transient);
+    let taken = memory.copy::<f32>("DamageTaken").expect("a number").unwrap_or(0.0);
+    let blocked = memory.copy::<BlockData>("BlockData").expect("a block").map_or(-1.0, |own| own.block_time_stamp);
+    let health = &own.health_handler;
+    let numbers = [health.health, health.max_health, health.since_damage, health.since_spawn].map(bits).join(" ");
+    let damager = own.controller.damager.map_or(-1, |damager| damager as i32);
+    let died = [health.first_death_flag, health.died_within_seconds(now, 1.5), own.held.is_some()].map(yes).join(" ");
+    told.say(format_args!(
+        "{numbers} {} {damager} {} {died} {} {}",
+        yes(own.info.is_dead),
+        bits(own.grab_handler.grab_strength),
+        bits(taken),
+        bits(blocked),
+    ));
+    let parts = FLESH_AND_GUN.map(|limb| own.body_parts[limb as usize]);
+    let weakness = list(parts.map(|part| bits(part.weakness)));
+    told.say(format_args!("{weakness} {}", list(parts.map(|part| bits(part.current_gun_hp)))));
+}
+
+fn fight(dice: &mut Dice, told: &mut Answers) {
+    let random = UnityRandom::new(dice.roll(1_000_000) as i32);
+    let is_online = dice.chance();
+    let (mut stage, mut brawl) = two_players(is_online);
+    (stage.random, brawl.clock) = (random, 0.0);
+    for (index, own) in brawl.fighters.iter_mut().enumerate() {
+        own.health_handler.death_clips = 4;
+        own.block_handler.block_connect_clips = 3;
+        own.grab_handler.grab_strength = 1.0;
+        own.health_handler.fall_out_clips = dice.roll(5) as i32;
+        own.health_handler.has_weakness = dice.chance();
+        own.controller.has_control = index == 0 || dice.chance();
+        for limb in FLESH_AND_GUN {
+            let part = &mut own.body_parts[limb as usize];
+            part.multiplier = (1 + dice.roll(8)) as f32 / 3.0;
+            part.gun_hp = dice.roll(40) as f32 / 3.0;
+            part.start(&own.health_handler);
+            part.on_enable();
+            part.is_gun = limb == FLESH_AND_GUN[1];
+        }
+    }
+    let level = Level::new(&mut stage, &heavy_piece([0.0; 3]), Luck::of(|_, [least, _]| least));
+    brawl.levels.insert(MAP, level);
+    choose(&mut brawl, dice);
+    for _ in 0..25 {
+        let (index, what) = (dice.roll(2) as usize, dice.roll(21));
+        told.say(format_args!("{what} {index}"));
+        hurt(&mut brawl, &mut stage, (index, what, is_online), dice, told);
+        tell(&mut brawl, index, told);
+    }
+}
+
+#[test]
+fn health_wounds_and_deaths_are_those_of_the_game() {
+    compare("HealthHandler", fight);
+}

@@ -13,7 +13,6 @@ use super::{Clips, FromScript, count};
 const SAFE_AFTER_SPAWNING: f32 = 0.5;
 pub const KILLING_BLOW: f32 = 666.666;
 const DAMAGE_OF_THE_DEAD: f32 = 10_000.0;
-const DAMAGE_PER_GRAB_STRENGTH: f32 = 25.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HealthOptions {
@@ -177,7 +176,7 @@ impl HealthHandler {
         let Some(damage) = health.lose(own.damage, fighter.info.is_dead, &statics) else { return false };
         let killing_blow = health.health <= 0.0;
         fighter.controller.damager = own.damager.or(fighter.controller.damager);
-        fighter.grab_handler.grab_strength -= damage / DAMAGE_PER_GRAB_STRENGTH;
+        fighter.grab_handler.weaken(damage);
         if !statics.is_network_match {
             if killing_blow && fighter.controller.has_control {
                 if Self::die(fighter, &brawl.anatomy, stage, &statics) {
@@ -217,7 +216,7 @@ impl HealthHandler {
         }
         own.health = if damage == KILLING_BLOW { 0.0 } else { own.health.clamp(1.0, 999.0) };
         own.wince();
-        fighter.grab_handler.grab_strength -= damage / DAMAGE_PER_GRAB_STRENGTH;
+        fighter.grab_handler.weaken(damage);
         if own.health <= 0.0 {
             Self::die(fighter, &brawl.anatomy, stage, &statics);
             brawl.lay_what_was_dropped_by(&stage.scene, target);

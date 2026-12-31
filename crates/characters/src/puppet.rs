@@ -384,6 +384,33 @@ pub fn puppet() -> Anatomy {
 }
 
 #[cfg(test)]
+pub(crate) fn heavy_piece(middle: [f32; 3]) -> Tree {
+    let destructible = sf_maps::Destructible { threshold: 1.0, middle, ..Default::default() };
+    let body = Body {
+        file_order: 0,
+        mass: 800.0,
+        drag: 0.0,
+        angular_drag: 0.0,
+        gravity: true,
+        kinematic: false,
+        is_smoothed: false,
+        constraints: 0,
+    };
+    let piece = Node {
+        name: "piece".into(),
+        parent: None,
+        active: true,
+        layer: 0,
+        position: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [1.0; 3],
+        parts: vec![Part::Body(body), Part::Destructible(destructible)],
+        file_orders: vec![],
+    };
+    Tree { name: "map".into(), nodes: vec![piece] }
+}
+
+#[cfg(test)]
 pub(crate) fn two_players(is_network_match: bool) -> (sf_stage::Stage, crate::Brawl) {
     let mut stage = sf_stage::Stage::new(&sf_maps::PhysicsSettings::default());
     let mut brawl = crate::Brawl::new(puppet());

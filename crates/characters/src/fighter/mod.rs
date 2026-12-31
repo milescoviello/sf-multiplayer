@@ -95,7 +95,7 @@ pub enum Event {
     Dropped { weapon: usize, at: Vec3 },
     Threw { weapon: usize, at: Vec3, toward: Vec3, aim: Vec3 },
     ThrewAway { weapon: usize, at: Vec3, degrees: [f32; 2] },
-    Bled { at: Vec3, toward: Vec3, damage: f32 },
+    Bled { at: Vec3, toward: Vec3, speed: f32, drops: i32 },
     Reached { loose: BodyId, weapon: usize },
     UnitWasDamaged { damage: f32, killing_blow: bool, dmg_type: DamageType, particles_toward: Option<Vec3> },
     TookDamage { damage: f32 },

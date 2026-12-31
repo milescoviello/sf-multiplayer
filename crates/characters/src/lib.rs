@@ -3,6 +3,9 @@ use sf_maps::{CharacterPart, Curve, Result, fail};
 
 mod anatomy;
 mod animations;
+#[cfg(test)]
+#[path = "../../game/tests/scripts/answers.rs"]
+mod answers;
 mod armory;
 mod fighter;
 mod glue;
@@ -29,9 +32,14 @@ mod controller;
 mod controller_achievements;
 mod count_down;
 mod devices;
+#[cfg(test)]
+#[path = "../../game/tests/scripts/dice.rs"]
+mod dice;
 mod drag_handler;
 mod end_of_the_round;
 mod explosion;
+#[cfg(test)]
+mod fighters_hurt_each_other;
 mod fighting;
 mod force_rotation;
 mod grab_handler;

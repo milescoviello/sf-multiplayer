@@ -8,6 +8,7 @@ use sf_stage::Stage;
 use super::FromScript;
 use super::anatomy::Limb;
 use super::controller_achievements::Kill;
+use super::fighter::rig::{direction, length};
 use super::fighter::{Brawl, Event, Piece};
 use super::health_handler::{Damage, DamageType, HealthHandler};
 
@@ -34,6 +35,11 @@ pub(crate) struct Wound {
     pub position: Vec3,
     pub direction: Vec3,
     pub damager: Option<usize>,
+}
+
+fn blood(position: Vec3, toward: Vec3, damage: f64, multiplier: f64) -> Event {
+    let (speed, drops) = (1.0 + damage * 2.0 * multiplier, 5 + (damage * 0.5 * multiplier) as i32);
+    Event::Bled { at: position + direction(toward), toward, speed: speed as f32, drops }
 }
 
 impl BodyPart {
@@ -67,8 +73,8 @@ impl BodyPart {
     pub(crate) fn late_update(&mut self, health: &HealthHandler) {
         const WEAKNESS_OF_THE_DEAD: f32 = 0.5;
         if health.has_weakness {
-            let lost = self.max_hp.unwrap_or(health.max_health) - health.health;
-            self.weakness = if health.health > 0.0 { 1.0 + lost / 100.0 } else { WEAKNESS_OF_THE_DEAD };
+            let lost = f64::from(self.max_hp.unwrap_or(health.max_health)) - f64::from(health.health);
+            self.weakness = if health.health > 0.0 { (1.0 + lost / 100.0) as f32 } else { WEAKNESS_OF_THE_DEAD };
         }
     }
 
@@ -92,9 +98,10 @@ impl BodyPart {
         if part.is_gun {
             return Self::wear_the_gun(brawl, stage, body, damage, true);
         }
-        let damage = damage.clamp(0.0, MOST_DAMAGE) * part.multiplier;
-        if brawl.take_damage(stage, owner, Damage { damage, damager, dmg_type, particles_toward: None }) {
-            brawl.bleed(owner, Event::Bled { at: position, toward: direction, damage });
+        let (damage, multiplier) = (damage.clamp(0.0, MOST_DAMAGE), part.multiplier);
+        let blow = Damage { damage: damage * multiplier, damager, dmg_type, particles_toward: None };
+        if brawl.take_damage(stage, owner, blow) {
+            brawl.bleed(owner, blood(position, direction, f64::from(damage), f64::from(multiplier)));
         }
     }
 
@@ -116,8 +123,14 @@ impl BodyPart {
             brawl.note_the_blow(damager, was_alive && !brawl.is_alive(owner));
         }
         if is_hurt {
-            brawl.bleed(owner, Event::Bled { at: position, toward: direction, damage });
+            brawl.bleed(owner, blood(position, direction, f64::from(damage), 1.0));
         }
+    }
+
+    pub fn kinetic_energy(mass: f32, velocity: Vec3) -> f32 {
+        const HEAVIEST: f32 = 500.0;
+        let speed = f64::from(length(velocity));
+        (0.5 * f64::from(mass.clamp(0.0, HEAVIEST)) * f64::from((speed * speed) as f32)) as f32
     }
 
     fn wear_the_gun(brawl: &mut Brawl, stage: &mut Stage, body: BodyId, damage: f32, needs_control: bool) {
@@ -220,12 +233,11 @@ impl Brawl {
 mod tests {
     use std::sync::Arc;
 
-    use sf_maps::{Body, Destructible, Node, Part, Tree};
     use sf_physics::math::{Quat, Transform, vec3};
     use sf_stage::{Level, Luck, Stage};
 
     use super::{BodyPart, Wound};
-    use crate::puppet::{SWORD, two_players};
+    use crate::puppet::{SWORD, heavy_piece, two_players};
     use crate::{Brawl, DamageType, Event, Fighting, MAP, Piece};
 
     fn with_a_sword(body_part: BodyPart) -> (Stage, Brawl) {
@@ -295,36 +307,10 @@ mod tests {
         assert_eq!(brawl.fighters[1].body_parts[0].weakness, 1.2);
     }
 
-    fn heavy_piece() -> Tree {
-        let destructible = Destructible { threshold: 1.0, middle: [0.0, 1.0, 0.0], ..Destructible::default() };
-        let body = Body {
-            file_order: 0,
-            mass: 800.0,
-            drag: 0.0,
-            angular_drag: 0.0,
-            gravity: true,
-            kinematic: false,
-            is_smoothed: false,
-            constraints: 0,
-        };
-        let piece = Node {
-            name: "piece".into(),
-            parent: None,
-            active: true,
-            layer: 0,
-            position: [0.0; 3],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: [1.0; 3],
-            parts: vec![Part::Body(body), Part::Destructible(destructible)],
-            file_orders: vec![],
-        };
-        Tree { name: "map".into(), nodes: vec![piece] }
-    }
-
     #[test]
     fn a_heavy_piece_crushes_someone_who_lies_flat() {
         let (mut stage, mut brawl) = two_players(false);
-        let level = Level::new(&mut stage, &heavy_piece(), Luck::of(|_, [least, _]| least));
+        let level = Level::new(&mut stage, &heavy_piece([0.0, 1.0, 0.0]), Luck::of(|_, [least, _]| least));
         let piece = level.bodies().next().expect("a piece");
         brawl.levels.insert(MAP, level);
         brawl.note_who_struck(piece, Some(1));
