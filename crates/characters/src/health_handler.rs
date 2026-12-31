@@ -2,17 +2,18 @@ use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Result, UnityRandom};
 use sf_physics::math::Vec3;
-use sf_stage::Stage;
+use sf_stage::{Coroutines, Stage, Yield};
 
 use super::anatomy::{Anatomy, Limb};
 use super::fighter::rig::{change_velocity, position};
 use super::fighter::{Brawl, Event, Fighter, Statics};
 use super::fighting::Fighting;
-use super::{Clips, FromScript, count};
+use super::{Clips, FromScript, RemoveAI, count};
 
 const SAFE_AFTER_SPAWNING: f32 = 0.5;
 pub const KILLING_BLOW: f32 = 666.666;
 const DAMAGE_OF_THE_DEAD: f32 = 10_000.0;
+const PLAYS_ON_FOR: f32 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HealthOptions {
@@ -79,6 +80,10 @@ pub struct HealthHandler {
     last_send: f32,
     pub death_clips: i32,
     pub fall_out_clips: i32,
+    #[serde(skip)]
+    pub can_be_killed_without_ownership: bool,
+    #[serde(skip)]
+    pub(crate) coroutines: Coroutines<()>,
 }
 
 impl FromScript for HealthHandler {
@@ -115,6 +120,8 @@ impl HealthHandler {
             last_send: 0.0,
             death_clips: 0,
             fall_out_clips: 0,
+            can_be_killed_without_ownership: false,
+            coroutines: Coroutines::default(),
         }
     }
 
@@ -122,6 +129,7 @@ impl HealthHandler {
         self.since_lava_damage += seconds;
         self.since_spawn += seconds;
         self.since_damage += seconds;
+        self.coroutines.begin_a_frame(seconds);
     }
 
     pub(crate) fn update(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, statics: &Statics, seconds: f32) {
@@ -175,10 +183,15 @@ impl HealthHandler {
         let health = &mut fighter.health_handler;
         let Some(damage) = health.lose(own.damage, fighter.info.is_dead, &statics) else { return false };
         let killing_blow = health.health <= 0.0;
+        if fighter.controller.is_ai {
+            let reset = fighter.ai.as_ref().map(|ai| ai.reaction_hit_reset).filter(|reset| *reset != 0.0);
+            fighter.fighting.counter = reset.unwrap_or(fighter.fighting.counter);
+        }
         fighter.controller.damager = own.damager.or(fighter.controller.damager);
         fighter.grab_handler.weaken(damage);
         if !statics.is_network_match {
-            if killing_blow && fighter.controller.has_control {
+            let can_be_killed = fighter.controller.has_control || health.can_be_killed_without_ownership;
+            if killing_blow && can_be_killed {
                 if Self::die(fighter, &brawl.anatomy, stage, &statics) {
                     brawl.set_the_draws_of_the_end_aside(stage, target);
                 }
@@ -252,7 +265,6 @@ impl HealthHandler {
         Fighting::drop_weapon_without_the_network(fighter, anatomy, stage);
     }
 
-    /// The game draws from the clips for deaths, and counts those for falls.
     pub(crate) fn fall_out(fighter: &mut Fighter, random: &mut UnityRandom) {
         fighter.play_one_shot(random, Clips::Deaths, fighter.health_handler.fall_out_clips, 1.0);
     }
@@ -264,11 +276,25 @@ impl HealthHandler {
         fighter.info.is_dead = true;
         Fighting::drop_weapon(fighter, anatomy, stage);
         fighter.play_one_shot(&mut stage.random, Clips::Deaths, fighter.health_handler.death_clips, 1.0);
+        if fighter.controller.is_ai {
+            fighter.remove_ai.get_or_insert_with(RemoveAI::start);
+            fighter.events.push(Event::LeftTheHoard);
+            return false;
+        }
         if statics.is_network_match {
             fighter.tell_the_death();
         }
+        if statics.is_play_testing {
+            fighter.health_handler.coroutines.wait(Yield::WaitForSeconds(PLAYS_ON_FOR), ());
+            return false;
+        }
         fighter.events.push(Event::Died);
         true
+    }
+
+    pub(crate) fn wait_then_exit_play_mode(fighter: &mut Fighter) {
+        let due = fighter.health_handler.coroutines.due_after_the_updates();
+        fighter.events.extend(due.into_iter().map(|()| Event::ExitedPlayMode));
     }
 }
 

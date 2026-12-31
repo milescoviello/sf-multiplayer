@@ -8,6 +8,8 @@ using UnityEngine;
 static partial class MapScripts
 {
     static readonly Dictionary<object, bool> Switched = new Dictionary<object, bool>();
+
+    public static bool IsOn(object own) => !Switched.TryGetValue(own, out bool on) || on;
     const float FramesThatAddUpExactly = 64f;
     static float offset;
 

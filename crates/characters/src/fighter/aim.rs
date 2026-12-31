@@ -1,5 +1,5 @@
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, stored_rotation};
+use sf_physics::unity::{Local, Object, between, from_euler_degrees, look_along, stored_rotation};
 use sf_physics::{Scene, script};
 
 use super::Fighter;
@@ -53,6 +53,10 @@ impl Aim {
 
     pub(crate) fn look_along(&mut self, toward: Vec3) {
         self.set(look_along(toward));
+    }
+
+    pub(crate) fn look_slowly_along(&mut self, toward: Vec3, share: f32) {
+        self.set(between(self.rotation, look_along(toward), share.clamp(0.0, 1.0)));
     }
 
     pub(crate) fn away_to(&self, [y, z]: [f32; 2]) -> Vec3 {

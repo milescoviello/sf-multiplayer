@@ -148,16 +148,16 @@ Weapon.ActuallyShoot	port	crates/characters/src/weapon.rs::Weapon::actually_shoo
 Weapon.get_Rarity	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::init_weapon_list	a getter	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
 HealthHandler..ctor	inline	crates/characters/src/health_handler.rs::HealthHandler::start	the values a script starts with	alike in hits/*
 HealthHandler.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in hits/*
-HealthHandler.Start	inline	crates/characters/src/health_handler.rs::HealthHandler::start	missing: finds the computer player
+HealthHandler.Start	inline	crates/characters/src/health_handler.rs::HealthHandler::start	its computer player is the fighter's own	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.Update	port	crates/characters/src/health_handler.rs::HealthHandler::update		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
-HealthHandler.TakeDamage	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage	missing: how a computer player reacts
+HealthHandler.TakeDamage	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.TakeDamage#2	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage_from_network		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.FallOut	port	crates/characters/src/health_handler.rs::HealthHandler::fall_out	the client plays the clip that is drawn here	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.DealLavaDamage	port	crates/characters/src/health_handler.rs::HealthHandler::deal_lava_damage	the client sends the push	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.DiedWithinSeconds	port	crates/characters/src/health_handler.rs::HealthHandler::died_within_seconds	who joins a running match	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.ForcedDie	port	crates/characters/src/health_handler.rs::HealthHandler::forced_die		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
-HealthHandler.Die	port	crates/characters/src/health_handler.rs::HealthHandler::die	missing: a computer player, a map that is tried out in the editor
-HealthHandler.WaitThen	missing		the end of a map that is tried out in the editor
+HealthHandler.Die	port	crates/characters/src/health_handler.rs::HealthHandler::die	the match hears of it as an event	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+HealthHandler.WaitThen	inline	crates/characters/src/health_handler.rs::HealthHandler::die	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart..ctor	inline	crates/characters/src/body_part.rs::BodyPart::of_flesh	the values a script starts with	alike in hits/*
 BodyPart.get_ParentController	inline	crates/characters/src/body_part.rs::Brawl::body_part	finds whose part it is	alike in hits/*
 BodyPart.Start	inline	crates/characters/src/body_part.rs::BodyPart::start	finds its own parts	alike in hits/*
@@ -166,7 +166,7 @@ BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_upda
 BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
-BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start; missing: computer players
+BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start
 BodyPart.KineticEnergy	port	crates/characters/src/body_part.rs::BodyPart::kinetic_energy	the game throws its result away	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
@@ -394,3 +394,24 @@ BowHandler.Update	port	crates/characters/src/bow_handler.rs::BowHandler::update	
 Hip..ctor	inline	crates/characters/src/hip.rs::Hip::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Hip
 Hip.Start	inline	crates/characters/src/hip.rs::Hip::update	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Hip
 Hip.Update	port	crates/characters/src/hip.rs::Hip::update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Hip
+HealthHandler.<WaitThen>c__Iterator0.MoveNext	port	crates/characters/src/health_handler.rs::HealthHandler::wait_then_exit_play_mode	the end of a map that is tried out in the editor	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+AI..ctor	inline	crates/characters/src/ai.rs::AI::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#AI
+AI.Start	inline	crates/characters/src/ai.rs::AI::set_stats	its parts are handed in	recorded in crates/game/tests/scripts/answers.tsv#AI
+AI.SetStats	port	crates/characters/src/ai.rs::AI::set_stats		recorded in crates/game/tests/scripts/answers.tsv#AI
+AI.Update	port	crates/characters/src/ai.rs::AI::update	with go_after, run, attack and choose_a_target	recorded in crates/game/tests/scripts/answers.tsv#AI
+HoardHandler..ctor	inline	crates/characters/src/hoard_handler.rs::HoardHandler::new	the values a script starts with; nothing reads numberOfUnitsToSpawnOnCall	recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.Wave..ctor	inline	crates/characters/src/hoard_handler.rs::HoardHandler::new	a wave is the list of its units	recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.Start	port	crates/characters/src/hoard_handler.rs::HoardHandler::start		recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.Update	port	crates/characters/src/hoard_handler.rs::HoardHandler::update		recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.StartWave	port	crates/characters/src/hoard_handler.rs::HoardHandler::start_wave		recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.Spawn	port	crates/characters/src/hoard_handler.rs::HoardHandler::spawn	gives nothing where the game fails	recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.SpawmEnemies	inline	crates/characters/src/hoard_handler.rs::HoardHandler::spawn	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.SpawmEnemies#2	inline	crates/characters/src/hoard_handler.rs::HoardHandler::start_wave	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.<SpawmEnemies>c__Iterator0.MoveNext	port	crates/characters/src/hoard_handler.rs::HoardHandler::spawm_enemies		recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.<SpawmEnemies>c__Iterator1.MoveNext	port	crates/characters/src/hoard_handler.rs::HoardHandler::spawm_enemies		recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.SpawnAI	port	crates/characters/src/hoard_handler.rs::HoardHandler::spawn_ai		recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+HoardHandler.RemoveAI	port	crates/characters/src/hoard_handler.rs::HoardHandler::remove_ai		recorded in crates/game/tests/scripts/answers.tsv#HoardHandler
+RemoveAI..ctor	inline	crates/characters/src/remove_ai.rs::RemoveAI::start		recorded in crates/game/tests/scripts/answers.tsv#RemoveAI
+RemoveAI.Start	port	crates/characters/src/remove_ai.rs::RemoveAI::start		recorded in crates/game/tests/scripts/answers.tsv#RemoveAI
+RemoveAI.removeMe	inline	crates/characters/src/remove_ai.rs::RemoveAI::start	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#RemoveAI
+RemoveAI.<removeMe>c__Iterator0.MoveNext	port	crates/characters/src/remove_ai.rs::RemoveAI::remove_me		recorded in crates/game/tests/scripts/answers.tsv#RemoveAI

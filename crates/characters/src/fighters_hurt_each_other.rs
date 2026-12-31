@@ -12,7 +12,7 @@ use crate::fighting::Fighting;
 use crate::health_handler::{Damage, DamageType, HealthHandler, HealthOptions};
 use crate::memory_bucket::BlockData;
 use crate::puppet::{SWORD, heavy_piece, two_players};
-use crate::{EMemoryBucketType, MAP, OneShot};
+use crate::{AI, EMemoryBucketType, EResult, MAP, OneShot};
 
 const FLESH_AND_GUN: [Limb; 2] = [Limb::LeftArm, Limb::RightArm];
 
@@ -48,7 +48,14 @@ fn name(dmg_type: DamageType) -> &'static str {
     }
 }
 
-fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, is_online: bool, told: &mut Answers) {
+#[derive(Default)]
+struct Round {
+    is_online: bool,
+    characters_alive: Vec<usize>,
+    removed: [usize; 2],
+}
+
+fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, round: &mut Round, told: &mut Answers) {
     match event {
         Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } => {
             let blood = particles_toward.map_or_else(|| "no blood".into(), words);
@@ -59,9 +66,14 @@ fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, is_online: boo
             told.say(format_args!("plays clip{chosen} {}", bits(*volume)));
         }
         Event::Died => told.say(format_args!("dies {index}")),
+        Event::ExitedPlayMode => told.say("leaves the play mode"),
+        Event::LeftTheHoard => {
+            round.characters_alive.retain(|alive| *alive != index);
+            round.removed[index] += 1;
+        }
         Event::TookDamage { damage } => brawl.fighters[index].controller.on_take_damage(*damage, 0.0),
         Event::Burned { force } => {
-            if is_online {
+            if round.is_online {
                 told.say(format_args!("tells of a push {index} {} VelocityChange", words(*force)));
             }
             told.say(format_args!("pushes {} 2", words(*force).replace(',', " ")));
@@ -74,9 +86,19 @@ fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, is_online: boo
     }
 }
 
-fn tell_what_happened(brawl: &mut Brawl, index: usize, is_online: bool, told: &mut Answers) {
+fn tell_what_happened(brawl: &mut Brawl, index: usize, round: &mut Round, told: &mut Answers) {
     for event in std::mem::take(&mut brawl.fighters[index].events) {
-        tell_the_event(brawl, index, &event, is_online, told);
+        tell_the_event(brawl, index, &event, round, told);
+    }
+}
+
+fn make_a_computer_player(brawl: &mut Brawl, index: usize, round: &mut Round, dice: &mut Dice) {
+    let own = &mut brawl.fighters[index];
+    own.health_handler.can_be_killed_without_ownership = dice.one_in(6);
+    if dice.one_in(4) {
+        own.controller.is_ai = true;
+        own.ai = Some(AI { reaction_hit_reset: dice.of(&[0.0, -0.5, -0.25]), ..AI::default() });
+        round.characters_alive.push(index);
     }
 }
 
@@ -90,18 +112,30 @@ fn arm(brawl: &mut Brawl, stage: &mut Stage, index: usize) {
     }
 }
 
-fn pass(brawl: &mut Brawl, stage: &mut Stage, (index, is_online): (usize, bool), dice: &mut Dice, told: &mut Answers) {
+fn pass(
+    brawl: &mut Brawl,
+    stage: &mut Stage,
+    (index, round): (usize, &mut Round),
+    dice: &mut Dice,
+    told: &mut Answers,
+) {
     let seconds = (1 + dice.roll(8)) as f32 / 60.0;
+    let skips = if dice.one_in(8) { 1.5 } else { 0.0 };
     let height = if dice.one_in(12) { -250.0 } else { 1.0 };
     let head = brawl.fighters[index].body(Limb::Head);
     let rotation = stage.scene.place_of_the_object(head).rotation;
     stage.scene.place(head, &Transform { position: vec3(0.0, height, 0.0), rotation });
-    brawl.time_since_level_load += seconds;
+    brawl.time_since_level_load = brawl.time_since_level_load + seconds + skips;
     brawl.clock = f64::from(brawl.time_since_level_load);
     for index in 0..2 {
         let statics = brawl.statics(stage.side);
         HealthHandler::update(&mut brawl.fighters[index], &brawl.anatomy, stage, &statics, seconds);
-        tell_what_happened(brawl, index, is_online, told);
+        brawl.fighters[index].health_handler.coroutines.begin_a_frame(skips);
+        tell_what_happened(brawl, index, round, told);
+    }
+    for index in 0..2 {
+        HealthHandler::wait_then_exit_play_mode(&mut brawl.fighters[index]);
+        tell_what_happened(brawl, index, round, told);
     }
 }
 
@@ -114,6 +148,8 @@ fn crush(brawl: &mut Brawl, stage: &mut Stage, (index, limb): (usize, Limb), dam
     let piece = level.bodies().next().expect("a piece");
     let heights = FLESH_AND_GUN.map(|_| at(dice.roll(5) as f32 / 7.0));
     let own = &brawl.fighters[index];
+    let head = own.body(Limb::Head);
+    let place_of_the_head = stage.scene.place_of_the_object(head);
     own.bodies.iter().for_each(|body| stage.scene.place(*body, &heights[0]));
     stage.scene.place(own.body(FLESH_AND_GUN[1]), &heights[1]);
     let body = own.body(limb);
@@ -121,12 +157,13 @@ fn crush(brawl: &mut Brawl, stage: &mut Stage, (index, limb): (usize, Limb), dam
     (it.mass, it.inverse_mass, it.is_kinematic) = (mass, 1.0 / mass, is_kinematic);
     brawl.note_who_struck(piece, damager);
     BodyPart::on_collision_stay(brawl, stage, body, piece);
+    stage.scene.place(head, &place_of_the_head);
 }
 
 fn hurt(
     brawl: &mut Brawl,
     stage: &mut Stage,
-    (index, what, is_online): (usize, u32, bool),
+    (index, what, round): (usize, u32, &mut Round),
     dice: &mut Dice,
     told: &mut Answers,
 ) {
@@ -137,7 +174,7 @@ fn hurt(
     let body = brawl.fighters[index].body(limb);
     let mut is_hurt = None;
     match what {
-        0..=2 => pass(brawl, stage, (index, is_online), dice, told),
+        0..=2 => pass(brawl, stage, (index, round), dice, told),
         3 | 4 => {
             let (damage, bleeds) = (some_damage(dice), dice.chance());
             way(dice);
@@ -191,13 +228,13 @@ fn hurt(
         18 => BlockHandler::do_block(brawl, &mut stage.random, index),
         _ => crush(brawl, stage, (index, limb), damager, dice),
     }
-    tell_what_happened(brawl, index, is_online, told);
+    tell_what_happened(brawl, index, round, told);
     if let Some(is_hurt) = is_hurt {
         told.say(yes(is_hurt));
     }
 }
 
-fn tell(brawl: &mut Brawl, index: usize, told: &mut Answers) {
+fn tell(brawl: &mut Brawl, index: usize, round: &Round, told: &mut Answers) {
     let now = brawl.clock;
     let own = &mut brawl.fighters[index];
     let memory = own.controller.get_memory_bucket(EMemoryBucketType::Transient);
@@ -208,15 +245,20 @@ fn tell(brawl: &mut Brawl, index: usize, told: &mut Answers) {
     let damager = own.controller.damager.map_or(-1, |damager| damager as i32);
     let died = [health.first_death_flag, health.died_within_seconds(now, 1.5), own.held.is_some()].map(yes).join(" ");
     told.say(format_args!(
-        "{numbers} {} {damager} {} {died} {} {}",
+        "{numbers} {} {damager} {} {} {} {} {died} {} {}",
         yes(own.info.is_dead),
         bits(own.grab_handler.grab_strength),
+        bits(own.fighting.counter),
+        round.characters_alive.len(),
+        round.removed[index],
         bits(taken),
         bits(blocked),
     ));
     let parts = FLESH_AND_GUN.map(|limb| own.body_parts[limb as usize]);
     let weakness = list(parts.map(|part| bits(part.weakness)));
-    told.say(format_args!("{weakness} {}", list(parts.map(|part| bits(part.current_gun_hp)))));
+    let gun_hp = list(parts.map(|part| bits(part.current_gun_hp)));
+    let unlocked = brawl.steam_stats.achievements.iter().filter(|(_, own)| own.is_achieved);
+    told.say(format_args!("{weakness} {gun_hp} {}", list(unlocked.map(|(achievement, _)| achievement.name()))));
 }
 
 fn fight(dice: &mut Dice, told: &mut Answers) {
@@ -224,13 +266,20 @@ fn fight(dice: &mut Dice, told: &mut Answers) {
     let is_online = dice.chance();
     let (mut stage, mut brawl) = two_players(is_online);
     (stage.random, brawl.clock) = (random, 0.0);
-    for (index, own) in brawl.fighters.iter_mut().enumerate() {
+    brawl.is_play_testing = dice.one_in(5);
+    brawl.steam_stats.steam.is_initialized = true;
+    brawl.steam_stats.on_user_stats_received(EResult::Ok);
+    let mut round = Round { is_online, ..Round::default() };
+    for index in 0..2 {
+        let own = &mut brawl.fighters[index];
         own.health_handler.death_clips = 4;
         own.block_handler.block_connect_clips = 3;
         own.grab_handler.grab_strength = 1.0;
         own.health_handler.fall_out_clips = dice.roll(5) as i32;
         own.health_handler.has_weakness = dice.chance();
         own.controller.has_control = index == 0 || dice.chance();
+        make_a_computer_player(&mut brawl, index, &mut round, dice);
+        let own = &mut brawl.fighters[index];
         for limb in FLESH_AND_GUN {
             let part = &mut own.body_parts[limb as usize];
             part.multiplier = (1 + dice.roll(8)) as f32 / 3.0;
@@ -246,8 +295,8 @@ fn fight(dice: &mut Dice, told: &mut Answers) {
     for _ in 0..25 {
         let (index, what) = (dice.roll(2) as usize, dice.roll(21));
         told.say(format_args!("{what} {index}"));
-        hurt(&mut brawl, &mut stage, (index, what, is_online), dice, told);
-        tell(&mut brawl, index, told);
+        hurt(&mut brawl, &mut stage, (index, what, &mut round), dice, told);
+        tell(&mut brawl, index, &round, told);
     }
 }
 

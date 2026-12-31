@@ -36,8 +36,8 @@ use crate::stay_in_dimension::StayInDimension;
 use crate::weapon::Fired;
 use crate::wings::Wings;
 use crate::{
-    CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RigidbodySettings,
-    Rotation, Standing, StepController, Weapon,
+    AI, CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RemoveAI,
+    RigidbodySettings, Rotation, Standing, StepController, Weapon,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -79,6 +79,7 @@ pub(crate) struct Statics {
     pub is_paused: bool,
     pub is_typing: bool,
     pub is_network_match: bool,
+    pub is_play_testing: bool,
     pub can_die: bool,
     pub health: HealthOptions,
 }
@@ -109,6 +110,8 @@ pub enum Event {
     Opened { spawnable: usize, at: Vec3, degrees: Vec3 },
     Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind, delays_syncing: bool },
     Died,
+    LeftTheHoard,
+    ExitedPlayMode,
     BecameTheBoss,
     PhaseBegan,
     Counts { digit: usize },
@@ -119,6 +122,8 @@ pub struct Fighter {
     pub bodies: Vec<BodyId>,
     pub input: Input,
     pub controller: Controller,
+    pub ai: Option<AI>,
+    pub remove_ai: Option<RemoveAI>,
     pub grab_handler: GrabHandler,
     pub info: CharacterInformation,
     pub movement: Movement,
@@ -170,6 +175,8 @@ impl Fighter {
         let mut fighter = Self {
             input: Input::default(),
             controller: Controller::default(),
+            ai: None,
+            remove_ai: None,
             grab_handler: anatomy.grab_handler.clone(),
             info,
             movement: anatomy.movement.clone(),
@@ -290,6 +297,7 @@ impl Fighter {
     ) {
         Weapon::shoot_after_delay(self, anatomy, stage, seconds);
         StepController::play_step_sound(self, &mut stage.random);
+        HealthHandler::wait_then_exit_play_mode(self);
         let shown = self.movement_ability.boss_timer.count_down(&mut stage.random, realtime_seconds);
         self.events.extend(shown.into_iter().map(|digit| Event::Counts { digit }));
     }

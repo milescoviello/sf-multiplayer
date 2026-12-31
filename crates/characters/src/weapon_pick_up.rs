@@ -303,6 +303,9 @@ impl BodyPart {
         if fighter.info.is_dead || !fighter.controller.has_control || fighter.controller.can_fly || !is_free {
             return;
         }
+        if fighter.controller.is_ai && fighter.ai.as_ref().is_some_and(|ai| !ai.go_for_guns) {
+            return;
+        }
         let Some(PickUp { lying, weapon, un_ending, ability, current_dead_time }) =
             brawl.weapon_that_can_be_taken(body)
         else {
