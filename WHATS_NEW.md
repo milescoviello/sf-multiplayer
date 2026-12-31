@@ -25,6 +25,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
   and cut to a third of its size.
 - Snow and sparks meet walls and platforms: snow lands, and shells tumble, bounce and stay on the floor.
 - Lightning crackles around lasers.
+- Dust falls from the bridges of the castle when somebody steps on them.
 - Leaves, sand and fireflies drift in the wind and in the currents of the game, smoke rises as it does there, and about
   300 effects that never turned now do.
 

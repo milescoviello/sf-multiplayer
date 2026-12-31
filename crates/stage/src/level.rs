@@ -94,6 +94,7 @@ pub enum Happening {
     Called { node: usize, action: CallAction },
     Heard(MapSound),
     PlayedParticles { node: usize },
+    StoppedParticles { node: usize },
     Sprinkled { node: usize, turned: Option<Quat>, start_speed: f32, count: i32 },
     PlayedOneShot { node: usize, clip: usize, volume: f32, pitch: Option<f32> },
 }

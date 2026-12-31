@@ -268,14 +268,21 @@ impl Emitter {
     }
 
     pub fn play(&mut self) {
+        if self.playing {
+            return;
+        }
         (self.time, self.owed, self.waits_for_a_step, self.playing) = (0.0, 0.0, 0.0, true);
         self.waits = amount(&self.system.delay, 0.0, self.random.f32());
     }
 
     pub fn keep_playing(&mut self) {
-        if self.is_on && !self.playing {
+        if self.is_on {
             self.play();
         }
+    }
+
+    pub fn stop_emitting(&mut self) {
+        self.playing = false;
     }
 
     pub fn stop(&mut self) {

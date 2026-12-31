@@ -160,6 +160,10 @@ impl Stage {
         }
     }
 
+    pub fn is_under(&self, node: usize, above: usize) -> bool {
+        self.placed.with_what_is_above([node]).contains(&above)
+    }
+
     pub fn shown(&self) -> &[bool] {
         &self.placed.shown
     }

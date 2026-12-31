@@ -23,10 +23,22 @@ pub struct Swarm {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sprinkle {
-    pub node: usize,
     pub turned: Option<Quat>,
     pub start_speed: f32,
     pub count: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cue {
+    Sprinkle(Sprinkle),
+    Play,
+    Stop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cued {
+    pub node: usize,
+    pub cue: Cue,
 }
 
 fn turned(place: Affine3A, turn: Quat) -> Affine3A {
@@ -91,7 +103,7 @@ impl Swarm {
         self.emitters[emitter].follow(Affine3A::from_translation(self.slid) * place);
     }
 
-    pub fn sprinkle(&mut self, emitter: usize, Sprinkle { turned: turn, start_speed, count, .. }: &Sprinkle) {
+    pub fn sprinkle(&mut self, emitter: usize, Sprinkle { turned: turn, start_speed, count }: &Sprinkle) {
         self.turned.extend(turn.map(|turn| (emitter, turn)));
         self.put(emitter);
         let own = &mut self.emitters[emitter];

@@ -21,7 +21,7 @@ use crate::render::{
     Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
 };
 use crate::shots::{shot_part_models, volleys};
-use crate::swarm::{Sprinkle, Swarm};
+use crate::swarm::{Cue, Cued, Swarm};
 use crate::view::View;
 use crate::weapons::Model;
 
@@ -59,7 +59,7 @@ pub struct MapNow {
     pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,
     pub playing_particles: Vec<usize>,
-    pub sprinkles: Vec<Sprinkle>,
+    pub cues: Vec<Cued>,
 }
 
 impl MapNow {
@@ -284,7 +284,7 @@ impl Painter {
     }
 
     fn move_objects(&mut self, mut map: Map, now: &MapNow) -> Map {
-        let MapNow { places, switched, looks, playing_particles, sprinkles } = now;
+        let MapNow { places, switched, looks, playing_particles, cues } = now;
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
@@ -299,9 +299,15 @@ impl Painter {
                 emitter.keep_playing();
             }
         }
-        for sprinkle in sprinkles {
-            if let Some(emitter) = map.particles.iter().position(|node| *node == sprinkle.node) {
-                map.swarm.sprinkle(emitter, sprinkle);
+        for Cued { node, cue } in cues {
+            for (index, own) in map.particles.iter().enumerate() {
+                let emitter = &mut map.swarm.emitters[index];
+                match cue {
+                    Cue::Sprinkle(sprinkle) if own == node => map.swarm.sprinkle(index, sprinkle),
+                    Cue::Play if map.stage.is_under(*own, *node) => emitter.keep_playing(),
+                    Cue::Stop if map.stage.is_under(*own, *node) => emitter.stop_emitting(),
+                    _ => {}
+                }
             }
         }
         map

@@ -5,7 +5,7 @@ use super::components as unity_part;
 use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::scripts::{self, EventCall};
 use crate::animation::{ANIMATOR, animator};
-use crate::draw::AudioSource;
+use crate::draw::{AudioSource, PARTICLE_SYSTEM};
 use crate::model::{
     Animated, AreaSpawner, Call, CallAction, CodeAnimation, DelayedSpawn, Destructible, EffectId, Explosion, Faces,
     Impact, LavaFlow, Node, NodeId, Part, PathMover, Shake, ShakeOnImpact, Snake, SnakeSpawn, SpawnObject,
@@ -539,7 +539,11 @@ impl<'a> TreeReader<'a> {
             let target = self.files.follow(at, call.target)?;
             let script = target.as_ref().and_then(|target| self.files.script_name(target));
             let on = call.flag;
+            let is_target = |own: &&Component| target.as_ref().is_some_and(|target| target.key() == own.at.key());
+            let class = hierarchy.nodes[node].components.iter().find(is_target).map(|own| own.class);
             let action = match (script.as_deref(), call.method.as_str()) {
+                (None, "Play") if class == Some(PARTICLE_SYSTEM) => CallAction::PlayParticles,
+                (None, "Stop") if class == Some(PARTICLE_SYSTEM) => CallAction::StopParticles,
                 (None, "SetActive") => CallAction::SetActive { on },
                 (None, "set_isKinematic") => CallAction::SetKinematic { on },
                 (None, "set_enabled") => CallAction::EnableCollider { on },
@@ -828,7 +832,13 @@ fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {
         let moved = match part {
             Part::PathMover(mover) => mover.targets.clone(),
             Part::Animator(animator) => animator.nodes_mut().map(|node| *node).collect(),
-            _ => vec![],
+            _ => {
+                let is_for_particles =
+                    |call: &&Call| matches!(call.action, CallAction::PlayParticles | CallAction::StopParticles);
+                called(part).map_or_else(Vec::new, |calls| {
+                    calls.iter().filter(is_for_particles).map(|call| call.node).collect()
+                })
+            }
         };
         for node in needed_nodes(part).into_iter().map(|node| *node).chain(moved) {
             keep[node as usize] = true;
@@ -880,42 +890,45 @@ fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
     }
 }
 
-fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
-    let renumber_nodes = |nodes: &mut Vec<NodeId>| *nodes = nodes.iter().filter_map(|node| new_id(*node)).collect();
-    let calls = match part {
-        Part::Joint(joint) => {
-            joint.connected = joint.connected.and_then(new_id);
-            return;
-        }
-        Part::RandomObjects { nodes } => return renumber_nodes(nodes),
-        Part::PathMover(mover) => return renumber_nodes(&mut mover.targets),
-        Part::Animator(animator) => {
-            for node in animator.nodes_mut() {
-                *node = new_id(*node).unwrap_or_default();
-            }
-            return;
-        }
-        Part::Snake(snake) => {
-            snake.head = snake.head.and_then(new_id);
-            return renumber_nodes(&mut snake.segments);
-        }
-        Part::Destructible(piece) => {
-            piece.ice_destruction_audio = piece.ice_destruction_audio.and_then(new_id);
-            &mut piece.calls
-        }
+fn called(part: &mut Part) -> Option<&mut Vec<Call>> {
+    Some(match part {
+        Part::Destructible(piece) => &mut piece.calls,
         Part::CodeAnimation(animation) => &mut animation.on_end,
         Part::Impact(impact) => &mut impact.calls,
         Part::CollisionEvent { calls, .. } | Part::TimeEvent { calls, .. } | Part::OutOfBoundsEvent { calls, .. } => {
             calls
         }
+        _ => return None,
+    })
+}
+
+fn renumber(part: &mut Part, new_id: &impl Fn(NodeId) -> Option<NodeId>) {
+    let renumber_nodes = |nodes: &mut Vec<NodeId>| *nodes = nodes.iter().filter_map(|node| new_id(*node)).collect();
+    if let Some(calls) = called(part) {
+        calls.retain_mut(|call| new_id(call.node).map(|node| call.node = node).is_some());
+    }
+    match part {
+        Part::Joint(joint) => joint.connected = joint.connected.and_then(new_id),
+        Part::RandomObjects { nodes } => renumber_nodes(nodes),
+        Part::PathMover(mover) => renumber_nodes(&mut mover.targets),
+        Part::Animator(animator) => {
+            for node in animator.nodes_mut() {
+                *node = new_id(*node).unwrap_or_default();
+            }
+        }
+        Part::Snake(snake) => {
+            snake.head = snake.head.and_then(new_id);
+            renumber_nodes(&mut snake.segments);
+        }
+        Part::Destructible(piece) => {
+            piece.ice_destruction_audio = piece.ice_destruction_audio.and_then(new_id);
+        }
         other => {
             for node in needed_nodes(other) {
                 *node = new_id(*node).unwrap_or_default();
             }
-            return;
         }
-    };
-    calls.retain_mut(|call| new_id(call.node).map(|node| call.node = node).is_some());
+    }
 }
 
 #[cfg(test)]
@@ -942,7 +955,7 @@ mod tests {
         let call = |node| Call { node, action: CallAction::RockFall };
         let event = Part::TimeEvent {
             seconds: 1.0,
-            calls: vec![call(1), call(4)],
+            calls: vec![call(1), call(4), Call { node: 5, action: CallAction::PlayParticles }],
             repeat: false,
             disable_after: 9.0,
             once: false,
@@ -956,12 +969,13 @@ mod tests {
             node(Some(0), vec![]),
             node(Some(2), vec![]),
             node(Some(3), vec![Part::FallingRock]),
+            node(Some(0), vec![]),
         ]);
         let parents: Vec<_> = nodes.iter().map(|node| node.parent).collect();
-        assert_eq!(parents, [None, Some(0), Some(1), Some(2)]);
-        assert_eq!(places, [0, 2, 3, 4]);
+        assert_eq!(parents, [None, Some(0), Some(1), Some(2), Some(0)]);
+        assert_eq!(places, [0, 2, 3, 4, 5]);
         let Part::TimeEvent { calls, .. } = &nodes[0].parts[0] else { panic!("the event is gone") };
-        assert_eq!(calls, &[call(3)]);
+        assert_eq!(calls, &[call(3), Call { node: 4, action: CallAction::PlayParticles }]);
         assert!(matches!(nodes[0].parts[1], Part::WobbleRotation { wobble: 3, .. }));
     }
 }
