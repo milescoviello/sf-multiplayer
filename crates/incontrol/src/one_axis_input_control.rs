@@ -158,13 +158,19 @@ impl OneAxisInputControl {
 
     pub fn update_with_value(&mut self, value: f32, tick: Tick) -> bool {
         self.prepare_for_update(tick.number);
-        if value.abs() <= self.next_state.raw_value.abs() {
-            return false;
+        let is_stronger = value.abs() > self.next_state.raw_value.abs();
+        if is_stronger {
+            self.next_state.raw_value = value;
+            let value =
+                if self.raw { value } else { apply_dead_zone(value, self.lower_dead_zone, self.upper_dead_zone) };
+            self.next_state.set_value(value, self.state_threshold);
         }
-        self.next_state.raw_value = value;
-        let value = if self.raw { value } else { apply_dead_zone(value, self.lower_dead_zone, self.upper_dead_zone) };
-        self.next_state.set_value(value, self.state_threshold);
-        true
+        is_stronger
+    }
+
+    pub(crate) fn update_with_raw_value(&mut self, value: f32, tick: Tick) -> bool {
+        self.raw = true;
+        self.update_with_value(value, tick)
     }
 
     pub(crate) fn set_value(&mut self, value: f32, tick: Tick) {

@@ -6,5 +6,10 @@ rust-version.workspace = true
 license-file.workspace = true
 publish.workspace = true
 
+[dependencies]
+sf-maps.workspace = true
+sf-physics.workspace = true
+sf-runtime.workspace = true
+
 [lints]
 workspace = true

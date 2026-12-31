@@ -21,7 +21,7 @@ class PauseMenu
 
     static Answers told;
     static bool mouse;
-    static readonly HashSet<int> Keys = new HashSet<int>();
+    public static readonly HashSet<int> Keys = new HashSet<int>();
 
     readonly List<GameObject> all = new List<GameObject>();
     readonly List<MonoBehaviour> scripts = new List<MonoBehaviour>();

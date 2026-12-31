@@ -7,7 +7,7 @@ use crate::capsule::Capsule;
 use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::rotations::of_matrix;
-pub use crate::rotations::{between, euler_degrees, from_euler_degrees, look_along};
+pub use crate::rotations::{about_an_axis, between, euler_degrees, from_euler_degrees, look_along};
 use crate::scene::Form;
 use crate::sse::reciprocal_estimate;
 

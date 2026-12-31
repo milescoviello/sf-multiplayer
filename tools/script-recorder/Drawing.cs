@@ -24,7 +24,7 @@ static class Drawing
         public float FieldOfView, Near, Far, Size, Aspect;
         public int Width, Height, Path, Flags;
         public bool IsHdr, IsOrthographic;
-        public float[] Projection = new float[16], View = new float[16], Rect = new float[4];
+        public float[] Projection = new float[16], View = new float[16], Rect = new float[4], PixelRect = new float[4];
     }
 
     public static Action<object[]> Told = words => { };
@@ -317,6 +317,7 @@ static class Drawing
         Engine.On("Camera::get_pixelWidth", new Size(own => Sees.Width));
         Engine.On("Camera::get_pixelHeight", new Size(own => Sees.Height));
         Engine.On("Camera::INTERNAL_get_rect", new GiveMany((own, value) => Marshal.Copy(Sees.Rect, 0, value, 4)));
+        Engine.On("Camera::INTERNAL_get_pixelRect", new GiveMany((own, value) => Marshal.Copy(Sees.PixelRect, 0, value, 4)));
         Engine.On("Camera::INTERNAL_get_projectionMatrix", new GiveMany((own, value) => Marshal.Copy(Sees.Projection, 0, value, 16)));
         Engine.On("Camera::INTERNAL_get_worldToCameraMatrix", new GiveMany((own, value) => Marshal.Copy(Sees.View, 0, value, 16)));
         Engine.On("Camera::INTERNAL_set_projectionMatrix", new GiveMany((own, value) => { Sees.Projection = Numbers(value, 16); Say("sees through", Sees.Projection); }));

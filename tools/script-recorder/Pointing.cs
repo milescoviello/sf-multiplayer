@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// `InControlInputModule` with the engine's own event system, buttons and toggles: a mouse with three buttons and a gamepad work
+/// `InControlInputModule` with the engine's own event system, buttons and toggles: a Mouse with three buttons and a gamepad work
 /// a menu whose parts come and go.
 class Pointing
 {
@@ -27,9 +27,10 @@ class Pointing
     const BindingFlags Hidden = BindingFlags.Static | BindingFlags.NonPublic;
 
     static readonly Dictionary<IntPtr, Color> Colors = new Dictionary<IntPtr, Color>();
-    static readonly bool[] Down = new bool[3], Up = new bool[3];
+    public static readonly bool[] Down = new bool[3], Up = new bool[3];
     static Answers told;
-    static Vector2 mouse, wheel;
+    public static Vector2 Mouse;
+    static Vector2 wheel;
 
     readonly List<GameObject> all = new List<GameObject>();
     readonly List<Selectable> selectables = new List<Selectable>();
@@ -52,13 +53,12 @@ class Pointing
         Engine.On("CanvasRenderer::INTERNAL_CALL_GetColor", new GiveColor((own, color) => Write(color, Colors.TryGetValue(own, out Color known) ? known : Color.white)));
         Engine.On("CanvasRenderer::INTERNAL_CALL_SetColor", new GiveColor((own, color) => Colors[own] = ReadColor(color)));
         Engine.On("Input::get_mousePresent", new Ask(() => 1));
-        Engine.On("Input::get_touchCount", new Count(() => 0));
+        Engine.On("Input::get_touchCount", new Count(() => Touching.OnTheScreen.Length));
         Engine.On("Input::GetMouseButtonDown", new AskButton(button => (byte)(Down[button] ? 1 : 0)));
         Engine.On("Input::GetMouseButtonUp", new AskButton(button => (byte)(Up[button] ? 1 : 0)));
-        Engine.On("Input::INTERNAL_get_mousePosition", new Read(value => Marshal.Copy(new[] { mouse.x, mouse.y, 0f }, 0, value, 3)));
+        Engine.On("Input::INTERNAL_get_mousePosition", new Read(value => Marshal.Copy(new[] { Mouse.x, Mouse.y, 0f }, 0, value, 3)));
         Engine.On("Input::INTERNAL_get_mouseScrollDelta", new Read(value => Marshal.Copy(new[] { wheel.x, wheel.y }, 0, value, 2)));
         Engine.On("Cursor::get_lockState", new Count(() => 0));
-        Engine.On("Behaviour::get_enabled", new AskOne(own => 1));
         Objects.SelectablesAreAlive = true;
         answers.Row("InControlInputModule", 120, _ => new Pointing().Use());
         Objects.SelectablesAreAlive = false;
@@ -82,7 +82,7 @@ class Pointing
         Forget(typeof(Selectable), "s_List");
         Forget(typeof(EventSystem).Assembly.GetType("UnityEngine.EventSystems.RaycasterManager"), "s_Raycasters");
         EventSystem.current = null;
-        mouse = wheel = Vector2.zero;
+        Mouse = wheel = Vector2.zero;
         GameObject root = Add(null, "GameManagement");
         GameObject about = Add(root, "EventSystem");
         events = (EventSystem)Objects.Part(about, typeof(EventSystem));
@@ -194,7 +194,7 @@ class Pointing
     {
         float seconds = Dice.Of(1, 2) / 64f;
         Objects.BeginAFrame(seconds, Dice.Of(1, 2, 10, 60) / 64f);
-        if (Dice.Chance(3)) mouse += new Vector2(Dice.Of(0f, 1f, 3f, -8f), Dice.Of(0f, 0f, 2f, 9f));
+        if (Dice.Chance(3)) Mouse += new Vector2(Dice.Of(0f, 1f, 3f, -8f), Dice.Of(0f, 0f, 2f, 9f));
         if (Dice.Chance(3)) eye.Hit = Dice.Chance(4) ? null : all[2 + Dice.Roll(all.Count - 2)];
         if (eye.Hit != null && !eye.Hit.activeInHierarchy) eye.Hit = null;
         wheel = Dice.Chance(8) ? new Vector2(0f, Dice.Of(1f, -1f)) : Vector2.zero;

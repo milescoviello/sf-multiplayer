@@ -15,6 +15,7 @@ static class Program
         Objects.BeginTheRoutines();
         Curves.Begin();
         Sounds.Begin();
+        Touching.Begin();
         Settings.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -36,6 +37,7 @@ static class Program
             Chat.Record(answers);
             Lobby.Record(answers);
             Geometry.Record(answers);
+            Touching.Record(answers);
         }
         Environment.Exit(0);
         return 0;

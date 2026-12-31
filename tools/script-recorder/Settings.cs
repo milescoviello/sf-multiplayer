@@ -32,6 +32,8 @@ static class Settings
 
     public static int Frame = 1;
 
+    public static bool IsPlaying = true;
+
     public static void Begin()
     {
         Engine.On("Input::GetKeyDownInt", new AskKey(code => (byte)(WentDown.Contains((KeyCode)code) ? 1 : 0)));
@@ -47,7 +49,7 @@ static class Settings
         Engine.On("Random::Range", new Between(Draw));
         Engine.On("Time::get_frameCount", new Number(() => Frame));
         Engine.On("Random::get_value", new Share(() => (Next() & 0x7fffff) * 1.1920930376163597e-07f));
-        Engine.On("Application::get_isPlaying", new Flag(() => 1));
+        Engine.On("Application::get_isPlaying", new Flag(() => (byte)(IsPlaying ? 1 : 0)));
         Engine.On("Debug::INTERNAL_CALL_DrawLine", new Line((from, to, color, seconds, tested) => { }));
     }
 

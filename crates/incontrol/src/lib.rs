@@ -1,8 +1,14 @@
+#[cfg(test)]
+#[path = "../../game/tests/scripts/answers.rs"]
+mod answers;
 mod binding_listen_options;
 mod binding_source;
 mod binding_source_listener;
 mod binding_storage;
 mod character_actions;
+#[cfg(test)]
+#[path = "../../game/tests/scripts/dice.rs"]
+mod dice;
 mod game_pad_state;
 mod in_control_input_module;
 mod input;
@@ -33,6 +39,8 @@ mod player_action_set;
 mod player_one_axis_action;
 mod player_two_axis_action;
 pub mod profiles;
+mod rect;
+mod touch_controls;
 mod two_axis_input_control;
 mod unity_input_device;
 mod unity_input_device_manager;
@@ -80,6 +88,8 @@ pub use player_action::{LastInput, PlayerAction};
 pub use player_action_set::{ActionIndex, BindingChange, OneAxisActionIndex, PlayerActionSet, TwoAxisActionIndex};
 pub use player_one_axis_action::PlayerOneAxisAction;
 pub use player_two_axis_action::{Directions, PlayerTwoAxisAction};
+pub use rect::Rect;
+pub use touch_controls::*;
 pub use two_axis_input_control::TwoAxisInputControl;
 pub use unity_input_device::UnityInputDevice;
 pub use unity_input_device_manager::UnityInputDeviceManager;

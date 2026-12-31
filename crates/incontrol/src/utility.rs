@@ -10,6 +10,31 @@ pub(crate) fn mathf_max(a: f32, b: f32) -> f32 {
     if a > b { a } else { b }
 }
 
+pub(crate) fn max(v0: f32, v1: f32) -> f32 {
+    if v0 <= v1 { v1 } else { v0 }
+}
+
+pub(crate) fn move_towards(current: f32, target: f32, max_delta: f32) -> f32 {
+    let way = target - current;
+    if way.abs() <= max_delta { target } else { current + sign(way) * max_delta }
+}
+
+pub(crate) fn mathf_round(value: f32) -> f32 {
+    sf_runtime::math::round(f64::from(value)) as f32
+}
+
+pub(crate) fn sign(value: f32) -> f32 {
+    if value >= 0.0 { 1.0 } else { -1.0 }
+}
+
+pub fn move_color_towards(color0: [f32; 4], color1: [f32; 4], max_delta: f32) -> [f32; 4] {
+    std::array::from_fn(|part| move_towards(color0[part], color1[part], max_delta))
+}
+
+pub fn game_object_is_culled_on_current_camera(culling_mask: i32, layer: i32) -> bool {
+    culling_mask & 1_i32.wrapping_shl(layer.cast_unsigned()) == 0
+}
+
 pub(crate) fn clamp01(value: f32) -> f32 {
     value.clamp(0.0, 1.0)
 }
