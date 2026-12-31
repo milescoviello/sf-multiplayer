@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use glam::{Affine3A, Vec2};
+use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::{MAP, START};
 use sf_client::devices::Devices;
 use sf_client::fight::Fight;
@@ -62,11 +62,12 @@ const CRATE: usize = 3;
 const MAP_WITH_A_CRATE: u32 = 2;
 
 fn files_with_a_crate() -> GameFiles {
+    const BETWEEN_THE_PLAYERS: f32 = -1.0;
     let mut files = files_with_an_open_room();
     let map = files.pack.maps.iter_mut().find(|map| map.scene == MAP_WITH_A_CRATE).expect("the second map");
     let mut crate_ = map.tree.nodes.last().expect("the weapon on the map").clone();
     crate_.name = "Crate".into();
-    crate_.position[2] += 2.0;
+    crate_.position[2] = BETWEEN_THE_PLAYERS;
     crate_.parts.retain(|part| !matches!(part, Part::WeaponPickup { .. }));
     crate_.parts.push(Part::Synced(Synced { index: 900, ..Synced::default() }));
     map.tree.nodes.push(crate_);
@@ -183,9 +184,21 @@ fn step_all(clients: &mut [Online]) {
     std::thread::sleep(Duration::from_secs_f32(FRAME / TIMES_REAL_TIME));
 }
 
+const LONGER_THAN_A_BUSY_MACHINE_TAKES: Duration = Duration::from_secs(120);
+
+fn stutter(client: &mut Online, turn: usize) {
+    const TURNS_OF_A_PHASE: usize = 90;
+    const SLOWER: usize = 10;
+    let is_slow = (turn / TURNS_OF_A_PHASE).is_multiple_of(2);
+    let frames = if is_slow { usize::from(turn.is_multiple_of(SLOWER)) } else { 2 };
+    for _ in 0..frames {
+        client.step(FRAME).expect("a working socket");
+    }
+}
+
 #[track_caller]
 fn wait_until(clients: &mut [Online], is_true: impl Fn(&[Online]) -> bool) {
-    let end = Instant::now() + Duration::from_secs(30);
+    let end = Instant::now() + LONGER_THAN_A_BUSY_MACHINE_TAKES;
     while !is_true(clients) {
         assert!(Instant::now() < end, "what was waited for never came");
         step_all(clients);
@@ -297,7 +310,9 @@ fn a_player_whose_line_loses_the_change_of_the_map_gets_it_all_the_same() {
 #[test]
 fn a_crate_lies_in_the_same_place_for_the_players_and_a_spectator() {
     const AT_MOST: f32 = 0.1;
-    const ON_THE_FLOOR: f32 = 4.0;
+    const ON_THE_FLOOR: Vec3 = Vec3::new(0.0, 3.5, -1.0);
+    const LOWEST: f32 = 2.0;
+    const HIGHEST: f32 = 6.1;
     let running = Running::with(files_with_a_crate(), "players = 2, spectators = 1, record = false");
     let mut clients = vec![running.join(1001, Role::Plays)];
     wait_until(&mut clients, |clients| Fight::of(&clients[0].game).neck(0).is_some());
@@ -309,20 +324,20 @@ fn a_crate_lies_in_the_same_place_for_the_players_and_a_spectator() {
     say(&mut clients[0], &format!("/map {MAP_WITH_A_CRATE}"));
     let place =
         |client: &Online| Fight::of(&client.game).places_on(MAP, Some).get(&CRATE).map(|place| place.translation);
-    let lies_still = |clients: &[Online]| {
-        let places: Vec<_> = clients.iter().filter_map(place).collect();
-        clients.iter().all(Online::is_fight_on)
-            && places.len() == clients.len()
-            && places.iter().all(|own| own.y < ON_THE_FLOOR && own.distance(places[0]) < AT_MOST)
-    };
-    for _ in 0..1200 {
-        step_all(&mut clients);
+    let lies_there = |client: &Online| place(client).is_some_and(|own| own.distance(ON_THE_FLOOR.into()) < AT_MOST);
+    let lies_still = |clients: &[Online]| clients.iter().all(|client| client.is_fight_on() && lies_there(client));
+    wait_until(&mut clients, |clients| !clients.iter().all(Online::is_fight_on));
+    let end = Instant::now() + LONGER_THAN_A_BUSY_MACHINE_TAKES;
+    let mut turns = 0..;
+    while !lies_still(&clients) {
+        assert!(Instant::now() < end, "the crate never lay still: {:?}", clients.iter().map(place).collect::<Vec<_>>());
+        let (steady, stuttering) = clients.split_at_mut(2);
+        stutter(&mut stuttering[0], turns.next().unwrap_or_default());
+        step_all(steady);
+        for own in clients.iter().filter_map(place) {
+            assert!((LOWEST..HIGHEST).contains(&own.y), "the crate flies away: {own}");
+        }
     }
-    eprintln!(
-        "{:?}",
-        clients.iter().map(|c| (c.is_fight_on(), c.game.manager.last_map_number.scene(), place(c))).collect::<Vec<_>>()
-    );
-    wait_until(&mut clients, lies_still);
 }
 
 #[test]

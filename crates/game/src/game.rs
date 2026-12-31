@@ -283,7 +283,6 @@ impl Game {
             self.brawl.fighters[player.fighter].input = player.input;
         }
         self.tell_the_fight_what_is_on();
-        self.update_the_synced_objects(seconds);
         self.update_the_online_boxes(seconds);
         self.update_the_host_lever();
         self.brawl.steam_stats.update();

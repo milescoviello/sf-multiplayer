@@ -236,7 +236,7 @@ impl Link {
             is_first = false;
         }
         let time = game.multiplayer_manager.steam.server_real_time;
-        for message in self.snapshots.objects_due(Instant::now(), game) {
+        for message in self.snapshots.objects_due(game) {
             pass_to_the_game(game, channel::OBJECT_UPDATE, &write_message(&message, MsgType::OBJECT_UPDATE, time));
         }
         self.answer_what_the_game_asks_of_steam(game)
@@ -266,6 +266,7 @@ impl Link {
         steam.server_real_time = steam.server_real_time.max(time);
         if !self.hear_what_only_the_server_says(&packet, game)
             && let Some(body) = self.as_the_game_knows_it(&packet, game)
+            && !(packet.kind == MsgType::OBJECT_UPDATE && self.snapshots.hold_an_object(&body))
         {
             pass_to_the_game(game, packet.channel, &write_message(&body, packet.kind, time));
         }

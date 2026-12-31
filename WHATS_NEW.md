@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: crates and weapons lie where they lie, also online
+
+- In the client without Unity everything that the host moves was moved twice in each frame: crates, ice and thrown weapons
+  shot past their place and swung around it, by two metres with a ping of 20 ms. Now they arrive where the host has them.
+- On a computer that stutters, or over a line that delivers in bursts, a crate could fly off, and one that got far enough
+  down never came back. The places of things now reach the game as evenly as from a real host.
+
 ## 2026-12-31: bots that find their way, and a window to watch and fight them
 
 - Bots train under every setting of a match and see much more: the way around walls, pits, lasers and other dangers, snakes,
