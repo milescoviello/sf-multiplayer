@@ -1,12 +1,17 @@
 use sf_characters::Input;
+use sf_game::Game;
 
-use crate::aim::{Aims, TARGETS};
+use crate::aim::{Aims, TARGETS, aims, turned};
+use crate::outcome::fighter_in;
+use crate::view::hip;
 
 pub const HEADS: [usize; 8] = [3, 3, 2, 2, 2, 2, TARGETS, OFFSETS_DEGREES.len()];
 pub const LOGITS: usize = 14 + TARGETS + OFFSETS_DEGREES.len();
 const OFFSETS_DEGREES: [f32; 17] =
     [0.0, 1.0, -1.0, 2.5, -2.5, 4.5, -4.5, 7.0, -7.0, 10.0, -10.0, 14.0, -14.0, 18.5, -18.5, 23.0, -23.0];
 const STICK: [f32; 3] = [0.0, -1.0, 1.0];
+const PUNCH: usize = HEADS[0] + HEADS[1] + HEADS[2];
+const THROW: usize = PUNCH + HEADS[3];
 
 const ACROSS: [f32; 3] = [0.2, 0.4, 0.4];
 const UP_AND_DOWN: [f32; 3] = [0.7, 0.15, 0.15];
@@ -29,9 +34,19 @@ const FOLLOWS_THE_INSTINCT: [f32; HEADS.len()] = [0.6, 0.0, 0.6, 0.6, 0.9, 0.75,
 pub struct Urge {
     pub before: Choice,
     pub instinct: Choice,
+    pub may_throw: bool,
+    pub trigger: Trigger,
 }
 
-pub fn usual_shares(Urge { before, instinct }: Urge) -> [f32; LOGITS] {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Trigger {
+    #[default]
+    Free,
+    Rests,
+    IsPulled,
+}
+
+pub fn usual_shares(Urge { before, instinct, may_throw, trigger }: Urge) -> [f32; LOGITS] {
     let heads: [&[f32]; HEADS.len()] = [&ACROSS, &UP_AND_DOWN, &JUMPS, &PUNCHES, &THROWS, &BLOCKS, &TARGET, &OFFSET];
     let mut shares = [0.0; LOGITS];
     let mut at = 0;
@@ -45,13 +60,54 @@ pub fn usual_shares(Urge { before, instinct }: Urge) -> [f32; LOGITS] {
             at += 1;
         }
     }
+    if !may_throw {
+        shares[THROW..THROW + 2].copy_from_slice(&[1.0, 0.0]);
+    }
+    match trigger {
+        Trigger::Free => {}
+        Trigger::Rests => shares[PUNCH..PUNCH + 2].copy_from_slice(&[1.0, 0.0]),
+        Trigger::IsPulled => shares[PUNCH..PUNCH + 2].copy_from_slice(&[0.0, 1.0]),
+    }
     shares
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Choice(pub [u8; HEADS.len()]);
 
+pub fn nearest_offset(degrees: f32) -> usize {
+    let away = |offset: &usize| (OFFSETS_DEGREES[*offset] - degrees).abs();
+    (0..OFFSETS_DEGREES.len()).min_by(|one, other| away(one).total_cmp(&away(other))).unwrap_or_default()
+}
+
 impl Choice {
+    pub fn seen(game: &Game, seat: usize, seconds_per_decision: f32) -> Self {
+        const RUNS: f32 = 1.0;
+        let fighter = fighter_in(game, seat);
+        let along = hip(game, seat).1.z;
+        let across = if along > RUNS { 1 } else { 2 * u8::from(along < -RUNS) };
+        let is_new = |seconds: f32| u8::from((0.0..=seconds_per_decision).contains(&seconds));
+        let forward = fighter.aim.forward;
+        let away = |target: usize, offset: usize| {
+            let [aim_across, aim_up] = turned(aims(game, seat)[target], OFFSETS_DEGREES[offset]);
+            (aim_across + forward.z).hypot(aim_up - forward.y)
+        };
+        let nearest = |of: &dyn Fn(usize) -> f32, count: usize| {
+            (0..count).min_by(|one, other| of(*one).total_cmp(&of(*other))).unwrap_or_default()
+        };
+        let target = nearest(&|target| away(target, 0), TARGETS);
+        let offset = nearest(&|offset| away(target, offset), OFFSETS_DEGREES.len());
+        Self([
+            across,
+            0,
+            is_new(fighter.info.since_jumped),
+            is_new(fighter.fighting.counter),
+            0,
+            u8::from(fighter.block_handler.is_blocking),
+            target as u8,
+            offset as u8,
+        ])
+    }
+
     pub fn input(self, aims: &Aims, is_first_frame: bool) -> Input {
         let [across, up, jumps, punches, throws, blocks, target, offset] = self.0.map(usize::from);
         Input {
@@ -65,11 +121,6 @@ impl Choice {
             ..Input::default()
         }
     }
-}
-
-fn turned([across, up]: [f32; 2], degrees: f32) -> [f32; 2] {
-    let (sine, cosine) = degrees.to_radians().sin_cos();
-    [across * cosine - up * sine, across * sine + up * cosine]
 }
 
 pub fn heads(logits: &[f32]) -> impl Iterator<Item = &[f32]> {
@@ -117,7 +168,7 @@ pub fn draw(logits: &[f32], random: &mut fastrand::Rng) -> (Choice, f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Choice, HEADS, LOGITS, Urge, draw, heads, usual_shares};
+    use super::{Choice, HEADS, LOGITS, PUNCH, THROW, Trigger, Urge, draw, heads, usual_shares};
     use crate::aim::TARGETS;
 
     #[test]
@@ -133,12 +184,32 @@ mod tests {
     fn choices_are_drawn_as_often_as_their_share_says() {
         let mut random = fastrand::Rng::with_seed(4);
         let runs = Choice([1, 0, 0, 0, 0, 0, 0, 0]);
-        let logits = usual_shares(Urge { before: runs, instinct: runs }).map(f32::ln);
+        let logits =
+            usual_shares(Urge { before: runs, instinct: runs, may_throw: true, ..Urge::default() }).map(f32::ln);
         let drawn: Vec<Choice> = (0..20_000).map(|_| draw(&logits, &mut random).0).collect();
         let throws = drawn.iter().filter(|choice| choice.0[4] == 1).count();
         let runs_on = drawn.iter().filter(|choice| choice.0[0] == 1).count();
         assert!((5..45).contains(&throws), "{throws}");
         assert!((19_400..19_750).contains(&runs_on), "{runs_on}");
+    }
+
+    #[test]
+    fn a_weapon_that_may_not_be_thrown_is_kept_whatever_the_network_wants() {
+        let mut random = fastrand::Rng::with_seed(4);
+        let mut logits = usual_shares(Urge::default()).map(|share| share.max(f32::MIN_POSITIVE).ln());
+        logits[THROW + 1] += 40.0;
+        assert!((0..1000).all(|_| draw(&logits, &mut random).0.0[4] == 0));
+    }
+
+    #[test]
+    fn a_gun_is_fired_when_it_points_at_someone_and_only_then_whatever_the_network_wants() {
+        let mut random = fastrand::Rng::with_seed(4);
+        for (trigger, wanted, pressed) in [(Trigger::Rests, PUNCH + 1, 0), (Trigger::IsPulled, PUNCH, 1)] {
+            let urge = Urge { trigger, ..Urge::default() };
+            let mut logits = usual_shares(urge).map(|share| share.max(f32::MIN_POSITIVE).ln());
+            logits[wanted] += 40.0;
+            assert!((0..1000).all(|_| draw(&logits, &mut random).0.0[3] == pressed));
+        }
     }
 
     #[test]

@@ -34,9 +34,18 @@ fn settings_of(fighters: [&Fighter; 2]) -> Result<Settings, String> {
     }
 }
 
-pub fn compare(files: &Arc<GameFiles>, fighters: [&Fighter; 2], fights: usize) -> Result<Score, String> {
+pub fn compare(
+    files: &Arc<GameFiles>,
+    fighters: [&Fighter; 2],
+    fights: usize,
+    frames_a_second: Option<f32>,
+) -> Result<Score, String> {
     const DIFFERENT_FIGHTS: usize = 120;
-    let settings = settings_of(fighters)?;
+    let mut settings = settings_of(fighters)?;
+    if let Some(rate) = frames_a_second {
+        settings.matches = settings.matches.as_in_a_window(rate);
+    }
+    settings.check()?;
     let threads = settings.threads();
     let mut seeds = fastrand::Rng::with_seed(settings.seed);
     let starts = Starts::new(files, &[(2, DIFFERENT_FIGHTS.min(fights))], threads, &mut seeds)?;
@@ -71,6 +80,9 @@ fn play(starts: &Starts, fighters: [&Fighter; 2], series: &Series, settings: &Se
         habits.fights = series.fights as u64;
     }
     for _ in 0..series.fights {
+        for head in &mut heads {
+            head.begin_a_fight(&mut random);
+        }
         let ending = loop {
             let (mut choices, mut aims) = ([Choice::default(); 2], no_aims(2));
             for seat in 0..2 {

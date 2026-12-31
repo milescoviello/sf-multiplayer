@@ -1,8 +1,40 @@
 use sf_game::{Game, MAX_PLAYERS, WeaponsSpawn};
 
-use crate::settings::MatchSettings;
+use crate::settings::{FRAMES_A_SECOND, MatchSettings};
 
 const HEALTH_CHOICES: [i32; 7] = [100, 200, 300, 1, 25, 50, 75];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pace {
+    pub frames_a_second: f32,
+    pub unevenness: f32,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self { frames_a_second: FRAMES_A_SECOND, unevenness: 0.0 }
+    }
+}
+
+impl Pace {
+    fn draw(settings: &MatchSettings, random: &mut fastrand::Rng) -> Self {
+        const MOST_UNEVEN: f32 = 0.4;
+        if !happens(settings.share_with_another_frame_rate, random) {
+            return Self::default();
+        }
+        let [slowest, fastest] = settings.frame_rates;
+        let frames_a_second = slowest * (fastest / slowest).powf(random.f32());
+        Self { frames_a_second, unevenness: MOST_UNEVEN * random.f32().powi(2) }
+    }
+
+    pub fn seconds_of_a_frame(&self, random: &mut fastrand::Rng) -> f32 {
+        (1.0 + self.unevenness * (2.0 * random.f32() - 1.0)) / self.frames_a_second
+    }
+
+    pub fn frames_of_a_delay(&self, frames: usize) -> usize {
+        (frames as f32 / FRAMES_A_SECOND * self.frames_a_second).round() as usize
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rules {
@@ -12,6 +44,7 @@ pub struct Rules {
     pub picks_up_with_full_hands: bool,
     pub weapons: Option<Vec<bool>>,
     pub delays: [usize; MAX_PLAYERS],
+    pub pace: Pace,
 }
 
 impl Default for Rules {
@@ -23,6 +56,7 @@ impl Default for Rules {
             picks_up_with_full_hands: false,
             weapons: None,
             delays: [0; MAX_PLAYERS],
+            pace: Pace::default(),
         }
     }
 }
@@ -53,6 +87,7 @@ impl Rules {
         if happens(settings.share_with_delay, random) {
             own.delays = std::array::from_fn(|_| random.usize(..=settings.longest_delay_in_frames));
         }
+        own.pace = Pace::draw(settings, random);
         own
     }
 

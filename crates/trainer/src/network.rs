@@ -97,6 +97,12 @@ impl Network {
         Self { shape, weights }
     }
 
+    pub fn move_toward(&mut self, other: &Self, share: f32) {
+        for (own, other) in self.weights.iter_mut().zip(&other.weights) {
+            *own += (other - *own) * share;
+        }
+    }
+
     pub fn forward(&self, input: Sparse, into: &mut Activations) {
         let Self { shape, weights } = self;
         let ([to_first, to_second, to_outputs], [[inputs, first], [_, second], [_, outputs]]) =

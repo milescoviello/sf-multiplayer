@@ -14,7 +14,19 @@ pub const TO_THE_RIGHT: usize = TARGETS - FIXED_DIRECTIONS;
 pub const STRAIGHT_DOWN: usize = TO_THE_RIGHT + 3 * FIXED_DIRECTIONS / 4;
 pub const TO_THE_LEFT: usize = TO_THE_RIGHT + FIXED_DIRECTIONS / 2;
 
+pub fn direction_and_rest([across, up]: [f32; 2]) -> (usize, f32) {
+    let step = 360.0 / FIXED_DIRECTIONS as f32;
+    let degrees = up.atan2(across).to_degrees().rem_euclid(360.0);
+    let direction = (degrees / step).round();
+    (TO_THE_RIGHT + direction as usize % FIXED_DIRECTIONS, degrees - direction * step)
+}
+
 pub type Aims = [[f32; 2]; TARGETS];
+
+pub fn turned([across, up]: [f32; 2], degrees: f32) -> [f32; 2] {
+    let (sine, cosine) = degrees.to_radians().sin_cos();
+    [across * cosine - up * sine, across * sine + up * cosine]
+}
 
 pub fn living_enemies(game: &Game, seat: usize) -> Vec<usize> {
     let from = hip(game, seat).0;

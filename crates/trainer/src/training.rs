@@ -19,7 +19,7 @@ use crate::school::{Desk, Library};
 use crate::settings::Settings;
 use crate::starts::Starts;
 
-const KIND: &str = "sf-training 4";
+const KIND: &str = "sf-training 5";
 const SETTINGS: &str = "settings.toml";
 const STATE: &str = "training.state";
 const PROGRESS: &str = "progress.csv";
@@ -159,13 +159,14 @@ impl Training {
             self.learner.copy(&lessons, weight, &self.settings.learning, threads);
         }
         self.totals.rounds += 1;
+        self.learner.settle(self.totals.rounds, &self.settings.learning);
         self.totals.decisions += decisions;
         self.totals.fights += tally.fights;
         self.totals.frames += self.frames() - frames_before;
         if self.totals.rounds.is_multiple_of(self.settings.league.keep_a_bot_every) {
             let name = self.totals.rounds;
             self.save_a_bot(&path_of_a_bot(&self.folder, name))?;
-            self.league.keep(name, self.learner.network.clone(), self.settings.league.most_bots);
+            self.league.keep(name, self.learner.steady.clone(), self.settings.league.most_bots);
         }
         Ok((tally, lesson))
     }
@@ -177,13 +178,12 @@ impl Training {
     fn save_a_bot(&self, path: &Path) -> Result<(), String> {
         let Self { settings, totals, learner, league, .. } = self;
         let Totals { rounds: round, decisions, .. } = *totals;
-        let about =
-            About { shape: learner.network.shape, settings: *settings, round, decisions, rating: league.rating };
-        Bot::save(path, &about, &learner.network)
+        let about = About { shape: learner.steady.shape, settings: *settings, round, decisions, rating: league.rating };
+        Bot::save(path, &about, &learner.steady)
     }
 
     pub fn save(&self) -> Result<(), String> {
-        let Learner { network, means, squares, steps } = &self.learner;
+        let Learner { network, steady, means, squares, steps } = &self.learner;
         let older = |bot: &OlderBot| OlderBotOnDisk { name: bot.name, rating: bot.rating, lost_share: bot.lost_share };
         let header = Header {
             shape: network.shape,
@@ -192,7 +192,7 @@ impl Training {
             rating: self.league.rating,
             older_bots: self.league.bots.iter().map(older).collect(),
         };
-        file::save(&self.folder.join(STATE), KIND, &header, &[&network.weights, means, squares])?;
+        file::save(&self.folder.join(STATE), KIND, &header, &[&network.weights, means, squares, &steady.weights])?;
         self.save_a_bot(&self.folder.join(NEWEST))
     }
 
@@ -221,7 +221,7 @@ impl Training {
 
     fn report(&self, report: &Report, time: Duration) -> Result<(), String> {
         const NAMES: &str = "round,hours,decisions,frames_per_second,decisions_per_second,fights,seconds_per_fight,\
-                             undecided_share,score_against_older_bots,score_against_the_fixed_opponent,rating,away_from_usual_choices,value_error,change,\
+                             undecided_share,score_against_older_bots,score_against_the_fixed_opponent,score_against_rivals,rating,away_from_usual_choices,value_error,change,\
                              time_with_a_weapon,share_of_shots_that_hit,degrees_off,punches,blocks,weapons,falls,broken_matches";
         let Report { tally, lesson, .. } = report;
         let share = |part: f64, all: usize| part / all.max(1) as f64;
@@ -229,6 +229,8 @@ impl Training {
         let score = share(older.iter().map(|(_, score)| f64::from(*score)).sum(), older.len());
         let fixed = &tally.against_the_fixed_opponent;
         let score_against_the_fixed = share(fixed.iter().map(|score| f64::from(*score)).sum(), fixed.len());
+        let rivals = &tally.against_rivals;
+        let score_against_rivals = share(rivals.iter().map(|score| f64::from(*score)).sum(), rivals.len());
         let fights = tally.fights as usize;
         let frames_per_fight =
             share(tally.decisions_in_fights as f64, fights) * self.settings.frames_per_decision as f64;
@@ -244,6 +246,7 @@ impl Training {
             share(tally.fights_nobody_won as f64, fights),
             score,
             score_against_the_fixed,
+            score_against_rivals,
             f64::from(self.league.rating),
             lesson.habit,
             lesson.value,
@@ -252,7 +255,7 @@ impl Training {
         let habits = tally.habits.numbers();
         println!(
             "round {}: {:.1} million decisions, {:.0} frames/s, {:.1} s per fight, {:.0} % undecided, \
-             {:.0} % against {} older bots, {:.0} % against the fixed one, rating {:.0}, {:.2} away from the usual choices, \
+             {:.0} % against {} older bots, {:.0} % against the fixed one, {:.0} % against rivals, rating {:.0}, {:.2} away from the usual choices, \
              {:.0} % of the time with a weapon, {:.0} % of the shots hit, {} broken matches, {} lessons",
             self.totals.rounds,
             self.totals.decisions as f64 / 1e6,
@@ -262,6 +265,7 @@ impl Training {
             100.0 * score,
             self.league.bots.len(),
             100.0 * score_against_the_fixed,
+            100.0 * score_against_rivals,
             self.league.rating,
             lesson.habit,
             100.0 * habits[0],
@@ -306,15 +310,16 @@ fn load(folder: &Path, settings: &Settings) -> Result<(Totals, Learner, League),
     let path = folder.join(STATE);
     let (header, floats): (Header, Vec<f32>) = file::load(&path, KIND)?;
     let (shape, count) = (shape(settings), shape(settings).count_of_weights());
-    if header.shape != shape || floats.len() != 3 * count {
+    if header.shape != shape || floats.len() != 4 * count {
         return Err(format!(
             "{}: this training has a network of another size; take a new folder or the old `hidden`",
             path.display()
         ));
     }
     let part = |index: usize| floats[index * count..][..count].to_vec();
-    let network = Network { shape, weights: part(0) };
-    let learner = Learner { network, means: part(1), squares: part(2), steps: header.steps };
+    let network = |index: usize| Network { shape, weights: part(index) };
+    let learner =
+        Learner { network: network(0), means: part(1), squares: part(2), steady: network(3), steps: header.steps };
     let older = |bot: &OlderBotOnDisk| {
         let network = Arc::new(Bot::load(&path_of_a_bot(folder, bot.name))?.network);
         Ok(OlderBot { name: bot.name, rating: bot.rating, lost_share: bot.lost_share, network })

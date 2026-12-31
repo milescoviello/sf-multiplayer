@@ -61,6 +61,11 @@ mod tests {
         Bot::save(&path, &about, &network).expect("saved");
         assert_eq!(Bot::load(&path), Ok(Bot { about, network }));
         let bytes = std::fs::read(&path).expect("bytes");
+        let known = br#""settings":{"#;
+        let place = bytes.windows(known.len()).position(|part| part == known).expect("settings") + known.len();
+        let from_later = [&bytes[..place], br#""a_later_setting":1,"#, &bytes[place..]].concat();
+        std::fs::write(&path, from_later).expect("written");
+        assert!(Bot::load(&path).is_ok(), "an older window plays a newer bot");
         std::fs::write(&path, &bytes[..bytes.len() - 4]).expect("written");
         assert!(Bot::load(&path).is_err());
         std::fs::write(&path, "something else").expect("written");

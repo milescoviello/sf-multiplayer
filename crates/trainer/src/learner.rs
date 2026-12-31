@@ -9,6 +9,7 @@ use crate::settings::LearningSettings;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Learner {
     pub network: Network,
+    pub steady: Network,
     pub means: Vec<f32>,
     pub squares: Vec<f32>,
     pub steps: u64,
@@ -207,7 +208,7 @@ impl Learner {
 
     pub fn new(network: Network) -> Self {
         let zeros = vec![0.0; network.weights.len()];
-        Self { network, means: zeros.clone(), squares: zeros, steps: 0 }
+        Self { steady: network.clone(), network, means: zeros.clone(), squares: zeros, steps: 0 }
     }
 
     pub fn learn(
@@ -255,6 +256,11 @@ impl Learner {
             }
         }
         lessons
+    }
+
+    pub fn settle(&mut self, rounds: u64, settings: &LearningSettings) {
+        let share = 1.0 / rounds.clamp(1, settings.rounds_averaged) as f32;
+        self.steady.move_toward(&self.network, share);
     }
 
     fn step(&mut self, gradient: &[f32], settings: &LearningSettings) {
@@ -364,6 +370,19 @@ mod tests {
         let first = share_of_blocks_after(&[[0.0, 0.0]]);
         assert!(share_of_blocks_after(&[[0.5, -0.5]]) > 0.9);
         assert!((share_of_blocks_after(&[[0.5, -0.5], [-0.5, 0.5]]) - first).abs() < 1e-3);
+    }
+
+    #[test]
+    fn the_steady_bot_is_the_mean_of_the_ones_so_far_and_then_follows_slowly() {
+        let shape = Shape { inputs: 1, hidden: [1, 1], outputs: 1 };
+        let network = |weight| Network { shape, weights: vec![weight; shape.count_of_weights()] };
+        let settings = LearningSettings { rounds_averaged: 2, ..LearningSettings::default() };
+        let mut learner = Learner::new(network(9.0));
+        for (round, (weight, wanted)) in [(4.0, 4.0), (2.0, 3.0), (5.0, 4.0)].into_iter().enumerate() {
+            learner.network = network(weight);
+            learner.settle(round as u64 + 1, &settings);
+            assert_eq!(learner.steady, network(wanted));
+        }
     }
 
     #[test]

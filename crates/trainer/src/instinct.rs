@@ -2,8 +2,10 @@ use sf_characters::BulletState;
 use sf_game::Game;
 use sf_physics::math::Vec3;
 
-use crate::actions::Choice;
-use crate::aim::{BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, TO_THE_LEFT, TO_THE_RIGHT, aims, living_enemies};
+use crate::actions::{Choice, Trigger, nearest_offset};
+use crate::aim::{
+    BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, TO_THE_LEFT, TO_THE_RIGHT, aims, direction_and_rest, living_enemies,
+};
 use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
 use crate::view::{RAYS_AROUND, Ray, hip};
@@ -14,9 +16,11 @@ const COMFORTABLE_RANGE: f32 = 7.0;
 const THROWING_RANGE: f32 = 10.0;
 const BETWEEN_PUNCHES: f32 = 0.3;
 const STEEP: f32 = 0.75;
+const TOO_CLOSE_TO_GRAB: f32 = 2.0;
+const SAFE_WITH_A_GUN: f32 = 8.0;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
-const LEFT: u8 = 1;
-const RIGHT: u8 = 2;
+pub const LEFT: u8 = 1;
+pub const RIGHT: u8 = 2;
 
 fn length(away: Vec3) -> f32 {
     away.y.hypot(away.z)
@@ -39,9 +43,15 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let reach = if settings.is_some() { SWING_REACH } else { PUNCH_REACH };
     let is_close = distance < reach;
     let ways = eyes.routes.ways(game, seat);
-    let weapon = ways.to_a_weapon.filter(|_| me.held.is_none() && !is_close);
+    let weapon = ways.to_a_weapon.or(ways.to_the_next_drop).filter(|_| me.held.is_none() && !is_close);
+    let waits = ways.to_a_weapon.is_none() && weapon.is_some_and(|way| way.is_there);
     let way = weapon.or(ways.to_the_enemy).map_or([away.y, away.z], |way| way.toward);
-    let across = if way[1] > 0.0 { LEFT } else { RIGHT };
+    let wall = [LEFT, RIGHT].into_iter().find(|side| way[0] > STEEP && ahead(&view.rays[seat], *side).1);
+    let across = wall.unwrap_or(if way[1] > 0.0 { LEFT } else { RIGHT });
+    let back = if away.z > 0.0 { RIGHT } else { LEFT };
+    let is_outgunned = holds_a_gun && !holds_gun(game, enemy);
+    let backs_off = is_outgunned && distance < SAFE_WITH_A_GUN && !ahead(&view.rays[seat], back).0;
+    let across = if backs_off { back } else { across };
     let (is_gap, is_wall) = ahead(&view.rays[seat], across);
     let is_clear = view.is_clear[seat][enemy];
     let is_ready = me.fighting.counter > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
@@ -52,13 +62,16 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let is_fresh = !me.block_handler.is_blocking || me.block_handler.since_block_start < 0.27;
     let blocks = threat.is_some() && is_fresh;
     // Punches in the direction of a run make it half again as fast: 19.0 instead of 12.6 in 1.5 seconds on seven maps.
-    let sprints = me.held.is_none() && !is_close;
+    let sprints = me.held.is_none() && !is_close && !waits;
     let hits = is_clear && points_at(game, seat, distance) && !turns_shots_back(game, enemy);
-    let climbs = me.held.is_none() && way[0] > STEEP;
-    let attacks = if holds_a_gun { hits && !throws } else { is_ready && (is_close || sprints || climbs) };
-    let stays = holds_a_gun && is_clear && distance < COMFORTABLE_RANGE;
+    let climbs = me.held.is_none() && way[0] > STEEP && !waits;
+    let grabs = grab(game, eyes, seat).filter(|_| distance > TOO_CLOSE_TO_GRAB);
+    let attacks =
+        if holds_a_gun { hits && !throws } else { is_ready && (is_close || sprints || climbs || grabs.is_some()) };
+    let stays = holds_a_gun && is_clear && distance < COMFORTABLE_RANGE && !backs_off;
     let target = match threat {
         Some(Threat::Bullet) => BULLET,
+        None if grabs.is_some() => grabs.map_or(NEAREST_ENEMY, |(target, _)| target),
         // A punch at the ground carries a jump to 6.2 instead of 2.8.
         None if climbs => STRAIGHT_DOWN,
         None if sprints && across == LEFT => TO_THE_LEFT,
@@ -66,26 +79,82 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
         _ => NEAREST_ENEMY,
     };
     Choice([
-        if stays { 0 } else { across },
+        if stays || waits { 0 } else { across },
         0,
-        u8::from(is_wall || is_gap || way[0] > 0.5),
+        u8::from(!waits && (is_wall || is_gap || way[0] > 0.5)),
         u8::from(attacks && !blocks),
         u8::from(throws),
         u8::from(blocks),
         target as u8,
-        0,
+        grabs.filter(|_| threat.is_none()).map_or(0, |(_, offset)| offset as u8),
     ])
+}
+
+// A weapon is taken when something begins to touch it, and it is locked for its first second. Whoever stands on it by then
+// never gets it. A hand counts as well, so a punch takes it from as far as the arm reaches.
+fn grab(game: &Game, eyes: &Eyes, seat: usize) -> Option<(usize, usize)> {
+    const ARM: f32 = 2.6;
+    let me = fighter_in(game, seat);
+    let weapon = eyes.routes.nearest_weapon(game, seat).filter(|_| me.held.is_none())?;
+    let away = weapon - me.aim.at();
+    if length(away) > ARM {
+        return None;
+    }
+    let (target, rest) = direction_and_rest([-away.z, away.y]);
+    Some((target, nearest_offset(rest)))
+}
+
+// 81 of 87 weapons were thrown away full, most within a quarter of a second, by a bot that was only ever charged for shots
+// that missed.
+pub fn may_throw(game: &Game, eyes: &Eyes, seat: usize) -> bool {
+    const ALMOST_EMPTY: f32 = 0.2;
+    let enemy = living_enemies(game, seat).first().copied();
+    let Some((held, enemy)) = fighter_in(game, seat).held.as_ref().zip(enemy) else { return false };
+    let most = game.brawl.anatomy.armory[held.weapon].settings.start_bullets.max(1) as f32;
+    let is_spent = held.bullets_left() <= 1 || held.bullets_left() as f32 <= ALMOST_EMPTY * most;
+    let distance = length(hip(game, enemy).0 - hip(game, seat).0);
+    is_spent && distance < THROWING_RANGE && eyes.view().is_some_and(|view| view.is_clear[seat][enemy])
+}
+
+fn holds_gun(game: &Game, seat: usize) -> bool {
+    let held = fighter_in(game, seat).held.as_ref();
+    held.is_some_and(|held| game.brawl.anatomy.armory[held.weapon].settings.is_gun)
+}
+
+// A network that was charged for shots that missed passed on four of five good ones: the gun pointed at the enemy and was
+// ready 14 % of the time it was held, and was fired in 3 %.
+pub fn trigger(game: &Game, eyes: &Eyes, seat: usize) -> Trigger {
+    const HALF_A_LEAP: f32 = 1.5;
+    const CLOSE_ENOUGH_DEGREES: f32 = 9.0;
+    let me = fighter_in(game, seat);
+    let enemy = living_enemies(game, seat).first().copied().filter(|_| holds_gun(game, seat));
+    let Some((held, enemy)) = me.held.as_ref().zip(enemy) else { return Trigger::Free };
+    let distance = length(hip(game, enemy).0 - hip(game, seat).0);
+    let is_clear = eyes.view().is_none_or(|view| view.is_clear[seat][enemy]);
+    let points = points_within(game, seat, HALF_A_LEAP.atan2(distance).max(CLOSE_ENOUGH_DEGREES.to_radians()));
+    let is_ready = me.fighting.counter > game.brawl.anatomy.armory[held.weapon].settings.cooldown;
+    if !is_clear || !points || turns_shots_back(game, enemy) {
+        Trigger::Rests
+    } else if is_ready {
+        Trigger::IsPulled
+    } else {
+        Trigger::Free
+    }
 }
 
 fn points_at(game: &Game, seat: usize, distance: f32) -> bool {
     const HALF_A_BODY: f32 = 0.7;
     const SURE_ENOUGH_DEGREES: f32 = 3.0;
+    points_within(game, seat, HALF_A_BODY.atan2(distance).max(SURE_ENOUGH_DEGREES.to_radians()))
+}
+
+fn points_within(game: &Game, seat: usize, radians: f32) -> bool {
     let me = fighter_in(game, seat);
     let Some(held) = &me.held else { return false };
     let barrel = game.stage.scene.bodies[held.body()].pose().rotation.rotate(FORWARD);
     let [across, up] = aims(game, seat)[NEAREST_ENEMY];
     let turned = (up * -barrel.z - across * barrel.y).atan2(across * -barrel.z + up * barrel.y).abs();
-    turned < HALF_A_BODY.atan2(distance).max(SURE_ENOUGH_DEGREES.to_radians())
+    turned < radians
 }
 
 fn turns_shots_back(game: &Game, enemy: usize) -> bool {
@@ -127,7 +196,7 @@ fn threat(game: &Game, seat: usize, enemy: usize, is_clear: bool) -> Option<Thre
     is_threat.then_some(Threat::Enemy)
 }
 
-fn ahead(rays: &[Ray], across: u8) -> (bool, bool) {
+pub fn ahead(rays: &[Ray], across: u8) -> (bool, bool) {
     const WALL_IS_NEAR: f32 = 1.5;
     const DEEPEST_STEP: f32 = 8.0;
     let quarter = RAYS_AROUND / 4;

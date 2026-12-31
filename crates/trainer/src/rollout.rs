@@ -8,6 +8,7 @@ use crate::habits::Habits;
 use crate::instinct::instinct;
 use crate::league::{League, OlderBot};
 use crate::network::{Activations, Network, Sparse};
+use crate::rivals::Rival;
 use crate::settings::{LeagueSettings, Settings};
 use crate::sight::FEATURES;
 use crate::starts::Starts;
@@ -72,6 +73,7 @@ pub struct Tally {
     pub decisions_in_fights: u64,
     pub against_older_bots: Vec<(u64, f32)>,
     pub against_the_fixed_opponent: Vec<f32>,
+    pub against_rivals: Vec<f32>,
     pub habits: Habits,
 }
 
@@ -83,6 +85,7 @@ impl Tally {
         self.decisions_in_fights += other.decisions_in_fights;
         self.against_older_bots.extend(other.against_older_bots);
         self.against_the_fixed_opponent.extend(other.against_the_fixed_opponent);
+        self.against_rivals.extend(other.against_rivals);
         self.habits.add(&other.habits);
     }
 }
@@ -122,15 +125,20 @@ enum Opponent {
     Itself,
     Older(OlderBot),
     Fixed,
+    Rivals(Vec<Rival>),
 }
 
 impl Opponent {
-    fn choose(league: &League, settings: &LeagueSettings, random: &mut fastrand::Rng) -> Self {
+    fn choose(league: &League, settings: &LeagueSettings, players: usize, random: &mut fastrand::Rng) -> Self {
         let place = random.f32();
         if place < settings.share_against_the_fixed_opponent {
             return Self::Fixed;
         }
-        let is_older = place < settings.share_against_the_fixed_opponent + settings.share_against_older_bots;
+        let place = place - settings.share_against_the_fixed_opponent;
+        if place < settings.share_against_rivals {
+            return Self::Rivals((0..players).map(|_| Rival::draw(random)).collect());
+        }
+        let is_older = place - settings.share_against_rivals < settings.share_against_older_bots;
         league.choose(random).filter(|_| is_older).map_or(Self::Itself, Self::Older)
     }
 }
@@ -230,8 +238,9 @@ impl Table {
                 Opponent::Itself => {}
                 Opponent::Older(bot) => tally.against_older_bots.push((bot.name, score)),
                 Opponent::Fixed => tally.against_the_fixed_opponent.push(score),
+                Opponent::Rivals(_) => tally.against_rivals.push(score),
             }
-            self.opponent = Opponent::choose(league, &settings.league, &mut self.random);
+            self.opponent = Opponent::choose(league, &settings.league, players, &mut self.random);
             self.seat_of_the_learner = self.random.usize(..players);
             self.arena.begin_again(starts)?;
         }
@@ -260,6 +269,12 @@ impl Table {
             if matches!(self.opponent, Opponent::Fixed) && seat != self.seat_of_the_learner {
                 choices[seat] = instinct(&self.arena.game, &self.arena.eyes, seat);
                 aims[seat] = aim::aims(&self.arena.game, seat);
+                continue;
+            }
+            if let Opponent::Rivals(rivals) = &mut self.opponent
+                && seat != self.seat_of_the_learner
+            {
+                (choices[seat], aims[seat]) = rivals[seat].choose(&self.arena, seat);
                 continue;
             }
             aims[seat] = self.arena.look(seat, &mut mind.features);

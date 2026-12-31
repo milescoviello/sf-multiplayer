@@ -20,6 +20,7 @@ pub struct Thinker {
     questions: SyncSender<Question>,
     answers: Receiver<Choice>,
     is_busy: bool,
+    waits: bool,
 }
 
 fn answer(question: Question, bot: &Bot, foresight: &Foresight, mind: &mut Mind, random: &mut fastrand::Rng) -> Choice {
@@ -37,7 +38,7 @@ fn answer(question: Question, bot: &Bot, foresight: &Foresight, mind: &mut Mind,
 }
 
 impl Thinker {
-    pub fn new(bot: Arc<Bot>, foresight: Foresight, seed: u64) -> Self {
+    pub fn new(bot: Arc<Bot>, foresight: Foresight, waits: bool, seed: u64) -> Self {
         let (questions, asked) = sync_channel::<Question>(1);
         let (says, answers) = sync_channel(1);
         let thinks = Arc::clone(&bot);
@@ -49,11 +50,13 @@ impl Thinker {
                 }
             }
         });
-        Self { mind: Box::new(Mind::of(&bot.network)), bot, questions, answers, is_busy: false }
+        Self { mind: Box::new(Mind::of(&bot.network)), bot, questions, answers, is_busy: false, waits }
     }
 
     pub fn choose(&mut self, arena: &Arena, seat: usize, random: &mut fastrand::Rng) -> (Choice, Aims) {
-        let thought = match self.answers.try_recv() {
+        let waits = self.waits && self.is_busy;
+        let answer = if waits { self.answers.recv().map_err(TryRecvError::from) } else { self.answers.try_recv() };
+        let thought = match answer {
             Ok(choice) => {
                 self.is_busy = false;
                 Some(choice)
