@@ -5,7 +5,8 @@ kind = "look"
 [[section.group]]
 name = "What it draws with"
 parts = ["Unlit/Color", "Standard", "Sprites/Default", "bloom", "colour grading", "dithering", "smooth edges",
-  "colour fringes", "vignette", "drawing order", "camera", "particles",
+  "colour fringes", "vignette", "drawing order", "camera", "particles", "wind and currents", "particles against walls",
+  "trails of particles", "what maps bring in",
   "stick figures", "weapons in hand", "trails", "muzzle flashes", "laser sights", "dust and wounds", "screen shake",
   "map changes", "text", "winner and crown", "chat bubbles"]
 open = ["lines", "sliced sprites", "depth of field and motion blur of the pause menu"]
@@ -21,7 +22,11 @@ open = ["lines", "sliced sprites", "depth of field and motion blur of the pause 
 "vignette" = "crates/client/src/post_processing/vignette_component.rs#pub fn prepare"
 "drawing order" = "crates/client/src/render/forward_shader_render_loop.rs#pub fn back_to_front"
 "camera" = "crates/client/src/view.rs#fn clip_from_world"
-"particles" = "crates/client/src/particles.rs#fn step"
+"particles" = "crates/client/src/particles/mod.rs#fn step"
+"wind and currents" = "test:slopes_are_those_of_the_engine"
+"particles against walls" = "test:a_ball_stops_when_its_side_touches"
+"trails of particles" = "test:a_strip_reaches_back_as_long_as_its_share_of_the_life"
+"what maps bring in" = "test:what_a_map_spawns_is_drawn_where_its_own_level_has_it"
 "stick figures" = "crates/client/src/figure.rs#pub struct Figure"
 "weapons in hand" = "crates/client/src/fight.rs#fn in_hands"
 "trails" = "crates/client/src/trail.rs#pub struct Trail"

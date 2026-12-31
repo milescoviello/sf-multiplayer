@@ -651,10 +651,13 @@ fn held_back(moving: Vec3, limit: &Limit, life: f32, share: f32, step: f32) -> V
 
 #[cfg(test)]
 mod tests {
-    use glam::{Affine3A, Vec3};
-    use sf_maps::draw::{Amount, ParticleSystem, PerAxis, Tint};
+    use std::f32::consts::FRAC_PI_2;
 
-    use super::Emitter;
+    use glam::{Affine3A, Quat, Vec3};
+    use sf_maps::draw::{Amount, ParticleSystem, PerAxis, Tint};
+    use sf_maps::{Curve, Key};
+
+    use super::{Emitter, across};
 
     const GRAVITY: f32 = -20.0;
 
@@ -755,6 +758,32 @@ mod tests {
         emitter.switch(true);
         assert_eq!(emitter.particles.len(), living);
         assert!(emitter.particles.iter().all(|particle| (particle.position.z - 50.0).abs() < 1e-3));
+    }
+
+    #[test]
+    fn a_prewarmed_one_ends_its_first_life_at_the_start_of_a_turn() {
+        let key = |time, value| Key { time, value, slope_in: 0.0, slope_out: f32::INFINITY };
+        let late = Curve { keys: vec![key(0.0, 0.0), key(0.5, 1.0), key(1.0, 1.0)] };
+        let per_second = Amount::Curve { scale: 50.0, curve: late };
+        let system = ParticleSystem { prewarmed: true, seconds: 4.0, per_second, ..rain() };
+        let emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, GRAVITY, 1);
+        assert!(emitter.particles.len().abs_diff(100) <= 3, "{}", emitter.particles.len());
+    }
+
+    #[test]
+    fn one_angle_is_the_last_of_three_and_turns_around_an_axis_across_the_way() {
+        let [none, quarter] = [0.0, FRAC_PI_2].map(Amount::Constant);
+        let turned = |separate: bool| {
+            let start_rotation = PerAxis { axes: [none.clone(), none.clone(), quarter.clone()], separate };
+            let system = ParticleSystem { start_rotation, prewarmed: true, ..rain() };
+            let emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, GRAVITY, 1);
+            emitter.turned(&emitter.particles[0])
+        };
+        assert!(turned(false).abs_diff_eq(Quat::from_rotation_z(FRAC_PI_2), 1e-6));
+        assert!(turned(true).abs_diff_eq(Quat::from_rotation_z(FRAC_PI_2), 1e-6));
+        assert_eq!(across([Vec3::Y, Vec3::X]), Vec3::NEG_X);
+        assert_eq!(across([Vec3::Z, Vec3::X * 3.0]), Vec3::Y);
+        assert_eq!(across([Vec3::Z, Vec3::Z]), Vec3::Y);
     }
 
     #[test]
