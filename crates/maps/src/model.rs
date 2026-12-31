@@ -139,6 +139,8 @@ pub struct Makes {
     pub shots: Vec<Option<Tree>>,
     pub effects: Vec<Tree>,
     pub spawnables: Vec<Tree>,
+    #[serde(default)]
+    pub present: Option<Tree>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

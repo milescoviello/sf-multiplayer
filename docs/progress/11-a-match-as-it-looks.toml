@@ -94,6 +94,18 @@ parts = ["snakes that were just fired"]
 "snakes that were just fired" = ["frames/snakes-150", "frames/snakes-180"]
 
 [[section.group]]
+name = "Frames of presents"
+parts = ["a Christmas map comes in", "presents that fall", "presents that lie"]
+[section.group.proofs]
+"a Christmas map comes in" = "crates/client/src/window.rs#fn go_through_a_match"
+"presents that fall" = "crates/maps/src/draw/prefabs.rs#pub fn presents"
+"presents that lie" = "crates/maps/src/draw/prefabs.rs#pub fn presents"
+[section.group.compared_in]
+"a Christmas map comes in" = ["frames/presents-420"]
+"presents that fall" = ["frames/presents-560", "frames/presents-640", "frames/presents-720", "frames/presents-880"]
+"presents that lie" = ["frames/presents-800", "frames/presents-960", "frames/presents-1100", "frames/presents-1250", "frames/presents-1400"]
+
+[[section.group]]
 name = "Frames of bushes that sway"
 parts = ["the bushes come in with the map", "bushes that somebody runs through", "bushes that swing back"]
 [section.group.proofs]

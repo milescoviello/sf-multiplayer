@@ -4,7 +4,7 @@ use sf_characters::Source;
 pub enum Model {
     Held(u8),
     Dropped(u8),
-    Present,
+    Present(u8),
     Crown,
     Shot { source: Source, flight: u8 },
     Part { of: Thing, node: u16 },

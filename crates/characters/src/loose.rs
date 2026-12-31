@@ -37,6 +37,8 @@ pub struct Loose {
     pub(crate) shrinks: Option<ShrinkOverTime>,
     turns_into_its_motion: bool,
     pub(crate) starts_in_the_next_frame: bool,
+    papers: i32,
+    pub paper: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -183,6 +185,8 @@ fn loose(anatomy: &Anatomy, stage: &mut Stage, weapon: usize, place: &Transform)
         added,
         turns_into_its_motion: parts().any(|part| matches!(part, Part::TurnsIntoItsMotion)),
         starts_in_the_next_frame: false,
+        papers: 0,
+        paper: None,
         shrinks: None,
     })
 }
@@ -295,6 +299,20 @@ impl Brawl {
         Some(body)
     }
 
+    pub fn change_to_present(&mut self, stage: &mut Stage, body: BodyId) {
+        const TURNS_ONLY_AROUND_X: u8 = 98;
+        let Some((loose, present)) = self.loose.get_mut(&body).zip(self.anatomy.makes.present.as_ref()) else { return };
+        let place = loose.place(&stage.scene);
+        stage.stop_constant_forces(body);
+        stage.set_constraints(&loose.tree, place, &loose.added, (0, TURNS_ONLY_AROUND_X));
+        stage.hang_in_place_of_everything_below((&mut loose.tree, place), &mut loose.added, present);
+        let papers = present.nodes.iter().flat_map(|node| &node.parts).find_map(|part| match part {
+            Part::RandomMaterial { possible_materials } => Some(*possible_materials),
+            _ => None,
+        });
+        loose.papers = papers.unwrap_or_default();
+    }
+
     pub(crate) fn turn_the_empties_upright(&self, scene: &mut Scene) {
         for (body, empty) in &self.empties {
             if let Some(upright) = &self.anatomy.armory[empty.weapon].upright {
@@ -330,6 +348,9 @@ impl Brawl {
 
     pub(crate) fn pass_the_loose(&mut self, stage: &mut Stage, seconds: f32) {
         for loose in self.loose.values_mut() {
+            if loose.papers > 0 && loose.paper.is_none() {
+                loose.paper = usize::try_from(stage.random.range(0, loose.papers)).ok();
+            }
             if !std::mem::take(&mut loose.starts_in_the_next_frame) {
                 loose.update(stage, seconds);
             }

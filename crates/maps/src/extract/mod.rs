@@ -19,6 +19,7 @@ pub(crate) use tree::TreeReader;
 pub(crate) use weapons::drop_by_index;
 
 pub(crate) const MAIN_SCENE: &str = "level0";
+pub(crate) const PRESENT: &str = "packetgfx";
 
 pub struct Extracted {
     pub pack: MapPack,
@@ -77,6 +78,8 @@ fn what_is_made(reader: &mut TreeReader, prefabs: &Prefabs) -> Result<Makes> {
         makes.spawnables.push(reader.tree(name, &Hierarchy::prefab(reader.files, prefab)?)?);
     }
     makes.shots = weapons::shots(reader, &prefabs.character)?;
+    let present = Hierarchy::prefab(reader.files, &reader.files.resource(PRESENT)?)?;
+    makes.present = Some(reader.tree("Present", &present)?);
     Ok(makes)
 }
 

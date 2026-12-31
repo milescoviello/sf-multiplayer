@@ -79,7 +79,7 @@ struct Map {
 
 pub struct Weaponry {
     pub dropped: Vec<Option<Scene>>,
-    pub present: Scene,
+    pub presents: Vec<Scene>,
     pub crown: Scene,
     pub shots: Vec<Option<Shot>>,
     pub pictures: Pictures,
@@ -236,7 +236,8 @@ impl Painter {
         let dropped = (0..).zip(dropped).filter_map(|(weapon, drop)| Some((Model::Dropped(weapon), drop?)));
         let mut models: Vec<(Model, Scene)> = held
             .chain(dropped)
-            .chain([(Model::Present, weaponry.present), (Model::Crown, weaponry.crown.copy_of(0))])
+            .chain((0..).zip(weaponry.presents).map(|(paper, scene)| (Model::Present(paper), scene)))
+            .chain([(Model::Crown, weaponry.crown.copy_of(0))])
             .collect();
         let effects = effects(character);
         let mut looks = Vec::new();

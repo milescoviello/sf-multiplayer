@@ -13,6 +13,10 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Trainings meet rivals that each have their own style, among them one that shoots from afar. They save the mean of the last
   rounds, which is much stronger than the newest one, and make 2.5 times as many decisions a second.
 - `sf-client GAME_DATA --bots FOLDER me-think` writes the rounds down, to see how a player wins.
+## 2026-12-31: presents are wrapped
+
+- In the client without Unity a weapon that falls on a Christmas map is a box in one of several papers that tips over and
+  slides like in the game. It had the look of a present in one paper and still moved like the weapon inside.
 
 ## 2026-12-31: bullets leave the right trail
 

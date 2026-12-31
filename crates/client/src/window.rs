@@ -837,7 +837,7 @@ impl ApplicationHandler for Viewer {
         }
         let opened = Open::new(events, &mut self.art, self.album.as_ref().map(|_| NOISE_SEED)).and_then(|open| {
             let character = self.art.character()?;
-            let (dropped, present, shots) = (self.art.dropped_weapons()?, self.art.present()?, self.art.shots()?);
+            let (dropped, presents, shots) = (self.art.dropped_weapons()?, self.art.presents()?, self.art.shots()?);
             let (crown, (_, pictures), wings) = (self.art.crown()?, self.art.makes()?, self.art.wings()?);
             let camera_rig = self.art.camera_rig()?;
             let monitor = open.window.current_monitor().or_else(|| events.available_monitors().next());
@@ -859,7 +859,7 @@ impl ApplicationHandler for Viewer {
             let painter = &mut self.open.insert(open).painter;
             painter.draws_particles |= self.album.as_ref().is_some_and(|album| album.shows_particles);
             painter.meet_players(&self.art, &character);
-            let weaponry = Weaponry { dropped, present, crown, shots, pictures, wings, camera_rig };
+            let weaponry = Weaponry { dropped, presents, crown, shots, pictures, wings, camera_rig };
             painter.meet_weapons(&self.art, &character, weaponry);
             let online_room = self.online_room.insert(OnlineRoom::new(&mut self.art)?);
             let stat_level = self.stat_level.insert(StatLevel::new(&mut self.art)?);

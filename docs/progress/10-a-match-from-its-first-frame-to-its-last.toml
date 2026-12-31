@@ -20,6 +20,23 @@ parts = ["time, map changes, wins and deaths", "every limb of both players", "wh
 "the camera when it shakes" = ["matches/three-maps-camera"]
 
 [[section.group]]
+name = "A recorded match on a Christmas map where presents fall"
+parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
+  "every present", "the camera when it shakes"]
+[section.group.proofs]
+"time, map changes, wins and deaths" = "crates/game/src/game_manager.rs#fn all_but_one_players_died"
+"every limb of both players" = "crates/game/src/game.rs#pub fn fixed_update"
+"what the scripts of both players know" = "crates/characters/src/recorded.rs#pub fn state_of"
+"every present" = "test:what_is_hung_on_a_body_takes_the_place_of_everything_below_it"
+"the camera when it shakes" = "crates/characters/src/shaking.rs#fn shake_the_camera"
+[section.group.compared_in]
+"time, map changes, wins and deaths" = ["matches/presents-manager"]
+"every limb of both players" = ["matches/presents-players"]
+"what the scripts of both players know" = ["matches/presents-scripts"]
+"every present" = ["matches/presents-weapons"]
+"the camera when it shakes" = ["matches/presents-camera"]
+
+[[section.group]]
 name = "A recorded match over the ten maps with lasers"
 parts = ["time, map changes, wins and deaths", "every limb of both players", "what the scripts of both players know",
   "every body of the maps", "every weapon that lies around", "the camera when it shakes"]

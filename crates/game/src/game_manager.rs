@@ -156,7 +156,7 @@ impl Game {
     }
 
     pub fn change_to_present(&mut self, body: BodyId) {
-        self.stage.stop_constant_forces(body);
+        self.brawl.change_to_present(&mut self.stage, body);
         self.manager.presents.insert(body);
     }
 

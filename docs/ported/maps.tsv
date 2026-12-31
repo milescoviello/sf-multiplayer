@@ -134,7 +134,7 @@ PillarHandler.SetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHan
 PillarHandler.Start	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
 PillarHandler.Update	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::update		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
 RandomMaterial..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomMaterial
-RandomMaterial.Start	port	crates/stage/src/scripts/mod.rs#making	the client does not use the material yet	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomMaterial
+RandomMaterial.Start	port	crates/stage/src/scripts/mod.rs#making	the client gives a present its paper, but no part of a map its material yet	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomMaterial
 RandomMaterial.Update	inline	crates/stage/src/scripts/mod.rs#making	empty in the game
 RandomPitch..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::script_parts	the values of the files	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 RandomPitch.Awake	port	crates/client/src/random_pitch.rs#awake	drawn in awake_draws.rs	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap

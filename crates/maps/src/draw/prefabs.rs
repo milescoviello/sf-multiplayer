@@ -1,7 +1,7 @@
-use super::{Art, Scene};
+use super::{Art, Node, Scene};
 use crate::extract::hierarchy::Hierarchy;
 use crate::extract::start_scene::{DRAWN_WITH_THE_ROOM, list, pointers, reference};
-use crate::extract::{MAIN_SCENE, prefabs};
+use crate::extract::{MAIN_SCENE, PRESENT, prefabs};
 use crate::managed::Value;
 use crate::unity::{Pointer, Result, fail};
 
@@ -38,9 +38,26 @@ impl Art {
         Hierarchy::prefab(&self.files, &prefabs(&self.files, &main)?.character)
     }
 
-    pub fn present(&mut self) -> Result<Scene> {
-        let present = self.files.resource("packetgfx")?;
-        Ok(self.prefab(&present)?.copy_of(0))
+    pub fn presents(&mut self) -> Result<Vec<Scene>> {
+        let present = Hierarchy::prefab(&self.files, &self.files.resource(PRESENT)?)?;
+        let mut hung = self.read(&present)?;
+        let root =
+            Node { position: [0.0; 3], rotation: [0.0, 0.0, 0.0, 1.0], scale: [1.0; 3], ..hung.nodes[0].clone() };
+        for node in &mut hung.nodes {
+            node.parent = Some(node.parent.map_or(0, |parent| parent + 1));
+        }
+        hung.nodes.insert(0, root);
+        hung.drawables.iter_mut().for_each(|drawable| drawable.node += 1);
+        let (_, script) = present.find_script("RandomMaterial")?;
+        let settings = self.settings.read(&self.files, &script.at)?.values;
+        let wrapped = list(&settings, "PossibleMaterials")?.iter().map(|paper| {
+            let Value::Reference(paper) = paper else { return fail("a paper that is no material") };
+            let paper = self.material(&script.at, *paper)?;
+            let mut present = hung.copy_of(0);
+            present.drawables.iter_mut().for_each(|drawable| drawable.materials = vec![paper]);
+            Ok(present)
+        });
+        wrapped.collect()
     }
 
     pub(super) fn prefab(&mut self, object: &Pointer) -> Result<Scene> {

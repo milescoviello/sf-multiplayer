@@ -1,4 +1,4 @@
-code = "445a24b933a4f35c"
+code = "7e1770ab79d98cbf"
 
 [results]
 "frames/boss-1100" = [2071728, 2073600]
@@ -62,6 +62,16 @@ code = "445a24b933a4f35c"
 "frames/online-room-610" = [2053408, 2073600]
 "frames/online-room-630" = [2062056, 2073600]
 "frames/online-room-650" = [2012805, 2073600]
+"frames/presents-1100" = [2043172, 2073600]
+"frames/presents-1250" = [2043363, 2073600]
+"frames/presents-1400" = [2042738, 2073600]
+"frames/presents-420" = [2051497, 2073600]
+"frames/presents-560" = [2073361, 2073600]
+"frames/presents-640" = [2070736, 2073600]
+"frames/presents-720" = [2051450, 2073600]
+"frames/presents-800" = [2073345, 2073600]
+"frames/presents-880" = [2070706, 2073600]
+"frames/presents-960" = [2021048, 2073600]
 "frames/shield-100" = [2069394, 2073600]
 "frames/shield-102" = [2065132, 2073600]
 "frames/shield-105" = [2066862, 2073600]
