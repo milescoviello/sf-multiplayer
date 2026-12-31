@@ -34,6 +34,7 @@ pub struct ParticleLook {
     pub enabled: bool,
     pub shape: ParticleShape,
     pub material: Option<usize>,
+    pub material_of_strips: Option<usize>,
     pub mesh: Option<usize>,
     pub largest_share_of_screen: f32,
     pub stretch_by_speed: f32,
@@ -254,11 +255,12 @@ impl Art {
             data.pointer()?;
         }
         data.finish()?;
-        let material = renderer.materials.first().copied().unwrap_or_default();
+        let [material, of_strips] = [0, 1].map(|index| renderer.materials.get(index).copied().unwrap_or_default());
         Ok(Some(ParticleLook {
             enabled: renderer.enabled,
             shape,
             material: self.material(&component.at, material)?,
+            material_of_strips: self.material(&component.at, of_strips)?,
             mesh: self.mesh(&component.at, mesh)?,
             largest_share_of_screen,
             stretch_by_speed,

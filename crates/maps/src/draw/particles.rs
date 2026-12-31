@@ -114,6 +114,21 @@ pub struct Collision {
 }
 
 #[derive(Clone, Debug)]
+pub struct Strips {
+    pub share: f32,
+    pub lifetime: Amount,
+    pub least_step: f32,
+    pub in_world: bool,
+    pub die_with_particles: bool,
+    pub wide_as_particles: bool,
+    pub long_as_particles: bool,
+    pub in_their_color: bool,
+    pub color_over_life: Tint,
+    pub width_along: Amount,
+    pub color_along: Tint,
+}
+
+#[derive(Clone, Debug)]
 pub struct ParticleSystem {
     pub seconds: f32,
     pub speed: f32,
@@ -147,6 +162,7 @@ pub struct ParticleSystem {
     pub noise: Option<Noise>,
     pub collision: Option<Collision>,
     pub others: Vec<Offspring>,
+    pub strips: Option<Strips>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -330,6 +346,48 @@ fn offspring(data: &mut Reader, owner: impl Fn(LocalPointer) -> Result<Option<us
     Ok(if on { others.into_iter().flatten().collect() } else { vec![] })
 }
 
+fn skip_lights(data: &mut Reader) -> Result<()> {
+    let on = data.script_bool()?;
+    data.f32()?;
+    data.pointer()?;
+    for _ in 0..4 {
+        data.flag()?;
+    }
+    data.align();
+    amount(data)?;
+    amount(data)?;
+    data.i32()?;
+    if on { fail("particles that give light") } else { Ok(()) }
+}
+
+fn strips(data: &mut Reader) -> Result<Option<Strips>> {
+    let on = data.script_bool()?;
+    let share = data.f32()?;
+    let lifetime = amount(data)?;
+    let least_step = data.f32()?;
+    let texture_mode = data.i32()?;
+    let [in_world, die_with_particles, wide_as_particles, long_as_particles, in_their_color] =
+        [data.flag()?, data.flag()?, data.flag()?, data.flag()?, data.flag()?];
+    data.align();
+    let (color_over_life, width_along, color_along) = (tint(data)?, amount(data)?, tint(data)?);
+    if on && texture_mode != 0 {
+        return fail(format!("the trails of particles with texture mode {texture_mode}"));
+    }
+    Ok(on.then_some(Strips {
+        share,
+        lifetime,
+        least_step,
+        in_world,
+        die_with_particles,
+        wide_as_particles,
+        long_as_particles,
+        in_their_color,
+        color_over_life,
+        width_along,
+        color_along,
+    }))
+}
+
 pub fn particle_system(
     mut data: Reader,
     owner: impl Fn(LocalPointer) -> Result<Option<usize>>,
@@ -417,5 +475,9 @@ pub fn particle_system(
         noise,
         collision: collision(data)?,
         others: offspring(data, owner)?,
+        strips: {
+            skip_lights(data)?;
+            strips(data)?
+        },
     })
 }

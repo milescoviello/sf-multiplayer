@@ -1,13 +1,17 @@
 use fastrand::Rng;
+use std::collections::VecDeque;
+
 use glam::{Affine3A, EulerRot, Quat, Vec3};
 use sf_maps::draw::{Amount, Gradient, Limit, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
 use sf_maps::evaluate;
 use sf_physics::unity::reciprocal;
 
 use collisions::{Ball, Met};
+use strips::Left;
 
 mod collisions;
 mod noise;
+mod strips;
 
 pub use collisions::Obstacles;
 
@@ -27,6 +31,7 @@ struct Shares {
     limit: f32,
     noise: f32,
     collision: f32,
+    strip: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -44,6 +49,7 @@ pub struct Particle {
     shares: Shares,
     way: f32,
     before: Reached,
+    strip: VecDeque<Left>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -63,6 +69,7 @@ pub struct Emitter {
     gravity: f32,
     field: Vec3,
     scrolled: f32,
+    strips_time: f32,
     random: Rng,
     time: f32,
     waits: f32,
@@ -194,6 +201,7 @@ impl Emitter {
             gravity,
             field: noise::field_of(seed as u32),
             scrolled: 0.0,
+            strips_time: 0.0,
             random: Rng::with_seed(seed),
             time: 0.0,
             waits: 0.0,
@@ -462,6 +470,7 @@ impl Emitter {
                 self.pass(step);
             }
             self.advance(step, wind);
+            self.leave_strips(step);
             let mut emits_for = step;
             if before == 0.0 && self.waits > 0.0 {
                 let left = self.waits - step;
@@ -571,9 +580,11 @@ impl Emitter {
                 limit: random.f32(),
                 noise: random.f32(),
                 collision: random.f32(),
+                strip: random.f32(),
             },
             way: 0.0,
             before: Reached::default(),
+            strip: VecDeque::new(),
         }
     }
 
@@ -682,6 +693,7 @@ mod tests {
             noise: None,
             collision: None,
             others: vec![],
+            strips: None,
         }
     }
 

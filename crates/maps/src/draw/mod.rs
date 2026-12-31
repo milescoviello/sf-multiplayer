@@ -35,7 +35,7 @@ pub use mesh::{Mesh, Vertex};
 pub(crate) use particles::PARTICLE_SYSTEM;
 pub use particles::{
     Amount, Burst, Collision, Gradient, Limit, Moment, Noise, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind,
-    Tint,
+    Strips, Tint,
 };
 pub use post_processing_profile::{
     Bloom, ChromaticAberration, ColorGrading, ColorGradingCurve, Curves, PostProcessingProfile, Tonemapping, Vignette,
