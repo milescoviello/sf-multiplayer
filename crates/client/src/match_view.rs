@@ -308,11 +308,10 @@ impl MatchView {
 
     pub fn loose(&self, game: &Game) -> Loose<'_> {
         let fight = Fight::of(game);
-        let presents = &game.manager.presents;
-        let lying = fight.lying().map(|(body, model, place)| {
-            let is_present = presents.contains(&body);
-            (if is_present { Model::Present } else { model }, place)
-        });
+        let paper_of = |body| game.brawl.loose.get(&body).and_then(|own| own.paper);
+        let lying = fight
+            .lying()
+            .map(|(body, model, place)| (paper_of(body).map_or(model, |paper| Model::Present(paper as u8)), place));
         self.show.loose(lying)
     }
 

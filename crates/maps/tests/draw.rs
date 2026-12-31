@@ -57,7 +57,8 @@ fn weapons_can_be_drawn_in_a_hand_and_on_the_ground() {
     let sword = character.nodes.iter().position(|node| node.name == "2 Sword").expect("the sword");
     let sword = character.copy_of(sword);
     assert!(sword.nodes[0].active && sword.drawables.len() >= 2 && sword.nodes[1].parent == Some(0));
-    assert_eq!(art.present().expect("the present").drawables.len(), 1);
+    let presents = art.presents().expect("the presents");
+    assert!(presents.len() > 1 && presents.iter().all(|present| present.drawables.len() == 1));
 }
 
 #[test]

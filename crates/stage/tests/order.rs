@@ -275,3 +275,21 @@ fn two_trees_of_one_scene_are_made_in_the_order_of_their_file() {
     assert_eq!([beside, own], [0, 1]);
     assert_eq!([own, beside].map(|body| stage.scene.shapes_of(body).to_vec()), [[0], [1]]);
 }
+
+#[test]
+fn what_is_hung_on_a_body_takes_the_place_of_everything_below_it() {
+    let own = |parent, block| Node { parts: vec![block], ..node(parent, FREE) };
+    let mut stage = Stage::new(&PhysicsSettings::default());
+    let mut root = node(None, FREE);
+    root.parts.push(block([0.0; 3]));
+    let mut gun = Tree { name: "Gun".into(), nodes: vec![root, own(Some(0), block([0.0; 3]))] };
+    let present = Tree { name: "Present".into(), nodes: vec![own(None, block([0.0, 2.0, 0.0]))] };
+    let mut added = stage.load(&gun, Some(Transform::IDENTITY));
+    let body = added.bodies[0].expect("the body");
+    stage.hang_in_place_of_everything_below((&mut gun, Transform::IDENTITY), &mut added, &present);
+    let shapes = stage.scene.shapes_of(body);
+    let heights: Vec<f32> = shapes.iter().map(|shape| stage.scene.shapes[*shape].place.position.y).collect();
+    assert_eq!(heights, [0.0, 2.0]);
+    assert_eq!([1, 2].map(|node| added.colliders_of(node)), [0, 1]);
+    assert!(!gun.nodes[1].active && gun.nodes[2].parent == Some(0));
+}

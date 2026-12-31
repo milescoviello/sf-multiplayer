@@ -128,7 +128,7 @@ fn only_what_has_a_fuse_tells_its_owner_to_the_explosion() {
 fn a_grenade_blows_up_after_its_time_and_hurts_and_throws_only_who_is_near() {
     let fuse = DelayedSpawn { seconds: 0.5, removes_self: true, waits_for_start: false, turned: None, makes: Some(0) };
     let grenade = tree(vec![node(None, [0.0; 3], ball(300.0).into_iter().chain([Part::DelayedSpawn(fuse)]).collect())]);
-    let makes = Makes { shots: vec![], effects: vec![blast()], spawnables: vec![grenade] };
+    let makes = Makes { effects: vec![blast()], spawnables: vec![grenade], ..Makes::default() };
     let mut field = Field::new(makes, &[0.0, 20.0]);
     let grenade = field.make(Source::Spawned(0), vec3(0.0, 0.8, 1.5), None);
     field.pass(25);
@@ -152,7 +152,7 @@ fn a_rocket_flies_ahead_and_blows_up_where_it_hits() {
     let launch = Part::LaunchForce { velocity: 15.0, whole_tree: false, own_forward: false };
     let parts = ball(200.0).into_iter().chain([launch, hits, Part::SpawnObject(blows_up)]).collect();
     let makes =
-        Makes { shots: vec![], effects: vec![blast()], spawnables: vec![tree(vec![node(None, [0.0; 3], parts)])] };
+        Makes { effects: vec![blast()], spawnables: vec![tree(vec![node(None, [0.0; 3], parts)])], ..Makes::default() };
     let mut field = Field::new(makes, &[0.0]);
     let rocket = field.make(Source::Spawned(0), vec3(0.0, 1.5, -4.0), None);
     field.pass(8);

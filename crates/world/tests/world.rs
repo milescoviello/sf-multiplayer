@@ -156,7 +156,7 @@ fn world() -> World {
         Impact { never_stops: false, removed_after: None, makes: Some(BLAST), calls: vec![], faces: <_>::default() };
     let shots = vec![Some(alone("Shell", vec![Part::Impact(lands)]))];
     let spawnables = vec![alone("Loose barrel", barrel(0))];
-    anatomy = anatomy.with_drops(drops).with_makes(Makes { shots, effects: vec![blast()], spawnables });
+    anatomy = anatomy.with_drops(drops).with_makes(Makes { shots, effects: vec![blast()], spawnables, present: None });
     let pack = MapPack { maps: vec![map], physics, start: Some(start_scene()), ..MapPack::default() };
     let mut world = World::new(Arc::new(GameFiles { pack, anatomy }), UnityRandom::new(7));
     world.load(SCENE);

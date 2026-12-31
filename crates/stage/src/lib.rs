@@ -272,6 +272,32 @@ impl Stage {
         Builder::of(self, tree, Some(place), Making::Loaded, added.clone()).weigh_the_holder_of(node);
     }
 
+    /// What an object loses is only destroyed at the end of a frame, so its body is weighed with the new things beside it.
+    pub fn hang_in_place_of_everything_below(
+        &mut self,
+        (tree, root): (&mut Tree, Transform),
+        added: &mut Added,
+        hung: &Tree,
+    ) {
+        let first = tree.nodes.len();
+        let below_the_root = |node: &Node| Node {
+            parent: Some(node.parent.map_or(0, |parent| parent + first as NodeId)),
+            ..node.clone()
+        };
+        tree.nodes.extend(hung.nodes.iter().map(below_the_root));
+        added.bodies.resize(tree.nodes.len(), None);
+        added.ranks.extend(first..tree.nodes.len());
+        let mut builder = Builder::of(self, tree, Some(root), Making::Loaded, std::mem::take(added));
+        builder.raise(|node| node >= first);
+        *added = builder.added;
+        for child in (1..first).filter(|node| tree.nodes[*node].parent == Some(0)).collect::<Vec<_>>() {
+            self.set_active(tree, Some(root), added, (child, false));
+        }
+        for node in &mut tree.nodes[1..first] {
+            node.parts.clear();
+        }
+    }
+
     pub fn set_layer(&mut self, tree: &mut Tree, added: &Added, (node, layer): (usize, u8)) {
         tree.nodes[node].layer = layer;
         for shape in added.colliders.iter().filter(|own| own.node == node).filter_map(|own| own.solid) {

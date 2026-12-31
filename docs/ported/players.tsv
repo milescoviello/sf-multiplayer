@@ -179,7 +179,7 @@ WeaponPickUp.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::Weap
 WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::enable_colliders_for_thrower		alike in arms/*
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
 WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
-WeaponPickUp.ChangeToPresent	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: the present itself in place of the weapon
+WeaponPickUp.ChangeToPresent	port	crates/characters/src/loose.rs::Brawl::change_to_present		alike in matches/presents-weapons
 Controller..cctor	inline	crates/client/src/hands.rs::Hands::new	the mouse aims from the start	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 Controller.Start	port	crates/characters/src/controller.rs::Controller::start	its parts know each other; the match itself knows whether it is online	recorded in crates/game/tests/scripts/answers.tsv#Controller.Start
 Controller.UserAim	port	crates/characters/src/controller.rs::Controller::user_aim		recorded in crates/game/tests/scripts/answers.tsv#Controller.UserAim
