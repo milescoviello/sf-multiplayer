@@ -4,7 +4,7 @@ use std::sync::atomic::AtomicBool;
 
 use sf_game::invented::files;
 use sf_trainer::bot::Bot;
-use sf_trainer::compare::compare;
+use sf_trainer::compare::{Fighter, compare};
 use sf_trainer::settings::{LeagueSettings, LearningSettings, Settings};
 use sf_trainer::training::Training;
 
@@ -80,7 +80,20 @@ fn two_bots_are_compared_over_as_many_fights_as_asked() {
     training.save().expect("saved");
     let [newest, first] =
         ["newest.bot", "bots/0000000.bot"].map(|name| Bot::load(&folder.0.join(name)).expect("a bot"));
+    let [newest, first] = [newest, first].map(|bot| Fighter::Bot(Box::new(bot)));
     let score = compare(&files, [&newest, &first], 7).expect("a score");
     assert_eq!(score.wins.iter().sum::<usize>() + score.undecided, 7);
     assert_eq!(compare(&files, [&newest, &first], 7), Ok(score), "the same fights again");
+}
+
+#[test]
+fn the_fighter_written_by_hand_fights_a_bot_and_its_habits_are_counted() {
+    let folder = Folder::new("sparring");
+    let files = Arc::new(files());
+    Training::start(&files, &folder.0, Some(settings())).expect("a training");
+    let bot = Fighter::Bot(Box::new(Bot::load(&folder.0.join("bots/0000000.bot")).expect("a bot")));
+    let score = compare(&files, [&Fighter::Sparring, &bot], 6).expect("a score");
+    assert_eq!(score.wins.iter().sum::<usize>() + score.undecided, 6);
+    assert_eq!(score.habits.map(|habits| habits.fights), [6, 6]);
+    assert!(score.habits[0].to_string().contains("damage per fight"));
 }
