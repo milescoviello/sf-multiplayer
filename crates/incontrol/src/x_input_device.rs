@@ -8,8 +8,8 @@ use crate::{
     Tick,
 };
 
-const DEAD_ZONES: [f32; 2] = [0.2, 0.9];
-const ANALOGS: [(InputControlType, &str); 14] = [
+pub(crate) const DEAD_ZONES: [f32; 2] = [0.2, 0.9];
+pub(crate) const ANALOGS: [(InputControlType, &str); 14] = [
     (LeftStickLeft, "Left Stick Left"),
     (LeftStickRight, "Left Stick Right"),
     (LeftStickUp, "Left Stick Up"),
@@ -83,6 +83,10 @@ impl XInputDevice {
 
     pub(crate) fn get_state(&mut self, input: &impl Input) {
         self.state = input.game_pad_state(self.device_index);
+    }
+
+    pub fn vibrate(&self, left_motor: f32, right_motor: f32, input: &impl Input) {
+        input.set_vibration(self.device_index, left_motor, right_motor);
     }
 
     pub(crate) fn update(&mut self, input: &impl Input, tick: Tick) {

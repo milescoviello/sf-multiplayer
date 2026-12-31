@@ -38,27 +38,30 @@ const CIRCLE_VERTEX_LIST: [Vector2; 25] = {
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GizmoLine {
-    pub color: Color,
-    pub from: Vec3,
-    pub to: Vec3,
+pub enum GizmoShape {
+    Line { from: Vec3, to: Vec3 },
+    Sphere { center: Vec3, radius: f32 },
 }
 
 #[derive(Clone, Debug)]
 pub struct Gizmos {
     pub color: Color,
-    pub lines: Vec<GizmoLine>,
+    pub shapes: Vec<(Color, GizmoShape)>,
 }
 
 impl Default for Gizmos {
     fn default() -> Self {
-        Self { color: [1.0; 4], lines: vec![] }
+        Self { color: [1.0; 4], shapes: vec![] }
     }
 }
 
 impl Gizmos {
     pub fn draw_line(&mut self, from: Vec3, to: Vec3) {
-        self.lines.push(GizmoLine { color: self.color, from, to });
+        self.shapes.push((self.color, GizmoShape::Line { from, to }));
+    }
+
+    pub fn draw_sphere(&mut self, center: Vec3, radius: f32) {
+        self.shapes.push((self.color, GizmoShape::Sphere { center, radius }));
     }
 
     fn draw_around(&mut self, corners: &[Vec3]) {

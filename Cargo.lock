@@ -1800,6 +1800,7 @@ dependencies = [
  "sf-characters",
  "sf-maps",
  "sf-physics",
+ "sf-runtime",
  "sf-stage",
 ]
 

@@ -7,14 +7,14 @@ use crate::{
 const PRESSED: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, Default)]
-enum WaitFor<T> {
+enum DetectPhase<T> {
     #[default]
     InitialRelease,
     ControlPress,
     ControlRelease(T),
 }
 
-impl<T: Copy> WaitFor<T> {
+impl<T: Copy> DetectPhase<T> {
     fn listen(&mut self, is_pressed: impl Fn(T) -> bool, listen_for_control: impl FnOnce() -> Option<T>) -> Option<T> {
         if let Self::ControlRelease(found) = *self
             && !is_pressed(found)
@@ -31,11 +31,16 @@ impl<T: Copy> WaitFor<T> {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct UnknownDeviceBindingSourceListener {
+    detect_phase: DetectPhase<UnknownDeviceControl>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct BindingSourceListeners {
-    device: WaitFor<InputControlType>,
-    unknown_device: WaitFor<UnknownDeviceControl>,
-    key: WaitFor<KeyCombo>,
-    mouse: WaitFor<Mouse>,
+    device: DetectPhase<InputControlType>,
+    unknown_device: UnknownDeviceBindingSourceListener,
+    key: DetectPhase<KeyCombo>,
+    mouse: DetectPhase<Mouse>,
 }
 
 impl BindingSourceListeners {
@@ -78,7 +83,7 @@ impl BindingSourceListeners {
                 pressed.map(|control| control.target)
             },
         )?;
-        self.device = WaitFor::default();
+        self.device = DetectPhase::default();
         Some(BindingSource::Device(found))
     }
 
@@ -89,16 +94,17 @@ impl BindingSourceListeners {
         manager: &mut InputManager,
         input: &impl Input,
     ) -> Option<BindingSource> {
-        let own = device.and_then(|id| manager.unity_device_mut(id)).filter(|own| !own.device.is_known)?;
+        let id = device?;
+        let device = manager.device(id).filter(|device| !device.is_known)?;
         if !options.include_unknown_controllers {
             return None;
         }
-        let is_still_pressed = match self.unknown_device {
-            WaitFor::ControlRelease(found) => absolute_is_over_threshold(found.get_value(Some(&own.device)), PRESSED),
+        let is_still_pressed = match self.unknown_device.detect_phase {
+            DetectPhase::ControlRelease(found) => absolute_is_over_threshold(found.get_value(Some(device)), PRESSED),
             _ => false,
         };
-        let pressed = || own.get_first_pressed_button(input).or_else(|| own.get_first_pressed_analog(input));
-        let found = self.unknown_device.listen(|_| is_still_pressed, pressed)?;
+        let found =
+            self.unknown_device.detect_phase.listen(|_| is_still_pressed, || manager.get_first_pressed(id, input))?;
         self.reset_unknown_device(manager, input);
         Some(BindingSource::UnknownDevice(found))
     }
@@ -112,7 +118,7 @@ impl BindingSourceListeners {
             (combo.include_count() > 0).then_some(combo)
         };
         let found = self.key.listen(|combo| combo.is_pressed(input), detect)?;
-        self.key = WaitFor::default();
+        self.key = DetectPhase::default();
         Some(BindingSource::Key(found))
     }
 
@@ -122,12 +128,12 @@ impl BindingSourceListeners {
         }
         let pressed = || Mouse::ALL.into_iter().find(|mouse| mouse.button_is_pressed(input));
         let found = self.mouse.listen(|mouse| mouse.button_is_pressed(input), pressed)?;
-        self.mouse = WaitFor::default();
+        self.mouse = DetectPhase::default();
         Some(BindingSource::Mouse(found))
     }
 
     fn reset_unknown_device(&mut self, manager: &mut InputManager, input: &impl Input) {
-        self.unknown_device = WaitFor::default();
+        self.unknown_device = UnknownDeviceBindingSourceListener::default();
         manager.take_snapshot_on_unknown_devices(input);
     }
 

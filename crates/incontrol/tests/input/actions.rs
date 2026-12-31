@@ -241,7 +241,7 @@ impl Table {
         for change in set.take_binding_changes() {
             let (what, index, source) = match change {
                 BindingChange::Added(index, source) => ("bound", index, source),
-                BindingChange::Rejected(index, source) => ("rejected", index, source),
+                BindingChange::Rejected(index, source, _) => ("rejected", index, source),
             };
             writeln!(text, "{what} {} {:?}", set.action(index).name, source.binding_source_type())?;
         }
@@ -332,9 +332,9 @@ fn the_actions_of_a_player_are_the_ones_of_the_game() {
             desk.change(frame);
             desk.change_keys();
         }
-        table.manager.invert_y_axis = frame % 1000 >= 900;
+        table.manager.options.invert_y_axis = frame % 1000 >= 900;
         if let 50 | 53 = frame % 307 {
-            table.manager.set_enabled(frame % 307 == 53);
+            table.manager.set_enabled(frame % 307 == 53).expect("it is set up");
         }
         if frame.is_multiple_of(FRAMES_BETWEEN_CHANGES) {
             table.change(&mut desk.dice, text)?;
@@ -342,7 +342,7 @@ fn the_actions_of_a_player_are_the_ones_of_the_game() {
         if is_calm && frame.is_multiple_of(FRAMES_BETWEEN_LISTENING) {
             table.listen(&mut desk, text)?;
         }
-        table.manager.update_internal(&desk);
+        table.manager.update_internal(&desk).expect("no device fails");
         table.note_binding_changes(text)?;
         table.note(frame, &desk, text)
     });

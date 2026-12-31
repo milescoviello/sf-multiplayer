@@ -11,6 +11,42 @@ const fn from_to(value0: f32, value1: f32) -> InputRange {
     InputRange { value0, value1, is_none: false }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InputRangeType {
+    #[default]
+    None,
+    MinusOneToOne,
+    OneToMinusOne,
+    ZeroToOne,
+    ZeroToMinusOne,
+    OneToZero,
+    MinusOneToZero,
+    ZeroToNegativeInfinity,
+    ZeroToPositiveInfinity,
+    Everything,
+}
+
+impl InputRangeType {
+    const ALL: [Self; 10] = [
+        Self::None,
+        Self::MinusOneToOne,
+        Self::OneToMinusOne,
+        Self::ZeroToOne,
+        Self::ZeroToMinusOne,
+        Self::OneToZero,
+        Self::MinusOneToZero,
+        Self::ZeroToNegativeInfinity,
+        Self::ZeroToPositiveInfinity,
+        Self::Everything,
+    ];
+}
+
+impl From<InputRangeType> for InputRange {
+    fn from(range_type: InputRangeType) -> Self {
+        Self::BY_TYPE[range_type as usize]
+    }
+}
+
 impl InputRange {
     pub const NONE: Self = Self { value0: 0.0, value1: 0.0, is_none: true };
     pub const MINUS_ONE_TO_ONE: Self = from_to(-1.0, 1.0);
@@ -35,6 +71,11 @@ impl InputRange {
         Self::ZERO_TO_POSITIVE_INFINITY,
         Self::EVERYTHING,
     ];
+
+    pub fn range_type(&self) -> InputRangeType {
+        let place = Self::BY_TYPE.iter().position(|own| own == self);
+        place.map_or(InputRangeType::None, |place| InputRangeType::ALL[place])
+    }
 
     pub fn includes(&self, value: f32) -> bool {
         !self.excludes(value)

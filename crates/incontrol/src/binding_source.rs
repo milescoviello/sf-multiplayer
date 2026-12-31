@@ -1,5 +1,5 @@
 use crate::binding_storage::{BindingReader, BindingWriter, BindingsUnreadable};
-use crate::utility::target_is_standard;
+use crate::utility::{is_not_zero, target_is_standard};
 use crate::{
     Input, InputControlType, InputDevice, InputDeviceClass, InputDeviceStyle, InputRange, Key, KeyCombo, Mouse,
     UnknownDeviceControl,
@@ -54,7 +54,7 @@ impl BindingSource {
     pub fn name(&self, device: Option<&InputDevice>) -> String {
         let handle = |control: InputControlType| {
             let found = device.and_then(|device| device.get_control(control));
-            found.map_or_else(|| format!("{control:?}"), |control| control.handle.clone().into_owned())
+            found.map_or_else(|| control.name(), |control| control.handle.clone().into_owned())
         };
         match self {
             Self::Device(control) => handle(*control),
@@ -113,6 +113,25 @@ impl BindingSource {
             Self::Key(_) => 0.0,
             Self::Mouse(control) => control.get_value(input),
             Self::UnknownDevice(own) => own.get_value(device),
+        }
+    }
+
+    pub fn get_state(&self, device: Option<&InputDevice>, input: &impl Input) -> bool {
+        match self {
+            Self::Device(control) => {
+                device.and_then(|device| device.get_control(*control)).is_some_and(|control| control.is_pressed())
+            }
+            Self::Key(combo) => combo.is_pressed(input),
+            Self::Mouse(_) | Self::UnknownDevice(_) => is_not_zero(self.get_value(device, input)),
+        }
+    }
+
+    pub fn hash_code(&self) -> i32 {
+        match self {
+            Self::Device(control) => *control as i32,
+            Self::Key(combo) => combo.hash_code(),
+            Self::Mouse(control) => *control as i32,
+            Self::UnknownDevice(own) => own.hash_code(),
         }
     }
 

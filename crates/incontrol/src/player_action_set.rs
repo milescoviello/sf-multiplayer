@@ -1,7 +1,7 @@
 use crate::binding_storage::{BindingReader, BindingWriter, BindingsUnreadable};
 use crate::{
-    BindingListenOptions, BindingSource, DeviceId, Directions, Input, InputDevice, InputManager, LastInput,
-    PlayerAction, PlayerOneAxisAction, PlayerTwoAxisAction, Tick,
+    BindingListenOptions, BindingSource, BindingSourceRejectionType, DeviceId, Directions, Input, InputDevice,
+    InputManager, LastInput, Listeners, PlayerAction, PlayerOneAxisAction, PlayerTwoAxisAction, Tick, UserData,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -16,12 +16,14 @@ pub struct OneAxisActionIndex(usize);
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BindingChange {
     Added(ActionIndex, BindingSource),
-    Rejected(ActionIndex, BindingSource),
+    Rejected(ActionIndex, BindingSource, BindingSourceRejectionType),
 }
 
 #[derive(Clone, Debug)]
 pub struct PlayerActionSet {
     pub last_input: LastInput,
+    pub user_data: UserData,
+    pub on_last_input_type_changed: Listeners,
     actions: Vec<PlayerAction>,
     one_axis_actions: Vec<PlayerOneAxisAction>,
     two_axis_actions: Vec<PlayerTwoAxisAction>,
@@ -40,6 +42,8 @@ impl Default for PlayerActionSet {
     fn default() -> Self {
         Self {
             last_input: LastInput::default(),
+            user_data: None,
+            on_last_input_type_changed: Listeners::default(),
             actions: vec![],
             one_axis_actions: vec![],
             two_axis_actions: vec![],
@@ -93,6 +97,10 @@ impl PlayerActionSet {
         &self.one_axis_actions[index.0]
     }
 
+    pub fn one_axis_action_mut(&mut self, index: OneAxisActionIndex) -> &mut PlayerOneAxisAction {
+        &mut self.one_axis_actions[index.0]
+    }
+
     pub fn two_axis_action(&self, index: TwoAxisActionIndex) -> &PlayerTwoAxisAction {
         &self.two_axis_actions[index.0]
     }
@@ -135,7 +143,11 @@ impl PlayerActionSet {
         for action in &mut self.two_axis_actions {
             action.update(&self.actions, tick);
         }
+        let is_another_type = last_input.input_type != self.last_input.input_type;
         self.last_input = last_input;
+        if is_another_type {
+            self.on_last_input_type_changed.tell(last_input.input_type);
+        }
     }
 
     pub(crate) fn start_listening_for_binding(&mut self, index: ActionIndex, replaced: Option<BindingSource>) {
@@ -174,7 +186,8 @@ impl PlayerActionSet {
             !options.allow_duplicate_bindings_per_set && self.has_binding(&found)
         };
         if is_rejected {
-            self.binding_changes.push(BindingChange::Rejected(index, found));
+            let rejection = BindingSourceRejectionType::DuplicateBindingOnActionSet;
+            self.binding_changes.push(BindingChange::Rejected(index, found, rejection));
             return;
         }
         self.stop_listening_for_binding(index);

@@ -1,12 +1,16 @@
+use std::any::Any;
 use std::ops::Deref;
+use std::rc::Rc;
 
 use crate::binding_storage::{BindingReader, BindingWriter, BindingsUnreadable};
 use crate::{
     BindingListenOptions, BindingSource, BindingSourceType, DeviceId, Input, InputControlType, InputDevice,
-    InputDeviceClass, InputDeviceStyle, OneAxisInputControl, Tick,
+    InputDeviceClass, InputDeviceStyle, Listeners, OneAxisInputControl, Tick,
 };
 
 const JITTER_THRESHOLD: f32 = 0.05;
+
+pub type UserData = Option<Rc<dyn Any>>;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LastInput {
@@ -27,6 +31,8 @@ pub struct PlayerAction {
     axis: OneAxisInputControl,
     pub name: String,
     pub last_input: LastInput,
+    pub user_data: UserData,
+    pub on_last_input_type_changed: Listeners,
     pub listen_options: Option<BindingListenOptions>,
     default_bindings: Vec<BindingSource>,
     regular_bindings: Vec<Bound>,
@@ -56,6 +62,8 @@ impl PlayerAction {
             axis: OneAxisInputControl::raw(),
             name: name.to_owned(),
             last_input: LastInput::default(),
+            user_data: None,
+            on_last_input_type_changed: Listeners::default(),
             listen_options: None,
             default_bindings: vec![],
             regular_bindings: vec![],
@@ -228,7 +236,11 @@ impl PlayerAction {
         if last_input.changed_tick > self.last_input.changed_tick
             && (last_input.input_type != BindingSourceType::MouseBindingSource || moved >= JITTER_THRESHOLD)
         {
+            let is_another_type = last_input.input_type != self.last_input.input_type;
             self.last_input = last_input;
+            if is_another_type {
+                self.on_last_input_type_changed.tell(last_input.input_type);
+            }
         }
         if self.axis.update_tick() > last_update_tick {
             self.active_device = self.device.filter(|_| self.last_input_type_is_device());

@@ -242,7 +242,7 @@ fn play(dice: &mut Dice, answers: &mut Answers) {
         menu.act(dice);
         let Controller { submit_and_cancel, .. } = pad;
         update(&mut menu, Moment { mouse: &mouse, submit_and_cancel, realtime_since_startup: realtime });
-        menu.events.module.update(pad.direction(), tick);
+        menu.events.module.update(pad.direction(), tick).expect("the ticks go on");
         menu.board.step(sf_stage::Frame::of(unscaled));
         menu.tell(answers);
     }

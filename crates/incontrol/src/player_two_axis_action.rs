@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use crate::utility::value_from_sides;
-use crate::{ActionIndex, BindingSourceType, PlayerAction, Tick, TwoAxisInputControl};
+use crate::{ActionIndex, BindingSourceType, Listeners, PlayerAction, Tick, TwoAxisInputControl, UserData};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Directions {
@@ -16,6 +16,8 @@ pub struct PlayerTwoAxisAction {
     axes: TwoAxisInputControl,
     actions: Directions,
     pub last_input_type: BindingSourceType,
+    pub user_data: UserData,
+    pub on_last_input_type_changed: Listeners,
     pub invert_x_axis: bool,
     pub invert_y_axis: bool,
 }
@@ -34,6 +36,8 @@ impl PlayerTwoAxisAction {
             axes: TwoAxisInputControl::raw(),
             actions,
             last_input_type: BindingSourceType::None,
+            user_data: None,
+            on_last_input_type_changed: Listeners::default(),
             invert_x_axis: false,
             invert_y_axis: false,
         }
@@ -61,7 +65,11 @@ impl PlayerTwoAxisAction {
     fn process_action_update(&mut self, action: &PlayerAction) {
         if action.update_tick() > self.axes.update_tick() {
             self.axes.set_update_tick(action.update_tick());
-            self.last_input_type = action.last_input.input_type;
+            let input_type = action.last_input.input_type;
+            if input_type != self.last_input_type {
+                self.last_input_type = input_type;
+                self.on_last_input_type_changed.tell(input_type);
+            }
         }
     }
 }

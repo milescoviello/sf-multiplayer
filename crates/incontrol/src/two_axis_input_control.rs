@@ -1,5 +1,5 @@
 use crate::utility::{apply_circular_dead_zone, clamp01, mathf_max};
-use crate::{OneAxisInputControl, Tick, Vector2};
+use crate::{InputError, OneAxisInputControl, Tick, Vector2};
 
 #[derive(Clone, Debug)]
 pub struct TwoAxisInputControl {
@@ -138,11 +138,17 @@ impl TwoAxisInputControl {
         self.clear_input_state = true;
     }
 
-    pub fn filter(&mut self, control: &Self, tick: Tick) {
-        self.update_with_axes(control.this_value.x, control.this_value.y, tick);
+    pub fn filter(&mut self, control: &Self, tick: Tick) -> Result<(), InputError> {
+        let Vector2 { x, y } = control.this_value;
+        if self.left.is_ahead_of(tick) {
+            self.take_the_axes(x, y);
+            return Err(InputError::EarlierTick);
+        }
+        self.update_with_axes(x, y, tick);
+        Ok(())
     }
 
-    pub fn update_with_axes(&mut self, x: f32, y: f32, tick: Tick) {
+    fn take_the_axes(&mut self, x: f32, y: f32) {
         self.last_state = self.this_state;
         self.last_value = self.this_value;
         self.this_value = if self.raw {
@@ -150,6 +156,10 @@ impl TwoAxisInputControl {
         } else {
             apply_circular_dead_zone(x, y, self.lower_dead_zone, self.upper_dead_zone)
         };
+    }
+
+    pub fn update_with_axes(&mut self, x: f32, y: f32, tick: Tick) {
+        self.take_the_axes(x, y);
         let Vector2 { x, y } = self.this_value;
         self.left.commit_with_value(mathf_max(0.0, -x), tick);
         self.right.commit_with_value(mathf_max(0.0, x), tick);

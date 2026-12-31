@@ -17,7 +17,7 @@ fn change_a_bucket(
     dice: &mut Dice,
     told: &mut Answers,
 ) -> Result<(), InvalidCast> {
-    let part = whole as f32 + 0.5;
+    let part = ((f64::from(whole) + 0.5) / 7.0) as f32;
     let changed = |calls: Vec<usize>, value: String, told: &mut Answers| {
         for turn in calls {
             told.say(format_args!("changed {turn} {key} {value}"));

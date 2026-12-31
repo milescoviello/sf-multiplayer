@@ -403,7 +403,7 @@ impl Scene {
             }
             9 => self.touch().enable_controls_on_touch = dice.chance(),
             10 | 11 => self.draw_all(dice, answers),
-            12 => self.manager.invert_y_axis = dice.chance(),
+            12 => self.manager.options.invert_y_axis = dice.chance(),
             13 => take_by_hand(self.touch().child_mut(index), dice),
             _ => {}
         }
@@ -419,8 +419,9 @@ impl Scene {
         for index in 0..touch.children().len() {
             touch.on_draw_gizmos_selected(index, sees_layers, is_playing, &mut gizmos);
         }
-        for line in gizmos.lines {
-            answers.say(format_args!("line {} {} {}", bits(line.color), deep(line.from), deep(line.to)));
+        for (color, shape) in gizmos.shapes {
+            let GizmoShape::Line { from, to } = shape else { unreachable!("the touch controls draw lines") };
+            answers.say(format_args!("line {} {} {}", bits(color), deep(from), deep(to)));
         }
     }
 
@@ -485,7 +486,7 @@ impl Scene {
         self.touch().view.realtime_since_startup = realtime_since_startup;
         self.act(dice, answers);
         self.put_fingers(dice);
-        self.manager.update_internal(&self.clock);
+        self.manager.update_internal(&self.clock).expect("nothing fails here");
         if self.is_manager_on {
             self.touch().update();
         }

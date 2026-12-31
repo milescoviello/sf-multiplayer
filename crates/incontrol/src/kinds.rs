@@ -54,3 +54,29 @@ pub enum NativeDeviceTransportType {
     Usb,
     Bluetooth,
 }
+
+impl NativeDeviceDriverType {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Unknown => "Unknown",
+            Self::Hid => "HID",
+            Self::Usb => "USB",
+            Self::Bluetooth => "Bluetooth",
+            Self::XInput => "XInput",
+            Self::DirectInput => "DirectInput",
+            Self::RawInput => "RawInput",
+        }
+    }
+}
+
+impl InputDeviceStyle {
+    pub fn name(self) -> String {
+        match self {
+            Self::AmazonFireTv => "AmazonFireTV".into(),
+            Self::NvidiaShield => "NVIDIAShield".into(),
+            Self::NintendoNes => "NintendoNES".into(),
+            Self::NintendoSnes => "NintendoSNES".into(),
+            _ => format!("{self:?}"),
+        }
+    }
+}

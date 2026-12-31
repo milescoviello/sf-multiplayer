@@ -30,8 +30,8 @@ static partial class Chat
         Engine.Instead(typeof(CodeAnimation), new Action<CodeAnimation>(Play).Method);
         Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer, string>(OnTalked).Method);
         answers.Row("DontBeRude", 200, _ => Censor());
-        answers.Row("ChatManager", 60, _ => Talk());
         BeginToType();
+        answers.Row("ChatManager", 60, _ => Talk());
         answers.Row("TMP_InputField", 100, _ => Type());
         Sounds.Told = words => { };
     }

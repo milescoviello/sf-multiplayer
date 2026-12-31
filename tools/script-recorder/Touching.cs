@@ -102,17 +102,17 @@ class Touching
 
     static Vector3 ToTheView(Vector3 at) => new Vector3(at.x / 1280f, at.y / 720f, at.z);
 
-    static string Text(float number) => float.IsNaN(number) ? "NaN" : BitConverter.ToUInt32(BitConverter.GetBytes(number), 0).ToString("x8");
+    public static string Text(float number) => float.IsNaN(number) ? "NaN" : BitConverter.ToUInt32(BitConverter.GetBytes(number), 0).ToString("x8");
 
-    static string Text(params float[] numbers) => string.Join(",", numbers.Select(Text).ToArray());
+    public static string Text(params float[] numbers) => string.Join(",", numbers.Select(Text).ToArray());
 
-    static string Text(Vector2 at) => Text(at.x, at.y);
+    public static string Text(Vector2 at) => Text(at.x, at.y);
 
-    static string Text(Vector3 at) => Text(at.x, at.y, at.z);
+    public static string Text(Vector3 at) => Text(at.x, at.y, at.z);
 
-    static string Text(Color color) => Text(color.r, color.g, color.b, color.a);
+    public static string Text(Color color) => Text(color.r, color.g, color.b, color.a);
 
-    static string Text(Rect area) => Text(area.x, area.y, area.width, area.height);
+    public static string Text(Rect area) => Text(area.x, area.y, area.width, area.height);
 
     static float Uneven(int most, float less) => Dice.Roll(most) / 7f - less;
 
@@ -177,6 +177,7 @@ class Touching
     Touching()
     {
         Levels.Start();
+        Objects.Tell = text => { };
         Curves.Clear();
         Drawing.Clear();
         foreach (var known in new[] { Orders, Layers }) known.Clear();
@@ -206,7 +207,7 @@ class Touching
         isMouseUsed = Dice.Chance(3);
     }
 
-    static void BeginTheLibrary()
+    public static void BeginTheLibrary()
     {
         Type one = typeof(SingletonMonoBehavior<TouchManager, InControlManager>), all = typeof(InputManager);
         Answers.Set(one, "hasInstance", false);

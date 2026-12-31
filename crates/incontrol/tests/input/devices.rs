@@ -78,32 +78,33 @@ fn controllers_give_the_input_that_they_give_in_the_game() {
     let mut metas = HashMap::new();
     let found = record("devices", |frame, text| {
         desk.change(frame);
-        manager.invert_y_axis = frame >= 5000;
-        manager.suspend_in_background = frame >= 4000;
+        manager.options.invert_y_axis = frame >= 5000;
+        manager.options.suspend_in_background = frame >= 4000;
         if frame == 3000 {
             desk.unplug_pads();
-            manager.reload(&desk);
+            manager.reload(&desk).expect("no device fails");
             manager.take_device_changes();
         }
         if frame % 173 == 70 {
-            manager.on_level_was_loaded(&desk);
+            manager.on_level_was_loaded(&desk).expect("no device fails");
         }
         if let 100 | 101 = frame % 211 {
             manager.on_application_focus(frame % 211 == 101);
         }
         if let 50 | 53 = frame % 307 {
-            manager.set_enabled(frame % 307 == 53);
+            manager.set_enabled(frame % 307 == 53).expect("it is set up");
         }
         if frame % 97 == 30 {
             adjust(&mut manager, (frame % 10) as f32 / 10.0);
         }
-        manager.update_internal(&desk);
+        manager.update_internal(&desk).expect("no device fails");
         let changes = manager.take_device_changes();
         metas.extend(manager.devices().map(|device| (device.id, device.meta.clone())));
         for change in changes {
             let (what, id) = match change {
                 DeviceChange::Attached(id) => ("attached", id),
                 DeviceChange::Detached(id) => ("detached", id),
+                DeviceChange::ActiveDeviceChanged(_) => continue,
             };
             writeln!(text, "{what} {}", metas[&id])?;
         }

@@ -8,7 +8,7 @@ use glam::Vec2;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
 use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Resolution, Script, WeaponSelectionHandler};
-use sf_incontrol::{Input, InputManager, Platform, TwoAxisInputControl, submit_and_cancel_of};
+use sf_incontrol::{Input, InputDevice, InputManager, Platform, TwoAxisInputControl};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene, Songs};
 use sf_maps::editor::CustomLevel;
@@ -561,12 +561,14 @@ impl Viewer {
         own.look_through(View::clip_from_menu(aspect), size);
         own.rights.is_network_match = self.online.is_some();
         self.input.begin_a_frame(seconds, self.joins.as_ref().map_or(vec![], Joins::pads));
-        self.input_manager.update_internal(&self.input);
+        self.input_manager.update_internal(&self.input).expect("only controllers of the native library can fail");
+        self.input_manager.take_device_changes();
         self.mouse.position =
             if self.cursor_is_over_the_window { open.in_the_picture(self.cursor) } else { Vec2::splat(-1.0) };
         let (devices, nothing) =
             (self.input_manager.devices().map(Pad::from).collect::<Vec<_>>(), TwoAxisInputControl::default());
-        let active = self.input_manager.active_device();
+        let module = &mut own.event_system.module;
+        let submit_and_cancel = module.read_the_actions(&self.input_manager);
         let presses = Presses {
             escape: std::mem::take(&mut self.escape_was_pressed),
             left_mouse_button: self.input.mouse_button(0),
@@ -574,8 +576,8 @@ impl Viewer {
             devices: &devices,
             mouse: &std::mem::take(&mut self.mouse),
             active: ActiveDevice {
-                direction: active.map_or(&nothing, |device| device.direction()),
-                submit_and_cancel: active.map_or([false; 2], submit_and_cancel_of),
+                direction: module.device(&self.input_manager).map_or(&nothing, InputDevice::direction),
+                submit_and_cancel,
                 tick: self.input_manager.tick(&self.input),
             },
         };

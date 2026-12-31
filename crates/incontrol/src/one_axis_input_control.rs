@@ -1,5 +1,5 @@
-use crate::utility::{apply_dead_zone, clamp01};
-use crate::{InputControlState, Tick};
+use crate::utility::{apply_dead_zone, clamp01, mathf_max, mathf_min, value_from_sides};
+use crate::{InputControl, InputControlState, Tick};
 
 #[derive(Clone, Debug)]
 pub struct OneAxisInputControl {
@@ -142,6 +142,14 @@ impl OneAxisInputControl {
         self.pending_commit = true;
     }
 
+    pub(crate) fn has_to_be_committed(&self, tick: Tick) -> bool {
+        self.pending_commit && tick.number > self.pending_tick
+    }
+
+    pub(crate) fn is_ahead_of(&self, tick: Tick) -> bool {
+        tick.number < self.pending_tick
+    }
+
     fn prepare_for_update(&mut self, update_tick: u64) {
         debug_assert!(update_tick >= self.pending_tick, "a control cannot go back to an earlier tick");
         debug_assert!(!self.pending_commit || update_tick == self.pending_tick, "the last tick was not committed");
@@ -221,5 +229,12 @@ impl OneAxisInputControl {
     pub fn commit_with_value(&mut self, value: f32, tick: Tick) {
         self.update_with_value(value, tick);
         self.commit(tick);
+    }
+
+    pub fn commit_with_sides(&mut self, negative_side: &InputControl, positive_side: &InputControl, tick: Tick) {
+        self.set_lower_dead_zone(mathf_max(negative_side.lower_dead_zone(), positive_side.lower_dead_zone()));
+        self.set_upper_dead_zone(mathf_min(negative_side.upper_dead_zone(), positive_side.upper_dead_zone()));
+        self.raw = negative_side.raw || positive_side.raw;
+        self.commit_with_value(value_from_sides(negative_side.raw_value(), positive_side.raw_value()), tick);
     }
 }

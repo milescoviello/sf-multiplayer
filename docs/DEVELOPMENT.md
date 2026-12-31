@@ -46,7 +46,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   GAME_DATA RECORDINGS [--details] [MAP...]`. It prints how many steps of each map are the same bits (`--details` names
   the objects that differ), and for every script how many of the maps that have it are the same to the end. It leaves
   out where a canvas is, because the engine places those by the camera. With `| cargo run -p sf-progress -- note maps` the
-  result goes to `docs/compared/maps.toml`. Run it before a merge that touches `characters`, `physics`, `stage` or
+  result goes to `docs/compared/maps.toml`. Run it before a merge that touches `characters`, `physics`, `runtime`, `stage` or
   `world`. If the scene threw something into the map, put its scene file beside the recording under the same name. `cargo run -p sf-maps --example scripts -- "<game
   folder>/StickFight_Data" LEVEL...` lists the scripts on every object of a level. `events` also writes which contacts the engine found first;
   the order changes the last digits. `at 40 remove NAME`, `at 40 show NAME`, `at 40 part NAME`, `at 40 kinematic NAME on|off` and `at 40` before any other line change the
@@ -85,7 +85,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   objects inside each other, copies of them, and what is destroyed at the end of a frame, and `Drawing.cs` for the graphics
   card: it writes down each call that the effects on the finished picture make. Each row is a script, its steps
   and a fingerprint of all it answered. `crates/game/tests/scripts` takes the same steps with the same dice in Rust, and so
-  do the tests of the menus in `sf-client`, of the touch controls in `crates/incontrol` and those of `crates/poly2tri`.
+  do the tests of the menus in `sf-client`, of `crates/incontrol` and those of `crates/poly2tri`.
   `SF_TEXTS=FOLDER` keeps the answers of either side to lay them beside each other, `SF_WHY=1` prints why a step failed, `SF_ONLY=NAME`
   records only the scripts whose name begins so.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
@@ -99,7 +99,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   bullet, and in the health, block, weapon, aim and timers of each player; `--details`
   shows the first difference, once from start to end and once with every step started from the recorded one. With
   `| cargo run -p sf-progress -- note plays` the result goes to `docs/compared/plays.toml`. Run it before a merge that
-  touches `characters`, `physics` or `stage`.
+  touches `characters`, `physics`, `runtime` or `stage`.
 - **Matches:** a play with the line `match` starts in the game's own join room and leaves the match to the game: players
   join with `press`, `hurt DAMAGE BY` is a hit by another player, `take` and `fly` do the same as in a play, and the match
   goes on over its maps. `maps NUMBER...`

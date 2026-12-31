@@ -16,6 +16,8 @@ static class Program
         Curves.Begin();
         Sounds.Begin();
         Touching.Begin();
+        Natives.Begin();
+        Library.Begin();
         Settings.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -40,6 +42,8 @@ static class Program
             Touching.Record(answers);
             Achievements.Record(answers);
             Fighters.Record(answers);
+            Natives.Record(answers);
+            Library.Record(answers);
         }
         Environment.Exit(0);
         return 0;

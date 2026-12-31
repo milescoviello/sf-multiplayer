@@ -30,16 +30,19 @@ static class Engine
 
     /// Mono compiles a method when its address is asked for and calls it by that address from then on, so a jump written there
     /// sends every call to the stand-in.
-    public static void Instead(Type type, MethodInfo ours)
+    public static Action Instead(Type type, MethodInfo ours)
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         Type[] taken = ours.GetParameters().Select(own => own.ParameterType).ToArray();
         MethodInfo theirs = type.GetMethods(Any).First(own => own.Name == ours.Name
             && own.GetParameters().Select(given => given.ParameterType).SequenceEqual(taken.Skip(own.IsStatic ? 0 : 1)));
         IntPtr at = theirs.MethodHandle.GetFunctionPointer();
+        var before = new byte[12];
+        Marshal.Copy(at, before, 0, before.Length);
         byte[] jump = { 0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0 };
         BitConverter.GetBytes(ours.MethodHandle.GetFunctionPointer().ToInt64()).CopyTo(jump, 2);
         Marshal.Copy(jump, 0, at, jump.Length);
+        return () => Marshal.Copy(before, 0, at, before.Length);
     }
 
     static IntPtr Pointer(Delegate call)

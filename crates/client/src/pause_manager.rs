@@ -181,7 +181,8 @@ impl PauseManager {
                     self.update_the_keybindings(input);
                 }
                 Script::InputModule => {
-                    self.event_system.module.update(presses.active.direction, presses.active.tick);
+                    let ActiveDevice { direction, tick, .. } = presses.active;
+                    self.event_system.module.update(direction, tick).expect("the ticks never begin again");
                 }
                 Script::EventSystem => {
                     let moment = Moment {

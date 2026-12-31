@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use crate::utility::value_from_sides;
-use crate::{ActionIndex, BindingSourceType, OneAxisInputControl, PlayerAction, Tick};
+use crate::{ActionIndex, BindingSourceType, Listeners, OneAxisInputControl, PlayerAction, Tick, UserData};
 
 #[derive(Clone, Debug)]
 pub struct PlayerOneAxisAction {
@@ -9,6 +9,8 @@ pub struct PlayerOneAxisAction {
     negative_action: ActionIndex,
     positive_action: ActionIndex,
     pub last_input_type: BindingSourceType,
+    pub user_data: UserData,
+    pub on_last_input_type_changed: Listeners,
 }
 
 impl Deref for PlayerOneAxisAction {
@@ -22,7 +24,14 @@ impl Deref for PlayerOneAxisAction {
 impl PlayerOneAxisAction {
     pub(crate) fn new(negative_action: ActionIndex, positive_action: ActionIndex) -> Self {
         let axis = OneAxisInputControl::raw();
-        Self { axis, negative_action, positive_action, last_input_type: BindingSourceType::None }
+        Self {
+            axis,
+            negative_action,
+            positive_action,
+            last_input_type: BindingSourceType::None,
+            user_data: None,
+            on_last_input_type_changed: Listeners::default(),
+        }
     }
 
     pub(crate) fn clear_input_state(&mut self) {
@@ -40,7 +49,11 @@ impl PlayerOneAxisAction {
     fn process_action_update(&mut self, action: &PlayerAction) {
         if action.update_tick() > self.axis.update_tick() {
             self.axis.set_update_tick(action.update_tick());
-            self.last_input_type = action.last_input.input_type;
+            let input_type = action.last_input.input_type;
+            if input_type != self.last_input_type {
+                self.last_input_type = input_type;
+                self.on_last_input_type_changed.tell(input_type);
+            }
         }
     }
 }

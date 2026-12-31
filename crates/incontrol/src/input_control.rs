@@ -32,6 +32,10 @@ impl InputControl {
         Self { axis: OneAxisInputControl::default(), handle: handle.into(), target, passive: false, zero_tick: 0 }
     }
 
+    pub fn with_passive(handle: impl Into<Cow<'static, str>>, target: InputControlType, passive: bool) -> Self {
+        Self { passive, ..Self::new(handle, target) }
+    }
+
     pub fn is_button(&self) -> bool {
         target_is_button(self.target)
     }
