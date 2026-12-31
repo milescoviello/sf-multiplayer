@@ -302,3 +302,6 @@ InitWeaponPickUpOnAwake	200	473f1469630070e0
 AnyInputEvent	60	f26323218baaf3ab
 FollowRotation	100	0e0977af224c6a51
 OrigoMeBro	20	62e093a2fd6a3047
+PunchForce.PlayPunchSound	60	6dd4f6020cfe4e57
+PunchForce.HitStop	60	d12735cb2f1a452c
+CombinedMesh	300	44e25234edaa4d66

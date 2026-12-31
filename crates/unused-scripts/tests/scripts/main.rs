@@ -10,6 +10,7 @@ mod camera;
 mod dynamic_cam;
 mod followers;
 mod fractures;
+mod hit_stop;
 mod leftovers;
 mod letters;
 mod library;
