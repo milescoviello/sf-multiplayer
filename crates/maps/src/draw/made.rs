@@ -4,13 +4,14 @@ use super::{Art, Scene, Shot};
 use crate::extract::hierarchy::Hierarchy;
 use crate::extract::{MAIN_SCENE, Made, everything_made, shaking_camera};
 use crate::managed::Value;
-use crate::model::{Makes, Tree};
+use crate::model::{Makes, NodeId, Tree};
 use crate::unity::{Result, fail};
 
 #[derive(Default)]
 pub struct Pictures {
     pub effects: Vec<Shot>,
     pub spawnables: Vec<Scene>,
+    pub places_in_spawnables: Vec<Vec<NodeId>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -48,7 +49,8 @@ impl Art {
     pub fn makes(&mut self) -> Result<(Makes, Pictures)> {
         let Made { makes, effects, spawnables } = everything_made(&self.files)?;
         let effects = effects.iter().map(|prefab| self.shot_of(prefab)).collect::<Result<_>>()?;
+        let (spawnables, places_in_spawnables): (Vec<_>, _) = spawnables.into_iter().unzip();
         let spawnables = spawnables.iter().map(|prefab| Ok(self.prefab(prefab)?.copy_of(0))).collect::<Result<_>>()?;
-        Ok((makes, Pictures { effects, spawnables }))
+        Ok((makes, Pictures { effects, spawnables, places_in_spawnables }))
     }
 }

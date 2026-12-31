@@ -4,7 +4,7 @@ use fastrand::Rng;
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
-use sf_maps::evaluate;
+use sf_maps::{NodeId, evaluate};
 
 use crate::enable_particle_if_active::EnableParticleIfActive;
 use crate::figure::Outline;
@@ -27,8 +27,15 @@ pub struct Saw {
 }
 
 #[derive(Clone, Debug)]
+pub struct LevelNow {
+    pub places: HashMap<usize, Affine3A>,
+    pub switched: HashMap<usize, bool>,
+}
+
+#[derive(Clone, Debug)]
 pub struct Made {
     pub id: u64,
+    pub level: Option<LevelNow>,
     pub saw: Option<Saw>,
     pub thing: Thing,
     pub root: Affine3A,
@@ -46,6 +53,30 @@ pub struct Made {
     pub glows: bool,
 }
 
+impl Made {
+    pub fn new(id: u64, thing: Thing, root: Affine3A) -> Self {
+        Self {
+            id,
+            level: None,
+            saw: None,
+            thing,
+            root,
+            bodies: vec![],
+            is_hurting: false,
+            size: 1.0,
+            hole: None,
+            beams: vec![],
+            moved_parts: vec![],
+            switched_parts: vec![],
+            on_the_root: vec![],
+            switched_on: vec![],
+            switched_off: vec![],
+            flashes: 0,
+            glows: false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lit {
     pub device: u64,
@@ -56,6 +87,7 @@ pub struct Lit {
 
 struct Kind {
     sight: Sight,
+    nodes_of_the_tree: Vec<usize>,
     sources: Vec<usize>,
     bodies: Vec<usize>,
     drawn: Vec<usize>,
@@ -76,6 +108,7 @@ struct Kind {
 
 struct Shown {
     thing: Thing,
+    is_on: Option<Vec<bool>>,
     saw: Option<Saw>,
     world: Vec<Affine3A>,
     seen: Seen,
@@ -137,6 +170,7 @@ impl Kind {
         let flash = scene.particles.iter().map(|own| own.node).find(|node| sight.placed.shown[*node]);
         Self {
             sight,
+            nodes_of_the_tree: Vec::new(),
             sources: scene.sources.clone(),
             bodies: nodes().filter(|node| scene.nodes[*node].mass.is_some()).collect(),
             drawn: nodes().filter(|node| is_drawn(scene, *node)).collect(),
@@ -157,6 +191,9 @@ impl Kind {
     }
 
     fn is_shown(&self, node: usize, shown: &Shown) -> bool {
+        if let Some(is_on) = &shown.is_on {
+            return is_on[node];
+        }
         let is_on = |node: &usize| {
             let is_late = || self.enabled_after.iter().any(|(own, after)| own == node && shown.age >= *after);
             let switched = self.switched_parts.iter().position(|own| own == node);
@@ -183,7 +220,14 @@ impl Kind {
         }
     }
 
+    fn in_the_scene<T: Copy>(&self, of_the_tree: &HashMap<usize, T>) -> HashMap<usize, T> {
+        of_the_tree.iter().filter_map(|(node, own)| Some((*self.nodes_of_the_tree.get(*node)?, *own))).collect()
+    }
+
     fn world(&self, made: &Made) -> Vec<Affine3A> {
+        if let Some(level) = &made.level {
+            return self.sight.placed.with(&self.in_the_scene(&level.places));
+        }
         let mut world = self.sight.placed.changed(|node, placed| {
             if let Some(saw) = &made.saw
                 && let Some(local) = self.sources.get(node).and_then(|source| saw.locals.get(source))
@@ -227,6 +271,17 @@ impl Devices {
         Self { kinds, gravity, shown: BTreeMap::new(), random: Rng::new(), fire_began: false, sparks }
     }
 
+    #[must_use]
+    pub fn with_the_places_in_spawnables(mut self, places: &[Vec<NodeId>]) -> Self {
+        for (object, places) in places.iter().enumerate() {
+            if let Some(kind) = self.kinds.get_mut(&Thing::Made(Source::Spawned(object))) {
+                let in_the_scene = |place: &NodeId| kind.sources.iter().position(|source| *source == *place as usize);
+                kind.nodes_of_the_tree = places.iter().filter_map(in_the_scene).collect();
+            }
+        }
+        self
+    }
+
     pub fn follow(&mut self, made: &[Made], lit: &[Lit], seconds: f32) {
         self.shown.retain(|id, _| made.iter().any(|made| made.id == *id));
         for made in made {
@@ -235,6 +290,7 @@ impl Devices {
             self.fire_began |= kind.is_fire && !self.shown.contains_key(&made.id);
             let shown = self.shown.entry(made.id).or_insert_with(|| Shown {
                 thing: made.thing,
+                is_on: None,
                 saw: None,
                 seen: kind.sight.begin(&world, self.gravity, &mut self.random),
                 world: vec![],
@@ -247,6 +303,8 @@ impl Devices {
                 hole: None,
             });
             shown.age += seconds;
+            shown.is_on =
+                made.level.as_ref().map(|level| kind.sight.placed.shown_with(&kind.in_the_scene(&level.switched)));
             shown.saw.clone_from(&made.saw);
             shown.switched_on.clone_from(&made.switched_on);
             shown.switched_off.clone_from(&made.switched_off);
@@ -355,7 +413,7 @@ mod tests {
     use sf_characters::Source;
     use sf_maps::draw::{Node, Scene};
 
-    use super::{Devices, Made, Thing};
+    use super::{Devices, LevelNow, Made, Thing};
 
     fn node(parent: Option<usize>, active: bool) -> Node {
         Node {
@@ -379,22 +437,9 @@ mod tests {
         let mut devices = Devices::new(std::iter::once((thing, &scene)), 0, -20.0);
         let mut seen_after = |away: f32, is_on: bool| {
             let made = Made {
-                id: 1,
-                saw: None,
-                thing,
-                root: Affine3A::from_translation(Vec3::Y),
-                bodies: vec![],
-                is_hurting: false,
-                size: 1.0,
-                hole: None,
-                beams: vec![],
                 moved_parts: vec![Affine3A::from_translation(Vec3::new(0.0, 1.0, away))],
                 switched_parts: vec![is_on],
-                on_the_root: vec![],
-                switched_on: vec![],
-                switched_off: vec![],
-                flashes: 0,
-                glows: false,
+                ..Made::new(1, thing, Affine3A::from_translation(Vec3::Y))
             };
             devices.follow(&[made], &[], 0.1);
             let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
@@ -403,5 +448,20 @@ mod tests {
         assert_eq!(seen_after(-25.0, false), ([-25.0; 2], false));
         assert_eq!(seen_after(-3.0, true), ([-3.0; 2], true));
         assert_eq!(seen_after(0.0, false), ([0.0; 2], false));
+    }
+
+    #[test]
+    fn what_a_map_spawns_is_drawn_where_its_own_level_has_it() {
+        let nodes = vec![node(None, true), node(Some(0), true), node(Some(1), true)];
+        let scene = Scene { nodes, sources: vec![0, 1, 2], ..Scene::default() };
+        let thing = Thing::Made(Source::Spawned(0));
+        let mut devices =
+            Devices::new(std::iter::once((thing, &scene)), 0, -20.0).with_the_places_in_spawnables(&[vec![0, 2]]);
+        let at = |away: f32| Affine3A::from_translation(Vec3::Z * away);
+        let level = LevelNow { places: [(0, at(-8.0)), (1, at(-3.0))].into(), switched: [(1, false)].into() };
+        devices.follow(&[Made { level: Some(level), ..Made::new(1, thing, at(-8.0)) }], &[], 0.1);
+        let (kind, shown) = (&devices.kinds[&thing], &devices.shown[&1]);
+        assert_eq!([0, 1, 2].map(|part| shown.world[part].translation.z), [-8.0, -8.0, -3.0]);
+        assert_eq!([0, 1, 2].map(|part| kind.is_shown(part, shown)), [true, true, false]);
     }
 }

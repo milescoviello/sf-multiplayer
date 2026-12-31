@@ -12,7 +12,7 @@ use std::path::Path;
 
 use crate::levels::Levels;
 use crate::managed::{Settings, Value};
-use crate::model::{GameMap, Makes, MapPack, PhysicsSettings, Tree};
+use crate::model::{GameMap, Makes, MapPack, NodeId, PhysicsSettings, Tree};
 use crate::unity::{GameFiles, LocalPointer, Pointer, Reader, Result, fail};
 pub(crate) use hierarchy::Hierarchy;
 pub(crate) use tree::TreeReader;
@@ -37,7 +37,7 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
     let prefabs = prefabs(&files, &main)?;
     let names = spawnable_names(&prefabs);
     let mut reader = TreeReader::new(&files, &names);
-    let mut makes = what_is_made(&mut reader, &prefabs)?;
+    let (mut makes, _) = what_is_made(&mut reader, &prefabs)?;
     let weapons = weapons::weapons(&files, &main, &prefabs.character)?;
     let weapon_tiers = start_scene::weapon_tiers(&files, &main)?;
     let levels = levels(&files, &main)?;
@@ -64,7 +64,7 @@ pub fn extract(game_data: &Path) -> Result<Extracted> {
 pub(crate) struct Made {
     pub(crate) makes: Makes,
     pub(crate) effects: Vec<Pointer>,
-    pub(crate) spawnables: Vec<Pointer>,
+    pub(crate) spawnables: Vec<(Pointer, Vec<NodeId>)>,
 }
 
 pub fn makes(game_data: &Path) -> Result<Makes> {
@@ -72,15 +72,17 @@ pub fn makes(game_data: &Path) -> Result<Makes> {
 }
 
 /// Effects are numbered as they are met, so every reading starts with these to give them the same numbers.
-fn what_is_made(reader: &mut TreeReader, prefabs: &Prefabs) -> Result<Makes> {
-    let mut makes = Makes::default();
+fn what_is_made(reader: &mut TreeReader, prefabs: &Prefabs) -> Result<(Makes, Vec<Vec<NodeId>>)> {
+    let (mut makes, mut places) = (Makes::default(), Vec::new());
     for (name, prefab) in &prefabs.spawnable {
-        makes.spawnables.push(reader.tree(name, &Hierarchy::prefab(reader.files, prefab)?)?);
+        let (tree, places_in_file) = reader.tree_and_places(name, &Hierarchy::prefab(reader.files, prefab)?)?;
+        makes.spawnables.push(tree);
+        places.push(places_in_file);
     }
     makes.shots = weapons::shots(reader, &prefabs.character)?;
     let present = Hierarchy::prefab(reader.files, &reader.files.resource(PRESENT)?)?;
     makes.present = Some(reader.tree("Present", &present)?);
-    Ok(makes)
+    Ok((makes, places))
 }
 
 pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
@@ -88,9 +90,9 @@ pub(crate) fn everything_made(files: &GameFiles) -> Result<Made> {
     let prefabs = prefabs(files, &main)?;
     let names = spawnable_names(&prefabs);
     let mut reader = TreeReader::new(files, &names);
-    let mut makes = what_is_made(&mut reader, &prefabs)?;
+    let (mut makes, places) = what_is_made(&mut reader, &prefabs)?;
     makes.effects = reader.effects;
-    let spawnables = prefabs.spawnable.into_iter().map(|(_, prefab)| prefab).collect();
+    let spawnables = prefabs.spawnable.into_iter().map(|(_, prefab)| prefab).zip(places).collect();
     Ok(Made { makes, effects: reader.effect_prefabs, spawnables })
 }
 
