@@ -61,6 +61,11 @@ static class Settings
         Frame = 1;
         Preferences.Clear();
         Written.Clear();
+        Sow(seed);
+    }
+
+    public static void Sow(int seed)
+    {
         Generator[0] = (uint)seed;
         for (int i = 1; i < 4; i++) Generator[i] = unchecked(Generator[i - 1] * 1812433253u + 1);
     }

@@ -155,3 +155,11 @@ ExampleWheelController	60	2753f29a666ff7a6
 SteamDataAttribution	150	2e4b6858b967ba54
 TMPro.TMP_TextEventHandler	100	b9db435313967dd3
 TMPro.TMP_DigitValidator	100	b3226e2340cb3153
+LevelEditor.MapSpace	200	a96643b0865787c1
+LevelEditor.MapGrid	40	6a55f21bbce6b553
+LevelEditor.LevelToolsHandler	100	54ff280cb4b3732a
+LevelEditor.LevelEditorInputManager	100	725b4bab4af82093
+LevelEditor.InterfaceManager	60	f7bce27bc1600be3
+LevelEditor.MapSizeHandler	100	7243eae31fe1bdea
+LevelEditor.SpikeRotateFromNormal	200	cb01e7dfcadbe691
+LevelEditor.LevelManager	200	7cc4da65f7d556fa

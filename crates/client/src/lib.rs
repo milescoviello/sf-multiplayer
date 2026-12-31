@@ -15,8 +15,6 @@ pub mod devices;
 #[cfg(test)]
 #[path = "../../game/tests/scripts/dice.rs"]
 mod dice;
-pub mod editor_load_save;
-pub mod editor_load_save_ui;
 pub mod event_system;
 pub mod extended_input_module;
 pub mod fight;
@@ -33,8 +31,6 @@ pub mod keybinding_text;
 pub mod keys;
 pub mod laser_audio_handler;
 pub mod letters;
-pub mod level_creator;
-pub mod level_manager;
 pub mod line;
 pub mod link;
 pub mod loading_screen;
