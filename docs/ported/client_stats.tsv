@@ -3,3 +3,6 @@ ClientStats..ctor#2	inline	crates/game/src/client_stats.rs::ClientStats::clear	i
 ClientStats.AddKill	port	crates/game/src/client_stats.rs::ClientStats::add_kill		recorded in crates/game/tests/online/packets.tsv#ClientStats.AddKill
 ClientStats.AddDeath	port	crates/game/src/client_stats.rs::ClientStats::add_death		recorded in crates/game/tests/online/packets.tsv#ClientStats.AddDeath
 ClientStats.Clear	port	crates/game/src/client_stats.rs::ClientStats::clear		recorded in crates/game/tests/online/packets.tsv#ClientStats.Clear
+ClientStats.get_Kills	inline	crates/game/src/client_stats.rs::ClientStats::clear	the field kills	recorded in crates/game/tests/online/packets.tsv#ClientStats..ctor#2
+ClientStats.get_Deaths	inline	crates/game/src/client_stats.rs::ClientStats::clear	the field deaths	recorded in crates/game/tests/online/packets.tsv#ClientStats..ctor#2
+ClientStats.get_Points	inline	crates/game/src/client_stats.rs::ClientStats::clear	the field points	recorded in crates/game/tests/online/packets.tsv#ClientStats..ctor#2

@@ -4,7 +4,7 @@ use sf_protocol::MsgType;
 use super::clients::ping_all_users;
 use super::elsewhere::{Elsewhere, Leap, WeaponFacts, WeaponToMake};
 use super::numbers::Shared;
-use super::spawning::{SHALL_SYNC_POSITION, WEAPON};
+use super::spawning::SpawnableObjectType;
 use crate::binary_reader::BinaryReader;
 use crate::callback::Thrown;
 use crate::network_player;
@@ -90,14 +90,15 @@ pub fn on_weapon_spawned(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), T
     const AS_PRESENT: u8 = 1;
     let mut data = BinaryReader::new(data);
     let (weapon, y, z) = (data.u8()?, data.i8()?, data.i8()?);
-    let (weapon_spawn_id, index, how) = (data.u16()?, data.u16()?, data.u8()?);
+    let (weapon_spawn_id, index) = (data.u16()?, data.u16()?);
+    let how = if game.manager().is_on_sockets { None } else { Some(data.u8()?) };
     let place = vec3(0.0, y.into(), z.into());
     let weapon = game.instantiate_weapon(WeaponToMake::OfTheSelection(weapon), place, None);
     let weapon = weapon.ok_or(Thrown::NullReference)?;
     enter_the_list(game, weapon, weapon_spawn_id);
     sync(game, weapon, index, false, 0.0);
     ping_all_users(game);
-    if how == AS_PRESENT {
+    if how == Some(AS_PRESENT) {
         game.change_to_present(weapon);
     }
     Ok(())
@@ -135,9 +136,9 @@ pub fn on_weapon_dropped(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), T
 pub fn on_object_spawned(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
     let mut data = BinaryReader::new(data);
     let (object, y, z) = (data.u16()?, data.f32()?, data.f32()?);
-    let (turn, kind) = (data.vector()?, data.u8()?);
-    let is_a_weapon = kind & WEAPON != 0;
-    let index = if kind & SHALL_SYNC_POSITION != 0 { Some(data.u16()?) } else { None };
+    let (turn, kind) = (data.vector()?, SpawnableObjectType(data.u8()?));
+    let is_a_weapon = kind.has_flag(SpawnableObjectType::WEAPON);
+    let index = if kind.has_flag(SpawnableObjectType::SHALL_SYNC_POSITION) { Some(data.u16()?) } else { None };
     let weapon_spawn_id = if is_a_weapon { Some(data.u16()?) } else { None };
     let made = game.instantiate_network_object(object, vec3(0.0, y, z), turn).ok_or(Thrown::NullReference)?;
     if let Some(index) = index {
@@ -159,7 +160,9 @@ pub fn on_ground_weapons_init(game: &mut impl Elsewhere, data: &[u8]) -> Result<
         let weapon =
             game.manager().temp_pre_spawned_weapons.iter().find(lies_there).map(|(node, _)| Shared::Part(*node));
         if let Some(weapon) = weapon {
-            game.stop_syncing(weapon);
+            if !game.manager().is_on_sockets {
+                game.stop_syncing(weapon);
+            }
             on_weapon_there(game, weapon, weapon_spawn_id, index, true);
         }
     }
@@ -198,15 +201,19 @@ fn count_a_picked_up_weapon(game: &mut impl Elsewhere, player: usize) {
     game.set_stats_of(player, stats);
 }
 
-pub fn request_weapon_pick_up(game: &mut impl Elsewhere, weapon_spawn_id: u16, index: u8) {
+pub fn request_weapon_pick_up(game: &mut impl Elsewhere, weapon_spawn_id: u16, index: u8) -> Result<(), Thrown> {
     let manager = game.manager();
     if !manager.is_server() {
         manager.ask_for_a_weapon(weapon_spawn_id, index);
-        return;
+        return Ok(());
     }
-    let weapon = manager.spawned_weapons.get(weapon_spawn_id).filter(|weapon| weapon.is_there());
-    let client = manager.connected_clients.get(usize::from(index)).and_then(Option::as_ref);
-    let (Some(weapon), Some(player)) = (weapon, client.and_then(|client| client.player_object)) else { return };
+    let weapon = manager.spawned_weapons.get(weapon_spawn_id).filter(|weapon| *weapon != Shared::Default);
+    let Some(weapon) = weapon else { return Ok(()) };
+    let client = manager.connected_clients.get(usize::from(index)).ok_or(Thrown::IndexOutOfRange)?;
+    let player = client.as_ref().and_then(|client| client.player_object).ok_or(Thrown::NullReference)?;
+    if weapon == Shared::Destroyed {
+        return Err(Thrown::NullReference);
+    }
     let WeaponFacts { id, movement_ability, is_unending } = game.weapon_facts(weapon);
     game.pick_up_weapon(player, id);
     if let Some(ability) = movement_ability {
@@ -219,6 +226,7 @@ pub fn request_weapon_pick_up(game: &mut impl Elsewhere, weapon_spawn_id: u16, i
     let [low, high] = weapon_spawn_id.to_le_bytes();
     let kind = MsgType::WEAPON_WAS_PICKED_UP;
     game.manager().send_message_to_all_clients(&[index, low, high], kind, true, None, Way::default());
+    Ok(())
 }
 
 pub fn on_map_data_recieved(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {

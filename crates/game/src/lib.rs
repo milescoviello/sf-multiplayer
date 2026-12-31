@@ -20,9 +20,13 @@ mod map_selection_handler;
 mod map_selection_preview_ui;
 mod map_worlds_enum;
 mod map_wrapper;
+mod match_making_handler_sockets;
 pub mod matchmaking_handler;
 pub mod multiplayer_manager;
+pub mod net_peer;
 pub mod network_player;
+mod network_socket_client_connection;
+mod network_socket_server;
 pub mod network_syncable_object;
 mod observation;
 mod online_box;
@@ -45,7 +49,9 @@ mod time_manager;
 pub mod tmp_input_field;
 mod training;
 mod travel;
+pub mod udp_sockets;
 mod update_index_handler;
+mod utf8_encoding;
 mod weapon_selection_handler;
 pub mod workshop;
 mod workshop_map_wrapper;
@@ -68,6 +74,7 @@ pub use map_selection_handler::{
 pub use map_selection_preview_ui::{MapSelectionPreviewUI, PreviewTexture};
 pub use map_worlds_enum::MapWorldsEnum;
 pub use map_wrapper::{MapType, MapWrapper};
+pub use match_making_handler_sockets::{MatchMakingHandlerSockets, on_connected_message_recieved};
 pub use matchmaking_handler::{ConnectionType, MatchmakingHandler};
 pub use multiplayer_manager::elsewhere::ConnectionErrorType;
 pub use multiplayer_manager::{
@@ -78,6 +85,8 @@ pub use network_player::body::{Body, ThrownByNetwork};
 pub use network_player::packages::{
     NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackage, write_state,
 };
+pub use network_socket_client_connection::{NetworkSocketClientConnection, SocketPlayerLoginInformation};
+pub use network_socket_server::NetworkSocketServer;
 pub use network_syncable_object::NetworkSyncableObject;
 pub use network_syncable_object::things::Things;
 pub use observation::{

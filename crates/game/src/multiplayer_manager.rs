@@ -18,6 +18,7 @@ pub mod joining;
 pub mod leaving;
 mod numbers;
 mod passing_on;
+pub mod sockets;
 mod spawning;
 
 pub use clients::{KickResponse, MAX_SECONDS_UNTIL_AUTO_START};
@@ -26,6 +27,7 @@ pub use spawning::NetworkSpawnable;
 
 #[derive(Clone, Debug, Default)]
 pub struct MultiplayerManager {
+    pub is_on_sockets: bool,
     pub steam: Steam,
     pub matchmaking_handler: MatchmakingHandler,
     pub packet_handler: P2PPackageHandler,
@@ -51,7 +53,7 @@ pub struct MultiplayerManager {
     map_data_objects: Vec<(usize, [f32; 2])>,
 }
 
-const MOST_PLAYERS: usize = 4;
+pub(crate) const MOST_PLAYERS: usize = 4;
 
 impl MultiplayerManager {
     pub fn new() -> Self {

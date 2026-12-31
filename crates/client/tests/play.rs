@@ -281,7 +281,7 @@ fn sees_both(client: &Client) -> bool {
 
 fn say(player: &mut Client, text: &str) {
     let own = player.game.multiplayer_manager.local_chat_manager.expect("an own fighter");
-    on_talked(&mut player.game, own, text);
+    on_talked(&mut player.game, own, text).expect("a player with a seat");
 }
 
 #[test]

@@ -264,7 +264,10 @@ impl Match {
             ("SendAddedForce", [limb, force, how]) => {
                 send_added_force(self, player, number(limb), vector(force), mode(how));
             }
-            ("OnTalked", [text]) => on_talked(self, player, text),
+            ("OnTalked", [text]) => {
+                let told = on_talked(self, player, text);
+                self.throws(told);
+            }
             _ => return false,
         }
         true

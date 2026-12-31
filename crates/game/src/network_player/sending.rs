@@ -42,8 +42,7 @@ pub fn send_new_client_state_package(game: &mut impl Elsewhere, player: usize) -
     let data = write_state(&position, &weapon).map_err(|_| Thrown::PackageIsTooBig)?;
     let own = game.network_player(player);
     let (channel, seat) = (own.update_channel, own.network_spawn_id);
-    game.manager().on_player_moved(&data, channel, Some(seat.into()));
-    Ok(())
+    game.manager().on_player_moved(&data, channel, Some(seat.into()))
 }
 
 pub(super) fn middle_of_the_limbs(game: &impl Elsewhere, player: usize) -> Vec3 {
@@ -79,8 +78,7 @@ pub fn fall_out(game: &mut impl Elsewhere, player: usize, rotation: [f32; 4], po
     sync_client_fall_out(game, player, &data)?;
     let own = game.network_player(player);
     let (channel, seat) = (own.event_channel, own.network_spawn_id);
-    game.manager().on_player_fall_out(&data, channel, Some(seat.into()));
-    Ok(())
+    game.manager().on_player_fall_out(&data, channel, Some(seat.into()))
 }
 
 fn seat_of_the_damager(game: &mut impl Elsewhere, player: usize) -> Result<u8, Thrown> {
@@ -114,8 +112,7 @@ pub fn unit_was_damaged(
     let room_for_a_byte_too_much = data.len() + 1;
     data.resize(room_for_a_byte_too_much, 0);
     let channel = game.network_player(player).event_channel;
-    game.manager().on_player_took_damage(&data, channel, attacker.into());
-    Ok(())
+    game.manager().on_player_took_damage(&data, channel, attacker.into())
 }
 
 pub fn throw_weapon(
@@ -195,9 +192,10 @@ pub fn send_added_force(game: &mut impl Elsewhere, player: usize, index: u8, for
     game.manager().on_player_added_force(&data, channel);
 }
 
-pub fn on_talked(game: &mut impl Elsewhere, player: usize, text: &str) {
+pub fn on_talked(game: &mut impl Elsewhere, player: usize, text: &str) -> Result<(), Thrown> {
     let own = game.network_player(player);
     let (channel, seat) = (own.event_channel, own.network_spawn_id);
-    game.manager().on_player_talked(text.as_bytes(), channel, seat.into());
+    game.manager().on_player_talked(text.as_bytes(), channel, seat.into())?;
     sync_client_chat(game, player, text.as_bytes());
+    Ok(())
 }

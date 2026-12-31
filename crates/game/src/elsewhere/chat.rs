@@ -44,7 +44,8 @@ impl Chatting for Game {
     }
 
     fn on_talked(&mut self, player: usize, text: &str) {
-        on_talked(self, player, text);
+        let told = on_talked(self, player, text);
+        self.note(told);
     }
 
     fn play_one_shot(&mut self, player: usize, clip: ChatClip) {

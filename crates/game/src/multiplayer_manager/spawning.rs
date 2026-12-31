@@ -8,9 +8,24 @@ use crate::binary_reader::BinaryReader;
 use crate::callback::Thrown;
 use crate::p2p_package_handler::Way;
 
-pub(super) const WEAPON: u8 = 1;
-pub(super) const SHALL_SYNC_POSITION: u8 = 2;
 const WITHOUT_A_TURN: Vec3 = Vec3::ZERO;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SpawnableObjectType(pub(super) u8);
+
+impl SpawnableObjectType {
+    pub(super) const WEAPON: Self = Self(1);
+    pub(super) const SHALL_SYNC_POSITION: Self = Self(2);
+
+    pub(super) fn has_flag(self, flag: Self) -> bool {
+        self.0 & flag.0 == flag.0
+    }
+
+    fn of(is_a_weapon: bool, sync_position: bool) -> Self {
+        let bits = |is_set: bool, flag: Self| u8::from(is_set) * flag.0;
+        Self(bits(is_a_weapon, Self::WEAPON) | bits(sync_position, Self::SHALL_SYNC_POSITION))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NetworkSpawnable {
@@ -35,7 +50,9 @@ impl MultiplayerManager {
         let mut place = Writer::default();
         place.u8(weapon_id).i8(spawn_point.y as i32 as i8).i8(spawn_point.z as i32 as i8);
         let mut data = self.with_new_numbers(&place.finish());
-        data.push(u8::from(spawn_as_present));
+        if !self.is_on_sockets {
+            data.push(u8::from(spawn_as_present));
+        }
         self.send_message_to_all_clients(&data, MsgType::WEAPON_SPAWNED, false, None, Way::default());
     }
 
@@ -108,7 +125,7 @@ impl MultiplayerManager {
         let mut data = Writer::default();
         data.u16(index as u16).f32(position.y).f32(position.z);
         vector(&mut data, euler_angles);
-        data.u8(u8::from(sync_position) * SHALL_SYNC_POSITION + u8::from(is_a_weapon) * WEAPON);
+        data.u8(SpawnableObjectType::of(is_a_weapon, sync_position).0);
         for number in object.into_iter().chain(weapon) {
             data.u16(number);
         }
@@ -143,20 +160,22 @@ impl MultiplayerManager {
 
     pub fn on_player_requesting_to_spawn(&mut self, data: &[u8], is_in_lobby: bool) {
         let mut answer = data.to_vec();
-        answer.push(u8::from(!is_in_lobby && self.get_players_in_lobby(true) > 1));
+        let waits = !self.is_on_sockets && !is_in_lobby && self.get_players_in_lobby(true) > 1;
+        answer.push(u8::from(waits));
         self.send_message_to_all_clients(&answer, MsgType::CLIENT_SPAWNED, false, None, Way::default());
     }
 
-    pub fn request_spawn_player(&mut self, is_in_lobby: bool) {
+    pub fn request_spawn_player(&mut self, is_in_lobby: bool) -> Result<(), Thrown> {
         const JOINS_A_FIGHT_AT: Vec3 = Vec3 { x: 0.0, y: 12.0, z: 0.0 };
         if self.is_server() {
             self.spawn_player();
-            return;
+            return Ok(());
         }
         let place = if is_in_lobby { Vec3::ZERO } else { JOINS_A_FIGHT_AT };
         for seat in self.seats_here() {
             let data = Self::spawn_request(seat, place).finish();
-            self.send_to(self.steam.lobby_owner, &data, MsgType::CLIENT_REQUESTING_TO_SPAWN);
+            self.tell(self.server_id(), &data, MsgType::CLIENT_REQUESTING_TO_SPAWN, Way::default())?;
         }
+        Ok(())
     }
 }

@@ -131,7 +131,7 @@ impl MultiplayerManager {
 
     pub fn add_syncable_object(&mut self, index: u16, sync_object: Shared) -> Option<Shared> {
         let before = self.spawned_syncable_objects.set(index, sync_object);
-        before.filter(|before| *before != sync_object && before.is_there())
+        before.filter(|before| (self.is_on_sockets || *before != sync_object) && before.is_there())
     }
 
     pub fn add_destructible_piece(&mut self, [y, z]: [f32; 2], piece: usize) -> Option<usize> {

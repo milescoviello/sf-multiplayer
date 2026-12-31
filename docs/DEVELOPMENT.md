@@ -73,7 +73,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   row of a file is a name, steps and the answers: `own`, `owner`, `clients a b+ - .` and the like set the scene (`+` is
   ready, `-` a seat that was left, `.` one nobody had), every other step calls the function of that name. The recorder
   writes the answers, among them every packet that is sent and every call into another class of the game, and
-  `crates/game/tests/online` takes the same steps in Rust. An object that is destroyed lives until the next `frame`.
+  `crates/game/tests/online` takes the same steps in Rust. An object that is destroyed lives until the next `frame`. The
+  game's manager for sockets plays the files whose names start with `sockets`; `!` is a client that is here.
   `mail CHANNEL USER BYTES` lets a packet arrive, `found LOBBY:VERSION` puts a lobby into the list, and `event` calls what
   the game registered with Steam for that event.
   `seat0.` before a name calls the player of the first seat; `at-limb`, `speed`, `stick` and `shots` set its body.

@@ -1,9 +1,9 @@
 use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, SteamId};
 
-use super::MOST_PLAYERS;
 use super::elsewhere::{AfterTheDownload, ConnectionErrorType, Elsewhere};
 use super::joining::on_scene_started;
+use super::{MOST_PLAYERS, sockets};
 use crate::binary_reader::BinaryReader;
 use crate::callback::Thrown;
 use crate::map_wrapper::MapWrapper;
@@ -32,11 +32,16 @@ pub fn remove_client_from_list(game: &mut impl Elsewhere, client: SteamId) -> bo
         }
         is_removed = true;
     }
-    game.refresh_win_texts();
+    if !game.manager().is_on_sockets {
+        game.refresh_win_texts();
+    }
     is_removed
 }
 
 pub fn on_player_left(game: &mut impl Elsewhere, user: SteamId) {
+    if game.manager().is_on_sockets {
+        return;
+    }
     remove_client_from_list(game, user);
     game.ask_steam(SteamRequest::CloseP2PSessionWithUser(user));
     if !game.manager().is_server() {
@@ -56,23 +61,21 @@ pub fn send_custom_maps_cycle_to_clients(game: &mut impl Elsewhere) {
     if maps.is_empty() {
         return;
     }
+    let (data, kind) = (maps_of_the_cycle(&maps), MsgType::WORKSHOP_MAPS_LOADED);
+    game.manager().send_message_to_all_clients(&data, kind, true, None, Way::default());
+}
+
+pub(super) fn maps_of_the_cycle(maps: &[u64]) -> Vec<u8> {
     let mut data = Writer::default();
     data.u16(maps.len() as u16);
     for map in maps {
-        data.u64(map);
+        data.u64(*map);
     }
-    game.manager().send_message_to_all_clients(
-        &data.finish(),
-        MsgType::WORKSHOP_MAPS_LOADED,
-        true,
-        None,
-        Way::default(),
-    );
+    data.finish()
 }
 
 pub fn on_new_workshop_maps_recieved(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
-    let mut data = BinaryReader::new(data);
-    let maps: Vec<u64> = (0..data.u16()?).map(|_| data.u64()).collect::<Result<_, _>>()?;
+    let maps = BinaryReader::new(data).maps()?;
     if !maps.is_empty() {
         game.new_map_cycle_loaded(&maps, AfterTheDownload::Nothing);
     }
@@ -87,6 +90,9 @@ pub fn on_map_changed(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thro
     manager.clear_destructible_pieces();
     manager.clear_syncable_objects();
     manager.clear_map_data_objects();
+    if manager.is_on_sockets {
+        return sockets::take_the_time_of_the_change(manager, data);
+    }
     game.begin_to_load_a_map();
     let [winner, map_type, map_data @ ..] = data else { return Err(Thrown::EndOfTheMessage) };
     match *map_type {
@@ -106,9 +112,12 @@ pub fn on_map_changed(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thro
 }
 
 pub fn check_for_disconnected_players(game: &mut impl Elsewhere) {
+    if game.manager().is_on_sockets {
+        return;
+    }
     for seat in 0..game.manager().connected_clients.len() {
         let manager = game.manager();
-        let client = manager.client_id(seat).filter(|client| *client != SteamId::UNASSIGNED);
+        let client = manager.client_in(seat).ok().filter(|client| *client != SteamId::UNASSIGNED);
         if let Some(client) =
             client.filter(|client| !MatchmakingHandler::is_user_inside_my_lobby(&manager.steam, *client))
         {

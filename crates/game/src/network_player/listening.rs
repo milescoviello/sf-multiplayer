@@ -12,6 +12,7 @@ use crate::callback::Thrown;
 use crate::multiplayer_manager::arriving::do_block_for_player;
 use crate::multiplayer_manager::elsewhere::Elsewhere;
 use crate::rounded_vectors::{ByteVector2, ShortVector2};
+use crate::utf8_encoding::get_string;
 
 fn read_p2p_packet(game: &mut impl Elsewhere, channel: u8) -> Option<Vec<u8>> {
     game.manager().packet_handler.read_p2p_packet(channel).map(|(_, data)| data)
@@ -91,7 +92,7 @@ pub fn sync_client_chat(game: &mut impl Elsewhere, player: usize, data: &[u8]) {
     if !game.shows_chat() {
         return;
     }
-    let text = String::from_utf8_lossy(data);
+    let text = get_string(data);
     let local = game.manager().local_chat_manager;
     let who = if game.network_player(player).has_local_control { local } else { Some(player) };
     if let Some(who) = who {

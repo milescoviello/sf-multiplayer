@@ -19,11 +19,18 @@ pub enum KickResponse {
 
 impl MultiplayerManager {
     pub fn is_server(&self) -> bool {
+        if self.matchmaking_handler.running_on_sockets {
+            return self.packet_handler.sockets.is_server;
+        }
         self.matchmaking_handler.is_host(&self.steam)
     }
 
     pub fn is_allowed_to_change_options(&self) -> bool {
         self.is_server() && self.matchmaking_handler.lobby_type != LobbyType::Public
+    }
+
+    pub(super) fn server_id(&self) -> SteamId {
+        if self.is_on_sockets { SteamId::UNASSIGNED } else { self.steam.lobby_owner }
     }
 
     pub(super) fn assigned(&self) -> impl Iterator<Item = &ConnectedClientData> {
@@ -36,12 +43,14 @@ impl MultiplayerManager {
         seats.filter(|(_, client)| client.as_ref().is_some_and(is_here)).map(|(seat, _)| seat).collect()
     }
 
-    pub(super) fn client_id(&self, seat: usize) -> Option<SteamId> {
-        self.connected_clients.get(seat)?.as_ref().map(|client| client.client_id)
+    pub(super) fn client_in(&self, seat: usize) -> Result<SteamId, Thrown> {
+        let client = self.connected_clients.get(seat).ok_or(Thrown::IndexOutOfRange)?;
+        Ok(client.as_ref().ok_or(Thrown::NullReference)?.client_id)
     }
 
     pub fn get_players_in_lobby(&self, exclude_self: bool) -> i32 {
-        let all = self.connected_clients.iter().flatten().filter(|client| client.client_id.is_valid()).count();
+        let is_there = |client: &&ConnectedClientData| self.is_on_sockets || client.client_id.is_valid();
+        let all = self.connected_clients.iter().flatten().filter(is_there).count();
         all as i32 - i32::from(exclude_self)
     }
 
@@ -50,8 +59,8 @@ impl MultiplayerManager {
     }
 
     pub fn un_ready_all_players(&mut self) {
-        for client in self.connected_clients.iter_mut().flatten().filter(|client| client.client_id.is_valid()) {
-            client.ready = false;
+        for client in self.connected_clients.iter_mut().flatten() {
+            client.ready &= !self.is_on_sockets && !client.client_id.is_valid();
         }
     }
 
@@ -65,7 +74,7 @@ impl MultiplayerManager {
         }
         let steam = &self.steam;
         for client in self.connected_clients.iter_mut().flatten() {
-            client.ready |= client.client_id.is_valid() && client.controlled_locally(steam);
+            client.ready |= (self.is_on_sockets || client.client_id.is_valid()) && client.controlled_locally(steam);
         }
         self.check_ready_players();
     }
@@ -87,36 +96,32 @@ impl MultiplayerManager {
             self.check_ready_players();
             return Ok(());
         }
-        let seat = seats.first().ok_or(Thrown::IndexOutOfRange)?;
-        let client = self.connected_clients.get(usize::from(*seat)).ok_or(Thrown::IndexOutOfRange)?;
-        let client = client.as_ref().ok_or(Thrown::NullReference)?.client_id;
-        self.send_to(client, &[], MsgType::START_MATCH);
-        Ok(())
+        let client = self.client_in(usize::from(*seats.first().ok_or(Thrown::IndexOutOfRange)?))?;
+        self.tell(client, &[], MsgType::START_MATCH, Way::default())
     }
 
-    pub fn kick_player(&mut self, spawn_id: u16, response: KickResponse) {
+    pub fn kick_player(&mut self, spawn_id: u16, response: KickResponse) -> Result<(), Thrown> {
         if !self.is_server() {
-            return;
+            return Ok(());
         }
-        if let Some(client) = self.client_id(usize::from(spawn_id)) {
-            self.send_to(client, &[response as u8], MsgType::KICK_PLAYER);
-        }
+        let client = self.client_in(usize::from(spawn_id))?;
+        self.tell(client, &[response as u8], MsgType::KICK_PLAYER, Way::default())
     }
 
     pub fn on_player_joined(&mut self, user: SteamId) {
         self.send_to(user, &[], MsgType::PING);
     }
 
-    pub fn request_player_index(&mut self, saved_devices: usize, players_alive: usize) {
+    pub fn request_player_index(&mut self, saved_devices: usize, players_alive: usize) -> Result<(), Thrown> {
         let players_here = if saved_devices > 0 { saved_devices } else { players_alive };
         let mut data = Writer::default();
         data.u64(self.steam.own.0).u8(players_here as u8);
-        self.send_to(self.steam.lobby_owner, &data.finish(), MsgType::CLIENT_REQUESTING_INDEX);
+        self.tell(self.server_id(), &data.finish(), MsgType::CLIENT_REQUESTING_INDEX, Way::default())
     }
 
     pub fn update_ping_for_user(&mut self, user: SteamId, ping_in_ms: f32) {
         for client in self.connected_clients.iter_mut().flatten() {
-            if client.client_id.is_valid() && client.client_id == user {
+            if !self.is_on_sockets && client.client_id.is_valid() && client.client_id == user {
                 client.update_ping(ping_in_ms);
             }
         }
@@ -137,14 +142,22 @@ impl MultiplayerManager {
 pub fn on_client_joined(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
     let mut data = BinaryReader::new(data);
     let (seat, client) = (data.u8()?, data.u64()?);
-    let place = game.manager().connected_clients.get_mut(usize::from(seat)).ok_or(Thrown::IndexOutOfRange)?;
-    *place = Some(ConnectedClientData::new(SteamId(client)));
+    let manager = game.manager();
+    let client = if manager.is_on_sockets {
+        ConnectedClientData::over_a_socket(SteamId::UNASSIGNED, "DefaultPlayer".into())
+    } else {
+        ConnectedClientData::new(SteamId(client))
+    };
+    *manager.connected_clients.get_mut(usize::from(seat)).ok_or(Thrown::IndexOutOfRange)? = Some(client);
     ping_all_users(game);
     Ok(())
 }
 
 pub fn ping_all_users(game: &mut impl Elsewhere) {
     let manager = game.manager();
+    if manager.is_on_sockets {
+        return;
+    }
     let own = manager.steam.own;
     let all = manager.connected_clients.iter().flatten().map(|client| client.client_id);
     let others: Vec<SteamId> = all.filter(|client| client.is_valid() && *client != own).collect();

@@ -1,12 +1,16 @@
 use std::collections::BTreeMap;
+use std::net::SocketAddr;
 
 use sf_characters::CharacterStats;
 use sf_game::map_info_syncable_base::MapInfoSyncableBase;
 use sf_game::multiplayer_manager::clients;
 use sf_game::multiplayer_manager::elsewhere::{Elsewhere, WeaponFacts};
+use sf_game::net_peer::NetIncomingMessage;
+use sf_game::udp_sockets::UdpSockets;
 use sf_game::{
     ConnectedClientData, KickResponse, LobbyType, MAX_SECONDS_UNTIL_AUTO_START, MapWrapper, MultiplayerManager,
-    NetworkSpawnable, OptionsHolder, Shared, Way,
+    NetworkSocketClientConnection, NetworkSocketServer, NetworkSpawnable, OptionsHolder, Shared,
+    SocketPlayerLoginInformation, Way,
 };
 use sf_physics::math::{Vec3, vec3};
 use sf_protocol::SteamId;
@@ -91,6 +95,12 @@ pub struct Match {
     pub now: f32,
     pub options: OptionsHolder,
     pub told: Vec<String>,
+    pub arrived: Vec<NetIncomingMessage>,
+    pub own_server: Option<NetworkSocketServer>,
+    pub own_client: Option<NetworkSocketClientConnection>,
+    pub login: Option<SocketPlayerLoginInformation>,
+    pub udp: UdpSockets,
+    pub datagram: Option<(SocketAddr, Vec<u8>)>,
 }
 
 impl Match {
@@ -114,16 +124,25 @@ impl Match {
         }
     }
 
+    pub fn on_sockets() -> Self {
+        let mut own = Self::new();
+        own.manager.is_on_sockets = true;
+        own.give_both_peers();
+        own
+    }
+
     pub fn play(mut self, steps: &str) -> String {
         self.know_the_lobby(LOBBY);
         for step in steps.split("; ") {
             let words: Vec<&str> = step.split(' ').collect();
+            self.bring_what_arrived();
             let is_known = self.prepare(&words)
                 || self.prepare_the_rest(&words)
                 || self.join_or_leave(&words)
                 || self.arrive(&words)
                 || self.hear(&words)
                 || self.pass_on(&words)
+                || self.try_to_pass_on(&words)
                 || self.spawn(&words)
                 || self.speak_of_clients(&words)
                 || self.prepare_steam(&words)
@@ -136,7 +155,9 @@ impl Match {
                 || self.speak_of_the_lobby(&words)
                 || self.handle_packets(&words)
                 || self.read_packets(&words)
-                || self.count_what_is_sent(&words);
+                || self.count_what_is_sent(&words)
+                || self.meet(&words)
+                || self.talk_in_datagrams(&words);
             assert!(is_known, "no step {step}");
             self.tell_the_packets();
         }
@@ -145,6 +166,7 @@ impl Match {
 
     pub fn tell_the_packets(&mut self) {
         let sent = std::mem::take(&mut self.manager.packet_handler.outbox);
+        self.tell_what_the_peers_do();
         self.told.extend(sent.into_iter().map(packet));
     }
 
@@ -177,8 +199,16 @@ impl Match {
             ["type", "Public"] => manager.matchmaking_handler.lobby_type = LobbyType::Public,
             ["weapon", index, own] => _ = manager.spawned_weapons.set(number(index), thing(own)),
             ["clients", ref clients @ ..] => {
+                let is_on_sockets = manager.is_on_sockets;
                 let client = |who: &&str| {
-                    let mut own = ConnectedClientData::new(user(who));
+                    let mut own = if is_on_sockets {
+                        ConnectedClientData::over_a_socket(user(who), "someone".into())
+                    } else {
+                        ConnectedClientData::new(user(who))
+                    };
+                    if who.ends_with('!') {
+                        own.set_control(true);
+                    }
                     own.ready = who.ends_with('+');
                     own
                 };
@@ -249,20 +279,6 @@ impl Match {
                 let left_out = Some(user(&left_out["USER".len()..]));
                 manager.send_message_to_all_clients(&bytes(data), crate::kind(kind), ignores == "true", left_out, way);
             }
-            ["OnPlayerMoved", data, channel] => manager.on_player_moved(&bytes(data), number(channel), None),
-            ["OnPlayerMoved", data, channel, seat] => {
-                manager.on_player_moved(&bytes(data), number(channel), Some(number(seat)));
-            }
-            ["OnPlayerTalked", data, channel, seat] => {
-                manager.on_player_talked(&bytes(data), number(channel), number(seat));
-            }
-            ["OnPlayerFallOut", data, channel] => manager.on_player_fall_out(&bytes(data), number(channel), None),
-            ["OnPlayerFallOut", data, channel, seat] => {
-                manager.on_player_fall_out(&bytes(data), number(channel), Some(number(seat)));
-            }
-            ["OnPlayerTookDamage", data, channel, seat] => {
-                manager.on_player_took_damage(&bytes(data), number(channel), number(seat));
-            }
             ["OnPlayerAddedForce", data, channel] => manager.on_player_added_force(&bytes(data), number(channel)),
             ["OnPlayerAddedLavaForce", data, channel] => {
                 manager.on_player_added_lava_force(&bytes(data), number(channel));
@@ -285,6 +301,9 @@ impl Match {
                 let (at, state) = part.split_once(':').expect("a place and a state");
                 manager.sync_map_data(pair(at), &bytes(state));
             }
+            ["ChangeMap", map, winner] if manager.is_on_sockets => {
+                manager.change_map_over_sockets(number(map), number(winner));
+            }
             ["ChangeMap", map, winner] => {
                 let (kind, data) = map.split_once(':').expect("a kind and a map");
                 let map = MapWrapper { map_type: number(kind), map_data: bytes(data) };
@@ -293,6 +312,33 @@ impl Match {
             ["InvokeDestructionEvent", at] => manager.invoke_destruction_event(pair(at)),
             _ => return false,
         }
+        true
+    }
+
+    pub fn try_to_pass_on(&mut self, words: &[&str]) -> bool {
+        let manager = &mut self.manager;
+        let result = match *words {
+            ["OnPlayerMoved", data, channel] => manager.on_player_moved(&bytes(data), number(channel), None),
+            ["OnPlayerMoved", data, channel, seat] => {
+                manager.on_player_moved(&bytes(data), number(channel), Some(number(seat)))
+            }
+            ["OnPlayerTalked", data, channel, seat] => {
+                manager.on_player_talked(&bytes(data), number(channel), number(seat))
+            }
+            ["OnPlayerFallOut", data, channel] => manager.on_player_fall_out(&bytes(data), number(channel), None),
+            ["OnPlayerFallOut", data, channel, seat] => {
+                manager.on_player_fall_out(&bytes(data), number(channel), Some(number(seat)))
+            }
+            ["OnPlayerTookDamage", data, channel, seat] => {
+                manager.on_player_took_damage(&bytes(data), number(channel), number(seat))
+            }
+            ["RequestSpawnPlayer", is_in_lobby] => manager.request_spawn_player(is_in_lobby == "true"),
+            ["KickPlayer", seat, "IdleTooLong"] => manager.kick_player(number(seat), KickResponse::IdleTooLong),
+            ["KickPlayer", seat, _] => manager.kick_player(number(seat), KickResponse::DidNotRecievePackages),
+            ["RequestPlayerIndex"] => manager.request_player_index(self.saved_devices, self.players_alive),
+            _ => return false,
+        };
+        self.throws(result);
         true
     }
 
@@ -360,7 +406,6 @@ impl Match {
             }
             ["SpawnPlayer"] => manager.spawn_player(),
             ["SpawnAllPlayersOnThisMachine"] => manager.spawn_all_players_on_this_machine(),
-            ["RequestSpawnPlayer", is_in_lobby] => manager.request_spawn_player(is_in_lobby == "true"),
             _ => return false,
         }
         true
@@ -400,10 +445,7 @@ impl Match {
             ["UnReadyAllPlayers"] => manager.un_ready_all_players(),
             ["ReadyUp"] => manager.ready_up(),
             ["CheckReadyPlayers"] => manager.check_ready_players(),
-            ["KickPlayer", seat, "IdleTooLong"] => manager.kick_player(number(seat), KickResponse::IdleTooLong),
-            ["KickPlayer", seat, _] => manager.kick_player(number(seat), KickResponse::DidNotRecievePackages),
             ["OnPlayerJoined", own] => manager.on_player_joined(user(own)),
-            ["RequestPlayerIndex"] => manager.request_player_index(self.saved_devices, self.players_alive),
             ["PingAllUsers"] => clients::ping_all_users(self),
             ["PingUser", own] => clients::ping_user(self, user(own)),
             ["FlushChannel", channel] => manager.flush_channel(number(channel)),

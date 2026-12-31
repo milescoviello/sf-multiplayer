@@ -1,7 +1,8 @@
 use sf_protocol::SteamId;
 
+use crate::multiplayer_manager::MOST_PLAYERS;
 use crate::multiplayer_manager::elsewhere::{ConnectionErrorType, Elsewhere};
-use crate::multiplayer_manager::leaving::{on_disconnected, on_player_left};
+use crate::multiplayer_manager::leaving::{on_disconnected, on_player_left, on_socket_server_created};
 use crate::steam::{LobbyDistanceFilter, LobbyType, Steam, SteamRequest};
 
 pub const LOBBY_TYPE_KEY: &str = "LobbyType";
@@ -23,6 +24,7 @@ pub struct MatchmakingHandler {
     pub current_connection_type: ConnectionType,
     pub has_tried_joining_online: bool,
     pub is_network_match: bool,
+    pub running_on_sockets: bool,
     pub(crate) hears_steam: bool,
     number_of_failed_attempts: u32,
     banned_lobbies: Vec<SteamId>,
@@ -63,6 +65,12 @@ impl MatchmakingHandler {
 }
 
 pub fn create_steam_lobby(game: &mut impl Elsewhere, max_players: usize, private_lobby: bool) {
+    if game.manager().matchmaking_handler.running_on_sockets {
+        if game.manager().packet_handler.sockets.host_server() {
+            on_socket_server_created(game);
+        }
+        return;
+    }
     if !game.manager().steam.is_initialized {
         game.load_then_fail(ConnectionErrorType::SteamNotInit, String::new());
         return;
@@ -81,6 +89,10 @@ pub fn set_new_lobby_type(game: &mut impl Elsewhere, lobby_type: LobbyType) {
 
 pub fn join_random_server(game: &mut impl Elsewhere) {
     let manager = game.manager();
+    if manager.matchmaking_handler.running_on_sockets {
+        join_default_socket_server(game);
+        return;
+    }
     if !manager.steam.is_initialized {
         game.load_then_fail(ConnectionErrorType::SteamNotInit, String::new());
         return;
@@ -92,8 +104,11 @@ pub fn join_random_server(game: &mut impl Elsewhere) {
     game.ask_steam(SteamRequest::RequestLobbyList);
 }
 
+fn join_default_socket_server(game: &mut impl Elsewhere) {
+    game.manager().packet_handler.sockets.join_server();
+}
+
 pub fn on_random_server_join_failed(game: &mut impl Elsewhere) {
-    const MOST_PLAYERS: usize = 4;
     let filter = &mut game.manager().matchmaking_handler.current_distance_filter;
     if *filter < LobbyDistanceFilter::Default {
         *filter = LobbyDistanceFilter::Default;
@@ -141,7 +156,12 @@ pub fn disconnect(game: &mut impl Elsewhere, show_screen: bool) -> bool {
     if !game.manager().matchmaking_handler.is_inside_lobby() {
         return false;
     }
-    on_disconnected(game);
+    if game.manager().is_on_sockets {
+        // The lobby knows only the manager for Steam, which has nobody then.
+        game.save_devices_for_next_game(&[None; MOST_PLAYERS]);
+    } else {
+        on_disconnected(game);
+    }
     let lobby = std::mem::take(&mut game.manager().matchmaking_handler.lobby);
     game.ask_steam(SteamRequest::LeaveLobby(lobby));
     if show_screen {

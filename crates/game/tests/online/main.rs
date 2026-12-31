@@ -7,6 +7,7 @@ mod joining;
 mod lobbies;
 mod manager;
 mod packets;
+mod peers;
 mod players;
 mod things;
 
@@ -108,6 +109,16 @@ fn broken_messages_stop_what_they_stop_in_the_game() {
 #[test]
 fn joining_hosting_and_leaving_go_as_in_the_game() {
     compare(include_str!("joining.tsv"), |steps| manager::Match::new().play(steps));
+}
+
+#[test]
+fn sockets_go_as_in_the_game() {
+    compare(include_str!("sockets.tsv"), |steps| manager::Match::on_sockets().play(steps));
+}
+
+#[test]
+fn servers_clients_and_datagrams_meet_as_in_the_game() {
+    compare(include_str!("peers.tsv"), |steps| manager::Match::new().play(steps));
 }
 
 #[test]
