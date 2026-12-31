@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using LevelEditor;
 using UnityEngine;
 
 /// Two fighters that hurt each other: `HealthHandler`, `BodyPart` and `BlockHandler` with `Controller`, `GrabHandler` and
@@ -17,6 +18,8 @@ static class Fighters
     static float mass;
     static bool isKinematic;
     static Vector3 middle;
+    static HoardHandler hoard;
+    static readonly HashSet<SteamStatsAndAchievements.EAchievement> Unlocked = new HashSet<SteamStatsAndAchievements.EAchievement>();
     public static Func<Renderer, Bounds> BoundsOf = own => new Bounds(middle, Vector3.one);
 
     delegate void Share(IntPtr own, float value);
@@ -39,11 +42,19 @@ static class Fighters
         Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer, byte, Vector3, ForceMode>(SendAddedForce).Method);
         Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer>(FlushChannels).Method);
         Engine.Instead(typeof(GameManager), new Action<GameManager, Controller>(KillPlayer).Method);
+        Action[] undo =
+        {
+            Engine.Instead(typeof(WorkshopStateHandler), new Action(ExitPlayMode).Method),
+            Engine.Instead(typeof(SteamStatsAndAchievements), new Action<SteamStatsAndAchievements, SteamStatsAndAchievements.EAchievement>(UnlockAchievement).Method),
+        };
         Screens.Played = particles => { };
         Achievements.SinceLevelLoad = () => Objects.Time;
         Action<object[]> tellTheSound = Sounds.Told;
         Sounds.Told = words => told.Say("plays", words[2], words[3]);
         answers.Row("HealthHandler", 400, _ => Fight());
+        foreach (Action one in undo) one();
+        Answers.Set(typeof(SteamStatsAndAchievements), "_instance", null);
+        Answers.Set(typeof(WorkshopStateHandler), "mIsPlaytestMode", false);
         Sounds.Told = tellTheSound;
         Achievements.SinceLevelLoad = Achievements.OwnCount;
         Screens.Played = Screens.TellWhatPlays;
@@ -51,7 +62,11 @@ static class Fighters
 
     static int Index(Component own) => own == null ? -1 : Array.IndexOf(All, own.gameObject);
 
-    static void DropWeapon(Fighting own, bool networkSpawn) => Armed[Index(own)] = false;
+    static void DropWeapon(Fighting own, bool networkSpawn)
+    {
+        Armed[Index(own)] = false;
+        own.weapon = null;
+    }
 
     static void UnitWasDamaged(NetworkPlayer own, float damage, bool killingBlow, DamageType type, bool playParticles, Vector3 at, Vector3 toward) =>
         told.Say("tells of", Index(own), damage, killingBlow, type, playParticles ? In(toward) : "no blood");
@@ -59,6 +74,10 @@ static class Fighters
     static void SendAddedForce(NetworkPlayer own, byte index, Vector3 force, ForceMode mode) => told.Say("tells of a push", Index(own), In(force), mode);
 
     static void FlushChannels(NetworkPlayer own) { }
+
+    static void ExitPlayMode() => told.Say("leaves the play mode");
+
+    static void UnlockAchievement(SteamStatsAndAchievements own, SteamStatsAndAchievements.EAchievement achievement) => Unlocked.Add(achievement);
 
     static void KillPlayer(GameManager own, Controller player) => told.Say("dies", Index(player));
 
@@ -88,6 +107,16 @@ static class Fighters
         return own;
     }
 
+    static void MakeAComputerPlayer(GameObject own, HoardHandler hoard)
+    {
+        if (Dice.Chance(6)) Objects.Part(own, typeof(SnakeAI));
+        if (!Dice.Chance(4)) return;
+        var brain = (AI)Objects.Part(own, typeof(AI));
+        brain.reactionHitReset = Dice.Of(0f, -0.5f, -0.25f);
+        own.GetComponent<Controller>().isAI = true;
+        Answers.Get<List<Controller>>(hoard, "charactersAlive").Add(own.GetComponent<Controller>());
+    }
+
     static AudioClip[] Clips(int count) => Enumerable.Range(0, count).Select(at => Objects.Bare<AudioClip>("clip" + at)).ToArray();
 
     static void Fight()
@@ -97,6 +126,10 @@ static class Fighters
         Answers.Set(typeof(MatchmakingHandler), "mIsNetworkMatch", isOnline);
         Answers.Set(typeof(GameManager), "_instance", Objects.New<GameManager>("manager"));
         var clients = new List<ConnectedClientData>();
+        hoard = Objects.New<HoardHandler>("spawner");
+        Unlocked.Clear();
+        Answers.Set(typeof(SteamStatsAndAchievements), "_instance", Objects.New<SteamStatsAndAchievements>("stats"));
+        Answers.Set(typeof(WorkshopStateHandler), "mIsPlaytestMode", Dice.Chance(5));
         for (int i = 0; i < All.Length; i++)
         {
             Armed[i] = false;
@@ -107,6 +140,7 @@ static class Fighters
             health.fallOutClips = Clips(Dice.Roll(DeathClips + 1));
             health.hasWeakness = Dice.Chance();
             Answers.Set(All[i].GetComponent<Controller>(), "mHasControl", i == 0 || Dice.Chance());
+            MakeAComputerPlayer(All[i], hoard);
             Answers.Call(health, "Awake");
             Answers.Call(health, "Start");
             var blocks = All[i].GetComponent<BlockHandler>();
@@ -155,10 +189,12 @@ static class Fighters
         switch (what)
         {
             case 0: case 1: case 2:
-                Objects.Frame((1 + Dice.Roll(8)) / 60f);
+                Objects.BeginAFrame((1 + Dice.Roll(8)) / 60f, 0f);
+                if (Dice.Chance(8)) Objects.Time += 1.5f;
                 Objects.Real = Objects.Time;
                 health.GetComponent<CharacterInformation>().headTransform.position = new Vector3(0f, Dice.Chance(12) ? -250f : 1f, 0f);
                 foreach (GameObject one in All) Answers.Call(one.GetComponent<HealthHandler>(), "Update");
+                Objects.GoOnWithTheRoutines();
                 break;
             case 3: case 4: told.Say(health.TakeDamage(Damage(), damager, type, Dice.Chance(), Way(), Way())); break;
             case 5: health.TakeDamage(Damage(), (byte)Index(other.transform), other.GetComponent<Controller>().HasControl); break;
@@ -172,7 +208,10 @@ static class Fighters
                 health.sinceSpawn = Dice.Roll(3) / 2f;
                 health.bossHealthZ = Dice.Of(100f, 100f, 400f);
                 break;
-            case 11: Armed[Index(health)] = true; break;
+            case 11:
+                Armed[Index(health)] = true;
+                own.GetComponent<Fighting>().weapon = (Weapon)Objects.Part(Objects.New("sword"), typeof(Weapon));
+                break;
             case 12: part.TakeDamage(Damage(), damager); break;
             case 13: part.TakeDamageWithParticle(Damage(), Way(), Way(), damager, type); break;
             case 14: part.TakeDamageWithParticle(Damage(), Way(), Way(), true, damager); break;
@@ -211,7 +250,9 @@ static class Fighters
         var controller = own.GetComponent<Controller>();
         MemoryBucket memory = controller.GetMemoryBucket(Controller.EMemoryBucketType.Transient);
         told.Say(health.health, health.maxHealth, health.sinceDamage, health.sinceSpawn, own.GetComponent<CharacterInformation>().isDead, Index(controller.damager), own.GetComponent<GrabHandler>().grabStrength,
+            own.GetComponent<Fighting>().counter, Answers.Get<List<Controller>>(hoard, "charactersAlive").Count, own.GetComponents<RemoveAI>().Length,
             health.FirstDeathFlag, health.DiedWithinSeconds(1.5f), Armed[Index(health)], memory.Copy<float>("DamageTaken").GetValue(0f), memory.Copy<BlockHandler.BlockData>("BlockData").GetValue(new BlockHandler.BlockData(null, -1f)).blockTimeStamp);
-        told.Say(own.GetComponentsInChildren<BodyPart>().Select(part => part.weakness).ToArray(), own.GetComponentsInChildren<BodyPart>().Select(part => Answers.Get<float>(part, "currentGunHp")).ToArray());
+        told.Say(own.GetComponentsInChildren<BodyPart>().Select(part => part.weakness).ToArray(), own.GetComponentsInChildren<BodyPart>().Select(part => Answers.Get<float>(part, "currentGunHp")).ToArray(),
+            Unlocked.OrderBy(one => one).Select(one => one.ToString()).ToArray());
     }
 }

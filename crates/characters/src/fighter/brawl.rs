@@ -47,6 +47,7 @@ pub struct Brawl {
     pub is_fight_on: bool,
     pub is_in_the_menu: bool,
     pub is_paused: bool,
+    pub is_play_testing: bool,
     pub pause_time: f32,
     pub is_typing: bool,
     pub ends_with_the_last_one: bool,
@@ -120,6 +121,7 @@ impl Brawl {
             is_fight_on: true,
             is_in_the_menu: false,
             is_paused: false,
+            is_play_testing: false,
             pause_time: 1.0,
             is_typing: false,
             ends_with_the_last_one: false,
@@ -508,6 +510,7 @@ impl Brawl {
             is_paused: self.is_paused,
             is_typing: self.is_typing,
             is_network_match: side.is_online(),
+            is_play_testing: self.is_play_testing,
             can_die: self.takes_damage(),
             health: self.health_options,
         }

@@ -75,7 +75,7 @@ SteamStatsAndAchievements	200	e1f9156b22174a35
 Controller.Achievements	300	323cd21dfd4383da
 MemoryBucket	300	2b1f65f1c602c95f
 Controller.CheckForKick	50	a9379b136c37935f
-HealthHandler	400	e1be5f76c9432b6c
+HealthHandler	400	78222c67622d258d
 InControlManager	300	3feb5318fbfa0f0c
 InControl.Numbers	3000	dd427d4061fd8f3f
 InControl.Utility	400	9cc48fc37e5ab260
@@ -193,3 +193,6 @@ OnlineBox	100	a54f2f299939ccdf
 PauseManager.GoToLevelEditor	40	821f4e6ed493c4c0
 StickFightConstants	1	f6e031d8cdaacf96
 CustomLevelWrapper	20	a3d515f6ab1c30cd
+RemoveAI	10	e0ecebd33edf7d6a
+HoardHandler	80	9a90ebe9b09932cd
+AI	150	4ceaec664cb228f3
