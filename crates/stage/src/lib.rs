@@ -123,6 +123,7 @@ pub struct Stage {
     pub side: Side,
     pub left_out: Vec<String>,
     constant_forces: Vec<(BodyId, ConstantForce)>,
+    switched_on: u64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -152,6 +153,10 @@ impl Added {
     pub fn shapes_at(&self, node: usize) -> impl Iterator<Item = ShapeId> {
         let own = self.colliders.iter().filter(move |own| own.node == node);
         own.filter_map(|own| own.solid.map(|(solid, ..)| solid))
+    }
+
+    pub fn bodies_with_an_own_collider(&self) -> impl Iterator<Item = BodyId> {
+        self.colliders.iter().filter_map(|own| self.bodies[own.node])
     }
 
     fn shapes(&self) -> impl DoubleEndedIterator<Item = ShapeId> {
@@ -194,7 +199,20 @@ impl Stage {
         for (met, mask) in scene.layers_met.iter_mut().zip(&settings.layer_masks) {
             *met = *mask;
         }
-        Self { scene, random: UnityRandom::new(0), side: Side::default(), left_out: vec![], constant_forces: vec![] }
+        Self {
+            scene,
+            random: UnityRandom::new(0),
+            side: Side::default(),
+            left_out: vec![],
+            constant_forces: vec![],
+            switched_on: 0,
+        }
+    }
+
+    /// The engine updates scripts in the order in which their objects were switched on.
+    pub fn next_in_the_order_of_updates(&mut self) -> u64 {
+        self.switched_on += 1;
+        self.switched_on
     }
 
     pub fn add(&mut self, tree: &Tree, place: Option<Transform>) -> Vec<Option<BodyId>> {
@@ -300,6 +318,9 @@ impl Stage {
 
     pub fn set_layer(&mut self, tree: &mut Tree, added: &Added, (node, layer): (usize, u8)) {
         tree.nodes[node].layer = layer;
+        if let Some(body) = added.bodies[node] {
+            self.scene.bodies[body].layer = layer;
+        }
         for shape in added.colliders.iter().filter(|own| own.node == node).filter_map(|own| own.solid) {
             self.scene.set_layer(shape.0, layer);
         }
@@ -674,6 +695,7 @@ impl<'a> Builder<'a> {
             locks: Locks::from_flags(body.constraints),
             gravity: body.gravity,
             is_kinematic: body.kinematic,
+            layer: self.nodes[node].layer,
             push: Vec3::ZERO,
             spin_push: Vec3::ZERO,
             kick: Vec3::ZERO,
@@ -684,10 +706,10 @@ impl<'a> Builder<'a> {
         made.set_pose(&object.pose());
         if let Some(before) = self.before.get(node).copied().flatten() {
             let Body { center_to_world, center_in_body, center_before, inverse_inertia, sleep, .. } = made;
-            let Body { push, spin_push, kick, spin_kick, .. } = made;
+            let Body { layer, push, spin_push, kick, spin_kick, .. } = made;
             let of_the_engine =
                 Body { center_to_world, center_in_body, center_before, inverse_inertia, sleep, ..before };
-            made = Body { push, spin_push, kick, spin_kick, ..of_the_engine };
+            made = Body { layer, push, spin_push, kick, spin_kick, ..of_the_engine };
             made.forget_its_speed_on_locked_axes();
         }
         let is_smoothed = body.is_smoothed;

@@ -230,6 +230,12 @@ impl Scene {
         &self.shapes_of_bodies[body]
     }
 
+    /// What Unity tells about a hit is the object with the body, also when another object holds the collider.
+    pub fn layer_of_the_object_hit(&self, shape: ShapeId) -> u8 {
+        let Shape { body, layer, .. } = self.shapes[shape];
+        body.map_or(layer, |body| self.bodies[body].layer)
+    }
+
     pub fn is_here(&self, body: BodyId) -> bool {
         self.are_bodies_here.get(body).is_some_and(|is_here| *is_here)
     }

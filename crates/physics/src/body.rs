@@ -25,6 +25,7 @@ pub struct Body {
     pub locks: Locks,
     pub gravity: bool,
     pub is_kinematic: bool,
+    pub layer: u8,
     pub push: Vec3,
     pub spin_push: Vec3,
     pub kick: Vec3,

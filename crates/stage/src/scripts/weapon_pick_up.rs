@@ -81,7 +81,7 @@ impl Script for WeaponPickUp {
         self.counter += seconds;
         let scene = &mut moment.stage.scene;
         let below = scene.nearest_on_a_ray(from, DOWN, REACH, |shape| shape.layer != PASSED_BY_RAYS);
-        if let Some((_, hit)) = below.filter(|(shape, _)| scene.shapes[*shape].layer != NOT_GROUND) {
+        if let Some((_, hit)) = below.filter(|(shape, _)| scene.layer_of_the_object_hit(*shape) != NOT_GROUND) {
             let up = vec3(0.0, seconds * 60.0 * self.up_force / distance(from, hit.point), 0.0);
             scene.bodies[body].shove(up, Push::Acceleration);
         }

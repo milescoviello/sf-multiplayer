@@ -37,6 +37,7 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
         locks: Locks::default(),
         gravity: true,
         is_kinematic: false,
+        layer: 0,
         push: Vec3::ZERO,
         spin_push: Vec3::ZERO,
         kick: Vec3::ZERO,

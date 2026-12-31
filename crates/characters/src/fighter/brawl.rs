@@ -80,7 +80,6 @@ pub struct Brawl {
     pub scorches: Vec<Scorch>,
     pub shakes: Vec<Vec3>,
     punch_turns: u64,
-    weapon_turns: u64,
     pub camera: Option<Camera>,
     pub time_scale: f32,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
@@ -154,7 +153,6 @@ impl Brawl {
             scorches: vec![],
             shakes: vec![],
             punch_turns: 0,
-            weapon_turns: 0,
             camera: None,
             time_scale: 1.0,
             device_bodies: BTreeMap::new(),
@@ -193,6 +191,7 @@ impl Brawl {
         {
             shape.layer = layer;
         }
+        bodies.iter().for_each(|body| stage.scene.bodies[*body].layer = layer);
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
         self.move_over(&mut stage.scene, &bodies, &holder);
@@ -335,20 +334,24 @@ impl Brawl {
     }
 
     /// The engine updates what comes on later behind everything that is on already, so the weapon of one player waits for
-    /// the scripts of all of them.
+    /// the scripts of all of them, and a weapon that was dropped for another one goes before that.
     fn update_the_weapons(&mut self, stage: &mut Stage, seconds: f32) {
-        for held in self.fighters.iter_mut().filter_map(|fighter| fighter.held.as_mut()) {
-            held.turn.get_or_insert_with(|| {
-                self.weapon_turns += 1;
-                self.weapon_turns
-            });
+        enum Whose {
+            Held(usize),
+            Lying(BodyId),
         }
-        let held = self.fighters.iter().enumerate();
-        let mut turns: Vec<(Option<u64>, usize)> =
-            held.filter_map(|(index, fighter)| Some((fighter.held.as_ref()?.turn, index))).collect();
-        turns.sort_unstable();
-        for (_, index) in turns {
-            self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds);
+        let fighters = self.fighters.iter().enumerate();
+        let held = fighters.filter_map(|(index, fighter)| Some((fighter.held.as_ref()?.turn, Whose::Held(index))));
+        let lying = self.loose.iter().map(|(body, loose)| (loose.turn, Whose::Lying(*body)));
+        let mut turns: Vec<(u64, Whose)> = held.chain(lying).collect();
+        turns.sort_unstable_by_key(|(turn, _)| *turn);
+        for (_, whose) in turns {
+            match whose {
+                Whose::Held(index) => self.fighters[index].update_the_weapon(&self.anatomy, stage, seconds),
+                Whose::Lying(body) => {
+                    self.loose.get_mut(&body).into_iter().for_each(|loose| loose.update(stage, seconds));
+                }
+            }
         }
     }
 
@@ -598,7 +601,7 @@ impl Brawl {
                 }
                 let is_owned = owner_of_other.is_some();
                 let shape = shapes[other];
-                let layer = scene.shapes[shape].layer;
+                let layer = scene.layer_of_the_object_hit(shape);
                 let touch = punch_force::Collision {
                     own,
                     own_body,

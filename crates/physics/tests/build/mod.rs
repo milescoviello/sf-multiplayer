@@ -209,6 +209,7 @@ impl Builder {
             locks: Locks::from_flags(line.number(13) as u8),
             gravity: true,
             is_kinematic: line.word(2) == "kinematic",
+            layer: 0,
             push: Vec3::ZERO,
             spin_push: Vec3::ZERO,
             kick: Vec3::ZERO,
