@@ -6,10 +6,12 @@ use std::time::{Duration, Instant};
 
 use glam::Vec2;
 use sf_client::fight::Fight;
-use sf_client::keys::Key;
+use sf_client::inputs::Inputs;
 use sf_client::link::{Role, user_with_account};
 use sf_client::match_view::MapTurn;
 use sf_client::online::Online;
+use sf_client::unity_input::Key;
+use sf_game::Preferences;
 use sf_maps::draw::Art;
 use sf_server::{Config, Server};
 use sf_world::GameFiles;
@@ -59,6 +61,7 @@ impl Line {
 
 struct Player {
     online: Online,
+    inputs: Inputs,
     maps: Vec<u32>,
     places: Vec<[Option<Vec2>; 2]>,
     deaths: [u32; 2],
@@ -69,7 +72,8 @@ impl Player {
     fn new(game_data: &Path, server: SocketAddr, account: u32) -> Result<Self> {
         let mut art = Art::open(game_data)?;
         let online = Online::open(&mut art, game_data, (server, "MAIN"), user_with_account(account), Role::Plays)?;
-        Ok(Self { online, maps: vec![], places: vec![], deaths: [0; 2], was_dead: [false; 2] })
+        let inputs = Inputs::without_pads();
+        Ok(Self { online, inputs, maps: vec![], places: vec![], deaths: [0; 2], was_dead: [false; 2] })
     }
 
     fn attack(&mut self, slot: u8, frame: usize) {
@@ -83,13 +87,15 @@ impl Player {
             (Key::Mouse(MouseButton::Left), frame.is_multiple_of(20)),
         ];
         for (key, is_down) in keys {
-            self.online.change_key(key, is_down);
+            self.inputs.unity.change(key, is_down);
         }
-        self.online.look_at(other);
+        self.inputs.under_the_mouse = other;
     }
 
     fn step(&mut self) -> Result<()> {
-        if let Some(MapTurn::Load(level)) = self.online.step(FRAME.as_secs_f32())? {
+        let seconds = FRAME.as_secs_f32();
+        self.inputs.begin_a_frame(seconds);
+        if let Some(MapTurn::Load(level)) = self.online.step(seconds, &mut self.inputs, &Preferences::new())? {
             self.maps.push(level);
         }
         let fight = Fight::of(&self.online.game);

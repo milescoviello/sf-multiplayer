@@ -48,8 +48,8 @@ KeybindingButtonHandler.WaitForInput	inline	crates/client/src/keybinding_button_
 KeybindingButtonHandler.SetupAction#2	port	crates/client/src/keybinding_button_handler.rs::PauseManager::setup_action		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 KeybindingButtonHandler.SetupAction	inline	crates/client/src/pause_manager.rs::PauseManager::invoke	what a button calls	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 KeybindingButtonHandler.SetupActionAlt	inline	crates/client/src/pause_manager.rs::PauseManager::invoke	what a button calls	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
-KeybindingButtonHandler.SetKeybinding	own	crates/client/src/keybinding_button_handler.rs::PauseManager::update_the_keybindings	missing: the keys of someone who already plays
-KeybindingButtonHandler.ResetBindings	own	crates/client/src/keybinding_button_handler.rs::PauseManager::reset_bindings	missing: the keys of someone who already plays
+KeybindingButtonHandler.SetKeybinding	port	crates/client/src/keybinding_button_handler.rs::ActivePlayers::set_keybinding		recorded in crates/game/tests/scripts/answers.tsv#KeybindingButtonHandler.SetKeybinding
+KeybindingButtonHandler.ResetBindings	port	crates/client/src/keybinding_button_handler.rs::ActivePlayers::reset_bindings	the texts follow in PauseManager::reset_bindings	recorded in crates/game/tests/scripts/answers.tsv#KeybindingButtonHandler.SetKeybinding
 KeybindingText.OnEnable	inline	crates/client/src/pause_manager.rs::PauseManager::set_active		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 KeybindingText.UpdateText	port	crates/client/src/keybinding_text.rs::KeybindingText::update_text		recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 ResolutionSetting.Awake	port	crates/client/src/resolution_setting.rs#awake		recorded in crates/game/tests/scripts/answers.tsv#ResolutionSetting

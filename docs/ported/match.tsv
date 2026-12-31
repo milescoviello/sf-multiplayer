@@ -23,13 +23,13 @@ GameManager.SpawnRandomWeapon	port	crates/game/src/game_manager.rs::Game::spawn_
 GameManager.StartMapSequence	inline	crates/game/src/travel.rs::Game::start_map_sequence	starts the coroutine	alike in matches/three-maps-manager
 GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: the players' names over the map
 GameManager.StartMatch	own	crates/game/src/game_manager.rs::Game::start_match	missing: the offer to subscribe to a map of the workshop
-ControllerHandler..ctor	inline	crates/game/src/controller_handler.rs::ControllerHandler::player	an empty list of players
+ControllerHandler..ctor	inline	crates/client/src/controller_handler.rs#is_pressing_key_board_button	the keys that do not count; the players are a field	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 ControllerHandler.CreatePlayer	port	crates/game/src/controller_handler.rs::Game::create_player		alike in matches/three-maps-manager
 ControllerHandler.FindPlayerUsingDevice	port	crates/game/src/controller_handler.rs::ControllerHandler::player_using_device		alike in matches/three-maps-manager
 ControllerHandler.ThereIsNoPlayerUsingDevice	inline	crates/game/src/controller_handler.rs::ControllerHandler::player_using_device		alike in matches/three-maps-manager
-ControllerHandler.ThereIsNoPlayerOnKeyBoard	inline	crates/game/src/controller_handler.rs::ControllerHandler::player_using_device	the keyboard is a device here
-ControllerHandler.OnDeviceDetached	port	crates/game/src/controller_handler.rs::Game::detach_device
-ControllerHandler.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player	
+ControllerHandler.ThereIsNoPlayerOnKeyBoard	port	crates/client/src/controller_handler.rs::ControllerHandler::there_is_no_player_on_key_board		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.OnDeviceDetached	port	crates/client/src/controller_handler.rs::ControllerHandler::on_device_detached	the fighter goes in Game::remove_player	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.RemovePlayer	port	crates/client/src/controller_handler.rs::ControllerHandler::remove_player	the fighter goes in Game::remove_player	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 ControllerHandler.Update	port	crates/game/src/controller_handler.rs::Game::let_players_join		alike in matches/three-maps-manager
 TimeHandler.Update	port	crates/game/src/time_handler.rs::TimeHandler::update		alike in matches/three-maps-manager
 Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
@@ -132,3 +132,13 @@ HostLeverHandler.SetLeverActive	port	crates/game/src/host_lever_handler.rs::Host
 HostLeverHandler.EnableLever	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::enable_lever		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
 HostLeverHandler.DisableLever	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::disable_lever		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
 TimeHandler..cctor	inline	crates/game/src/time_handler.rs::TimeHandler::default		recorded in crates/game/tests/scripts/answers.tsv#TimeHandler
+ControllerHandler.Awake	inline	crates/client/src/local_match.rs::LocalMatch::new	the match holds its only one	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.get_Instance	inline	crates/client/src/local_match.rs::LocalMatch::new	the match holds its only one	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.Start	inline	crates/client/src/local_match.rs::LocalMatch::controls_of_the_players	asks the library itself who left	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.get_ActivePlayers	port	crates/client/src/controller_handler.rs::ControllerHandler::active_players		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.<get_ActivePlayers>m__0	inline	crates/client/src/controller_handler.rs::ControllerHandler::active_players	whoever left is not in the list	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.get_players	inline	crates/client/src/controller_handler.rs::ControllerHandler::active_players	a field; online there is no handler	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.set_players	inline	crates/client/src/controller_handler.rs::ControllerHandler::active_players	a field	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.IsPressingKeyBoardButton	port	crates/client/src/controller_handler.rs#is_pressing_key_board_button		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+ControllerHandler.JoinButtonWasPressedOnDevice	port	crates/client/src/controller_handler.rs#join_button_was_pressed_on_device		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+Controller.AssignNewDevice	port	crates/client/src/controller_handler.rs#assign_new_device		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler

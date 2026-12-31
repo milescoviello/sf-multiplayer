@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 use glam::Vec2;
 use sf_game::{OptionsHolder, Preferences, Resolution};
-use sf_incontrol::{Input, KeyCode, Tick, TwoAxisInputControl};
+use sf_incontrol::{Input, InputManager, KeyCode, Platform, Tick, TwoAxisInputControl};
 use sf_maps::draw::{Arrow, Keybindings, MenuScript, OptionButton, Panel, PauseMenu, Screen};
 use sf_maps::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve};
 use sf_stage::Frame;
@@ -14,6 +14,7 @@ use crate::board::Board;
 use crate::dice::Dice;
 use crate::event_system::{Mouse, set_selected};
 use crate::invented_screen::{button, element, label, picture};
+use crate::keybinding_button_handler::ActivePlayers;
 use crate::select_me::Pad;
 
 const CALLS: [&str; 12] = [
@@ -68,6 +69,14 @@ impl Input for Hands {
     fn axis_raw(&self, _: &str) -> f32 {
         0.0
     }
+}
+
+fn nobodys() -> InputManager {
+    InputManager::not_set_up(Platform::new("Nothing", 0))
+}
+
+fn players(manager: &mut InputManager) -> ActivePlayers<'_> {
+    ActivePlayers { manager, all: vec![] }
 }
 
 fn idle(devices: &[Pad]) -> Presses<'_> {
@@ -278,7 +287,8 @@ impl Menu {
         let devices = [0, 1].map(|pad| self.press(pad, dice));
         self.act(dice, answers);
         let presses = Presses { escape, left_mouse_button, is_typing, ..idle(&devices) };
-        self.own.update(frame, presses, &hands);
+        let mut manager = nobodys();
+        self.own.update(frame, presses, &hands, &mut players(&mut manager));
         self.own.end_of_frame();
         self.answer_the_requests(answers);
         self.tell(answers);
@@ -337,7 +347,7 @@ impl Menu {
                 own.setup_action(action, dice.chance());
             }
             3 if dice.one_in(6) => {
-                own.reset_bindings();
+                own.reset_bindings(&mut players(&mut nobodys()));
                 answers.ask("ResetBindings", Some("nothing".into()));
             }
             4 if dice.one_in(3) => {
@@ -386,14 +396,14 @@ fn a_pause_ends_a_moment_after_the_menu_is_closed() {
     let mut menu = Builder::default().build(&mut Dice::begin("a pause"));
     let own = &mut menu.own;
     let escape = Presses { escape: true, ..idle(&[]) };
-    let (frame, hands) = (Frame::of(TICK), Hands(None));
-    own.update(frame, escape, &hands);
+    let (frame, hands, mut manager) = (Frame::of(TICK), Hands(None), nobodys());
+    own.update(frame, escape, &hands, &mut players(&mut manager));
     assert!(own.is_paused && own.is_blurred && own.pause_time == 0.0);
-    own.update(frame, escape, &hands);
+    own.update(frame, escape, &hands, &mut players(&mut manager));
     assert!(!own.is_paused && own.is_blurred && own.pause_time == 0.0);
     let frame = Frame { unscaled_seconds: 0.3, ..frame };
     own.begin_a_frame(frame);
-    own.update(frame, Presses { escape: false, ..escape }, &hands);
+    own.update(frame, Presses { escape: false, ..escape }, &hands, &mut players(&mut manager));
     assert!(!own.is_blurred && own.pause_time > 0.0);
 }
 

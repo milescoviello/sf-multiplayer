@@ -25,10 +25,11 @@ usage: sf-client GAME_DATA [--silent]
 
 GAME_DATA is the StickFight_Data folder of the installed game. Alone it starts the game: everyone who presses a key or a
 button joins, up to four players, and the match starts when one is left. The keyboard player joins with W, A, S, D, C, V,
-B or F and uses A and D to run, W to jump, S to duck, the mouse to aim, its left button to punch, F to throw and its
-right button to block. Each gamepad joins by pressing any of its buttons. Without a gamepad, the arrow keys join a second
-keyboard player: it moves and jumps with the arrows, punches with Right Shift, throws with Right Control, blocks with
-Right Alt and aims in the direction it runs.
+B or any key bound in the menu and uses, unless others are bound there, A and D or the arrow keys to run, W to jump, S to
+duck, the mouse to aim, its left button to punch, F to throw and its right button to block. Each gamepad joins by
+pressing any of its buttons. Right Shift lets a second player join on the same keyboard, who takes the arrow keys from the
+first: it moves and jumps with them, punches with Right Shift, throws with Right Control, blocks with Right Alt and aims
+in the direction it runs.
 Escape opens and closes the menu, Alt and Enter toggle fullscreen.
 LEVEL opens one level to look at: arrow keys change the level, drag and scroll to look around, R resets the view and E
 switches the effects.

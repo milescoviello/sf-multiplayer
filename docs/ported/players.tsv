@@ -190,7 +190,7 @@ Controller.SetNewLookRotation	port	crates/characters/src/controller.rs::Controll
 Controller.get_LookRotation	inline	crates/game/src/elsewhere/body.rs#look_rotation	what the player reports to others
 Controller.SetCollision	port	crates/characters/src/fighter/remote.rs::Fighter::set_collision		alike in matches/three-maps-players
 Controller.TakeLocalControl	port	crates/game/src/elsewhere/mod.rs#take_local_control	
-Controller.get_PlayerActions	inline	crates/client/src/hands.rs::Hands::act	missing: keys the player chose
+Controller.get_PlayerActions	inline	crates/client/src/hands.rs::Hands::new	a field	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 Controller.LateUpdate	port	crates/characters/src/controller.rs::Controller::late_update		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
 Controller.CheckForKick	port	crates/characters/src/controller.rs::Controller::check_for_kick		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
 Controller.CheckForInput	port	crates/characters/src/controller.rs::Controller::check_for_input	it says yes whatever it finds	recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick

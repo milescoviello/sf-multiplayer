@@ -1,27 +1,51 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use glam::Vec2;
 use sf_incontrol::{Input, KeyCode};
 use sf_xinputdotnetpure::{Imports, PluggedIn, RawState};
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode as Pressed;
 
-use crate::keys::Key;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Key {
+    Board(Pressed),
+    Mouse(MouseButton),
+}
 
-#[derive(Clone, Debug, Default)]
+const AXIS_PER_PIXEL: f32 = 0.5;
+
+#[derive(Debug, Default)]
 pub struct UnityInput {
     keys: HashSet<KeyCode>,
     went_down: HashSet<KeyCode>,
     mouse_buttons: HashSet<usize>,
     any_key_went_down: bool,
     pads: Arc<PluggedIn>,
+    mouse_moves: Vec2,
+    mouse_moved: Vec2,
     realtime_since_startup: f32,
 }
 
 impl UnityInput {
-    pub fn begin_a_frame(&mut self, seconds: f32, pads: Vec<RawState>) {
+    pub fn begin_a_frame(&mut self, seconds: f32) {
         self.realtime_since_startup += seconds;
-        self.pads.set_all(pads);
+        self.mouse_moved = std::mem::take(&mut self.mouse_moves);
+    }
+
+    pub fn plug_in(&self, pads: [Option<RawState>; 4]) {
+        for (pad, state) in pads.into_iter().enumerate() {
+            self.pads.set(pad, state);
+        }
+    }
+
+    pub fn move_the_mouse(&mut self, pixels: Vec2) {
+        self.mouse_moves += Vec2::new(pixels.x, -pixels.y);
+    }
+
+    pub fn mouse_axes(&self) -> [f32; 2] {
+        const SENSITIVITY: f32 = 0.1;
+        (self.mouse_moved * (AXIS_PER_PIXEL * SENSITIVITY)).to_array()
     }
 
     pub fn change(&mut self, key: Key, is_down: bool) {
@@ -94,12 +118,20 @@ impl Input for UnityInput {
         self.keys.contains(&key)
     }
 
+    fn key_went_down(&self, key: KeyCode) -> bool {
+        self.key_down(key)
+    }
+
     fn mouse_button(&self, button: usize) -> bool {
         self.mouse_buttons.contains(&button)
     }
 
-    fn axis_raw(&self, _: &str) -> f32 {
-        0.0
+    fn axis_raw(&self, name: &str) -> f32 {
+        match name {
+            "mouse x" => self.mouse_moved.x * AXIS_PER_PIXEL,
+            "mouse y" => self.mouse_moved.y * AXIS_PER_PIXEL,
+            _ => 0.0,
+        }
     }
 
     fn fixed_delta_time(&self) -> f32 {
@@ -240,8 +272,8 @@ mod tests {
     use winit::event::MouseButton;
     use winit::keyboard::KeyCode as Pressed;
 
+    use super::Key;
     use super::UnityInput;
-    use crate::keys::Key;
 
     #[test]
     fn a_key_is_held_until_it_is_let_go() {

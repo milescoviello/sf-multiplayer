@@ -1,4 +1,6 @@
+use std::error::Error;
 use std::net::{SocketAddr, UdpSocket};
+use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -9,13 +11,15 @@ use sf_client::bots::Guest;
 use sf_client::devices::Devices;
 use sf_client::fight::Fight;
 use sf_client::gestures::Gestures;
-use sf_client::keys::Key;
+use sf_client::inputs::Inputs;
 use sf_client::link::{Link, Role, user_with_account};
 use sf_client::match_view::MapTurn;
 use sf_client::noises::{Noise, Sounding};
 use sf_client::online::Online;
 use sf_client::shots::Shots;
 use sf_client::show::Props;
+use sf_client::unity_input::Key;
+use sf_game::Preferences;
 use sf_game::chat_manager::{ChatClip, KeysDown};
 use sf_game::invented::{DOOR, ROOM, files};
 use sf_game::network_player::sending::on_talked;
@@ -45,6 +49,32 @@ fn files_with_an_open_room() -> GameFiles {
     start.tree.nodes[ROOM as usize].position[1] -= DEPTH_OF_THE_FLOOR;
     start.tree.nodes[DOOR as usize].parts.retain(|part| !matches!(part, Part::Collider(_)));
     files
+}
+
+struct Client {
+    online: Online,
+    inputs: Inputs,
+}
+
+impl Deref for Client {
+    type Target = Online;
+
+    fn deref(&self) -> &Online {
+        &self.online
+    }
+}
+
+impl DerefMut for Client {
+    fn deref_mut(&mut self) -> &mut Online {
+        &mut self.online
+    }
+}
+
+impl Client {
+    fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
+        self.inputs.begin_a_frame(seconds);
+        self.online.step(seconds, &mut self.inputs, &Preferences::new())
+    }
 }
 
 fn props() -> Props {
@@ -99,17 +129,18 @@ impl Running {
         Self { files: Arc::new(files), server, thread: Some(std::thread::spawn(move || listening.run())) }
     }
 
-    fn join(&self, account: u32, role: Role) -> Online {
+    fn join(&self, account: u32, role: Role) -> Client {
         self.join_the_lobby("MAIN", account, role)
     }
 
-    fn join_the_lobby(&self, lobby: &str, account: u32, role: Role) -> Online {
+    fn join_the_lobby(&self, lobby: &str, account: u32, role: Role) -> Client {
         self.join_at(self.server.address().expect("a bound port"), lobby, account, role)
     }
 
-    fn join_at(&self, address: SocketAddr, lobby: &str, account: u32, role: Role) -> Online {
+    fn join_at(&self, address: SocketAddr, lobby: &str, account: u32, role: Role) -> Client {
         let link = Link::open(address, lobby, user_with_account(account), role).expect("a socket");
-        Online::new(link, self.files.clone(), props()).expect("a start scene")
+        let online = Online::new(link, self.files.clone(), props()).expect("a start scene");
+        Client { online, inputs: Inputs::without_pads() }
     }
 }
 
@@ -121,15 +152,15 @@ impl Drop for Running {
     }
 }
 
-fn attack(player: &mut Online, slot: u8, frame: u32) {
+fn attack(player: &mut Client, slot: u8, frame: u32) {
     let (Some(own), Some(other)) = (Fight::of(&player.game).neck(slot), Fight::of(&player.game).neck(1 - slot)) else {
         return;
     };
     let away = other - own;
-    player.change_key(Key::Board(Pressed::KeyD), away.y < -0.7);
-    player.change_key(Key::Board(Pressed::KeyA), away.y > 0.7);
-    player.change_key(Key::Mouse(MouseButton::Left), away.length() < 2.0 && frame.is_multiple_of(20));
-    player.look_at(own + Vec2::new(0.1, away.y));
+    player.inputs.unity.change(Key::Board(Pressed::KeyD), away.y < -0.7);
+    player.inputs.unity.change(Key::Board(Pressed::KeyA), away.y > 0.7);
+    player.inputs.unity.change(Key::Mouse(MouseButton::Left), away.length() < 2.0 && frame.is_multiple_of(20));
+    player.inputs.under_the_mouse = own + Vec2::new(0.1, away.y);
 }
 
 #[test]
@@ -160,7 +191,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
                 entered[index] = true;
             }
         }
-        if entered == [true; 2] && players.iter().all(Online::is_fight_on) {
+        if entered == [true; 2] && players.iter().all(|player| player.is_fight_on()) {
             break;
         }
         std::thread::sleep(Duration::from_secs_f32(FRAME / TIMES_REAL_TIME).saturating_sub(started.elapsed()));
@@ -182,7 +213,7 @@ fn two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both
     }
 }
 
-fn step_all(clients: &mut [Online]) {
+fn step_all(clients: &mut [Client]) {
     for client in clients {
         client.step(FRAME).expect("a working socket");
     }
@@ -191,7 +222,7 @@ fn step_all(clients: &mut [Online]) {
 
 const LONGER_THAN_A_BUSY_MACHINE_TAKES: Duration = Duration::from_secs(120);
 
-fn stutter(client: &mut Online, turn: usize) {
+fn stutter(client: &mut Client, turn: usize) {
     const TURNS_OF_A_PHASE: usize = 90;
     const SLOWER: usize = 10;
     let is_slow = (turn / TURNS_OF_A_PHASE).is_multiple_of(2);
@@ -202,7 +233,7 @@ fn stutter(client: &mut Online, turn: usize) {
 }
 
 #[track_caller]
-fn wait_until(clients: &mut [Online], is_true: impl Fn(&[Online]) -> bool) {
+fn wait_until(clients: &mut [Client], is_true: impl Fn(&[Client]) -> bool) {
     let end = Instant::now() + LONGER_THAN_A_BUSY_MACHINE_TAKES;
     while !is_true(clients) {
         assert!(Instant::now() < end, "what was waited for never came");
@@ -210,7 +241,7 @@ fn wait_until(clients: &mut [Online], is_true: impl Fn(&[Online]) -> bool) {
     }
 }
 
-fn press(clients: &mut [Online], key_code: KeyCode) {
+fn press(clients: &mut [Client], key_code: KeyCode) {
     let is = |key| key == key_code;
     clients[0].type_a_key(KeyEvent { key_code: Some(key_code), ..KeyEvent::default() });
     clients[0].note_the_keys(KeysDown { return_key: is(KeyCode::Return), escape: is(KeyCode::Escape), any: true });
@@ -224,7 +255,7 @@ fn a_spectator_sees_who_plays_and_hears_what_they_say() {
     let mut clients = vec![running.join(1001, Role::Plays)];
     wait_until(&mut clients, |clients| Fight::of(&clients[0].game).neck(0).is_some());
     clients.push(running.join(1003, Role::OnlyWatches));
-    let sees_the_player = |clients: &[Online]| Fight::of(&clients[1].game).neck(0).is_some();
+    let sees_the_player = |clients: &[Client]| Fight::of(&clients[1].game).neck(0).is_some();
     wait_until(&mut clients, sees_the_player);
     clients[0].game.chat.field.letters_of_the_font = ('a'..='z').collect();
     press(&mut clients, KeyCode::Return);
@@ -244,11 +275,11 @@ fn a_spectator_sees_who_plays_and_hears_what_they_say() {
     assert!(clients[1].game.controller_handler.players.iter().all(|player| player.player_id == 0));
 }
 
-fn sees_both(client: &Online) -> bool {
+fn sees_both(client: &Client) -> bool {
     [0, 1].iter().all(|slot| Fight::of(&client.game).neck(*slot).is_some())
 }
 
-fn say(player: &mut Online, text: &str) {
+fn say(player: &mut Client, text: &str) {
     let own = player.game.multiplayer_manager.local_chat_manager.expect("an own fighter");
     on_talked(&mut player.game, own, text);
 }
@@ -261,13 +292,13 @@ fn a_change_of_the_map_during_another_one_replaces_it() {
     players.push(running.join(1002, Role::Plays));
     wait_until(&mut players, |players| players.iter().all(sees_both));
     say(&mut players[0], "/start");
-    wait_until(&mut players, |players| players.iter().all(Online::is_fight_on));
+    wait_until(&mut players, |players| players.iter().all(|player| player.is_fight_on()));
     for frames_later in [1, 120, 200] {
         say(&mut players[0], "/map 1");
         (0..frames_later).for_each(|_| step_all(&mut players));
         say(&mut players[0], "/map 2");
         let fights_there =
-            |player: &Online| player.game.manager.last_map_number.scene() == Some(2) && player.is_fight_on();
+            |player: &Client| player.game.manager.last_map_number.scene() == Some(2) && player.is_fight_on();
         wait_until(&mut players, |players| players.iter().all(fights_there));
         for player in &players {
             assert_eq!(player.game.brawl.levels.keys().copied().collect::<Vec<_>>(), [MAP, START]);
@@ -306,9 +337,9 @@ fn a_player_whose_line_loses_the_change_of_the_map_gets_it_all_the_same() {
     players.push(running.join(1002, Role::Plays));
     wait_until(&mut players, |players| players.iter().all(sees_both));
     say(&mut players[0], "/start");
-    let scene = |player: &Online| player.game.manager.last_map_number.scene();
+    let scene = |player: &Client| player.game.manager.last_map_number.scene();
     wait_until(&mut players, |players| {
-        players.iter().all(Online::is_fight_on) && scene(&players[0]) == scene(&players[1])
+        players.iter().all(|player| player.is_fight_on()) && scene(&players[0]) == scene(&players[1])
     });
 }
 
@@ -325,13 +356,13 @@ fn a_crate_lies_in_the_same_place_for_the_players_and_a_spectator() {
     clients.push(running.join(1003, Role::OnlyWatches));
     wait_until(&mut clients, |clients| clients.iter().all(sees_both));
     say(&mut clients[0], "/start");
-    wait_until(&mut clients, |clients| clients.iter().all(Online::is_fight_on));
+    wait_until(&mut clients, |clients| clients.iter().all(|player| player.is_fight_on()));
     say(&mut clients[0], &format!("/map {MAP_WITH_A_CRATE}"));
     let place =
-        |client: &Online| Fight::of(&client.game).places_on(MAP, Some).get(&CRATE).map(|place| place.translation);
-    let lies_there = |client: &Online| place(client).is_some_and(|own| own.distance(ON_THE_FLOOR.into()) < AT_MOST);
-    let lies_still = |clients: &[Online]| clients.iter().all(|client| client.is_fight_on() && lies_there(client));
-    wait_until(&mut clients, |clients| !clients.iter().all(Online::is_fight_on));
+        |client: &Client| Fight::of(&client.game).places_on(MAP, Some).get(&CRATE).map(|place| place.translation);
+    let lies_there = |client: &Client| place(client).is_some_and(|own| own.distance(ON_THE_FLOOR.into()) < AT_MOST);
+    let lies_still = |clients: &[Client]| clients.iter().all(|client| client.is_fight_on() && lies_there(client));
+    wait_until(&mut clients, |clients| !clients.iter().all(|player| player.is_fight_on()));
     let end = Instant::now() + LONGER_THAN_A_BUSY_MACHINE_TAKES;
     let mut turns = 0..;
     while !lies_still(&clients) {
@@ -348,7 +379,7 @@ fn a_crate_lies_in_the_same_place_for_the_players_and_a_spectator() {
 #[test]
 fn who_finds_no_lobby_or_no_seat_is_told_so() {
     let running = Running::new("players = 1, record = false");
-    let refusal = |mut client: Online| {
+    let refusal = |mut client: Client| {
         let end = Instant::now() + Duration::from_secs(5);
         loop {
             assert!(Instant::now() < end, "nobody was refused");
@@ -376,11 +407,11 @@ fn a_bot_joins_a_lobby_acts_there_and_says_what_it_is() {
     std::fs::remove_dir_all(&folder).expect("removed");
     wait_until(&mut clients, |clients| Fight::of(&clients[0].game).neck(0).is_some());
     clients.push(running.join(1002, Role::Plays));
-    let is_told = |clients: &[Online]| {
+    let is_told = |clients: &[Client]| {
         clients[1].game.chat.managers.values().any(|manager| manager.text == "I AM A BOT, GENERATION 12")
     };
     wait_until(&mut clients, is_told);
-    let place = |clients: &[Online]| Fight::of(&clients[1].game).neck(0);
+    let place = |clients: &[Client]| Fight::of(&clients[1].game).neck(0);
     let before = place(&clients).expect("the other one sees the bot");
     wait_until(&mut clients, |clients| place(clients).is_some_and(|now| (now - before).length() > 1.0));
 }

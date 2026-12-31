@@ -201,6 +201,34 @@ impl CharacterActions {
         actions
     }
 
+    pub fn create_with_keys(keys: &[(PlayerActions, Key)], manager: &mut InputManager) -> Self {
+        let actions = Self::new(InputType::Controller, manager);
+        for (action, key) in keys {
+            let action = actions.action_of(*action);
+            actions.set_mut(manager).action_mut(action).add_default_binding(*key);
+        }
+        actions
+    }
+
+    fn action_of(&self, action: PlayerActions) -> ActionIndex {
+        match action {
+            PlayerActions::Up => self.up,
+            PlayerActions::Down => self.down,
+            PlayerActions::Left => self.left,
+            PlayerActions::Right => self.right,
+            PlayerActions::Throw => self.throw,
+            PlayerActions::Attack => self.punch_or_fire,
+            PlayerActions::Block => self.block,
+            PlayerActions::Jump => self.jump,
+        }
+    }
+
+    pub fn remove_keys(&self, keys: &[(PlayerActions, Key)], manager: &mut InputManager) {
+        for (_, key) in keys {
+            self.set_mut(manager).remove_binding(&(*key).into());
+        }
+    }
+
     fn setup_keyboard_binds(&self, player_prefs: &PlayerPrefs, manager: &mut InputManager) {
         let set = self.set_mut(manager);
         for (pref, action) in self.keyboard_actions() {

@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use glam::Vec2;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::{EventModifiers, KeyEvent};
-use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Resolution, Script, WeaponSelectionHandler};
-use sf_incontrol::{Input, InputDevice, InputManager, Platform, TwoAxisInputControl};
+use sf_game::{Game, NonStaticOptions, OnScreen, Passed, Preferences, Resolution, Script, WeaponSelectionHandler};
+use sf_incontrol::{CharacterActions, Input};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene, Songs};
 use sf_maps::editor::CustomLevel;
@@ -26,11 +26,11 @@ use crate::boss_bars::BossBars;
 use crate::bots::{Bots, Guest};
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
-use crate::keys::Key;
+use crate::inputs::Inputs;
+use crate::keybinding_button_handler::ActivePlayers;
 use crate::link::Role;
 use crate::loading_screen::LoadingScreen;
 use crate::loading_screen_manager::LoadingRequest;
-use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice};
 use crate::local_match::LocalMatch;
 use crate::match_view::{MapTurn, MatchView};
 use crate::music_handler::Seconds;
@@ -50,7 +50,7 @@ use crate::speaker::Speaker;
 use crate::stat_level::StatLevel;
 use crate::stopwatch::Stopwatch;
 use crate::talk::Talk;
-use crate::unity_input::{UnityInput, key_code};
+use crate::unity_input::{Key, key_code};
 use crate::view::View;
 use crate::weapon_choices::WeaponChoices;
 
@@ -74,7 +74,6 @@ struct Viewer {
     level: u32,
     online: Option<Online>,
     local_match: Option<LocalMatch>,
-    joins: Option<Joins>,
     game_data: PathBuf,
     custom: Option<CustomLevel>,
     custom_name: String,
@@ -83,8 +82,7 @@ struct Viewer {
     frames_drawn: usize,
     replay: Option<Replay>,
     pause_manager: Option<PauseManager>,
-    input: UnityInput,
-    input_manager: InputManager,
+    inputs: Inputs,
     mouse: Mouse,
     modifiers: ModifiersState,
     escape_was_pressed: bool,
@@ -106,13 +104,11 @@ struct Viewer {
 
 impl Viewer {
     fn new(game_data: &Path, art: Art, level: u32, online: Option<Online>, speaker: Option<Speaker>) -> Self {
-        let input = UnityInput::default();
         Self {
             art,
             level,
             online,
             local_match: None,
-            joins: None,
             game_data: game_data.to_path_buf(),
             custom: None,
             custom_name: String::new(),
@@ -121,8 +117,7 @@ impl Viewer {
             frames_drawn: 0,
             replay: None,
             pause_manager: None,
-            input_manager: InputManager::new(Platform::new("Windows 10", 0), &input),
-            input,
+            inputs: Inputs::without_pads(),
             mouse: Mouse::default(),
             modifiers: ModifiersState::empty(),
             escape_was_pressed: false,
@@ -183,9 +178,8 @@ pub fn go_local(game_data: &Path, speaker: Option<Speaker>, bots: Option<Bots>) 
     if let Some(bots) = bots {
         local_match.let_bots_play(bots);
     }
-    let joins = Joins::new().inspect_err(|error| eprintln!("no gamepads: {error}")).ok();
     let mut viewer = Viewer::new(game_data, art, 0, None, speaker);
-    viewer.joins = joins;
+    viewer.inputs = Inputs::with_pads();
     viewer.local_match = Some(local_match);
     viewer.load_weapon_choices()?;
     EventLoop::new()?.run_app(&mut viewer)?;
@@ -359,37 +353,10 @@ fn played<'a>(
 }
 
 impl Viewer {
-    fn join_from_key(&mut self, key: KeyCode, is_down: bool, repeated: bool) {
-        let Some(local_match) = self.local_match.as_mut().filter(|_| is_down && !repeated) else { return };
-        if KEYBOARD_JOIN_KEYS.contains(&key) {
-            local_match.join(LocalDevice::Keyboard);
-        }
-        let is_arrow = matches!(key, KeyCode::ArrowLeft | KeyCode::ArrowRight | KeyCode::ArrowUp | KeyCode::ArrowDown);
-        if is_arrow && self.joins.as_ref().is_none_or(|joins| joins.connected() == 0) {
-            local_match.join(LocalDevice::KeyboardSecond);
-        }
-    }
-
-    fn look_at(&mut self, place: Vec2) {
+    fn note_where_the_mouse_is(&mut self) {
         let is_over_the_window = self.cursor_is_over_the_window;
-        if let Some(online) = &mut self.online {
-            online.look_at(place);
-            online.note_where_the_mouse_is(is_over_the_window);
-        }
-        if let Some(local_match) = &mut self.local_match {
-            local_match.look_at(place);
-            local_match.note_where_the_mouse_is(is_over_the_window);
-        }
-    }
-
-    fn move_the_mouse(&mut self, pixels: Vec2) {
-        self.online.iter_mut().for_each(|online| online.move_the_mouse(pixels));
-        self.local_match.iter_mut().for_each(|local_match| local_match.move_the_mouse(pixels));
-    }
-
-    fn let_go_of_all_keys(&mut self) {
-        self.online.iter_mut().for_each(Online::let_go_of_all_keys);
-        self.local_match.iter_mut().for_each(LocalMatch::let_go_of_all_keys);
+        self.online.iter_mut().for_each(|online| online.note_where_the_mouse_is(is_over_the_window));
+        self.local_match.iter_mut().for_each(|playing| playing.note_where_the_mouse_is(is_over_the_window));
     }
 
     fn load(&mut self) -> Result<(), Box<dyn Error>> {
@@ -477,16 +444,20 @@ impl Viewer {
         {
             replay.step().iter().for_each(|datagram| online.hear(datagram));
         }
-        let under_the_mouse = open.place_under(self.cursor);
-        self.look_at(under_the_mouse);
+        self.inputs.under_the_mouse = open.place_under(self.cursor);
+        self.inputs.begin_a_frame(seconds);
+        self.note_where_the_mouse_is();
         let keys_down = KeysDown {
-            return_key: self.input.key_down(sf_incontrol::KeyCode::Return),
-            escape: self.input.key_down(sf_incontrol::KeyCode::Escape),
-            any: self.input.any_key_down(),
+            return_key: self.inputs.unity.key_down(sf_incontrol::KeyCode::Return),
+            escape: self.inputs.unity.key_down(sf_incontrol::KeyCode::Escape),
+            any: self.inputs.unity.any_key_down(),
         };
         self.online.iter_mut().for_each(|online| online.note_the_keys(keys_down));
-        let online_turn = self.online.as_mut().map(|online| online.step(seconds)).transpose()?.flatten();
-        let turn = online_turn.or_else(|| self.local_match.as_mut()?.step(seconds));
+        let (inputs, nothing) = (&mut self.inputs, Preferences::new());
+        let preferences = self.pause_manager.as_ref().map_or(&nothing, |own| &own.preferences);
+        let online = self.online.as_mut().map(|online| online.step(seconds, inputs, preferences));
+        let online_turn = online.transpose()?.flatten();
+        let turn = online_turn.or_else(|| self.local_match.as_mut()?.step(seconds, inputs, preferences));
         match turn {
             Some(MapTurn::Load(level)) => {
                 self.level = level;
@@ -565,31 +536,30 @@ impl Viewer {
         own.board.fill_the_view(aspect);
         own.look_through(View::clip_from_menu(aspect), size);
         own.rights.is_network_match = self.online.is_some();
-        self.input.begin_a_frame(seconds, self.joins.as_ref().map_or(vec![], Joins::pads));
-        self.input_manager.update_internal(&self.input).expect("only controllers of the native library can fail");
-        self.input_manager.take_device_changes();
+        let Inputs { manager, unity, .. } = &mut self.inputs;
         self.mouse.position =
             if self.cursor_is_over_the_window { open.in_the_picture(self.cursor) } else { Vec2::splat(-1.0) };
-        let (devices, nothing) =
-            (self.input_manager.devices().map(Pad::from).collect::<Vec<_>>(), TwoAxisInputControl::default());
+        let devices: Vec<Pad> = manager.devices().map(Pad::from).collect();
         let module = &mut own.event_system.module;
-        let submit_and_cancel = module.read_the_actions(&self.input_manager);
+        let submit_and_cancel = module.read_the_actions(manager);
+        let direction = module.device(manager).map_or_else(Default::default, |device| device.direction().clone());
         let presses = Presses {
             escape: std::mem::take(&mut self.escape_was_pressed),
-            left_mouse_button: self.input.mouse_button(0),
+            left_mouse_button: unity.mouse_button(0),
             is_typing: self.online.as_ref().is_some_and(Online::is_typing),
             devices: &devices,
             mouse: &std::mem::take(&mut self.mouse),
-            active: ActiveDevice {
-                direction: module.device(&self.input_manager).map_or(&nothing, InputDevice::direction),
-                submit_and_cancel,
-                tick: self.input_manager.tick(&self.input),
-            },
+            active: ActiveDevice { direction: &direction, submit_and_cancel, tick: manager.tick(unity) },
         };
         let pause_time = own.pause_time;
         let frame = Frame { seconds: seconds * pause_time, unscaled_seconds: seconds, pause_time };
         own.begin_a_frame(frame);
-        own.update(frame, presses, &self.input);
+        let all: Vec<&mut CharacterActions> = match (&mut self.local_match, &mut self.online) {
+            (Some(playing), _) => playing.controller_handler.active_players(),
+            (None, Some(online)) => online.hands.iter_mut().map(|hands| &mut hands.actions).collect(),
+            (None, None) => vec![],
+        };
+        own.update(frame, presses, unity, &mut ActivePlayers { manager, all });
         open.painter.is_blurred = own.is_blurred;
         self.local_match.iter_mut().for_each(|playing| playing.pause(own.pause_time, own.is_paused));
         self.online.iter_mut().for_each(|online| online.game.is_paused = own.is_paused);
@@ -601,7 +571,7 @@ impl Viewer {
         let is_local = played.as_ref().is_none_or(|(_, game)| game.online_room.shows_the_local_side());
         let on_the_screen = played.as_mut().map_or(vec![], |(view, _)| view.take_what_loads());
         let (Some(open), Some(own)) = (&mut self.open, &mut self.loading_screen) else { return vec![] };
-        let mut asked = own.update(passed, self.input.key_down(sf_incontrol::KeyCode::Return));
+        let mut asked = own.update(passed, self.inputs.unity.key_down(sf_incontrol::KeyCode::Return));
         own.look_at_the_local_side(is_local);
         for what in &on_the_screen {
             own.show(what);
@@ -624,7 +594,7 @@ impl Viewer {
     }
 
     fn end_of_frame(&mut self) {
-        self.input.end_of_frame();
+        self.inputs.unity.end_of_frame();
         self.pause_manager.iter_mut().for_each(PauseManager::end_of_frame);
         self.online_room.iter_mut().for_each(OnlineRoom::end_of_frame);
         self.loading_screen.iter_mut().for_each(|own| own.board.end_of_frame());
@@ -641,7 +611,6 @@ impl Viewer {
                 online.type_a_key(KeyEvent { key_code: None, character: Some(letter), modifiers });
             }
             if online.is_typing() {
-                online.change_key(Key::Board(key), is_down);
                 return Ok(());
             }
         }
@@ -649,11 +618,6 @@ impl Viewer {
     }
 
     fn change_key(&mut self, key: Key, is_down: bool) -> Result<(), Box<dyn Error>> {
-        if let Some(local_match) = &mut self.local_match {
-            local_match.change_key(key, is_down);
-        } else if let Some(online) = self.online.as_mut().filter(|online| online.plays()) {
-            online.change_key(key, is_down);
-        }
         match key {
             Key::Board(key) if is_down => self.press(key),
             Key::Mouse(MouseButton::Left) => {
@@ -877,17 +841,6 @@ impl ApplicationHandler for Viewer {
     }
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
-        let pad_events = self.joins.as_mut().map_or(Vec::new(), Joins::events);
-        for event in pad_events {
-            match event {
-                JoinEvent::Pressed(id) => {
-                    self.local_match.iter_mut().for_each(|playing| playing.join(LocalDevice::Pad(id)));
-                }
-                JoinEvent::Disconnected(id) => {
-                    self.local_match.iter_mut().for_each(|playing| playing.leave(LocalDevice::Pad(id)));
-                }
-            }
-        }
         if let Some(open) = &self.open {
             let frame_rate = self.options.target_frame_rate;
             if frame_rate > 0 {
@@ -930,12 +883,11 @@ impl ApplicationHandler for Viewer {
                 }
             }
             WindowEvent::Focused(false) => {
-                self.let_go_of_all_keys();
-                self.input.let_go();
+                self.inputs.unity.let_go();
             }
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::MouseInput { state, button, .. } => {
-                self.input.change(Key::Mouse(button), state == ElementState::Pressed);
+                self.inputs.unity.change(Key::Mouse(button), state == ElementState::Pressed);
                 self.note_the_click(button, state == ElementState::Pressed);
                 if self.is_paused() {
                     return;
@@ -949,7 +901,7 @@ impl ApplicationHandler for Viewer {
                     open.painter.view.center += (cursor - self.cursor) * open.units_per_pixel();
                     open.window.request_redraw();
                 }
-                self.move_the_mouse(cursor - self.cursor);
+                self.inputs.unity.move_the_mouse(cursor - self.cursor);
                 self.cursor = cursor;
                 self.cursor_is_over_the_window = true;
             }
@@ -967,8 +919,7 @@ impl ApplicationHandler for Viewer {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
                     let is_down = event.state == ElementState::Pressed;
-                    self.input.change(Key::Board(key), is_down);
-                    self.join_from_key(key, is_down, event.repeat);
+                    self.inputs.unity.change(Key::Board(key), is_down);
                     let result = self.type_or_press(key, is_down, event.text.as_deref());
                     self.stop_on(result, events);
                 }

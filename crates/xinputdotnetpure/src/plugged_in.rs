@@ -16,13 +16,6 @@ impl PluggedIn {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).get_mut(pad).map(act)
     }
 
-    pub fn set_all(&self, states: impl IntoIterator<Item = RawState>) {
-        let mut states = states.into_iter();
-        for pad in 0..4 {
-            self.set(pad, states.next());
-        }
-    }
-
     pub fn set(&self, pad: usize, state: Option<RawState>) {
         self.with(pad, |own| own.state = state);
     }
