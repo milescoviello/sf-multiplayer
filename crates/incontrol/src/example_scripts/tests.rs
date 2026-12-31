@@ -242,11 +242,11 @@ impl Scene {
     fn tell_the_players(&self, answers: &mut Answers) {
         for player in &self.players.players {
             answers.say(format_args!("stands {}", bits(player.position.to_array())));
-            tell(answers, "player", player.update(&self.manager, self.delta_time));
+            tell(answers, "player(Clone)", player.update(&self.manager, self.delta_time));
         }
         for player in &self.bound.players {
             answers.say(format_args!("stands {}", bits(player.position.to_array())));
-            tell(answers, "bound player", player.update(&self.manager, self.delta_time));
+            tell(answers, "bound player(Clone)", player.update(&self.manager, self.delta_time));
         }
     }
 

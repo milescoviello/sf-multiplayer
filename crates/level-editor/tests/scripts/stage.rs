@@ -3,7 +3,9 @@ use std::collections::VecDeque;
 
 use sf_incontrol::KeyCode;
 use sf_level_editor::input::Input;
-use sf_level_editor::scene::{BoxCollider, Component, Hit, Kind, Level, Marked, PropSpecialBehaviour, Scene, Thing};
+use sf_level_editor::scene::{
+    Bounds, BoxCollider, Component, Hit, Kind, Level, Marked, PropSpecialBehaviour, Ray, Scene, Thing,
+};
 use sf_level_editor::spike_rotate_from_normal::SpikeRotateFromNormal;
 use sf_maps::UnityRandom;
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -61,6 +63,13 @@ struct Own {
     parts: Vec<Component>,
     waits: Option<Thing>,
     behaviour: Option<PropSpecialBehaviour>,
+    animation: Animation,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Animation {
+    pub is_playing: bool,
+    pub is_looping: bool,
 }
 
 pub struct Stage {
@@ -73,7 +82,7 @@ pub struct Stage {
     pub weapons: Vec<Thing>,
     pub time_scale: f32,
     pub start_scales: Vec<(Thing, Vec3)>,
-    pub rays: RefCell<VecDeque<Option<Hit>>>,
+    pub rays: RefCell<Option<VecDeque<Option<Hit>>>>,
     pub looked: RefCell<Vec<String>>,
 }
 
@@ -139,6 +148,9 @@ impl Stage {
                 self.own_mut(thing).behaviour = Some(PropSpecialBehaviour::Spike(SpikeRotateFromNormal::default()));
             }
             "EditorCollider" => self.own_mut(thing).behaviour = Some(PropSpecialBehaviour::EditorCollider),
+            "ProprFlipAroundYIndeadOfX" => {
+                self.own_mut(thing).behaviour = Some(PropSpecialBehaviour::FlipAroundYInsteadOfX);
+            }
             _ => {}
         }
     }
@@ -155,8 +167,29 @@ impl Stage {
         self.own(thing).is_on
     }
 
-    pub fn local_rotation(&self, thing: Thing) -> Quat {
-        self.own(thing).turned
+    pub fn animation(&mut self, thing: Thing) -> &mut Animation {
+        &mut self.own_mut(thing).animation
+    }
+
+    fn box_of(&self, part: &Part) -> Bounds {
+        let (scale, at) = (self.lossy_scale(part.of), self.position(part.of));
+        let scaled = |own: Vec3| vec3(own.x * scale.x, own.y * scale.y, own.z * scale.z);
+        Bounds { center: scaled(part.collider.center) + at, extents: scaled(part.collider.size).map(f32::abs) * 0.5 }
+    }
+
+    fn met(&self, middle: Vec3, half: Vec3) -> Vec<&Part> {
+        let meets = |a: f32, reach_of_a: f32, b: f32, reach_of_b: f32| (a - b).abs() <= reach_of_a + reach_of_b;
+        let is_there = |part: &&Part| {
+            let own = self.own(part.of);
+            let is_a_box = part.kind == "BoxCollider" && !part.is_gone;
+            is_a_box && !own.is_gone && !own.is_shelved && self.is_active_in_hierarchy(part.of)
+        };
+        let boxes = self.parts.iter().rev().filter(is_there);
+        let is_met = |part: &&Part| {
+            let Bounds { center, extents } = self.box_of(part);
+            meets(middle.y, half.y, center.y, extents.y) && meets(middle.z, half.z, center.z, extents.z)
+        };
+        boxes.filter(is_met).collect()
     }
 
     pub fn roots(&self) -> Vec<Thing> {
@@ -263,6 +296,7 @@ impl Scene for Stage {
             parts: vec![],
             waits: None,
             behaviour: None,
+            animation: Animation::default(),
         });
         Thing(self.things.len() as u32 - 1)
     }
@@ -302,6 +336,18 @@ impl Scene for Stage {
         self.doomed.push(thing);
     }
 
+    fn exists(&self, thing: Thing) -> bool {
+        !self.own(thing).is_gone
+    }
+
+    fn root(&self, thing: Thing) -> Thing {
+        self.own(thing).above.map_or(thing, |above| self.root(above))
+    }
+
+    fn find_below(&self, thing: Thing, name: &str) -> Option<Thing> {
+        self.own(thing).below.iter().copied().find(|below| self.own(*below).name == name)
+    }
+
     fn name(&self, thing: Thing) -> String {
         self.own(thing).name.clone()
     }
@@ -333,6 +379,14 @@ impl Scene for Stage {
         self.own_mut(thing).turned = stored_rotation(rotation);
     }
 
+    fn local_rotation(&self, thing: Thing) -> Quat {
+        self.own(thing).turned
+    }
+
+    fn set_local_rotation(&mut self, thing: Thing, rotation: Quat) {
+        self.own_mut(thing).turned = stored_rotation(rotation);
+    }
+
     fn local_scale(&self, thing: Thing) -> Vec3 {
         self.own(thing).scale
     }
@@ -355,7 +409,14 @@ impl Scene for Stage {
     }
 
     fn set_active(&mut self, thing: Thing, on: bool) {
+        let below = self.all_below(thing);
+        let before: Vec<_> = below.into_iter().filter(|below| self.is_active_in_hierarchy(*below)).collect();
         self.own_mut(thing).is_on = on;
+        for below in before {
+            if !self.is_active_in_hierarchy(below) {
+                self.animation(below).is_playing = false;
+            }
+        }
     }
 
     fn is_active_in_hierarchy(&self, thing: Thing) -> bool {
@@ -384,6 +445,22 @@ impl Scene for Stage {
         }
     }
 
+    fn bounds(&self, thing: Thing) -> Option<Bounds> {
+        self.part_of(thing, "BoxCollider").map(|part| self.bounds_of(part))
+    }
+
+    fn bounds_of(&self, component: Component) -> Bounds {
+        let part = self.part(component);
+        if part.kind == "BoxCollider" {
+            return self.box_of(part);
+        }
+        Bounds { center: self.position(part.of), extents: self.lossy_scale(part.of).map(f32::abs) * 0.5 }
+    }
+
+    fn add_a_box_collider(&mut self, thing: Thing) {
+        self.add(thing, "BoxCollider");
+    }
+
     fn is_a_network_object(&self, thing: Thing) -> bool {
         self.part_of(thing, "NetworkComponentTAG").is_some()
     }
@@ -401,6 +478,10 @@ impl Scene for Stage {
         self.destroy_a_component(part);
     }
 
+    fn active_things_below(&self, thing: Thing) -> Vec<Thing> {
+        self.all_below(thing).into_iter().filter(|below| self.is_active_in_hierarchy(*below)).collect()
+    }
+
     fn active_components_below(&self, thing: Thing, kind: Kind) -> Vec<Component> {
         let of_that_kind = |part: &Component| {
             let kinds: &[&str] = match kind {
@@ -409,21 +490,24 @@ impl Scene for Stage {
                     "NetworkComponentTAG",
                     "EnableAfterFrame",
                     "EditorCollider",
+                    "ProprFlipAroundYIndeadOfX",
                     "RemoveOnLevelChange",
                     "WeaponPickUp",
                 ],
+                Kind::Collider => &["BoxCollider"],
+                Kind::Renderer => &["MeshRenderer"],
                 Kind::Joint => &["HingeJoint"],
                 Kind::ConstantForce => &["ConstantForce"],
                 Kind::Rigidbody => &["Rigidbody"],
             };
             kinds.contains(&self.part(*part).kind)
         };
-        let active = self.all_below(thing).into_iter().filter(|below| self.is_active_in_hierarchy(*below));
+        let active = self.active_things_below(thing).into_iter();
         active.flat_map(|below| self.own(below).parts.clone()).filter(of_that_kind).collect()
     }
 
     fn is_a_special_behaviour(&self, component: Component) -> bool {
-        ["SpikeRotateFromNormal", "EditorCollider"].contains(&self.part(component).kind)
+        ["SpikeRotateFromNormal", "EditorCollider", "ProprFlipAroundYIndeadOfX"].contains(&self.part(component).kind)
     }
 
     fn destroy_a_component(&mut self, component: Component) {
@@ -442,9 +526,52 @@ impl Scene for Stage {
         self.weapons.get(index as usize).copied()
     }
 
-    fn ray_hits(&self, from: Vec3, along: Vec3) -> Option<Hit> {
-        self.looked.borrow_mut().push(format!("looks {} {}", bits(from.to_array()), bits(along.to_array())));
-        self.rays.borrow_mut().pop_front().expect("a ray is prepared")
+    fn is_animation_playing(&self, thing: Thing) -> bool {
+        self.own(thing).animation.is_playing
+    }
+
+    fn play_the_animation(&mut self, thing: Thing) {
+        self.said.push(format!("plays {}", self.own(thing).name));
+        self.animation(thing).is_playing = true;
+    }
+
+    fn set_looping(&mut self, thing: Thing, on: bool) {
+        self.animation(thing).is_looping = on;
+    }
+
+    fn raycast(&self, Ray { origin, direction }: Ray) -> Option<Hit> {
+        if let Some(prepared) = self.rays.borrow_mut().as_mut() {
+            let [from, along] = [origin, direction].map(|own| bits(own.to_array()));
+            self.looked.borrow_mut().push(format!("looks {from} {along}"));
+            return prepared.pop_front().expect("a ray is prepared");
+        }
+        let hit = *self.met(origin, Vec3::ZERO).first()?;
+        let Bounds { center, extents } = self.box_of(hit);
+        let front = center.x - extents.x;
+        Some(Hit { thing: hit.of, point: vec3(front, origin.y, origin.z), distance: front - origin.x })
+    }
+
+    fn raycast_all(&self, ray: Ray) -> Vec<Thing> {
+        self.met(ray.origin, Vec3::ZERO).into_iter().map(|part| part.of).collect()
+    }
+
+    fn box_cast_all(&self, center: Vec3, half: Vec3, _: Vec3) -> Vec<Thing> {
+        self.met(center, half).into_iter().map(|part| part.of).collect()
+    }
+
+    fn screen_point_to_ray(&self, at: Vec3) -> Ray {
+        let share = |part: f32, whole: f64, wide: f64| ((f64::from(part) / whole - 0.5) * wide) as f32;
+        Ray { origin: vec3(-30.0, share(at.y, 720.0, 20.0), share(at.x, 1280.0, 36.0)), direction: vec3(1.0, 0.0, 0.0) }
+    }
+
+    fn world_to_screen_point(&self, at: Vec3) -> Vec3 {
+        let share = |part: f32, wide: f64, whole: f64| ((f64::from(part) / wide + 0.5) * whole) as f32;
+        vec3(share(at.z, 36.0, 1280.0), share(at.y, 20.0, 720.0), at.x + 30.0)
+    }
+
+    fn viewport_to_world_point(&self, at: Vec3) -> Vec3 {
+        let share = |part: f32, wide: f64| ((f64::from(part) - 0.5) * wide) as f32;
+        vec3(at.z - 30.0, share(at.y, 20.0), share(at.x, 36.0))
     }
 
     fn screen_to_viewport_point(&self, at: Vec3) -> Vec3 {
@@ -453,6 +580,10 @@ impl Scene for Stage {
 
     fn backgrounds(&self) -> Vec<(Thing, Vec3)> {
         self.start_scales.clone()
+    }
+
+    fn pause_sounds(&mut self, paused: bool) {
+        self.said.push(format!("pauses {}", yes(paused)));
     }
 
     fn set_time_scale(&mut self, scale: f32) {

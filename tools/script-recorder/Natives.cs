@@ -106,6 +106,8 @@ class Natives
     delegate IntPtr Load(IntPtr name, int index, byte adds, byte waits);
     delegate void Ball(IntPtr center, float radius);
 
+    public static Action<Vector3, float> DrawsABall = (center, radius) => told.Say("sphere", Touching.Text(center), Touching.Text(radius));
+
     public static void Begin()
     {
         Engine.On("Time::get_fixedDeltaTime", new GiveNumber(() => 0.02f));
@@ -121,7 +123,7 @@ class Natives
         Engine.On("GUIStyle::INTERNAL_CALL_GetStyleStatePtr", new Reach((own, index, to) => Marshal.WriteIntPtr(to, IntPtr.Zero)));
         Engine.On("GUIStyleState::GetBackgroundInternal", new Get(own => IntPtr.Zero));
         Engine.On("GUIStyleState::INTERNAL_set_textColor", new Take((own, color) => ink = (Color)Marshal.PtrToStructure(color, typeof(Color))));
-        Engine.On("Gizmos::INTERNAL_CALL_DrawSphere", new Ball((center, radius) => told.Say("sphere", Touching.Text(Objects.Read(center)), Touching.Text(radius))));
+        Engine.On("Gizmos::INTERNAL_CALL_DrawSphere", new Ball((center, radius) => DrawsABall(Objects.Read(center), radius)));
         Type native = typeof(InputManager).Assembly.GetType("InControl.Native");
         Engine.Instead(native, new Action<NativeInputOptions>(Init).Method);
         foreach (string name in new[] { "Stop", "GetVersionInfo", "GetDeviceInfo", "GetDeviceState", "GetDeviceEvents", "SetHapticState", "SetLightColor", "SetLightFlash" })

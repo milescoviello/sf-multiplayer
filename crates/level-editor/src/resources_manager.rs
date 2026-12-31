@@ -1,21 +1,9 @@
-use std::fmt;
-
 use sf_maps::UnityRandom;
 use sf_physics::math::{Vec3, vec3};
 
+use crate::error::EditorError;
 use crate::level_object::NO_SEED;
 use crate::scene::{Level, Scene, Thing, in_words};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotABlock;
-
-impl fmt::Display for NotABlock {
-    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(to, "only what has a box and a material takes ground and plants")
-    }
-}
-
-impl std::error::Error for NotABlock {}
 
 #[derive(Clone, Debug)]
 pub struct ThemeProps {
@@ -52,7 +40,7 @@ impl ResourcesManager {
         self.theme_props[theme].theme_material.as_deref()
     }
 
-    pub fn add_new_ground(&self, new_block: Thing, theme: usize, scene: &mut impl Scene) -> Result<Thing, NotABlock> {
+    pub fn add_new_ground(&self, new_block: Thing, theme: usize, scene: &mut impl Scene) -> Result<Thing, EditorError> {
         let position = scene.position(new_block);
         let size = scene.lossy_scale(new_block);
         let half = f64::from(size.y.abs()) / 2.0;
@@ -66,7 +54,7 @@ impl ResourcesManager {
         let height = (f64::from(size.y.abs()) - f64::from(half_a_ground) * 2.0) as f32;
         scene.set_local_scale(new_block, vec3(size.x, height, size.z));
         scene.set_parent(ground, new_block);
-        let mut collider = scene.collider(new_block).ok_or(NotABlock)?;
+        let mut collider = scene.collider(new_block).ok_or(EditorError::NotABlock)?;
         let [thick, high] = [ground, new_block].map(|thing| f64::from(scene.lossy_scale(thing).y));
         collider.center.y = (f64::from(collider.center.y) + thick / 2.0 / high) as f32;
         collider.size.y = (f64::from(collider.size.y) + thick / high.abs()) as f32;
@@ -129,14 +117,14 @@ impl ResourcesManager {
         seed: i32,
         theme: usize,
         scene: &mut impl Scene,
-    ) -> Result<Vec<Thing>, NotABlock> {
+    ) -> Result<Vec<Thing>, EditorError> {
         if seed == NO_SEED {
             scene.info("Invalid Seed");
             return Ok(vec![]);
         }
         *scene.random() = UnityRandom::new(seed);
         if !scene.has_a_renderer(new_block) {
-            return Err(NotABlock);
+            return Err(EditorError::NotABlock);
         }
         scene.set_material(new_block, self.get_theme_material(theme));
         let props = self.get_random_vegetation_props(theme, scene.random());

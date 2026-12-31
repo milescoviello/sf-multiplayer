@@ -4,8 +4,9 @@ use sf_maps::editor::{SaveableLevelObject, SaveableWeaponObject};
 use sf_physics::math::{Vec3, vec3};
 use sf_runtime::single_to_string;
 
+use crate::error::EditorError;
 use crate::level_object_properties::LevelObjectProperties;
-use crate::resources_manager::{NotABlock, ResourcesManager};
+use crate::resources_manager::ResourcesManager;
 use crate::scene::{Scene, Thing};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -98,7 +99,7 @@ impl LevelObject {
         resources: &ResourcesManager,
         theme: usize,
         scene: &mut impl Scene,
-    ) -> Result<(), NotABlock> {
+    ) -> Result<(), EditorError> {
         let before = scene.position(self.visible_object);
         self.attached_ground = Some(resources.add_new_ground(self.visible_object, theme, scene)?);
         let moved = before - scene.position(self.visible_object);
@@ -112,7 +113,7 @@ impl LevelObject {
         resources: &ResourcesManager,
         theme: usize,
         scene: &mut impl Scene,
-    ) -> Result<(), NotABlock> {
+    ) -> Result<(), EditorError> {
         self.clear_vegetation_props(scene);
         self.vegetation_seed = seed;
         if self.has_vegetation() {

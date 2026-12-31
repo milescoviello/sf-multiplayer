@@ -17,6 +17,7 @@ static class Fighters
     static float mass;
     static bool isKinematic;
     static Vector3 middle;
+    public static Func<Renderer, Bounds> BoundsOf = own => new Bounds(middle, Vector3.one);
 
     delegate void Share(IntPtr own, float value);
     delegate void Whole(IntPtr own, int value);
@@ -32,7 +33,7 @@ static class Fighters
         Engine.On("ParticleSystem::INTERNAL_CALL_Emit", new Whole((own, count) => told.Say("bleeds", count, In(((ParticleSystem)Engine.At(own)).transform.position))));
         Engine.On("Rigidbody::get_mass", new AskShare(own => mass));
         Engine.On("Rigidbody::get_isKinematic", new Play(own => (byte)(isKinematic ? 1 : 0)));
-        Engine.On("Renderer::INTERNAL_get_bounds", new Turn((own, bounds) => Marshal.StructureToPtr(new Bounds(middle, Vector3.one), bounds, false)));
+        Engine.On("Renderer::INTERNAL_get_bounds", new Turn((own, bounds) => Marshal.StructureToPtr(BoundsOf((Renderer)Engine.At(own)), bounds, false)));
         Engine.Instead(typeof(Fighting), new Action<Fighting, bool>(DropWeapon).Method);
         Engine.Instead(typeof(NetworkPlayer), new Tells(UnitWasDamaged).Method);
         Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer, byte, Vector3, ForceMode>(SendAddedForce).Method);

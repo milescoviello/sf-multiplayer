@@ -2,7 +2,7 @@ use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::from_euler_degrees;
 use sf_runtime::single_to_string;
 
-use crate::scene::{Scene, Thing};
+use crate::scene::{Ray, Scene, Thing};
 
 const FRACTOR: f32 = 1.0;
 const FURTHEST: f32 = 2.0;
@@ -53,8 +53,10 @@ impl SpikeRotateFromNormal {
         let mut closest = (f32::INFINITY, Direction::Right);
         for direction in Direction::ALL {
             let along = direction.along();
-            let Some(hit) = scene.ray_hits(position - along * FRACTOR, along) else { continue };
-            if hit.distance < closest.0 && !hit.root_name.to_lowercase().contains("spike") {
+            let ray = Ray { origin: position - along * FRACTOR, direction: along };
+            let Some(hit) = scene.raycast(ray) else { continue };
+            let is_a_spike = scene.name(scene.root(hit.thing)).to_lowercase().contains("spike");
+            if hit.distance < closest.0 && !is_a_spike {
                 closest = (hit.distance, direction);
             }
         }

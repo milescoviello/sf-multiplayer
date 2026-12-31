@@ -3,6 +3,7 @@ mod answers;
 #[path = "../../../game/tests/scripts/dice.rs"]
 mod dice;
 
+mod creator;
 mod levels;
 mod managers;
 mod stage;

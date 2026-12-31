@@ -1,6 +1,9 @@
 pub mod action;
 pub mod editor_load_save;
 pub mod editor_load_save_ui;
+pub mod editor_tools_ui;
+pub mod error;
+pub mod frame;
 pub mod input;
 pub mod interface_manager;
 pub mod level_creator;

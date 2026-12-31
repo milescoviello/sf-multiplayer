@@ -205,3 +205,121 @@ WorkshopDataHolder..ctor	inline	crates/level-editor/src/workshop_data.rs::Worksh
 WorkshopDataHolder.get_Instance	inline	crates/level-editor/src/workshop_data.rs::WorkshopData::default	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
 WorkshopDataHolder.WorkshopData..ctor	port	crates/level-editor/src/workshop_data.rs::WorkshopData::default		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
 NetworkComponentTAG..ctor	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a mark on an object, asked of the scene	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelCreator..ctor	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::start	the values it starts with	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.get_Instance	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::start	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.InitReferences	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::start	the managers come with each frame	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.AddOnDragAction	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_on_drag_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.AddOnPlaceAction	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_on_place_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.AddOnRemoveAction	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_on_remove_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.AddOnToggleChangedAction	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_on_toggle_changed_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.Awake	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::awake		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CastRaycastFromMouse	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::cast_raycast_from_mouse		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CastRaycastFromScreenPos	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::cast_raycast_from_screen_pos		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CheckForToolSwitch	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::check_for_tool_switch		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.Destruct	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::destruct		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.GenerateSnapCornersFaces	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::generate_snap_corners_faces		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.GetGridVisibility	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::get_grid_visibility		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.GetMirroredPosition	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::get_mirrored_position		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.GetMirroredRotation	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::get_mirrored_rotation		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.Init	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::init		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.InitActions	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::init_actions		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.InitEditorSettings	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::init_editor_settings		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.InitSpawnPoints	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::init_spawn_points		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.IsMouseOverSpawnPoint	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::is_mouse_over_spawn_point		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnDrawGizmos	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnInputStateChanged	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_input_state_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnMapGridSnapChanged	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_map_grid_snap_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnMirrorStateChanged	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_mirror_state_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnPlayTestEnded	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_play_test_ended		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnPlayTestStarted	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_play_test_started		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnSnapStateChanged	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_snap_state_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnToolChanged	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::on_tool_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.ShowGrid	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::show_grid		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.Start	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::start		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.Update	port	crates/level-editor/src/level_creator/mod.rs::LevelCreator::update		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.RotateObject	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::has_turned_the_brush	Scene::rotate	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.IsHoldingPlace	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::holds_place	asks the input manager	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.DidClickDelete	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_click_delete	the input manager is asked itself	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelCreator.DidClickPlace	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_click_place	the input manager is asked itself	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelCreator.DidPressFlip	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_press_flip	the input manager is asked itself	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelCreator.DidPressRotate	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_press_rotate	the input manager is asked itself	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelCreator.DidReleasedMouse	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_released_mouse	the input manager is asked itself	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelCreator.IsHoldingDelete	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::is_holding_delete	the input manager is asked itself	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelCreator.BeginSnap#2	inline	crates/level-editor/src/level_creator/brush.rs::LevelCreator::begin_snap_of_a_drag	a snap of a drag has an axis	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.BeginSnap	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::begin_snap		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.DeleteBrush	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::delete_brush		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.EndSnap	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::end_snap		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.GetCornersOfBrushObject	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::get_corners_of_brush_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.GetValidSnapCorners	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::get_valid_snap_corners		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.GetValidSnapFaces	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::get_valid_snap_faces		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.HandleSnapping	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::handle_snapping		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.HasReachedSnapThreshold	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::has_reached_snap_threshold		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.MakeNewBrush	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::make_new_brush		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.OnWeaponBrushChanged	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::on_weapon_brush_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.PipetteOnCursor	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::pipette_on_cursor		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.SearchForSnappableObjects#2	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::search_for_snappable_objects		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.SetSelectedGameObjectFromUI	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::set_selected_game_object_from_ui		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.SwitchSelectedGameObject	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::switch_selected_game_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.UpdateMousePosition	port	crates/level-editor/src/level_creator/brush.rs::LevelCreator::update_mouse_position		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.SearchForSnappableObjects	inline	crates/level-editor/src/level_creator/brush.rs::LevelCreator::search_for_snappable_objects	one position is a list of one	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CalculateCenter	port	crates/level-editor/src/level_creator/brush.rs#calculate_center		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.BeginDrag	port	crates/level-editor/src/level_creator/dragging.rs::LevelCreator::begin_drag		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CheckForDragInput	port	crates/level-editor/src/level_creator/dragging.rs::LevelCreator::check_for_drag_input		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.EndDrag	port	crates/level-editor/src/level_creator/dragging.rs::LevelCreator::end_drag		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.PlaceDraggedObject	port	crates/level-editor/src/level_creator/dragging.rs::LevelCreator::place_dragged_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.UpdateDrag	port	crates/level-editor/src/level_creator/dragging.rs::LevelCreator::update_drag		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.UpdateDragMaterial	port	crates/level-editor/src/level_creator/dragging.rs::LevelCreator::update_drag_material		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.UpdateTempGround	port	crates/level-editor/src/level_creator/dragging.rs::LevelCreator::update_temp_ground		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CastBoxCast	port	crates/level-editor/src/level_creator/placing.rs::LevelCreator::cast_box_cast		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CheckBoxRayForOverlapper	port	crates/level-editor/src/level_creator/placing.rs::LevelCreator::check_box_ray_for_overlapper		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CheckRayForOverlapper	port	crates/level-editor/src/level_creator/placing.rs::LevelCreator::check_ray_for_overlapper		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.DeleteObject	port	crates/level-editor/src/level_creator/placing.rs::LevelCreator::delete_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.IsGameobjectOverlapping	port	crates/level-editor/src/level_creator/placing.rs::LevelCreator::is_gameobject_overlapping		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.PlaceObject	port	crates/level-editor/src/level_creator/placing.rs::LevelCreator::place_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.PlaceWeapon	port	crates/level-editor/src/level_creator/placing.rs::LevelCreator::place_weapon		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.CastRaycastFromScreenPos#2	inline	crates/level-editor/src/level_creator/placing.rs::LevelCreator::check_ray_for_overlapper	all hits of a ray	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.BeginMoveTransform	inline	crates/level-editor/src/level_creator/moving.rs::LevelCreator::begin_move_transform	the coroutine is Moving	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.DidHitPlaceable	port	crates/level-editor/src/level_creator/moving.rs::LevelCreator::did_hit_placeable		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.DidhitSpawnPoint	port	crates/level-editor/src/level_creator/moving.rs::LevelCreator::didhit_spawn_point		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.HandleFlipOrRotateDraggedObject	port	crates/level-editor/src/level_creator/moving.rs::LevelCreator::handle_flip_or_rotate_dragged_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.<BeginMoveTransform>c__Iterator0.MoveNext	port	crates/level-editor/src/level_creator/moving.rs::LevelCreator::run_the_coroutines		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+LevelCreator.SnapPosition..ctor	port	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::new		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition..ctor#2	port	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::with_axis		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition..ctor#3	port	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::on_face		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition..ctor#4	inline	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::new	a copy	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.GetNewfaceSnapPoint	port	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::get_newface_snap_point		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.HasReachedThreshold	port	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::has_reached_threshold		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.SetNewDiff	port	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::set_new_diff		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.SetNewPoint	port	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::set_new_point		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.get_Axis	inline	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.get_Point	inline	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.get_Type	inline	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.set_Axis	inline	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapPosition.set_Type	inline	crates/level-editor/src/level_creator/snapping.rs::SnapPosition::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapCorner..ctor	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_corners	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapCorner.get_Mask	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_corners	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapCorner.get_Point	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_corners	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapCorner.get_x	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_corners	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapCorner.get_y	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_corners	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapCorner.set_Mask	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_corners	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapCorner.set_Point	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_corners	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapFace..ctor	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_face	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapFace.get_Face	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_face	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapFace.get_Mask	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_face	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapFace.get_Vec_A	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_face	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapFace.get_Vec_B	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_face	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapFace.set_Face	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_face	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+LevelCreator.SnapFace.set_Mask	inline	crates/level-editor/src/level_creator/mod.rs::LevelCreator::add_face	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SnapPosition
+EditorToolsUI..ctor	inline	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::awake	the values it starts with are Default	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.Awake	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::awake		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.AssignListeners	inline	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::awake	the toggles call the functions themselves	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.Start	inline	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::awake	the managers come with each frame	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.get_Instance	inline	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::awake	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.OnAudioValueChanged	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::on_audio_value_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.OnMirrorRotationValueChanged	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::on_mirror_rotation_value_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.OnMirrorValueChanged	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::on_mirror_value_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.OnSnapValueChanged	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::on_snap_value_changed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.ToggleMirror	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::toggle_mirror		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.ToggleMirrorRotation	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::toggle_mirror_rotation		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+EditorToolsUI.ToggleSnap	port	crates/level-editor/src/editor_tools_ui.rs::EditorToolsUI::toggle_snap		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator
+ProprFlipAroundYIndeadOfX..ctor	inline	crates/level-editor/src/scene.rs::PropSpecialBehaviour::exit	a variant without values	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelCreator

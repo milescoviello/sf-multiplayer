@@ -7,13 +7,13 @@ using Steamworks;
 using UnityEngine;
 
 /// The managers of the level editor in a scene with blocks, spikes, barrels and chains.
-static class Editor
+static partial class Editor
 {
     static readonly Dictionary<Renderer, Material> Painted = new Dictionary<Renderer, Material>();
     static readonly Dictionary<IntPtr, Vector3> Centers = new Dictionary<IntPtr, Vector3>(), Sizes = new Dictionary<IntPtr, Vector3>();
     const string Unknown = "nothing known";
 
-    static readonly string[] Known = { "Block", "Spike", "Barrel", "Chain", "Weapon", "Ground" };
+    static readonly string[] Known = { "Block", "Spike", "Barrel", "Chain", "Weapon", "Ground", "Flipper" };
     static readonly Type[][] Made =
     {
         new[] { typeof(BoxCollider), typeof(MeshRenderer) },
@@ -22,6 +22,7 @@ static class Editor
         new[] { typeof(EnableAfterFrame), typeof(ConstantForce), typeof(HingeJoint), typeof(Rigidbody) },
         new[] { typeof(EditorCollider), typeof(RemoveOnLevelChange) },
         new[] { typeof(MeshRenderer), typeof(BoxCollider), typeof(HingeJoint) },
+        new[] { typeof(BoxCollider), typeof(MeshRenderer), typeof(ProprFlipAroundYIndeadOfX) },
     };
     static readonly DateTime Now = new DateTime(2020, 1, 2, 3, 4, 5);
 
@@ -48,6 +49,7 @@ static class Editor
         Engine.On("GameObject::CreatePrimitive", new Make(kind => Engine.Address(Cube())));
         Engine.On("GameObject::Find", new Find(name => Engine.Address(Objects.Every<GameObject>().FirstOrDefault(own => own.name == (string)Engine.At(name)))));
         Engine.On("Random::InitState", new Sow(Settings.Sow));
+        BeginTheCreator();
     }
 
     public static void Record(Answers answers)
@@ -65,6 +67,7 @@ static class Editor
         answers.Row("LevelEditor.MapSizeHandler", 100, _ => MapSize());
         answers.Row("LevelEditor.SpikeRotateFromNormal", 200, _ => Spike());
         answers.Row("LevelEditor.LevelManager", 200, _ => Level());
+        RecordTheCreator();
         undo();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         Objects.Tell = text => { };
@@ -134,14 +137,20 @@ static class Editor
         TellTheScene();
     }
 
-    static void Tools()
+    static LevelToolsHandler ResetTheTools()
     {
-        Start();
         LevelToolsHandler own = LevelToolsHandler.Instance;
         own.ClearActions();
         Answers.Set(own, "mToolState", LevelToolsHandler.ToolState.Dragging);
         LevelToolsHandler.SetNewMirrorRotationState(false);
         own.Destruct();
+        return own;
+    }
+
+    static void Tools()
+    {
+        Start();
+        LevelToolsHandler own = ResetTheTools();
         for (int i = 0; i < 20; i++)
         {
             switch (Dice.Roll(9))
@@ -265,7 +274,7 @@ static class Editor
             told.Say("looks", Text(Objects.Read(from)), Text(Objects.Read(along)));
             Collider met = Dice.Of(around);
             float distance = Share(4f);
-            if (met != null) Texts.Hand(into, met, distance);
+            if (met != null) Texts.Hand(into, met, distance, Vector3.zero);
             return (byte)(met == null ? 0 : 1);
         };
         for (int i = 0; i < 5; i++)
@@ -284,17 +293,9 @@ static class Editor
     {
         Start();
         LevelObject.NetworkIDSetter = 0;
-        prefabs = Known.Select((name, index) => Prefab(name, Made[index])).ToArray();
+        prefabs = Known.Take(6).Select((name, index) => Prefab(name, Made[index])).ToArray();
         weapons = Dice.Some(1, 3, index => Prefab("gun " + index, typeof(WeaponPickUp), typeof(Rigidbody), typeof(BoxCollider)));
-        Answers.Set(typeof(WeaponSelectionHandler), "<SelectableWeapons>k__BackingField", weapons.Select((gun, index) => new SelectableWeapon(index, gun.name, gun)).ToList());
-        resources = Objects.New<ResourcesManager>("resources");
-        Answers.Set(resources, "m_PlaceableObjects", prefabs);
-        ThemeProps[] all = Dice.Some(1, 3, Theme);
-        themeCount = all.Length;
-        Answers.Set(resources, "m_ThemeProps", all);
-        Answers.Call(resources, "Awake");
-        levels = Objects.New<LevelManager>("levels");
-        Answers.Call(levels, "Awake");
+        SetUpTheManagers();
         levels.AddSpawnPointRefs(Enumerable.Range(1, 4).Select(index => Objects.New("spawn " + index).transform).ToArray());
         for (int i = Dice.Roll(3); i > 0; i--) levels.AddOnClearedAction(Hear);
         for (int i = Dice.Roll(3); i > 0; i--) levels.AddOnObjectAddedAction(Hear);
@@ -314,6 +315,19 @@ static class Editor
         }
         levels.Destruct();
         resources.Destruct();
+    }
+
+    static void SetUpTheManagers()
+    {
+        Answers.Set(typeof(WeaponSelectionHandler), "<SelectableWeapons>k__BackingField", weapons.Select((gun, index) => new SelectableWeapon(index, gun.name, gun)).ToList());
+        resources = Objects.New<ResourcesManager>("resources");
+        Answers.Set(resources, "m_PlaceableObjects", prefabs);
+        ThemeProps[] all = Dice.Some(1, 3, Theme);
+        themeCount = all.Length;
+        Answers.Set(resources, "m_ThemeProps", all);
+        Answers.Call(resources, "Awake");
+        levels = Objects.New<LevelManager>("levels");
+        Answers.Call(levels, "Awake");
     }
 
     static GameObject Prefab(string name, params Type[] parts)
@@ -478,7 +492,7 @@ static class Editor
         GameObject ground = resources.GetGroundObject();
         resources.UpdateThemeMaterial(ground);
         told.Say(resources.GenerateRandomThemeProps(ground, int.MinValue, theme) == null);
-        foreach (string name in Known) Tell(LevelObjectPropertiesFactory.GetObjectPropertiesFor(name.ToUpper()));
+        foreach (string name in Known.Take(6)) Tell(LevelObjectPropertiesFactory.GetObjectPropertiesFor(name.ToUpper()));
     }
 
     static void Tell(LevelObjectProperties own)
