@@ -27,7 +27,10 @@ static class Settings
     delegate float Between(float from, float to);
     delegate int Number();
     delegate byte Flag();
+    delegate float Share();
     delegate void Line(IntPtr from, IntPtr to, IntPtr color, float seconds, byte tested);
+
+    public static int Frame = 1;
 
     public static void Begin()
     {
@@ -42,7 +45,8 @@ static class Settings
         Engine.On("JsonUtility::FromJson", new ReadBack((text, type) => Engine.Address(Copy(Written[Text(text)]))));
         Engine.On("Random::RandomRangeInt", new Range(Draw));
         Engine.On("Random::Range", new Between(Draw));
-        Engine.On("Time::get_frameCount", new Number(() => 1));
+        Engine.On("Time::get_frameCount", new Number(() => Frame));
+        Engine.On("Random::get_value", new Share(() => (Next() & 0x7fffff) * 1.1920930376163597e-07f));
         Engine.On("Application::get_isPlaying", new Flag(() => 1));
         Engine.On("Debug::INTERNAL_CALL_DrawLine", new Line((from, to, color, seconds, tested) => { }));
     }
@@ -50,6 +54,7 @@ static class Settings
     public static void Clear(int seed)
     {
         WentDown.Clear();
+        Frame = 1;
         Preferences.Clear();
         Written.Clear();
         Generator[0] = (uint)seed;

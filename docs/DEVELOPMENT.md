@@ -82,7 +82,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   as their bits.
 - **Scripts:** `tools/game-runtime/run.sh "<game folder>/StickFight_Data" tools/script-recorder OUT_FILE` lets other scripts of
   the game take thousands of random steps the same way, menus with all their buttons included: `Tree.cs` stands in for
-  objects inside each other, copies of them, and what is destroyed at the end of a frame. Each row is a script, its steps
+  objects inside each other, copies of them, and what is destroyed at the end of a frame, and `Drawing.cs` for the graphics
+  card: it writes down each call that the effects on the finished picture make. Each row is a script, its steps
   and a fingerprint of all it answered. `crates/game/tests/scripts` takes the same steps with the same dice in Rust, and so
   do the tests of the menus in `sf-client`.
   `SF_TEXTS=FOLDER` keeps the answers of either side to lay them beside each other, `SF_WHY=1` prints why a step failed, `SF_ONLY=NAME`

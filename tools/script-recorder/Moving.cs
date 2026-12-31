@@ -8,19 +8,6 @@ using UnityEngine.Events;
 /// and paused. The curves are steps, the engine's own curves have tests of their own.
 static class Moving
 {
-    class Steps
-    {
-        public float[] Times, Values;
-
-        public float At(float time)
-        {
-            if (time <= Times[0]) return Values[0];
-            if (time >= Times[Times.Length - 1]) return Values[Values.Length - 1];
-            return Values[Times.TakeWhile(own => own <= time).Count() - 1];
-        }
-    }
-
-    static readonly Dictionary<AnimationCurve, Steps> Curves = new Dictionary<AnimationCurve, Steps>();
     static Answers told;
 
     delegate void Push(IntPtr own, IntPtr force, ForceMode mode);
@@ -29,9 +16,6 @@ static class Moving
     public static void Record(Answers answers)
     {
         told = answers;
-        Engine.Instead(typeof(AnimationCurve), new Action<AnimationCurve, Keyframe[]>(Init).Method);
-        Engine.Instead(typeof(AnimationCurve), new Action<AnimationCurve>(Cleanup).Method);
-        Engine.Instead(typeof(AnimationCurve), new Func<AnimationCurve, float, float>(Evaluate).Method);
         Engine.Instead(typeof(MultiplayerManager), new Action<MultiplayerManager, byte[]>(SendMapInfo).Method);
         Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Pushed(Objects.Read(force), mode)));
         Engine.On("Transform::INTERNAL_CALL_TransformDirection", new Bring((own, from, to) => Objects.Write(to, Objects.Read(from))));
@@ -41,23 +25,15 @@ static class Moving
         answers.Row("CodeStateAnimation", 300, _ => Switch());
     }
 
-    static void Init(AnimationCurve own, Keyframe[] keys) { }
-
-    static void Cleanup(AnimationCurve own) { }
-
-    static float Evaluate(AnimationCurve own, float time) => Curves[own].At(time);
-
     static void SendMapInfo(MultiplayerManager own, byte[] data) => told.Say("tells", data);
 
     static AnimationCurve Curve()
     {
         float[] pauses = Dice.Some(1, 3, _ => Dice.Of(0.25f, 0.5f));
-        var steps = new Steps { Times = new float[pauses.Length + 1], Values = new float[pauses.Length + 1] };
-        for (int i = 0; i < pauses.Length; i++) steps.Times[i + 1] = steps.Times[i] + pauses[i];
-        for (int i = 0; i < steps.Values.Length; i++) steps.Values[i] = Dice.Of(-2f, -0.5f, 0f, 0.3f, 1f, 1.7f);
-        var curve = new AnimationCurve();
-        Curves[curve] = steps;
-        return curve;
+        var keys = new Keyframe[pauses.Length + 1];
+        for (int i = 0; i < pauses.Length; i++) keys[i + 1].time = keys[i].time + pauses[i];
+        for (int i = 0; i < keys.Length; i++) keys[i].value = Dice.Of(-2f, -0.5f, 0f, 0.3f, 1f, 1.7f);
+        return new AnimationCurve(keys);
     }
 
     static T Place<T>(out GameObject parent, bool isOn) where T : Component

@@ -1,37 +1,51 @@
-use sf_maps::draw::Image;
+use super::drawing::{Call, Surface, Texture, Value};
+use super::post_processing_context::PostProcessingContext;
 
-use crate::render::{Gpu, Target};
+const TEXTURE_COUNT: usize = 64;
 
+#[derive(Clone, Debug, Default)]
 pub struct DitheringComponent {
-    noise_textures: Vec<Target>,
+    noise_textures: Vec<Texture>,
     texture_index: usize,
 }
 
-pub struct Dithering<'a> {
-    pub texture: &'a Target,
-    pub coordinates: [f32; 4],
+pub fn is_active(context: &PostProcessingContext) -> bool {
+    context.profile.dithering.enabled && !*context.interrupted
 }
 
 impl DitheringComponent {
-    pub fn new(gpu: &Gpu, noise: &[Image]) -> Self {
-        assert!(!noise.is_empty(), "dither textures are required");
-        let texture =
-            |image: &Image| gpu.texture([image.width, image.height], wgpu::TextureFormat::R8Unorm, &image.levels[0]);
-        Self { noise_textures: noise.iter().map(|image| texture(image).into()).collect(), texture_index: 0 }
+    pub fn on_disable(&mut self) {
+        self.noise_textures.clear();
     }
 
     pub fn start_again(&mut self) {
         self.texture_index = 0;
     }
 
-    pub fn prepare(&mut self, [width, height]: [u32; 2], offset: [f32; 2]) -> Dithering<'_> {
+    fn load_noise_textures(&mut self, context: &mut PostProcessingContext) {
+        const SIZE: [i32; 2] = [64, 64];
+        let load = |index: usize| {
+            let texture = context.drawing.enter(Surface { size: SIZE, is_there: true, ..Surface::default() });
+            context.drawing.say(Call::LoadsNoise(texture, index));
+            texture
+        };
+        self.noise_textures = (0..TEXTURE_COUNT).map(load).collect();
+    }
+
+    pub fn prepare(&mut self, context: &mut PostProcessingContext, material: &'static str, offset: [f32; 2]) {
         self.texture_index += 1;
-        if self.texture_index >= self.noise_textures.len() {
+        if self.texture_index >= TEXTURE_COUNT {
             self.texture_index = 0;
         }
-        let texture = &self.noise_textures[self.texture_index];
-        let [noise_width, noise_height] = texture.size();
-        let scale = [width as f32 / noise_width as f32, height as f32 / noise_height as f32];
-        Dithering { texture, coordinates: [scale[0], scale[1], offset[0], offset[1]] }
+        if self.noise_textures.is_empty() {
+            self.load_noise_textures(context);
+        }
+        let noise = self.noise_textures[self.texture_index];
+        let [across, up] = context.drawing.size(noise);
+        let [width, height] = context.size();
+        let place = [width as f32 / across as f32, height as f32 / up as f32, offset[0], offset[1]];
+        context.drawing.say(Call::Enables(material, "DITHERING"));
+        context.drawing.set(material, "_DitheringTex", Value::Texture(Some(noise)));
+        context.drawing.set_vector(material, "_DitheringCoords", place);
     }
 }
