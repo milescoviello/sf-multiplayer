@@ -658,7 +658,7 @@ mod tests {
 
     const GRAVITY: f32 = -20.0;
 
-    fn rain() -> ParticleSystem {
+    pub(super) fn rain() -> ParticleSystem {
         let same = |value| PerAxis { axes: [0; 3].map(|_| Amount::Constant(value)), separate: false };
         ParticleSystem {
             seconds: 1.0,

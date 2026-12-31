@@ -75,3 +75,51 @@ impl Emitter {
         std::iter::once(head).chain(particle.strip.iter().rev().map(place)).map(flat).collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use glam::{Affine3A, Vec3};
+    use sf_maps::draw::{Amount, ParticleShape, ParticleSystem, Strips, Tint};
+
+    use super::super::Emitter;
+    use super::super::tests::rain;
+
+    fn falling(lifetime: f32) -> Emitter {
+        let strips = Strips {
+            share: 1.0,
+            lifetime: Amount::Constant(lifetime),
+            least_step: 0.0,
+            in_world: false,
+            die_with_particles: true,
+            wide_as_particles: true,
+            long_as_particles: false,
+            in_their_color: false,
+            color_over_life: Tint::Color([1.0, 0.0, 0.5, 1.0]),
+            width_along: Amount::Constant(0.5),
+            color_along: Tint::Color([1.0; 4]),
+        };
+        let system = ParticleSystem { strips: Some(strips), per_second: Amount::Constant(1.0), ..rain() };
+        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, -20.0, 1);
+        for _ in 0..90 {
+            emitter.step(1.0 / 60.0, Vec3::ZERO);
+        }
+        emitter
+    }
+
+    #[test]
+    fn a_strip_reaches_back_as_long_as_its_share_of_the_life() {
+        let long = |emitter: &Emitter| emitter.particles.iter().map(|particle| particle.strip.len()).max();
+        let [short, whole] = [0.1, 1.0].map(|lifetime| long(&falling(lifetime)).expect("a drop"));
+        assert!((12..=14).contains(&short) && whole > 25, "{short} {whole}");
+    }
+
+    #[test]
+    fn a_strip_is_as_wide_as_its_curve_says_and_has_the_color_of_its_own() {
+        let emitter = falling(0.1);
+        let strips: Vec<_> = emitter.strips(ParticleShape::Billboard).collect();
+        assert_eq!(strips.len(), emitter.particles.len());
+        let [first, second] = [strips[0].outline.corners[0], strips[0].outline.corners[1]];
+        assert!((first.distance(second) - 0.5).abs() < 1e-3, "{first} {second}");
+        assert_eq!(strips[0].color, [1.0, 0.0, 0.5, 1.0]);
+    }
+}
