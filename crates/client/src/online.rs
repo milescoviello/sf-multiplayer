@@ -4,11 +4,11 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 
-use glam::Vec2;
 use sf_characters::Input;
 use sf_game::chat_manager::KeysDown;
 use sf_game::tmp_input_field::KeyEvent;
-use sf_game::{Controls, Device, Game, Happening, matchmaking_handler};
+use sf_game::{Controls, Device, Game, Happening, Preferences, matchmaking_handler};
+use sf_incontrol::CharacterActions;
 use sf_maps::draw::Art;
 use sf_protocol::SteamId;
 use sf_stage::Frame;
@@ -16,8 +16,8 @@ use sf_world::GameFiles;
 
 use crate::bots::Guest;
 use crate::fight::Fight;
-use crate::hands::{Hands, HandsSettings};
-use crate::keys::Key;
+use crate::hands::Hands;
+use crate::inputs::Inputs;
 use crate::link::{Link, Refusal, Role};
 use crate::match_view::{MapTurn, MatchView};
 use crate::replay::Replay;
@@ -25,7 +25,7 @@ use crate::show::Props;
 
 pub struct Online {
     link: Link,
-    hands: Hands,
+    pub hands: Option<Hands>,
     pub game: Game,
     pub view: MatchView,
     bot: Option<Guest>,
@@ -56,13 +56,7 @@ impl Online {
         if let Some(announcer) = &props.announcer {
             game.chat.field.letters_of_the_font = announcer.letters_to_type_with();
         }
-        Ok(Self {
-            view: MatchView::new(props, &game),
-            game,
-            link,
-            hands: Hands::new(HandsSettings::default()),
-            bot: None,
-        })
+        Ok(Self { view: MatchView::new(props, &game), game, link, hands: None, bot: None })
     }
 
     pub fn plays(&self) -> bool {
@@ -73,24 +67,8 @@ impl Online {
         self.link.has_a_seat()
     }
 
-    pub fn change_key(&mut self, key: Key, is_down: bool) {
-        self.hands.keys.change(key, is_down);
-    }
-
-    pub fn let_go_of_all_keys(&mut self) {
-        self.hands.let_go();
-    }
-
-    pub fn look_at(&mut self, place: Vec2) {
-        self.hands.point_at(place);
-    }
-
     pub fn note_where_the_mouse_is(&mut self, is_over_the_window: bool) {
         self.game.mouse_is_over_the_window = is_over_the_window;
-    }
-
-    pub fn move_the_mouse(&mut self, pixels: Vec2) {
-        self.hands.move_the_mouse(pixels);
     }
 
     pub fn hear(&mut self, datagram: &[u8]) {
@@ -115,18 +93,28 @@ impl Online {
         self.bot = Some(bot);
     }
 
-    fn input(&mut self, seconds: f32) -> Input {
+    fn input(&mut self, seconds: f32, inputs: &mut Inputs, preferences: &Preferences) -> Input {
         match &mut self.bot {
             _ if !self.link.plays() => Input::default(),
             Some(bot) => bot.input(&mut self.game, seconds),
-            None => self.hands.act(),
+            None => {
+                let hands = self.hands.get_or_insert_with(|| {
+                    Hands::new(CharacterActions::create_with_any_bindings(preferences, &mut inputs.manager))
+                });
+                hands.act(inputs)
+            }
         }
     }
 
-    pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
+    pub fn step(
+        &mut self,
+        seconds: f32,
+        inputs: &mut Inputs,
+        preferences: &Preferences,
+    ) -> Result<Option<MapTurn>, Box<dyn Error>> {
         self.view.show.end_of_frame();
         self.receive()?;
-        let input = self.input(seconds);
+        let input = self.input(seconds, inputs, preferences);
         let sent = if self.is_typing() { Input::default() } else { input };
         self.link.send_the_input(self.game.multiplayer_manager.local_player_index, sent)?;
         self.game.frame(seconds, &Controls { pressed: vec![], inputs: vec![(Device::Keyboard, input)] });

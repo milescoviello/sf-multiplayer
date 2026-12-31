@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: a match plays with the keys that are bound
+
+- In the client without Unity the keys chosen under Keybindings now count in a match, at once for whoever plays, and any
+  bound key joins. They only changed the menu before.
+- Gamepads go the way of the game's own controller library, with its dead zones, and are asked for every 16 ms as there.
+- A second player on the same keyboard joins with Right Shift and takes the arrow keys. Until then they are the first
+  player's, as in the game.
+
 ## 2026-12-31: levels from the game's own editor load
 
 - The Rust client could not read a level that the game's editor had saved without a version, only those of the Workshop. It

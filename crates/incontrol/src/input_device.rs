@@ -16,6 +16,10 @@ pub struct DeviceId(pub(crate) u32);
 
 impl DeviceId {
     pub(crate) const OF_NO_DEVICE: Self = Self((1 << 31) - 1);
+
+    pub fn number(self) -> u32 {
+        self.0
+    }
 }
 
 #[derive(Clone, Debug)]

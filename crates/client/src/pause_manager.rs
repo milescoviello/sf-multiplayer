@@ -7,7 +7,7 @@ use sf_stage::Frame;
 use crate::arrow_handler::ArrowHandler;
 use crate::board::Board;
 use crate::event_system::{self, EventSystem, Moment, Mouse, Scene, set_selected};
-use crate::keybinding_button_handler::KeybindingButtonHandler;
+use crate::keybinding_button_handler::{ActivePlayers, KeybindingButtonHandler};
 use crate::options_button::OptionsButton;
 use crate::resolution_setting;
 use crate::select_me::{Pad, Selection};
@@ -165,7 +165,7 @@ impl PauseManager {
         self.view = (clip_from_menu, size);
     }
 
-    pub fn update(&mut self, frame: Frame, presses: Presses, input: &impl Input) {
+    pub fn update(&mut self, frame: Frame, presses: Presses, input: &impl Input, players: &mut ActivePlayers) {
         self.start_the_options();
         self.since_transition += frame.unscaled_seconds;
         self.check_keyboard_input(presses);
@@ -178,7 +178,7 @@ impl PauseManager {
                 }
                 Script::Arrow(index) if self.board.is_seen(self.arrows[index].element) => self.update_the_arrow(index),
                 Script::Keybindings if self.board.is_seen(self.keybindings.element) => {
-                    self.update_the_keybindings(input);
+                    self.update_the_keybindings(input, players);
                 }
                 Script::InputModule => {
                     let ActiveDevice { direction, tick, .. } = presses.active;
@@ -191,6 +191,9 @@ impl PauseManager {
                         realtime_since_startup: self.realtime,
                     };
                     event_system::update(self, moment);
+                    if std::mem::take(&mut self.keybindings.wants_a_reset) {
+                        self.reset_bindings(players);
+                    }
                 }
                 _ => {}
             }
@@ -279,7 +282,7 @@ impl PauseManager {
             ("CloseWeaponSelect", _) => self.close_weapon_select(),
             ("SetupAction", _) => self.setup_action(*number, false),
             ("SetupActionAlt", _) => self.setup_action(*number, true),
-            ("ResetBindings", _) => self.reset_bindings(),
+            ("ResetBindings", _) => self.keybindings.wants_a_reset = true,
             ("GoToLevelEditor", _) => self.go_to_level_editor(),
             ("Restart", _) => self.restart(),
             ("Quit", _) => self.quit(),
