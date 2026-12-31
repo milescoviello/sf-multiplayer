@@ -8,7 +8,7 @@ use crate::actions::{Choice, Urge};
 use crate::aim::{Aims, TARGETS};
 use crate::eyes::Eyes;
 use crate::habits::Habits;
-use crate::instinct::{instinct, may_throw, trigger};
+use crate::instinct::{guards_against, instinct, may_throw, trigger};
 use crate::outcome::{Before, Outcome, fighter_in, winner};
 use crate::rules::{Pace, Rules};
 use crate::settings::{RewardSettings, Settings};
@@ -28,6 +28,7 @@ pub struct Arena {
     seconds_until_the_next_decision: f32,
     share_of_a_bullet: Vec<f32>,
     was_a_weapon_taken: bool,
+    weapons_paid: usize,
     pub frames: u64,
 }
 
@@ -69,6 +70,7 @@ impl Arena {
             seconds_until_the_next_decision: 0.0,
             share_of_a_bullet: vec![0.0; players],
             was_a_weapon_taken: false,
+            weapons_paid: 0,
             frames: 0,
         };
         own.prepare()?;
@@ -89,6 +91,7 @@ impl Arena {
             seconds_until_the_next_decision: 0.0,
             share_of_a_bullet: vec![0.0; players],
             was_a_weapon_taken: false,
+            weapons_paid: 0,
             frames: 0,
         }
     }
@@ -130,7 +133,7 @@ impl Arena {
         self.waiting = (0..self.players).map(waiting).collect();
         self.eyes.forget(&mut self.game);
         (self.seconds_in_this_fight, self.seconds_until_the_next_decision) = (0.0, 0.0);
-        self.was_a_weapon_taken = false;
+        (self.was_a_weapon_taken, self.weapons_paid) = (false, 0);
         Ok(())
     }
 
@@ -175,6 +178,7 @@ impl Arena {
             instinct: instinct(&self.game, &self.eyes, seat),
             may_throw: may_throw(&self.game, &self.eyes, seat),
             trigger: trigger(&self.game, &self.eyes, seat),
+            guards_against: guards_against(&self.game, &self.eyes, seat),
         }
     }
 
@@ -225,7 +229,11 @@ impl Arena {
             let seconds = self.seconds_in_this_fight - before;
             is_first_frame = false;
             let lost: f32 = outcomes.iter().map(|outcome| outcome.damage_taken).sum();
-            let taken: Vec<f32> = (0..self.players).map(|seat| self.magazine_taken(seat, &outcomes[seat])).collect();
+            // Whoever throws a weapon and takes it again is not paid twice.
+            let is_paid = self.weapons_paid < self.eyes.routes.weapons_given();
+            let magazine = |seat: usize| if is_paid { self.magazine_taken(seat, &outcomes[seat]) } else { 0.0 };
+            let taken: Vec<f32> = (0..self.players).map(magazine).collect();
+            self.weapons_paid += taken.iter().filter(|share| **share > 0.0).count();
             let all_taken: f32 = taken.iter().sum();
             for (seat, outcome) in outcomes.iter().enumerate() {
                 let lost_by_others = (lost - outcome.damage_taken) / (self.players - 1) as f32;

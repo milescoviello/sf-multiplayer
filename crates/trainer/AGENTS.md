@@ -1,0 +1,100 @@
+# AGENTS.md: the bots
+
+For all work on the bots: `crates/trainer`, and `bots.rs` in `crates/client`. The [rules of the repository](../../AGENTS.md)
+hold here too. Commands and settings are under "Training bots" in [DEVELOPMENT.md](../../docs/DEVELOPMENT.md).
+
+**The goal:** a bot that beats the best players, on every map, with every setting of a match, at every frame rate.
+
+## How to change a bot
+
+1. **Watch it first.** Say what goes wrong in the game, not in a number.
+2. **Measure that one thing:** how often, how long, at what distance, with what in its hands. A guess about the cause is
+   wrong more often than right.
+3. **Change one thing,** and measure the same thing again, against the version before.
+4. **Commit it alone,** with both numbers. What brings nothing goes out again.
+
+## What a score is worth
+
+- **Score a bot where it plays.** `sf-train compare` does not go through the window. The example `bot_against_me` does. A bot
+  that won nine of ten fights in the trainer lost every round in the window, because it moved the wrong fighter there.
+- **`sparring` never changes,** mistakes included. It is the yardstick for old and new bots. What works better goes into
+  `instinct.rs`; a new kind of opponent goes into `rivals.rs`.
+- **Look at both fighters, not only at who wins:** shots, hits, damage, weapons, falls. Rivals that stood still for a whole
+  training lost as well, and nobody noticed from the wins.
+- **Count enough fights.** 1,000 fights are off by up to 3 points, 100 by up to 10.
+- **Look at fights of three and four as well.** Rules that knew only the nearest enemy left a bot without a guard against the
+  one who shot at it from behind another.
+- **People decide.** Every fight a player joins is written to `FOLDER/fights`. How a person wins is worth more than any score
+  against a scripted fighter.
+- **Test several frame rates,** from 20 to 1,000 and uneven ones. There is no usual one.
+- **A decision has 33 ms.** One that comes later is lost, and the bot falls back on what the network does without thinking.
+  Build a window for players with full optimization: without it 11 % of the decisions came too late with two fighters, 45 %
+  with three.
+
+## What a training teaches
+
+- **It learns what is paid, and nothing else.** Charged only for shots that missed, bots stopped shooting and threw every
+  weapon away. After each change in `[reward]`, look at the habits as well as the wins.
+- **What the network gets wrong again and again can be a rule** in `usual_shares`, such as `trigger` and `may_throw`. A rule
+  needs a measurement, and one that is too strict costs as much as none.
+- **The network jumps around its strength,** so the mean of the last rounds is saved.
+- **Bots learn only from opponents that punish a mistake.** Against copies of itself a bot never learns to survive a gun.
+- A bot uses what a player can see or work out. The random numbers of the game stay unknown to it.
+
+## How fights work
+
+Read in the game's code and measured. Lengths are in units of the game.
+
+**Moving**
+- A punch carries the body in its direction. Along a run, one every 0.3 s: 19 instead of 12.6 in 1.5 s.
+- Upward, together with a jump: 4.9 to 5.4 high, a plain jump 2.2. At the ground: 1.4.
+- Up and ahead: 4.2 high and 11.4 far, a plain running jump 2.4 and 8.7.
+- A jump off a wall works again and again, so walls can be climbed. A jump still works 0.2 s after leaving the ground.
+
+**Fists and blocks**
+- A punch does 22.5, one every 0.3 s.
+- Only the first 0.3 s of a block count. A punch in that time throws the attacker back and stops them for 1.5 s; a bullet
+  flies on along the aim of the block. Blocks need empty hands and can follow each other after 0.3 s.
+- A block covers 40 degrees around the aim, times its power, which falls while it is held.
+
+**Weapons**
+- The first one drops 2 to 4 s into a round, then one every 5 to 8 s, from 11 high, 0 to 8 beside the middle. **The sides
+  take turns.** Whoever is high up on the right side is there first.
+- It is taken when something begins to touch it, a hand included. It is locked for its first second.
+- Whoever holds a gun can neither block nor punch. Up close it is thrown: that hits hard and knocks down.
+- **Every weapon has a health of 1:** the first punch or bullet that hits it knocks it out of the hand.
+- Shots to the head count double, to the neck one and a half times. Bullets leave along the barrel, which follows the aim late.
+- **A bullet begins at the tip of the barrel and never hits a wall from inside.** With the tip in a wall it flies through. Ice
+  breaks. `View::lines_of_fire` knows both.
+
+**What wins in each case**, over 2,400 fights each against the same scripted fighter:
+
+| Case | What to do | Won |
+|---|---|---|
+| Bare hands, the enemy has a gun | One block after the other in its sight, punch within 3 | 58 %, running at it 41 % |
+| A gun, the enemy within 8 | Throw it | 51.5 %, keeping it 39.5 % |
+
+With a gun and the enemy far away, keep away and fire each time the barrel points at it, and only then: 55 % of the shots hit
+instead of 26 %. With no weapon there yet, wait high up where the next one falls.
+
+## Tried, and it brought nothing
+
+- A second round of tries for the best ideas when thinking ahead: twice the time, the same wins.
+- Futures at 60 frames a second in a game that runs at 240: 67 % instead of 78 %.
+- An extra taste for weapons when thinking ahead, and an aim that never leaves the enemy: no difference.
+- Learning from what thinking ahead finds: three quarters of the time, no stronger than the same time without it.
+- Copying a person from 4,700 decisions: 15 % against the best bot.
+- Shooting at the weapon in the enemy's hand instead of the body: the same wins, as many weapons lost.
+- Aiming shots at the chest, the neck or the head instead of the hip: 70 to 71 % each.
+
+## Where things are
+
+| File | What it decides |
+|---|---|
+| `instinct.rs` | What a bot does before it has learned anything, and the rules it cannot break |
+| `foresight.rs`, `thinker.rs` | Thinking ahead, and doing it in time |
+| `sight.rs`, `view.rs`, `routes.rs`, `paths.rs` | What it sees, and the ways it knows |
+| `arena.rs`, `rules.rs`, `starts.rs` | The fights of a training, their rewards, settings and frame rates |
+| `sparring.rs`, `rivals.rs`, `league.rs` | Its opponents |
+| `learner.rs`, `rollout.rs`, `training.rs` | The learning |
+| `diary.rs` | Fights against people, written down |

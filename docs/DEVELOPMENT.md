@@ -138,7 +138,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   OBSERVATION_FLOATS, in match-major then observer order, and writes rewards in match order. A fingerprint stays the
   same as long as no bit of a body changes. Compare them before and after a change that must not change the game: rare
   cases show in them that no recording has.
-- **Training bots:** `sf-train` lets bots learn by fighting each other on the game's own maps, on the processor alone.
+- **Training bots:** `sf-train` lets bots learn by fighting each other on the game's own maps, on the processor alone. How to
+  change and score one, and how fights work, is in [crates/trainer/AGENTS.md](../crates/trainer/AGENTS.md).
   `RUSTFLAGS="-C target-cpu=native" cargo build --release -p sf-trainer`, then
   `target/release/sf-train "<game folder>/StickFight_Data" FOLDER [SETTINGS.toml]`. It goes on until Ctrl+C or SIGTERM,
   saves every minute and at the end, and the same command goes on where it stopped. FOLDER then holds `settings.toml`
@@ -160,7 +161,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   - **Instinct:** before it has learned anything, a bot mostly follows a few rules written by hand: run along the way to a
     weapon or an enemy with punches that make it faster, shoot when nothing is in between, block what is about to hit, throw
     a weapon with its last bullet. A loaded weapon is never thrown. Otherwise it goes on with what it did before. Learning moves it away from there wherever
-    something else wins more. Followed strictly, the same rules are the fixed opponent `sparring`.
+    something else wins more. An early version of the same rules, followed strictly and never changed, is the fixed opponent
+    `sparring`.
   - **School:** `[school]` lets a few matches on every thread be played by bots that think ahead: they play a dozen choices on
     for less than half a second and take the best. The training compares the choices the bot had come up with itself, all
     tried under the same luck, and leans toward those that did better. It is off unless `desks_per_thread` is more than

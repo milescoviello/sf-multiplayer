@@ -42,6 +42,8 @@ never committed. Anything bots and tests cannot judge becomes a `needs-players` 
   every file a change touches, delete the old comments that break this.
 - No dead or commented-out code. No TODOs: open an issue.
 - Few dependencies.
+- The bots have rules and findings of their own: [crates/trainer/AGENTS.md](crates/trainer/AGENTS.md). Read them before any
+  work on a bot, and add what a change taught.
 
 ## Progress map, port ledger and docs
 
@@ -97,6 +99,7 @@ each line it makes wrong.
 | Running a server, its settings | `docs/DEPLOY.md`, `server.example.toml` |
 | Replays | `docs/REPLAY.md` |
 | Rules for working here | `AGENTS.md`, `.github/CONTRIBUTING.md` |
+| How bots are changed and scored, how fights work, what was tried | `crates/trainer/AGENTS.md` |
 
 Few, short markdown files: notes, reports and logs go in the pull request or the issue.
 

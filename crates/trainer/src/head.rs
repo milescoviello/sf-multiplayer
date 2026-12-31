@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use crate::actions::{Choice, draw_decisively};
-use crate::aim::{Aims, aims};
+use crate::aim::Aims;
 use crate::arena::Arena;
 use crate::bot::Bot;
 use crate::foresight::Foresight;
-use crate::instinct::instinct;
 use crate::rivals::Rival;
 use crate::rollout::Mind;
 use crate::settings::Settings;
+use crate::sparring::sparring;
 use crate::thinker::Thinker;
 
 #[derive(Clone, Debug)]
@@ -79,7 +79,7 @@ impl Head {
             Self::ThinkingAhead(bot, mind, foresight) => foresight.choose(arena, seat, &bot.network, mind, random),
             Self::ThinkingAside(thinker) => thinker.choose(arena, seat, random),
             Self::Rival(rival, _) => rival.choose(arena, seat),
-            Self::Sparring => (instinct(&arena.game, &arena.eyes, seat), aims(&arena.game, seat)),
+            Self::Sparring => sparring(&arena.game, &arena.eyes, seat),
         }
     }
 }

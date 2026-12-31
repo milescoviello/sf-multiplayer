@@ -5,7 +5,7 @@ use sf_game::{Game, MAX_PLAYERS};
 use sf_maps::Shape::Box;
 use sf_maps::{Collider, Part};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_physics::unity::{self, Outline};
+use sf_physics::unity::{self, Local, Outline};
 use sf_physics::{BodyId, Cast, Form, Scene};
 use sf_stage::Level;
 
@@ -41,8 +41,17 @@ pub struct Solid {
     pub is_on: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LineOfFire {
+    #[default]
+    Blocked,
+    ThroughIce,
+    Free,
+}
+
 #[derive(Clone, Debug)]
 pub struct View {
+    pub lines_of_fire: Vec<[LineOfFire; MAX_PLAYERS]>,
     pub rays: Vec<[Ray; RAYS]>,
     pub is_clear: Vec<[bool; MAX_PLAYERS]>,
     pub things: Vec<Thing>,
@@ -86,6 +95,28 @@ fn belongs_to_players(scene: &Scene, brawl: &Brawl) -> Vec<bool> {
         found[*body] = true;
     }
     found
+}
+
+fn pieces_that_break(game: &Game) -> Vec<bool> {
+    let mut found = vec![false; game.stage.scene.bodies.len()];
+    for level in game.brawl.levels.values() {
+        for (own, body) in level.tree.nodes.iter().zip(&level.added.bodies) {
+            if let Some(body) = body.filter(|_| own.parts.iter().any(|part| matches!(part, Part::Destructible(_)))) {
+                found[body] = true;
+            }
+        }
+    }
+    found
+}
+
+pub fn tip_of_the_gun(game: &Game, seat: usize) -> Option<Vec3> {
+    let held = fighter_in(game, seat).held.as_ref()?;
+    let armament = game.brawl.anatomy.armory.get(held.weapon).filter(|armament| armament.settings.is_gun)?;
+    let gun = game.stage.scene.place_of_the_object(held.body());
+    let below =
+        |above: Transform, own: &Local| above.child(&Transform { position: own.position, rotation: own.rotation });
+    let tip = armament.muzzle.iter().rev().fold(gun, below).position;
+    Some(vec3(0.0, tip.y, tip.z))
 }
 
 fn reach_of(form: &Form) -> f32 {
@@ -136,8 +167,10 @@ impl View {
             is_clear: vec![[true; MAX_PLAYERS]; players],
             things,
             dangers,
+            lines_of_fire: vec![[LineOfFire::Blocked; MAX_PLAYERS]; players],
         };
         own.cast(game, &hips, &is_a_player);
+        own.aim_along_the_barrels(game, &hips, &is_a_player);
         own
     }
 
@@ -178,6 +211,40 @@ impl View {
                 self.is_clear[other][seat] = hit.is_none();
             }
         });
+    }
+
+    // A bullet begins at the tip of the barrel and never hits a wall from inside, so a tip that is in a wall shoots through
+    // it. Ice breaks.
+    fn aim_along_the_barrels(&mut self, game: &mut Game, hips: &[Vec3], is_a_player: &[bool]) {
+        let (mut casts, mut asked) = (Vec::new(), Vec::new());
+        for seat in 0..hips.len() {
+            let Some(from) = tip_of_the_gun(game, seat) else { continue };
+            for (other, to) in hips.iter().enumerate().filter(|(other, _)| *other != seat) {
+                let way = *to - from;
+                let reach = way.magnitude();
+                if reach > f32::EPSILON {
+                    casts.push(Cast { from, along: way * (1.0 / reach), reach, radius: 0.0 });
+                    asked.push((seat, other));
+                }
+            }
+        }
+        if casts.is_empty() {
+            return;
+        }
+        let breaks = pieces_that_break(game);
+        let Game { stage, .. } = game;
+        for (line, passes_ice) in [(LineOfFire::ThroughIce, true), (LineOfFire::Free, false)] {
+            let stops = |body: BodyId| !(is_a_player[body] || passes_ice && breaks[body]);
+            stage.scene.nearest_many(
+                &casts,
+                |shape| shape.body.is_none_or(stops),
+                |index, hit| {
+                    if hit.is_none() {
+                        self.lines_of_fire[asked[index].0][asked[index].1] = line;
+                    }
+                },
+            );
+        }
     }
 
     pub fn solids(game: &Game) -> Vec<Solid> {

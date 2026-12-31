@@ -23,6 +23,7 @@ pub mod rules;
 pub mod school;
 pub mod settings;
 pub mod sight;
+pub mod sparring;
 pub mod starts;
 pub mod thinker;
 pub mod training;

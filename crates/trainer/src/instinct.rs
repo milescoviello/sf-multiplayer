@@ -4,11 +4,12 @@ use sf_physics::math::Vec3;
 
 use crate::actions::{Choice, Trigger, nearest_offset};
 use crate::aim::{
-    BULLET, NEAREST_ENEMY, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, direction_and_rest, living_enemies,
+    BULLET, NEAREST_ENEMY, OTHER_ENEMY, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, direction_and_rest,
+    living_enemies,
 };
 use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
-use crate::view::{RAYS_AROUND, Ray, hip};
+use crate::view::{LineOfFire, RAYS_AROUND, Ray, View, hip};
 
 const PUNCH_REACH: f32 = 2.6;
 const SWING_REACH: f32 = 3.5;
@@ -18,23 +19,36 @@ const BETWEEN_PUNCHES: f32 = 0.3;
 const STEEP: f32 = 0.75;
 const TOO_CLOSE_TO_GRAB: f32 = 2.0;
 const SAFE_WITH_A_GUN: f32 = 8.0;
+const LETS_GO_AFTER: f32 = 0.27;
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 pub const LEFT: u8 = 1;
 pub const RIGHT: u8 = 2;
 
-fn length(away: Vec3) -> f32 {
+pub fn length(away: Vec3) -> f32 {
     away.y.hypot(away.z)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Threat {
     Bullet,
-    Enemy,
+    Enemy { target: usize },
+}
+
+fn enemies_to_aim_at(game: &Game, seat: usize) -> impl Iterator<Item = (usize, usize)> {
+    [NEAREST_ENEMY, OTHER_ENEMY].into_iter().zip(living_enemies(game, seat))
+}
+
+fn away(game: &Game, seat: usize, enemy: usize) -> f32 {
+    length(hip(game, enemy).0 - hip(game, seat).0)
 }
 
 pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
-    let enemy = living_enemies(game, seat).first().copied();
-    let Some((enemy, view)) = enemy.zip(eyes.view()) else { return Choice::default() };
+    let Some(view) = eyes.view() else { return Choice::default() };
+    let is_in_the_line = |enemy: usize| view.lines_of_fire[seat][enemy] != LineOfFire::Blocked;
+    let shot_at = enemies_to_aim_at(game, seat).find(|(_, enemy)| is_in_the_line(*enemy));
+    let Some((aims_at, enemy)) = shot_at.or_else(|| enemies_to_aim_at(game, seat).next()) else {
+        return Choice::default();
+    };
     let me = fighter_in(game, seat);
     let away = hip(game, enemy).0 - hip(game, seat).0;
     let distance = length(away);
@@ -49,21 +63,26 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let wall = [LEFT, RIGHT].into_iter().find(|side| way[0] > STEEP && ahead(&view.rays[seat], *side).1);
     let across = wall.unwrap_or(if way[1] > 0.0 { LEFT } else { RIGHT });
     let back = if away.z > 0.0 { RIGHT } else { LEFT };
-    let is_outgunned = holds_a_gun && !holds_gun(game, enemy);
-    let backs_off = is_outgunned && distance < SAFE_WITH_A_GUN && !ahead(&view.rays[seat], back).0;
+    let has_the_only_gun = holds_a_gun && !holds_gun(game, enemy);
+    let backs_off = has_the_only_gun && distance < SAFE_WITH_A_GUN && !ahead(&view.rays[seat], back).0;
     let across = if backs_off { back } else { across };
     let (is_gap, is_wall) = ahead(&view.rays[seat], across);
-    let is_clear = view.is_clear[seat][enemy];
+    let is_clear = if holds_a_gun { is_in_the_line(enemy) } else { view.is_clear[seat][enemy] };
     let is_ready = me.fighting.counter > settings.map_or(BETWEEN_PUNCHES, |settings| settings.cooldown);
-    let has_the_last_bullet = holds_a_gun && me.held.as_ref().is_some_and(|held| held.bullets_left() <= 1);
-    let throws = has_the_last_bullet && is_clear && distance < THROWING_RANGE;
-    let threat = threat(game, seat, enemy, is_clear).filter(|_| me.held.is_none());
+    let throws = !is_close && may_throw(game, eyes, seat);
+    let sees_a_gun = gunner_in_sight(game, view, seat).map(|(target, _)| Threat::Enemy { target });
+    let threat = threat(game, seat, enemy, is_clear).map(|threat| match threat {
+        Threat::Bullet => Threat::Bullet,
+        Threat::Enemy { .. } => Threat::Enemy { target: aims_at },
+    });
+    let threat = threat.or(sees_a_gun);
+    let threat = threat.filter(|_| me.held.is_none());
     // Only the first 0.3 seconds of a block turn a punch or a bullet back, so it is let go and begun again.
-    let is_fresh = !me.block_handler.is_blocking || me.block_handler.since_block_start < 0.27;
+    let is_fresh = !me.block_handler.is_blocking || me.block_handler.since_block_start < LETS_GO_AFTER;
     let blocks = threat.is_some() && is_fresh;
     // Punches in the direction of a run make it half again as fast: 19.0 instead of 12.6 in 1.5 seconds on seven maps.
     let sprints = me.held.is_none() && !is_close && !waits;
-    let hits = is_clear && points_at(game, seat, distance) && !turns_shots_back(game, enemy);
+    let hits = trigger(game, eyes, seat) != Trigger::Rests;
     let climbs = me.held.is_none() && way[0] > STEEP && !waits;
     let grabs = grab(game, eyes, seat).filter(|_| distance > TOO_CLOSE_TO_GRAB);
     let attacks =
@@ -71,12 +90,13 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let stays = holds_a_gun && is_clear && distance < COMFORTABLE_RANGE && !backs_off;
     let target = match threat {
         Some(Threat::Bullet) => BULLET,
+        Some(Threat::Enemy { target }) => target,
         None if grabs.is_some() => grabs.map_or(NEAREST_ENEMY, |(target, _)| target),
         // A punch carries the body along: upward together with a jump it goes 4.9 high instead of 2.2, at every frame rate.
         None if climbs => STRAIGHT_UP,
         None if sprints && across == LEFT => TO_THE_LEFT,
         None if sprints => TO_THE_RIGHT,
-        _ => NEAREST_ENEMY,
+        None => aims_at,
     };
     Choice([
         if stays || waits { 0 } else { across },
@@ -104,16 +124,37 @@ fn grab(game: &Game, eyes: &Eyes, seat: usize) -> Option<(usize, usize)> {
     Some((target, nearest_offset(rest)))
 }
 
-// 81 of 87 weapons were thrown away full, most within a quarter of a second, by a bot that was only ever charged for shots
-// that missed.
+fn gunner_in_sight(game: &Game, view: &View, seat: usize) -> Option<(usize, usize)> {
+    enemies_to_aim_at(game, seat).find(|(_, enemy)| view.lines_of_fire[*enemy][seat] == LineOfFire::Free)
+}
+
+// Bare hands against a loaded gun: 58 % of 2,400 fights won with one block after the other until it is close, 54 % with
+// blocks only once the gun points here, 41 % by running at it. A block let go cannot begin again for 0.3 seconds, so a bot
+// that decided anew each time pressed it 57 % of the time and blocked 29 %.
+pub fn guards_against(game: &Game, eyes: &Eyes, seat: usize) -> Option<u8> {
+    const PUNCHES_WITHIN: f32 = 3.0;
+    let me = fighter_in(game, seat);
+    let block = &me.block_handler;
+    let is_fresh = !block.is_blocking || block.since_block_start < LETS_GO_AFTER;
+    let is_in_a_brawl =
+        enemies_to_aim_at(game, seat).next().is_none_or(|(_, enemy)| away(game, seat, enemy) < PUNCHES_WITHIN);
+    if me.held.is_some() || !is_fresh || is_in_a_brawl {
+        return None;
+    }
+    gunner_in_sight(game, eyes.view()?, seat).map(|(target, _)| target as u8)
+}
+
+// Whoever holds a weapon cannot block, and up close a gun is worth more thrown: 51.5 % of 2,400 fights that begin with a
+// loaded one are won by throwing it from within 8, 39.5 % by keeping it to the last bullet. A bot that may throw from
+// anywhere throws 81 of 87 away.
 pub fn may_throw(game: &Game, eyes: &Eyes, seat: usize) -> bool {
+    const HITS_WITHIN: f32 = 8.0;
     const ALMOST_EMPTY: f32 = 0.2;
-    let enemy = living_enemies(game, seat).first().copied();
-    let Some((held, enemy)) = fighter_in(game, seat).held.as_ref().zip(enemy) else { return false };
+    let Some((held, view)) = fighter_in(game, seat).held.as_ref().zip(eyes.view()) else { return false };
     let most = game.brawl.anatomy.armory[held.weapon].settings.start_bullets.max(1) as f32;
     let is_spent = held.bullets_left() <= 1 || held.bullets_left() as f32 <= ALMOST_EMPTY * most;
-    let distance = length(hip(game, enemy).0 - hip(game, seat).0);
-    is_spent && distance < THROWING_RANGE && eyes.view().is_some_and(|view| view.is_clear[seat][enemy])
+    let reach = if is_spent { THROWING_RANGE } else { HITS_WITHIN };
+    enemies_to_aim_at(game, seat).any(|(_, enemy)| view.is_clear[seat][enemy] && away(game, seat, enemy) < reach)
 }
 
 fn holds_gun(game: &Game, seat: usize) -> bool {
@@ -127,32 +168,32 @@ pub fn trigger(game: &Game, eyes: &Eyes, seat: usize) -> Trigger {
     const HALF_A_LEAP: f32 = 1.5;
     const CLOSE_ENOUGH_DEGREES: f32 = 9.0;
     let me = fighter_in(game, seat);
-    let enemy = living_enemies(game, seat).first().copied().filter(|_| holds_gun(game, seat));
-    let Some((held, enemy)) = me.held.as_ref().zip(enemy) else { return Trigger::Free };
-    let distance = length(hip(game, enemy).0 - hip(game, seat).0);
-    let is_clear = eyes.view().is_none_or(|view| view.is_clear[seat][enemy]);
-    let points = points_within(game, seat, HALF_A_LEAP.atan2(distance).max(CLOSE_ENOUGH_DEGREES.to_radians()));
-    let is_ready = me.fighting.counter > game.brawl.anatomy.armory[held.weapon].settings.cooldown;
-    if !is_clear || !points || turns_shots_back(game, enemy) {
+    let Some((held, view)) = me.held.as_ref().zip(eyes.view()).filter(|_| holds_gun(game, seat)) else {
+        return Trigger::Free;
+    };
+    let will_hit = |(target, enemy): (usize, usize)| {
+        let limit = HALF_A_LEAP.atan2(away(game, seat, enemy)).max(CLOSE_ENOUGH_DEGREES.to_radians());
+        let is_open = match view.lines_of_fire[seat][enemy] {
+            LineOfFire::Blocked => false,
+            LineOfFire::ThroughIce => true,
+            LineOfFire::Free => !turns_shots_back(game, enemy),
+        };
+        is_open && points_within(game, seat, target, limit)
+    };
+    if !enemies_to_aim_at(game, seat).any(will_hit) {
         Trigger::Rests
-    } else if is_ready {
+    } else if me.fighting.counter > game.brawl.anatomy.armory[held.weapon].settings.cooldown {
         Trigger::IsPulled
     } else {
         Trigger::Free
     }
 }
 
-fn points_at(game: &Game, seat: usize, distance: f32) -> bool {
-    const HALF_A_BODY: f32 = 0.7;
-    const SURE_ENOUGH_DEGREES: f32 = 3.0;
-    points_within(game, seat, HALF_A_BODY.atan2(distance).max(SURE_ENOUGH_DEGREES.to_radians()))
-}
-
-fn points_within(game: &Game, seat: usize, radians: f32) -> bool {
+fn points_within(game: &Game, seat: usize, target: usize, radians: f32) -> bool {
     let me = fighter_in(game, seat);
     let Some(held) = &me.held else { return false };
     let barrel = game.stage.scene.bodies[held.body()].pose().rotation.rotate(FORWARD);
-    let [across, up] = aims(game, seat)[NEAREST_ENEMY];
+    let [across, up] = aims(game, seat)[target];
     let turned = (up * -barrel.z - across * barrel.y).atan2(across * -barrel.z + up * barrel.y).abs();
     turned < radians
 }
@@ -193,7 +234,7 @@ fn threat(game: &Game, seat: usize, enemy: usize, is_clear: bool) -> Option<Thre
     } else {
         distance < SWING_REACH && other.fighting.since_punch < PUNCH_JUST_BEGAN
     };
-    is_threat.then_some(Threat::Enemy)
+    is_threat.then_some(Threat::Enemy { target: NEAREST_ENEMY })
 }
 
 pub fn ahead(rays: &[Ray], across: u8) -> (bool, bool) {

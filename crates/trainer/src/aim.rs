@@ -8,7 +8,7 @@ use crate::view::hip;
 const FIXED_DIRECTIONS: usize = 8;
 pub const TARGETS: usize = 3 + FIXED_DIRECTIONS;
 pub const NEAREST_ENEMY: usize = 0;
-const OTHER_ENEMY: usize = 1;
+pub const OTHER_ENEMY: usize = 1;
 pub const BULLET: usize = 2;
 pub const TO_THE_RIGHT: usize = TARGETS - FIXED_DIRECTIONS;
 pub const STRAIGHT_UP: usize = TO_THE_RIGHT + FIXED_DIRECTIONS / 4;
@@ -43,8 +43,12 @@ pub fn living_enemies(game: &Game, seat: usize) -> Vec<usize> {
 fn where_it_will_be(game: &Game, seat: usize, from: Vec3, enemy: usize) -> Vec3 {
     const PUNCH_SECONDS: f32 = 0.08;
     const LONGEST_FLIGHT_SECONDS: f32 = 1.5;
-    let (at, velocity) = hip(game, enemy);
+    let (hip, velocity) = hip(game, enemy);
     let held = fighter_in(game, seat).held.as_ref();
+    // Every weapon drops from the hand at the first hit on it, and a punch that aims at it does that one time in five more
+    // often. For shots it makes no difference.
+    let weapon = fighter_in(game, enemy).held.as_ref().filter(|_| held.is_none());
+    let at = weapon.map_or(hip, |weapon| game.stage.scene.bodies[weapon.body()].center_to_world.position);
     let shot = held.and_then(|held| game.brawl.anatomy.armory[held.weapon].shot.as_ref());
     let Some(flight) = shot.and_then(|shot| shot.flights.first()).map(|flight| &flight.settings) else {
         return at + velocity * PUNCH_SECONDS;

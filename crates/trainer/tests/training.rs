@@ -6,7 +6,7 @@ use sf_characters::Input;
 use sf_game::Device;
 use sf_game::invented::files;
 use sf_trainer::actions::Choice;
-use sf_trainer::aim::{STRAIGHT_UP, TARGETS, aims};
+use sf_trainer::aim::{STRAIGHT_UP, TARGETS, aims, living_enemies};
 use sf_trainer::arena::Arena;
 use sf_trainer::bot::Bot;
 use sf_trainer::compare::compare;
@@ -18,7 +18,7 @@ use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, Scho
 use sf_trainer::sight::FEATURES;
 use sf_trainer::starts::Starts;
 use sf_trainer::training::Training;
-use sf_trainer::view::hip;
+use sf_trainer::view::{hip, tip_of_the_gun};
 
 fn ways_in_a_second(devices: Option<[Device; 2]>, frames_a_second: f32) -> [f32; 2] {
     let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
@@ -101,6 +101,50 @@ fn a_fight_written_down_is_read_as_it_was() {
     arena.look(1, &mut features);
     assert_eq!((read, pages.len(), &pages[1].features), (fight, 2, &features));
     assert_eq!((pages[1].acts[0], &pages[1].acts[4..]), (1.0, &[0.0, 0.0, 0.0, 0.0, 1.0][..]));
+}
+
+fn a_fight_with_a_gun_in_the_hand_of(armed: usize, players: usize) -> Arena {
+    let starts = Starts::new(&Arc::new(files()), &[(players, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let mut game = starts.choose(players, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    let armory = &game.brawl.anatomy.armory;
+    let gun = armory.iter().position(|own| own.settings.is_gun && own.shot.is_some()).expect("a gun");
+    let fighter = game.controller_handler.players[armed].fighter;
+    game.hand_over(fighter, gun);
+    let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), 60.0, 5);
+    for _ in 0..20 {
+        arena.step(&vec![Choice::default(); players], &vec![[[1.0, 0.0]; TARGETS]; players]);
+    }
+    arena
+}
+
+#[test]
+fn bare_hands_are_a_guard_against_whoever_has_a_gun_also_when_another_is_closer() {
+    const ME_FAR_FROM_BOTH: usize = 1;
+    let mut targets = vec![];
+    for armed in [0, 2] {
+        let arena = a_fight_with_a_gun_in_the_hand_of(armed, 3);
+        let mut enemies = living_enemies(&arena.game, ME_FAR_FROM_BOTH).into_iter();
+        let target = enemies.position(|enemy| enemy == armed).map(|place| place as u8);
+        let urge = arena.urge(ME_FAR_FROM_BOTH);
+        assert_eq!(urge.guards_against, target, "player {armed} has the gun");
+        let Choice(acts) = urge.within_the_rules(Choice([1, 0, 0, 1, 0, 0, 5, 0]));
+        assert_eq!((acts[5], Some(acts[6])), (1, target), "no idea drops the guard");
+        assert_eq!(arena.urge(armed).guards_against, None, "a hand with a gun cannot block");
+        targets.extend(target);
+    }
+    targets.sort_unstable();
+    assert_eq!(targets, [0, 1], "the nearest one and the other");
+}
+
+#[test]
+fn a_bullet_begins_where_the_tip_of_the_gun_was() {
+    let mut arena = a_fight_with_a_gun_in_the_hand_of(0, 2);
+    let tip = tip_of_the_gun(&arena.game, 0).expect("a gun");
+    let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+    arena.step(&[Choice([0, 0, 0, 1, 0, 0, 0, 0]), Choice::default()], &sight);
+    let bullet = arena.game.brawl.volleys.first().expect("a shot");
+    let began = bullet.root.position;
+    assert!((began - tip).magnitude() < 0.4, "{began:?}, not {tip:?}");
 }
 
 #[test]
