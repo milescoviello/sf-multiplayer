@@ -1,4 +1,5 @@
 use sf_game::{ClientStats, ConnectedClientData, MultiplayerManager, P2PPackageHandler, Steam, Way};
+use sf_protocol::SteamId;
 use sf_protocol::p2p::{channel_for_msg_type, write_message};
 
 use crate::{bytes, hex, number, packet, user, yes};
@@ -53,8 +54,11 @@ impl Packets {
                 self.client = ConnectedClientData::default();
                 self.client.set_control(false);
             }
-            ["make", "ClientStats"] => self.stats = ClientStats::default(),
-            ["make", "ClientStats", kills, deaths, points] => {
+            ["make", "Landfall.Network.Sockets.ConnectedClientData", name] => {
+                self.client = ConnectedClientData::over_a_socket(SteamId::UNASSIGNED, name.into());
+            }
+            ["make", "ClientStats" | "Landfall.Network.Sockets.ClientStats"] => self.stats = ClientStats::default(),
+            ["make", "ClientStats" | "Landfall.Network.Sockets.ClientStats", kills, deaths, points] => {
                 self.stats = ClientStats { kills: number(kills), deaths: number(deaths), points: number(points) };
             }
             ["set", "it.ClientID", own] => self.client.client_id = user(own),

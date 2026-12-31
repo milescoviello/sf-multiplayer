@@ -165,7 +165,7 @@ fn a_weapon_has_one_number_from_the_sky_through_a_hand_back_to_the_ground() {
         let number = |internet: &Internet, on| weapon_there(internet, on).map(|(number, _)| number);
         assert_eq!(number(&internet, HOST), number(&internet, GUEST));
         let weapon = number(&internet, GUEST).expect("a weapon");
-        request_weapon_pick_up(&mut internet.games[GUEST], weapon, GUEST as u8);
+        request_weapon_pick_up(&mut internet.games[GUEST], weapon, GUEST as u8).expect("a guest with a seat");
         let holds = |own: &Internet, on| own.fighter(on, GUEST).is_some_and(|fighter| fighter.held.is_some());
         internet.run_until("the weapon in the hand", |own| holds(own, HOST) && holds(own, GUEST));
         internet.run(1.0);

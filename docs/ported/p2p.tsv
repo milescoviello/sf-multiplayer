@@ -4,16 +4,16 @@ P2PPackageHandler.Init	port	crates/game/src/p2p_package_handler.rs::P2PPackageHa
 P2PPackageHandler.OnEnable	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::on_enable		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.OnEnable
 P2PPackageHandler.Update	port	crates/game/src/p2p_package_handler.rs#update		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.Update
 P2PPackageHandler.CheckForPackagesOnChannelInMainMenu	port	crates/game/src/p2p_package_handler.rs#check_for_packages_on_channel_in_main_menu		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.CheckForPackagesOnChannelInMainMenu
-P2PPackageHandler.ReadSocketMessages	missing		the sockets of a LAN match are not ported yet
+P2PPackageHandler.ReadSocketMessages	port	crates/game/src/p2p_package_handler.rs#read_socket_messages		recorded in crates/game/tests/online/peers.tsv#P2PPackageHandler.ReadSocketMessages
 P2PPackageHandler.CheckForPackagesOnChannel	port	crates/game/src/p2p_package_handler.rs#check_for_packages_on_channel		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.CheckForPackagesOnChannel
 P2PPackageHandler.ReadMessageBuffer	port	crates/game/src/p2p_package_handler.rs#read_message_buffer	with read_message	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.ReadMessageBuffer
 P2PPackageHandler.CheckMessageType	port	crates/game/src/p2p_package_handler.rs#check_message_type		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.CheckMessageType
 P2PPackageHandler.SendP2PPacketToServer	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_p2p_packet_to_server		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.SendP2PPacketToServer
 P2PPackageHandler.GetChannelForMsgType	port	crates/protocol/src/p2p.rs#channel_for_msg_type		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.GetChannelForMsgType
-P2PPackageHandler.SendSocketP2PPacketToUser	missing		the sockets of a LAN match are not ported yet
+P2PPackageHandler.SendSocketP2PPacketToUser	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_socket_p2p_packet_to_user		recorded in crates/game/tests/online/peers.tsv#P2PPackageHandler.SendSocketP2PPacketToUser
 P2PPackageHandler.WriteMessageBuffer	port	crates/protocol/src/p2p.rs#write_message		recorded in crates/game/tests/online/packets.tsv#P2PPackageHandler.WriteMessageBuffer
-P2PPackageHandler.SendP2PPacketToUser	missing		the sockets of a LAN match are not ported yet
-P2PPackageHandler.SendSocketMessage#2	missing		the sockets of a LAN match are not ported yet
+P2PPackageHandler.SendP2PPacketToUser	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::send_p2p_packet_to_connection		recorded in crates/game/tests/online/sockets.tsv#SendMessageToAllClients
+P2PPackageHandler.SendSocketMessage#2	port	crates/game/src/match_making_handler_sockets.rs::MatchMakingHandlerSockets::send_socket_message		recorded in crates/game/tests/online/peers.tsv#P2PPackageHandler.SendSocketMessage
 P2PPackageHandler.ResumeNetworkTraffic	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::resume_network_traffic		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.PauseNetworkTraffic
 P2PPackageHandler.PauseNetworkTraffic	port	crates/game/src/p2p_package_handler.rs::P2PPackageHandler::pause_network_traffic		recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.PauseNetworkTraffic
 P2PPackageHandler.OnP2PSessionConnectFail	inline	crates/game/src/callback.rs::Callback::run	only writes to the log in the game	recorded in crates/game/tests/online/lobbies.tsv#P2PPackageHandler.OnP2PSessionConnectFail

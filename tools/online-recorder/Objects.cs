@@ -80,7 +80,7 @@ static partial class Objects
         Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Tell("pushes " + NameOf(Engine.At(own)) + " " + Text(Numbers(force, 3)) + " " + (ForceMode)mode)));
         Engine.On("Rigidbody::INTERNAL_CALL_AddTorque", new Push((own, turn, mode) => Tell("turns " + NameOf(Engine.At(own)) + " " + Text(Numbers(turn, 3)) + " " + (ForceMode)mode)));
         Engine.On("Behaviour::set_enabled", new Switch((own, on) => { if (Engine.At(own) is ChatManager) Tell("switches " + NameOf(Engine.At(own)) + (on != 0 ? " on" : " off")); if (Engine.At(own) is ConstantForce) Tell("switches the force of " + NameOf(Engine.At(own)) + (on != 0 ? " on" : " off")); }));
-        Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { Start((IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
+        Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { GoOn((IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
         Engine.On("Random::RandomRangeInt", new Roll((from, to) => NextRoll++));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_ToEulerRad", new Turn(TurnOfNothing));
         Engine.On("Time::get_time", new GetShare(() => Time));
@@ -91,7 +91,7 @@ static partial class Objects
     }
 
     public static float Step { get; set; }
-    public static bool Logs, IsEditor;
+    public static bool Logs, IsEditor = false;
     public static Action<string, object> Sends = (name, value) => Tell(name + " " + InWords(value));
     public static Action<object, float> LetsSpin = (own, most) => Tell("lets " + NameOf(own) + " spin " + most);
 
@@ -275,6 +275,13 @@ static partial class Objects
         Routines.Clear();
         foreach (KeyValuePair<IEnumerator, float> own in all)
             if (own.Value > Time) Routines.Add(own);
-            else Start(own.Key);
+            else GoOn(own.Key);
+    }
+
+    /// The engine writes what went wrong into its log and forgets the coroutine.
+    static void GoOn(IEnumerator routine)
+    {
+        try { Start(routine); }
+        catch (Exception failed) { Program.Explain("a coroutine", failed); }
     }
 }

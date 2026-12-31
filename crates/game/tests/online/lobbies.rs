@@ -73,6 +73,8 @@ impl Match {
             Thrown::IndexOutOfRange => "throws IndexOutOfRangeException".into(),
             Thrown::ArgumentOutOfRange => "throws ArgumentOutOfRangeException".into(),
             Thrown::WrongArgument => "throws ArgumentException".into(),
+            Thrown::MissingArgument => "throws ArgumentNullException".into(),
+            Thrown::WrongFormat => "throws FormatException".into(),
         });
     }
 
@@ -191,7 +193,7 @@ impl Match {
             ("get_HasTriedJoiningOnline", []) => yes(own.has_tried_joining_online).into(),
             ("get_IsNetworkMatch", []) => yes(own.is_network_match).into(),
             ("get_LobbyType", []) => own.lobby_type.name().into(),
-            ("get_RunningOnSockets", []) => yes(false).into(),
+            ("get_RunningOnSockets", []) => yes(own.running_on_sockets).into(),
             ("GetValueFromLobby", [key]) => own.get_value_from_lobby(&manager.steam, key).into(),
             ("IsUserInsideMyLobby", [who]) => {
                 yes(MatchmakingHandler::is_user_inside_my_lobby(&manager.steam, user(who))).into()

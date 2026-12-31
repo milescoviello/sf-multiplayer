@@ -142,7 +142,10 @@ pub fn init(game: &mut impl Elsewhere, object: Shared) {
     let (index, is_snake) = (own.index, own.is_snake);
     if index != NO_INDEX {
         own.is_listening = true;
-        if let Some(before) = game.manager().add_syncable_object(index, object) {
+        let manager = game.manager();
+        if !manager.is_on_sockets
+            && let Some(before) = manager.add_syncable_object(index, object)
+        {
             game.destroy(before);
         }
     }

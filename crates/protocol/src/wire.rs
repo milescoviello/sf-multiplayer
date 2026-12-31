@@ -85,6 +85,10 @@ impl Writer {
         self.bytes(&value.to_le_bytes())
     }
 
+    pub fn i32(&mut self, value: i32) -> &mut Self {
+        self.bytes(&value.to_le_bytes())
+    }
+
     pub fn u64(&mut self, value: u64) -> &mut Self {
         self.bytes(&value.to_le_bytes())
     }

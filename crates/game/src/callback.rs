@@ -27,6 +27,8 @@ pub enum Thrown {
     IndexOutOfRange,
     ArgumentOutOfRange,
     WrongArgument,
+    MissingArgument,
+    WrongFormat,
     Fail,
 }
 

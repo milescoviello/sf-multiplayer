@@ -1,12 +1,13 @@
 use sf_characters::CharacterStats;
 use sf_physics::math::Vec3;
-use sf_protocol::wire::{Reader, Writer};
+use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, SteamId};
 
-use super::MultiplayerManager;
 use super::arriving::{on_weapon_there, spawn_player_dummy};
 use super::elsewhere::{AfterTheDownload, Elsewhere, WeaponToMake};
+use super::leaving::maps_of_the_cycle;
 use super::numbers::Shared;
+use super::{MultiplayerManager, sockets};
 use crate::binary_reader::BinaryReader;
 use crate::callback::Thrown;
 use crate::connected_client_data::ConnectedClientData;
@@ -73,18 +74,19 @@ fn wait_to_be_accepted(manager: &mut MultiplayerManager, max_out: f32, mut time:
     manager.routines.push(Routine::TimeOutIfNotAccepted { max_out, time });
 }
 
-pub fn on_client_accepted_by_server(game: &mut impl Elsewhere) {
+pub fn on_client_accepted_by_server(game: &mut impl Elsewhere) -> Result<(), Thrown> {
     let (saved_devices, players_alive) = (game.saved_devices(), game.players_alive());
     let manager = game.manager();
     if manager.has_been_accepted_from_server {
-        return;
+        return Ok(());
     }
     manager.has_been_accepted_from_server = true;
-    manager.request_player_index(saved_devices, players_alive);
+    manager.request_player_index(saved_devices, players_alive)?;
     if !manager.has_been_initialized_from_server {
         let max_out = manager.time + SECONDS_TO_BE_INITIALIZED;
         manager.routines.push(Routine::TimeOutIfNotInitialized { max_out });
     }
+    Ok(())
 }
 
 fn host_init(game: &mut impl Elsewhere) {
@@ -95,7 +97,7 @@ fn host_init(game: &mut impl Elsewhere) {
         let until = game.manager().time + SECONDS_OF_THE_CLOSING_BOX;
         game.manager().routines.push(Routine::HostInit { until, box_is_closed: false });
     } else {
-        become_the_host(game);
+        _ = become_the_host(game);
     }
 }
 
@@ -104,15 +106,15 @@ fn close_the_box(game: &mut impl Elsewhere) {
     game.play_box_animation();
 }
 
-fn become_the_host(game: &mut impl Elsewhere) {
+fn become_the_host(game: &mut impl Elsewhere) -> Result<(), Thrown> {
     game.go_back();
     if game.manager().matchmaking_handler.lobby_type != LobbyType::Public {
         game.set_lever_active();
     }
     let players_here = game.kill_all_players();
-    let own = game.manager().steam.lobby_owner;
+    let own = game.manager().server_id();
     for _ in 0..players_here {
-        add_client_to_list(game, own, false, true);
+        add_client_to_list(game, own, false, true)?;
     }
     if players_here == 1 {
         game.manager().spawn_player();
@@ -121,6 +123,7 @@ fn become_the_host(game: &mut impl Elsewhere) {
     }
     game.let_the_text_stay();
     set_lobby_joinable(game);
+    Ok(())
 }
 
 pub fn on_init_from_server(game: &mut impl Elsewhere, data: &[u8]) {
@@ -143,17 +146,8 @@ pub fn on_init_from_server(game: &mut impl Elsewhere, data: &[u8]) {
     }
 }
 
-#[derive(Debug, Default)]
-struct Welcome {
-    player_index: u8,
-    map: MapWrapper,
-    clients: Vec<(SteamId, Option<CharacterStats>)>,
-    weapons: Vec<(u16, u16, u8)>,
-    options: [u8; 4],
-}
-
-fn stats(data: &mut Reader) -> Option<CharacterStats> {
-    Some(CharacterStats {
+fn stats(data: &mut BinaryReader) -> Result<CharacterStats, Thrown> {
+    Ok(CharacterStats {
         wins: data.u32()?,
         kills: data.u32()?,
         deaths: data.u32()?,
@@ -170,75 +164,99 @@ fn stats(data: &mut Reader) -> Option<CharacterStats> {
     })
 }
 
-impl Welcome {
-    fn read(data: &[u8], seats: usize, own: SteamId) -> Option<Self> {
-        let mut data = Reader::new(data);
-        data.u8()?;
-        let player_index = data.u8()?;
-        let map_type = data.u8()?;
-        let length = data.u32()? as usize;
-        let map = MapWrapper { map_type, map_data: data.bytes(length)?.to_vec() };
-        let mut clients = Vec::new();
-        for _ in 0..seats {
-            let client = SteamId(data.u64()?);
-            let has_stats = client != SteamId::UNASSIGNED && client != own;
-            clients.push((client, if has_stats { Some(stats(&mut data)?) } else { None }));
-        }
-        let mut weapons = Vec::new();
-        for _ in 0..data.u16()? {
-            let weapon_spawn_id = data.u16()?;
-            if weapon_spawn_id != NO_NUMBER {
-                weapons.push((weapon_spawn_id, data.u16()?, data.u8()?));
-            }
-        }
-        Some(Self { player_index, map, clients, weapons, options: data.array()? })
+fn is_the_lobby_after(game: &mut impl Elsewhere, data: &mut BinaryReader) -> Result<bool, Thrown> {
+    if game.manager().is_on_sockets {
+        return Ok(data.i32()? == 0);
     }
+    let (map_type, length) = (data.u8()?, data.i32()?);
+    let length = usize::try_from(length).map_err(|_| Thrown::ArgumentOutOfRange)?;
+    game.set_last_map_number(MapWrapper { map_type, map_data: data.up_to(length).to_vec() });
+    Ok(game.is_in_lobby())
 }
 
-fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
-    game.kill_all_players();
-    let (seat_count, own) = (game.manager().connected_clients.len(), game.manager().steam.own);
-    let welcome = Welcome::read(data, seat_count, own).ok_or(Thrown::EndOfTheMessage)?;
-    let is_private = game.manager().matchmaking_handler.lobby_type != LobbyType::Public;
-    game.set_last_map_number(welcome.map.clone());
-    let is_in_lobby = game.is_in_lobby();
-    for (seat, (client, stats)) in welcome.clients.into_iter().enumerate() {
-        if client == SteamId::UNASSIGNED {
-            continue;
-        }
-        game.manager().connected_clients[seat] = Some(ConnectedClientData::new(client));
-        let Some(stats) = stats else { continue };
+fn take_a_seat(
+    game: &mut impl Elsewhere,
+    data: &mut BinaryReader,
+    seat: usize,
+    is_private: bool,
+) -> Result<(), Thrown> {
+    let client = SteamId(data.u64()?);
+    let manager = game.manager();
+    if !manager.is_on_sockets && client == SteamId::UNASSIGNED {
+        return Ok(());
+    }
+    let is_here = client == manager.steam.own;
+    manager.connected_clients[seat] = Some(if manager.is_on_sockets {
+        ConnectedClientData::over_a_socket(SteamId::UNASSIGNED, client.0.to_string())
+    } else {
+        ConnectedClientData::new(client)
+    });
+    if !is_here {
         let player = spawn_player_dummy(game, seat)?;
+        let stats = stats(data)?;
         if is_private {
             game.set_stats_of(player, stats);
         }
     }
-    for (weapon_spawn_id, sync_index, weapon_id) in welcome.weapons {
-        if weapon_id != NO_WEAPON {
-            let weapon = game.instantiate_weapon(WeaponToMake::WithOverflow(weapon_id), Vec3::ZERO, None);
-            let weapon = weapon.ok_or(Thrown::NullReference)?;
-            on_weapon_there(game, weapon, weapon_spawn_id, sync_index, true);
-        }
+    Ok(())
+}
+
+fn put_a_weapon_there(game: &mut impl Elsewhere, data: &mut BinaryReader) -> Result<(), Thrown> {
+    let weapon_spawn_id = data.u16()?;
+    if weapon_spawn_id == NO_NUMBER {
+        return Ok(());
     }
+    let (sync_index, weapon_id) = (data.u16()?, data.u8()?);
+    if weapon_id != NO_WEAPON {
+        let weapon = game.instantiate_weapon(WeaponToMake::WithOverflow(weapon_id), Vec3::ZERO, None);
+        on_weapon_there(game, weapon.ok_or(Thrown::NullReference)?, weapon_spawn_id, sync_index, true);
+    }
+    Ok(())
+}
+
+fn custom_maps(game: &mut impl Elsewhere, data: &mut BinaryReader) -> Result<Vec<u64>, Thrown> {
+    if game.manager().is_on_sockets {
+        return data.maps();
+    }
+    let map = game.last_map_number();
+    if map.map_type != CUSTOM_ONLINE {
+        return Ok(Vec::new());
+    }
+    let number = map.map_data.first_chunk().ok_or(Thrown::WrongArgument)?;
+    Ok(vec![u64::from_le_bytes(*number)])
+}
+
+fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
+    const BYTES_OF_THE_OPTIONS: usize = 4;
+    game.kill_all_players();
+    let is_private = game.manager().matchmaking_handler.lobby_type != LobbyType::Public;
+    let mut data = BinaryReader::new(data);
+    data.u8()?;
+    let player_index = data.u8()?;
+    let is_in_lobby = is_the_lobby_after(game, &mut data)?;
+    for seat in 0..game.manager().connected_clients.len() {
+        take_a_seat(game, &mut data, seat, is_private)?;
+    }
+    for _ in 0..data.u16()? {
+        put_a_weapon_there(game, &mut data)?;
+    }
+    let options = data.up_to(BYTES_OF_THE_OPTIONS);
     if is_private {
-        game.network_options_changed(&welcome.options);
+        game.network_options_changed(options).ok_or(Thrown::IndexOutOfRange)?;
     }
-    game.network_map_changed(welcome.options[0]);
-    let needs_to_download_maps = match (welcome.map.map_type, welcome.map.map_data.first_chunk()) {
-        (CUSTOM_ONLINE, Some(map)) => {
-            let then = AfterTheDownload::SpawnPlayer { starts_the_match: !is_in_lobby };
-            game.new_map_cycle_loaded(&[u64::from_le_bytes(*map)], then)
-        }
-        _ => false,
-    };
-    game.manager().local_player_index = welcome.player_index;
+    game.network_map_changed(*options.first().ok_or(Thrown::IndexOutOfRange)?);
+    let maps = custom_maps(game, &mut data)?;
+    let then = AfterTheDownload::SpawnPlayer { starts_the_match: !is_in_lobby };
+    let needs_to_download_maps = !maps.is_empty() && game.new_map_cycle_loaded(&maps, then);
+    game.manager().local_player_index = player_index;
     if !needs_to_download_maps {
-        game.manager().request_spawn_player(is_in_lobby);
+        game.manager().request_spawn_player(is_in_lobby)?;
     }
     if is_in_lobby {
         welcome_to_the_room(game, is_private);
     } else if !needs_to_download_maps {
-        game.start_match_without_a_flight(welcome.map);
+        let map = game.last_map_number();
+        game.start_match_without_a_flight(map);
     }
     let manager = game.manager();
     manager.has_been_initialized_from_server = true;
@@ -251,9 +269,10 @@ fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) -> Res
 }
 
 fn welcome_to_the_room(game: &mut impl Elsewhere, is_private: bool) {
-    let clients = game.manager().connected_clients.iter().flatten();
-    let there: Vec<usize> =
-        clients.filter(|client| client.client_id.is_valid()).filter_map(|client| client.player_object).collect();
+    let manager = game.manager();
+    let is_there = |client: &&ConnectedClientData| manager.is_on_sockets || client.client_id.is_valid();
+    let clients = manager.connected_clients.iter().flatten();
+    let there: Vec<usize> = clients.filter(is_there).filter_map(|client| client.player_object).collect();
     for player in there {
         network_player::set_active(game, player, true);
     }
@@ -263,63 +282,98 @@ fn welcome_to_the_room(game: &mut impl Elsewhere, is_private: bool) {
     }
 }
 
-pub fn add_client_to_list(game: &mut impl Elsewhere, client: SteamId, send_callback: bool, guest: bool) {
+pub fn add_client_to_list(
+    game: &mut impl Elsewhere,
+    client: SteamId,
+    send_callback: bool,
+    guest: bool,
+) -> Result<(), Thrown> {
     const ACCEPTED: u8 = 1;
     let manager = game.manager();
     let is_here = |own: &ConnectedClientData| own.client_id == client;
     if !guest && manager.connected_clients.iter().flatten().any(is_here) {
-        return;
+        return Ok(());
     }
     let is_free =
         |own: &Option<ConnectedClientData>| own.as_ref().is_none_or(|client| client.client_id == SteamId::UNASSIGNED);
-    let Some(seat) = manager.connected_clients.iter().position(is_free) else { return };
+    let Some(seat) = manager.connected_clients.iter().position(is_free) else { return Ok(()) };
     let mut data = Writer::default();
-    data.u8(seat as u8).u64(client.0);
-    manager.send_message_to_all_clients(&data.finish(), MsgType::CLIENT_JOINED, true, None, Way::default());
-    manager.connected_clients[seat] = Some(ConnectedClientData::new(client));
-    if send_callback {
-        let data = get_status_data(game, &[ACCEPTED, seat as u8]);
-        game.manager().send_to(client, &data, MsgType::CLIENT_INIT);
+    data.u8(seat as u8);
+    if manager.is_on_sockets {
+        data.i32(manager.packet_handler.sockets.current_mtu(client)?).u32(0);
+    } else {
+        data.u64(client.0);
     }
+    manager.send_message_to_all_clients(&data.finish(), MsgType::CLIENT_JOINED, true, None, Way::default());
+    manager.connected_clients[seat] = Some(if manager.is_on_sockets {
+        ConnectedClientData::over_a_socket(client, sockets::PLAYER_NAME.into())
+    } else {
+        ConnectedClientData::new(client)
+    });
+    if send_callback {
+        let data = get_status_data(game, &[ACCEPTED, seat as u8])?;
+        game.manager().tell(client, &data, MsgType::CLIENT_INIT, Way::default())?;
+    }
+    Ok(())
 }
 
-pub fn get_status_data(game: &mut impl Elsewhere, prefix: &[u8]) -> Vec<u8> {
+pub fn get_status_data(game: &mut impl Elsewhere, prefix: &[u8]) -> Result<Vec<u8>, Thrown> {
     const BYTES_PER_SEAT: usize = 60;
     const BYTES_PER_WEAPON: usize = 5;
     const BYTES_OF_THE_MAPS_HEAD: usize = 5;
-    const BYTES_OF_THE_COUNT: usize = 2;
-    let map = game.last_map_number();
-    let seats: Vec<(SteamId, Option<usize>)> = {
-        let clients = game.manager().connected_clients.iter();
-        clients.map(|own| own.as_ref().map(|own| (own.client_id, own.player_object)).unwrap_or_default()).collect()
+    const BYTES_OF_A_MAPS_NUMBER: usize = 4;
+    const BYTES_OF_A_COUNT: usize = 2;
+    let is_on_sockets = game.manager().is_on_sockets;
+    let mut data = Writer::default();
+    data.bytes(prefix);
+    let bytes_of_the_map = if is_on_sockets {
+        BYTES_OF_A_MAPS_NUMBER
+    } else {
+        let map = game.last_map_number();
+        data.u8(map.map_type).u32(map.map_data.len() as u32).bytes(&map.map_data);
+        BYTES_OF_THE_MAPS_HEAD + map.map_data.len()
     };
-    let weapons: Vec<(u16, Shared)> = game.manager().spawned_weapons.iter().collect();
-    let length = prefix.len()
-        + BYTES_OF_THE_MAPS_HEAD
-        + map.map_data.len()
-        + BYTES_PER_SEAT * seats.len()
-        + BYTES_OF_THE_COUNT
-        + BYTES_PER_WEAPON * weapons.len()
-        + game.options_data().len();
-    let mut data = Writer::with_capacity(length);
-    data.bytes(prefix).u8(map.map_type).u32(map.map_data.len() as u32).bytes(&map.map_data);
-    for (client, player) in seats {
-        data.u64(client.0);
-        if let Some(player) = player.filter(|_| client != SteamId::UNASSIGNED) {
-            write_stats(&mut data, &game.stats_of(player));
-        }
+    let seats = game.manager().connected_clients.len();
+    for seat in 0..seats {
+        write_a_seat(game, &mut data, seat)?;
     }
+    let weapons: Vec<(u16, Shared)> = game.manager().spawned_weapons.iter().collect();
     data.u16(weapons.len() as u16);
-    for (number, weapon) in weapons {
-        match game.find_weapon_id(weapon) {
-            Some(weapon_id) => data.u16(number).u16(game.sync_index_of(weapon)).u8(weapon_id),
+    for (number, weapon) in &weapons {
+        match game.find_weapon_id(*weapon) {
+            Some(weapon_id) => data.u16(*number).u16(game.sync_index_of(*weapon)).u8(weapon_id),
             None => data.u16(NO_NUMBER),
         };
     }
-    data.bytes(&game.options_data());
+    let options = game.options_data();
+    data.bytes(&options);
+    let bytes_of_the_custom_maps = if is_on_sockets {
+        let maps = maps_of_the_cycle(&game.all_custom_maps_active());
+        data.bytes(&maps);
+        maps.len()
+    } else {
+        0
+    };
     let mut data = data.finish();
-    data.resize(length, 0);
-    data
+    let bytes_of_the_weapons = BYTES_OF_A_COUNT + BYTES_PER_WEAPON * weapons.len();
+    let bytes_of_the_rest = options.len() + bytes_of_the_custom_maps;
+    data.resize(prefix.len() + bytes_of_the_map + BYTES_PER_SEAT * seats + bytes_of_the_weapons + bytes_of_the_rest, 0);
+    Ok(data)
+}
+
+fn write_a_seat(game: &mut impl Elsewhere, data: &mut Writer, seat: usize) -> Result<(), Thrown> {
+    let manager = game.manager();
+    let client = manager.connected_clients[seat].as_ref();
+    let (client, player) = client.map(|client| (client.client_id, client.player_object)).unwrap_or_default();
+    if manager.is_on_sockets {
+        data.i32(manager.packet_handler.sockets.current_mtu(client)?);
+    } else {
+        data.u64(client.0);
+    }
+    if let Some(player) = player.filter(|_| client != SteamId::UNASSIGNED) {
+        write_stats(data, &game.stats_of(player));
+    }
+    Ok(())
 }
 
 fn write_stats(data: &mut Writer, stats: &CharacterStats) {
@@ -352,8 +406,11 @@ pub fn on_player_requesting_index(game: &mut impl Elsewhere, data: &[u8]) -> Res
         manager.send_to(client, &[REFUSED], MsgType::CLIENT_INIT);
         return Ok(());
     }
+    if manager.is_on_sockets {
+        return Ok(());
+    }
     for player in 1..=players {
-        add_client_to_list(game, client, player == players, player > 1);
+        add_client_to_list(game, client, player == players, player > 1)?;
     }
     Ok(())
 }
@@ -389,7 +446,7 @@ pub fn go_on(game: &mut impl Elsewhere, delta_time: f32) {
                 let until = now + SECONDS_UNDER_THE_LOADING_SCREEN;
                 game.manager().routines.push(Routine::InitDataFromServer { until, box_is_closed: true, data });
             }
-            Routine::HostInit { .. } => become_the_host(game),
+            Routine::HostInit { .. } => _ = become_the_host(game),
             Routine::InitDataFromServer { data, .. } => _ = init_data_from_server_recieved(game, &data),
         }
     }

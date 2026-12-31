@@ -144,13 +144,17 @@ static class Steam
         return Text;
     }
 
+    public static string Packet(string to, byte[] bytes)
+    {
+        string body = BitConverter.ToString(bytes).Replace("-", "").Substring(10).ToLowerInvariant();
+        return to + " " + (P2PPackageHandler.MsgType)bytes[4] + " x" + body + " at " + BitConverter.ToUInt32(bytes, 0);
+    }
+
     static byte TellThePacket(ulong to, IntPtr data, uint count, int method, int channel)
     {
         var bytes = new byte[count];
         Marshal.Copy(data, bytes, 0, bytes.Length);
-        string body = BitConverter.ToString(bytes).Replace("-", "").Substring(10).ToLowerInvariant();
-        Tell("to " + Name(to) + " " + (P2PPackageHandler.MsgType)bytes[4] + " x" + body + " at " + BitConverter.ToUInt32(bytes, 0)
-            + " " + ((EP2PSend)method).ToString().Substring("k_EP2PSend".Length) + " on " + channel);
+        Tell("to " + Packet(Name(to), bytes) + " " + ((EP2PSend)method).ToString().Substring("k_EP2PSend".Length) + " on " + channel);
         return 1;
     }
 }

@@ -2,12 +2,21 @@ use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, SteamId};
 
 use super::MultiplayerManager;
+use crate::callback::Thrown;
 use crate::map_wrapper::MapWrapper;
 use crate::p2p_package_handler::Way;
 
 impl MultiplayerManager {
     pub(crate) fn send_to(&mut self, user: SteamId, data: &[u8], kind: MsgType) {
         self.packet_handler.send_p2p_packet_to_user(&self.steam, user, data, kind, Way::default());
+    }
+
+    pub(super) fn tell(&mut self, client: SteamId, data: &[u8], kind: MsgType, way: Way) -> Result<(), Thrown> {
+        if self.is_on_sockets {
+            return self.packet_handler.send_p2p_packet_to_connection(&self.steam, client, data, kind, way.channel);
+        }
+        self.packet_handler.send_p2p_packet_to_user(&self.steam, client, data, kind, way);
+        Ok(())
     }
 
     pub(crate) fn send_to_server(&mut self, data: &[u8], kind: MsgType) {
@@ -24,50 +33,49 @@ impl MultiplayerManager {
     ) {
         let mut told: Vec<SteamId> = Vec::new();
         for client in self.assigned() {
-            let is_left_out = ignore_server && client.client_id == self.steam.lobby_owner
+            let is_left_out = ignore_server && client.client_id == self.server_id()
                 || ignore_user.is_some_and(|user| user == client.client_id);
             if !is_left_out && !told.contains(&client.client_id) {
                 told.push(client.client_id);
             }
         }
         for user in told {
-            self.packet_handler.send_p2p_packet_to_user(&self.steam, user, data, kind, way);
+            self.tell(user, data, kind, way).expect("a client is connected");
         }
     }
 
-    pub fn on_player_moved(&mut self, data: &[u8], channel: u8, index_ignore: Option<usize>) {
-        let ignored = index_ignore.map(|seat| self.client_id(seat));
-        if ignored == Some(None) {
-            return;
-        }
-        let way = Way::without_delay_on(channel);
-        self.send_message_to_all_clients(data, MsgType::PLAYER_UPDATE, false, ignored.flatten(), way);
+    fn left_out(&self, seat: Option<usize>) -> Result<Option<SteamId>, Thrown> {
+        seat.filter(|_| !self.is_on_sockets).map(|seat| self.client_in(seat)).transpose()
     }
 
-    pub fn on_player_talked(&mut self, data: &[u8], channel: u8, seat: usize) {
-        let Some(client) = self.client_id(seat) else { return };
+    pub fn on_player_moved(&mut self, data: &[u8], channel: u8, index_ignore: Option<usize>) -> Result<(), Thrown> {
+        let (left_out, way) = (self.left_out(index_ignore)?, Way::without_delay_on(channel));
+        self.send_message_to_all_clients(data, MsgType::PLAYER_UPDATE, false, left_out, way);
+        Ok(())
+    }
+
+    pub fn on_player_talked(&mut self, data: &[u8], channel: u8, seat: usize) -> Result<(), Thrown> {
+        let (left_out, way) = (Some(self.client_in(seat)?), Way::reliable_on(channel));
+        self.send_message_to_all_clients(data, MsgType::PLAYER_TALKED, false, left_out, way);
+        Ok(())
+    }
+
+    pub fn on_player_fall_out(&mut self, data: &[u8], channel: u8, ignore: Option<usize>) -> Result<(), Thrown> {
+        let (left_out, way) = (self.left_out(ignore)?, Way::reliable_on(channel));
+        self.send_message_to_all_clients(data, MsgType::PLAYER_FALL_OUT, false, left_out, way);
+        Ok(())
+    }
+
+    pub fn on_player_took_damage(&mut self, data: &[u8], channel: u8, seat: usize) -> Result<(), Thrown> {
+        let who = self.client_in(seat)?;
+        let left_out = self.is_on_sockets.then_some(who);
         let way = Way::reliable_on(channel);
-        self.send_message_to_all_clients(data, MsgType::PLAYER_TALKED, false, Some(client), way);
-    }
-
-    pub fn on_player_fall_out(&mut self, data: &[u8], channel: u8, ignore: Option<usize>) {
-        let ignored = ignore.map(|seat| self.client_id(seat));
-        if ignored == Some(None) {
-            return;
-        }
-        let way = Way::reliable_on(channel);
-        self.send_message_to_all_clients(data, MsgType::PLAYER_FALL_OUT, false, ignored.flatten(), way);
-    }
-
-    pub fn on_player_took_damage(&mut self, data: &[u8], channel: u8, seat: usize) {
-        if self.client_id(seat).is_some() {
-            let way = Way::reliable_on(channel);
-            self.send_message_to_all_clients(data, MsgType::PLAYER_TOOK_DAMAGE, false, None, way);
-        }
+        self.send_message_to_all_clients(data, MsgType::PLAYER_TOOK_DAMAGE, false, left_out, way);
+        Ok(())
     }
 
     fn tell_the_others(&mut self, data: &[u8], channel: u8, kind: MsgType) {
-        let own = Some(self.steam.own);
+        let own = (!self.is_on_sockets).then_some(self.steam.own);
         self.send_message_to_all_clients(data, kind, false, own, Way::reliable_on(channel));
     }
 

@@ -10,12 +10,18 @@ pub struct ConnectedClientData {
     pub ready: bool,
     pub stats: ClientStats,
     control_over_a_socket: Option<bool>,
+    name_over_a_socket: Option<String>,
     pub ping_in_ms: f32,
 }
 
 impl ConnectedClientData {
     pub fn new(client_id: SteamId) -> Self {
         Self { client_id, ..Self::default() }
+    }
+
+    pub fn over_a_socket(connection: SteamId, player_name: String) -> Self {
+        let name_over_a_socket = Some(player_name);
+        Self { client_id: connection, control_over_a_socket: Some(false), name_over_a_socket, ..Self::default() }
     }
 
     pub fn set_control(&mut self, control: bool) {
@@ -26,8 +32,8 @@ impl ConnectedClientData {
         self.control_over_a_socket.unwrap_or(self.client_id == steam.own)
     }
 
-    pub fn player_name<'a>(&self, steam: &'a Steam) -> &'a str {
-        steam.get_friend_persona_name(self.client_id)
+    pub fn player_name<'a>(&'a self, steam: &'a Steam) -> &'a str {
+        self.name_over_a_socket.as_deref().unwrap_or_else(|| steam.get_friend_persona_name(self.client_id))
     }
 
     pub fn spawned(&self) -> bool {

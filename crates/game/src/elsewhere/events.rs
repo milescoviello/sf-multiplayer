@@ -168,7 +168,8 @@ impl Game {
                 let weapon = self.weapon_with(*loose).map(number);
                 let seat = self.network_players.get(&player).map(|own| own.network_spawn_id as u8);
                 if let (Some(weapon), Some(seat)) = (weapon, seat) {
-                    request_weapon_pick_up(self, weapon, seat);
+                    let asked = request_weapon_pick_up(self, weapon, seat);
+                    self.note(asked);
                 }
             }
             Event::Opened { spawnable, at, degrees } => self.spawn_for_everyone(*spawnable, *at, *degrees, false),

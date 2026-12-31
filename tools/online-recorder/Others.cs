@@ -58,7 +58,7 @@ static class Others
     {
         static void KillPlayer(GameManager game, Controller player)
         {
-            int seat = UnityEngine.Object.FindObjectOfType<MultiplayerManager>().PlayerControllers.IndexOf(player);
+            int seat = Match.Players.IndexOf(player);
             Tell("KillPlayer " + Name(player) + " in seat " + seat);
         }
 
@@ -97,8 +97,7 @@ static class Others
     {
         static void ForcedDie(HealthHandler health)
         {
-            ConnectedClientData[] clients = UnityEngine.Object.FindObjectOfType<MultiplayerManager>().ConnectedClients;
-            int client = Array.FindIndex(clients, own => own != null && own.PlayerObject == health.gameObject);
+            int client = Array.FindIndex(Match.Clients(), own => Match.BodyOf(own) == health.gameObject);
             Tell("ForcedDie " + Name(health) + " of client " + client);
         }
 

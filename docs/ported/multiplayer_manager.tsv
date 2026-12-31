@@ -121,7 +121,7 @@ MultiplayerManager.Awake	port	crates/game/src/multiplayer_manager.rs::Multiplaye
 MultiplayerManager.Start	port	crates/game/src/multiplayer_manager/joining.rs#start		recorded in crates/game/tests/online/spawning.tsv#Start
 MultiplayerManager..ctor	port	crates/game/src/multiplayer_manager.rs::MultiplayerManager::new		recorded in crates/game/tests/online/spawning.tsv#..ctor
 MultiplayerManager.GetGUIInfo	inline	crates/game/src/multiplayer_manager/arriving.rs#update_ui	gives an empty text	recorded in crates/game/tests/online/spawning.tsv#GetGUIInfo
-MultiplayerManager.HasFlag	inline	crates/game/src/multiplayer_manager/arriving.rs#on_object_spawned	one bit of the kind	recorded in crates/game/tests/online/spawning.tsv#OnObjectSpawned
+MultiplayerManager.HasFlag	port	crates/game/src/multiplayer_manager/spawning.rs::SpawnableObjectType::has_flag		recorded in crates/game/tests/online/spawning.tsv#OnObjectSpawned
 MultiplayerManager.AssignBox	inline	crates/game/src/multiplayer_manager/joining.rs#host_init	Elsewhere::has_a_box	recorded in crates/game/tests/online/joining.tsv#HostInit
 MultiplayerManager.get_PlayerControllers	inline	crates/game/src/multiplayer_manager/leaving.rs#on_disconnected	the field players	recorded in crates/game/tests/online/joining.tsv#OnDisconnected
 MultiplayerManager.get_DefaultSyncableObject	inline	crates/game/src/multiplayer_manager/numbers.rs::MultiplayerManager::add_syncable_object	Shared::Default	recorded in crates/game/tests/online/manager.tsv#AddSyncableObject

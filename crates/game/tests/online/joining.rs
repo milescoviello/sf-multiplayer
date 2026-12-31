@@ -2,6 +2,7 @@ use sf_characters::CharacterStats;
 use sf_game::multiplayer_manager::elsewhere::{
     AfterTheDownload, ConnectionErrorType, Elsewhere, Leap, WeaponFacts, WeaponToMake,
 };
+use sf_game::multiplayer_manager::sockets::on_disconnected_over_sockets;
 use sf_game::multiplayer_manager::{arriving, clients, joining, leaving};
 use sf_game::{ConnectedClientData, MapWrapper, MultiplayerManager, Shared, SteamRequest};
 use sf_physics::math::Vec3;
@@ -237,19 +238,14 @@ impl Match {
             ["OnPlayerLeft", own] => leaving::on_player_left(self, user(own)),
             ["CheckForDisconnectedPlayers"] => leaving::check_for_disconnected_players(self),
             ["SendCustomMapsCycleToClients"] => leaving::send_custom_maps_cycle_to_clients(self),
-            ["OnDisconnected"] => leaving::on_disconnected(self),
+            ["OnDisconnected"] if !self.manager.is_on_sockets => leaving::on_disconnected(self),
             ["OnKicked", _] => leaving::on_kicked(self),
-            ["OnClientAcceptedByServer"] => joining::on_client_accepted_by_server(self),
             ["RequestClientInit"] => joining::request_client_init(self.manager()),
             ["OnSceneStarted"] => joining::on_scene_started(self),
-            ["AddClientToList", client, ref how @ ..] => {
-                let [sends, guest] = [how.first().is_none_or(|own| *own == "true"), how.get(1) == Some(&"true")];
-                joining::add_client_to_list(self, user(client), sends, guest);
-            }
             ["GetStatusData", ref prefix @ ..] => {
                 let prefix = prefix.first().map(|own| bytes(own)).unwrap_or_default();
-                let data = joining::get_status_data(self, &prefix);
-                self.gives(hex(&data));
+                let data = joining::get_status_data(self, &prefix).map(|data| self.gives(hex(&data)));
+                self.throws(data);
             }
             ["OnInitFromServer", data] => joining::on_init_from_server(self, &bytes(data)),
             ["OnServerJoined", lobby, io_failure] => {
@@ -282,6 +278,13 @@ impl Match {
             ["OnGroundWeaponsInit", data] => arriving::on_ground_weapons_init(self, &bytes(data)),
             ["OnWeaponWasPickedUp", data] => arriving::on_weapon_was_picked_up(self, &bytes(data)),
             ["OnMapDataRecieved", data] => arriving::on_map_data_recieved(self, &bytes(data)),
+            ["OnDisconnected"] => on_disconnected_over_sockets(self),
+            ["OnClientAcceptedByServer"] => joining::on_client_accepted_by_server(self),
+            ["AddClientToList", client, ref how @ ..] => {
+                let [sends, guest] = [how.first().is_none_or(|own| *own == "true"), how.get(1) == Some(&"true")];
+                joining::add_client_to_list(self, user(client), sends, guest)
+            }
+            ["RequestWeaponPickUp", id, seat] => arriving::request_weapon_pick_up(self, number(id), number(seat)),
             ["DoBlockForPlayer", seat] => arriving::do_block_for_player(self, number(seat)),
             ["OnClientJoined", data] => clients::on_client_joined(self, &bytes(data)),
             ["OnClientReadyUp", data] => self.manager.on_client_ready_up(&bytes(data), self.in_fight),
@@ -306,7 +309,6 @@ impl Match {
                 let weapon = Shared::Loose(FIRST_MADE + self.body(name));
                 arriving::on_weapon_there(self, weapon, number(id), number(index), how.is_empty());
             }
-            ["RequestWeaponPickUp", id, seat] => arriving::request_weapon_pick_up(self, number(id), number(seat)),
             ["OnMapInfoRecieved", data] => arriving::on_map_info_recieved(self, &bytes(data)),
             ["ClearMapDataObjects"] => self.manager.clear_map_data_objects(),
             ["InitSyncedObjects"] => arriving::init_synced_objects(self),
