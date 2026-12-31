@@ -262,6 +262,21 @@ pub enum Part {
     SteadyMove {
         speed: f32,
     },
+    Wobble {
+        friction: f32,
+        movement_multiplier: f32,
+        input_velocity: f32,
+        lerp_back_speed: f32,
+    },
+    WobbleTrigger {
+        multiplier: f32,
+    },
+    WobbleRotation {
+        wobble: NodeId,
+        rotation_amount: f32,
+        save_start_value: bool,
+        speed: f32,
+    },
     Translate {
         move_vector: [f32; 3],
         start_curve: Curve,

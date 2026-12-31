@@ -90,8 +90,6 @@ mod weapon;
 mod weapon_events;
 mod weapon_pick_up;
 mod wings;
-mod wobble;
-mod wobble_rotation;
 mod zones;
 
 pub use anatomy::{Anatomy, Limb};
@@ -159,7 +157,6 @@ pub use weapon::{NetworkShot, Weapon};
 pub use weapon_events::{WeaponEvents, WeaponPart};
 pub use weapon_pick_up::{PickedUp, WeaponPickUp};
 pub use wings::Wings;
-pub use wobble::{RigidWobble, Wobble, WobbleTrigger};
 pub use zones::{Effect, Reach, Trigger, Zone};
 
 pub trait FromScript: Sized {

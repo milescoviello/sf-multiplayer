@@ -1,0 +1,23 @@
+match
+steps 520
+maps 1
+pictures 262 275 290 300 310 320 330 345 360 375 390 405 420 440 460 480 500
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 100 0 hurt 500 1
+at 285 0 aim 1 0
+at 285 1 aim -1 0
+at 290 0 move 1 0
+at 290 1 move -1 0
+at 340 0 press jump
+at 344 0 release jump
+at 350 1 press jump
+at 354 1 release jump
+at 380 0 move -1 0
+at 380 1 move 1 0
+at 430 0 move 0 0
+at 430 1 move 0 0

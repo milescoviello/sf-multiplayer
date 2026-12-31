@@ -51,6 +51,8 @@ mod time_event;
 mod translate;
 mod tread_mill;
 mod weapon_pick_up;
+mod wobble;
+mod wobble_rotation;
 
 use sf_maps::{CallAction, Part};
 use sf_physics::BodyId;
@@ -101,6 +103,10 @@ use time_event::TimeEvent;
 use translate::Translate;
 use tread_mill::TreadMill;
 pub use weapon_pick_up::WeaponPickUp;
+use wobble::WobbleOfAMap;
+pub use wobble::{RigidWobble, Wobble, WobbleTrigger};
+pub use wobble_rotation::WobbleRotation;
+use wobble_rotation::WobbleRotationOfAMap;
 
 use crate::level::{Happening, State};
 use crate::moment::Moment;
@@ -233,6 +239,26 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
             Box::new(Translate::start(*move_vector, start_curve, [*seconds_to_start, *seconds_before_starting]))
         }
         Part::SteadyMove { speed } => Box::new(MoveObject { speed: *speed }),
+        Part::Wobble { friction, movement_multiplier, input_velocity, lerp_back_speed } => {
+            let wobble = Wobble {
+                friction: *friction,
+                movement_multiplier: *movement_multiplier,
+                input_velocity: *input_velocity,
+                lerp_back_speed: *lerp_back_speed,
+                ..Wobble::default()
+            };
+            let trigger = moment.own().parts.iter().find_map(|part| match part {
+                Part::WobbleTrigger { multiplier } => Some(WobbleTrigger { multiplier: *multiplier }),
+                _ => None,
+            });
+            Box::new(WobbleOfAMap { wobble, trigger })
+        }
+        Part::WobbleRotation { wobble, rotation_amount, save_start_value, speed } => {
+            let (rotation_amount, save_start_value, speed) = (*rotation_amount, *save_start_value, *speed);
+            let rotation = WobbleRotation { rotation_amount, save_start_value, speed, ..WobbleRotation::default() };
+            let rotation = rotation.starting_from(moment.local().rotation);
+            Box::new(WobbleRotationOfAMap { rotation, wobble: *wobble as usize })
+        }
         Part::Treadmill => Box::new(TreadMill::default()),
         Part::LaunchForce { velocity, whole_tree, own_forward } => {
             if *whole_tree {

@@ -24,6 +24,7 @@ pub struct Moment<'a> {
     pub(crate) whole_frame: Frame,
     pub asked: Vec<Call>,
     pub distances_to_hit: &'a mut BTreeMap<usize, f32>,
+    pub(crate) wobbles: &'a mut BTreeMap<usize, f32>,
     pub(crate) looks: &'a mut BTreeMap<usize, Look>,
     pub(crate) state1: Option<bool>,
     pub(crate) drawn_when_awake: &'a BTreeMap<(usize, usize), f32>,

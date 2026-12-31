@@ -1943,6 +1943,7 @@ dependencies = [
 name = "sf-stage"
 version = "1.0.0"
 dependencies = [
+ "serde",
  "sf-maps",
  "sf-physics",
 ]
