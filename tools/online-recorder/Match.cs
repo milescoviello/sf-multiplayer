@@ -384,7 +384,7 @@ class Match
         catch (TargetInvocationException failed)
         {
             told.Add("throws " + failed.InnerException.GetType().Name);
-            Program.Explain(name, failed.InnerException);
+            Objects.Explain(name, failed.InnerException);
             return false;
         }
     }

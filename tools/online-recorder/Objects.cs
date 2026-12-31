@@ -278,10 +278,15 @@ static partial class Objects
             else GoOn(own.Key);
     }
 
+    public static void Explain(string where, Exception failed)
+    {
+        if (Environment.GetEnvironmentVariable("SF_WHY") != null) Console.Error.WriteLine(where + ": " + failed);
+    }
+
     /// The engine writes what went wrong into its log and forgets the coroutine.
     static void GoOn(IEnumerator routine)
     {
         try { Start(routine); }
-        catch (Exception failed) { Program.Explain("a coroutine", failed); }
+        catch (Exception failed) { Explain("a coroutine", failed); }
     }
 }

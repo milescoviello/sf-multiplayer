@@ -28,11 +28,6 @@ static class Program
         return 0;
     }
 
-    public static void Explain(string where, Exception failed)
-    {
-        if (Environment.GetEnvironmentVariable("SF_WHY") != null) Console.Error.WriteLine(where + ": " + failed);
-    }
-
     static string Record(string row, bool isOnSockets)
     {
         string[] cells = row.Split('\t');
