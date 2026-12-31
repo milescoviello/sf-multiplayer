@@ -133,6 +133,68 @@ static partial class Objects
         return Product(Product(y, x), z);
     }
 
+    public static void LookAlongAsTheEngineDoes(IntPtr forward, IntPtr up, IntPtr rotation) => Write(rotation, LookAlong(Read(forward), Read(up)));
+
+    static Quaternion LookAlong(Vector3 toward, Vector3 up)
+    {
+        const float Shortest = 1e-5f;
+        float length = Root(Squares(toward));
+        if (length < Shortest) return Quaternion.identity;
+        Vector3 z = Divided(toward, length), x = Across(up, z);
+        float across = Root(Squares(x));
+        if (across < Shortest) return OfMatrix(FromForwardTo(z));
+        x = Divided(x, across);
+        return OfMatrix(new[] { x, Across(z, x), z });
+    }
+
+    static float Squares(Vector3 v) => Plus(Plus(Times(v.x, v.x), Times(v.y, v.y)), Times(v.z, v.z));
+
+    static Vector3 Divided(Vector3 v, float by) => new Vector3(Over(v.x, by), Over(v.y, by), Over(v.z, by));
+
+    static Vector3 Across(Vector3 a, Vector3 b) => new Vector3(
+        Minus(Times(a.y, b.z), Times(a.z, b.y)), Minus(Times(a.z, b.x), Times(a.x, b.z)), Minus(Times(a.x, b.y), Times(a.y, b.x)));
+
+    static Vector3[] FromForwardTo(Vector3 to)
+    {
+        float along = to.z;
+        Vector3 axis = Across(Vector3.forward, to);
+        float share = Over(Minus(1f, along), Squares(axis));
+        float byX = Times(share, axis.x), byZ = Times(share, axis.z);
+        float xy = Times(axis.y, byX), xz = Times(axis.z, byX), yz = Times(axis.y, byZ);
+        return new[]
+        {
+            new Vector3(Plus(along, Times(byX, axis.x)), Plus(xy, axis.z), Minus(xz, axis.y)),
+            new Vector3(Minus(xy, axis.z), Plus(along, Times(Times(share, axis.y), axis.y)), Plus(yz, axis.x)),
+            new Vector3(Plus(xz, axis.y), Minus(yz, axis.x), Plus(along, Times(byZ, axis.z))),
+        };
+    }
+
+    static Quaternion OfMatrix(Vector3[] columns)
+    {
+        Func<int, int, float> at = (column, row) => columns[column][row];
+        float trace = Plus(Plus(at(0, 0), at(1, 1)), at(2, 2));
+        var found = new Quaternion();
+        if (trace > 0f)
+        {
+            float root = Root(Plus(trace, 1f)), share = Over(0.5f, root);
+            for (int i = 0; i < 3; i++) found[i] = Times(Minus(at((i + 1) % 3, (i + 2) % 3), at((i + 2) % 3, (i + 1) % 3)), share);
+            found.w = Times(root, 0.5f);
+        }
+        else
+        {
+            int i = at(1, 1) > at(0, 0) ? 1 : 0;
+            if (at(2, 2) > at(i, i)) i = 2;
+            int j = (i + 1) % 3, k = (i + 2) % 3;
+            float root = Root(Plus(Minus(Minus(at(i, i), at(j, j)), at(k, k)), 1f)), share = Over(0.5f, root);
+            found[i] = Times(root, 0.5f);
+            found[j] = Times(Plus(at(i, j), at(j, i)), share);
+            found[k] = Times(Plus(at(i, k), at(k, i)), share);
+            found.w = Times(Minus(at(j, k), at(k, j)), share);
+        }
+        float length = Root(Plus(Plus(Plus(Times(found.x, found.x), Times(found.y, found.y)), Times(found.z, found.z)), Times(found.w, found.w)));
+        return new Quaternion(Over(found.x, length), Over(found.y, length), Over(found.z, length), Over(found.w, length));
+    }
+
     static long Exponent(double x) => BitConverter.DoubleToInt64Bits(x) >> 52 & 0x7ff;
 
     static long QuarterTurns(double x, out double within)

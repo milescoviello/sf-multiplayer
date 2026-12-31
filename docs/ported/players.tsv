@@ -11,12 +11,12 @@ CheckForGroundCollision.OnCollisionEnter	inline	crates/characters/src/fighter/br
 CheckForGroundCollision.OnCollisionStay	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
 Movement..ctor	inline	crates/characters/src/movement.rs::Movement::from_values	the values a script starts with	alike in moves/*
 Movement.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
-Movement.FixedUpdate	port	crates/characters/src/movement.rs::Movement::fixed_update	flying is not compared yet (#252)
+Movement.FixedUpdate	port	crates/characters/src/movement.rs::Movement::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#Movement
 Movement.MoveFly	port	crates/characters/src/movement.rs::Movement::move_fly		alike in boss/ability-*
 Movement.Fly	port	crates/characters/src/movement.rs::Movement::fly		alike in boss/ability-*
 Movement.MoveRight	port	crates/characters/src/movement.rs::Movement::move_right		alike in moves/*
 Movement.MoveLeft	port	crates/characters/src/movement.rs::Movement::move_left		alike in moves/*
-Movement.Move	missing		only computer players call it (#346)
+Movement.Move	port	crates/characters/src/movement.rs::Movement::move_along		recorded in crates/game/tests/scripts/answers.tsv#Movement
 Movement.Jump	port	crates/characters/src/movement.rs::Movement::jump	the client plays the sound	alike in moves/*
 Movement.DoJump	port	crates/characters/src/movement.rs::Movement::do_jump		alike in moves/*
 Standing..ctor	inline	crates/characters/src/standing.rs::Standing::from_values	the values a script starts with	alike in moves/*
@@ -69,12 +69,12 @@ Controller.Fly	port	crates/characters/src/controller.rs::Controller::fly		alike 
 Controller.Jump	port	crates/characters/src/controller.rs::Controller::jump		alike in moves/*
 Controller.Down	inline	crates/characters/src/controller.rs::Controller::update	empty in the game	alike in moves/*
 Controller.OnDisabled	inline	crates/characters/src/controller.rs::Controller::update	empty in the game	alike in moves/*
-Controller.SetNewMovementType	port	crates/characters/src/controller.rs::Controller::set_new_movement_type	
-Controller.ApplyMovementState	port	crates/characters/src/controller.rs::Controller::apply_movement_state	players elsewhere are not in the recorded fights
-Controller.HasFlag	port	crates/characters/src/controller.rs::MovementStateEnum::has_flag
-Controller.get_MovementState	port	crates/characters/src/controller.rs::Controller::movement_state	
+Controller.SetNewMovementType	port	crates/characters/src/controller.rs::Controller::set_new_movement_type		recorded in crates/game/tests/scripts/answers.tsv#Controller.MovementState
+Controller.ApplyMovementState	port	crates/characters/src/controller.rs::Controller::apply_movement_state	with MovementStateEnum::steps	recorded in crates/game/tests/scripts/answers.tsv#Controller.MovementState
+Controller.HasFlag	port	crates/characters/src/controller.rs::MovementStateEnum::has_flag		recorded in crates/game/tests/scripts/answers.tsv#Controller.MovementState
+Controller.get_MovementState	port	crates/characters/src/controller.rs::Controller::movement_state		recorded in crates/game/tests/scripts/answers.tsv#Controller.MovementState
 Controller.get_HasControl	inline	crates/characters/src/fighter/remote.rs::Fighter::is_moved_elsewhere	a field	alike in moves/*
-Controller.Move	missing		only computer players call it (#346)
+Controller.Move	port	crates/characters/src/controller.rs::Controller::move_along		recorded in crates/game/tests/scripts/answers.tsv#Controller.Move
 GrabHandler.EndGrab	port	crates/characters/src/grab_handler.rs::GrabHandler::end_grab	missing: what the grip switched off and who was held
 Fighting..ctor	inline	crates/characters/src/fighting.rs::Fighting::from_values	the values a script starts with	alike in moves/*
 Fighting.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
@@ -182,14 +182,14 @@ WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
 WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by	online only
 WeaponPickUp.ChangeToPresent	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: the present itself in place of the weapon
-Controller..cctor	inline	crates/client/src/hands.rs::Hands::new	the mouse aims from the start
-Controller.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	missing: a computer player
-Controller.UserAim	port	crates/characters/src/controller.rs::Controller::user_aim	no recording aims with a mouse
-Controller.RotateTowardsMouse	inline	crates/characters/src/controller.rs::Controller::user_aim	the client finds the place under the mouse
-Controller.SetNewLookRotation	port	crates/characters/src/controller.rs::Controller::set_new_look_rotation	what other players report
-Controller.get_LookRotation	inline	crates/game/src/elsewhere/body.rs#look_rotation	what the player reports to others
+Controller..cctor	inline	crates/client/src/hands.rs::Hands::new	the mouse aims from the start	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
+Controller.Start	port	crates/characters/src/controller.rs::Controller::start	its parts know each other; the match itself knows whether it is online	recorded in crates/game/tests/scripts/answers.tsv#Controller.Start
+Controller.UserAim	port	crates/characters/src/controller.rs::Controller::user_aim		recorded in crates/game/tests/scripts/answers.tsv#Controller.UserAim
+Controller.RotateTowardsMouse	inline	crates/characters/src/controller.rs::Controller::user_aim	with Aim::away_to; whoever hands the input over finds the place under the mouse	recorded in crates/game/tests/scripts/answers.tsv#Controller.UserAim
+Controller.SetNewLookRotation	port	crates/characters/src/controller.rs::Controller::set_new_look_rotation		recorded in crates/game/tests/scripts/answers.tsv#Controller.UserAim
+Controller.get_LookRotation	port	crates/characters/src/controller.rs::Controller::look_rotation		recorded in crates/game/tests/scripts/answers.tsv#Controller.UserAim
 Controller.SetCollision	port	crates/characters/src/fighter/remote.rs::Fighter::set_collision		alike in matches/three-maps-players
-Controller.TakeLocalControl	port	crates/game/src/elsewhere/mod.rs#take_local_control	
+Controller.TakeLocalControl	port	crates/characters/src/controller.rs::Controller::take_local_control	Standing asks the controller	recorded in crates/game/tests/scripts/answers.tsv#Controller.Start
 Controller.get_PlayerActions	inline	crates/client/src/hands.rs::Hands::new	a field	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 Controller.LateUpdate	port	crates/characters/src/controller.rs::Controller::late_update		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
 Controller.CheckForKick	port	crates/characters/src/controller.rs::Controller::check_for_kick		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick

@@ -420,6 +420,9 @@ pub(crate) fn two_players(is_network_match: bool) -> (sf_stage::Stage, crate::Br
     for along in [5.0, -5.0] {
         brawl.join(&mut stage, vec3(0.0, 0.0, along));
     }
-    brawl.fighters.iter_mut().for_each(|own| own.health_handler.since_spawn = 1.0);
+    for own in &mut brawl.fighters {
+        own.health_handler.since_spawn = 1.0;
+        own.controller.take_local_control();
+    }
     (stage, brawl)
 }

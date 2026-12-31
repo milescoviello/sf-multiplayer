@@ -28,6 +28,7 @@ use crate::controller::Controller;
 use crate::fighting::Rig;
 use crate::health_handler::{DamageType, HealthHandler, HealthOptions};
 use crate::loose::{Empty, Loose};
+use crate::movement::accelerations;
 use crate::one_shot::OneShot;
 use crate::set_color_when_damaged::SetColorWhenDamaged;
 use crate::set_movement_ability::SetMovementAbility;
@@ -225,7 +226,7 @@ impl Fighter {
         let head = scene.place_of_the_object(self.body(Limb::Head)).position;
         CharacterInformation::fixed_update(self, &mut stage.random, head, seconds);
         Standing::fixed_update(self, scene, seconds, statics);
-        Movement::fixed_update(self, anatomy, scene, seconds);
+        Movement::fixed_update(self, anatomy, seconds, &mut accelerations(scene));
         self.keep_the_weapon_upright(anatomy, scene);
         Fighting::fixed_update(self, scene);
         Wings::fixed_update(self, scene);

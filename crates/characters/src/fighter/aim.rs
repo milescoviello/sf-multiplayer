@@ -35,6 +35,14 @@ impl Aim {
         aim
     }
 
+    #[cfg(test)]
+    pub(crate) fn looking_ahead(holder: Object, at: Vec3, distance: f32) -> Self {
+        let (forward, rotation) = (FORWARD, Quat::IDENTITY);
+        let mut aim = Self { forward, helper: forward, holder, from: at, at, rotation, distance };
+        aim.place();
+        aim
+    }
+
     pub fn rotation(&self) -> Quat {
         self.rotation
     }
@@ -84,9 +92,10 @@ impl Aim {
         self.place();
     }
 
-    pub(crate) fn stay_in_the_plane(&mut self) {
-        let forward = script::turn_vector(self.rotation, FORWARD);
-        self.set(look_along(vec3(0.0, forward.y, forward.z)));
+    pub(crate) fn stay_in_the_plane(&mut self) -> [f32; 2] {
+        let Vec3 { y, z, .. } = script::turn_vector(self.rotation, FORWARD);
+        self.set(look_along(vec3(0.0, y, z)));
+        [y, z]
     }
 
     /// Slow weapons turn by the same step every frame, so their aim trembles around where it should be, and the last

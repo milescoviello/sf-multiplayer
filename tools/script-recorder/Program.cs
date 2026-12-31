@@ -62,6 +62,7 @@ static class Program
             Workshop.Record(answers);
             MainScene.Record(answers);
             Players.Record(answers);
+            Steering.Record(answers);
         }
         Environment.Exit(0);
         return 0;

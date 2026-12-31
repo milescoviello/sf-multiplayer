@@ -164,12 +164,14 @@ mod tests {
 
     use sf_game::invented::files;
     use sf_game::{Controls, Device, Game, MAX_PLAYERS, Preferences};
+    use sf_incontrol::CharacterActions;
     use sf_xinputdotnetpure::{ButtonsConstants, GamePad, RawState};
     use winit::event::MouseButton;
     use winit::keyboard::KeyCode;
 
     use super::ControllerHandler;
-    use crate::answers::{compare, list};
+    use crate::answers::{compare, list, yes};
+    use crate::hands::Hands;
     use crate::inputs::Inputs;
     use crate::unity_input::Key;
 
@@ -206,6 +208,9 @@ mod tests {
             let mut inputs = Inputs::without_pads();
             inputs.manager.x_input_device_manager().expect("Windows has the library").stop_worker();
             let pads = dice.roll(4) as usize;
+            answers.say(yes(
+                Hands::new(CharacterActions::create_with_controller_bindings(&mut inputs.manager)).allow_mouse
+            ));
             for _ in 0..25 {
                 let is_network_match = dice.one_in(12);
                 inputs.unity.let_go();

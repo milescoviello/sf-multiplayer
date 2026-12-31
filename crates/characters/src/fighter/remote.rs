@@ -64,7 +64,7 @@ impl Fighter {
     }
 
     pub fn hear(&mut self, report: Report) {
-        Controller::set_new_look_rotation(self, report.aim);
+        Controller::set_new_look_rotation(&mut self.aim, report.aim);
         self.told = Some(report.stance);
         let weapon = report.weapon.map(usize::from);
         let is_told = report.stance == Stance::Idle || (report.stance == Stance::Attacks && weapon.is_some());

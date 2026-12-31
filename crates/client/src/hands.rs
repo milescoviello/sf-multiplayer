@@ -6,7 +6,7 @@ use crate::inputs::Inputs;
 #[derive(Debug)]
 pub struct Hands {
     pub actions: CharacterActions,
-    allow_mouse: bool,
+    pub(crate) allow_mouse: bool,
 }
 
 impl Hands {
