@@ -75,6 +75,7 @@ static partial class Objects
         Engine.On("Transform::INTERNAL_set_localPosition", new Move((own, value) => Under(own).Local = Read(value)));
         Engine.On("Transform::INTERNAL_get_localScale", new Move((own, value) => Write(value, Under(own).Scale)));
         Engine.On("Transform::INTERNAL_set_localScale", new Move((own, value) => Under(own).Scale = Read(value)));
+        Engine.On("Transform::INTERNAL_get_lossyScale", new Move((own, value) => Write(value, ScaleInTheWorld(Under(own)))));
         Engine.On("RectTransform::INTERNAL_get_rect", new Move((own, value) => WriteRect(value, Under(own))));
         Engine.On("RectTransform::INTERNAL_get_sizeDelta", new Move((own, value) => Write(value, Under(own).Size)));
         Engine.On("RectTransform::INTERNAL_set_sizeDelta", new Move((own, value) => Under(own).Size = Read(value, 2)));
@@ -161,6 +162,8 @@ static partial class Objects
         Parts[own].Insert(0, transform);
         return Places[own] = new Place { Of = on, Own = transform, Layer = 0 };
     }
+
+    static Vector3 ScaleInTheWorld(Place own) => own.Above == null ? own.Scale : Vector3.Scale(ScaleInTheWorld(own.Above), own.Scale);
 
     static Place Root(Place own) => own.Above == null ? own : Root(own.Above);
 
@@ -271,6 +274,7 @@ static partial class Objects
         Place place = PlaceOf(made);
         place.Local = above == null ? own.At : own.Local;
         place.Scale = own.Scale;
+        place.Turned = own.Turned;
         place.Size = own.Size;
         place.Pivot = own.Pivot;
         place.IsOn = own.IsOn;

@@ -81,12 +81,14 @@ static class Texts
         Engine.On("CanvasRenderer::SetMesh", new Give((own, mesh) => { }));
         Engine.On("Input::set_simulateMouseWithTouches", new SetFlag(on => TouchesAreTheMouse = on != 0));
         Engine.On("Input::GetAxis", new Ask(name => Axes.TryGetValue((string)Engine.At(name), out float value) ? value : 0f));
-        Engine.On("Physics::INTERNAL_CALL_Internal_Raycast", new Hit((from, along, into, far, layers, triggers) => FindUnderTheMouse(into)));
+        Engine.On("Physics::INTERNAL_CALL_Internal_Raycast", new Hit((from, along, into, far, layers, triggers) => Meets(from, along, into)));
         Engine.On("QualitySettings::get_vSyncCount", new Nothing(() => 0));
         Engine.On("AnimationCurve::set_preWrapMode", new SetNumber((own, mode) => { }));
         Engine.On("AnimationCurve::set_postWrapMode", new SetNumber((own, mode) => { }));
         Engine.On("Collider::get_attachedRigidbody", new Get(own => IntPtr.Zero));
     }
+
+    public static Func<IntPtr, IntPtr, IntPtr, byte> Meets = (from, along, into) => FindUnderTheMouse(into);
 
     public static void Use()
     {
@@ -149,10 +151,16 @@ static class Texts
 
     static byte FindUnderTheMouse(IntPtr into)
     {
-        const int ColliderAt = 40;
         if (UnderTheMouse == null) return 0;
-        Marshal.WriteIntPtr(into, ColliderAt, Engine.Address(UnderTheMouse.GetComponent<Collider>()));
+        Hand(into, UnderTheMouse.GetComponent<Collider>(), 0f);
         return 1;
+    }
+
+    public static void Hand(IntPtr into, Collider met, float distance)
+    {
+        const int DistanceAt = 28, ColliderAt = 40;
+        Marshal.Copy(new[] { distance }, 0, new IntPtr(into.ToInt64() + DistanceAt), 1);
+        Marshal.WriteIntPtr(into, ColliderAt, Engine.Address(met));
     }
 
     /// The engine works in 32 bits, the runtime of the scripts would keep 64 until it stores.

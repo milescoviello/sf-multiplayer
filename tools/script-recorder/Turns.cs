@@ -180,7 +180,8 @@ static partial class Objects
 
     static float Twice(float a) => Times(a, 2f);
 
-    static float ArcTangent(float across, float along) => (float)Math.Atan2(across, along);
+    /// The runtime of the scripts gives +0 where the engine keeps the sign of a zero.
+    static float ArcTangent(float across, float along) => across == 0f && along > 0f ? across : (float)Math.Atan2(across, along);
 
     static Vector3 ToRadians(Quaternion q)
     {

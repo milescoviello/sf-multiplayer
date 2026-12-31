@@ -1,0 +1,207 @@
+MapSpace..ctor	port	crates/level-editor/src/map_space.rs::MapSpace::new		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSpace
+MapSpace.GetDistanceToMiddle	port	crates/level-editor/src/map_space.rs::MapSpace::get_distance_to_middle		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSpace
+MapSpace.GetLengthInX	port	crates/level-editor/src/map_space.rs::MapSpace::get_length_in_x		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSpace
+MapSpace.GetLengthInY	port	crates/level-editor/src/map_space.rs::MapSpace::get_length_in_y		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSpace
+MapSpace.GetMirroredPosition	port	crates/level-editor/src/map_space.rs::MapSpace::get_mirrored_position		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSpace
+MapSpace.IsOnDifferentSides	port	crates/level-editor/src/map_space.rs::MapSpace::is_on_different_sides		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSpace
+MapSpace.get_BotLeft	port	crates/level-editor/src/map_space.rs::MapSpace::bot_left		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSpace
+MapGrid..ctor	port	crates/level-editor/src/map_grid.rs::MapGrid::new		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.AddOnSnapChangedAction	port	crates/level-editor/src/map_grid.rs::MapGrid::add_on_snap_changed_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.Hide	port	crates/level-editor/src/map_grid.rs::MapGrid::hide		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.Populate	port	crates/level-editor/src/map_grid.rs::MapGrid::populate		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.Show	port	crates/level-editor/src/map_grid.rs::MapGrid::show_or_hide		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.Show#2	port	crates/level-editor/src/map_grid.rs::MapGrid::show		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.get_UsingGrid	port	crates/level-editor/src/map_grid.rs::MapGrid::using_grid		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.get_GridPositions	inline	crates/level-editor/src/map_grid.rs::MapGrid::populate	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.set_GridPositions	inline	crates/level-editor/src/map_grid.rs::MapGrid::populate	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.get_SnapX	inline	crates/level-editor/src/map_grid.rs::MapGrid::populate	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.set_SnapX	inline	crates/level-editor/src/map_grid.rs::MapGrid::populate	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.get_SnapY	inline	crates/level-editor/src/map_grid.rs::MapGrid::populate	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+MapGrid.set_SnapY	inline	crates/level-editor/src/map_grid.rs::MapGrid::populate	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapGrid
+LevelToolsHandler..cctor	inline	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::current_tool_state	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler..ctor	inline	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::current_tool_state	the values it starts with are Default	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.get_Instance	inline	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::current_tool_state	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.AddOnMirrorAction	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::add_on_mirror_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.AddOnSnapAction	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::add_on_snap_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.AddOnToolAction	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::add_on_tool_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.ClearActions	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::clear_actions		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.Destruct	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::destruct		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.SetNewMirrorRotationState	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::set_new_mirror_rotation_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.SetNewMirrorState	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::set_new_mirror_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.SetNewSnapState	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::set_new_snap_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.SetNewToolState	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::set_new_tool_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.get_CurrentToolState	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::current_tool_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.get_IsMirroring	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::is_mirroring		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.get_IsMirroringRotation	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::is_mirroring_rotation		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelToolsHandler.get_IsSnapping	port	crates/level-editor/src/level_tools_handler.rs::LevelToolsHandler::is_snapping		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelToolsHandler
+LevelEditorInputManager..cctor	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::default	the values it starts with	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager..ctor	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::default	the values it starts with	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.get_Instance	inline	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::default	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.AddOnInputStateChangedAction	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::add_on_input_state_changed_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.Destruct	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::destruct		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.DidClickDelete	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_click_delete		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.DidClickPlace	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_click_place		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.DidPressEscape	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_press_escape		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.DidPressFlip	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_press_flip		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.DidPressRotate	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_press_rotate		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.DidPressSpace	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_press_space		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.DidReleasedMouse	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::did_released_mouse		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.IsHoldingDelete	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::is_holding_delete		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.IsHoldingPlace	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::is_holding_place		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.SetNewInputState	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::set_new_input_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.SetNewKeyboardInputState	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::set_new_keyboard_input_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.SetNewMouseInputState	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::set_new_mouse_input_state		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.get_CanUseKeyBoard	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::can_use_keyboard		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+LevelEditorInputManager.get_CanUseMouse	port	crates/level-editor/src/level_editor_input_manager.rs::LevelEditorInputManager::can_use_mouse		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelEditorInputManager
+InterfaceManager..ctor	inline	crates/level-editor/src/interface_manager.rs::InterfaceManager::awake	no values of its own	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.InterfaceManager
+InterfaceManager.Awake	port	crates/level-editor/src/interface_manager.rs::InterfaceManager::awake		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.InterfaceManager
+InterfaceManager.Destruct	inline	crates/level-editor/src/interface_manager.rs::InterfaceManager::awake	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.InterfaceManager
+InterfaceManager.get_Instance	inline	crates/level-editor/src/interface_manager.rs::InterfaceManager::awake	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.InterfaceManager
+InterfaceManager.HideAllUI	port	crates/level-editor/src/interface_manager.rs::InterfaceManager::hide_all_ui		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.InterfaceManager
+InterfaceManager.ShowAllUI	port	crates/level-editor/src/interface_manager.rs::InterfaceManager::show_all_ui		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.InterfaceManager
+InterfaceManager.IsOutsideOfEditorArea	port	crates/level-editor/src/interface_manager.rs::InterfaceManager::is_outside_of_editor_area		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.InterfaceManager
+MapSizeHandler..ctor	port	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::new		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.Awake	inline	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::new	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.get_Instance	inline	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::new	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.set_Instance	inline	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::new	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.FixedUpdate	port	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.GetMapScale	port	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::get_map_scale		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.LoadSize	port	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::load_size		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.ScaleMe	port	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::scale_me		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.Start	port	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::start		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+MapSizeHandler.Update	port	crates/level-editor/src/map_size_handler.rs::MapSizeHandler::update		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.MapSizeHandler
+SpikeRotateFromNormal..ctor	inline	crates/level-editor/src/spike_rotate_from_normal.rs::SpikeRotateFromNormal::begin	the values it starts with are Default	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SpikeRotateFromNormal
+SpikeRotateFromNormal.Begin	port	crates/level-editor/src/spike_rotate_from_normal.rs::SpikeRotateFromNormal::begin		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SpikeRotateFromNormal
+SpikeRotateFromNormal.DoRayCasts	port	crates/level-editor/src/spike_rotate_from_normal.rs::SpikeRotateFromNormal::do_ray_casts		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SpikeRotateFromNormal
+SpikeRotateFromNormal.Exit	port	crates/level-editor/src/spike_rotate_from_normal.rs::SpikeRotateFromNormal::exit		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SpikeRotateFromNormal
+SpikeRotateFromNormal.GetRotationForDirection	port	crates/level-editor/src/spike_rotate_from_normal.rs::SpikeRotateFromNormal::get_rotation_for_direction		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SpikeRotateFromNormal
+SpikeRotateFromNormal.RotateTowards	port	crates/level-editor/src/spike_rotate_from_normal.rs::SpikeRotateFromNormal::rotate_towards		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SpikeRotateFromNormal
+SpikeRotateFromNormal.Update	port	crates/level-editor/src/spike_rotate_from_normal.rs::SpikeRotateFromNormal::update		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.SpikeRotateFromNormal
+EditorCollider..ctor	inline	crates/level-editor/src/scene.rs::PropSpecialBehaviour::exit	a variant without values	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+PropSpecialBehaviourBase..ctor	inline	crates/level-editor/src/scene.rs::PropSpecialBehaviour::exit	the variants of an enum	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+PropSpecialBehaviourBase.Begin	port	crates/level-editor/src/scene.rs::PropSpecialBehaviour::begin		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+PropSpecialBehaviourBase.Exit	port	crates/level-editor/src/scene.rs::PropSpecialBehaviour::exit		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager..ctor	inline	crates/level-editor/src/level_manager.rs::LevelManager::new_level_object	the values it starts with are Default	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.Awake	inline	crates/level-editor/src/level_manager.rs::LevelManager::new_level_object	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.Destruct	inline	crates/level-editor/src/level_manager.rs::LevelManager::new_level_object	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.get_Instance	inline	crates/level-editor/src/level_manager.rs::LevelManager::new_level_object	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.InitMapSettings	inline	crates/level-editor/src/level_manager.rs::LevelManager::set_new_map_theme	the theme starts as 0	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.get_CurrentMapSettings	inline	crates/level-editor/src/level_manager.rs::LevelManager::set_new_map_theme	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.PopulateLoadedMap	inline	crates/level-editor/src/level_manager.rs::LevelManager::populate_level	the level is handed in	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.AddNewPlacedLevelObject	port	crates/level-editor/src/level_manager.rs::LevelManager::add_new_placed_level_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.AddNewPlacedLevelWeaponObject	port	crates/level-editor/src/level_manager.rs::LevelManager::add_new_placed_level_weapon_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.AddOnClearedAction	port	crates/level-editor/src/level_manager.rs::LevelManager::add_on_cleared_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.AddOnObjectAddedAction	port	crates/level-editor/src/level_manager.rs::LevelManager::add_on_object_added_action		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.AddSpawnPointRefs	port	crates/level-editor/src/level_manager.rs::LevelManager::add_spawn_point_refs		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.ClearLevel	port	crates/level-editor/src/level_manager.rs::LevelManager::clear_level		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.ContainsObject	port	crates/level-editor/src/level_manager.rs::LevelManager::contains_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.GenerateNewVegetation	port	crates/level-editor/src/level_manager.rs::LevelManager::generate_new_vegetation		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.GetLevelObject	port	crates/level-editor/src/level_manager.rs::LevelManager::get_level_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.GetLevelObjectFromGameObject	port	crates/level-editor/src/level_manager.rs::LevelManager::get_level_object_from_game_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.GetLevelWeaponObjectFromGameObject	port	crates/level-editor/src/level_manager.rs::LevelManager::get_level_weapon_object_from_game_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.GetPlacedGameObjet	port	crates/level-editor/src/level_manager.rs::LevelManager::get_placed_game_objet		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.GetWeaponObject	port	crates/level-editor/src/level_manager.rs::LevelManager::get_weapon_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.PopulateLevel	port	crates/level-editor/src/level_manager.rs::LevelManager::populate_level		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.PopulateLevelObjects	port	crates/level-editor/src/level_manager.rs::LevelManager::populate_level_objects		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.PopulateSpawnPoints	port	crates/level-editor/src/level_manager.rs::LevelManager::populate_spawn_points		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.PopulateWeapons	port	crates/level-editor/src/level_manager.rs::LevelManager::populate_weapons		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.RemovePlacedLevelObject	port	crates/level-editor/src/level_manager.rs::LevelManager::remove_placed_level_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.SetNewMapTheme	port	crates/level-editor/src/level_manager.rs::LevelManager::set_new_map_theme		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.StripObject	port	crates/level-editor/src/level_manager.rs::LevelManager::strip_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.UpdatePlacedObject	port	crates/level-editor/src/level_manager.rs::LevelManager::update_placed_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.get_GetSaveableLevelObjects	port	crates/level-editor/src/level_manager.rs::LevelManager::get_saveable_level_objects		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.get_GetSaveableLevelWeaponObjects	port	crates/level-editor/src/level_manager.rs::LevelManager::get_saveable_level_weapon_objects		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.get_NumberOfPlacedObjects	port	crates/level-editor/src/level_manager.rs::LevelManager::number_of_placed_objects		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.get_PlacedLevelObjects	port	crates/level-editor/src/level_manager.rs::LevelManager::placed_level_objects		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelManager.get_SpawnPoints	port	crates/level-editor/src/level_manager.rs::LevelManager::spawn_points		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelCreator.GenerateNewSeed	port	crates/level-editor/src/level_manager.rs#generate_new_seed		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject..ctor	port	crates/level-editor/src/level_object.rs::LevelObject::new		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.AddMirrorObject	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field, set by LevelManager::new_level_object	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.AddVegetationSeed	inline	crates/level-editor/src/level_object.rs::LevelObject::add_vegetation_props	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.AddVegetationProps	port	crates/level-editor/src/level_object.rs::LevelObject::add_vegetation_props		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.ClearVegetationProps	port	crates/level-editor/src/level_object.rs::LevelObject::clear_vegetation_props		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.ForceUpdateAccordingToObject	port	crates/level-editor/src/level_object.rs::LevelObject::force_update_according_to_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.GetSaveableObject	port	crates/level-editor/src/level_object.rs::LevelObject::get_saveable_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.HasMirrorObject	port	crates/level-editor/src/level_object.rs::LevelObject::has_mirror_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.InitGround	port	crates/level-editor/src/level_object.rs::LevelObject::init_ground		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.InitPosRotScale	port	crates/level-editor/src/level_object.rs::LevelObject::init_pos_rot_scale		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.UpdateGround	port	crates/level-editor/src/level_object.rs::LevelObject::update_ground		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_HasVegetation	port	crates/level-editor/src/level_object.rs::LevelObject::has_vegetation		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_Id	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_Id	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_MirrorObject	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_MirrorObject	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_NetworkID	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_NetworkID	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_ObjectProperties	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_ObjectProperties	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_Position	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_Position	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_Rotation	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_Rotation	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_Scale	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_Scale	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_VegetationSeed	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_VegetationSeed	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.get_VisibleObject	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObject.set_VisibleObject	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject..ctor	port	crates/level-editor/src/level_object.rs::WeaponObject::new		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.AddMirrorObject	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field, set by LevelManager::new_weapon_object	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.GetSaveableObject	port	crates/level-editor/src/level_object.rs::WeaponObject::get_saveable_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.HasMirrorObject	port	crates/level-editor/src/level_object.rs::WeaponObject::has_mirror_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.InitPos	port	crates/level-editor/src/level_object.rs::WeaponObject::init_pos		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.get_Index	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.set_Index	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.get_MirrorObject	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.set_MirrorObject	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.get_ObjectProperties	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.set_ObjectProperties	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.get_Position	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.set_Position	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.get_VisibleObject	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.set_VisibleObject	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.get_WeaponName	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WeaponObject.set_WeaponName	inline	crates/level-editor/src/level_object.rs::WeaponObject::new	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties..ctor	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	a copy	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties..ctor#2	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	built where it is chosen	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties.get_CanOverlap	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties.set_CanOverlap	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties.get_GenerateSnapFaces	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties.set_GenerateSnapFaces	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties.get_HasEditorCollider	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectProperties.set_HasEditorCollider	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectPropertiesFactory.GetObjectPropertiesFor	port	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+LevelObjectPropertiesFactory.get_DefaultProperties	inline	crates/level-editor/src/level_object_properties.rs::LevelObjectProperties::get_object_properties_for	the constant DEFAULT	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager..ctor	inline	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.Awake	inline	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.Destruct	inline	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.get_Instance	inline	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.get_CharacterObject	inline	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.get_NetworkSpawnableObjects	inline	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.get_PlaceableObjects	inline	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object	a field	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.AddNewGround	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::add_new_ground		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GenerateRandomThemeProps	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::generate_random_theme_props		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetBackground	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_background		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetFirstObject	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_first_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetGroundObject	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_ground_object		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetNumberOfThemes	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_number_of_themes		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetObjectByName	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_object_by_name		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetRandomVegetationProps	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_random_vegetation_props		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetThemeMaterial	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_theme_material		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.GetThemeName	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::get_theme_name		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.UpdateGroundMaterial	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::update_ground_material		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ResourcesManager.UpdateThemeMaterial	port	crates/level-editor/src/resources_manager.rs::ResourcesManager::update_theme_material		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler..ctor	inline	crates/level-editor/src/theme_handler.rs::ThemeHandler::start	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.Awake	inline	crates/level-editor/src/theme_handler.rs::ThemeHandler::start	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.get_Instance	inline	crates/level-editor/src/theme_handler.rs::ThemeHandler::start	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.InitReferences	inline	crates/level-editor/src/theme_handler.rs::ThemeHandler::start	both managers are handed in	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.ChangeBackground	port	crates/level-editor/src/theme_handler.rs::ThemeHandler::change_background		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.GenerateNewThemeProps	port	crates/level-editor/src/theme_handler.rs::ThemeHandler::generate_new_theme_props		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.InitBackground	port	crates/level-editor/src/theme_handler.rs::ThemeHandler::init_background		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.SetNewBackground	port	crates/level-editor/src/theme_handler.rs::ThemeHandler::set_new_background		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+ThemeHandler.Start	port	crates/level-editor/src/theme_handler.rs::ThemeHandler::start		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WorkshopDataHolder..cctor	inline	crates/level-editor/src/workshop_data.rs::WorkshopData::default	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WorkshopDataHolder..ctor	inline	crates/level-editor/src/workshop_data.rs::WorkshopData::default	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WorkshopDataHolder.get_Instance	inline	crates/level-editor/src/workshop_data.rs::WorkshopData::default	whoever holds the editor holds it	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+WorkshopDataHolder.WorkshopData..ctor	port	crates/level-editor/src/workshop_data.rs::WorkshopData::default		recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
+NetworkComponentTAG..ctor	inline	crates/level-editor/src/level_object.rs::LevelObject::new	a mark on an object, asked of the scene	recorded in crates/game/tests/scripts/answers.tsv#LevelEditor.LevelManager
