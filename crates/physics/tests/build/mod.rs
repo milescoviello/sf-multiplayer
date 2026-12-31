@@ -120,6 +120,7 @@ impl Builder {
                 self.scene.remove(body);
             }
             "kinematic" => self.hold(line.word(1), line.word(2) == "on"),
+            "continuous" => self.scene.collide_continuously(self.names[line.word(1)]),
             "part" => self.scene.remove_joint(self.joints[line.word(1)]),
             "shove" | "twist" => {
                 let body = &mut self.scene.bodies[self.names[line.word(1)]];

@@ -56,7 +56,7 @@ impl Convex for Moved<'_> {
     }
 }
 
-struct Crate(Block);
+pub(crate) struct Crate(pub(crate) Block);
 
 impl Convex for Crate {
     fn support(&self, direction: Vec3) -> Support {

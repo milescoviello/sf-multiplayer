@@ -78,4 +78,12 @@ all_compared_in = ["blasts/*"]
 name = "Bodies"
 scenes = ["weights", "weights-scaled", "off-free", "off-held", "lock-all-turning", "lock-fall", "lock-fall-offcentre",
   "lock-hit", "lock-land", "lock-land-tilted", "lock-rope", "lock-stack", "lock-turning"]
-open = ["continuous collision"]
+
+[[section.group]]
+name = "Continuous collision"
+scenes = ["flight-at-each-other", "flight-ball-at-ball", "flight-ball-at-box", "flight-ball-at-capsule",
+  "flight-ball-at-hull", "flight-box-at-ball", "flight-box-at-box", "flight-box-at-capsule",
+  "flight-box-at-hull", "flight-capsule-at-ball", "flight-capsule-at-box", "flight-capsule-at-capsule",
+  "flight-capsule-at-hull", "flight-hull-at-ball", "flight-hull-at-box", "flight-hull-at-capsule",
+  "flight-hull-at-hull", "flight-into-a-pile", "flight-into-a-row", "flight-out-of-another",
+  "flight-through-a-crowd-1", "flight-through-a-crowd-2", "flight-through-a-crowd-3", "flight-through-a-crowd-4"]

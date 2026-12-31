@@ -150,6 +150,13 @@ struct StepWork {
     neighbours: Vec<u32>,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct MetInFlight {
+    pub key: Key,
+    pub born: u64,
+    pub bodies: [Option<BodyId>; 2],
+}
+
 #[derive(Clone)]
 pub struct Scene {
     pub settings: Settings,
@@ -199,6 +206,7 @@ pub struct Scene {
     pub(crate) lost: Vec<Hold>,
     parted: Vec<[BodyId; 2]>,
     pub(crate) met_early: Vec<Early>,
+    pub(crate) met_in_flight: Vec<MetInFlight>,
     pairs_made: u64,
     pub(crate) queries: Queries,
     chains: Chains,
@@ -262,6 +270,7 @@ impl Scene {
             lost: vec![],
             parted: vec![],
             met_early: vec![],
+            met_in_flight: vec![],
             pairs_made: 0,
             queries: Queries::default(),
             chains: Chains::default(),
@@ -320,6 +329,8 @@ impl Scene {
             }
         }
         self.speed_up_the_led();
+        let is_swept = !self.reach.continuous.is_empty();
+        let starts: Vec<Transform> = self.bodies.iter().filter(|_| is_swept).map(|body| body.center_to_world).collect();
         movers.extend(self.bodies.iter().map(mover));
         let mut constraints = self.constraints(&movers);
         let mut motions = std::mem::take(&mut constraints.motions);
@@ -351,6 +362,18 @@ impl Scene {
         self.index_after_a_step();
         self.note_touches();
         self.find_pairs_after_the_step();
+        for _ in 0..velocity_iterations {
+            constraints.solver.solve(&mut motions, true);
+        }
+        for (id, body) in self.bodies.iter_mut().enumerate() {
+            if !body.sleep.asleep && !body.is_kinematic {
+                let motion = motions.of(id);
+                (body.velocity, body.spin) = (body.locks.moving(motion.velocity), motion.spin);
+            }
+        }
+        for (body, Motion { velocity, .. }) in self.stop_what_flies_through(&starts, &motions) {
+            self.bodies[body].velocity = self.bodies[body].locks.moving(velocity);
+        }
         for (id, held) in held {
             let body = &mut self.bodies[id];
             if !body.sleep.asleep && !body.is_kinematic {
@@ -360,9 +383,6 @@ impl Scene {
         }
         self.follow_what_they_hang_from(hanging);
         self.show_who_was_woken();
-        for _ in 0..velocity_iterations {
-            constraints.solver.solve(&mut motions, true);
-        }
         self.forget_who_sleeps();
         self.wake_who_was_left();
         self.pulls.clear();
@@ -373,12 +393,6 @@ impl Scene {
                 if let Some(pair) = self.pairs.get_mut(&key) {
                     pair.patches.clone_from(&patches);
                 }
-            }
-        }
-        for (id, body) in self.bodies.iter_mut().enumerate() {
-            if !body.sleep.asleep && !body.is_kinematic {
-                let motion = motions.of(id);
-                (body.velocity, body.spin) = (body.locks.moving(motion.velocity), motion.spin);
             }
         }
         constraints.motions = motions;
@@ -649,7 +663,16 @@ impl Scene {
             self.lose(key);
         }
         met.sort_unstable();
-        self.regroup(&met, is_first_this_step);
+        let mut gone = Vec::new();
+        if is_first_this_step {
+            let in_flight = std::mem::take(&mut self.met_in_flight);
+            let is_there = |own: &MetInFlight| self.pairs.get(&own.key).is_some_and(|pair| pair.born == own.born);
+            let (there, not_there): (Vec<_>, Vec<_>) = in_flight.into_iter().partition(is_there);
+            let still = there.into_iter().filter(|own| !self.pairs[&own.key].contacts.is_empty());
+            met.splice(0..0, still.map(|own| (None, own.key)).collect::<Vec<_>>());
+            gone.extend(not_there.into_iter().flat_map(|own| own.bodies).flatten());
+        }
+        self.regroup(&met, &gone, is_first_this_step);
     }
 
     fn number(&mut self, keys: &[Key]) {
@@ -790,7 +813,7 @@ impl Scene {
         elsewhere + (0..self.bodies.len()).filter(is_held).count()
     }
 
-    fn regroup(&mut self, met: &[(Option<usize>, Key)], is_first_this_step: bool) {
+    fn regroup(&mut self, met: &[(Option<usize>, Key)], met_and_gone: &[BodyId], is_first_this_step: bool) {
         let (new_links, lost) = (std::mem::take(&mut self.new_links), std::mem::take(&mut self.lost));
         let joined = new_links.iter().map(|(id, bodies)| self.link(Hold::Joint(*id), *bodies));
         let touching = met
@@ -801,7 +824,7 @@ impl Scene {
         self.groups.meet_at_the_held();
         self.groups.make_room(self.held_bodies(), &links, &lost);
         let mut changed = self.groups.drop_links(&lost);
-        changed.extend(passing.iter().flat_map(|link| link.bodies).flatten());
+        changed.extend(passing.iter().flat_map(|link| link.bodies).flatten().chain(met_and_gone.iter().copied()));
         self.groups.remove_bodies(&self.leaving_bodies);
         self.groups.connect(&links);
         if is_first_this_step {

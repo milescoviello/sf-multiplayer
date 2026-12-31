@@ -487,6 +487,35 @@ fn a_body_with_continuous_collision_gives_its_numbers_back_in_the_next_step() {
 }
 
 #[test]
+fn only_what_collides_continuously_stops_at_what_it_would_fly_through() {
+    let height_after_a_step = |is_continuous: bool| {
+        let mut scene = floor();
+        let own = crate_at(&mut scene, 0.0, 3.0);
+        if is_continuous {
+            scene.collide_continuously(own);
+        }
+        scene.bodies[own].velocity = vec3(0.0, -400.0, 0.0);
+        run(&mut scene, 1);
+        scene.bodies[own].pose().position.y
+    };
+    let [through, stopped] = [false, true].map(height_after_a_step);
+    assert!(through < -3.0 && (stopped - 0.5).abs() < 0.01, "{through} {stopped}");
+}
+
+#[test]
+fn what_is_hit_in_flight_takes_half_the_speed_of_its_equal_and_hears_of_it() {
+    let mut scene = floor();
+    let [own, met] = [-6.0, 0.0].map(|x| crate_at(&mut scene, x, 9.0));
+    scene.collide_continuously(own);
+    scene.bodies[own].velocity = vec3(400.0, 0.0, 0.0);
+    run(&mut scene, 1);
+    let [slowed, pushed] = [own, met].map(|body| scene.bodies[body].velocity.x);
+    assert!((slowed - 200.0).abs() < 0.01 && (pushed - 200.0).abs() < 0.01, "{slowed} {pushed}");
+    assert!((scene.bodies[own].pose().position.x + 1.0).abs() < 0.01);
+    assert_eq!(scene.touches().iter().filter(|touch| touch.is_new).count(), 1);
+}
+
+#[test]
 fn what_is_shared_with_a_held_body_that_is_awake_keeps_its_number_until_the_next_step() {
     let order_after = |is_led: bool| {
         let mut scene = floor();

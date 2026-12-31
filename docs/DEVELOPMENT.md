@@ -50,7 +50,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `world`. If the scene threw something into the map, put its scene file beside the recording under the same name. `cargo run -p sf-maps --example scripts -- "<game
   folder>/StickFight_Data" LEVEL...` lists the scripts on every object of a level. `events` also writes which contacts the engine found first;
   the order changes the last digits. `at 40 remove NAME`, `at 40 show NAME`, `at 40 part NAME`, `at 40 kinematic NAME on|off` and `at 40` before any other line change the
-  scene after that step. `hull NAME MATERIAL X Y Z...` makes a shape from points. `shove` or `twist NAME MODE X Y Z`
+  scene after that step. `hull NAME MATERIAL X Y Z...` makes a shape from points. `continuous NAME` sweeps a body along its way. `shove` or `twist NAME MODE X Y Z`
   pushes a body once, as a script would, and `blast NAME MODE STRENGTH X Y Z RADIUS UP` as an explosion does.
   `zone NAME X Y Z SX SY SZ` gives a body a box trigger, and the recording lists who is inside after each step. `ray` and
   `thick-ray` lines ask the game for casts after the last step; those scenes are in `tests/casts`.
