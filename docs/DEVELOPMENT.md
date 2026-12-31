@@ -156,8 +156,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     a weapon with its last bullet. Otherwise it goes on with what it did before. Learning moves it away from there wherever
     something else wins more. Followed strictly, the same rules are the fixed opponent `sparring`.
   - **School:** `[school]` lets a few matches on every thread be played by bots that think ahead: they play a dozen choices on
-    for less than half a second and take the best. The training copies those choices, more the clearer they were better.
-    `desks_per_thread = 0` switches it off.
+    for less than half a second and take the best. The training compares the choices the bot had come up with itself, all
+    tried under the same luck, and leans toward those that did better. `desks_per_thread = 0` switches it off.
   - **Broken matches:** the physics of a match now and then ends in numbers that are none. Such a match is given up and
     counted, and the training goes on.
   - **Rewards:** `[reward]` weighs winning, dying, damage, blocked punches, bullets that miss and fights that take too
