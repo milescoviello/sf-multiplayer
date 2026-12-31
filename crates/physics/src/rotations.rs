@@ -1,7 +1,7 @@
 use crate::math::{Mat33, Quat, Vec3, vec3};
-use crate::script::TO_DEGREES;
+use crate::script::{TO_DEGREES, turn_turn};
 use crate::trig::{arc_sine, cosine, sine};
-use crate::unity::product;
+use crate::unity::{product, stored_rotation};
 
 const TO_RADIANS: f32 = 0.017_453_292;
 const SHORTEST: f32 = 1e-5;
@@ -37,6 +37,11 @@ pub fn from_euler_degrees(degrees: [f32; 3]) -> Quat {
     let y = Quat { x: 0.0, y: y.0, z: 0.0, w: y.1 };
     let z = Quat { x: 0.0, y: 0.0, z: z.0, w: z.1 };
     product(product(y, x), z)
+}
+
+pub fn rotate_in_the_world(rotation: Quat, degrees: [f32; 3]) -> Quat {
+    let turn = turn_turn(turn_turn(rotation.conjugate(), from_euler_degrees(degrees)), rotation);
+    stored_rotation(turn_turn(rotation, turn))
 }
 
 pub fn about_an_axis(axis: Vec3, degrees: f32) -> Quat {

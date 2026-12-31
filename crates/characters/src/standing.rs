@@ -19,6 +19,12 @@ pub struct Standing {
     pub duck_rig: Option<usize>,
     pub(crate) are_knee_forces_enabled: bool,
     pub(crate) left_stick_y_value: f32,
+    #[serde(skip, default = "yes")]
+    pub(crate) use_gravity: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl FromScript for Standing {
@@ -38,6 +44,7 @@ impl FromScript for Standing {
             duck_rig: values.part("duckRig")?,
             are_knee_forces_enabled: true,
             left_stick_y_value: 0.0,
+            use_gravity: true,
         })
     }
 }
@@ -66,7 +73,8 @@ impl Standing {
             accelerate(scene, bodies[rig], UP * 60.0 * seconds * duck(stick_y) * DUCK_FORCE);
         }
         standing.are_knee_forces_enabled = info.since_grounded < KNEES_PUSH_FOR && info.since_fallen > 0.0;
-        if info.is_grounded || grab_handler.is_holding_something_anchored || controller.can_fly {
+        let hangs = grab_handler.is_holding_something_anchored;
+        if info.is_grounded || hangs || !standing.use_gravity || controller.can_fly {
             standing.gravity = 0.0;
         } else {
             standing.gravity += seconds;
@@ -108,6 +116,14 @@ impl Standing {
             let lift = (f64::from(force) + KEEPS_MOVING * f64::from(speed)) as f32;
             accelerate(scene, body, UP * lift * rig.force_multiplier * seconds);
         }
+    }
+
+    pub fn start_gravity(&mut self) {
+        self.use_gravity = true;
+    }
+
+    pub fn stop_gravity(&mut self) {
+        self.use_gravity = false;
     }
 
     pub(crate) fn set_new_left_stick_y_value(&mut self, y_value: f32) {

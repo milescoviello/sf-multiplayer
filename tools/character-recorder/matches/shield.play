@@ -1,0 +1,18 @@
+match
+steps 330
+pictures 100 102 105 109 114 125 140 160 172 180 212 218 230
+player 0
+player 1
+at 5 0 press throw
+at 7 0 release throw
+at 10 1 press throw
+at 12 1 release throw
+at 60 0 aim 1 0.3
+at 60 1 aim -1 0
+at 100 0 press block
+at 170 0 release block
+at 200 0 aim -0.7 -0.7
+at 210 0 press block
+at 214 1 press block
+at 260 0 release block
+at 260 1 release block

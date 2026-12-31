@@ -26,12 +26,19 @@ static partial class Objects
             else WriteTurn(rotation, Numbers(angles, 3), 0f);
         }));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_ToEulerRad", new Around((rotation, angles) => Write(angles, ToRadians(ReadTurn(rotation)))));
+        Engine.On("Transform::INTERNAL_CALL_InverseTransformPoint", new Bring((own, at, value) => Write(value, PointInside(Under(own), Read(at)))));
+        Engine.On("Rigidbody::INTERNAL_CALL_AddTorque", new Push((own, turn, mode) => Spun(Engine.At(own), Read(turn), (ForceMode)mode)));
         Engine.On("GameObject::get_layer", new Count(own => PlaceOf(own).Layer));
         Engine.On("GameObject::set_layer", new GiveLayer((own, layer) => PlaceOf(own).Layer = layer));
     }
 
     delegate void GiveLayer(IntPtr own, int layer);
     delegate void Around(IntPtr angles, IntPtr rotation);
+
+    public static Action<object, Vector3, ForceMode> Spun = TellASpin;
+
+    public static void TellASpin(object own, Vector3 turn, ForceMode mode) =>
+        Tell("turns " + NameOf(own) + " " + Text(new[] { turn.x, turn.y, turn.z }) + " " + mode);
 
     public static void Stand(GameObject own, Vector3 at, float degreesAcross, Vector3 scale)
     {
@@ -66,6 +73,15 @@ static partial class Objects
             point = new Vector3(Plus(point.x, own.Local.x), Plus(point.y, own.Local.y), Plus(point.z, own.Local.z));
         }
         return point;
+    }
+
+    static Quaternion TurnedBack(Quaternion turn) => new Quaternion(-turn.x, -turn.y, -turn.z, turn.w);
+
+    static Vector3 PointInside(Place own, Vector3 point)
+    {
+        if (own.Above != null) point = PointInside(own.Above, point);
+        if (own.Scale != Vector3.one) throw new NotSupportedException("a point inside of what is stretched");
+        return Turned(TurnedBack(own.Turned), new Vector3(Minus(point.x, own.Local.x), Minus(point.y, own.Local.y), Minus(point.z, own.Local.z)));
     }
 
     static double Bits(ulong bits) => BitConverter.Int64BitsToDouble(unchecked((long)bits));

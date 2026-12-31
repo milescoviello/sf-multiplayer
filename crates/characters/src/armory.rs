@@ -93,9 +93,10 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         spins.filter_map(|(node, part)| Some(read::<Spin>(&parts[*part]).transpose()?.map(|spin| (node, spin))));
     let place = |part: usize| kept.iter().position(|kept| *kept == part).unwrap_or_default();
     let bow = kept.iter().find_map(|part| read::<BowHandler>(&parts[*part]).transpose()).transpose()?;
-    let bow = bow.map(|BowHandler { limbs, string }| BowHandler {
-        limbs: limbs.map(|(part, degrees)| (place(part), degrees)),
-        string: place(string),
+    let bow = bow.map(|mut own| {
+        own.limbs = own.limbs.map(|(part, degrees)| (place(part), degrees));
+        own.string = place(own.string);
+        own
     });
     let saw = Saw::of(parts, &settings.needed_objects)?;
     let needed = settings.needed_objects.iter().map(|needed| random_durations_below(parts, *needed, |_| true));

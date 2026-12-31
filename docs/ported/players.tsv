@@ -24,11 +24,11 @@ Standing.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds i
 Standing.FixedUpdate	port	crates/characters/src/standing.rs::Standing::fixed_update		alike in moves/*
 Standing.ApplyGravity	port	crates/characters/src/standing.rs::Standing::apply_gravity		alike in moves/*
 Standing.Stand	port	crates/characters/src/standing.rs::Standing::stand		alike in moves/*
-Standing.SetNewLeftStickYValue	port	crates/characters/src/standing.rs::Standing::set_new_left_stick_y_value	
-Standing.get_LeftStickYValue	inline	crates/characters/src/movement.rs::Movement::move_along	a field
+Standing.SetNewLeftStickYValue	port	crates/characters/src/standing.rs::Standing::set_new_left_stick_y_value		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
+Standing.get_LeftStickYValue	inline	crates/characters/src/movement.rs::Movement::move_along	a field	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
 Standing.TakeLocalControl	inline	crates/characters/src/fighter/remote.rs::Fighter::hear	Controller::has_control is the same for both scripts
-Standing.StartGravity	missing		nothing calls it
-Standing.StopGravity	missing		nothing calls it
+Standing.StartGravity	port	crates/characters/src/standing.rs::Standing::start_gravity		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
+Standing.StopGravity	port	crates/characters/src/standing.rs::Standing::stop_gravity		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Standing
 Rotation..ctor	inline	crates/characters/src/rotation.rs::Rotation::from_values	the values a script starts with	alike in moves/*
 Rotation.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 Rotation.Update	port	crates/characters/src/rotation.rs::Rotation::update		alike in moves/*
@@ -61,14 +61,6 @@ RigidbodySettings.Start	port	crates/characters/src/rigidbody_settings.rs::Rigidb
 RigidbodySettings.Update	port	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::update		alike in blasts/*
 RigidbodySettings.Fall	port	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::fall		alike in blasts/*
 RigidbodySettings.GetUp	port	crates/characters/src/rigidbody_settings.rs::RigidbodySettings::get_up		alike in blasts/*
-DragHandler..ctor	inline	crates/characters/src/drag_handler.rs::DragHandler::of	the values a script starts with	alike in blasts/*
-DragHandler.Start	inline	crates/characters/src/drag_handler.rs::DragHandler::of	finds its own body	alike in blasts/*
-DragHandler.Update	port	crates/characters/src/drag_handler.rs::DragHandler::update		alike in blasts/*
-DragHandler.SetFallenDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_fallen_drag		alike in blasts/*
-DragHandler.SetStandingDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_standing_drag		alike in blasts/*
-DragHandler.setDragNow	port	crates/characters/src/drag_handler.rs::DragHandler::set_drag_now		alike in blasts/*
-DragHandler.SetDrag	missing		nothing calls it
-DragHandler.SetFallenDragNow	missing		nothing calls it
 Controller..ctor	inline	crates/characters/src/controller.rs::Controller::default	the values a script starts with	alike in moves/*
 Controller.Update	port	crates/characters/src/controller.rs::Controller::update		alike in moves/*
 Controller.Left	port	crates/characters/src/controller.rs::Controller::left		alike in moves/*
@@ -125,8 +117,6 @@ BlockHandler.StartBlock	port	crates/characters/src/block_handler.rs::BlockHandle
 BlockHandler.EndBlock	port	crates/characters/src/block_handler.rs::BlockHandler::end_block		alike in moves/*
 BlockHandler.DoBlock	port	crates/characters/src/block_handler.rs::BlockHandler::do_block		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BlockHandler.BlockData..ctor	inline	crates/characters/src/controller_achievements.rs::Controller::remember_the_block		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
-BlockAnimation..ctor	inline	crates/characters/src/block_animation.rs::BlockAnimation::default	the values a script starts with	alike in moves/*
-BlockAnimation.Update	own	crates/characters/src/block_animation.rs::BlockAnimation::update	missing: the two arcs beside the player
 Controller.Attack	inline	crates/characters/src/fighting.rs::Fighting::attack	calls Fighting.Attack	alike in moves/*
 Controller.StartBlock	port	crates/characters/src/controller.rs::Controller::start_block		alike in moves/*
 Controller.EndBlock	inline	crates/characters/src/block_handler.rs::BlockHandler::end_block	calls BlockHandler.EndBlock	alike in moves/*
@@ -301,9 +291,6 @@ SetMovementAbility.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::n
 SetMovementAbility.SetAbility	port	crates/characters/src/set_movement_ability.rs::SetMovementAbility::set_ability	Art::wings gives the wings the material of the ability	alike in matches/boss-bars, matches/boss-players
 SetMovementAbility.Reset	port	crates/characters/src/set_movement_ability.rs::SetMovementAbility::reset		alike in matches/boss-bars, matches/boss-players
 MovementAbility..ctor	inline	crates/characters/src/set_movement_ability.rs::SetMovementAbility::from_values	the values come from the character of the game	alike in boss/ability-*
-Wobble..ctor	inline	crates/characters/src/wobble.rs::Wobble::from_values	the values come from the character of the game	alike in boss/ability-*
-Wobble.Start	inline	crates/characters/src/wobble.rs::Wobble::from_values	empty in the game	alike in boss/ability-*
-Wobble.FixedUpdate	port	crates/characters/src/wobble.rs::Wobble::fixed_update	nothing in the game swings back by itself (lerpBackSpeed is 0)	alike in boss/ability-*
 ValueAnimation..ctor	inline	crates/characters/src/value_animation.rs::ValueAnimation::from_values		alike in boss/ability-*
 ValueAnimation.Start	inline	crates/characters/src/wings.rs::Wings::read	finds the wobble beside it	alike in boss/ability-*
 ValueAnimation.Update	port	crates/characters/src/value_animation.rs::ValueAnimation::update		alike in boss/ability-*
@@ -350,9 +337,6 @@ SetColorWhenDamaged.Update	port	crates/characters/src/set_color_when_damaged.rs:
 SetLinePositions..ctor	inline	crates/client/src/figure.rs::Figure::new	has no values
 SetLinePositions.Start	inline	crates/client/src/figure.rs::Figure::new	finds the line and its material
 SetLinePositions.Update	inline	crates/client/src/figure.rs::Figure::outline	with Figures::pose for the material
-WobbleRotation..ctor	inline	crates/characters/src/wobble_rotation.rs::WobbleRotation::from_values	the values come from the character of the game
-WobbleRotation.Start	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::start
-WobbleRotation.Update	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::update	with local_rotation
 FollowRotation..ctor	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	has no values
 FollowRotation.Start	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	empty in the game
 FollowRotation.Update	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	the parts of a weapon that turn with the aim
@@ -371,3 +355,47 @@ Controller.OnDeath	port	crates/characters/src/controller_achievements.rs::Contro
 Controller.OnUnloadMap	port	crates/characters/src/controller_achievements.rs::Controller::on_unload_map		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
 Controller.OnTakeDamage	port	crates/characters/src/controller_achievements.rs::Controller::on_take_damage		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
 Controller.OnFallOut	port	crates/characters/src/controller_achievements.rs::SteamStatsAndAchievements::on_fall_out	with Game::count_a_fall_out	recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+BlockAnimation..ctor	inline	crates/characters/src/block_animation.rs::BlockAnimation::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.BlockAnimation
+BlockAnimation.Start	inline	crates/characters/src/block_animation.rs::BlockAnimation::default	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.BlockAnimation
+BlockAnimation.Update	port	crates/characters/src/block_animation.rs::BlockAnimation::update	the client shows it with shields.rs	recorded in crates/game/tests/scripts/answers.tsv#Fighter.BlockAnimation
+KeepUpUsingDot..ctor	inline	crates/characters/src/keep_up_using_dot.rs::KeepUpUsingDot::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.KeepUpUsingDot
+KeepUpUsingDot.Start	inline	crates/characters/src/keep_up_using_dot.rs::KeepUpUsingDot::from_values	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.KeepUpUsingDot
+KeepUpUsingDot.FixedUpdate	port	crates/characters/src/keep_up_using_dot.rs::KeepUpUsingDot::torque		recorded in crates/game/tests/scripts/answers.tsv#Fighter.KeepUpUsingDot
+ForceRotation..ctor	inline	crates/characters/src/force_rotation.rs::ForceRotation::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.ForceRotation
+ForceRotation.Start	inline	crates/characters/src/force_rotation.rs::ForceRotation::from_values	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.ForceRotation
+ForceRotation.FixedUpdate	port	crates/characters/src/force_rotation.rs::ForceRotation::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.ForceRotation
+AddCircularForce..ctor	inline	crates/characters/src/add_circular_force.rs::AddCircularForce::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.AddCircularForce
+AddCircularForce.Start	inline	crates/characters/src/add_circular_force.rs::AddCircularForce::from_values	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.AddCircularForce
+AddCircularForce.FixedUpdate	port	crates/characters/src/add_circular_force.rs::AddCircularForce::force		recorded in crates/game/tests/scripts/answers.tsv#Fighter.AddCircularForce
+AddForceWhenLookingDown..ctor	inline	crates/characters/src/add_force_when_looking_down.rs::AddForceWhenLookingDown::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.AddForceWhenLookingDown
+AddForceWhenLookingDown.Start	inline	crates/characters/src/add_force_when_looking_down.rs::AddForceWhenLookingDown::from_values	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.AddForceWhenLookingDown
+AddForceWhenLookingDown.FixedUpdate	port	crates/characters/src/add_force_when_looking_down.rs::AddForceWhenLookingDown::force		recorded in crates/game/tests/scripts/answers.tsv#Fighter.AddForceWhenLookingDown
+ForceRotation.Enable	port	crates/characters/src/force_rotation.rs::ForceRotation::enable		recorded in crates/game/tests/scripts/answers.tsv#Fighter.ForceRotation
+ForceRotation.Disable	port	crates/characters/src/force_rotation.rs::ForceRotation::disable		recorded in crates/game/tests/scripts/answers.tsv#Fighter.ForceRotation
+Wobble..ctor	inline	crates/characters/src/wobble.rs::Wobble::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+Wobble.Start	inline	crates/characters/src/wobble.rs::Wobble::from_values	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+Wobble.FixedUpdate	port	crates/characters/src/wobble.rs::Wobble::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleRotation..ctor	inline	crates/characters/src/wobble_rotation.rs::WobbleRotation::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleRotation.Start	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::start	with starting_from	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleRotation.Update	port	crates/characters/src/wobble_rotation.rs::WobbleRotation::update	with local_rotation	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleTrigger..ctor	inline	crates/characters/src/wobble.rs::WobbleTrigger::on_trigger_stay	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleTrigger.Start	inline	crates/characters/src/wobble.rs::WobbleTrigger::on_trigger_stay	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+WobbleTrigger.OnTriggerStay	port	crates/characters/src/wobble.rs::WobbleTrigger::on_trigger_stay	the grass of the maps does not wobble in the client yet	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+RigidWobble..ctor	inline	crates/characters/src/wobble.rs::RigidWobble::update	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+RigidWobble.Start	inline	crates/characters/src/wobble.rs::RigidWobble::update	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+RigidWobble.Update	port	crates/characters/src/wobble.rs::RigidWobble::update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Wobble
+DragHandler..ctor	inline	crates/characters/src/drag_handler.rs::DragHandler::of	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+DragHandler.Start	inline	crates/characters/src/drag_handler.rs::DragHandler::of	finds its own body	recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+DragHandler.Update	port	crates/characters/src/drag_handler.rs::DragHandler::update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+DragHandler.SetDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_drag	nothing calls it	recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+DragHandler.SetFallenDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_fallen_drag		recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+DragHandler.SetStandingDrag	port	crates/characters/src/drag_handler.rs::DragHandler::set_standing_drag		recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+DragHandler.SetFallenDragNow	port	crates/characters/src/drag_handler.rs::DragHandler::set_fallen_drag_now	nothing calls it	recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+DragHandler.setDragNow	port	crates/characters/src/drag_handler.rs::DragHandler::set_drag_now		recorded in crates/game/tests/scripts/answers.tsv#Fighter.DragHandler
+BowHandler..ctor	inline	crates/characters/src/bow_handler.rs::BowHandler::from_values	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.BowHandler
+BowHandler.Start	inline	crates/characters/src/bow_handler.rs::BowHandler::from_values	finds the weapon	recorded in crates/game/tests/scripts/answers.tsv#Fighter.BowHandler
+BowHandler.FixedUpdate	port	crates/characters/src/bow_handler.rs::BowHandler::fixed_update	nothing charges a weapon, so the bow in a hand keeps its shape	recorded in crates/game/tests/scripts/answers.tsv#Fighter.BowHandler
+BowHandler.Update	port	crates/characters/src/bow_handler.rs::BowHandler::update	with degrees_of_the_limbs and place_of_the_string	recorded in crates/game/tests/scripts/answers.tsv#Fighter.BowHandler
+Hip..ctor	inline	crates/characters/src/hip.rs::Hip::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Hip
+Hip.Start	inline	crates/characters/src/hip.rs::Hip::update	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Fighter.Hip
+Hip.Update	port	crates/characters/src/hip.rs::Hip::update		recorded in crates/game/tests/scripts/answers.tsv#Fighter.Hip

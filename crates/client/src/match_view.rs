@@ -134,6 +134,7 @@ impl MatchView {
         if let Some(bars) = &mut self.show.props.boss_bars {
             bars.follow(&Fight::of(game), frame, realtime_seconds);
         }
+        self.show.hold_the_shields(&Fight::of(game), frame);
         turn
     }
 

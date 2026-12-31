@@ -140,7 +140,7 @@ pub struct Fighter {
     pub aim: Aim,
     pub fighting: Fighting,
     pub block_handler: BlockHandler,
-    block_animation: BlockAnimation,
+    pub block_animation: BlockAnimation,
     punch_forces: Vec<Option<PunchForce>>,
     pub health_handler: HealthHandler,
     pub stats: CharacterStats,

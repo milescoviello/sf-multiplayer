@@ -57,3 +57,18 @@ parts = ["the lasers come in with the map", "a player in front of them", "the ma
 "the lasers come in with the map" = ["frames/slide-254", "frames/slide-258", "frames/slide-268", "frames/slide-275"]
 "a player in front of them" = ["frames/slide-262"]
 "the map stands still" = ["frames/slide-285", "frames/slide-300", "frames/slide-320"]
+
+[[section.group]]
+name = "Frames of fighters who block"
+parts = ["a shield as it grows", "a shield in white and in the color of the player", "a shield that is gone", "two shields"]
+[section.group.proofs]
+"a shield as it grows" = "crates/client/src/shields.rs#pub fn follow"
+"a shield in white and in the color of the player" = "crates/client/src/shields.rs#pub fn follow"
+"a shield that is gone" = "crates/client/src/shields.rs#pub fn follow"
+"two shields" = "crates/client/src/shields.rs#pub fn follow"
+[section.group.compared_in]
+"a shield as it grows" = ["frames/shield-100", "frames/shield-102", "frames/shield-105"]
+"a shield in white and in the color of the player" = ["frames/shield-109", "frames/shield-114", "frames/shield-125",
+  "frames/shield-140", "frames/shield-160"]
+"a shield that is gone" = ["frames/shield-172", "frames/shield-180"]
+"two shields" = ["frames/shield-212", "frames/shield-218", "frames/shield-230"]

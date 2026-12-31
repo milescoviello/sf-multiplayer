@@ -608,7 +608,8 @@ fn a_bow_is_held_in_the_shape_its_script_gives_it() {
     let bow = &mut Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN];
     let limb = bow.tree.nodes[2].clone();
     bow.tree.nodes.extend([limb.clone(), limb.clone(), limb]);
-    bow.bow = Some(BowHandler { limbs: [(2, 90.0), (3, 0.0), (4, -90.0), (5, 0.0)], string: 0 });
+    let limbs = [(2, 90.0), (3, 0.0), (4, -90.0), (5, 0.0)];
+    bow.bow = Some(BowHandler { limbs, ..BowHandler::default() });
     arena.brawl.fighters[0].take(GUN);
     arena.play(3);
     let held = arena.brawl.fighters[0].held.as_ref().expect("a bow");

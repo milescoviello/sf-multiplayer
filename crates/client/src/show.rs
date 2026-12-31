@@ -5,6 +5,7 @@ use std::sync::Arc;
 use glam::{Affine3A, Quat, Vec3, Vec3A};
 use sf_characters::{Burst, Event};
 use sf_maps::draw::{Art, Voice};
+use sf_stage::Frame;
 
 use crate::announcer::Announcer;
 use crate::boss_bars::BossBars;
@@ -19,6 +20,7 @@ use crate::mixer::Origin;
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
 use crate::painter::Loose;
 use crate::render::Player;
+use crate::shields::Shields;
 use crate::shots::Shots;
 use crate::talk::Talk;
 use crate::weapons::Model;
@@ -31,6 +33,7 @@ pub struct Props {
     pub announcer: Option<Announcer>,
     pub talk: Option<Talk>,
     pub boss_bars: Option<BossBars>,
+    pub shields: Option<Shields>,
     pub crown: Affine3A,
     pub fire: Option<Fire>,
     pub ghost: Option<Ghost>,
@@ -79,6 +82,7 @@ impl Props {
             announcer: Some(Announcer::new(art)?),
             talk: Some(Talk::new(art)?),
             boss_bars: Some(BossBars::new(art)?),
+            shields: Some(Shields::new(art)?),
             fire: Some(Fire::new(art.fire()?)),
             ghost: Some(Ghost::new(art.ghost_platform()?)),
             crown: Affine3A::from_quat(Quat::from_array(art.crown()?.nodes[0].rotation)),
@@ -199,6 +203,13 @@ impl Show {
         self.noises.extend(self.props.shots.take_noises());
     }
 
+    pub fn hold_the_shields(&mut self, fight: &Fight, frame: Frame) {
+        let colors = &self.props.colors;
+        if let Some(shields) = &mut self.props.shields {
+            shields.follow(fight, frame, |slot| colors[usize::from(slot) % colors.len()]);
+        }
+    }
+
     pub fn play_the_ghost_platform(&mut self) {
         if let Some(Ghost { voice, handler }) = &mut self.props.ghost {
             handler.play_sound();
@@ -214,6 +225,7 @@ impl Show {
         self.props.announcer.iter_mut().for_each(Announcer::end_of_frame);
         self.props.talk.iter_mut().for_each(Talk::end_of_frame);
         self.props.boss_bars.iter_mut().for_each(BossBars::end_of_frame);
+        self.props.shields.iter_mut().for_each(Shields::end_of_frame);
     }
 
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
@@ -245,15 +257,16 @@ impl Show {
     }
 
     pub fn loose(&self, lying: impl Iterator<Item = (Model, Affine3A)>) -> Loose<'_> {
-        let Props { shots, devices, gestures, announcer, talk, boss_bars, .. } = &self.props;
+        let Props { shots, devices, gestures, announcer, talk, boss_bars, shields, .. } = &self.props;
         let texts = announcer.iter().map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
         let texts = boss_bars.iter().flat_map(BossBars::sheets).chain(texts);
+        let sheets = shields.iter().flat_map(Shields::sheets).chain(texts);
         let crown = self.crown_at.map(|at| (Model::Crown, Affine3A { translation: at.into(), ..self.props.crown }));
         Loose {
             models: lying.chain(shots.models()).chain(devices.models()).chain(crown).collect(),
             emitters: shots.emitters().chain(devices.emitters()).chain(gestures.emitters()).collect(),
             ribbons: shots.ribbons().chain(devices.ribbons()).collect(),
-            sheets: texts.collect(),
+            sheets: sheets.collect(),
             menu: Arc::default(),
             noise: None,
         }
