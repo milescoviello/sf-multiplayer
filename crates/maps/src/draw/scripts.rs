@@ -25,14 +25,21 @@ impl Art {
     }
 
     pub(super) fn ghost(&mut self, node: usize, raw: &RawNode) -> Result<Option<Ghost>> {
-        let script = raw.components.iter().find(|part| part.script.as_deref() == Some("GhostPlatform"));
-        let Some(script) = script else { return Ok(None) };
+        let running = |name: &str| raw.components.iter().find(|part| part.script.as_deref() == Some(name));
+        let (gun, platform) = (running("GhostGun"), running("GhostPlatform"));
+        let Some(script) = gun.or(platform) else { return Ok(None) };
         let settings = self.settings.read(&self.files, &script.at)?.values;
         let mut material = |name: &str| {
             let Value::Reference(target) = settings.get(name)? else { return fail("no material") };
             self.material(&script.at, *target)
         };
-        Ok(Some(Ghost { node, off_material: material("offMat")?, sprite_material: material("spriteDefault")? }))
+        Ok(Some(if gun.is_some() {
+            let on_material = material("on")?;
+            Ghost { node, on_material, off_material: material("off")?, sprite_material: on_material }
+        } else {
+            let (off_material, sprite_material) = (material("offMat")?, material("spriteDefault")?);
+            Ghost { node, on_material: None, off_material, sprite_material }
+        }))
     }
 
     pub(super) fn beam_end(&self, hierarchy: &Hierarchy, raw: &RawNode) -> Result<Option<usize>> {

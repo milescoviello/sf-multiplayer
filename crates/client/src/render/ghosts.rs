@@ -37,7 +37,9 @@ impl Ghosts {
             let sprites = drawn().filter(|drawable| matches!(drawable.look, Look::Sprite(_)));
             Haunted {
                 ghost: *ghost,
-                on_material: renderers.min_by_key(|(node, _)| *node).and_then(|(_, material)| material),
+                on_material: ghost
+                    .on_material
+                    .or_else(|| renderers.min_by_key(|(node, _)| *node).and_then(|(_, material)| material)),
                 sprite_material: sprites.max_by_key(|drawable| drawable.node).map_or(ghost.sprite_material, first),
             }
         });
@@ -108,7 +110,7 @@ mod tests {
                 node(None, true),
             ],
             drawables: vec![bush.clone(), box_.clone(), face.clone(), beside.clone()],
-            ghosts: vec![Ghost { node: 0, off_material: Some(8), sprite_material: Some(9) }],
+            ghosts: vec![Ghost { node: 0, on_material: None, off_material: Some(8), sprite_material: Some(9) }],
             ..Scene::default()
         };
         let ghosts = Ghosts::of(&scene, &Placed::of(&scene));

@@ -9,6 +9,7 @@ static class Touches
 {
     static readonly Dictionary<Rigidbody, float> Breaks = new Dictionary<Rigidbody, float>();
     static Answers told;
+    const int ConstantOfACurve = 28;
     static Func<IntPtr, byte> casts = into => 0;
 
     delegate byte Cast(IntPtr from, IntPtr to, float radius, IntPtr along, IntPtr into, float far, int layers, int triggers);
@@ -29,7 +30,7 @@ static class Touches
         Engine.On("ConfigurableJoint::INTERNAL_set_linearLimitSpring", new Give((own, value) => told.Say("spring", Numbers(value, 2))));
         Engine.On("LineRenderer::INTERNAL_CALL_SetPosition", new Place((own, index, at) => told.Say("line", index, MapScripts.In(Objects.Read(at)))));
         Engine.On("ParticleSystem/MainModule::SetStartRotationXMultiplier", new SetNumber((own, value) => told.Say("turns by", value)));
-        Engine.On("ParticleSystem/MainModule::SetStartRotationX", new Turn((own, curve) => told.Say("turned")));
+        Engine.On("ParticleSystem/MainModule::SetStartRotationX", new Turn((own, curve) => told.Say("turned", Numbers(new IntPtr(curve.ToInt64() + ConstantOfACurve), 1)[0])));
     }
 
     static void Clear(IntPtr value, int count) => System.Runtime.InteropServices.Marshal.Copy(new float[count], 0, value, count);

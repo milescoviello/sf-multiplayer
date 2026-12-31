@@ -48,6 +48,10 @@ impl SpawnObjectAfterDelay {
 }
 
 impl Script for SpawnObjectAfterDelay {
+    fn seconds_before_spawn(&self) -> Option<f32> {
+        Some(self.seconds_before_spawn)
+    }
+
     fn update(&mut self, moment: &mut Moment) {
         if !self.dont_start_counting {
             self.seconds_before_spawn -= moment.seconds;

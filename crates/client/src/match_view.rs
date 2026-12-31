@@ -13,6 +13,7 @@ use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
 use crate::painter::{Loose, MapNow};
 use crate::render::Player;
 use crate::show::{Props, Show};
+use crate::swarm::Sprinkle;
 use crate::weapons::Model;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +42,7 @@ impl Drawn {
             switched: fight.switched_on(level, |node| self.place_of(node)),
             looks: fight.looks_on(level, |node| self.place_of(node)),
             playing_particles: vec![],
+            sprinkles: vec![],
         }
     }
 }
@@ -49,6 +51,7 @@ pub struct MatchView {
     pub show: Show,
     pub map_sounds: MapSounds,
     shown: Drawn,
+    sprinkles: Vec<Sprinkle>,
     coming: Option<Drawn>,
     caption: Option<String>,
     lost_boss_weapons: Vec<u32>,
@@ -75,6 +78,7 @@ impl MatchView {
             show: Show::new(props),
             map_sounds: MapSounds::default(),
             shown: Drawn::Room { places },
+            sprinkles: vec![],
             coming: None,
             caption: None,
             lost_boss_weapons: vec![],
@@ -144,6 +148,7 @@ impl MatchView {
             bars.follow(&Fight::of(game), frame);
         }
         self.show.hold_the_shields(&Fight::of(game), frame);
+        self.show.count_the_bombs_down(&Fight::of(game), frame);
         turn
     }
 
@@ -256,6 +261,7 @@ impl MatchView {
         let events = std::mem::take(&mut game.events);
         let news = std::mem::take(&mut game.brawl.news);
         let fight = Fight::of(game);
+        self.sprinkles.clear();
         for (fighter, event) in events {
             let Some(slot) = fight.slot_of(fighter) else { continue };
             self.show.tell(&fight, slot, &event);
@@ -267,6 +273,14 @@ impl MatchView {
                 }
                 News::Happened { level: MAP, what: Heard::PlayedOneShot { node, clip, volume, pitch } } => {
                     self.map_sounds.play(OneShotOnTheMap { node, clip, volume, pitch });
+                }
+                News::Happened { level: MAP, what: Heard::Sprinkled { node, turned, start_speed, count } } => {
+                    self.sprinkles.extend(self.shown.place_of(node).map(|node| Sprinkle {
+                        node,
+                        turned: turned.map(|turn| Quat::from_xyzw(turn.x, turn.y, turn.z, turn.w)),
+                        start_speed,
+                        count: count.max(0) as u32,
+                    }));
                 }
                 News::BossWeaponIsGone { ability } => {
                     self.lost_boss_weapons.extend(level_with_the_boss_weapon(&game.files.pack.maps, ability));
@@ -285,7 +299,8 @@ impl MatchView {
             let is_in_the_room = matches!(self.shown, Drawn::Room { .. });
             let playing = game.particles_that_play_in_the_room().filter(|_| is_in_the_room).collect();
             let level = if game.manager.still_in_menu { START } else { MAP };
-            [None, Some(MapNow { playing_particles: playing, ..self.shown.places(&fight, level) })]
+            let sprinkles = self.sprinkles.clone();
+            [None, Some(MapNow { playing_particles: playing, sprinkles, ..self.shown.places(&fight, level) })]
         }
     }
 

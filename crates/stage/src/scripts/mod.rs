@@ -19,6 +19,7 @@ mod enable_object;
 mod enable_objects_per_player;
 mod falling_rock;
 mod follow_transform;
+mod ghost_gun;
 mod ghost_platform;
 mod help_up;
 mod ice_destruction_audio;
@@ -75,6 +76,7 @@ use enable_after_frame::EnableAfterFrame;
 use enable_object::EnableObject;
 use falling_rock::FallingRock;
 use follow_transform::FollowTransform;
+use ghost_gun::GhostGun;
 use ghost_platform::GhostPlatform;
 use help_up::HelpUp;
 pub use ice_destruction_audio::IceDestructionAudio;
@@ -184,6 +186,10 @@ pub trait Script: Copied + Send {
         None
     }
 
+    fn seconds_before_spawn(&self) -> Option<f32> {
+        None
+    }
+
     fn get_data(&self) -> Option<State> {
         None
     }
@@ -219,7 +225,9 @@ fn moving(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         }
         Part::WeaponPickup { up_force, unending, send_the_movement_ability, .. } => {
             let returns_to = unending.then_some(moment.own().position);
-            Box::new(WeaponPickUp::new(*up_force, returns_to, *send_the_movement_ability))
+            let is_haunted = moment.own().parts.iter().any(|part| matches!(part, Part::GhostGun));
+            let pick_up = WeaponPickUp::new(*up_force, returns_to, *send_the_movement_ability);
+            Box::new(pick_up.haunted_by(is_haunted.then(GhostGun::default)))
         }
         Part::PathMover(own) => Box::new(MoveAlongPathUsingForce::start(own, moment)),
         Part::SteadyForce { direction, amount } => {
@@ -317,7 +325,9 @@ fn switching(part: &Part, moment: &mut Moment) -> Option<Box<dyn Script>> {
         Part::RemoveAfter { seconds } => Box::new(RemoveAfterSeconds { time: *seconds }),
         Part::ShakeOnImpact(own) => Box::new(ShakeOnImpact::new(*own)),
         Part::IceDestructionAudio { clips } => Box::new(IceDestructionAudio::awake(*clips)),
-        Part::ParticleTrigger { clips, .. } => Box::new(ParticleTrigger::start(*clips)),
+        Part::ParticleTrigger { particles, multiplier, cap, clips } => {
+            Box::new(ParticleTrigger::start(*particles, *multiplier, *cap, *clips))
+        }
         Part::Shrinks { seconds } => Box::new(ShrinkOverTime::new(*seconds)),
         Part::RemovedOffScreen => Box::new(RemoveOffScreen::default()),
         Part::GathersWhatIsBelow => {

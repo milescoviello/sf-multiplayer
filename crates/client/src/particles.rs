@@ -236,6 +236,10 @@ impl Emitter {
         self.system.start_color = Tint::Color(color);
     }
 
+    pub fn set_start_rotation_x(&mut self, turn: f32) {
+        self.system.start_rotation.axes[0] = Amount::Constant(turn);
+    }
+
     pub fn set_top_speed(&mut self, speed: f32) {
         match &mut self.system.start_speed {
             Amount::Constant(top) | Amount::Between { high: top, .. } => *top = speed,

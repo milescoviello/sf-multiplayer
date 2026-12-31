@@ -48,6 +48,13 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In the client without Unity a snake is one smooth line with round ends, as in the game. Every second triangle of its
   body was missing.
+## 2026-12-31: a bomb that counts down, and leaves in the air
+
+- In the client without Unity the bomb of a factory map shows its seconds and kills everybody on its side when it goes
+  off, as in the game. It did nothing to anybody before.
+- Bushes lose leaves when somebody rushes through them.
+- The guns that bosses leave behind look like ghosts while nobody can take them yet.
+- The ghosts of some boss bullets turn with their bullet.
 
 ## 2026-12-31: players leave the room with the box
 

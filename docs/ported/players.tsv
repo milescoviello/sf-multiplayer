@@ -448,3 +448,6 @@ IsBeingThrown.Start	inline	crates/characters/src/is_being_thrown.rs::IsBeingThro
 IsBeingThrown.OnCollisionEnter	port	crates/characters/src/is_being_thrown.rs::IsBeingThrown::on_collision_enter	nothing in the game grabs, so nothing is thrown	recorded in crates/game/tests/scripts/answers.tsv#IsBeingThrown
 ReachForPlayer.Start	inline	crates/characters/src/reach_for_player.rs::ReachForPlayer::fixed_update	the caller knows the body and the target	recorded in crates/game/tests/scripts/answers.tsv#ReachForPlayer
 ReachForPlayer.FixedUpdate	port	crates/characters/src/reach_for_player.rs::ReachForPlayer::fixed_update	only zombies of the horde mode have such arms, and nothing starts that mode	recorded in crates/game/tests/scripts/answers.tsv#ReachForPlayer
+FootDust.Start	inline	crates/client/src/gestures.rs::Gestures::new	finds its particles	recorded in crates/game/tests/scripts/answers.tsv#FootDust
+FootDust.OnCollisionEnter	port	crates/characters/src/foot_dust.rs::FootDust::on_collision_enter	the client plays the particles	recorded in crates/game/tests/scripts/answers.tsv#FootDust
+SetParticleColor.Start	port	crates/client/src/set_particle_color.rs::SetParticleColor::start		recorded in crates/game/tests/scripts/answers.tsv#SetParticleColor

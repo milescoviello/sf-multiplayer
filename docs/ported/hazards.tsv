@@ -66,10 +66,6 @@ MutlipleRaycastParticles..ctor	inline	crates/characters/src/saw.rs::Saw::of	the 
 MutlipleRaycastParticles.Start	inline	crates/characters/src/saw.rs::Saw::of	finds its own parts	alike in matches/boss-weapons-42-to-46-camera
 MutlipleRaycastParticles.Update	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw		alike in matches/boss-weapons-42-to-46-camera
 MutlipleRaycastParticles.RayCast	port	crates/characters/src/fighter/saw.rs::Fighter::update_saw		alike in matches/boss-weapons-42-to-46-camera
-ParticleTrigger..ctor	inline	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::start	the values a script starts with
-ParticleTrigger.Start	inline	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::start	finds its own speaker
-ParticleTrigger.Update	port	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::update
-ParticleTrigger.OnTriggerStay	own	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::on_trigger_stay	the sound and its numbers; no dust rises yet
 NoRotation..ctor	inline	crates/characters/src/saw.rs::SawState::late_update	the values a script starts with	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.Start	inline	crates/characters/src/saw.rs::SawState::late_update	empty in the game	alike in matches/boss-weapons-42-to-46-weapons
 NoRotation.LateUpdate	inline	crates/characters/src/saw.rs::SawState::late_update		alike in matches/boss-weapons-42-to-46-weapons
@@ -101,3 +97,14 @@ PlayMoveAnimations.GO	port	crates/stage/src/scripts/play_move_animations.rs::Pla
 PlayMoveAnimations.Stop	port	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::stop		recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
 PlayMoveAnimations.PlayThings	inline	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::go	the coroutine waits in Coroutines	recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
 PlayMoveAnimations.<PlayThings>c__Iterator0.MoveNext	port	crates/stage/src/scripts/play_move_animations.rs::PlayMoveAnimations::play_things		recorded in crates/game/tests/scripts/answers.tsv#PlayMoveAnimations
+ParticleTrigger..ctor	inline	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#ParticleTrigger
+ParticleTrigger.Start	inline	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::start	finds its own speaker	recorded in crates/game/tests/scripts/answers.tsv#ParticleTrigger
+ParticleTrigger.Update	port	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::update		recorded in crates/game/tests/scripts/answers.tsv#ParticleTrigger
+ParticleTrigger.OnTriggerStay	port	crates/stage/src/scripts/particle_trigger.rs::ParticleTrigger::on_trigger_stay	with rustle	recorded in crates/game/tests/scripts/answers.tsv#ParticleTrigger
+GhostGun..ctor	inline	crates/stage/src/scripts/ghost_gun.rs::GhostGun::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#GhostGun
+GhostGun.Start	inline	crates/stage/src/scripts/weapon_pick_up.rs::WeaponPickUp::haunted_by	the weapon has its ghost	recorded in crates/game/tests/scripts/answers.tsv#GhostGun
+GhostGun.Update	port	crates/stage/src/scripts/ghost_gun.rs::GhostGun::update		recorded in crates/game/tests/scripts/answers.tsv#GhostGun
+BombSpawn.Start	inline	crates/client/src/bombs.rs::Bombs::new	finds the number	recorded in crates/game/tests/scripts/answers.tsv#BombSpawn
+BombSpawn.Update	port	crates/characters/src/bomb_spawn.rs::BombSpawn::update	Bombs::step shows it	recorded in crates/game/tests/scripts/answers.tsv#BombSpawn
+BombSpawn.OnDestroy	port	crates/characters/src/bomb_spawn.rs::BombSpawn::on_destroy	a map leaves between two fights, when nobody can be hurt	recorded in crates/game/tests/scripts/answers.tsv#BombSpawn
+BombSpawn.Explode	port	crates/characters/src/bomb_spawn.rs::BombSpawn::explode	with is_on_the_side_of	recorded in crates/game/tests/scripts/answers.tsv#BombSpawn

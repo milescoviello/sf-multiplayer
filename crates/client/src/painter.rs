@@ -21,7 +21,7 @@ use crate::render::{
     Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
 };
 use crate::shots::{shot_part_models, volleys};
-use crate::swarm::Swarm;
+use crate::swarm::{Sprinkle, Swarm};
 use crate::view::View;
 use crate::weapons::Model;
 
@@ -59,6 +59,7 @@ pub struct MapNow {
     pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,
     pub playing_particles: Vec<usize>,
+    pub sprinkles: Vec<Sprinkle>,
 }
 
 impl MapNow {
@@ -281,7 +282,7 @@ impl Painter {
     }
 
     fn move_objects(&mut self, mut map: Map, now: &MapNow) -> Map {
-        let MapNow { places, switched, looks, playing_particles } = now;
+        let MapNow { places, switched, looks, playing_particles, sprinkles } = now;
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
@@ -294,6 +295,11 @@ impl Painter {
         for (node, emitter) in map.particles.iter().zip(&mut map.swarm.emitters) {
             if playing_particles.contains(node) {
                 emitter.keep_playing();
+            }
+        }
+        for sprinkle in sprinkles {
+            if let Some(emitter) = map.particles.iter().position(|node| *node == sprinkle.node) {
+                map.swarm.sprinkle(emitter, sprinkle);
             }
         }
         map

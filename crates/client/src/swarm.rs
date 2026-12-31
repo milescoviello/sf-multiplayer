@@ -1,4 +1,6 @@
-use glam::{Affine3A, Vec3};
+use std::collections::HashMap;
+
+use glam::{Affine3A, Quat, Vec3};
 use sf_maps::draw::{Moment, Offspring, Particles, Scene};
 
 use crate::particles::Emitter;
@@ -12,8 +14,23 @@ struct Link {
 #[derive(Default)]
 pub struct Swarm {
     pub emitters: Vec<Emitter>,
+    turned: HashMap<usize, Quat>,
     links: Vec<Link>,
     places: Vec<Affine3A>,
+    slid: Vec3,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sprinkle {
+    pub node: usize,
+    pub turned: Option<Quat>,
+    pub start_speed: f32,
+    pub count: u32,
+}
+
+fn turned(place: Affine3A, turn: Quat) -> Affine3A {
+    let (scale, _, at) = place.to_scale_rotation_translation();
+    Affine3A::from_scale_rotation_translation(scale, turn, at)
 }
 
 impl Swarm {
@@ -39,7 +56,13 @@ impl Swarm {
         for link in &links {
             emitters[link.to].leave_births_to_another();
         }
-        Self { emitters, links, places: particles.iter().map(|own| world[own.node]).collect() }
+        Self {
+            emitters,
+            turned: HashMap::new(),
+            links,
+            places: particles.iter().map(|own| world[own.node]).collect(),
+            slid: Vec3::ZERO,
+        }
     }
 
     pub fn switch(&mut self, nodes: &[usize], shown: &[bool]) {
@@ -54,9 +77,22 @@ impl Swarm {
     }
 
     pub fn slide(&mut self, by: Vec3) {
-        for (emitter, place) in self.emitters.iter_mut().zip(&self.places) {
-            emitter.follow(Affine3A::from_translation(by) * *place);
-        }
+        self.slid = by;
+        (0..self.places.len()).for_each(|emitter| self.put(emitter));
+    }
+
+    fn put(&mut self, emitter: usize) {
+        let place = self.places[emitter];
+        let place = self.turned.get(&emitter).map_or(place, |turn| turned(place, *turn));
+        self.emitters[emitter].follow(Affine3A::from_translation(self.slid) * place);
+    }
+
+    pub fn sprinkle(&mut self, emitter: usize, Sprinkle { turned: turn, start_speed, count, .. }: &Sprinkle) {
+        self.turned.extend(turn.map(|turn| (emitter, turn)));
+        self.put(emitter);
+        let own = &mut self.emitters[emitter];
+        own.set_top_speed(*start_speed);
+        own.spray(*count);
     }
 
     pub fn step(&mut self, seconds: f32) {

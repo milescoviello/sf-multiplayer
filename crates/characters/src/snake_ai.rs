@@ -23,7 +23,7 @@ pub struct SnakeAI {
     pub(crate) random_offset: f32,
     pub(crate) random_speed: f32,
     own: Snake,
-    main_rig: Option<BodyId>,
+    pub(crate) main_rig: Option<BodyId>,
     rigs: Vec<BodyId>,
     pub(crate) reaction_counter: f32,
     pub(crate) snake_counter: f32,

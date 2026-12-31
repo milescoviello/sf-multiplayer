@@ -4,6 +4,7 @@ use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::{pose_rotation, stored_rotation};
 use sf_stage::{Frame, Happening, Level, Luck, People, Side, Stage};
 
+use crate::bomb_spawn::BombSpawn;
 use crate::devices::Source;
 use crate::fighter::{Brawl, Piece};
 use crate::killing_floor;
@@ -138,6 +139,9 @@ impl Brawl {
                     Happening::Shake(toward) => self.shakes.push(toward),
                     Happening::Carry { body, by } => self.carry(stage, body, by),
                     what => {
+                        if let Happening::Gone { node } = what {
+                            BombSpawn::on_destroy(self, stage, (id, node));
+                        }
                         if id != MAP && matches!(what, Happening::Gone { node: 0 }) {
                             self.levels.remove(&id);
                         }

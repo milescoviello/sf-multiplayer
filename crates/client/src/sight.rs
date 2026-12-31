@@ -4,10 +4,12 @@ use sf_maps::draw::{OneShots, Particles, Scene, TrailLook, Voice};
 use sf_maps::sound::SoundId;
 
 use crate::figure::Outline;
+use crate::mimic_rotation_particle::MimicRotationParticle;
 use crate::mixer::{Origin, Tone};
 use crate::noises::Hum;
 use crate::particles::Emitter;
 use crate::place::Placed;
+use crate::set_particle_color::{Character, SetParticleColor, Taken};
 use crate::swarm::Swarm;
 use crate::trail::Trail;
 
@@ -51,7 +53,11 @@ impl Sight {
     }
 
     pub fn node_with(&self, script: &str) -> Option<usize> {
-        self.scene.nodes.iter().position(|node| node.scripts.iter().any(|name| &**name == script))
+        (0..self.scene.nodes.len()).find(|node| self.runs(script, *node))
+    }
+
+    fn runs(&self, script: &str, node: usize) -> bool {
+        self.scene.nodes[node].scripts.iter().any(|name| &**name == script)
     }
 
     pub fn is_made_by_others(&self, node: usize) -> bool {
@@ -132,9 +138,11 @@ impl Seen {
     }
 
     pub fn color(&mut self, sight: &Sight, color: [f32; 4]) {
-        const TAKES_THE_COLOR: &str = "SetParticleColor";
+        let root = || Character { my_material: None::<usize>, line: Some(color) };
         for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
-            if sight.scene.nodes[own.node].scripts.iter().any(|name| &**name == TAKES_THE_COLOR) {
+            if sight.runs("SetParticleColor", own.node)
+                && let Some(Taken::StartColor(color)) = SetParticleColor::default().start(true, root())
+            {
                 emitter.set_color(color);
             }
         }
@@ -157,6 +165,11 @@ impl Seen {
     pub fn step(&mut self, sight: &Sight, world: &[Affine3A], seconds: f32) {
         for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
             emitter.follow(world[own.node]);
+            if sight.runs("MimicRotationParticle", own.node) {
+                let turn = emitter.turn();
+                let turn = sf_physics::math::Quat { x: turn.x, y: turn.y, z: turn.z, w: turn.w };
+                emitter.set_start_rotation_x(MimicRotationParticle::update(turn));
+            }
         }
         self.swarm.step(seconds);
         for ((node, _), trail) in sight.trails.iter().zip(&mut self.trails) {

@@ -245,6 +245,12 @@ impl<'a> TreeReader<'a> {
                     shake,
                 }
             }
+            "ParticleTrigger" => {
+                let particles = hierarchy.owner(self.files, at, data.pointer()?)?.map(|node| node as NodeId);
+                let (multiplier, cap) = (data.f32()?, data.u32()? as i32);
+                let clips = data.list(Reader::pointer)?.len() as i32;
+                Part::ParticleTrigger { particles, multiplier, cap, clips }
+            }
             "LavaFlow" => self.lava_flow(hierarchy, at, data)?,
             "EnableObjectsPerPlayer" => {
                 let mut nodes = Vec::new();
@@ -643,6 +649,12 @@ fn standalone_part(data: &mut Reader, script: &str) -> Result<Option<Part>> {
         }
         "RemoveOffScreen" => Part::RemovedOffScreen,
         "RemoveOnLevelChange" => Part::RemovedOnLevelChange,
+        "GhostGun" => {
+            data.pointer()?;
+            data.pointer()?;
+            Part::GhostGun
+        }
+        "BombSpawn" => Part::BombSpawn,
         "WeaponPickUp" => weapon_pickup(data)?,
         "RemoveAfterSeconds" => Part::RemoveAfter { seconds: data.f32()? },
         "RandomVariation" => {
@@ -708,12 +720,6 @@ fn flesh_or_planted_part(data: &mut Reader, script: &str) -> Result<Option<Part>
         "PlayRandomClip" => Part::PlayRandomClip { clips: data.list(Reader::pointer)?.len() as i32 },
         "IceDestructionAudio" => Part::IceDestructionAudio { clips: data.list(Reader::pointer)?.len() as i32 },
         "RandomMaterial" => Part::RandomMaterial { possible_materials: data.list(Reader::pointer)?.len() as i32 },
-        "ParticleTrigger" => {
-            data.pointer()?;
-            let (multiplier, cap) = (data.f32()?, data.u32()? as i32);
-            let clips = data.list(Reader::pointer)?.len() as i32;
-            Part::ParticleTrigger { multiplier, cap, clips }
-        }
         "TriggerDamageOnce" => {
             let [damage, force, shake] = data.floats()?;
             Part::TriggerDamageOnce { damage, force, shake }

@@ -302,6 +302,7 @@ pub enum Part {
         possible_materials: i32,
     },
     ParticleTrigger {
+        particles: Option<NodeId>,
         multiplier: f32,
         cap: i32,
         clips: i32,
@@ -313,6 +314,8 @@ pub enum Part {
     },
     RemovedOffScreen,
     RemovedOnLevelChange,
+    GhostGun,
+    BombSpawn,
     RandomObjects {
         nodes: Vec<NodeId>,
     },

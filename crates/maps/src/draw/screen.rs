@@ -498,8 +498,17 @@ impl Art {
     }
 
     pub fn screen_of_the_statistics(&mut self) -> Result<Screen> {
-        let level = format!("level{STATISTICS_SCENE}");
-        let branch = Hierarchy::scene(&self.files, &level)?.branch(&self.files, "StatLevel")?;
+        self.screen_in_a_map(STATISTICS_SCENE, "StatLevel")
+    }
+
+    pub fn screen_of_the_bomb(&mut self) -> Result<Screen> {
+        const FACTORY_WITH_THE_BOMB: u32 = 17;
+        self.screen_in_a_map(FACTORY_WITH_THE_BOMB, "Bomb")
+    }
+
+    fn screen_in_a_map(&mut self, scene: u32, name: &str) -> Result<Screen> {
+        let level = format!("level{scene}");
+        let branch = Hierarchy::scene(&self.files, &level)?.branch(&self.files, name)?;
         let screen = self.screen_of(&branch);
         self.files.close(&level);
         screen

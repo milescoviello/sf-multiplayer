@@ -2,6 +2,7 @@ use sf_physics::Push;
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::distance;
 
+use super::ghost_gun::GhostGun;
 use super::{Script, Touch};
 use crate::level::Happening;
 use crate::moment::Moment;
@@ -23,6 +24,7 @@ pub struct WeaponPickUp {
     up_force: f32,
     returns_to: Option<Vec3>,
     is_solid: bool,
+    ghost_gun: Option<GhostGun>,
 }
 
 impl WeaponPickUp {
@@ -36,7 +38,12 @@ impl WeaponPickUp {
             up_force,
             returns_to,
             is_solid: false,
+            ghost_gun: None,
         }
+    }
+
+    pub fn haunted_by(self, ghost_gun: Option<GhostGun>) -> Self {
+        Self { ghost_gun, ..self }
     }
 
     pub fn un_ending(&self) -> bool {
@@ -63,6 +70,10 @@ impl Script for WeaponPickUp {
             moment.stage.scene.bodies[body].shove(away * seconds * SPRING, Push::Acceleration);
         }
         self.cant_be_pickled_up_for -= seconds;
+        let ghost_gun = self.ghost_gun.as_mut();
+        if let Some(materials) = ghost_gun.and_then(|own| own.update(self.cant_be_pickled_up_for)) {
+            moment.look().materials = materials;
+        }
         if self.counter > HOLLOW_FOR_SECONDS && !self.is_solid {
             self.is_solid = true;
             moment.switch_colliders(true);

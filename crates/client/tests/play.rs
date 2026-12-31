@@ -86,6 +86,7 @@ fn props() -> Props {
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
         announcer: None,
         talk: None,
+        bombs: None,
         boss_bars: None,
         shields: None,
         crown: Affine3A::IDENTITY,
