@@ -1,4 +1,7 @@
-use sf_game::{ConnectedClientData, MultiplayerManager, NonStaticOptions, OptionsHolder, Preferences, Resolution};
+use sf_game::{
+    ConnectedClientData, MultiplayerManager, NonStaticOptions, OptionsHolder, Preferences, Resolution,
+    target_frame_rate,
+};
 use sf_protocol::SteamId;
 
 use crate::dice::Dice;
@@ -101,5 +104,15 @@ fn the_options_mean_what_they_mean_in_the_game() {
             tell(answers, &own, &preferences);
             answers.say(hex(&own.get_options_data(&preferences)));
         }
+    });
+}
+
+#[test]
+fn the_frame_rate_is_set_from_the_start() {
+    compare("SetTargetFrameRate", |dice, told| {
+        dice.roll(1_000_000);
+        let is_chosen = !dice.one_in(4);
+        let framerate = if is_chosen { dice.roll(9) as i32 - 1 } else { 0 };
+        told.say(target_frame_rate(framerate).map_or("none".into(), |rate| format!("rate {rate}")));
     });
 }

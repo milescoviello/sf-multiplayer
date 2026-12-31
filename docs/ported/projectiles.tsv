@@ -23,3 +23,14 @@ Gravity..ctor	inline	crates/characters/src/gravity.rs::Gravity::new	the values a
 Gravity.Start	inline	crates/characters/src/gravity.rs::Gravity::new	empty in the game	alike in arms/*
 Gravity.Update	port	crates/characters/src/gravity.rs::Gravity::update		alike in arms/*
 MoveTransform.Awake	inline	crates/characters/src/shots.rs::Bullet::new	the shot starts that far ahead	alike in arms/*
+AddShake..ctor	inline	crates/characters/src/add_shake.rs::AddShake::shake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#AddShake
+AddShake.Start	inline	crates/characters/src/shaking.rs::Brawl::shake_at_start	what shakes at its start does it here	recorded in crates/game/tests/scripts/answers.tsv#AddShake
+AddShake.Update	port	crates/characters/src/add_shake.rs::AddShake::update	with the script of the same name in stage	recorded in crates/game/tests/scripts/answers.tsv#AddShake
+AddShake.GetDirection	port	crates/characters/src/add_shake.rs::AddShake::get_direction		recorded in crates/game/tests/scripts/answers.tsv#AddShake
+AddShake.Shake	port	crates/characters/src/add_shake.rs::AddShake::shake		recorded in crates/game/tests/scripts/answers.tsv#AddShake
+CollisionDamage.Start	inline	crates/characters/src/collision_damage.rs::CollisionDamage::on_collision_enter	the body is the caller's	recorded in crates/game/tests/scripts/answers.tsv#CollisionDamage
+CollisionDamage.OnCollisionEnter	port	crates/characters/src/collision_damage.rs::CollisionDamage::on_collision_enter	with Brawl::bump and push_away	recorded in crates/game/tests/scripts/answers.tsv#CollisionDamage
+IceEffect.IceSpecial	inline	crates/characters/src/fighter/mod.rs::Fighter::freeze		alike in hits/ice
+Glue.Start	inline	crates/characters/src/glue.rs::Glue::of	finds its own parts	alike in arms/w27
+Glue.Update	inline	crates/characters/src/glue.rs::Brawl::pass_the_glue		alike in arms/w27
+Glue.OnCollisionEnter	inline	crates/characters/src/glue.rs::Brawl::glue_to		alike in arms/w27

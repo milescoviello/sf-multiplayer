@@ -1,10 +1,10 @@
-SnakeAI..ctor	inline	crates/characters/src/snake_ai.rs::SnakeAI::awake	the values a script starts with
-SnakeAI.Awake	port	crates/characters/src/snake_ai.rs::SnakeAI::awake
-SnakeAI.Start	inline	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended	the brawl asks every snake that has begun
-SnakeAI.OnDisable	inline	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended	the brawl asks every snake that is still there
-SnakeAI.OnMatchEnded	port	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended
-SnakeAI.SetStats	port	crates/characters/src/snake_ai.rs::SnakeAI::set_stats
-SnakeAI.Update	port	crates/characters/src/snake_ai.rs::SnakeAI::update	with nearest_player and chase
-SnakeAI.NetworkForceNewTarget	port	crates/game/src/elsewhere/things.rs::Game::network_force_new_target
+SnakeAI..ctor	inline	crates/characters/src/snake_ai.rs::SnakeAI::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
+SnakeAI.Awake	port	crates/characters/src/snake_ai.rs::SnakeAI::awake		recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
+SnakeAI.Start	inline	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended	the brawl asks every snake that has begun	recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
+SnakeAI.OnDisable	inline	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended	the brawl asks every snake that is still there	recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
+SnakeAI.OnMatchEnded	port	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended		recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
+SnakeAI.SetStats	port	crates/characters/src/snake_ai.rs::SnakeAI::set_stats		recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
+SnakeAI.Update	port	crates/characters/src/snake_ai.rs::SnakeAI::update	with nearest_player and chase	recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
+SnakeAI.NetworkForceNewTarget	port	crates/characters/src/snake_ai.rs::SnakeAI::network_force_new_target		recorded in crates/game/tests/scripts/answers.tsv#SnakeAI
 SnakeSpawner..ctor	inline	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.SnakeSpawner
 SnakeSpawner.Start	port	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start		recorded in crates/game/tests/scripts/answers.tsv#Map.SnakeSpawner

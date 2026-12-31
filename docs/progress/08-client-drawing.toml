@@ -43,7 +43,7 @@ scripts = ["AddFire", "AddShake", "BackGround", "Billboard", "BlockAnimation", "
   "SetColorWhenDamaged", "SetLinePositions", "SetPArticlesFree", "SetParticleColor", "SetValueAnimationByValocity",
   "ShakeOnImpact", "SpikeRotateFromNormal"]
 [section.group.proofs]
-"AddShake" = "crates/characters/src/shaking.rs#fn shaken"
+"AddShake" = "crates/characters/src/add_shake.rs#pub fn shake"
 "DamageParticle" = "crates/client/src/gestures.rs#DamageParticle"
 "FootDust" = "crates/characters/src/fighter/brawl.rs#Event::Stamped"
 "HeadRenderer" = "crates/client/src/figure.rs#head"

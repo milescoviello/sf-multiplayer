@@ -141,7 +141,7 @@ impl Things for Game {
     fn network_force_new_target(&mut self, object: Shared, player: Option<usize>) {
         let Shared::Device(device) = object else { return };
         if let Some(snake) = self.brawl.devices.get_mut(&device).and_then(|device| device.snake.as_mut()) {
-            snake.ai.target = player;
+            snake.ai.network_force_new_target(player);
         }
     }
 

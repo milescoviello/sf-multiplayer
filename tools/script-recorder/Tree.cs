@@ -91,6 +91,7 @@ static partial class Objects
         Engine.On("RectTransform::INTERNAL_set_anchoredPosition", new Move((own, value) => Under(own).At = Read(value, 2) + Vector3.forward * Under(own).At.z));
         Engine.On("GameObject::SetActive", new Switch((own, on) => PlaceOf(own).IsOn = on != 0));
         Engine.On("GameObject::get_activeSelf", new Asked(own => Flag(PlaceOf(own).IsOn)));
+        Engine.On("GameObject::get_active", new Asked(own => Flag(PlaceOf(own).IsActive)));
         Engine.On("GameObject::get_activeInHierarchy", new Asked(own => Flag(PlaceOf(own).IsActive)));
         Engine.On("Behaviour::get_isActiveAndEnabled", new Asked(own => Flag(!IsDrawn(Engine.At(own)) && PlaceOf(Holders[own]).IsActive)));
         Engine.On("GameObject::GetComponentInChildren", new FindIn((own, type, all) => Engine.Address(InTheTree(PlaceOf(own), type, LooksIntoWhatIsOff ? (byte)1 : all).FirstOrDefault())));

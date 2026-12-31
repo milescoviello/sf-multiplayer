@@ -9,3 +9,4 @@ OptionsHolder.GetOptionsData	port	crates/game/src/options_holder.rs::OptionsHold
 OptionsHolder.DefaultSettings	port	crates/game/src/options_holder.rs::OptionsHolder::default_settings		recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder
 OptionsHolder.NetworkOptionsChanged	port	crates/game/src/options_holder.rs::OptionsHolder::network_options_changed		recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder
 OptionsHolder.NetworkMapChanged	port	crates/game/src/options_holder.rs::OptionsHolder::network_map_changed		recorded in crates/game/tests/scripts/answers.tsv#OptionsHolder
+SetTargetFrameRate.Start	inline	crates/game/src/options_holder.rs#target_frame_rate	the options set it when they are read	recorded in crates/game/tests/scripts/answers.tsv#SetTargetFrameRate

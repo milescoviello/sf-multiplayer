@@ -14,7 +14,8 @@ static class Options
     };
 
     static Resolution[] resolutions;
-    static string shape, vsync, rate;
+    static string shape, vsync;
+    public static string rate;
 
     delegate IntPtr All();
     delegate void Number(int value);

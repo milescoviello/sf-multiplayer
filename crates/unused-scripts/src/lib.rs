@@ -1,9 +1,17 @@
+pub mod boss_behaviour;
+pub mod camera_color;
+pub mod constrain_selection;
 pub mod debug_extensions;
 pub mod digit_validator;
 pub mod dynamic_cam;
 pub mod example_wheel_controller;
+pub mod extensions;
+pub mod god;
 pub mod moves;
+pub mod particles;
 pub mod steam_data_attribution;
+pub mod switched_off;
 pub mod switches;
 pub mod test_chamber;
 pub mod text_examples;
+pub mod touches;

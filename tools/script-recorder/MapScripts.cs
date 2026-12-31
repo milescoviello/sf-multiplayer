@@ -12,7 +12,7 @@ static partial class MapScripts
     static readonly List<GameObject> Made = new List<GameObject>();
     static Answers told;
     static GameObject map, own, other, clock;
-    static Vector3 constantForce;
+    public static Vector3 constantForce;
     static bool isHost, areSnakes;
     static Action before, after, whenGone;
     static float framesPerSecond;
@@ -28,7 +28,7 @@ static partial class MapScripts
         Engine.On("ConstantForce::INTERNAL_set_force", new Give((own, value) => constantForce = Objects.Read(value)));
         Engine.Instead(typeof(MultiplayerManager), new Spawn(SpawnObject).Method);
         Engine.Instead(typeof(MultiplayerManager), new SpawnTurned(SpawnObject).Method);
-        Engine.Instead(typeof(MultiplayerManager), new Func<bool>(get_IsServer).Method);
+        Action hostsAgain = Engine.Instead(typeof(MultiplayerManager), new Func<bool>(get_IsServer).Method);
         Objects.Cloned = Made.Add;
         Objects.TurnsAreReal = true;
         Action<Rigidbody, Vector3, ForceMode> pushed = Moving.Pushed;
@@ -143,6 +143,7 @@ static partial class MapScripts
         Moving.Pushed = pushed;
         Objects.TurnsAreReal = false;
         Objects.Cloned = made => { };
+        hostsAgain();
     }
 
     static void Row<T>(int steps, Action<T> set) where T : MonoBehaviour => told.Row("Map." + typeof(T).Name, steps, _ => Play(set));
