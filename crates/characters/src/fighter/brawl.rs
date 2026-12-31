@@ -677,7 +677,7 @@ mod tests {
 
     use super::*;
     use crate::Toss;
-    use crate::puppet::{GUN, puppet};
+    use crate::puppet::{GUN, SWORD, puppet};
 
     #[test]
     fn two_that_hit_each_other_hear_of_it_in_the_order_of_the_engine() {
@@ -706,16 +706,6 @@ mod tests {
             assert_eq!(things.collect::<Vec<_>>(), expected);
         }
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use sf_maps::PhysicsSettings;
-    use sf_physics::math::vec3;
-    use sf_stage::Stage;
-
-    use super::Brawl;
-    use crate::puppet::{GUN, SWORD, puppet};
 
     fn with_a_gun() -> (Brawl, Stage) {
         let mut stage = Stage::new(&PhysicsSettings::default());
