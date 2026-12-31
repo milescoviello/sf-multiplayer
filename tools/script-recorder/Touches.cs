@@ -157,7 +157,7 @@ static class Touches
         }
     }
 
-    static Collision With(Collider shape, Rigidbody rig, Vector3 at)
+    public static Collision With(Collider shape, Rigidbody rig, Vector3 at)
     {
         var collision = new Collision();
         Answers.Set(collision, "m_Rigidbody", rig);

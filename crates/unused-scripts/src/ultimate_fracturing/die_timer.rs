@@ -12,6 +12,10 @@ impl Default for DieTimer {
 }
 
 impl DieTimer {
+    pub fn after(seconds_to_die: f32) -> Self {
+        Self { seconds_to_die, ..Self::default() }
+    }
+
     pub fn start(&mut self) {
         self.timer = 0.0;
     }

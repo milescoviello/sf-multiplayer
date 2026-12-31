@@ -42,6 +42,11 @@ static class Engine
         Type[] taken = ours.GetParameters().Select(own => own.ParameterType).ToArray();
         MethodInfo theirs = type.GetMethods(Any).First(own => own.Name == ours.Name
             && own.GetParameters().Select(given => given.ParameterType).SequenceEqual(taken.Skip(own.IsStatic ? 0 : 1)));
+        return Instead(theirs, ours);
+    }
+
+    public static Action Instead(MethodInfo theirs, MethodInfo ours)
+    {
         IntPtr at = theirs.MethodHandle.GetFunctionPointer();
         var before = new byte[12];
         Marshal.Copy(at, before, 0, before.Length);

@@ -14,7 +14,7 @@ const UP: Vec3 = vec3(0.0, 1.0, 0.0);
 const RIGHT: Vec3 = vec3(1.0, 0.0, 0.0);
 const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
 
-fn longest_axis(size: Vec3) -> SplitAxis {
+pub fn longest_axis(size: Vec3) -> SplitAxis {
     if size.x >= size.y && size.x >= size.z {
         SplitAxis::X
     } else if size.y >= size.x && size.y >= size.z {

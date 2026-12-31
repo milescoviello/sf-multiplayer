@@ -50,7 +50,7 @@ fn islands_that_touch_are_connected() {
     });
 }
 
-fn grid(dice: &mut Dice, sides: u32) -> Vec3 {
+pub fn grid(dice: &mut Dice, sides: u32) -> Vec3 {
     let mut part = || (dice.roll(sides) as f32 - 2.0) * 0.75;
     let (x, y) = (part(), part());
     vec3(x, y, part())
@@ -105,7 +105,7 @@ fn options(dice: &mut Dice) -> SplitOptions {
     }
 }
 
-fn listener(heard: &Mutex<Vec<String>>, fracturer: &Fracturer, cancels: bool) -> impl Fn(&str, &str, f32) + Sync {
+pub fn listener(heard: &Mutex<Vec<String>>, fracturer: &Fracturer, cancels: bool) -> impl Fn(&str, &str, f32) + Sync {
     move |title, message, share| {
         heard.lock().unwrap().push(format!("{title} {message} {}", word(share)));
         if cancels {

@@ -2,29 +2,13 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::{cross, direction, length};
 use sf_physics::unity::{Object, look_with_up};
 
-use super::engine::{Plane, Ray};
+use super::engine::{Bounds, Plane, Ray};
 use super::vertex_data::Mesh;
 use crate::text_examples::matrix::Matrix;
 
 const ONE: Vec3 = vec3(1.0, 1.0, 1.0);
 const UP: Vec3 = vec3(0.0, 1.0, 0.0);
 const SEGMENTS: usize = 12;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Bounds {
-    pub center: Vec3,
-    pub extents: Vec3,
-}
-
-impl Bounds {
-    fn min(&self) -> Vec3 {
-        self.center - self.extents
-    }
-
-    fn max(&self) -> Vec3 {
-        self.center + self.extents
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct SupportPlane {

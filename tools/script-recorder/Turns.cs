@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
@@ -17,7 +18,7 @@ static partial class Objects
     {
         Engine.On("Transform::INTERNAL_get_rotation", new Move((own, value) => Write(value, TurnedInTheWorld(Under(own)))));
         Engine.On("Transform::INTERNAL_CALL_TransformPoint", new Bring((own, at, value) => Write(value, PointInTheWorld(Under(own), Read(at)))));
-        Engine.On("Transform::INTERNAL_set_rotation", new Move((own, value) => Under(own).Turned = Stored(ReadTurn(value))));
+        Engine.On("Transform::INTERNAL_set_rotation", new Move((own, value) => Under(own).Turned = Stored(InsideTheParent(Under(own), ReadTurn(value)))));
         Engine.On("Transform::INTERNAL_CALL_SetPositionAndRotation", new Bring((own, at, turned) =>
         {
             Under(own).At = Read(at);
@@ -75,6 +76,9 @@ static partial class Objects
         return new Vector3(Times(Times(Cosine(turn), across), far), Times(Times(Sine(turn), across), far), Times(z, far));
     }
 
+    static Quaternion InsideTheParent(Place own, Quaternion turn) =>
+        ParentsTurn && own.Above != null ? Product(TurnedBack(TurnedInTheWorld(own.Above)), turn) : turn;
+
     static Quaternion TurnedInTheWorld(Place own) => own.Above == null ? own.Turned : Product(TurnedInTheWorld(own.Above), own.Turned);
 
     static Vector3 Turned(Quaternion q, Vector3 v)
@@ -88,6 +92,46 @@ static partial class Objects
             sum(v.x, -Plus(yy, zz), Minus(xy, wz), Plus(xz, wy)),
             sum(v.y, Plus(xy, wz), -Plus(xx, zz), Minus(yz, wx)),
             sum(v.z, Minus(xz, wy), Plus(yz, wx), -Plus(xx, yy)));
+    }
+
+    static Vector3[] Stretched(Place own)
+    {
+        Quaternion q = own.Turned;
+        float x2 = Plus(q.x, q.x), y2 = Plus(q.y, q.y), z2 = Plus(q.z, q.z);
+        float xx = Times(q.x, x2), yy = Times(q.y, y2), zz = Times(q.z, z2), xy = Times(q.x, y2), xz = Times(q.x, z2), yz = Times(q.y, z2);
+        float wx = Times(q.w, x2), wy = Times(q.w, y2), wz = Times(q.w, z2);
+        return new[]
+        {
+            Longer(new Vector3(Minus(1f, Plus(yy, zz)), Plus(xy, wz), Minus(xz, wy)), own.Scale.x),
+            Longer(new Vector3(Minus(xy, wz), Minus(1f, Plus(xx, zz)), Plus(yz, wx)), own.Scale.y),
+            Longer(new Vector3(Plus(xz, wy), Minus(yz, wx), Minus(1f, Plus(xx, yy))), own.Scale.z),
+        };
+    }
+
+    static Vector3 Longer(Vector3 side, float times) => new Vector3(Times(side.x, times), Times(side.y, times), Times(side.z, times));
+
+    static Vector3 Through(Vector3[] outer, Vector3 side)
+    {
+        Func<Func<Vector3, float>, float> along = part =>
+            Plus(Plus(Times(part(outer[1]), side.y), Times(part(outer[2]), side.z)), Times(part(outer[0]), side.x));
+        return new Vector3(along(one => one.x), along(one => one.y), along(one => one.z));
+    }
+
+    public static Matrix4x4 MatrixOf(Transform transform)
+    {
+        Place own = Under(Engine.Address(transform));
+        Vector3[] sides = Stretched(own);
+        Vector3 at = own.Local;
+        for (Place above = own.Above; above != null; above = above.Above)
+        {
+            Vector3[] outer = Stretched(above);
+            sides = sides.Select(side => Through(outer, side)).ToArray();
+            Vector3 inside = Through(outer, at);
+            at = new Vector3(Plus(inside.x, above.Local.x), Plus(inside.y, above.Local.y), Plus(inside.z, above.Local.z));
+        }
+        var made = new Matrix4x4();
+        for (int i = 0; i < 4; i++) made.SetColumn(i, i < 3 ? (Vector4)sides[i] : new Vector4(at.x, at.y, at.z, 1f));
+        return made;
     }
 
     static Vector3 PointInTheWorld(Place own, Vector3 point)
@@ -105,8 +149,15 @@ static partial class Objects
     static Vector3 PointInside(Place own, Vector3 point)
     {
         if (own.Above != null) point = PointInside(own.Above, point);
-        if (own.Scale != Vector3.one) throw new NotSupportedException("a point inside of what is stretched");
-        return Turned(TurnedBack(own.Turned), new Vector3(Minus(point.x, own.Local.x), Minus(point.y, own.Local.y), Minus(point.z, own.Local.z)));
+        point = Turned(TurnedBack(own.Turned), new Vector3(Minus(point.x, own.Local.x), Minus(point.y, own.Local.y), Minus(point.z, own.Local.z)));
+        return new Vector3(Times(point.x, Inverse(own.Scale.x)), Times(point.y, Inverse(own.Scale.y)), Times(point.z, Inverse(own.Scale.z)));
+    }
+
+    /// The engine only estimates it, which is exact for powers of two alone.
+    static float Inverse(float scale)
+    {
+        if ((BitConverter.ToInt32(BitConverter.GetBytes(scale), 0) & 0x7fffff) != 0) throw new NotSupportedException("a point inside of what is stretched by " + scale);
+        return 1f / scale;
     }
 
     static double Bits(ulong bits) => BitConverter.Int64BitsToDouble(unchecked((long)bits));

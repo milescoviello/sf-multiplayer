@@ -1,4 +1,5 @@
-use sf_physics::math::{Quat, Vec3, vec3};
+use sf_physics::math::{Mat33, Quat, Vec3, vec3};
+use sf_physics::unity::Object;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Matrix {
@@ -20,6 +21,12 @@ impl Matrix {
                 [position.x, position.y, position.z, 1.0],
             ],
         }
+    }
+
+    pub fn of(object: &Object) -> Self {
+        let (Mat33 { columns: [x, y, z] }, position) = object.matrix_of_looks();
+        let column = |side: Vec3, last: f32| [side.x, side.y, side.z, last];
+        Self { columns: [column(x, 0.0), column(y, 0.0), column(z, 0.0), column(position, 1.0)] }
     }
 
     pub fn columns(&self) -> [[f32; 4]; 4] {

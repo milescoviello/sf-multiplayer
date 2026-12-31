@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::{cross, direction, length};
@@ -47,12 +47,22 @@ impl FlatTriangle {
 #[derive(Default)]
 pub struct Fracturer {
     is_cancelled: AtomicBool,
+    pub split_count: AtomicUsize,
     pub current_shared_face_hash: AtomicI32,
 }
 
 pub type Progress<'a> = &'a (dyn Fn(&str, &str, f32) + Sync);
 
 impl Fracturer {
+    pub(super) fn begin(&self) {
+        self.is_cancelled.store(false, Ordering::Relaxed);
+        self.split_count.store(0, Ordering::Relaxed);
+    }
+
+    pub(super) fn count_a_split(&self) {
+        self.split_count.fetch_add(1, Ordering::Relaxed);
+    }
+
     pub fn cancel_fracturing(&self) {
         self.is_cancelled.store(true, Ordering::Relaxed);
     }

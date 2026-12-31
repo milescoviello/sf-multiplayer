@@ -1,4 +1,5 @@
 mod cap;
+mod chunks;
 mod connectivity;
 mod edges;
 mod mesh_data;

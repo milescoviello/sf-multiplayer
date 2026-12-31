@@ -26,7 +26,7 @@ static partial class Objects
         public Vector3 At
         {
             get => Above == null ? Local : ChildrenTurnAlong ? PointInTheWorld(Above, Local) : Above.At + Local;
-            set => Local = Above == null ? value : value - Above.At;
+            set => Local = Above == null ? value : ParentsTurn ? PointInside(Above, value) : value - Above.At;
         }
 
         public bool IsActive => IsOn && (Above == null || Above.IsActive);
@@ -34,7 +34,7 @@ static partial class Objects
         public IEnumerable<Place> All => new[] { this }.Concat(Below.SelectMany(own => own.All));
     }
 
-    public static bool SelectablesAreAlive, ChildrenTurnAlong;
+    public static bool SelectablesAreAlive, ChildrenTurnAlong, ParentsTurn;
 
     /// The dialogs of the level editor write on buttons that are off, so the engine finds the first text below one all the same.
     public static bool LooksIntoWhatIsOff;
@@ -151,7 +151,9 @@ static partial class Objects
     {
         var kind = (Type)Engine.At(type);
         UnityEngine.Object[] found = All.Where(own => kind.IsInstanceOfType(own)).Reverse().ToArray();
-        return Engine.Address(found);
+        Array all = Array.CreateInstance(kind, found.Length);
+        found.CopyTo(all, 0);
+        return Engine.Address(all);
     }
 
     static void TurnBack(IntPtr to, float[] turn) => WriteTurn(to, turn.Take(3).Select(part => 0f - part).ToArray(), turn[3]);
@@ -195,10 +197,12 @@ static partial class Objects
     static void HangUnder(Place own, IntPtr parent, byte stays)
     {
         Vector3 at = own.At;
+        Quaternion turned = TurnedInTheWorld(own);
         own.Above?.Below.Remove(own);
         own.Above = parent == IntPtr.Zero ? null : Under(parent);
         own.Above?.Below.Add(own);
         if (stays != 0) own.At = at;
+        if (stays != 0 && ParentsTurn) own.Turned = Stored(InsideTheParent(own, turned));
     }
 
     static Place FindBelow(Place own, string path)
