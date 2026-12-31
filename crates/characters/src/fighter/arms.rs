@@ -259,7 +259,9 @@ impl Fighter {
     }
 
     pub(super) fn let_the_weapon_follow(&mut self, scene: &Scene) {
-        self.put_the_objects_of_the_weapon(|body| Some(scene.bodies[body].pose()));
+        self.put_the_objects_of_the_weapon(|body| {
+            scene.takes_its_object_along(body).then(|| scene.bodies[body].pose())
+        });
     }
 
     /// Slow motion smooths only the bodies that are there when it begins, not a gun that is taken later.
