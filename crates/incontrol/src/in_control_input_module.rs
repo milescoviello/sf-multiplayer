@@ -1,8 +1,37 @@
 use crate::utility::{absolute_is_over_threshold, mathf_max};
-use crate::{InputDevice, Tick, TwoAxisInputControl, Vector2};
+use crate::{
+    ActionIndex, DeviceId, InputControlType, InputDevice, InputError, InputManager, PlayerActionSetId, Tick,
+    TwoAxisActionIndex, TwoAxisInputControl, Vector2,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Button {
+    Action1,
+    Action2,
+    Action3,
+    Action4,
+}
+
+impl From<Button> for InputControlType {
+    fn from(button: Button) -> Self {
+        match button {
+            Button::Action1 => Self::Action1,
+            Button::Action2 => Self::Action2,
+            Button::Action3 => Self::Action3,
+            Button::Action4 => Self::Action4,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct InControlInputModule {
+    pub submit_button: Button,
+    pub cancel_button: Button,
+    pub submit_action: Option<(PlayerActionSetId, ActionIndex)>,
+    pub cancel_action: Option<(PlayerActionSetId, ActionIndex)>,
+    pub move_action: Option<(PlayerActionSetId, TwoAxisActionIndex)>,
+    pub device: Option<DeviceId>,
+    moved_by_action: Option<Vector2>,
     pub analog_move_threshold: f32,
     pub move_repeat_first_duration: f32,
     pub move_repeat_delay_duration: f32,
@@ -27,6 +56,13 @@ impl Default for InControlInputModule {
         let analog_move_threshold = 0.5;
         direction.set_state_threshold(analog_move_threshold);
         Self {
+            submit_button: Button::Action1,
+            cancel_button: Button::Action2,
+            submit_action: None,
+            cancel_action: None,
+            move_action: None,
+            device: None,
+            moved_by_action: None,
             analog_move_threshold,
             move_repeat_first_duration: 0.8,
             move_repeat_delay_duration: 0.1,
@@ -50,6 +86,29 @@ impl Default for InControlInputModule {
 impl InControlInputModule {
     pub fn vector_state(&self) -> Vector2 {
         self.this_vector_state
+    }
+
+    pub fn device<'a>(&self, manager: &'a InputManager) -> Option<&'a InputDevice> {
+        self.device.map_or_else(|| manager.active_device(), |id| manager.device(id))
+    }
+
+    pub fn read_the_actions(&mut self, manager: &InputManager) -> [bool; 2] {
+        self.moved_by_action = self.move_action.and_then(|(set, action)| {
+            let set = manager.player_action_set(set)?;
+            Some(set.two_axis_action(action).value())
+        });
+        let is_pressed = |action: Option<(PlayerActionSetId, ActionIndex)>, button: Button| {
+            if let Some((set, action)) = action {
+                return manager.player_action_set(set).is_some_and(|set| set.action(action).is_pressed());
+            }
+            let control = self.device(manager).and_then(|device| device.get_control(button.into()));
+            control.is_some_and(|control| control.is_pressed())
+        };
+        [is_pressed(self.submit_action, self.submit_button), is_pressed(self.cancel_action, self.cancel_button)]
+    }
+
+    pub fn vector_has_changed(&self) -> bool {
+        !self.this_vector_state.is_the_same_as(self.last_vector_state)
     }
 
     fn vector_is_pressed(&self) -> bool {
@@ -96,14 +155,14 @@ impl InControlInputModule {
         (self.this_mouse_position, self.last_mouse_position) = (mouse_position, mouse_position);
     }
 
-    pub fn update(&mut self, device: &TwoAxisInputControl, tick: Tick) {
-        self.direction.filter(device, tick);
+    pub fn update(&mut self, device: &TwoAxisInputControl, tick: Tick) -> Result<(), InputError> {
+        self.direction.filter(device, tick)
     }
 
     fn update_input_state(&mut self, [submit, cancel]: [bool; 2], realtime_since_startup: f32) {
         const SECONDS_WITHOUT_A_PRESS: f32 = 0.1;
         self.last_vector_state = self.this_vector_state;
-        let Vector2 { x, y } = self.direction.value();
+        let Vector2 { x, y } = self.moved_by_action.unwrap_or_else(|| self.direction.value());
         let whole = |part: f32| {
             let is_over = absolute_is_over_threshold(part, self.analog_move_threshold);
             if is_over { 1.0_f32.copysign(part) } else { 0.0 }
@@ -128,9 +187,4 @@ impl InControlInputModule {
         self.next_move_repeat_time =
             mathf_max(self.next_move_repeat_time, realtime_since_startup + self.move_repeat_delay_duration);
     }
-}
-
-pub fn submit_and_cancel_of(device: &InputDevice) -> [bool; 2] {
-    use crate::InputControlType::{Action1, Action2};
-    [Action1, Action2].map(|button| device.get_control(button).is_some_and(|control| control.is_pressed()))
 }

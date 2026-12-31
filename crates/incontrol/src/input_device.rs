@@ -7,7 +7,8 @@ use crate::InputControlType::{
 };
 use crate::utility::{apply_circular_dead_zone, apply_separate_dead_zone, mathf_max, mathf_min, value_from_sides};
 use crate::{
-    InputControl, InputDeviceClass, InputDeviceStyle, OneAxisInputControl, Tick, TwoAxisInputControl, Vector2,
+    Guid, InputControl, InputDeviceClass, InputDeviceStyle, InputError, OneAxisInputControl, Tick, TwoAxisInputControl,
+    Vector2,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -16,6 +17,7 @@ pub struct DeviceId(pub(crate) u32);
 #[derive(Clone, Debug)]
 pub struct InputDevice {
     pub id: DeviceId,
+    pub guid: Guid,
     pub name: String,
     pub meta: String,
     pub sort_order: i32,
@@ -78,6 +80,7 @@ impl InputDevice {
     pub(crate) fn new(id: DeviceId, name: &str) -> Self {
         Self {
             id,
+            guid: Guid::new_guid(),
             name: name.to_owned(),
             meta: String::new(),
             sort_order: i32::MAX,
@@ -210,6 +213,20 @@ impl InputDevice {
         let control = self.add_control(control_type, handle);
         control.set_lower_dead_zone(lower_dead_zone);
         control.set_upper_dead_zone(upper_dead_zone);
+    }
+
+    pub(crate) fn has_to_be_committed(&self, tick: Tick) -> Result<(), InputError> {
+        let is_pending = self.controls.iter().any(|control| control.has_to_be_committed(tick));
+        if is_pending { Err(InputError::PendingTickNotCommitted) } else { Ok(()) }
+    }
+
+    pub(crate) fn clear_controls(&mut self) {
+        self.controls.clear();
+    }
+
+    pub fn get_control_by_name(&self, control_name: &str) -> Option<&InputControl> {
+        let number = get_input_control_type_by_name(control_name)?;
+        self.get_control(InputControlType::at(number.cast_unsigned())?)
     }
 
     pub fn clear_input_state(&mut self) {
@@ -360,4 +377,11 @@ fn follow(stick: &mut TwoAxisInputControl, vector: Vector2, tick: Tick) -> [f32;
     stick.raw = true;
     stick.update_with_axes(vector.x, vector.y, tick);
     [stick.left.value(), stick.right.value(), stick.up.value(), stick.down.value()]
+}
+
+pub fn get_input_control_type_by_name(input_control_name: &str) -> Option<i32> {
+    let named = |name: &str| InputControlType::ALL.iter().find(|own| own.name() == name).map(|own| *own as i32);
+    let mut parts = input_control_name.split(',').map(str::trim);
+    let number = parts.try_fold(0, |all, name| Some(all | named(name)?));
+    number.or_else(|| input_control_name.trim().parse().ok())
 }

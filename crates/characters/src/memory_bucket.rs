@@ -1,5 +1,7 @@
 use std::borrow::Cow;
 
+use sf_runtime::single_to_string;
+
 pub type Key = Cow<'static, str>;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -81,7 +83,7 @@ impl<B: Clone> MemoryBucket<B> {
     pub fn log(&self) -> Vec<String> {
         let text = |memory: &Memory| match memory {
             Memory::Int(value) => value.to_string(),
-            Memory::Float(value) => value.to_string(),
+            Memory::Float(value) => single_to_string(*value),
             Memory::Block(_) => "BlockHandler+BlockData".into(),
         };
         self.memory.iter().flatten().map(|(key, memory)| format!("[{key}, {}]", text(memory))).collect()

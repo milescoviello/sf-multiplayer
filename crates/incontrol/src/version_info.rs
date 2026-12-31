@@ -21,6 +21,10 @@ impl VersionInfo {
         Self::new(5, 6, 7, 0)
     }
 
+    pub const fn hash_code(&self) -> i32 {
+        self.major ^ self.minor ^ self.patch ^ self.build
+    }
+
     pub fn to_short_string(&self) -> String {
         let Self { major, minor, patch, build } = self;
         if *build == 0 { format!("{major}.{minor}.{patch}") } else { format!("{major}.{minor}.{patch}b{build}") }

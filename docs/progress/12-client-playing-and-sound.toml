@@ -7,12 +7,14 @@ name = "Playing"
 parts = ["bullets", "characters", "keyboard and mouse", "local matches", "punches", "lava and falling out",
   "picking up weapons", "shooting", "swords and throwing", "bullet hits", "ricochets", "explosions",
   "grenades and rockets", "snakes", "beams", "glue", "needles", "black holes", "planted blades", "time bubbles",
-  "controller profiles", "controller sticks and buttons", "key bindings", "sticks and buttons on a touch screen"]
+  "controller profiles", "controller sticks and buttons", "key bindings", "sticks and buttons on a touch screen",
+  "controllers that the native library finds"]
 open = ["controllers", "boss weapons"]
 [section.group.proofs]
 "controller profiles" = "test:a_controller_finds_the_profile_that_the_library_finds"
 "controller sticks and buttons" = "test:controllers_give_the_input_that_they_give_in_the_game"
 "sticks and buttons on a touch screen" = "test:touch_controls"
+"controllers that the native library finds" = "test:the_manager_and_controllers_of_the_native_library"
 "key bindings" = "test:the_actions_of_a_player_are_the_ones_of_the_game"
 "bullets" = "test:a_bullet_flies_as_fast_as_in_the_game_and_stays_at_the_nearest_wall"
 "characters" = "test:a_fighter_stands_and_walks_to_both_sides"

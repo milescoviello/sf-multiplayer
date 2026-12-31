@@ -58,7 +58,7 @@ static class Achievements
         foreach (MethodInfo own in typeof(OfSteam).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)) Engine.Instead(typeof(SteamUserStats), own);
         Engine.Instead(typeof(SteamManager), new Func<bool>(get_Initialized).Method);
         Engine.Instead(typeof(SteamUtils), new Func<AppId_t>(GetAppID).Method);
-        Engine.Instead(typeof(Debug), new Action<object>(Log).Method);
+        Action undo = Engine.Instead(typeof(Debug), new Action<object>(Log).Method);
         Engine.On("Time::get_timeSinceLevelLoad", new AskTime(() => sinceLevelLoad));
         answers.Row("MemoryBucket", 300, _ => ABucket());
         answers.Row("SteamStatsAndAchievements", 200, _ => TheStats());
@@ -67,6 +67,7 @@ static class Achievements
         Engine.Instead(typeof(MatchmakingHandler), new Func<MatchmakingHandler, bool, bool>(Disconnect).Method);
         Engine.Instead(typeof(MatchmakingHandler), new Func<MatchmakingHandler, bool>(get_IsHost).Method);
         answers.Row("Controller.CheckForKick", 50, _ => Idle());
+        undo();
     }
 
     static bool get_Initialized() => isInitialized;
@@ -85,7 +86,7 @@ static class Achievements
         {
             string key = Dice.Of("a", "b", "c");
             int whole = Dice.Roll(9) - 4, turn = i;
-            float part = whole + 0.5f;
+            float part = (whole + 0.5f) / 7f;
             int what = Dice.Roll(14);
             told.Say(what, key, whole);
             Attempt(() => ChangeABucket(own, what, key, whole, part, turn));

@@ -39,8 +39,8 @@ InControl.BindingListenOptions.CallOnBindingRejected	inline	crates/incontrol/src
 InControl.BindingSource..ctor	inline	crates/incontrol/src/binding_source.rs::BindingSource::load	an enum of the four kinds	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.BindingSource.Equals	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.BindingSource.Equals#2	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.BindingSource.GetHashCode	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	the lists are searched, nothing is hashed
-InControl.BindingSource.GetState	inline	crates/incontrol/src/binding_source.rs::BindingSource::get_value	the value is not zero
+InControl.BindingSource.GetHashCode	port	crates/incontrol/src/binding_source.rs::BindingSource::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.BindingSource.GetState	port	crates/incontrol/src/binding_source.rs::BindingSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.BindingSource.GetValue	port	crates/incontrol/src/binding_source.rs::BindingSource::get_value		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.BindingSource.Load	port	crates/incontrol/src/binding_source.rs::BindingSource::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.BindingSource.Save	port	crates/incontrol/src/binding_source.rs::BindingSource::save		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -59,12 +59,20 @@ InControl.BindingSourceListener.Reset	port	crates/incontrol/src/binding_source_l
 InControl.BuffaloClassicAmazonProfile..ctor	port	crates/incontrol/src/profiles/brands_a_to_f.rs#buffalo_classic_amazon_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.BuffaloClassicAmazonProfile
 InControl.BuffaloClassicMacProfile..ctor	port	crates/incontrol/src/profiles/brands_a_to_f.rs#buffalo_classic_mac_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.BuffaloClassicMacProfile
 InControl.BuffaloClassicWinProfile..ctor	port	crates/incontrol/src/profiles/brands_a_to_f.rs#buffalo_classic_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.BuffaloClassicWinProfile
+InControl.CustomInputDeviceProfile..cctor	inline	crates/incontrol/src/custom_input_device_profile.rs#key_code_button	constants	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.CustomInputDeviceProfile..ctor	port	crates/incontrol/src/custom_input_device_profile.rs#custom_input_device_profile		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.CustomInputDeviceProfile.HasJoystickName	inline	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::has_joystick_name	it has no names to look for	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.CustomInputDeviceProfile.HasJoystickOrRegexName	inline	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::has_joystick_or_regex_name	it has no names to look for	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.CustomInputDeviceProfile.HasLastResortRegex	inline	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::has_last_resort_regex	it has no names to look for	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.CustomInputDeviceProfile.KeyCodeButton	port	crates/incontrol/src/custom_input_device_profile.rs#key_code_button		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.CustomInputDeviceProfile.KeyCodeComboButton	port	crates/incontrol/src/custom_input_device_profile.rs#key_code_combo_button		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.CustomInputDeviceProfile.get_IsJoystick	inline	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::is_joystick	it has no names to look for	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.DeviceBindingSource..ctor	inline	crates/incontrol/src/binding_source.rs::BindingSource::load	a variant of the enum	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.DeviceBindingSource..ctor#2	inline	crates/incontrol/src/binding_source.rs::BindingSource::load	a variant of the enum	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.DeviceBindingSource.Equals	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.DeviceBindingSource.Equals#2	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.DeviceBindingSource.GetHashCode	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	the lists are searched, nothing is hashed
-InControl.DeviceBindingSource.GetState	inline	crates/incontrol/src/binding_source.rs::BindingSource::get_value	the value is not zero
+InControl.DeviceBindingSource.GetHashCode	port	crates/incontrol/src/binding_source.rs::BindingSource::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.DeviceBindingSource.GetState	port	crates/incontrol/src/binding_source.rs::BindingSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.DeviceBindingSource.GetValue	port	crates/incontrol/src/binding_source.rs::BindingSource::get_value		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.DeviceBindingSource.Load	port	crates/incontrol/src/binding_source.rs::BindingSource::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.DeviceBindingSource.Save	port	crates/incontrol/src/binding_source.rs::BindingSource::save		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -115,10 +123,22 @@ InControl.GenericBlackBerryProfile..ctor	port	crates/incontrol/src/profiles/bran
 InControl.GenericLinuxProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#generic_linux_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.GenericLinuxProfile
 InControl.GreenThrottleAtlasAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#green_throttle_atlas_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.GreenThrottleAtlasAndroidProfile
 InControl.HamaBlackForceWinProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#hama_black_force_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.HamaBlackForceWinProfile
-InControl.InControlManager.OnSceneWasLoaded	inline	crates/game/src/game.rs::Game::were_the_buttons_read_already	the second update of the frame turns a new press into a held button
+InControl.InControlException..ctor#2	port	crates/incontrol/src/in_control_exception.rs::InControlException::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
+InControl.InControlException..ctor#3	port	crates/incontrol/src/in_control_exception.rs::InControlException::with_inner		recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
+InControl.InControlManager..ctor	port	crates/incontrol/src/in_control_manager.rs::InControlManager::default		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.FixedUpdate	port	crates/incontrol/src/in_control_manager.rs::InControlManager::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.LogMessage	port	crates/incontrol/src/in_control_manager.rs::InControlManager::log_message		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.OnApplicationFocus	inline	crates/incontrol/src/input_manager.rs::InputManager::on_application_focus	only passes it on	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.OnApplicationPause	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::update	nothing happens	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.OnApplicationQuit	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	only passes it on	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.OnDisable	port	crates/incontrol/src/in_control_manager.rs::InControlManager::on_disable		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.OnEnable	port	crates/incontrol/src/in_control_manager.rs::InControlManager::on_enable		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.OnSceneWasLoaded	port	crates/incontrol/src/in_control_manager.rs::InControlManager::on_scene_was_loaded		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InControlManager.Update	port	crates/incontrol/src/in_control_manager.rs::InControlManager::update		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputControl..cctor	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	a control that is not there is None	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControl..ctor	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	a control that is not there is None	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControl..ctor#2	port	crates/incontrol/src/input_control.rs::InputControl::new		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputControl..ctor#3	port	crates/incontrol/src/input_control.rs::InputControl::with_passive		recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.InputControl.SetZeroTick	port	crates/incontrol/src/input_control.rs::InputControl::set_zero_tick		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControl.get_Handle	inline	crates/incontrol/src/input_control.rs::InputControl::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControl.get_IsAnalog	port	crates/incontrol/src/input_control.rs::InputControl::is_analog		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -135,6 +155,7 @@ InControl.InputControlMapping.MapValue	port	crates/incontrol/src/input_control_m
 InControl.InputControlMapping.get_Handle	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a field; every profile gives one	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputControlMapping.set_Handle	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputControlState.Reset	inline	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::start	the default	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputControlState.Set	port	crates/incontrol/src/input_control_state.rs::InputControlState::set		recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.InputControlState.Set#2	port	crates/incontrol/src/input_control_state.rs::InputControlState::set_value		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControlState.Set#3	port	crates/incontrol/src/input_control_state.rs::InputControlState::set_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputControlState.op_Equality	port	crates/incontrol/src/input_control_state.rs::InputControlState::is_the_same_as		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -148,16 +169,19 @@ InControl.InputDevice..ctor#3	port	crates/incontrol/src/input_device.rs::InputDe
 InControl.InputDevice.AddAliasControls	port	crates/incontrol/src/input_device.rs::InputDevice::add_alias_controls		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.AddControl	port	crates/incontrol/src/input_device.rs::InputDevice::add_control		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.AddControl#2	port	crates/incontrol/src/input_device.rs::InputDevice::add_analog		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.InputDevice.AnalogSnapshotEntry.TrackMinMaxValue	port	crates/incontrol/src/unity_input_device.rs::AnalogSnapshotEntry::track_min_max_value		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputDevice.AnalogSnapshotEntry.TrackMinMaxValue	port	crates/incontrol/src/analog_snapshot.rs::AnalogSnapshotEntry::track_min_max_value		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.InputDevice.AnyCommandControlIsPressed	port	crates/incontrol/src/input_device.rs::InputDevice::any_command_control_is_pressed		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.ClearControls	port	crates/incontrol/src/input_device.rs::InputDevice::clear_controls		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputDevice.ClearInputState	port	crates/incontrol/src/input_device.rs::InputDevice::clear_input_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.Commit	port	crates/incontrol/src/input_device.rs::InputDevice::commit		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.CommitLeftStick	port	crates/incontrol/src/input_device.rs::InputDevice::commit_left_stick		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.CommitRightStick	port	crates/incontrol/src/input_device.rs::InputDevice::commit_right_stick		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.ExpireControlCache	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	no control is remembered	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.GetControl	port	crates/incontrol/src/input_device.rs::InputDevice::get_control		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.InputDevice.GetFirstPressedAnalog	port	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::get_first_pressed_analog		recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.InputDevice.GetFirstPressedButton	port	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::get_first_pressed_button		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputDevice.GetControlByName	port	crates/incontrol/src/input_device.rs::InputDevice::get_control_by_name		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.InputDevice.GetFirstPressedAnalog	port	crates/incontrol/src/analog_snapshot.rs::AnalogSnapshot::get_first_pressed_analog		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputDevice.GetFirstPressedButton	port	crates/incontrol/src/analog_snapshot.rs#get_first_pressed_button		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputDevice.GetInputControlTypeByName	port	crates/incontrol/src/input_device.rs#get_input_control_type_by_name		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.InputDevice.HasControl	port	crates/incontrol/src/input_device.rs::InputDevice::has_control		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.LastChangedAfter	inline	crates/incontrol/src/input_manager.rs::InputManager::update_active_device	compares the two ticks	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.OnAttached	port	crates/incontrol/src/input_device.rs::InputDevice::on_attached		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -170,8 +194,10 @@ InControl.InputDevice.ReadRawButtonState	inline	crates/incontrol/src/unity_input
 InControl.InputDevice.RemoveAliasControls	port	crates/incontrol/src/input_device.rs::InputDevice::remove_alias_controls		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.RemoveControl	inline	crates/incontrol/src/input_device.rs::InputDevice::remove_alias_controls	only the sticks and Command are ever taken away	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.RequestActivation	port	crates/incontrol/src/input_device.rs::InputDevice::request_activation		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
-InControl.InputDevice.StopVibration	inline	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::update	only an XInput device vibrates
-InControl.InputDevice.TakeSnapshot	port	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::take_snapshot		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputDevice.SetLightColor#2	port	crates/incontrol/src/input_manager.rs::InputManager::set_light_to_color		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputDevice.StopLightFlash	port	crates/incontrol/src/input_manager.rs::InputManager::stop_light_flash		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputDevice.StopVibration	port	crates/incontrol/src/input_manager.rs::InputManager::stop_vibration		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputDevice.TakeSnapshot	port	crates/incontrol/src/analog_snapshot.rs::AnalogSnapshot::take_snapshot		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.InputDevice.Update	inline	crates/incontrol/src/input_manager.rs::InputManager::update_devices	every kind has its own	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.UpdateLeftStickWithRawValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_left_stick_with_raw_value		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.UpdateLeftStickWithValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_left_stick_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -179,6 +205,7 @@ InControl.InputDevice.UpdateRightStickWithRawValue	port	crates/incontrol/src/inp
 InControl.InputDevice.UpdateRightStickWithValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_right_stick_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.UpdateWithState	port	crates/incontrol/src/input_device.rs::InputDevice::update_with_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.UpdateWithValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.Vibrate#2	port	crates/incontrol/src/input_manager.rs::InputManager::vibrate_evenly		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputDevice.get_Action1	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	asks for the control by its type	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_Action2	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	asks for the control by its type	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_Action3	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	asks for the control by its type	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -204,6 +231,7 @@ InControl.InputDevice.get_DPadY	inline	crates/incontrol/src/input_device.rs::Inp
 InControl.InputDevice.get_DeviceClass	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_DeviceStyle	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_Direction	port	crates/incontrol/src/input_device.rs::InputDevice::direction		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.get_GUID	inline	crates/incontrol/src/guid.rs::Guid::new_guid	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.InputDevice.get_IsAttached	port	crates/incontrol/src/input_device.rs::InputDevice::is_attached		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_IsKnown	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_IsSupportedOnThisPlatform	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::add_system_device_profiles	the managers only make devices that are supported	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -245,6 +273,7 @@ InControl.InputDevice.set_ControlsByTarget	inline	crates/incontrol/src/input_dev
 InControl.InputDevice.set_DPad	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_DeviceClass	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_DeviceStyle	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.set_GUID	inline	crates/incontrol/src/guid.rs::Guid::new_guid	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.InputDevice.set_IsAttached	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_LastChangeTick	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_LeftStick	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -253,15 +282,19 @@ InControl.InputDevice.set_Name	inline	crates/incontrol/src/input_device.rs::Inpu
 InControl.InputDevice.set_RawSticks	inline	crates/incontrol/src/input_device.rs::InputDevice::with_raw_sticks	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.set_RightStick	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_SortOrder	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDeviceManager..ctor	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::new	each manager has its own list	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputDeviceProfile..cctor	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::hide_devices_with_profiles	a list of names	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDeviceProfile..ctor	port	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
-InControl.InputDeviceProfile.get_AnalogCount	port	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::analog_count
+InControl.InputDeviceProfile.Hide	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::hide_devices_with_profiles	a list of names	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDeviceProfile.get_AnalogCount	port	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::analog_count		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.InputDeviceProfile.get_AnalogMappings	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
-InControl.InputDeviceProfile.get_ButtonCount	port	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::button_count
+InControl.InputDeviceProfile.get_ButtonCount	port	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::button_count		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.InputDeviceProfile.get_ButtonMappings	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputDeviceProfile.get_DeviceClass	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputDeviceProfile.get_DeviceStyle	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputDeviceProfile.get_ExcludePlatforms	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputDeviceProfile.get_IncludePlatforms	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
+InControl.InputDeviceProfile.get_IsHidden	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::detect_joystick_device	a list of names	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDeviceProfile.get_IsSupportedOnThisPlatform	port	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::is_supported_on_this_platform	the build of Windows is a value of Platform	recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.InputDeviceProfile.get_LowerDeadZone	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputDeviceProfile.get_MaxSystemBuildNumber	inline	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default	a field	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
@@ -299,9 +332,11 @@ InControl.InputManager.DestroyDeviceManagers	inline	crates/incontrol/src/input_m
 InControl.InputManager.DestroyDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	empties the list	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.DetachDevice	port	crates/incontrol/src/input_manager.rs::AttachedDevices::detach_device		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.DetachPlayerActionSet	port	crates/incontrol/src/input_manager.rs::InputManager::detach_player_action_set		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputManager.GetDeviceManager	inline	crates/incontrol/src/input_manager.rs::InputManager::native_input_device_manager	a function for each	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.HasDeviceManager	inline	crates/incontrol/src/input_manager.rs::InputManager::native_input_device_manager	a function for each	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.HideDevicesWithProfile	port	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::hide_devices_with_profiles		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.OnApplicationFocus	port	crates/incontrol/src/input_manager.rs::InputManager::on_application_focus		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.InputManager.OnApplicationQuit	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	calls it
+InControl.InputManager.OnApplicationQuit	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	only passes it on	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.OnLevelWasLoaded	port	crates/incontrol/src/input_manager.rs::InputManager::on_level_was_loaded		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.Reload	port	crates/incontrol/src/input_manager.rs::InputManager::reload		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.Reset	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	the old name	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -316,41 +351,73 @@ InControl.InputManager.UpdateDeviceManagers	port	crates/incontrol/src/input_mana
 InControl.InputManager.UpdateDevices	port	crates/incontrol/src/input_manager.rs::InputManager::update_devices		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.UpdateInternal	port	crates/incontrol/src/input_manager.rs::InputManager::update_internal		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.UpdatePlayerActionSets	port	crates/incontrol/src/input_manager.rs::InputManager::update_player_action_sets		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputManager.add_OnActiveDeviceChanged	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.add_OnCommitDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::enable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputManager.add_OnDeviceAttached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.add_OnDeviceDetached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.add_OnReset	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	who resets it goes on after it	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.add_OnSetup	inline	crates/incontrol/src/input_manager.rs::InputManager::enable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.InputManager.add_OnUpdate	inline	crates/incontrol/src/input_manager.rs::InputManager::update_internal	it says whether it updated	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.add_OnUpdateDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::enable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputManager.get_ActiveDevice	port	crates/incontrol/src/input_manager.rs::InputManager::active_device		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_AnyKeyIsPressed	port	crates/incontrol/src/input_manager.rs::InputManager::any_key_is_pressed		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.InputManager.get_CommandWasPressed	port	crates/incontrol/src/input_manager.rs::InputManager::command_was_pressed		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_CurrentTick	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.get_EnableICade	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.get_EnableNativeInput	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.get_EnableXInput	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.get_Enabled	port	crates/incontrol/src/input_manager.rs::InputManager::enabled		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_InvertYAxis	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_IsSetup	inline	crates/incontrol/src/input_manager.rs::InputManager::new	setup is what makes a manager	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_MenuWasPressed	inline	crates/incontrol/src/input_manager.rs::InputManager::command_was_pressed	the old name	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.get_NativeInputEnableXInput	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.get_NativeInputPreventSleep	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.get_NativeInputUpdateRate	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.get_Platform	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_SuspendInBackground	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_UnityVersion	inline	crates/incontrol/src/version_info.rs::VersionInfo::unity_version	a constant	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.get_XInputBufferSize	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.get_XInputUpdateRate	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.remove_OnActiveDeviceChanged	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.remove_OnCommitDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::disable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
-InControl.InputManager.remove_OnDeviceAttached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed
-InControl.InputManager.remove_OnDeviceDetached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed
+InControl.InputManager.remove_OnDeviceAttached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.remove_OnDeviceDetached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.remove_OnReset	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	who resets it goes on after it	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.remove_OnSetup	inline	crates/incontrol/src/input_manager.rs::InputManager::disable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.InputManager.remove_OnUpdate	inline	crates/incontrol/src/input_manager.rs::InputManager::update_internal	it says whether it updated	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.remove_OnUpdateDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::disable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputManager.set_ActiveDevice	inline	crates/incontrol/src/input_manager.rs::InputManager::update_active_device	no device is None	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.set_CommandWasPressed	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.set_EnableICade	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.set_EnableNativeInput	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.set_EnableXInput	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.set_Enabled	port	crates/incontrol/src/input_manager.rs::InputManager::set_enabled		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.set_InvertYAxis	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.set_IsSetup	inline	crates/incontrol/src/input_manager.rs::InputManager::new	setup is what makes a manager	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.set_NativeInputEnableXInput	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.set_NativeInputPreventSleep	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.set_NativeInputUpdateRate	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputManager.set_Platform	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.set_SuspendInBackground	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.set_XInputBufferSize	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.InputManager.set_XInputUpdateRate	inline	crates/incontrol/src/in_control_manager.rs::InControlManager::options	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.InputRange..cctor	inline	crates/incontrol/src/input_range.rs::InputRange::remap	the ranges are constants	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputRange..ctor	inline	crates/incontrol/src/input_range.rs::InputRange::remap	the ranges are constants	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputRange..ctor#2	inline	crates/incontrol/src/input_range.rs::InputRange::remap	the ranges are constants	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputRange.Excludes	port	crates/incontrol/src/input_range.rs::InputRange::excludes		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
-InControl.InputRange.Includes	port	crates/incontrol/src/input_range.rs::InputRange::includes
+InControl.InputRange.Includes	port	crates/incontrol/src/input_range.rs::InputRange::includes		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.InputRange.Remap	port	crates/incontrol/src/input_range.rs::InputRange::remap		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.InputRange.Remap#2	inline	crates/incontrol/src/input_range.rs::InputRange::remap	the ranges are constants	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
+InControl.Internal.CodeWriter..ctor	inline	crates/incontrol/src/code_writer.rs::CodeWriter::append	the default	recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.Append	port	crates/incontrol/src/code_writer.rs::CodeWriter::append		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.Append#2	port	crates/incontrol/src/code_writer.rs::CodeWriter::append_trimmed		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.AppendFormat	port	crates/incontrol/src/code_writer.rs::CodeWriter::append_format		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.AppendLine	port	crates/incontrol/src/code_writer.rs::CodeWriter::append_line		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.AppendLine#2	port	crates/incontrol/src/code_writer.rs::CodeWriter::append_lines		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.AppendLineFormat	port	crates/incontrol/src/code_writer.rs::CodeWriter::append_line_format		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.DecreaseIndent	port	crates/incontrol/src/code_writer.rs::CodeWriter::decrease_indent		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.IncreaseIndent	port	crates/incontrol/src/code_writer.rs::CodeWriter::increase_indent		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
+InControl.Internal.CodeWriter.ToString	port	crates/incontrol/src/code_writer.rs::CodeWriter::fmt		recorded in crates/game/tests/scripts/answers.tsv#InControl.CodeWriter
 InControl.IpegaPG9023AndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#ipega_pg9023_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.IpegaPG9023AndroidProfile
 InControl.IpegaPG9025AndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#ipega_pg9025_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.IpegaPG9025AndroidProfile
 InControl.KeyBindingSource..ctor	inline	crates/incontrol/src/binding_source.rs::BindingSource::load	a variant of the enum	recorded in crates/incontrol/tests/actions.tsv#6000
@@ -358,8 +425,8 @@ InControl.KeyBindingSource..ctor#2	inline	crates/incontrol/src/binding_source.rs
 InControl.KeyBindingSource..ctor#3	inline	crates/incontrol/src/binding_source.rs::BindingSource::load	a variant of the enum	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyBindingSource.Equals	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyBindingSource.Equals#2	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.KeyBindingSource.GetHashCode	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	the lists are searched, nothing is hashed
-InControl.KeyBindingSource.GetState	inline	crates/incontrol/src/binding_source.rs::BindingSource::get_value	the value is not zero
+InControl.KeyBindingSource.GetHashCode	port	crates/incontrol/src/binding_source.rs::BindingSource::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.KeyBindingSource.GetState	port	crates/incontrol/src/binding_source.rs::BindingSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.KeyBindingSource.GetValue	port	crates/incontrol/src/binding_source.rs::BindingSource::get_value		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyBindingSource.Load	port	crates/incontrol/src/binding_source.rs::BindingSource::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyBindingSource.Save	port	crates/incontrol/src/binding_source.rs::BindingSource::save		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -384,18 +451,18 @@ InControl.KeyCombo.AndNot	port	crates/incontrol/src/key_combo.rs::KeyCombo::and_
 InControl.KeyCombo.Clear	inline	crates/incontrol/src/key_combo.rs::KeyCombo::detect	a new one	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.Detect	port	crates/incontrol/src/key_combo.rs::KeyCombo::detect		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.Equals	inline	crates/incontrol/src/key_combo.rs::KeyCombo::eq	the same as the operator	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.KeyCombo.Get	inline	crates/incontrol/src/key_combo.rs::KeyCombo::get_include	the old name
-InControl.KeyCombo.GetExclude	port	crates/incontrol/src/key_combo.rs::KeyCombo::get_exclude
+InControl.KeyCombo.Get	inline	crates/incontrol/src/key_combo.rs::KeyCombo::get_include	another name for it	recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.KeyCombo.GetExclude	port	crates/incontrol/src/key_combo.rs::KeyCombo::get_exclude		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.KeyCombo.GetExcludeInt	inline	crates/incontrol/src/key_combo.rs::Keys::infos	for both lists	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.KeyCombo.GetHashCode	inline	crates/incontrol/src/key_combo.rs::KeyCombo::eq	nothing is hashed
-InControl.KeyCombo.GetInclude	port	crates/incontrol/src/key_combo.rs::KeyCombo::get_include
+InControl.KeyCombo.GetHashCode	port	crates/incontrol/src/key_combo.rs::KeyCombo::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.KeyCombo.GetInclude	port	crates/incontrol/src/key_combo.rs::KeyCombo::get_include		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.KeyCombo.GetIncludeInt	inline	crates/incontrol/src/key_combo.rs::Keys::infos	for both lists	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.Load	port	crates/incontrol/src/key_combo.rs::KeyCombo::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.Save	port	crates/incontrol/src/key_combo.rs::KeyCombo::save		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.ToString	port	crates/incontrol/src/key_combo.rs::KeyCombo::name		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.With	port	crates/incontrol/src/key_combo.rs::KeyCombo::with		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.get_Count	inline	crates/incontrol/src/key_combo.rs::KeyCombo::include_count	the old name	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.KeyCombo.get_ExcludeCount	port	crates/incontrol/src/key_combo.rs::KeyCombo::exclude_count
+InControl.KeyCombo.get_ExcludeCount	port	crates/incontrol/src/key_combo.rs::KeyCombo::exclude_count		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.KeyCombo.get_IncludeCount	port	crates/incontrol/src/key_combo.rs::KeyCombo::include_count		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.get_IsPressed	port	crates/incontrol/src/key_combo.rs::KeyCombo::is_pressed		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyCombo.op_Equality	port	crates/incontrol/src/key_combo.rs::KeyCombo::eq		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -408,6 +475,11 @@ InControl.KeyInfo.get_IsPressed	port	crates/incontrol/src/key_info.rs::KeyInfo::
 InControl.KeyInfo.get_Key	inline	crates/incontrol/src/key_info.rs#info	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.KeyInfo.get_Name	inline	crates/incontrol/src/key_info.rs#info	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.LevelUpBlackHawkWinProfile..ctor	port	crates/incontrol/src/profiles/brands_g_to_l.rs#level_up_black_hawk_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.LevelUpBlackHawkWinProfile
+InControl.Logger.LogError	port	crates/incontrol/src/logger.rs::Logger::log_error		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.Logger.LogInfo	port	crates/incontrol/src/logger.rs::Logger::log_info		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.Logger.LogWarning	port	crates/incontrol/src/logger.rs::Logger::log_warning		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.Logger.add_OnLogMessage	inline	crates/incontrol/src/logger.rs::Logger::log	a flag and a list	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.Logger.remove_OnLogMessage	inline	crates/incontrol/src/logger.rs::Logger::log	a flag and a list	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.LogitechF310LinuxProfile..ctor	port	crates/incontrol/src/profiles/logitech.rs#logitech_f310_linux_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.LogitechF310LinuxProfile
 InControl.LogitechF310ModeDMacProfile..ctor	port	crates/incontrol/src/profiles/logitech.rs#logitech_f310_mode_d_mac_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.LogitechF310ModeDMacProfile
 InControl.LogitechF310ModeDWinProfile..ctor	port	crates/incontrol/src/profiles/logitech.rs#logitech_f310_mode_d_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.LogitechF310ModeDWinProfile
@@ -428,6 +500,8 @@ InControl.LogitechWingManWinProfile..ctor	port	crates/incontrol/src/profiles/log
 InControl.MadCatzCTRLRAmazonProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#mad_catz_ctrlr_amazon_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.MadCatzCTRLRAmazonProfile
 InControl.MadCatzCTRLRAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#mad_catz_ctrlr_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.MadCatzCTRLRAndroidProfile
 InControl.MadCatzMicroCTRLRAmazonProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#mad_catz_micro_ctrlr_amazon_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.MadCatzMicroCTRLRAmazonProfile
+InControl.MarshalUtility..cctor	inline	crates/incontrol/src/marshal_utility.rs#copy	nothing has to lie between	recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
+InControl.MarshalUtility.Copy	port	crates/incontrol/src/marshal_utility.rs#copy		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
 InControl.MaxFireBlaze5Profile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#max_fire_blaze5_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.MaxFireBlaze5Profile
 InControl.MogaHeroPowerAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#moga_hero_power_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.MogaHeroPowerAndroidProfile
 InControl.MogaProAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#moga_pro_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.MogaProAndroidProfile
@@ -441,8 +515,8 @@ InControl.MouseBindingSource..ctor#2	inline	crates/incontrol/src/binding_source.
 InControl.MouseBindingSource.ButtonIsPressed	port	crates/incontrol/src/mouse.rs::Mouse::button_is_pressed		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.MouseBindingSource.Equals	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.MouseBindingSource.Equals#2	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.MouseBindingSource.GetHashCode	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	the lists are searched, nothing is hashed
-InControl.MouseBindingSource.GetState	inline	crates/incontrol/src/binding_source.rs::BindingSource::get_value	the value is not zero
+InControl.MouseBindingSource.GetHashCode	port	crates/incontrol/src/binding_source.rs::BindingSource::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.MouseBindingSource.GetState	port	crates/incontrol/src/binding_source.rs::BindingSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.MouseBindingSource.GetValue	port	crates/incontrol/src/mouse.rs::Mouse::get_value		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.MouseBindingSource.Load	port	crates/incontrol/src/binding_source.rs::BindingSource::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.MouseBindingSource.SafeGetMouseButton	inline	crates/incontrol/src/mouse.rs::Mouse::button_is_pressed	a button that is not there is not pressed	recorded in crates/incontrol/tests/actions.tsv#6000
@@ -463,19 +537,57 @@ InControl.NVidiaShieldWin10Profile..ctor	port	crates/incontrol/src/profiles/bran
 InControl.NVidiaShieldWinProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#n_vidia_shield_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.NVidiaShieldWinProfile
 InControl.NatecGenesisP44Profile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#natec_genesis_p44_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.NatecGenesisP44Profile
 InControl.NativeAnalogSource..ctor	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.NativeProfile.Xbox360DriverMacProfile
+InControl.NativeAnalogSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeAnalogSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.NativeButtonSource..ctor	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.NativeProfile.Xbox360DriverMacProfile
-InControl.NativeDeviceInfo.HasSameLocation	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_location
-InControl.NativeDeviceInfo.HasSameProductID	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_product_id
-InControl.NativeDeviceInfo.HasSameSerialNumber	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_serial_number
-InControl.NativeDeviceInfo.HasSameVendorID	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_vendor_id
-InControl.NativeDeviceInfo.HasSameVersionNumber	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_version_number
+InControl.NativeButtonSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeButtonSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeDeviceInfo.HasSameLocation	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_location		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeDeviceInfo.HasSameProductID	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_product_id		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeDeviceInfo.HasSameSerialNumber	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_serial_number		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeDeviceInfo.HasSameVendorID	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_vendor_id		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeDeviceInfo.HasSameVersionNumber	port	crates/incontrol/src/native_device_info.rs::NativeDeviceInfo::has_same_version_number		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.FloatToByte	port	crates/incontrol/src/native_input_device.rs#float_to_byte		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.HasSameLocation	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::has_same_location		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.HasSameProductID	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::has_same_product_id		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.HasSameSerialNumber	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::has_same_serial_number		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.HasSameVendorID	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::has_same_vendor_id		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.HasSameVersionNumber	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::has_same_version_number		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.Initialize	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::initialize		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.Initialize#2	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::initialize_again		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.ReadRawAnalogValue	port	crates/incontrol/src/native_input_device.rs::NativeState::read_raw_analog_value		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.ReadRawButtonState	port	crates/incontrol/src/native_input_device.rs::NativeState::read_raw_button_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.SetLightColor	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::set_light_color		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.SetLightFlash	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::set_light_flash		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.Update	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::update		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.Vibrate	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::vibrate		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.get_Handle	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::handle		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.get_Info	port	crates/incontrol/src/native_input_device.rs::NativeInputDevice::info		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.get_IsKnown	inline	crates/incontrol/src/native_input_device.rs::NativeInputDevice::initialize	a flag	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.get_IsSupportedOnThisPlatform	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::add_system_device_profiles	only profiles of this platform are kept	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.get_NumUnknownAnalogs	port	crates/incontrol/src/native_input_device.rs::NativeState::num_unknown_analogs		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.get_NumUnknownButtons	port	crates/incontrol/src/native_input_device.rs::NativeState::num_unknown_buttons		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.set_Handle	inline	crates/incontrol/src/native_input_device.rs::NativeInputDevice::initialize	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDevice.set_Info	inline	crates/incontrol/src/native_input_device.rs::NativeInputDevice::initialize	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager..ctor	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::new		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0..ctor	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::profile_for	the compiler wrote this part of the search	recorded in crates/incontrol/tests/matching.tsv#native
-InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0.<>m__0	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::profile_for	the game has no profiles of its own
+InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0.<>m__0	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::profile_for		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0.<>m__1	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::profile_for		recorded in crates/incontrol/tests/matching.tsv#native
-InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0.<>m__2	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::profile_for	the game has no profiles of its own
+InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0.<>m__2	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::profile_for		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0.<>m__3	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::profile_for		recorded in crates/incontrol/tests/matching.tsv#native
 InControl.NativeInputDeviceManager.AddSystemDeviceProfile	inline	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::add_system_device_profiles		recorded in crates/incontrol/tests/matching.tsv#native
 InControl.NativeInputDeviceManager.AddSystemDeviceProfiles	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::add_system_device_profiles		recorded in crates/incontrol/tests/matching.tsv#native
+InControl.NativeInputDeviceManager.AttachDevice	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::attach_device		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.CheckPlatformSupport	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::check_platform_support		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.Destroy	inline	crates/incontrol/src/input_manager.rs::InputManager::reset_internal	the library stops	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.DetachDevice	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::detach_device		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.DetectDevice	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::detect_device		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.Enable	port	crates/incontrol/src/input_manager.rs::InputManager::enable_native_input		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.FindAttachedDevice	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::find_attached_device		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.FindDetachedDevice	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::find_detached_device		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.NextPowerOfTwo	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::next_power_of_two		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
+InControl.NativeInputDeviceManager.SystemFindDetachedDevice	port	crates/incontrol/src/native_input_device_manager.rs#system_find_detached_device		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.NativeInputDeviceManager.Update	port	crates/incontrol/src/native_input_device_manager.rs::NativeInputDeviceManager::update		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.NativeInputDeviceMatcher..ctor	inline	crates/incontrol/src/native_input_device_matcher.rs#usb	the values a matcher starts with	recorded in crates/incontrol/tests/matching.tsv#native
 InControl.NativeInputDeviceMatcher.Matches	port	crates/incontrol/src/native_input_device_matcher.rs::NativeInputDeviceMatcher::matches		recorded in crates/incontrol/tests/matching.tsv#native
 InControl.NativeInputDeviceProfile..ctor	port	crates/incontrol/src/native_input_device_profile.rs::NativeInputDeviceProfile::new		recorded in crates/incontrol/tests/profiles.tsv#InControl.NativeProfile.Xbox360DriverMacProfile
@@ -634,6 +746,7 @@ InControl.NykoPlayPadProAmazonProfile..ctor	port	crates/incontrol/src/profiles/b
 InControl.OneAxisInputControl..ctor	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::default		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.ClearInputState	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::clear_input_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.Commit	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::commit		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.OneAxisInputControl.CommitWithSides	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::commit_with_sides		recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.OneAxisInputControl.CommitWithState	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::commit_with_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.CommitWithValue	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::commit_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.PrepareForUpdate	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::prepare_for_update		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -666,6 +779,12 @@ InControl.OneAxisInputControl.set_StateThreshold	port	crates/incontrol/src/one_a
 InControl.OneAxisInputControl.set_UpdateTick	inline	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::commit	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.set_UpperDeadZone	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::set_upper_dead_zone		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OuyaAmazonProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#ouya_amazon_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.OuyaAmazonProfile
+InControl.OuyaEverywhereDevice..ctor	port	crates/incontrol/src/ouya_everywhere_device.rs::OuyaEverywhereDevice::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.OuyaEverywhereDevice.get_DeviceIndex	port	crates/incontrol/src/ouya_everywhere_device.rs::OuyaEverywhereDevice::device_index		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.OuyaEverywhereDevice.get_IsConnected	port	crates/incontrol/src/ouya_everywhere_device.rs::OuyaEverywhereDevice::is_connected		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.OuyaEverywhereDevice.set_DeviceIndex	inline	crates/incontrol/src/ouya_everywhere_device.rs::OuyaEverywhereDevice::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.OuyaEverywhereDeviceManager..ctor	port	crates/incontrol/src/console_device_managers.rs::OuyaEverywhereDeviceManager::default		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.OuyaEverywhereDeviceManager.Update	port	crates/incontrol/src/console_device_managers.rs::OuyaEverywhereDeviceManager::update		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
 InControl.OuyaLinuxProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#ouya_linux_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.OuyaLinuxProfile
 InControl.OuyaWinProfile..ctor	port	crates/incontrol/src/profiles/brands_m_to_o.rs#ouya_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.OuyaWinProfile
 InControl.PlayStation2WinProfile..ctor	port	crates/incontrol/src/profiles/play_station.rs#play_station2_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.PlayStation2WinProfile
@@ -715,7 +834,7 @@ InControl.PlayerAction.StopListeningForBinding	port	crates/incontrol/src/player_
 InControl.PlayerAction.Update	port	crates/incontrol/src/player_action.rs::PlayerAction::update		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.UpdateBindings	inline	crates/incontrol/src/player_action.rs::PlayerAction::update	the first step of it	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.UpdateVisibleBindings	port	crates/incontrol/src/player_action.rs::PlayerAction::update_visible_bindings		recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerAction.add_OnLastInputTypeChanged	inline	crates/incontrol/src/player_action.rs::PlayerAction::update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerAction.add_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::add		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerAction.get_ActiveDevice	port	crates/incontrol/src/player_action.rs::PlayerAction::active_device		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.get_Bindings	port	crates/incontrol/src/player_action.rs::PlayerAction::bindings		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.get_Device	port	crates/incontrol/src/player_action.rs::PlayerAction::device		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -726,12 +845,14 @@ InControl.PlayerAction.get_Name	inline	crates/incontrol/src/player_action.rs::Pl
 InControl.PlayerAction.get_Owner	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::action	the set holds its actions	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.get_UnfilteredBindings	port	crates/incontrol/src/player_action.rs::PlayerAction::unfiltered_bindings		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.get_UpperDeadZone	inline	crates/incontrol/src/player_action.rs::PlayerAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerAction.remove_OnLastInputTypeChanged	inline	crates/incontrol/src/player_action.rs::PlayerAction::update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerAction.get_UserData	inline	crates/incontrol/src/player_action.rs::PlayerAction::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
+InControl.PlayerAction.remove_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::remove		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerAction.set_Device	port	crates/incontrol/src/player_action.rs::PlayerAction::set_device		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.set_LowerDeadZone	inline	crates/incontrol/src/player_action.rs::PlayerAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.set_Name	inline	crates/incontrol/src/player_action.rs::PlayerAction::new	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.set_Owner	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::create_player_action	the set holds its actions	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerAction.set_UpperDeadZone	inline	crates/incontrol/src/player_action.rs::PlayerAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.PlayerAction.set_UserData	inline	crates/incontrol/src/player_action.rs::PlayerAction::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.PlayerActionSet..ctor	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.AddPlayerAction	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::create_player_action	the second half of it	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.ClearInputState	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::clear_input_state		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -740,24 +861,25 @@ InControl.PlayerActionSet.CreatePlayerAction	port	crates/incontrol/src/player_ac
 InControl.PlayerActionSet.CreateTwoAxisPlayerAction	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::create_two_axis_player_action		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.Destroy	port	crates/incontrol/src/input_manager.rs::InputManager::detach_player_action_set		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.FindActiveDevice	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::find_active_device		recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerActionSet.GetPlayerActionByName	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::get_player_action_by_name
+InControl.PlayerActionSet.GetPlayerActionByName	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::get_player_action_by_name		recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.PlayerActionSet.HasBinding	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::has_binding		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.Load	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.RemoveBinding	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::remove_binding		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.Reset	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::reset		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.Save	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::save		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.Update	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::update		recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerActionSet.add_OnLastInputTypeChanged	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerActionSet.add_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::add		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerActionSet.get_Actions	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::actions		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.get_ActiveDevice	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::active_device		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.get_Device	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.get_Enabled	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.get_ExcludeDevices	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.get_IncludeDevices	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerActionSet.get_Item	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::get_player_action_by_name	the same, but it throws
+InControl.PlayerActionSet.get_Item	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::get_player_action_by_name	nothing where the original throws	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.PlayerActionSet.get_ListenOptions	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.get_UpdateTick	port	crates/incontrol/src/player_action_set.rs::PlayerActionSet::update_tick		recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerActionSet.remove_OnLastInputTypeChanged	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerActionSet.get_UserData	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
+InControl.PlayerActionSet.remove_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::remove		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerActionSet.set_Actions	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.set_Device	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.set_Enabled	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
@@ -765,28 +887,33 @@ InControl.PlayerActionSet.set_ExcludeDevices	inline	crates/incontrol/src/player_
 InControl.PlayerActionSet.set_IncludeDevices	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.set_ListenOptions	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerActionSet.set_UpdateTick	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.PlayerActionSet.set_UserData	inline	crates/incontrol/src/player_action_set.rs::PlayerActionSet::default	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.PlayerOneAxisAction..ctor	port	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::new		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerOneAxisAction.ProcessActionUpdate	port	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::process_action_update		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerOneAxisAction.Update	port	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::update		recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerOneAxisAction.add_OnLastInputTypeChanged	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::process_action_update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerOneAxisAction.add_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::add		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerOneAxisAction.get_LowerDeadZone	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerOneAxisAction.get_UpperDeadZone	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerOneAxisAction.remove_OnLastInputTypeChanged	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::process_action_update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerOneAxisAction.get_UserData	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
+InControl.PlayerOneAxisAction.remove_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::remove		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerOneAxisAction.set_LowerDeadZone	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerOneAxisAction.set_UpperDeadZone	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.PlayerOneAxisAction.set_UserData	inline	crates/incontrol/src/player_one_axis_action.rs::PlayerOneAxisAction::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.PlayerTwoAxisAction..ctor	port	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::new		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.ProcessActionUpdate	port	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::process_action_update		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.Update	port	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::update		recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerTwoAxisAction.add_OnLastInputTypeChanged	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::process_action_update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerTwoAxisAction.add_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::add		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerTwoAxisAction.get_InvertXAxis	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::new	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.get_InvertYAxis	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::new	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.get_LowerDeadZone	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.get_UpperDeadZone	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.PlayerTwoAxisAction.remove_OnLastInputTypeChanged	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::process_action_update	the last input is a field that anyone can compare; the game never listens
+InControl.PlayerTwoAxisAction.get_UserData	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
+InControl.PlayerTwoAxisAction.remove_OnLastInputTypeChanged	port	crates/incontrol/src/listeners.rs::Listeners::remove		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.PlayerTwoAxisAction.set_InvertXAxis	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::new	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.set_InvertYAxis	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::new	a field	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.set_LowerDeadZone	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.PlayerTwoAxisAction.set_UpperDeadZone	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::update	does nothing in the game either	recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.PlayerTwoAxisAction.set_UserData	inline	crates/incontrol/src/player_two_axis_action.rs::PlayerTwoAxisAction::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Controls
 InControl.RazerServalForgeTVProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#razer_serval_forge_tv_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.RazerServalForgeTVProfile
 InControl.RazerServalMacProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#razer_serval_mac_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.RazerServalMacProfile
 InControl.RedSamuraiAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#red_samurai_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.RedSamuraiAndroidProfile
@@ -795,6 +922,14 @@ InControl.RingBuffer`1.Dequeue	inline	crates/incontrol/src/x_input_device.rs::XI
 InControl.RingBuffer`1.Enqueue	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	holds one state, so the newest one comes out	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.SaitekAviatorWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#saitek_aviator_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SaitekAviatorWinProfile
 InControl.SamsungGP20AndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#samsung_gp20_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SamsungGP20AndroidProfile
+InControl.SingletonMonoBehavior`2..cctor	inline	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::new	no other thread asks	recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
+InControl.SingletonMonoBehavior`2.CreateInstance	port	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::create_instance		recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
+InControl.SingletonMonoBehavior`2.EnforceSingleton	port	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::enforce_singleton		recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
+InControl.SingletonMonoBehavior`2.EnforceSingletonComponent	port	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::enforce_singleton_component		recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
+InControl.SingletonMonoBehavior`2.GetInstance	port	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::get_instance		recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
+InControl.SingletonMonoBehavior`2.OnDestroy	port	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::on_destroy		recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
+InControl.SingletonMonoBehavior`2.get_Instance	port	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::get_instance		recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
+InControl.SingletonPrefabAttribute..ctor	inline	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::new	a name	recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
 InControl.SpeedlinkStrikeMacProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#speedlink_strike_mac_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SpeedlinkStrikeMacProfile
 InControl.SpeedlinkStrikeWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#speedlink_strike_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SpeedlinkStrikeWinProfile
 InControl.SteelSeriesFreeAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#steel_series_free_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SteelSeriesFreeAndroidProfile
@@ -803,6 +938,25 @@ InControl.SteelSeriesFreeMacProfile..ctor	port	crates/incontrol/src/profiles/bra
 InControl.SteelSeriesFreeWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#steel_series_free_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SteelSeriesFreeWinProfile
 InControl.SteelSeriesStratusXLAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#steel_series_stratus_xl_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SteelSeriesStratusXLAndroidProfile
 InControl.SteelSeriesStratusXLWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#steel_series_stratus_xl_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SteelSeriesStratusXLWinProfile
+InControl.TestInputManager..ctor	inline	crates/incontrol/src/test_input_manager.rs::TestInputManager::on_enable	the default	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.<OnEnable>m__0	inline	crates/incontrol/src/test_input_manager.rs::TestInputManager::add_log_message		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.<OnEnable>m__1	inline	crates/incontrol/src/test_input_manager.rs::TestInputManager::log_device_changes	one function for the three	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.<OnEnable>m__2	inline	crates/incontrol/src/test_input_manager.rs::TestInputManager::log_device_changes	one function for the three	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.<OnEnable>m__3	inline	crates/incontrol/src/test_input_manager.rs::TestInputManager::log_device_changes	one function for the three	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.CheckForPauseButton	port	crates/incontrol/src/test_input_manager.rs::TestInputManager::check_for_pause_button		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.DrawUnityInputDebugger	port	crates/incontrol/src/test_input_manager.rs::TestInputManager::draw_unity_input_debugger		recorded in crates/game/tests/scripts/answers.tsv#InControl.Debugger
+InControl.TestInputManager.HandleInputUpdate	port	crates/incontrol/src/test_input_manager.rs::TestInputManager::handle_input_update		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.OnDrawGizmos	port	crates/incontrol/src/test_input_manager.rs::TestInputManager::on_draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.OnEnable	port	crates/incontrol/src/test_input_manager.rs::TestInputManager::on_enable		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.OnGUI	port	crates/incontrol/src/test_input_manager.rs::TestInputManager::on_gui		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.SetColor	inline	crates/incontrol/src/test_input_manager.rs::Page::write_value	a field	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.TestInputManager.Update	port	crates/incontrol/src/test_input_manager.rs::TestInputManager::update		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
+InControl.ThreadSafeQueue`1..ctor	inline	crates/incontrol/src/thread_safe_queue.rs::ThreadSafeQueue::with_capacity	the default	recorded in crates/game/tests/scripts/answers.tsv#InControl.ThreadSafeQueue
+InControl.ThreadSafeQueue`1..ctor#2	port	crates/incontrol/src/thread_safe_queue.rs::ThreadSafeQueue::with_capacity		recorded in crates/game/tests/scripts/answers.tsv#InControl.ThreadSafeQueue
+InControl.ThreadSafeQueue`1.Dequeue	port	crates/incontrol/src/thread_safe_queue.rs::ThreadSafeQueue::dequeue		recorded in crates/game/tests/scripts/answers.tsv#InControl.ThreadSafeQueue
+InControl.ThreadSafeQueue`1.Dequeue#2	port	crates/incontrol/src/thread_safe_queue.rs::ThreadSafeQueue::dequeue_or_default		recorded in crates/game/tests/scripts/answers.tsv#InControl.ThreadSafeQueue
+InControl.ThreadSafeQueue`1.Dequeue#3	port	crates/incontrol/src/thread_safe_queue.rs::ThreadSafeQueue::dequeue_into		recorded in crates/game/tests/scripts/answers.tsv#InControl.ThreadSafeQueue
+InControl.ThreadSafeQueue`1.Enqueue	port	crates/incontrol/src/thread_safe_queue.rs::ThreadSafeQueue::enqueue		recorded in crates/game/tests/scripts/answers.tsv#InControl.ThreadSafeQueue
 InControl.Touch..cctor	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::create_touches	constants	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Touch..ctor	port	crates/incontrol/src/touch_controls/touch.rs::Touch::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Touch.Reset	port	crates/incontrol/src/touch_controls/touch.rs::Touch::reset		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
@@ -1006,7 +1160,7 @@ InControl.TouchUtility.RoundVector	port	crates/incontrol/src/touch_controls/touc
 InControl.TwoAxisInputControl..cctor	inline	crates/incontrol/src/input_device.rs::InputDevice::remove_alias_controls	a stick that is not there is a new one that nothing moves	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl..ctor	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::default		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.ClearInputState	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::clear_input_state		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.TwoAxisInputControl.Filter	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::filter
+InControl.TwoAxisInputControl.Filter	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::filter		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.TwoAxisInputControl.UpdateWithAxes	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::update_with_axes		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.get_Angle	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::angle		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.get_Down	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::default	a field	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -1031,7 +1185,7 @@ InControl.TwoAxisInputControl.get_X	inline	crates/incontrol/src/two_axis_input_c
 InControl.TwoAxisInputControl.get_Y	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::value	a part of the value	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.op_Implicit	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::is_pressed	the state	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.op_Implicit#2	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::value	the value	recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.TwoAxisInputControl.op_Implicit#3	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::value	the value
+InControl.TwoAxisInputControl.op_Implicit#3	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::value	the value	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.TwoAxisInputControl.set_Down	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::default	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.set_HasChanged	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::update_with_axes	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.set_Left	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::default	a field	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -1045,11 +1199,19 @@ InControl.TwoAxisInputControl.set_UpperDeadZone	port	crates/incontrol/src/two_ax
 InControl.TwoAxisInputControl.set_X	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::update_with_axes	a part of the value	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.set_Y	inline	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::update_with_axes	a part of the value	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.UnityAnalogSource..ctor	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
-InControl.UnityAnalogSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state
+InControl.UnityAnalogSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.UnityAnalogSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.UnityButtonSource..ctor	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.UnityButtonSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.UnityButtonSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.UnityGyroAxisSource..ctor	inline	crates/incontrol/src/unity_gyro.rs::UnityGyroAxisSource::calibrate	a new one measures again	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityGyroAxisSource..ctor#2	port	crates/incontrol/src/unity_gyro.rs::UnityGyroAxisSource::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityGyroAxisSource.ApplyDeadZone	port	crates/incontrol/src/unity_gyro.rs#apply_dead_zone		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityGyroAxisSource.Calibrate	port	crates/incontrol/src/unity_gyro.rs::UnityGyroAxisSource::calibrate		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityGyroAxisSource.GetAttitude	port	crates/incontrol/src/unity_gyro.rs::UnityGyroAxisSource::get_attitude		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityGyroAxisSource.GetAxis	port	crates/incontrol/src/unity_gyro.rs::UnityGyroAxisSource::get_axis		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityGyroAxisSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityGyroAxisSource.GetValue	port	crates/incontrol/src/unity_gyro.rs::UnityGyroAxisSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.UnityInputDevice..ctor	inline	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::new	calls the long one	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.UnityInputDevice..ctor#2	inline	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::new	calls the long one	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.UnityInputDevice..ctor#3	port	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::new		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -1068,9 +1230,9 @@ InControl.UnityInputDevice.get_NumUnknownButtons	inline	crates/incontrol/src/uni
 InControl.UnityInputDevice.set_JoystickId	inline	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.UnityInputDeviceManager..ctor	port	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::new		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0..ctor	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::profile_for	the compiler wrote this part of the search	recorded in crates/incontrol/tests/matching.tsv#unity
-InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0.<>m__0	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::profile_for	the game has no profiles of its own
+InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0.<>m__0	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::profile_for		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0.<>m__1	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::profile_for		recorded in crates/incontrol/tests/matching.tsv#unity
-InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0.<>m__2	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::profile_for	the game has no profiles of its own
+InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0.<>m__2	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::profile_for		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0.<>m__3	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::profile_for		recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.UnityInputDeviceManager.AddSystemDeviceProfile	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::add_system_device_profiles		recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.UnityInputDeviceManager.AddSystemDeviceProfiles	port	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::add_system_device_profiles		recorded in crates/incontrol/tests/matching.tsv#unity
@@ -1120,27 +1282,33 @@ InControl.UnityInputDeviceProfileBase.HasJoystickName	inline	crates/incontrol/sr
 InControl.UnityInputDeviceProfileBase.HasJoystickOrRegexName	inline	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::has_joystick_or_regex_name	abstract in the game	recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.UnityInputDeviceProfileBase.HasLastResortRegex	inline	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::has_last_resort_regex	abstract in the game	recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.UnityInputDeviceProfileBase.get_IsJoystick	inline	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::is_joystick	abstract in the game	recorded in crates/incontrol/tests/matching.tsv#unity
-InControl.UnityInputDeviceProfileBase.get_IsNotJoystick	port	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::is_not_joystick
+InControl.UnityInputDeviceProfileBase.get_IsNotJoystick	port	crates/incontrol/src/unity_input_device_profile.rs::UnityInputDeviceProfile::is_not_joystick		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.UnityInputDeviceProfileList..cctor	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::add_system_device_profiles	the list is UNITY_PROFILES	recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.UnityInputDeviceProfileList..ctor	inline	crates/incontrol/src/unity_input_device_manager.rs::UnityInputDeviceManager::add_system_device_profiles	the values a script starts with	recorded in crates/incontrol/tests/matching.tsv#unity
+InControl.UnityKeyCodeAxisSource..ctor#2	inline	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value	a value of InputControlSource	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityKeyCodeAxisSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityKeyCodeAxisSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityKeyCodeComboSource..ctor#2	inline	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value	a value of InputControlSource	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityKeyCodeComboSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityKeyCodeComboSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.UnityKeyCodeSource..ctor	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.AmazonFireTVProfile
 InControl.UnityKeyCodeSource..ctor#2	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.AmazonFireTVProfile
 InControl.UnityKeyCodeSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.UnityKeyCodeSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value
+InControl.UnityKeyCodeSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.UnityMouseAxisSource..ctor	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.InControl.XboxOneWin10AEProfile
-InControl.UnityMouseAxisSource..ctor#2	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.InControl.XboxOneWin10AEProfile
-InControl.UnityMouseAxisSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state
-InControl.UnityMouseAxisSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.UnityMouseAxisSource..ctor#2	inline	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value	a value of InputControlSource	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityMouseAxisSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityMouseAxisSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.UnityMouseButtonSource..ctor	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.InControl.XboxOneWin10AEProfile
-InControl.UnityMouseButtonSource..ctor#2	inline	crates/incontrol/src/input_control_mapping.rs#mapping	a value of InputControlSource	recorded in crates/incontrol/tests/profiles.tsv#InControl.InControl.XboxOneWin10AEProfile
-InControl.UnityMouseButtonSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state
-InControl.UnityMouseButtonSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value
+InControl.UnityMouseButtonSource..ctor#2	inline	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value	a value of InputControlSource	recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityMouseButtonSource.GetState	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
+InControl.UnityMouseButtonSource.GetValue	port	crates/incontrol/src/input_control_source.rs::InputControlSource::get_value		recorded in crates/game/tests/scripts/answers.tsv#InControl.Sources
 InControl.UnknownDeviceBindingSource..ctor	inline	crates/incontrol/src/binding_source.rs::BindingSource::load	a variant of the enum	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceBindingSource..ctor#2	inline	crates/incontrol/src/binding_source.rs::BindingSource::load	a variant of the enum	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceBindingSource.Equals	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceBindingSource.Equals#2	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.UnknownDeviceBindingSource.GetHashCode	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	the lists are searched, nothing is hashed
-InControl.UnknownDeviceBindingSource.GetState	inline	crates/incontrol/src/binding_source.rs::BindingSource::get_value	the value is not zero
+InControl.UnknownDeviceBindingSource.GetHashCode	port	crates/incontrol/src/binding_source.rs::BindingSource::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.UnknownDeviceBindingSource.GetState	port	crates/incontrol/src/binding_source.rs::BindingSource::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.UnknownDeviceBindingSource.GetValue	port	crates/incontrol/src/binding_source.rs::BindingSource::get_value		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceBindingSource.Load	port	crates/incontrol/src/binding_source.rs::BindingSource::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceBindingSource.Save	port	crates/incontrol/src/binding_source.rs::BindingSource::save		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -1162,10 +1330,12 @@ InControl.UnknownDeviceControl..cctor	inline	crates/incontrol/src/unknown_device
 InControl.UnknownDeviceControl..ctor	inline	crates/incontrol/src/unknown_device_control.rs::UnknownDeviceControl::load	two fields	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.Equals	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.Equals#2	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
-InControl.UnknownDeviceControl.GetHashCode	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	the lists are searched, nothing is hashed
+InControl.UnknownDeviceControl.GetHashCode	port	crates/incontrol/src/unknown_device_control.rs::UnknownDeviceControl::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.UnknownDeviceControl.GetValue	port	crates/incontrol/src/unknown_device_control.rs::UnknownDeviceControl::get_value		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.Load	port	crates/incontrol/src/unknown_device_control.rs::UnknownDeviceControl::load		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.Save	port	crates/incontrol/src/unknown_device_control.rs::UnknownDeviceControl::save		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.UnknownDeviceControl.ToString	port	crates/incontrol/src/unknown_device_control.rs::UnknownDeviceControl::fmt		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.UnknownDeviceControl.get_Index	port	crates/incontrol/src/unknown_device_control.rs::UnknownDeviceControl::index		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.UnknownDeviceControl.op_Equality	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.op_Implicit	inline	crates/incontrol/src/binding_source_listener.rs::BindingSourceListeners::listen_to_an_unknown_device	no control is None	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.op_Inequality	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
@@ -1176,8 +1346,12 @@ InControl.Utility.ApplyCircularDeadZone	inline	crates/incontrol/src/utility.rs#a
 InControl.Utility.ApplyCircularDeadZone#2	port	crates/incontrol/src/utility.rs#apply_circular_dead_zone		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.ApplyDeadZone	port	crates/incontrol/src/utility.rs#apply_dead_zone		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.ApplySeparateDeadZone	port	crates/incontrol/src/utility.rs#apply_separate_dead_zone		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.ApplySmoothing	port	crates/incontrol/src/utility.rs#apply_smoothing		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
 InControl.Utility.ApplySnapping	port	crates/incontrol/src/utility.rs#apply_snapping		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.Utility.Approximately	port	crates/incontrol/src/utility.rs#approximately		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.Approximately#2	port	crates/incontrol/src/utility.rs#vectors_are_approximately_the_same		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
+InControl.Utility.ArrayExpand	port	crates/incontrol/src/utility.rs#array_expand		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
+InControl.Utility.ArrayResize	port	crates/incontrol/src/utility.rs#array_resize		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
 InControl.Utility.DrawCircleGizmo	port	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_circle_gizmo		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.DrawCircleGizmo#2	inline	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::draw_gizmos	the color before it	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.DrawOvalGizmo	port	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_oval_gizmo		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
@@ -1188,29 +1362,38 @@ InControl.Utility.DrawRectGizmo#3	port	crates/incontrol/src/touch_controls/gizmo
 InControl.Utility.DrawRectGizmo#4	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::draw_gizmos	the color before it	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.GameObjectIsCulledOnCurrentCamera	port	crates/incontrol/src/utility.rs#game_object_is_culled_on_current_camera		recorded in crates/game/tests/scripts/answers.tsv#TouchUtility
 InControl.Utility.GetSystemBuildNumber	inline	crates/incontrol/src/platform.rs::Platform::new	the caller knows the system
-InControl.Utility.GetWindowsVersion	inline	crates/incontrol/src/platform.rs::Platform::new	the caller knows the system
+InControl.Utility.GetWindowsVersion	port	crates/incontrol/src/windows_version.rs#get_windows_version		recorded in crates/game/tests/scripts/answers.tsv#InControl.WindowsVersion
+InControl.Utility.HKLM_GetString	port	crates/incontrol/src/windows_version.rs#hklm_get_string		recorded in crates/game/tests/scripts/answers.tsv#InControl.Files
 InControl.Utility.IsNotZero	port	crates/incontrol/src/utility.rs#is_not_zero		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.IsZero	port	crates/incontrol/src/utility.rs#is_zero		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.LoadScene	inline	crates/incontrol/src/test_input_manager.rs::TestInputManager::update	only passes it on	recorded in crates/game/tests/scripts/answers.tsv#InControlManager
 InControl.Utility.Max	port	crates/incontrol/src/utility.rs#max		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.Max#2	inline	crates/incontrol/src/input_device.rs::InputDevice::next_vector	the largest of four	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.Min	port	crates/incontrol/src/utility.rs#min		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
 InControl.Utility.Min#2	inline	crates/incontrol/src/input_device.rs::InputDevice::next_vector	the smallest of four	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.MoveColorTowards	port	crates/incontrol/src/utility.rs#move_color_towards		recorded in crates/game/tests/scripts/answers.tsv#TouchUtility
+InControl.Utility.NextPowerOfTwo	port	crates/incontrol/src/utility.rs#next_power_of_two		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
 InControl.Utility.NormalizeAngle	inline	crates/incontrol/src/vector2.rs::Vector2::angle	the two loops at its end	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.PluginFileExtension	port	crates/incontrol/src/utility.rs#plugin_file_extension		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
+InControl.Utility.ReadFromFile	port	crates/incontrol/src/utility.rs#read_from_file		recorded in crates/game/tests/scripts/answers.tsv#InControl.Files
 InControl.Utility.TargetIsAlias	port	crates/incontrol/src/utility.rs#target_is_alias		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.TargetIsButton	port	crates/incontrol/src/utility.rs#target_is_button		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.TargetIsStandard	port	crates/incontrol/src/utility.rs#target_is_standard		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.ValueFromSides	port	crates/incontrol/src/utility.rs#value_from_sides		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.ValueFromSides#2	inline	crates/incontrol/src/input_device.rs::InputDevice::next_vector	the sides change places	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.VectorToAngle	port	crates/incontrol/src/vector2.rs::Vector2::angle		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.WriteToFile	port	crates/incontrol/src/utility.rs#write_to_file		recorded in crates/game/tests/scripts/answers.tsv#InControl.Files
+InControl.Utility.get_Is32Bit	port	crates/incontrol/src/utility.rs#is_32_bit		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
+InControl.Utility.get_Is64Bit	port	crates/incontrol/src/utility.rs#is_64_bit		recorded in crates/game/tests/scripts/answers.tsv#InControl.Utility
 InControl.ValveStreamingWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#valve_streaming_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.ValveStreamingWinProfile
 InControl.VersionInfo..ctor	port	crates/incontrol/src/version_info.rs::VersionInfo::new		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
 InControl.VersionInfo.CompareTo	inline	crates/incontrol/src/version_info.rs::VersionInfo::new	derived from the order of the fields	recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.VersionInfo.Equals	inline	crates/incontrol/src/version_info.rs::VersionInfo::new	derived from the order of the fields	recorded in crates/incontrol/tests/matching.tsv#unity
-InControl.VersionInfo.GetHashCode	inline	crates/incontrol/src/version_info.rs::VersionInfo::new	derived from the order of the fields
-InControl.VersionInfo.InControlVersion	port	crates/incontrol/src/version_info.rs::VersionInfo::in_control_version
-InControl.VersionInfo.ToShortString	port	crates/incontrol/src/version_info.rs::VersionInfo::to_short_string
-InControl.VersionInfo.ToString	port	crates/incontrol/src/version_info.rs::VersionInfo::fmt
-InControl.VersionInfo.UnityVersion	port	crates/incontrol/src/version_info.rs::VersionInfo::unity_version	the game runs with 5.6.7
+InControl.VersionInfo.GetHashCode	port	crates/incontrol/src/version_info.rs::VersionInfo::hash_code		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.VersionInfo.InControlVersion	port	crates/incontrol/src/version_info.rs::VersionInfo::in_control_version		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.VersionInfo.ToShortString	port	crates/incontrol/src/version_info.rs::VersionInfo::to_short_string		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.VersionInfo.ToString	port	crates/incontrol/src/version_info.rs::VersionInfo::fmt		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
+InControl.VersionInfo.UnityVersion	port	crates/incontrol/src/version_info.rs::VersionInfo::unity_version		recorded in crates/game/tests/scripts/answers.tsv#InControl.Names
 InControl.VersionInfo.op_Equality	inline	crates/incontrol/src/version_info.rs::VersionInfo::new	derived from the order of the fields	recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.VersionInfo.op_GreaterThan	inline	crates/incontrol/src/version_info.rs::VersionInfo::new	derived from the order of the fields	recorded in crates/incontrol/tests/matching.tsv#unity
 InControl.VersionInfo.op_GreaterThanOrEqual	inline	crates/incontrol/src/version_info.rs::VersionInfo::new	derived from the order of the fields	recorded in crates/incontrol/tests/matching.tsv#unity
@@ -1220,7 +1403,7 @@ InControl.VersionInfo.op_LessThanOrEqual	inline	crates/incontrol/src/version_inf
 InControl.XInputDevice..ctor	port	crates/incontrol/src/x_input_device.rs::XInputDevice::new		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.GetState	port	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.Update	port	crates/incontrol/src/x_input_device.rs::XInputDevice::update		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDevice.Vibrate	inline	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::update	the game only ever stops it
+InControl.XInputDevice.Vibrate	port	crates/incontrol/src/x_input_device.rs::XInputDevice::vibrate	
 InControl.XInputDevice.get_DeviceIndex	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.get_IsConnected	port	crates/incontrol/src/x_input_device.rs::XInputDevice::is_connected		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.set_DeviceIndex	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -1248,6 +1431,19 @@ InControl.Xbox360MacProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbo
 InControl.Xbox360RockCandyAndroidProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbox360_rock_candy_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.Xbox360RockCandyAndroidProfile
 InControl.Xbox360WinProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbox360_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.Xbox360WinProfile
 InControl.XboxOneBluetoothAndroidProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbox_one_bluetooth_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneBluetoothAndroidProfile
+InControl.XboxOneInputDevice..ctor	port	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.AnalogAxisNameForId	port	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::analog_axis_name_for_id		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.CacheAnalogAxisNameForId	port	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::cache_analog_axis_name_for_id		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.CacheAnalogAxisNames	port	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::cache_analog_axis_names		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.get_ControllerId	inline	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::new	nothing ever sets it, so it stays 0	recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.get_IsConnected	port	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::is_connected		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.get_JoystickId	port	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::joystick_id		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.set_ControllerId	inline	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::new	nothing ever sets it, so it stays 0	recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDevice.set_JoystickId	inline	crates/incontrol/src/xbox_one_input_device.rs::XboxOneInputDevice::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDeviceManager..ctor	port	crates/incontrol/src/console_device_managers.rs::XboxOneInputDeviceManager::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDeviceManager.CheckPlatformSupport	port	crates/incontrol/src/console_device_managers.rs::XboxOneInputDeviceManager::check_platform_support		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDeviceManager.Enable	port	crates/incontrol/src/console_device_managers.rs::XboxOneInputDeviceManager::enable		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
+InControl.XboxOneInputDeviceManager.Update	port	crates/incontrol/src/console_device_managers.rs::XboxOneInputDeviceManager::update		recorded in crates/game/tests/scripts/answers.tsv#InControl.Consoles
 InControl.XboxOneMacProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbox_one_mac_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneMacProfile
 InControl.XboxOneProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbox_one_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneProfile
 InControl.XboxOneWin10AEProfile..ctor	port	crates/incontrol/src/profiles/xbox.rs#xbox_one_win10_ae_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile

@@ -22,6 +22,7 @@ static partial class Objects
     static readonly HashSet<object> SwitchedOff = new HashSet<object>();
     static readonly List<Waiting> AllWaiting = new List<Waiting>();
     static int frame;
+    static float scaleOfTime = 1f;
 
     public static float Real;
 
@@ -40,7 +41,8 @@ static partial class Objects
         Engine.On("Time::get_realtimeSinceStartup", new GetShare(() => Real));
         Engine.On("Time::get_unscaledTime", new GetShare(() => Real));
         Engine.On("Time::get_unscaledDeltaTime", new GetShare(() => Unscaled));
-        Engine.On("Time::set_timeScale", new SetNumber(scale => { }));
+        Engine.On("Time::set_timeScale", new SetNumber(scale => scaleOfTime = scale));
+        Engine.On("Time::get_timeScale", new GetShare(() => scaleOfTime));
     }
 
     static void SwitchWithScripts(Place own, bool on)
@@ -55,6 +57,7 @@ static partial class Objects
 
     static void SwitchAScript(object own, bool on)
     {
+        if (own is ChatManager) Tell("switches " + NameOf(own) + (on ? " on" : " off"));
         if (!(on ? SwitchedOff.Remove(own) : SwitchedOff.Add(own))) return;
         if (own is MonoBehaviour script && IsOfTheGame(script) && PlaceOf(Holders[Engine.Address(own)]).IsActive) Send(script, on ? "OnEnable" : "OnDisable");
     }
@@ -85,6 +88,7 @@ static partial class Objects
     {
         AllWaiting.Clear();
         SwitchedOff.Clear();
+        scaleOfTime = 1f;
         Real = Unscaled = 0f;
     }
 

@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 sf-maps.workspace = true
 sf-physics.workspace = true
+sf-runtime.workspace = true
 sf-stage.workspace = true
 serde.workspace = true
 

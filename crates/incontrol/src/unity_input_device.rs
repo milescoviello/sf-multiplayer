@@ -1,6 +1,8 @@
-use crate::utility::{apply_snapping, is_zero, mathf_max, mathf_min, target_is_alias};
+use crate::analog_snapshot::{AnalogSnapshot, RawControls, get_first_pressed_button};
+use crate::utility::{is_zero, mathf_max, mathf_min, target_is_alias};
 use crate::{
-    DeviceId, Input, InputControlType, InputDevice, InputRange, Tick, UnityInputDeviceProfile, UnknownDeviceControl,
+    DeviceId, Input, InputControlMapping, InputControlType, InputDevice, InputDeviceProfile, InputError, Tick,
+    UnityInputDeviceProfile, UnknownDeviceControl,
 };
 
 const UNKNOWN_CONTROLS: usize = 20;
@@ -13,17 +15,33 @@ fn unknown_analogs() -> impl Iterator<Item = (usize, InputControlType)> {
     InputControlType::numbered(InputControlType::Analog0, UNKNOWN_CONTROLS).enumerate()
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-struct AnalogSnapshotEntry {
-    value: f32,
-    max_value: f32,
-    min_value: f32,
+struct Joystick<'a, I> {
+    input: &'a I,
+    id: usize,
+}
+
+impl<I: Input> RawControls for Joystick<'_, I> {
+    fn num_unknown_buttons(&self) -> usize {
+        UNKNOWN_CONTROLS
+    }
+
+    fn num_unknown_analogs(&self) -> usize {
+        UNKNOWN_CONTROLS
+    }
+
+    fn read_raw_button_state(&self, index: usize) -> bool {
+        self.input.joystick_button(self.id, index)
+    }
+
+    fn read_raw_analog_value(&self, index: usize) -> f32 {
+        self.input.joystick_analog(self.id, index)
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct UnityInputDevice {
     pub device: InputDevice,
-    analog_snapshot: Option<[AnalogSnapshotEntry; UNKNOWN_CONTROLS]>,
+    analog_snapshot: AnalogSnapshot,
     profile: Option<UnityInputDeviceProfile>,
     pub joystick_id: usize,
 }
@@ -40,94 +58,53 @@ impl UnityInputDevice {
             device.sort_order = 100 + joystick_id as i32;
         }
         match &profile {
-            Some(profile) => add_the_controls_of(profile, &mut device),
+            Some(profile) => add_the_controls_of(&profile.profile, &mut device),
             None => add_unknown_controls(&mut device, joystick_name),
         }
-        Self { device, analog_snapshot: None, profile, joystick_id }
+        Self { device, analog_snapshot: AnalogSnapshot::default(), profile, joystick_id }
     }
 
-    pub(crate) fn update(&mut self, input: &impl Input, tick: Tick) {
+    pub(crate) fn update(&mut self, input: &impl Input, tick: Tick) -> Result<(), InputError> {
+        let joystick = Joystick { input, id: self.joystick_id };
+        self.device.has_to_be_committed(tick)?;
         let Some(profile) = &self.profile else {
             for (button, target) in unknown_buttons() {
-                self.device.update_with_state(target, self.read_raw_button_state(input, button), tick);
+                self.device.update_with_state(target, joystick.read_raw_button_state(button), tick);
             }
             for (analog, target) in unknown_analogs() {
-                self.device.update_with_value(target, self.read_raw_analog_value(input, analog), tick);
+                self.device.update_with_value(target, joystick.read_raw_analog_value(analog), tick);
             }
-            return;
+            return Ok(());
         };
+        let is_of_a_joystick = |mapping: &InputControlMapping| mapping.source.is_of_a_joystick();
+        let InputDeviceProfile { analog_mappings, button_mappings, .. } = &profile.profile;
+        if self.joystick_id == 0 && analog_mappings.iter().chain(button_mappings).any(is_of_a_joystick) {
+            return Err(InputError::IndexOutOfRange);
+        }
         for mapping in &profile.profile.analog_mappings {
-            let value = mapping.source.get_value(input, self.joystick_id);
+            let value = mapping.source.get_value(input, &joystick);
             let Some(control) = self.device.control_mut(mapping.target) else { continue };
             if !mapping.ignore_initial_zero_value || !control.is_on_zero_tick() || !is_zero(value) {
                 control.update_with_value(mapping.map_value(value), tick);
             }
         }
         for mapping in &profile.profile.button_mappings {
-            self.device.update_with_state(mapping.target, mapping.source.get_state(input, self.joystick_id), tick);
+            self.device.update_with_state(mapping.target, mapping.source.get_state(input, &joystick), tick);
         }
-    }
-
-    pub(crate) fn read_raw_button_state(&self, input: &impl Input, index: usize) -> bool {
-        input.joystick_button(self.joystick_id, index)
-    }
-
-    pub(crate) fn read_raw_analog_value(&self, input: &impl Input, index: usize) -> f32 {
-        input.joystick_analog(self.joystick_id, index)
+        Ok(())
     }
 
     pub(crate) fn take_snapshot(&mut self, input: &impl Input) {
-        let mut snapshot = self.analog_snapshot.unwrap_or_default();
-        for (analog, entry) in snapshot.iter_mut().enumerate() {
-            entry.value = apply_snapping(self.read_raw_analog_value(input, analog), 0.5);
-        }
-        self.analog_snapshot = Some(snapshot);
+        self.analog_snapshot.take_snapshot(&Joystick { input, id: self.joystick_id });
     }
 
-    pub(crate) fn get_first_pressed_analog(&mut self, input: &impl Input) -> Option<UnknownDeviceControl> {
-        let mut snapshot = self.analog_snapshot?;
-        let pressed = snapshot.iter_mut().zip(unknown_analogs()).find_map(|(entry, (analog, control))| {
-            let source_range = entry.track(apply_snapping(self.read_raw_analog_value(input, analog), 0.5))?;
-            Some(UnknownDeviceControl { control, source_range })
-        });
-        self.analog_snapshot = Some(snapshot);
-        pressed
-    }
-
-    pub(crate) fn get_first_pressed_button(&self, input: &impl Input) -> Option<UnknownDeviceControl> {
-        let mut buttons = unknown_buttons();
-        let (_, control) = buttons.find(|(button, _)| self.read_raw_button_state(input, *button))?;
-        Some(UnknownDeviceControl { control, source_range: InputRange::ZERO_TO_ONE })
+    pub(crate) fn get_first_pressed(&mut self, input: &impl Input) -> Option<UnknownDeviceControl> {
+        let joystick = Joystick { input, id: self.joystick_id };
+        get_first_pressed_button(&joystick).or_else(|| self.analog_snapshot.get_first_pressed_analog(&joystick))
     }
 }
 
-impl AnalogSnapshotEntry {
-    fn track(&mut self, value: f32) -> Option<InputRange> {
-        let mut moved = value - self.value;
-        self.track_min_max_value(value);
-        if moved > 0.1 {
-            moved = self.max_value - self.value;
-        }
-        if moved < -0.1 {
-            moved = self.min_value - self.value;
-        }
-        if moved > 1.9 {
-            Some(InputRange::MINUS_ONE_TO_ONE)
-        } else if moved < -0.9 {
-            Some(InputRange::ZERO_TO_MINUS_ONE)
-        } else {
-            (moved > 0.9).then_some(InputRange::ZERO_TO_ONE)
-        }
-    }
-
-    fn track_min_max_value(&mut self, current_value: f32) {
-        self.max_value = mathf_max(self.max_value, current_value);
-        self.min_value = mathf_min(self.min_value, current_value);
-    }
-}
-
-fn add_the_controls_of(own: &UnityInputDeviceProfile, device: &mut InputDevice) {
-    let profile = &own.profile;
+pub(crate) fn add_the_controls_of(profile: &InputDeviceProfile, device: &mut InputDevice) {
     profile.name.unwrap_or_default().clone_into(&mut device.name);
     profile.meta.unwrap_or_default().clone_into(&mut device.meta);
     device.device_class = profile.device_class;

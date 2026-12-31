@@ -17,7 +17,7 @@ mod touch_view;
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::{dot, length};
 
-pub use gizmos::{GizmoLine, Gizmos};
+pub use gizmos::{GizmoShape, Gizmos};
 pub use pointers::{MousePointer, Pointers, ScreenTouch};
 pub use touch::{Touch, TouchPhase, TouchType};
 pub use touch_button_control::TouchButtonControl;

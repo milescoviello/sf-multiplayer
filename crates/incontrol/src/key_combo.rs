@@ -101,6 +101,12 @@ impl KeyCombo {
         self.include.infos().map(|info| info.name).collect::<Vec<_>>().join(" ")
     }
 
+    pub fn hash_code(&self) -> i32 {
+        let hash_of = |data: u64| (data ^ data >> 32) as i32;
+        let hash = 17_i32.wrapping_mul(31).wrapping_add(hash_of(self.include.data));
+        hash.wrapping_mul(31).wrapping_add(hash_of(self.exclude.data))
+    }
+
     pub(crate) fn save(&self, writer: &mut BindingWriter) {
         for keys in [self.include, self.exclude] {
             writer.write_number(keys.size as i32);

@@ -1,4 +1,4 @@
-use crate::{GamePadState, KeyCode};
+use crate::{GamePadState, KeyCode, Native, UnityGyroAxisSource};
 
 pub trait Input {
     fn realtime_since_startup(&self) -> f32;
@@ -10,6 +10,22 @@ pub trait Input {
     fn axis_raw(&self, axis_name: &str) -> f32;
     fn game_pad_state(&self, player_index: usize) -> GamePadState;
     fn set_vibration(&self, player_index: usize, left_motor: f32, right_motor: f32);
+
+    fn key_went_down(&self, _: KeyCode) -> bool {
+        false
+    }
+
+    fn gyro(&self) -> UnityGyroAxisSource {
+        UnityGyroAxisSource::default()
+    }
+
+    fn native(&self) -> Option<&dyn Native> {
+        None
+    }
+
+    fn fixed_delta_time(&self) -> f32 {
+        0.02
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

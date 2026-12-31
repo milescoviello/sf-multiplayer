@@ -63,6 +63,9 @@ fn source(source: InputControlSource) -> String {
         }
         InputControlSource::UnityMouseButton(id) => of("UnityMouseButtonSource", "ButtonId", id.to_string()),
         InputControlSource::UnityMouseAxis(axis) => of("UnityMouseAxisSource", "MouseAxisQuery", text(Some(axis))),
+        InputControlSource::UnityKeyCodeAxis { .. }
+        | InputControlSource::UnityKeyCodeCombo(_)
+        | InputControlSource::UnityGyroAxis(_) => unreachable!("no profile of the library has it"),
         InputControlSource::NativeButton(index) => of("NativeButtonSource", "ButtonIndex", index.to_string()),
         InputControlSource::NativeAnalog(index) => of("NativeAnalogSource", "AnalogIndex", index.to_string()),
     }

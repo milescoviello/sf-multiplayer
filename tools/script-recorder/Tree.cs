@@ -54,6 +54,7 @@ static partial class Objects
     {
         TakeOut = TakeOutOfTheTree;
         Engine.On("Object::FindObjectsOfType", new Get(FindTheNewestFirst));
+        Engine.On("Object::DestroyImmediate", new Switch((own, assets) => { Remove((UnityEngine.Object)Engine.At(own)); EndTheFrame(); }));
         Engine.On("Object::set_name", new Move((own, name) => Names[own] = (string)Engine.At(name)));
         Engine.On("Component::get_transform", new Get(own => Engine.Address(PlaceOf(Holders[own]).Own)));
         Engine.On("GameObject::get_transform", new Get(own => Engine.Address(PlaceOf(own).Own)));
@@ -68,7 +69,7 @@ static partial class Objects
         Engine.On("Transform::INTERNAL_set_position", new Move((own, value) => Under(own).At = Read(value)));
         Engine.On("Transform::INTERNAL_get_rotation", new Move((own, value) => WriteTurn(value, new float[3], 1f)));
         Engine.On("Transform::INTERNAL_CALL_TransformPoint", new Bring((own, at, value) => Write(value, Under(own).At + Read(at))));
-        Engine.On("Quaternion::INTERNAL_CALL_Inverse", new Move((turn, value) => WriteTurn(value, new float[3], 1f)));
+        Engine.On("Quaternion::INTERNAL_CALL_Inverse", new Move((turn, value) => TurnBack(value, Numbers(turn, 4))));
         Engine.On("Transform::INTERNAL_get_localPosition", new Move((own, value) => Write(value, Under(own).Local)));
         Engine.On("Transform::INTERNAL_set_localPosition", new Move((own, value) => Under(own).Local = Read(value)));
         Engine.On("Transform::INTERNAL_get_localScale", new Move((own, value) => Write(value, Under(own).Scale)));
@@ -113,6 +114,13 @@ static partial class Objects
         return own;
     }
 
+    /// What only lies in a file is not found among the objects of a scene.
+    public static void Shelve(GameObject own)
+    {
+        foreach (Component part in Parts[Engine.Address(own)]) All.Remove(part);
+        All.Remove(own);
+    }
+
     public static T In<T>(GameObject parent, string name) where T : Component => (T)Part(In(parent, name), typeof(T));
 
     public static void Put(GameObject own, Vector3 at, Vector2 size)
@@ -129,6 +137,8 @@ static partial class Objects
         UnityEngine.Object[] found = All.Where(own => kind.IsInstanceOfType(own)).Reverse().ToArray();
         return Engine.Address(found);
     }
+
+    static void TurnBack(IntPtr to, float[] turn) => WriteTurn(to, turn.Take(3).Select(part => 0f - part).ToArray(), turn[3]);
 
     static byte Flag(bool on) => (byte)(on ? 1 : 0);
 

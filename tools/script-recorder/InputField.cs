@@ -48,7 +48,7 @@ static partial class Chat
         Engine.On("Event::get_keyCode", new AskNumber(own => (int)now.Key));
         Engine.On("Event::get_modifiers", new AskNumber(own => (int)now.With));
         Engine.On("Event::get_character", new AskLetter(own => now.Letter));
-        Engine.On("Application::get_platform", new Platform(() => (int)RuntimePlatform.WindowsPlayer));
+        Drawing.IsMobile = false;
         Engine.On("Input::get_compositionString", new AskText(() => Engine.Address("")));
         Engine.On("Input::set_imeCompositionMode", new Platform(() => 0));
         Engine.On("TouchScreenKeyboard::get_isSupported", new Flag(() => 0));
