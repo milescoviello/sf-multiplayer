@@ -110,7 +110,9 @@ impl Game {
         if !self.is_inside_lobby() || !self.network_players.contains_key(&player) {
             return;
         }
-        if let Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } = event {
+        if *event == Event::WonWithRicochet {
+            sending::won_with_ricochet(self, player);
+        } else if let Event::UnitWasDamaged { damage, killing_blow, dmg_type, particles_toward } = event {
             let told = sending::unit_was_damaged(self, player, *damage, *killing_blow, *dmg_type, *particles_toward);
             self.note(told);
         } else if let Event::Pushed { fighter, limb, force, kind, delays_syncing } = event {

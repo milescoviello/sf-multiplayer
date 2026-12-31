@@ -233,11 +233,13 @@ impl Game {
     }
 
     fn leave_the_map(&mut self) {
+        self.brawl.steam_stats.clean_up_and_store_stats();
         if let Some(map) = self.brawl.levels.get_mut(&MAP) {
             map.hold_everything(&mut self.stage);
         }
         self.stage.scene.hold_the_bodies_elsewhere();
         for player in self.players() {
+            self.brawl.fighters[player].controller.on_unload_map();
             self.brawl.fighters[player].hold(&self.brawl.anatomy, &mut self.stage, true);
         }
         self.time.manager_time = 1.0;

@@ -12,6 +12,8 @@ use crate::health_handler::{Damage, HealthHandler};
 use crate::inside_unit_sphere::inside_unit_sphere;
 use crate::levels::MAP;
 use crate::scenes::START;
+use crate::snake_ai::SnakeAI;
+use crate::steam_stats_and_achievements::EAchievement;
 
 #[derive(Clone, Debug)]
 pub struct BlackHole {
@@ -113,8 +115,19 @@ impl Brawl {
         }
     }
 
-    pub fn on_match_ended(&mut self) {
-        self.devices.values_mut().for_each(|device| device.black_hole = None);
+    pub fn on_match_ended(&mut self, players_alive: &[usize]) {
+        let has_control = |player: &usize| self.fighters[*player].controller.has_control;
+        let someone_here_lives = players_alive.iter().any(has_control);
+        for id in self.devices.keys().copied().collect::<Vec<_>>() {
+            let Some(device) = self.devices.get_mut(&id) else { continue };
+            let hole = device.black_hole.take();
+            if someone_here_lives && hole.is_some_and(|hole| hole.has_started) {
+                self.steam_stats.unlock_achievement(EAchievement::Blackhole);
+            }
+            if !self.yet_to_begin.contains(&id) {
+                SnakeAI::on_match_ended(self, id);
+            }
+        }
     }
 
     pub(crate) fn insert_into_black_hole(&mut self, scene: &Scene, weapon: BodyId) {

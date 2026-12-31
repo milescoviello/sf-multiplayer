@@ -270,6 +270,22 @@ fn online_a_snake_waits_to_be_told_whom_to_chase() {
 }
 
 #[test]
+fn a_snake_sent_after_someone_bites_whom_it_saw_nearest_last() {
+    let mut field = Field::new(snake(), &[0.0, 8.0]);
+    field.stage.side = Side::Guest;
+    let id = field.make(Source::Spawned(0), vec3(0.0, 1.0, 2.0), None);
+    field.pass(40);
+    let head = field.brawl.devices[&id].bodies()[1].expect("a head");
+    let beside_the_other = Transform { position: field.torso(1), rotation: Quat::IDENTITY };
+    field.stage.scene.place(head, &beside_the_other);
+    if let Some(snake) = field.brawl.devices.get_mut(&id).and_then(|device| device.snake.as_mut()) {
+        snake.ai.target = Some(1);
+    }
+    field.pass(50);
+    assert!(field.health(0) < 100.0 && field.health(1) >= 100.0, "{} {}", field.health(0), field.health(1));
+}
+
+#[test]
 fn a_snake_first_lives_in_the_frame_after_the_one_that_made_it() {
     let frame = Moment { seconds: 0.25, real_seconds: 0.25 };
     let spawner =
@@ -409,7 +425,7 @@ fn a_black_hole_pulls_the_spawned_weapons_once_more_and_nothing_after_the_match(
     let share = kept(&field, spawned) / kept(&field, other);
     assert!((0.4..0.7).contains(&share), "{share}");
 
-    field.brawl.on_match_ended();
+    field.brawl.on_match_ended(&[]);
     let before = [spawned, other].map(|body| kept(&field, body));
     field.pass(1);
     let [spawned, other] = [spawned, other].map(|body| kept(&field, body));

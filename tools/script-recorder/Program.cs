@@ -38,6 +38,7 @@ static class Program
             Lobby.Record(answers);
             Geometry.Record(answers);
             Touching.Record(answers);
+            Achievements.Record(answers);
         }
         Environment.Exit(0);
         return 0;

@@ -25,6 +25,7 @@ pub struct Flight {
     pub node: usize,
     pub on_hit: OnHit,
     pub lasts_seconds: f32,
+    pub is_a_snipers: bool,
     pub(crate) spawns_after: Option<(f32, SpawnObject)>,
 }
 
@@ -155,6 +156,7 @@ impl Shot {
             node: flight.node,
             on_hit: OnHit::default(),
             lasts_seconds: f32::MAX,
+            is_a_snipers: nodes[flight.node].name.contains("Sniper"),
             spawns_after: None,
         });
         let shells = shot.scene.particles.iter().map(|particles| &particles.system);

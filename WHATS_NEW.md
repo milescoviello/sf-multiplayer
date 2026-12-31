@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: kills, falls and wins count for the achievements
+
+- The client without Unity counts what a player does for the 28 achievements of the game: kills in a row and in a round,
+  the levels played and won, ricochets, falls and the rest. It does not talk to Steam yet, so none is unlocked there.
+- Online a snake bites the player it saw nearest last, as in the game, also when the host sent it after someone else.
+
 ## 2026-12-30: the client without Unity plays every sound of a map
 
 - Crates, stones and other things that fall are heard, each at its own pitch and from its side. They were silent before.

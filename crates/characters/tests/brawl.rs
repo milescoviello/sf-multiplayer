@@ -259,7 +259,7 @@ fn the_dead_fall_over() {
     assert!(!arena.hurt(0, 1.0));
     arena.inputs[0] = Input { movement: RIGHT, jump_pressed: true, ..Input::default() };
     arena.play(120);
-    assert_eq!(arena.events(0), [Event::Died]);
+    assert_eq!(arena.events(0), [Event::Died, Event::TookDamage { damage: 150.0 }]);
     assert!(arena.place(0, Limb::Head).y < 1.3);
 }
 
@@ -281,7 +281,7 @@ fn lava_burns_edges_kill_and_nothing_does_between_fights() {
     arena.brawl.hazards.insert(floor, Hazard::Edge);
     arena.play(1);
     let events = arena.events(0);
-    let [Event::Died, Event::FellOut { normal, .. }] = events[..] else {
+    let [Event::Died, Event::TookDamage { .. }, Event::FellOut { normal, .. }] = events[..] else {
         panic!("{events:?}");
     };
     assert_eq!((normal, arena.brawl.fighters[0].stats.falls), (vec3(0.0, 1.0, 0.0), 1));

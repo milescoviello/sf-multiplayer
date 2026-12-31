@@ -98,6 +98,8 @@ pub enum Event {
     Bled { at: Vec3, toward: Vec3, damage: f32 },
     Reached { loose: BodyId, weapon: usize },
     UnitWasDamaged { damage: f32, killing_blow: bool, dmg_type: DamageType, particles_toward: Option<Vec3> },
+    TookDamage { damage: f32 },
+    WonWithRicochet,
     Burned { force: Vec3 },
     FellOut { normal: Vec3, at: Vec3 },
     Clashed { target: usize, sparks: Vec<Vec3> },

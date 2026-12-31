@@ -13,6 +13,7 @@ use crate::health_handler::DamageType;
 use crate::projectile_bounce::{EVERY_LAYER, turn_back};
 use crate::ray_cast_forward::RaycastHit;
 use crate::shots::{Bullet, BulletState, Burst, BurstKind, Flight, Holder, Volley};
+use crate::steam_stats_and_achievements::{EAchievement, STAT_SNIPERKILLS_KEY};
 
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 
@@ -23,11 +24,12 @@ pub struct ProjectileCollision {
     damage_scale: f32,
     life_counter: f32,
     heard: [Option<usize>; 2],
+    ricochet_causer: Option<usize>,
 }
 
 impl ProjectileCollision {
     pub(crate) fn new(own: draw::ProjectileCollision) -> Self {
-        Self { own, done: false, damage_scale: 1.0, life_counter: 0.0, heard: [None; 2] }
+        Self { own, done: false, damage_scale: 1.0, life_counter: 0.0, heard: [None; 2], ricochet_causer: None }
     }
 
     pub(crate) fn update(&mut self, seconds: f32) {
@@ -107,12 +109,14 @@ impl ProjectileCollision {
                     bullet.forward.mask = !(1 << (blocker.layer % 32));
                     let noted_by = volley.shooter.unwrap_or(target);
                     brawl.fighters[noted_by].events.push(Event::Deflected { target });
-                    BlockHandler::do_block(&mut brawl.fighters[target], &mut stage.random);
+                    BlockHandler::do_block(brawl, &mut stage.random, target);
+                    bullet.collision.ricochet_causer = Some(target);
                     bullet.remove_particles(flight);
                     return true;
                 }
                 if has_body_part {
-                    brawl.damage_a_body_part(stage, volley, bullet, rigidbody, hit);
+                    brawl.damage_a_body_part(stage, (volley, flight), bullet, rigidbody, hit);
+                    brawl.note_a_win_with_a_ricochet(bullet.collision.ricochet_causer);
                 } else if let Some(bounce) = bullet.bounce {
                     return Self::bounces(brawl, stage, (volley, flight), bullet, (bounce, hit));
                 } else if let Some(damager) = volley.shooter {
@@ -206,7 +210,7 @@ impl Brawl {
     fn damage_a_body_part(
         &mut self,
         stage: &mut Stage,
-        volley: &Volley,
+        (volley, flight): (&Volley, &Flight),
         bullet: &Bullet,
         rigidbody: BodyId,
         hit: &RaycastHit,
@@ -227,10 +231,38 @@ impl Brawl {
         let damage = own.damage * bullet.collision.damage_scale;
         for dmg_type in types.into_iter().flatten() {
             let wound = Wound { damage, position: hit.at.point, direction: bullet.toward(), damager: volley.shooter };
+            let struck = self.body_part(rigidbody).map(|(owner, _)| owner);
+            let was_alive = struck.is_some_and(|struck| self.is_alive(struck));
             BodyPart::take_damage_with_particle(self, stage, rigidbody, wound, dmg_type);
+            if by_the_damager && was_alive && !struck.is_some_and(|struck| self.is_alive(struck)) {
+                self.note_a_deadly_shot(owner.map(|(_, piece)| piece), flight, bullet);
+            }
             if let Some((target, Piece::Limb(limb))) = owner.filter(|_| own.freezes) {
                 self.fighters[target].freeze(limb);
             }
+        }
+    }
+
+    fn note_a_deadly_shot(&mut self, struck: Option<Piece>, flight: &Flight, bullet: &Bullet) {
+        if struck == Some(Piece::Limb(Limb::Head)) {
+            self.steam_stats.unlock_achievement(EAchievement::Headshot);
+        }
+        if flight.is_a_snipers {
+            self.steam_stats.put_stat(STAT_SNIPERKILLS_KEY, self.steam_stats.stat(STAT_SNIPERKILLS_KEY) + 1);
+        }
+        if bullet.bounce.is_some_and(|bounce| bounce.bounces <= 0) {
+            self.steam_stats.unlock_achievement(EAchievement::Bounce);
+        }
+    }
+
+    fn note_a_win_with_a_ricochet(&mut self, causer: Option<usize>) {
+        let is_dead = |player: &&usize| self.fighters[**player].health_handler.health <= 0.0;
+        let dead = self.connected_players.iter().flatten().filter(is_dead);
+        let Some(causer) = causer.filter(|_| dead.count() + 1 >= self.connected_players.len()) else { return };
+        if self.fighters[causer].controller.has_control {
+            self.steam_stats.unlock_achievement(EAchievement::Ricochet);
+        } else {
+            self.fighters[causer].events.push(Event::WonWithRicochet);
         }
     }
 

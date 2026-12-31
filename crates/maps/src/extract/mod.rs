@@ -198,7 +198,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
     data.script_bool()?;
     let extra_weapon_delay = data.f32()?;
     data.pointer()?;
-    data.list(Reader::string)?;
+    let meta_data = data.list(Reader::string)?;
     data.finish()?;
     let mut spawn_points = Vec::new();
     for spawn in spawns {
@@ -217,6 +217,7 @@ fn map(reader: &mut TreeReader, scene: u32, world: &str, number: usize) -> Resul
         extra_weapon_delay,
         tree,
         places_in_file,
+        meta_data,
         source: None,
     })
 }

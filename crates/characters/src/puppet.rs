@@ -235,6 +235,7 @@ fn shot() -> Shot {
         settings,
         on_hit: OnHit::default(),
         lasts_seconds: f32::MAX,
+        is_a_snipers: false,
         spawns_after: None,
     };
     Shot {

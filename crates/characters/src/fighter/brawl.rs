@@ -23,6 +23,7 @@ use crate::saw::SawState;
 use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
 use crate::stay_in_dimension::StayInDimension;
+use crate::steam_stats_and_achievements::{EAchievement, SteamStatsAndAchievements};
 use crate::weapon::Fired;
 use crate::weapon_pick_up::WeaponPickUp;
 use crate::{EndOfTheRound, Fighting, START};
@@ -68,6 +69,9 @@ pub struct Brawl {
     pub(crate) volleys_fired: u64,
     pub spawned_weapons: Vec<BodyReference>,
     pub clock: f64,
+    pub time_since_level_load: f32,
+    pub steam_stats: SteamStatsAndAchievements,
+    pub connected_players: Vec<Option<usize>>,
     pub devices: BTreeMap<u64, Device>,
     pub levels: BTreeMap<u64, Level>,
     pub news: Vec<News>,
@@ -138,6 +142,9 @@ impl Brawl {
             volleys_fired: 0,
             spawned_weapons: vec![],
             clock: 0.0,
+            time_since_level_load: 0.0,
+            steam_stats: SteamStatsAndAchievements::default(),
+            connected_players: vec![],
             devices: BTreeMap::new(),
             levels: BTreeMap::new(),
             news: vec![],
@@ -478,7 +485,15 @@ impl Brawl {
         self.fighters.iter_mut().enumerate().flat_map(fired).collect()
     }
 
+    pub(crate) fn note_what_is_picked_up(&mut self, weapon: usize) {
+        const LIGHTSABER: usize = 15;
+        if weapon == LIGHTSABER {
+            self.steam_stats.unlock_achievement(EAchievement::Lightsaber);
+        }
+    }
+
     pub fn hand_over(&mut self, stage: &mut Stage, player: usize, weapon: usize) {
+        self.note_what_is_picked_up(weapon);
         let fighter = &mut self.fighters[player];
         Fighting::pick_up_weapon(fighter, &self.anatomy, stage, weapon, self.delta_time);
         self.lay_down_what_was_tossed(stage);

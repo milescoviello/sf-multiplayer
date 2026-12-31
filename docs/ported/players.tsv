@@ -6,7 +6,7 @@ CharacterInformation.Fall	missing		nothing calls it
 CheckForGroundCollision..ctor	inline	crates/characters/src/character_information.rs::CharacterInformation::start	the values a script starts with	alike in moves/*
 CheckForGroundCollision.Start	inline	crates/characters/src/check_for_ground_collision.rs::Limb::is_vital	finds its own parts	alike in moves/*
 CheckForGroundCollision.FixedUpdate	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::fixed_update		alike in moves/*
-CheckForGroundCollision.Collide	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::collide	missing: the achievements of a fall
+CheckForGroundCollision.Collide	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::collide
 CheckForGroundCollision.OnCollisionEnter	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
 CheckForGroundCollision.OnCollisionStay	inline	crates/characters/src/fighter/brawl.rs::Brawl::collide	calls Collide	alike in moves/*
 Movement..ctor	inline	crates/characters/src/movement.rs::Movement::from_values	the values a script starts with	alike in moves/*
@@ -79,7 +79,7 @@ Controller.Down	inline	crates/characters/src/controller.rs::Controller::update	e
 Controller.OnDisabled	inline	crates/characters/src/controller.rs::Controller::update	empty in the game	alike in moves/*
 Controller.SetNewMovementType	port	crates/characters/src/controller.rs::Controller::set_new_movement_type	
 Controller.ApplyMovementState	port	crates/characters/src/controller.rs::Controller::apply_movement_state	players elsewhere are not in the recorded fights
-Controller.HasFlag	inline	crates/characters/src/controller.rs::Controller::apply_movement_state	
+Controller.HasFlag	port	crates/characters/src/controller.rs::MovementStateEnum::has_flag
 Controller.get_MovementState	port	crates/characters/src/controller.rs::Controller::movement_state	
 Controller.get_HasControl	inline	crates/characters/src/fighter/remote.rs::Fighter::is_moved_elsewhere	a field	alike in moves/*
 Controller.Move	missing		only computer players call it (#346)
@@ -107,7 +107,7 @@ Fighting.MoveTheseAsWell..ctor	inline	crates/characters/src/fighting.rs::MoveThe
 Fighting.DropWeapon	port	crates/characters/src/fighting.rs::Fighting::drop_weapon	the client sends the message	alike in arms/*
 Fighting.ThrowWeapon	port	crates/characters/src/fighting.rs::Fighting::throw_weapon	the client sends the message and plays the sound	alike in arms/*
 Fighting.Dissarm	port	crates/characters/src/fighting.rs::Fighting::dissarm		alike in arms/*
-Fighting.PickUpWeapon	port	crates/characters/src/fighting.rs::Fighting::pick_up_weapon	what was taken last is gone at once, so nothing is taken twice; the achievement is missing	alike in arms/*
+Fighting.PickUpWeapon	port	crates/characters/src/fighting.rs::Fighting::pick_up_weapon	what was taken last is gone at once, so nothing is taken twice; with Brawl::note_what_is_picked_up	alike in arms/*
 Fighting.SetWeapon	port	crates/characters/src/fighting.rs::Fighting::set_weapon		alike in arms/*
 Fighting.GrabWeapon	inline	crates/characters/src/fighting.rs::Fighting::grab_weapon	starts the coroutine	alike in arms/*
 Fighting.AttachHand	port	crates/characters/src/fighting.rs::Fighting::attach_hand		alike in arms/*
@@ -115,7 +115,7 @@ PunchForce..ctor	inline	crates/characters/src/punch_force.rs::PunchForce::defaul
 PunchForce.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 PunchForce.Update	port	crates/characters/src/punch_force.rs::PunchForce::update	finds its own parts again in every frame, which changes nothing	alike in moves/*
 PunchForce.SetPunch	port	crates/characters/src/punch_force.rs::PunchForce::set_punch	the client shows the particles	alike in moves/*
-PunchForce.OnCollisionEnter	port	crates/characters/src/punch_force.rs::PunchForce::on_collision_enter	missing: what a hit on the ground sets off (no weapon has it), achievements	alike in moves/*
+PunchForce.OnCollisionEnter	port	crates/characters/src/punch_force.rs::PunchForce::on_collision_enter	missing: what a hit on the ground sets off (no weapon has it)	alike in moves/*
 PunchForce.PlayPunchSound	missing		only messages of other players call it
 PunchForce.HitStop	missing		nothing calls it
 BlockHandler..ctor	inline	crates/characters/src/block_handler.rs::BlockHandler::default	the values a script starts with	alike in moves/*
@@ -123,7 +123,7 @@ BlockHandler.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	fin
 BlockHandler.Update	port	crates/characters/src/block_handler.rs::BlockHandler::update		alike in moves/*
 BlockHandler.StartBlock	port	crates/characters/src/block_handler.rs::BlockHandler::start_block	the client plays the sound	alike in moves/*
 BlockHandler.EndBlock	port	crates/characters/src/block_handler.rs::BlockHandler::end_block		alike in moves/*
-BlockHandler.DoBlock	own	crates/characters/src/block_handler.rs::BlockHandler::do_block	missing: the time of the block for the achievement
+BlockHandler.DoBlock	port	crates/characters/src/block_handler.rs::BlockHandler::do_block
 BlockAnimation..ctor	inline	crates/characters/src/block_animation.rs::BlockAnimation::default	the values a script starts with	alike in moves/*
 BlockAnimation.Update	own	crates/characters/src/block_animation.rs::BlockAnimation::update	missing: the two arcs beside the player
 Controller.Attack	inline	crates/characters/src/fighting.rs::Fighting::attack	calls Fighting.Attack	alike in moves/*
@@ -159,8 +159,8 @@ HealthHandler..ctor	inline	crates/characters/src/health_handler.rs::HealthHandle
 HealthHandler.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in hits/*
 HealthHandler.Start	inline	crates/characters/src/health_handler.rs::HealthHandler::start	missing: finds the computer player
 HealthHandler.Update	port	crates/characters/src/health_handler.rs::HealthHandler::update	no recording has health that comes back
-HealthHandler.TakeDamage	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage	missing: how a computer player reacts, the damage taken for the achievements
-HealthHandler.TakeDamage#2	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage_from_network	missing: the damage taken for the achievements
+HealthHandler.TakeDamage	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage	missing: how a computer player reacts
+HealthHandler.TakeDamage#2	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage_from_network
 HealthHandler.FallOut	port	crates/characters/src/health_handler.rs::HealthHandler::fall_out	the client plays the clip that is drawn here
 HealthHandler.DealLavaDamage	port	crates/characters/src/health_handler.rs::HealthHandler::deal_lava_damage	the client sends the push
 HealthHandler.DiedWithinSeconds	port	crates/characters/src/health_handler.rs::HealthHandler::died_within_seconds	who joins a running match
@@ -174,7 +174,7 @@ BodyPart.OnEnable	port	crates/characters/src/body_part.rs::BodyPart::on_enable		
 BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_update	the last velocity is never read	alike in moves/*
 BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		alike in blasts/*
 BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	alike in hits/*
-BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle	missing: the achievements for a blow
+BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle
 BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start; missing: computer players
 BodyPart.KineticEnergy	missing		the game throws its result away
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay	no recording has someone below a heavy piece
@@ -192,7 +192,7 @@ WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::
 WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by	online only
 WeaponPickUp.ChangeToPresent	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: the present itself in place of the weapon
 Controller..cctor	inline	crates/client/src/hands.rs::Hands::new	the mouse aims from the start
-Controller.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	missing: a computer player, the memory for the achievements
+Controller.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	missing: a computer player
 Controller.UserAim	port	crates/characters/src/controller.rs::Controller::user_aim	no recording aims with a mouse
 Controller.RotateTowardsMouse	inline	crates/characters/src/controller.rs::Controller::user_aim	the client finds the place under the mouse
 Controller.SetNewLookRotation	port	crates/characters/src/controller.rs::Controller::set_new_look_rotation	what other players report
@@ -200,12 +200,12 @@ Controller.get_LookRotation	inline	crates/game/src/elsewhere/body.rs#look_rotati
 Controller.SetCollision	port	crates/characters/src/fighter/remote.rs::Fighter::set_collision		alike in matches/three-maps-players
 Controller.TakeLocalControl	port	crates/game/src/elsewhere/mod.rs#take_local_control	
 Controller.get_PlayerActions	inline	crates/client/src/hands.rs::Hands::act	missing: keys the player chose
-Controller.LateUpdate	missing		nobody is kicked: CheckForInput always says yes
-Controller.CheckForKick	missing		nobody is kicked: CheckForInput always says yes
-Controller.CheckForInput	missing		nobody is kicked: it always says yes
-Controller.IncrementKickTimer	missing		nobody is kicked: CheckForInput always says yes
-Controller.KickMySelf	missing		nobody is kicked: CheckForInput always says yes
-Controller.ResetKickTimer	missing		nobody is kicked: CheckForInput always says yes
+Controller.LateUpdate	port	crates/characters/src/controller.rs::Controller::late_update		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
+Controller.CheckForKick	port	crates/characters/src/controller.rs::Controller::check_for_kick		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
+Controller.CheckForInput	port	crates/characters/src/controller.rs::Controller::check_for_input	it says yes whatever it finds	recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
+Controller.IncrementKickTimer	port	crates/characters/src/controller.rs::Controller::increment_kick_timer		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
+Controller.KickMySelf	port	crates/game/src/game.rs::Game::kick_my_self		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
+Controller.ResetKickTimer	port	crates/characters/src/controller.rs::Controller::reset_kick_timer		recorded in crates/game/tests/scripts/answers.tsv#Controller.CheckForKick
 Blink..ctor	inline	crates/characters/src/armory.rs#armament	a part of the dagger	alike in arms/*
 Blink.Start	inline	crates/characters/src/armory.rs#armament	finds its own parts	alike in arms/*
 Blink.Update	inline	crates/characters/src/armory.rs#armament	empty in the game	alike in arms/*
@@ -361,3 +361,12 @@ StayInDimension.LateUpdate	port	crates/characters/src/stay_in_dimension.rs::Stay
 KeepLocalPositionButStayInDimention..ctor	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the values of the files
 KeepLocalPositionButStayInDimention.Start	inline	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight	the place is that of the files
 KeepLocalPositionButStayInDimention.LateUpdate	port	crates/characters/src/fighter/arms.rs::Fighter::aim_the_sight
+Controller.GetMemoryBucket	port	crates/characters/src/controller_achievements.rs::Controller::get_memory_bucket		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnRoundKillCounterChanged	port	crates/characters/src/controller_achievements.rs::Controller::on_round_kill_counter_changed		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnMultiKill	port	crates/characters/src/controller_achievements.rs::Controller::on_multi_kill		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnKillingSpreeChanged	port	crates/characters/src/controller_achievements.rs::Controller::on_killing_spree_changed		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnKilledEnemy	port	crates/characters/src/controller_achievements.rs::Controller::on_killed_enemy		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnDeath	port	crates/characters/src/controller_achievements.rs::Controller::on_death		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnUnloadMap	port	crates/characters/src/controller_achievements.rs::Controller::on_unload_map		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnTakeDamage	port	crates/characters/src/controller_achievements.rs::Controller::on_take_damage		recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements
+Controller.OnFallOut	port	crates/characters/src/controller_achievements.rs::SteamStatsAndAchievements::on_fall_out	with Game::count_a_fall_out	recorded in crates/game/tests/scripts/answers.tsv#Controller.Achievements

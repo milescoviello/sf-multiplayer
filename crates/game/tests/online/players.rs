@@ -1,4 +1,4 @@
-use sf_characters::{DamageType, PushKind};
+use sf_characters::{DamageType, EAchievement, PushKind};
 use sf_game::network_player::listening::{
     listen_for_chat_messages, listen_for_dead_packages, listen_for_event_packages, listen_for_position_packages,
     sync_client_chat,
@@ -10,7 +10,7 @@ use sf_game::network_player::sending::{
 use sf_game::network_player::{
     fixed_update, flush_channels, lerp_local_dummy, set_active, start, take_local_control, update,
 };
-use sf_game::{Achievement, Body, ByteVector2, NetworkPlayer, ProjectilePackage, ShortVector2, ThrownByNetwork};
+use sf_game::{Body, ByteVector2, NetworkPlayer, ProjectilePackage, ShortVector2, ThrownByNetwork};
 use sf_physics::math::Vec3;
 
 use crate::manager::{Match, vector};
@@ -428,7 +428,7 @@ impl Body for Match {
         self.tells_of(player, "Talk", format!("-chat {text}"));
     }
 
-    fn unlock_achievement(&mut self, achievement: Achievement) {
+    fn unlock_achievement(&mut self, achievement: EAchievement) {
         self.tell(format!("unlocks {achievement:?}"));
     }
 }

@@ -19,6 +19,8 @@ use crate::host_lever_handler::{HostLeverHandler, host_lever_in};
 use crate::level_selection::LevelSelection;
 use crate::map_info_syncable_base::MapInfoSyncableBase;
 use crate::map_selection_handler::MapSelectionHandler;
+use crate::matchmaking_handler;
+use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
 use crate::multiplayer_manager::{MultiplayerManager, Shared, joining};
 use crate::network_player::NetworkPlayer;
 use crate::network_player::packages::ProjectilePackage;
@@ -284,6 +286,7 @@ impl Game {
         self.update_the_synced_objects(seconds);
         self.update_the_online_boxes(seconds);
         self.update_the_host_lever();
+        self.brawl.steam_stats.update();
         self.multiplayer_manager.packet_handler.statistics.update(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.update_the_fight(moment);
@@ -318,10 +321,26 @@ impl Game {
         self.happened.iter().any(|happening| matches!(happening, Happening::MapIsThere { .. }))
     }
 
+    fn late_update_the_controllers(&mut self) {
+        let is_a_guest = self.is_network_match() && !self.multiplayer_manager.is_server();
+        let seconds = self.unfinished_seconds.unwrap_or_default();
+        for player in self.players() {
+            if self.brawl.fighters[player].controller.late_update(is_a_guest, seconds) {
+                self.kick_my_self();
+            }
+        }
+    }
+
+    fn kick_my_self(&mut self) {
+        matchmaking_handler::disconnect(self, false);
+        self.show(OnScreen::LoadsThenFails { error: ConnectionErrorType::Kicked, extra: String::new() });
+    }
+
     pub fn late_update(&mut self) {
         self.brawl.resume_coroutines(&mut self.stage);
         self.hear_the_events();
         self.brawl.late_update(&mut self.stage);
+        self.late_update_the_controllers();
         self.late_update_the_synced_objects();
         self.chat.field.go_on_blinking();
         self.chat.field.late_update();
@@ -358,6 +377,8 @@ impl Game {
         self.brawl.time_scale = self.time.time_scale;
         self.stage.side = self.side();
         self.brawl.ends_with_the_last_one = !self.is_network_match();
+        self.brawl.time_since_level_load = self.clock.time as f32;
+        self.brawl.connected_players = self.connected_players();
         let here = self.network_players.keys().filter(|player| self.brawl.fighters[**player].controller.has_control);
         let here: Vec<usize> = here.copied().collect();
         for level in self.brawl.levels.values_mut() {
@@ -377,8 +398,14 @@ impl Game {
         self.tell_what_happened();
         for (player, event) in &heard {
             self.tell_the_others(*player, event);
-            if *event == Event::Died {
-                self.kill_player(*player);
+            match event {
+                Event::Died => self.kill_player(*player),
+                Event::TookDamage { damage } => {
+                    let now = self.brawl.time_since_level_load;
+                    self.brawl.fighters[*player].controller.on_take_damage(*damage, now);
+                }
+                Event::FellOut { .. } => self.count_a_fall_out(),
+                _ => {}
             }
         }
         self.events.append(&mut heard);

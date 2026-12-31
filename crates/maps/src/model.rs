@@ -106,6 +106,8 @@ pub struct GameMap {
     #[serde(default)]
     pub places_in_file: Vec<NodeId>,
     #[serde(default)]
+    pub meta_data: Vec<String>,
+    #[serde(default)]
     pub source: Option<Source>,
 }
 

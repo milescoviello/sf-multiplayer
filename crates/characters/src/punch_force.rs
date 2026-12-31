@@ -7,11 +7,12 @@ use sf_stage::Stage;
 
 use super::anatomy::Limb;
 use super::block_handler::BlockHandler;
-use super::body_part::{BodyPart, Wound};
+use super::body_part::{BodyPart, Owner, Wound};
 use super::fighter::brawl::knock;
 use super::fighter::{Brawl, Event, Fighter, Piece};
 use super::{Clips, FromScript, count};
 use crate::inside_unit_sphere::inside_unit_sphere;
+use crate::steam_stats_and_achievements::EAchievement;
 
 const FORCE: f32 = 15.0;
 const BETWEEN_HITS: f32 = 0.2;
@@ -178,8 +179,8 @@ impl PunchForce {
                     let force = -toward * force * 1000.0;
                     knock(&mut stage.scene, me.body(Limb::Torso), force);
                     me.events.push(Event::Blocked { target, force });
-                    BlockHandler::do_block(other, &mut stage.random);
                     other.stats.blocks += 1;
+                    BlockHandler::do_block(brawl, &mut stage.random, target);
                 }
             } else if !self.unblockable && other.fighting.clashes_with(&me.fighting) {
                 let clips = Clips::Parries { weapon: me.weapon_of(piece) };
@@ -206,10 +207,27 @@ impl PunchForce {
                 pushes.push((index, torso, toward * force * 100.0));
                 let damage = force * 1.5 * self.damage_multiplier;
                 let wound = Wound { damage, position: at, direction: toward, damager: Some(index) };
-                BodyPart::take_physical_damage_with_particle(brawl, stage, hit, wound);
+                Self::strike(brawl, stage, hit, piece, wound);
             }
         }
         brawl.push_all(stage, index, pushes);
+    }
+
+    fn strike(brawl: &mut Brawl, stage: &mut Stage, hit: BodyId, piece: Piece, wound: Wound) {
+        let Some((owner, _)) = brawl.body_part(hit) else { return };
+        let (damager, was_alive) = (wound.damager, brawl.is_alive(owner));
+        BodyPart::take_physical_damage_with_particle(brawl, stage, hit, wound);
+        if was_alive && !brawl.is_alive(owner) {
+            let is_in_the_air = damager.is_some_and(|damager| !brawl.fighters[damager].info.is_grounded);
+            let is_a_kick = match piece {
+                Piece::Limb(limb) if limb.is_a_knee() => is_in_the_air && !matches!(owner, Owner::Snake(_)),
+                Piece::Limb(limb) => matches!(limb, Limb::LeftLeg | Limb::RightLeg),
+                Piece::Weapon => false,
+            };
+            if is_a_kick {
+                brawl.steam_stats.unlock_achievement(EAchievement::YourKungFuIsStrong);
+            }
+        }
     }
 
     fn hit_a_snake(self, brawl: &mut Brawl, stage: &mut Stage, collision: &Collision, hit: BodyId) {
@@ -238,7 +256,7 @@ impl PunchForce {
             me.shakes.push(toward * FORCE * 0.02);
             let damage = FORCE * 1.5 * self.damage_multiplier;
             let wound = Wound { damage, position: collision.at, direction: toward, damager: Some(index) };
-            BodyPart::take_physical_damage_with_particle(brawl, stage, hit, wound);
+            Self::strike(brawl, stage, hit, collision.own.1, wound);
             knock(&mut stage.scene, torso, toward * (FORCE * self.force_multiplier * weakness) * 200.0);
             brawl.push(stage, index, (index, Piece::Limb(Limb::Torso)), toward * FORCE * 100.0);
         }

@@ -1,10 +1,10 @@
-use sf_characters::{DamageType, PushKind};
+use sf_characters::{DamageType, EAchievement, PushKind};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::direction;
 use sf_protocol::MsgType;
 use sf_protocol::p2p::{Message, read_message};
 
-use super::body::{Achievement, ThrownByNetwork};
+use super::body::ThrownByNetwork;
 use super::packages::{ATTACKING, read_state};
 use super::sending::middle_of_the_limbs;
 use crate::binary_reader::BinaryReader;
@@ -166,7 +166,7 @@ fn sync_client_won_with_ricochet(game: &mut impl Elsewhere, data: &[u8]) -> Resu
     let client = game.manager().connected_clients.get(index).ok_or(Thrown::ArgumentOutOfRange)?.as_ref();
     let winner = client.and_then(|client| client.player_object).ok_or(Thrown::NullReference)?;
     if game.has_control(winner) {
-        game.unlock_achievement(Achievement::Ricochet);
+        game.unlock_achievement(EAchievement::Ricochet);
     }
     Ok(())
 }

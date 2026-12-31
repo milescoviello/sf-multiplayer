@@ -1,10 +1,10 @@
 SnakeAI..ctor	inline	crates/characters/src/snake_ai.rs::SnakeAI::awake	the values a script starts with
 SnakeAI.Awake	port	crates/characters/src/snake_ai.rs::SnakeAI::awake
-SnakeAI.Start	missing		the achievement for a snake that still hunts when the match ends
-SnakeAI.OnDisable	missing		the achievement for a snake that still hunts when the match ends
-SnakeAI.OnMatchEnded	missing		the achievement for a snake that still hunts when the match ends
+SnakeAI.Start	inline	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended	the brawl asks every snake that has begun
+SnakeAI.OnDisable	inline	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended	the brawl asks every snake that is still there
+SnakeAI.OnMatchEnded	port	crates/characters/src/snake_ai.rs::SnakeAI::on_match_ended
 SnakeAI.SetStats	port	crates/characters/src/snake_ai.rs::SnakeAI::set_stats
-SnakeAI.Update	own	crates/characters/src/snake_ai.rs::SnakeAI::update	with nearest_player and chase; the achievement for a deadly bite is missing
+SnakeAI.Update	port	crates/characters/src/snake_ai.rs::SnakeAI::update	with nearest_player and chase
 SnakeAI.NetworkForceNewTarget	port	crates/game/src/elsewhere/things.rs::Game::network_force_new_target
 SnakeSpawner..ctor	inline	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start	the values a script starts with
 SnakeSpawner.Start	port	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start
