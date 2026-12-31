@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 pub enum State {
     Done,
     Runs,
-    Uncalled,
     Open,
 }
 
@@ -51,7 +50,6 @@ pub struct Report {
 pub struct Count {
     pub done: usize,
     pub runs: usize,
-    pub uncalled: usize,
     pub all: usize,
 }
 
@@ -66,7 +64,6 @@ impl State {
             (Self::Runs, Kind::Extra) => "there, without a test",
             (Self::Done, Kind::Code) => "ported, and the same as in the game",
             (Self::Runs, Kind::Code) => "ported",
-            (Self::Uncalled, _) => "nothing in the game calls it",
             (Self::Open, Kind::Code) => "no counterpart named yet",
             (Self::Open, _) => "not yet",
         }
@@ -90,13 +87,12 @@ impl Count {
         parts.fold(Self::default(), |count, part| Self {
             done: count.done + usize::from(part.state == State::Done),
             runs: count.runs + usize::from(part.state == State::Runs),
-            uncalled: count.uncalled + usize::from(part.state == State::Uncalled),
             all: count.all + 1,
         })
     }
 
     pub fn open(self) -> usize {
-        self.all - self.done - self.runs - self.uncalled
+        self.all - self.done - self.runs
     }
 }
 

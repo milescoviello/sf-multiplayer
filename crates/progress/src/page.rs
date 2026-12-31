@@ -28,7 +28,7 @@ pub fn write(report: &Report, notes: &BTreeMap<String, String>, days: &[Day], so
          content=\"width=device-width\"><title>Stick Fight in Rust</title><style>{STYLE}</style>\
          <h1>How much of the game is rebuilt</h1><p>Counted from the code after every merge. The first map \
          holds every function of the game's own code: one is colored when a function in Rust stands for it, by the same \
-         name or by an entry in docs/ported, and blue is what nothing in the game calls. A part of the game itself is \
+         name or by an entry in docs/ported. A part of the game itself is \
          green when it matches a recording of the real game bit for bit. What can be seen is green when it is the same \
          picture as in the real game. The rest is green when its own test passes.</p><img src=\"progress.svg\" alt=\"Progress map\"><h2>Day by day</h2>\
          <img src=\"history.svg\" alt=\"Progress by day\">"
