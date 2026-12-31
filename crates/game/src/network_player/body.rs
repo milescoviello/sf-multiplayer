@@ -1,4 +1,4 @@
-use sf_characters::PushKind;
+use sf_characters::{EAchievement, PushKind};
 use sf_physics::math::Vec3;
 
 use super::NetworkPlayer;
@@ -13,11 +13,6 @@ pub struct ThrownByNetwork {
     pub aim_vector: Vec3,
     pub spawn_index: u16,
     pub sync_index: u16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Achievement {
-    Ricochet,
 }
 
 pub trait Body {
@@ -58,5 +53,5 @@ pub trait Body {
     fn shows_chat(&self) -> bool;
     fn enable_chat(&mut self, player: usize, is_enabled: bool);
     fn talk(&mut self, player: usize, text: &str);
-    fn unlock_achievement(&mut self, achievement: Achievement);
+    fn unlock_achievement(&mut self, achievement: EAchievement);
 }

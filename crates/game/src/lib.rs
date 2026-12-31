@@ -71,7 +71,7 @@ pub use multiplayer_manager::{
     Dictionary, KickResponse, MAX_SECONDS_UNTIL_AUTO_START, MultiplayerManager, NetworkSpawnable, Shared,
 };
 pub use network_player::NetworkPlayer;
-pub use network_player::body::{Achievement, Body, ThrownByNetwork};
+pub use network_player::body::{Body, ThrownByNetwork};
 pub use network_player::packages::{
     NetworkPositionPackage, NetworkWeaponPackage, PackageOverflow, ProjectilePackage, write_state,
 };

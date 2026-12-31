@@ -707,6 +707,7 @@ pub fn custom_map_with_source(files: &GameFiles, level: &CustomLevel, name: &str
         extra_weapon_delay: 0.0,
         tree,
         places_in_file,
+        meta_data: vec![],
         source: Some(source),
     })
 }

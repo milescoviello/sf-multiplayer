@@ -5,7 +5,7 @@ GameManager.Update	port	crates/game/src/game_manager.rs::Game::update_the_manage
 GameManager.AllButOnePlayersDied	port	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 GameManager.EnableObjects	port	crates/game/src/game_manager.rs::Game::enable_objects		alike in matches/three-maps-manager
 GameManager.DissarmPlayers	port	crates/game/src/travel.rs::Game::disarm_players
-GameManager.KillPlayer	own	crates/game/src/game_manager.rs::Game::kill_player	missing: Controller.OnKilledEnemy and OnDeath, which count for achievements
+GameManager.KillPlayer	own	crates/game/src/game_manager.rs::Game::kill_player	missing: what the host sends to Unity Analytics
 GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map_courotine	missing: maps from the level editor and the size of a map
 GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: maps from the level editor and the size of a map
 GameManager.LoadMapCourotine	port	crates/game/src/travel.rs::Game::load_map_courotine		alike in matches/three-maps-manager
@@ -21,8 +21,8 @@ GameManager.ReviveAllPlayers	port	crates/game/src/game_manager.rs::Game::revive_
 GameManager.RevivePlayer	port	crates/game/src/game_manager.rs::Game::revive_player	who died just before a network match goes on has a test
 GameManager.SpawnRandomWeapon	port	crates/game/src/game_manager.rs::Game::spawn_random_weapon	the host side calls MultiplayerManager.SpawnWeapon	alike in matches/three-maps-manager
 GameManager.StartMapSequence	inline	crates/game/src/travel.rs::Game::start_map_sequence	starts the coroutine	alike in matches/three-maps-manager
-GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: what is counted for achievements and the players' names over the map
-GameManager.StartMatch	own	crates/game/src/game_manager.rs::Game::start_match	missing: achievements
+GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: the players' names over the map
+GameManager.StartMatch	own	crates/game/src/game_manager.rs::Game::start_match	missing: the offer to subscribe to a map of the workshop
 ControllerHandler..ctor	inline	crates/game/src/controller_handler.rs::ControllerHandler::player	an empty list of players
 ControllerHandler.CreatePlayer	port	crates/game/src/controller_handler.rs::Game::create_player		alike in matches/three-maps-manager
 ControllerHandler.FindPlayerUsingDevice	port	crates/game/src/controller_handler.rs::ControllerHandler::player_using_device		alike in matches/three-maps-manager

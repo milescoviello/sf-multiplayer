@@ -6,16 +6,26 @@ use sf_stage::Stage;
 use super::anatomy::Anatomy;
 use super::animations::Animations;
 use super::block_handler::BlockHandler;
+use super::controller_achievements::Memories;
 use super::fighter::rig::FORWARD;
 use super::fighter::{Fighter, Input};
 use super::fighting::Fighting;
 use super::grab_handler::GrabHandler;
 use super::movement::Movement;
 
-const LEFT: u8 = 1;
-const RIGHT: u8 = 2;
-const WALL_JUMP: u8 = 4;
-const GROUND_JUMP: u8 = 8;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MovementStateEnum(pub u8);
+
+impl MovementStateEnum {
+    pub const LEFT: Self = Self(1);
+    pub const RIGHT: Self = Self(2);
+    pub const WALL_JUMP: Self = Self(4);
+    pub const GROUND_JUMP: Self = Self(8);
+
+    fn has_flag(self, flag: Self) -> bool {
+        self.0 & flag.0 == flag.0
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Controller {
@@ -24,12 +34,23 @@ pub struct Controller {
     pub damager: Option<usize>,
     pub can_fly: bool,
     pub fly_speed: f32,
-    movement_state: u8,
+    movement_state: MovementStateEnum,
+    kick_counter: f32,
+    pub(crate) memories: Memories,
 }
 
 impl Default for Controller {
     fn default() -> Self {
-        Self { is_ai: false, has_control: true, damager: None, can_fly: false, fly_speed: 1.0, movement_state: 0 }
+        Self {
+            is_ai: false,
+            has_control: true,
+            damager: None,
+            can_fly: false,
+            fly_speed: 1.0,
+            movement_state: MovementStateEnum::default(),
+            kick_counter: 0.0,
+            memories: Memories::default(),
+        }
     }
 }
 
@@ -40,7 +61,38 @@ fn is_moved([x, y]: [f32; 2]) -> bool {
 
 impl Controller {
     pub fn movement_state(&mut self) -> u8 {
-        std::mem::take(&mut self.movement_state)
+        std::mem::take(&mut self.movement_state).0
+    }
+
+    pub fn late_update(&mut self, is_a_guest: bool, seconds: f32) -> bool {
+        is_a_guest && self.check_for_kick(seconds)
+    }
+
+    fn check_for_kick(&mut self, seconds: f32) -> bool {
+        if Self::check_for_input() {
+            self.reset_kick_timer();
+            return false;
+        }
+        self.increment_kick_timer(seconds)
+    }
+
+    /// The game looks at every button and says yes whatever it finds, so nobody is ever kicked.
+    pub fn check_for_input() -> bool {
+        true
+    }
+
+    pub fn increment_kick_timer(&mut self, seconds: f32) -> bool {
+        const KICK_TIME: f32 = 120.0;
+        self.kick_counter += seconds;
+        self.kick_counter >= KICK_TIME
+    }
+
+    pub fn kick_counter(&self) -> f32 {
+        self.kick_counter
+    }
+
+    pub fn reset_kick_timer(&mut self) {
+        self.kick_counter = 0.0;
     }
 
     pub(crate) fn update(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32, is_typing: bool) {
@@ -73,11 +125,11 @@ impl Controller {
             let scene = &mut stage.scene;
             if across < -STICK_MOVED {
                 Self::left(fighter, anatomy, scene, seconds);
-                fighter.controller.movement_state |= LEFT;
+                fighter.controller.movement_state.0 |= MovementStateEnum::LEFT.0;
             }
             if across > STICK_MOVED {
                 Self::right(fighter, anatomy, scene, seconds);
-                fighter.controller.movement_state |= RIGHT;
+                fighter.controller.movement_state.0 |= MovementStateEnum::RIGHT.0;
             }
             if input.throw_pressed {
                 Fighting::throw_weapon(fighter, anatomy, stage, seconds);
@@ -173,28 +225,28 @@ impl Controller {
         let info = &mut fighter.info;
         (info.since_grounded, info.since_wall, info.since_jumped) = (1.0, 1.0, 0.0);
         let is_a_wall_jump = Movement::jump(fighter, stage, force, force_wall_jump);
-        fighter.controller.movement_state = if is_a_wall_jump { WALL_JUMP } else { GROUND_JUMP };
+        fighter.controller.movement_state =
+            if is_a_wall_jump { MovementStateEnum::WALL_JUMP } else { MovementStateEnum::GROUND_JUMP };
     }
 
     pub(crate) fn set_new_movement_type(&mut self, movement_type: u8) {
-        self.movement_state = movement_type;
+        self.movement_state = MovementStateEnum(movement_type);
     }
 
     /// A jump leaves only `GROUND_JUMP` behind, so someone elsewhere jumps again in every frame until the next report.
     fn apply_movement_state(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let movement_state = fighter.controller.movement_state;
-        let has_flag = |flag: u8| movement_state & flag == flag;
-        if has_flag(WALL_JUMP) {
+        if movement_state.has_flag(MovementStateEnum::WALL_JUMP) {
             Self::jump(fighter, stage, true, true);
         }
-        if has_flag(GROUND_JUMP) {
+        if movement_state.has_flag(MovementStateEnum::GROUND_JUMP) {
             Self::jump(fighter, stage, true, false);
         }
         let scene = &mut stage.scene;
-        if has_flag(LEFT) {
+        if movement_state.has_flag(MovementStateEnum::LEFT) {
             Self::left(fighter, anatomy, scene, seconds);
         }
-        if has_flag(RIGHT) {
+        if movement_state.has_flag(MovementStateEnum::RIGHT) {
             Self::right(fighter, anatomy, scene, seconds);
         }
     }

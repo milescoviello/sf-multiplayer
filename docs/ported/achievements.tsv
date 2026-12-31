@@ -1,0 +1,38 @@
+MemoryBucket..ctor	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::default		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.ClearEventBindings	port	crates/characters/src/memory_bucket.rs::MemoryBucket::clear_event_bindings		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.ClearMemory	port	crates/characters/src/memory_bucket.rs::MemoryBucket::clear_memory		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.Copy	port	crates/characters/src/memory_bucket.rs::MemoryBucket::copy		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.Finalize	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::clear_event_bindings	a bucket takes its values and functions along when it goes
+MemoryBucket.Log	port	crates/characters/src/memory_bucket.rs::MemoryBucket::log		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.OnValueChanged	port	crates/characters/src/memory_bucket.rs::MemoryBucket::on_value_changed		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.OnValueRemoved	port	crates/characters/src/memory_bucket.rs::MemoryBucket::on_value_removed		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.Put	port	crates/characters/src/memory_bucket.rs::MemoryBucket::put	gives back what the owner has to call	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.SetupAndBindMemoryEvent	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::on_value_changed		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.Take	port	crates/characters/src/memory_bucket.rs::MemoryBucket::take	gives back what the owner has to call	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.MemoryEvent`1..cctor	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::default	each bucket keeps its own functions	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+MemoryBucket.MemoryEvent`1.RemoveEventBindings	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::clear_event_bindings		recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+Optional`1..ctor	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::copy	an Option	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+Optional`1..ctor#2	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::copy	an Option	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+Optional`1.GetValue	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::copy	an Option	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+Optional`1.IsSet	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::copy	an Option	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+Optional`1.SetValue	inline	crates/characters/src/memory_bucket.rs::MemoryBucket::copy	an Option	recorded in crates/game/tests/scripts/answers.tsv#MemoryBucket
+SteamStatsAndAchievements..cctor	inline	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_enable	the values it starts with	recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements..ctor	inline	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_enable	the values it starts with	recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.Awake	inline	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_enable	a brawl has one	recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.CleanUpAndStoreStats	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::clean_up_and_store_stats		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.CountNumberOfSetBitsInInteger	inline	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::get_level_flag_count		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.GetLevelFlagCount	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::get_level_flag_count		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnAchievementStored	inline	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_user_stats_stored	only writes to the log	recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnEnable	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_enable		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnKillsChanged	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_kills_changed		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnMatchEnded	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_match_ended		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnSniperKillsChanged	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_sniper_kills_changed		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnUserStatsReceived	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_user_stats_received		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnUserStatsStored	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_user_stats_stored		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.SetLevelFlag	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::set_level_flag		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.UnlockAchievement	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::unlock_achievement		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.Update	port	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::update		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.get_Instance	inline	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_enable	a field of the brawl	recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.AchievementData..ctor	inline	crates/characters/src/steam_stats_and_achievements.rs::SteamStatsAndAchievements::on_user_stats_received		recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.Start	inline	crates/game/src/game_manager.rs::Game::on_match_ended	the end of a match calls it	recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements
+SteamStatsAndAchievements.OnDisabled	inline	crates/game/src/game_manager.rs::Game::on_match_ended	the end of a match calls it	recorded in crates/game/tests/scripts/answers.tsv#SteamStatsAndAchievements

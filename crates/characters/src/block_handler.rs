@@ -6,8 +6,8 @@ use sf_physics::math::Vec3;
 use super::{Clips, FromScript, count};
 
 use super::block_animation::BlockAnimation;
-use super::fighter::Fighter;
 use super::fighter::rig::angle_degrees;
+use super::fighter::{Brawl, Fighter};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct BlockHandler {
@@ -64,8 +64,10 @@ impl BlockHandler {
         fighter.play_one_shot(random, Clips::Blocks, fighter.block_handler.clips, 1.0);
     }
 
-    pub(crate) fn do_block(fighter: &mut Fighter, random: &mut UnityRandom) {
+    pub(crate) fn do_block(brawl: &mut Brawl, random: &mut UnityRandom, index: usize) {
+        let fighter = &mut brawl.fighters[index];
         fighter.play_one_shot(random, Clips::BlockConnects, fighter.block_handler.block_connect_clips, 1.0);
+        fighter.controller.remember_the_block(index, brawl.time_since_level_load);
     }
 
     pub(crate) fn end_block(&mut self) {

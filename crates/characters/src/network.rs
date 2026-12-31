@@ -42,7 +42,7 @@ impl Brawl {
     }
 
     pub fn do_block(&mut self, stage: &mut Stage, player: usize) {
-        BlockHandler::do_block(&mut self.fighters[player], &mut stage.random);
+        BlockHandler::do_block(self, &mut stage.random, player);
     }
 
     pub fn play_punch_sound(&mut self, stage: &mut Stage, player: usize) {

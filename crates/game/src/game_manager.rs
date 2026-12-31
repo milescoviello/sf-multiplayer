@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use sf_characters::{CountDown, EndOfTheRound};
+use sf_characters::{CountDown, EAchievement, EndOfTheRound};
 use sf_maps::Travel;
 use sf_physics::BodyId;
 use sf_physics::math::{Quat, Vec3, vec3};
@@ -221,7 +221,9 @@ impl Game {
             self.all_but_one_players_died();
             self.stage.random = now.unwrap_or_else(|| self.stage.random.clone());
         }
-        self.brawl.fighters[player].stats.deaths += 1;
+        let own = &mut self.brawl.fighters[player];
+        own.controller.on_death();
+        own.stats.deaths += 1;
     }
 
     fn count_the_kill(&mut self, player: usize) {
@@ -234,7 +236,11 @@ impl Game {
             self.crown.set_new_king(Some(damager));
             self.brawl.fighters[damager].stats.crown_steals += 1;
         }
-        self.brawl.fighters[damager].stats.kills += 1;
+        let enemy_is_ai = self.brawl.fighters[player].controller.is_ai;
+        let since_level_load = self.brawl.time_since_level_load;
+        let own = &mut self.brawl.fighters[damager];
+        own.controller.on_killed_enemy(enemy_is_ai, since_level_load, &mut self.brawl.steam_stats);
+        own.stats.kills += 1;
     }
 
     fn change_the_map_for_everyone(&mut self, controller: Option<usize>) -> Option<()> {
@@ -367,8 +373,9 @@ impl Game {
     pub fn start_match(&mut self, next: MapWrapper, move_players: bool) {
         const SECONDS_BEFORE_SUDDENDEATH: f32 = 25.0;
         if self.manager.in_fight {
-            self.brawl.on_match_ended();
+            self.on_match_ended();
         }
+        self.unlock_what_the_last_winner_earned();
         if let Some(winner) = self.manager.last_winner {
             self.brawl.fighters[winner].stats.wins += 1;
             self.show(OnScreen::WinTextsChange);
@@ -381,6 +388,48 @@ impl Game {
         self.manager.random_weapon_counter += self.manager.extra_spawn_weapon_time;
         self.manager.seconds_before_suddendeath = SECONDS_BEFORE_SUDDENDEATH;
         self.start_map_sequence(next, move_players);
+    }
+
+    fn on_match_ended(&mut self) {
+        let has_control = |player: &usize| self.brawl.fighters[*player].controller.has_control;
+        let is_won_here = self.manager.players_alive.first().is_some_and(has_control);
+        if let Some(level) = self.manager.last_map_number.scene() {
+            self.brawl.steam_stats.on_match_ended(level as i32, is_won_here);
+        }
+        self.brawl.on_match_ended(&self.manager.players_alive);
+    }
+
+    fn last_winner_is_here(&self) -> bool {
+        self.manager.last_winner.is_some_and(|winner| self.brawl.fighters[winner].controller.has_control)
+    }
+
+    fn unlock_what_the_last_winner_earned(&mut self) {
+        let players = self.players().len() as i32;
+        if !self.last_winner_is_here() {
+            return;
+        }
+        if players > 1 && self.brawl.steam_stats.deaths_by_falling() >= players - 1 {
+            self.brawl.steam_stats.unlock_achievement(EAchievement::Walkover);
+        }
+        let map = self.manager.last_map_number.find(&self.files.pack);
+        if map.is_some_and(|map| map.meta_data.iter().any(|own| own == "IceWorld")) {
+            let scene = &self.stage.scene;
+            let mut pieces = self.brawl.levels.values().flat_map(|level| level.which_pieces_are_held(scene)).peekable();
+            if pieces.peek().is_some() && !pieces.any(|is_held| is_held) {
+                self.brawl.steam_stats.unlock_achievement(EAchievement::IceAge);
+            }
+        }
+    }
+
+    pub(crate) fn count_a_fall_out(&mut self) {
+        let is_over = !self.manager.in_fight && self.last_winner_is_here();
+        let players = self.players().len() as i32;
+        self.brawl.steam_stats.on_fall_out(|deaths| is_over && deaths >= players - 1);
+    }
+
+    pub(crate) fn connected_players(&self) -> Vec<Option<usize>> {
+        let clients = self.multiplayer_manager.connected_clients.iter().flatten();
+        clients.map(|client| client.player_object).collect()
     }
 
     pub(crate) fn start_countdown_after_seconds(&mut self, timer: f32) {

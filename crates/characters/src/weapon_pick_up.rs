@@ -320,6 +320,7 @@ impl BodyPart {
         }
         brawl.news.extend(ability.filter(|_| !un_ending).map(|ability| News::BossWeaponIsGone { ability }));
         brawl.take_what_lies(body, lying, un_ending);
+        brawl.note_what_is_picked_up(weapon);
         let fighter = &mut brawl.fighters[index];
         Fighting::pick_up_weapon(fighter, &brawl.anatomy, stage, weapon, stage.scene.settings.step_seconds);
         fighter.stats.weapons_picked_up += 1;

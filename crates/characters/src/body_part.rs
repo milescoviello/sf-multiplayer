@@ -7,6 +7,7 @@ use sf_stage::Stage;
 
 use super::FromScript;
 use super::anatomy::Limb;
+use super::controller_achievements::Kill;
 use super::fighter::{Brawl, Event, Piece};
 use super::health_handler::{Damage, DamageType, HealthHandler};
 
@@ -109,7 +110,12 @@ impl BodyPart {
         }
         let damage = damage.clamp(0.0, MOST_DAMAGE);
         let blow = Damage { damage, damager, dmg_type: DamageType::Punch, particles_toward: Some(direction) };
-        if brawl.take_damage(stage, owner, blow) {
+        let was_alive = brawl.is_alive(owner);
+        let is_hurt = brawl.take_damage(stage, owner, blow);
+        if let Some(damager) = damager.filter(|damager| brawl.fighters[*damager].controller.has_control) {
+            brawl.note_the_blow(damager, was_alive && !brawl.is_alive(owner));
+        }
+        if is_hurt {
             brawl.bleed(owner, Event::Bled { at: position, toward: direction, damage });
         }
     }
@@ -165,6 +171,22 @@ impl Brawl {
             Owner::Player(index) => self.fighters[index].bodies.get(Limb::Torso as usize).copied(),
             Owner::Snake(device) => self.devices.get(&device)?.snake.as_ref()?.torso,
         }
+    }
+
+    pub(crate) fn is_alive(&self, owner: Owner) -> bool {
+        let health = match owner {
+            Owner::Player(index) => self.fighters.get(index).map(|own| &own.health_handler),
+            Owner::Snake(device) => {
+                self.devices.get(&device).and_then(|device| device.snake.as_ref()).map(|own| &own.health_handler)
+            }
+        };
+        health.is_some_and(|own| own.health > 0.0)
+    }
+
+    fn note_the_blow(&mut self, damager: usize, is_deadly: bool) {
+        let fighter = &mut self.fighters[damager];
+        let kill = is_deadly.then(|| if fighter.held.is_none() { Kill::WithBareHands } else { Kill::WithAWeapon });
+        fighter.controller.remember_the_blow(damager, kill, self.time_since_level_load, &mut self.steam_stats);
     }
 
     fn take_damage(&mut self, stage: &mut Stage, owner: Owner, damage: Damage) -> bool {

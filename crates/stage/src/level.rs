@@ -5,7 +5,7 @@ use std::sync::Arc;
 use sf_maps::{Call, CallAction, EffectId, Hazard, Node, NodeId, Part, Tree, UnityRandom};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object};
-use sf_physics::{BodyId, ShapeId};
+use sf_physics::{BodyId, Scene, ShapeId};
 
 use crate::arrival::Cue;
 use crate::people::People;
@@ -378,6 +378,17 @@ impl Level {
 
     pub fn nodes_under(&self, top: usize) -> Vec<usize> {
         (top..self.tree.nodes.len()).filter(|node| is_under(&self.tree.nodes, *node, top)).collect()
+    }
+
+    pub fn which_pieces_are_held<'a>(&'a self, scene: &'a Scene) -> impl Iterator<Item = bool> + 'a {
+        let is_a_piece = |node: &usize| {
+            let parts = &self.tree.nodes[*node].parts;
+            parts.iter().any(|part| matches!(part, Part::Destructible(_)))
+                && self.is_active(*node)
+                && !self.is_destroyed(*node)
+        };
+        let is_held = |node: usize| self.added.bodies[node].is_some_and(|body| scene.bodies[body].is_kinematic);
+        (0..self.tree.nodes.len()).filter(is_a_piece).map(is_held)
     }
 
     pub fn is_destroyed(&self, node: usize) -> bool {

@@ -13,7 +13,7 @@ use crate::multiplayer_manager::elsewhere::{
     AfterTheDownload, ConnectionErrorType, Elsewhere, Leap, WeaponFacts, WeaponToMake,
 };
 use crate::multiplayer_manager::{MultiplayerManager, Shared};
-use crate::network_player::{self, body::Achievement};
+use crate::network_player;
 use crate::steam::SteamRequest;
 
 mod body;
@@ -24,13 +24,11 @@ mod things;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum OnScreen {
-    FellOut { player: usize },
     Bleeds { player: usize, place: Vec3, toward: Vec3 },
     Falls { player: usize, rotation: [f32; 4], place: Vec3 },
     Blocks { player: usize },
     PlaysInTheChat { player: usize, clip: ChatClip },
     BubbleBobs { player: usize },
-    Unlocks(Achievement),
     PlayersChange,
     WinTextsChange,
     TextStays,

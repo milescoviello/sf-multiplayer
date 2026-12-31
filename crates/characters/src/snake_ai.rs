@@ -8,6 +8,7 @@ use crate::anatomy::Limb;
 use crate::fighter::Brawl;
 use crate::health_handler::{Damage, HealthHandler};
 use crate::snake::Mind;
+use crate::steam_stats_and_achievements::EAchievement;
 
 const UP: Vec3 = vec3(0.0, 1.0, 0.0);
 const DOWN: Vec3 = vec3(0.0, -1.0, 0.0);
@@ -16,6 +17,7 @@ const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
 #[derive(Clone, Debug)]
 pub struct SnakeAI {
     pub target: Option<usize>,
+    nearest: Option<usize>,
     pub(crate) life_counter: f32,
     pub(crate) movement_speed: f32,
     pub(crate) random_offset: f32,
@@ -36,6 +38,7 @@ impl SnakeAI {
         let body = |node: &u32| bodies.get(*node as usize).copied().flatten();
         let mut made = Self {
             target: None,
+            nearest: None,
             life_counter: 0.0,
             movement_speed: own.speed,
             random_offset: 0.0,
@@ -79,8 +82,9 @@ impl SnakeAI {
             accelerate(scene, *rig, UP * (cos(phase as f32) - 0.3) * seconds * 3000.0);
             accelerate(scene, *rig, DOWN * own.own.gravity);
         }
-        let is_alive = |target: &usize| brawl.fighters.get(*target).is_some_and(|own| !own.info.is_dead);
-        if let Some(target) = own.target.filter(is_alive) {
+        let is_dead = own.nearest.and_then(|own| brawl.fighters.get(own)).is_some_and(|own| own.info.is_dead);
+        let there = |target: &usize| brawl.fighters.get(*target).is_some_and(|own| !own.bodies.is_empty());
+        if let Some(target) = own.target.filter(there).filter(|_| !is_dead) {
             own.snake_counter += seconds;
             return own.chase(brawl, stage, (main_rig, target), seconds);
         }
@@ -89,10 +93,19 @@ impl SnakeAI {
         accelerate(scene, main_rig, FORWARD * across * seconds * 4000.0);
         accelerate(scene, main_rig, UP * seconds * (up + 1.0) * own.movement_speed * 0.3);
         let nearest = own.nearest_player(brawl, scene, main_rig);
+        own.nearest = nearest.or(own.nearest);
         match stage.side {
             Side::Alone | Side::Server => own.target = nearest.or(own.target),
             Side::Host => brawl.new_snake_targets.extend(nearest.map(|player| (id, Some(player)))),
             Side::Guest => {}
+        }
+    }
+
+    pub(crate) fn on_match_ended(brawl: &mut Brawl, id: u64) {
+        let snake = brawl.devices.get(&id).and_then(|device| device.snake.as_ref());
+        let hunted = snake.and_then(|snake| brawl.fighters.get(snake.ai.nearest?));
+        if hunted.is_some_and(|own| own.controller.has_control && own.health_handler.health > 0.0) {
+            brawl.steam_stats.unlock_achievement(EAchievement::StickIrvin);
         }
     }
 
@@ -135,11 +148,16 @@ impl SnakeAI {
             accelerate(scene, hip, DOWN * seconds * 60_000.0 * pull_down * 0.5);
         }
         self.reaction_counter += seconds;
-        if self.reaction_counter > 0.4 && !brawl.fighters[target].is_moved_elsewhere() {
+        let bitten = self.nearest.filter(|nearest| brawl.fighters[*nearest].controller.has_control);
+        if let Some(bitten) = bitten.filter(|_| self.reaction_counter > 0.4) {
             let force = player_force_multiplier.abs();
             scene.bodies[hip].shove(toward * -250.0 * force * 0.5, Push::Velocity);
             scene.bodies[main_rig].shove(toward * -50.0 * force * 0.5, Push::Velocity);
-            HealthHandler::take_damage(brawl, stage, target, Damage::by_nobody(5.0 * bite));
+            let was_alive = brawl.fighters[bitten].health_handler.health > 0.0;
+            HealthHandler::take_damage(brawl, stage, bitten, Damage::by_nobody(5.0 * bite));
+            if was_alive && brawl.fighters[bitten].health_handler.health <= 0.0 {
+                brawl.steam_stats.unlock_achievement(EAchievement::Snake);
+            }
             self.reaction_counter = 0.0;
         }
     }

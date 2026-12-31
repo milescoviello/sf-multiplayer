@@ -1,4 +1,4 @@
-use sf_characters::{Fighting, HealthHandler, Limb, NetworkShot, PushKind, Stance};
+use sf_characters::{EAchievement, Fighting, HealthHandler, Limb, NetworkShot, PushKind, Stance};
 use sf_physics::math::Vec3;
 
 use super::OnScreen;
@@ -7,7 +7,7 @@ use crate::game::Game;
 use crate::multiplayer_manager::Shared;
 use crate::multiplayer_manager::arriving::on_weapon_there;
 use crate::network_player::NetworkPlayer;
-use crate::network_player::body::{Achievement, Body, ThrownByNetwork};
+use crate::network_player::body::{Body, ThrownByNetwork};
 use crate::network_player::packages::{ATTACKING, ProjectilePackage};
 
 const NO_WEAPON: u8 = 0;
@@ -162,8 +162,8 @@ impl Body for Game {
         HealthHandler::take_damage_from_network(&mut self.brawl, &mut self.stage, player, damage, attacker);
     }
 
-    fn on_fall_out(&mut self, player: usize) {
-        self.show(OnScreen::FellOut { player });
+    fn on_fall_out(&mut self, _: usize) {
+        self.count_a_fall_out();
     }
 
     fn bleed(&mut self, player: usize, place: Vec3, toward: Vec3) {
@@ -190,7 +190,7 @@ impl Body for Game {
         chat_manager::talk(self, player, text);
     }
 
-    fn unlock_achievement(&mut self, achievement: Achievement) {
-        self.show(OnScreen::Unlocks(achievement));
+    fn unlock_achievement(&mut self, achievement: EAchievement) {
+        self.brawl.steam_stats.unlock_achievement(achievement);
     }
 }

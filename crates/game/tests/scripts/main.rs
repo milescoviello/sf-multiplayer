@@ -1,3 +1,4 @@
+mod achievements;
 mod answers;
 mod chat_manager;
 mod code_animation;
