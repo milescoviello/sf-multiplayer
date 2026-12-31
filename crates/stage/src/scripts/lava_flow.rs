@@ -1,8 +1,8 @@
 use sf_physics::math::{Vec3, vec3};
-use sf_physics::script::{clamp, distance};
+use sf_physics::script::{clamp, distance, lerp};
 
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };
 
@@ -15,6 +15,11 @@ pub struct LavaFlow {
     current_start: f32,
     texture_offset: f32,
     has_started: bool,
+}
+
+pub fn fade_the_sound_of_lava(volume: f32, wanted: f32, seconds: f32) -> f32 {
+    const PER_SECOND: f32 = 3.0;
+    lerp(volume, wanted, seconds * PER_SECOND)
 }
 
 impl LavaFlow {

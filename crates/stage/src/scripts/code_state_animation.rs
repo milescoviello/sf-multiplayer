@@ -4,7 +4,8 @@ use sf_physics::math::Vec3;
 use super::animation_target::{AnimationTarget, Property, animated_by, set_axes};
 use super::coroutines::{Coroutines, Yield};
 use super::{LONGEST_FRAME, Script};
-use crate::level::{Frame, Moment};
+use crate::level::Frame;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct CodeStateAnimation {

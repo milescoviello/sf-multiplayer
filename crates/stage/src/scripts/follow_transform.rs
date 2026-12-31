@@ -2,7 +2,7 @@ use sf_physics::math::vec3;
 use sf_physics::script::clamp;
 
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct FollowTransform {

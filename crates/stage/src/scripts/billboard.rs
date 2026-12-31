@@ -2,7 +2,7 @@ use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::{Local, Object, look_along};
 
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct Billboard;

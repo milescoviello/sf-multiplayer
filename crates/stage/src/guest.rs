@@ -112,6 +112,17 @@ impl Level {
         });
     }
 
+    pub fn current_position_index(&self, node: usize) -> Option<u8> {
+        self.states().filter(|(own, _)| *own == node).find_map(|(_, state)| match state {
+            State::Path { target } => Some(target as u8),
+            _ => None,
+        })
+    }
+
+    pub fn set_new_position_index(&mut self, node: usize, new_index: u8) {
+        self.scripts_on(node).for_each(|script| script.set_new_position_index(usize::from(new_index)));
+    }
+
     pub fn hear_a_map_info(&mut self, stage: &mut Stage, info: &[u8]) {
         let Some((length, told)) = info.split_first() else { return };
         let is_meant = |own: &Node| own.name.encode_utf16().count() == usize::from(*length);

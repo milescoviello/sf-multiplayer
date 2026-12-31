@@ -1,7 +1,7 @@
 use sf_physics::script::turn_vector;
 
 use super::{FORWARD, Script};
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct SetPositionByRayCast {

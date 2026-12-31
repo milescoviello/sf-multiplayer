@@ -5,7 +5,7 @@ use sf_maps::Part;
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_physics::{BodyId, Push};
-use sf_stage::{Level, Stage, State, stand_up, turned_toward};
+use sf_stage::{Level, Stage, stand_up, turned_toward};
 
 use crate::game::Game;
 use crate::multiplayer_manager::Shared;
@@ -147,14 +147,11 @@ impl Things for Game {
 
     fn current_position_index(&self, object: Shared) -> Option<u8> {
         let (level, node) = self.level_with(object)?;
-        level.states().filter(|(own, _)| *own == node).find_map(|(_, state)| match state {
-            State::Path { target } => Some(target as u8),
-            _ => None,
-        })
+        level.current_position_index(node)
     }
 
     fn set_new_position_index(&mut self, object: Shared, index: u8) {
-        self.at_the_level(object, |level, stage, node| level.follow_the_host(stage, node, &[index]));
+        self.at_the_level(object, |level, _, node| level.set_new_position_index(node, index));
     }
 
     fn place_and_up_of(&self, object: Shared) -> [Vec3; 2] {

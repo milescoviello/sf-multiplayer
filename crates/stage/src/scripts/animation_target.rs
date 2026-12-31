@@ -1,7 +1,7 @@
 use sf_maps::{Animated, Call};
 use sf_physics::math::Vec3;
 
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Property {

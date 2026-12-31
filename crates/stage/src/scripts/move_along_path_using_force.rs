@@ -4,7 +4,8 @@ use sf_physics::math::Vec3;
 use sf_physics::script::{clamp, direction, distance, length};
 
 use super::Script;
-use crate::level::{Moment, State};
+use crate::level::State;
+use crate::moment::Moment;
 use crate::vector;
 
 #[derive(Clone)]
@@ -48,8 +49,9 @@ impl Script for MoveAlongPathUsingForce {
         let speed_up_time = self.own.speed_up_seconds;
         let since = clamp(self.counter - self.own.change_delay, 0.0, speed_up_time);
         let speed_change_multiplier = (f64::from(since) / f64::from(speed_up_time)) as f32;
+        let Some(target) = self.positions.get(self.current_target_id).copied() else { return };
         let here = moment.position(moment.node);
-        let mut way = self.positions[self.current_target_id] - here;
+        let mut way = target - here;
         if length(way) > 5.0 {
             way = direction(way) * 5.0;
         }
@@ -59,7 +61,7 @@ impl Script for MoveAlongPathUsingForce {
         if moment.is_guest() {
             return;
         }
-        if distance(here, self.positions[self.current_target_id]) < 1.0 {
+        if distance(here, target) < 1.0 {
             self.in_range_counter += seconds;
             if self.in_range_counter > self.own.change_delay {
                 (self.in_range_counter, self.counter) = (0.0, 0.0);
@@ -70,6 +72,10 @@ impl Script for MoveAlongPathUsingForce {
                 }
             }
         }
+    }
+
+    fn set_new_position_index(&mut self, new_index: usize) {
+        self.current_target_id = new_index;
     }
 
     fn get_data(&self) -> Option<State> {

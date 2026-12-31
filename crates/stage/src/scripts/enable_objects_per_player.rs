@@ -1,6 +1,7 @@
 use sf_maps::{Node, NodeId, Part};
 
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 pub struct EnableObjectsPerPlayer;
 

@@ -1,4 +1,4 @@
-use crate::level::Moment;
+use crate::moment::Moment;
 
 pub struct DestructionGroup;
 

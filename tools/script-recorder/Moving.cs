@@ -27,7 +27,7 @@ static class Moving
 
     static void SendMapInfo(MultiplayerManager own, byte[] data) => told.Say("tells", data);
 
-    static AnimationCurve Curve()
+    public static AnimationCurve Curve()
     {
         float[] pauses = Dice.Some(1, 3, _ => Dice.Of(0.25f, 0.5f));
         var keys = new Keyframe[pauses.Length + 1];
@@ -146,7 +146,9 @@ static class Moving
         }
     }
 
-    static void Pushed(Vector3 force, ForceMode mode) => told.Say("pushes", force.x, force.y, force.z, (int)mode);
+    public static Action<Vector3, ForceMode> Pushed = TellAPush;
+
+    public static void TellAPush(Vector3 force, ForceMode mode) => told.Say("pushes", force.x, force.y, force.z, (int)mode);
 
     static Vector3 Way(params float[] parts) => new Vector3(Dice.Of(parts), Dice.Of(parts), Dice.Of(parts));
 

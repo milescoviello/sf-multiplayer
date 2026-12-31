@@ -1,7 +1,8 @@
 use sf_maps::CallAction;
 
 use super::Script;
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct IceDestructionAudio {
@@ -35,7 +36,7 @@ impl Script for IceDestructionAudio {
 
     fn called(&mut self, action: CallAction, moment: &mut Moment) {
         if action == CallAction::PlayDestruction {
-            let clip = self.play_destruction(|limits| moment.draw_whole(limits));
+            let clip = self.play_destruction(|limits| moment.draw_whole(limits)).filter(|_| moment.is_active());
             moment.happened.extend(clip.map(|clip| Happening::PlayedOneShot {
                 node: moment.node,
                 clip,

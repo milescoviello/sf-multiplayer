@@ -1,7 +1,7 @@
 use sf_maps::CallAction;
 
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 const FRAMES_BEFORE_THE_FIRST: u8 = 3;
 /// The waits follow the real clock, which goes on while the engine sets up the digit it has just switched on. In the
@@ -29,8 +29,8 @@ impl CountDown {
 }
 
 impl Script for CountDown {
-    fn called(&mut self, action: CallAction, _: &mut Moment) {
-        if action == CallAction::CountDown {
+    fn called(&mut self, action: CallAction, moment: &mut Moment) {
+        if action == CallAction::CountDown && moment.is_active() {
             self.waits = Some(Waits { shown: 0, frames: FRAMES_BEFORE_THE_FIRST + 1, seconds: 0.0 });
         }
     }

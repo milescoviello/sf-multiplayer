@@ -2,7 +2,8 @@ use sf_physics::math::vec3;
 use sf_physics::script::clamp;
 
 use super::{Script, Touch};
-use crate::level::{Moment, State};
+use crate::level::State;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct PillarHandler {

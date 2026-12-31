@@ -2,7 +2,8 @@ use sf_physics::BodyId;
 use sf_physics::script::length;
 
 use super::Script;
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct ParticleTrigger {

@@ -1,7 +1,8 @@
 use sf_physics::script::{clamp, direction, length};
 
 use super::{Script, Touch};
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct ShakeOnImpact {

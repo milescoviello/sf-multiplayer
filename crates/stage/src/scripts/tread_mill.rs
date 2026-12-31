@@ -3,7 +3,8 @@ use sf_physics::script::turn_vector;
 use sf_physics::{BodyId, Push};
 
 use super::{FORWARD, Script, Touch};
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 #[derive(Clone, Default)]
 pub struct TreadMill {

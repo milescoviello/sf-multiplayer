@@ -2,7 +2,7 @@ use sf_maps::{Curve, evaluate};
 use sf_physics::math::Vec3;
 
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 use crate::vector;
 
 #[derive(Clone)]

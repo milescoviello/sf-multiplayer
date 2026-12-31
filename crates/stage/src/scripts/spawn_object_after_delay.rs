@@ -3,7 +3,8 @@ use sf_physics::math::{Quat, Transform};
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
 
 use super::Script;
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct SpawnObjectAfterDelay {

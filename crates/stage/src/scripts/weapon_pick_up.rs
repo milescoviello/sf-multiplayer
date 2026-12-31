@@ -3,7 +3,8 @@ use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::distance;
 
 use super::{Script, Touch};
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 use crate::vector;
 
 const DOWN: Vec3 = Vec3 { x: 0.0, y: -1.0, z: 0.0 };

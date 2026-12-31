@@ -2,7 +2,7 @@ use sf_physics::Push;
 use sf_physics::script::turn_vector;
 
 use super::FORWARD;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 pub struct AddForceToAllRigidbodyChildren;
 

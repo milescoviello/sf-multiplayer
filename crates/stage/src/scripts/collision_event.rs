@@ -1,7 +1,7 @@
 use sf_maps::{Accepts, Call};
 
 use super::{Script, Touch};
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct CollisionEvent {

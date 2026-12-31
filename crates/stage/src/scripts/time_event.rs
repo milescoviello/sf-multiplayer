@@ -1,7 +1,7 @@
 use sf_maps::{Call, CallAction};
 
 use super::{LONGEST_FRAME, Script};
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct TimeEvent {

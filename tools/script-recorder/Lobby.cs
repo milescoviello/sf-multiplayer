@@ -5,16 +5,13 @@ using UnityEngine;
 /// `HostLeverHandler` with a lever that is turned, hidden and lost, and `OnlineRoom` when a match goes online.
 static class Lobby
 {
-    static Quaternion turn;
     static bool isHost;
     static Answers told;
 
-    delegate void AskTurn(IntPtr own, IntPtr turn);
 
     public static void Record(Answers answers)
     {
         told = answers;
-        Engine.On("Transform::INTERNAL_get_rotation", new AskTurn((own, value) => { for (int i = 0; i < 4; i++) System.Runtime.InteropServices.Marshal.WriteInt32(value, i * 4, BitConverter.ToInt32(BitConverter.GetBytes(turn[i]), 0)); }));
         Engine.Instead(typeof(MatchmakingHandler), new Action<MatchmakingHandler, ELobbyType>(ChangeLobbyType).Method);
         Engine.Instead(typeof(MatchmakingHandler), new Func<MatchmakingHandler, bool>(get_IsHost).Method);
         answers.Row("HostLeverHandler", 60, _ => Turn());
@@ -36,12 +33,11 @@ static class Lobby
         var own = Objects.New<HostLeverHandler>("handler");
         own.lever = Objects.New("lever").transform;
         GameObject lever = own.lever.gameObject;
-        turn = Quaternion.identity;
         if (Dice.Chance()) own.SetLeverActive();
         Answers.Call(own, "Start");
         for (int i = 0; i < 20; i++)
         {
-            if (Dice.Chance(3)) turn = new Quaternion(Dice.Roll(9) / 8f, Dice.Roll(9) / 8f, Dice.Roll(9) / 8f, Dice.Roll(9) / 8f);
+            if (Dice.Chance(3)) Objects.TurnTo(lever, new Quaternion(Dice.Roll(9) / 8f, Dice.Roll(9) / 8f, Dice.Roll(9) / 8f, Dice.Roll(9) / 8f));
             if (Dice.Chance(8)) own.SetLeverActive();
             if (Dice.Chance(30) && lever != null) UnityEngine.Object.Destroy(lever);
             Objects.EndTheFrame();

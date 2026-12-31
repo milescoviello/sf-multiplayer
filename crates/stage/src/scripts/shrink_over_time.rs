@@ -1,7 +1,7 @@
 use sf_physics::math::Vec3;
 
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone, Copy, Debug)]
 pub struct ShrinkOverTime {
@@ -17,7 +17,8 @@ impl ShrinkOverTime {
 
     pub fn shrink(&mut self, scale: Vec3, seconds: f32) -> Vec3 {
         let local_scale = *self.local_scale.get_or_insert(scale);
-        self.counter -= seconds / self.seconds_to_shrink;
+        let share = f64::from(seconds) / f64::from(self.seconds_to_shrink);
+        self.counter = (f64::from(self.counter) - share) as f32;
         local_scale * self.counter
     }
 

@@ -4,7 +4,8 @@ use sf_physics::script::{distance, length};
 use sf_physics::{BodyId, Push};
 
 use super::{Script, Touch};
-use crate::level::{Happening, Moment, middle_in};
+use crate::level::{Happening, middle_in};
+use crate::moment::Moment;
 use crate::vector;
 
 #[derive(Clone)]

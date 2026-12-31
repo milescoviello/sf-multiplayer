@@ -3,7 +3,8 @@ use sf_physics::math::Transform;
 use sf_physics::script::turn_turn;
 use sf_physics::unity::{euler_degrees, from_euler_degrees, stored_rotation};
 
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 use crate::vector;
 
 pub struct SnakeSpawner;
@@ -12,6 +13,7 @@ impl SnakeSpawner {
     pub fn start(spawns: &[SnakeSpawn], moment: &mut Moment) {
         let own = moment.object();
         let Transform { position, rotation } = own.place();
+        let spawns = if moment.is_guest() { &[] } else { spawns };
         for spawn in spawns {
             let turned = turn_turn(rotation, from_euler_degrees(spawn.rotation));
             let place = if moment.is_online() {

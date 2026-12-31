@@ -4,7 +4,7 @@ use sf_physics::script::turn_turn;
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
 
 use super::{LONGEST_FRAME, Script};
-use crate::level::Moment;
+use crate::moment::Moment;
 use crate::vector;
 
 #[derive(Clone)]

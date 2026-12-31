@@ -6,5 +6,5 @@ SnakeAI.OnMatchEnded	port	crates/characters/src/snake_ai.rs::SnakeAI::on_match_e
 SnakeAI.SetStats	port	crates/characters/src/snake_ai.rs::SnakeAI::set_stats
 SnakeAI.Update	port	crates/characters/src/snake_ai.rs::SnakeAI::update	with nearest_player and chase
 SnakeAI.NetworkForceNewTarget	port	crates/game/src/elsewhere/things.rs::Game::network_force_new_target
-SnakeSpawner..ctor	inline	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start	the values a script starts with
-SnakeSpawner.Start	port	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start
+SnakeSpawner..ctor	inline	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.SnakeSpawner
+SnakeSpawner.Start	port	crates/stage/src/scripts/snake_spawner.rs::SnakeSpawner::start		recorded in crates/game/tests/scripts/answers.tsv#Map.SnakeSpawner

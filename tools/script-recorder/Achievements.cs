@@ -21,6 +21,8 @@ static class Achievements
     static bool isInitialized, takesRequests, hearsLogs, isHost;
     static float sinceLevelLoad;
 
+    public static Func<float> SinceLevelLoad = OwnCount;
+
     delegate float AskTime();
 
     static class OfSteam
@@ -59,7 +61,7 @@ static class Achievements
         Engine.Instead(typeof(SteamManager), new Func<bool>(get_Initialized).Method);
         Engine.Instead(typeof(SteamUtils), new Func<AppId_t>(GetAppID).Method);
         Action undo = Engine.Instead(typeof(Debug), new Action<object>(Log).Method);
-        Engine.On("Time::get_timeSinceLevelLoad", new AskTime(() => sinceLevelLoad));
+        Engine.On("Time::get_timeSinceLevelLoad", new AskTime(() => SinceLevelLoad()));
         answers.Row("MemoryBucket", 300, _ => ABucket());
         answers.Row("SteamStatsAndAchievements", 200, _ => TheStats());
         answers.Row("Controller.Achievements", 300, _ => Kills());
@@ -256,6 +258,8 @@ static class Achievements
     }
 
     static void LoadThenFail(LoadingScreenManager own, ConnectionErrorType why, string more) => told.Say("fails", why, more);
+
+    public static float OwnCount() => sinceLevelLoad;
 
     static bool get_IsHost(MatchmakingHandler own) => isHost;
 
