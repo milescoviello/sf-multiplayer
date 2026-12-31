@@ -1,4 +1,5 @@
 use sf_maps::draw::{Along, Button, Element, Filling, Label, Navigation, Neighbours, Picture, Upward};
+use sf_maps::{Animated, Curve, Key, StateAnimation, StateCurve};
 
 pub fn element(parent: Option<usize>, name: &str) -> Element {
     Element {
@@ -58,5 +59,21 @@ pub fn label() -> Label {
         wraps: false,
         is_cut: false,
         margins: [0.0; 4],
+    }
+}
+
+pub fn state_animation() -> StateAnimation {
+    let key = |time, value| Key { time, value, slope_in: 0.0, slope_out: 0.0 };
+    let curve = Curve { keys: vec![key(0.0, 0.0), key(1.0, 1.0)] };
+    let state = StateCurve { curve, duration: 0.4, multiplier: 1.0 };
+    StateAnimation {
+        animates: Animated::Position,
+        starts_in_first: false,
+        rect_scale: false,
+        scale_with_time_scale: false,
+        dont_play_for: 0.0,
+        axes: [true, false, false],
+        first: state.clone(),
+        second: state,
     }
 }

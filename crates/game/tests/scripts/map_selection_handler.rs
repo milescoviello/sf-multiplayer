@@ -1,12 +1,14 @@
 use sf_game::{
-    LocalWorkshopWrapper, MapCategoryUI, MapSelectionHandler, MapWorldsEnum, Navigation, PresetMapCategoryUI,
-    SaveableCategory, SavedMaps, SingleMapUI, Toggle, WorkshopMapWrapper,
+    Bumpers, LocalWorkshopWrapper, MapCategoryUI, MapSelectionHandler, MapSelectionPreviewUI, MapType, MapWorldsEnum,
+    Navigation, PresetMapCategoryUI, PreviewTexture, SaveableCategory, SavedMaps, SingleMapUI, SingleWeaponCellUI,
+    Steam, SteamRequest, Toggle, WorkshopMapWrapper,
 };
 use sf_maps::UnityRandom;
+use sf_protocol::SteamId;
 
 use crate::dice::Dice;
 use crate::level_selection::{loaded, some, start};
-use crate::{Answers, BLUE, RED, compare, list, red_and_blue, yes};
+use crate::{Answers, BLUE, RED, compare, hex, list, red_and_blue, yes};
 
 pub fn of_chance(dice: &mut Dice, loaded: Vec<WorkshopMapWrapper>) -> MapSelectionHandler {
     let worlds = [MapWorldsEnum::Woods, MapWorldsEnum::Lava, MapWorldsEnum::CustomLocal, MapWorldsEnum::CustomOnline];
@@ -157,29 +159,34 @@ impl Kept {
     }
 }
 
+fn menu(dice: &mut Dice, answers: &mut Answers) -> (MapSelectionHandler, UnityRandom, bool) {
+    let random = start(dice);
+    let levels = some(dice, 1, 20);
+    let local_levels = dice.some(0, 10, |_, index| LocalWorkshopWrapper {
+        map_name: format!("own {index}"),
+        map_path: format!("C:/levels/{index}"),
+        image_data: Some(vec![0; index as usize]),
+        created_on: "made on a day".into(),
+    });
+    let presets = if dice.one_in(3) {
+        let maps = dice.some(0, 5, |_, index| format!("preset {index}"));
+        vec![PresetMapCategoryUI { world_enum: MapWorldsEnum::Lava, maps }]
+    } else {
+        vec![]
+    };
+    let count = dice.of(&[12, 12, 13, 5]);
+    let tags: Vec<String> = (0..count).map(|_| if dice.one_in(6) { "Lava" } else { "blubb" }.to_owned()).collect();
+    let used_keyboard = dice.chance();
+    let saved = if dice.one_in(3) { String::new() } else { saved(dice) };
+    let own = MapSelectionHandler::start(&saved, &tags, (presets, [RED, BLUE]), &levels, &local_levels);
+    answers.ask("Start", Some("nothing".into()));
+    (own.expect("the saved maps can be read"), random, used_keyboard)
+}
+
 #[test]
 fn the_menu_of_the_maps_does_what_it_does_in_the_game() {
     compare("MapSelectionHandler", |dice, answers| {
-        let mut random = start(dice);
-        let levels = some(dice, 1, 20);
-        let local_levels = dice.some(0, 10, |_, index| LocalWorkshopWrapper {
-            map_name: format!("own {index}"),
-            map_path: format!("C:/levels/{index}"),
-            ..LocalWorkshopWrapper::default()
-        });
-        let presets = if dice.one_in(3) {
-            let maps = dice.some(0, 5, |_, index| format!("preset {index}"));
-            vec![PresetMapCategoryUI { world_enum: MapWorldsEnum::Lava, maps }]
-        } else {
-            vec![]
-        };
-        let count = dice.of(&[12, 12, 13, 5]);
-        let tags: Vec<String> = (0..count).map(|_| if dice.one_in(6) { "Lava" } else { "blubb" }.to_owned()).collect();
-        let used_keyboard = dice.chance();
-        let saved = if dice.one_in(3) { String::new() } else { saved(dice) };
-        let own = MapSelectionHandler::start(&saved, &tags, (presets, [RED, BLUE]), &levels, &local_levels);
-        let mut own = own.expect("the saved maps can be read");
-        answers.ask("Start", Some("nothing".into()));
+        let (mut own, mut random, used_keyboard) = menu(dice, answers);
         let mut kept = Kept { saved_maps: String::new(), selected: None };
         kept.follow(&mut own, used_keyboard);
         tell(answers, &own, Some(&kept.saved_maps));
@@ -187,6 +194,15 @@ fn the_menu_of_the_maps_does_what_it_does_in_the_game() {
             step(dice, answers, &mut own, &mut kept, (&mut random, used_keyboard));
         }
     });
+}
+
+fn shown(own: &MapSelectionHandler) -> Vec<(usize, usize)> {
+    let of_a_category = |(index, category): (usize, &MapCategoryUI)| {
+        let page = category.get_maps_for_page(own.page_index(), 8);
+        let shown = page.filter(|map| category.category_maps[*map].map_toggle.is_some());
+        shown.map(|map| (index, map)).collect::<Vec<_>>()
+    };
+    own.categories.iter().enumerate().flat_map(of_a_category).collect()
 }
 
 fn step(
@@ -197,12 +213,7 @@ fn step(
     (random, used_keyboard): (&mut UnityRandom, bool),
 ) {
     let count = own.categories.len() as u32;
-    let shown: Vec<(usize, usize)> = (own.categories.iter().enumerate())
-        .flat_map(|(index, category)| {
-            let page = category.get_maps_for_page(own.page_index(), 8);
-            page.filter(|map| category.category_maps[*map].map_toggle.is_some()).map(move |map| (index, map))
-        })
-        .collect();
+    let shown = shown(own);
     let nothing = Some("nothing".to_owned());
     match dice.roll(9) {
         0 => {
@@ -245,4 +256,137 @@ fn step(
     }
     kept.follow(own, used_keyboard);
     tell(answers, own, Some(&kept.saved_maps));
+}
+
+fn image(dice: &mut Dice) -> Option<Vec<u8>> {
+    (!dice.one_in(4)).then(|| dice.some(0, 3, |dice, _| dice.roll(9) as u8))
+}
+
+fn ask_steam(answers: &mut Answers, steam: &Steam, requests: Vec<SteamRequest>) {
+    for request in requests {
+        let SteamRequest::RequestUserInformation(user) = request else { unreachable!("only names are asked for") };
+        answers.say(format_args!("asks about {}", NAMES[user.0 as usize]));
+    }
+    assert!(steam.is_initialized);
+}
+
+const NAMES: [&str; 3] = ["b", "c", "d"];
+
+#[test]
+fn the_preview_shows_a_map_and_who_made_it_as_in_the_game() {
+    compare("MapSelectionPreviewUI", |dice, answers| {
+        let mut steam = Steam { is_initialized: true, ..Steam::default() };
+        steam.own = SteamId(7);
+        steam.persona_names.insert(SteamId(7), "a".into());
+        for (user, name) in (0..).zip(NAMES) {
+            if !dice.chance() {
+                steam.persona_names.insert(SteamId(user), name.into());
+            }
+        }
+        let (mut own, _, used_keyboard) = menu(dice, answers);
+        let mut kept = Kept { saved_maps: String::new(), selected: None };
+        kept.follow(&mut own, used_keyboard);
+        let mut levels = some(&mut Dice::begin("no maps"), 0, 1);
+        for index in 0..12 {
+            levels.add_map_image(1 + dice.roll(200), vec![index]);
+        }
+        let of_the_game = own.categories.iter_mut().flat_map(|category| &mut category.category_maps);
+        for map in of_the_game.filter(|map| map.map_type_enum == MapType::Landfall) {
+            let index = map.map_index.parse().expect("a number");
+            map.image_data = Some(levels.get_image_data_for_map_with_index(index));
+        }
+        let written = dice.some(1, 5, |dice, index| {
+            let level = loaded(dice, index);
+            WorkshopMapWrapper { author_id: dice.of(&[0, 1, 2]), preview_file_data: image(dice), ..level }
+        });
+        own.custom_maps_was_loaded(&written);
+        answers.ask("CustomMapsWasLoaded", Some("nothing".into()));
+        own.populate_page();
+        let requests = own.init_the_cells(&steam);
+        ask_steam(answers, &steam, requests);
+        answers.ask("PopulatePage", Some("nothing".into()));
+        assert_eq!(own.wait_for_the_authors(&steam), []);
+        kept.follow(&mut own, used_keyboard);
+        for _ in 0..25 {
+            let cells = shown(&own);
+            let load_image = |image: &[u8]| !image[0].is_multiple_of(3);
+            match dice.roll(6) {
+                0 => {
+                    let function = dice.of(&["OnLeftArrowClicked", "OnRightArrowClicked"]);
+                    if function == "OnLeftArrowClicked" {
+                        own.on_left_arrow_clicked();
+                    } else {
+                        own.on_right_arrow_clicked();
+                    }
+                    let requests = own.init_the_cells(&steam);
+                    ask_steam(answers, &steam, requests);
+                    answers.ask(function, Some("nothing".into()));
+                }
+                1 => {
+                    let user = dice.of(&[0, 1, 2]);
+                    steam.persona_names.insert(SteamId(user), NAMES[user as usize].into());
+                }
+                2 => {
+                    let (category, map) = dice.of(&cells);
+                    own.on_preview([category, map], load_image);
+                }
+                _ => {
+                    let (category, map) = dice.of(&cells);
+                    let toggle = Toggle::Map(category, map);
+                    let is_new = kept.selected != Some(toggle);
+                    kept.select(&mut own, toggle, used_keyboard);
+                    if is_new {
+                        own.on_preview([category, map], load_image);
+                    }
+                }
+            }
+            let requests = own.wait_for_the_authors(&steam);
+            ask_steam(answers, &steam, requests);
+            kept.follow(&mut own, used_keyboard);
+            tell_the_preview(answers, &own);
+        }
+    });
+}
+
+fn tell_the_preview(answers: &mut Answers, own: &MapSelectionHandler) {
+    let MapSelectionPreviewUI { image, info_text, .. } = &own.preview_ui;
+    let (alpha, image) = match image {
+        None => (0.0_f32, "nothing".into()),
+        Some(PreviewTexture::Default) => (1.0, "x".into()),
+        Some(PreviewTexture::Loaded(image)) => (1.0, hex(image)),
+    };
+    answers.say(format_args!("{:08x} {image} {}", alpha.to_bits(), info_text.replace('\n', "|")));
+    for cell in own.cells.values() {
+        let SingleWeaponCellUI { map_index, map_name, author, date_time, description, image_data, .. } = cell;
+        let image = hex(image_data.as_deref().unwrap_or_default());
+        answers.say(format_args!("{map_index} {map_name} {author} {date_time} {} {image}", description.len()));
+    }
+}
+
+#[test]
+fn the_menu_of_the_maps_listens_to_buttons_and_pads_as_in_the_game() {
+    compare("MapSelectionHandler.Listen", |dice, answers| {
+        let (mut own, _, used_keyboard) = menu(dice, answers);
+        let mut kept = Kept { saved_maps: String::new(), selected: None };
+        kept.follow(&mut own, used_keyboard);
+        let mut was_held = [false; 3];
+        for _ in 0..25 {
+            let is_held = [0; 3].map(|_| dice.one_in(5));
+            let went_down: [bool; 3] = std::array::from_fn(|button| is_held[button] && !was_held[button]);
+            was_held = is_held;
+            match dice.roll(8) {
+                0 | 1 => own.open(),
+                2 => own.deactivate(),
+                3 => own.on_right_arrow_clicked(),
+                4 => own.on_left_arrow_clicked(),
+                5 => own.on_random_order_maps_toggle_clicked(!own.random_order_maps),
+                _ => {}
+            }
+            let [left_bumper, right_bumper, action3] = went_down;
+            own.listen_for_controller_input(Bumpers { left_bumper, right_bumper, action3 });
+            kept.follow(&mut own, used_keyboard);
+            answers.say(format_args!("{} {}", yes(own.active), yes(own.random_order_maps)));
+            tell(answers, &own, Some(&kept.saved_maps));
+        }
+    });
 }

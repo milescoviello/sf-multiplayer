@@ -273,14 +273,14 @@ static partial class Objects
         return copy;
     }
 
-    static Vector3 Read(IntPtr at, int numbers = 3)
+    public static Vector3 Read(IntPtr at, int numbers = 3)
     {
         var values = new float[3];
         Marshal.Copy(at, values, 0, numbers);
         return new Vector3(values[0], values[1], values[2]);
     }
 
-    static void Write(IntPtr to, Vector3 value) => Marshal.Copy(new[] { value.x, value.y, value.z }, 0, to, 3);
+    public static void Write(IntPtr to, Vector3 value) => Marshal.Copy(new[] { value.x, value.y, value.z }, 0, to, 3);
 
     static void Write(IntPtr to, Vector2 value) => Marshal.Copy(new[] { value.x, value.y }, 0, to, 2);
 

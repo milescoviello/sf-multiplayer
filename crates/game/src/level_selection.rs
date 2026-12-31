@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use sf_maps::{Levels, UnityRandom};
 
 use crate::map_selection_handler::MapSelectionHandler;
@@ -15,6 +17,8 @@ const STATS_MAP_INDEX: u32 = 102;
 pub struct LevelSelection {
     pub levels: Levels,
     pub workshop_loader: WorkshopMapsLoader,
+    map_images: Vec<(u32, Vec<u8>)>,
+    image_dictionary: BTreeMap<u32, Vec<u8>>,
     current_map: usize,
     current_world: usize,
     completed_levels_since_last_stats: u32,
@@ -23,6 +27,18 @@ pub struct LevelSelection {
 impl LevelSelection {
     pub fn new(levels: Levels) -> Self {
         Self { levels, ..Self::default() }
+    }
+
+    pub fn get_image_data_for_map_with_index(&self, index: u32) -> Vec<u8> {
+        let image = self.map_images.iter().find(|(own, _)| *own == index).map(|(_, image)| image);
+        image.or_else(|| self.image_dictionary.get(&index)).cloned().unwrap_or_default()
+    }
+
+    pub fn add_map_image(&mut self, index: u32, image: Vec<u8>) {
+        if let Some(place) = self.map_images.iter().position(|(own, _)| *own == index) {
+            self.map_images.remove(place);
+        }
+        self.map_images.push((index, image));
     }
 
     pub(crate) fn shows_the_statistics_next(&self, is_network_match: bool) -> bool {

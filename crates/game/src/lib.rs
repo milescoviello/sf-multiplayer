@@ -14,6 +14,7 @@ pub mod invented;
 mod level_selection;
 pub mod map_info_syncable_base;
 mod map_selection_handler;
+mod map_selection_preview_ui;
 mod map_worlds_enum;
 mod map_wrapper;
 pub mod matchmaking_handler;
@@ -31,6 +32,7 @@ mod reward;
 mod rounded_vectors;
 mod script;
 mod single_map_ui;
+mod single_weapon_cell_ui;
 mod sort;
 mod stat_level;
 mod steam;
@@ -57,6 +59,7 @@ pub use map_selection_handler::{
     Bumpers, MapCategoryUI, MapSelectionHandler, Navigation, PresetMapCategoryUI, SaveableCategory, SavedMaps, Toggle,
     ToggleUI,
 };
+pub use map_selection_preview_ui::{MapSelectionPreviewUI, PreviewTexture};
 pub use map_worlds_enum::MapWorldsEnum;
 pub use map_wrapper::{MapType, MapWrapper};
 pub use matchmaking_handler::{ConnectionType, MatchmakingHandler};
@@ -87,6 +90,7 @@ pub use reward::{PlayerReward, Reward};
 pub use rounded_vectors::{ByteVector2, ShortVector2, hundredths_of};
 pub use script::{Script, state_of_the_generator};
 pub use single_map_ui::{LocalWorkshopWrapper, SingleMapUI};
+pub use single_weapon_cell_ui::SingleWeaponCellUI;
 pub use stat_level::StatLevel;
 pub use steam::{LobbyDistanceFilter, LobbyType, Steam, SteamRequest};
 pub use time_handler::TimeHandler;

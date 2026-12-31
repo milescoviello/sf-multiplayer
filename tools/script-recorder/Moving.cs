@@ -23,6 +23,9 @@ static class Moving
     static readonly Dictionary<AnimationCurve, Steps> Curves = new Dictionary<AnimationCurve, Steps>();
     static Answers told;
 
+    delegate void Push(IntPtr own, IntPtr force, ForceMode mode);
+    delegate void Bring(IntPtr own, IntPtr from, IntPtr to);
+
     public static void Record(Answers answers)
     {
         told = answers;
@@ -30,6 +33,10 @@ static class Moving
         Engine.Instead(typeof(AnimationCurve), new Action<AnimationCurve>(Cleanup).Method);
         Engine.Instead(typeof(AnimationCurve), new Func<AnimationCurve, float, float>(Evaluate).Method);
         Engine.Instead(typeof(MultiplayerManager), new Action<MultiplayerManager, byte[]>(SendMapInfo).Method);
+        Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Pushed(Objects.Read(force), mode)));
+        Engine.On("Transform::INTERNAL_CALL_TransformDirection", new Bring((own, from, to) => Objects.Write(to, Objects.Read(from))));
+        answers.Row("PhysicsAnimation", 200, _ => Shove());
+        answers.Row("PlayMoveAnimations", 100, _ => PlayAll());
         answers.Row("CodeAnimation", 300, _ => Animate());
         answers.Row("CodeStateAnimation", 300, _ => Switch());
     }
@@ -160,6 +167,80 @@ static class Moving
             Objects.EndAFrame();
             Tell(own.gameObject);
             told.Say(own.state1, own.isAnimating, Answers.Get<bool>(own, "isState1"), own.dontPlayFor);
+        }
+    }
+
+    static void Pushed(Vector3 force, ForceMode mode) => told.Say("pushes", force.x, force.y, force.z, (int)mode);
+
+    static Vector3 Way(params float[] parts) => new Vector3(Dice.Of(parts), Dice.Of(parts), Dice.Of(parts));
+
+    static void Shove()
+    {
+        Levels.Start();
+        Curves.Clear();
+        var own = Objects.New<PhysicsAnimation>("pushed");
+        Objects.Part(own.gameObject, typeof(Rigidbody));
+        own.worldDirection = Way(0f, 0f, 0.3f, -1f);
+        own.localDirection = Way(0f, 0f, 0.7f);
+        Objects.Put(own.gameObject, Way(0f, 1f, -2.3f), Vector2.zero);
+        if (Dice.Chance())
+        {
+            own.targetDirection = Objects.New("target").transform;
+            Objects.Put(own.targetDirection.gameObject, Way(0f, 1.2f, 5f), Vector2.zero);
+        }
+        own.curve = Curve();
+        own.duration = Dice.Of(0.05f, 0.1f, 0.3f);
+        own.force = Dice.Of(1f, 250f);
+        own.keepGoing = Dice.Chance();
+        own.playOnAwake = Dice.Chance();
+        own.cap = Dice.Of(0.5f, 1f, 3f);
+        for (int i = 0; i < 30; i++)
+        {
+            Objects.BeginAFrame(Dice.Of(1, 2, 3) / 64f, 1 / 64f);
+            if (i == 0) Answers.Call(own, "Start");
+            if (Dice.Chance(6)) own.Play();
+            if (Dice.Chance(9)) own.Stop();
+            Answers.Call(own, "Update");
+            Objects.GoOnWithTheRoutines();
+            Objects.EndAFrame();
+            told.Say(Answers.Get<bool>(own, "done"));
+        }
+    }
+
+    static void PlayAll()
+    {
+        Levels.Start();
+        Curves.Clear();
+        GameObject root = Objects.New("root");
+        var own = (PlayMoveAnimations)Objects.Part(root, typeof(PlayMoveAnimations));
+        own.delay = Dice.Of(0f, 0.05f, 0.2f);
+        PhysicsAnimation[] pushes = Dice.Some(0, 2, _ => Objects.In<PhysicsAnimation>(root, "push"));
+        foreach (PhysicsAnimation push in pushes)
+        {
+            Objects.Part(push.gameObject, typeof(Rigidbody));
+            Answers.Call(push, "Start");
+            push.curve = Curve();
+            push.duration = 0.01f;
+        }
+        MoveAlongPathUsingForce[] paths = Dice.Some(0, 2, _ => Objects.In<MoveAlongPathUsingForce>(root, "path"));
+        CodeAnimation[] played = Dice.Some(0, 2, _ => Objects.In<CodeAnimation>(root, "played"));
+        foreach (CodeAnimation animation in played)
+        {
+            animation.curve = Curve();
+            animation.duration = 100f;
+        }
+        CodeStateAnimation[] switched = Dice.Some(0, 2, _ => Objects.In<CodeStateAnimation>(root, "switched"));
+        foreach (MoveAlongPathUsingForce path in paths) path.canPlay = false;
+        Answers.Call(own, "Start");
+        for (int i = 0; i < 30; i++)
+        {
+            Objects.BeginAFrame(Dice.Of(1, 2, 3) / 64f, 1 / 64f);
+            if (Dice.Chance(9)) own.GO();
+            if (Dice.Chance(9)) own.Stop();
+            Objects.GoOnWithTheRoutines();
+            Objects.EndAFrame();
+            told.Say(pushes.Select(push => Answers.Get<bool>(push, "done")).ToArray(), paths.Select(path => path.canPlay).ToArray());
+            told.Say(played.Select(animation => animation.IsPlaying).ToArray(), switched.Select(animation => animation.state1).ToArray());
         }
     }
 

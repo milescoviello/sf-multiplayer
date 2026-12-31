@@ -32,7 +32,6 @@ ControllerHandler.OnDeviceDetached	port	crates/game/src/controller_handler.rs::G
 ControllerHandler.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player	
 ControllerHandler.Update	port	crates/game/src/controller_handler.rs::Game::let_players_join		alike in matches/three-maps-manager
 TimeHandler.Update	port	crates/game/src/time_handler.rs::TimeHandler::update		alike in matches/three-maps-manager
-Crown.SetNewKing	port	crates/game/src/crown.rs::Crown::set_new_king		alike in matches/three-maps-manager
 Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 Maps.Update	inline	crates/game/src/travel.rs::Game::update_the_maps		alike in matches/three-maps-manager
 MapInfo.FixedUpdate	inline	crates/game/src/travel.rs::Game::move_the_maps
@@ -118,3 +117,11 @@ GameManager.GetDefaultBindings	inline	crates/incontrol/src/character_actions.rs:
 GameManager..cctor	inline	crates/game/src/game_manager.rs::GameManager::new	the game starts in the menu	alike in matches/three-maps-manager
 CharacterStats.SetRandomStats	port	crates/characters/src/character_stats.rs::CharacterStats::set_random_stats		recorded in crates/game/tests/scripts/answers.tsv#CharacterStats.SetRandomStats
 CharacterStats.GetString	port	crates/characters/src/character_stats.rs::CharacterStats::get_string		recorded in crates/game/tests/scripts/answers.tsv#CharacterStats.SetRandomStats
+Crown..ctor	inline	crates/game/src/crown.rs::Crown::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Crown
+Crown.Update	port	crates/game/src/crown.rs::Crown::update		recorded in crates/game/tests/scripts/answers.tsv#Crown
+Crown.SetNewKing	port	crates/game/src/crown.rs::Crown::set_new_king		recorded in crates/game/tests/scripts/answers.tsv#Crown
+Crown.ResetKing	port	crates/game/src/crown.rs::Crown::reset_king		recorded in crates/game/tests/scripts/answers.tsv#Crown
+Crown.SetCrownLevel	port	crates/game/src/crown.rs::Crown::set_crown_level		recorded in crates/game/tests/scripts/answers.tsv#Crown
+Crown.BeKing	inline	crates/game/src/crown.rs::Crown::set_crown_level	only writes into the log	recorded in crates/game/tests/scripts/answers.tsv#Crown
+Crown.ChangeOwner	port	crates/game/src/crown.rs::Crown::change_owner		recorded in crates/game/tests/scripts/answers.tsv#Crown
+Crown.<ChangeOwner>c__Iterator0.MoveNext	inline	crates/game/src/crown.rs::Crown::change_owner	only waits	recorded in crates/game/tests/scripts/answers.tsv#Crown

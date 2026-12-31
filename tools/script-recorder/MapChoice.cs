@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using InControl;
 using LevelEditor;
 using TMPro;
@@ -14,8 +15,11 @@ static class MapChoice
 {
     public static void Record(Answers answers)
     {
+        Pictures();
         answers.Row("MapSelectionHandler", 60, _ => Use(answers));
         answers.Row("MapSelectionHandler.FindFreeWorldEnum", 60, _ => Free(answers));
+        answers.Row("MapSelectionPreviewUI", 60, _ => Preview(answers));
+        answers.Row("MapSelectionHandler.Listen", 60, _ => Listen(answers));
     }
 
     static MapSelectionHandler.MapCategoryUI Category(string name, int index) => new MapSelectionHandler.MapCategoryUI(name, index, null, null);
@@ -58,6 +62,13 @@ static class MapChoice
 
     static void Use(Answers answers)
     {
+        MapSelectionHandler own = Menu(answers);
+        Tell(answers, own);
+        for (int i = 0; i < 25; i++) Step(answers, own);
+    }
+
+    static MapSelectionHandler Menu(Answers answers)
+    {
         Levels.Start();
         GameObject menu = Objects.New("menu");
         LevelSelection levels = Levels.Some(1, 20);
@@ -77,8 +88,143 @@ static class MapChoice
         PauseManager.usedKeyboard = Dice.Chance();
         if (Dice.Chance(3) == false) Save(levels);
         answers.Ask(own, "Start");
-        Tell(answers, own);
-        for (int i = 0; i < 25; i++) Step(answers, own);
+        return own;
+    }
+
+    static void Listen(Answers answers)
+    {
+        MapSelectionHandler own = Menu(answers);
+        var order = Answers.Get<Toggle>(own, "m_RandomOrderMapsToggle");
+        Answers.Set(order, "m_IsOn", Answers.Get<bool>(own, "m_RandomOrderMaps"));
+        var right = Objects.In<Button>(own.gameObject, "right");
+        var left = Objects.In<Button>(own.gameObject, "left");
+        Answers.Set(own, "m_GoRightArrow", right);
+        Answers.Set(own, "m_GoLeftArrow", left);
+        var pause = Objects.New<PauseManager>("pause");
+        Answers.Call(own, "Awake");
+        InputControlType[] buttons = { InputControlType.LeftBumper, InputControlType.RightBumper, InputControlType.Action3 };
+        var pad = new InputDevice("pad");
+        foreach (InputControlType button in buttons) pad.AddControl(button, button.ToString());
+        Answers.Set(typeof(InputManager), "activeDevice", pad);
+        for (int i = 1; i <= 25; i++)
+        {
+            foreach (InputControlType button in buttons)
+            {
+                pad.GetControl(button).UpdateWithState(Dice.Chance(5), (ulong)i, 1f / 64f);
+                pad.GetControl(button).Commit();
+            }
+            switch (Dice.Roll(8))
+            {
+                case 0:
+                case 1: Answers.Get<Action>(pause, "m_OnOpenMapSelectAction")(); break;
+                case 2: Answers.Get<Action>(pause, "m_OnCloseMapSelectAction")(); break;
+                case 3: right.onClick.Invoke(); break;
+                case 4: left.onClick.Invoke(); break;
+                case 5: order.isOn = !order.isOn; break;
+            }
+            Answers.Call(own, "Update");
+            Objects.EndTheFrame();
+            answers.Say(own.Active, order.isOn);
+            Tell(answers, own);
+        }
+    }
+
+    static readonly Dictionary<Texture2D, byte[]> Images = new Dictionary<Texture2D, byte[]>();
+
+    delegate void MakeTexture(IntPtr own, int width, int height, int format, byte mipmap, byte linear, IntPtr texture);
+    delegate byte Load(IntPtr own, IntPtr data, byte isLocked);
+    delegate int Size(IntPtr own);
+
+    static void Pictures()
+    {
+        Engine.On("Texture2D::Internal_Create", new MakeTexture((own, width, height, format, mipmap, linear, texture) => { }));
+        Engine.On("Texture2D::LoadImage", new Load((own, data, isLocked) => Take((Texture2D)Engine.At(own), (byte[])Engine.At(data))));
+        Engine.On("Texture::Internal_GetWidth", new Size(own => 40));
+        Engine.On("Texture::Internal_GetHeight", new Size(own => 40));
+        Engine.Instead(typeof(Texture2D), new Func<Texture2D, byte[]>(EncodeToJPG).Method);
+        Engine.Instead(typeof(Sprite), new Func<Texture2D, Rect, Vector2, Sprite>(Create).Method);
+    }
+
+    static byte Take(Texture2D own, byte[] data)
+    {
+        Images[own] = data;
+        return (byte)(data[0] % 3 == 0 ? 0 : 1);
+    }
+
+    static byte[] EncodeToJPG(Texture2D own) => Images[own];
+
+    static readonly Dictionary<Sprite, byte[]> Shown = new Dictionary<Sprite, byte[]>();
+
+    static Sprite Create(Texture2D of, Rect part, Vector2 pivot)
+    {
+        var sprite = (Sprite)FormatterServices.GetUninitializedObject(typeof(Sprite));
+        Shown[sprite] = Images[of];
+        return sprite;
+    }
+
+    static Texture2D Texture(params byte[] data)
+    {
+        var texture = (Texture2D)FormatterServices.GetUninitializedObject(typeof(Texture2D));
+        Images[texture] = data;
+        return texture;
+    }
+
+    static WorkshopMapWrapper Written(int index)
+    {
+        WorkshopMapWrapper level = Levels.Loaded(index);
+        Answers.Set(level, "<AuthorID>k__BackingField", new Steamworks.CSteamID(Steam.User(Dice.Of("b", "c", "d"))));
+        Answers.Set(level, "<PreviewFileData>k__BackingField", Image());
+        return level;
+    }
+
+    static byte[] Image() => Dice.Chance(4) ? null : Dice.Some(0, 3, _ => (byte)Dice.Roll(9));
+
+    static void Preview(Answers answers)
+    {
+        Images.Clear();
+        Shown.Clear();
+        Steam.Tell = text => answers.Say(text);
+        Steam.Strangers.Clear();
+        foreach (string name in new[] { "b", "c", "d" })
+            if (Dice.Chance()) Steam.Strangers.Add(Steam.User(name));
+        MapSelectionHandler own = Menu(answers);
+        LevelSelection levels = Answers.Get<LevelSelection>(own, "m_LevelSelection");
+        for (int i = 0; i < 12; i++) levels.AddMapImage(1 + Dice.Roll(200), Texture((byte)i));
+        List<SingleMapUI> maps = All(own).SelectMany(category => category.CategoryMaps).ToList();
+        foreach (SingleMapUI map in maps.Where(map => map.MapTypeEnum == MapType.Landfall)) Answers.Set(map, "m_ImageData", levels.GetImageDataForMapWithIndex(int.Parse(map.MapIndex)));
+        foreach (SingleMapUI map in maps.Where(map => map.MapTypeEnum == MapType.CustomLocal)) map.DateTime = "made on a day";
+        var preview = Objects.New<MapSelectionPreviewUI>("preview");
+        var image = Objects.In<Image>(preview.gameObject, "image");
+        var info = Objects.In<TextMeshProUGUI>(preview.gameObject, "info");
+        info.text = "";
+        image.color = Color.clear;
+        Answers.Set(preview, "m_Image", image);
+        Answers.Call(preview, "Awake");
+        Answers.Set(own, "m_PreviewUI", preview);
+        Answers.Set(own, "m_DefaultPreviewTexture", Texture());
+        Answers.Set(typeof(SingleWeaponCellUI), "m_Preview", null);
+        answers.Ask(own, "CustomMapsWasLoaded", Dice.Some(1, 5, Written).ToList());
+        answers.Ask(own, "PopulatePage");
+        for (int i = 0; i < 25; i++)
+        {
+            Objects.BeginAFrame(1 / 64f, 1 / 64f);
+            SingleWeaponCellUI[] cells = All(own).SelectMany(category => category.CategoryMaps).Where(map => map.MapToggle != null).Select(map => map.MapToggle.GetComponent<SingleWeaponCellUI>()).ToArray();
+            switch (Dice.Roll(6))
+            {
+                case 0: answers.Ask(own, Dice.Of("OnLeftArrowClicked", "OnRightArrowClicked")); break;
+                case 1: Steam.Strangers.Remove(Steam.User(Dice.Of("b", "c", "d"))); break;
+                case 2: cells[Dice.Roll(cells.Length)].OnPointerEnter(null); break;
+                default: Select(answers, cells[Dice.Roll(cells.Length)].GetComponent<Toggle>()); break;
+            }
+            Objects.GoOnWithTheRoutines();
+            Objects.EndAFrame();
+            answers.Say(image.color.a, ReferenceEquals(image.sprite, null) ? "nothing" : (object)Shown[image.sprite], info.text.Replace('\n', '|'));
+            foreach (SingleMapUI map in All(own).SelectMany(category => category.CategoryMaps).Where(map => map.MapToggle != null))
+            {
+                var cell = map.MapToggle.GetComponent<SingleWeaponCellUI>();
+                answers.Say(cell.MapIndex, cell.MapName, cell.Author, cell.DateTime, cell.Description.Length, cell.ImageData ?? new byte[0]);
+            }
+        }
     }
 
     static MapSelectionHandler.PresetMapCategoryUI Presets(MapWorldsEnum world) => new MapSelectionHandler.PresetMapCategoryUI

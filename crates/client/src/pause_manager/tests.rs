@@ -402,3 +402,19 @@ fn a_pause_ends_a_moment_after_the_menu_is_closed() {
     own.update(frame, Presses { escape: false, ..escape }, &hands);
     assert!(!own.is_blurred && own.pause_time > 0.0);
 }
+
+#[test]
+fn some_coroutines_of_the_menu_only_wait() {
+    compare("PauseManager.Waits", |dice, answers| {
+        dice.roll(1_000_000);
+        let mut own = Builder::default().build(&mut Dice::begin("a menu")).own;
+        for _ in 0..40 {
+            own.begin_a_frame(Frame { unscaled_seconds: dice.of(&[1.0, 3.0, 9.0]) / 64.0, ..Frame::of(0.0) });
+            if dice.one_in(6) {
+                dice.of(&[PauseManager::start_pause, PauseManager::to_options, PauseManager::to_pause])(&mut own);
+            }
+            own.end_pause();
+            answers.say(own.waits_for_nothing.len());
+        }
+    });
+}

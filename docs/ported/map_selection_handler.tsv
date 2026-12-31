@@ -13,9 +13,6 @@ MapSelectionHandler.AddRuntimeListenersForSingleMapToggle	inline	crates/game/src
 MapSelectionHandler.<AddRuntimeListenersForSingleMapToggle>c__AnonStorey1.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_single_map_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.AddRuntimeListenersForCategoryToggle	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_map_category_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.<AddRuntimeListenersForCategoryToggle>c__AnonStorey2.<>m__0	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_map_category_toggle	what the toggle calls	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
-MapSelectionHandler.OnPreview	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview
-MapSelectionHandler.OnPreview#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview
-MapSelectionHandler.ApplyNewPreviewTexture	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview	the picture is drawn from previewed_map
 MapSelectionHandler.FindCategoryByName	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::find_category_by_name		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.AddNewMap	inline	crates/game/src/map_selection_handler.rs::MapCategoryUI::add_map_to_category		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.AddNewMap#2	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::add_new_map		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
@@ -54,15 +51,6 @@ MapSelectionHandler.MapCategoryUI..ctor	port	crates/game/src/map_selection_handl
 MapSelectionHandler.MapCategoryUI.AddMapToCategory	port	crates/game/src/map_selection_handler.rs::MapCategoryUI::add_map_to_category		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.MapCategoryUI.ChangeName	port	crates/game/src/map_selection_handler.rs::MapCategoryUI::change_name		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.MapCategoryUI.GetMapsForPage	port	crates/game/src/map_selection_handler.rs::MapCategoryUI::get_maps_for_page		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
-MapSelectionHandler.Update	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input
-MapSelectionHandler.ListenForControllerInput	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input
-MapSelectionHandler.Activate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::activate
-MapSelectionHandler.DeActivate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::deactivate
-MapSelectionHandler.get_Active	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::default	the field active
-MapSelectionHandler.Awake	missing	the menu calls these functions
-MapSelectionHandler.InitReferences	missing	finds the other parts of the game
-MapSelectionHandler.InitListeners	missing	the menu calls these functions
-MapSelectionHandler.<InitListeners>m__1	missing	the menu calls these functions
 MapSelectionHandler.UpdateCategoryColor	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::update_category_color		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI..ctor	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_game		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 SingleMapUI..ctor#2	port	crates/game/src/single_map_ui.rs::SingleMapUI::of_the_workshop		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
@@ -73,3 +61,15 @@ SingleMapUI.get_MapToggle	inline	crates/game/src/single_map_ui.rs::SingleMapUI::
 SingleMapUI.set_MapToggle	inline	crates/game/src/single_map_ui.rs::SingleMapUI::add_toggle	the field map_toggle	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.get_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
 MapSelectionHandler.set_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler
+MapSelectionHandler.Awake	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::start	there is one	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.InitReferences	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::start	the other parts are arguments	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.InitListeners	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::open	the menu calls these functions	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.<InitListeners>m__1	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::open	the menu calls these functions	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.Update	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.ListenForControllerInput	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::listen_for_controller_input		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.Activate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::activate		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.DeActivate	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::deactivate		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.get_Active	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::default	the field active	recorded in crates/game/tests/scripts/answers.tsv#MapSelectionHandler.Listen
+MapSelectionHandler.OnPreview	port	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionHandler.OnPreview#2	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
+MapSelectionHandler.ApplyNewPreviewTexture	inline	crates/game/src/map_selection_handler.rs::MapSelectionHandler::on_preview		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI

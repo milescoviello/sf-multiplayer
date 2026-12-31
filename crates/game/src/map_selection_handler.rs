@@ -1,11 +1,15 @@
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 use sf_maps::UnityRandom;
 
 use crate::level_selection::LevelSelection;
+use crate::map_selection_preview_ui::{MapSelectionPreviewUI, PreviewTexture};
 use crate::map_worlds_enum::MapWorldsEnum;
 use crate::single_map_ui::{LocalWorkshopWrapper, SingleMapUI};
+use crate::single_weapon_cell_ui::SingleWeaponCellUI;
+use crate::steam::{Steam, SteamRequest};
 use crate::workshop_map_wrapper::WorkshopMapWrapper;
 
 const MAPS_PER_PAGE: usize = 8;
@@ -112,7 +116,10 @@ pub struct MapSelectionHandler {
     pub active: bool,
     pub selector: [f32; 3],
     pub selector_width: f32,
-    pub previewed_map: Option<(usize, usize)>,
+    pub preview_ui: MapSelectionPreviewUI,
+    pub cells: BTreeMap<[usize; 2], SingleWeaponCellUI>,
+    cells_until_the_end_of_the_frame: Vec<SingleWeaponCellUI>,
+    cells_made: u64,
     pub to_select: Option<Toggle>,
     pub saves: Option<String>,
     max_pages: usize,
@@ -135,7 +142,10 @@ impl Default for MapSelectionHandler {
             active: false,
             selector: [0.0; 3],
             selector_width: 0.0,
-            previewed_map: None,
+            preview_ui: MapSelectionPreviewUI::default(),
+            cells: BTreeMap::new(),
+            cells_until_the_end_of_the_frame: vec![],
+            cells_made: 0,
             to_select: None,
             saves: None,
             max_pages: 1,
@@ -195,6 +205,12 @@ impl MapSelectionHandler {
         } else if active_device.action3 {
             self.on_random_order_maps_toggle_clicked(!self.random_order_maps);
         }
+    }
+
+    pub fn open(&mut self) {
+        self.activate();
+        self.populate_page();
+        self.update_ui_navigation();
     }
 
     pub fn activate(&mut self) {
@@ -325,17 +341,50 @@ impl MapSelectionHandler {
         MapWorldsEnum::ALL.into_iter().find(is_free).unwrap_or(MapWorldsEnum::Max)
     }
 
-    fn populate_page(&mut self) {
+    pub fn populate_page(&mut self) {
         for category in &mut self.categories {
             let page = category.get_maps_for_page(self.page_index, self.maps_per_page);
             category.category_maps.iter_mut().for_each(|map| map.map_toggle = None);
             category.category_toggle.navigation.select_on_right = None;
             category.category_maps[page].iter_mut().for_each(SingleMapUI::add_toggle);
         }
+        self.cells_until_the_end_of_the_frame.extend(std::mem::take(&mut self.cells).into_values());
     }
 
-    pub fn on_preview(&mut self, category: usize, map: usize) {
-        self.previewed_map = Some((category, map));
+    pub fn init_the_cells(&mut self, steam: &Steam) -> Vec<SteamRequest> {
+        let mut requests = vec![];
+        for (category_index, category) in self.categories.iter().enumerate() {
+            let shown = category.category_maps.iter().enumerate().filter(|(_, map)| map.map_toggle.is_some());
+            for (map_index, map) in shown {
+                let cell = self.cells.entry([category_index, map_index]);
+                cell.or_insert_with(|| {
+                    self.cells_made += 1;
+                    SingleWeaponCellUI::init(self.cells_made, map, steam, &mut requests)
+                });
+            }
+        }
+        requests
+    }
+
+    pub fn wait_for_the_authors(&mut self, steam: &Steam) -> Vec<SteamRequest> {
+        let mut requests = vec![];
+        let mut leaving = std::mem::take(&mut self.cells_until_the_end_of_the_frame);
+        for cell in leaving.iter_mut().chain(self.cells.values_mut()) {
+            if cell.waiting_for_love(steam, &mut requests) {
+                self.preview_ui.text_updated(cell);
+            }
+        }
+        requests
+    }
+
+    pub fn on_preview(&mut self, place: [usize; 2], load_image: impl FnOnce(&[u8]) -> bool) {
+        let Some(cell) = self.cells.get(&place) else { return };
+        let texture = match cell.image_data.as_deref() {
+            None | Some([]) => PreviewTexture::Default,
+            Some(image) if load_image(image) => PreviewTexture::Loaded(image.to_vec()),
+            Some(_) => return,
+        };
+        self.preview_ui.assign_new_preview(texture, cell);
     }
 
     fn find_category_by_name(&mut self, category_name: &str) -> Option<&mut MapCategoryUI> {

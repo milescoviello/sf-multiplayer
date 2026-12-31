@@ -48,6 +48,7 @@ class PauseMenu
         Engine.Instead(typeof(AudioManager), new Action<AudioManager>(SetMixers).Method);
         answers.Row("PauseManager", 80, _ => new PauseMenu().Use());
         answers.Row("ResolutionSetting", 200, _ => ChooseFromTheScreens());
+        answers.Row("PauseManager.Waits", 30, _ => WaitForNothing());
     }
 
     static void ChooseFromTheScreens()
@@ -58,6 +59,20 @@ class PauseMenu
         own.ResolutionOptionsButton = (OptionsButton)Objects.Part(own.gameObject, typeof(OptionsButton));
         Run(own, "Awake");
         told.Say(string.Join(" ", own.ResolutionOptionsButton.values));
+    }
+
+    static void WaitForNothing()
+    {
+        Levels.Start();
+        var own = Objects.New<PauseManager>("pause");
+        for (int i = 0; i < 40; i++)
+        {
+            Objects.BeginAFrame(0f, Dice.Of(1, 3, 9) / 64f);
+            if (Dice.Chance(6)) own.StartCoroutine((System.Collections.IEnumerator)Answers.Call(own, Dice.Of("StartPause", "ToOptions", "ToPause")));
+            Objects.GoOnWithTheRoutines();
+            Objects.EndAFrame();
+            told.Say(Objects.HowManyWait);
+        }
     }
 
     static void RestartGame(GameManager own) => told.Say("restarts");

@@ -1,3 +1,4 @@
+pub mod animation_sequence;
 pub mod announcer;
 #[cfg(test)]
 #[path = "../../game/tests/scripts/answers.rs"]
@@ -15,6 +16,7 @@ mod dice;
 pub mod editor_load_save;
 pub mod editor_load_save_ui;
 pub mod event_system;
+pub mod extended_input_module;
 pub mod fight;
 pub mod figure;
 pub mod gamepad;
@@ -40,6 +42,7 @@ pub mod net;
 pub mod noise;
 pub mod noises;
 pub mod online;
+pub mod online_player_ui;
 pub mod online_room;
 pub mod options;
 pub mod options_button;
@@ -55,6 +58,9 @@ pub mod render;
 pub mod replay;
 pub mod resolution_setting;
 pub mod select_me;
+pub mod server_lobby_text_ui;
+pub mod set_image_color;
+pub mod set_text_color_on_selected;
 pub mod shots;
 pub mod show;
 pub mod sight;
@@ -69,5 +75,6 @@ pub mod unity_input;
 pub mod view;
 pub mod weapon_choices;
 pub mod weapons;
+pub mod white_text_on_hover;
 pub mod win_counter_ui;
 pub mod window;

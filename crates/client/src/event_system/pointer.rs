@@ -27,7 +27,7 @@ impl Mouse {
 }
 
 #[derive(Clone, Debug, Default)]
-pub(super) struct PointerEventData {
+pub struct PointerEventData {
     pub pointer_enter: Option<usize>,
     pub hovered: Vec<usize>,
     pointer_press: Option<usize>,

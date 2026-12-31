@@ -2,6 +2,7 @@ use glam::Vec3;
 use sf_characters::{MAP, News, START};
 use sf_game::{Game, Happening, OnScreen, Passed};
 use sf_maps::{GameMap, NodeId, Part};
+use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening as Heard};
 
 use crate::announcer::Announcer;
@@ -99,7 +100,10 @@ impl MatchView {
         self.tell_the_events(game);
         let fight = Fight::of(game);
         self.show.follow(&fight, &game.brawl.bursts, &fight.lit(), seconds);
-        self.show.crown(&fight, game.crown.crown_barrer.and_then(|king| fight.slot_of(king)));
+        let slot_of_the_king = game.crown.king_to_follow().and_then(|king| fight.slot_of(king));
+        let head = slot_of_the_king.and_then(|king| self.show.head_before_the_late_update(king));
+        game.crown.update(|_| head.map(|Vec3 { x, y, z }| vec3(x, y, z)));
+        self.show.crown(&Fight::of(game), game.crown.position.map(drawn));
         self.map_hums.step(seconds);
         let mut turn = None;
         for happening in std::mem::take(&mut game.happened) {

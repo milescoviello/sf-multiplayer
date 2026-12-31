@@ -90,6 +90,7 @@ pub struct PauseManager {
     scripts: Vec<Script>,
     view: (Mat4, [u32; 2]),
     pauses_that_end: Vec<f32>,
+    waits_for_nothing: Vec<f32>,
     realtime: f32,
     panels: Panels,
     hidden_on_unpause: Option<usize>,
@@ -131,6 +132,7 @@ impl PauseManager {
             scripts,
             view: (Mat4::IDENTITY, [0; 2]),
             pauses_that_end: vec![],
+            waits_for_nothing: vec![],
             realtime: 0.0,
             panels: Panels { pause, options, game_settings, keybindings, weapon_selection, map_selection },
             hidden_on_unpause: menu.hidden_on_unpause,
@@ -463,7 +465,23 @@ impl PauseManager {
         self.requests.extend(self.is_paused.then_some(Request::Quit));
     }
 
+    pub fn start_pause(&mut self) {
+        const SECONDS: f32 = 0.4;
+        self.waits_for_nothing.push(self.realtime + SECONDS);
+    }
+
+    pub fn to_options(&mut self) {
+        const SECONDS: f32 = 0.7;
+        self.waits_for_nothing.push(self.realtime + SECONDS);
+    }
+
+    pub fn to_pause(&mut self) {
+        const SECONDS: f32 = 0.7;
+        self.waits_for_nothing.push(self.realtime + SECONDS);
+    }
+
     fn end_pause(&mut self) {
+        self.waits_for_nothing.retain(|until| self.realtime < *until);
         let waiting = self.pauses_that_end.len();
         self.pauses_that_end.retain(|until| self.realtime < *until);
         if self.pauses_that_end.len() < waiting && !self.is_paused {
