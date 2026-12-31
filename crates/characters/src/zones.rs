@@ -83,9 +83,10 @@ impl Brawl {
     pub(crate) fn aim_the_zones(&mut self, stage: &mut Stage) {
         for index in 0..self.fighters.len() {
             let Some(held) = &self.fighters[index].held else { continue };
-            let Some(zone) = self.anatomy.armory[held.weapon].zone else { continue };
+            let armament = &self.anatomy.armory[held.weapon];
+            let Some((zone, node)) = armament.zone.zip(armament.node_of_the_zone()) else { continue };
             let mut reach = held.reach.unwrap_or(Reach { now: zone.at, is_on: false });
-            reach.is_on = held.is_active || zone.is_always_on;
+            reach.is_on = held.tree.nodes[node].active;
             if let Some(layers) = zone.stops_at_layers.filter(|_| reach.is_on)
                 && let Some(own) = self.fighters[index].aim_the_sight(&self.anatomy, stage)
             {
