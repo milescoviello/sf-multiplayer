@@ -34,6 +34,9 @@ mod computer_players;
 mod controller;
 mod controller_achievements;
 mod count_down;
+#[cfg(test)]
+#[path = "../../game/tests/scripts/curves.rs"]
+mod curves;
 mod devices;
 #[cfg(test)]
 #[path = "../../game/tests/scripts/dice.rs"]
@@ -42,10 +45,13 @@ mod drag_handler;
 mod end_of_the_round;
 mod explosion;
 #[cfg(test)]
+mod fighters_grab;
+#[cfg(test)]
 mod fighters_hurt_each_other;
 mod fighting;
 mod force_rotation;
 mod grab_handler;
+mod grabber;
 mod gravity;
 mod health_handler;
 mod hip;
@@ -129,7 +135,8 @@ pub use end_of_the_round::EndOfTheRound;
 pub use explosion::{Blast, Explosion};
 pub use fighting::{Fighting, MoveTheseAsWell};
 pub use force_rotation::ForceRotation;
-pub use grab_handler::GrabHandler;
+pub use grab_handler::{Characters, GrabHandler, Grabbed, Holds, Thrown};
+pub use grabber::{Collision, Grabber, Joint};
 pub use health_handler::{Damage, DamageType, HealthHandler, HealthOptions, KILLING_BLOW};
 pub use hip::Hip;
 pub use hoard_handler::{Ground, HoardHandler};

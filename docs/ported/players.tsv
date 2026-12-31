@@ -75,7 +75,6 @@ Controller.HasFlag	port	crates/characters/src/controller.rs::MovementStateEnum::
 Controller.get_MovementState	port	crates/characters/src/controller.rs::Controller::movement_state		recorded in crates/game/tests/scripts/answers.tsv#Controller.MovementState
 Controller.get_HasControl	inline	crates/characters/src/fighter/remote.rs::Fighter::is_moved_elsewhere	a field	alike in moves/*
 Controller.Move	port	crates/characters/src/controller.rs::Controller::move_along		recorded in crates/game/tests/scripts/answers.tsv#Controller.Move
-GrabHandler.EndGrab	port	crates/characters/src/grab_handler.rs::GrabHandler::end_grab	missing: what the grip switched off and who was held
 Fighting..ctor	inline	crates/characters/src/fighting.rs::Fighting::from_values	the values a script starts with	alike in moves/*
 Fighting.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in moves/*
 Fighting.FixedUpdate	port	crates/characters/src/fighting.rs::Fighting::fixed_update		alike in moves/*
@@ -169,7 +168,6 @@ BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyP
 BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start	recorded in crates/game/tests/scripts/answers.tsv#BodyPart.OnCollisionEnter
 BodyPart.KineticEnergy	port	crates/characters/src/body_part.rs::BodyPart::kinetic_energy	the game throws its result away	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
-GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
 WeaponPickUp..ctor	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the values a script starts with	alike in matches/three-maps-weapons
 WeaponPickUp.Start	inline	crates/characters/src/black_hole.rs::Brawl::insert_into_black_hole	called when a weapon is laid down	alike in matches/black-hole-weapons
 WeaponPickUp.get_IsGroundWeapon	port	crates/maps/src/model.rs::Part::is_ground_weapon		recorded in crates/game/tests/scripts/answers.tsv#WeaponPickUp
@@ -422,3 +420,18 @@ ThrownWeapon.Start	port	crates/characters/src/thrown_weapon.rs::ThrownWeapon::st
 ThrownWeapon.LateUpdate	port	crates/characters/src/thrown_weapon.rs::ThrownWeapon::late_update	what the ray meets is handed in	recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
 ThrownWeapon.Stick	port	crates/characters/src/thrown_weapon.rs::ThrownWeapon::stick	with strike, lie and pierced	recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
 ThrownWeapon.OnDestroy	inline	crates/characters/src/thrown_weapon.rs::ThrownWeapon::start	what it sticks to is a part of it	recorded in crates/game/tests/scripts/answers.tsv#ThrownWeapon
+GrabHandler..ctor	inline	crates/characters/src/grab_handler.rs::GrabHandler::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.Start	inline	crates/characters/src/grab_handler.rs::GrabHandler::default	its parts are handed in	recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.StartGrab	port	crates/characters/src/grab_handler.rs::GrabHandler::start_grab	the clip that is drawn is given back	recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.EndGrab	port	crates/characters/src/grab_handler.rs::GrabHandler::end_grab		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.StartNewGrab	port	crates/characters/src/grab_handler.rs::GrabHandler::start_new_grab		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.StopGrabbing	port	crates/characters/src/grab_handler.rs::GrabHandler::stop_grabbing		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.Throw	port	crates/characters/src/grab_handler.rs::GrabHandler::throw		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.ThrowObject	inline	crates/characters/src/grab_handler.rs::GrabHandler::throw	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+GrabHandler.<ThrowObject>c__Iterator0.MoveNext	port	crates/characters/src/grab_handler.rs::GrabHandler::throw_object	with push and let_fly	recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+Grabber..ctor	inline	crates/characters/src/grabber.rs::Grabber::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+Grabber.Start	inline	crates/characters/src/grabber.rs::Grabber::start	its parts are handed in	recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+Grabber.Update	port	crates/characters/src/grabber.rs::Grabber::update		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+Grabber.OnCollisionEnter	port	crates/characters/src/grabber.rs::Grabber::on_collision_enter		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+Grabber.LetItGo	port	crates/characters/src/grabber.rs::Grabber::let_it_go		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler

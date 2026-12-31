@@ -31,6 +31,7 @@ static class Program
         Rooms.Begin();
         Computers.Begin();
         MapScripts.Begin();
+        Grips.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         using (var answers = new Answers(arguments[0]))
         {
@@ -68,6 +69,7 @@ static class Program
             Steering.Record(answers);
             Rooms.Record(answers);
             Computers.Record(answers);
+            Grips.Record(answers);
         }
         Environment.Exit(0);
         return 0;

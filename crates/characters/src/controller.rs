@@ -10,7 +10,6 @@ use super::block_handler::BlockHandler;
 use super::controller_achievements::Memories;
 use super::fighter::{Aim, Fighter, Input};
 use super::fighting::Fighting;
-use super::grab_handler::GrabHandler;
 use super::movement::{Movement, accelerations};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -257,7 +256,7 @@ impl Controller {
             info.wall_normal = Vec3::ZERO;
         }
         if fighter.grab_handler.is_holding_something {
-            GrabHandler::end_grab(fighter);
+            fighter.grab_handler.end_grab(&mut fighter.info);
         }
         let info = &mut fighter.info;
         (info.since_grounded, info.since_wall, info.since_jumped) = (1.0, 1.0, 0.0);

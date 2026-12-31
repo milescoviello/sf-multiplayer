@@ -48,7 +48,7 @@ static class FighterScripts
         Moving.Pushed = pushed;
     }
 
-    static float[] DragsOf(IntPtr own)
+    public static float[] DragsOf(IntPtr own)
     {
         object body = Engine.At(own);
         if (!Drags.ContainsKey(body)) Drags[body] = new float[2];
