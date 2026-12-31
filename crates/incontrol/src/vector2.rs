@@ -1,4 +1,4 @@
-use crate::utility::is_zero;
+use crate::utility::{is_zero, mathf_round};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vector2 {
@@ -24,13 +24,28 @@ impl Vector2 {
         if magnitude > 1e-5 { Self { x: self.x / magnitude, y: self.y / magnitude } } else { Self::ZERO }
     }
 
+    pub(crate) fn plus(self, other: Self) -> Self {
+        Self { x: self.x + other.x, y: self.y + other.y }
+    }
+
+    pub(crate) fn minus(self, other: Self) -> Self {
+        Self { x: self.x - other.x, y: self.y - other.y }
+    }
+
+    pub(crate) fn scaled(self, other: Self) -> Self {
+        Self { x: self.x * other.x, y: self.y * other.y }
+    }
+
+    pub(crate) fn rounded(self) -> Self {
+        Self { x: mathf_round(self.x), y: mathf_round(self.y) }
+    }
+
     pub(crate) fn times(self, factor: f32) -> Self {
         Self { x: self.x * factor, y: self.y * factor }
     }
 
     pub(crate) fn is_the_same_as(self, other: Self) -> bool {
-        let difference = Self { x: self.x - other.x, y: self.y - other.y };
-        difference.sqr_magnitude() < f64::from(9.999_999_4e-11_f32)
+        self.minus(other).sqr_magnitude() < f64::from(9.999_999_4e-11_f32)
     }
 
     pub fn angle(self) -> f32 {

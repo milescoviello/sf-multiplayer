@@ -68,3 +68,6 @@ Math	3000	80d3e89e300bc088
 P2T.Polygon	400	fb06066f2b736d0d
 P2T.PointSet	200	5b62da3cbc931f5f
 P2T.ConstrainedPointSet	300	4c2d2e6e5d6e3f43
+TouchPool	60	6f421c032542c405
+TouchControls	600	d2a36cb295996932
+TouchUtility	100	68caa912af52beb5

@@ -6,7 +6,9 @@ use crate::InputControlType::{
     RightStickY,
 };
 use crate::utility::{apply_circular_dead_zone, apply_separate_dead_zone, mathf_max, mathf_min, value_from_sides};
-use crate::{InputControl, InputDeviceClass, InputDeviceStyle, Tick, TwoAxisInputControl, Vector2};
+use crate::{
+    InputControl, InputDeviceClass, InputDeviceStyle, OneAxisInputControl, Tick, TwoAxisInputControl, Vector2,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DeviceId(pub(crate) u32);
@@ -22,11 +24,14 @@ pub struct InputDevice {
     pub is_known: bool,
     last_change_tick: u64,
     is_attached: bool,
+    raw_sticks: bool,
     controls: Vec<InputControl>,
     pub left_stick: TwoAxisInputControl,
     pub right_stick: TwoAxisInputControl,
     pub d_pad: TwoAxisInputControl,
 }
+
+type Update = fn(&mut OneAxisInputControl, f32, Tick) -> bool;
 
 struct Sides {
     left: InputControlType,
@@ -66,6 +71,10 @@ const ALIASES: [(InputControlType, &str); 7] = [
 ];
 
 impl InputDevice {
+    pub(crate) fn with_raw_sticks(id: DeviceId, name: &str) -> Self {
+        Self { raw_sticks: true, ..Self::new(id, name) }
+    }
+
     pub(crate) fn new(id: DeviceId, name: &str) -> Self {
         Self {
             id,
@@ -77,6 +86,7 @@ impl InputDevice {
             is_known: true,
             last_change_tick: 0,
             is_attached: false,
+            raw_sticks: false,
             controls: Vec::with_capacity(32),
             left_stick: TwoAxisInputControl::default(),
             right_stick: TwoAxisInputControl::default(),
@@ -225,20 +235,50 @@ impl InputDevice {
         }
     }
 
-    fn update_stick_with_value(&mut self, sides: &Sides, value: Vector2, tick: Tick) {
-        self.update_with_value(sides.left, mathf_max(0.0, -value.x), tick);
-        self.update_with_value(sides.right, mathf_max(0.0, value.x), tick);
+    fn update_stick(&mut self, sides: &Sides, value: Vector2, tick: Tick, update: Update) {
         let (up, down) = tick.up_and_down(value.y);
-        self.update_with_value(sides.up, up, tick);
-        self.update_with_value(sides.down, down, tick);
+        let (left, right) = (mathf_max(0.0, -value.x), mathf_max(0.0, value.x));
+        for (side, value) in [(sides.left, left), (sides.right, right), (sides.up, up), (sides.down, down)] {
+            if let Some(control) = self.control_mut(side) {
+                update(control, value, tick);
+            }
+        }
+    }
+
+    fn commit_stick(&mut self, sides: &Sides, tick: Tick) {
+        for side in [sides.up, sides.down, sides.left, sides.right] {
+            if let Some(control) = self.control_mut(side) {
+                control.commit(tick);
+            }
+        }
     }
 
     pub(crate) fn update_left_stick_with_value(&mut self, value: Vector2, tick: Tick) {
-        self.update_stick_with_value(&LEFT_STICK, value, tick);
+        self.update_stick(&LEFT_STICK, value, tick, OneAxisInputControl::update_with_value);
+    }
+
+    pub(crate) fn update_left_stick_with_raw_value(&mut self, value: Vector2, tick: Tick) {
+        self.update_stick(&LEFT_STICK, value, tick, OneAxisInputControl::update_with_raw_value);
+    }
+
+    pub(crate) fn commit_left_stick(&mut self, tick: Tick) {
+        self.commit_stick(&LEFT_STICK, tick);
     }
 
     pub(crate) fn update_right_stick_with_value(&mut self, value: Vector2, tick: Tick) {
-        self.update_stick_with_value(&RIGHT_STICK, value, tick);
+        self.update_stick(&RIGHT_STICK, value, tick, OneAxisInputControl::update_with_value);
+    }
+
+    pub(crate) fn update_right_stick_with_raw_value(&mut self, value: Vector2, tick: Tick) {
+        self.update_stick(&RIGHT_STICK, value, tick, OneAxisInputControl::update_with_raw_value);
+    }
+
+    pub(crate) fn commit_right_stick(&mut self, tick: Tick) {
+        self.commit_stick(&RIGHT_STICK, tick);
+    }
+
+    pub(crate) fn request_activation(&mut self, current_tick: u64) {
+        self.last_change_tick = current_tick;
     }
 
     fn any_command_control_is_pressed(&self) -> bool {
@@ -252,7 +292,7 @@ impl InputDevice {
         let x = value_from_sides(next(sides.left), next(sides.right));
         let y = value_from_sides(next(low), next(high));
         let all = [sides.left, sides.right, sides.up, sides.down].map(|side| self.get_control(side));
-        if all.iter().flatten().any(|control| control.raw) {
+        if self.raw_sticks || all.iter().flatten().any(|control| control.raw) {
             return Vector2 { x, y };
         }
         let lower = all.map(|control| control.map_or(0.0, |control| control.lower_dead_zone()));

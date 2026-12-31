@@ -3,10 +3,12 @@
 mod asin;
 mod atan2;
 mod atan2_table;
+mod round;
 mod sine;
 
 pub use asin::{acos, asin};
 pub use atan2::atan2;
+pub use round::round;
 pub use sine::{cos, sin};
 
 const REST_OF_HALF_PI: f64 = f64::from_bits(0x3c91_a626_3314_5c07);

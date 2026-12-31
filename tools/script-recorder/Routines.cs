@@ -19,6 +19,7 @@ static partial class Objects
     }
 
     static readonly FieldInfo Seconds = typeof(WaitForSeconds).GetField("m_Seconds", BindingFlags.Instance | BindingFlags.NonPublic);
+    static readonly HashSet<object> SwitchedOff = new HashSet<object>();
     static readonly List<Waiting> AllWaiting = new List<Waiting>();
     static int frame;
 
@@ -34,6 +35,8 @@ static partial class Objects
         Engine.On("MonoBehaviour::StopAllCoroutines", new Do(own => AllWaiting.RemoveAll(waiting => ReferenceEquals(waiting.On, Holders[own]))));
         Engine.On("MonoBehaviour::StopCoroutineViaEnumerator_Auto", new Give((own, routine) => AllWaiting.RemoveAll(waiting => ReferenceEquals(waiting.Routine, Engine.At(routine)))));
         Engine.On("GameObject::SetActive", new Switch((own, on) => SwitchWithScripts(PlaceOf(own), on != 0)));
+        Engine.On("Behaviour::get_enabled", new Asked(own => Flag(!SwitchedOff.Contains(Engine.At(own)))));
+        Engine.On("Behaviour::set_enabled", new Switch((own, on) => SwitchAScript(Engine.At(own), on != 0)));
         Engine.On("Time::get_realtimeSinceStartup", new GetShare(() => Real));
         Engine.On("Time::get_unscaledTime", new GetShare(() => Real));
         Engine.On("Time::get_unscaledDeltaTime", new GetShare(() => Unscaled));
@@ -50,10 +53,27 @@ static partial class Objects
         foreach (Place place in after.Except(before)) TellTheScripts(place, "OnEnable");
     }
 
+    static void SwitchAScript(object own, bool on)
+    {
+        if (!(on ? SwitchedOff.Remove(own) : SwitchedOff.Add(own))) return;
+        if (own is MonoBehaviour script && IsOfTheGame(script) && PlaceOf(Holders[Engine.Address(own)]).IsActive) Send(script, on ? "OnEnable" : "OnDisable");
+    }
+
     static void TellTheScripts(Place on, string message)
     {
-        foreach (MonoBehaviour script in Parts[Engine.Address(on.Of)].OfType<MonoBehaviour>().Where(IsOfTheGame).ToArray())
-            script.GetType().GetMethod(message, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null)?.Invoke(script, null);
+        foreach (MonoBehaviour script in Parts[Engine.Address(on.Of)].OfType<MonoBehaviour>().Where(IsOfTheGame).Where(own => !SwitchedOff.Contains(own)).ToArray())
+            Send(script, message);
+    }
+
+    public static void Send(MonoBehaviour script, string message)
+    {
+        for (Type type = script.GetType(); type != typeof(MonoBehaviour); type = type.BaseType)
+        {
+            MethodInfo method = type.GetMethod(message, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+            if (method == null) continue;
+            method.Invoke(script, null);
+            return;
+        }
     }
 
     static bool IsOfTheGame(MonoBehaviour script) =>
@@ -64,6 +84,7 @@ static partial class Objects
     static void ClearTheRoutines()
     {
         AllWaiting.Clear();
+        SwitchedOff.Clear();
         Real = Unscaled = 0f;
     }
 

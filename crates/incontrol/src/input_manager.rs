@@ -3,7 +3,7 @@ use crate::utility::mathf_max;
 use crate::x_input_device_manager::HIDDEN_PROFILES;
 use crate::{
     ActionIndex, BindingListenOptions, BindingSource, DeviceId, Input, InputDevice, KeyCombo, Platform,
-    PlayerActionSet, Tick, UnityInputDevice, UnityInputDeviceManager, XInputDeviceManager,
+    PlayerActionSet, Tick, TouchManager, UnityInputDevice, UnityInputDeviceManager, XInputDeviceManager,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -38,11 +38,15 @@ impl AttachedDevices {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct InputManager {
     platform: Platform,
     x_input_device_manager: Option<XInputDeviceManager>,
     unity_input_device_manager: UnityInputDeviceManager,
+    touch_manager: Option<TouchManager>,
+    touch_devices: Vec<InputDevice>,
+    touch_manager_is_told: bool,
+    touch_manager_waits_for_setup: bool,
     attached: AttachedDevices,
     player_action_sets: Vec<(PlayerActionSetId, PlayerActionSet)>,
     next_player_action_set: u32,
@@ -64,6 +68,10 @@ impl InputManager {
             x_input_device_manager: platform.is("Windows").then(XInputDeviceManager::new),
             unity_input_device_manager: UnityInputDeviceManager::new(&platform),
             platform,
+            touch_manager: None,
+            touch_devices: vec![],
+            touch_manager_is_told: false,
+            touch_manager_waits_for_setup: false,
             attached: AttachedDevices::default(),
             player_action_sets: vec![],
             next_player_action_set: 0,
@@ -93,7 +101,9 @@ impl InputManager {
     pub fn reload(&mut self, input: &impl Input) {
         self.reset_internal(input);
         let Self { invert_y_axis, suspend_in_background, .. } = *self;
-        *self = Self { invert_y_axis, suspend_in_background, ..Self::new(self.platform.clone(), input) };
+        let touch_manager = self.touch_manager.take();
+        let fresh = Self::new(self.platform.clone(), input);
+        *self = Self { touch_manager, invert_y_axis, suspend_in_background, ..fresh };
     }
 
     pub fn reset_internal(&mut self, input: &impl Input) {
@@ -103,7 +113,62 @@ impl InputManager {
             }
         }
         self.attached = AttachedDevices::default();
+        self.touch_devices.clear();
+        self.touch_manager_is_told = false;
+        self.touch_manager_waits_for_setup = false;
         self.player_action_sets.clear();
+    }
+
+    pub fn add_touch_manager(&mut self, touch_manager: TouchManager) -> bool {
+        let is_the_first = self.touch_manager.is_none();
+        if is_the_first {
+            self.touch_manager = Some(touch_manager);
+            self.enable_touch_manager();
+        }
+        is_the_first
+    }
+
+    pub fn enable_touch_manager(&mut self) {
+        if let Some(touch_manager) = &mut self.touch_manager {
+            touch_manager.on_enable();
+            self.touch_manager_is_told = true;
+            self.touch_manager_waits_for_setup = true;
+        }
+    }
+
+    pub fn disable_touch_manager(&mut self) {
+        if let Some(touch_manager) = &mut self.touch_manager {
+            touch_manager.reset();
+            self.touch_manager_is_told = false;
+            self.touch_manager_waits_for_setup = false;
+        }
+    }
+
+    pub fn touch_manager(&self) -> Option<&TouchManager> {
+        self.touch_manager.as_ref()
+    }
+
+    pub fn touch_manager_mut(&mut self) -> Option<&mut TouchManager> {
+        self.touch_manager.as_mut()
+    }
+
+    fn call_on_setup(&mut self) {
+        if !std::mem::take(&mut self.touch_manager_waits_for_setup) {
+            return;
+        }
+        if let Some(touch_manager) = &mut self.touch_manager {
+            let id = DeviceId(u32::MAX - self.touch_devices.len() as u32);
+            let mut device = TouchManager::create_device(id);
+            self.attached.attach_device(&mut device);
+            self.touch_devices.push(device);
+            touch_manager.setup(id);
+        }
+    }
+
+    fn touch_manager_and_device(&mut self) -> Option<(&mut TouchManager, &mut InputDevice)> {
+        let touch_manager = self.touch_manager.as_mut().filter(|_| self.touch_manager_is_told)?;
+        let device = self.touch_devices.iter_mut().find(|device| Some(device.id) == touch_manager.device())?;
+        Some((touch_manager, device))
     }
 
     pub fn devices(&self) -> impl Iterator<Item = &InputDevice> {
@@ -114,13 +179,14 @@ impl InputManager {
         let x_input = self.x_input_device_manager.iter().flat_map(|own| own.devices.iter().map(|own| &own.device));
         let UnityInputDeviceManager { devices, detached_devices, .. } = &self.unity_input_device_manager;
         let unity = devices.iter().chain(detached_devices).map(|own| &own.device);
-        x_input.chain(unity).find(|device| device.id == id)
+        x_input.chain(unity).chain(&self.touch_devices).find(|device| device.id == id)
     }
 
     pub fn devices_mut(&mut self) -> impl Iterator<Item = &mut InputDevice> {
         let x_input = self.x_input_device_manager.iter_mut().flat_map(|own| &mut own.devices);
         let unity = self.unity_input_device_manager.devices.iter_mut().map(|own| &mut own.device);
-        x_input.map(|own| &mut own.device).filter(|device| device.is_attached()).chain(unity)
+        let x_input = x_input.map(|own| &mut own.device).filter(|device| device.is_attached());
+        x_input.chain(unity).chain(&mut self.touch_devices)
     }
 
     pub fn active_device(&self) -> Option<&InputDevice> {
@@ -158,6 +224,7 @@ impl InputManager {
     }
 
     pub fn update_internal(&mut self, input: &impl Input) {
+        self.call_on_setup();
         if !self.enabled || self.suspend_in_background && !self.application_is_focused {
             return;
         }
@@ -166,7 +233,7 @@ impl InputManager {
         let delta_time = self.current_time - self.last_update_time;
         self.update_device_managers(input, delta_time);
         let tick = self.tick(input);
-        self.update_devices(input, tick);
+        self.update_devices(input, tick, delta_time);
         self.commit_devices(tick);
         self.update_active_device();
         self.update_player_action_sets(input, tick);
@@ -188,13 +255,16 @@ impl InputManager {
         self.unity_input_device_manager.update(input, delta_time, &mut self.attached);
     }
 
-    fn update_devices(&mut self, input: &impl Input, tick: Tick) {
+    fn update_devices(&mut self, input: &impl Input, tick: Tick, delta_time: f32) {
         let x_input = self.x_input_device_manager.iter_mut().flat_map(|own| &mut own.devices);
         for own in x_input.filter(|own| own.device.is_attached()) {
             own.update(input, tick);
         }
         for own in &mut self.unity_input_device_manager.devices {
             own.update(input, tick);
+        }
+        if let Some((touch_manager, device)) = self.touch_manager_and_device() {
+            touch_manager.update_device(device, tick, delta_time);
         }
     }
 
@@ -205,6 +275,9 @@ impl InputManager {
             command_was_pressed |= device.command_was_pressed();
         }
         self.command_was_pressed = command_was_pressed;
+        if let Some((touch_manager, device)) = self.touch_manager_and_device() {
+            touch_manager.commit_device(device, tick);
+        }
     }
 
     fn update_active_device(&mut self) {

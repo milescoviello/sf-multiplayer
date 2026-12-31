@@ -152,6 +152,8 @@ InControl.InputDevice.AnalogSnapshotEntry.TrackMinMaxValue	port	crates/incontrol
 InControl.InputDevice.AnyCommandControlIsPressed	port	crates/incontrol/src/input_device.rs::InputDevice::any_command_control_is_pressed		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.ClearInputState	port	crates/incontrol/src/input_device.rs::InputDevice::clear_input_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.Commit	port	crates/incontrol/src/input_device.rs::InputDevice::commit		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.CommitLeftStick	port	crates/incontrol/src/input_device.rs::InputDevice::commit_left_stick		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.InputDevice.CommitRightStick	port	crates/incontrol/src/input_device.rs::InputDevice::commit_right_stick		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.ExpireControlCache	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	no control is remembered	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.GetControl	port	crates/incontrol/src/input_device.rs::InputDevice::get_control		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.GetFirstPressedAnalog	port	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::get_first_pressed_analog		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -167,10 +169,13 @@ InControl.InputDevice.ReadRawAnalogValue	inline	crates/incontrol/src/unity_input
 InControl.InputDevice.ReadRawButtonState	inline	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::read_raw_button_state	only a joystick is ever asked	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.InputDevice.RemoveAliasControls	port	crates/incontrol/src/input_device.rs::InputDevice::remove_alias_controls		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.RemoveControl	inline	crates/incontrol/src/input_device.rs::InputDevice::remove_alias_controls	only the sticks and Command are ever taken away	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.RequestActivation	port	crates/incontrol/src/input_device.rs::InputDevice::request_activation		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.StopVibration	inline	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::update	only an XInput device vibrates
 InControl.InputDevice.TakeSnapshot	port	crates/incontrol/src/unity_input_device.rs::UnityInputDevice::take_snapshot		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.InputDevice.Update	inline	crates/incontrol/src/input_manager.rs::InputManager::update_devices	every kind has its own	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.UpdateLeftStickWithRawValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_left_stick_with_raw_value		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.UpdateLeftStickWithValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_left_stick_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.UpdateRightStickWithRawValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_right_stick_with_raw_value		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.UpdateRightStickWithValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_right_stick_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.UpdateWithState	port	crates/incontrol/src/input_device.rs::InputDevice::update_with_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.UpdateWithValue	port	crates/incontrol/src/input_device.rs::InputDevice::update_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -222,6 +227,7 @@ InControl.InputDevice.get_Meta	inline	crates/incontrol/src/input_device.rs::Inpu
 InControl.InputDevice.get_Name	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_NumUnknownAnalogs	inline	crates/incontrol/src/unity_input_device.rs#unknown_analogs	only a joystick is ever asked	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.InputDevice.get_NumUnknownButtons	inline	crates/incontrol/src/unity_input_device.rs#unknown_buttons	only a joystick is ever asked	recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputDevice.get_RawSticks	inline	crates/incontrol/src/input_device.rs::InputDevice::next_vector	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.get_RightBumper	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	asks for the control by its type	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_RightStick	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.get_RightStickButton	inline	crates/incontrol/src/input_device.rs::InputDevice::get_control	asks for the control by its type	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -244,6 +250,7 @@ InControl.InputDevice.set_LastChangeTick	inline	crates/incontrol/src/input_devic
 InControl.InputDevice.set_LeftStick	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_Meta	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_Name	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputDevice.set_RawSticks	inline	crates/incontrol/src/input_device.rs::InputDevice::with_raw_sticks	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputDevice.set_RightStick	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDevice.set_SortOrder	inline	crates/incontrol/src/input_device.rs::InputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputDeviceProfile..ctor	port	crates/incontrol/src/input_device_profile.rs::InputDeviceProfile::default		recorded in crates/incontrol/tests/profiles.tsv#InControl.XboxOneWin10AEProfile
@@ -309,8 +316,11 @@ InControl.InputManager.UpdateDeviceManagers	port	crates/incontrol/src/input_mana
 InControl.InputManager.UpdateDevices	port	crates/incontrol/src/input_manager.rs::InputManager::update_devices		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.UpdateInternal	port	crates/incontrol/src/input_manager.rs::InputManager::update_internal		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.UpdatePlayerActionSets	port	crates/incontrol/src/input_manager.rs::InputManager::update_player_action_sets		recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.InputManager.add_OnCommitDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::enable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputManager.add_OnDeviceAttached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.add_OnDeviceDetached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.add_OnSetup	inline	crates/incontrol/src/input_manager.rs::InputManager::enable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.InputManager.add_OnUpdateDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::enable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputManager.get_ActiveDevice	port	crates/incontrol/src/input_manager.rs::InputManager::active_device		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_AnyKeyIsPressed	port	crates/incontrol/src/input_manager.rs::InputManager::any_key_is_pressed		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.InputManager.get_CommandWasPressed	port	crates/incontrol/src/input_manager.rs::InputManager::command_was_pressed		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -322,8 +332,11 @@ InControl.InputManager.get_MenuWasPressed	inline	crates/incontrol/src/input_mana
 InControl.InputManager.get_Platform	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_SuspendInBackground	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.get_UnityVersion	inline	crates/incontrol/src/version_info.rs::VersionInfo::unity_version	a constant	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.InputManager.remove_OnCommitDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::disable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputManager.remove_OnDeviceAttached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed
 InControl.InputManager.remove_OnDeviceDetached	inline	crates/incontrol/src/input_manager.rs::InputManager::take_device_changes	a list of what changed
+InControl.InputManager.remove_OnSetup	inline	crates/incontrol/src/input_manager.rs::InputManager::disable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.InputManager.remove_OnUpdateDevices	inline	crates/incontrol/src/input_manager.rs::InputManager::disable_touch_manager	only the touch manager listens	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.InputManager.set_ActiveDevice	inline	crates/incontrol/src/input_manager.rs::InputManager::update_active_device	no device is None	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.set_CommandWasPressed	inline	crates/incontrol/src/input_manager.rs::InputManager::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.InputManager.set_Enabled	port	crates/incontrol/src/input_manager.rs::InputManager::set_enabled		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -625,6 +638,7 @@ InControl.OneAxisInputControl.CommitWithState	port	crates/incontrol/src/one_axis
 InControl.OneAxisInputControl.CommitWithValue	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::commit_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.PrepareForUpdate	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::prepare_for_update		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.SetValue	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::set_value		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.OneAxisInputControl.UpdateWithRawValue	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::update_with_raw_value		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.OneAxisInputControl.UpdateWithState	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::update_with_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.UpdateWithValue	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::update_with_value		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.OneAxisInputControl.get_HasChanged	port	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::has_changed		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -789,6 +803,206 @@ InControl.SteelSeriesFreeMacProfile..ctor	port	crates/incontrol/src/profiles/bra
 InControl.SteelSeriesFreeWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#steel_series_free_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SteelSeriesFreeWinProfile
 InControl.SteelSeriesStratusXLAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#steel_series_stratus_xl_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SteelSeriesStratusXLAndroidProfile
 InControl.SteelSeriesStratusXLWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#steel_series_stratus_xl_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SteelSeriesStratusXLWinProfile
+InControl.Touch..cctor	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::create_touches	constants	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Touch..ctor	port	crates/incontrol/src/touch_controls/touch.rs::Touch::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Touch.Reset	port	crates/incontrol/src/touch_controls/touch.rs::Touch::reset		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Touch.SetWithMouseData	port	crates/incontrol/src/touch_controls/touch.rs::Touch::set_with_mouse_data		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Touch.SetWithTouchData	port	crates/incontrol/src/touch_controls/touch.rs::Touch::set_with_touch_data		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Touch.get_normalizedPressure	port	crates/incontrol/src/touch_controls/touch.rs::Touch::normalized_pressure		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl..ctor	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.CommitControlState	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::commit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.ConfigureControl	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::configure_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.CreateControl	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::create_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.DestroyControl	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::destroy_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.DrawGizmos	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.SubmitControlState	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::submit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.TouchBegan	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::touch_began		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.TouchEnded	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::touch_ended		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.TouchMoved	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::touch_moved		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.Update	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::update		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.get_Anchor	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::anchor		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.get_ButtonPosition	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::button_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.get_ButtonState	inline	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::submit_control_state	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.get_Offset	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::offset		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.get_OffsetUnitType	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::offset_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.set_Anchor	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::set_anchor		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.set_ButtonPosition	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::set_button_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.set_ButtonState	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::set_button_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.set_Offset	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::set_offset		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchButtonControl.set_OffsetUnitType	port	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::set_offset_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl..ctor	inline	crates/incontrol/src/touch_controls/touch_control.rs::TouchControl::new	a component that is on	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.CommitAnalog	port	crates/incontrol/src/touch_controls/touch_control.rs#commit_analog		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.CommitButton	port	crates/incontrol/src/touch_controls/touch_control.rs#commit_button		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.OffsetToWorldPosition	port	crates/incontrol/src/touch_controls/touch_control.rs#offset_to_world_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.OnDisable	port	crates/incontrol/src/touch_controls/touch_control.rs::TouchControl::on_disable		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.OnDrawGizmos	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::on_draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.OnDrawGizmosSelected	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::on_draw_gizmos_selected		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.OnEnable	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::switch_child	the list of what waits for the setup	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.Setup	port	crates/incontrol/src/touch_controls/touch_control.rs::TouchControl::setup		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.SnapTo	port	crates/incontrol/src/touch_controls/touch_control.rs#snap_to		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.SnapTo#2	port	crates/incontrol/src/touch_controls/touch_control.rs#snap_to_angle		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.SubmitAnalogValue	port	crates/incontrol/src/touch_controls/touch_control.rs#submit_analog_value		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.SubmitButtonState	port	crates/incontrol/src/touch_controls/touch_control.rs#submit_button_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.SubmitButtonValue	port	crates/incontrol/src/touch_controls/touch_control.rs#submit_button_value		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchControl.SubmitRawAnalogValue	port	crates/incontrol/src/touch_controls/touch_control.rs#submit_raw_analog_value		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchInputDevice..ctor	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::create_device	a device with raw sticks	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager..ctor	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.<UpdateScreenSizeAtEndOfFrame>c__Iterator0.MoveNext	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::end_the_frame		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.CommitControlStates	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::commit_device	all in one	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.CommitDevice	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::commit_device		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ConvertScreenToViewPoint	inline	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::convert	one function for the three	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ConvertScreenToWorldPoint	inline	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::convert	one function for the three	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ConvertToWorld	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::convert_to_world		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ConvertToWorld#2	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::convert_rect_to_world		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ConvertViewToWorldPoint	inline	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::convert	one function for the three	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.CreateDevice	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::create_device		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.CreateTouches	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::create_touches		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.GetTouch	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::get_touch		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.GetTouchByFingerId	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::get_touch_by_finger_id		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.InvokeTouchEvents	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::invoke_touch_events		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.OnDisable	port	crates/incontrol/src/input_manager.rs::InputManager::disable_touch_manager		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.OnEnable	port	crates/incontrol/src/input_manager.rs::InputManager::enable_touch_manager		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.PercentToWorldRect	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::percent_to_world_rect		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.PixelToWorldRect	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::pixel_to_world_rect		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.Reset	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::reset		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ScreenToViewPoint	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::screen_to_view_point		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ScreenToWorldPoint	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::screen_to_world_point		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.SendTouchBegan	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::invoke_touch_events	one loop for the three	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.SendTouchEnded	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::invoke_touch_events	one loop for the three	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.SendTouchMoved	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::invoke_touch_events	one loop for the three	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.Setup	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::setup		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.SubmitControlStates	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::submit_control_states		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.TouchCameraIsValid	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::touch_camera_if_valid		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.Update	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::update		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.UpdateDevice	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::update_device		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.UpdateScreenSize	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::update_screen_size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.UpdateScreenSizeAtEndOfFrame	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::update	a flag for the end of the frame	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.UpdateTouches	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::update_touches		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.ViewToWorldPoint	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::view_to_world_point		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.add_OnSetup	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::switch_child	a list of the controls that wait	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_Camera	inline	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::touch_camera_if_valid	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_ControlsEnabled	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::controls_enabled		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_ControlsShowGizmos	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::on_draw_gizmos	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_Device	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::device		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_HalfPercentToWorld	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::half_percent_to_world		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_HalfPixelToWorld	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::half_pixel_to_world		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_HalfScreenSize	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::half_screen_size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_PercentToWorld	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::percent_to_world		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_PixelToWorld	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::pixel_to_world		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_ScreenSize	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::screen_size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_TouchCount	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::touch_count		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_Touches	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::touches		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_ViewSize	port	crates/incontrol/src/touch_controls/touch_view.rs::TouchView::view_size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.get_controlsEnabled	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::controls_enabled		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.op_Implicit	inline	crates/incontrol/src/input_manager.rs::InputManager::touch_manager	an option	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.remove_OnSetup	inline	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::call_on_setup	a list of the controls that wait	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.set_ControlsEnabled	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::set_controls_enabled		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchManager.set_controlsEnabled	port	crates/incontrol/src/touch_controls/touch_manager.rs::TouchManager::set_controls_enabled		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchPool..ctor	port	crates/incontrol/src/touch_controls/touch_pool.rs::TouchPool::with_capacity		recorded in crates/game/tests/scripts/answers.tsv#TouchPool
+InControl.TouchPool..ctor#2	port	crates/incontrol/src/touch_controls/touch_pool.rs::TouchPool::default		recorded in crates/game/tests/scripts/answers.tsv#TouchPool
+InControl.TouchPool.FindOrCreateTouch	port	crates/incontrol/src/touch_controls/touch_pool.rs::TouchPool::find_or_create_touch		recorded in crates/game/tests/scripts/answers.tsv#TouchPool
+InControl.TouchPool.FindTouch	port	crates/incontrol/src/touch_controls/touch_pool.rs::TouchPool::find_touch		recorded in crates/game/tests/scripts/answers.tsv#TouchPool
+InControl.TouchPool.FreeEndedTouches	port	crates/incontrol/src/touch_controls/touch_pool.rs::TouchPool::free_ended_touches		recorded in crates/game/tests/scripts/answers.tsv#TouchPool
+InControl.TouchPool.FreeTouch	port	crates/incontrol/src/touch_controls/touch_pool.rs::TouchPool::free_touch		recorded in crates/game/tests/scripts/answers.tsv#TouchPool
+InControl.TouchPool.NewTouch	port	crates/incontrol/src/touch_controls/touch_pool.rs::TouchPool::new_touch		recorded in crates/game/tests/scripts/answers.tsv#TouchPool
+InControl.TouchSprite..ctor	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite..ctor#2	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::with_size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.Contains	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::contains		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.Contains#2	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::contains_touch		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.Create	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::create		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.CreateSpriteGameObject	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::create	the object below its control	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.CreateSpriteRenderer	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::create	the material is always the one of plain sprites	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.Delete	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::delete		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.DrawGizmos	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.ScaleSpriteInPercent	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::scale_sprite_in_percent		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.ScaleSpriteInPixels	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::scale_sprite_in_pixels		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.Update	inline	crates/incontrol/src/touch_controls/touch_button_control.rs::TouchButtonControl::update	a flag	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.Update#2	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::update		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_BusyColor	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::busy_color		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_BusySprite	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::busy_sprite		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_Dirty	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::update	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_IdleColor	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::idle_color		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_IdleSprite	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::idle_sprite		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_Position	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_Ready	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::create	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_Shape	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::shape		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_Size	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_SizeUnitType	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::size_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_State	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.get_WorldSize	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::world_size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_BusyColor	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_busy_color		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_BusySprite	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_busy_sprite		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_Dirty	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::update	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_IdleColor	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_idle_color		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_IdleSprite	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_idle_sprite		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_Position	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_Ready	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::delete	a field	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_Shape	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_shape		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_Size	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_size		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_SizeUnitType	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_size_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_Sprite	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_sprite		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSprite.set_State	port	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::set_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl..ctor	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.CommitControlState	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::commit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.ConfigureControl	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::configure_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.CreateControl	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::create_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.DestroyControl	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::destroy_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.DrawGizmos	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.SubmitControlState	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::submit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.TouchBegan	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::touch_began		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.TouchEnded	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::touch_ended		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.TouchMoved	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::touch_moved		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.Update	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::update		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_ActiveArea	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::active_area		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_Anchor	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::anchor		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_AreaUnitType	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::area_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_IsActive	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::is_active		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_IsNotActive	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::is_not_active		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_KnobPosition	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::knob_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_Offset	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::offset		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_OffsetUnitType	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::offset_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.get_RingPosition	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::ring_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.set_ActiveArea	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::set_active_area		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.set_Anchor	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::set_anchor		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.set_AreaUnitType	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::set_area_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.set_KnobPosition	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::set_knob_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.set_Offset	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::set_offset		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.set_OffsetUnitType	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::set_offset_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchStickControl.set_RingPosition	port	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::set_ring_position		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl..ctor	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.CommitControlState	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::commit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.ConfigureControl	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::configure_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.CreateControl	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::create_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.DestroyControl	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::destroy_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.DrawGizmos	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.GetButtonTargetForVector	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::get_button_target_for_vector		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.SubmitControlState	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::submit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.TouchBegan	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::touch_began		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.TouchEnded	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::touch_ended		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.TouchMoved	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::touch_moved		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.Update	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::update		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.get_ActiveArea	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::active_area		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.get_AreaUnitType	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::area_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.set_ActiveArea	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::set_active_area		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchSwipeControl.set_AreaUnitType	port	crates/incontrol/src/touch_controls/touch_swipe_control.rs::TouchSwipeControl::set_area_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl..ctor	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::default		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.CommitControlState	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::commit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.ConfigureControl	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::configure_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.CreateControl	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::create_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.DestroyControl	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::destroy_control		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.DrawGizmos	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::draw_gizmos		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.OnValidate	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::on_validate		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.SubmitControlState	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::submit_control_state		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.TouchBegan	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::touch_began		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.TouchEnded	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::touch_ended		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.TouchMoved	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::touch_moved		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.Update	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::update		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.get_ActiveArea	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::active_area		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.get_AreaUnitType	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::area_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.set_ActiveArea	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::set_active_area		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchTrackControl.set_AreaUnitType	port	crates/incontrol/src/touch_controls/touch_track_control.rs::TouchTrackControl::set_area_unit_type		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.TouchUtility.AnchorToViewPoint	port	crates/incontrol/src/touch_controls/touch_utility.rs#anchor_to_view_point		recorded in crates/game/tests/scripts/answers.tsv#TouchUtility
+InControl.TouchUtility.RoundVector	port	crates/incontrol/src/touch_controls/touch_utility.rs#round_vector		recorded in crates/game/tests/scripts/answers.tsv#TouchUtility
 InControl.TwoAxisInputControl..cctor	inline	crates/incontrol/src/input_device.rs::InputDevice::remove_alias_controls	a stick that is not there is a new one that nothing moves	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl..ctor	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::default		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.TwoAxisInputControl.ClearInputState	port	crates/incontrol/src/two_axis_input_control.rs::TwoAxisInputControl::clear_input_state		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -955,6 +1169,7 @@ InControl.UnknownDeviceControl.Save	port	crates/incontrol/src/unknown_device_con
 InControl.UnknownDeviceControl.op_Equality	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.op_Implicit	inline	crates/incontrol/src/binding_source_listener.rs::BindingSourceListeners::listen_to_an_unknown_device	no control is None	recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.UnknownDeviceControl.op_Inequality	inline	crates/incontrol/src/player_action.rs::PlayerAction::index_of	compares the values	recorded in crates/incontrol/tests/actions.tsv#6000
+InControl.Utility..cctor	inline	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_circle_gizmo	the corners of a circle	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.Abs	inline	crates/incontrol/src/one_axis_input_control.rs::OneAxisInputControl::update_with_value	the absolute value	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.AbsoluteIsOverThreshold	port	crates/incontrol/src/utility.rs#absolute_is_over_threshold		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.ApplyCircularDeadZone	inline	crates/incontrol/src/utility.rs#apply_circular_dead_zone	called with a vector	recorded in crates/incontrol/tests/devices.tsv#6000
@@ -963,12 +1178,23 @@ InControl.Utility.ApplyDeadZone	port	crates/incontrol/src/utility.rs#apply_dead_
 InControl.Utility.ApplySeparateDeadZone	port	crates/incontrol/src/utility.rs#apply_separate_dead_zone		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.ApplySnapping	port	crates/incontrol/src/utility.rs#apply_snapping		recorded in crates/incontrol/tests/actions.tsv#6000
 InControl.Utility.Approximately	port	crates/incontrol/src/utility.rs#approximately		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.DrawCircleGizmo	port	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_circle_gizmo		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.DrawCircleGizmo#2	inline	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::draw_gizmos	the color before it	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.DrawOvalGizmo	port	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_oval_gizmo		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.DrawOvalGizmo#2	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::draw_gizmos	the color before it	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.DrawRectGizmo	port	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_rect_gizmo		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.DrawRectGizmo#2	inline	crates/incontrol/src/touch_controls/touch_stick_control.rs::TouchStickControl::draw_gizmos	the color before it	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.DrawRectGizmo#3	port	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_rect_gizmo_around		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.DrawRectGizmo#4	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::draw_gizmos	the color before it	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
+InControl.Utility.GameObjectIsCulledOnCurrentCamera	port	crates/incontrol/src/utility.rs#game_object_is_culled_on_current_camera		recorded in crates/game/tests/scripts/answers.tsv#TouchUtility
 InControl.Utility.GetSystemBuildNumber	inline	crates/incontrol/src/platform.rs::Platform::new	the caller knows the system
 InControl.Utility.GetWindowsVersion	inline	crates/incontrol/src/platform.rs::Platform::new	the caller knows the system
 InControl.Utility.IsNotZero	port	crates/incontrol/src/utility.rs#is_not_zero		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.IsZero	port	crates/incontrol/src/utility.rs#is_zero		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.Max	port	crates/incontrol/src/utility.rs#max		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.Max#2	inline	crates/incontrol/src/input_device.rs::InputDevice::next_vector	the largest of four	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.Min#2	inline	crates/incontrol/src/input_device.rs::InputDevice::next_vector	the smallest of four	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.Utility.MoveColorTowards	port	crates/incontrol/src/utility.rs#move_color_towards		recorded in crates/game/tests/scripts/answers.tsv#TouchUtility
 InControl.Utility.NormalizeAngle	inline	crates/incontrol/src/vector2.rs::Vector2::angle	the two loops at its end	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.TargetIsAlias	port	crates/incontrol/src/utility.rs#target_is_alias		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.Utility.TargetIsButton	port	crates/incontrol/src/utility.rs#target_is_button		recorded in crates/incontrol/tests/devices.tsv#6000

@@ -17,9 +17,15 @@ static partial class Objects
         public Place Above;
         public readonly List<Place> Below = new List<Place>();
         public bool IsOn = true;
-        public Vector3 At;
+        public Vector3 Local;
         public Vector3 Scale = Vector3.one;
         public Vector2 Size, Pivot = new Vector2(0.5f, 0.5f);
+
+        public Vector3 At
+        {
+            get => Above == null ? Local : Above.At + Local;
+            set => Local = Above == null ? value : value - Above.At;
+        }
 
         public bool IsActive => IsOn && (Above == null || Above.IsActive);
 
@@ -59,12 +65,12 @@ static partial class Objects
         Engine.On("Transform::GetChild", new Numbered((own, index) => Engine.Address(Under(own).Below[index].Own)));
         Engine.On("Transform::Find", new Named((own, name) => Engine.Address(FindBelow(Under(own), (string)Engine.At(name))?.Own)));
         Engine.On("Transform::INTERNAL_get_position", new Move((own, value) => Write(value, Under(own).At)));
-        Engine.On("Transform::INTERNAL_set_position", new Move((own, value) => MoveTo(Under(own), Read(value))));
+        Engine.On("Transform::INTERNAL_set_position", new Move((own, value) => Under(own).At = Read(value)));
         Engine.On("Transform::INTERNAL_get_rotation", new Move((own, value) => WriteTurn(value, new float[3], 1f)));
         Engine.On("Transform::INTERNAL_CALL_TransformPoint", new Bring((own, at, value) => Write(value, Under(own).At + Read(at))));
         Engine.On("Quaternion::INTERNAL_CALL_Inverse", new Move((turn, value) => WriteTurn(value, new float[3], 1f)));
-        Engine.On("Transform::INTERNAL_get_localPosition", new Move((own, value) => Write(value, Under(own).At - AboveIt(Under(own)))));
-        Engine.On("Transform::INTERNAL_set_localPosition", new Move((own, value) => MoveTo(Under(own), AboveIt(Under(own)) + Read(value))));
+        Engine.On("Transform::INTERNAL_get_localPosition", new Move((own, value) => Write(value, Under(own).Local)));
+        Engine.On("Transform::INTERNAL_set_localPosition", new Move((own, value) => Under(own).Local = Read(value)));
         Engine.On("Transform::INTERNAL_get_localScale", new Move((own, value) => Write(value, Under(own).Scale)));
         Engine.On("Transform::INTERNAL_set_localScale", new Move((own, value) => Under(own).Scale = Read(value)));
         Engine.On("RectTransform::INTERNAL_get_rect", new Move((own, value) => WriteRect(value, Under(own))));
@@ -72,7 +78,7 @@ static partial class Objects
         Engine.On("RectTransform::INTERNAL_set_sizeDelta", new Move((own, value) => Under(own).Size = Read(value, 2)));
         Engine.On("RectTransform::INTERNAL_get_pivot", new Move((own, value) => Write(value, Under(own).Pivot)));
         Engine.On("RectTransform::INTERNAL_get_anchoredPosition", new Move((own, value) => Write(value, Under(own).At)));
-        Engine.On("RectTransform::INTERNAL_set_anchoredPosition", new Move((own, value) => MoveTo(Under(own), Read(value, 2) + Vector3.forward * Under(own).At.z)));
+        Engine.On("RectTransform::INTERNAL_set_anchoredPosition", new Move((own, value) => Under(own).At = Read(value, 2) + Vector3.forward * Under(own).At.z));
         Engine.On("GameObject::SetActive", new Switch((own, on) => PlaceOf(own).IsOn = on != 0));
         Engine.On("GameObject::get_activeSelf", new Asked(own => Flag(PlaceOf(own).IsOn)));
         Engine.On("GameObject::get_activeInHierarchy", new Asked(own => Flag(PlaceOf(own).IsActive)));
@@ -148,18 +154,11 @@ static partial class Objects
 
     static void HangUnder(Place own, IntPtr parent, byte stays)
     {
+        Vector3 at = own.At;
         own.Above?.Below.Remove(own);
         own.Above = parent == IntPtr.Zero ? null : Under(parent);
         own.Above?.Below.Add(own);
-        if (stays == 0 && own.Above != null) MoveTo(own, own.At + own.Above.At);
-    }
-
-    static Vector3 AboveIt(Place own) => own.Above == null ? Vector3.zero : own.Above.At;
-
-    static void MoveTo(Place own, Vector3 at)
-    {
-        foreach (Place below in own.Below) MoveTo(below, below.At + at - own.At);
-        own.At = at;
+        if (stays != 0) own.At = at;
     }
 
     static Place FindBelow(Place own, string path)
@@ -221,7 +220,7 @@ static partial class Objects
     static IntPtr ClonedTo(IntPtr own, Vector3 at)
     {
         GameObject made = Clone((GameObject)Engine.At(own));
-        MoveTo(PlaceOf(made), at);
+        PlaceOf(made).At = at;
         return Engine.Address(made);
     }
 
@@ -239,7 +238,7 @@ static partial class Objects
     {
         GameObject made = New(NameOf(own.Of));
         Place place = PlaceOf(made);
-        place.At = own.At;
+        place.Local = above == null ? own.At : own.Local;
         place.Scale = own.Scale;
         place.Size = own.Size;
         place.Pivot = own.Pivot;

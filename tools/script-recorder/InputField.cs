@@ -55,7 +55,6 @@ static partial class Chat
         Engine.On("GUIUtility::get_systemCopyBuffer", new AskText(() => Engine.Address(clipboard)));
         Engine.On("GUIUtility::set_systemCopyBuffer", new GiveText(text => clipboard = (string)Engine.At(text)));
         Engine.Instead(typeof(TMP_FontAsset), new Func<TMP_FontAsset, char, bool, bool>(HasCharacter).Method);
-        Engine.On("Screen::get_height", new Platform(() => 1080));
         Engine.On("Input::INTERNAL_set_compositionCursorPos", new GiveText(place => { }));
         Engine.Instead(typeof(VertexHelper), new Action<VertexHelper, Mesh>(FillMesh).Method);
         Engine.Instead(typeof(TMP_InputField), new Action<TMP_InputField>(AssignPositioningIfNeeded).Method);

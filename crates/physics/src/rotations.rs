@@ -39,6 +39,17 @@ pub fn from_euler_degrees(degrees: [f32; 3]) -> Quat {
     product(product(y, x), z)
 }
 
+pub fn about_an_axis(axis: Vec3, degrees: f32) -> Quat {
+    const NO_AXIS: f32 = 1e-6;
+    let long = squares(axis).sqrt();
+    if long <= NO_AXIS {
+        return Quat::IDENTITY;
+    }
+    let half = degrees * TO_RADIANS * 0.5;
+    let share = sine(half) / long;
+    Quat { x: share * axis.x, y: share * axis.y, z: share * axis.z, w: cosine(half) }
+}
+
 pub fn euler_degrees(q: Quat) -> Vec3 {
     const NEARLY_UPRIGHT: f32 = 0.499_999;
     const A_BIT_BELOW: f32 = -0.005_729_578;

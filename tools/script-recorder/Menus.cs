@@ -32,7 +32,7 @@ static class Menus
         answers.Row("SetImageColor", 20, _ => Paint());
     }
 
-    static readonly Dictionary<object, Material> Drawn = new Dictionary<object, Material>();
+    public static readonly Dictionary<object, Material> Drawn = new Dictionary<object, Material>();
     static readonly Dictionary<object, float[]> Paints = new Dictionary<object, float[]>();
 
     static Color AnyColor() => new Color(Dice.Roll(5) / 4f, Dice.Roll(5) / 4f, Dice.Roll(5) / 4f, Dice.Roll(5) / 4f);
