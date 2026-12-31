@@ -168,3 +168,8 @@ LevelEditor.SnapPosition	300	e0cf9c16838e998f
 WorkshopMapsLoader	200	34ac21b9a1f6d959
 StronglyTypedBinder	30	971e730e32e526e9
 CustomMapInfoSubscriberHandler	200	b3bc856927356abb
+EditorLoadSave.SerializeLevel	100	54f016ac40b27516
+LevelEditor.Editor	300	60d3d3dd02f0f64d
+LevelEditor.WorkshopLevelManager	150	0667946411e93ada
+LevelEditor.AspectFix	60	5722876b1fe605fc
+LevelEditor.ScreenshotHandler	3	fa9a7d3a98f2679c

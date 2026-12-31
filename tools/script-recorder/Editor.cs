@@ -26,8 +26,11 @@ static partial class Editor
     };
     static readonly DateTime Now = new DateTime(2020, 1, 2, 3, 4, 5);
 
+    static readonly HashSet<GameObject> Aside = new HashSet<GameObject>();
+
     static Answers told;
     static int heard;
+    static bool makesOnlyPairs;
     static LevelManager levels;
     static ResourcesManager resources;
     static ThemeHandler themes;
@@ -50,24 +53,35 @@ static partial class Editor
         Engine.On("GameObject::Find", new Find(name => Engine.Address(Objects.Every<GameObject>().FirstOrDefault(own => own.name == (string)Engine.At(name)))));
         Engine.On("Random::InitState", new Sow(Settings.Sow));
         BeginTheCreator();
+        BeginThePanels();
+        BeginTheOthers();
     }
 
     public static void Record(Answers answers)
     {
         told = answers;
+        InTheEditor(() =>
+        {
+            answers.Row("LevelEditor.MapSpace", 200, _ => Space());
+            answers.Row("LevelEditor.MapGrid", 40, _ => Grid());
+            answers.Row("LevelEditor.LevelToolsHandler", 100, _ => Tools());
+            answers.Row("LevelEditor.LevelEditorInputManager", 100, _ => Inputs());
+            answers.Row("LevelEditor.InterfaceManager", 60, _ => Interface());
+            answers.Row("LevelEditor.MapSizeHandler", 100, _ => MapSize());
+            answers.Row("LevelEditor.SpikeRotateFromNormal", 200, _ => Spike());
+            answers.Row("LevelEditor.LevelManager", 200, _ => Level());
+            answers.Row("LevelEditor.SnapPosition", 300, _ => Snap());
+            WithACamera(() => answers.Row("LevelEditor.LevelCreator", 200, _ => Create()));
+        });
+    }
+
+    static void InTheEditor(Action rows)
+    {
         Objects.TurnsAreReal = true;
         Objects.Tell = text => told.Say(text);
         UnityEngine.Debug.logger.logEnabled = true;
         Action undo = Engine.Instead(typeof(DateTime), new Func<DateTime>(get_Now).Method);
-        answers.Row("LevelEditor.MapSpace", 200, _ => Space());
-        answers.Row("LevelEditor.MapGrid", 40, _ => Grid());
-        answers.Row("LevelEditor.LevelToolsHandler", 100, _ => Tools());
-        answers.Row("LevelEditor.LevelEditorInputManager", 100, _ => Inputs());
-        answers.Row("LevelEditor.InterfaceManager", 60, _ => Interface());
-        answers.Row("LevelEditor.MapSizeHandler", 100, _ => MapSize());
-        answers.Row("LevelEditor.SpikeRotateFromNormal", 200, _ => Spike());
-        answers.Row("LevelEditor.LevelManager", 200, _ => Level());
-        RecordTheCreator();
+        rows();
         undo();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         Objects.Tell = text => { };
@@ -94,6 +108,7 @@ static partial class Editor
         Sizes.Clear();
         PauseMenu.Keys.Clear();
         heard = 0;
+        Aside.Clear();
     }
 
     static void Hear() => heard++;
@@ -362,7 +377,7 @@ static partial class Editor
 
     static List<WeaponObject> Guns => Answers.Get<List<WeaponObject>>(levels, "m_PlacedWeaponObjects");
 
-    static GameObject[] Roots() => Objects.Every<GameObject>().ToArray().Where(own => own.transform.parent == null).ToArray();
+    static GameObject[] Roots() => Objects.Every<GameObject>().ToArray().Where(own => own.transform.parent == null && !Aside.Contains(own)).ToArray();
 
     static GameObject Any()
     {
@@ -419,6 +434,7 @@ static partial class Editor
             box.size = Somewhere();
         }
         LevelObject twin = Placed.Count > 0 && Dice.Chance() ? Placed[Dice.Roll(Placed.Count)] : null;
+        if (makesOnlyPairs && twin != null && twin.HasMirrorObject()) twin = null;
         var made = new LevelObject(own, prefab.name, twin);
         bool isDragged = Dice.Chance();
         if (isDragged) made.InitGround();
@@ -534,6 +550,8 @@ static partial class Editor
     {
         if (own is BoxCollider box) return "BoxCollider " + Text(box.center) + " " + Text(box.size);
         if (own is Renderer drawn && Painted.TryGetValue(drawn, out Material paint)) return own.GetType().Name + " " + (paint == null ? "unpainted" : paint.name);
+        if (own is ConfigurableJoint joint) return "ConfigurableJoint " + Text(JointOf(Engine.Address(joint))[1]) + " " + Text(JointOf(Engine.Address(joint))[2]);
+        if (own is MapInfo info && info.spawnPoints != null) return "MapInfo " + string.Join(" ", info.spawnPoints.Select(point => point == null ? "nothing" : point.gameObject.name).ToArray());
         return own.GetType().Name;
     }
 }

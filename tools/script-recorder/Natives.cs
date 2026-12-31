@@ -107,6 +107,7 @@ class Natives
     delegate void Ball(IntPtr center, float radius);
 
     public static Action<Vector3, float> DrawsABall = (center, radius) => told.Say("sphere", Touching.Text(center), Touching.Text(radius));
+    public static Action<string> Loads = scene => Calls.Add("loads " + scene);
 
     public static void Begin()
     {
@@ -116,7 +117,7 @@ class Natives
         Engine.On("Input::GetKeyString", new AskText(name => (byte)(Library.IsKeyPressed((string)Engine.At(name)) ? 1 : 0)));
         Engine.On("Input::GetAxisRaw", new GiveAxis(name => Library.Axis((string)Engine.At(name))));
         Engine.On("Object::DontDestroyOnLoad", new Leave(own => Calls.Add("stays")));
-        Engine.On("SceneManagement.SceneManager::LoadSceneAsyncNameIndexInternal", new Load((name, index, adds, waits) => { Calls.Add("loads " + Engine.At(name)); return IntPtr.Zero; }));
+        Engine.On("SceneManagement.SceneManager::LoadSceneAsyncNameIndexInternal", new Load((name, index, adds, waits) => { Loads((string)Engine.At(name)); return IntPtr.Zero; }));
         Engine.On("GUIStyle::Init", new Leave(own => { }));
         Engine.On("GUIStyle::Cleanup", new Leave(own => { }));
         Engine.On("GUIStyleState::Cleanup", new Leave(own => { }));

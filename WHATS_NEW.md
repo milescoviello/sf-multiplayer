@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: levels from the game's own editor load
+
+- The Rust client could not read a level that the game's editor had saved without a version, only those of the Workshop. It
+  reads and writes them now byte for byte like the game.
+
 ## 2026-12-31: bushes sway
 
 - In the client without Unity the bushes of 21 maps lean over when somebody runs through them and swing back, as in the

@@ -1864,6 +1864,7 @@ dependencies = [
 name = "sf-level-editor"
 version = "1.0.0"
 dependencies = [
+ "sf-game",
  "sf-incontrol",
  "sf-maps",
  "sf-physics",

@@ -89,7 +89,7 @@ static partial class Workshop
         return new MapWrapper { MapType = (byte)kind, MapData = Dice.Chance(9) ? data.Take(2).ToArray() : data };
     }
 
-    static byte[] InBytes(string path)
+    public static byte[] InBytes(string path)
     {
         var bytes = new MemoryStream();
         new BinaryWriter(bytes).Write(path);

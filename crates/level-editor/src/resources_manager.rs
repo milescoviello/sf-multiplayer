@@ -28,6 +28,11 @@ pub fn theme_in_use(in_the_editor: Option<usize>, last_loaded: Option<usize>) ->
 }
 
 impl ResourcesManager {
+    pub fn known_theme(&self, theme: i32) -> Result<usize, EditorError> {
+        let known = usize::try_from(theme).ok().filter(|theme| *theme < self.theme_props.len());
+        known.ok_or(EditorError::NoTheme(theme))
+    }
+
     pub fn get_number_of_themes(&self) -> usize {
         self.theme_props.len()
     }

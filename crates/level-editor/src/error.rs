@@ -1,9 +1,11 @@
 use std::fmt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditorError {
     NoLevel,
     NoWeapon(i32),
+    NoTheme(i32),
+    Disk(String),
     NoMirrorObject,
     NoSpawnPoint(usize),
     NotABlock,
@@ -16,6 +18,8 @@ impl fmt::Display for EditorError {
         match self {
             Self::NoLevel => write!(to, "Level is null!"),
             Self::NoWeapon(index) => write!(to, "Cant find weapon with index: {index}"),
+            Self::NoTheme(index) => write!(to, "there is no theme {index}"),
+            Self::Disk(error) => write!(to, "{error}"),
             Self::NoMirrorObject => write!(to, "the mirrored object of the last object is missing"),
             Self::NoSpawnPoint(index) => write!(to, "there is no spawn point {index}"),
             Self::NotABlock => write!(to, "only what has a box and a material takes ground and plants"),
@@ -26,3 +30,9 @@ impl fmt::Display for EditorError {
 }
 
 impl std::error::Error for EditorError {}
+
+impl From<std::io::Error> for EditorError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Disk(error.to_string())
+    }
+}

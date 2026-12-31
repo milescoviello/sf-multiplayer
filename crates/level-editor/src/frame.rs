@@ -16,11 +16,11 @@ pub struct Managers {
     pub tools_ui: EditorToolsUI,
     pub current_selected_weapon: i32,
     pub is_dialouge_panel_open: bool,
-    pub heard: Vec<Action>,
 }
 
 pub struct Frame<'a, S: Scene, I: Input> {
     pub managers: &'a mut Managers,
     pub input: &'a I,
     pub scene: &'a mut S,
+    pub outside: &'a mut dyn FnMut(Action, &mut S),
 }

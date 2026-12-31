@@ -165,7 +165,8 @@ impl LevelCreator {
         managers.inputs.add_on_input_state_changed_action(Action::OnInputStateChanged);
     }
 
-    pub fn destruct(self, managers: &mut Managers) {
+    pub fn destruct(&mut self, managers: &mut Managers) {
+        self.inited = false;
         managers.tools.destruct();
         managers.inputs.destruct();
     }
@@ -181,7 +182,7 @@ impl LevelCreator {
                     let use_keyboard = frame.managers.inputs.can_use_keyboard();
                     self.on_input_state_changed(use_keyboard, frame)?;
                 }
-                other => frame.managers.heard.push(other),
+                other => (frame.outside)(other, frame.scene),
             }
         }
         Ok(())
@@ -238,7 +239,7 @@ impl LevelCreator {
         if clicks && (self.didhit_spawn_point(frame) || self.did_hit_placeable(frame)) {
             return Ok(true);
         }
-        self.delete_object(frame);
+        self.delete_object(frame)?;
         match frame.managers.tools.current_tool_state() {
             ToolState::Placing => self.place_object(frame)?,
             ToolState::Dragging => self.check_for_drag_input(frame)?,

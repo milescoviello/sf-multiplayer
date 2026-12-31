@@ -53,6 +53,12 @@ static partial class Objects
         place.Scale = scale;
     }
 
+    public static Vector3 DirectionInTheWorld(IntPtr own, Vector3 direction)
+    {
+        for (Place place = Under(own); place != null; place = place.Above) direction = Turned(place.Turned, direction);
+        return direction;
+    }
+
     public static void TurnTo(GameObject own, Quaternion to) => PlaceOf(own).Turned = to;
 
     static Quaternion TurnedInTheWorld(Place own) => own.Above == null ? own.Turned : Product(TurnedInTheWorld(own.Above), own.Turned);

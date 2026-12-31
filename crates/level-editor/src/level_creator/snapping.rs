@@ -1,7 +1,12 @@
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::{clamp, length};
 
+use super::{LevelCreator, SNAP_CONNECT_THRESHOLD};
 use crate::error::EditorError;
+use crate::frame::Frame;
+use crate::input::Input;
+use crate::level_tools_handler::ToolState;
+use crate::scene::Scene;
 
 pub type Flat = [f32; 2];
 
@@ -171,7 +176,7 @@ fn nearest_face(positions: &[Flat], faces: &[Vector2Pair]) -> (Nearest, Vector2P
     nearest
 }
 
-pub(super) fn search_for_snappable_objects(
+fn search(
     positions: &[Flat],
     corners: &[Flat],
     faces: &[Vector2Pair],
@@ -190,4 +195,35 @@ pub(super) fn search_for_snappable_objects(
         (corner, SnapPosition::new(vec3(x, y, 0.0)))
     };
     (nearest.distance <= connects_within).then_some((position, nearest.argument))
+}
+
+fn is_valid(mask: SnapMask, tool: ToolState) -> bool {
+    let own = if tool == ToolState::Dragging { SnapMask::Drag } else { SnapMask::Corner };
+    mask == own || mask == SnapMask::None
+}
+
+impl LevelCreator {
+    fn get_valid_snap_corners(&self, tool: ToolState) -> Vec<Flat> {
+        let valid = self.snap_corners.iter().filter(|corner| is_valid(corner.mask, tool));
+        valid.map(|corner| corner.point).collect()
+    }
+
+    fn get_valid_snap_faces(&self, tool: ToolState) -> Vec<Vector2Pair> {
+        self.snap_faces.iter().filter(|face| is_valid(face.mask, tool)).map(|face| face.face).collect()
+    }
+
+    pub(super) fn search_for_snappable_objects(
+        &self,
+        positions: &[Flat],
+        frame: &Frame<'_, impl Scene, impl Input>,
+    ) -> Option<(SnapPosition, Flat)> {
+        let tool = frame.managers.tools.current_tool_state();
+        let faces = self.get_valid_snap_faces(tool);
+        let near = |corners: &[Flat]| search(positions, corners, &faces, SNAP_CONNECT_THRESHOLD);
+        if self.map_grid.using_grid(frame.scene) {
+            near(&self.map_grid.grid_positions)
+        } else {
+            near(&self.get_valid_snap_corners(tool))
+        }
+    }
 }

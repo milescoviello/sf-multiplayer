@@ -33,7 +33,7 @@ static partial class Editor
 
     static void TellALine(Vector3 from, Vector3 to) => told.Say("line", Touching.GizmoColor, Text(from), Text(to));
 
-    static void RecordTheCreator()
+    static void WithACamera(Action rows)
     {
         Func<Vector3, Vector3> screen = Texts.ToTheScreen, view = Touching.SeenAt;
         Func<Vector3, float[]> ray = Texts.RayThrough;
@@ -47,12 +47,12 @@ static partial class Editor
         Texts.Meets = Meet;
         Touching.DrawsLines = TellALine;
         Fighters.BoundsOf = own => new Bounds(own.transform.position, Whole(own.transform.lossyScale));
+        Texts.Axes.Clear();
         Action[] undo =
         {
             Engine.Instead(typeof(CodeAnimation), new Action<CodeAnimation>(Play).Method), Engine.Instead(typeof(CodeAnimation), new Action<CodeAnimation>(OnDisable).Method),
         };
-        told.Row("LevelEditor.SnapPosition", 300, _ => Snap());
-        told.Row("LevelEditor.LevelCreator", 200, _ => Create());
+        rows();
         foreach (Action one in undo) one();
         Texts.ToTheScreen = screen;
         Texts.RayThrough = ray;
@@ -139,6 +139,7 @@ static partial class Editor
     {
         Start();
         SetUpTheCreator();
+        ListenToTheCreator();
         told.Try("start", () => Answers.Call(creator, "Start"));
         if (!Dice.Chance(10)) creator.Init();
         bool dragsBlocks = Dice.Chance();
@@ -208,6 +209,10 @@ static partial class Editor
         window.SetActive(false);
         Answers.Set(creator, "m_DragWindow", window.transform);
         Answers.Call(creator, "Awake");
+    }
+
+    static void ListenToTheCreator()
+    {
         creator.AddOnDragAction(() => Heard.Add("drag"));
         creator.AddOnPlaceAction(() => Heard.Add("place"));
         creator.AddOnRemoveAction(() => Heard.Add("remove"));

@@ -1,6 +1,0 @@
-EditorLoadSaveUI.ValidateLevelName	port	crates/level-editor/src/editor_load_save_ui.rs::EditorLoadSaveUI::validate_level_name
-EditorLoadSaveUI.GetErrorMessage	port	crates/level-editor/src/editor_load_save_ui.rs::EditorLoadSaveUI::get_error_message
-EditorLoadSaveUI.OnSaveInputFieldSelect	port	crates/level-editor/src/editor_load_save_ui.rs::EditorLoadSaveUI::on_save_input_field_select
-EditorLoadSaveUI.OnSaveInputFieldDeSelect	port	crates/level-editor/src/editor_load_save_ui.rs::EditorLoadSaveUI::on_save_input_field_de_select
-EditorLoadSaveUI.UpdateCurrentLoadedMap	port	crates/level-editor/src/editor_load_save_ui.rs::EditorLoadSaveUI::update_current_loaded_map
-EditorLoadSaveUI.ClearCurrentLoadedMap	port	crates/level-editor/src/editor_load_save_ui.rs::EditorLoadSaveUI::clear_current_loaded_map

@@ -310,12 +310,12 @@ impl LevelManager {
         Ok(Some(id))
     }
 
-    pub fn populate_level(
+    pub fn populate_level<S: Scene>(
         &mut self,
         level: Option<&CustomLevel>,
         resources: &ResourcesManager,
-        heard: &mut Vec<Action>,
-        scene: &mut impl Scene,
+        heard: &mut dyn FnMut(Action, &mut S),
+        scene: &mut S,
     ) -> Result<(), EditorError> {
         scene.info("Loading Level..");
         let Some(level) = level else {
@@ -329,22 +329,22 @@ impl LevelManager {
         Ok(())
     }
 
-    fn populate_weapons(
+    fn populate_weapons<S: Scene>(
         &mut self,
         objects: &[SaveableWeaponObject],
-        heard: &mut Vec<Action>,
-        scene: &mut impl Scene,
+        heard: &mut dyn FnMut(Action, &mut S),
+        scene: &mut S,
     ) -> Result<(), EditorError> {
         let mut objects = objects.iter();
         while let Some(saved) = objects.next() {
             let own = self.get_weapon_object(saved, scene)?;
-            heard.extend(self.add_new_placed_level_weapon_object(own));
+            tell_all(self.add_new_placed_level_weapon_object(own), heard, scene);
             let [x, y] = self.weapon_object(own).position.map(|part| sf_runtime::single_with_decimals(part, 1));
             scene.info(format!("Spawning gun at: ({x}, {y})"));
             if saved.has_mirror_object {
                 let mirror = objects.next().ok_or(EditorError::NoMirrorObject)?;
                 let mirror = self.get_weapon_object(mirror, scene)?;
-                heard.extend(self.add_new_placed_level_weapon_object(mirror));
+                tell_all(self.add_new_placed_level_weapon_object(mirror), heard, scene);
             }
         }
         Ok(())
@@ -358,18 +358,18 @@ impl LevelManager {
         Ok(())
     }
 
-    fn populate_level_objects(
+    fn populate_level_objects<S: Scene>(
         &mut self,
         objects: &[SaveableLevelObject],
         resources: &ResourcesManager,
-        heard: &mut Vec<Action>,
-        scene: &mut impl Scene,
+        heard: &mut dyn FnMut(Action, &mut S),
+        scene: &mut S,
     ) -> Result<(), EditorError> {
         let mut objects = objects.iter();
         while let Some(saved) = objects.next() {
             let Some(own) = self.get_level_object(saved, None, resources, scene)? else { continue };
             let enabled = self.enable_what_waits_for_a_frame(own, scene);
-            heard.extend(self.add_new_placed_level_object(own, true, scene));
+            tell_all(self.add_new_placed_level_object(own, true, scene), heard, scene);
             if saved.has_mirror_object {
                 let mirror = objects.next().ok_or(EditorError::NoMirrorObject)?;
                 let mirror = self.get_level_object(mirror, Some(own), resources, scene)?;
@@ -377,7 +377,7 @@ impl LevelManager {
                 if enabled && !self.enable_what_waits_for_a_frame(mirror, scene) {
                     return Err(EditorError::NoMirrorObject);
                 }
-                heard.extend(self.add_new_placed_level_object(mirror, true, scene));
+                tell_all(self.add_new_placed_level_object(mirror, true, scene), heard, scene);
             }
         }
         Ok(())
@@ -389,6 +389,12 @@ impl LevelManager {
             scene.set_active(thing, true);
         }
         waiting.is_some()
+    }
+}
+
+pub(crate) fn tell_all<S: Scene>(actions: Vec<Action>, heard: &mut dyn FnMut(Action, &mut S), scene: &mut S) {
+    for action in actions {
+        heard(action, scene);
     }
 }
 
