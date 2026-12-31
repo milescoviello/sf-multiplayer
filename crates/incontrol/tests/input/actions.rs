@@ -2,10 +2,10 @@ use std::fmt::Write;
 
 use sf_incontrol::{
     ACTION_PREFS, ActionIndex, BindingChange, BindingListenOptions, BindingSource, BindingSourceType, CharacterActions,
-    DeviceId, Directions, InputControlType, InputManager, InputRange, KEY_LIST, Key, KeyCode, KeyCombo, KeybindingInfo,
-    Mouse, OneAxisActionIndex, PlayerActionSet, PlayerActionSetId, PlayerActions, PlayerPrefs, TwoAxisActionIndex,
-    TwoAxisInputControl, UnknownDeviceControl, get_keybinding_string, is_any_keybind_pressed, is_keybind_pressed,
-    save_keybinding,
+    DeviceId, Directions, FoundBinding, InputControlType, InputManager, InputRange, KEY_LIST, Key, KeyCode, KeyCombo,
+    KeybindingInfo, Mouse, OneAxisActionIndex, PlayerActionSet, PlayerActionSetId, PlayerActions, PlayerPrefs,
+    TwoAxisActionIndex, TwoAxisInputControl, UnknownDeviceControl, get_keybinding_string, is_any_keybind_pressed,
+    is_keybind_pressed, save_keybinding,
 };
 
 use crate::desk::{Desk, Dice, bits, record, windows, yes};
@@ -95,7 +95,10 @@ fn listen_options(dice: &mut Dice) -> BindingListenOptions {
         allow_duplicate_bindings_per_set: dice.roll(2) == 0,
         unset_duplicate_bindings_on_set: dice.roll(2) == 0,
         reject_redundant_bindings: dice.roll(2) == 0,
-        on_binding_found: Some(|_, found| *found != BindingSource::from(Key::Escape)),
+        on_binding_found: Some(|_, found| {
+            let is_escape = *found == BindingSource::from(Key::Escape);
+            if is_escape { FoundBinding::Ignore } else { FoundBinding::Take }
+        }),
         replace_binding: None,
     }
 }
@@ -240,7 +243,7 @@ impl Table {
         let set = self.manager.player_action_set_mut(self.trial.set).expect("the trial's set");
         for change in set.take_binding_changes() {
             let (what, index, source) = match change {
-                BindingChange::Added(index, source) => ("bound", index, source),
+                BindingChange::Added(index, binding) => ("bound", index, binding.source),
                 BindingChange::Rejected(index, source, _) => ("rejected", index, source),
             };
             writeln!(text, "{what} {} {:?}", set.action(index).name, source.binding_source_type())?;
@@ -305,7 +308,7 @@ impl Table {
             write!(text, " {} {} {class} {style}", last.input_type as u8, last.changed_tick)?;
             write!(text, " {} {}", self.meta(own.active_device()), own.unfiltered_bindings().count())?;
             let device = own.device().and_then(|id| self.manager.device(id));
-            for source in own.bindings() {
+            for source in own.bindings().iter().map(|binding| &binding.source) {
                 write!(text, "|{}/{}", source.name(device), source.device_name(device))?;
             }
             writeln!(text)?;

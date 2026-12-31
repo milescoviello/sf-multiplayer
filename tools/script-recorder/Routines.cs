@@ -32,7 +32,7 @@ static partial class Objects
 
     public static void BeginTheRoutines()
     {
-        Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { GoOn(Holders[own], (IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
+        Engine.On("MonoBehaviour::StartCoroutine_Auto_Internal", new Add((own, routine) => { Begin(Holders[own], (IEnumerator)Engine.At(routine)); return IntPtr.Zero; }));
         Engine.On("MonoBehaviour::StopAllCoroutines", new Do(own => AllWaiting.RemoveAll(waiting => ReferenceEquals(waiting.On, Holders[own]))));
         Engine.On("MonoBehaviour::StopCoroutineViaEnumerator_Auto", new Give((own, routine) => AllWaiting.RemoveAll(waiting => ReferenceEquals(waiting.Routine, Engine.At(routine)))));
         Engine.On("GameObject::SetActive", new Switch((own, on) => SwitchWithScripts(PlaceOf(own), on != 0)));
@@ -43,6 +43,14 @@ static partial class Objects
         Engine.On("Time::get_unscaledDeltaTime", new GetShare(() => Unscaled));
         Engine.On("Time::set_timeScale", new SetNumber(scale => scaleOfTime = scale));
         Engine.On("Time::get_timeScale", new GetShare(() => scaleOfTime));
+    }
+
+    public static Action<IEnumerator> Take;
+
+    static void Begin(GameObject on, IEnumerator routine)
+    {
+        if (Take == null) GoOn(on, routine);
+        else Take(routine);
     }
 
     static void SwitchWithScripts(Place own, bool on)

@@ -5,6 +5,7 @@ use sf_physics::math::{Quat, Vec3, vec3};
 
 use crate::answers::{Answers, compare, list, yes};
 use crate::dice::Dice;
+use crate::example_scripts::tests::{Pad, tell_the_cube};
 use crate::*;
 
 const SHOWS: [GizmoShowOption; 4] =
@@ -298,6 +299,7 @@ struct Scene {
     is_manager_on: bool,
     is_mouse_used: bool,
     is_mouse_down: bool,
+    pad: Option<Pad>,
 }
 
 impl Scene {
@@ -314,6 +316,7 @@ impl Scene {
             is_manager_on: true,
             is_mouse_used: false,
             is_mouse_down: false,
+            pad: None,
         };
         own.look(dice);
         own.change_the_screen(dice);
@@ -486,6 +489,9 @@ impl Scene {
         self.touch().view.realtime_since_startup = realtime_since_startup;
         self.act(dice, answers);
         self.put_fingers(dice);
+        if let Some(pad) = &self.pad {
+            pad.press(dice);
+        }
         self.manager.update_internal(&self.clock).expect("nothing fails here");
         if self.is_manager_on {
             self.touch().update();
@@ -493,6 +499,9 @@ impl Scene {
         self.touch().update_children();
         self.touch().end_the_frame();
         self.tell_all(answers);
+        if self.pad.is_some() && self.is_manager_on {
+            tell_the_cube(&mut self.manager, delta_time, dice, answers);
+        }
     }
 
     fn tell_all(&mut self, answers: &mut Answers) {
@@ -717,6 +726,19 @@ fn touch_utility() {
 fn touch_controls() {
     compare("TouchControls", |dice, answers| {
         let mut scene = Scene::new(dice);
+        for _ in 0..40 {
+            scene.frame(dice, answers);
+        }
+    });
+}
+
+#[test]
+fn the_example_for_touches() {
+    compare("TouchExample", |dice, answers| {
+        let mut scene = Scene::new(dice);
+        let pad = Pad::default();
+        scene.manager.attach_at_the_setup(Box::new(pad.clone()));
+        scene.pad = Some(pad);
         for _ in 0..40 {
             scene.frame(dice, answers);
         }

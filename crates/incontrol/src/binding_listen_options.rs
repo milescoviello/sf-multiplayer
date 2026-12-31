@@ -1,5 +1,12 @@
 use crate::{BindingSource, PlayerAction};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FoundBinding {
+    Take,
+    Ignore,
+    StopListening,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct BindingListenOptions {
     pub include_controllers: bool,
@@ -14,7 +21,7 @@ pub struct BindingListenOptions {
     pub unset_duplicate_bindings_on_set: bool,
     pub reject_redundant_bindings: bool,
     pub replace_binding: Option<BindingSource>,
-    pub on_binding_found: Option<fn(&PlayerAction, &BindingSource) -> bool>,
+    pub on_binding_found: Option<fn(&PlayerAction, &BindingSource) -> FoundBinding>,
 }
 
 impl Default for BindingListenOptions {
@@ -38,7 +45,7 @@ impl Default for BindingListenOptions {
 }
 
 impl BindingListenOptions {
-    pub(crate) fn call_on_binding_found(&self, action: &PlayerAction, source: &BindingSource) -> bool {
-        self.on_binding_found.is_none_or(|accepts| accepts(action, source))
+    pub(crate) fn call_on_binding_found(&self, action: &PlayerAction, source: &BindingSource) -> FoundBinding {
+        self.on_binding_found.map_or(FoundBinding::Take, |decide| decide(action, source))
     }
 }

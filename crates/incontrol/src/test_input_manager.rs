@@ -59,7 +59,7 @@ pub struct TestInputManager {
     is_paused: bool,
 }
 
-fn vector_to_string(own: Vector2) -> String {
+pub(crate) fn vector_to_string(own: Vector2) -> String {
     format!("({}, {})", single_with_decimals(own.x, 1), single_with_decimals(own.y, 1))
 }
 

@@ -48,6 +48,12 @@ static class Library
         Axes.Clear();
     }
 
+    public static void MoveTheMouse(float x, float y)
+    {
+        Axes["mouse x"] = x;
+        Axes["mouse y"] = y;
+    }
+
     public static void PressSomething()
     {
         if (joysticks.Length == 0) return;

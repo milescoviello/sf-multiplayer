@@ -1,7 +1,8 @@
 use crate::binding_storage::{BindingReader, BindingWriter, BindingsUnreadable};
 use crate::{
-    BindingListenOptions, BindingSource, BindingSourceRejectionType, DeviceId, Directions, Input, InputDevice,
-    InputManager, LastInput, Listeners, PlayerAction, PlayerOneAxisAction, PlayerTwoAxisAction, Tick, UserData,
+    BindingListenOptions, BindingSource, BindingSourceRejectionType, Bound, DeviceId, Directions, FoundBinding, Input,
+    InputDevice, InputManager, LastInput, Listeners, LogMessageType, PlayerAction, PlayerOneAxisAction,
+    PlayerTwoAxisAction, Tick, UserData,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -15,7 +16,7 @@ pub struct OneAxisActionIndex(usize);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BindingChange {
-    Added(ActionIndex, BindingSource),
+    Added(ActionIndex, Bound),
     Rejected(ActionIndex, BindingSource, BindingSourceRejectionType),
 }
 
@@ -127,7 +128,9 @@ impl PlayerActionSet {
         for index in (0..self.actions.len()).map(ActionIndex) {
             let device = device.and_then(|id| manager.device(id));
             self.actions[index.0].update(device, self.enabled, input, tick);
+            self.complain_about_unbound_sources(index, manager);
             self.detect_bindings(index, manager, input);
+            self.complain_about_unbound_sources(index, manager);
             let action = &self.actions[index.0];
             if action.update_tick() > self.update_tick {
                 self.update_tick = action.update_tick();
@@ -147,6 +150,13 @@ impl PlayerActionSet {
         self.last_input = last_input;
         if is_another_type {
             self.on_last_input_type_changed.tell(last_input.input_type);
+        }
+    }
+
+    fn complain_about_unbound_sources(&mut self, index: ActionIndex, manager: &mut InputManager) {
+        for _ in 0..self.actions[index.0].take_the_unbound_sources_asked() {
+            let text = "Cannot query property 'IsValid' for unbound BindingSource.".to_owned();
+            manager.logs.log_to_the_engine(LogMessageType::Error, text);
         }
     }
 
@@ -175,7 +185,12 @@ impl PlayerActionSet {
         let action = &self.actions[index.0];
         let options = action.listen_options.unwrap_or(self.listen_options);
         let found = manager.listen(&options, action.device(), input);
-        let Some(found) = found.filter(|found| options.call_on_binding_found(action, found)) else { return };
+        let Some(found) = found else { return };
+        match options.call_on_binding_found(action, &found) {
+            FoundBinding::Take => {}
+            FoundBinding::Ignore => return,
+            FoundBinding::StopListening => return self.stop_listening_for_binding(index),
+        }
         let is_redundant = action.has_binding(&found);
         if !is_redundant && options.unset_duplicate_bindings_on_set {
             self.remove_binding(&found);
@@ -194,7 +209,8 @@ impl PlayerActionSet {
         if !is_redundant {
             self.actions[index.0].take_binding(found, &options);
         }
-        self.binding_changes.push(BindingChange::Added(index, found));
+        let binding = Bound { source: found, to_this_action: !is_redundant };
+        self.binding_changes.push(BindingChange::Added(index, binding));
     }
 
     pub fn save(&mut self) -> String {

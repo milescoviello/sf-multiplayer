@@ -14,6 +14,10 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DeviceId(pub(crate) u32);
 
+impl DeviceId {
+    pub(crate) const OF_NO_DEVICE: Self = Self((1 << 31) - 1);
+}
+
 #[derive(Clone, Debug)]
 pub struct InputDevice {
     pub id: DeviceId,

@@ -14,6 +14,8 @@ mod custom_input_device_profile;
 #[cfg(test)]
 #[path = "../../game/tests/scripts/dice.rs"]
 mod dice;
+mod driven_device;
+pub mod example_scripts;
 mod game_pad_state;
 mod guid;
 mod in_control_exception;
@@ -77,7 +79,7 @@ mod x_input_device;
 mod x_input_device_manager;
 mod xbox_one_input_device;
 
-pub use binding_listen_options::BindingListenOptions;
+pub use binding_listen_options::{BindingListenOptions, FoundBinding};
 pub use binding_source::{BindingSource, BindingSourceType};
 pub use binding_source_rejection_type::BindingSourceRejectionType;
 pub use binding_storage::BindingsUnreadable;
@@ -88,6 +90,7 @@ pub use character_actions::{
 pub use code_writer::CodeWriter;
 pub use console_device_managers::{OuyaEverywhereDeviceManager, XboxOneInputDeviceManager};
 pub use custom_input_device_profile::*;
+pub use driven_device::DrivenDevice;
 pub use game_pad_state::{GamePadButton, GamePadState, RawState};
 pub use guid::Guid;
 pub use in_control_exception::InControlException;
@@ -122,7 +125,7 @@ pub use native_input_device_profile::NativeInputDeviceProfile;
 pub use one_axis_input_control::OneAxisInputControl;
 pub use ouya_everywhere_device::OuyaEverywhereDevice;
 pub use platform::Platform;
-pub use player_action::{LastInput, PlayerAction, UserData};
+pub use player_action::{Bound, LastInput, PlayerAction, UserData};
 pub use player_action_set::{ActionIndex, BindingChange, OneAxisActionIndex, PlayerActionSet, TwoAxisActionIndex};
 pub use player_one_axis_action::PlayerOneAxisAction;
 pub use player_two_axis_action::{Directions, PlayerTwoAxisAction};
