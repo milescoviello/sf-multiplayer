@@ -6,6 +6,7 @@ mod dice;
 mod game_manager;
 mod level_selection;
 mod map_selection_handler;
+mod online_lobby;
 mod options_holder;
 mod physics_animation;
 mod play_move_animations;

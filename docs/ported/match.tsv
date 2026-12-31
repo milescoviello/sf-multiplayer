@@ -35,10 +35,10 @@ TimeHandler.Update	port	crates/game/src/time_handler.rs::TimeHandler::update		al
 Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 Maps.Update	inline	crates/game/src/travel.rs::Game::update_the_maps		alike in matches/three-maps-manager
 MapInfo.FixedUpdate	inline	crates/game/src/travel.rs::Game::move_the_maps
-OnlineRoom.Start	port	crates/game/src/online_room.rs::OnlineRoom::new
-OnlineRoom.Update	port	crates/game/src/online_room.rs::Game::update_the_online_room	the camera follows OnlineRoom::shows_the_local_side
-OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room
-OnlineRoom.CheckDoor	port	crates/game/src/online_room.rs::Game::check_door	with switch_the_room; the client shows both counters
+OnlineRoom.Start	port	crates/game/src/online_room.rs::OnlineRoom::new		alike in matches/online-room-players
+OnlineRoom.Update	port	crates/game/src/online_room.rs::Game::update_the_online_room	the camera follows OnlineRoom::shows_the_local_side	alike in matches/online-room-players
+OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room		alike in matches/online-room-players
+OnlineRoom.CheckDoor	port	crates/game/src/online_room.rs::Game::check_door	with switch_the_room; the client shows both counters	alike in matches/online-room-players
 RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around and what a map marks
 GameManager.NetworkAllPlayersDiedButOne	port	crates/game/src/game_manager.rs::Game::network_all_players_died_but_one	has tests
 GameManager.StartCountdownAfterSeconds	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds	has tests
@@ -47,7 +47,7 @@ GameManager.StartCountDown	port	crates/game/src/game_manager.rs::Game::start_cou
 GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
 GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down; has tests
 GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby		recorded in crates/game/tests/scripts/answers.tsv#GameManager.IsInLobby
-OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missing: what it switches on and off
+OnlineRoom.GoBack	port	crates/game/src/online_room.rs::OnlineRoom::go_back		recorded in crates/game/tests/scripts/answers.tsv#OnlineRoom.GoBack
 OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with
 OnlineBox.Start	inline	crates/game/src/online_box.rs::OnlineBox::new	finds the other parts of the game
 OnlineBox.CheckPlayers	port	crates/game/src/online_box.rs::Game::check_players
@@ -125,3 +125,9 @@ Crown.SetCrownLevel	port	crates/game/src/crown.rs::Crown::set_crown_level		recor
 Crown.BeKing	inline	crates/game/src/crown.rs::Crown::set_crown_level	only writes into the log	recorded in crates/game/tests/scripts/answers.tsv#Crown
 Crown.ChangeOwner	port	crates/game/src/crown.rs::Crown::change_owner		recorded in crates/game/tests/scripts/answers.tsv#Crown
 Crown.<ChangeOwner>c__Iterator0.MoveNext	inline	crates/game/src/crown.rs::Crown::change_owner	only waits	recorded in crates/game/tests/scripts/answers.tsv#Crown
+HostLeverHandler..ctor	inline	crates/game/src/host_lever_handler.rs::HostLeverHandler::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
+HostLeverHandler.Start	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::start		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
+HostLeverHandler.Update	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::update	the game asks for the kind of lobby it returns	recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
+HostLeverHandler.SetLeverActive	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::set_lever_active		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
+HostLeverHandler.EnableLever	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::enable_lever		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
+HostLeverHandler.DisableLever	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::disable_lever		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler

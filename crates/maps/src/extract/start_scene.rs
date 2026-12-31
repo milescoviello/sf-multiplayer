@@ -1,4 +1,6 @@
-use super::hierarchy::{Hierarchy, RawNode};
+use std::collections::HashMap;
+
+use super::hierarchy::{Component, Hierarchy, RawNode};
 use super::{MAIN_SCENE, TreeReader, components};
 use crate::draw::PARTICLE_SYSTEM;
 use crate::managed::{Record, Settings, Value, words_for_statistics};
@@ -7,7 +9,8 @@ use crate::unity::{GameFiles, LocalPointer, Pointer, Result, fail};
 use crate::weapon_tiers::WeaponTiers;
 
 const OUTSIDE_THE_MANAGER: [&str; 2] = ["Barriers", "Death"];
-const UNDER_THE_MANAGER: [&str; 4] = ["LocalCanvas", "OnlineCanvas", "blocks", "Map"];
+const UNDER_THE_MANAGER: [&str; 5] = ["LocalCanvas", "OnlineCanvas", "ServerCanvas", "blocks", "Map"];
+pub(crate) const DRAWN_WITH_THE_ROOM: [&str; 2] = ["Map", "ServerCanvas"];
 const SWITCHES_THE_ROOM_ON: &str = "EnableObjects";
 pub(crate) const STATISTICS_SCENE: u32 = 102;
 
@@ -21,27 +24,30 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
     let (holder, manager) = main.find_script("GameManager")?;
     solid.extend(main.bare(holder));
     let holder = solid.nodes.len() - 1;
-    let mut under_the_manager = Vec::new();
+    let (mut under_the_manager, mut places_when_drawn) = (Vec::new(), HashMap::new());
     for name in UNDER_THE_MANAGER {
         under_the_manager.push(solid.hang(main.branch(files, name)?, holder));
     }
-    let room = under_the_manager[UNDER_THE_MANAGER.len() - 1]..solid.nodes.len();
+    for name in DRAWN_WITH_THE_ROOM {
+        let at = UNDER_THE_MANAGER.iter().position(|own| *own == name).map_or(0, |own| under_the_manager[own]);
+        for node in at..at + main.branch(files, name)?.nodes.len() {
+            places_when_drawn.insert(node, places_when_drawn.len() as NodeId);
+        }
+    }
     solid.hang(main.branch(files, SWITCHES_THE_ROOM_ON)?, holder);
     let (tree, places) = reader.tree_and_places(MAIN_SCENE, &solid)?;
-    let within_the_room = |place: &NodeId| {
-        let place = *place as usize;
-        room.contains(&place).then(|| (place - room.start) as NodeId)
-    };
-    let places_in_the_room = places.iter().map(within_the_room).collect();
+    let places_in_the_room = places.iter().map(|place| places_when_drawn.get(&(*place as usize)).copied()).collect();
     let in_the_tree = |nodes: Vec<usize>| -> Vec<NodeId> {
         let kept = |node: usize| places.iter().position(|place| *place as usize == node);
         nodes.into_iter().filter_map(kept).map(|node| node as NodeId).collect()
     };
     let game = settings.read(files, &manager.at)?.values;
-    let switched = |name: &str| -> Result<Vec<NodeId>> {
-        let objects = pointers(files, &manager.at, list(&game, name)?)?;
+    let switched = |script: &Component, settings: &Record, name: &str| -> Result<Vec<NodeId>> {
+        let objects = pointers(files, &script.at, list(settings, name)?)?;
         Ok(in_the_tree(objects.iter().filter_map(|object| solid.node_of(object)).collect()))
     };
+    let (_, online_room) = main.find_script("OnlineRoom")?;
+    let of_the_online_room = settings.read(files, &online_room.at)?.values;
     let mut online_boxes = Vec::new();
     for node in 0..solid.nodes.len() {
         let Some(script) = solid.script(node, "OnlineBox") else { continue };
@@ -49,7 +55,9 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
         let blockers = pointers(files, &script.at, &[Value::Reference(blockers)])?;
         let blockers = in_the_tree(blockers.iter().filter_map(|object| solid.node_of(object)).collect());
         let Some(particles) = first_with_particles(&solid, node) else { return fail("a box has no particles") };
-        let particles_in_the_room = (particles - room.start) as NodeId;
+        let Some(&particles_in_the_room) = places_when_drawn.get(&particles) else {
+            return fail("a box outside the room");
+        };
         let hosts = solid.nodes[node].object.name.to_lowercase() == "host";
         for (node, blockers) in in_the_tree(vec![node]).into_iter().zip(blockers) {
             online_boxes.push(BoxOfTheRoom { node, blockers, particles_in_the_room, hosts });
@@ -64,8 +72,10 @@ pub(super) fn start_scene(reader: &mut TreeReader, main: &Hierarchy) -> Result<S
         places_in_the_room,
         door: named("Door")?,
         under_the_manager: in_the_tree(under_the_manager),
-        enabled_on_start: switched("enableOnStart")?,
-        disabled_on_start: switched("disableOnStart")?,
+        enabled_on_start: switched(manager, &game, "enableOnStart")?,
+        disabled_on_start: switched(manager, &game, "disableOnStart")?,
+        enabled_when_online: switched(online_room, &of_the_online_room, "enable")?,
+        disabled_when_online: switched(online_room, &of_the_online_room, "disable")?,
         online_boxes,
         travel: travel(files, &settings, main)?,
         words_for_winners: words_for_winners(files, &settings, main)?,
@@ -83,14 +93,14 @@ fn first_with_particles(hierarchy: &Hierarchy, node: usize) -> Option<usize> {
     if has_some { Some(node) } else { children.iter().find_map(|child| first_with_particles(hierarchy, *child)) }
 }
 
-fn list<'a>(settings: &'a Record, name: &str) -> Result<&'a [Value]> {
+pub(crate) fn list<'a>(settings: &'a Record, name: &str) -> Result<&'a [Value]> {
     match settings.get(name)? {
         Value::List(items) => Ok(items),
         _ => fail(format!("{name} is no list")),
     }
 }
 
-fn pointers(files: &GameFiles, from: &Pointer, items: &[Value]) -> Result<Vec<Pointer>> {
+pub(crate) fn pointers(files: &GameFiles, from: &Pointer, items: &[Value]) -> Result<Vec<Pointer>> {
     let references = items.iter().filter_map(|item| match item {
         Value::Reference(target) => files.follow(from, *target).transpose(),
         _ => None,

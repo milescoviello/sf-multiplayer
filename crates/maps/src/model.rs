@@ -33,6 +33,10 @@ pub struct StartScene {
     pub under_the_manager: Vec<NodeId>,
     pub enabled_on_start: Vec<NodeId>,
     pub disabled_on_start: Vec<NodeId>,
+    #[serde(default)]
+    pub enabled_when_online: Vec<NodeId>,
+    #[serde(default)]
+    pub disabled_when_online: Vec<NodeId>,
     pub online_boxes: Vec<BoxOfTheRoom>,
     pub travel: Travel,
     pub words_for_winners: Vec<String>,
@@ -355,6 +359,10 @@ pub enum Part {
     },
     EnablesAfterFrame {
         node: NodeId,
+    },
+    HostLever {
+        lever: NodeId,
+        is_on: bool,
     },
     Enables {
         node: NodeId,

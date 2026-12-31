@@ -95,6 +95,8 @@ fn start_scene() -> StartScene {
         under_the_manager: vec![ROOM],
         enabled_on_start: vec![EDGE],
         disabled_on_start: vec![],
+        enabled_when_online: vec![],
+        disabled_when_online: vec![],
         online_boxes: vec![BoxOfTheRoom {
             node: HOST_BOX,
             blockers: BLOCKERS,

@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use internet::{GUEST, HOST, Internet};
-use sf_characters::Input;
+use sf_characters::{Input, START};
 use sf_game::invented::{ROOM, files};
 use sf_game::multiplayer_manager::arriving::request_weapon_pick_up;
 use sf_game::{MapWrapper, Shared, matchmaking_handler};
+use sf_maps::{Body, Node, NodeId, Part, StartScene};
 
 mod internet;
 
@@ -24,6 +25,37 @@ impl Internet {
 
 const PINGS: [f64; 2] = [0.02, 0.3];
 
+const CANVAS: usize = 8;
+const LEVER: usize = 10;
+const TIP_OF_THE_LEVER: usize = 11;
+
+fn hang_up_the_lever(start: &mut StartScene) {
+    let floor = start.tree.nodes[ROOM as usize + 1].clone();
+    let node = |name: &str, parent: usize, parts: Vec<Part>| {
+        let (name, parent, position) = (name.to_owned(), Some(parent as NodeId), [0.0, 5.0, 25.0]);
+        Node { name, parent, position, scale: [1.0; 3], parts, ..floor.clone() }
+    };
+    let body = Part::Body(Body {
+        file_order: 0,
+        mass: 100.0,
+        drag: 1.0,
+        angular_drag: 1.0,
+        gravity: false,
+        kinematic: false,
+        is_smoothed: false,
+        constraints: 0,
+    });
+    let handler = Part::HostLever { lever: TIP_OF_THE_LEVER as NodeId, is_on: false };
+    start.tree.nodes.extend([
+        Node { active: false, ..node("ServerCanvas", ROOM as usize - 1, vec![]) },
+        node("HostMatchLever", CANVAS, vec![handler]),
+        node("Lever", CANVAS + 1, vec![body]),
+        node("Forward", LEVER, vec![]),
+    ]);
+    start.places_in_the_room.extend([None; 4]);
+    start.enabled_when_online = vec![CANVAS as NodeId];
+}
+
 /// A fighter from elsewhere waits ten metres below the middle and comes up from there, so the floor has to lie as deep as
 /// in the room of the game.
 fn meet(ping_seconds: f64) -> Internet {
@@ -31,6 +63,7 @@ fn meet(ping_seconds: f64) -> Internet {
     let mut files = files();
     let start = files.pack.start.as_mut().expect("a start scene");
     start.tree.nodes[ROOM as usize].position[1] -= DEPTH_OF_THE_FLOOR;
+    hang_up_the_lever(start);
     let mut internet = Internet::new(&Arc::new(files), 3, ping_seconds);
     internet.meet();
     internet.run(3.0);
@@ -106,6 +139,16 @@ fn a_weapon_has_one_number_from_the_sky_through_a_hand_back_to_the_ground() {
         let thrown = [HOST, GUEST].map(|on| weapon_there(&internet, on).map(|(number, _)| number));
         assert!(thrown[HOST].is_some() && thrown[HOST] == thrown[GUEST], "{thrown:?}");
         assert_eq!(internet.thrown, []);
+    }
+}
+
+#[test]
+fn going_online_brings_the_lever_and_switches_only_its_tip_off() {
+    let internet = meet(PINGS[0]);
+    for game in &internet.games {
+        let room = &game.brawl.levels[&START];
+        assert_eq!([CANVAS, LEVER, TIP_OF_THE_LEVER].map(|node| room.is_active(node)), [true, true, false]);
+        assert!(room.added.bodies[LEVER].is_some() && !game.host_lever_handler.lever_is_active);
     }
 }
 

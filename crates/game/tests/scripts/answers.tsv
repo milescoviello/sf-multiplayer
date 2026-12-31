@@ -35,3 +35,5 @@ PauseManager.Waits	30	ef17da6781ba8c8e
 DontBeRude	200	49189a4c08df1696
 TMP_InputField	100	bc5dea8f8d463379
 ChatManager	60	447dbb4c800ebc00
+HostLeverHandler	60	165843ebb6442384
+OnlineRoom.GoBack	40	4f1eb83a78e02043

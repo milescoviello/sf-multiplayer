@@ -1,6 +1,6 @@
 use super::{Art, Scene};
 use crate::extract::hierarchy::Hierarchy;
-use crate::extract::start_scene::reference;
+use crate::extract::start_scene::{DRAWN_WITH_THE_ROOM, list, pointers, reference};
 use crate::extract::{MAIN_SCENE, prefabs};
 use crate::managed::Value;
 use crate::unity::{Pointer, Result, fail};
@@ -60,17 +60,29 @@ impl Art {
 
     fn waiting_room(&mut self) -> Result<Scene> {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
-        let mut room = main.branch(&self.files, "Map")?;
-        for script in main.nodes.iter().flat_map(|node| &node.components) {
-            if script.script.as_deref() == Some("EnableObject") {
-                let settings = self.settings.read(&self.files, &script.at)?.values;
-                let switched_on = self.files.follow(&script.at, reference(&settings, "go")?)?;
-                if let Some(node) = switched_on.and_then(|object| room.node_of(&object)) {
-                    room.nodes[node].object.active = true;
-                }
+        let mut room = Hierarchy::default();
+        for name in DRAWN_WITH_THE_ROOM {
+            room.extend(main.branch(&self.files, name)?);
+        }
+        for object in self.what_the_room_switches_on(&main)? {
+            if let Some(node) = room.node_of(&object) {
+                room.nodes[node].object.active = true;
             }
         }
         self.read(&room)
+    }
+
+    fn what_the_room_switches_on(&self, main: &Hierarchy) -> Result<Vec<Pointer>> {
+        let (_, online_room) = main.find_script("OnlineRoom")?;
+        let settings = self.settings.read(&self.files, &online_room.at)?.values;
+        let mut switched_on = pointers(&self.files, &online_room.at, list(&settings, "enable")?)?;
+        for script in main.nodes.iter().flat_map(|node| &node.components) {
+            if script.script.as_deref() == Some("EnableObject") {
+                let settings = self.settings.read(&self.files, &script.at)?.values;
+                switched_on.extend(self.files.follow(&script.at, reference(&settings, "go")?)?);
+            }
+        }
+        Ok(switched_on)
     }
 
     pub fn player_colors(&mut self) -> Result<Vec<[f32; 4]>> {
