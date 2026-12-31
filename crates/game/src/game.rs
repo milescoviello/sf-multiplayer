@@ -15,6 +15,7 @@ use crate::crown::Crown;
 use crate::elsewhere::OnScreen;
 use crate::game_manager::GameManager;
 use crate::hoard_handler::HoardHandler;
+use crate::host_lever_handler::{HostLeverHandler, host_lever_in};
 use crate::level_selection::LevelSelection;
 use crate::map_info_syncable_base::MapInfoSyncableBase;
 use crate::map_selection_handler::MapSelectionHandler;
@@ -76,6 +77,7 @@ pub struct Game {
     pub weapon_selection_handler: WeaponSelectionHandler,
     pub online_room: OnlineRoom,
     pub online_boxes: Vec<OnlineBox>,
+    pub host_lever_handler: HostLeverHandler,
     pub multiplayer_manager: MultiplayerManager,
     pub network_players: BTreeMap<usize, NetworkPlayer>,
     pub chat: Chat,
@@ -132,6 +134,7 @@ impl Game {
             weapon_selection_handler: WeaponSelectionHandler::of_the_game(&files.pack, "")?,
             online_room: OnlineRoom::new(door),
             online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
+            host_lever_handler: HostLeverHandler::new(host_lever_in(start).is_some_and(|own| own.is_on)),
             multiplayer_manager: MultiplayerManager::with_spawnables(&brawl.anatomy.makes.spawnables),
             network_players: BTreeMap::new(),
             chat: Chat::default(),
@@ -280,6 +283,7 @@ impl Game {
         self.tell_the_fight_what_is_on();
         self.update_the_synced_objects(seconds);
         self.update_the_online_boxes(seconds);
+        self.update_the_host_lever();
         self.multiplayer_manager.packet_handler.statistics.update(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
         self.update_the_fight(moment);

@@ -1,4 +1,5 @@
 use sf_characters::{Limb, START};
+use sf_maps::NodeId;
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::distance;
 
@@ -19,7 +20,7 @@ pub struct OnlineRoom {
 }
 
 impl OnlineRoom {
-    pub(crate) fn new(door_start: Vec3) -> Self {
+    pub fn new(door_start: Vec3) -> Self {
         Self {
             players_close_enough: 0,
             players_alive: 0,
@@ -31,16 +32,31 @@ impl OnlineRoom {
         }
     }
 
-    pub fn shows_the_local_side(&self) -> bool {
-        self.has_started || !self.is_enabled || !self.players_in_online_room
+    pub fn go_back(&mut self, enable: &[NodeId], disable: &[NodeId], mut set_active: impl FnMut(usize, bool)) {
+        for (nodes, is_active) in [(enable, true), (disable, false)] {
+            for node in nodes {
+                set_active(*node as usize, is_active);
+            }
+        }
+        self.is_enabled = false;
     }
 
-    pub(crate) fn go_back(&mut self) {
-        self.is_enabled = false;
+    pub fn shows_the_local_side(&self) -> bool {
+        self.has_started || !self.is_enabled || !self.players_in_online_room
     }
 }
 
 impl Game {
+    pub(crate) fn go_back_from_the_online_room(&mut self) {
+        let start = self.files.pack.start.as_ref();
+        if let Some((start, scene)) = start.zip(self.brawl.levels.get_mut(&START)) {
+            let (enable, disable) = (&start.enabled_when_online, &start.disabled_when_online);
+            self.online_room.go_back(enable, disable, |node, is_active| {
+                scene.switch(&mut self.stage, node, is_active);
+            });
+        }
+    }
+
     pub(crate) fn update_the_online_room(&mut self, door: usize, seconds: f32) {
         if self.online_room.has_started || !self.online_room.is_enabled {
             return;

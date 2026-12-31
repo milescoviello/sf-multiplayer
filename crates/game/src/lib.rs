@@ -10,6 +10,7 @@ mod elsewhere;
 mod game;
 mod game_manager;
 mod hoard_handler;
+mod host_lever_handler;
 #[cfg(feature = "invented")]
 pub mod invented;
 mod level_selection;
@@ -56,6 +57,7 @@ pub use elsewhere::OnScreen;
 pub use game::{Controls, Game, Happening, Passed};
 pub use game_manager::GameManager;
 pub use hoard_handler::HoardHandler;
+pub use host_lever_handler::HostLeverHandler;
 pub use level_selection::LevelSelection;
 pub use map_selection_handler::{
     Bumpers, MapCategoryUI, MapSelectionHandler, Navigation, PresetMapCategoryUI, SaveableCategory, SavedMaps, Toggle,

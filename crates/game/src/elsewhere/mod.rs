@@ -34,7 +34,6 @@ pub enum OnScreen {
     PlayersChange,
     WinTextsChange,
     TextStays,
-    LeverComes,
     Loads,
     LoadsForSeconds(f32),
     StopsLoading,
@@ -339,11 +338,11 @@ impl Elsewhere for Game {
     }
 
     fn go_back(&mut self) {
-        self.online_room.go_back();
+        self.go_back_from_the_online_room();
     }
 
     fn set_lever_active(&mut self) {
-        self.show(OnScreen::LeverComes);
+        self.set_the_host_lever_active();
     }
 
     fn remove_all_local_maps_from_workshop_cycle(&mut self) {

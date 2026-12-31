@@ -473,10 +473,8 @@ impl Viewer {
         let shake = self.options.shake();
         let menu = self.update_the_menu(seconds);
         let mut room = Vec::new();
-        if let (Some(playing), Some(own)) =
-            (self.local_match.as_ref().filter(|playing| playing.is_in_the_room()), &mut self.online_room)
-        {
-            own.update(Frame::of(seconds), &playing.game.online_room);
+        if let (Some((_, game)), Some(own)) = (played(&mut self.online, &mut self.local_match), &mut self.online_room) {
+            own.update(Frame::of(seconds), game);
             room.extend(own.boards().map(|board| board.sheets(None)));
         }
         let mut statistics = None;

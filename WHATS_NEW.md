@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: the online lobby in the client without Unity
+
+- The join room changes when a match goes online, as in the game: the waiting text and the lever with "RANDOM PLAYERS CAN
+  JOIN" come, and the text of the local side and the way to the other side close. It was empty before.
+- On a server the text says "WAITING FOR PLAYERS" on purpose, not "INVITE YOUR FRIENDS THROUGH STEAM": nobody can be
+  invited there through Steam.
+
 ## 2026-12-30: bots that learn by fighting each other
 
 - `sf-train` lets bots learn Stick Fight from nothing: many matches at once on the game's own maps, against themselves and

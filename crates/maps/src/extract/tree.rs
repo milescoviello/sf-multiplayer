@@ -266,6 +266,11 @@ impl<'a> TreeReader<'a> {
     ) -> Result<Option<Part>> {
         let owner = |target| hierarchy.owner(self.files, at, target).map(|node| node.map(|node| node as NodeId));
         Ok(match script {
+            "HostLeverHandler" => {
+                let lever = owner(data.pointer()?)?;
+                let is_on = data.script_bool()?;
+                lever.map(|lever| Part::HostLever { lever, is_on })
+            }
             "EnableAfterFrame" => owner(data.pointer()?)?.map(|node| Part::EnablesAfterFrame { node }),
             "EnableObject" => {
                 let seconds = data.f32()?;
@@ -838,6 +843,7 @@ fn prune(mut nodes: Vec<Node>) -> (Vec<Node>, Vec<NodeId>) {
 fn needed_nodes(part: &mut Part) -> Vec<&mut NodeId> {
     match part {
         Part::EnablesAfterFrame { node }
+        | Part::HostLever { lever: node, .. }
         | Part::Enables { node, .. }
         | Part::SetPositionByRayCast { target: node }
         | Part::Blinks { node, .. }

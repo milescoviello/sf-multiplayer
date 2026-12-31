@@ -108,6 +108,8 @@ fn start_scene() -> StartScene {
         under_the_manager: vec![1],
         enabled_on_start: vec![],
         disabled_on_start: vec![],
+        enabled_when_online: vec![],
+        disabled_when_online: vec![],
         online_boxes: vec![],
         travel,
         words_for_statistics: StatWords::default(),
