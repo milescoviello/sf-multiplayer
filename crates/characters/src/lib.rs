@@ -12,10 +12,13 @@ mod glue;
 #[cfg(feature = "puppet")]
 pub mod puppet;
 
+#[cfg(test)]
+mod a_snake_hunts;
 mod add_circular_force;
 mod add_force_by_wobble;
 mod add_force_over_time;
 mod add_force_when_looking_down;
+mod add_shake;
 mod ai;
 mod balance;
 mod beam;
@@ -31,6 +34,7 @@ mod bullets_hit;
 mod character_information;
 mod character_stats;
 mod check_for_ground_collision;
+mod collision_damage;
 #[cfg(test)]
 mod computer_players;
 mod controller;
@@ -61,6 +65,7 @@ mod health_handler;
 mod hip;
 mod hoard_handler;
 mod inside_unit_sphere;
+mod is_being_thrown;
 mod joint_animation;
 mod keep_up_using_dot;
 mod kill_all_out_of_range;
@@ -121,6 +126,7 @@ pub use add_circular_force::AddCircularForce;
 pub use add_force_by_wobble::AddForceByWobble;
 pub use add_force_over_time::{AddForceOverTime, Direction};
 pub use add_force_when_looking_down::AddForceWhenLookingDown;
+pub use add_shake::AddShake;
 pub use ai::{AI, Acts, Surroundings, Target};
 pub use balance::Balance;
 pub use black_hole::BlackHole;
@@ -147,6 +153,7 @@ pub use health_handler::{Damage, DamageType, HealthHandler, HealthOptions, KILLI
 pub use hip::Hip;
 pub use hoard_handler::{Ground, HoardHandler};
 pub use inside_unit_sphere::inside_unit_sphere;
+pub use is_being_thrown::{Blow, IsBeingThrown, StruckByAThing};
 pub use joint_animation::JointAnimation;
 pub use keep_up_using_dot::{KeepUpUsingDot, TorqueDirection};
 pub use levels::{MAP, News, Thing};
@@ -157,7 +164,7 @@ pub use network::SnakeShot;
 pub use one_shot::{Clips, OneShot, Tone};
 pub use projectile_collision::ProjectileCollision;
 pub use punch_force::PunchForce;
-pub use reach_for_player::ReachForPlayer;
+pub use reach_for_player::{Pulls, ReachForPlayer};
 pub use remove_ai::{Leaves, RemoveAI};
 pub use rigidbody_movement::RigidbodyMovement;
 pub use rigidbody_settings::RigidbodySettings;

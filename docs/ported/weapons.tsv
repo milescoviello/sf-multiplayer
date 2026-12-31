@@ -1,0 +1,4 @@
+EnableObjectIfActive.Start	inline	crates/characters/src/zones.rs::Brawl::aim_the_zones	the weapon is the one in the hand	alike in arms/w35
+EnableObjectIfActive.Update	inline	crates/characters/src/zones.rs::Brawl::aim_the_zones	a zone is on while its weapon is active	alike in arms/w35
+AddForceByTrigger.OnTriggerStay	inline	crates/characters/src/zones.rs::Brawl::feel	Effect::Blows	alike in arms/w35
+InitWeaponPickUpOnAwake.Awake	inline	crates/game/src/multiplayer_manager.rs::Game::note_what_the_map_shares	weapons that are switched off are listed as well	

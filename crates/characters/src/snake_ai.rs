@@ -17,7 +17,7 @@ const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
 #[derive(Clone, Debug)]
 pub struct SnakeAI {
     pub target: Option<usize>,
-    nearest: Option<usize>,
+    pub(crate) nearest: Option<usize>,
     pub(crate) life_counter: f32,
     pub(crate) movement_speed: f32,
     pub(crate) random_offset: f32,
@@ -25,8 +25,8 @@ pub struct SnakeAI {
     own: Snake,
     main_rig: Option<BodyId>,
     rigs: Vec<BodyId>,
-    reaction_counter: f32,
-    snake_counter: f32,
+    pub(crate) reaction_counter: f32,
+    pub(crate) snake_counter: f32,
 }
 
 fn accelerate(scene: &mut Scene, body: BodyId, by: Vec3) {
@@ -92,6 +92,10 @@ impl SnakeAI {
         let up = cos((time + 100.0 + f64::from(own.random_offset)) as f32);
         accelerate(scene, main_rig, FORWARD * across * seconds * 4000.0);
         accelerate(scene, main_rig, UP * seconds * (up + 1.0) * own.movement_speed * 0.3);
+        if brawl.is_play_testing {
+            own.target = (!brawl.fighters.is_empty()).then_some(0);
+            return;
+        }
         let nearest = own.nearest_player(brawl, scene, main_rig);
         own.nearest = nearest.or(own.nearest);
         match stage.side {
@@ -107,6 +111,10 @@ impl SnakeAI {
         if hunted.is_some_and(|own| own.controller.has_control && own.health_handler.health > 0.0) {
             brawl.steam_stats.unlock_achievement(EAchievement::StickIrvin);
         }
+    }
+
+    pub fn network_force_new_target(&mut self, player: Option<usize>) {
+        self.target = player;
     }
 
     fn nearest_player(&self, brawl: &Brawl, scene: &Scene, main_rig: BodyId) -> Option<usize> {

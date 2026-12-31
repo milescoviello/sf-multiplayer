@@ -76,6 +76,7 @@ static partial class Objects
         Engine.On("Material::INTERNAL_CALL_GetColorImpl", new AskColor((material, id, color) => Marshal.WriteInt32(color, NameOf(Engine.At(material))[1] - '0')));
         Engine.On("SpriteRenderer::INTERNAL_set_color", new GiveColor((own, color) => Tell("colors a sprite of " + NameOf(Engine.At(own)) + " c" + Marshal.ReadInt32(color))));
         Engine.On("Shader::PropertyToID", new Number(name => 1));
+        Engine.On("Rigidbody::set_useGravity", new Switch((own, on) => LetsFall(Engine.At(own), on != 0)));
         Engine.On("Rigidbody::set_maxAngularVelocity", new Limit((own, most) => LetsSpin(Engine.At(own), most)));
         Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Tell("pushes " + NameOf(Engine.At(own)) + " " + Text(Numbers(force, 3)) + " " + (ForceMode)mode)));
         Engine.On("Rigidbody::INTERNAL_CALL_AddTorque", new Push((own, turn, mode) => Tell("turns " + NameOf(Engine.At(own)) + " " + Text(Numbers(turn, 3)) + " " + (ForceMode)mode)));
@@ -93,6 +94,8 @@ static partial class Objects
     public static float Step { get; set; }
     public static bool Logs, IsEditor = false;
     public static Action<string, object> Sends = (name, value) => Tell(name + " " + InWords(value));
+    public static Action<object, bool> LetsFall = (own, falls) => Tell("lets " + NameOf(own) + (falls ? " fall" : " float"));
+
     public static Action<object, float> LetsSpin = (own, most) => Tell("lets " + NameOf(own) + " spin " + most);
 
     public static Action<IntPtr, IntPtr, IntPtr> LooksAlong = (forward, up, rotation) => WriteTurn(rotation, Numbers(forward, 3), 2f);

@@ -99,3 +99,38 @@ impl SetRandomEnabledObjects {
         }
     }
 }
+
+pub struct EnableScriptIfActive<'a> {
+    pub script_enabled: &'a mut bool,
+}
+
+impl EnableScriptIfActive<'_> {
+    pub fn update(&mut self, is_the_weapon_active: bool) {
+        *self.script_enabled = is_the_weapon_active;
+    }
+}
+
+pub struct EnableIfAttacking<'a> {
+    pub obj_active: &'a mut bool,
+}
+
+impl EnableIfAttacking<'_> {
+    pub fn update(&mut self, is_attacking: bool) {
+        *self.obj_active = is_attacking;
+    }
+}
+
+#[derive(Default)]
+pub struct EnableParticlesByRaycast {
+    pub is_on: bool,
+}
+
+impl EnableParticlesByRaycast {
+    pub fn update(&mut self, has_hit_something: bool, is_the_ray_active: bool, emits: &mut [bool]) {
+        let is_on = has_hit_something && is_the_ray_active;
+        if is_on != self.is_on {
+            emits.fill(is_on);
+            self.is_on = is_on;
+        }
+    }
+}

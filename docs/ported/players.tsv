@@ -444,3 +444,7 @@ Fighting.SetMovementAbility	inline	crates/characters/src/set_movement_ability.rs
 Fighting.get_CurrentWeaponIndex	inline	crates/game/src/elsewhere/body.rs::Game::current_weapon_index	one more than the weapon in the hand	recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
 Fighting.AddNewProjectilePackage	port	crates/game/src/network_player/packages.rs::ProjectilePackages::add_new		recorded in crates/game/tests/scripts/answers.tsv#Fighting.ProjectilePackages
 Fighting.GetProjectilePackages	port	crates/game/src/network_player/packages.rs::ProjectilePackages::get		recorded in crates/game/tests/scripts/answers.tsv#Fighting.ProjectilePackages
+IsBeingThrown.Start	inline	crates/characters/src/is_being_thrown.rs::IsBeingThrown::by	the body and the camera are the caller's	recorded in crates/game/tests/scripts/answers.tsv#IsBeingThrown
+IsBeingThrown.OnCollisionEnter	port	crates/characters/src/is_being_thrown.rs::IsBeingThrown::on_collision_enter	nothing in the game grabs, so nothing is thrown	recorded in crates/game/tests/scripts/answers.tsv#IsBeingThrown
+ReachForPlayer.Start	inline	crates/characters/src/reach_for_player.rs::ReachForPlayer::fixed_update	the caller knows the body and the target	recorded in crates/game/tests/scripts/answers.tsv#ReachForPlayer
+ReachForPlayer.FixedUpdate	port	crates/characters/src/reach_for_player.rs::ReachForPlayer::fixed_update	only zombies of the horde mode have such arms, and nothing starts that mode	recorded in crates/game/tests/scripts/answers.tsv#ReachForPlayer

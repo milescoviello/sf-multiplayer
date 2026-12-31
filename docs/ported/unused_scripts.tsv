@@ -255,3 +255,59 @@ EnableObjectsOnAwake.Awake	port	crates/unused-scripts/src/switches.rs::EnableObj
 SetRandomEnabledObjects..ctor	inline	crates/unused-scripts/src/switches.rs::SetRandomEnabledObjects::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.SetRandomEnabledObjects
 SetRandomEnabledObjects.Update	port	crates/unused-scripts/src/switches.rs::SetRandomEnabledObjects::update		recorded in crates/game/tests/scripts/answers.tsv#Map.SetRandomEnabledObjects
 SetRandomEnabledObjects.ChangeMode	port	crates/unused-scripts/src/switches.rs::SetRandomEnabledObjects::change_mode		recorded in crates/game/tests/scripts/answers.tsv#Map.SetRandomEnabledObjects
+BossBehaviour.Start	port	crates/unused-scripts/src/boss_behaviour.rs::BossBehaviour::start		recorded in crates/game/tests/scripts/answers.tsv#BossBehaviour
+BossBehaviour.Update	port	crates/unused-scripts/src/boss_behaviour.rs::BossBehaviour::update	with go_to_the_next	recorded in crates/game/tests/scripts/answers.tsv#BossBehaviour
+BossBehaviour.SetBehaviour	port	crates/unused-scripts/src/boss_behaviour.rs::BossBehaviour::set_behaviour		recorded in crates/game/tests/scripts/answers.tsv#BossBehaviour
+BossBehaviour.InvokeEventAfterDelay	inline	crates/unused-scripts/src/boss_behaviour.rs::BossBehaviour::set_behaviour	the coroutine waits with the event it calls	recorded in crates/game/tests/scripts/answers.tsv#BossBehaviour
+BossBehaviour.<InvokeEventAfterDelay>c__Iterator0.MoveNext	inline	crates/unused-scripts/src/boss_behaviour.rs::BossBehaviour::update	the coroutine waits with the event it calls	recorded in crates/game/tests/scripts/answers.tsv#BossBehaviour
+BossBehaviour.Behaviour..ctor	port	crates/unused-scripts/src/boss_behaviour.rs::Behaviour::default	the values a behaviour starts with	recorded in crates/game/tests/scripts/answers.tsv#BossBehaviour
+God.Start	port	crates/unused-scripts/src/god.rs::God::start		recorded in crates/game/tests/scripts/answers.tsv#God
+God.Update	port	crates/unused-scripts/src/god.rs::God::update		recorded in crates/game/tests/scripts/answers.tsv#God
+God.PlayDialogues	port	crates/unused-scripts/src/god.rs::God::play_dialogues	with wait_for	recorded in crates/game/tests/scripts/answers.tsv#God
+God.<PlayDialogues>c__Iterator0.MoveNext	port	crates/unused-scripts/src/god.rs::God::play_dialogues	with wait_for	recorded in crates/game/tests/scripts/answers.tsv#God
+God.Spawn	port	crates/unused-scripts/src/god.rs::God::spawn		recorded in crates/game/tests/scripts/answers.tsv#God
+God.Burst	port	crates/unused-scripts/src/god.rs::God::burst		recorded in crates/game/tests/scripts/answers.tsv#God
+AddForceByRay..ctor	inline	crates/unused-scripts/src/touches.rs::AddForceByRay::update	the range is handed in	recorded in crates/game/tests/scripts/answers.tsv#AddForceByRay
+AddForceByRay.Start	inline	crates/unused-scripts/src/touches.rs::AddForceByRay::update	the caller knows the body and whether somebody stands	recorded in crates/game/tests/scripts/answers.tsv#AddForceByRay
+AddForceByRay.Update	port	crates/unused-scripts/src/touches.rs::AddForceByRay::update		recorded in crates/game/tests/scripts/answers.tsv#AddForceByRay
+AddJoints..ctor	port	crates/unused-scripts/src/touches.rs::AddJoints::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#AddJoints
+AddJoints.Start	port	crates/unused-scripts/src/touches.rs::AddJoints::start		recorded in crates/game/tests/scripts/answers.tsv#AddJoints
+AttachObject.Start	inline	crates/unused-scripts/src/touches.rs::AttachObject::attach	the caller knows the body and the line	recorded in crates/game/tests/scripts/answers.tsv#AttachObject
+AttachObject.Attach	port	crates/unused-scripts/src/touches.rs::AttachObject::attach		recorded in crates/game/tests/scripts/answers.tsv#AttachObject
+AttachObject.Update	port	crates/unused-scripts/src/touches.rs::AttachObject::update		recorded in crates/game/tests/scripts/answers.tsv#AttachObject
+BluntCollision.Start	inline	crates/unused-scripts/src/touches.rs::BluntCollision::on_collision_enter	the team is handed in	recorded in crates/game/tests/scripts/answers.tsv#BluntCollision
+BluntCollision.OnCollisionEnter	port	crates/unused-scripts/src/touches.rs::BluntCollision::on_collision_enter		recorded in crates/game/tests/scripts/answers.tsv#BluntCollision
+CollisionParticle.Start	inline	crates/unused-scripts/src/touches.rs::CollisionParticle::on_collision_stay	the caller knows the particles	recorded in crates/game/tests/scripts/answers.tsv#CollisionParticle
+CollisionParticle.Update	port	crates/unused-scripts/src/touches.rs::CollisionParticle::update		recorded in crates/game/tests/scripts/answers.tsv#CollisionParticle
+CollisionParticle.OnCollisionStay	port	crates/unused-scripts/src/touches.rs::CollisionParticle::on_collision_stay		recorded in crates/game/tests/scripts/answers.tsv#CollisionParticle
+GoOnlineWhenTouched.OnCollisionEnter	port	crates/unused-scripts/src/touches.rs::GoOnlineWhenTouched::on_collision_enter		recorded in crates/game/tests/scripts/answers.tsv#GoOnlineWhenTouched
+GoOnlineWhenTouched.GoOnline	port	crates/unused-scripts/src/touches.rs::GoOnlineWhenTouched::go_online		recorded in crates/game/tests/scripts/answers.tsv#GoOnlineWhenTouched
+GoOnlineWhenTouched.ConnectionFailed	port	crates/unused-scripts/src/touches.rs::GoOnlineWhenTouched::connection_failed		recorded in crates/game/tests/scripts/answers.tsv#GoOnlineWhenTouched
+PlayParticles.Start	inline	crates/unused-scripts/src/particles.rs::PlayParticles::go	the particles are handed in	recorded in crates/game/tests/scripts/answers.tsv#PlayParticles
+PlayParticles.MoveAndGo	port	crates/unused-scripts/src/particles.rs::PlayParticles::move_and_go		recorded in crates/game/tests/scripts/answers.tsv#PlayParticles
+PlayParticles.GO	port	crates/unused-scripts/src/particles.rs::PlayParticles::go		recorded in crates/game/tests/scripts/answers.tsv#PlayParticles
+PlayParticlesFromAnimation.Play1	port	crates/unused-scripts/src/particles.rs::PlayParticlesFromAnimation::play1		recorded in crates/game/tests/scripts/answers.tsv#PlayParticlesFromAnimation
+PlayParticlesFromAnimation.Play2	port	crates/unused-scripts/src/particles.rs::PlayParticlesFromAnimation::play2		recorded in crates/game/tests/scripts/answers.tsv#PlayParticlesFromAnimation
+SetPArticlesFree.GO	port	crates/unused-scripts/src/particles.rs::SetParticlesFree::go		recorded in crates/game/tests/scripts/answers.tsv#SetPArticlesFree
+EnableScriptIfActive.Start	inline	crates/unused-scripts/src/switches.rs::EnableScriptIfActive::update	the caller knows the weapon	recorded in crates/game/tests/scripts/answers.tsv#EnableScriptIfActive
+EnableScriptIfActive.Update	port	crates/unused-scripts/src/switches.rs::EnableScriptIfActive::update		recorded in crates/game/tests/scripts/answers.tsv#EnableScriptIfActive
+EnableIfAttacking.Start	inline	crates/unused-scripts/src/switches.rs::EnableIfAttacking::update	the caller knows the computer player	recorded in crates/game/tests/scripts/answers.tsv#EnableIfAttacking
+EnableIfAttacking.Update	port	crates/unused-scripts/src/switches.rs::EnableIfAttacking::update		recorded in crates/game/tests/scripts/answers.tsv#EnableIfAttacking
+EnableParticlesByRaycast.Start	inline	crates/unused-scripts/src/switches.rs::EnableParticlesByRaycast::update	the particles are handed in	recorded in crates/game/tests/scripts/answers.tsv#EnableParticlesByRaycast
+EnableParticlesByRaycast.Update	port	crates/unused-scripts/src/switches.rs::EnableParticlesByRaycast::update		recorded in crates/game/tests/scripts/answers.tsv#EnableParticlesByRaycast
+DirectoryExtensions.Merge	port	crates/unused-scripts/src/extensions.rs#merge		recorded in crates/game/tests/scripts/answers.tsv#DirectoryExtensions.Merge
+ObjectExtensions.FetchComponent	port	crates/unused-scripts/src/extensions.rs#fetch_component		recorded in crates/game/tests/scripts/answers.tsv#ObjectExtensions.FetchComponent
+ObjectExtensions.SetRectWidth	port	crates/unused-scripts/src/extensions.rs::RectTransform::set_rect_width		recorded in crates/game/tests/scripts/answers.tsv#ObjectExtensions.SetRectWidth
+ByteFloat..ctor	port	crates/unused-scripts/src/extensions.rs::ByteFloat::new		recorded in crates/game/tests/scripts/answers.tsv#ByteFloat
+ByteFloat.get_Value	inline	crates/unused-scripts/src/extensions.rs::ByteFloat::new	a field	recorded in crates/game/tests/scripts/answers.tsv#ByteFloat
+ConstrainSelectionToChildren.Update	port	crates/unused-scripts/src/constrain_selection.rs::ConstrainSelectionToChildren::update		recorded in crates/game/tests/scripts/answers.tsv#ConstrainSelectionToChildren
+ConstrainSelectionToChildren.Select	port	crates/unused-scripts/src/constrain_selection.rs::ConstrainSelectionToChildren::select		recorded in crates/game/tests/scripts/answers.tsv#ConstrainSelectionToChildren
+ConstrainSelectionToChildren.SetSelected	inline	crates/unused-scripts/src/constrain_selection.rs::ConstrainSelectionToChildren::select	the coroutine waits in a field	recorded in crates/game/tests/scripts/answers.tsv#ConstrainSelectionToChildren
+ConstrainSelectionToChildren.<SetSelected>c__Iterator0.MoveNext	inline	crates/unused-scripts/src/constrain_selection.rs::ConstrainSelectionToChildren::end_of_frame	the coroutine waits in a field	recorded in crates/game/tests/scripts/answers.tsv#ConstrainSelectionToChildren
+TeamHolder..ctor	inline	crates/unused-scripts/src/touches.rs::TeamHolder::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Values.Started
+DestructibleObject..ctor	inline	crates/unused-scripts/src/touches.rs::DestructibleObject::default	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Values.Started
+LaserSpecialBehaviour.LateUpdate	port	crates/unused-scripts/src/switched_off.rs::LaserSpecialBehaviour::late_update	on the laser of maps SetScaleByRayCast and SetPositionByRayCast run after it and set the same	recorded in crates/game/tests/scripts/answers.tsv#LaserSpecialBehaviour
+ScaleRandomGameObjects.Start	inline	crates/unused-scripts/src/switched_off.rs::ScaleRandomGameObjects::update	the time of the match is handed in	recorded in crates/game/tests/scripts/answers.tsv#ScaleRandomGameObjects
+ScaleRandomGameObjects.Update	port	crates/unused-scripts/src/switched_off.rs::ScaleRandomGameObjects::update	its object is switched off in the game	recorded in crates/game/tests/scripts/answers.tsv#ScaleRandomGameObjects
+CameraColor.Start	inline	crates/unused-scripts/src/camera_color.rs::CameraColor::update	the camera's color is handed in	recorded in crates/game/tests/scripts/answers.tsv#CameraColor
+CameraColor.Update	port	crates/unused-scripts/src/camera_color.rs::CameraColor::update	nothing changes the color it goes to, so the client draws that one	recorded in crates/game/tests/scripts/answers.tsv#CameraColor

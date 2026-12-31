@@ -104,6 +104,10 @@ impl Default for OptionsHolder {
     }
 }
 
+pub fn target_frame_rate(framerate: i32) -> Option<u32> {
+    usize::try_from(framerate).ok().and_then(|index| AVAILABLE_FRAMERATES.get(index).copied())
+}
+
 impl OptionsHolder {
     pub fn check_options(
         &mut self,
@@ -145,12 +149,11 @@ impl OptionsHolder {
         resolutions: &[Resolution],
         network: &mut Option<&mut MultiplayerManager>,
     ) -> Option<NonStaticOptions> {
-        let framerate = usize::try_from(self.framerate).ok();
         let mut applied = NonStaticOptions {
             vsync_count: u8::from(self.vsync != 0),
             antialiasing: self.aa == 0,
             show_wins: self.show_wins == 1,
-            target_frame_rate: framerate.and_then(|index| AVAILABLE_FRAMERATES.get(index).copied()),
+            target_frame_rate: target_frame_rate(self.framerate),
             resolution: Resolution::default(),
             fullscreen: self.fullscreen == 0,
         };

@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use sf_maps::animation::Animator;
 use sf_maps::{CallAction, Makes, Part, Shake, Tree};
 use sf_physics::math::{Transform, Vec3, vec3};
-use sf_physics::script::direction;
 use sf_physics::unity::Object;
 use sf_physics::{BodyId, Push, Scene};
 use sf_stage::{Frame, Happening, Level, Luck, Side, Stage};
@@ -11,6 +10,7 @@ use sf_stage::{Frame, Happening, Level, Luck, Side, Stage};
 use crate::anatomy::Limb;
 use crate::beam::Beam;
 use crate::black_hole::BlackHole;
+use crate::collision_damage::CollisionDamage;
 use crate::explosion::Explosion;
 use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::glue::Glue;
@@ -46,7 +46,6 @@ pub struct Device {
     pub(crate) beams: Vec<Beam>,
     explosions: Vec<(ExplosionId, Explosion)>,
     size_at_birth: f32,
-    age: f32,
     pub(crate) sticky: Option<StickyObject>,
     pub(crate) trigger_damages_once: BTreeMap<usize, TriggerDamageOnce>,
 }
@@ -186,7 +185,6 @@ impl Brawl {
             beams: Beam::all_of(&level),
             explosions: Self::explosions_of(&level, id, (source, by)),
             size_at_birth: tree.nodes.first()?.scale[0],
-            age: 0.0,
             sticky,
             trigger_damages_once: BTreeMap::new(),
             level,
@@ -301,7 +299,6 @@ impl Brawl {
             self.update_the_sticky_object(stage, id, frame.seconds);
             let Some(mut device) = self.devices.remove(&id) else { continue };
             self.tell_who_is_who(&mut device.level);
-            device.age += frame.seconds;
             device.level.start_the_frame(stage, frame);
             device.level.go_on_after_the_updates(stage);
             self.devices.insert(id, device);
@@ -382,8 +379,7 @@ impl Brawl {
             }
             CallAction::KillAllOutOfRange => kill_all_out_of_range::go(self, stage, own.place().position),
             CallAction::Shake { which } => {
-                let is_due = |shake: &&Shake| device.age >= shake.after_seconds;
-                for shake in shakes_called(tree, node, which).filter(is_due).copied().collect::<Vec<_>>() {
+                for shake in shakes_called(tree, node, which).copied().collect::<Vec<_>>() {
                     self.shake_by(&shake, &own);
                 }
             }
@@ -397,16 +393,18 @@ impl Brawl {
         let Some(level) = self.devices.get(&id).map(|device| &device.level) else { return };
         let Some(node) = level.node_of(body) else { return };
         let hurts = level.tree.nodes[node].parts.iter().filter_map(|part| match part {
-            Part::HurtsWhatItTouches { damage, push, recoil } => Some((*damage, *push, *recoil)),
+            Part::HurtsWhatItTouches { damage, push, recoil } => {
+                Some(CollisionDamage { damage: *damage, force: *push, self_force: *recoil })
+            }
             _ => None,
         });
-        for ((damage, push, recoil), (target, _)) in hurts.collect::<Vec<_>>().into_iter().zip(struck) {
-            HealthHandler::take_damage(self, stage, target, Damage::by_nobody(damage));
+        for (own, (target, _)) in hurts.collect::<Vec<_>>().into_iter().zip(struck) {
+            HealthHandler::take_damage(self, stage, target, Damage::by_nobody(own.damage));
             let torso = self.fighters[target].bodies[Limb::Torso as usize];
-            let away = stage.scene.bodies[torso].pose().position - stage.scene.place_of_the_object(body).position;
-            let toward = direction(away);
-            self.push_away(stage, (target, torso), toward * push);
-            stage.scene.bodies[body].shove(-toward * recoil, Push::Velocity);
+            let place = stage.scene.place_of_the_object(body).position;
+            let ram = own.on_collision_enter(place, stage.scene.bodies[torso].pose().position);
+            self.push_away(stage, (target, torso), ram.push);
+            stage.scene.bodies[body].shove(ram.recoil, Push::Velocity);
         }
         if let Some(other) = other {
             self.glue_to(stage, id, other);

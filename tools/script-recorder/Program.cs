@@ -32,6 +32,9 @@ static class Program
         Computers.Begin();
         MapScripts.Begin();
         Grips.Begin();
+        Bosses.Begin();
+        Touches.Begin();
+        Rest.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         using (var answers = new Answers(arguments[0]))
         {
@@ -70,6 +73,11 @@ static class Program
             Rooms.Record(answers);
             Computers.Record(answers);
             Grips.Record(answers);
+            Snakes.Record(answers);
+            Bosses.Record(answers);
+            Touches.Record(answers);
+            Followers.Record(answers);
+            Rest.Record(answers);
         }
         Environment.Exit(0);
         return 0;

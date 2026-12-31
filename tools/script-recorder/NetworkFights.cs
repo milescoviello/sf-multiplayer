@@ -28,7 +28,8 @@ static partial class Fighters
         Objects.Spun = (own, turn, mode) => Spins[own] = (Spins.TryGetValue(own, out Vector3 known) ? known : Vector3.zero) + turn;
         Action<object, float> spins = Objects.LetsSpin;
         Objects.LetsSpin = (own, value) => Keep((Rigidbody)own, "fastest", value);
-        Engine.On("Rigidbody::set_useGravity", new Switch((own, on) => Keep((Rigidbody)Engine.At(own), "falls", on != 0)));
+        Action<object, bool> falls = Objects.LetsFall;
+        Objects.LetsFall = (own, on) => Keep((Rigidbody)own, "falls", on);
         Engine.On("Rigidbody::set_constraints", new SetNumber((own, flags) => Keep((Rigidbody)Engine.At(own), "locked", flags)));
         Action[] undo =
         {
@@ -50,6 +51,7 @@ static partial class Fighters
         Objects.TurnsAreReal = false;
         foreach (Action one in undo) one();
         Objects.LetsSpin = spins;
+        Objects.LetsFall = falls;
         Objects.Spun = spun;
         Moving.Pushed = pushed;
     }

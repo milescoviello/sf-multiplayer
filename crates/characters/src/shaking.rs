@@ -9,6 +9,7 @@ use sf_physics::{
 use sf_stage::Stage;
 
 use crate::Brawl;
+use crate::add_shake::AddShake;
 
 const RIGHT: Vec3 = vec3(1.0, 0.0, 0.0);
 const FORWARD: Vec3 = vec3(0.0, 0.0, 1.0);
@@ -79,7 +80,7 @@ impl Brawl {
     }
 
     fn shake_toward(&mut self, camera: Option<Vec3>, shake: &Shake, own: &Object) {
-        self.shakes.push(shaken(camera.unwrap_or_default(), shake, own));
+        self.shakes.extend(AddShake(*shake).shake(camera.unwrap_or_default(), own));
     }
 
     pub(crate) fn hear_the_shakes_of_the_fighters(&mut self) {
@@ -106,14 +107,6 @@ impl Brawl {
         }
         pull_back(scene, ball);
     }
-}
-
-fn shaken(camera: Vec3, shake: &Shake, own: &Object) -> Vec3 {
-    let Shake { in_the_world, in_itself, toward_the_camera, strength, .. } = *shake;
-    let toward = vector(in_the_world)
-        + own.turned(vector(in_itself))
-        + direction(camera - own.place().position) * toward_the_camera;
-    (if script::length(toward) > 1.0 { direction(toward) } else { toward }) * strength
 }
 
 const KEPT_IN_SLOW_TIME: f32 = 0.95;
@@ -143,7 +136,8 @@ mod tests {
     use sf_physics::math::{Quat, Transform, Vec3, vec3};
     use sf_physics::unity::Object;
 
-    use super::{kick, shaken};
+    use super::kick;
+    use crate::add_shake::AddShake;
 
     #[test]
     fn needles_that_appear_push_the_camera_as_in_the_game() {
@@ -158,7 +152,8 @@ mod tests {
             at_start: true,
             after_seconds: 0.0,
         };
-        let toward = shaken(camera, &shake, &Object::alone(&Transform { position, rotation: Quat::IDENTITY }));
+        let own = Object::alone(&Transform { position, rotation: Quat::IDENTITY });
+        let toward = AddShake(shake).shake(camera, &own).expect("it does not wait");
         let push = kick(vector([0x3bff_feea, 0x3d6c_7c15, 0xbef3_2aee]), toward);
         assert_eq!([push.x, push.y, push.z].map(f32::to_bits), [0, 0xbf8d_0f49, 0x3fe3_4a31]);
     }
@@ -175,7 +170,8 @@ mod tests {
             at_start: true,
             after_seconds: 0.0,
         };
-        let away = shaken(Vec3::ZERO, &shake, &own) - vec3(1.0, -1.0, 0.0) * (0.5 * 0.5f32.sqrt());
+        let toward = AddShake(shake).shake(Vec3::ZERO, &own).expect("it does not wait");
+        let away = toward - vec3(1.0, -1.0, 0.0) * (0.5 * 0.5f32.sqrt());
         assert!(away.magnitude() < 1e-6, "{away:?}");
     }
 }

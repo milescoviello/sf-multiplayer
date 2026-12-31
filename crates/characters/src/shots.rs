@@ -6,6 +6,7 @@ use sf_physics::unity::{Local, Object, euler_degrees, look_along, stored_rotatio
 use sf_physics::{BodyId, ShapeId};
 use sf_stage::{Stage, draws_of_a_copy};
 
+use crate::add_shake::AddShake;
 use crate::devices::{Source, explosions, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
@@ -103,6 +104,7 @@ pub struct Bullet {
     pub(crate) bounce: Option<ProjectileBounce>,
     pub(crate) gravity: Option<Gravity>,
     pub(crate) has_spawned_its_object: bool,
+    add_shake: Option<AddShake>,
     seconds_left: f32,
     timed: f32,
 }
@@ -243,6 +245,7 @@ impl Bullet {
             bounce: settings.bounce.map(ProjectileBounce::new),
             gravity: settings.gravity.map(Gravity::new),
             has_spawned_its_object: false,
+            add_shake: flight.on_hit.shakes.map(AddShake),
             seconds_left: flight.lasts_seconds,
             timed: 0.0,
         };
@@ -417,7 +420,7 @@ impl Brawl {
         bullet: &mut Bullet,
         on_hit: &OnHit,
     ) {
-        if let Some(shake) = on_hit.shakes.filter(|shake| volley.age >= shake.after_seconds) {
+        if let Some(AddShake(shake)) = bullet.add_shake {
             self.shake_by(&shake, &Object::alone(&Transform { position: bullet.at, rotation: bullet.turn }));
         }
         if let Some(spawn_object) = on_hit.spawn_object {
@@ -480,6 +483,7 @@ impl Brawl {
             let flights = shot.iter().flat_map(|shot| &shot.flights);
             for (bullet, flight) in volley.bullets.iter_mut().zip(flights) {
                 bullet.collision.update(seconds);
+                bullet.add_shake.iter_mut().for_each(|own| own.update(seconds));
                 Gravity::update(bullet, &Holder::new(flight, &volley.root), seconds);
             }
             let flights = shot.iter().flat_map(|shot| &shot.flights);

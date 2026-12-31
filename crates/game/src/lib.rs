@@ -97,7 +97,7 @@ pub use observation::{
 pub use online_box::{Acts, Joining, OnlineBox};
 pub use online_room::OnlineRoom;
 pub use options_holder::{
-    AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, Resolution, WeaponsSpawn,
+    AVAILABLE_FRAMERATES, NonStaticOptions, OptionsHolder, Preferences, Resolution, WeaponsSpawn, target_frame_rate,
 };
 pub use p2p_package_handler::{P2PPackageHandler, Way};
 pub use p2p_statistics::{P2PStatistics, PacketTypeStatistics, SentInAMatch};
