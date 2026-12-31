@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sf_maps::animation::Animator;
-use sf_maps::{CallAction, Makes, Part, Shake, Tree};
+use sf_maps::{CallAction, Makes, Part, Shake, Tree, UnityRandom};
 use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::unity::Object;
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::{Frame, Happening, Level, Luck, Side, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, Side, Stage, count_the_draws_of_a_copy};
 
 use crate::anatomy::Limb;
 use crate::beam::Beam;
@@ -17,6 +17,7 @@ use crate::glue::Glue;
 use crate::health_handler::{Damage, HealthHandler};
 use crate::kill_all_out_of_range;
 use crate::levels::News;
+use crate::shots::awake;
 use crate::snake::Mind;
 use crate::sticky_object::StickyObject;
 use crate::trigger_damage_once::TriggerDamageOnce;
@@ -48,6 +49,12 @@ pub struct Device {
     size_at_birth: f32,
     pub(crate) sticky: Option<StickyObject>,
     pub(crate) trigger_damages_once: BTreeMap<usize, TriggerDamageOnce>,
+}
+
+#[derive(Default)]
+pub(crate) struct Birth {
+    pub awakes: Option<UnityRandom>,
+    pub sticky: Option<StickyObject>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -141,7 +148,7 @@ impl Device {
 
 impl Brawl {
     pub fn make(&mut self, stage: &mut Stage, source: Source, root: Transform, by: Option<usize>) -> Option<u64> {
-        self.make_from(stage, source, (root.position, root), by, None)
+        self.make_from(stage, source, (root.position, root), by, Birth::default())
     }
 
     pub(crate) fn make_from(
@@ -150,10 +157,10 @@ impl Brawl {
         source: Source,
         (born_at, root): (Vec3, Transform),
         by: Option<usize>,
-        sticky: Option<StickyObject>,
+        Birth { awakes, sticky }: Birth,
     ) -> Option<u64> {
         self.throw_out_shells(source);
-        if matches!(source, Source::Effect(_)) && self.fire_bullets(stage, source, root, (None, None)) {
+        if matches!(source, Source::Effect(_)) && self.fire_bullets(stage, source, root, (None, None), awakes.clone()) {
             return None;
         }
         let makes = self.anatomy.makes.clone();
@@ -167,10 +174,12 @@ impl Brawl {
             level.set_layer_of_the_colliders(stage, self.fighters[by].layer);
         }
         self.tell_who_is_who(&mut level);
+        awake(stage, awakes, |stage| level.awake(stage));
         level.start(stage, Frame::of(self.frame_seconds.unwrap_or(stage.scene.settings.step_seconds)));
         let snake = parts(tree).find_map(|(_, part)| match part {
             Part::Snake(snake) => {
-                Some(Mind::new(snake, tree, &level.added.bodies.clone(), (level.luck(), &mut stage.random)))
+                let mut random = level.snake_draws_from.take().unwrap_or_else(|| stage.random.clone());
+                Some(Mind::new(snake, tree, &level.added.bodies.clone(), (level.luck(), &mut random)))
             }
             _ => None,
         });
@@ -347,13 +356,17 @@ impl Brawl {
     fn hear_the_device(&mut self, stage: &mut Stage, id: u64) {
         while let Some(device) = self.devices.get_mut(&id).filter(|device| !device.level.happened.is_empty()) {
             let by = device.by;
-            for what in std::mem::take(&mut device.level.happened) {
+            let happened = std::mem::take(&mut device.level.happened);
+            let awakes = self.awake_all_at_once(stage, &happened);
+            for (what, awakes) in happened.into_iter().zip(awakes) {
+                let birth = Birth { awakes, sticky: None };
                 match what {
                     Happening::Make { effect, place, .. } => {
-                        self.make(stage, Source::Effect(usize::from(effect)), place, by);
+                        self.make_from(stage, Source::Effect(usize::from(effect)), (place.position, place), by, birth);
                     }
                     Happening::Spawn { spawnable, place, .. } if stage.side.makes_shared_things() => {
-                        self.make(stage, Source::Spawned(usize::from(spawnable)), place, by);
+                        let source = Source::Spawned(usize::from(spawnable));
+                        self.make_from(stage, source, (place.position, place), by, birth);
                     }
                     Happening::Spawn { spawnable, place, degrees, is_shared, .. } if stage.side == Side::Host => {
                         let (spawnable, at) = (usize::from(spawnable), place.position);
@@ -367,6 +380,24 @@ impl Brawl {
                 }
             }
         }
+    }
+
+    /// The engine wakes everything that one script makes before it starts the first of it, and both draw luck.
+    fn awake_all_at_once(&self, stage: &mut Stage, happened: &[Happening]) -> Vec<Option<UnityRandom>> {
+        let mut awakes = Vec::with_capacity(happened.len());
+        for what in happened {
+            let source = match what {
+                Happening::Make { effect, .. } => Some(Source::Effect(usize::from(*effect))),
+                Happening::Spawn { spawnable, .. } if stage.side.makes_shared_things() => {
+                    Some(Source::Spawned(usize::from(*spawnable)))
+                }
+                _ => None,
+            };
+            let tree = source.and_then(|source| self.device_tree(source));
+            awakes.push(tree.map(|_| stage.random.clone()));
+            stage.random.skip(tree.map_or(0, count_the_draws_of_a_copy));
+        }
+        awakes
     }
 
     fn act_for_a_device(&mut self, stage: &mut Stage, id: u64, node: usize, action: CallAction) {

@@ -250,7 +250,15 @@ impl Builder {
             } else {
                 place_in_world(&object, center, outline)
             };
-            let shape = Shape { body, layer: 0, place, form: form(&object, outline), surface, is_trigger: false };
+            let shape = Shape {
+                body,
+                layer: 0,
+                place,
+                form: form(&object, outline),
+                surface,
+                is_trigger: false,
+                hears_lasting_touches: true,
+            };
             match index {
                 Some(index) => self.scene.reshape(index, shape),
                 None => index = Some(self.scene.add_shape(shape)),
@@ -279,6 +287,7 @@ impl Builder {
             form: Form::Hull(Arc::new(solid)),
             surface,
             is_trigger: false,
+            hears_lasting_touches: true,
         });
         if let Some((body, mass)) = body.zip(self.masses.get(name).copied()) {
             self.weigh(&object, body, mass);

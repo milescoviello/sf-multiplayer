@@ -46,7 +46,17 @@ fn weapons_fall_on_time_and_are_taken_once() {
 fn gun() -> Tree {
     let (mass, drag, angular_drag, gravity, kinematic) = (20.0, 0.0, 0.05, false, false);
     let (file_order, is_smoothed, constraints) = (0, false, 0);
-    let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+    let body = Body {
+        file_order,
+        mass,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints,
+    };
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
     let (trigger, enabled, surface, hazard) = (false, true, Surface::default(), None);
     let collider = Collider { file_order, shape, trigger, enabled, surface, hazard };

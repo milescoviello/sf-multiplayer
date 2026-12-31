@@ -22,6 +22,14 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - A bot in the window thinks as long as it has time. With three fighters nearly half of its answers came too late before.
 - How bots are changed and scored, how fights work and what was tried is in `crates/trainer/AGENTS.md`.
 
+## 2026-12-31: loose crates and snakes as in the game
+
+- A fighter who stands on two crates at once pushes off from the same one as in the game. On maps with loose crates a fight
+  went another way from there on.
+- Crates and barrels that come to rest together push the next thing that hits them in the order of the game.
+- Snakes and everything else with luck in it come out of a weapon as in the game: before the shot is heard, not after it.
+  The four snakes of a grenade all wake before the first of them makes a sound.
+
 ## 2026-12-31: guns that are swapped fly as in the game
 
 - In the client without Unity a gun that is dropped for another one flies up like in the game, hovers over what lies below

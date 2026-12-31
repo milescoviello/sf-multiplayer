@@ -59,9 +59,19 @@ pub fn body(at: &Pointer) -> Result<Body> {
     let is_smoothed = data.flag()?;
     data.align();
     let constraints = data.i32()? as u8;
-    data.i32()?;
+    let collides_continuously = data.i32()? != 0;
     data.finish()?;
-    Ok(Body { file_order: at.path, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints })
+    Ok(Body {
+        file_order: at.path,
+        mass,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously,
+        constraints,
+    })
 }
 
 fn hazard(tag: &str, name: &str) -> Option<Hazard> {

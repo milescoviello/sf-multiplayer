@@ -45,7 +45,17 @@ fn solid() -> Part {
 
 fn body(mass: f32) -> Part {
     let (drag, angular_drag, gravity, kinematic, is_smoothed) = (0.0, 0.05, true, false, false);
-    Part::Body(Body { file_order: 0, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints: 0 })
+    Part::Body(Body {
+        file_order: 0,
+        mass,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints: 0,
+    })
 }
 
 fn synced(index: u16) -> Part {

@@ -79,6 +79,7 @@ fn gun(given: &mut Given) -> (Tree, usize) {
         gravity: true,
         kinematic: false,
         is_smoothed: false,
+        collides_continuously: false,
         constraints: 0,
     };
     let still = Local { position: Vec3::ZERO, rotation: Quat::IDENTITY, scale: UNIT };

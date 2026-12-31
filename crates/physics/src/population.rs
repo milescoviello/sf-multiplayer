@@ -48,6 +48,10 @@ impl Scene {
         self.are_held_elsewhere = true;
     }
 
+    pub fn collide_continuously(&mut self, body: BodyId) {
+        self.reach.continuous.insert(body);
+    }
+
     pub fn take_a_number(&mut self) -> usize {
         self.numbers.take()
     }
@@ -263,6 +267,7 @@ impl Scene {
         self.hangs_from.retain(|own, above| *own != body && *above != body);
         self.stored_places.remove(&body);
         self.smoothing.forget(body);
+        self.reach.continuous.remove(&body);
         self.targets.remove(&body);
         self.settling.remove(&body);
         self.led_by_their_objects.remove(&body);

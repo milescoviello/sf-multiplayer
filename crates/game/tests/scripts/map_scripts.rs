@@ -94,6 +94,7 @@ pub fn a_body() -> Part {
         gravity: true,
         kinematic: false,
         is_smoothed: false,
+        collides_continuously: false,
         constraints: 0,
     })
 }

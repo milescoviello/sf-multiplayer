@@ -287,7 +287,7 @@ namespace CharacterRecorder
             }
         }
 
-        // Every snake draws its own rhythm and pace.
+        // Every snake draws its own rhythm and pace. Only a match follows the generator and draws the same.
         private void CalmTheSnakes()
         {
             foreach (SnakeAI snake in UnityEngine.Object.FindObjectsOfType<SnakeAI>())
@@ -307,6 +307,7 @@ namespace CharacterRecorder
 
         public virtual void Step()
         {
+            CalmTheSnakes();
             CountTheStep();
             NoteThePlayers();
             NoteThings();
@@ -315,7 +316,6 @@ namespace CharacterRecorder
         protected void CountTheStep()
         {
             _done++;
-            CalmTheSnakes();
             Out.WriteLine("step " + _done);
         }
 

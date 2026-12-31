@@ -45,6 +45,7 @@ fn piece() -> Node {
         gravity: false,
         kinematic: true,
         is_smoothed: false,
+        collides_continuously: false,
         constraints: 0,
     };
     Node {

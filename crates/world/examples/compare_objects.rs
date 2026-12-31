@@ -366,6 +366,7 @@ fn spots_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Vec<Spot>
 }
 
 fn draws_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Draws {
+    const LONGEST: f32 = 0.0;
     let (seen, spots, row) = (Appearances::of(recorded), spots_of(files, map, recorded), row_of_draws(map.scene));
     let maker = |thing: &Appearance| {
         let alike = spots.iter().filter(|spot| spot.name == thing.name);
@@ -413,10 +414,11 @@ fn draws_of(files: &GameFiles, map: &GameMap, recorded: &Recording) -> Draws {
                     Part::RandomVariation { scale, .. } => {
                         shares.insert(node, draws_of_a_variation(&row, *scale, &nodes[node], shown));
                     }
+                    Part::CodeAnimation(_) => shares.entry(node).or_default().insert(0, LONGEST),
                     Part::RandomValue { min, max } => {
                         let sizes = first_sizes(recorded, object);
                         let stretch = draw_of_a_stretch(&row, [*min, *max], &nodes[node], &sizes);
-                        shares.insert(node, stretch.into_iter().collect());
+                        shares.entry(node).or_default().insert(0, stretch.unwrap_or(LONGEST));
                     }
                     _ => {}
                 }
@@ -519,7 +521,17 @@ fn thrown_in(scene: &Path) -> Option<(Tree, [f32; 3])> {
                 let [x, y, z, .., mass, drag, angular_drag, constraints] = numbers(rest)[..] else { return None };
                 let constraints = constraints as u8;
                 let (gravity, kinematic, is_smoothed, file_order) = (true, false, false, 0);
-                let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+                let body = Body {
+                    file_order,
+                    mass,
+                    drag,
+                    angular_drag,
+                    gravity,
+                    kinematic,
+                    is_smoothed,
+                    collides_continuously: false,
+                    constraints,
+                };
                 thing = Some(Node {
                     name: name.into(),
                     parent: None,
@@ -615,7 +627,17 @@ fn place_of(thing: Thing, brawl: &Brawl, stage: &Stage) -> Option<Transform> {
 fn what_the_recorder_adds() -> Tree {
     let (mass, drag, angular_drag) = (1.0, 0.0, 0.05);
     let (gravity, kinematic, is_smoothed, constraints, file_order) = (true, true, false, 0, 0);
-    let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+    let body = Body {
+        file_order,
+        mass,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints,
+    };
     let (position, rotation, scale) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
     let parts = vec![Part::Body(body)];
     let node = Node {

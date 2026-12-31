@@ -1,7 +1,8 @@
 use crate::scene::{Key, Pair, Scene, Touched};
 
 /// The engine reports the touches that go on from a list of their own, not by their numbers. A new touch counts from the
-/// next step, and the last one fills the gap of one that ends.
+/// next step, and the last one fills the gap of one that ends. Unity lets it hold only touches that a script with an
+/// `OnCollisionStay` hears of.
 #[derive(Clone, Default)]
 pub(crate) struct Lasting {
     pairs: Vec<Key>,
@@ -49,7 +50,6 @@ impl Scene {
     /// of last.
     pub(crate) fn note_touches(&mut self) {
         self.end_touches(|pair| pair.is_none_or(|pair| pair.id.is_none() && pair.id_until_now.is_none()));
-        self.lasting.count_all();
         let told = self.pairs.iter_mut().filter(|(_, pair)| !pair.contacts.is_empty());
         let mut told: Vec<(usize, Key, bool)> = told
             .filter_map(|(key, pair)| Some((pair.id.or(pair.id_until_now.take())?, *key, pair.has_just_met)))
@@ -58,14 +58,16 @@ impl Scene {
         let (new, going_on): (Vec<_>, Vec<_>) = told.into_iter().partition(|(.., is_new)| *is_new);
         let mut known = self.lasting.counted().to_vec();
         known.sort_unstable();
-        for (_, key, _) in going_on {
-            if known.binary_search(&key).is_err() {
-                self.lasting.add(key);
-            }
-        }
+        let is_heard = |(one, other): Key| [one, other].iter().any(|own| self.shapes[*own].hears_lasting_touches);
+        let going_on = going_on.into_iter().map(|(_, key, _)| key);
+        let waited = going_on.filter(|key| is_heard(*key) && known.binary_search(key).is_err()).collect::<Vec<_>>();
         let new: Vec<Key> = new.into_iter().map(|(_, key, _)| key).collect();
-        for key in &new {
-            self.lasting.add_for_the_next_step(*key);
+        let will_last: Vec<Key> = new.iter().copied().filter(|key| is_heard(*key)).collect();
+        for key in waited {
+            self.lasting.add(key);
+        }
+        for key in will_last {
+            self.lasting.add_for_the_next_step(key);
         }
         self.end_touches(|pair| pair.is_none_or(|pair| pair.contacts.is_empty()));
         let mut touched = std::mem::take(&mut self.touched).into_iter();

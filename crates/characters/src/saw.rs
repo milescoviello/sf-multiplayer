@@ -156,7 +156,7 @@ impl Saw {
             .find_map(|part| Some((*part, read::<MutlipleRaycastParticles>(&parts[*part]).transpose()?)));
         let Some((root, sparks)) = found else { return Ok(None) };
         let sparks = Some(sparks?);
-        let (shell, kept) = tree(parts, root);
+        let (shell, kept) = tree(parts, root)?;
         let root_part = &parts[root];
         let audio = root_part.audio.as_ref().ok_or_else(|| FormatError("the saw has no audio source".into()))?;
         let spin = (root + 1..parts.len())

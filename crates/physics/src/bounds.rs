@@ -34,6 +34,13 @@ impl Bounds {
         (0..3).all(|axis| self.low[axis] <= other.high[axis] && other.low[axis] <= self.high[axis])
     }
 
+    pub(crate) fn and(&self, other: &Self) -> Self {
+        Self {
+            low: std::array::from_fn(|axis| self.low[axis].min(other.low[axis])),
+            high: std::array::from_fn(|axis| self.high[axis].max(other.high[axis])),
+        }
+    }
+
     fn around(center: Vec3, reach: Vec3, contact_offset: f32) -> Self {
         let low = (center - reach).map(|part| part - contact_offset);
         let high = (center + reach).map(|part| part + contact_offset);

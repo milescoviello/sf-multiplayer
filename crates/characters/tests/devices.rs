@@ -5,7 +5,7 @@ use sf_characters::{Brawl, Event, Limb, MAP, Moment, Source, Toss};
 use sf_maps::draw::{Scene, Shot as Shown};
 use sf_maps::{
     Accepts, Animated, Body, Call, CallAction, CodeAnimation, Collider, Curve, DelayedSpawn, Drive, Explosion, Give,
-    Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, SpawnObject, Surface, Tree,
+    Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, SnakeSpawn, SpawnObject, Surface, Tree,
 };
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_stage::{Level, Luck, Side, Stage};
@@ -55,6 +55,7 @@ fn ball(mass: f32) -> [Part; 2] {
         gravity: true,
         kinematic: false,
         is_smoothed: false,
+        collides_continuously: false,
         constraints: 2,
     };
     [
@@ -522,4 +523,18 @@ fn an_effect_without_bullets_draws_the_numbers_of_its_animations_once() {
     field.make(Source::Effect(0), vec3(0.0, 9.0, 0.0), None);
     before.next_state();
     assert_eq!(field.stage.random.state(), before.state());
+}
+
+#[test]
+fn everything_that_one_script_makes_awakes_before_the_first_of_it_starts() {
+    let spawn = SnakeSpawn { spawnable: 0, rotation: [0.0; 3], position: [0.0; 3] };
+    let maker = tree(vec![node(None, [0.0; 3], vec![Part::SnakeSpawner { spawns: vec![spawn; 2] }])]);
+    let heard = vec![Part::RandomPitch { min: 0.0, max: 1.0 }, Part::PlayRandomClip { clips: 5 }];
+    let made = tree(vec![node(None, [0.0; 3], heard)]);
+    let mut field = Field::new(Makes { effects: vec![maker], spawnables: vec![made], ..Makes::default() }, &[0.0]);
+    let mut before = field.stage.random.clone();
+    field.make(Source::Effect(0), vec3(0.0, 9.0, 0.0), None);
+    let pitches: Vec<f32> =
+        field.brawl.devices.values().filter_map(|made| made.level.drawn_when_awake.get(&(0, 0)).copied()).collect();
+    assert_eq!(pitches, [before.between(0.0, 1.0), before.between(0.0, 1.0)]);
 }

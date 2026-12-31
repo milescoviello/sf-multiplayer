@@ -13,7 +13,7 @@ use crate::holding::Early;
 use crate::hull::Solid;
 use crate::joint::Joint;
 use crate::lasting::Lasting;
-use crate::lists::Lists;
+use crate::lists::{Lists, Owner};
 use crate::manifold::{Contact, Manifold};
 use crate::mass::Balance;
 use crate::math::{Transform, Vec3, vec3};
@@ -111,6 +111,7 @@ pub struct Shape {
     pub form: Form,
     pub surface: Surface,
     pub is_trigger: bool,
+    pub hears_lasting_touches: bool,
 }
 
 #[derive(Clone, Default)]
@@ -290,6 +291,7 @@ impl Scene {
     pub fn step(&mut self) {
         let StepWork { mut poses, mut sleepers, mut movers, mut neighbours } = self.take_step_work();
         self.note_where_everyone_was();
+        self.lasting.count_all();
         let hanging = self.hanging();
         let held = self.locked_centers();
         let misplaced = self.places_from_the_center_before();
@@ -661,25 +663,27 @@ impl Scene {
         }
     }
 
+    /// The engine switches a body off that falls asleep, and then goes through what the body shares with others.
     fn give_back_ids_of_sleepers(&mut self, resting: &[bool]) {
         let bodies = |key: &Key| [key.0, key.1].into_iter().filter_map(|shape| self.movable(shape));
         let rests = |key: &Key| bodies(key).all(|body| resting[body]);
-        let tired = self.pairs.iter().filter(|(key, pair)| pair.id.is_some() && rests(key));
-        let mut tired: Vec<(usize, u64, Key)> = tired.map(|(key, pair)| (0, pair.born, *key)).collect();
+        let tired = self.pairs.iter().filter(|(key, pair)| pair.id.is_some() && rests(key)).map(|(key, _)| *key);
+        let tired: BTreeSet<Key> = tired.collect();
         if tired.is_empty() {
             return;
         }
-        let places: BTreeMap<BodyId, usize> = self.groups.members_from_the_last().zip(0..).collect();
-        for (place, _, key) in &mut tired {
-            *place = bodies(key).map(|body| places[&body]).max().unwrap_or_default();
+        let mut is_off: Vec<bool> = self.bodies.iter().map(|body| body.sleep.asleep).collect();
+        let mut given_up = Vec::with_capacity(tired.len());
+        for body in self.groups.members_from_the_last().filter(|body| resting[*body]) {
+            is_off[body] = true;
+            let shared = self.lists.of(Owner::Body(body)).into_iter().map(|key| self.moving_first(key));
+            given_up.extend(shared.filter(|key| tired.contains(key) && bodies(key).all(|body| is_off[body])));
         }
-        tired.sort_unstable();
-        for (.., key) in tired {
+        for key in given_up {
             let Some(pair) = self.pairs.get_mut(&key) else { continue };
-            pair.id_until_now = pair.id.take();
-            if let Some(id) = pair.id_until_now {
-                self.pair_ids.give_back(id);
-            }
+            let Some(id) = pair.id.take() else { continue };
+            pair.id_until_now = Some(id);
+            self.pair_ids.give_back(id);
         }
     }
 

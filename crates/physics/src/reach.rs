@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::body::Body;
 use crate::bounds::Bounds;
 use crate::math::Transform;
@@ -20,6 +22,7 @@ pub(crate) struct Reach {
     places: Vec<Option<(Option<BodyId>, Bits)>>,
     poses: Vec<Transform>,
     bounds: Vec<Bounds>,
+    pub(crate) continuous: BTreeSet<BodyId>,
 }
 
 fn bits(Transform { rotation: r, position: p }: &Transform) -> Bits {
@@ -62,7 +65,8 @@ impl Reach {
         has_changed
     }
 
-    /// No script runs within a step, so what stands still in the world and on its body stays there.
+    /// No script runs within a step, so what stands still in the world and on its body stays there. To catch
+    /// what flies through a wall, the engine then looks around the whole way of a body with continuous collision.
     pub(crate) fn follow_the_bodies(
         &mut self,
         bodies: &[Body],
@@ -74,7 +78,12 @@ impl Reach {
         for (body, own) in shapes_of_bodies.iter().enumerate() {
             if self.bodies[body].has_moved {
                 for id in own {
+                    let before = self.bounds[*id];
                     self.place(*id, &shapes[*id], contact_offset);
+                    if self.continuous.contains(&body) {
+                        self.bounds[*id] = self.bounds[*id].and(&before);
+                        self.forget(*id);
+                    }
                 }
                 has_changed |= !own.is_empty();
             }

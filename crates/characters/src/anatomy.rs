@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use sf_maps::{CharacterPart, Makes, Node, Part, Result, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
+use sf_stage::count_the_draws_of_a_copy;
 
 use crate::armory::{Armament, armory};
 use crate::boss_health::BossHealth;
@@ -115,6 +116,11 @@ fn flesh(limb: &CharacterPart) -> Result<BodyPart> {
     Ok(BodyPart { is_gun: false, ..own })
 }
 
+pub(crate) fn body_part(part: &CharacterPart) -> Result<Option<Part>> {
+    let own = part.scripts.iter().find(|own| own.script.name.as_ref() == <BodyPart as crate::FromScript>::SCRIPT);
+    own.map(|own| Ok(Part::Flesh { softness: own.values.number("multiplier")? })).transpose()
+}
+
 fn is_active(parts: &[CharacterPart], part: usize) -> bool {
     std::iter::successors(Some(part), |part| parts[*part].parent).all(|part| parts[part].active)
 }
@@ -189,7 +195,7 @@ impl Anatomy {
             vec3(x, y, z)
         };
         Ok(Self {
-            tree: tree(parts, holder),
+            tree: tree(parts, holder)?,
             information: needed(root)?,
             rotation: needed(root)?,
             rigidbody_settings: needed(root)?,
@@ -234,6 +240,7 @@ impl Anatomy {
     #[must_use]
     pub fn with_makes(mut self, makes: Makes) -> Self {
         for (armament, tree) in Arc::make_mut(&mut self.armory).iter_mut().zip(&makes.shots) {
+            armament.draws_when_a_shot_awakes = tree.as_ref().map_or(0, count_the_draws_of_a_copy);
             if let (Some(shot), Some(tree)) = (&mut armament.shot, tree) {
                 shot.act_as(tree);
             }
@@ -259,7 +266,7 @@ impl Anatomy {
     }
 }
 
-fn tree(parts: &[CharacterPart], holder: usize) -> Tree {
+fn tree(parts: &[CharacterPart], holder: usize) -> Result<Tree> {
     let node = |(index, part): (usize, &CharacterPart)| {
         let mut held = Vec::new();
         let belongs = part.parent == Some(holder);
@@ -269,11 +276,12 @@ fn tree(parts: &[CharacterPart], holder: usize) -> Tree {
         for collider in part.colliders.iter().filter(|_| belongs) {
             held.push(Part::Collider(collider.clone()));
         }
+        held.extend(body_part(part)?.filter(|_| belongs));
         for joint in part.joints.iter().filter(|_| belongs) {
             let connected = joint.connected.map(|other| other as u32);
             held.push(Part::Joint(sf_maps::Joint { connected, ..joint.joint.clone() }));
         }
-        Node {
+        Ok(Node {
             name: part.name.clone(),
             parent: part.parent.map(|parent| parent as u32),
             active: part.active && index < parts.len(),
@@ -283,7 +291,7 @@ fn tree(parts: &[CharacterPart], holder: usize) -> Tree {
             scale: part.scale,
             parts: held,
             file_orders: vec![],
-        }
+        })
     };
-    Tree { name: "Character".into(), nodes: parts.iter().enumerate().map(node).collect() }
+    Ok(Tree { name: "Character".into(), nodes: parts.iter().enumerate().map(node).collect::<Result<_>>()? })
 }

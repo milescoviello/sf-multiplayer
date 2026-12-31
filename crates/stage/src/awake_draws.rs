@@ -5,6 +5,14 @@ use sf_maps::{Node, Part, Tree, UnityRandom};
 use crate::level::Level;
 use crate::{Stage, is_active, is_under};
 
+const DRAWS_OF_A_SNAKE: usize = 3;
+
+#[derive(Clone, Copy)]
+enum AtBirth {
+    Between([f32; 2]),
+    Snake,
+}
+
 struct Draw<T> {
     node: usize,
     place: usize,
@@ -12,7 +20,7 @@ struct Draw<T> {
 }
 
 /// The engine wakes every script of a map before it starts the first one, so their draws come in the order of the file.
-/// What is copied wakes from the last one to the first.
+/// What is copied wakes from the last object to the first, and the scripts of one object from the first to the last.
 fn in_the_order_of_waking<T>(
     nodes: &[Node],
     wakes: impl Fn(usize) -> bool,
@@ -21,29 +29,52 @@ fn in_the_order_of_waking<T>(
 ) -> Vec<Draw<T>> {
     let mut parts: Vec<(i64, Draw<T>)> = Vec::new();
     for (node, own) in nodes.iter().enumerate().filter(|(node, _)| wakes(*node)) {
+        let mut first_of_the_object = None;
         for (place, part) in own.parts.iter().enumerate() {
+            let Some(own_draw) = draws(part) else { continue };
             let file_order = own.file_orders.get(place).copied().unwrap_or_default();
-            parts.extend(draws(part).map(|drawn| (file_order, Draw { node, place, drawn })));
+            let first = *first_of_the_object.get_or_insert(file_order);
+            parts.push((if is_a_scene { file_order } else { -first }, Draw { node, place, drawn: own_draw }));
         }
     }
-    parts.sort_by_key(|(file_order, _)| *file_order);
-    if !is_a_scene {
-        parts.reverse();
-    }
+    parts.sort_by_key(|(turn, _)| *turn);
     parts.into_iter().map(|(_, draw)| draw).collect()
 }
 
-pub fn draws_of_a_copy(tree: &Tree) -> Vec<[f32; 2]> {
+fn draws_of(tree: &Tree) -> impl Iterator<Item = AtBirth> {
     let wakes = |node| is_active(&tree.nodes, node);
-    let draws = in_the_order_of_waking(&tree.nodes, wakes, false, draws_when_it_awakes);
-    draws.into_iter().map(|draw| draw.drawn).collect()
+    in_the_order_of_waking(&tree.nodes, wakes, false, draws_when_it_awakes).into_iter().map(|draw| draw.drawn)
+}
+
+pub fn draws_of_a_copy(tree: &Tree) -> Vec<[f32; 2]> {
+    let between = |draw| if let AtBirth::Between(between) = draw { Some(between) } else { None };
+    draws_of(tree).filter_map(between).collect()
+}
+
+pub fn count_the_draws_of_a_copy(tree: &Tree) -> usize {
+    draws_of(tree).map(|draw| if matches!(draw, AtBirth::Snake) { DRAWS_OF_A_SNAKE } else { 1 }).sum()
 }
 
 impl Level {
+    pub fn awake(&mut self, stage: &mut Stage) {
+        for root in self.roots() {
+            self.draw_for_those_who_awake(stage, root);
+        }
+    }
+
     pub(crate) fn draw_for_those_who_awake(&mut self, stage: &mut Stage, under: usize) {
-        for Draw { node, place, drawn: between } in self.of_those_who_wake(under, draws_when_it_awakes) {
-            let drawn = self.luck.draw(&mut stage.random, node, between);
-            self.drawn_when_awake.insert((node, place), drawn);
+        for Draw { node, place, drawn } in self.of_those_who_wake(under, draws_when_it_awakes) {
+            match drawn {
+                AtBirth::Between(between) if !self.drawn_when_awake.contains_key(&(node, place)) => {
+                    let drawn = self.luck.draw(&mut stage.random, node, between);
+                    self.drawn_when_awake.insert((node, place), drawn);
+                }
+                AtBirth::Snake if self.snake_draws_from.is_none() && !self.luck.is_told() => {
+                    self.snake_draws_from = Some(stage.random.clone());
+                    stage.random.skip(DRAWS_OF_A_SNAKE);
+                }
+                _ => {}
+            }
         }
     }
 
@@ -80,11 +111,12 @@ fn draws_when_it_starts(part: &Part) -> Option<usize> {
     }
 }
 
-fn draws_when_it_awakes(part: &Part) -> Option<[f32; 2]> {
+fn draws_when_it_awakes(part: &Part) -> Option<AtBirth> {
     match part {
-        Part::CodeAnimation(own) => Some([0.0, own.random_duration]),
-        Part::RandomValue { min, max } | Part::RandomPitch { min, max } => Some([*min, *max]),
-        Part::RandomSize { between, .. } => Some(*between),
+        Part::CodeAnimation(own) => Some(AtBirth::Between([0.0, own.random_duration])),
+        Part::RandomValue { min, max } | Part::RandomPitch { min, max } => Some(AtBirth::Between([*min, *max])),
+        Part::RandomSize { between, .. } => Some(AtBirth::Between(*between)),
+        Part::Snake(_) => Some(AtBirth::Snake),
         _ => None,
     }
 }
@@ -96,7 +128,7 @@ mod tests {
     use super::{Draw, draws_when_it_awakes, in_the_order_of_waking};
 
     #[test]
-    fn a_map_wakes_in_the_order_of_its_file_and_a_copy_from_the_last_to_the_first() {
+    fn a_map_wakes_in_the_order_of_its_file_and_a_copy_from_the_last_object_to_the_first() {
         let node = |file_orders: Vec<i64>| Node {
             name: "Random".into(),
             parent: None,
@@ -114,6 +146,6 @@ mod tests {
             draws.map(|Draw { node, place, .. }| (node, place)).collect::<Vec<_>>()
         };
         assert_eq!(order(true), [(0, 1), (1, 0), (0, 0)]);
-        assert_eq!(order(false), [(0, 0), (1, 0), (0, 1)]);
+        assert_eq!(order(false), [(0, 0), (0, 1), (1, 0)]);
     }
 }

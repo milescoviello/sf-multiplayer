@@ -12,7 +12,17 @@ fn node(parent: Option<u32>, constraints: u8) -> Node {
     let (rotation, scale) = ([0.0, 0.0, 0.0, 1.0], [1.0; 3]);
     let (file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed) =
         (0, 1.0, 0.0, 0.0, false, false, false);
-    let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+    let body = Body {
+        file_order,
+        mass,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints,
+    };
     let position = [0.0, 0.0, parent.map_or(0.0, |_| 1.0)];
     Node {
         name: "Part".into(),
