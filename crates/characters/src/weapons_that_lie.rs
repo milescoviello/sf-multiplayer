@@ -59,10 +59,10 @@ fn lay(brawl: &mut Brawl, stage: &mut Stage, weapon: usize, at: Vec3) -> BodyId 
 
 pub(crate) fn thrust(stage: &Stage, body: BodyId) -> String {
     let body = &stage.scene.bodies[body];
-    [body.push, body.kick].map(|push| words(push + Vec3::ZERO)).join(" ")
+    [body.push, body.kick].map(|push| words(push * body.mass + Vec3::ZERO)).join(" ")
 }
 
-fn tell_of_the_blow(brawl: &Brawl, stage: &Stage, index: usize, told: &mut Answers) {
+pub(crate) fn tell_of_the_blow(brawl: &Brawl, stage: &Stage, index: usize, told: &mut Answers) {
     let own = &brawl.fighters[index];
     let damager = own.controller.damager.map_or(-1, |damager| damager as i32);
     let gun_hp = bits(own.body_parts[LIMBS[1] as usize].current_gun_hp);

@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: a blocked bullet flies where the block points
+
+- In the client without Unity a bullet that someone blocks turns along the angle of the block, as in the game, not along
+  the aim of that moment.
+
 ## 2026-12-31: a burst reaches the others once
 
 - In the client without Unity the later shots of a burst and those of the golden sword are no longer sent to the other

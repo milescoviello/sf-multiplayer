@@ -203,3 +203,4 @@ GrabHandler	400	f6b359f52ed8722d
 Fighting.Network	400	a9167d3973cf0044
 Fighting.ProjectilePackages	100	ea883840f0bbe855
 Weapon.Shoot	400	ad7470fcfc33ee7d
+ProjectileCollision	1500	0b1ef432046f4137

@@ -9,6 +9,7 @@ static partial class Fighters
     const int Hollow = 20;
     static readonly string[] Parts = { "flesh", "gun", "torso" };
     static readonly Dictionary<Rigidbody, Vector3[]> Thrusts = new Dictionary<Rigidbody, Vector3[]>();
+    static readonly HashSet<DestructiblePiece> Dented = new HashSet<DestructiblePiece>();
     static WeaponPickUp lying;
     static BoxCollider bar, ground;
     static bool isAboveTheGround;
@@ -105,7 +106,7 @@ static partial class Fighters
 
     static void Collide(DestructiblePiece own, Vector3 force, float multiplier, bool networkForce)
     {
-        if (MatchmakingHandler.IsNetworkMatch) told.Say("dents", In(force), multiplier, Index(own.damager));
+        if (MatchmakingHandler.IsNetworkMatch && Dented.Add(own)) told.Say("dents", In(force), multiplier, Index(own.damager));
     }
 
     static float Rush() => (Dice.Roll(90) - 45) / 3f;
@@ -124,6 +125,7 @@ static partial class Fighters
             for (byte i = 0; i < Parts.Length; i++) ((RigidBodyIndexHolder)Objects.Part(PartOf(own, i).gameObject, typeof(RigidBodyIndexHolder))).InitIndex(i);
         }
         Thrusts.Clear();
+        Dented.Clear();
         Answers.Set(typeof(ScreenshakeHandler), "_instance", Objects.New<ScreenshakeHandler>("camera"));
         ground = Objects.New<BoxCollider>("ground");
     }
