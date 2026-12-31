@@ -217,9 +217,19 @@ impl Board {
         self.states[element].held_at = Some(at);
     }
 
+    pub fn turn_to(&mut self, element: usize, turn: Quat) {
+        if self.states[element].turned_to.replace(turn) != Some(turn) {
+            self.changes += 1;
+        }
+    }
+
     pub fn play(&mut self, element: usize) {
+        self.play_during(element, Frame::of(0.0));
+    }
+
+    pub fn play_during(&mut self, element: usize, frame: Frame) {
         let is_seen = self.is_seen(element);
-        self.states[element].play(&self.screen.elements[element], is_seen);
+        self.states[element].play(&self.screen.elements[element], is_seen, frame);
     }
 
     pub fn button(&self, element: usize) -> Option<&Button> {
@@ -362,6 +372,17 @@ impl Board {
         }
     }
 
+    pub fn color_the_picture(&mut self, element: usize, color: [f32; 4]) {
+        if let Some(picture) = self.screen.elements[element]
+            .picture
+            .as_mut()
+            .filter(|own| own.color.map(f32::to_bits) != color.map(f32::to_bits))
+        {
+            picture.color = color;
+            self.changes += 1;
+        }
+    }
+
     pub fn fill(&mut self, element: usize, amount: f32) {
         let picture = self.screen.elements[element].picture.as_mut();
         if let Some(Picture { filling: Filling::Partly { share, .. }, .. }) = picture
@@ -472,6 +493,10 @@ impl Board {
         }
         if let Some(at) = state.held_at {
             world.translation = at.into();
+        }
+        if let Some(turn) = state.turned_to {
+            let (scale, _, at) = world.to_scale_rotation_translation();
+            world = Affine3A::from_scale_rotation_translation(scale, turn, at);
         }
         let masks = above.map_or_else(Vec::new, |above| above.masks.clone());
         let mut own = Laid { world, rect: [-pivot * size, (Vec2::ONE - pivot) * size], masks };

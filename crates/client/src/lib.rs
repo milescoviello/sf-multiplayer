@@ -68,6 +68,7 @@ pub mod select_me;
 pub mod server_lobby_text_ui;
 pub mod set_image_color;
 pub mod set_text_color_on_selected;
+pub mod shields;
 pub mod shots;
 pub mod show;
 pub mod sight;

@@ -14,8 +14,8 @@ pub struct WobbleRotation {
     pub rotation_amount: f32,
     pub save_start_value: bool,
     pub speed: f32,
-    start_value: f32,
-    used_value: f32,
+    pub(crate) start_value: f32,
+    pub(crate) used_value: f32,
 }
 
 impl FromScript for WobbleRotation {
@@ -34,8 +34,12 @@ impl FromScript for WobbleRotation {
 impl WobbleRotation {
     pub(crate) fn start(self, part: usize, own: &CharacterPart) -> Self {
         let [x, y, z, w] = own.rotation;
-        let start_value = if self.save_start_value { euler_degrees(Quat { x, y, z, w }).x } else { 0.0 };
-        Self { part, start_value, ..self }
+        Self { part, ..self.starting_from(Quat { x, y, z, w }) }
+    }
+
+    pub(crate) fn starting_from(self, at_rest: Quat) -> Self {
+        let start_value = if self.save_start_value { euler_degrees(at_rest).x } else { 0.0 };
+        Self { start_value, ..self }
     }
 
     pub(crate) fn update(&mut self, wobble: &Wobble, seconds: f32) {

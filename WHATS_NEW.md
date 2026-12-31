@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: blocking shows its shield
+
+- In the client without Unity whoever blocks now has the two arcs of light in front of them, as in the game: they grow and
+  blink as the block begins, turn with the aim, and get shorter the longer the block lasts.
+- Weapons that hold themselves upright or turn to the ground, the drag of a fighter's limbs and what swings on them are the
+  same to the last bit.
+
 ## 2026-12-31: crates and weapons lie where they lie, also online
 
 - In the client without Unity everything that the host moves was moved twice in each frame: crates, ice and thrown weapons

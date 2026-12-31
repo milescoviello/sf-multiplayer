@@ -13,6 +13,7 @@ static class Program
         Drawing.Begin();
         Objects.BeginTheTree();
         Objects.BeginTheTurns();
+        FighterScripts.Begin();
         Objects.BeginTheRoutines();
         Curves.Begin();
         Sounds.Begin();
@@ -46,6 +47,7 @@ static class Program
             Natives.Record(answers);
             Library.Record(answers);
             MapScripts.Record(answers);
+            FighterScripts.Record(answers);
         }
         Environment.Exit(0);
         return 0;

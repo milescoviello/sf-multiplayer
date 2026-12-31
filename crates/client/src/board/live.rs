@@ -1,5 +1,5 @@
 use fastrand::Rng;
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use sf_maps::Call;
 use sf_maps::draw::Element;
 use sf_physics::math;
@@ -23,6 +23,7 @@ pub struct Live {
     pub rect: Rect,
     pub tint: [f32; 4],
     pub held_at: Option<Vec3>,
+    pub turned_to: Option<Quat>,
     was_seen: bool,
     code_animation: Option<CodeAnimation>,
     state_animation: Option<CodeStateAnimation>,
@@ -78,6 +79,7 @@ impl Live {
             rect,
             tint: [1.0; 4],
             held_at: None,
+            turned_to: None,
             was_seen: false,
             code_animation: None,
             state_animation: None,
@@ -116,9 +118,9 @@ impl Live {
         }
     }
 
-    pub fn play(&mut self, element: &Element, is_seen: bool) {
+    pub fn play(&mut self, element: &Element, is_seen: bool, frame: Frame) {
         if let Some((animation, rect)) = self.animation(element) {
-            animation.play(Frame::of(0.0), rect, is_seen);
+            animation.play(frame, rect, is_seen);
         }
     }
 

@@ -9,7 +9,6 @@ use super::rig::{FORWARD, accelerate_spin, change_velocity, direction};
 use crate::anatomy::{Anatomy, Limb};
 use crate::armory::{Armament, Leftover};
 use crate::body_part::BodyPart;
-use crate::bow_handler::{BowHandler, STRING_BEHIND_THE_BOW};
 use crate::loose::{Toss, lay};
 use crate::punch_force::PunchForce;
 use crate::saw::SawState;
@@ -241,8 +240,8 @@ impl Fighter {
 
     pub(super) fn hold_the_bow(&mut self, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(held) = &mut self.held else { return };
-        let Some(BowHandler { limbs, string }) = anatomy.armory[held.weapon].bow else { return };
-        for (node, degrees) in limbs {
+        let Some(bow) = &anatomy.armory[held.weapon].bow else { return };
+        for (node, degrees) in bow.degrees_of_the_limbs() {
             let rotation = stored_rotation(from_euler_degrees([degrees, 0.0, 0.0]));
             let own = held.place_of(node);
             if own.rotation != rotation {
@@ -250,7 +249,7 @@ impl Fighter {
                 stage.move_colliders(&held.tree, self.holder.pose(), &held.added, node);
             }
         }
-        held.tree.nodes[string].position = STRING_BEHIND_THE_BOW;
+        held.tree.nodes[bow.string].position = bow.place_of_the_string();
     }
 
     pub(crate) fn armament<'a>(&self, anatomy: &'a Anatomy) -> Option<&'a Armament> {

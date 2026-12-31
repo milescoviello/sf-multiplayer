@@ -44,6 +44,7 @@ use crate::pictures::{NOISE_SEED, recorded_numbers};
 use crate::render::{Gpu, Player};
 use crate::replay::Replay;
 use crate::select_me::Pad;
+use crate::shields::Shields;
 use crate::soundtrack::Soundtrack;
 use crate::speaker::Speaker;
 use crate::stat_level::StatLevel;
@@ -861,6 +862,7 @@ impl ApplicationHandler for Viewer {
                 let show = &view.show;
                 boards.extend(show.props.talk.iter().flat_map(Talk::boards));
                 boards.extend(show.props.boss_bars.iter().flat_map(BossBars::boards));
+                boards.extend(show.props.shields.iter().flat_map(Shields::boards));
                 boards.extend(show.props.announcer.iter().map(|announcer| &announcer.board));
             }
             painter.meet_screens(&self.art, &boards);

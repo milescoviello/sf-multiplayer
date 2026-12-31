@@ -224,7 +224,7 @@ static partial class MapScripts
 
     static GameObject Thing(int number) => Objects.New("thing" + number);
 
-    static string In(Vector3 value) => string.Join(",", new[] { value.x, value.y, value.z }.Select(Word).ToArray());
+    public static string In(Vector3 value) => string.Join(",", new[] { value.x, value.y, value.z }.Select(Word).ToArray());
 
     static string In(Quaternion value) => string.Join(",", new[] { value.x, value.y, value.z, value.w }.Select(Word).ToArray());
 

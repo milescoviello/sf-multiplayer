@@ -113,3 +113,13 @@ Map.PillarHandler	100	89d220515e6e7947
 Map.MoveAlongPathUsingForce	200	0e9fc1b640472c20
 Map.EnableObjectsPerPlayer	60	59b7f26d0d0fb6e6
 Map.LavaFlow	60	345efaf441eba09f
+Fighter.BlockAnimation	100	5ecd67f7f56f5f39
+Fighter.KeepUpUsingDot	400	5e928ece6e784b0e
+Fighter.Wobble	100	2e5d1a275c99d560
+Fighter.DragHandler	100	e5b89c81c638f8c3
+Fighter.BowHandler	100	5b816b7439b1fbcb
+Fighter.ForceRotation	100	4ee9598534c3f57b
+Fighter.AddCircularForce	100	f4c25fea5ff1c5de
+Fighter.AddForceWhenLookingDown	100	69706ee49b5444b5
+Fighter.Hip	50	092866e9aa51e8db
+Fighter.Standing	20	0b7a3448bd27f462

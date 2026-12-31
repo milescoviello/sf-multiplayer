@@ -319,6 +319,7 @@ pub fn puppet() -> Anatomy {
             duck_rig: Some(Limb::Torso as usize),
             are_knee_forces_enabled: true,
             left_stick_y_value: 0.0,
+            use_gravity: true,
         },
         movement: Movement {
             rigs_to_move: vec![rig(Limb::Torso, 700.0)],

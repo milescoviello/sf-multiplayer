@@ -52,6 +52,7 @@ fn props() -> Props {
         announcer: None,
         talk: None,
         boss_bars: None,
+        shields: None,
         crown: Affine3A::IDENTITY,
         fire: None,
         ghost: None,
