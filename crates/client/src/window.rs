@@ -193,6 +193,7 @@ pub struct Album {
     pub recording: PathBuf,
     pub folder: PathBuf,
     pub frames: Vec<usize>,
+    pub shows_particles: bool,
 }
 
 fn viewer_of_a_script(game_data: &Path, script: Script) -> Result<Viewer, Box<dyn Error>> {
@@ -856,6 +857,7 @@ impl ApplicationHandler for Viewer {
             self.hang_the_loading_screen(&camera_rig)?;
             self.hang_the_menu()?;
             let painter = &mut self.open.insert(open).painter;
+            painter.draws_particles |= self.album.as_ref().is_some_and(|album| album.shows_particles);
             painter.meet_players(&self.art, &character);
             let weaponry = Weaponry { dropped, present, crown, shots, pictures, wings, camera_rig };
             painter.meet_weapons(&self.art, &character, weaponry);

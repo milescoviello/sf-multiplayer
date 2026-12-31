@@ -25,6 +25,7 @@ namespace CharacterRecorder
         private readonly HashSet<int> _pictures = new HashSet<int>();
         private readonly HashSet<string> _maps = new HashSet<string>();
         private readonly string _output;
+        private readonly bool _keepsParticles;
         private int _frames;
         private bool _mouseIsOverTheWindow = true;
 
@@ -34,6 +35,7 @@ namespace CharacterRecorder
             foreach (string line in File.ReadAllLines(file))
             {
                 string[] words = line.Split(' ');
+                if (words[0] == "particles") _keepsParticles = true;
                 if (words[0] == "maps") _maps.UnionWith(words.Skip(1));
                 if (words[0] == "pictures") foreach (string frame in words.Skip(1)) _pictures.Add(int.Parse(frame));
             }
@@ -163,7 +165,7 @@ namespace CharacterRecorder
                 NextFrame();
                 NoteTheUnscaledTime();
                 NoteTheMouse();
-                Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(null, Cameras()) : null;
+                Exposure exposure = _pictures.Contains(++_frames) ? new Exposure(null, _keepsParticles, Cameras()) : null;
                 yield return new WaitForEndOfFrame();
                 NoteTheMatch();
                 NoteTheGenerator();

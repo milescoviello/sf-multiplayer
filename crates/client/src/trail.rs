@@ -124,6 +124,6 @@ mod tests {
         assert!(points[points.len() - 1].length() < 1e-3, "{points:?}");
         (0..30).for_each(|_| trail.step(FRAME, Vec3::Z * 3.05));
         assert_eq!(trail.points(), [Vec2::X * 3.05]);
-        assert!(trail.outline().corners.is_empty());
+        assert_eq!(trail.outline().corners, []);
     }
 }

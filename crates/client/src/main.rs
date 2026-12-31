@@ -102,11 +102,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             let script = recorded(Path::new(play))?;
             let frames = frames.iter().map(|frame| frame.parse()).collect::<Result<_, _>>()?;
             std::fs::create_dir_all(folder)?;
-            window::go_through_a_match(
-                Path::new(data),
-                script,
-                Album { recording: play.into(), folder: folder.into(), frames },
-            )
+            let shows_particles = std::fs::read_to_string(play)?.lines().any(|line| line == "particles");
+            let album = Album { recording: play.into(), folder: folder.into(), frames, shows_particles };
+            window::go_through_a_match(Path::new(data), script, album)
         }
         [data, "--bots", folder, ref other @ ..] if other.len() < 2 => {
             let bots = Bots::open(Path::new(folder), other.first().copied())?;
