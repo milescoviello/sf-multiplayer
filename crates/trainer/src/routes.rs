@@ -24,6 +24,7 @@ pub struct Routes {
     to_weapons: Vec<Arc<Field>>,
     to_the_next_drop: Option<Arc<Field>>,
     next_drop_is_on_the_left: bool,
+    weapons_given: Option<usize>,
     weapons: Vec<BodyId>,
 }
 
@@ -51,11 +52,15 @@ impl Routes {
             self.ground = Some(Arc::new(Ground::of(&View::solids(game), &view.dangers, scale)));
         }
         let weapons = weapons_to_take(&game.stage.scene, &game.brawl);
+        self.weapons_given.get_or_insert(weapons.len());
         for (body, _) in &weapons {
             const STILL_IN_THE_SKY: f32 = 7.0;
             let at = place_of(game, *body);
             if at.y > STILL_IN_THE_SKY * game.manager.last_applied_scale {
                 self.next_drop_is_on_the_left = at.z > 0.0;
+                if !self.weapons.contains(body) {
+                    self.weapons_given = self.weapons_given.map(|given| given + 1);
+                }
             }
         }
         let weapons: Vec<BodyId> = weapons.into_iter().map(|(body, _)| body).collect();
@@ -104,6 +109,10 @@ impl Routes {
         let places =
             self.weapons.iter().filter(|body| game.stage.scene.is_here(**body)).map(|body| place_of(game, *body));
         places.min_by(|one, other| (*one - from).magnitude_squared().total_cmp(&(*other - from).magnitude_squared()))
+    }
+
+    pub fn weapons_given(&self) -> usize {
+        self.weapons_given.unwrap_or_default()
     }
 
     pub fn leaves_a_weapon(&self, game: &Game, seat: usize) -> bool {

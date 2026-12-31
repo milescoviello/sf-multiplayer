@@ -2,15 +2,15 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
 use crate::actions::{Choice, LOGITS, Urge, draw, usual_shares};
-use crate::aim::{self, Aims};
+use crate::aim::Aims;
 use crate::arena::{Arena, Ending, no_aims};
 use crate::habits::Habits;
-use crate::instinct::instinct;
 use crate::league::{League, OlderBot};
 use crate::network::{Activations, Network, Sparse};
 use crate::rivals::Rival;
 use crate::settings::{LeagueSettings, Settings};
 use crate::sight::FEATURES;
+use crate::sparring::sparring;
 use crate::starts::Starts;
 
 #[derive(Clone, Debug, Default)]
@@ -267,8 +267,7 @@ impl Table {
         let mut learns = vec![false; players];
         for seat in (0..players).filter(|seat| self.arena.is_alive(*seat)).collect::<Vec<_>>() {
             if matches!(self.opponent, Opponent::Fixed) && seat != self.seat_of_the_learner {
-                choices[seat] = instinct(&self.arena.game, &self.arena.eyes, seat);
-                aims[seat] = aim::aims(&self.arena.game, seat);
+                (choices[seat], aims[seat]) = sparring(&self.arena.game, &self.arena.eyes, seat);
                 continue;
             }
             if let Opponent::Rivals(rivals) = &mut self.opponent

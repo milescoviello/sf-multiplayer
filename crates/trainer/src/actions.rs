@@ -12,6 +12,8 @@ const OFFSETS_DEGREES: [f32; 17] =
 const STICK: [f32; 3] = [0.0, -1.0, 1.0];
 const PUNCH: usize = HEADS[0] + HEADS[1] + HEADS[2];
 const THROW: usize = PUNCH + HEADS[3];
+const BLOCK: usize = THROW + HEADS[4];
+const TARGET_OF_THE_AIM: usize = BLOCK + HEADS[5];
 
 const ACROSS: [f32; 3] = [0.2, 0.4, 0.4];
 const UP_AND_DOWN: [f32; 3] = [0.7, 0.15, 0.15];
@@ -36,6 +38,7 @@ pub struct Urge {
     pub instinct: Choice,
     pub may_throw: bool,
     pub trigger: Trigger,
+    pub guards_against: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,7 +49,23 @@ pub enum Trigger {
     IsPulled,
 }
 
-pub fn usual_shares(Urge { before, instinct, may_throw, trigger }: Urge) -> [f32; LOGITS] {
+impl Urge {
+    pub fn within_the_rules(&self, Choice(mut acts): Choice) -> Choice {
+        let [punches, throws, blocks, aims_at] = [3, 4, 5, 6];
+        acts[throws] = acts[throws].min(u8::from(self.may_throw));
+        match self.trigger {
+            Trigger::Free => {}
+            Trigger::Rests => acts[punches] = 0,
+            Trigger::IsPulled => acts[punches] = 1,
+        }
+        if let Some(target) = self.guards_against {
+            (acts[blocks], acts[aims_at]) = (1, target);
+        }
+        Choice(acts)
+    }
+}
+
+pub fn usual_shares(Urge { before, instinct, may_throw, trigger, guards_against }: Urge) -> [f32; LOGITS] {
     let heads: [&[f32]; HEADS.len()] = [&ACROSS, &UP_AND_DOWN, &JUMPS, &PUNCHES, &THROWS, &BLOCKS, &TARGET, &OFFSET];
     let mut shares = [0.0; LOGITS];
     let mut at = 0;
@@ -62,6 +81,11 @@ pub fn usual_shares(Urge { before, instinct, may_throw, trigger }: Urge) -> [f32
     }
     if !may_throw {
         shares[THROW..THROW + 2].copy_from_slice(&[1.0, 0.0]);
+    }
+    if let Some(target) = guards_against {
+        shares[BLOCK..BLOCK + 2].copy_from_slice(&[0.0, 1.0]);
+        shares[TARGET_OF_THE_AIM..TARGET_OF_THE_AIM + TARGETS].fill(0.0);
+        shares[TARGET_OF_THE_AIM + usize::from(target)] = 1.0;
     }
     match trigger {
         Trigger::Free => {}

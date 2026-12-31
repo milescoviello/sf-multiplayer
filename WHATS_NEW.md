@@ -3,6 +3,15 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: bots that survive a gun and use their own
+
+- In sight of a loaded gun a bot with bare hands blocks one time after the other, toward whoever holds it, also when somebody
+  else is closer. It punches the weapon out of the hand when it gets there.
+- With a gun it shoots from afar, through ice and through a wall that the barrel is in, and throws it up close. It throws
+  swords and spears as well.
+- A bot in the window thinks as long as it has time. With three fighters nearly half of its answers came too late before.
+- How bots are changed and scored, how fights work and what was tried is in `crates/trainer/AGENTS.md`.
+
 ## 2026-12-31: guns that are swapped fly as in the game
 
 - In the client without Unity a gun that is dropped for another one flies up like in the game, hovers over what lies below

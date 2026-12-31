@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, sync_channel};
+use std::time::{Duration, Instant};
 
 use crate::actions::{Choice, draw};
 use crate::aim::{Aims, aims};
@@ -37,6 +38,31 @@ fn answer(question: Question, bot: &Bot, foresight: &Foresight, mind: &mut Mind,
     if is_over || !arena.is_alive(seat) { choice } else { foresight.choose(&arena, seat, &bot.network, mind, random).0 }
 }
 
+// An answer that comes after the next decision is worth nothing, and how long one takes depends on the machine, the map and
+// the count of fighters: 9 to 65 ms on the same one.
+struct Patience {
+    usual: Foresight,
+    share: f32,
+}
+
+impl Patience {
+    fn foresight(&self) -> Foresight {
+        const FEWEST: usize = 2;
+        let of = |count: usize| ((count as f32 * self.share).round() as usize).max(FEWEST);
+        Foresight { ideas: of(self.usual.ideas), forced_ideas: of(self.usual.forced_ideas), ..self.usual }
+    }
+
+    fn note(&mut self, took: Duration, may_take: Duration) {
+        const AIMS_FOR: f32 = 0.7;
+        const LEAST: f32 = 0.25;
+        const MOST: f32 = 2.0;
+        const PATIENCE: f32 = 0.2;
+        let fits = AIMS_FOR * may_take.as_secs_f32() / took.as_secs_f32().max(1e-4);
+        let step = if fits < 1.0 { fits } else { 1.0 + PATIENCE * (fits - 1.0).min(1.0) };
+        self.share = (self.share * step).clamp(LEAST, MOST);
+    }
+}
+
 impl Thinker {
     pub fn new(bot: Arc<Bot>, foresight: Foresight, waits: bool, seed: u64) -> Self {
         let (questions, asked) = sync_channel::<Question>(1);
@@ -44,8 +70,15 @@ impl Thinker {
         let thinks = Arc::clone(&bot);
         std::thread::spawn(move || {
             let (mut mind, mut random) = (Mind::of(&thinks.network), fastrand::Rng::with_seed(seed));
+            let may_take = Duration::from_secs_f32(thinks.about.settings.seconds_per_decision());
+            let mut patience = Patience { usual: foresight, share: 1.0 };
             for question in asked {
-                if says.send(answer(question, &thinks, &foresight, &mut mind, &mut random)).is_err() {
+                let began = Instant::now();
+                let answer = answer(question, &thinks, &patience.foresight(), &mut mind, &mut random);
+                if !waits {
+                    patience.note(began.elapsed(), may_take);
+                }
+                if says.send(answer).is_err() {
                     return;
                 }
             }
@@ -71,5 +104,24 @@ impl Thinker {
             self.is_busy = self.questions.try_send(Question { arena: arena.clone(), seat, choice }).is_ok();
         }
         (choice, aims(&arena.game, seat))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::Patience;
+    use crate::foresight::Foresight;
+
+    #[test]
+    fn it_thinks_less_as_soon_as_it_is_late_and_more_again_when_there_is_time() {
+        let may_take = Duration::from_millis(33);
+        let mut patience = Patience { usual: Foresight::default(), share: 1.0 };
+        patience.note(Duration::from_millis(65), may_take);
+        let hurried = patience.foresight();
+        assert!(hurried.ideas <= 4 && hurried.forced_ideas == 2, "{hurried:?}");
+        (0..20).for_each(|_| patience.note(Duration::from_millis(5), may_take));
+        assert_eq!(patience.foresight().ideas, 2 * Foresight::default().ideas);
     }
 }

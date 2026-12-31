@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::UnityRandom;
 
-use crate::actions::{Choice, Trigger, draw};
+use crate::actions::{Choice, draw};
 use crate::aim::Aims;
 use crate::arena::{Arena, no_aims};
 use crate::network::Network;
@@ -151,13 +151,13 @@ impl Foresight {
             if !is_drawn {
                 match (place - self.ideas.max(1)) % 4 {
                     0 => choice = urge.instinct,
-                    1 if urge.trigger != Trigger::Rests => (choice.0[BLOCKS], choice.0[PUNCHES]) = (0, 1),
-                    1 => choice.0[BLOCKS] = 0,
+                    1 => (choice.0[BLOCKS], choice.0[PUNCHES]) = (0, 1),
                     2 if urge.may_throw => choice.0[THROWS] = 1,
                     2 => (choice.0[BLOCKS], choice.0[PUNCHES]) = (1, 0),
                     _ => choice.0[JUMPS] = 1 - choice.0[JUMPS],
                 }
             }
+            let choice = urge.within_the_rules(choice);
             match ideas.iter_mut().find(|idea| idea.choice == choice) {
                 Some(known) => known.times_drawn += u32::from(is_drawn),
                 None => ideas.push(Idea { choice, times_drawn: u32::from(is_drawn), worth: 0.0 }),
