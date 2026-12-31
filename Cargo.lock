@@ -1928,6 +1928,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sf-trainer"
+version = "1.0.0"
+dependencies = [
+ "fastrand",
+ "serde",
+ "serde_json",
+ "sf-characters",
+ "sf-game",
+ "sf-world",
+ "signal-hook",
+ "toml",
+]
+
+[[package]]
 name = "sf-world"
 version = "1.0.0"
 dependencies = [

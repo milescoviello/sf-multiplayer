@@ -1,0 +1,75 @@
+use std::path::Path;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use sf_trainer::bot::Bot;
+use sf_trainer::compare::{Score, compare};
+use sf_trainer::settings::Settings;
+use sf_trainer::training::Training;
+use sf_world::GameFiles;
+use signal_hook::consts::TERM_SIGNALS;
+use signal_hook::flag;
+
+const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare GAME_DATA ONE.bot OTHER.bot [FIGHTS]";
+const FIGHTS: usize = 1000;
+
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let result = match arguments[..] {
+        ["compare", data, one, other] => compare_bots(data, [one, other], FIGHTS),
+        ["compare", data, one, other, fights] => match fights.parse() {
+            Ok(fights) if fights > 0 => compare_bots(data, [one, other], fights),
+            _ => Err(USAGE.into()),
+        },
+        [data, folder] if data != "compare" => train(data, folder, None),
+        [data, folder, settings] if data != "compare" => train(data, folder, Some(settings)),
+        _ => Err(USAGE.into()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(problem) => {
+            eprintln!("{problem}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn read(data: &str) -> Result<Arc<GameFiles>, String> {
+    GameFiles::read(Path::new(data)).map(Arc::new)
+}
+
+fn train(data: &str, folder: &str, settings: Option<&str>) -> Result<(), String> {
+    let stop = Arc::new(AtomicBool::new(false));
+    for signal in TERM_SIGNALS {
+        let second_time = flag::register_conditional_shutdown(*signal, 1, Arc::clone(&stop));
+        second_time.and_then(|_| flag::register(*signal, Arc::clone(&stop))).map_err(|error| error.to_string())?;
+    }
+    let settings = settings.map(|path| {
+        let text = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
+        Settings::read(&text).map_err(|error| format!("{path}: {error}"))
+    });
+    let mut training = Training::start(&read(data)?, Path::new(folder), settings.transpose()?)?;
+    println!(
+        "{} matches on {} threads, {} weights, {} rounds so far",
+        training.settings.threads() * training.settings.matches_per_thread,
+        training.settings.threads(),
+        training.learner.network.weights.len(),
+        training.totals.rounds,
+    );
+    training.run(&stop)?;
+    println!("saved after round {}", training.totals.rounds);
+    Ok(())
+}
+
+fn compare_bots(data: &str, paths: [&str; 2], fights: usize) -> Result<(), String> {
+    let [one, other] = paths.map(|path| Bot::load(Path::new(path)));
+    let Score { wins, undecided } = compare(&read(data)?, [&one?, &other?], fights)?;
+    let share = |count: usize| 100.0 * count as f64 / fights as f64;
+    for (path, wins) in paths.iter().zip(wins) {
+        println!("{path}: {wins} wins, {:.1} %", share(wins));
+    }
+    println!("undecided: {undecided}, {:.1} %", share(undecided));
+    Ok(())
+}

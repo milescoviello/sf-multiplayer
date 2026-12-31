@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-30: bots that learn by fighting each other
+
+- `sf-train` lets bots learn Stick Fight from nothing: many matches at once on the game's own maps, against themselves and
+  against older bots. A training can be stopped and goes on later, and two bots can be compared over many fights. No bot
+  plays in a lobby yet. [How to start it](docs/DEVELOPMENT.md#working-on-it).
+
 ## 2026-12-30: weapons that are taken on the way to the next map
 
 - Who picks up a weapon while flying to the next map takes it along like the own limbs, held still until the landing. It
