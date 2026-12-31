@@ -38,13 +38,7 @@ fn level_with_a_crate_and_a_weapon() -> MapPack {
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
     let collider =
         Collider { file_order: 0, shape, trigger: false, enabled: true, surface: Surface::default(), hazard: None };
-    let synced = Synced {
-        index: CRATE,
-        send_rate: 0.2,
-        sync_rotation: true,
-        only_initial_state: false,
-        stops_when_kinematic: false,
-    };
+    let synced = Synced { index: CRATE, send_rate: 0.2, ..Synced::default() };
     let parts = vec![Part::Body(body), Part::Collider(collider), Part::Synced(synced)];
     let weapon = Part::WeaponPickup {
         id: 6,

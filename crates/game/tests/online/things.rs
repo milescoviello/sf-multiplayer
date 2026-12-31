@@ -1,14 +1,17 @@
 use sf_characters::PushKind;
+use sf_game::destructible_piece::send_destruct_message;
+use sf_game::map_info_syncable_base;
 use sf_game::network_syncable_object::{
     awake, force_added, init, late_update, new_snake_target, send_new_object_state_package, start, update, update_host,
 };
 use sf_game::{NetworkSyncableObject, Shared, Things, syncable_object_manager};
+use sf_maps::{Destructible, Part};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::turn_vector;
 
 use crate::manager::{Match, thing, vector};
 use crate::players::{bits, mode, share};
-use crate::{number, yes};
+use crate::{bytes, number, yes};
 
 #[derive(Clone, Debug)]
 pub struct Piece {
@@ -57,7 +60,25 @@ impl Match {
                 (own.synced.index, own.bodies) = (number(index), number(bodies));
                 (own.is_a_snake, own.is_a_weapon) = (kinds.contains(&"snake"), kinds.contains(&"weapon"));
                 own.path = kinds.contains(&"path").then_some(0);
+                if kinds.contains(&"piece") {
+                    let allow_force_from_client = true;
+                    let piece =
+                        Destructible { index: number(index), allow_force_from_client, ..Destructible::default() };
+                    self.piece(name).synced =
+                        NetworkSyncableObject::of(&Part::Destructible(piece)).expect("a destructible piece");
+                }
                 awake(self, thing(name));
+            }
+            ["wake-part", at, state] => {
+                let Vec3 { y, z, .. } = vector(at);
+                self.parts.push(format!("{y},{z}"));
+                self.states.push(bytes(state));
+                let platform = map_info_syncable_base::awake(self, self.parts.len() - 1, 5.0, [y, z]);
+                self.platforms.push(platform);
+            }
+            ["look", what @ "part.m_CurrentSendTickCount"] => {
+                let platform = self.platforms.last().expect("a platform");
+                self.told.push(format!("{what} {}", number_in_words(platform.current_send_tick_count)));
             }
             ["at-thing", name, at] => self.piece(name).place = vector(at),
             ["turn-thing", name, turn] => {
@@ -148,6 +169,17 @@ impl Match {
             self.throws(result);
             return true;
         }
+        if *method == "part.Update" {
+            let mut platform = self.platforms.pop().expect("a platform");
+            map_info_syncable_base::update(self, &mut platform, self.seconds);
+            self.platforms.push(platform);
+            return true;
+        }
+        if *method == "part.GetStartPos" {
+            let [y, z] = self.platforms.last().expect("a platform").start_pos;
+            self.gives(format!("{y},{z}"));
+            return true;
+        }
         let Some((name, method)) = method.strip_prefix("thing").and_then(|own| own.split_once('.')) else {
             return false;
         };
@@ -166,6 +198,9 @@ impl Match {
             ("SendNewObjectStatePackage", []) => send_new_object_state_package(self, object),
             ("ForceAdded", [body, force, how]) => {
                 force_added(self, object, number(body), vector(force), mode(how));
+            }
+            ("SendDestructMessage", [force, multiplier]) => {
+                send_destruct_message(self, object, vector(force), number(multiplier));
             }
             ("NewSnakeTarget", [player]) => new_snake_target(self, object, number(player), self.now),
             ("get_Index", []) => {
@@ -257,6 +292,8 @@ impl Things for Match {
         self.tells_of_a_thing(object, "turns", format!(" {}", bits([0.0, -toward.z, toward.y, FACING])));
     }
 
+    fn init_rigid_bodies(&mut self, _: Shared) {}
+
     fn count_of_bodies(&self, object: Shared) -> usize {
         self.pieces.get(&object).map_or(0, |own| own.bodies)
     }
@@ -271,5 +308,9 @@ impl Things for Match {
 
     fn add_force_to_body(&mut self, object: Shared, body: usize, force: Vec3, mode: PushKind) {
         self.tells_of_a_thing(object, "pushes", format!("{body} {} {mode:?}", bits(force.to_array())));
+    }
+
+    fn network_force_destruction(&mut self, object: Shared, force: Vec3, multiplier: f32) {
+        self.tells_of_a_thing(object, "breaks", format!("{} {}", bits(force.to_array()), bits([multiplier])));
     }
 }

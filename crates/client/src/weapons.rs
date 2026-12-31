@@ -191,7 +191,8 @@ impl Weapons {
                 arena.lay(new.weapon, new.at, facing(toward), Toss::Drops { by: None, leaps: DROP_LEAP, spins: true })
             }
             Appears::Thrown { toward, aim } => {
-                let flies = by.map(|by| Toss::Flies { by, aim: vec3(0.0, aim.x, aim.y) });
+                let spins = arena.game.brawl.spins_when_thrown(usize::from(new.weapon));
+                let flies = by.map(|by| Toss::Flies { by, aim: vec3(0.0, aim.x, aim.y), spins });
                 arena.lay(new.weapon, new.at, facing(toward), flies.unwrap_or(Toss::Falls))
             }
             Appears::PutAway { degrees } => arena.lay_empty(new.weapon, new.at, degrees),

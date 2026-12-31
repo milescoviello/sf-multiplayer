@@ -88,7 +88,7 @@ impl Script for GhostPlatform {
             return;
         }
         self.counter += moment.seconds;
-        if moment.is_guest {
+        if moment.is_guest() {
             return;
         }
         if self.is_on && self.counter > self.on_time {

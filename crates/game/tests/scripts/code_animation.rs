@@ -134,7 +134,7 @@ impl Moving {
         }
         if self.is_told {
             let duration = self.made.as_ref().map_or(0.0, CodeAnimation::duration);
-            answers.say(format_args!("tells {}", hex(&sf_world::length_of_an_animation(self.name, duration).unwrap())));
+            answers.say(format_args!("tells {}", hex(&sf_stage::map_info_of_an_animation(self.name.len(), duration))));
         }
     }
 

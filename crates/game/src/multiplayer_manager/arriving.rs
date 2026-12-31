@@ -19,7 +19,7 @@ pub fn on_player_spawned(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), T
     let (seat, place, turn) = (usize::from(data.u8()?), data.vector()?, data.vector()?);
     let waits = data.u8()? != 0;
     let place = if waits { WAITS_AT } else { place };
-    let player = make_a_player(game, seat, place, turn);
+    let player = make_a_player(game, seat, place, turn)?;
     if place.is_the_same_as(Vec3::ZERO) {
         network_player::set_active(game, player, true);
     }
@@ -39,20 +39,19 @@ pub fn on_player_spawned(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), T
     Ok(())
 }
 
-fn make_a_player(game: &mut impl Elsewhere, seat: usize, place: Vec3, turn: Vec3) -> usize {
-    let player = game.instantiate_player(place, turn);
-    game.color_player(player, seat);
+fn make_a_player(game: &mut impl Elsewhere, seat: usize, place: Vec3, turn: Vec3) -> Result<usize, Thrown> {
+    let player = game.instantiate_player(place, turn).ok_or(Thrown::NullReference)?;
     game.seat_player(player, seat);
     game.network_player(player).init_network_spawn_id(seat as u16);
-    player
+    Ok(player)
 }
 
-pub fn spawn_player_dummy(game: &mut impl Elsewhere, seat: usize) -> usize {
+pub fn spawn_player_dummy(game: &mut impl Elsewhere, seat: usize) -> Result<usize, Thrown> {
     const WAITS_FOR_ITS_FIRST_PACKAGE_AT: Vec3 = vec3(0.0, -10.0, 0.0);
-    let player = make_a_player(game, seat, WAITS_FOR_ITS_FIRST_PACKAGE_AT, Vec3::ZERO);
+    let player = make_a_player(game, seat, WAITS_FOR_ITS_FIRST_PACKAGE_AT, Vec3::ZERO)?;
     enter_the_seat(game, seat, player);
     game.revive_player(player);
-    player
+    Ok(player)
 }
 
 pub fn update_local_clients_data(game: &mut impl Elsewhere, seat: usize, player: usize) {
@@ -75,7 +74,7 @@ fn enter_the_seat(game: &mut impl Elsewhere, seat: usize, player: usize) {
 fn enter_the_list(game: &mut impl Elsewhere, weapon: Shared, weapon_spawn_id: u16) {
     game.init_network(weapon, weapon_spawn_id);
     let before = game.manager().spawned_weapons.set(weapon_spawn_id, weapon);
-    if let Some(before) = before.filter(|before| *before != Shared::Default) {
+    if let Some(before) = before.filter(|before| before.is_there()) {
         game.destroy(before);
     }
 }
@@ -94,6 +93,7 @@ pub fn on_weapon_spawned(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), T
     let (weapon_spawn_id, index, how) = (data.u16()?, data.u16()?, data.u8()?);
     let place = vec3(0.0, y.into(), z.into());
     let weapon = game.instantiate_weapon(WeaponToMake::OfTheSelection(weapon), place, None);
+    let weapon = weapon.ok_or(Thrown::NullReference)?;
     enter_the_list(game, weapon, weapon_spawn_id);
     sync(game, weapon, index, false, 0.0);
     ping_all_users(game);
@@ -126,6 +126,7 @@ pub fn on_weapon_dropped(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), T
     let place = vec3(0.0, f32::from(y) / HUNDREDTHS, f32::from(z) / HUNDREDTHS);
     let toward = vec3(0.0, f32::from(up) / HUNDREDTHS, f32::from(across) / HUNDREDTHS);
     let weapon = game.instantiate_weapon(WeaponToMake::WithNumber(i32::from(weapon) - 1), place, Some(toward));
+    let weapon = weapon.ok_or(Thrown::NullReference)?;
     on_weapon_there(game, weapon, weapon_spawn_id, index, true);
     game.leap(weapon, LEAP);
     Ok(())
@@ -138,7 +139,7 @@ pub fn on_object_spawned(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), T
     let is_a_weapon = kind & WEAPON != 0;
     let index = if kind & SHALL_SYNC_POSITION != 0 { Some(data.u16()?) } else { None };
     let weapon_spawn_id = if is_a_weapon { Some(data.u16()?) } else { None };
-    let made = game.instantiate_network_object(object, vec3(0.0, y, z), turn);
+    let made = game.instantiate_network_object(object, vec3(0.0, y, z), turn).ok_or(Thrown::NullReference)?;
     if let Some(index) = index {
         sync(game, made, index, !is_a_weapon, 0.0);
     }
@@ -174,6 +175,9 @@ pub fn on_weapon_was_picked_up(game: &mut impl Elsewhere, data: &[u8]) -> Result
     let client = client.as_ref().ok_or(Thrown::NullReference)?;
     let player = client.player_object.ok_or(Thrown::NullReference)?;
     let is_here = client.controlled_locally(&manager.steam);
+    if is_here && weapon == Shared::Destroyed {
+        return Err(Thrown::NullReference);
+    }
     let WeaponFacts { id, movement_ability, is_unending } = game.weapon_facts(weapon);
     if is_here {
         game.pick_up_weapon(player, id);
@@ -182,7 +186,7 @@ pub fn on_weapon_was_picked_up(game: &mut impl Elsewhere, data: &[u8]) -> Result
         game.set_movement_ability(player, ability);
     }
     count_a_picked_up_weapon(game, player);
-    if weapon != Shared::Default && !is_unending {
+    if weapon.is_there() && !is_unending {
         game.destroy(weapon);
     }
     Ok(())
@@ -200,7 +204,7 @@ pub fn request_weapon_pick_up(game: &mut impl Elsewhere, weapon_spawn_id: u16, i
         manager.ask_for_a_weapon(weapon_spawn_id, index);
         return;
     }
-    let weapon = manager.spawned_weapons.get(weapon_spawn_id).filter(|weapon| *weapon != Shared::Default);
+    let weapon = manager.spawned_weapons.get(weapon_spawn_id).filter(|weapon| weapon.is_there());
     let client = manager.connected_clients.get(usize::from(index)).and_then(Option::as_ref);
     let (Some(weapon), Some(player)) = (weapon, client.and_then(|client| client.player_object)) else { return };
     let WeaponFacts { id, movement_ability, is_unending } = game.weapon_facts(weapon);

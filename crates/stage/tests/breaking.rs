@@ -47,11 +47,9 @@ fn piece() -> Part {
     Part::Destructible(Destructible {
         index,
         threshold,
-        simple: false,
-        event: false,
         middle,
-        calls: vec![],
         ice_destruction_audio: Some(5),
+        ..Destructible::default()
     })
 }
 

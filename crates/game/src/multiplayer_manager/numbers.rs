@@ -7,8 +7,17 @@ const FIRST_FROM_THE_END: u16 = 65_534;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shared {
     Default,
+    Destroyed,
     Loose(BodyId),
     Part(usize),
+    Level(u64, usize),
+    Device(u64),
+}
+
+impl Shared {
+    pub fn is_there(self) -> bool {
+        !matches!(self, Self::Default | Self::Destroyed)
+    }
 }
 
 /// The game goes through its lists in the order of .NET: what is added takes the place that became free last.
@@ -37,6 +46,10 @@ impl<K: Copy + PartialEq, V: Copy> Dictionary<K, V> {
         }
         self.places[place] = Some((key, value));
         before
+    }
+
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
+        self.places.iter_mut().flatten().map(|(_, value)| value)
     }
 
     pub fn remove(&mut self, key: K) -> Option<V> {
@@ -114,7 +127,7 @@ impl MultiplayerManager {
 
     pub fn add_syncable_object(&mut self, index: u16, sync_object: Shared) -> Option<Shared> {
         let before = self.spawned_syncable_objects.set(index, sync_object);
-        before.filter(|before| *before != sync_object && *before != Shared::Default)
+        before.filter(|before| *before != sync_object && before.is_there())
     }
 
     pub fn add_destructible_piece(&mut self, [y, z]: [f32; 2], piece: usize) -> Option<usize> {

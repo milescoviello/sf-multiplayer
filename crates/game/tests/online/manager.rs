@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use sf_characters::CharacterStats;
+use sf_game::map_info_syncable_base::MapInfoSyncableBase;
 use sf_game::multiplayer_manager::clients;
 use sf_game::multiplayer_manager::elsewhere::{Elsewhere, WeaponFacts};
 use sf_game::{
@@ -37,6 +38,7 @@ fn called(names: &[Option<String>], own: Shared) -> String {
         Shared::Default => "default".into(),
         Shared::Loose(own) if own >= FIRST_MADE => names[own - FIRST_MADE].clone().unwrap_or_else(|| "null".into()),
         Shared::Loose(own) | Shared::Part(own) => letter(own),
+        _ => panic!("{own:?} has no letter"),
     }
 }
 
@@ -74,6 +76,8 @@ pub struct Match {
     pub pieces: BTreeMap<Shared, Piece>,
     pub fight_seconds: f32,
     pub parts: Vec<String>,
+    pub states: Vec<Vec<u8>>,
+    pub platforms: Vec<MapInfoSyncableBase>,
     pub player_ids: BTreeMap<usize, usize>,
     pub doomed: Vec<usize>,
     pub next_roll: i32,

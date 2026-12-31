@@ -166,7 +166,7 @@ impl Own {
             Event::Blocked { target, force } => {
                 arena.fight().slot_of(*target).map_or(Ok(()), |blocker| to.was_blocked(slot, blocker, flat(*force)))
             }
-            Event::Pushed { fighter, limb, force, kind } => {
+            Event::Pushed { fighter, limb, force, kind, .. } => {
                 let push = Push { limb: *limb, force: flat(*force), kind: *kind };
                 arena.fight().slot_of(*fighter).map_or(Ok(()), |target| to.push(target, &push))
             }

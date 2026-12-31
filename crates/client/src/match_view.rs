@@ -103,7 +103,7 @@ impl MatchView {
         self.map_hums.step(seconds);
         let mut turn = None;
         for happening in std::mem::take(&mut game.happened) {
-            turn = self.tell(game, happening).or(turn);
+            turn = self.tell(game, &happening).or(turn);
         }
         self.refresh_win_counter(game);
         if let Some(announcer) = &mut self.show.props.announcer {
@@ -115,8 +115,8 @@ impl MatchView {
         turn
     }
 
-    fn tell(&mut self, game: &Game, happening: Happening) -> Option<MapTurn> {
-        match happening {
+    fn tell(&mut self, game: &Game, happening: &Happening) -> Option<MapTurn> {
+        match *happening {
             Happening::Won { winner, text, sound } => {
                 self.show.make(Sounding { by: None, noise: Noise::Won { choice: Some(sound) } });
                 let slot = winner.and_then(|winner| Fight::of(game).slot_of(winner));
@@ -163,7 +163,7 @@ impl MatchView {
             }
             Happening::MapIsMissing => Some(MapTurn::Fail),
             Happening::GoesOnline { .. } => Some(MapTurn::GoOnline),
-            Happening::ReadyUp => None,
+            Happening::ReadyUp | Happening::OnScreen(_) => None,
             Happening::LeftATrail { player, moved_by } => {
                 let fight = Fight::of(game);
                 if let Some(slot) = fight.slot_of(player) {

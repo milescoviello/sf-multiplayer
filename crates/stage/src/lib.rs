@@ -10,7 +10,7 @@ mod scripts;
 
 pub use arrival::Cue;
 pub use awake_draws::draws_of_a_copy;
-pub use guest::Guided;
+pub use guest::{Guided, map_info_of_an_animation, rounded_key, stand_up, turned_toward};
 pub use level::{Frame, Happening, Level, Look, Luck, MapSound, Materials, State};
 pub use people::People;
 pub use picture_noise::PictureNoise;
@@ -94,10 +94,30 @@ enum Change {
     Size,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Side {
+    #[default]
+    Alone,
+    Host,
+    Guest,
+    Server,
+}
+
+impl Side {
+    pub fn is_online(self) -> bool {
+        self != Self::Alone
+    }
+
+    pub fn makes_shared_things(self) -> bool {
+        matches!(self, Self::Alone | Self::Server)
+    }
+}
+
 #[derive(Clone)]
 pub struct Stage {
     pub scene: Scene,
     pub random: UnityRandom,
+    pub side: Side,
     pub left_out: Vec<String>,
     constant_forces: Vec<(BodyId, ConstantForce)>,
 }
@@ -171,7 +191,7 @@ impl Stage {
         for (met, mask) in scene.layers_met.iter_mut().zip(&settings.layer_masks) {
             *met = *mask;
         }
-        Self { scene, random: UnityRandom::new(0), left_out: vec![], constant_forces: vec![] }
+        Self { scene, random: UnityRandom::new(0), side: Side::default(), left_out: vec![], constant_forces: vec![] }
     }
 
     pub fn add(&mut self, tree: &Tree, place: Option<Transform>) -> Vec<Option<BodyId>> {

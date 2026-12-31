@@ -32,7 +32,7 @@ pub trait Body {
     fn places_of_the_limbs(&self, player: usize) -> Vec<Vec3>;
     fn place_of_the_hip(&self, player: usize) -> Vec3;
     fn velocity_of_the_hip(&self, player: usize) -> Vec3;
-    fn set_is_kinematic(&mut self, player: usize, limb: usize, is_kinematic: bool);
+    fn hold_the_limbs(&mut self, player: usize, are_held: bool);
     fn add_force(&mut self, player: usize, limb: usize, force: Vec3, mode: PushKind);
 
     fn look_rotation(&self, player: usize) -> [f32; 2];

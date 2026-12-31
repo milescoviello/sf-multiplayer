@@ -155,13 +155,13 @@ impl WeaponPickUp {
         }
         let toward = direction(away);
         let pushes = [(struck, toward * FORCE), (torso, toward * FORCE_ON_THE_TORSO)];
-        if brawl.is_network_match {
+        if stage.side.is_online() {
             let Some((fighter, Piece::Limb(limb))) = brawl.owners.get(&struck).copied() else { return };
             if !brawl.fighters[damager].controller.has_control {
                 return;
             }
             let kind = PushKind::VelocityChange;
-            let told = pushes.map(|(_, force)| Event::Pushed { fighter, limb, force, kind });
+            let told = pushes.map(|(_, force)| Event::Pushed { fighter, limb, force, kind, delays_syncing: false });
             brawl.fighters[damager].events.extend(told);
         }
         for (body, force) in pushes {
@@ -308,7 +308,7 @@ impl BodyPart {
         else {
             return;
         };
-        if brawl.is_network_match {
+        if stage.side.is_online() {
             if now > current_dead_time {
                 brawl.delay_by(body, lying, ASKS_AGAIN_AFTER);
                 brawl.fighters[index].events.push(Event::Reached { loose: body, weapon });
@@ -454,7 +454,8 @@ mod tests {
 
     #[test]
     fn a_thrown_weapon_hurts_once_and_its_thrower_only_later() {
-        let (mut stage, mut brawl, body) = ready_to_take(false, Toss::Flies { by: 0, aim: vec3(0.0, 0.0, -1.0) });
+        let (mut stage, mut brawl, body) =
+            ready_to_take(false, Toss::Flies { by: 0, aim: vec3(0.0, 0.0, -1.0), spins: false });
         let [own, other] = [0, 1].map(|player: usize| brawl.fighters[player].bodies[Limb::Torso as usize]);
         let mut hit = |struck: BodyId| {
             WeaponPickUp::on_collision_enter(&mut brawl, &mut stage, body, Some(struck), FAST);
@@ -466,7 +467,8 @@ mod tests {
 
     #[test]
     fn a_throw_at_a_weapon_pushes_that_weapon_and_the_torso_of_its_owner() {
-        let (mut stage, mut brawl, body) = ready_to_take(false, Toss::Flies { by: 0, aim: vec3(0.0, 0.0, -1.0) });
+        let (mut stage, mut brawl, body) =
+            ready_to_take(false, Toss::Flies { by: 0, aim: vec3(0.0, 0.0, -1.0), spins: false });
         crate::Fighting::pick_up_weapon(&mut brawl.fighters[1], &brawl.anatomy, &mut stage, SWORD, 0.02);
         if let Some(part) = brawl.fighters[1].held.as_mut().and_then(|held| held.body_part.as_mut()) {
             part.current_gun_hp = 100.0;

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
 use sf_maps::{Curve, Result, UnityRandom};
-use sf_physics::math::vec3;
+use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_stage::{Frame, Stage};
 
@@ -112,6 +112,21 @@ impl FromScript for Weapon {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NetworkShot {
+    pub from: Vec3,
+    pub toward: Vec3,
+    pub sync_index: Option<u16>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Fired {
+    pub weapon: usize,
+    pub from: Vec3,
+    pub toward: Vec3,
+    pub sync_index: Option<u16>,
+}
+
 impl Weapon {
     pub(crate) fn on_enable(
         mut held: Held,
@@ -187,7 +202,7 @@ impl Weapon {
         if fighter.own_weapon(weapon).is_some_and(|own| own.is_spamming) && fighter.fighting.counter > settings.cooldown
         {
             fighter.fighting.counter = 0.0;
-            Self::actually_shoot(fighter, anatomy, stage, weapon);
+            Self::actually_shoot(fighter, anatomy, stage, weapon, None);
         }
         let frame = fighter.frame;
         if let Some(own) = fighter.own_weapon(weapon) {
@@ -209,31 +224,36 @@ impl Weapon {
         }
     }
 
-    pub(crate) fn shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
+    pub(crate) fn shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, told: Option<NetworkShot>) {
         let Some(held) = &mut fighter.held else { return };
         let (weapon, settings) = (held.weapon, &anatomy.armory[held.weapon].settings);
         if settings.shoots_all_bullets {
             held.is_spamming = true;
         }
         if settings.shoot_delay == 0.0 {
-            Self::actually_shoot(fighter, anatomy, stage, weapon);
+            Self::actually_shoot(fighter, anatomy, stage, weapon, told);
         } else {
-            held.shoots_after.push(settings.shoot_delay);
+            held.shoots_after.push((settings.shoot_delay, told));
         }
     }
 
     pub(crate) fn shoot_after_delay(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
         let Some(held) = &mut fighter.held else { return };
         let weapon = held.weapon;
-        held.shoots_after.iter_mut().for_each(|left| *left -= seconds);
-        let waiting = held.shoots_after.len();
-        held.shoots_after.retain(|left| *left > 0.0);
-        for _ in held.shoots_after.len()..waiting {
-            Self::actually_shoot(fighter, anatomy, stage, weapon);
+        held.shoots_after.iter_mut().for_each(|(left, _)| *left -= seconds);
+        let due: Vec<_> = held.shoots_after.extract_if(.., |(left, _)| *left <= 0.0).collect();
+        for (_, told) in due {
+            Self::actually_shoot(fighter, anatomy, stage, weapon, told);
         }
     }
 
-    fn actually_shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize) {
+    fn actually_shoot(
+        fighter: &mut Fighter,
+        anatomy: &Anatomy,
+        stage: &mut Stage,
+        weapon: usize,
+        told: Option<NetworkShot>,
+    ) {
         let armament = &anatomy.armory[weapon];
         let settings = &armament.settings;
         let Some(own) = fighter.own_weapon(weapon) else { return };
@@ -254,17 +274,24 @@ impl Weapon {
         let Some(own) = fighter.own_weapon(weapon) else { return };
         own.can_shoot = false;
         let place = own.object(&holder, armament.node);
-        let from = armament.muzzle.iter().rev().fold(place.clone(), |above, own| above.holding(*own)).place().position;
-        let forward = turn_vector(place.place().rotation, FORWARD);
-        let mut off = || stage.random.between(-settings.spread, settings.spread);
-        let mut toward = vec3(0.0, forward.y + off(), forward.z + off());
+        let muzzle = armament.muzzle.iter().rev().fold(place.clone(), |above, own| above.holding(*own));
+        let (from, mut toward) = if let Some(told) = told {
+            (told.from, told.toward)
+        } else {
+            let forward = turn_vector(place.place().rotation, FORWARD);
+            let mut off = || stage.random.between(-settings.spread, settings.spread);
+            (muzzle.place().position, vec3(0.0, forward.y + off(), forward.z + off()))
+        };
         if settings.shoots_where_aimed {
             toward = fighter.aim.forward;
         }
         toward.x = 0.0;
         fighter.recoil_of(anatomy, &mut stage.scene, weapon, toward);
-        fighter.fired.push((weapon, [from, toward]));
+        let sync_index = told.and_then(|told| told.sync_index);
+        fighter.fired.push(Fired { weapon, from, toward, sync_index });
         fighter.play_a_shot(&mut stage.random, weapon, settings);
-        fighter.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
+        if told.is_none() {
+            fighter.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
+        }
     }
 }

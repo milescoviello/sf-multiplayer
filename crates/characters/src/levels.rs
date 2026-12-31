@@ -2,7 +2,7 @@ use sf_maps::{Part, Tree};
 use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
 use sf_physics::unity::{pose_rotation, stored_rotation};
-use sf_stage::{Frame, Happening, Level, Luck, People, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, People, Side, Stage};
 
 use crate::devices::Source;
 use crate::fighter::{Brawl, Piece};
@@ -20,6 +20,7 @@ pub enum Thing {
 #[derive(Clone, Debug)]
 pub enum News {
     Spawned { thing: Thing, spawnable: usize, place: Transform, is_shared: bool },
+    AsksForASpawn { spawnable: usize, at: Vec3, degrees: Vec3, is_shared: bool },
     Happened { level: u64, what: Happening },
     BossWeaponIsGone { ability: usize },
 }
@@ -33,7 +34,7 @@ impl Brawl {
     }
 
     pub fn load(&mut self, stage: &mut Stage, map: &Tree) {
-        let level = Level::load(stage, map, self.luck(), self.plays_as_guest);
+        let level = Level::load(stage, map, self.luck());
         self.killing_floors = killing_floor::all_of(&level);
         self.levels.insert(MAP, level);
     }
@@ -74,7 +75,7 @@ impl Brawl {
 
     pub(crate) fn tell_who_is_who(&self, level: &mut Level) {
         level.people.clone_from(&self.people);
-        (level.is_fight_on, level.is_online) = (self.is_fight_on, self.is_network_match);
+        level.is_fight_on = self.is_fight_on;
     }
 
     pub(crate) fn prepare_the_levels(&mut self) {
@@ -117,9 +118,14 @@ impl Brawl {
         while let Some((id, happened)) = self.what_happened_first() {
             for what in happened {
                 match what {
-                    Happening::Spawn { spawnable, place, is_shared, removed_off_screen } => {
+                    Happening::Spawn { spawnable, place, degrees, is_shared, removed_off_screen } => {
                         let spawnable = usize::from(spawnable);
-                        let thing = self.makes_shared_things.then(|| self.spawn(stage, spawnable, place)).flatten();
+                        if stage.side == Side::Host {
+                            let at = place.position;
+                            self.news.push(News::AsksForASpawn { spawnable, at, degrees, is_shared });
+                        }
+                        let makes = stage.side.makes_shared_things();
+                        let thing = makes.then(|| self.spawn(stage, spawnable, place)).flatten();
                         if removed_off_screen && let Some(Thing::Level(id)) = thing {
                             self.levels.get_mut(&id).into_iter().for_each(Level::remove_off_screen);
                         }

@@ -8,7 +8,7 @@ use sf_maps::{
     Joint, Key, Makes, Motion, Node, Part, PhysicsSettings, Shape, Snake, SpawnObject, Surface, Tree,
 };
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_stage::{Level, Luck, Stage};
+use sf_stage::{Level, Luck, Side, Stage};
 
 const MOMENT: Moment = Moment { seconds: 1.0 / 60.0, real_seconds: 1.0 / 60.0 };
 const BLAST: Explosion = Explosion {
@@ -238,9 +238,24 @@ fn a_snake_chases_and_bites_the_nearest_and_dies_of_a_blast() {
 }
 
 #[test]
+fn a_host_calls_a_snake_off_after_a_second_before_it_names_the_next_player() {
+    let mut field = Field::new(snake(), &[0.0]);
+    field.stage.side = Side::Host;
+    let id = field.make(Source::Spawned(0), vec3(0.0, 1.0, 4.0), None);
+    field.pass(60);
+    assert_eq!(field.brawl.new_snake_targets.first(), Some(&(id, Some(0))));
+    field.brawl.new_snake_targets.clear();
+    if let Some(snake) = field.brawl.devices.get_mut(&id).and_then(|device| device.snake.as_mut()) {
+        snake.ai.target = Some(0);
+    }
+    field.pass(90);
+    assert_eq!(field.brawl.new_snake_targets[..2], [(id, None), (id, Some(0))]);
+}
+
+#[test]
 fn online_a_snake_waits_to_be_told_whom_to_chase() {
     let mut field = Field::new(snake(), &[0.0]);
-    field.brawl.makes_shared_things = false;
+    field.stage.side = Side::Guest;
     let id = field.make(Source::Spawned(0), vec3(0.0, 1.0, 4.0), None);
     field.pass(60);
     let target = |field: &Field| field.brawl.devices[&id].snake.as_ref().and_then(|snake| snake.ai.target);
@@ -419,7 +434,7 @@ fn online_the_shooter_asks_the_server_for_a_black_hole() {
     let mut field = Field::new(hole(), &[0.0]);
     let shot = &mut Arc::make_mut(&mut field.brawl.anatomy.armory)[GUN].shot;
     shot.iter_mut().flat_map(|shot| &mut shot.flights).for_each(|flight| flight.on_hit.makes = Some(0));
-    field.brawl.makes_shared_things = false;
+    field.stage.side = Side::Guest;
     field.stage.add(&ground([0.0, 3.0, 8.0], [10.0, 6.0, 1.0]), None);
     field.brawl.fire(&mut field.stage, 0, GUN, vec3(0.0, 3.0, 2.0), vec3(0.0, 0.0, 1.0));
     field.pass(20);

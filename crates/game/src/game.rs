@@ -1,22 +1,31 @@
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use sf_characters::{Brawl, Damage, Event, HealthHandler, Input, Limb, Moment, START, SetMovementAbility};
 use sf_maps::{StartScene, UnityRandom};
+use sf_physics::BodyId;
 use sf_physics::math::{Transform, Vec3};
 use sf_stage::{PictureNoise, Stage};
 use sf_world::GameFiles;
 
-use crate::controller_handler::{Controller, ControllerHandler, Device, MAX_PLAYERS};
+use crate::callback::Thrown;
+use crate::controller_handler::{ControllerHandler, Device, MAX_PLAYERS};
 use crate::crown::Crown;
+use crate::elsewhere::OnScreen;
 use crate::game_manager::GameManager;
 use crate::hoard_handler::HoardHandler;
 use crate::level_selection::LevelSelection;
+use crate::map_info_syncable_base::MapInfoSyncableBase;
 use crate::map_selection_handler::MapSelectionHandler;
-use crate::multiplayer_manager::MultiplayerManager;
+use crate::multiplayer_manager::{MultiplayerManager, Shared, joining};
+use crate::network_player::NetworkPlayer;
+use crate::network_player::packages::ProjectilePackage;
+use crate::network_syncable_object::NetworkSyncableObject;
 use crate::online_box::OnlineBox;
 use crate::online_room::OnlineRoom;
-use crate::options_holder::OptionsHolder;
+use crate::options_holder::{OptionsHolder, Preferences};
 use crate::stat_level::StatLevel;
+use crate::steam::SteamRequest;
 use crate::time_handler::TimeHandler;
 use crate::time_manager::TimeManager;
 use crate::travel::Moving;
@@ -36,7 +45,7 @@ pub struct Passed {
     pub pause_time: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Happening {
     Won { winner: Option<usize>, text: Option<usize>, sound: usize },
     MapLoads,
@@ -49,6 +58,7 @@ pub enum Happening {
     CountsDown,
     LeftATrail { player: usize, moved_by: Vec3 },
     GoesOnline { hosts: bool },
+    OnScreen(OnScreen),
 }
 
 #[derive(Clone)]
@@ -57,6 +67,7 @@ pub struct Game {
     pub stage: Stage,
     pub brawl: Brawl,
     pub options: OptionsHolder,
+    pub preferences: Preferences,
     pub time: TimeHandler,
     pub manager: GameManager,
     pub hoard_handler: HoardHandler,
@@ -67,6 +78,23 @@ pub struct Game {
     pub online_room: OnlineRoom,
     pub online_boxes: Vec<OnlineBox>,
     pub multiplayer_manager: MultiplayerManager,
+    pub network_players: BTreeMap<usize, NetworkPlayer>,
+    pub syncables: BTreeMap<Shared, NetworkSyncableObject>,
+    pub steam_requests: Vec<SteamRequest>,
+    pub thrown: Vec<Thrown>,
+    pub(crate) projectile_packages: BTreeMap<usize, Vec<ProjectilePackage>>,
+    pub(crate) numbers_of_new_snakes: BTreeMap<usize, VecDeque<u16>>,
+    pub(crate) weapon_spawn_ids: BTreeMap<Shared, u16>,
+    pub(crate) all_rigid_bodies: BTreeMap<Shared, Vec<BodyId>>,
+    pub(crate) rigid_body_indexes: BTreeMap<BodyId, u8>,
+    pub(crate) map_info_syncables: Vec<MapInfoSyncableBase>,
+    pub(crate) doomed: Vec<Shared>,
+    pub(crate) stops_syncing: Vec<Shared>,
+    pub(crate) news_heard: usize,
+    pub(crate) bursts_heard: usize,
+    pub(crate) box_that_closes: Option<usize>,
+    pub(crate) has_joined: bool,
+    pub(crate) disconnect_timer: f32,
     pub crown: Crown,
     pub stat_level: Option<StatLevel>,
     pub(crate) stat_level_at: Option<(u64, usize)>,
@@ -104,10 +132,28 @@ impl Game {
             weapon_selection_handler: WeaponSelectionHandler::of_the_game(&files.pack, "")?,
             online_room: OnlineRoom::new(door),
             online_boxes: start.online_boxes.iter().copied().map(OnlineBox::new).collect(),
-            multiplayer_manager: MultiplayerManager::new(),
+            multiplayer_manager: MultiplayerManager::with_spawnables(&brawl.anatomy.makes.spawnables),
+            network_players: BTreeMap::new(),
+            syncables: BTreeMap::new(),
+            steam_requests: vec![],
+            thrown: vec![],
+            projectile_packages: BTreeMap::new(),
+            numbers_of_new_snakes: BTreeMap::new(),
+            weapon_spawn_ids: BTreeMap::new(),
+            all_rigid_bodies: BTreeMap::new(),
+            rigid_body_indexes: BTreeMap::new(),
+            map_info_syncables: vec![],
+            doomed: vec![],
+            stops_syncing: vec![],
+            news_heard: 0,
+            bursts_heard: 0,
+            box_that_closes: None,
+            has_joined: false,
+            disconnect_timer: 0.0,
             stage,
             brawl,
             options: OptionsHolder::default(),
+            preferences: Preferences::new(),
             time: TimeHandler::default(),
             controller_handler: ControllerHandler::default(),
             level_selection,
@@ -152,6 +198,7 @@ impl Game {
         self.realtime += f64::from(passed.realtime_seconds);
         self.realtime_seconds = passed.realtime_seconds;
         self.load_the_scene_asked_for();
+        self.start_what_was_made();
         self.pass_the_fixed_steps(passed);
         self.unscaled_seconds = passed.unscaled_seconds;
     }
@@ -164,6 +211,9 @@ impl Game {
         self.brawl.blasts.clear();
         self.brawl.scorches.clear();
         self.brawl.news.clear();
+        (self.news_heard, self.bursts_heard) = (0, 0);
+        self.steam_requests.clear();
+        self.thrown.clear();
     }
 
     fn pass_the_fixed_steps(&mut self, passed: &Passed) {
@@ -173,7 +223,7 @@ impl Game {
             self.brawl.put_objects_back_to_their_bodies(&mut self.stage);
             self.move_the_maps();
             self.tell_the_fight_what_is_on();
-            self.lerp_the_dummies();
+            self.fixed_update_the_network_players();
             self.brawl.step(&mut self.stage);
             self.hear_the_events();
         }
@@ -209,6 +259,7 @@ impl Game {
     pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {
         self.let_the_mouse_cast_its_ray();
         self.brawl.show_objects_between_steps(&mut self.stage, self.clock.share_of_a_step());
+        self.listen_to_the_others();
         let are_presses_lost = self.were_the_buttons_read_already();
         for (device, input) in &controls.inputs {
             if let Some(player) = self.controller_handler.players.iter_mut().find(|player| player.device == *device) {
@@ -229,7 +280,7 @@ impl Game {
         self.update_the_online_boxes(seconds);
         self.multiplayer_manager.packet_handler.statistics.update(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };
-        self.brawl.update(&mut self.stage, moment);
+        self.update_the_fight(moment);
         self.move_the_players(seconds, false);
         self.brawl.go_on_grabbing(&mut self.stage);
         self.hear_the_events();
@@ -237,9 +288,21 @@ impl Game {
             self.let_players_join(&controls.pressed);
         }
         self.go_on_with_the_routines();
+        joining::go_on(self, seconds);
         self.move_the_players(seconds, true);
         self.update_the_stat_level(seconds);
         self.unfinished_seconds = Some(seconds);
+    }
+
+    fn update_the_fight(&mut self, moment: Moment) {
+        let underway = self.brawl.start_the_update(&mut self.stage, moment);
+        for player in 0..self.brawl.fighters.len() {
+            self.brawl.update_up_to_the_controller(&mut self.stage, player, &underway);
+            self.update_a_network_player(player);
+            self.brawl.update_from_the_controller_on(&mut self.stage, player, &underway);
+        }
+        self.update_the_synced_objects(moment.seconds);
+        self.brawl.finish_the_update(&mut self.stage, underway);
     }
 
     /// The game reads the buttons once more when a map has loaded, before any player looks at them. What was pressed since
@@ -252,6 +315,7 @@ impl Game {
         self.brawl.resume_coroutines(&mut self.stage);
         self.hear_the_events();
         self.brawl.late_update(&mut self.stage);
+        self.late_update_the_synced_objects();
         self.picture_noise = self.stage.draw_the_noise_of_the_picture();
     }
 
@@ -282,11 +346,13 @@ impl Game {
         self.brawl.health_options = self.options.health();
         self.brawl.picks_up_with_full_hands = self.options.pickup == 1;
         self.brawl.time_scale = self.time.time_scale;
-        let plays_here =
-            |player: &&Controller| player.network.is_some() && !matches!(player.device, Device::Elsewhere(_));
-        let plays_here = self.controller_handler.players.iter().find(plays_here).map(|player| player.fighter);
+        self.stage.side = self.side();
+        self.brawl.ends_with_the_last_one = !self.is_network_match();
+        let here = self.network_players.keys().filter(|player| self.brawl.fighters[**player].controller.has_control);
+        let here: Vec<usize> = here.copied().collect();
         for level in self.brawl.levels.values_mut() {
-            (level.is_in_the_menu, level.plays_here) = (self.manager.still_in_menu, plays_here);
+            level.is_in_the_menu = self.manager.still_in_menu;
+            level.plays_here.clone_from(&here);
         }
     }
 
@@ -298,7 +364,9 @@ impl Game {
         if has_a_new_boss {
             self.count_everyone_as_alive();
         }
+        self.tell_what_happened();
         for (player, event) in &heard {
+            self.tell_the_others(*player, event);
             if *event == Event::Died {
                 self.kill_player(*player);
             }

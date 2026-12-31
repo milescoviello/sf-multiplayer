@@ -543,14 +543,35 @@ pub struct Joint {
 pub struct Synced {
     pub index: u16,
     pub send_rate: f32,
+    pub allow_force_from_client: bool,
+    pub hard_sync: bool,
     pub sync_rotation: bool,
     pub only_initial_state: bool,
+    pub uses_move_along_path: bool,
+    pub disables_bodies_on_init: bool,
     pub stops_when_kinematic: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+impl Default for Synced {
+    fn default() -> Self {
+        Self {
+            index: 0,
+            send_rate: 5.0,
+            allow_force_from_client: true,
+            hard_sync: false,
+            sync_rotation: true,
+            only_initial_state: false,
+            uses_move_along_path: true,
+            disables_bodies_on_init: true,
+            stops_when_kinematic: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Destructible {
     pub index: u16,
+    pub allow_force_from_client: bool,
     pub threshold: f32,
     pub simple: bool,
     pub event: bool,

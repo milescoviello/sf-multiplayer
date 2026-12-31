@@ -6,16 +6,17 @@ use sf_physics::math::{Transform, Vec3, vec3};
 use sf_physics::script::direction;
 use sf_physics::unity::Object;
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::{Frame, Happening, Level, Luck, Stage};
+use sf_stage::{Frame, Happening, Level, Luck, Side, Stage};
 
 use crate::anatomy::Limb;
 use crate::beam::Beam;
 use crate::black_hole::BlackHole;
 use crate::explosion::Explosion;
-use crate::fighter::{Brawl, Piece};
+use crate::fighter::{Brawl, Event, Piece, PushKind};
 use crate::glue::Glue;
 use crate::health_handler::{Damage, HealthHandler};
 use crate::kill_all_out_of_range;
+use crate::levels::News;
 use crate::snake::Mind;
 use crate::sticky_object::StickyObject;
 use crate::trigger_damage_once::TriggerDamageOnce;
@@ -354,8 +355,12 @@ impl Brawl {
                     Happening::Make { effect, place, .. } => {
                         self.make(stage, Source::Effect(usize::from(effect)), place, by);
                     }
-                    Happening::Spawn { spawnable, place, .. } if self.makes_shared_things => {
+                    Happening::Spawn { spawnable, place, .. } if stage.side.makes_shared_things() => {
                         self.make(stage, Source::Spawned(usize::from(spawnable)), place, by);
+                    }
+                    Happening::Spawn { spawnable, place, degrees, is_shared, .. } if stage.side == Side::Host => {
+                        let (spawnable, at) = (usize::from(spawnable), place.position);
+                        self.news.push(News::AsksForASpawn { spawnable, at, degrees, is_shared });
                     }
                     Happening::Shake(toward) => self.shakes.push(toward),
                     Happening::Carry { body, by } => self.carry(stage, body, by),
@@ -400,11 +405,22 @@ impl Brawl {
             let torso = self.fighters[target].bodies[Limb::Torso as usize];
             let away = stage.scene.bodies[torso].pose().position - stage.scene.place_of_the_object(body).position;
             let toward = direction(away);
-            stage.scene.bodies[torso].shove(toward * push, Push::Velocity);
+            self.push_away(stage, (target, torso), toward * push);
             stage.scene.bodies[body].shove(-toward * recoil, Push::Velocity);
         }
         if let Some(other) = other {
             self.glue_to(stage, id, other);
+        }
+    }
+
+    /// Online the game tells the others of this push and leaves it out where it was dealt.
+    fn push_away(&mut self, stage: &mut Stage, (target, torso): (usize, BodyId), force: Vec3) {
+        if stage.side.is_online() {
+            let (limb, kind) = (Limb::Torso, PushKind::VelocityChange);
+            let pushed = Event::Pushed { fighter: target, limb, force, kind, delays_syncing: false };
+            self.fighters[target].events.push(pushed);
+        } else {
+            stage.scene.bodies[torso].shove(force, Push::Velocity);
         }
     }
 }

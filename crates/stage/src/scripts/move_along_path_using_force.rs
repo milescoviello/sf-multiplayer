@@ -56,7 +56,7 @@ impl Script for MoveAlongPathUsingForce {
         let multiplier = self.own.force_multipliers.get(self.current_target_id).copied().unwrap_or(1.0);
         let force = way * multiplier * speed_change_multiplier * seconds * self.own.force;
         moment.stage.scene.bodies[rig].shove(force, Push::Acceleration);
-        if moment.is_guest {
+        if moment.is_guest() {
             return;
         }
         if distance(here, self.positions[self.current_target_id]) < 1.0 {

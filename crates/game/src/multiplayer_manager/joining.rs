@@ -139,7 +139,7 @@ pub fn on_init_from_server(game: &mut impl Elsewhere, data: &[u8]) {
         let data = data.to_vec();
         game.manager().routines.push(Routine::InitDataFromServer { until, box_is_closed: false, data });
     } else {
-        init_data_from_server_recieved(game, data);
+        _ = init_data_from_server_recieved(game, data);
     }
 }
 
@@ -195,10 +195,10 @@ impl Welcome {
     }
 }
 
-fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) {
+fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) -> Result<(), Thrown> {
     game.kill_all_players();
     let (seat_count, own) = (game.manager().connected_clients.len(), game.manager().steam.own);
-    let Some(welcome) = Welcome::read(data, seat_count, own) else { return };
+    let welcome = Welcome::read(data, seat_count, own).ok_or(Thrown::EndOfTheMessage)?;
     let is_private = game.manager().matchmaking_handler.lobby_type != LobbyType::Public;
     game.set_last_map_number(welcome.map.clone());
     let is_in_lobby = game.is_in_lobby();
@@ -208,7 +208,7 @@ fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) {
         }
         game.manager().connected_clients[seat] = Some(ConnectedClientData::new(client));
         let Some(stats) = stats else { continue };
-        let player = spawn_player_dummy(game, seat);
+        let player = spawn_player_dummy(game, seat)?;
         if is_private {
             game.set_stats_of(player, stats);
         }
@@ -216,6 +216,7 @@ fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) {
     for (weapon_spawn_id, sync_index, weapon_id) in welcome.weapons {
         if weapon_id != NO_WEAPON {
             let weapon = game.instantiate_weapon(WeaponToMake::WithOverflow(weapon_id), Vec3::ZERO, None);
+            let weapon = weapon.ok_or(Thrown::NullReference)?;
             on_weapon_there(game, weapon, weapon_spawn_id, sync_index, true);
         }
     }
@@ -246,6 +247,7 @@ fn init_data_from_server_recieved(game: &mut impl Elsewhere, data: &[u8]) {
     if !needs_to_download_maps {
         game.stop_loading();
     }
+    Ok(())
 }
 
 fn welcome_to_the_room(game: &mut impl Elsewhere, is_private: bool) {
@@ -388,7 +390,7 @@ pub fn go_on(game: &mut impl Elsewhere, delta_time: f32) {
                 game.manager().routines.push(Routine::InitDataFromServer { until, box_is_closed: true, data });
             }
             Routine::HostInit { .. } => become_the_host(game),
-            Routine::InitDataFromServer { data, .. } => init_data_from_server_recieved(game, &data),
+            Routine::InitDataFromServer { data, .. } => _ = init_data_from_server_recieved(game, &data),
         }
     }
 }

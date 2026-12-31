@@ -52,12 +52,12 @@ OnlineRoom.GoBack	own	crates/game/src/online_room.rs::OnlineRoom::go_back	missin
 OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with
 OnlineBox.Start	inline	crates/game/src/online_box.rs::OnlineBox::new	finds the other parts of the game
 OnlineBox.CheckPlayers	port	crates/game/src/online_box.rs::Game::check_players
-OnlineBox.Update	own	crates/game/src/online_box.rs::Game::update_a_box	missing: the time until it gives up; has tests
-OnlineBox.Awake	missing
-OnlineBox.Joined	missing
-OnlineBox.StartLoading	missing
-OnlineBox.TickDisconnectTimer	missing
-OnlineBox.PlayBoxAnimation	missing
+OnlineBox.Update	port	crates/game/src/online_box.rs::Game::update_a_box	has tests
+OnlineBox.Awake	inline	crates/game/src/game.rs::Game::new	nobody has joined and no time has passed
+OnlineBox.Joined	port	crates/game/src/elsewhere/mod.rs::Game::box_joined
+OnlineBox.StartLoading	port	crates/game/src/online_box.rs::Game::start_loading
+OnlineBox.TickDisconnectTimer	port	crates/game/src/online_box.rs::Game::tick_disconnect_timer
+OnlineBox.PlayBoxAnimation	port	crates/game/src/online_box.rs::Game::play_the_animation_of_the_box
 LoadingScreenManager..ctor	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	the values a script starts with
 LoadingScreenManager.Awake	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one
 LoadingScreenManager.get_Instance	inline	crates/client/src/loading_screen_manager.rs::LoadingScreenManager::new	there is one

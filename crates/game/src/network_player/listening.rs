@@ -195,7 +195,7 @@ fn sync_client_weapon_throw(game: &mut impl Elsewhere, player: usize, data: &[u8
 
 fn sync_client_state(game: &mut impl Elsewhere, player: usize, data: &[u8]) -> Result<(), Thrown> {
     if !std::mem::replace(&mut game.network_player(player).has_recieved_first_package, true) {
-        super::hold_the_limbs(game, player, false);
+        game.hold_the_limbs(player, false);
         game.network_player(player).is_active = true;
     }
     let (position, weapon) = read_state(data)?;

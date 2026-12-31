@@ -20,8 +20,10 @@ pub trait Things {
     fn move_object(&mut self, object: Shared, place: Vec3);
     fn turn_object(&mut self, object: Shared, from: Vec3, toward: Vec3, radians: f32);
 
+    fn init_rigid_bodies(&mut self, object: Shared);
     fn count_of_bodies(&self, object: Shared) -> usize;
     fn is_kinematic(&self, object: Shared) -> bool;
     fn set_body_kinematic(&mut self, object: Shared, body: usize, is_kinematic: bool);
     fn add_force_to_body(&mut self, object: Shared, body: usize, force: Vec3, mode: PushKind);
+    fn network_force_destruction(&mut self, object: Shared, force: Vec3, multiplier: f32);
 }

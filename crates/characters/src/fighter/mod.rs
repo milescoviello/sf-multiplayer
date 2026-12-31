@@ -15,8 +15,8 @@ use sf_stage::{Frame, Stage};
 
 pub use aim::Aim;
 pub use arms::Held;
-pub use brawl::Brawl;
 pub(crate) use brawl::FIRST_LAYER;
+pub use brawl::{Brawl, Underway};
 pub use remote::{PushKind, Report, Stance};
 
 use crate::anatomy::{Anatomy, Limb};
@@ -32,6 +32,7 @@ use crate::one_shot::OneShot;
 use crate::set_color_when_damaged::SetColorWhenDamaged;
 use crate::set_movement_ability::SetMovementAbility;
 use crate::stay_in_dimension::StayInDimension;
+use crate::weapon::Fired;
 use crate::wings::Wings;
 use crate::{
     CharacterInformation, CheckForGroundCollision, Fighting, GrabHandler, Movement, PunchForce, RigidbodySettings,
@@ -75,7 +76,6 @@ pub(crate) struct Statics {
     pub time_scale: f32,
     pub time: f32,
     pub is_paused: bool,
-    pub pause_time: f32,
     pub is_typing: bool,
     pub is_network_match: bool,
     pub can_die: bool,
@@ -104,7 +104,7 @@ pub enum Event {
     Blocked { target: usize, force: Vec3 },
     Deflected { target: usize },
     Opened { spawnable: usize, at: Vec3, degrees: Vec3 },
-    Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind },
+    Pushed { fighter: usize, limb: Limb, force: Vec3, kind: PushKind, delays_syncing: bool },
     Died,
     BecameTheBoss,
     PhaseBegan,
@@ -128,10 +128,8 @@ pub struct Fighter {
     pub(crate) takes: Option<usize>,
     pub(crate) tossed: Option<Loose>,
     pub(crate) emptied: Option<(BodyId, Empty)>,
-    pub(crate) is_network_match: bool,
-    pub(crate) fired: Vec<(usize, [Vec3; 2])>,
+    pub(crate) fired: Vec<Fired>,
     pub(crate) frame: Frame,
-    pub asks_before_throwing: bool,
     pub random_at_its_death: Option<UnityRandom>,
     pub held: Option<Held>,
     pub(crate) is_held_still: bool,
@@ -181,10 +179,8 @@ impl Fighter {
             takes: None,
             tossed: None,
             emptied: None,
-            is_network_match: false,
             fired: vec![],
             frame: Frame::of(0.0),
-            asks_before_throwing: false,
             random_at_its_death: None,
             held: None,
             is_held_still: false,
@@ -235,16 +231,16 @@ impl Fighter {
         self.info.ground_checkers.iter_mut().for_each(CheckForGroundCollision::fixed_update);
     }
 
-    pub(super) fn every_frame(
+    /// `NetworkPlayer` updates between these two halves: what it hears counts for the `Controller` of the same frame.
+    pub(super) fn update_up_to_the_controller(
         &mut self,
         anatomy: &Anatomy,
         stage: &mut Stage,
-        moment: Moment,
+        frame: Frame,
         acts: bool,
-        statics: &Statics,
     ) {
-        let Moment { seconds, real_seconds } = moment;
-        self.frame = Frame { seconds, unscaled_seconds: real_seconds, pause_time: statics.pause_time };
+        let Frame { seconds, .. } = frame;
+        self.frame = frame;
         self.held.iter_mut().for_each(|held| held.has_just_come_on = false);
         if self.is_disarmed {
             Fighting::drop_weapon(self, anatomy, stage);
@@ -255,6 +251,16 @@ impl Fighter {
         Rotation::update(self, anatomy, &mut stage.scene, seconds);
         RigidbodySettings::update(self);
         self.do_as_told(anatomy, stage, acts);
+    }
+
+    pub(super) fn update_from_the_controller_on(
+        &mut self,
+        anatomy: &Anatomy,
+        stage: &mut Stage,
+        Moment { seconds, real_seconds }: Moment,
+        acts: bool,
+        statics: &Statics,
+    ) {
         if acts && !self.info.is_dead {
             Controller::update(self, anatomy, stage, seconds, statics.is_typing);
         }

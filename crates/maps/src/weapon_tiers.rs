@@ -24,6 +24,10 @@ impl WeaponTiers {
         self.in_a_row().find(|name| number(name) == Some(weapon_index)).map(String::as_str)
     }
 
+    pub fn weapon_with(name: &str) -> Option<usize> {
+        without_its_ending(name).trim().to_ascii_lowercase().strip_prefix("gun")?.parse().ok()
+    }
+
     /// The game counts the third list without the first, so a newcomer gets another gun than the one that lies there.
     pub fn find_weapon_id_by_name(&self, weapon_name: &str) -> u8 {
         let lists =
@@ -48,6 +52,12 @@ impl WeaponTiers {
 #[cfg(test)]
 mod tests {
     use super::WeaponTiers;
+
+    #[test]
+    fn a_weapon_to_pick_up_is_named_after_the_gun_in_the_hand() {
+        let weapons = ["Gun5", "gun57", "Gun26 (3)", "Shield"].map(WeaponTiers::weapon_with);
+        assert_eq!(weapons, [Some(5), Some(57), Some(26), None]);
+    }
 
     #[test]
     fn a_gun_has_its_place_in_the_four_lists_as_its_number() {

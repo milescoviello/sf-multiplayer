@@ -76,8 +76,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   `crates/game/tests/online` takes the same steps in Rust. An object that is destroyed lives until the next `frame`.
   `mail CHANNEL USER BYTES` lets a packet arrive, `found LOBBY:VERSION` puts a lobby into the list, and `event` calls what
   the game registered with Steam for that event.
-  `seat0.` before a name calls the player of the first seat; `at-limb`, `speed`, `stick` and `shots` set its body. Exact
-  numbers are written as their bits.
+  `seat0.` before a name calls the player of the first seat; `at-limb`, `speed`, `stick` and `shots` set its body.
+  `thing NAME INDEX BODIES` makes an object that a host moves for everyone, with `snake`, `path` or `piece` behind it a snake,
+  a platform on a path or a piece that breaks, and `wake-part` a platform with a state of its own. Exact numbers are written
+  as their bits.
 - **Scripts:** `tools/game-runtime/run.sh "<game folder>/StickFight_Data" tools/script-recorder OUT_FILE` lets other scripts of
   the game take thousands of random steps the same way, menus with all their buttons included: `Tree.cs` stands in for
   objects inside each other, copies of them, and what is destroyed at the end of a frame. Each row is a script, its steps
@@ -112,6 +114,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   parts of its maps, the camera and the state of the random numbers. With
   `| cargo run -p sf-progress -- note matches` the result goes to
   `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
+  `cargo run --release -p sf-game --example two_games -- "<game folder>/StickFight_Data" [PING_MS] [ROUNDS] [SEED]` lets a
+  host and a guest play against each other at random, each in a `Game` of its own and joined by nothing but their messages.
+  It prints after each round how far apart the two saw a player and whether both count the same wins, kills and guns, and
+  at the end what a message made the game throw.
   `cargo run --release -p sf-game --example random_plays -- "<game folder>/StickFight_Data" FOLDER FIRST_SEED COUNT
   [--weapons]` writes COUNT plays for the recorder: two players that act at random for 1,100 steps on six maps each. They
   find what the kept matches do not show.

@@ -167,7 +167,7 @@ impl HealthHandler {
 
     pub fn take_damage(brawl: &mut Brawl, stage: &mut Stage, target: usize, own: Damage) -> bool {
         const BETWEEN_SENDS: f32 = 0.2;
-        let statics = brawl.statics();
+        let statics = brawl.statics(stage.side);
         let has_control = own.damager.is_none_or(|damager| brawl.fighters[damager].controller.has_control);
         if !has_control && own.dmg_type != DamageType::LocalDamage {
             return false;
@@ -201,7 +201,7 @@ impl HealthHandler {
         damage: f32,
         attacker: Option<usize>,
     ) {
-        let statics = brawl.statics();
+        let statics = brawl.statics(stage.side);
         let is_own_blow = attacker.is_some_and(|attacker| brawl.fighters[attacker].controller.has_control);
         let fighter = &mut brawl.fighters[target];
         let own = &mut fighter.health_handler;
@@ -241,12 +241,12 @@ impl HealthHandler {
         unscaled_time - self.death_flag_time < seconds
     }
 
-    pub fn forced_die(fighter: &mut Fighter, stage: &mut Stage, unscaled_time: f64) {
+    pub(crate) fn forced_die(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, unscaled_time: f64) {
         fighter.info.is_dead = true;
         (fighter.health_handler.first_death_flag, fighter.health_handler.death_flag_time) = (true, unscaled_time);
         fighter.block_handler.end_block();
         fighter.tell_the_death();
-        Fighting::dissarm(fighter, stage);
+        Fighting::drop_weapon_without_the_network(fighter, anatomy, stage);
     }
 
     /// The game draws from the clips for deaths, and counts those for falls.
@@ -261,10 +261,10 @@ impl HealthHandler {
         fighter.info.is_dead = true;
         Fighting::drop_weapon(fighter, anatomy, stage);
         fighter.play_one_shot(&mut stage.random, Clips::Deaths, fighter.health_handler.death_clips, 1.0);
-        fighter.events.push(Event::Died);
         if statics.is_network_match {
             fighter.tell_the_death();
         }
+        fighter.events.push(Event::Died);
         true
     }
 }
@@ -284,7 +284,7 @@ impl Fighter {
 
 #[cfg(test)]
 mod tests {
-    use sf_stage::Stage;
+    use sf_stage::{Side, Stage};
 
     use super::{Damage, HealthHandler, HealthOptions, KILLING_BLOW};
     use crate::puppet::two_players;
@@ -349,7 +349,7 @@ mod tests {
     fn more_health_makes_everyone_tougher() {
         let (_, mut brawl) = two_players(false);
         brawl.health_options = HealthOptions { hp: 200.0, regenerates: false };
-        let statics = brawl.statics();
+        let statics = brawl.statics(Side::Alone);
         assert_eq!(brawl.fighters[0].health_handler.lose(30.0, false, &statics), Some(15.0));
     }
 }

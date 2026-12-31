@@ -1,4 +1,5 @@
 use sf_maps::{Node, NodeId, Part};
+use sf_physics::BodyId;
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::script::{angle_degrees, direction, length, turn_vector};
 use sf_physics::unity::Object;
@@ -52,11 +53,11 @@ impl Guided {
         let up =
             turned_toward(turn_vector(rotation, UP), self.up, self.turns_by_degrees * RADIANS_FOR_A_DEGREE * seconds);
         let position = position + direction(self.way) * self.speed * seconds;
-        level.carry(stage, self.node, &Transform { position, rotation: standing(up) });
+        level.carry(stage, self.node, &Transform { position, rotation: stand_up(up) });
     }
 }
 
-fn turned_toward(from: Vec3, to: Vec3, at_most: f32) -> Vec3 {
+pub fn turned_toward(from: Vec3, to: Vec3, at_most: f32) -> Vec3 {
     let [from, to] = [from, to].map(|up| up.z.atan2(up.y));
     let whole = std::f32::consts::TAU;
     let missing = (to - from + 1.5 * whole).rem_euclid(whole) - 0.5 * whole;
@@ -64,12 +65,21 @@ fn turned_toward(from: Vec3, to: Vec3, at_most: f32) -> Vec3 {
     vec3(0.0, along, up)
 }
 
-fn standing(up: Vec3) -> Quat {
+pub fn stand_up(up: Vec3) -> Quat {
     let (sine, cosine) = (0.5 * up.z.atan2(up.y)).sin_cos();
     Quat { x: sine, y: 0.0, z: 0.0, w: cosine }
 }
 
 impl State {
+    pub fn to_bytes(self) -> Vec<u8> {
+        match self {
+            Self::Ghost { is_on } => vec![u8::from(is_on)],
+            Self::Path { target } => vec![target as u8],
+            Self::Pillar { value } => value.to_le_bytes().to_vec(),
+            Self::Animation { seconds } => seconds.to_le_bytes().to_vec(),
+        }
+    }
+
     fn read_like(self, told: &[u8]) -> Option<Self> {
         Some(match self {
             Self::Ghost { .. } => Self::Ghost { is_on: *told.first()? == 1 },
@@ -80,16 +90,68 @@ impl State {
     }
 }
 
-/// The game looks platforms up by this key, so it has to come out with the same bits on every machine.
-fn rounded_key(place: Vec3) -> [f32; 2] {
+/// The server looks platforms up by this key, so it has to come out with the same bits on every machine.
+pub fn rounded_key(start_place: [f32; 2]) -> [f32; 2] {
     let quantum = 1.0 / 0.01_f32;
-    [place.y, place.z].map(|value| (value * quantum).round_ties_even() / quantum)
+    start_place.map(|value| (value * quantum).round_ties_even() / quantum)
+}
+
+/// The game writes into a buffer that has room for the name as well, and sends all of it.
+pub fn map_info_of_an_animation(length_of_the_name: usize, seconds: f32) -> Vec<u8> {
+    let mut info = vec![length_of_the_name as u8];
+    info.extend(seconds.to_le_bytes());
+    info.resize(4 + length_of_the_name, 0);
+    info
 }
 
 impl Level {
-    pub fn keys_of_the_platforms(&self) -> Vec<(usize, [f32; 2])> {
+    pub fn start_places_of_the_platforms(&self) -> Vec<(usize, [f32; 2])> {
         let platforms = self.states().filter(|(_, state)| !matches!(state, State::Animation { .. }));
-        platforms.map(|(node, _)| (node, rounded_key(self.place_of(node).position))).collect()
+        let place = |node: usize| self.place_of(node).position;
+        platforms.map(|(node, _)| (node, [place(node).y, place(node).z])).collect()
+    }
+
+    pub fn sends_per_second(&self, platform: usize) -> Option<f32> {
+        self.tree.nodes[platform].parts.iter().find_map(|part| match part {
+            Part::GhostPlatform { send_rate, .. } | Part::Pillar { send_rate, .. } => Some(*send_rate),
+            Part::PathMover(mover) => Some(mover.send_rate),
+            _ => None,
+        })
+    }
+
+    pub fn state_of(&self, platform: usize) -> Option<State> {
+        self.states().find(|(node, _)| *node == platform).map(|(_, state)| state)
+    }
+
+    pub fn keys_of_the_platforms(&self) -> Vec<(usize, [f32; 2])> {
+        self.start_places_of_the_platforms().into_iter().map(|(node, place)| (node, rounded_key(place))).collect()
+    }
+
+    pub fn map_infos_of_the_animations(&self) -> Vec<Vec<u8>> {
+        let animations = self.states().filter_map(|(node, state)| match state {
+            State::Animation { seconds } => Some((self.tree.nodes[node].name.encode_utf16().count(), seconds)),
+            _ => None,
+        });
+        animations.map(|(length, seconds)| map_info_of_an_animation(length, seconds)).collect()
+    }
+
+    pub fn map_info_of_a_choice(&self, node: usize, chosen: &[usize]) -> Vec<u8> {
+        let length = self.tree.nodes[node].name.encode_utf16().count();
+        std::iter::once(&length).chain(chosen).map(|part| *part as u8).collect()
+    }
+
+    pub fn synced_nodes(&self) -> Vec<usize> {
+        self.in_the_order_of_the_file(|part| matches!(part, Part::Synced(_) | Part::Destructible(_)))
+    }
+
+    pub fn hold_a_body(&mut self, stage: &mut Stage, body: BodyId, on: bool) {
+        if let Some(node) = self.node_of(body) {
+            stage.set_kinematic(&mut self.tree, None, &mut self.added, (node, on));
+        }
+    }
+
+    pub fn bodies_from(&self, top: usize) -> Vec<BodyId> {
+        self.nodes_under(top).into_iter().filter_map(|node| self.added.bodies[node]).collect()
     }
 
     pub fn follow_the_host(&mut self, stage: &mut Stage, platform: usize, told: &[u8]) {
@@ -131,7 +193,7 @@ impl Level {
         moved.into_iter().map(Guided::new).collect()
     }
 
-    fn carry(&mut self, stage: &mut Stage, node: usize, place: &Transform) {
+    pub fn carry(&mut self, stage: &mut Stage, node: usize, place: &Transform) {
         let parent = self.tree.nodes[node].parent.map(|parent| object(&self.tree.nodes, None, parent as usize));
         let there = parent.unwrap_or_else(Object::world).local(place, local(&self.tree.nodes[node]).scale);
         stage.put(&mut self.tree, None, &self.added, (node, there));

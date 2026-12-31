@@ -52,12 +52,11 @@ impl Level {
         if self.luck.is_told() {
             return SetAside::default();
         }
-        let set_aside =
-            self.of_those_who_wake(under, |part| draws_when_it_starts(part, self.is_guest)).into_iter().map(|draw| {
-                let random = stage.random.clone();
-                stage.random.skip(draw.drawn);
-                ((draw.node, draw.place), random)
-            });
+        let set_aside = self.of_those_who_wake(under, draws_when_it_starts).into_iter().map(|draw| {
+            let random = stage.random.clone();
+            stage.random.skip(draw.drawn);
+            ((draw.node, draw.place), random)
+        });
         set_aside.collect()
     }
 
@@ -70,12 +69,12 @@ impl Level {
 
 pub(crate) type SetAside = BTreeMap<(usize, usize), UnityRandom>;
 
-fn draws_when_it_starts(part: &Part, is_guest: bool) -> Option<usize> {
+fn draws_when_it_starts(part: &Part) -> Option<usize> {
     match part {
         Part::ObjectSpawner { .. } => Some(1),
         Part::PlayRandomClip { clips } => Some(usize::from(*clips != 0)),
         Part::RandomMaterial { possible_materials } => Some(usize::from(*possible_materials != 0)),
-        Part::RandomObjects { .. } if !is_guest => Some(3),
+        Part::RandomObjects { .. } => Some(3),
         Part::RandomVariation { .. } => Some(4),
         _ => None,
     }

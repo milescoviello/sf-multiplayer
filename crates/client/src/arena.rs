@@ -195,7 +195,7 @@ impl Arena {
 
     pub fn is_active(&self, slot: u8) -> bool {
         let player = self.game.controller_handler.player_with_id(usize::from(slot));
-        player.and_then(|player| player.network.as_ref()).is_some_and(|own| own.is_active)
+        player.and_then(|player| self.game.network_players.get(&player.fighter)).is_some_and(|own| own.is_active)
     }
 
     pub fn damager_of(&self, slot: u8) -> Option<u8> {

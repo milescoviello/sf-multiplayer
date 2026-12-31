@@ -9,13 +9,12 @@ impl EnableObjectsPerPlayer {
         for object in objects {
             moment.set_active(*object as usize, false);
         }
-        if moment.is_guest {
-            return;
-        }
         let count = i32::try_from(objects.len()).unwrap_or(i32::MAX);
         let chosen: Vec<usize> = (0..3).map(|_| moment.draw_whole([0, count]) as usize).collect();
-        for place in &chosen {
-            moment.set_active(objects[*place] as usize, true);
+        if moment.stage.side.makes_shared_things() {
+            for place in &chosen {
+                moment.set_active(objects[*place] as usize, true);
+            }
         }
         moment.happened.push(Happening::Choose { node: moment.node, chosen });
     }

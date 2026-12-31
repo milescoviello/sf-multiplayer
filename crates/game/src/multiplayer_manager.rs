@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use sf_characters::{HealthHandler, MAP};
-use sf_maps::Part;
+use sf_characters::MAP;
+use sf_maps::{Part, Tree};
 use sf_physics::math::{Vec3, vec3};
 use sf_stage::{Guided, Level};
 
@@ -63,6 +63,15 @@ impl MultiplayerManager {
         Self { connected_clients: vec![None; MOST_PLAYERS], players: vec![None; MOST_PLAYERS], ..Self::default() }
     }
 
+    pub(crate) fn with_spawnables(spawnables: &[Tree]) -> Self {
+        let is_a_weapon = |own: &Tree| {
+            let mut parts = own.nodes.iter().take(1).flat_map(|node| &node.parts);
+            parts.any(|part| matches!(part, Part::WeaponPickup { .. }))
+        };
+        let object = |own: &Tree| NetworkSpawnable { name: own.name.clone(), is_a_weapon: is_a_weapon(own) };
+        Self { network_spawnable_objects: spawnables.iter().map(object).collect(), ..Self::new() }
+    }
+
     pub fn awake(&mut self) {
         self.matchmaking_handler.is_network_match = false;
         self.last_time_stamp = 0;
@@ -71,12 +80,12 @@ impl MultiplayerManager {
 
 impl Game {
     pub fn is_network_match(&self) -> bool {
-        self.brawl.is_network_match
+        self.multiplayer_manager.matchmaking_handler.is_network_match
     }
 
     pub fn on_scene_started(&mut self) {
-        (self.brawl.is_network_match, self.brawl.plays_as_guest) = (true, true);
-        (self.brawl.makes_shared_things, self.brawl.ends_with_the_last_one) = (false, false);
+        self.multiplayer_manager.matchmaking_handler.is_network_match = true;
+        self.stage.side = self.side();
         self.online_room.go_back();
     }
 
@@ -84,12 +93,12 @@ impl Game {
         self.remove_client(player_id);
         let fighter = self.brawl.join(&mut self.stage, place)?;
         self.brawl.fighters[fighter].controller.has_control = is_controlled_here;
-        self.brawl.fighters[fighter].asks_before_throwing = is_controlled_here;
         if !is_controlled_here {
             self.brawl.fighters[fighter].hold(&self.brawl.anatomy, &mut self.stage, true);
         }
         let device = if is_controlled_here { Device::Keyboard } else { Device::Elsewhere(player_id) };
-        self.controller_handler.seat(fighter, player_id, device, Some(NetworkPlayer::new(place)));
+        self.controller_handler.seat(fighter, player_id, device, true);
+        self.network_players.insert(fighter, NetworkPlayer::default());
         Some(fighter)
     }
 
@@ -103,7 +112,7 @@ impl Game {
         };
         let Some(fighter) = self.on_player_spawned(player_id, place, is_controlled_here) else { return };
         if waits {
-            HealthHandler::forced_die(&mut self.brawl.fighters[fighter], &mut self.stage, self.realtime);
+            self.brawl.forced_die(&mut self.stage, fighter, self.realtime);
         } else {
             self.revive_player(fighter, true);
         }
@@ -129,8 +138,8 @@ impl Game {
     }
 
     pub(crate) fn note_what_the_map_shares(&mut self) {
-        let Some(map) = self.brawl.levels.get(&MAP).filter(|_| self.brawl.is_network_match) else { return };
-        let beside_the_screen = map.place_of(0).position;
+        let Some(map) = self.brawl.levels.get(&MAP).filter(|_| self.is_network_match()) else { return };
+        let beside_the_screen = if self.is_inside_lobby() { Vec3::ZERO } else { map.place_of(0).position };
         let is_ground_weapon =
             |part: &Part| matches!(part, Part::WeaponPickup { fly_up_after, .. } if *fly_up_after >= f32::MAX);
         let nodes = map.tree.nodes.iter().enumerate();
@@ -139,7 +148,8 @@ impl Game {
             (node, [y, z])
         });
         self.multiplayer_manager.temp_pre_spawned_weapons = lying.collect();
-        self.multiplayer_manager.map_data_objects = map.keys_of_the_platforms();
+        self.multiplayer_manager.map_data_objects =
+            if self.is_inside_lobby() { vec![] } else { map.keys_of_the_platforms() };
     }
 
     pub(crate) fn init_synced_objects(&mut self) {

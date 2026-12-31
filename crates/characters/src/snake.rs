@@ -1,6 +1,6 @@
 use sf_maps::{Part, Snake, Tree, UnityRandom};
 use sf_physics::BodyId;
-use sf_stage::{Luck, Stage};
+use sf_stage::{Luck, Side, Stage};
 
 use crate::body_part::BodyPart;
 use crate::fighter::Brawl;
@@ -66,8 +66,8 @@ impl Brawl {
     }
 
     /// Online nothing tells the others that a snake was hurt, so there it never dies.
-    pub(crate) fn hurt_the_snake(&mut self, device: u64, own: Damage) -> bool {
-        let statics = self.statics();
+    pub(crate) fn hurt_the_snake(&mut self, device: u64, own: Damage, side: Side) -> bool {
+        let statics = self.statics(side);
         let has_control = own.damager.is_none_or(|damager| self.fighters[damager].controller.has_control);
         let Some(mind) = self.devices.get_mut(&device).and_then(|device| device.snake.as_mut()) else { return false };
         if !has_control && own.dmg_type != DamageType::LocalDamage {
@@ -87,7 +87,7 @@ impl Brawl {
     pub(crate) fn guide_the_snake(&mut self, stage: &mut Stage, id: u64, seconds: f32) {
         let Some(mut mind) = self.devices.get_mut(&id).and_then(|device| device.snake.take()) else { return };
         mind.health_handler.pass(seconds);
-        SnakeAI::update(self, stage, &mut mind, seconds);
+        SnakeAI::update(self, stage, (id, &mut mind), seconds);
         if let Some(device) = self.devices.get_mut(&id) {
             device.snake = Some(mind);
         }

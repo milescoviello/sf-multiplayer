@@ -2,7 +2,7 @@ use sf_maps::{Snake, UnityRandom};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::{cos, direction, distance};
 use sf_physics::{BodyId, Push, Scene};
-use sf_stage::{Luck, Stage};
+use sf_stage::{Luck, Side, Stage};
 
 use crate::anatomy::Limb;
 use crate::fighter::Brawl;
@@ -61,13 +61,16 @@ impl SnakeAI {
         (self.random_offset, self.random_speed, self.movement_speed) = (0.0, 1.0, self.own.speed);
     }
 
-    pub(crate) fn update(brawl: &mut Brawl, stage: &mut Stage, snake: &mut Mind, seconds: f32) {
+    pub(crate) fn update(brawl: &mut Brawl, stage: &mut Stage, (id, snake): (u64, &mut Mind), seconds: f32) {
         let (time, is_dead) = (f64::from(brawl.clock as f32), snake.is_dead);
         let own = &mut snake.ai;
         own.life_counter += seconds;
         let Some(main_rig) = own.main_rig.filter(|_| own.life_counter >= 0.5 && !is_dead) else { return };
         if own.snake_counter > 1.0 {
             (own.snake_counter, own.target) = (0.0, None);
+            if stage.side == Side::Host {
+                brawl.new_snake_targets.push((id, None));
+            }
         }
         let scene = &mut stage.scene;
         let since = time + f64::from(own.random_offset);
@@ -85,8 +88,11 @@ impl SnakeAI {
         let up = cos((time + 100.0 + f64::from(own.random_offset)) as f32);
         accelerate(scene, main_rig, FORWARD * across * seconds * 4000.0);
         accelerate(scene, main_rig, UP * seconds * (up + 1.0) * own.movement_speed * 0.3);
-        if brawl.makes_shared_things {
-            own.target = own.nearest_player(brawl, scene, main_rig).or(own.target);
+        let nearest = own.nearest_player(brawl, scene, main_rig);
+        match stage.side {
+            Side::Alone | Side::Server => own.target = nearest.or(own.target),
+            Side::Host => brawl.new_snake_targets.extend(nearest.map(|player| (id, Some(player)))),
+            Side::Guest => {}
         }
     }
 

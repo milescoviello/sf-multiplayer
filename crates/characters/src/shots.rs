@@ -438,7 +438,7 @@ impl Brawl {
         if let Some(effect) = on_hit.makes {
             let turn = if on_hit.faces == Faces::Nowhere { Quat::IDENTITY } else { place.rotation };
             let place = Transform { rotation: turn, ..place };
-            match self.shared_twin(effect).filter(|_| !self.makes_shared_things) {
+            match self.shared_twin(effect).filter(|_| !stage.side.makes_shared_things()) {
                 Some(spawnable) => self.ask_for(spawnable, &place, shooter),
                 None => {
                     self.make(stage, Source::Effect(effect), place, None);

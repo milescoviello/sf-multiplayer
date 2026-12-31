@@ -5,7 +5,7 @@ use sf_maps::Hazard;
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, BodyReference, Push, Scene, ShapeId, Shown, Touched};
-use sf_stage::{Frame, Level, Luck, People, Stage};
+use sf_stage::{Frame, Level, Luck, People, Side, Stage};
 
 use super::rig::{UP, angle_degrees, length};
 use super::{Event, Fighter, Moment, Piece, PushKind, Statics};
@@ -17,11 +17,13 @@ use crate::explosion::Blast;
 use crate::health_handler::HealthOptions;
 use crate::levels::News;
 use crate::loose::{Empty, Loose};
+use crate::network::SnakeShot;
 use crate::punch_force::{self, PunchForce};
 use crate::saw::SawState;
 use crate::shaking::Camera;
 use crate::shots::{Burst, Volley};
 use crate::stay_in_dimension::StayInDimension;
+use crate::weapon::Fired;
 use crate::weapon_pick_up::WeaponPickUp;
 use crate::{EndOfTheRound, Fighting, START};
 
@@ -47,13 +49,11 @@ pub struct Brawl {
     pub pause_time: f32,
     pub is_typing: bool,
     pub ends_with_the_last_one: bool,
-    pub is_network_match: bool,
     pub end_of_the_round: EndOfTheRound,
     pub realtime_seconds: Option<f32>,
     pub seats: usize,
     pub health_options: HealthOptions,
     pub picks_up_with_full_hands: bool,
-    pub plays_as_guest: bool,
     pub hazards: BTreeMap<ShapeId, Hazard>,
     pub loose: BTreeMap<BodyId, Loose>,
     pub empties: BTreeMap<BodyId, Empty>,
@@ -63,6 +63,8 @@ pub struct Brawl {
     shells_fly_for: f32,
     pub(crate) new_shells_fly_for: f32,
     pub bursts: Vec<Burst>,
+    pub snake_shots: Vec<SnakeShot>,
+    pub new_snake_targets: Vec<(u64, Option<usize>)>,
     pub(crate) volleys_fired: u64,
     pub spawned_weapons: Vec<BodyReference>,
     pub clock: f64,
@@ -76,7 +78,6 @@ pub struct Brawl {
     weapon_turns: u64,
     pub camera: Option<Camera>,
     pub time_scale: f32,
-    pub makes_shared_things: bool,
     pub(crate) device_bodies: BTreeMap<BodyId, u64>,
     pub(crate) piece_damagers: BTreeMap<(u64, usize), usize>,
     pub(crate) people: Arc<People>,
@@ -92,6 +93,21 @@ pub struct Brawl {
     pub(crate) owners: BTreeMap<BodyId, (usize, Piece)>,
 }
 
+pub struct Underway {
+    moment: Moment,
+    pause_time: f32,
+    acts: bool,
+    made_before: u64,
+    updated_levels: Vec<u64>,
+}
+
+impl Underway {
+    fn frame(&self) -> Frame {
+        let Moment { seconds, real_seconds } = self.moment;
+        Frame { seconds, unscaled_seconds: real_seconds, pause_time: self.pause_time }
+    }
+}
+
 impl Brawl {
     pub fn new(anatomy: Anatomy) -> Self {
         Self {
@@ -103,13 +119,11 @@ impl Brawl {
             pause_time: 1.0,
             is_typing: false,
             ends_with_the_last_one: false,
-            is_network_match: false,
             end_of_the_round: EndOfTheRound::default(),
             realtime_seconds: None,
             seats: 0,
             health_options: HealthOptions::default(),
             picks_up_with_full_hands: false,
-            plays_as_guest: false,
             hazards: BTreeMap::new(),
             loose: BTreeMap::new(),
             empties: BTreeMap::new(),
@@ -119,6 +133,8 @@ impl Brawl {
             shells_fly_for: 0.0,
             new_shells_fly_for: 0.0,
             bursts: vec![],
+            snake_shots: vec![],
+            new_snake_targets: vec![],
             volleys_fired: 0,
             spawned_weapons: vec![],
             clock: 0.0,
@@ -132,7 +148,6 @@ impl Brawl {
             weapon_turns: 0,
             camera: None,
             time_scale: 1.0,
-            makes_shared_things: true,
             device_bodies: BTreeMap::new(),
             piece_damagers: BTreeMap::new(),
             people: Arc::default(),
@@ -172,8 +187,7 @@ impl Brawl {
         let local = |position| Local { position, rotation: Quat::IDENTITY, scale: UNIT };
         let holder = Object::new(local(Vec3::ZERO), [local(at)]);
         self.move_over(&mut stage.scene, &bodies, &holder);
-        let mut fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
-        fighter.is_network_match = self.is_network_match;
+        let fighter = Fighter::new(&self.anatomy, bodies, holder, layer, &mut stage.scene);
         StayInDimension::late_update(&fighter, &self.anatomy, stage);
         match self.fighters.get_mut(index) {
             Some(place) => *place = fighter,
@@ -211,7 +225,7 @@ impl Brawl {
         self.turn_the_camera_back(&mut stage.scene);
         self.prepare_the_levels();
         self.levels.values_mut().for_each(|level| level.before_the_step(stage));
-        let statics = self.statics();
+        let statics = self.statics(stage.side);
         for fighter in present(&mut self.fighters) {
             fighter.before_the_step(&self.anatomy, stage, seconds, statics);
         }
@@ -359,25 +373,52 @@ impl Brawl {
         present(&mut self.fighters).for_each(Fighter::end_of_frame);
         self.end_the_frame_of_the_levels(stage);
         self.end_the_frame_of_the_devices(stage);
+        self.go_on_firing_packages(stage);
+        for (index, fired) in self.shots_just_fired() {
+            self.fire_what_was_shot(stage, index, fired);
+        }
+        self.note_the_weapons();
         self.frame_seconds = None;
     }
 
     pub fn update(&mut self, stage: &mut Stage, moment: Moment) {
+        let underway = self.start_the_update(stage, moment);
+        for index in 0..self.fighters.len() {
+            self.update_up_to_the_controller(stage, index, &underway);
+            self.update_from_the_controller_on(stage, index, &underway);
+        }
+        self.finish_the_update(stage, underway);
+    }
+
+    pub fn start_the_update(&mut self, stage: &mut Stage, moment: Moment) -> Underway {
         (self.frame_seconds, self.delta_time) = (Some(moment.seconds), moment.seconds);
         self.clock += f64::from(moment.seconds);
         self.shells_fly_for -= moment.seconds;
-        let (acts, made_before) = (self.lets_them_act(), self.devices_made);
-        let frame =
-            Frame { seconds: moment.seconds, unscaled_seconds: moment.real_seconds, pause_time: self.pause_time };
         let updated_levels: Vec<u64> = self.levels.keys().copied().collect();
         self.prepare_the_levels();
-        self.pass_the_levels(stage, frame, |id| id == START);
-        for index in 0..self.fighters.len() {
-            let statics = self.statics();
-            if !self.fighters[index].bodies.is_empty() {
-                self.fighters[index].every_frame(&self.anatomy, stage, moment, acts, &statics);
-            }
+        let (acts, made_before) = (self.lets_them_act(), self.devices_made);
+        let underway = Underway { moment, pause_time: self.pause_time, acts, made_before, updated_levels };
+        self.pass_the_levels(stage, underway.frame(), |id| id == START);
+        underway
+    }
+
+    pub fn update_up_to_the_controller(&mut self, stage: &mut Stage, index: usize, underway: &Underway) {
+        if !self.fighters[index].bodies.is_empty() {
+            self.fighters[index].update_up_to_the_controller(&self.anatomy, stage, underway.frame(), underway.acts);
         }
+    }
+
+    pub fn update_from_the_controller_on(&mut self, stage: &mut Stage, index: usize, underway: &Underway) {
+        let statics = self.statics(stage.side);
+        let Underway { moment, acts, .. } = *underway;
+        if !self.fighters[index].bodies.is_empty() {
+            self.fighters[index].update_from_the_controller_on(&self.anatomy, stage, moment, acts, &statics);
+        }
+    }
+
+    pub fn finish_the_update(&mut self, stage: &mut Stage, underway: Underway) {
+        let frame = underway.frame();
+        let Underway { moment, made_before, updated_levels, .. } = underway;
         self.pass_the_levels(stage, frame, |id| id != START && updated_levels.contains(&id));
         self.pass_the_killing_floors(stage);
         self.update_the_weapons(stage, moment.seconds);
@@ -386,8 +427,8 @@ impl Brawl {
         self.pass_the_shots(stage, moment.seconds);
         self.pass_the_devices(stage, frame, made_before);
         self.pass_the_glue(stage);
-        for (index, [from, toward], weapon) in self.shots_just_fired() {
-            self.fire(stage, index, weapon, from, toward);
+        for (index, fired) in self.shots_just_fired() {
+            self.fire_what_was_shot(stage, index, fired);
             self.start_the_newest_shot(stage);
         }
         self.note_the_weapons();
@@ -396,6 +437,17 @@ impl Brawl {
         let seconds = moment.seconds;
         self.unfinished = Some(Unfinished { seconds, realtime_seconds, made_before, updated_levels });
         self.frame_seconds = None;
+    }
+
+    fn fire_what_was_shot(
+        &mut self,
+        stage: &mut Stage,
+        shooter: usize,
+        Fired { weapon, from, toward, sync_index }: Fired,
+    ) {
+        let made = self.fire(stage, shooter, weapon, from, toward);
+        let snake = made.filter(|device| self.devices.get(device).is_some_and(|device| device.snake.is_some()));
+        self.snake_shots.extend(snake.map(|device| SnakeShot { shooter, device, sync_index }));
     }
 
     /// Unity goes on with coroutines once the `Update` of everything is over, first with those that wait only for a frame.
@@ -412,16 +464,16 @@ impl Brawl {
         for fighter in present(&mut self.fighters) {
             fighter.resume_coroutines(&self.anatomy, stage, (seconds, realtime_seconds));
         }
-        for (index, [from, toward], weapon) in self.shots_just_fired() {
-            self.fire(stage, index, weapon, from, toward);
+        for (index, fired) in self.shots_just_fired() {
+            self.fire_what_was_shot(stage, index, fired);
         }
         self.note_the_weapons();
         self.frame_seconds = None;
     }
 
-    fn shots_just_fired(&mut self) -> Vec<(usize, [Vec3; 2], usize)> {
+    fn shots_just_fired(&mut self) -> Vec<(usize, Fired)> {
         let fired = |(index, fighter): (usize, &mut Fighter)| {
-            std::mem::take(&mut fighter.fired).into_iter().map(move |(weapon, way)| (index, way, weapon))
+            std::mem::take(&mut fighter.fired).into_iter().map(move |fired| (index, fired))
         };
         self.fighters.iter_mut().enumerate().flat_map(fired).collect()
     }
@@ -433,14 +485,13 @@ impl Brawl {
         self.note_the_weapons();
     }
 
-    pub(crate) fn statics(&self) -> Statics {
+    pub(crate) fn statics(&self, side: Side) -> Statics {
         Statics {
             time_scale: self.time_scale,
             time: self.clock as f32,
             is_paused: self.is_paused,
-            pause_time: self.pause_time,
             is_typing: self.is_typing,
-            is_network_match: self.is_network_match,
+            is_network_match: side.is_online(),
             can_die: self.takes_damage(),
             health: self.health_options,
         }
@@ -547,23 +598,25 @@ impl Brawl {
         heard
     }
 
-    pub(crate) fn push_all(&mut self, scene: &mut Scene, by: usize, pushes: Vec<(usize, Piece, Vec3)>) {
+    pub(crate) fn push_all(&mut self, stage: &mut Stage, by: usize, pushes: Vec<(usize, Piece, Vec3)>) {
         if self.fighters[by].controller.has_control {
             for (fighter, piece, force) in pushes {
-                self.push(scene, by, (fighter, piece), force);
+                self.push(stage, by, (fighter, piece), force);
             }
         }
     }
 
-    pub(crate) fn push(&mut self, scene: &mut Scene, by: usize, (fighter, piece): (usize, Piece), force: Vec3) {
+    /// A weapon in a hand has no index that a message could name, so online the game leaves the push on it out.
+    pub(crate) fn push(&mut self, stage: &mut Stage, by: usize, (fighter, piece): (usize, Piece), force: Vec3) {
+        let (scene, side) = (&mut stage.scene, stage.side);
         match piece {
             Piece::Limb(limb) => {
                 knock(scene, self.fighters[fighter].body(limb), force);
-                let kind = PushKind::Impulse;
-                self.fighters[by].events.push(Event::Pushed { fighter, limb, force, kind });
+                let (kind, delays_syncing) = (PushKind::Impulse, fighter != by);
+                self.fighters[by].events.push(Event::Pushed { fighter, limb, force, kind, delays_syncing });
             }
             Piece::Weapon => {
-                if let Some(held) = &self.fighters[fighter].held {
+                if let Some(held) = self.fighters[fighter].held.as_ref().filter(|_| !side.is_online()) {
                     knock(scene, held.body(), force);
                 }
             }

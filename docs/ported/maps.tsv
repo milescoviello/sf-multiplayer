@@ -44,9 +44,9 @@ DestructiblePiece.NetworkForceDestruction	port	crates/stage/src/scripts/destruct
 DestructiblePiece.NetworkForceEvent	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction	the game never calls it
 DestructiblePiece.NetworkForceSimpleDestruction	inline	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::network_force_destruction	the game never calls it
 DestructiblePiece.OnCollisionEnter	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::on_collision_enter		alike in scripts/DestructiblePiece
-DestructiblePiece.ReceivedDestruction	port	crates/client/src/net.rs::BrokenPiece::read	
-DestructiblePiece.ReceivedPackage	inline	crates/client/src/online.rs::Online::handle	
-DestructiblePiece.SendDestructMessage	port	crates/stage/src/scripts/destructible_piece.rs::DestructiblePiece::send_destruct_message	the bytes are written in net.rs
+DestructiblePiece.ReceivedDestruction	port	crates/game/src/destructible_piece.rs#received_destruction		recorded in crates/game/tests/online/things.tsv#DestructiblePiece.ReceivedPackage
+DestructiblePiece.ReceivedPackage	inline	crates/game/src/network_syncable_object.rs#received_package		recorded in crates/game/tests/online/things.tsv#DestructiblePiece.ReceivedPackage
+DestructiblePiece.SendDestructMessage	port	crates/game/src/destructible_piece.rs#send_destruct_message		recorded in crates/game/tests/online/things.tsv#DestructiblePiece.SendDestructMessage
 DestructionGroup..ctor	inline	crates/stage/src/scripts/destruction_group.rs::DestructionGroup::awake	the values a script starts with	alike in scripts/DestructionGroup
 DestructionGroup.Awake	port	crates/stage/src/scripts/destruction_group.rs::DestructionGroup::awake		alike in scripts/DestructionGroup
 EnableAfterFrame.<DoIt>c__Iterator0.MoveNext	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
