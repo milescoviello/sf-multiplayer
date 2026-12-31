@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::UnityRandom;
 
-use crate::actions::{Choice, draw};
+use crate::actions::{Choice, Trigger, draw};
 use crate::aim::Aims;
 use crate::arena::{Arena, no_aims};
 use crate::network::Network;
@@ -9,7 +9,7 @@ use crate::rollout::Mind;
 use crate::training::in_parallel;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct Foresight {
     pub ideas: usize,
     pub forced_ideas: usize,
@@ -17,25 +17,46 @@ pub struct Foresight {
     pub decisions_ahead: usize,
     pub decisions_held: usize,
     pub threads: usize,
+    pub most_frames_a_second: f32,
 }
 
 impl Foresight {
     pub fn read(text: &str) -> Option<Self> {
         let numbers: Vec<usize> = text.split(',').map(|part| part.parse().ok()).collect::<Option<_>>()?;
-        let [ideas, forced_ideas, tries_of_each, decisions_ahead, decisions_held] = numbers[..] else { return None };
-        Some(Self { ideas, forced_ideas, tries_of_each, decisions_ahead, decisions_held, threads: 1 })
+        let [ideas, forced_ideas, tries_of_each, decisions_ahead, decisions_held, frames] = numbers[..] else {
+            return None;
+        };
+        let most_frames_a_second = frames as f32;
+        Some(Self {
+            ideas,
+            forced_ideas,
+            tries_of_each,
+            decisions_ahead,
+            decisions_held,
+            threads: 1,
+            most_frames_a_second,
+        })
     }
 }
 
 impl Default for Foresight {
     fn default() -> Self {
-        Self { ideas: 8, forced_ideas: 4, tries_of_each: 2, decisions_ahead: 12, decisions_held: 1, threads: 1 }
+        Self {
+            ideas: 8,
+            forced_ideas: 4,
+            tries_of_each: 2,
+            decisions_ahead: 12,
+            decisions_held: 1,
+            threads: 1,
+            most_frames_a_second: 120.0,
+        }
     }
 }
 
 const THROWS: usize = 4;
 const BLOCKS: usize = 5;
 const PUNCHES: usize = 3;
+const JUMPS: usize = 2;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Idea {
@@ -56,8 +77,14 @@ impl Decision {
     }
 }
 
+struct Situation<'a> {
+    now: Arena,
+    seat: usize,
+    network: &'a Network,
+}
+
 struct Plan {
-    idea: Choice,
+    choice: Choice,
     seed: u64,
     arena: Arena,
     worth: f32,
@@ -86,19 +113,25 @@ impl Foresight {
     ) -> Decision {
         let aims = arena.look(seat, &mut mind.features);
         let mut ideas = self.ideas(arena, seat, network, mind, random);
+        let mut now = arena.clone();
+        now.eyes.routes.keep_the_ground();
+        now.pass_at_most(self.most_frames_a_second);
+        let situation = Situation { now, seat, network };
+        self.try_out(&mut ideas, &situation, random);
+        Decision { ideas, aims }
+    }
+
+    fn try_out(&self, ideas: &mut [Idea], Situation { now, seat, network }: &Situation, random: &mut fastrand::Rng) {
         let tries = self.tries_of_each.max(1);
         // Every idea meets the same luck, so what is left between them is their own doing.
         let lucks: Vec<u64> = (0..tries).map(|_| random.u64(..)).collect();
-        let mut plans: Vec<Plan> = ideas
-            .iter()
-            .flat_map(|idea| lucks.iter().map(|seed| (idea.choice, *seed)))
-            .map(|(idea, seed)| Plan { idea, seed, arena: arena.clone(), worth: 0.0 })
-            .collect();
-        in_parallel(&mut plans, self.threads.max(1), |plan| self.play_on(plan, seat, network));
+        let with_every_luck = ideas.iter().flat_map(|idea| lucks.iter().map(|seed| (idea.choice, *seed)));
+        let mut plans: Vec<Plan> =
+            with_every_luck.map(|(choice, seed)| Plan { choice, seed, arena: now.clone(), worth: 0.0 }).collect();
+        in_parallel(&mut plans, self.threads.max(1), |plan| self.play_on(plan, *seat, network));
         for (idea, plans) in ideas.iter_mut().zip(plans.chunks(tries)) {
             idea.worth = plans.iter().map(|plan| plan.worth).sum::<f32>() / tries as f32;
         }
-        Decision { ideas, aims }
     }
 
     fn ideas(
@@ -109,16 +142,20 @@ impl Foresight {
         mind: &mut Mind,
         random: &mut fastrand::Rng,
     ) -> Vec<Idea> {
-        let (logits, _) = mind.think(network, arena.urge(seat));
+        let urge = arena.urge(seat);
+        let (logits, _) = mind.think(network, urge);
         let mut ideas: Vec<Idea> = Vec::with_capacity(self.ideas + self.forced_ideas);
         for place in 0..self.ideas.max(1) + self.forced_ideas {
             let mut choice = draw(logits, random).0;
             let is_drawn = place < self.ideas.max(1);
             if !is_drawn {
-                match place % 3 {
-                    0 => (choice.0[BLOCKS], choice.0[PUNCHES]) = (1, 0),
-                    1 => (choice.0[BLOCKS], choice.0[PUNCHES]) = (0, 1),
-                    _ => choice.0[THROWS] = 1,
+                match (place - self.ideas.max(1)) % 4 {
+                    0 => choice = urge.instinct,
+                    1 if urge.trigger != Trigger::Rests => (choice.0[BLOCKS], choice.0[PUNCHES]) = (0, 1),
+                    1 => choice.0[BLOCKS] = 0,
+                    2 if urge.may_throw => choice.0[THROWS] = 1,
+                    2 => (choice.0[BLOCKS], choice.0[PUNCHES]) = (1, 0),
+                    _ => choice.0[JUMPS] = 1 - choice.0[JUMPS],
                 }
             }
             match ideas.iter_mut().find(|idea| idea.choice == choice) {
@@ -146,7 +183,7 @@ impl Foresight {
                 }
             }
             if decision < self.decisions_held.max(1) {
-                choices[seat] = plan.idea;
+                choices[seat] = plan.choice;
             }
             let turn = ahead.step(&choices, &aims);
             plan.worth += discount * turn.rewards[seat];

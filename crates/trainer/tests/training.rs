@@ -2,13 +2,90 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
+use sf_characters::Input;
+use sf_game::Device;
 use sf_game::invented::files;
+use sf_trainer::actions::Choice;
+use sf_trainer::aim::TARGETS;
+use sf_trainer::arena::Arena;
 use sf_trainer::bot::Bot;
 use sf_trainer::compare::compare;
+use sf_trainer::diary::{self, Diary, Fight};
+use sf_trainer::eyes::Eyes;
 use sf_trainer::foresight::Foresight;
 use sf_trainer::head::Fighter;
 use sf_trainer::settings::{LeagueSettings, LearningSettings, MatchSettings, SchoolSettings, Settings};
+use sf_trainer::sight::FEATURES;
+use sf_trainer::starts::Starts;
 use sf_trainer::training::Training;
+use sf_trainer::view::hip;
+
+fn ways_in_a_second(devices: Option<[Device; 2]>, frames_a_second: f32) -> [f32; 2] {
+    let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let mut game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    if let Some(devices) = devices {
+        for (player, device) in game.controller_handler.players.iter_mut().zip(devices) {
+            player.device = device;
+        }
+    }
+    let before = [0, 1].map(|seat| hip(&game, seat).0);
+    let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), frames_a_second, 5);
+    let runs = [Choice([1, 0, 0, 0, 0, 0, 0, 0]), Choice::default()];
+    let decisions = frames_a_second.min(30.0) as usize;
+    for _ in 0..decisions {
+        arena.step(&runs, &[[[1.0, 0.0]; TARGETS]; 2]);
+    }
+    [0, 1].map(|seat| (hip(&arena.game, seat).0 - before[seat]).magnitude())
+}
+
+#[test]
+fn whoever_thinks_ahead_moves_its_own_fighter_whatever_it_holds_in_its_hands() {
+    let usual = ways_in_a_second(None, 60.0);
+    assert!(usual[0] > usual[1] + 2.0, "only the first one runs: {usual:?}");
+    let as_in_the_window = [Device::Gamepad(usize::MAX - 1), Device::Keyboard];
+    assert_eq!(ways_in_a_second(Some(as_in_the_window), 60.0).map(f32::to_bits), usual.map(f32::to_bits));
+}
+
+#[test]
+fn a_second_is_as_long_at_every_frame_rate() {
+    let usual = ways_in_a_second(None, 60.0)[0];
+    for frames_a_second in [20.0, 47.0, 97.0, 165.0, 240.0, 1000.0] {
+        let way = ways_in_a_second(None, frames_a_second)[0];
+        assert!((way - usual).abs() < 0.2 * usual, "{way} at {frames_a_second} and {usual} at 60");
+    }
+}
+
+#[test]
+fn a_fight_written_down_is_read_as_it_was() {
+    let folder = Folder::new("diary");
+    let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let mut game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    let mut diary = Diary::of(1);
+    game.controller_handler.players[1].input = Input { movement: [1.0, 0.0], block_held: true, ..Input::default() };
+    let arena = Arena::around(game.clone(), &Settings::default(), Eyes::default(), 60.0, 5);
+    for _ in 0..2 {
+        diary.turn_the_page(&arena);
+        diary.note_the_buttons(&game);
+    }
+    let path = folder.0.join("one.fight");
+    let fight = Fight { generation: 7, thinks: true, has_the_bot_won: Some(false), scene: None, frames_a_second: 97.0 };
+    diary.save(&path, fight.clone()).expect("saved");
+    let (read, pages) = diary::read(&path).expect("read");
+    let mut features = vec![0.0; FEATURES];
+    arena.look(1, &mut features);
+    assert_eq!((read, pages.len(), &pages[1].features), (fight, 2, &features));
+    assert_eq!((pages[1].acts[0], &pages[1].acts[4..]), (1.0, &[0.0, 0.0, 0.0, 0.0, 1.0][..]));
+}
+
+#[test]
+fn rivals_hurt_whoever_they_meet_also_those_who_react_late() {
+    let files = Arc::new(files());
+    for rival in [Fighter::Rivals, Fighter::Gunner] {
+        let score = compare(&files, [&rival, &Fighter::Sparring], 24, Some(97.0)).expect("a score");
+        assert_eq!(score.wins.iter().sum::<usize>() + score.undecided, 24);
+        assert!(score.habits[0].damage_per_fight() > 5.0, "{}", score.habits[0]);
+    }
+}
 
 struct Folder(PathBuf);
 
@@ -38,10 +115,12 @@ fn settings() -> Settings {
         league: LeagueSettings {
             share_against_older_bots: 0.4,
             share_against_the_fixed_opponent: 0.2,
+            share_against_rivals: 0.2,
             keep_a_bot_every: 2,
             most_bots: 2,
         },
         school: SchoolSettings {
+            desks_per_thread: 1,
             decisions_per_round: 2,
             foresight: Foresight {
                 ideas: 2,
@@ -50,6 +129,7 @@ fn settings() -> Settings {
                 decisions_ahead: 2,
                 decisions_held: 1,
                 threads: 1,
+                most_frames_a_second: 60.0,
             },
             ..SchoolSettings::default()
         },
@@ -83,6 +163,7 @@ fn a_training_goes_on_where_it_was_stopped() {
     let mut before = Training::start(&files, &folder.0, Some(settings())).expect("a training");
     before.round().expect("a round");
     before.run(&AtomicBool::new(true)).expect("it stops at once and saves");
+    assert_eq!(Bot::load(&folder.0.join("newest.bot")).expect("a bot").network, before.learner.steady);
     let mut after = Training::start(&files, &folder.0, None).expect("the same training");
     assert_eq!((after.settings, after.totals), (settings(), before.totals));
     assert_eq!(after.learner, before.learner);
@@ -101,9 +182,9 @@ fn two_bots_are_compared_over_as_many_fights_as_asked() {
     let [newest, first] =
         ["newest.bot", "bots/0000000.bot"].map(|name| Bot::load(&folder.0.join(name)).expect("a bot"));
     let [newest, first] = [newest, first].map(|bot| Fighter::Bot(Arc::new(bot)));
-    let score = compare(&files, [&newest, &first], 7).expect("a score");
+    let score = compare(&files, [&newest, &first], 7, None).expect("a score");
     assert_eq!(score.wins.iter().sum::<usize>() + score.undecided, 7);
-    assert_eq!(compare(&files, [&newest, &first], 7), Ok(score), "the same fights again");
+    assert_eq!(compare(&files, [&newest, &first], 7, None), Ok(score), "the same fights again");
 }
 
 #[test]
@@ -112,7 +193,7 @@ fn the_fighter_written_by_hand_fights_a_bot_and_its_habits_are_counted() {
     let files = Arc::new(files());
     Training::start(&files, &folder.0, Some(settings())).expect("a training");
     let bot = Fighter::Bot(Arc::new(Bot::load(&folder.0.join("bots/0000000.bot")).expect("a bot")));
-    let score = compare(&files, [&Fighter::Sparring, &bot], 6).expect("a score");
+    let score = compare(&files, [&Fighter::Sparring, &bot], 6, None).expect("a score");
     assert_eq!(score.wins.iter().sum::<usize>() + score.undecided, 6);
     assert_eq!(score.habits.map(|habits| habits.fights), [6, 6]);
     assert!(score.habits[0].to_string().contains("damage per fight"));
@@ -125,10 +206,16 @@ fn a_bot_that_thinks_ahead_plays_the_same_fight_again_with_one_thread_or_two() {
     Training::start(&files, &folder.0, Some(settings())).expect("a training");
     let bot = Arc::new(Bot::load(&folder.0.join("bots/0000000.bot")).expect("a bot"));
     let fight = |threads: usize| {
-        let foresight =
-            Foresight { ideas: 3, forced_ideas: 1, tries_of_each: 1, decisions_ahead: 2, decisions_held: 1, threads };
+        let foresight = Foresight {
+            ideas: 3,
+            forced_ideas: 1,
+            tries_of_each: 1,
+            decisions_ahead: 2,
+            threads,
+            ..Foresight::default()
+        };
         let fighters = [Fighter::ThinkingAhead(Arc::clone(&bot), foresight), Fighter::Bot(Arc::clone(&bot))];
-        compare(&files, [&fighters[0], &fighters[1]], 2).expect("a score")
+        compare(&files, [&fighters[0], &fighters[1]], 2, None).expect("a score")
     };
     assert_eq!(fight(1), fight(2));
 }

@@ -21,7 +21,7 @@ usage: sf-client GAME_DATA [--silent]
        sf-client GAME_DATA --match PLAY FOLDER FRAME...
        sf-client GAME_DATA --speed PLAY
        sf-client GAME_DATA --bot-joins HOST:PORT LOBBY FOLDER
-       sf-client GAME_DATA --bots FOLDER [think | sparring | me | me-think | OTHER.bot]
+       sf-client GAME_DATA --bots FOLDER [plain | think | sparring | me | me-think | OTHER.bot]
 
 GAME_DATA is the StickFight_Data folder of the installed game. Alone it starts the game: everyone who presses a key or a
 button joins, up to four players, and the match starts when one is left. The keyboard player joins with W, A, S, D, C, V,
@@ -46,8 +46,8 @@ LeftTrigger to block, Action4 to throw, and RightTrigger or Action3 to punch.
 --match plays a match by the lines of PLAY.play, frame by frame like the recording PLAY.steps, and saves FRAME.png in
 FOLDER for each FRAME.
 --speed plays the same match without a limit and prints the pictures a second and the slowest picture of each map.
---bots shows the newest bot of a training in FOLDER fighting itself, the fixed opponent or another bot; with
-think it plays every choice on for a moment before it decides, and the other one does not. With
+--bots shows the newest bot of a training in FOLDER fighting itself, the fixed opponent or another bot. Against
+itself both play every choice on for a moment before they decide; with think only one does, with plain neither. With
 me it fights whoever sits at the keyboard, with me-think it thinks ahead as well. After each
 round it takes the bot saved last. Whoever joins fights along.
 --bot-joins lets the newest bot of a training in FOLDER play in a lobby as one of its players. It says in the

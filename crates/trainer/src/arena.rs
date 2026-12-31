@@ -8,14 +8,12 @@ use crate::actions::{Choice, Urge};
 use crate::aim::{Aims, TARGETS};
 use crate::eyes::Eyes;
 use crate::habits::Habits;
-use crate::instinct::instinct;
+use crate::instinct::{instinct, may_throw, trigger};
 use crate::outcome::{Before, Outcome, fighter_in, winner};
-use crate::rules::Rules;
+use crate::rules::{Pace, Rules};
 use crate::settings::{RewardSettings, Settings};
 use crate::sight;
-use crate::starts::{DEVICES, Starts};
-
-pub const FRAMES_A_SECOND: f32 = 60.0;
+use crate::starts::Starts;
 
 #[derive(Clone)]
 pub struct Arena {
@@ -26,8 +24,10 @@ pub struct Arena {
     random: fastrand::Rng,
     waiting: Vec<VecDeque<Input>>,
     pub eyes: Eyes,
-    decisions_in_this_fight: usize,
+    seconds_in_this_fight: f32,
+    seconds_until_the_next_decision: f32,
     share_of_a_bullet: Vec<f32>,
+    was_a_weapon_taken: bool,
     pub frames: u64,
 }
 
@@ -65,27 +65,43 @@ impl Arena {
             random,
             waiting: vec![],
             eyes: Eyes::default(),
-            decisions_in_this_fight: 0,
+            seconds_in_this_fight: 0.0,
+            seconds_until_the_next_decision: 0.0,
             share_of_a_bullet: vec![0.0; players],
+            was_a_weapon_taken: false,
             frames: 0,
         };
         own.prepare()?;
         Ok(own)
     }
 
-    pub fn around(game: Game, settings: &Settings, eyes: Eyes, seed: u64) -> Self {
+    pub fn around(game: Game, settings: &Settings, eyes: Eyes, frames_a_second: f32, seed: u64) -> Self {
         let players = game.controller_handler.players.len();
         Self {
             settings: *settings,
             game,
-            rules: Rules::default(),
+            rules: Rules { pace: Pace { frames_a_second, unevenness: 0.0 }, ..Rules::default() },
             players,
             random: fastrand::Rng::with_seed(seed),
             waiting: vec![VecDeque::new(); players],
             eyes,
-            decisions_in_this_fight: 0,
+            seconds_in_this_fight: 0.0,
+            seconds_until_the_next_decision: 0.0,
             share_of_a_bullet: vec![0.0; players],
+            was_a_weapon_taken: false,
             frames: 0,
+        }
+    }
+
+    pub fn pass_at_most(&mut self, frames_a_second: f32) {
+        let before = self.rules.pace.frames_a_second;
+        if before <= frames_a_second {
+            return;
+        }
+        self.rules.pace = Pace { frames_a_second, unevenness: 0.0 };
+        for waiting in &mut self.waiting {
+            let count = (waiting.len() as f32 * frames_a_second / before).round() as usize;
+            *waiting = (0..count).map(|place| waiting[place * waiting.len() / count]).collect();
         }
     }
 
@@ -109,9 +125,12 @@ impl Arena {
             let place = self.random.usize(..situations.len());
             self.set_up(situations[place]);
         }
-        self.waiting = (0..self.players).map(|seat| vec![Input::default(); self.rules.delays[seat]].into()).collect();
+        let Rules { delays, pace, .. } = &self.rules;
+        let waiting = |seat: usize| vec![Input::default(); pace.frames_of_a_delay(delays[seat])].into();
+        self.waiting = (0..self.players).map(waiting).collect();
         self.eyes.forget(&mut self.game);
-        self.decisions_in_this_fight = 0;
+        (self.seconds_in_this_fight, self.seconds_until_the_next_decision) = (0.0, 0.0);
+        self.was_a_weapon_taken = false;
         Ok(())
     }
 
@@ -151,7 +170,12 @@ impl Arena {
     }
 
     pub fn urge(&self, seat: usize) -> Urge {
-        Urge { before: self.eyes.last_choice(seat), instinct: instinct(&self.game, &self.eyes, seat) }
+        Urge {
+            before: self.eyes.last_choice(seat),
+            instinct: instinct(&self.game, &self.eyes, seat),
+            may_throw: may_throw(&self.game, &self.eyes, seat),
+            trigger: trigger(&self.game, &self.eyes, seat),
+        }
     }
 
     pub fn discount(&self) -> f32 {
@@ -167,35 +191,59 @@ impl Arena {
     }
 
     fn frame(&mut self, choices: &[Choice], aims: &[Aims], is_first_frame: bool) -> Vec<Outcome> {
-        let inputs = self.waiting.iter_mut().zip(choices.iter().zip(aims)).zip(DEVICES);
-        let inputs = inputs.map(|((waiting, (choice, aims)), device)| {
+        let seconds = self.rules.pace.seconds_of_a_frame(&mut self.random);
+        self.seconds_in_this_fight += seconds;
+        self.seconds_until_the_next_decision -= seconds;
+        let players = &self.game.controller_handler.players;
+        let inputs = self.waiting.iter_mut().zip(choices.iter().zip(aims)).zip(players);
+        let inputs = inputs.map(|((waiting, (choice, aims)), player)| {
             waiting.push_back(choice.input(aims, is_first_frame));
-            (device, waiting.pop_front().unwrap_or_default())
+            (player.device, waiting.pop_front().unwrap_or_default())
         });
         let controls = Controls { pressed: vec![], inputs: inputs.collect() };
         let before = Before::of(&self.game);
-        let seconds = self.game.files.pack.physics.step_seconds;
         self.game.frame(seconds, &controls);
         self.frames += 1;
         before.outcomes(&self.game)
     }
 
     pub fn step(&mut self, choices: &[Choice], aims: &[Aims]) -> Turn {
+        const ALMOST: f32 = 1e-4;
         let mut turn =
             Turn { rewards: vec![0.0; self.players], habits: vec![Habits::default(); self.players], ending: None };
         let before = self.promises();
-        for frame in 0..self.settings.frames_per_decision {
+        let mut is_first_frame = true;
+        self.seconds_until_the_next_decision =
+            (self.seconds_until_the_next_decision + self.settings.seconds_per_decision()).max(0.0);
+        while is_first_frame || self.seconds_until_the_next_decision > ALMOST {
             let was_alive: Vec<bool> = (0..self.players).map(|seat| self.is_alive(seat)).collect();
+            let leaves_one: Vec<bool> =
+                (0..self.players).map(|seat| self.eyes.routes.leaves_a_weapon(&self.game, seat)).collect();
+            let before = self.seconds_in_this_fight;
             self.note_the_magazines();
-            let outcomes = self.frame(choices, aims, frame == 0);
+            let outcomes = self.frame(choices, aims, is_first_frame);
+            let seconds = self.seconds_in_this_fight - before;
+            is_first_frame = false;
             let lost: f32 = outcomes.iter().map(|outcome| outcome.damage_taken).sum();
+            let taken: Vec<f32> = (0..self.players).map(|seat| self.magazine_taken(seat, &outcomes[seat])).collect();
+            let all_taken: f32 = taken.iter().sum();
             for (seat, outcome) in outcomes.iter().enumerate() {
                 let lost_by_others = (lost - outcome.damage_taken) / (self.players - 1) as f32;
                 let gained = f32::midpoint(outcome.damage_dealt, lost_by_others) - outcome.damage_taken;
                 let wasted = (outcome.shots as f32 - outcome.hits as f32) * self.share_of_a_bullet[seat];
-                turn.rewards[seat] +=
-                    worth(outcome, gained, &self.settings.reward) - wasted * self.settings.reward.wasted_magazine;
-                turn.habits[seat].note(&self.game, seat, outcome, was_alive[seat]);
+                let taken_by_others = (all_taken - taken[seat]) / (self.players - 1) as f32;
+                turn.rewards[seat] += worth(outcome, gained, &self.settings.reward)
+                    - wasted * self.settings.reward.wasted_magazine
+                    + (taken[seat] - taken_by_others) * self.settings.reward.weapon;
+                let seconds = if was_alive[seat] { seconds } else { 0.0 };
+                turn.habits[seat].note(&self.game, seat, outcome, seconds);
+                turn.habits[seat].seconds_leaving_a_weapon += if leaves_one[seat] { f64::from(seconds) } else { 0.0 };
+            }
+            if !self.was_a_weapon_taken
+                && let Some(first) = outcomes.iter().position(|own| own.weapons > 0)
+            {
+                self.was_a_weapon_taken = true;
+                turn.habits[first].first_weapons += 1;
             }
             turn.ending = winner(&self.game).map(|winner| winner.map_or(Ending::Undecided, Ending::Won));
             if turn.ending.is_some() {
@@ -203,9 +251,7 @@ impl Arena {
             }
         }
         self.eyes.note(&mut self.game, choices);
-        self.decisions_in_this_fight += 1;
-        let frames = self.decisions_in_this_fight * self.settings.frames_per_decision;
-        if turn.ending.is_none() && frames as f32 > self.settings.longest_fight_seconds * FRAMES_A_SECOND {
+        if turn.ending.is_none() && self.seconds_in_this_fight > self.settings.longest_fight_seconds {
             for seat in (0..self.players).filter(|seat| self.is_alive(*seat)) {
                 turn.rewards[seat] -= self.settings.reward.undecided;
             }
@@ -217,6 +263,14 @@ impl Arena {
             *reward += self.settings.reward.guidance * (discount * now - before);
         }
         turn
+    }
+
+    fn magazine_taken(&self, seat: usize, outcome: &Outcome) -> f32 {
+        let held = fighter_in(&self.game, seat).held.as_ref().filter(|_| outcome.weapons > 0);
+        held.map_or(0.0, |held| {
+            let most = self.game.brawl.anatomy.armory[held.weapon].settings.start_bullets.max(1) as f32;
+            (held.bullets_left() as f32 / most).clamp(0.0, 1.0)
+        })
     }
 
     fn note_the_magazines(&mut self) {

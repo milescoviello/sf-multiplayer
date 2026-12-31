@@ -201,7 +201,7 @@ impl Writer<'_> {
     fn put_a_way(&mut self, way: Option<Way>) {
         const LONG: f32 = 30.0;
         let after = self.at + OF_A_WAY;
-        if let Some(Way { length, toward: [up, along] }) = way {
+        if let Some(Way { length, toward: [up, along], .. }) = way {
             self.say(true);
             self.put(length / LONG);
             self.put(1.0 - (length / NEAR).min(1.0));
@@ -345,7 +345,7 @@ pub fn write(game: &Game, (view, ways): (&View, &Ways), memory: &Memory, rules: 
         writer.say(ray.is_deadly);
     }
     writer.put_a_way(ways.to_the_enemy);
-    writer.put_a_way(ways.to_a_weapon);
+    writer.put_a_way(ways.to_a_weapon.or(ways.to_the_next_drop));
     writer.say(ways.is_unsafe);
     let enemies = living_enemies(game, seat);
     let begin = writer.at;

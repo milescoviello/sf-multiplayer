@@ -3,6 +3,17 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: bots that play as well in the window as in training
+
+- A bot that thinks ahead moved the other fighter in its thoughts when it played in a window, and lost every round. It now
+  moves its own.
+- Bots play at every frame rate: trainings use one between 20 and 1,000 for most fights, uneven ones too.
+- A bot waits high up on the side where the next weapon falls, meets it on its way down, takes it with a punch from as far as
+  the arm reaches, and no longer throws loaded weapons away. It climbs walls to get over what stands in the way.
+- Trainings meet rivals that each have their own style, among them one that shoots from afar. They save the mean of the last
+  rounds, which is much stronger than the newest one, and make 2.5 times as many decisions a second.
+- `sf-client GAME_DATA --bots FOLDER me-think` writes the rounds down, to see how a player wins.
+
 ## 2026-12-31: bullets leave the right trail
 
 - In the client without Unity the glowing trail of a bullet begins at the muzzle and goes out when the bullet has hit, as

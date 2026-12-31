@@ -6,6 +6,7 @@ use crate::arena::Arena;
 use crate::bot::Bot;
 use crate::foresight::Foresight;
 use crate::instinct::instinct;
+use crate::rivals::Rival;
 use crate::rollout::Mind;
 use crate::settings::Settings;
 use crate::thinker::Thinker;
@@ -15,8 +16,10 @@ pub enum Fighter {
     Bot(Arc<Bot>),
     Decisive(Arc<Bot>, f32),
     ThinkingAhead(Arc<Bot>, Foresight),
-    ThinkingAside(Arc<Bot>, Foresight),
+    ThinkingAside { bot: Arc<Bot>, foresight: Foresight, waits: bool },
     Sparring,
+    Rivals,
+    Gunner,
 }
 
 pub enum Head {
@@ -24,15 +27,16 @@ pub enum Head {
     ThinkingAhead(Arc<Bot>, Box<Mind>, Foresight),
     ThinkingAside(Thinker),
     Sparring,
+    Rival(Box<Rival>, fn(&mut fastrand::Rng) -> Rival),
 }
 
 impl Fighter {
     pub fn settings(&self) -> Option<Settings> {
         match self {
-            Self::Bot(bot) | Self::Decisive(bot, _) | Self::ThinkingAhead(bot, _) | Self::ThinkingAside(bot, _) => {
+            Self::Bot(bot) | Self::Decisive(bot, _) | Self::ThinkingAhead(bot, _) | Self::ThinkingAside { bot, .. } => {
                 Some(bot.about.settings)
             }
-            Self::Sparring => None,
+            Self::Sparring | Self::Rivals | Self::Gunner => None,
         }
     }
 }
@@ -47,10 +51,22 @@ impl Head {
             Fighter::ThinkingAhead(bot, foresight) => {
                 Self::ThinkingAhead(Arc::clone(bot), Box::new(Mind::of(&bot.network)), *foresight)
             }
-            Fighter::ThinkingAside(bot, foresight) => {
-                Self::ThinkingAside(Thinker::new(Arc::clone(bot), *foresight, fastrand::u64(..)))
+            Fighter::ThinkingAside { bot, foresight, waits } => {
+                Self::ThinkingAside(Thinker::new(Arc::clone(bot), *foresight, *waits, fastrand::u64(..)))
             }
             Fighter::Sparring => Self::Sparring,
+            Fighter::Rivals => Self::rival(Rival::draw),
+            Fighter::Gunner => Self::rival(Rival::gunner),
+        }
+    }
+
+    fn rival(draw: fn(&mut fastrand::Rng) -> Rival) -> Self {
+        Self::Rival(Box::new(draw(&mut fastrand::Rng::new())), draw)
+    }
+
+    pub fn begin_a_fight(&mut self, random: &mut fastrand::Rng) {
+        if let Self::Rival(rival, draw) = self {
+            **rival = draw(random);
         }
     }
 
@@ -62,6 +78,7 @@ impl Head {
             }
             Self::ThinkingAhead(bot, mind, foresight) => foresight.choose(arena, seat, &bot.network, mind, random),
             Self::ThinkingAside(thinker) => thinker.choose(arena, seat, random),
+            Self::Rival(rival, _) => rival.choose(arena, seat),
             Self::Sparring => (instinct(&arena.game, &arena.eyes, seat), aims(&arena.game, seat)),
         }
     }
