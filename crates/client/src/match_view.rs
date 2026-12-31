@@ -210,7 +210,10 @@ impl MatchView {
         match what {
             OnScreen::Bleeds { player, place, toward } => {
                 let Some(slot) = fight.slot_of(*player) else { return };
-                self.show.gesture(slot, Gesture::IsPunchedFar { at: drawn(*place), toward: flat(*toward) });
+                self.show.gesture(
+                    slot,
+                    Gesture::Bleeds { at: drawn(*place), toward: flat(*toward), speed: 61.0, drops: 20 },
+                );
             }
             OnScreen::Falls { player, rotation, place } => {
                 let Some(slot) = fight.slot_of(*player) else { return };

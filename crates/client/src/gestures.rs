@@ -18,8 +18,7 @@ pub enum Gesture {
     Swings { at: Vec3, toward: Vec2 },
     Blocks { hip: Vec3, toward: Vec2 },
     Parries { sparks: Vec<Vec3> },
-    Bleeds { at: Vec3, toward: Vec2, damage: f32 },
-    IsPunchedFar { at: Vec3, toward: Vec2 },
+    Bleeds { at: Vec3, toward: Vec2, speed: f32, drops: u32 },
     FallsOut { at: Vec3, turn: Quat },
 }
 
@@ -106,13 +105,7 @@ impl Gestures {
             Gesture::FallsOut { at, turn } => {
                 shown.play(sight, "FallOutPart", |_| Affine3A::from_rotation_translation(turn, at));
             }
-            Gesture::Bleeds { at, toward, damage } => {
-                let drops = 5 + (damage * 0.5) as u32;
-                shown.bleed(sight, turned(at + ahead(toward), toward), 1.0 + damage * 2.0, drops);
-            }
-            Gesture::IsPunchedFar { at, toward } => {
-                shown.bleed(sight, turned(at, toward), 61.0, 20);
-            }
+            Gesture::Bleeds { at, toward, speed, drops } => shown.bleed(sight, turned(at, toward), speed, drops),
         }
     }
 

@@ -14,6 +14,11 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - `sf-client GAME_DATA --bots FOLDER` shows the newest bot of a training in a window, with its generation, and
   `--bots FOLDER me-think` lets it fight whoever sits at the keyboard.
 
+## 2026-12-31: hits and wounds to the last bit
+
+- Being hit takes the grip, makes weaker and draws blood exactly as in the game. Each was off in the last digit now and
+  then, and some hits drew one drop of blood too many.
+
 ## 2026-12-31: kills, falls and wins count for the achievements
 
 - The client without Unity counts what a player does for the 28 achievements of the game: kills in a row and in a round,

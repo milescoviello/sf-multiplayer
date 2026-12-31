@@ -89,7 +89,7 @@ static partial class Objects
         Engine.On("DebugLogHandler::Internal_Log", new Note((level, text, about) => { if (Logs) Tell("logs " + Engine.At(text)); }));
     }
 
-    public static float Step { get; private set; }
+    public static float Step { get; set; }
     public static bool Logs;
 
     public static void Clear()

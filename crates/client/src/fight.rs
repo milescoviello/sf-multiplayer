@@ -153,8 +153,8 @@ impl<'a> Fight<'a> {
             Event::Clashed { target, sparks } => {
                 (self.slot_of(*target)?, Gesture::Parries { sparks: sparks.iter().map(|at| drawn(*at)).collect() })
             }
-            Event::Bled { at, toward, damage } => {
-                own(Gesture::Bleeds { at: drawn(*at), toward: flat(*toward), damage: *damage })
+            Event::Bled { at, toward, speed, drops } => {
+                own(Gesture::Bleeds { at: drawn(*at), toward: flat(*toward), speed: *speed, drops: *drops as u32 })
             }
             Event::FellOut { normal, at } => own(Gesture::FallsOut { at: drawn(*at), turn: facing(flat(*normal)) }),
             _ => return None,

@@ -2,7 +2,7 @@ CharacterInformation..ctor	inline	crates/characters/src/character_information.rs
 CharacterInformation.Start	inline	crates/characters/src/character_information.rs::CharacterInformation::start	gives every limb its ground checker; the rest finds its own parts	alike in moves/*
 CharacterInformation.FixedUpdate	port	crates/characters/src/character_information.rs::CharacterInformation::fixed_update	the client plays the sound	alike in moves/*
 CharacterInformation.CheckIfGrounded	port	crates/characters/src/character_information.rs::CharacterInformation::check_if_grounded		alike in moves/*
-CharacterInformation.Fall	missing		nothing calls it
+CharacterInformation.Fall	port	crates/characters/src/character_information.rs::CharacterInformation::fall	nothing calls it	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 CheckForGroundCollision..ctor	inline	crates/characters/src/character_information.rs::CharacterInformation::start	the values a script starts with	alike in moves/*
 CheckForGroundCollision.Start	inline	crates/characters/src/check_for_ground_collision.rs::Limb::is_vital	finds its own parts	alike in moves/*
 CheckForGroundCollision.FixedUpdate	port	crates/characters/src/check_for_ground_collision.rs::CheckForGroundCollision::fixed_update		alike in moves/*
@@ -123,7 +123,8 @@ BlockHandler.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	fin
 BlockHandler.Update	port	crates/characters/src/block_handler.rs::BlockHandler::update		alike in moves/*
 BlockHandler.StartBlock	port	crates/characters/src/block_handler.rs::BlockHandler::start_block	the client plays the sound	alike in moves/*
 BlockHandler.EndBlock	port	crates/characters/src/block_handler.rs::BlockHandler::end_block		alike in moves/*
-BlockHandler.DoBlock	port	crates/characters/src/block_handler.rs::BlockHandler::do_block
+BlockHandler.DoBlock	port	crates/characters/src/block_handler.rs::BlockHandler::do_block		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+BlockHandler.BlockData..ctor	inline	crates/characters/src/controller_achievements.rs::Controller::remember_the_block		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BlockAnimation..ctor	inline	crates/characters/src/block_animation.rs::BlockAnimation::default	the values a script starts with	alike in moves/*
 BlockAnimation.Update	own	crates/characters/src/block_animation.rs::BlockAnimation::update	missing: the two arcs beside the player
 Controller.Attack	inline	crates/characters/src/fighting.rs::Fighting::attack	calls Fighting.Attack	alike in moves/*
@@ -158,26 +159,26 @@ Weapon.get_Rarity	inline	crates/game/src/weapon_selection_handler.rs::WeaponSele
 HealthHandler..ctor	inline	crates/characters/src/health_handler.rs::HealthHandler::start	the values a script starts with	alike in hits/*
 HealthHandler.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in hits/*
 HealthHandler.Start	inline	crates/characters/src/health_handler.rs::HealthHandler::start	missing: finds the computer player
-HealthHandler.Update	port	crates/characters/src/health_handler.rs::HealthHandler::update	no recording has health that comes back
+HealthHandler.Update	port	crates/characters/src/health_handler.rs::HealthHandler::update		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.TakeDamage	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage	missing: how a computer player reacts
-HealthHandler.TakeDamage#2	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage_from_network
-HealthHandler.FallOut	port	crates/characters/src/health_handler.rs::HealthHandler::fall_out	the client plays the clip that is drawn here
-HealthHandler.DealLavaDamage	port	crates/characters/src/health_handler.rs::HealthHandler::deal_lava_damage	the client sends the push
-HealthHandler.DiedWithinSeconds	port	crates/characters/src/health_handler.rs::HealthHandler::died_within_seconds	who joins a running match
-HealthHandler.ForcedDie	port	crates/characters/src/health_handler.rs::HealthHandler::forced_die	
+HealthHandler.TakeDamage#2	port	crates/characters/src/health_handler.rs::HealthHandler::take_damage_from_network		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+HealthHandler.FallOut	port	crates/characters/src/health_handler.rs::HealthHandler::fall_out	the client plays the clip that is drawn here	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+HealthHandler.DealLavaDamage	port	crates/characters/src/health_handler.rs::HealthHandler::deal_lava_damage	the client sends the push	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+HealthHandler.DiedWithinSeconds	port	crates/characters/src/health_handler.rs::HealthHandler::died_within_seconds	who joins a running match	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+HealthHandler.ForcedDie	port	crates/characters/src/health_handler.rs::HealthHandler::forced_die		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 HealthHandler.Die	port	crates/characters/src/health_handler.rs::HealthHandler::die	missing: a computer player, a map that is tried out in the editor
 HealthHandler.WaitThen	missing		the end of a map that is tried out in the editor
 BodyPart..ctor	inline	crates/characters/src/body_part.rs::BodyPart::of_flesh	the values a script starts with	alike in hits/*
 BodyPart.get_ParentController	inline	crates/characters/src/body_part.rs::Brawl::body_part	finds whose part it is	alike in hits/*
 BodyPart.Start	inline	crates/characters/src/body_part.rs::BodyPart::start	finds its own parts	alike in hits/*
-BodyPart.OnEnable	port	crates/characters/src/body_part.rs::BodyPart::on_enable		alike in arms/*
-BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_update	the last velocity is never read	alike in moves/*
-BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		alike in blasts/*
-BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	alike in hits/*
-BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle
+BodyPart.OnEnable	port	crates/characters/src/body_part.rs::BodyPart::on_enable		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+BodyPart.LateUpdate	port	crates/characters/src/body_part.rs::BodyPart::late_update	the last velocity is never read	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+BodyPart.TakeDamage	port	crates/characters/src/body_part.rs::BodyPart::take_damage		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+BodyPart.TakeDamageWithParticle	port	crates/characters/src/body_part.rs::BodyPart::take_damage_with_particle	the client draws the blood	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+BodyPart.TakeDamageWithParticle#2	port	crates/characters/src/body_part.rs::BodyPart::take_physical_damage_with_particle		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 BodyPart.OnCollisionEnter	port	crates/characters/src/weapon_pick_up.rs::BodyPart::on_collision_enter	also for weapons that lie on a map from the start; missing: computer players
-BodyPart.KineticEnergy	missing		the game throws its result away
-BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay	no recording has someone below a heavy piece
+BodyPart.KineticEnergy	port	crates/characters/src/body_part.rs::BodyPart::kinetic_energy	the game throws its result away	recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
+BodyPart.OnCollisionStay	port	crates/characters/src/body_part.rs::BodyPart::on_collision_stay		recorded in crates/game/tests/scripts/answers.tsv#HealthHandler
 GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler::fixed_update	missing: what is carried
 WeaponPickUp..ctor	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the values a script starts with	alike in matches/three-maps-weapons
 WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the network hears of weapons on a map from Game::note_what_the_map_shares
