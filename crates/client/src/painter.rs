@@ -108,6 +108,7 @@ pub struct Painter {
     menu_effects: ScreenEffects,
     random: UnityRandom,
     random_seed: Option<i32>,
+    time: f32,
     pub draws_particles: bool,
     camera: Camera,
     menu_camera: Camera,
@@ -148,6 +149,7 @@ impl Painter {
             menu_effects: ScreenEffects::new(&gpu, output, &menu, &noise, art.images()),
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
+            time: 0.0,
             draws_particles: random_seed.is_none(),
             output,
             map: None,
@@ -306,8 +308,9 @@ impl Painter {
     }
 
     pub fn step(&mut self, seconds: f32) {
+        self.time += seconds;
         let Some(map) = &mut self.map else { return };
-        map.swarm.step(seconds);
+        map.swarm.step(seconds, self.time);
         map.background.late_update(false, seconds);
         map.stage.slide(map.slid, &map.background);
     }

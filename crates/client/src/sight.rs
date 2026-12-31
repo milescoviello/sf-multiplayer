@@ -171,7 +171,7 @@ impl Seen {
                 emitter.set_start_rotation_x(MimicRotationParticle::update(turn));
             }
         }
-        self.swarm.step(seconds);
+        self.swarm.step(seconds, 0.0);
         for ((node, _), trail) in sight.trails.iter().zip(&mut self.trails) {
             trail.step(seconds, world[*node].translation.into());
         }

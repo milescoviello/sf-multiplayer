@@ -18,10 +18,13 @@ mod shots;
 mod sprite;
 mod voice;
 mod weapons;
+mod wind_zone;
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::rc::Rc;
+
+use wind_zone::WIND_ZONE;
 
 pub use dont_be_rude::DontBeRude;
 pub use font::{Font, Glyph};
@@ -49,6 +52,7 @@ pub use shots::{
 pub use sprite::Sprite;
 pub(crate) use voice::AudioSource;
 pub use voice::{Laser, OneShots, Songs, Voice};
+pub use wind_zone::WindZone;
 
 use crate::animation::{ANIMATOR, animator};
 use crate::extract::components::{BODY, body};
@@ -77,6 +81,7 @@ pub struct Scene {
     pub sources: Vec<usize>,
     pub drawables: Vec<Drawable>,
     pub particles: Vec<Particles>,
+    pub wind_zones: Vec<(usize, WindZone)>,
     pub lines: Vec<(usize, LineLook)>,
     pub trails: Vec<(usize, TrailLook)>,
     pub follows: Vec<(usize, usize)>,
@@ -406,7 +411,7 @@ impl Art {
         let mut nodes = Vec::with_capacity(hierarchy.nodes.len());
         let mut needed_objects = HashMap::new();
         let mut drawables = Vec::new();
-        let mut particles = Vec::new();
+        let (mut particles, mut wind_zones) = (Vec::new(), Vec::new());
         let mut lines = Vec::new();
         let mut trails = Vec::new();
         let (mut follows, mut sprays) = (Vec::new(), Vec::new());
@@ -445,6 +450,9 @@ impl Art {
             one_shots.extend(self.one_shots(hierarchy, index)?);
             glows.extend(self.glows(hierarchy, raw)?);
             beam_ends.extend(self.beam_end(hierarchy, raw)?.map(|end| (index, end)));
+            if let Some(own) = raw.components.iter().find(|part| part.class == WIND_ZONE) {
+                wind_zones.extend(wind_zone::wind_zone(own.at.read()?)?.map(|wind| (index, wind)));
+            }
             let system = raw.components.iter().find(|part| part.class == PARTICLE_SYSTEM);
             if let (Some(system), Some(look)) = (system, self.particle_look(raw)?) {
                 let owner = |pointer| hierarchy.owner(&self.files, &system.at, pointer);
@@ -472,6 +480,7 @@ impl Art {
             sources,
             drawables,
             particles,
+            wind_zones,
             lines,
             trails,
             follows,

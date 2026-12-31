@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use glam::{Affine3A, Quat, Vec3};
-use sf_maps::draw::{Moment, Offspring, Particles, Scene};
+use sf_maps::draw::{Moment, Offspring, Particles, Scene, WindZone};
 
 use crate::particles::Emitter;
 
@@ -17,6 +17,7 @@ pub struct Swarm {
     turned: HashMap<usize, Quat>,
     links: Vec<Link>,
     places: Vec<Affine3A>,
+    winds: Vec<(Vec3, WindZone)>,
     slid: Vec3,
 }
 
@@ -56,12 +57,15 @@ impl Swarm {
         for link in &links {
             emitters[link.to].leave_births_to_another();
         }
+        let blows = |node: usize| world[node].transform_vector3(Vec3::Z);
+        let winds = scene.wind_zones.iter().map(|(node, wind)| (blows(*node), *wind)).collect();
         Self {
             emitters,
             turned: HashMap::new(),
             links,
             places: particles.iter().map(|own| world[own.node]).collect(),
             slid: Vec3::ZERO,
+            winds,
         }
     }
 
@@ -95,9 +99,10 @@ impl Swarm {
         own.spray(*count);
     }
 
-    pub fn step(&mut self, seconds: f32) {
+    pub fn step(&mut self, seconds: f32, time: f32) {
+        let wind = self.winds.iter().map(|(toward, wind)| *toward * wind.strength(time)).sum();
         for emitter in &mut self.emitters {
-            emitter.step(seconds);
+            emitter.step(seconds, wind);
         }
         for Link { from, to, how } in self.links.iter().filter(|link| link.how.at == Moment::Birth) {
             if let Ok([parent, child]) = self.emitters.get_disjoint_mut([*from, *to]) {
