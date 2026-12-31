@@ -57,6 +57,7 @@ pub struct Loose<'a> {
 #[derive(Default)]
 pub struct MapNow {
     pub places: HashMap<usize, Affine3A>,
+    pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,
     pub playing_particles: Vec<usize>,
 }
@@ -168,12 +169,13 @@ impl Painter {
         let stage = Stage::new(&self.gpu, &mut self.surfaces, art, &numbers, scene);
         report(&stage.not_drawn);
         let placed = Placed::of(scene);
-        let shown: Vec<_> = scene.particles.iter().filter(|particles| placed.shown[particles.node]).collect();
-        let looks = shown.iter().map(|particles| &particles.look);
+        let looks = scene.particles.iter().map(|particles| &particles.look);
         let sparks = Sparks::new(&self.gpu, &mut self.surfaces, art, looks);
         let mut seeds = 0..;
-        let swarm = Swarm::new(scene, &shown, &placed.world, gravity, || seeds.next().unwrap_or_default());
-        let particles = shown.iter().map(|particles| particles.node).collect();
+        let own: Vec<_> = scene.particles.iter().collect();
+        let mut swarm = Swarm::new(scene, &own, &placed.world, gravity, || seeds.next().unwrap_or_default());
+        let particles: Vec<_> = own.iter().map(|particles| particles.node).collect();
+        swarm.switch(&particles, &placed.shown);
         let (sprites, unit) = (stage.sprites_of_the_background(), vec3(1.0, 1.0, 1.0));
         let background = BackGround::start(vec3(0.0, 0.0, 0.0), unit, sprites, self.last_applied_scale);
         Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, background }
@@ -271,19 +273,22 @@ impl Painter {
         *(if is_next { &mut self.next_map } else { &mut self.map }) = Some(map);
     }
 
-    fn move_objects(&mut self, mut map: Map, MapNow { places, looks, playing_particles }: &MapNow) -> Map {
+    fn move_objects(&mut self, mut map: Map, now: &MapNow) -> Map {
+        let MapNow { places, switched, looks, playing_particles } = now;
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
             }
         }
+        map.stage.switch_nodes(&self.gpu, &mut self.surfaces, switched);
+        let world = map.stage.place_nodes(places.clone());
+        map.swarm.place(&map.particles, &world, map.slid);
+        map.swarm.switch(&map.particles, map.stage.shown());
         for (node, emitter) in map.particles.iter().zip(&mut map.swarm.emitters) {
             if playing_particles.contains(node) {
                 emitter.keep_playing();
             }
         }
-        let world = map.stage.place_nodes(places.clone());
-        map.swarm.place(&map.particles, &world, map.slid);
         map
     }
 

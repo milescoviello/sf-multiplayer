@@ -11,6 +11,7 @@ struct Step {
     parent: Option<usize>,
     local: Affine3A,
     is_background: bool,
+    is_active: bool,
 }
 
 pub struct Placed {
@@ -43,7 +44,6 @@ pub fn matrix_of(object: &Object) -> Affine3A {
 impl Placed {
     pub fn of(scene: &Scene) -> Self {
         let mut steps = Vec::with_capacity(scene.nodes.len());
-        let mut shown: Vec<bool> = Vec::with_capacity(scene.nodes.len());
         let mut objects: Vec<Object> = Vec::with_capacity(scene.nodes.len());
         for node in &scene.nodes {
             let has = |script: &str| node.scripts.iter().any(|name| &**name == script);
@@ -56,12 +56,12 @@ impl Placed {
                 rotation: math::Quat { x: turn.x, y: turn.y, z: turn.z, w: turn.w },
                 scale: vec3(node.scale[0], node.scale[1], node.scale[2]),
             }));
-            steps.push(Step { parent: node.parent, local, is_background: has("BackGround") });
-            shown.push(node.active && node.parent.is_none_or(|parent| shown[parent]));
+            steps.push(Step { parent: node.parent, local, is_background: has("BackGround"), is_active: node.active });
         }
         let stored = objects.iter().map(matrix_of).collect();
-        let mut placed = Self { steps, stored, world: Vec::new(), shown };
+        let mut placed = Self { steps, stored, world: Vec::new(), shown: Vec::new() };
         placed.world = placed.with(&HashMap::new());
+        placed.shown = placed.shown_with(&HashMap::new());
         placed
     }
 
@@ -74,11 +74,20 @@ impl Placed {
         nodes.into_iter().flat_map(above).collect::<BTreeSet<_>>().into_iter().collect()
     }
 
+    pub fn shown_with(&self, switched: &HashMap<usize, bool>) -> Vec<bool> {
+        let mut shown: Vec<bool> = Vec::with_capacity(self.steps.len());
+        for (node, step) in self.steps.iter().enumerate() {
+            let is_active = switched.get(&node).copied().unwrap_or(step.is_active);
+            shown.push(is_active && step.parent.is_none_or(|parent| shown[parent]));
+        }
+        shown
+    }
+
     #[must_use]
     pub fn only(&self, rising_nodes: &[usize]) -> Self {
         let step = |node: &usize| {
-            let Step { parent, local, is_background } = self.steps[*node];
-            Step { parent: parent.and_then(|parent| rising_nodes.binary_search(&parent).ok()), local, is_background }
+            let step = &self.steps[*node];
+            Step { parent: step.parent.and_then(|parent| rising_nodes.binary_search(&parent).ok()), ..*step }
         };
         Self {
             steps: rising_nodes.iter().map(step).collect(),
@@ -133,7 +142,12 @@ mod tests {
 
     #[test]
     fn a_child_with_a_place_of_its_own_still_hangs_from_its_parent() {
-        let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
+        let step = |parent, at: Vec3| Step {
+            parent,
+            local: Affine3A::from_translation(at),
+            is_background: false,
+            is_active: true,
+        };
         let steps = vec![step(None, Vec3::X), step(Some(0), Vec3::Y), step(Some(1), Vec3::Z)];
         let stored = [Vec3::X, Vec3::X + Vec3::Y, Vec3::ONE].map(Affine3A::from_translation).to_vec();
         let whole = Placed { steps, world: stored.clone(), stored, shown: vec![true; 3] };
@@ -147,8 +161,24 @@ mod tests {
     }
 
     #[test]
+    fn what_a_map_switches_is_shown_with_all_that_hangs_on_it() {
+        let step = |parent, is_active| Step { parent, local: Affine3A::IDENTITY, is_background: false, is_active };
+        let steps = vec![step(None, true), step(Some(0), false), step(Some(1), true)];
+        let placed = Placed { steps, stored: Vec::new(), world: Vec::new(), shown: Vec::new() };
+        let shown = |switched: &[(usize, bool)]| placed.shown_with(&switched.iter().copied().collect());
+        assert_eq!(shown(&[]), [true, false, false]);
+        assert_eq!(shown(&[(1, true)]), [true; 3]);
+        assert_eq!(shown(&[(0, false), (1, true)]), [false; 3]);
+    }
+
+    #[test]
     fn a_part_of_a_scene_is_placed_like_the_whole() {
-        let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
+        let step = |parent, at: Vec3| Step {
+            parent,
+            local: Affine3A::from_translation(at),
+            is_background: false,
+            is_active: true,
+        };
         let steps = vec![step(None, Vec3::X), step(None, Vec3::Z), step(Some(1), Vec3::Y), step(Some(2), Vec3::Y)];
         let at = [Vec3::X, Vec3::Z, Vec3::Z + Vec3::Y, Vec3::Z + Vec3::Y * 2.0];
         let stored = at.map(Affine3A::from_translation).to_vec();
@@ -163,7 +193,12 @@ mod tests {
 
     #[test]
     fn what_hangs_on_a_moved_object_moves_and_turns_with_it() {
-        let step = |parent, at: Vec3| Step { parent, local: Affine3A::from_translation(at), is_background: false };
+        let step = |parent, at: Vec3| Step {
+            parent,
+            local: Affine3A::from_translation(at),
+            is_background: false,
+            is_active: true,
+        };
         let steps = vec![step(None, Vec3::new(-1.0, 5.0, 5.0)), step(Some(0), Vec3::Y * 2.0)];
         let stored = [5.0, 7.0].map(|height| Affine3A::from_translation(Vec3::new(-1.0, height, 5.0))).to_vec();
         let placed = Placed { steps, stored, world: Vec::new(), shown: Vec::new() };

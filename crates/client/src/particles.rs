@@ -46,6 +46,8 @@ pub struct Emitter {
     system: ParticleSystem,
     own_scale: Vec3,
     world: Affine3A,
+    scale: Vec3,
+    turn: Quat,
     shape_scale: Vec3,
     gravity: f32,
     random: Rng,
@@ -54,6 +56,7 @@ pub struct Emitter {
     owed: f32,
     owed_for_the_way: f32,
     came_from: Vec3,
+    is_on: bool,
     playing: bool,
     pub particles: Vec<Particle>,
 }
@@ -147,11 +150,12 @@ fn birth(shape: Option<&Shape>, random: &mut Rng) -> (Vec3, Vec3) {
 
 impl Emitter {
     pub fn new(system: ParticleSystem, node: Affine3A, own_scale: Vec3, gravity: f32, seed: u64) -> Self {
-        let playing = system.plays_on_awake;
         let mut emitter = Self {
             system,
             own_scale,
             world: Affine3A::IDENTITY,
+            scale: Vec3::ONE,
+            turn: Quat::IDENTITY,
             shape_scale: Vec3::ONE,
             gravity,
             random: Rng::with_seed(seed),
@@ -160,31 +164,56 @@ impl Emitter {
             owed: 0.0,
             owed_for_the_way: 0.0,
             came_from: node.translation.into(),
-            playing,
+            is_on: true,
+            playing: false,
             particles: Vec::new(),
         };
         emitter.follow(node);
-        emitter.waits = amount(&emitter.system.delay, 0.0, emitter.random.f32());
-        if playing && emitter.system.prewarmed && emitter.system.loops {
-            emitter.waits = 0.0;
-            let mut left = emitter.system.seconds;
+        emitter.awake();
+        emitter
+    }
+
+    fn awake(&mut self) {
+        (self.came_from, self.owed_for_the_way) = (self.world.translation.into(), 0.0);
+        if !self.system.plays_on_awake {
+            return;
+        }
+        self.play();
+        if self.system.prewarmed && self.system.loops {
+            self.waits = 0.0;
+            let mut left = self.system.seconds;
             while left > 0.0 {
-                emitter.step(left.min(1.0 / FRAMES_PER_SECOND) / emitter.system.speed.max(f32::EPSILON));
+                self.step(left.min(1.0 / FRAMES_PER_SECOND) / self.system.speed.max(f32::EPSILON));
                 left -= 1.0 / FRAMES_PER_SECOND;
             }
         }
-        emitter
+    }
+
+    pub fn switch(&mut self, is_on: bool) {
+        if std::mem::replace(&mut self.is_on, is_on) == is_on {
+            return;
+        }
+        self.stop();
+        if is_on {
+            self.awake();
+        }
+    }
+
+    pub fn leave_births_to_another(&mut self) {
+        self.system.plays_on_awake = false;
+        self.stop();
     }
 
     pub fn follow(&mut self, node: Affine3A) {
         let (whole_scale, turn, place) = node.to_scale_rotation_translation();
+        self.turn = if turn.is_finite() { turn } else { self.turn };
         let (scale, shape_scale) = match self.system.scaling {
             HIERARCHY => (whole_scale, Vec3::ONE),
             LOCAL => (self.own_scale, Vec3::ONE),
             _ => (Vec3::ONE, whole_scale),
         };
-        self.world = Affine3A::from_scale_rotation_translation(scale, turn, place);
-        self.shape_scale = shape_scale;
+        self.world = Affine3A::from_scale_rotation_translation(scale, self.turn, place);
+        (self.scale, self.shape_scale) = (scale, shape_scale);
     }
 
     pub fn play(&mut self) {
@@ -193,7 +222,7 @@ impl Emitter {
     }
 
     pub fn keep_playing(&mut self) {
-        if !self.playing {
+        if self.is_on && !self.playing {
             self.play();
         }
     }
@@ -227,6 +256,9 @@ impl Emitter {
     }
 
     pub fn step(&mut self, seconds: f32) {
+        if !self.is_on {
+            return;
+        }
         for particle in &mut self.particles {
             particle.before = Reached { age: particle.age, way: particle.way };
         }
@@ -257,11 +289,11 @@ impl Emitter {
     }
 
     pub fn turn(&self) -> Quat {
-        self.world.to_scale_rotation_translation().1
+        self.turn
     }
 
     pub fn scale(&self) -> Vec3 {
-        self.world.to_scale_rotation_translation().0
+        self.scale
     }
 
     pub fn placed(&self) -> Affine3A {
@@ -269,7 +301,7 @@ impl Emitter {
     }
 
     pub fn give_birth(&self, child: &mut Self, how: &Offspring) {
-        if !child.system.emits {
+        if !child.is_on || !child.system.emits {
             return;
         }
         for parent in &self.particles {
@@ -515,6 +547,25 @@ mod tests {
         let mut places: Vec<f32> = emitter.particles.iter().map(|particle| particle.position.z).collect();
         places.sort_by(f32::total_cmp);
         assert!(places.windows(2).all(|pair| (pair[1] - pair[0] - 1.0 / 3.0).abs() < 1e-3), "{places:?}");
+    }
+
+    #[test]
+    fn a_switched_off_one_loses_its_particles_and_starts_again_where_it_is_switched_on() {
+        let system = ParticleSystem { prewarmed: true, seconds: 3.0, per_distance: Amount::Constant(3.0), ..rain() };
+        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, GRAVITY, 1);
+        let living = emitter.particles.len();
+        assert!(living > 90, "{living} of a full rain");
+        emitter.switch(false);
+        for scale in [0.0, 1.0] {
+            let away = Affine3A::from_translation(Vec3::Z * 50.0) * Affine3A::from_scale(Vec3::splat(scale));
+            emitter.follow(away);
+            emitter.step(1.0);
+        }
+        emitter.keep_playing();
+        assert!(emitter.particles.is_empty());
+        emitter.switch(true);
+        assert_eq!(emitter.particles.len(), living);
+        assert!(emitter.particles.iter().all(|particle| (particle.position.z - 50.0).abs() < 1e-3));
     }
 
     #[test]

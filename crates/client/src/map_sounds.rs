@@ -18,7 +18,7 @@ const HEARD_FOR_SECONDS: f32 = 6.0;
 struct OnTheMap {
     voice: Voice,
     source: AudioSource,
-    plays_all_the_time: bool,
+    is_on: bool,
     one_shot_is_heard_for: f32,
     lava: Vec<usize>,
 }
@@ -69,6 +69,12 @@ fn is_below(scene: &Scene, node: usize, above: usize) -> bool {
     std::iter::successors(Some(node), |node| scene.nodes[*node].parent).any(|node| node == above)
 }
 
+fn is_shown_on(level: &Level, node: usize) -> bool {
+    let nodes = level.nodes_that_show(node);
+    std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize))
+        .all(|node| nodes[node].active)
+}
+
 fn lava_that_sets_the_volume(scene: &Scene, voice: usize) -> Vec<usize> {
     let flows = |node: &usize| scene.nodes[*node].scripts.iter().any(|script| &**script == "LavaFlow");
     let above = |node: usize| scene.nodes[node].parent;
@@ -93,7 +99,7 @@ impl Sources {
             OnTheMap {
                 voice: voice.clone(),
                 source,
-                plays_all_the_time: voice.plays_at_once && voice.sound.is_some() && placed.shown[voice.node],
+                is_on: placed.shown[voice.node],
                 one_shot_is_heard_for: 0.0,
                 lava: lava_that_sets_the_volume(scene, voice.node),
             }
@@ -166,6 +172,7 @@ impl MapSounds {
         for index in 0..self.now.on_the_map.len() {
             let Voice { node, grows_with_speed, pans_with_its_place, laser, .. } = self.now.on_the_map[index].voice;
             let Some(own) = self.nodes_in_the_match.get(&node).copied() else { continue };
+            self.now.on_the_map[index].is_on = is_shown_on(level, own);
             let source = &mut self.now.on_the_map[index].source;
             if let Some(([multiplier, lerp_speed], body)) = grows_with_speed.zip(level.added.bodies[own]) {
                 let velocity = stage.scene.bodies[body].velocity;
@@ -204,9 +211,9 @@ impl MapSounds {
     }
 
     pub fn hums(&self) -> impl Iterator<Item = Hum> {
-        self.now.on_the_map.iter().enumerate().filter_map(|(index, own)| {
+        self.now.on_the_map.iter().enumerate().filter(|(_, own)| own.is_on).filter_map(|(index, own)| {
             let hum = hum_of(&own.voice, &own.source, Origin::Thing(OF_A_MAP | self.map, index as u16));
-            if own.plays_all_the_time {
+            if own.voice.plays_at_once && own.voice.sound.is_some() {
                 return Some(hum);
             }
             (own.one_shot_is_heard_for > 0.0).then_some(Hum { sound: None, ..hum })
@@ -230,6 +237,8 @@ mod tests {
 
     use sf_maps::draw::{Node, OneShots, Scene, Voice};
     use sf_maps::sound::{Bus, SoundId};
+    use sf_maps::{PhysicsSettings, Tree};
+    use sf_stage::{Level, Luck, Stage};
 
     use super::{MapSounds, OneShotOnTheMap, lava_that_sets_the_volume};
 
@@ -290,6 +299,37 @@ mod tests {
         assert_eq!(hums[1].origin, played[0].origin);
         own.play(OneShotOnTheMap { clip: 7, ..falls });
         assert!(own.take_played().is_empty(), "it has no such sound");
+    }
+
+    #[test]
+    fn a_laser_hums_only_while_it_is_switched_on() {
+        let mut blinks = node("Laser", Some(0), &[]);
+        blinks.active = false;
+        let scene =
+            Scene { nodes: vec![node("Map", None, &[]), blinks], voices: vec![voice(1, true)], ..Scene::default() };
+        let of_the_match = |own: &Node| sf_maps::Node {
+            name: own.name.clone(),
+            parent: own.parent.map(|parent| parent as u32),
+            active: own.active,
+            layer: 0,
+            position: own.position,
+            rotation: own.rotation,
+            scale: own.scale,
+            parts: vec![],
+            file_orders: vec![],
+        };
+        let tree = Tree { name: "Map".into(), nodes: scene.nodes.iter().map(of_the_match).collect() };
+        let mut stage = Stage::new(&PhysicsSettings::default());
+        let mut level = Level::new(&mut stage, &tree, Luck::of(|_, [least, _]| least));
+        let mut own = MapSounds::default();
+        own.enter(&scene);
+        own.arrive(&[0, 1], None);
+        let hums = [false, true, false].map(|is_on| {
+            level.switch(&mut stage, 1, is_on);
+            own.update(Some(&level), &stage, 0.02);
+            own.hums().count()
+        });
+        assert_eq!(hums, [0, 1, 0]);
     }
 
     #[test]

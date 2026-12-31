@@ -63,7 +63,7 @@ impl Stage {
         let placed = Placed::of(scene);
         let ghosts = Ghosts::of(scene, &placed);
         let mut builder = Builder::new(art, numbers);
-        for drawable in scene.drawables.iter().filter(|own| own.enabled && placed.shown[own.node]) {
+        for drawable in scene.drawables.iter().filter(|own| own.enabled) {
             for (switched, drawable) in ghosts.looks_of(drawable) {
                 let first = builder.items.len();
                 builder.add(&drawable, placed.world[drawable.node]);
@@ -99,8 +99,11 @@ impl Stage {
 
     fn choose_items(&mut self, gpu: &Gpu, surfaces: &mut Surfaces) {
         let materials = |ghost: usize| self.materials.get(&ghost).copied().unwrap_or_default();
-        let is_shown =
-            |item: &&Item| item.shown_with.is_none_or(|switched| materials(switched.ghost) == switched.materials);
+        let is_shown = |item: &&Item| {
+            let has_its_material =
+                || item.shown_with.is_none_or(|switched| materials(switched.ghost) == switched.materials);
+            self.placed.shown[item.node] && has_its_material()
+        };
         let mut items: Vec<Item> = self.items.iter().filter(is_shown).cloned().collect();
         sort(&mut items);
         let kept = items.iter().map(|item| {
@@ -142,6 +145,18 @@ impl Stage {
         self.choose_items(gpu, surfaces);
         let emits = |ghost: &usize| self.materials.get(ghost) != Some(&Materials::Off);
         self.particles.iter().map(|(node, ghost)| ParticleSwitch { node: *node, emits: emits(ghost) }).collect()
+    }
+
+    pub fn switch_nodes(&mut self, gpu: &Gpu, surfaces: &mut Surfaces, switched: &HashMap<usize, bool>) {
+        let shown = self.placed.shown_with(switched);
+        if shown != self.placed.shown {
+            self.placed.shown = shown;
+            self.choose_items(gpu, surfaces);
+        }
+    }
+
+    pub fn shown(&self) -> &[bool] {
+        &self.placed.shown
     }
 
     pub fn place_nodes(&mut self, places: HashMap<usize, Affine3A>) -> Vec<Affine3A> {

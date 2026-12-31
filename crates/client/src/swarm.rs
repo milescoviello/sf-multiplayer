@@ -37,9 +37,15 @@ impl Swarm {
             }
         }
         for link in &links {
-            emitters[link.to].stop();
+            emitters[link.to].leave_births_to_another();
         }
         Self { emitters, links, places: particles.iter().map(|own| world[own.node]).collect() }
+    }
+
+    pub fn switch(&mut self, nodes: &[usize], shown: &[bool]) {
+        for (emitter, node) in self.emitters.iter_mut().zip(nodes) {
+            emitter.switch(shown[*node]);
+        }
     }
 
     pub fn place(&mut self, nodes: &[usize], world: &[Affine3A], slid: Vec3) {
