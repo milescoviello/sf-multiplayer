@@ -74,6 +74,18 @@ parts = ["a shield as it grows", "a shield in white and in the color of the play
 "two shields" = ["frames/shield-212", "frames/shield-218", "frames/shield-230"]
 
 [[section.group]]
+name = "Frames between two maps"
+parts = ["the old map before it leaves", "the old map slides away", "players fly to the next map"]
+[section.group.proofs]
+"the old map before it leaves" = "crates/client/src/fight.rs#pub fn places_on"
+"the old map slides away" = "crates/client/src/match_view.rs#pub fn map_slid_to"
+"players fly to the next map" = "crates/client/src/match_view.rs#pub fn map_slid_to"
+[section.group.compared_in]
+"the old map before it leaves" = ["frames/flight-846", "frames/flight-850"]
+"the old map slides away" = ["frames/flight-855", "frames/flight-860", "frames/flight-870"]
+"players fly to the next map" = ["frames/flight-880", "frames/flight-890", "frames/flight-900", "frames/flight-915"]
+
+[[section.group]]
 name = "Frames of snakes"
 parts = ["snakes that were just fired"]
 [section.group.proofs]

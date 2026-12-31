@@ -122,12 +122,20 @@ impl Game {
         }
     }
 
-    pub fn map_that_leaves(&self) -> Option<u64> {
+    fn map_before_this_one(&self) -> Option<u64> {
         self.manager.maps.old.or(self.manager.still_in_menu.then_some(START))
     }
 
+    pub fn map_that_leaves(&self) -> Option<u64> {
+        let slides_away = self.manager.routines.iter().find_map(|routine| match routine {
+            Routine::RemoveMap { map, .. } => Some(*map),
+            _ => None,
+        });
+        slides_away.or_else(|| self.map_before_this_one())
+    }
+
     pub fn current_map_info(&self) -> Option<u64> {
-        if self.manager.is_loading { self.map_that_leaves() } else { Some(MAP) }
+        if self.manager.is_loading { self.map_before_this_one() } else { Some(MAP) }
     }
 
     pub(crate) fn update_the_maps(&mut self, seconds: f32) {
