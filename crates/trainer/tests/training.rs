@@ -6,7 +6,7 @@ use sf_characters::Input;
 use sf_game::Device;
 use sf_game::invented::files;
 use sf_trainer::actions::Choice;
-use sf_trainer::aim::TARGETS;
+use sf_trainer::aim::{STRAIGHT_UP, TARGETS, aims};
 use sf_trainer::arena::Arena;
 use sf_trainer::bot::Bot;
 use sf_trainer::compare::compare;
@@ -44,6 +44,32 @@ fn whoever_thinks_ahead_moves_its_own_fighter_whatever_it_holds_in_its_hands() {
     assert!(usual[0] > usual[1] + 2.0, "only the first one runs: {usual:?}");
     let as_in_the_window = [Device::Gamepad(usize::MAX - 1), Device::Keyboard];
     assert_eq!(ways_in_a_second(Some(as_in_the_window), 60.0).map(f32::to_bits), usual.map(f32::to_bits));
+}
+
+fn height_of_a_jump(target: usize, punches: u8, frames_a_second: f32) -> f32 {
+    let starts = Starts::new(&Arc::new(files()), &[(2, 1)], 1, &mut fastrand::Rng::with_seed(3)).expect("starts");
+    let game = starts.choose(2, &mut fastrand::Rng::with_seed(3)).expect("a fight");
+    let mut arena = Arena::around(game, &Settings::default(), Eyes::default(), frames_a_second, 5);
+    for _ in 0..30 {
+        arena.step(&[Choice::default(); 2], &[[[1.0, 0.0]; TARGETS]; 2]);
+    }
+    let (from, mut highest) = (hip(&arena.game, 0).0.y, 0.0_f32);
+    for turn in 0..24 {
+        let first = u8::from(turn == 0);
+        let choices = [Choice([0, 0, first, first * punches, 0, 0, target as u8, 0]), Choice::default()];
+        let sight = [0, 1].map(|seat| aims(&arena.game, seat));
+        arena.step(&choices, &sight);
+        highest = highest.max(hip(&arena.game, 0).0.y - from);
+    }
+    highest
+}
+
+#[test]
+fn a_punch_upward_lifts_a_jump_at_every_frame_rate() {
+    for frames_a_second in [30.0, 60.0, 290.0] {
+        let [plain, lifted] = [0, 1].map(|punches| height_of_a_jump(STRAIGHT_UP, punches, frames_a_second));
+        assert!(lifted > 1.3 * plain, "{lifted} instead of {plain} at {frames_a_second}");
+    }
 }
 
 #[test]

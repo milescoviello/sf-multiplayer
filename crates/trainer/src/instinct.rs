@@ -4,7 +4,7 @@ use sf_physics::math::Vec3;
 
 use crate::actions::{Choice, Trigger, nearest_offset};
 use crate::aim::{
-    BULLET, NEAREST_ENEMY, STRAIGHT_DOWN, TO_THE_LEFT, TO_THE_RIGHT, aims, direction_and_rest, living_enemies,
+    BULLET, NEAREST_ENEMY, STRAIGHT_UP, TO_THE_LEFT, TO_THE_RIGHT, aims, direction_and_rest, living_enemies,
 };
 use crate::eyes::Eyes;
 use crate::outcome::fighter_in;
@@ -72,8 +72,8 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     let target = match threat {
         Some(Threat::Bullet) => BULLET,
         None if grabs.is_some() => grabs.map_or(NEAREST_ENEMY, |(target, _)| target),
-        // A punch at the ground carries a jump to 6.2 instead of 2.8.
-        None if climbs => STRAIGHT_DOWN,
+        // A punch carries the body along: upward together with a jump it goes 4.9 high instead of 2.2, at every frame rate.
+        None if climbs => STRAIGHT_UP,
         None if sprints && across == LEFT => TO_THE_LEFT,
         None if sprints => TO_THE_RIGHT,
         _ => NEAREST_ENEMY,
@@ -81,7 +81,7 @@ pub fn instinct(game: &Game, eyes: &Eyes, seat: usize) -> Choice {
     Choice([
         if stays || waits { 0 } else { across },
         0,
-        u8::from(!waits && (is_wall || is_gap || way[0] > 0.5)),
+        u8::from(!waits && if climbs { is_ready || !me.info.is_grounded } else { is_wall || is_gap || way[0] > 0.5 }),
         u8::from(attacks && !blocks),
         u8::from(throws),
         u8::from(blocks),
