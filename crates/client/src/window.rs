@@ -23,6 +23,7 @@ use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::board::{Board, Sheet};
+use crate::bombs::Bombs;
 use crate::boss_bars::BossBars;
 use crate::bots::{Bots, Guest};
 use crate::event_system::{InputButton, Mouse};
@@ -869,6 +870,7 @@ impl ApplicationHandler for Viewer {
             if let Some((view, _)) = played(&mut self.online, &mut self.local_match) {
                 let show = &view.show;
                 boards.extend(show.props.talk.iter().flat_map(Talk::boards));
+                boards.extend(show.props.bombs.iter().flat_map(Bombs::boards));
                 boards.extend(show.props.boss_bars.iter().flat_map(BossBars::boards));
                 boards.extend(show.props.shields.iter().flat_map(Shields::boards));
                 boards.extend(show.props.announcer.iter().map(|announcer| &announcer.board));

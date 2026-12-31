@@ -6,6 +6,7 @@ use sf_characters::Source;
 use sf_maps::draw::{LineLook, Node, Pictures, Scene, Shot, Spray};
 use sf_maps::evaluate;
 
+use crate::enable_particle_if_active::EnableParticleIfActive;
 use crate::figure::Outline;
 use crate::line::Line;
 use crate::mixer::Tone;
@@ -69,7 +70,7 @@ struct Kind {
     beam_ends: Vec<(usize, usize)>,
     hole: Option<usize>,
     flash: Option<usize>,
-    glows: Vec<usize>,
+    glows: EnableParticleIfActive,
     is_fire: bool,
 }
 
@@ -148,7 +149,7 @@ impl Kind {
             beam_ends: scene.beam_ends.clone(),
             hole: nodes().find(|node| runs(node, "BlackHole")),
             flash,
-            glows: scene.glows.clone(),
+            glows: EnableParticleIfActive { parts: scene.glows.clone() },
             is_fire: nodes().any(|node| runs(&node, "AddFire")),
             follows: scene.follows.clone(),
             sprays: scene.sprays.clone(),
@@ -257,11 +258,11 @@ impl Devices {
                 shown.seen.play(&kind.sight, is_flash);
             }
             (shown.flashes, shown.hole) = (made.flashes, made.hole);
-            for node in &kind.glows {
-                if let Some(emitter) = shown.seen.emitter(&kind.sight, *node) {
-                    emitter.let_emit(made.glows);
+            kind.glows.update(made.glows, |node, emits| {
+                if let Some(emitter) = shown.seen.emitter(&kind.sight, node) {
+                    emitter.let_emit(emits);
                 }
-            }
+            });
             if let Some(saw) = &made.saw
                 && let Some(particle) = kind.sources.iter().position(|source| *source == saw.particle)
             {

@@ -7,13 +7,14 @@ use sf_physics::unity::{Local, Object};
 use sf_physics::{BodyId, BodyReference, Push, Scene, ShapeId, Shown, Touched};
 use sf_stage::{Frame, Level, Luck, People, Side, Stage};
 
-use super::rig::{UP, angle_degrees, length};
+use super::rig::length;
 use super::{Event, Fighter, Moment, Piece, PushKind, Statics};
 use crate::anatomy::{Anatomy, Limb};
 use crate::body_part::BodyPart;
 use crate::check_for_ground_collision::{CheckForGroundCollision, Collision};
 use crate::devices::{Bump, Device, Scorch};
 use crate::explosion::Blast;
+use crate::foot_dust::FootDust;
 use crate::health_handler::HealthOptions;
 use crate::levels::News;
 use crate::loose::{Empty, Loose};
@@ -29,7 +30,6 @@ use crate::weapon_pick_up::WeaponPickUp;
 use crate::{EndOfTheRound, Fighting, START};
 
 pub(crate) const FIRST_LAYER: u8 = 8;
-const FLAT_ENOUGH: f32 = 70.0;
 const UNIT: Vec3 = Vec3 { x: 1.0, y: 1.0, z: 1.0 };
 
 #[derive(Clone, Debug)]
@@ -213,6 +213,14 @@ impl Brawl {
             scene.place(*body, &Transform { position: holder.point(place), rotation });
             scene.parents.insert(*body, holder.clone());
         }
+    }
+
+    /// Unity finds what was made last first, which decides who is left when several die at once.
+    pub(crate) fn newest_first(&self) -> Vec<usize> {
+        let here = self.fighters.iter().enumerate().filter(|(_, fighter)| fighter.is_here());
+        let mut here: Vec<_> = here.map(|(index, fighter)| (fighter.bodies[0], index)).collect();
+        here.sort_unstable();
+        here.into_iter().rev().map(|(_, index)| index).collect()
     }
 
     pub fn leave(&mut self, stage: &mut Stage, index: usize) {
@@ -606,18 +614,12 @@ impl Brawl {
                 let wearer = self.wearer_of(shape);
                 let hazard = self.hazards.get(&shape).copied().or_else(|| wearer?.1.hazard());
                 let belongs_to_a_player = is_owned || wearer.is_some();
-                if *is_new && !belongs_to_a_player && limb.is_a_knee() && angle_degrees(UP, normal) <= FLAT_ENOUGH {
+                let belongs_to_a_controller =
+                    belongs_to_a_player || bodies[other].is_some_and(|body| self.snake_with(body).is_some());
+                if *is_new && limb.is_a_knee() && FootDust::on_collision_enter(normal, belongs_to_a_controller) {
                     self.fighters[index].events.push(Event::Stamped(contact.point));
                 }
-                let ground = Collision {
-                    limb,
-                    hazard,
-                    belongs_to_a_controller: belongs_to_a_player
-                        || bodies[other].is_some_and(|body| self.snake_with(body).is_some()),
-                    layer,
-                    normal,
-                    point: contact.point,
-                };
+                let ground = Collision { limb, hazard, belongs_to_a_controller, layer, normal, point: contact.point };
                 heard.push(Heard::Fighter { touch, ground: Some(ground), is_new: *is_new });
             }
         }
@@ -690,7 +692,7 @@ mod tests {
         for (shapes, expected) in [((first, second), guns), ((second, first), [guns[1], guns[0]])] {
             let touched = Touched {
                 shapes,
-                contacts: vec![Contact { point: Vec3::ZERO, normal: UP, separation: 0.0 }],
+                contacts: vec![Contact { point: Vec3::ZERO, normal: vec3(0.0, 1.0, 0.0), separation: 0.0 }],
                 is_new: true,
             };
             let heard = brawl.what_is_heard_of(&[touched], &stage.scene, &before);

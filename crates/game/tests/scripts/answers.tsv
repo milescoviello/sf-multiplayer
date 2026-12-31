@@ -281,3 +281,10 @@ UltimateFracturing.Fracturer.FractureToChunks	80	e41b0149aa378d93
 UltimateFracturing.Fracturer.SplitMeshUsingPlane.OfAnObject	200	995b315d4e905fae
 UltimateFracturing.ConcaveColliderInterface	200	ac3d0874ed6dad00
 UltimateFracturing.Fracturer.VoronoiCellKey	100	c4ffd0cc246bb860
+FootDust	150	74c58ec2f34c274c
+ParticleTrigger	150	a1e81769eae1179d
+EnableParticleIfActive	60	f146171267df5039
+SetParticleColor	100	ae812ec6bbe6bdd3
+MimicRotationParticle	60	2e0d70f128a576a2
+GhostGun	100	c5c3fe96f620aa6d
+BombSpawn	100	aa007f1d21c5c101

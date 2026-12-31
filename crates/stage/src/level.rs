@@ -94,6 +94,7 @@ pub enum Happening {
     Called { node: usize, action: CallAction },
     Heard(MapSound),
     PlayedParticles { node: usize },
+    Sprinkled { node: usize, turned: Option<Quat>, start_speed: f32, count: i32 },
     PlayedOneShot { node: usize, clip: usize, volume: f32, pitch: Option<f32> },
 }
 
@@ -502,6 +503,11 @@ impl Level {
     pub(crate) fn scripts_on(&mut self, node: usize) -> impl Iterator<Item = &mut Box<dyn Script>> {
         let on_the_node = self.scripts.iter_mut().filter(move |(own, _)| *own == node);
         on_the_node.filter_map(|(_, script)| script.as_mut())
+    }
+
+    pub fn seconds_before_spawn(&self, node: usize) -> Option<f32> {
+        let scripts = self.scripts_at[node].iter().filter_map(|script| self.scripts[*script].1.as_ref());
+        scripts.into_iter().find_map(|script| script.seconds_before_spawn())
     }
 
     pub fn weapon_lying_at(&mut self, node: usize) -> Option<&mut WeaponPickUp> {

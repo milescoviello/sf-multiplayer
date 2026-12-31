@@ -234,7 +234,7 @@ static partial class MapScripts
 
     public static string In(Quaternion value) => string.Join(",", new[] { value.x, value.y, value.z, value.w }.Select(Word).ToArray());
 
-    static string Word(float value) => BitConverter.ToUInt32(BitConverter.GetBytes(value + 0f), 0).ToString("x8");
+    public static string Word(float value) => BitConverter.ToUInt32(BitConverter.GetBytes(value + 0f), 0).ToString("x8");
 
     static bool get_IsServer() => isHost;
 

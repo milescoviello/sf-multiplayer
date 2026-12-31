@@ -305,7 +305,7 @@ mod tests {
     #[test]
     fn who_rushes_through_dust_is_heard_once_in_half_a_second_and_draws_three_numbers() {
         let (mut stage, mut brawl) = two_players(false);
-        let dust = trigger_at(-5.0, Part::ParticleTrigger { multiplier: 0.05, cap: 3, clips: 1 });
+        let dust = trigger_at(-5.0, Part::ParticleTrigger { particles: None, multiplier: 0.05, cap: 3, clips: 1 });
         brawl.enter(&mut stage, &Tree { name: "Map".into(), nodes: vec![dust] });
         brawl.levels.values_mut().for_each(|level| level.update(&mut stage, Frame::of(0.6)));
         let mut draws_at = |speed: f32| {

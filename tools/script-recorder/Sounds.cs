@@ -90,7 +90,7 @@ static class Sounds
         Told = words => { };
     }
 
-    static AudioClip Clip(string name)
+    public static AudioClip Clip(string name)
     {
         var own = Objects.Bare<AudioClip>(name);
         KeptAlive.Add(own);

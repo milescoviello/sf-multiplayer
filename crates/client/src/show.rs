@@ -8,6 +8,7 @@ use sf_maps::draw::{Art, Voice};
 use sf_stage::Frame;
 
 use crate::announcer::Announcer;
+use crate::bombs::Bombs;
 use crate::boss_bars::BossBars;
 use crate::devices::{Devices, Lit, things};
 use crate::fight::{Fight, SawHit, drawn};
@@ -33,6 +34,7 @@ pub struct Props {
     pub gestures: Gestures,
     pub announcer: Option<Announcer>,
     pub talk: Option<Talk>,
+    pub bombs: Option<Bombs>,
     pub boss_bars: Option<BossBars>,
     pub shields: Option<Shields>,
     pub crown: Affine3A,
@@ -83,6 +85,7 @@ impl Props {
             shots: drawn,
             announcer: Some(Announcer::new(art)?),
             talk: Some(Talk::new(art)?),
+            bombs: Some(Bombs::new(art)?),
             boss_bars: Some(BossBars::new(art)?),
             shields: Some(Shields::new(art)?),
             fire: Some(Fire::new(art.fire()?)),
@@ -212,6 +215,10 @@ impl Show {
         }
     }
 
+    pub fn count_the_bombs_down(&mut self, fight: &Fight, frame: Frame) {
+        self.props.bombs.iter_mut().for_each(|own| own.step(frame, &fight.brawl.levels));
+    }
+
     pub fn play_the_ghost_platform(&mut self) {
         if let Some(Ghost { voice, handler }) = &mut self.props.ghost {
             handler.play_sound();
@@ -226,6 +233,7 @@ impl Show {
     pub fn end_of_frame(&mut self) {
         self.props.announcer.iter_mut().for_each(Announcer::end_of_frame);
         self.props.talk.iter_mut().for_each(Talk::end_of_frame);
+        self.props.bombs.iter_mut().for_each(Bombs::end_of_frame);
         self.props.boss_bars.iter_mut().for_each(BossBars::end_of_frame);
         self.props.shields.iter_mut().for_each(Shields::end_of_frame);
     }
@@ -259,8 +267,9 @@ impl Show {
     }
 
     pub fn loose(&self, lying: impl Iterator<Item = (Model, Affine3A)>) -> Loose<'_> {
-        let Props { shots, devices, gestures, announcer, talk, boss_bars, shields, .. } = &self.props;
+        let Props { shots, devices, gestures, announcer, talk, bombs, boss_bars, shields, .. } = &self.props;
         let texts = announcer.iter().map(Announcer::sheets).chain(talk.iter().flat_map(Talk::sheets));
+        let texts = bombs.iter().flat_map(Bombs::sheets).chain(texts);
         let texts = boss_bars.iter().flat_map(BossBars::sheets).chain(texts);
         let sheets = shields.iter().flat_map(Shields::sheets).chain(texts);
         let crown = self.crown_at.map(|at| (Model::Crown, Affine3A { translation: at.into(), ..self.props.crown }));

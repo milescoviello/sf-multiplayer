@@ -35,6 +35,7 @@ static class Program
         Bosses.Begin();
         Touches.Begin();
         Rest.Begin();
+        Dust.Begin();
         Achievements.Begin();
         Journeys.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -83,6 +84,7 @@ static class Program
             Followers.Record(answers);
             Rest.Record(answers);
             Fractures.Record(answers);
+            Dust.Record(answers);
         }
         Environment.Exit(0);
         return 0;

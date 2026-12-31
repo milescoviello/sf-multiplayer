@@ -109,6 +109,7 @@ pub struct Spray {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ghost {
     pub node: usize,
+    pub on_material: Option<usize>,
     pub off_material: Option<usize>,
     pub sprite_material: Option<usize>,
 }

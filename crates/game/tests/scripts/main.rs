@@ -5,6 +5,7 @@ mod code_animation;
 mod crown;
 mod curves;
 mod dice;
+mod dust;
 mod game_manager;
 mod level_files;
 mod level_selection;
