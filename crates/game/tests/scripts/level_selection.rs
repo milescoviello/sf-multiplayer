@@ -1,6 +1,6 @@
 use sf_game::{
     LevelSelection, MapType, MapWorldsEnum, MapWrapper, OptionsHolder, Preferences, SingleMapUI, Visibility,
-    WorkshopMapWrapper, WorkshopMapsLoader,
+    WorkshopMapWrapper,
 };
 use sf_maps::{Levels, UnityRandom};
 
@@ -101,11 +101,9 @@ fn the_next_level_is_the_one_the_game_takes() {
         let is_network_match = dice.chance();
         let custom_levels = dice.some(0, 5, loaded);
         if !dice.one_in(4) {
-            own.workshop_loader = WorkshopMapsLoader {
-                last_map_needed_downloading: dice.chance(),
-                is_downloading: dice.chance(),
-                loaded_custom_levels: custom_levels.clone(),
-            };
+            own.workshop_loader.last_map_needed_downloading = dice.chance();
+            own.workshop_loader.is_downloading = dice.chance();
+            own.workshop_loader.loaded_custom_levels.clone_from(&custom_levels);
             let (is_downloading, needed) = (own.is_downloading_maps(), own.last_map_needed_downloading());
             answers.say(format_args!("{} {}", yes(is_downloading), yes(needed)));
         }

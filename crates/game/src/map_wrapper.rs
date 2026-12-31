@@ -25,6 +25,10 @@ impl MapWrapper {
         scene.filter(|_| self.map_type == MapType::Landfall as u8)
     }
 
+    pub fn path(&self) -> Option<String> {
+        read_string(&self.map_data)
+    }
+
     pub(crate) fn find<'a>(&self, pack: &'a MapPack) -> Option<&'a GameMap> {
         let statistics = pack.start.iter().map(|start| &start.statistics);
         let mut maps = statistics.chain(&pack.maps);
@@ -39,7 +43,7 @@ impl MapWrapper {
         if self.map_type == MapType::CustomOnline as u8 {
             return data.first_chunk::<8>().map(|bytes| Source::Workshop(u64::from_le_bytes(*bytes)));
         }
-        (self.map_type == MapType::CustomLocal as u8).then(|| Source::Folder(read_string(data).unwrap_or_default()))
+        (self.map_type == MapType::CustomLocal as u8).then(|| Source::Folder(self.path().unwrap_or_default()))
     }
 }
 

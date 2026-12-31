@@ -1,5 +1,5 @@
 use sf_characters::{CharacterStats, MAP, SetMovementAbility, Thing};
-use sf_maps::{Part, Source, WeaponTiers};
+use sf_maps::{MapPack, Part, Source, WeaponTiers};
 use sf_physics::math::{Quat, Transform, Vec3};
 use sf_physics::unity::{from_euler_degrees, look_along};
 use sf_stage::{Level, State};
@@ -15,6 +15,8 @@ use crate::multiplayer_manager::elsewhere::{
 use crate::multiplayer_manager::{MultiplayerManager, Shared};
 use crate::network_player;
 use crate::steam::SteamRequest;
+use crate::workshop::{ItemState, Items};
+use crate::workshop_maps_loader::LoaderRequest;
 
 mod body;
 mod chat;
@@ -33,6 +35,7 @@ pub enum OnScreen {
     WinTextsChange,
     TextStays,
     Loads,
+    LoadingText(String),
     LoadsForSeconds(f32),
     StopsLoading,
     LoadsThenFails { error: ConnectionErrorType, extra: String },
@@ -45,6 +48,16 @@ impl Game {
         self.happened.push(Happening::OnScreen(what));
     }
 
+    fn show_what_the_loader_does(&mut self, request: LoaderRequest) {
+        match request {
+            LoaderRequest::StartLoading => self.show(OnScreen::Loads),
+            LoaderRequest::ChangeLoadingScreenText(text) => self.show(OnScreen::LoadingText(text)),
+            LoaderRequest::StopLoading => self.show(OnScreen::StopsLoading),
+            LoaderRequest::LoadThenFail(error) => self.show(OnScreen::LoadsThenFails { error, extra: String::new() }),
+            LoaderRequest::CallBack(_) => {}
+        }
+    }
+
     fn weapon_to_make(&self, weapon: WeaponToMake) -> Option<usize> {
         let tiers = &self.files.pack.weapon_tiers;
         match weapon {
@@ -54,6 +67,23 @@ impl Game {
             WeaponToMake::WithNumber(number) => WeaponTiers::weapon_with(tiers.find_weapon_by_index(number)?),
             WeaponToMake::WithOverflow(id) => WeaponTiers::weapon_with(tiers.get_weapon_with_index_and_over_flow(id)?),
         }
+    }
+}
+
+struct InThePack<'a> {
+    pack: &'a MapPack,
+    wanted: Vec<u64>,
+}
+
+impl Items for InThePack<'_> {
+    fn item_state(&self, item: u64) -> ItemState {
+        let is_here = self.pack.maps.iter().any(|own| own.source == Some(Source::Workshop(item)));
+        if is_here { ItemState::INSTALLED } else { ItemState::NONE }
+    }
+
+    fn download_item(&mut self, item: u64, _: bool) -> bool {
+        self.wanted.push(item);
+        true
     }
 }
 
@@ -352,12 +382,15 @@ impl Elsewhere for Game {
     }
 
     fn new_map_cycle_loaded(&mut self, maps: &[u64], then: AfterTheDownload) -> bool {
-        let is_here = |map: &u64| self.files.pack.maps.iter().any(|own| own.source == Some(Source::Workshop(*map)));
-        let needs = !maps.iter().all(is_here);
+        let mut items = InThePack { pack: &self.files.pack, wanted: vec![] };
         let loader = &mut self.level_selection.workshop_loader;
-        (loader.is_downloading, loader.last_map_needed_downloading) = (needs, needs);
+        let needs = loader.new_map_cycle_loaded(maps, Some(then), false, &mut items);
+        let (wanted, requests) = (items.wanted, loader.take_requests());
+        for request in requests {
+            self.show_what_the_loader_does(request);
+        }
         if needs {
-            self.show(OnScreen::LoadsMaps { maps: maps.to_vec(), then });
+            self.show(OnScreen::LoadsMaps { maps: wanted, then });
         }
         needs
     }

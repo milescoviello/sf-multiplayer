@@ -165,3 +165,6 @@ LevelEditor.SpikeRotateFromNormal	200	cb01e7dfcadbe691
 LevelEditor.LevelManager	200	7cc4da65f7d556fa
 LevelEditor.LevelCreator	200	618f8fff3b48ed7c
 LevelEditor.SnapPosition	300	e0cf9c16838e998f
+WorkshopMapsLoader	200	34ac21b9a1f6d959
+StronglyTypedBinder	30	971e730e32e526e9
+CustomMapInfoSubscriberHandler	200	b3bc856927356abb

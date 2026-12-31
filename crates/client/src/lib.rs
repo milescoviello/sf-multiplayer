@@ -11,6 +11,7 @@ pub mod boss_bars;
 pub mod bots;
 pub mod chain_sounds;
 pub mod count_down;
+pub mod custom_map_info_subscriber_handler;
 pub mod devices;
 #[cfg(test)]
 #[path = "../../game/tests/scripts/dice.rs"]

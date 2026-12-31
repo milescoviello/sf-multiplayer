@@ -41,6 +41,7 @@ impl LoadingScreen {
     pub fn show(&mut self, what: &OnScreen) {
         match what {
             OnScreen::Loads => self.manager.start_loading(),
+            OnScreen::LoadingText(text) => self.manager.change_loading_screen_text(&mut self.board, text),
             OnScreen::LoadsForSeconds(seconds) => self.manager.load_for_seconds(*seconds),
             OnScreen::StopsLoading => self.manager.stop_loading(&mut self.board),
             OnScreen::LoadsThenFails { error, extra } => self.manager.load_then_fail(Some(*error), extra),

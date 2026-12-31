@@ -25,6 +25,7 @@ static class Program
         Leftovers.Begin();
         Settings.Begin();
         Editor.Begin();
+        Workshop.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         using (var answers = new Answers(arguments[0]))
@@ -56,6 +57,7 @@ static class Program
             ControllerExamples.Record(answers);
             Leftovers.Record(answers);
             Editor.Record(answers);
+            Workshop.Record(answers);
         }
         Environment.Exit(0);
         return 0;

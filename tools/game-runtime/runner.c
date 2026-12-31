@@ -177,7 +177,27 @@ static void *same(void *own) { return own; }
     CALL(ISteamMatchmaking_GetLobbyData) \
     CALL(ISteamMatchmaking_SetLobbyData) \
     CALL(ISteamMatchmaking_SetLobbyJoinable) \
-    CALL(ISteamMatchmaking_SetLobbyType)
+    CALL(ISteamMatchmaking_SetLobbyType) \
+    CALL(ISteamUtils_GetAppID) \
+    CALL(ISteamFriends_ActivateGameOverlayToWebPage) \
+    CALL(ISteamUGC_GetItemState) \
+    CALL(ISteamUGC_GetNumSubscribedItems) \
+    CALL(ISteamUGC_GetSubscribedItems) \
+    CALL(ISteamUGC_DownloadItem) \
+    CALL(ISteamUGC_SubscribeItem) \
+    CALL(ISteamUGC_UnsubscribeItem) \
+    CALL(ISteamUGC_CreateQueryUGCDetailsRequest) \
+    CALL(ISteamUGC_SendQueryUGCRequest) \
+    CALL(ISteamUGC_GetQueryUGCResult) \
+    CALL(ISteamUGC_CreateItem) \
+    CALL(ISteamUGC_StartItemUpdate) \
+    CALL(ISteamUGC_SetItemTitle) \
+    CALL(ISteamUGC_SetItemDescription) \
+    CALL(ISteamUGC_SetItemContent) \
+    CALL(ISteamUGC_SetItemPreview) \
+    CALL(ISteamUGC_SubmitItemUpdate) \
+    CALL(ISteamRemoteStorage_UGCDownload) \
+    CALL(ISteamRemoteStorage_UGCRead)
 
 #define ENTRY(name) \
     const void *on_##name; \

@@ -13,8 +13,10 @@ mod options_holder;
 mod physics_animation;
 mod play_move_animations;
 mod stat_level;
+mod strongly_typed_binder;
 mod tmp_input_field;
 mod weapon_selection_handler;
+mod workshop_maps_loader;
 
 use std::fmt::Write;
 
