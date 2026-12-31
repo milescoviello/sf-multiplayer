@@ -112,10 +112,10 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   frames that end with the same state here. The matches are in `tools/character-recorder/matches`.
   `cargo run --release -p sf-game --example compare_match -- "<game folder>/StickFight_Data" FOLDER` plays each `.play` of
   the folder beside its `.steps` and prints how many frames are the same: the match itself, the players in its fights
-  and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, the
-  parts of its maps, the camera and the state of the random numbers. With
-  `| cargo run -p sf-progress -- note matches` the result goes to
-  `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics`, `runtime` or `stage`.
+  and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, what shots
+  make, such as snakes, the parts of its maps, the camera and the state of the random numbers. With
+  `| cargo run -p sf-progress -- note matches` the result goes to `docs/compared/matches.toml`. Run it before
+  a merge that touches `characters`, `game`, `physics`, `runtime` or `stage`.
   `cargo run --release -p sf-game --example two_games -- "<game folder>/StickFight_Data" [PING_MS] [ROUNDS] [SEED]` lets a
   host and a guest play against each other at random, each in a `Game` of its own and joined by nothing but their messages.
   It prints after each round how far apart the two saw a player and whether both count the same wins, kills and guns, and

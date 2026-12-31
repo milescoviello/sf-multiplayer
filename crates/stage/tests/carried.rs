@@ -16,6 +16,7 @@ fn thing(position: [f32; 3], rotation: [f32; 4]) -> (Stage, Level) {
             gravity,
             kinematic,
             is_smoothed,
+            collides_continuously: false,
             constraints: 0,
         }),
     ];

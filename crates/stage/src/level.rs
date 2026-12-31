@@ -162,6 +162,7 @@ pub struct Level {
     joined: usize,
     pub(crate) has_been_on: Vec<bool>,
     pub drawn_when_awake: BTreeMap<(usize, usize), f32>,
+    pub snake_draws_from: Option<UnityRandom>,
     pub(crate) distances_to_hit: BTreeMap<usize, f32>,
     wobbles: BTreeMap<usize, f32>,
     triggers: Arc<[usize]>,
@@ -209,9 +210,7 @@ impl Level {
 
     pub fn new_with(stage: &mut Stage, tree: &Tree, beside: &Tree, luck: Luck) -> (Self, Vec<Option<BodyId>>) {
         let [beside, added] = stage.load_together([beside, tree]);
-        let mut level = Self::of(tree, added, luck).started_as_a_scene(stage);
-        level.update(stage, Frame::of(0.0));
-        (level, beside.bodies)
+        (Self::of(tree, added, luck).started_as_a_scene(stage), beside.bodies)
     }
 
     /// The game loads a map before the steps of a frame and updates its scripts for the first time after them.
@@ -264,6 +263,7 @@ impl Level {
             joined: 0,
             has_been_on: vec![false; nodes],
             drawn_when_awake: BTreeMap::new(),
+            snake_draws_from: None,
             distances_to_hit: BTreeMap::new(),
             wobbles: BTreeMap::new(),
             triggers: triggers(tree),
@@ -278,11 +278,13 @@ impl Level {
 
     pub fn start(&mut self, stage: &mut Stage, frame: Frame) {
         self.frame = frame;
-        for root in
-            (0..self.tree.nodes.len()).filter(|node| self.tree.nodes[*node].parent.is_none()).collect::<Vec<_>>()
-        {
+        for root in self.roots() {
             self.start_the_scripts(stage, root, frame.seconds);
         }
+    }
+
+    pub(crate) fn roots(&self) -> Vec<usize> {
+        (0..self.tree.nodes.len()).filter(|node| self.tree.nodes[*node].parent.is_none()).collect()
     }
 
     pub fn late_update(&mut self, stage: &mut Stage, seconds: f32) {

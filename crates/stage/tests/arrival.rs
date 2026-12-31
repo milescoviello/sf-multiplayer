@@ -15,7 +15,17 @@ fn node(name: &str, parent: Option<u32>, position: [f32; 3], parts: Vec<Part>) -
 
 fn body(is_smoothed: bool) -> [Part; 2] {
     let (drag, angular_drag, gravity, kinematic) = (0.0, 0.0, true, false);
-    let own = Body { file_order: 0, mass: 10.0, drag, angular_drag, gravity, kinematic, is_smoothed, constraints: 0 };
+    let own = Body {
+        file_order: 0,
+        mass: 10.0,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints: 0,
+    };
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
     let (trigger, enabled, surface, hazard) = (false, true, Surface::default(), None);
     [Part::Body(own), Part::Collider(Collider { file_order: 0, shape, trigger, enabled, surface, hazard })]

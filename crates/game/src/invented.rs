@@ -171,6 +171,7 @@ fn gun(fly_up_after: f32) -> Vec<Part> {
         gravity: true,
         kinematic: false,
         is_smoothed: false,
+        collides_continuously: false,
         constraints: 0,
     });
     vec![

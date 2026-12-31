@@ -35,6 +35,7 @@ fn body(gravity: bool) -> Part {
         gravity,
         kinematic: false,
         is_smoothed: false,
+        collides_continuously: false,
         constraints,
     })
 }

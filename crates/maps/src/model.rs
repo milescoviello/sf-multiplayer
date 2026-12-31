@@ -458,6 +458,8 @@ pub struct Body {
     pub kinematic: bool,
     #[serde(default)]
     pub is_smoothed: bool,
+    #[serde(default)]
+    pub collides_continuously: bool,
     pub constraints: u8,
 }
 

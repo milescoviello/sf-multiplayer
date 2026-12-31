@@ -10,7 +10,7 @@ mod picture_noise;
 mod scripts;
 
 pub use arrival::Cue;
-pub use awake_draws::draws_of_a_copy;
+pub use awake_draws::{count_the_draws_of_a_copy, draws_of_a_copy};
 pub use guest::{map_info_of_an_animation, rounded_key, stand_up, turned_toward};
 pub use level::{Frame, Happening, Level, Look, Luck, MapSound, Materials, State};
 pub use moment::Moment;
@@ -712,10 +712,13 @@ impl<'a> Builder<'a> {
             made = Body { layer, push, spin_push, kick, spin_kick, ..of_the_engine };
             made.forget_its_speed_on_locked_axes();
         }
-        let is_smoothed = body.is_smoothed;
+        let sf_maps::Body { is_smoothed, collides_continuously, .. } = *body;
         let body = self.stage.scene.add(made);
         if is_smoothed {
             self.stage.scene.smooth(body);
+        }
+        if collides_continuously {
+            self.stage.scene.collide_continuously(body);
         }
         self.stage.scene.stored_places.insert(body, object.own());
         if let Some(parent) = self.nodes[node].parent {
@@ -749,6 +752,7 @@ impl<'a> Builder<'a> {
             }
             _ => unity::form(&object, outline),
         };
+        let hearers = holder.into_iter().chain([node]);
         let shape = self.stage.scene.add_shape(Solid {
             body,
             layer: self.nodes[node].layer,
@@ -756,6 +760,7 @@ impl<'a> Builder<'a> {
             form,
             surface: surface(&collider.surface),
             is_trigger: collider.trigger,
+            hears_lasting_touches: hearers.flat_map(|node| &self.nodes[node].parts).any(hears_lasting_touches),
         });
         Some((shape, vector(center), outline))
     }
@@ -853,6 +858,10 @@ impl<'a> Builder<'a> {
             self.stage.constant_forces.extend(forces);
         }
     }
+}
+
+fn hears_lasting_touches(part: &Part) -> bool {
+    matches!(part, Part::Flesh { .. } | Part::Treadmill | Part::Pillar { .. })
 }
 
 fn is_active(nodes: &[Node], node: usize) -> bool {

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::managed::Record;
-use sf_maps::{Curve, Result};
+use sf_maps::{Curve, Result, UnityRandom};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::turn_vector;
 use sf_stage::{Coroutines, Frame, Stage, Yield};
@@ -126,12 +126,13 @@ pub(crate) enum ShotBy {
     Weapon,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Fired {
     pub weapon: usize,
     pub from: Vec3,
     pub toward: Vec3,
     pub sync_index: Option<u16>,
+    pub awakes: Option<UnityRandom>,
 }
 
 impl Weapon {
@@ -300,7 +301,9 @@ impl Weapon {
         toward.x = 0.0;
         fighter.recoil_of(anatomy, &mut stage.scene, weapon, toward);
         let sync_index = if let ShotBy::Message(told) = by { told.sync_index } else { None };
-        fighter.fired.push(Fired { weapon, from, toward, sync_index });
+        let awakes = Some(stage.random.clone());
+        stage.random.skip(armament.draws_when_a_shot_awakes);
+        fighter.fired.push(Fired { weapon, from, toward, sync_index, awakes });
         fighter.play_a_shot(&mut stage.random, weapon, settings);
         if matches!(by, ShotBy::Attack) {
             fighter.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });

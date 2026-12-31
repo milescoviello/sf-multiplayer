@@ -469,13 +469,9 @@ impl Brawl {
         self.frame_seconds = None;
     }
 
-    fn fire_what_was_shot(
-        &mut self,
-        stage: &mut Stage,
-        shooter: usize,
-        Fired { weapon, from, toward, sync_index }: Fired,
-    ) {
-        let made = self.fire(stage, shooter, weapon, from, toward);
+    fn fire_what_was_shot(&mut self, stage: &mut Stage, shooter: usize, fired: Fired) {
+        let sync_index = fired.sync_index;
+        let made = self.fire_from(stage, shooter, fired);
         let snake = made.filter(|device| self.devices.get(device).is_some_and(|device| device.snake.is_some()));
         self.snake_shots.extend(snake.map(|device| SnakeShot { shooter, device, sync_index }));
     }

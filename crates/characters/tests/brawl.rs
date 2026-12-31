@@ -227,6 +227,25 @@ fn every_sound_takes_its_numbers_from_the_one_generator_where_the_game_plays_it(
 }
 
 #[test]
+fn what_a_shot_makes_draws_its_luck_before_the_sound_of_the_weapon() {
+    let sound_of_a_shot = |draws_of_the_shot: usize, drawn_before: usize| {
+        let mut arena = face_to_face();
+        Arc::make_mut(&mut arena.brawl.anatomy.armory)[GUN].draws_when_a_shot_awakes = draws_of_the_shot;
+        arena.brawl.fighters[0].take(GUN);
+        arena.play(10);
+        arena.events(0);
+        arena.stage.random.skip(drawn_before);
+        arena.inputs[0].punch_pressed = true;
+        arena.play(1);
+        let is_the_shot =
+            |event: &Event| matches!(event, Event::PlayedOneShot(OneShot { clips: Clips::Shots { .. }, .. }));
+        arena.brawl.fighters[0].events.iter().find(|event| is_the_shot(event)).cloned().expect("the gun is heard")
+    };
+    assert_eq!(sound_of_a_shot(3, 0), sound_of_a_shot(0, 3));
+    assert_ne!(sound_of_a_shot(3, 0), sound_of_a_shot(0, 0));
+}
+
+#[test]
 fn a_block_that_is_up_for_long_halves_the_damage() {
     let mut arena = face_to_face();
     arena.inputs[1].block_held = true;
@@ -295,7 +314,17 @@ fn lava_burns_edges_kill_and_nothing_does_between_fights() {
 fn camera() -> ShakingCamera {
     let (file_order, mass, drag, angular_drag, constraints) = (0, 1.0, 0.0, 0.0, 0);
     let (gravity, kinematic, is_smoothed) = (false, false, false);
-    let ball = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+    let ball = Body {
+        file_order,
+        mass,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints,
+    };
     let mut base = ground([0.0; 3], [1.0; 3]);
     base.nodes[0].parts = vec![Part::Body(ball)];
     ShakingCamera { base, camera: [0.0; 3], stand: [0.0; 3], multiplier: 1.0 }

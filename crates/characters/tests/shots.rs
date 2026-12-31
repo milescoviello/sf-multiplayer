@@ -47,7 +47,17 @@ impl Range {
 fn loose_crate(at: Vec3) -> Tree {
     let mut tree = ground(at.to_array(), [1.0; 3]);
     let (drag, angular_drag, gravity, kinematic, is_smoothed) = (0.0, 0.05, false, false, false);
-    let body = Body { file_order: 0, mass: 50.0, drag, angular_drag, gravity, kinematic, is_smoothed, constraints: 0 };
+    let body = Body {
+        file_order: 0,
+        mass: 50.0,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints: 0,
+    };
     tree.nodes[0].parts.push(Part::Body(body));
     tree
 }

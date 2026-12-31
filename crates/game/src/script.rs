@@ -167,6 +167,7 @@ impl Script {
             waited += 1;
         }
         game.clock = clock;
+        game.brawl.clock = time;
         game.stage.scene.say_the_tree_of_still_shapes_took(WORK_FOR_THE_TREE_OF_THE_MENU, -3);
         game.stage.scene.add_shapes_elsewhere(BODIES_OF_THE_RECORDER);
         for _ in 0..STEPS_TO_BEGIN_A_TREE + self.steps_of_the_tree {

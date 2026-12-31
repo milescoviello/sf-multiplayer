@@ -107,10 +107,11 @@ fn tree() -> Tree {
             gravity: true,
             kinematic: false,
             is_smoothed: false,
+            collides_continuously: false,
             constraints: if own.limb == Limb::Hip { FROZEN_ACROSS } else { 0 },
         };
-        let parts = [Some(Part::Body(body)), Some(cube(order)), joint(order, own)].into_iter().flatten().collect();
-        nodes.push(node("limb", Some(0), own.at, own.size, parts));
+        let parts = [Part::Body(body), cube(order), Part::Flesh { softness: 1.0 }].into_iter().chain(joint(order, own));
+        nodes.push(node("limb", Some(0), own.at, own.size, parts.collect()));
     }
     Tree { name: "Puppet".into(), nodes }
 }
@@ -192,6 +193,7 @@ fn body(mass: f32, constraints: u8) -> Part {
         gravity,
         kinematic: false,
         is_smoothed: false,
+        collides_continuously: false,
         constraints,
     })
 }
@@ -287,6 +289,7 @@ fn armament(number: usize, is_gun: bool) -> Armament {
         spin: None,
         bow: None,
         shot: is_gun.then(shot),
+        draws_when_a_shot_awakes: 0,
         drop: Some(Tree { name: "Weapon".into(), nodes: vec![whole(None, lies), bar(0)] }),
         saw: None,
         durations_of_what_it_needs: vec![],
@@ -396,6 +399,7 @@ pub(crate) fn heavy_piece(middle: [f32; 3]) -> Tree {
         gravity: true,
         kinematic: false,
         is_smoothed: false,
+        collides_continuously: false,
         constraints: 0,
     };
     let piece = Node {

@@ -53,6 +53,7 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
         form,
         surface: SURFACE,
         is_trigger: false,
+        hears_lasting_touches: true,
     });
     body
 }
@@ -60,7 +61,15 @@ fn crate_at(scene: &mut Scene, x: f32, y: f32) -> BodyId {
 fn floor() -> Scene {
     let mut scene = Scene::new(Settings::default());
     let form = Form::Box { half: vec3(20.0, 0.5, 20.0) };
-    scene.add_shape(Shape { body: None, layer: 0, place: at(0.0, -0.5), form, surface: SURFACE, is_trigger: false });
+    scene.add_shape(Shape {
+        body: None,
+        layer: 0,
+        place: at(0.0, -0.5),
+        form,
+        surface: SURFACE,
+        is_trigger: false,
+        hears_lasting_touches: true,
+    });
     scene
 }
 
@@ -236,6 +245,7 @@ fn numbers_of_shapes_that_left_together_come_back_highest_first() {
             form: form(),
             surface: SURFACE,
             is_trigger: false,
+            hears_lasting_touches: true,
         })
     };
     assert_eq!([again(), again(), again(), again(), again()], [4, 3, 2, 1, 5]);
@@ -244,7 +254,15 @@ fn numbers_of_shapes_that_left_together_come_back_highest_first() {
 fn add_a_foot(scene: &mut Scene, body: BodyId, x: f32) -> usize {
     let form = Form::Box { half: vec3(0.1, 0.5, 0.1) };
     let place = at(x, 0.0);
-    scene.add_shape(Shape { body: Some(body), layer: 0, place, form, surface: SURFACE, is_trigger: false })
+    scene.add_shape(Shape {
+        body: Some(body),
+        layer: 0,
+        place,
+        form,
+        surface: SURFACE,
+        is_trigger: false,
+        hears_lasting_touches: true,
+    })
 }
 
 #[test]
@@ -274,6 +292,21 @@ fn shapes_go_by_the_order_they_were_made_in_also_when_they_take_old_numbers() {
     assert!(shapes[1] == foot && shapes[0] > foot, "{shapes:?}");
     let zone = Zone { body: None, place: at(0.0, 9.0), half: vec3(9.0, 1.0, 1.0), layer: 0 };
     assert_eq!(scene.shapes_inside(&zone), shapes);
+}
+
+#[test]
+fn a_touch_that_goes_on_is_told_only_to_who_hears_of_it() {
+    let mut scene = floor();
+    let [_, hearer] = [-2.0, 2.0].map(|x| crate_at(&mut scene, x, 0.5));
+    let own = scene.shapes_of(hearer)[0];
+    for (id, shape) in scene.shapes.iter_mut().enumerate() {
+        shape.hears_lasting_touches = id == own;
+    }
+    run(&mut scene, 1);
+    assert_eq!(scene.touches().len(), 2);
+    run(&mut scene, 1);
+    let told: Vec<_> = scene.touches().iter().map(|touch| touch.shapes.0.max(touch.shapes.1)).collect();
+    assert_eq!(told, [own]);
 }
 
 #[test]
@@ -402,7 +435,55 @@ fn what_falls_asleep_gives_its_numbers_to_what_wakes_in_the_same_step() {
         let upper = scene.touches().iter().map(|touch| touch.shapes.0.max(touch.shapes.1));
         upper.filter(|shape| [2, 3].contains(shape)).collect::<Vec<_>>()
     };
-    assert_eq!([order_after(before), order_after(scene)], [[3, 2], [3, 2]]);
+    assert_eq!([order_after(before), order_after(scene)], [[2, 3], [2, 3]]);
+}
+
+#[test]
+fn a_new_touch_fills_the_gap_of_one_that_ends_before_the_next_step_looks_for_contacts() {
+    let mut scene = floor();
+    let [gone, stays] = [-4.0, 0.0].map(|x| crate_at(&mut scene, x, 0.5));
+    run(&mut scene, 2);
+    let new = crate_at(&mut scene, 4.0, 0.5);
+    run(&mut scene, 1);
+    scene.place(gone, &at(-4.0, 5.0));
+    run(&mut scene, 1);
+    let told: Vec<_> = scene.touches().iter().filter_map(|touch| scene.shapes[touch.shapes.0].body).collect();
+    assert_eq!(told, [new, stays]);
+}
+
+fn told_first_of_crates_at(scene: &mut Scene, places: &[f32]) -> Vec<usize> {
+    let own: Vec<_> = places.iter().map(|x| crate_at(scene, *x, 0.5)).collect();
+    scene.step();
+    let told = scene.touches().iter().filter_map(|touch| scene.shapes[touch.shapes.0].body);
+    told.filter_map(|body| own.iter().position(|one| *one == body)).collect()
+}
+
+#[test]
+fn two_that_fall_asleep_together_give_their_numbers_back_from_the_last() {
+    let mut scene = floor();
+    let own = [0.0, 1.0].map(|x| crate_at(&mut scene, x, 0.5));
+    while !scene.bodies[own[0]].sleep.asleep {
+        run(&mut scene, 1);
+    }
+    assert!(scene.bodies[own[1]].sleep.asleep);
+    assert_eq!(told_first_of_crates_at(&mut scene, &[-9.0, -6.0, 6.0]), [0, 2, 1]);
+}
+
+#[test]
+fn a_body_with_continuous_collision_gives_its_numbers_back_in_the_next_step() {
+    let told_first = |is_continuous: bool| {
+        let mut scene = floor();
+        let [gone, own] = [-2.0, 2.0].map(|x| crate_at(&mut scene, x, 0.5));
+        if is_continuous {
+            scene.collide_continuously(own);
+        }
+        run(&mut scene, 1);
+        scene.remove(gone);
+        scene.bodies[own].velocity = vec3(0.0, 20.0, 0.0);
+        run(&mut scene, 1);
+        told_first_of_crates_at(&mut scene, &[-6.0, 6.0])
+    };
+    assert_eq!([told_first(false), told_first(true)], [[1, 0], [0, 1]]);
 }
 
 #[test]
@@ -578,7 +659,15 @@ fn a_trigger_stops_nothing_and_no_ray_finds_it() {
     let mut scene = floor();
     let form = Form::Box { half: HALF };
     let place = at(0.0, 2.0);
-    scene.add_shape(Shape { body: None, layer: 0, place, form, surface: SURFACE, is_trigger: true });
+    scene.add_shape(Shape {
+        body: None,
+        layer: 0,
+        place,
+        form,
+        surface: SURFACE,
+        is_trigger: true,
+        hears_lasting_touches: true,
+    });
     let body = crate_at(&mut scene, 0.0, 4.0);
     assert!(scene.nearest_on_a_ray(vec3(3.0, 2.0, 0.0), vec3(-1.0, 0.0, 0.0), 9.0, |_| true).is_none());
     run(&mut scene, 90);
@@ -678,7 +767,15 @@ fn new_still_shapes_are_met_in_the_order_they_came_until_a_script_writes_a_place
     let mut scene = Scene::new(Settings::default());
     let stand = |scene: &mut Scene, x: f32| {
         let form = Form::Box { half: HALF };
-        scene.add_shape(Shape { body: None, layer: 0, place: at(x, 0.0), form, surface: SURFACE, is_trigger: false })
+        scene.add_shape(Shape {
+            body: None,
+            layer: 0,
+            place: at(x, 0.0),
+            form,
+            surface: SURFACE,
+            is_trigger: false,
+            hears_lasting_touches: true,
+        })
     };
     let met = |scene: &mut Scene| {
         let along = Cast { from: Vec3::ZERO, along: vec3(1.0, 0.0, 0.0), reach: 100.0, radius: 0.0 };

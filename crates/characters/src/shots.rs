@@ -7,7 +7,7 @@ use sf_physics::{BodyId, ShapeId};
 use sf_stage::{Stage, draws_of_a_copy};
 
 use crate::add_shake::AddShake;
-use crate::devices::{Source, explosions, shakes, shakes_called};
+use crate::devices::{Birth, Source, explosions, shakes, shakes_called};
 use crate::fighter::{Brawl, Event, Fighter};
 use crate::gravity::Gravity;
 use crate::projectile_bounce::ProjectileBounce;
@@ -16,6 +16,7 @@ use crate::ray_cast_forward::RayCastForward;
 use crate::solid_shot::{SolidShot, solid_parts};
 use crate::spawn_object::SpawnObject;
 use crate::sticky_object::SpawnStickyObject;
+use crate::weapon::Fired;
 
 const FORWARD: Vec3 = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
 
@@ -281,15 +282,30 @@ impl Bullet {
     }
 }
 
+/// What a weapon makes draws when it awakes, before the weapon plays its sound, and everything else about it follows at the
+/// end of the frame.
+pub(crate) fn awake<T>(stage: &mut Stage, awakes: Option<UnityRandom>, born: impl FnOnce(&mut Stage) -> T) -> T {
+    let Some(awakes) = awakes else { return born(stage) };
+    let now = std::mem::replace(&mut stage.random, awakes);
+    let made = born(stage);
+    stage.random = now;
+    made
+}
+
 impl Brawl {
     pub fn fire(&mut self, stage: &mut Stage, shooter: usize, weapon: usize, from: Vec3, toward: Vec3) -> Option<u64> {
+        self.fire_from(stage, shooter, Fired { weapon, from, toward, sync_index: None, awakes: None })
+    }
+
+    pub(crate) fn fire_from(&mut self, stage: &mut Stage, shooter: usize, fired: Fired) -> Option<u64> {
+        let Fired { weapon, from, toward, awakes, .. } = fired;
         let root = Transform { position: vec3(0.0, from.y, from.z), rotation: stored_rotation(look_along(toward)) };
         self.throw_out_shells(Source::Shot(weapon));
         if self.anatomy.armory.get(weapon)?.shot.as_ref().is_some_and(|shot| !shot.flights.is_empty()) {
-            self.fire_bullets(stage, Source::Shot(weapon), root, (Some(shooter), Some(shooter)));
+            self.fire_bullets(stage, Source::Shot(weapon), root, (Some(shooter), Some(shooter)), awakes);
             return None;
         }
-        self.make_from(stage, Source::Shot(weapon), (from, root), Some(shooter), None)
+        self.make_from(stage, Source::Shot(weapon), (from, root), Some(shooter), Birth { awakes, sticky: None })
     }
 
     pub(crate) fn throw_out_shells(&mut self, source: Source) {
@@ -311,6 +327,7 @@ impl Brawl {
         source: Source,
         root: Transform,
         (shooter, spared): (Option<usize>, Option<usize>),
+        awakes: Option<UnityRandom>,
     ) -> bool {
         let spared = spared.map(|spared| self.fighters[spared].layer);
         let bullets = self.shot_of(source).filter(|shot| !shot.flights.is_empty()).map(|shot| {
@@ -318,9 +335,11 @@ impl Brawl {
                 let own = flight.settings.forward;
                 spared.filter(|_| !own.dont_change_mask).map_or(own.mask, |layer| !(1 << (layer % 32)))
             };
-            for [low, high] in &shot.draws_when_awake {
-                stage.random.between(*low, *high);
-            }
+            awake(stage, awakes, |stage| {
+                for [low, high] in &shot.draws_when_awake {
+                    stage.random.between(*low, *high);
+                }
+            });
             let started = shot.turns.iter().map(|index| {
                 let flight = &shot.flights[*index];
                 Bullet::new(*index, flight, &root, mask(flight), &mut stage.random)

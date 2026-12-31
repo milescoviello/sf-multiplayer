@@ -7,7 +7,7 @@ use sf_physics::{BodyId, BodyReference, Push, Scene};
 use sf_stage::{Level, Stage};
 
 use crate::body_part::{BodyPart, Wound};
-use crate::devices::{Source, parts};
+use crate::devices::{Birth, Source, parts};
 use crate::fighter::Brawl;
 use crate::health_handler::DamageType;
 
@@ -68,7 +68,8 @@ impl SpawnStickyObject {
         (rig, controller): (Option<BodyId>, Option<usize>),
     ) {
         let sticky = StickyObject::stick(brawl, &stage.scene, place, (rig, controller));
-        brawl.make_from(stage, Source::Effect(self.sticky_object), (place.position, *place), None, Some(sticky));
+        let birth = Birth { awakes: None, sticky: Some(sticky) };
+        brawl.make_from(stage, Source::Effect(self.sticky_object), (place.position, *place), None, birth);
     }
 }
 
@@ -272,7 +273,17 @@ mod tests {
     fn hanging_crate() -> Tree {
         let (mass, drag, angular_drag, gravity, kinematic) = (20.0, 0.0, 0.0, false, true);
         let (file_order, is_smoothed, constraints) = (0, false, 0);
-        let body = Body { file_order, mass, drag, angular_drag, gravity, kinematic, is_smoothed, constraints };
+        let body = Body {
+            file_order,
+            mass,
+            drag,
+            angular_drag,
+            gravity,
+            kinematic,
+            is_smoothed,
+            collides_continuously: false,
+            constraints,
+        };
         let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
         let (trigger, enabled, surface, hazard) = (false, true, Surface::default(), None);
         let collider = Collider { file_order, shape, trigger, enabled, surface, hazard };

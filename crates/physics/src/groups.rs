@@ -435,7 +435,7 @@ impl Groups {
     }
 
     pub fn members_from_the_last(&self) -> impl Iterator<Item = usize> {
-        self.by_id.keys().rev().flat_map(|id| self.free_members(*id))
+        self.by_id.keys().rev().flat_map(|id| self.free_members(*id).rev())
     }
 
     pub fn drop_links(&mut self, lost: &[Hold]) -> Vec<usize> {

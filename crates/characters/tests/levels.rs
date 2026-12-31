@@ -19,7 +19,17 @@ fn solid() -> Part {
 
 fn body(kinematic: bool) -> Part {
     let (drag, angular_drag, gravity, is_smoothed) = (0.0, 0.05, true, false);
-    Part::Body(Body { file_order: 0, mass: 100.0, drag, angular_drag, gravity, kinematic, is_smoothed, constraints: 0 })
+    Part::Body(Body {
+        file_order: 0,
+        mass: 100.0,
+        drag,
+        angular_drag,
+        gravity,
+        kinematic,
+        is_smoothed,
+        collides_continuously: false,
+        constraints: 0,
+    })
 }
 
 fn ice() -> Part {

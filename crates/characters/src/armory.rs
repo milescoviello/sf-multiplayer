@@ -3,7 +3,7 @@ use sf_maps::{CharacterPart, Node, Part, Result, Shape, Tree, fail};
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::unity::Local;
 
-use crate::anatomy::random_durations_below;
+use crate::anatomy::{body_part, random_durations_below};
 use crate::saw::Saw;
 use crate::shots::Shot;
 use crate::zones::{Effect, Trigger, Zone};
@@ -33,6 +33,7 @@ pub struct Armament {
     pub bow: Option<BowHandler>,
     pub drop: Option<Tree>,
     pub shot: Option<Shot>,
+    pub draws_when_a_shot_awakes: usize,
     pub saw: Option<Saw>,
     pub durations_of_what_it_needs: Vec<f32>,
     pub durations_of_its_parts: Vec<f32>,
@@ -86,7 +87,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
     let within = |part: usize| above(part).any(|above| above == weapon);
     let muzzle = (weapon..parts.len()).find(|part| within(*part) && carries(&parts[*part], "Shoot"));
     let muzzle = muzzle.map(|muzzle| above(muzzle).take_while(|part| *part != weapon).map(|part| local(&parts[part])));
-    let (tree, kept) = tree(parts, weapon);
+    let (tree, kept) = tree(parts, weapon)?;
     let node = kept.iter().position(|part| *part == weapon).unwrap_or_default();
     let spins = kept.iter().enumerate().skip(node).filter(|(_, part)| parts[**part].parent == Some(weapon));
     let spins =
@@ -126,6 +127,7 @@ fn armament(parts: &[CharacterPart], weapon: usize) -> Result<Armament> {
         bow,
         drop: None,
         shot: None,
+        draws_when_a_shot_awakes: 0,
         saw,
         durations_of_what_it_needs,
         durations_of_its_parts,
@@ -199,7 +201,7 @@ fn zone(parts: &[CharacterPart], weapon: usize) -> Result<Option<Zone>> {
     Ok(None)
 }
 
-pub(crate) fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>) {
+pub(crate) fn tree(parts: &[CharacterPart], weapon: usize) -> Result<(Tree, Vec<usize>)> {
     let mut kept: Vec<usize> = std::iter::successors(Some(weapon), |part| parts[*part].parent).collect();
     kept.reverse();
     let root = kept.len() - 1;
@@ -215,12 +217,14 @@ pub(crate) fn tree(parts: &[CharacterPart], weapon: usize) -> (Tree, Vec<usize>)
         if index >= root {
             held.extend(part.body.iter().cloned().map(Part::Body));
             held.extend(part.colliders.iter().cloned().map(Part::Collider));
+            held.extend(body_part(part)?);
             held.extend(part.constant_force.map(Part::ConstantForce));
             held.extend(part.joints.iter().map(|own| {
                 Part::Joint(sf_maps::Joint { connected: own.connected.and_then(place), ..own.joint.clone() })
             }));
         }
-        Node { active: part.active || index <= root, ..node_of(part, part.parent.and_then(place), held) }
+        Ok(Node { active: part.active || index <= root, ..node_of(part, part.parent.and_then(place), held) })
     };
-    (Tree { name: parts[weapon].name.clone(), nodes: kept.iter().enumerate().map(node).collect() }, kept)
+    let nodes = kept.iter().enumerate().map(node).collect::<Result<_>>()?;
+    Ok((Tree { name: parts[weapon].name.clone(), nodes }, kept))
 }
