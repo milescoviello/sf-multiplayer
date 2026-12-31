@@ -268,15 +268,12 @@ impl Emitter {
     }
 
     pub fn play(&mut self) {
-        if self.playing {
-            return;
-        }
         (self.time, self.owed, self.waits_for_a_step, self.playing) = (0.0, 0.0, 0.0, true);
         self.waits = amount(&self.system.delay, 0.0, self.random.f32());
     }
 
     pub fn keep_playing(&mut self) {
-        if self.is_on {
+        if self.is_on && !self.playing {
             self.play();
         }
     }
@@ -661,7 +658,7 @@ mod tests {
     use std::f32::consts::FRAC_PI_2;
 
     use glam::{Affine3A, Quat, Vec3};
-    use sf_maps::draw::{Amount, ParticleSystem, PerAxis, Tint};
+    use sf_maps::draw::{Amount, Burst, ParticleSystem, PerAxis, Tint};
     use sf_maps::{Curve, Key};
 
     use super::{Emitter, across};
@@ -791,6 +788,24 @@ mod tests {
         assert_eq!(across([Vec3::Y, Vec3::X]), Vec3::NEG_X);
         assert_eq!(across([Vec3::Z, Vec3::X * 3.0]), Vec3::Y);
         assert_eq!(across([Vec3::Z, Vec3::Z]), Vec3::Y);
+    }
+
+    #[test]
+    fn who_plays_again_starts_over_and_keeps_its_particles() {
+        let burst = Burst { at: 0.0, least: 1, most: 1, cycles: 1, every: 0.01 };
+        let system = ParticleSystem {
+            per_second: Amount::Constant(0.0),
+            bursts: vec![burst],
+            loops: false,
+            plays_on_awake: false,
+            ..rain()
+        };
+        let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, GRAVITY, 1);
+        for flames in 1..=3 {
+            emitter.play();
+            emitter.step(0.05, Vec3::ZERO);
+            assert_eq!(emitter.particles.len(), flames);
+        }
     }
 
     #[test]

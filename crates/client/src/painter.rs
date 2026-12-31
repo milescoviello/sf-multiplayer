@@ -304,7 +304,7 @@ impl Painter {
                 let emitter = &mut map.swarm.emitters[index];
                 match cue {
                     Cue::Sprinkle(sprinkle) if own == node => map.swarm.sprinkle(index, sprinkle),
-                    Cue::Play if map.stage.is_under(*own, *node) => emitter.keep_playing(),
+                    Cue::Play if map.stage.is_under(*own, *node) && map.stage.shown()[*own] => emitter.play(),
                     Cue::Stop if map.stage.is_under(*own, *node) => emitter.stop_emitting(),
                     _ => {}
                 }
