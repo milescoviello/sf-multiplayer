@@ -331,7 +331,8 @@ impl Game {
         let is_a_guest = self.is_network_match() && !self.multiplayer_manager.is_server();
         let seconds = self.unfinished_seconds.unwrap_or_default();
         for player in self.players() {
-            if self.brawl.fighters[player].controller.late_update(is_a_guest, seconds) {
+            let fighter = &mut self.brawl.fighters[player];
+            if fighter.is_active && fighter.controller.late_update(is_a_guest, seconds) {
                 self.kick_my_self();
             }
         }

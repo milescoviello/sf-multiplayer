@@ -216,10 +216,17 @@ impl Brawl {
     }
 
     pub fn leave(&mut self, stage: &mut Stage, index: usize) {
-        Fighting::dissarm(&mut self.fighters[index], stage);
-        for body in std::mem::take(&mut self.fighters[index].bodies) {
-            self.owners.remove(&body);
-            stage.remove(body);
+        self.switch_off(stage, index);
+        self.fighters[index].bodies.clear();
+    }
+
+    pub fn switch_off(&mut self, stage: &mut Stage, index: usize) {
+        let fighter = &mut self.fighters[index];
+        Fighting::dissarm(fighter, stage);
+        fighter.is_active = false;
+        for body in &fighter.bodies {
+            self.owners.remove(body);
+            stage.remove(*body);
         }
     }
 
@@ -306,7 +313,7 @@ impl Brawl {
     pub fn swing(&mut self, stage: &mut Stage) {
         let seconds = stage.scene.settings.step_seconds;
         self.queue_the_punches();
-        let punches = self.fighters.iter().enumerate().filter(|(_, fighter)| !fighter.bodies.is_empty());
+        let punches = self.fighters.iter().enumerate().filter(|(_, fighter)| fighter.is_here());
         let mut turns: Vec<(Option<u64>, usize)> = punches
             .flat_map(|(index, fighter)| fighter.fighting.punches.iter().map(move |punch| (punch.turn, index)))
             .collect();
@@ -413,7 +420,7 @@ impl Brawl {
     }
 
     pub fn update_up_to_the_controller(&mut self, stage: &mut Stage, index: usize, underway: &Underway) {
-        if !self.fighters[index].bodies.is_empty() {
+        if self.fighters[index].is_here() {
             self.fighters[index].update_up_to_the_controller(&self.anatomy, stage, underway.frame(), underway.acts);
         }
     }
@@ -421,7 +428,7 @@ impl Brawl {
     pub fn update_from_the_controller_on(&mut self, stage: &mut Stage, index: usize, underway: &Underway) {
         let statics = self.statics(stage.side);
         let Underway { moment, acts, .. } = *underway;
-        if !self.fighters[index].bodies.is_empty() {
+        if self.fighters[index].is_here() {
             self.fighters[index].update_from_the_controller_on(&self.anatomy, stage, moment, acts, &statics);
         }
     }
@@ -650,7 +657,7 @@ enum Heard {
 }
 
 fn present(fighters: &mut [Fighter]) -> impl Iterator<Item = &mut Fighter> {
-    fighters.iter_mut().filter(|fighter| !fighter.bodies.is_empty())
+    fighters.iter_mut().filter(|fighter| fighter.is_here())
 }
 
 pub(crate) fn knock(scene: &mut Scene, body: BodyId, impulse: Vec3) {

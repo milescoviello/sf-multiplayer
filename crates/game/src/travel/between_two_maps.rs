@@ -84,6 +84,19 @@ fn in_words(MapWrapper { map_type, map_data }: &MapWrapper) -> String {
     format!("{map_type}:x{}", digits.concat())
 }
 
+fn hold_something(game: &mut Game) {
+    for player in game.players() {
+        let own = &mut game.brawl.fighters[player];
+        own.rigidbody_settings.drag_handlers[Limb::Hip as usize].extra_drag = 1.0;
+        own.fighting.has_requested_throw = true;
+    }
+}
+
+fn holds_nothing(game: &Game, player: usize) -> bool {
+    let own = &game.brawl.fighters[player];
+    own.rigidbody_settings.drag_handlers[Limb::Hip as usize].extra_drag == 0.0 && !own.fighting.has_requested_throw
+}
+
 fn tell(game: &Game, has_ever_come: &mut bool, answers: &mut Answers) {
     let mut hides = false;
     for happening in &game.happened {
@@ -104,6 +117,9 @@ fn tell(game: &Game, has_ever_come: &mut bool, answers: &mut Answers) {
     }
     if hides {
         answers.say("hides the name of the map");
+    }
+    if game.players().into_iter().all(|player| holds_nothing(game, player)) {
+        answers.say("disarms the players");
     }
     let manager = &game.manager;
     let [is_loading, in_fight, still_in_menu] = [manager.is_loading, manager.in_fight, manager.still_in_menu].map(yes);
@@ -142,6 +158,7 @@ fn time_players_and_maps_go_from_one_map_to_the_next_as_in_the_game() {
                     game.forced_die(who);
                 }
                 let seconds = dice.of(&[1.0, 1.0, 2.0]) / 64.0;
+                hold_something(&mut game);
                 game.frame(seconds, &Controls::default());
                 tell(&game, &mut has_ever_come, answers);
             }
@@ -149,5 +166,10 @@ fn time_players_and_maps_go_from_one_map_to_the_next_as_in_the_game() {
                 break;
             }
         }
+        if !game.manager.players_alive.is_empty() && dice.chance() {
+            game.manager.players_alive.remove(0);
+        }
+        game.disable_all_players();
+        answers.say(list(game.players().into_iter().map(|player| yes(game.brawl.fighters[player].is_active))));
     });
 }

@@ -52,7 +52,7 @@ impl SetMovementAbility {
         fighter.movement_ability.ability = Some(ability);
         (fighter.controller.can_fly, fighter.controller.fly_speed) = (own.can_fly, own.fly_speed);
         fighter.health_handler.boss_health_z = own.max_hp + own.max_hp * others;
-        brawl.fighters.iter_mut().filter(|fighter| !fighter.bodies.is_empty()).for_each(Fighter::revive);
+        brawl.fighters.iter_mut().filter(|fighter| fighter.is_here()).for_each(Fighter::revive);
         brawl.fighters[index].events.push(Event::BecameTheBoss);
     }
 

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::saw::{Saw as SawData, object_for};
 use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece, SetMovementAbility};
-use sf_game::Game;
+use sf_game::{Controller, Game};
 use sf_maps::{Node, Part};
 use sf_physics::BodyId;
 use sf_physics::math::{self, Transform, vec3};
@@ -69,7 +69,8 @@ fn saw_nodes(anatomy: &Anatomy, saw: &SawData) -> Vec<usize> {
 
 impl<'a> Fight<'a> {
     pub fn of(game: &'a Game) -> Self {
-        let players = game.controller_handler.players.iter();
+        let is_shown = |player: &&Controller| game.brawl.fighters[player.fighter].is_active;
+        let players = game.controller_handler.players.iter().filter(is_shown);
         let seats = players.map(|player| Seat { slot: player.player_id as u8, fighter: player.fighter });
         Self { stage: &game.stage, brawl: &game.brawl, seats: seats.collect() }
     }

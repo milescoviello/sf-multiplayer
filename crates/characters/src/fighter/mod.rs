@@ -120,6 +120,7 @@ pub enum Event {
 #[derive(Clone, Debug)]
 pub struct Fighter {
     pub bodies: Vec<BodyId>,
+    pub is_active: bool,
     pub input: Input,
     pub controller: Controller,
     pub ai: Option<AI>,
@@ -173,6 +174,7 @@ impl Fighter {
         let mut info = anatomy.information.clone();
         info.start(bodies.len());
         let mut fighter = Self {
+            is_active: true,
             input: Input::default(),
             controller: Controller::default(),
             ai: None,
@@ -394,6 +396,10 @@ impl Fighter {
     pub(crate) fn freeze(&mut self, limb: Limb) {
         const DRAG: f32 = 80.0;
         self.rigidbody_settings.drag_handlers[limb as usize].extra_drag += DRAG;
+    }
+
+    pub(crate) fn is_here(&self) -> bool {
+        self.is_active && !self.bodies.is_empty()
     }
 
     pub fn thaw(&mut self) {

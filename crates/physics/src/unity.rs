@@ -8,7 +8,7 @@ use crate::joint::Freedom;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::rotations::of_matrix;
 pub use crate::rotations::{
-    about_an_axis, between, euler_degrees, from_euler_degrees, look_along, rotate_in_the_world,
+    about_an_axis, between, euler_degrees, from_euler_degrees, look_along, look_with_up, rotate_in_the_world,
 };
 use crate::scene::Form;
 use crate::sse::reciprocal_estimate;

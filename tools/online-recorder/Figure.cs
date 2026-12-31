@@ -30,6 +30,7 @@ static partial class Objects
         Engine.On("Transform::INTERNAL_get_position", new Vector((own, value) => Write(value, PlaceOf(Holders[own]))));
         Engine.On("Transform::INTERNAL_set_position", new Vector((own, value) => MoveTo(Holders[own], Read(value))));
         Engine.On("Transform::INTERNAL_set_rotation", new Vector((own, turn) => Tell("turns " + NameOf(Holders[own]) + " " + Bits(turn, 4))));
+        Engine.On("Rigidbody::INTERNAL_get_position", new Vector((own, value) => Write(value, PlaceOf(Holders[own]))));
         Engine.On("Rigidbody::INTERNAL_get_velocity", new Vector((own, value) => Write(value, SpeedOf(Holders[own]))));
         Engine.On("Rigidbody::set_isKinematic", new Switch((own, on) => Tell("holds " + NameOf(Holders[own]) + " " + (on != 0))));
         Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Tell("pushes " + NameOf(Holders[own]) + " " + (IsLimb(own) ? Bits(force, 3) : Text(Numbers(force, 3))) + " " + (ForceMode)mode)));

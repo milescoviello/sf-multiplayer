@@ -48,12 +48,21 @@ static class Leftovers
             Engine.Instead(typeof(UnityWebRequest), new Action<UnityWebRequest>(Dispose).Method),
         };
         answers.Row("DebugExtensions", 100, _ => Draw());
+        answers.Row("SelectableGunUI", 5, _ => Select());
         answers.Row("ExampleWheelController", 60, _ => Turn());
         Objects.Take = routine => { Going.Add(routine); GoOn(routine); };
         answers.Row("SteamDataAttribution", 150, _ => Count());
         Objects.Take = null;
         foreach (Action one in undo.Reverse()) one();
         PauseMenu.Keys.Clear();
+    }
+
+    static void Select()
+    {
+        var own = Objects.New<SelectableGunUI>("gun");
+        told.Say(own.CurrentIndex);
+        typeof(SelectableGunUI).GetProperty("CurrentIndex").GetSetMethod(true).Invoke(own, new object[] { Dice.Roll(90) });
+        told.Say(own.CurrentIndex);
     }
 
     static void INTERNAL_CALL_DrawLine(ref Vector3 start, ref Vector3 end, ref Color color, float duration, bool depthTest) =>

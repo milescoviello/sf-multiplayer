@@ -1,2 +1,5 @@
 PingHandler.AddPingMessage	port	crates/game/src/ping_handler.rs::PingHandler::add_ping_message		recorded in crates/game/tests/online/packets.tsv#PingHandler.AddPingMessage
 PingHandler.PingMessageRecieved	port	crates/game/src/ping_handler.rs::PingHandler::ping_message_recieved	with MultiplayerManager::ping_message_recieved	recorded in crates/game/tests/online/packets.tsv#PingHandler.PingMessageRecieved
+PingHandler..cctor	inline	crates/game/src/ping_handler.rs::PingHandler::add_ping_message	the list starts empty	recorded in crates/game/tests/online/packets.tsv#PingHandler.AddPingMessage
+PingHandler.Init	inline	crates/game/src/multiplayer_manager/clients.rs::MultiplayerManager::ping_message_recieved	the manager holds its handler	recorded in crates/game/tests/online/packets.tsv#PingHandler.AddPingMessage
+PingHandler.PingMessage..ctor	inline	crates/game/src/ping_handler.rs::PingHandler::add_ping_message		recorded in crates/game/tests/online/packets.tsv#PingHandler.AddPingMessage

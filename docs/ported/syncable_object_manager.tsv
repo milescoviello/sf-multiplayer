@@ -54,3 +54,7 @@ MapInfoSyncableBase.TickSyncPos	inline	crates/game/src/map_info_syncable_base.rs
 MapInfoSyncableBase.TickCurrentSendTime	inline	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
 MapInfoSyncableBase.ResetCurrentSendTickTime	inline	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
 MapInfoSyncableBase.SendNewStatePackage	inline	crates/game/src/map_info_syncable_base.rs#update		recorded in crates/game/tests/online/things.tsv#MapInfoSyncableBase.Update
+NetworkSyncableObject.ListenForPackages	port	crates/game/src/network_syncable_object.rs#listen_for_packages		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ListenForPackages
+NetworkSyncableObject.ListenForEventPackages	port	crates/game/src/network_syncable_object.rs#listen_for_event_packages		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ListenForEventPackages
+NetworkSyncableObject.ValidatePackage	port	crates/game/src/network_syncable_object.rs#validate_package		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ValidatePackage
+NetworkSyncableObject.ClampDegrees	port	crates/game/src/network_syncable_object.rs#clamp_degrees		recorded in crates/game/tests/online/things.tsv#NetworkSyncableObject.ClampDegrees

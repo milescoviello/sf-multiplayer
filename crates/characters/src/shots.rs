@@ -348,7 +348,7 @@ impl Brawl {
         }
         let is_boss = |fighter: &Fighter| fighter.controller.can_fly && !fighter.info.is_dead;
         let only_bosses = matches!(source, Source::Shot(weapon) if self.anatomy.armory[weapon].settings.is_boss_only)
-            && self.fighters.iter().filter(|fighter| !fighter.bodies.is_empty()).any(is_boss);
+            && self.fighters.iter().filter(|fighter| fighter.is_here()).any(is_boss);
         let layer = shooter.map(|shooter| self.fighters[shooter].layer);
         let solid = self.shot_of(source).and_then(|shot| shot.solid.clone());
         let solid = solid.map(|solid| SolidShot::load(solid, stage, root, layer));

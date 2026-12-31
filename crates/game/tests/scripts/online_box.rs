@@ -1,4 +1,4 @@
-use sf_game::analytics_events::{CONNECTION_ERROR_EVENT, CONNECTION_SUCCESSFUL_EVENT, NEVER_GOT_TO_PLAY_ONLINE};
+use sf_game::analytics_events::{connection_error_event, connection_successful_event, never_got_to_play_online};
 use sf_game::matchmaking_handler::{LOBBY_TYPE_KEY, VERSION_KEY, VERSION_VALUE};
 use sf_game::{Acts, Joining, OnlineBox};
 use sf_maps::BoxOfTheRoom;
@@ -72,6 +72,6 @@ fn a_box_closes_around_all_players_as_in_the_game() {
 fn names_are_those_of_the_game() {
     compare("StickFightConstants", |_, answers| {
         answers.say([LOBBY_TYPE_KEY, VERSION_KEY, VERSION_VALUE].join(" "));
-        answers.say([NEVER_GOT_TO_PLAY_ONLINE, CONNECTION_ERROR_EVENT, CONNECTION_SUCCESSFUL_EVENT].join(" "));
+        answers.say([never_got_to_play_online(), connection_error_event(), connection_successful_event()].join(" "));
     });
 }

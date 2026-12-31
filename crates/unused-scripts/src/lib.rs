@@ -9,6 +9,7 @@ pub mod extensions;
 pub mod god;
 pub mod moves;
 pub mod particles;
+pub mod selectable_gun_ui;
 pub mod steam_data_attribution;
 pub mod switched_off;
 pub mod switches;

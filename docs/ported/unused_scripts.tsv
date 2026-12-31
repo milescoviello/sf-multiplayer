@@ -311,3 +311,5 @@ ScaleRandomGameObjects.Start	inline	crates/unused-scripts/src/switched_off.rs::S
 ScaleRandomGameObjects.Update	port	crates/unused-scripts/src/switched_off.rs::ScaleRandomGameObjects::update	its object is switched off in the game	recorded in crates/game/tests/scripts/answers.tsv#ScaleRandomGameObjects
 CameraColor.Start	inline	crates/unused-scripts/src/camera_color.rs::CameraColor::update	the camera's color is handed in	recorded in crates/game/tests/scripts/answers.tsv#CameraColor
 CameraColor.Update	port	crates/unused-scripts/src/camera_color.rs::CameraColor::update	nothing changes the color it goes to, so the client draws that one	recorded in crates/game/tests/scripts/answers.tsv#CameraColor
+SelectableGunUI.get_CurrentIndex	port	crates/unused-scripts/src/selectable_gun_ui.rs::SelectableGunUI::current_index		recorded in crates/game/tests/scripts/answers.tsv#SelectableGunUI
+SelectableGunUI.set_CurrentIndex	port	crates/unused-scripts/src/selectable_gun_ui.rs::SelectableGunUI::set_current_index		recorded in crates/game/tests/scripts/answers.tsv#SelectableGunUI

@@ -4,7 +4,7 @@ GameManager.Start	inline	crates/game/src/game.rs::Game::new	finds the other part
 GameManager.Update	port	crates/game/src/game_manager.rs::Game::update_the_manager		recorded in crates/game/tests/scripts/answers.tsv#GameManager.Update
 GameManager.AllButOnePlayersDied	port	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 GameManager.EnableObjects	port	crates/game/src/game_manager.rs::Game::enable_objects		alike in matches/three-maps-manager
-GameManager.DissarmPlayers	port	crates/game/src/travel.rs::Game::disarm_players
+GameManager.DissarmPlayers	port	crates/game/src/travel.rs::Game::disarm_players		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.KillPlayer	port	crates/game/src/game_manager.rs::Game::kill_player	with count_the_kill and change_the_map_for_everyone	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
 GameManager.LoadMap	port	crates/game/src/travel.rs::Game::load_map_courotine	a map from the level editor is there one frame later than in the game, before anything can meet it	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.<LoadMap>c__Iterator1.MoveNext	port	crates/game/src/travel.rs::Game::load_map		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
@@ -105,12 +105,11 @@ GameManager.KillAllPlayers#2	port	crates/game/src/game_manager.rs::Game::count_a
 GameManager.SaveDevicesForNextGame	port	crates/game/src/game_manager.rs::Game::save_devices_for_next_game		recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
 GameManager.GetNextSavedDeviceForNetwork	port	crates/game/src/game_manager.rs::GameManager::get_next_saved_device_for_network	without a saved one any device plays	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
 GameManager.get_SavedDevicesForNetwork	inline	crates/game/src/game_manager.rs::GameManager::new	the field saved_devices_for_network	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillAllPlayers
-GameManager.DisableAllPlayers	port	crates/game/src/game_manager.rs::Game::disable_all_players
+GameManager.DisableAllPlayers	port	crates/game/src/game_manager.rs::Game::disable_all_players		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.get_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
 GameManager.set_LastWinner	inline	crates/game/src/game_manager.rs::GameManager::new	the field last_winner	alike in matches/three-maps-manager
 GameManager.RestartGame	own	crates/client/src/window.rs::Viewer::restart	missing: what was shown once stays away
 GameManager.OnMapSizeChanged	port	crates/game/src/travel.rs::Game::on_map_size_changed	canvas, bars and backgrounds grow in the client, with the row MapSizeOnTheScreen	recorded in crates/game/tests/scripts/answers.tsv#GameManager.OnMapSizeChanged
-GameManager.InitAnalytics	missing	what the game counts for its makers
 GameManager.get_Instance	inline	crates/game/src/game.rs::Game::new	the one of the game is a part of it	alike in matches/three-maps-manager
 GameManager.get_SpawnedWeapons	inline	crates/game/src/game_manager.rs::Game::drop_a_weapon	the list in the fight, which a black hole reads	alike in matches/three-maps-manager
 GameManager.GetDefaultBindings	inline	crates/incontrol/src/character_actions.rs::CharacterActions::create_with_any_bindings		recorded in crates/incontrol/tests/actions.tsv#6000
@@ -158,3 +157,8 @@ GameManager.<LoadMap>c__Iterator1.<>m__0	inline	crates/game/src/travel.rs::Game:
 AnalytcisTrigger.OnMatchEnd	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died	Happening::MatchEnds, which nobody sends anywhere	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
 AnalytcisTrigger.Awake	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died	the match has one	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
 AnalytcisTrigger.get_Instance	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died	the match has one	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
+AnalyticsEvents.get_NEVER_GOT_TO_PLAY_ONLINE	port	crates/game/src/analytics_events.rs#never_got_to_play_online		recorded in crates/game/tests/scripts/answers.tsv#StickFightConstants
+AnalyticsEvents.get_CONNECTION_ERROR_EVENT	port	crates/game/src/analytics_events.rs#connection_error_event		recorded in crates/game/tests/scripts/answers.tsv#StickFightConstants
+AnalyticsEvents.get_CONNECTION_SUCCESSFUL_EVENT	port	crates/game/src/analytics_events.rs#connection_successful_event		recorded in crates/game/tests/scripts/answers.tsv#StickFightConstants
+GameManager.InitAnalytics	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died	the match has one trigger; nobody is told who plays	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
+OnlineRoom..ctor	inline	crates/game/src/online_room.rs::OnlineRoom::new	the values a script starts with	alike in matches/online-room-players
