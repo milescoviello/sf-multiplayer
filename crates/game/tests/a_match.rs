@@ -95,7 +95,14 @@ fn the_next_map_replaces_the_last_one_and_only_one_death_counts_in_a_step() {
     game.hurt(1, 500.0, Some(0));
     game.hurt(0, 500.0, Some(1));
     assert!(game.brawl.fighters[1].info.is_dead && !game.brawl.fighters[0].info.is_dead);
-    run(&mut game, 300);
+    let mut frames_with_both_maps = 0;
+    for _ in 0..300 {
+        run(&mut game, 1);
+        let old = game.brawl.levels.keys().find(|level| ![MAP, START].contains(level)).copied();
+        assert_eq!(game.map_that_leaves().filter(|_| old.is_some()), old, "the old map is there until it is unloaded");
+        frames_with_both_maps += usize::from(old.is_some());
+    }
+    assert!(frames_with_both_maps > 60, "it slides for a second");
     assert_eq!((game.manager.last_map_number.scene(), game.manager.in_fight), (Some(2), true));
     let maps: Vec<u64> = game.brawl.levels.keys().copied().collect();
     assert_eq!(maps, [MAP, START]);
