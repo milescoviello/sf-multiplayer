@@ -1,10 +1,8 @@
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::dot;
 
-use super::snapping::{SnapType, are_nearly_the_same, minus, search_for_snappable_objects};
-use super::{
-    Done, Flat, LevelCreator, SNAP_CONNECT_THRESHOLD, SnapAxis, SnapMask, SnapPosition, Vector2Pair, in_the_map, living,
-};
+use super::snapping::{SnapType, are_nearly_the_same, minus};
+use super::{Done, Flat, LevelCreator, SNAP_CONNECT_THRESHOLD, SnapAxis, SnapPosition, in_the_map, living};
 use crate::error::EditorError;
 use crate::frame::Frame;
 use crate::input::Input;
@@ -214,31 +212,6 @@ impl LevelCreator {
         }
     }
 
-    fn get_valid_snap_corners(&self, tool: ToolState) -> Vec<Flat> {
-        let valid = self.snap_corners.iter().filter(|corner| is_valid(corner.mask, tool));
-        valid.map(|corner| corner.point).collect()
-    }
-
-    fn get_valid_snap_faces(&self, tool: ToolState) -> Vec<Vector2Pair> {
-        self.snap_faces.iter().filter(|face| is_valid(face.mask, tool)).map(|face| face.face).collect()
-    }
-
-    pub(super) fn search_for_snappable_objects(
-        &self,
-        positions: &[Flat],
-        frame: &Frame<'_, impl Scene, impl Input>,
-    ) -> Option<(SnapPosition, Flat)> {
-        let tool = frame.managers.tools.current_tool_state();
-        let faces = self.get_valid_snap_faces(tool);
-        let search =
-            |corners: &[Flat]| search_for_snappable_objects(positions, corners, &faces, SNAP_CONNECT_THRESHOLD);
-        if self.map_grid.using_grid(frame.scene) {
-            search(&self.map_grid.grid_positions)
-        } else {
-            search(&self.get_valid_snap_corners(tool))
-        }
-    }
-
     fn has_reached_snap_threshold(&mut self) -> Result<bool, EditorError> {
         self.current_snap_position.has_reached_threshold(self.mouse_position, self.snap_break_threshold)
     }
@@ -329,11 +302,6 @@ impl LevelCreator {
             (in_the_map([mouse[0], to[1]]), SnapAxis::YAxis)
         }
     }
-}
-
-fn is_valid(mask: SnapMask, tool: ToolState) -> bool {
-    let own = if tool == ToolState::Dragging { SnapMask::Drag } else { SnapMask::Corner };
-    mask == own || mask == SnapMask::None
 }
 
 fn destroy_the_colliders(thing: Thing, scene: &mut impl Scene) {

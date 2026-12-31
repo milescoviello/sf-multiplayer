@@ -114,7 +114,7 @@ fn level(dice: &mut Dice) -> CustomLevel {
         network_id: -1,
     });
     let map_size = if dice.chance() { 0.0 } else { share(dice) };
-    CustomLevel { spawn_points, objects, weapons, map_size, theme: dice.roll(4) as i32, version: "1".into() }
+    CustomLevel { spawn_points, objects, weapons, map_size, theme: dice.roll(4) as i32, version: Some("1".into()) }
 }
 
 fn furnish(folder: &Path, is_from_the_shop: bool, dice: &mut Dice) -> Tried {

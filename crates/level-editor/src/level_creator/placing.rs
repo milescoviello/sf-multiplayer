@@ -21,7 +21,7 @@ impl LevelCreator {
             return Ok(());
         }
         let mirror = living(self.mirror_brush_object, frame.scene).ok_or(EditorError::Gone("mirrored brush"));
-        if is_mirroring && Self::is_gameobject_overlapping(mirror?, None, frame) {
+        if is_mirroring && Self::is_gameobject_overlapping(mirror.clone()?, None, frame) {
             return Ok(());
         }
         let (position, rotation) = (frame.scene.position(brush), frame.scene.rotation(brush));
@@ -138,16 +138,14 @@ impl LevelCreator {
         scene.box_cast_all(vec3(FAR_IN_FRONT, middle.y, middle.z), half, ray.direction)
     }
 
-    pub(super) fn delete_object(&mut self, frame: &mut Frame<'_, impl Scene, impl Input>) {
+    pub(super) fn delete_object(&mut self, frame: &mut Frame<'_, impl Scene, impl Input>) -> Done {
         if !frame.managers.inputs.is_holding_delete(frame.input) {
-            return;
+            return Ok(());
         }
-        let Some(hit) = Self::cast_raycast_from_mouse(frame) else { return };
+        let Some(hit) = Self::cast_raycast_from_mouse(frame) else { return Ok(()) };
         let thing = frame.scene.root(hit.thing);
         let is_removed = frame.managers.levels.remove_placed_level_object(thing, frame.scene);
         self.generate_snap_corners_faces(frame);
-        if is_removed {
-            frame.managers.heard.extend(&self.on_remove);
-        }
+        if is_removed { self.hear(self.on_remove.clone(), frame) } else { Ok(()) }
     }
 }

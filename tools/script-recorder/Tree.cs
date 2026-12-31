@@ -35,6 +35,10 @@ static partial class Objects
     }
 
     public static bool SelectablesAreAlive;
+
+    /// The dialogs of the level editor write on buttons that are off, so the engine finds the first text below one all the same.
+    public static bool LooksIntoWhatIsOff;
+
     public static Action<GameObject> Cloned = made => { };
 
     static readonly Dictionary<IntPtr, Place> Places = new Dictionary<IntPtr, Place>();
@@ -52,6 +56,7 @@ static partial class Objects
     delegate void FillList(IntPtr own, IntPtr type, IntPtr list);
     delegate IntPtr CloneIn(IntPtr own, IntPtr parent, byte stays);
     delegate IntPtr CloneAt(IntPtr own, IntPtr place, IntPtr turn);
+    delegate IntPtr CloneAtUnder(IntPtr own, IntPtr parent, IntPtr place, IntPtr turn);
 
     public static void BeginTheTree()
     {
@@ -61,7 +66,7 @@ static partial class Objects
         Engine.On("Object::set_name", new Move((own, name) => Rename(own, (string)Engine.At(name))));
         Engine.On("Component::get_transform", new Get(own => Engine.Address(PlaceOf(Holders[own]).Own)));
         Engine.On("GameObject::get_transform", new Get(own => Engine.Address(PlaceOf(StillThere(own)).Own)));
-        Engine.On("Object::get_name", new Get(own => Engine.Address(NameOf(Holders.TryGetValue(own, out GameObject on) ? on : Engine.At(own)))));
+        Engine.On("Object::get_name", new Get(own => Engine.Address(string.Copy(NameOf(Holders.TryGetValue(own, out GameObject on) ? on : Engine.At(own))))));
         Engine.On("Transform::get_parentInternal", new Get(own => Engine.Address(Under(own).Above?.Own)));
         Engine.On("Transform::set_parentInternal", new Move((own, parent) => HangUnder(Under(own), parent, 1)));
         Engine.On("Transform::SetParent", new Hang((own, parent, stays) => HangUnder(Under(own), parent, stays)));
@@ -88,12 +93,18 @@ static partial class Objects
         Engine.On("GameObject::get_activeSelf", new Asked(own => Flag(PlaceOf(own).IsOn)));
         Engine.On("GameObject::get_activeInHierarchy", new Asked(own => Flag(PlaceOf(own).IsActive)));
         Engine.On("Behaviour::get_isActiveAndEnabled", new Asked(own => Flag(!IsDrawn(Engine.At(own)) && PlaceOf(Holders[own]).IsActive)));
-        Engine.On("GameObject::GetComponentInChildren", new FindIn((own, type, all) => Engine.Address(InTheTree(PlaceOf(own), type, all).FirstOrDefault())));
+        Engine.On("GameObject::GetComponentInChildren", new FindIn((own, type, all) => Engine.Address(InTheTree(PlaceOf(own), type, LooksIntoWhatIsOff ? (byte)1 : all).FirstOrDefault())));
         Engine.On("GameObject::GetComponentInParent", new FindAbove((own, type) => Engine.Address(OverIt(PlaceOf(own), type))));
         Engine.On("GameObject::GetComponentsInternal", new FindMany(FindParts));
         Engine.On("Component::GetComponentsForListInternal", new FillList((own, type, list) => Fill(PlaceOf(Holders[own]), type, list)));
         Engine.On("Object::Internal_CloneSingle", new Get(own => Engine.Address(CloneOf(Engine.At(own)))));
         Engine.On("Object::Internal_CloneSingleWithParent", new CloneIn((own, parent, stays) => CloneUnder(own, parent, stays)));
+        Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingleWithParent", new CloneAtUnder((own, parent, place, turn) =>
+        {
+            IntPtr made = ClonedTo(own, Read(place), ReadTurn(turn));
+            HangUnder(PlaceOf(made), parent, 1);
+            return made;
+        }));
         Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new CloneAt((own, place, turn) => ClonedTo(own, Read(place), ReadTurn(turn))));
     }
 

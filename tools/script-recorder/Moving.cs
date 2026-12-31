@@ -13,12 +13,14 @@ static class Moving
     delegate void Push(IntPtr own, IntPtr force, ForceMode mode);
     delegate void Bring(IntPtr own, IntPtr from, IntPtr to);
 
+    public static Func<IntPtr, Vector3, Vector3> Directed = (own, direction) => direction;
+
     public static void Record(Answers answers)
     {
         told = answers;
         Engine.Instead(typeof(MultiplayerManager), new Action<MultiplayerManager, byte[]>(SendMapInfo).Method);
         Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => Pushed(Objects.Read(force), mode)));
-        Engine.On("Transform::INTERNAL_CALL_TransformDirection", new Bring((own, from, to) => Objects.Write(to, Objects.Read(from))));
+        Engine.On("Transform::INTERNAL_CALL_TransformDirection", new Bring((own, from, to) => Objects.Write(to, Directed(own, Objects.Read(from)))));
         answers.Row("PhysicsAnimation", 200, _ => Shove());
         answers.Row("PlayMoveAnimations", 100, _ => PlayAll());
         answers.Row("CodeAnimation", 300, _ => Animate());

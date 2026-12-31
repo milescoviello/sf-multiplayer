@@ -1,16 +1,19 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 
 use sf_incontrol::KeyCode;
+use sf_level_editor::editor_system_ui::BackToTheGame;
 use sf_level_editor::input::Input;
 use sf_level_editor::scene::{
-    Bounds, BoxCollider, Component, Hit, Kind, Level, Marked, PropSpecialBehaviour, Ray, Scene, Thing,
+    Bounds, BoxCollider, Component, ConfigurableJoint, Hit, Kind, Level, Marked, Picture, PropSpecialBehaviour, Ray,
+    Scene, Thing,
 };
 use sf_level_editor::spike_rotate_from_normal::SpikeRotateFromNormal;
 use sf_maps::UnityRandom;
 use sf_physics::math::{Quat, Vec3, vec3};
 use sf_physics::script::turn_turn;
-use sf_physics::unity::{from_euler_degrees, stored_rotation};
+use sf_physics::unity::{from_euler_degrees, stored_rotation, turned_back};
 
 use crate::answers::{Answers, yes};
 use crate::dice::Dice;
@@ -48,6 +51,9 @@ struct Part {
     collider: BoxCollider,
     paint: Option<String>,
     is_gone: bool,
+    joint: Option<Joint>,
+    network_index: Option<u16>,
+    spawn_points: Vec<Thing>,
 }
 
 struct Own {
@@ -72,18 +78,53 @@ pub struct Animation {
     pub is_looping: bool,
 }
 
+#[derive(Clone, Default)]
+pub struct Said(Rc<RefCell<Vec<String>>>);
+
+impl Said {
+    pub fn push(&self, words: String) {
+        self.0.borrow_mut().push(words);
+    }
+
+    pub fn tell(&self, answers: &mut Answers) {
+        self.0.borrow_mut().drain(..).for_each(|words| answers.say(words));
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Joint {
+    anchor: Vec3,
+    axis: Vec3,
+    connected_anchor: Vec3,
+}
+
 pub struct Stage {
     things: Vec<Own>,
     parts: Vec<Part>,
     doomed: Vec<Thing>,
     doomed_parts: Vec<Component>,
     random: UnityRandom,
-    pub said: Vec<String>,
+    pub said: Said,
     pub weapons: Vec<Thing>,
     pub time_scale: f32,
     pub start_scales: Vec<(Thing, Vec3)>,
     pub rays: RefCell<Option<VecDeque<Option<Hit>>>>,
     pub looked: RefCell<Vec<String>>,
+    pub tall: f32,
+    pub view: [f32; 4],
+    pub unscaled_time: f32,
+    pub preferences: Vec<(String, i32)>,
+    pub folder: String,
+    pub other_words: Vec<[String; 2]>,
+    pub photo: Photo,
+    pub has_left: bool,
+}
+
+#[derive(Default)]
+pub struct Photo {
+    pub size: [i32; 2],
+    pub looks_at: RefCell<Vec<[f32; 2]>>,
+    pub encoded: Option<([i32; 2], Vec<[f32; 4]>)>,
 }
 
 impl Stage {
@@ -94,12 +135,20 @@ impl Stage {
             doomed: vec![],
             doomed_parts: vec![],
             random: UnityRandom::new(seed),
-            said: vec![],
+            said: Said::default(),
             weapons: vec![],
             time_scale: 0.5,
             start_scales: vec![],
             rays: RefCell::default(),
             looked: RefCell::default(),
+            tall: 0.0,
+            view: [0.0, 0.0, 1.0, 1.0],
+            unscaled_time: 0.0,
+            preferences: vec![],
+            folder: String::new(),
+            other_words: vec![],
+            photo: Photo::default(),
+            has_left: false,
         }
     }
 
@@ -108,7 +157,7 @@ impl Stage {
     }
 
     pub fn tell(&mut self, answers: &mut Answers) {
-        self.said.drain(..).for_each(|words| answers.say(words));
+        self.said.tell(answers);
     }
 
     fn own(&self, thing: Thing) -> &Own {
@@ -141,9 +190,24 @@ impl Stage {
         let part = Component(self.parts.len() as u32);
         let name = self.own(thing).name.clone();
         let collider = BoxCollider { center: Vec3::ZERO, size: ONE };
-        self.parts.push(Part { kind, name, of: thing, collider, paint: None, is_gone: false });
+        self.parts.push(Part {
+            kind,
+            name,
+            of: thing,
+            collider,
+            paint: None,
+            is_gone: false,
+            joint: None,
+            network_index: None,
+            spawn_points: vec![],
+        });
         self.own_mut(thing).parts.push(part);
         match kind {
+            "ConfigurableJoint" => {
+                let joint =
+                    Joint { anchor: vec3(0.5, 0.25, -1.0), axis: vec3(1.0, 0.0, 0.0), connected_anchor: Vec3::ZERO };
+                self.parts[part.0 as usize].joint = Some(joint);
+            }
             "SpikeRotateFromNormal" => {
                 self.own_mut(thing).behaviour = Some(PropSpecialBehaviour::Spike(SpikeRotateFromNormal::default()));
             }
@@ -190,6 +254,11 @@ impl Stage {
             meets(middle.y, half.y, center.y, extents.y) && meets(middle.z, half.z, center.z, extents.z)
         };
         boxes.filter(is_met).collect()
+    }
+
+    pub fn on_the_other_disk(&self, text: &str) -> String {
+        let text = self.other_words.iter().fold(text.to_owned(), |text, [ours, theirs]| text.replace(ours, theirs));
+        if self.folder.is_empty() { text } else { text.replace(&self.folder, "C:/sf-workshop") }
     }
 
     pub fn roots(&self) -> Vec<Thing> {
@@ -252,33 +321,41 @@ impl Stage {
 
     fn tell_one(&self, thing: Thing, before: &str, answers: &mut Answers) {
         let own = self.own(thing);
-        let parts = own.parts.iter().map(|part| self.part(*part)).filter(|part| !part.is_gone).map(named);
+        let parts =
+            own.parts.iter().map(|part| self.part(*part)).filter(|part| !part.is_gone).map(|part| self.named(part));
         let [local, scale] = [own.local, own.scale].map(|own| bits(own.to_array()));
         let Quat { x, y, z, w } = own.turned;
         let parts = parts.collect::<Vec<_>>().join(" ");
         let on = yes(own.is_on);
-        answers.say(format_args!("{before}{} {on} {local} {} {scale} {parts}", own.name, bits([x, y, z, w])));
+        let name = self.other_words.iter().fold(own.name.clone(), |name, [ours, theirs]| name.replace(ours, theirs));
+        answers.say(format_args!("{before}{name} {on} {local} {} {scale} {parts}", bits([x, y, z, w])));
         for below in &own.below {
             self.tell_one(*below, &format!("{before}> "), answers);
         }
+    }
+
+    fn named(&self, part: &Part) -> String {
+        let vectors = |own: [Vec3; 2]| format!(" {}", own.map(|own| bits(own.to_array())).join(" "));
+        let words = match (part.kind, &part.paint, &part.joint) {
+            ("BoxCollider", ..) => vectors([part.collider.center, part.collider.size]),
+            (_, Some(paint), _) => format!(" {paint}"),
+            (_, _, Some(joint)) => vectors([joint.axis, joint.connected_anchor]),
+            _ if !part.spawn_points.is_empty() => {
+                let names = part.spawn_points.iter().map(|point| self.own(*point).name.clone());
+                format!(
+                    " {}",
+                    names.chain((part.spawn_points.len()..4).map(|_| "nothing".into())).collect::<Vec<_>>().join(" ")
+                )
+            }
+            _ => String::new(),
+        };
+        format!("{}{words}", part.kind)
     }
 
     fn part_of(&self, thing: Thing, kind: &str) -> Option<Component> {
         let has = |part: &Component| self.part(*part).kind == kind && !self.part(*part).is_gone;
         self.own(thing).parts.iter().copied().find(has)
     }
-}
-
-fn named(part: &Part) -> String {
-    let words = match (part.kind, &part.paint) {
-        ("BoxCollider", _) => {
-            let [center, size] = [part.collider.center, part.collider.size].map(|own| bits(own.to_array()));
-            format!(" {center} {size}")
-        }
-        (_, Some(paint)) => format!(" {paint}"),
-        _ => String::new(),
-    };
-    format!("{}{words}", part.kind)
 }
 
 impl Scene for Stage {
@@ -329,6 +406,16 @@ impl Scene for Stage {
         self.own_mut(made).above = Some(parent);
         self.own_mut(parent).below.push(made);
         made
+    }
+
+    fn copy_at_under(&mut self, of: Thing, position: Vec3, rotation: Quat, parent: Thing) -> Thing {
+        let made = self.copy_at(of, position, rotation);
+        self.set_parent(made, parent);
+        made
+    }
+
+    fn children(&self, thing: Thing) -> Vec<Thing> {
+        self.own(thing).below.clone()
     }
 
     fn destroy(&mut self, thing: Thing) {
@@ -406,6 +493,17 @@ impl Scene for Stage {
         self.own_mut(thing).above = Some(parent);
         self.own_mut(parent).below.push(thing);
         self.set_position(thing, position);
+    }
+
+    fn set_parent_in_place(&mut self, thing: Thing, parent: Thing) {
+        self.own_mut(thing).above = Some(parent);
+        self.own_mut(parent).below.push(thing);
+    }
+
+    fn transform_direction(&self, thing: Thing, direction: Vec3) -> Vec3 {
+        let own = self.own(thing);
+        let turned = turned_back(own.turned.conjugate(), direction);
+        own.above.map_or(turned, |above| self.transform_direction(above, turned))
     }
 
     fn set_active(&mut self, thing: Thing, on: bool) {
@@ -522,6 +620,56 @@ impl Scene for Stage {
         all.filter(|thing| !self.own(*thing).is_gone && !self.own(*thing).is_shelved).collect()
     }
 
+    fn configurable_joints_below(&self, thing: Thing) -> Vec<ConfigurableJoint> {
+        let parts = self.active_things_below(thing).into_iter().flat_map(|below| self.own(below).parts.clone());
+        let joints = parts.filter_map(|component| {
+            let part = self.part(component);
+            let Joint { anchor, axis, .. } = part.joint?;
+            Some(ConfigurableJoint { component, thing: part.of, anchor, axis })
+        });
+        joints.collect()
+    }
+
+    fn set_configurable_joint(&mut self, joint: Component, connected_anchor: Vec3, axis: Vec3) {
+        let own = self.parts[joint.0 as usize].joint.as_mut().expect("it is a joint");
+        (own.connected_anchor, own.axis) = (connected_anchor, axis);
+    }
+
+    fn network_syncable_objects_below(&self, thing: Thing) -> Vec<Component> {
+        let parts = self.active_things_below(thing).into_iter().flat_map(|below| self.own(below).parts.clone());
+        parts.filter(|part| self.part(*part).kind == "NetworkSyncableObject").collect()
+    }
+
+    fn fetch_network_syncable_object(&mut self, thing: Thing) -> Component {
+        if self.part_of(thing, "NetworkSyncableObject").is_none() {
+            self.add(thing, "NetworkSyncableObject");
+        }
+        self.part_of(thing, "NetworkSyncableObject").expect("it was added")
+    }
+
+    fn init_network_index(&mut self, component: Component, index: u16) {
+        self.parts[component.0 as usize].network_index = Some(index);
+        let name = self.own(self.part(component).of).name.clone();
+        self.info(format!("Inited A Runtime Spawned Syncableobject with index: {index} Name: {name}"));
+    }
+
+    fn init_ground_weapon_that_stays(&mut self, thing: Thing) {
+        self.said.push(format!("lays {}", self.own(thing).name));
+    }
+
+    fn add_map_info(&mut self, thing: Thing) {
+        self.add(thing, "MapInfo");
+    }
+
+    fn add_spawn_point_to_the_map_info(&mut self, thing: Thing, point: Thing) {
+        let info = self.part_of(thing, "MapInfo").expect("the map has it");
+        self.parts[info.0 as usize].spawn_points.push(point);
+    }
+
+    fn take_local_control(&mut self, thing: Thing) {
+        self.said.push(format!("takes control of {}", self.own(thing).name));
+    }
+
     fn weapon(&self, index: i32) -> Option<Thing> {
         self.weapons.get(index as usize).copied()
     }
@@ -569,6 +717,47 @@ impl Scene for Stage {
         vec3(share(at.z, 36.0, 1280.0), share(at.y, 20.0, 720.0), at.x + 30.0)
     }
 
+    fn screen_size(&self) -> [i32; 2] {
+        [1280, 720]
+    }
+
+    fn aspect_of(&self, _: Thing) -> f32 {
+        1.5
+    }
+
+    fn set_orthographic_size(&mut self, _: Thing, size: f32) {
+        self.tall = size;
+    }
+
+    fn view_of(&self, _: Thing) -> [f32; 4] {
+        self.view
+    }
+
+    fn set_view_of(&mut self, _: Thing, view: [f32; 4]) {
+        self.view = view;
+    }
+
+    fn photograph(&mut self, camera: Thing) -> Picture {
+        if self.photo.encoded.is_some() {
+            self.said.push(format!("renders {}", yes(self.is_active_in_hierarchy(camera))));
+        }
+        Picture { id: 0, size: self.photo.size }
+    }
+
+    fn get_pixel_bilinear(&self, _: Picture, u: f32, v: f32) -> [f32; 4] {
+        if self.photo.encoded.is_some() {
+            self.photo.looks_at.borrow_mut().push([u, v]);
+        }
+        [u, v, 0.0, 1.0]
+    }
+
+    fn encode_to_png(&mut self, size: [i32; 2], pixels: &[[f32; 4]]) -> Vec<u8> {
+        if let Some(encoded) = &mut self.photo.encoded {
+            *encoded = (size, pixels.to_vec());
+        }
+        vec![1, 2, 3]
+    }
+
     fn viewport_to_world_point(&self, at: Vec3) -> Vec3 {
         let share = |part: f32, wide: f64| ((f64::from(part) - 0.5) * wide) as f32;
         vec3(at.z - 30.0, share(at.y, 20.0), share(at.x, 36.0))
@@ -582,8 +771,27 @@ impl Scene for Stage {
         self.start_scales.clone()
     }
 
+    fn play_one_shot(&mut self, clip: Option<&str>) {
+        self.said.push(format!("sounds {}", clip.unwrap_or("nothing")));
+    }
+
+    fn set_preference(&mut self, key: &str, value: i32) {
+        self.preferences.push((key.to_owned(), value));
+    }
+
+    fn unscaled_time(&self) -> f32 {
+        self.unscaled_time
+    }
+
     fn pause_sounds(&mut self, paused: bool) {
         self.said.push(format!("pauses {}", yes(paused)));
+    }
+
+    fn go_back_to_the_game(&mut self, state: BackToTheGame) {
+        let [is_paused, has_played] = [state.is_paused, state.has_played].map(yes);
+        let times = [state.manager_time, state.pause_time].map(|time| bits([time])).join(" ");
+        self.said.push(format!("goes to {} {is_paused} {times} {has_played}", state.scene));
+        self.has_left = true;
     }
 
     fn set_time_scale(&mut self, scale: f32) {
@@ -599,7 +807,8 @@ impl Scene for Stage {
     }
 
     fn log(&mut self, _: Level, text: String) {
-        self.said.push(format!("logs {text}"));
+        let text = text.split("workshop maps: ").next().unwrap_or_default();
+        self.said.push(format!("logs {}", self.on_the_other_disk(text)));
     }
 }
 

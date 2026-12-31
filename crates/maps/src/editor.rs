@@ -30,6 +30,14 @@ pub struct SaveableLevelObject {
     pub network_id: i32,
 }
 
+impl SaveableLevelObject {
+    pub const NO_SEED: i32 = i32::MIN;
+
+    pub fn has_valid_seed(&self) -> bool {
+        self.props_seed != Self::NO_SEED
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SaveableWeaponObject {
     pub position: [f32; 2],
@@ -45,7 +53,7 @@ pub struct CustomLevel {
     pub weapons: Vec<SaveableWeaponObject>,
     pub map_size: f32,
     pub theme: i32,
-    pub version: String,
+    pub version: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -176,13 +184,6 @@ impl<'a> Parser<'a> {
                 let Info::Primitive(code) = member.info else { return fail("primitive member without a type") };
                 self.primitive(code)
             }
-            1 => {
-                if self.peek() == Some(6) {
-                    self.record()
-                } else {
-                    Ok(Value::String(self.string()?))
-                }
-            }
             _ => self.record(),
         }
     }
@@ -272,7 +273,6 @@ impl<'a> Parser<'a> {
                             let Info::Primitive(code) = info else { return fail("array without a primitive type") };
                             self.primitive(*code)?
                         }
-                        1 => Value::String(self.string()?),
                         _ => self.record()?,
                     };
                     items.push(value);
@@ -369,7 +369,6 @@ impl<'a> Parser<'a> {
                 Ok(Value::Null)
             }
             13 => {
-                self.u8()?;
                 self.nulls += usize::from(self.u8()?);
                 Ok(Value::Null)
             }
@@ -442,6 +441,10 @@ fn as_bool(value: &Value) -> Result<bool> {
 
 fn as_string(value: &Value) -> Result<String> {
     if let Value::String(text) = value { Ok(text.clone()) } else { fail("expected a string") }
+}
+
+fn optional_string(value: &Value) -> Result<Option<String>> {
+    if let Value::Null = value { Ok(None) } else { as_string(value).map(Some) }
 }
 
 fn as_class(value: &Value) -> Result<(&str, &[(String, Value)])> {
@@ -528,7 +531,7 @@ pub fn read_custom_level(bytes: &[u8]) -> Result<CustomLevel> {
         weapons,
         map_size: as_f32(field(values, "MapSize")?)?,
         theme: as_i32(field(values, "Theme")?)?,
-        version: as_string(field(values, "Version")?)?,
+        version: optional_string(field(values, "Version")?)?,
     })
 }
 
@@ -789,7 +792,7 @@ mod tests {
         let level = read_custom_level(SAMPLE).expect("the sample reads");
         assert!((level.map_size - 20.0).abs() < 1e-6);
         assert_eq!(level.theme, 0);
-        assert_eq!(level.version, "sample");
+        assert_eq!(level.version.as_deref(), Some("sample"));
         assert_eq!(level.spawn_points.len(), 4);
         for (actual, expected) in level.spawn_points.iter().zip([[0.0, -3.0], [2.0, -3.0], [4.0, -3.0], [6.0, -3.0]]) {
             assert!(close(*actual, expected));

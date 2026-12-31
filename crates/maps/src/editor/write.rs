@@ -1,6 +1,8 @@
 use super::{CustomLevel, MAX_ITEMS, MAX_STRING};
 use crate::unity::{Result, fail};
 
+const ID_OF_THE_VERSION: i32 = 6;
+
 #[derive(Clone)]
 enum Info {
     Primitive(u8),
@@ -135,8 +137,13 @@ impl Writer {
     }
 
     fn nulls(&mut self, count: usize) {
-        for _ in 0..count {
-            self.u8(10);
+        match (count, u8::try_from(count)) {
+            (0..=2, _) => self.bytes.extend(vec![10; count]),
+            (_, Ok(count)) => self.bytes.extend([13, count]),
+            _ => {
+                self.u8(14);
+                self.i32(count as i32);
+            }
         }
     }
 
@@ -250,7 +257,7 @@ struct ObjectIds {
 fn make_ids(level: &CustomLevel) -> ObjectIds {
     let (spawn_count, object_count, weapon_count) =
         (level.spawn_points.len(), level.objects.len(), level.weapons.len());
-    let mut next_id = 7;
+    let mut next_id = ID_OF_THE_VERSION + i32::from(level.version.is_some());
     let vector_metadata = if spawn_count > 0 {
         let id = next_id;
         next_id += spawn_count as i32;
@@ -375,7 +382,10 @@ pub fn write_custom_level(level: &CustomLevel) -> Result<Vec<u8>> {
     writer.reference(5);
     writer.f32(level.map_size);
     writer.i32(level.theme);
-    writer.string_record(6, &level.version)?;
+    match &level.version {
+        Some(version) => writer.string_record(ID_OF_THE_VERSION, version)?,
+        None => writer.nulls(1),
+    }
     write_spawn_points(&mut writer, level, &ids)?;
     write_list(
         &mut writer,
@@ -422,7 +432,7 @@ mod tests {
             weapons: vec![],
             map_size: 20.0,
             theme: 0,
-            version: "empty".into(),
+            version: Some("empty".into()),
         };
         let bytes = write_custom_level(&level).expect("the empty level writes");
         assert_eq!(read_custom_level(&bytes).expect("the empty level reads"), level);

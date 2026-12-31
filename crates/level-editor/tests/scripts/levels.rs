@@ -77,6 +77,15 @@ pub fn managers(stage: &mut Stage, dice: &mut Dice, placeable_objects: Vec<Thing
     (resources, LevelManager::default())
 }
 
+pub fn copy(stage: &mut Stage, of: Thing, dice: &mut Dice) -> Thing {
+    let across = if dice.one_in(3) { share(dice, 360.0) } else { quarter(dice) };
+    let rotation = turned(across, half(dice));
+    let own = stage.copy_at(of, somewhere(dice), rotation);
+    let height = less(share(dice, 5.0), -0.5);
+    stage.set_local_scale(own, vec3(1.0, height, less(share(dice, 9.0), 3.0)));
+    own
+}
+
 impl Editor {
     fn start(dice: &mut Dice) -> Self {
         let mut stage = Stage::start(dice);
@@ -97,15 +106,6 @@ impl Editor {
 
     fn any(&self, dice: &mut Dice) -> Thing {
         dice.of(&self.stage.roots())
-    }
-
-    fn copy(&mut self, of: Thing, dice: &mut Dice) -> Thing {
-        let across = if dice.one_in(3) { share(dice, 360.0) } else { quarter(dice) };
-        let rotation = turned(across, half(dice));
-        let own = self.stage.copy_at(of, somewhere(dice), rotation);
-        let height = less(share(dice, 5.0), -0.5);
-        self.stage.set_local_scale(own, vec3(1.0, height, less(share(dice, 9.0), 3.0)));
-        own
     }
 
     fn act(&mut self, dice: &mut Dice, answers: &mut Answers) -> Tried {
@@ -151,7 +151,7 @@ impl Editor {
 
     fn place(&mut self, dice: &mut Dice) -> Tried {
         let prefab = dice.of(&self.resources.placeable_objects);
-        let own = self.copy(prefab, dice);
+        let own = copy(&mut self.stage, prefab, dice);
         if let Some(mut collider) = self.stage.collider(own) {
             collider.center = somewhere(dice);
             collider.size = somewhere(dice);
@@ -179,7 +179,8 @@ impl Editor {
         let index = dice.roll(self.stage.weapons.len() as u32);
         let placed = self.levels.placed_weapon_objects();
         let twin = (!placed.is_empty() && dice.chance()).then(|| dice.of(placed));
-        let gun = self.copy(self.stage.weapons[index as usize], dice);
+        let weapon = self.stage.weapons[index as usize];
+        let gun = copy(&mut self.stage, weapon, dice);
         let id = self.levels.new_weapon_object(gun, index as i32, twin, &self.stage);
         self.heard = self.levels.add_new_placed_level_weapon_object(id);
     }
@@ -220,14 +221,15 @@ impl Editor {
             published_file_id: 77,
             directory_path: old(),
             path: old(),
-            preview_image_path: old(),
+            preview_image_path: Some(old()),
             level_name: old(),
             description: old(),
         };
         let new = dice.chance().then_some(&mut data);
         self.heard = self.levels.clear_level(new, &mut self.stage);
         let WorkshopData { level_name, description, path, directory_path, preview_image_path, .. } = &data;
-        let texts = [level_name, description, path, directory_path, preview_image_path].map(String::as_str).join(" ");
+        let picture = preview_image_path.as_deref().unwrap_or_default();
+        let texts = [level_name, description, path, directory_path, picture].join(" ");
         self.say(format_args!("{} {texts} {}", yes(data.is_new), data.published_file_id), answers);
     }
 
@@ -243,9 +245,10 @@ impl Editor {
             let weapons = dice.some(0, 3, |dice, _| saved_weapon(dice, guns));
             let most = if dice.one_in(6) { 5 } else { 4 };
             let spawn_points = dice.some(3, most, |dice, _| [spot(dice), spot(dice)]);
-            CustomLevel { spawn_points, objects, weapons, map_size: 0.0, theme: 0, version: String::new() }
+            CustomLevel { spawn_points, objects, weapons, map_size: 0.0, theme: 0, version: None }
         });
-        let (resources, heard, stage) = (&self.resources, &mut self.heard, &mut self.stage);
+        let (resources, stage) = (&self.resources, &mut self.stage);
+        let heard = &mut |action, _: &mut Stage| self.heard.push(action);
         match self.levels.populate_level(level.as_ref(), resources, heard, stage) {
             Err(EditorError::NoLevel) => Ok(()),
             loaded => Ok(loaded?),
@@ -316,11 +319,11 @@ fn tell_properties(own: LevelObjectProperties, answers: &mut Answers) {
     answers.say(all.join(" "));
 }
 
-fn spot(dice: &mut Dice) -> f32 {
+pub fn spot(dice: &mut Dice) -> f32 {
     less(share(dice, 20.0), 9.0)
 }
 
-fn saved(dice: &mut Dice) -> SaveableLevelObject {
+pub fn saved(dice: &mut Dice) -> SaveableLevelObject {
     let position = [spot(dice), spot(dice)];
     let across = if dice.one_in(3) { share(dice, 360.0) } else { quarter(dice) };
     let rotation = [across, half(dice)];

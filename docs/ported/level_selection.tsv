@@ -8,7 +8,6 @@ LevelSelection.MakeMapWrapperOf	port	crates/game/src/level_selection.rs::LevelSe
 LevelSelection.GetLevelsWithWorld	port	crates/game/src/level_selection.rs::LevelSelection::get_levels_with_world		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetLevelsWithWorld
 LevelSelection.IsDownloadingMaps	port	crates/game/src/level_selection.rs::LevelSelection::is_downloading_maps		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
 LevelSelection.LastMapNeededDownloading	port	crates/game/src/level_selection.rs::LevelSelection::last_map_needed_downloading		recorded in crates/game/tests/scripts/answers.tsv#LevelSelection.GetNextLevel
-LevelSelection.LoadCustomLevel	missing	maps from the level editor
 LevelSelection.SetNewCustomMapCycle	missing	only writes to the log
 LevelSelection.GetImageDataForMapWithIndex	port	crates/game/src/level_selection.rs::LevelSelection::get_image_data_for_map_with_index		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI
 LevelSelection.AddMapImage	port	crates/game/src/level_selection.rs::LevelSelection::add_map_image		recorded in crates/game/tests/scripts/answers.tsv#MapSelectionPreviewUI

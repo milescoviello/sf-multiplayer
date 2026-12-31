@@ -6,4 +6,6 @@ mod dice;
 mod creator;
 mod levels;
 mod managers;
+mod others;
+mod panels;
 mod stage;

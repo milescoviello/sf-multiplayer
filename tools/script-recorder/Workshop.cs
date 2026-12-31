@@ -13,16 +13,18 @@ using UnityEngine;
 /// The maps of the Steam Workshop and those on this computer, with folders on the disk and a Steam that only tells what it was asked.
 static partial class Workshop
 {
-    const string Root = "C:/sf-workshop/", Own = Root + "own/CustomLevels", Shop = Root + "Workshop/Content/674940";
+    public const string Root = "C:/sf-workshop/";
+    const string Own = Root + "own/CustomLevels", Shop = Root + "Workshop/Content/674940";
     const ulong FirstMap = 1000001;
 
-    static readonly Dictionary<ulong, uint> States = new Dictionary<ulong, uint>();
+    public static readonly Dictionary<ulong, uint> States = new Dictionary<ulong, uint>();
     static readonly string[] LocalNames = { "boat", "Arena", "temp", "x y", "zoo" };
 
     static Answers told;
     static ulong[] subscribed = new ulong[0];
     static SteamUGCDetails_t[] results = new SteamUGCDetails_t[0];
-    static bool refuses, isInitialized;
+    public static bool isInitialized;
+    static bool refuses;
     static int secondsAheadOfUtc;
     static WorkshopMapsLoader loader;
     static MapSelectionHandler maps;
@@ -91,7 +93,9 @@ static partial class Workshop
             Engine.Instead(typeof(LoadingScreenManager), new Action<LoadingScreenManager, string>(ChangeLoadingScreenText).Method),
             Engine.Instead(typeof(LoadingScreenManager), new Action<LoadingScreenManager, ConnectionErrorType, string>(LoadThenFail).Method),
         };
+        Editor.RecordWithTheWorkshop();
         answers.Row("WorkshopMapsLoader", 200, _ => Use());
+        answers.Row("EditorLoadSave.SerializeLevel", 100, _ => Write());
         answers.Row("StronglyTypedBinder", 30, _ => Bind());
         RecordTheMapInfo();
         foreach (Action one in undo) one();
@@ -113,13 +117,13 @@ static partial class Workshop
 
     static void LoadThenFail(LoadingScreenManager own, ConnectionErrorType why, string more) => told.Say("fails with", why + more);
 
-    static string Short(string path) => path.Replace('\\', '/').Replace(Root, "").Replace("a/b/c/../../../", "").TrimEnd('/');
+    public static string Short(string path) => path.Replace('\\', '/').Replace(Root, "").Replace("a/b/c/../../../", "").TrimEnd('/');
 
     static ulong Map() => FirstMap + (ulong)Dice.Roll(6);
 
     static float Share() => Dice.Roll(100) / 8f;
 
-    static CustomLevel Level() => new CustomLevel
+    public static CustomLevel Level() => new CustomLevel
     {
         SpawnPoints = Enumerable.Range(0, 4).Select(_ => new SerializableVector2 { X = Share(), Y = Share() }).ToArray(),
         PlacedObjects = Dice.Some(0, 3, index => new SaveableLevelObject { PositionX = Share(), ScaleX = Share(), ObjectID = "block " + index, PropsSeed = Dice.Roll(99) }).ToList(),
@@ -240,6 +244,16 @@ static partial class Workshop
         };
     }
 
+    public static void LoadTheWrappers(WorkshopMapsLoader own)
+    {
+        results = Enumerable.Range(0, 2).Select(index => new SteamUGCDetails_t
+        {
+            m_nPublishedFileId = new PublishedFileId_t(FirstMap + (ulong)index), m_rgchTitle = "shop " + index, m_rgchDescription = "", m_rgchTags = "",
+            m_pchFileName = "", m_rgchURL = "",
+        }).ToArray();
+        Answers.Call(own, "OnSteamUGCQueryCompleted", new SteamUGCQueryCompleted_t { m_eResult = EResult.k_EResultOK, m_unNumResultsReturned = 2 }, false);
+    }
+
     static void Subscribe()
     {
         switch (Dice.Roll(5))
@@ -278,6 +292,39 @@ static partial class Workshop
             }, Dice.Chance(4));
             told.Say(own.LevelName, own.Description, own.DateTime, own.PublishID, own.AuthorID, (int)own.Visibility, own.PreviewFileData ?? new byte[0]);
         }
+    }
+
+    static void Write()
+    {
+        var level = new CustomLevel
+        {
+            SpawnPoints = Enumerable.Range(0, 4).Select(_ => new SerializableVector2 { X = Share(), Y = Share() }).ToArray(),
+            PlacedObjects = Added(Dice.Some(0, 9, _ => new SaveableLevelObject
+            {
+                PositionX = Share(), PositionY = Share(), RotationX = Share(), RotationY = Share(), ScaleX = Share(), ScaleY = Share(),
+                ObjectID = "block " + Dice.Roll(5), HasMirrorObject = Dice.Chance(), PropsSeed = Dice.Chance() ? int.MinValue : Dice.Roll(99), NetworkID = Dice.Roll(9) - 1,
+            })),
+            PlacedWeapons = Added(Dice.Some(0, 9, _ => new SaveableWeaponObject
+            {
+                PositionX = Share(), PositionY = Share(), WeaponIndex = Dice.Roll(60), HasMirrorObject = Dice.Chance(), NetworkID = Dice.Roll(9) - 1,
+            })),
+            MapSize = Share(),
+            Theme = Dice.Roll(4),
+            Version = Dice.Chance() ? null : "version " + Dice.Roll(9),
+        };
+        Directory.CreateDirectory(Root);
+        told.Say(EditorLoadSave.SerializeLevel(Root + "Level.bin", level));
+        told.Say(File.ReadAllBytes(Root + "Level.bin"));
+        CustomLevel read = EditorLoadSave.DeserializeLevel(Root + "Level.bin");
+        told.Say(read.PlacedObjects.Count, read.PlacedWeapons.Count, read.MapSize, read.Theme, read.Version, read.PlacedObjects.Count(own => own.HasValidSeed));
+    }
+
+    /// The editor adds one after another, and the file tells how often a list changed and how much room it has.
+    static List<T> Added<T>(T[] all)
+    {
+        var list = new List<T>();
+        foreach (T own in all) list.Add(own);
+        return list;
     }
 
     static void Bind()

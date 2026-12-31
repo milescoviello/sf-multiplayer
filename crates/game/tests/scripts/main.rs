@@ -5,6 +5,7 @@ mod code_animation;
 mod crown;
 mod dice;
 mod game_manager;
+mod level_files;
 mod level_selection;
 mod map_scripts;
 mod map_selection_handler;

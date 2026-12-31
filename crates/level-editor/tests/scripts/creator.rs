@@ -23,10 +23,7 @@ struct Editor {
     points: Vec<Thing>,
     desk: Desk,
     drags_blocks: bool,
-}
-
-fn frame<'a>(managers: &'a mut Managers, input: &'a Desk, scene: &'a mut Stage) -> Frame<'a, Stage, Desk> {
-    Frame { managers, input, scene }
+    heard: Vec<&'static str>,
 }
 
 fn named(action: Action) -> &'static str {
@@ -54,9 +51,18 @@ fn build_the_map(stage: &mut Stage, dice: &mut Dice) -> (Thing, Vec<Thing>) {
     (map, points.to_vec())
 }
 
-impl Editor {
-    fn start(dice: &mut Dice, answers: &mut Answers) -> Self {
-        let mut stage = Stage::start(dice);
+pub struct Workshop {
+    pub stage: Stage,
+    pub managers: Managers,
+    pub windows: [Thing; 2],
+    pub size_x: i32,
+    pub map: Thing,
+    pub points: Vec<Thing>,
+    pub creator: Thing,
+}
+
+impl Workshop {
+    pub fn build(mut stage: Stage, dice: &mut Dice) -> Self {
         let named = |index: usize| (if index == 0 { "GROUND" } else { KNOWN[index].0 }, KNOWN[index].1);
         let placeable = [0, 1, 2, 3, 4, 6].map(named).map(|(name, kinds)| prefab(&mut stage, dice, name, kinds));
         let gun = ["WeaponPickUp", "Rigidbody", "BoxCollider"];
@@ -69,7 +75,7 @@ impl Editor {
         let [mirror, snap, mirror_rotation, audio] = [(); 4].map(|()| dice.chance());
         let mut tools_ui = EditorToolsUI { mirror, snap, mirror_rotation, audio, ..EditorToolsUI::default() };
         tools_ui.awake();
-        let mut managers = Managers {
+        let managers = Managers {
             levels,
             resources,
             tools: LevelToolsHandler::default(),
@@ -77,16 +83,49 @@ impl Editor {
             tools_ui,
             current_selected_weapon: 0,
             is_dialouge_panel_open: false,
-            heard: vec![],
         };
-        stage.with("creator", &["LevelCreator"]);
+        let creator = stage.with("creator", &["LevelCreator"]);
         let size_x = 1 + dice.roll(4) as i32;
         let window = stage.with("DragWindow", &["MeshRenderer"]);
         stage.set_active(window, false);
         let windows = [window, LevelCreator::awake(window, &mut stage)];
+        Self { stage, managers, windows, size_x, map, points, creator }
+    }
+}
+
+pub fn press(desk: &mut Desk, drags_blocks: bool, dice: &mut Dice) {
+    let near = |from: f32, dice: &mut Dice| (f64::from(from) + (f64::from(share(dice, 60.0)) - 30.0)) as f32;
+    let mut mouse = desk.mouse;
+    let [jumps_in, changes_in] = if drags_blocks { [6, 5] } else { [3, 3] };
+    if dice.one_in(jumps_in) {
+        mouse = vec3(less(share(dice, 1400.0), 40.0), less(share(dice, 800.0), 20.0), 0.0);
+    } else if dice.chance() {
+        mouse = vec3(near(mouse.x, dice), near(mouse.y, dice), 0.0);
+    }
+    let changes = dice.one_in(changes_in);
+    let before = desk.buttons[0][0];
+    let holds_right = dice.one_in(9);
+    let buttons = [[before != changes, holds_right], [changes && !before, false], [changes && before, false]];
+    let mut pressed =
+        |keys: &[KeyCode], sides| -> Vec<KeyCode> { keys.iter().copied().filter(|_| dice.one_in(sides)).collect() };
+    let mut down = pressed(&[KeyCode::R, KeyCode::F], 8);
+    down.extend(pressed(&[KeyCode::M, KeyCode::S, KeyCode::I, KeyCode::X, KeyCode::D, KeyCode::Escape], 16));
+    let held = pressed(&[KeyCode::LeftShift, KeyCode::RightShift, KeyCode::LeftControl, KeyCode::X], 6);
+    *desk = Desk { held, pressed: down, buttons, mouse, wheel: 0.0 };
+}
+
+impl Editor {
+    fn start(dice: &mut Dice, answers: &mut Answers) -> Self {
+        let stage = Stage::start(dice);
+        let Workshop { mut stage, mut managers, windows, size_x, map, points, .. } = Workshop::build(stage, dice);
         managers.levels.add_on_object_added_action(Action::SetHasBeenTouched);
         let desk = Desk { mouse: vec3(640.0, 360.0, 0.0), ..Desk::default() };
-        let creator = LevelCreator::start(windows, size_x, map, &mut frame(&mut managers, &desk, &mut stage));
+        let creator = LevelCreator::start(
+            windows,
+            size_x,
+            map,
+            &mut Frame { managers: &mut managers, input: &desk, scene: &mut stage, outside: &mut |_, _| {} },
+        );
         let mut creator = creator.expect("the map has all of its spawn points");
         stage.tell(answers);
         creator.add_on_drag_action(Action::PlayDragSound);
@@ -96,11 +135,12 @@ impl Editor {
         if !dice.one_in(10) {
             creator.init();
         }
-        Self { stage, managers, creator, points, desk, drags_blocks: false }
+        Self { stage, managers, creator, points, desk, drags_blocks: false, heard: vec![] }
     }
 
     fn begin_to_drag(&mut self, dice: &mut Dice) -> Result<(), EditorError> {
-        let frame = &mut frame(&mut self.managers, &self.desk, &mut self.stage);
+        let outside = &mut |action, _: &mut Stage| self.heard.push(named(action));
+        let frame = &mut Frame { managers: &mut self.managers, input: &self.desk, scene: &mut self.stage, outside };
         self.creator.set_selected_game_object_from_ui("ground", frame)?;
         if !frame.managers.tools_ui.snap {
             EditorToolsUI::toggle_snap(&mut self.creator, frame)?;
@@ -109,8 +149,9 @@ impl Editor {
     }
 
     fn happen(&mut self, dice: &mut Dice) -> Result<(), EditorError> {
-        let Self { stage, managers, creator, desk, .. } = self;
-        let frame = &mut frame(managers, desk, stage);
+        let Self { stage, managers, creator, desk, heard, .. } = self;
+        let outside = &mut |action, _: &mut Stage| heard.push(named(action));
+        let frame = &mut Frame { managers, input: desk, scene: stage, outside };
         match dice.roll(30) {
             0..=5 => {
                 let name = if dice.one_in(9) {
@@ -164,35 +205,15 @@ impl Editor {
         }
     }
 
-    fn press(&mut self, dice: &mut Dice) {
-        let near = |from: f32, dice: &mut Dice| (f64::from(from) + (f64::from(share(dice, 60.0)) - 30.0)) as f32;
-        let mut mouse = self.desk.mouse;
-        let [jumps_in, changes_in] = if self.drags_blocks { [6, 5] } else { [3, 3] };
-        if dice.one_in(jumps_in) {
-            mouse = vec3(less(share(dice, 1400.0), 40.0), less(share(dice, 800.0), 20.0), 0.0);
-        } else if dice.chance() {
-            mouse = vec3(near(mouse.x, dice), near(mouse.y, dice), 0.0);
-        }
-        let changes = dice.one_in(changes_in);
-        let before = self.desk.buttons[0][0];
-        let holds_right = dice.one_in(9);
-        let buttons = [[before != changes, holds_right], [changes && !before, false], [changes && before, false]];
-        let mut pressed =
-            |keys: &[KeyCode], sides| -> Vec<KeyCode> { keys.iter().copied().filter(|_| dice.one_in(sides)).collect() };
-        let mut down = pressed(&[KeyCode::R, KeyCode::F], 8);
-        down.extend(pressed(&[KeyCode::M, KeyCode::S, KeyCode::I, KeyCode::X, KeyCode::D, KeyCode::Escape], 16));
-        let held = pressed(&[KeyCode::LeftShift, KeyCode::RightShift, KeyCode::LeftControl, KeyCode::X], 6);
-        self.desk = Desk { held, pressed: down, buttons, mouse, wheel: 0.0 };
-    }
-
     fn step(&mut self, dice: &mut Dice, answers: &mut Answers) {
         let happened = if !self.drags_blocks || dice.one_in(8) { self.happen(dice) } else { Ok(()) };
         self.stage.tell(answers);
         if happened.is_err() {
             answers.ask("happens", None);
         }
-        self.press(dice);
-        let frame = &mut frame(&mut self.managers, &self.desk, &mut self.stage);
+        press(&mut self.desk, self.drags_blocks, dice);
+        let outside = &mut |action, _: &mut Stage| self.heard.push(named(action));
+        let frame = &mut Frame { managers: &mut self.managers, input: &self.desk, scene: &mut self.stage, outside };
         let updated = self.creator.update(frame);
         frame.scene.tell(answers);
         if updated.is_err() {
@@ -201,8 +222,7 @@ impl Editor {
         self.creator.run_the_coroutines(frame);
         self.stage.tell(answers);
         self.stage.end_the_frame();
-        let heard: Vec<_> = self.managers.heard.drain(..).map(named).collect();
-        answers.say(heard.join(" "));
+        answers.say(std::mem::take(&mut self.heard).join(" "));
         self.tell(dice, answers);
         tell_the_level(&self.managers.levels, &self.stage, answers);
         self.stage.tell_the_scene(answers);
