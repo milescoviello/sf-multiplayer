@@ -121,12 +121,17 @@ static partial class Objects
         return own;
     }
 
-    static void Enter(UnityEngine.Object own, string name)
+    public static void Alive(UnityEngine.Object own, string name)
     {
         IntPtr native = Marshal.AllocHGlobal(64);
         Marshal.WriteInt32(native, IdAt, ++ids);
         Native.SetValue(own, native);
         Names[Engine.Address(own)] = name;
+    }
+
+    static void Enter(UnityEngine.Object own, string name)
+    {
+        Alive(own, name);
         All.Add(own);
         if (own is GameObject) Parts[Engine.Address(own)] = new List<Component>();
     }

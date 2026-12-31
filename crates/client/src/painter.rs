@@ -13,7 +13,7 @@ use crate::figure::{Outline, in_hand};
 use crate::gestures::effects;
 use crate::particles::Emitter;
 use crate::place::Placed;
-use crate::post_processing::PostProcessingBehaviour;
+use crate::post_processing::ScreenEffects;
 use crate::render::{
     Camera, DEPTH_FORMAT, Figures, Finisher, Frame, Gpu, Player, Props, Recording, Ribbons, RuntimeNumbers,
     SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
@@ -96,9 +96,9 @@ pub struct Painter {
     pub gpu: Gpu,
     surfaces: Surfaces,
     finisher: Finisher,
-    main_effects: PostProcessingBehaviour,
-    blurred_effects: PostProcessingBehaviour,
-    menu_effects: PostProcessingBehaviour,
+    main_effects: ScreenEffects,
+    blurred_effects: ScreenEffects,
+    menu_effects: ScreenEffects,
     random: UnityRandom,
     random_seed: Option<i32>,
     camera: Camera,
@@ -134,9 +134,9 @@ impl Painter {
             menu_camera: Camera::new(&gpu, &surfaces),
             surfaces,
             finisher,
-            main_effects: PostProcessingBehaviour::new(&gpu, SCENE_FORMAT, main, &noise, art.images()),
-            blurred_effects: PostProcessingBehaviour::new(&gpu, SCENE_FORMAT, blurred, &noise, art.images()),
-            menu_effects: PostProcessingBehaviour::new(&gpu, output, menu, &noise, art.images()),
+            main_effects: ScreenEffects::new(&gpu, SCENE_FORMAT, &main, &noise, art.images()),
+            blurred_effects: ScreenEffects::new(&gpu, SCENE_FORMAT, &blurred, &noise, art.images()),
+            menu_effects: ScreenEffects::new(&gpu, output, &menu, &noise, art.images()),
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
             output,

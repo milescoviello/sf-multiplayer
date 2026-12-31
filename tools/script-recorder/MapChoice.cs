@@ -131,16 +131,11 @@ static class MapChoice
 
     static readonly Dictionary<Texture2D, byte[]> Images = new Dictionary<Texture2D, byte[]>();
 
-    delegate void MakeTexture(IntPtr own, int width, int height, int format, byte mipmap, byte linear, IntPtr texture);
     delegate byte Load(IntPtr own, IntPtr data, byte isLocked);
-    delegate int Size(IntPtr own);
 
     static void Pictures()
     {
-        Engine.On("Texture2D::Internal_Create", new MakeTexture((own, width, height, format, mipmap, linear, texture) => { }));
         Engine.On("Texture2D::LoadImage", new Load((own, data, isLocked) => Take((Texture2D)Engine.At(own), (byte[])Engine.At(data))));
-        Engine.On("Texture::Internal_GetWidth", new Size(own => 40));
-        Engine.On("Texture::Internal_GetHeight", new Size(own => 40));
         Engine.Instead(typeof(Texture2D), new Func<Texture2D, byte[]>(EncodeToJPG).Method);
         Engine.Instead(typeof(Sprite), new Func<Texture2D, Rect, Vector2, Sprite>(Create).Method);
     }
@@ -164,7 +159,7 @@ static class MapChoice
 
     static Texture2D Texture(params byte[] data)
     {
-        var texture = (Texture2D)FormatterServices.GetUninitializedObject(typeof(Texture2D));
+        var texture = Drawing.Picture<Texture2D>(40, 40);
         Images[texture] = data;
         return texture;
     }

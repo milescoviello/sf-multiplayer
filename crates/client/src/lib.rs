@@ -52,7 +52,7 @@ pub mod pause_manager;
 pub mod picture;
 pub mod pictures;
 pub mod place;
-mod post_processing;
+pub mod post_processing;
 pub mod render;
 pub mod replay;
 pub mod resolution_setting;

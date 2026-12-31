@@ -10,8 +10,10 @@ static class Program
             return 2;
         }
         Objects.Begin();
+        Drawing.Begin();
         Objects.BeginTheTree();
         Objects.BeginTheRoutines();
+        Curves.Begin();
         Settings.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -24,6 +26,7 @@ static class Program
             Options.Record(answers);
             Statistics.Record(answers);
             Moving.Record(answers);
+            Effects.Record(answers);
             Screens.Record(answers);
             Menus.Record(answers);
             PauseMenu.Record(answers);

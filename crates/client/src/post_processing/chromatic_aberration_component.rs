@@ -1,24 +1,40 @@
-use sf_maps::draw::{ChromaticAberration, Image};
+use super::drawing::{Call, Drawing, Filter, PictureFormat, Texture, Value, Wrap};
+use super::post_processing_context::PostProcessingContext;
 
-use super::post_processing_behaviour::Uber;
-use crate::render::{Gpu, Target, upload};
-
+#[derive(Clone, Copy, Debug, Default)]
 pub struct ChromaticAberrationComponent {
-    intensity: f32,
-    pub spectrum: Target,
+    spectrum_lut: Option<Texture>,
+}
+
+pub fn is_active(context: &PostProcessingContext) -> bool {
+    let model = &context.profile.chromatic_aberration;
+    model.enabled && model.settings.intensity > 0.0 && !*context.interrupted
+}
+
+fn paint_the_spectrum(drawing: &mut Drawing) -> Texture {
+    const RED_GREEN_BLUE: [[f32; 4]; 3] = [[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0]];
+    let spectrum = drawing.new_picture([3, 1], PictureFormat::Rgb24);
+    drawing.set_filter(spectrum, Filter::Bilinear);
+    drawing.set_wrap(spectrum, Wrap::Clamp);
+    drawing.say(Call::SetsAnisotropy(spectrum, 0));
+    drawing.say(Call::Paints(spectrum, [3, 1], RED_GREEN_BLUE.to_vec()));
+    drawing.say(Call::Applies(spectrum, true));
+    spectrum
 }
 
 impl ChromaticAberrationComponent {
-    pub fn new(gpu: &Gpu, settings: ChromaticAberration, images: &[Image]) -> Self {
-        const RED_GREEN_BLUE: [u8; 12] = [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255];
-        let spectrum = match settings.spectrum {
-            Some(spectrum) => upload(gpu, &images[spectrum]),
-            None => gpu.texture([3, 1], wgpu::TextureFormat::Rgba8Unorm, &RED_GREEN_BLUE),
-        };
-        Self { intensity: settings.intensity, spectrum: spectrum.into() }
+    pub fn on_disable(&mut self, drawing: &mut Drawing) {
+        drawing.destroy(self.spectrum_lut.take());
     }
 
-    pub fn prepare(&self, uber: &mut Uber) {
-        uber.chromatic_aberration = self.intensity * 0.03;
+    pub fn prepare(&mut self, context: &mut PostProcessingContext, uber: &'static str) {
+        let settings = context.profile.chromatic_aberration.settings;
+        let drawing = &mut *context.drawing;
+        let spectrum = settings
+            .spectral_texture
+            .or_else(|| Some(*self.spectrum_lut.get_or_insert_with(|| paint_the_spectrum(drawing))));
+        drawing.say(Call::Enables(uber, "CHROMATIC_ABERRATION"));
+        drawing.set(uber, "_ChromaticAberration_Amount", Value::Float(settings.intensity * 0.03));
+        drawing.set(uber, "_ChromaticAberration_Spectrum", Value::Texture(spectrum));
     }
 }

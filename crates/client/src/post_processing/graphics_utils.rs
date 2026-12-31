@@ -1,187 +1,76 @@
-use std::collections::HashMap;
-use std::collections::hash_map::Entry;
+use super::drawing::{Call, Drawing, NO_COLOR, PictureFormat, Shape, Texture, Value, WHITE};
 
-use bytemuck::Pod;
+const CORNERS: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]];
 
-use crate::render::{Gpu, Recording, Target};
-
-pub const MOST_TEXTURES: usize = 5;
-const FIRST_TEXTURE: u32 = 3;
-const BLIT: &str = include_str!("../shaders/post_processing/blit.wgsl");
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Pass(usize);
-
-struct Step {
-    settings: Vec<u8>,
-    buffer: wgpu::Buffer,
-    group: wgpu::BindGroup,
-}
-
+#[derive(Clone, Copy, Debug, Default)]
 pub struct GraphicsUtils {
-    layout: wgpu::BindGroupLayout,
-    pipeline_layout: wgpu::PipelineLayout,
-    smooth_sampler: wgpu::Sampler,
-    point_sampler: wgpu::Sampler,
-    white_texture: Target,
-    pipelines: Vec<wgpu::RenderPipeline>,
-    steps: HashMap<(Pass, [wgpu::TextureView; MOST_TEXTURES]), Step>,
-}
-
-fn entry(binding: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::FRAGMENT, ty, count: None }
-}
-
-impl Step {
-    fn new(
-        gpu: &Gpu,
-        layout: &wgpu::BindGroupLayout,
-        [smooth, point]: [&wgpu::Sampler; 2],
-        views: &[wgpu::TextureView; MOST_TEXTURES],
-        settings: &[u8],
-    ) -> Self {
-        let buffer = gpu.buffer(wgpu::BufferUsages::UNIFORM, settings);
-        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
-        let views = (FIRST_TEXTURE..).zip(views);
-        let entries: Vec<_> = [
-            entry(0, buffer.as_entire_binding()),
-            entry(1, wgpu::BindingResource::Sampler(smooth)),
-            entry(2, wgpu::BindingResource::Sampler(point)),
-        ]
-        .into_iter()
-        .chain(views.map(|(binding, view)| entry(binding, wgpu::BindingResource::TextureView(view))))
-        .collect();
-        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout, entries: &entries });
-        Self { settings: settings.to_vec(), buffer, group }
-    }
+    white_texture: Option<Texture>,
+    has_quad: bool,
+    is_quad_doomed: bool,
 }
 
 impl GraphicsUtils {
-    pub fn new(gpu: &Gpu) -> Self {
-        let uniform = wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        };
-        let sampler = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
-        let texture = wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        };
-        let textures = (FIRST_TEXTURE..).take(MOST_TEXTURES).map(|binding| entry(binding, texture));
-        let entries: Vec<_> =
-            [entry(0, uniform), entry(1, sampler), entry(2, sampler)].into_iter().chain(textures).collect();
-        let layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("post effects"),
-            entries: &entries,
-        });
-        let sampler = |address: wgpu::AddressMode, filter: wgpu::FilterMode| {
-            gpu.device.create_sampler(&wgpu::SamplerDescriptor {
-                address_mode_u: address,
-                address_mode_v: address,
-                mag_filter: filter,
-                min_filter: filter,
-                ..wgpu::SamplerDescriptor::default()
-            })
-        };
-        Self {
-            pipeline_layout: gpu.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("post effects"),
-                bind_group_layouts: &[Some(&layout)],
-                immediate_size: 0,
-            }),
-            smooth_sampler: sampler(wgpu::AddressMode::ClampToEdge, wgpu::FilterMode::Linear),
-            point_sampler: sampler(wgpu::AddressMode::Repeat, wgpu::FilterMode::Nearest),
-            white_texture: gpu.texture([1, 1], wgpu::TextureFormat::Rgba8Unorm, &[255; 4]).into(),
-            pipelines: Vec::new(),
-            steps: HashMap::new(),
-            layout,
-        }
-    }
-
-    pub fn material(&mut self, gpu: &Gpu, source: &str, passes: &[(&str, wgpu::TextureFormat)]) -> Vec<Pass> {
-        let shader = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("post effects"),
-            source: wgpu::ShaderSource::Wgsl(format!("{BLIT}\n{source}").into()),
-        });
-        let first = self.pipelines.len();
-        for (entry_point, format) in passes {
-            self.pipelines.push(self.pipeline(gpu, &shader, entry_point, *format));
-        }
-        (first..self.pipelines.len()).map(Pass).collect()
-    }
-
-    fn pipeline(
-        &self,
-        gpu: &Gpu,
-        module: &wgpu::ShaderModule,
-        entry_point: &str,
-        format: wgpu::TextureFormat,
-    ) -> wgpu::RenderPipeline {
-        gpu.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(entry_point),
-            layout: Some(&self.pipeline_layout),
-            vertex: wgpu::VertexState {
-                module,
-                entry_point: Some("cover"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module,
-                entry_point: Some(entry_point),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
-            }),
-            multiview_mask: None,
-            cache: None,
+    pub fn white_texture(&mut self, drawing: &mut Drawing) -> Texture {
+        *self.white_texture.get_or_insert_with(|| {
+            let texture = drawing.new_picture([1, 1], PictureFormat::Argb32);
+            drawing.say(Call::PaintsOne(texture, [0, 0], WHITE));
+            drawing.say(Call::Applies(texture, true));
+            texture
         })
     }
 
-    pub fn forget_all(&mut self) {
-        self.steps.clear();
+    pub fn make_the_quad(&mut self, drawing: &mut Drawing) {
+        if std::mem::replace(&mut self.has_quad, true) {
+            return;
+        }
+        let points = vec![[-1.0, -1.0, 0.0], [1.0, 1.0, 0.0], [1.0, -1.0, 0.0], [-1.0, 1.0, 0.0]];
+        let places = vec![[0.0, 0.0], [1.0, 1.0], [1.0, 0.0], [0.0, 1.0]];
+        let triangles = Shape::Triangles(vec![0, 1, 2, 1, 0, 3]);
+        let shape =
+            [Shape::Made, Shape::Points(points), Shape::Places(places), triangles, Shape::Normals, Shape::Bounds];
+        drawing.calls.extend(shape.map(Call::Shape));
     }
 
-    pub fn blit(
-        &mut self,
-        gpu: &Gpu,
-        Recording { encoder, uploads }: &mut Recording,
-        pass: Pass,
-        settings: &impl Pod,
-        textures: &[&Target],
-        destination: &wgpu::TextureView,
-    ) {
-        let settings = bytemuck::bytes_of(settings);
-        let views =
-            std::array::from_fn(|index| textures.get(index).map_or(&self.white_texture, |own| *own).view.clone());
-        let step = match self.steps.entry((pass, views)) {
-            Entry::Occupied(step) => step.into_mut(),
-            Entry::Vacant(place) => {
-                let samplers = [&self.smooth_sampler, &self.point_sampler];
-                let step = Step::new(gpu, &self.layout, samplers, &place.key().1, settings);
-                place.insert(step)
-            }
-        };
-        if step.settings != settings {
-            uploads.change(&step.buffer, settings);
-            step.settings.copy_from_slice(settings);
-        }
-        let mut pass_encoder = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: None,
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: destination,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
-            })],
-            ..wgpu::RenderPassDescriptor::default()
-        });
-        pass_encoder.set_pipeline(&self.pipelines[pass.0]);
-        pass_encoder.set_bind_group(0, &step.group, &[]);
-        pass_encoder.draw(0..6, 0..1);
+    pub fn dispose(&mut self) {
+        self.is_quad_doomed = true;
     }
+
+    pub fn end_of_frame(&mut self) {
+        self.has_quad &= !std::mem::take(&mut self.is_quad_doomed);
+    }
+}
+
+pub fn supports_dx11(drawing: &Drawing) -> bool {
+    const DX11: i32 = 50;
+    drawing.card.shader_level >= DX11 && drawing.card.supports_compute_shaders
+}
+
+pub fn blit(drawing: &mut Drawing, material: &'static str, pass: i32) {
+    drawing.say(Call::PushesMatrix);
+    drawing.say(Call::LooksFlat);
+    draw_the_corners(drawing, material, pass);
+}
+
+fn draw_the_corners(drawing: &mut Drawing, material: &'static str, pass: i32) {
+    drawing.say(Call::UsesPass(material, pass));
+    drawing.say(Call::BeginsStrip);
+    drawing.calls.extend(CORNERS.map(Call::Corner));
+    drawing.say(Call::Ends);
+    drawing.say(Call::PopsMatrix);
+}
+
+pub fn clear_and_blit(
+    drawing: &mut Drawing,
+    source: Option<Texture>,
+    destination: Option<Texture>,
+    (material, pass): (&'static str, i32),
+    clears_the_color: bool,
+) {
+    let before = drawing.draw_into(destination);
+    drawing.say(Call::Cleans(clears_the_color, NO_COLOR));
+    drawing.say(Call::PushesMatrix);
+    drawing.say(Call::LooksFlat);
+    drawing.set(material, "_MainTex", Value::Texture(source));
+    draw_the_corners(drawing, material, pass);
+    drawing.draw_into(before);
 }
