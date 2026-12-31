@@ -7,7 +7,7 @@ use crate::figure::Outline;
 use crate::mimic_rotation_particle::MimicRotationParticle;
 use crate::mixer::{Origin, Tone};
 use crate::noises::Hum;
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 use crate::place::Placed;
 use crate::set_particle_color::{Character, SetParticleColor, Taken};
 use crate::swarm::Swarm;
@@ -160,6 +160,10 @@ impl Seen {
             emitter.follow(world[own.node]);
             emitter.switch(is_on[own.node]);
         }
+    }
+
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        self.swarm.collide(obstacles);
     }
 
     pub fn step(&mut self, sight: &Sight, world: &[Affine3A], seconds: f32) {

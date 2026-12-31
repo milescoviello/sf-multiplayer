@@ -4,7 +4,12 @@ use sf_maps::draw::{Amount, Gradient, Limit, Offspring, ParticleSystem, PerAxis,
 use sf_maps::evaluate;
 use sf_physics::unity::reciprocal;
 
+use collisions::{Ball, Met};
+
+mod collisions;
 mod noise;
+
+pub use collisions::Obstacles;
 
 const LONGEST_STEP: f32 = 0.03;
 const FRAMES_PER_SECOND: f32 = 30.0;
@@ -21,6 +26,7 @@ struct Shares {
     force: f32,
     limit: f32,
     noise: f32,
+    collision: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -28,6 +34,7 @@ pub struct Particle {
     pub position: Vec3,
     pub velocity: Vec3,
     pub moving: Vec3,
+    came_by: Vec3,
     pub age: f32,
     pub lifetime: f32,
     start_size: Vec3,
@@ -207,7 +214,8 @@ impl Emitter {
     fn prewarm(&mut self) {
         const FIXED_STEP: f32 = 0.01666;
         let lived = largest(&self.system.start_lifetime);
-        (self.waits, self.waits_for_a_step) = (0.0, lived);
+        let length = self.system.seconds;
+        (self.time, self.waits, self.waits_for_a_step) = ((length - lived % length) % length, 0.0, lived);
         self.go_on(FIXED_STEP, Vec3::ZERO);
         (self.time, self.owed, self.waits_for_a_step) = (0.0, 0.0, 0.0);
     }
@@ -295,6 +303,39 @@ impl Emitter {
             self.go_on(seconds / (seconds / LONGEST_STEP).ceil(), wind);
         }
         self.emit_along_the_way();
+    }
+
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        const A_BIT_AWAY: f32 = 1e-6;
+        let Some(collision) = self.system.collision.clone() else { return };
+        let there = self.placed();
+        let back = there.inverse();
+        let mut particles = std::mem::take(&mut self.particles);
+        for particle in &mut particles {
+            let to = there.transform_point3(particle.position);
+            let from = to - there.transform_vector3(particle.came_by);
+            let radius = self.size(particle).max_element() * collision.radius_scale * 0.5;
+            let ball = Ball { radius, layers: collision.layers, notices_what_it_is_in: collision.from_inside };
+            let Some(Met { at, facing }) = obstacles.first_between(from, to, ball) else { continue };
+            let life = particle.age / particle.lifetime;
+            let share = |amount_of: &Amount| amount(amount_of, life, particle.shares.collision);
+            let kept = 1.0 - share(&collision.dampen);
+            let bounced = |way: Vec3| {
+                let way = way * kept;
+                way - facing * way.dot(facing) * (1.0 + share(&collision.bounce))
+            };
+            let at = at + facing * (radius + A_BIT_AWAY);
+            let moving = bounced(there.transform_vector3(particle.moving));
+            let carried = particle.moving - particle.velocity;
+            particle.position = back.transform_point3(at + bounced(to - at));
+            particle.velocity = back.transform_vector3(moving) - carried;
+            particle.age += share(&collision.energy_loss) * particle.lifetime;
+            if !(collision.slowest..=collision.fastest).contains(&moving.length()) {
+                particle.age = particle.lifetime;
+            }
+        }
+        particles.retain(|particle| particle.age < particle.lifetime);
+        self.particles = particles;
     }
 
     pub fn size(&self, particle: &Particle) -> Vec3 {
@@ -468,6 +509,7 @@ impl Emitter {
             }
             let mut particle = self.born();
             self.move_a_particle(&mut particle, share * seconds, Vec3::ZERO);
+            particle.came_by = Vec3::ZERO;
             if particle.age < particle.lifetime {
                 self.particles.push(particle);
             }
@@ -490,6 +532,7 @@ impl Emitter {
             position,
             velocity,
             moving: velocity,
+            came_by: Vec3::ZERO,
             age: 0.0,
             lifetime: amount(&self.system.start_lifetime, time, random.f32()).max(f32::EPSILON),
             start_size: per_axis(&self.system.start_size, time, random.f32()),
@@ -503,6 +546,7 @@ impl Emitter {
                 force: random.f32(),
                 limit: random.f32(),
                 noise: random.f32(),
+                collision: random.f32(),
             },
             way: 0.0,
             before: Reached::default(),
@@ -550,7 +594,8 @@ impl Emitter {
             particle.velocity = held_back(particle.velocity + carried, limit, life, shares.limit, step) - carried;
         }
         particle.moving = particle.velocity + carried;
-        particle.position += particle.moving * step;
+        particle.came_by = particle.moving * step;
+        particle.position += particle.came_by;
         particle.way += particle.moving.length() * step;
         particle.age += step;
         if let Some(turning) = &system.rotation_over_life {
@@ -611,7 +656,7 @@ mod tests {
             external_forces: None,
             limit: None,
             noise: None,
-            collides: false,
+            collision: None,
             others: vec![],
         }
     }
@@ -619,7 +664,7 @@ mod tests {
     fn run(seed: u64, seconds: f32) -> Emitter {
         let mut emitter = Emitter::new(rain(), Affine3A::IDENTITY, Vec3::ONE, GRAVITY, seed);
         for _ in 0..(seconds * 60.0) as usize {
-            emitter.step(1.0 / 60.0);
+            emitter.step(1.0 / 60.0, Vec3::ZERO);
         }
         emitter
     }
@@ -649,7 +694,7 @@ mod tests {
         let mut emitter = Emitter::new(system, Affine3A::IDENTITY, Vec3::ONE, GRAVITY, 1);
         for step in 1..=20_u8 {
             emitter.follow(Affine3A::from_translation(Vec3::Z * f32::from(step)));
-            emitter.step(0.02);
+            emitter.step(0.02, Vec3::ZERO);
         }
         assert_eq!(emitter.particles.len(), 16 * 3, "none before the delay is over");
         let mut places: Vec<f32> = emitter.particles.iter().map(|particle| particle.position.z).collect();
@@ -667,7 +712,7 @@ mod tests {
         for scale in [0.0, 1.0] {
             let away = Affine3A::from_translation(Vec3::Z * 50.0) * Affine3A::from_scale(Vec3::splat(scale));
             emitter.follow(away);
-            emitter.step(1.0);
+            emitter.step(1.0, Vec3::ZERO);
         }
         emitter.keep_playing();
         assert!(emitter.particles.is_empty());

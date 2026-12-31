@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use glam::{Affine3A, Quat, Vec3};
 use sf_maps::draw::{Moment, Offspring, Particles, Scene, WindZone};
 
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 
 struct Link {
     from: usize,
@@ -97,6 +97,10 @@ impl Swarm {
         let own = &mut self.emitters[emitter];
         own.set_top_speed(*start_speed);
         own.spray(*count);
+    }
+
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        self.emitters.iter_mut().for_each(|emitter| emitter.collide(obstacles));
     }
 
     pub fn step(&mut self, seconds: f32, time: f32) {

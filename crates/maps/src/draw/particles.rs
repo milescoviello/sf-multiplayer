@@ -102,6 +102,18 @@ pub struct Noise {
 }
 
 #[derive(Clone, Debug)]
+pub struct Collision {
+    pub dampen: Amount,
+    pub bounce: Amount,
+    pub energy_loss: Amount,
+    pub slowest: f32,
+    pub fastest: f32,
+    pub radius_scale: f32,
+    pub layers: u32,
+    pub from_inside: bool,
+}
+
+#[derive(Clone, Debug)]
 pub struct ParticleSystem {
     pub seconds: f32,
     pub speed: f32,
@@ -133,7 +145,7 @@ pub struct ParticleSystem {
     pub external_forces: Option<f32>,
     pub limit: Option<Limit>,
     pub noise: Option<Noise>,
-    pub collides: bool,
+    pub collision: Option<Collision>,
     pub others: Vec<Offspring>,
 }
 
@@ -275,21 +287,24 @@ fn skip_sprite_sheet(data: &mut Reader) -> Result<()> {
     data.script_bool().map(|_| ())
 }
 
-fn collision(data: &mut Reader) -> Result<bool> {
+fn collision(data: &mut Reader) -> Result<Option<Collision>> {
+    const WITH_THE_WORLD: i32 = 1;
     let on = data.script_bool()?;
-    data.bytes(2 * 4)?;
+    let kind = data.i32()?;
+    data.bytes(4)?;
     for _ in 0..6 {
         data.pointer()?;
     }
-    for _ in 0..3 {
-        amount(data)?;
-    }
-    data.bytes(7 * 4)?;
-    for _ in 0..3 {
-        data.flag()?;
-    }
+    let [dampen, bounce, energy_loss] = [amount(data)?, amount(data)?, amount(data)?];
+    let [slowest, fastest, radius_scale] = data.floats()?;
+    let layers = data.u32()?;
+    data.bytes(3 * 4)?;
+    let [_sends_messages, _with_bodies, from_inside] = [data.flag()?, data.flag()?, data.flag()?];
     data.align();
-    Ok(on)
+    if on && kind != WITH_THE_WORLD {
+        return fail("particles that collide with planes");
+    }
+    Ok(on.then_some(Collision { dampen, bounce, energy_loss, slowest, fastest, radius_scale, layers, from_inside }))
 }
 
 fn offspring(data: &mut Reader, owner: impl Fn(LocalPointer) -> Result<Option<usize>>) -> Result<Vec<Offspring>> {
@@ -400,7 +415,7 @@ pub fn particle_system(
         external_forces,
         limit,
         noise,
-        collides: collision(data)?,
+        collision: collision(data)?,
         others: offspring(data, owner)?,
     })
 }

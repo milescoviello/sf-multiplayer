@@ -12,7 +12,7 @@ use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property};
 
 use crate::figure::Outline;
 use crate::noises::{Hum, Noise, Sounding};
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
@@ -249,6 +249,10 @@ impl Kind {
 }
 
 impl Shots {
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        self.flying.iter_mut().for_each(|flying| flying.seen.collide(obstacles));
+    }
+
     pub fn new(shots: &[Option<Shot>], pictures: &Pictures, gravity: f32) -> Self {
         let mut sparks = 0;
         let kinds = volleys(shots, pictures).map(|(source, shot)| {

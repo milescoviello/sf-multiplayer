@@ -40,6 +40,7 @@ use crate::online::Online;
 use crate::online_room::OnlineRoom;
 use crate::options::Options;
 use crate::painter::{Loose, Painter, Shown, Weaponry};
+use crate::particles::Obstacles;
 use crate::pause_manager::{ActiveDevice, PauseManager, Presses, Request};
 use crate::picture;
 use crate::pictures::{NOISE_SEED, recorded_numbers};
@@ -484,6 +485,9 @@ impl Viewer {
             Passed { seconds: seconds * pace, unscaled_seconds: seconds, realtime_seconds: seconds, pause_time: 1.0 };
         let times = self.local_match.as_ref().map_or(online, LocalMatch::passed);
         self.open.iter_mut().for_each(|open| open.painter.step(times.seconds));
+        if let Some(((_, game), open)) = played(&mut self.online, &mut self.local_match).zip(self.open.as_mut()) {
+            open.painter.let_the_particles_meet(&Obstacles::of(&game.stage.scene));
+        }
         let asked = self.move_the_camera_rig(&times);
         self.update_the_music(&times, in_menu || paused);
         let shake = self.options.shake();

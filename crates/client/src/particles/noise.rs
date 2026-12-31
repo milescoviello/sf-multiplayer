@@ -113,3 +113,27 @@ pub fn flow(noise: &Noise, field: Vec3, at: Vec3, scrolled: f32) -> Vec3 {
     ];
     Vec3::new(third[0] - second[1], first[0] - third[1], second[0] - first[1])
 }
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+
+    use super::slopes;
+
+    const ANSWERS: [[u32; 6]; 6] = [
+        [0xc1b1_908f, 0xc394_11ca, 0x4202_3fc7, 0x3eb3_3333, 0x3dd9_bc0c, 0x3e30_6692],
+        [0xc298_0693, 0x3fd5_a9eb, 0x428b_fae5, 0x3eb3_3333, 0xbde9_6a79, 0xbf1e_7ee2],
+        [0xc358_e059, 0x436e_fa91, 0xc389_bb35, 0x3f00_0000, 0x3f63_d956, 0xbdc8_54eb],
+        [0x435b_efe6, 0xc37b_82df, 0xc291_2d2d, 0x3f00_0000, 0xbea5_192a, 0x3def_5edb],
+        [0xc31d_3153, 0x4259_073e, 0xc36e_ff93, 0x3eb3_3333, 0xbda8_35cb, 0x3e88_6f0c],
+        [0xc369_6e76, 0x4324_8693, 0xc2fa_9618, 0x3e4c_cccd, 0x3e88_1e67, 0x3d3b_e84c],
+    ];
+
+    #[test]
+    fn slopes_are_those_of_the_engine() {
+        for [x, y, z, frequency, first, second] in ANSWERS {
+            let at = Vec3::from_array([x, y, z].map(f32::from_bits));
+            assert_eq!(slopes(at, f32::from_bits(frequency)).map(f32::to_bits), [first, second], "at {at}");
+        }
+    }
+}

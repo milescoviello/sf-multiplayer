@@ -11,7 +11,7 @@ use crate::figure::Outline;
 use crate::line::Line;
 use crate::mixer::Tone;
 use crate::noises::Hum;
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
@@ -260,6 +260,10 @@ impl Kind {
 }
 
 impl Devices {
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        self.shown.values_mut().for_each(|shown| shown.seen.collide(obstacles));
+    }
+
     pub fn new<'a>(things: impl Iterator<Item = (Thing, &'a Scene)>, first_spark: usize, gravity: f32) -> Self {
         let mut sparks = first_spark;
         let kinds = things.map(|(thing, scene)| {

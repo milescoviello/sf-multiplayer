@@ -236,6 +236,14 @@ impl Scene {
         body.map_or(layer, |body| self.bodies[body].layer)
     }
 
+    pub fn shapes_here(&self) -> impl Iterator<Item = (&Shape, Transform)> {
+        let here = self.shapes.iter().zip(&self.are_shapes_here).filter(|(_, is_here)| **is_here);
+        here.map(|(shape, _)| {
+            let place = shape.body.map_or(shape.place, |body| self.bodies[body].pose().child(&shape.place));
+            (shape, place)
+        })
+    }
+
     pub fn is_here(&self, body: BodyId) -> bool {
         self.are_bodies_here.get(body).is_some_and(|is_here| *is_here)
     }

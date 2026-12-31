@@ -13,7 +13,7 @@ use crate::board::{Board, Sheet, middle_of};
 use crate::devices::{self, things};
 use crate::figure::{Outline, in_hand};
 use crate::gestures::effects;
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
 use crate::render::{
@@ -313,6 +313,10 @@ impl Painter {
         map.swarm.step(seconds, self.time);
         map.background.late_update(false, seconds);
         map.stage.slide(map.slid, &map.background);
+    }
+
+    pub fn let_the_particles_meet(&mut self, obstacles: &Obstacles) {
+        self.map.iter_mut().for_each(|map| map.swarm.collide(obstacles));
     }
 
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: &Loose<'_>) -> Recording {
