@@ -11,7 +11,7 @@ pub const NEAREST_ENEMY: usize = 0;
 const OTHER_ENEMY: usize = 1;
 pub const BULLET: usize = 2;
 pub const TO_THE_RIGHT: usize = TARGETS - FIXED_DIRECTIONS;
-pub const STRAIGHT_DOWN: usize = TO_THE_RIGHT + 3 * FIXED_DIRECTIONS / 4;
+pub const STRAIGHT_UP: usize = TO_THE_RIGHT + FIXED_DIRECTIONS / 4;
 pub const TO_THE_LEFT: usize = TO_THE_RIGHT + FIXED_DIRECTIONS / 2;
 
 pub fn direction_and_rest([across, up]: [f32; 2]) -> (usize, f32) {

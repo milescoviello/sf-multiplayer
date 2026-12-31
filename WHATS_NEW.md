@@ -3,6 +3,12 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: bots climb twice as high
+
+- A bot that wants to go up punches upward as it jumps, which carries it 4.9 high instead of 2.2, at every frame rate. It
+  punched at the ground before and got only 1.4. Half of all starts now reach a high place before the first weapon falls,
+  also over platforms that come and go.
+
 ## 2026-12-31: the right thing in front
 
 - In the client without Unity players, weapons, trails, sparks, texts and the map are drawn in one order, that of the
