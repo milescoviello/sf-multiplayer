@@ -11,7 +11,7 @@ use crate::outcome::fighter_in;
 use crate::paths::Way;
 use crate::routes::Ways;
 use crate::rules::Rules;
-use crate::view::{LONGEST_RAY, RAYS, View, hip};
+use crate::view::{LONGEST_RAY, RAYS, View, hip, weapons_to_take};
 
 pub const WEAPONS: usize = 80;
 const LIMBS: usize = 14;
@@ -253,8 +253,7 @@ impl Writer<'_> {
     fn put_loose_weapons(&mut self, game: &Game, from: Vec3) {
         let bodies = &game.stage.scene.bodies;
         let away = |body: BodyId| bodies[body].center_to_world.position - from;
-        let mut found: Vec<(BodyId, usize)> =
-            game.brawl.loose.iter().map(|(body, loose)| (*body, loose.weapon)).collect();
+        let mut found = weapons_to_take(&game.stage.scene, &game.brawl);
         found.sort_by(|one, other| away(one.0).magnitude_squared().total_cmp(&away(other.0).magnitude_squared()));
         let begin = self.at;
         for (place, (body, weapon)) in found.into_iter().take(LOOSE_WEAPONS).enumerate() {

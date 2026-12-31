@@ -59,10 +59,28 @@ pub fn hip(game: &Game, seat: usize) -> (Vec3, Vec3) {
     (body.center_to_world.position, body.velocity)
 }
 
+pub fn weapons_to_take(scene: &Scene, brawl: &Brawl) -> Vec<(BodyId, usize)> {
+    let loose = brawl.loose.iter().map(|(body, loose)| (*body, loose.weapon));
+    let on_the_map = brawl.levels.values().flat_map(|level| {
+        level.tree.nodes.iter().enumerate().filter_map(|(node, own)| {
+            let weapon = own.parts.iter().find_map(|part| match part {
+                Part::WeaponPickup { id, .. } => usize::try_from(*id).ok(),
+                _ => None,
+            })?;
+            let body = level.added.bodies.get(node).copied().flatten()?;
+            (level.is_active(node) && scene.is_here(body)).then_some((body, weapon))
+        })
+    });
+    loose.chain(on_the_map).collect()
+}
+
 fn belongs_to_players(scene: &Scene, brawl: &Brawl) -> Vec<bool> {
     let mut found = vec![false; scene.bodies.len()];
     for (body, found) in found.iter_mut().enumerate() {
-        *found = brawl.loose.contains_key(&body) || brawl.fighters.iter().any(|fighter| fighter.holds_body(body));
+        *found = brawl.fighters.iter().any(|fighter| fighter.holds_body(body));
+    }
+    for (body, _) in weapons_to_take(scene, brawl) {
+        found[body] = true;
     }
     for body in brawl.fighters.iter().flat_map(|fighter| &fighter.bodies) {
         found[*body] = true;

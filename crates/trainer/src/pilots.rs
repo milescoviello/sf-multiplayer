@@ -36,24 +36,43 @@ impl Pilots {
         }
     }
 
-    pub fn inputs(&mut self, game: &mut Game, seconds: f32) -> Vec<Input> {
+    fn is_time_to_decide(&mut self, seconds: f32) -> bool {
         const ALMOST: f32 = 1e-4;
         self.seconds_until_the_next -= seconds;
-        let is_first_frame = self.seconds_until_the_next < ALMOST;
-        if is_first_frame {
+        let is_time = self.seconds_until_the_next < ALMOST;
+        if is_time {
             self.seconds_until_the_next = (self.seconds_until_the_next + self.seconds_per_decision).max(0.0);
-            self.decide(game);
+        }
+        is_time
+    }
+
+    pub fn inputs(&mut self, game: &mut Game, seconds: f32) -> Vec<Input> {
+        let is_first_frame = self.is_time_to_decide(seconds);
+        if is_first_frame {
+            let seats = 0..self.heads.len().min(game.controller_handler.players.len());
+            self.decide(game, seats.map(|seat| (seat, seat)));
         }
         self.choices.iter().zip(&self.aims).map(|(choice, aims)| choice.input(aims, is_first_frame)).collect()
     }
 
-    fn decide(&mut self, game: &mut Game) {
+    pub fn input_in(&mut self, seat: usize, game: &mut Game, seconds: f32) -> Input {
+        let is_first_frame = self.is_time_to_decide(seconds);
+        let players = game.controller_handler.players.len().max(seat + 1);
+        self.choices.resize(players, Choice::default());
+        self.aims.resize(players, no_aims(1)[0]);
+        if is_first_frame {
+            self.decide(game, std::iter::once((0, seat)));
+        }
+        self.choices[seat].input(&self.aims[seat], is_first_frame)
+    }
+
+    fn decide(&mut self, game: &mut Game, seats: impl Iterator<Item = (usize, usize)>) {
         self.eyes.note(game, &self.choices);
         self.choices.fill(Choice::default());
         let arena = Arena::around(game.clone(), &self.settings, self.eyes.clone(), self.random.u64(..));
-        for (seat, head) in self.heads.iter_mut().enumerate().take(game.controller_handler.players.len()) {
+        for (head, seat) in seats {
             if !fighter_in(game, seat).info.is_dead {
-                (self.choices[seat], self.aims[seat]) = head.choose(&arena, seat, &mut self.random);
+                (self.choices[seat], self.aims[seat]) = self.heads[head].choose(&arena, seat, &mut self.random);
             }
         }
     }

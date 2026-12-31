@@ -13,7 +13,9 @@ use sf_world::GameFiles;
 use signal_hook::consts::TERM_SIGNALS;
 use signal_hook::flag;
 
-const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare GAME_DATA ONE.bot OTHER.bot [FIGHTS]";
+const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare GAME_DATA ONE OTHER [FIGHTS]\n\
+                     ONE and OTHER are FILE.bot, sparring, decisive:SHARPNESS:FILE.bot or \
+                     think:[IDEAS,FORCED_IDEAS,TRIES,DECISIONS_AHEAD,DECISIONS_HELD:]FILE.bot";
 const FIGHTS: usize = 1000;
 const SPARRING: &str = "sparring";
 const THINKING_AHEAD: &str = "think:";
@@ -78,7 +80,13 @@ fn fighter(name: &str) -> Result<Fighter, String> {
         return Ok(Fighter::Decisive(load(path)?, decisiveness));
     }
     match name.strip_prefix(THINKING_AHEAD) {
-        Some(path) => Ok(Fighter::ThinkingAhead(load(path)?, Foresight::default())),
+        Some(rest) => {
+            let (foresight, path) = match rest.split_once(':') {
+                Some((numbers, path)) => (Foresight::read(numbers).ok_or(USAGE)?, path),
+                None => (Foresight::default(), rest),
+            };
+            Ok(Fighter::ThinkingAhead(load(path)?, foresight))
+        }
         None => Ok(Fighter::Bot(load(name)?)),
     }
 }

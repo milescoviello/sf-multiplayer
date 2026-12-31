@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use sf_client::bots::Bots;
+use sf_client::bots::{Bots, Guest};
 use sf_client::link::{Role, user_with_account};
 use sf_client::pictures;
 use sf_client::speaker::Speaker;
@@ -20,6 +20,7 @@ usage: sf-client GAME_DATA [--silent]
        sf-client GAME_DATA --replay FILE [--silent]
        sf-client GAME_DATA --match PLAY FOLDER FRAME...
        sf-client GAME_DATA --speed PLAY
+       sf-client GAME_DATA --bot-joins HOST:PORT LOBBY FOLDER
        sf-client GAME_DATA --bots FOLDER [think | sparring | me | me-think | OTHER.bot]
 
 GAME_DATA is the StickFight_Data folder of the installed game. Alone it starts the game: everyone who presses a key or a
@@ -48,6 +49,8 @@ FOLDER for each FRAME.
 think it plays every choice on for a moment before it decides, and the other one does not. With
 me it fights whoever sits at the keyboard, with me-think it thinks ahead as well. After each
 round it takes the bot saved last. Whoever joins fights along.
+--bot-joins lets the newest bot of a training in FOLDER play in a lobby as one of its players. It says in the
+chat that it is a bot.
 --silent plays no music.";
 
 fn speaker(data: &str, silent: bool) -> Option<Speaker> {
@@ -71,7 +74,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             let no_steam_account = user_with_account(fastrand::u32(1..));
             let lobby = (server.parse()?, *lobby.first().unwrap_or(&"MAIN"));
             let role = if how == "--play" { Role::Plays } else { Role::OnlyWatches };
-            window::go_online(Path::new(data), lobby, no_steam_account, role, speaker(data, silent))
+            window::go_online(Path::new(data), lobby, no_steam_account, (role, None), speaker(data, silent))
+        }
+        [data, "--bot-joins", server, lobby, folder] => {
+            let no_steam_account = user_with_account(fastrand::u32(1..));
+            let role = (Role::Plays, Some(Guest::newest(Path::new(folder))?));
+            window::go_online(Path::new(data), (server.parse()?, lobby), no_steam_account, role, speaker(data, silent))
         }
         [data, "--custom", folder, name] => {
             let path = Path::new(folder).join(name).join("Level.bin");

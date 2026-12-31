@@ -9,17 +9,27 @@ use crate::rollout::Mind;
 use crate::training::in_parallel;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Foresight {
     pub ideas: usize,
     pub forced_ideas: usize,
     pub tries_of_each: usize,
     pub decisions_ahead: usize,
+    pub decisions_held: usize,
     pub threads: usize,
+}
+
+impl Foresight {
+    pub fn read(text: &str) -> Option<Self> {
+        let numbers: Vec<usize> = text.split(',').map(|part| part.parse().ok()).collect::<Option<_>>()?;
+        let [ideas, forced_ideas, tries_of_each, decisions_ahead, decisions_held] = numbers[..] else { return None };
+        Some(Self { ideas, forced_ideas, tries_of_each, decisions_ahead, decisions_held, threads: 1 })
+    }
 }
 
 impl Default for Foresight {
     fn default() -> Self {
-        Self { ideas: 8, forced_ideas: 4, tries_of_each: 2, decisions_ahead: 12, threads: 1 }
+        Self { ideas: 8, forced_ideas: 4, tries_of_each: 2, decisions_ahead: 12, decisions_held: 1, threads: 1 }
     }
 }
 
@@ -135,7 +145,7 @@ impl Foresight {
                     choices[player] = draw(mind.think(network, ahead.urge(player)).0, &mut random).0;
                 }
             }
-            if decision == 0 {
+            if decision < self.decisions_held.max(1) {
                 choices[seat] = plan.idea;
             }
             let turn = ahead.step(&choices, &aims);

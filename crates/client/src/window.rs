@@ -23,7 +23,7 @@ use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::board::{Board, Sheet};
 use crate::boss_bars::BossBars;
-use crate::bots::Bots;
+use crate::bots::{Bots, Guest};
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
 use crate::keys::Key;
@@ -153,11 +153,14 @@ pub fn go_online(
     game_data: &Path,
     lobby: (SocketAddr, &str),
     own: SteamId,
-    role: Role,
+    (role, bot): (Role, Option<Guest>),
     speaker: Option<Speaker>,
 ) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
-    let online = Online::open(&mut art, game_data, lobby, own, role)?;
+    let mut online = Online::open(&mut art, game_data, lobby, own, role)?;
+    if let Some(bot) = bot {
+        online.let_a_bot_play(bot);
+    }
     let mut viewer = Viewer::new(game_data, art, 0, Some(online), speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)

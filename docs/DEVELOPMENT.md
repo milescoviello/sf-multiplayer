@@ -172,13 +172,18 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
     of the time it holds one, and how far the aim is off when it shoots. A bot that wins without ever holding a weapon has
     not learned the game. `sparring` in place of a file is a fighter written by hand that never learns, so bots of
     different trainings can be measured against the same opponent. `think:FILE.bot` is a bot that plays a dozen choices on
-    for a moment before it takes one, which needs many times the time.
+    for a moment before it takes one, which needs many times the time; `think:8,4,2,12,1:FILE.bot` says how many ideas of
+    its own and given ones it has, how often it tries each, and for how many decisions it plays on and holds an idea.
+    `decisive:1.5:FILE.bot` chooses more often what it thinks is best.
   - `cargo run --release -p sf-trainer --example find_tricks -- "<game folder>/StickFight_Data" [PATTERNS]` tries patterns of
     buttons on several maps and prints the best for speed, height, damage and blocking, with the result on each map.
   - `sf-client "<game folder>/StickFight_Data" --bots FOLDER [think | sparring | me | me-think | OTHER.bot]` shows the newest
     bot of a training in a window, against itself or one of these. It says which generation fights, which is the round of
     learning, takes the bot saved last after each round, and swaps the sides. `think` and `me-think` let it think ahead on a
     thread of its own; with `me` and `me-think` it fights whoever sits at the keyboard.
+  - `sf-client "<game folder>/StickFight_Data" --bot-joins HOST:PORT LOBBY FOLDER` lets the newest bot of a training play in
+    a lobby as one of its players. It thinks ahead, and says in the chat that it is a bot as soon as
+    someone else is there.
   - The learning is PPO with a network of two hidden layers, written for this and without a library. The same seed, settings
     and number of threads give the same bot, unless the training was stopped in between.
 - **Two players on a slow line:** `cargo run --release -p sf-client --example ping_sync -- GAME_DATA [SECONDS] [DELAY_MS]

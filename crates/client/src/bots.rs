@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use sf_characters::{Input, KILLING_BLOW};
+use sf_game::chat_manager::Chatting;
 use sf_game::{Game, Happening};
 use sf_trainer::bot::{About, Bot};
 use sf_trainer::foresight::Foresight;
@@ -48,6 +49,32 @@ fn thinking(bot: Arc<Bot>) -> Fighter {
 
 fn short_generation(about: &About) -> String {
     format!("GEN {}", about.round)
+}
+
+pub struct Guest {
+    pilots: Pilots,
+    greeting: Option<String>,
+}
+
+impl Guest {
+    pub fn newest(folder: &Path) -> Result<Self, String> {
+        let bot = load(&folder.join(NEWEST))?;
+        let greeting = Some(format!("I AM A BOT, GENERATION {}", bot.about.round));
+        Ok(Self { pilots: Pilots::new(&[thinking(bot)], fastrand::u64(..)), greeting })
+    }
+
+    pub fn input(&mut self, game: &mut Game, seconds: f32) -> Input {
+        let own = usize::from(game.multiplayer_manager.local_player_index);
+        let players = &game.controller_handler.players;
+        let Some(seat) = players.iter().position(|player| player.player_id == own) else { return Input::default() };
+        let fighter = players[seat].fighter;
+        if players.len() > 1
+            && let Some(greeting) = self.greeting.take()
+        {
+            game.on_talked(fighter, &greeting);
+        }
+        self.pilots.input_in(seat, game, seconds)
+    }
 }
 
 impl Bots {

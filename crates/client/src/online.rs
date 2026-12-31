@@ -14,6 +14,7 @@ use sf_protocol::SteamId;
 use sf_stage::Frame;
 use sf_world::GameFiles;
 
+use crate::bots::Guest;
 use crate::fight::Fight;
 use crate::hands::{Hands, HandsSettings};
 use crate::keys::Key;
@@ -27,6 +28,7 @@ pub struct Online {
     hands: Hands,
     pub game: Game,
     pub view: MatchView,
+    bot: Option<Guest>,
 }
 
 impl Online {
@@ -54,7 +56,13 @@ impl Online {
         if let Some(announcer) = &props.announcer {
             game.chat.field.letters_of_the_font = announcer.letters_to_type_with();
         }
-        Ok(Self { view: MatchView::new(props, &game), game, link, hands: Hands::new(HandsSettings::default()) })
+        Ok(Self {
+            view: MatchView::new(props, &game),
+            game,
+            link,
+            hands: Hands::new(HandsSettings::default()),
+            bot: None,
+        })
     }
 
     pub fn plays(&self) -> bool {
@@ -103,10 +111,22 @@ impl Online {
         self.link.tell(&mut self.game)
     }
 
+    pub fn let_a_bot_play(&mut self, bot: Guest) {
+        self.bot = Some(bot);
+    }
+
+    fn input(&mut self, seconds: f32) -> Input {
+        match &mut self.bot {
+            _ if !self.link.plays() => Input::default(),
+            Some(bot) => bot.input(&mut self.game, seconds),
+            None => self.hands.act(),
+        }
+    }
+
     pub fn step(&mut self, seconds: f32) -> Result<Option<MapTurn>, Box<dyn Error>> {
         self.view.show.end_of_frame();
         self.receive()?;
-        let input = if self.plays() { self.hands.act() } else { Input::default() };
+        let input = self.input(seconds);
         let sent = if self.is_typing() { Input::default() } else { input };
         self.link.send_the_input(self.game.multiplayer_manager.local_player_index, sent)?;
         self.game.frame(seconds, &Controls { pressed: vec![], inputs: vec![(Device::Keyboard, input)] });

@@ -32,6 +32,8 @@ Rust server are shortened; the full text is in the [history of this file](https:
   71 of 72 fights against itself. Trainings learn from what it finds.
 - `sf-client GAME_DATA --bots FOLDER` shows the newest bot of a training in a window, with its generation, and
   `--bots FOLDER me-think` lets it fight whoever sits at the keyboard.
+- `sf-client GAME_DATA --bot-joins HOST:PORT LOBBY FOLDER` lets a bot play in a lobby. It says in the chat that it is a bot.
+- Bots fetch the weapons that lie on 19 of the maps from the start. They saw only those that fell from the sky before.
 
 ## 2026-12-31: the small scripts of maps to the last bit
 

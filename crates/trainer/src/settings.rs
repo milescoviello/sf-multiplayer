@@ -271,6 +271,8 @@ mod tests {
         let wanted = Settings { seed: 4, ..Settings::default() };
         assert_eq!((own.seed, own.hidden, own.learning.rate.to_bits()), (4, wanted.hidden, 0.001_f32.to_bits()));
         assert_eq!(own.league, wanted.league);
+        let own = Settings::read("[school.foresight]\nideas = 3").expect("settings of a bot from before");
+        assert_eq!((own.school.foresight.ideas, own.school.foresight.tries_of_each), (3, 2));
     }
 
     #[test]
