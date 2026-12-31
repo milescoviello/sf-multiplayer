@@ -328,7 +328,7 @@ static class Texts
         info.materialCount = materials;
         KeyValuePair<int, int>[] lines = Cut(letters, 3), words = Cut(letters, 4);
         info.lineCount = lines.Length;
-        info.lineInfo = lines.Select(part => new TMP_LineInfo { firstCharacterIndex = part.Key, lastCharacterIndex = part.Value }).ToArray();
+        info.lineInfo = lines.Select(part => new TMP_LineInfo { firstCharacterIndex = part.Key, lastCharacterIndex = part.Value, characterCount = part.Value - part.Key + 1 }).ToArray();
         info.wordCount = words.Length;
         info.wordInfo = words.Select(part => new TMP_WordInfo { textComponent = own, firstCharacterIndex = part.Key, lastCharacterIndex = part.Value, characterCount = part.Value - part.Key + 1 }).ToArray();
         info.linkInfo = letters == 0 ? new TMP_LinkInfo[0] : Dice.Some(0, 3, _ => ALink(own, letters));

@@ -22,6 +22,7 @@ static class Program
         Library.Begin();
         Texts.Begin();
         ControllerExamples.Begin();
+        Leftovers.Begin();
         Settings.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -52,6 +53,7 @@ static class Program
             FighterScripts.Record(answers);
             TextExamples.Record(answers);
             ControllerExamples.Record(answers);
+            Leftovers.Record(answers);
         }
         Environment.Exit(0);
         return 0;

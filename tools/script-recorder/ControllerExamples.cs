@@ -82,10 +82,11 @@ class ControllerExamples
         Action[] undo =
         {
             Engine.Instead(typeof(Utility), new Func<string>(GetWindowsVersion).Method), Engine.Instead(typeof(Utility), new Func<int>(Natives.GetSystemBuildNumber).Method),
-            Engine.Instead(typeof(Renderer), new Func<Renderer, Material>(get_material).Method), Engine.Instead(typeof(Material), ours("INTERNAL_CALL_SetColorImpl")),
+            Engine.Instead(typeof(Renderer), new Func<Renderer, Material>(get_material).Method), Engine.Instead(typeof(Material), ours("INTERNAL_CALL_SetColorImpl")), Engine.Instead(typeof(Material), ours("INTERNAL_CALL_GetColorImpl")),
             Engine.Instead(typeof(Debug), new Action<object>(Log).Method), Engine.Instead(typeof(Debug), new Action<object>(LogError).Method),
             Engine.Instead(typeof(GUI), new Action<Rect, string>(Label).Method), Engine.Instead(typeof(GUI), new Func<Rect, string, bool>(Button).Method),
         };
+        answers.Row("InterfaceMovement", 120, _ => MoveTheFocus());
         answers.Row("InControl.VirtualDevice", 200, _ => Smooth());
         answers.Row("InControl.Examples", 200, _ => new ControllerExamples().Use());
         Touching.RecordTheCube(answers);
@@ -93,6 +94,53 @@ class ControllerExamples
         Library.PlugIn(new string[0]);
         PauseMenu.Keys.Clear();
         Answers.Call(typeof(InputManager), "ResetInternal");
+    }
+
+    class Stick : InputDevice
+    {
+        public Vector2 Lean;
+
+        public Stick() : base("a stick")
+        {
+            for (int i = 0; i < 4; i++) AddControl(InputControlType.LeftStickUp + i, "way " + i);
+        }
+
+        public override void Update(ulong tick, float seconds)
+        {
+            Answers.Call(this, "UpdateLeftStickWithValue", Lean, tick, seconds);
+            Commit(tick, seconds);
+        }
+    }
+
+    static void MoveTheFocus()
+    {
+        Touching.BeginTheLibrary();
+        Levels.Start();
+        Objects.Tell = text => { };
+        var stick = new Stick();
+        InputManager.AttachDevice(stick);
+        var manager = Objects.New<InterfaceMovement.ButtonManager>("manager");
+        var buttons = Enumerable.Range(0, 4).Select(i => (InterfaceMovement.Button)Objects.Part(Objects.In(manager.gameObject, "button " + i), typeof(InterfaceMovement.Button))).ToArray();
+        foreach (InterfaceMovement.Button own in buttons)
+        {
+            Dress(own.gameObject);
+            own.transform.position = Texts.Spot();
+            foreach (string way in new[] { "up", "down", "left", "right" }) Answers.Set(own, way, Dice.Of(buttons.Concat(new InterfaceMovement.Button[] { null }).ToArray()));
+            Objects.Send(own, "Start");
+        }
+        var focus = (InterfaceMovement.ButtonFocus)Objects.Part(Objects.In(manager.gameObject, "focus"), typeof(InterfaceMovement.ButtonFocus));
+        manager.focusedButton = buttons[0];
+        Objects.Send(manager, "Awake");
+        for (int i = 0; i < 40; i++)
+        {
+            Objects.BeginAFrame(Dice.Of(1f / 64f, 0.3f), Dice.Of(1, 8, 30) / 64f);
+            if (Dice.Chance(3)) stick.Lean = new Vector2(Dice.Of(0f, 1f, -1f, 0.6f), Dice.Of(0f, 1f, -1f, -0.4f));
+            Answers.Call(typeof(InputManager), "UpdateInternal");
+            told.Try("the manager", () => Objects.Send(manager, "Update"));
+            foreach (InterfaceMovement.Button own in buttons) Objects.Send(own, "Update");
+            Objects.Send(focus, "Update");
+            told.Say(manager.focusedButton, Touching.Text(buttons.Select(own => Colors[Materials[own.GetComponent<Renderer>()]].a).ToArray()), Touching.Text(focus.transform.position));
+        }
     }
 
     static void Smooth()
@@ -113,6 +161,8 @@ class ControllerExamples
     static string GetWindowsVersion() => "Windows 10 Pro 64Bit Build 9200";
 
     static Material get_material(Renderer own) => Materials[own];
+
+    static void INTERNAL_CALL_GetColorImpl(Material own, int name, out Color value) => value = Colors[own];
 
     static void INTERNAL_CALL_SetColorImpl(Material own, int name, ref Color value) => Colors[own] = value;
 
