@@ -5,7 +5,7 @@ use sf_physics::math::Vec3;
 use crate::aim::living_enemies;
 use crate::outcome::fighter_in;
 use crate::paths::{Field, Ground, Way};
-use crate::view::{View, hip};
+use crate::view::{View, hip, weapons_to_take};
 
 const DECISIONS_BETWEEN_GROUNDS: usize = 30;
 const DECISIONS_BETWEEN_FIELDS: usize = 4;
@@ -36,15 +36,17 @@ impl Routes {
             let scale = game.manager.last_applied_scale.max(0.1);
             self.ground = Some(Ground::of(&View::solids(game), &view.dangers, scale));
         }
-        let weapons_changed = self.to_weapons.iter().any(|(body, _)| !game.brawl.loose.contains_key(body))
-            || self.to_weapons.is_empty() != game.brawl.loose.is_empty();
+        let weapons = weapons_to_take(&game.stage.scene, &game.brawl);
+        let is_there = |body: &BodyId| weapons.iter().any(|(own, _)| own == body);
+        let weapons_changed =
+            self.to_weapons.iter().any(|(body, _)| !is_there(body)) || self.to_weapons.is_empty() != weapons.is_empty();
         if self.decisions.is_multiple_of(DECISIONS_BETWEEN_FIELDS) || weapons_changed {
-            self.measure(game);
+            self.measure(game, weapons.into_iter().map(|(body, _)| body).collect());
         }
         self.decisions += 1;
     }
 
-    fn measure(&mut self, game: &Game) {
+    fn measure(&mut self, game: &Game, mut weapons: Vec<BodyId>) {
         let Some(ground) = &self.ground else { return };
         let players = game.controller_handler.players.len();
         self.to_players = (0..players).map(|seat| ground.field_to(hip(game, seat).0)).collect();
@@ -52,7 +54,6 @@ impl Routes {
             let away = (0..players).map(|seat| (place_of(game, *body) - hip(game, seat).0).magnitude_squared());
             away.fold(f32::INFINITY, f32::min)
         };
-        let mut weapons: Vec<BodyId> = game.brawl.loose.keys().copied().collect();
         weapons.sort_by(|one, other| nearest(one).total_cmp(&nearest(other)));
         weapons.truncate(MOST_WEAPONS);
         self.to_weapons = weapons.into_iter().map(|body| (body, ground.field_to(place_of(game, body)))).collect();

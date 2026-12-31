@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use glam::{Affine3A, Vec2, Vec3};
 use sf_characters::{MAP, START};
+use sf_client::bots::Guest;
 use sf_client::devices::Devices;
 use sf_client::fight::Fight;
 use sf_client::gestures::Gestures;
@@ -24,6 +25,9 @@ use sf_maps::draw::{Pictures, Scene};
 use sf_maps::{Part, Synced};
 use sf_protocol::{MsgType, Packet};
 use sf_server::{Config, Server};
+use sf_trainer::bot::{About, Bot, shape};
+use sf_trainer::network::Network;
+use sf_trainer::settings::Settings;
 use sf_world::GameFiles;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode as Pressed;
@@ -356,4 +360,27 @@ fn who_finds_no_lobby_or_no_seat_is_told_so() {
     };
     assert_eq!(refusal(running.join_the_lobby("NONE", 1001, Role::Plays)), "the server has no such lobby");
     assert_eq!(refusal(running.join(1002, Role::OnlyWatches)), "the lobby has no free seat");
+}
+
+#[test]
+fn a_bot_joins_a_lobby_acts_there_and_says_what_it_is() {
+    let folder = std::env::temp_dir().join(format!("sf-bot-in-a-lobby-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let settings = Settings { hidden: [8, 8], ..Settings::default() };
+    let network = Network::new(shape(&settings), &mut fastrand::Rng::with_seed(1));
+    let about = About { shape: network.shape, settings, round: 12, decisions: 0, rating: 0.0 };
+    Bot::save(&folder.join("newest.bot"), &about, &network).expect("a saved bot");
+    let running = Running::new("players = 2, record = false");
+    let mut clients = vec![running.join(1001, Role::Plays)];
+    clients[0].let_a_bot_play(Guest::newest(&folder).expect("a bot"));
+    std::fs::remove_dir_all(&folder).expect("removed");
+    wait_until(&mut clients, |clients| Fight::of(&clients[0].game).neck(0).is_some());
+    clients.push(running.join(1002, Role::Plays));
+    let is_told = |clients: &[Online]| {
+        clients[1].game.chat.managers.values().any(|manager| manager.text == "I AM A BOT, GENERATION 12")
+    };
+    wait_until(&mut clients, is_told);
+    let place = |clients: &[Online]| Fight::of(&clients[1].game).neck(0);
+    let before = place(&clients).expect("the other one sees the bot");
+    wait_until(&mut clients, |clients| place(clients).is_some_and(|now| (now - before).length() > 1.0));
 }

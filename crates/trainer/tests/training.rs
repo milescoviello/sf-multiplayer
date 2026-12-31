@@ -43,7 +43,14 @@ fn settings() -> Settings {
         },
         school: SchoolSettings {
             decisions_per_round: 2,
-            foresight: Foresight { ideas: 2, forced_ideas: 1, tries_of_each: 1, decisions_ahead: 2, threads: 1 },
+            foresight: Foresight {
+                ideas: 2,
+                forced_ideas: 1,
+                tries_of_each: 1,
+                decisions_ahead: 2,
+                decisions_held: 1,
+                threads: 1,
+            },
             ..SchoolSettings::default()
         },
         ..Settings::default()
@@ -118,7 +125,8 @@ fn a_bot_that_thinks_ahead_plays_the_same_fight_again_with_one_thread_or_two() {
     Training::start(&files, &folder.0, Some(settings())).expect("a training");
     let bot = Arc::new(Bot::load(&folder.0.join("bots/0000000.bot")).expect("a bot"));
     let fight = |threads: usize| {
-        let foresight = Foresight { ideas: 3, forced_ideas: 1, tries_of_each: 1, decisions_ahead: 2, threads };
+        let foresight =
+            Foresight { ideas: 3, forced_ideas: 1, tries_of_each: 1, decisions_ahead: 2, decisions_held: 1, threads };
         let fighters = [Fighter::ThinkingAhead(Arc::clone(&bot), foresight), Fighter::Bot(Arc::clone(&bot))];
         compare(&files, [&fighters[0], &fighters[1]], 2).expect("a score")
     };
