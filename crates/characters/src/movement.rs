@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use sf_maps::Result;
 use sf_maps::managed::Record;
-use sf_physics::Scene;
 use sf_physics::math::{Vec3, vec3};
+use sf_physics::{BodyId, Scene};
 use sf_stage::Stage;
 
 use super::anatomy::{Anatomy, Limb};
@@ -40,8 +40,17 @@ impl FromScript for Movement {
     }
 }
 
+pub(crate) fn accelerations(scene: &mut Scene) -> impl FnMut(BodyId, Vec3) {
+    |body, by| accelerate(scene, body, by)
+}
+
 impl Movement {
-    pub(crate) fn fixed_update(fighter: &mut Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
+    pub(crate) fn fixed_update(
+        fighter: &mut Fighter,
+        anatomy: &Anatomy,
+        seconds: f32,
+        push: &mut impl FnMut(BodyId, Vec3),
+    ) {
         const KEPT_IN_A_STEP: f32 = 0.95;
         const HOLDS_ITSELF_UP: f32 = 0.37;
         const HAND_FORCE: f32 = 2000.0;
@@ -49,27 +58,32 @@ impl Movement {
         if !fighter.controller.can_fly {
             return;
         }
-        Self::move_fly(fighter, anatomy, scene, fighter.movement.fly_velocity, seconds);
-        Self::move_fly(fighter, anatomy, scene, UP * HOLDS_ITSELF_UP, seconds);
+        Self::move_fly(fighter, anatomy, fighter.movement.fly_velocity, seconds, push);
+        Self::move_fly(fighter, anatomy, UP * HOLDS_ITSELF_UP, seconds, push);
         for (hand, outward) in [(Limb::LeftHand, HAND_FORCE), (Limb::RightHand, -HAND_FORCE)] {
-            let force = DOWN * HAND_FORCE * seconds + FORWARD * outward * seconds;
-            accelerate(scene, fighter.body(hand), force);
+            push(fighter.body(hand), DOWN * HAND_FORCE * seconds + FORWARD * outward * seconds);
         }
     }
 
-    fn move_fly(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, direction: Vec3, seconds: f32) {
-        if fighter.info.since_fallen >= 0.0 {
-            Self::add_force_to_all(fighter, anatomy, scene, direction, None, seconds);
-        }
-    }
-
-    fn add_force_to_all(
+    fn move_fly(
         fighter: &Fighter,
         anatomy: &Anatomy,
-        scene: &mut Scene,
+        direction: Vec3,
+        seconds: f32,
+        push: &mut impl FnMut(BodyId, Vec3),
+    ) {
+        if fighter.info.since_fallen >= 0.0 {
+            Self::push_all(fighter, anatomy, direction, None, seconds, push);
+        }
+    }
+
+    fn push_all(
+        fighter: &Fighter,
+        anatomy: &Anatomy,
         direction: Vec3,
         stick: Option<f32>,
         seconds: f32,
+        push: &mut impl FnMut(BodyId, Vec3),
     ) {
         let movement_multiplier = fighter.movement_multiplier(anatomy);
         let force = |multiplier: f32| {
@@ -77,11 +91,11 @@ impl Movement {
             stick.map_or(force, |stick| force * stick) * seconds
         };
         for body in &fighter.bodies {
-            accelerate(scene, *body, force(fighter.movement.force_multiplier));
+            push(*body, force(fighter.movement.force_multiplier));
         }
         for rig in &fighter.movement.rigs_to_move {
             if let Some(body) = rig.body {
-                accelerate(scene, fighter.bodies[body], force(rig.force_multiplier));
+                push(fighter.bodies[body], force(rig.force_multiplier));
             }
         }
     }
@@ -91,21 +105,17 @@ impl Movement {
     }
 
     pub(crate) fn move_right(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
-        Self::move_along(fighter, anatomy, scene, -FORWARD, seconds);
+        Self::move_with_the_stick(fighter, anatomy, scene, -FORWARD, seconds);
     }
 
     pub(crate) fn move_left(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, seconds: f32) {
-        Self::move_along(fighter, anatomy, scene, FORWARD, seconds);
+        Self::move_with_the_stick(fighter, anatomy, scene, FORWARD, seconds);
     }
 
-    fn move_along(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, direction: Vec3, seconds: f32) {
+    fn move_with_the_stick(fighter: &Fighter, anatomy: &Anatomy, scene: &mut Scene, direction: Vec3, seconds: f32) {
         const DUCKS: f32 = -0.5;
         const STICK_OF_SOMEONE_ELSEWHERE: f32 = 0.6;
-        const SLOWED_BY_A_GRIP: f32 = 0.1;
-        if fighter.info.since_fallen < 0.0 {
-            return;
-        }
-        let mut stick = if fighter.controller.is_ai {
+        let stick = if fighter.controller.is_ai {
             1.0
         } else if fighter.controller.has_control {
             fighter.input.movement[0].abs()
@@ -114,10 +124,34 @@ impl Movement {
         } else {
             STICK_OF_SOMEONE_ELSEWHERE
         };
-        if fighter.grab_handler.is_holding_something {
-            stick *= SLOWED_BY_A_GRIP;
+        Self::run(fighter, anatomy, direction, stick, seconds, &mut accelerations(scene));
+    }
+
+    pub(crate) fn move_along(
+        fighter: &Fighter,
+        anatomy: &Anatomy,
+        direction: f32,
+        seconds: f32,
+        push: &mut impl FnMut(BodyId, Vec3),
+    ) {
+        let stick = if fighter.controller.is_ai { 1.0 } else { fighter.input.movement[0].abs() };
+        Self::run(fighter, anatomy, FORWARD * direction, stick, seconds, push);
+    }
+
+    fn run(
+        fighter: &Fighter,
+        anatomy: &Anatomy,
+        direction: Vec3,
+        stick: f32,
+        seconds: f32,
+        push: &mut impl FnMut(BodyId, Vec3),
+    ) {
+        const SLOWED_BY_A_GRIP: f32 = 0.1;
+        if fighter.info.since_fallen < 0.0 {
+            return;
         }
-        Self::add_force_to_all(fighter, anatomy, scene, direction, Some(stick), seconds);
+        let stick = if fighter.grab_handler.is_holding_something { stick * SLOWED_BY_A_GRIP } else { stick };
+        Self::push_all(fighter, anatomy, direction, Some(stick), seconds, push);
     }
 
     pub(crate) fn jump(fighter: &mut Fighter, stage: &mut Stage, force: bool, force_wall_jump: bool) -> bool {

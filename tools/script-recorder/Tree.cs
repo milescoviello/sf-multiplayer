@@ -25,7 +25,7 @@ static partial class Objects
 
         public Vector3 At
         {
-            get => Above == null ? Local : Above.At + Local;
+            get => Above == null ? Local : ChildrenTurnAlong ? PointInTheWorld(Above, Local) : Above.At + Local;
             set => Local = Above == null ? value : value - Above.At;
         }
 
@@ -34,7 +34,7 @@ static partial class Objects
         public IEnumerable<Place> All => new[] { this }.Concat(Below.SelectMany(own => own.All));
     }
 
-    public static bool SelectablesAreAlive;
+    public static bool SelectablesAreAlive, ChildrenTurnAlong;
 
     /// The dialogs of the level editor write on buttons that are off, so the engine finds the first text below one all the same.
     public static bool LooksIntoWhatIsOff;

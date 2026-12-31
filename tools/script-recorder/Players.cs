@@ -63,6 +63,9 @@ static class Players
         var pads = Dice.Some(0, 3, Pad).ToList();
         InputManager.Devices = pads.AsReadOnly();
         ulong tick = 0;
+        Controller.allowMouse = false;
+        typeof(Controller).TypeInitializer.Invoke(null, null);
+        told.Say(Controller.allowMouse);
         for (int i = 0; i < 25; i++)
         {
             tick++;

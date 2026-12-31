@@ -180,5 +180,10 @@ LevelSelection.Start	20	81a955661b32236b
 TimeHandler	10	34f656937b15f39c
 Poly2Tri.GetHashCode	20	30621c193748e275
 InControl.XInputDeviceManager	40	1eecc63557facb4a
-ControllerHandler	120	5105bbdf7741e8aa
+ControllerHandler	120	7a63ff1a3bdf574e
 KeybindingButtonHandler.SetKeybinding	100	96c759d0a0f53410
+Controller.UserAim	150	efa2f45f14fd43af
+Controller.Start	40	7f785a3ec8b50747
+Movement	100	82000e42965f1bef
+Controller.MovementState	60	19a66b99e6e175e8
+Controller.Move	20	26f6214f2c64d0e6

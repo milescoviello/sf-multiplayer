@@ -174,7 +174,7 @@ impl Elsewhere for Game {
 
     fn take_local_control(&mut self, player: usize) {
         let device = self.manager.get_next_saved_device_for_network().unwrap_or(Device::Keyboard);
-        self.brawl.fighters[player].controller.has_control = true;
+        self.brawl.take_local_control(player);
         if let Some(own) = self.controller_handler.player_mut(player) {
             own.device = device;
         }

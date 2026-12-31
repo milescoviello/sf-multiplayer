@@ -60,7 +60,7 @@ class Touching
         Engine.On("Quaternion::INTERNAL_CALL_AngleAxis", new Turn(TurnAbout));
         Engine.On("Camera::get_current", new Nothing(() => Engine.Address(looksOn)));
         Engine.On("Camera::get_cullingMask", new GetNumber(own => seesLayers));
-        Engine.On("Camera::INTERNAL_CALL_ScreenToWorldPoint", new Bring((own, from, to) => Objects.Write(to, FromTheScreen(Objects.Read(from)))));
+        Engine.On("Camera::INTERNAL_CALL_ScreenToWorldPoint", new Bring((own, from, to) => Objects.Write(to, InTheWorld(Objects.Read(from)))));
         Engine.On("Camera::INTERNAL_CALL_ViewportToWorldPoint", new Bring((own, from, to) => Objects.Write(to, SeenAt(Objects.Read(from)))));
         Engine.On("Camera::INTERNAL_CALL_ScreenToViewportPoint", new Bring((own, from, to) => Objects.Write(to, ToTheView(Objects.Read(from)))));
         Engine.On("Gizmos::INTERNAL_set_color", new Read(color => gizmoColor = ColorOf(Numbers(color, 4))));
@@ -101,6 +101,8 @@ class Touching
         float share = angle / 90f, rest = 1f - share;
         Marshal.Copy(new[] { about[0] * share, about[1] * share, about[2] * share, rest }, 0, turn, 4);
     }
+
+    public static Func<Vector3, Vector3> InTheWorld = FromTheScreen;
 
     static Vector3 FromTheScreen(Vector3 at)
     {

@@ -21,7 +21,11 @@ pub struct SnakeShot {
 
 impl Brawl {
     pub fn set_new_look_rotation(&mut self, player: usize, rotation: [f32; 2]) {
-        Controller::set_new_look_rotation(&mut self.fighters[player], rotation);
+        Controller::set_new_look_rotation(&mut self.fighters[player].aim, rotation);
+    }
+
+    pub fn take_local_control(&mut self, player: usize) {
+        self.fighters[player].controller.take_local_control();
     }
 
     pub fn set_new_movement_type(&mut self, player: usize, movement_type: u8) {

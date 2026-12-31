@@ -77,8 +77,7 @@ impl Body for Game {
     }
 
     fn look_rotation(&self, player: usize) -> [f32; 2] {
-        let forward = self.brawl.fighters[player].aim.forward;
-        [forward.y, forward.z]
+        self.brawl.fighters[player].controller.look_rotation()
     }
 
     fn take_movement_state(&mut self, player: usize) -> u8 {
