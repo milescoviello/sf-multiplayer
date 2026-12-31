@@ -2,7 +2,8 @@ use sf_maps::CallAction;
 use sf_physics::math::{Quat, Transform};
 
 use super::Script;
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct SpawnObject {

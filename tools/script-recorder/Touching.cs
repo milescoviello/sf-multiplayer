@@ -16,7 +16,7 @@ class Touching
     static readonly Dictionary<IntPtr, float[]> Pictures = new Dictionary<IntPtr, float[]>();
     static readonly Dictionary<IntPtr, IntPtr> Shown = new Dictionary<IntPtr, IntPtr>();
     static readonly Dictionary<IntPtr, float[]> Colors = new Dictionary<IntPtr, float[]>();
-    static readonly Dictionary<IntPtr, int> Orders = new Dictionary<IntPtr, int>(), Layers = new Dictionary<IntPtr, int>();
+    static readonly Dictionary<IntPtr, int> Orders = new Dictionary<IntPtr, int>();
     static Answers told;
     static Camera eye, looksOn;
     static float eyeDepth, reach, across;
@@ -51,8 +51,6 @@ class Touching
         Engine.On("SpriteRenderer::INTERNAL_set_color", new Give((own, color) => Colors[own] = Numbers(color, 4)));
         Engine.On("Renderer::set_sortingOrder", new SetNumber((own, order) => Orders[own] = order));
         Engine.On("Renderer::set_sharedMaterial", new Give((own, material) => Menus.Drawn[Engine.At(own)] = (Material)Engine.At(material)));
-        Engine.On("GameObject::get_layer", new GetNumber(own => Layers.TryGetValue(own, out int layer) ? layer : 0));
-        Engine.On("GameObject::set_layer", new SetNumber((own, layer) => Layers[own] = layer));
         Engine.On("Resources::UnloadUnusedAssets", new Nothing(() => IntPtr.Zero));
         Engine.On("Input::INTERNAL_CALL_GetTouch", new GiveTouch((index, touch) => Marshal.StructureToPtr(OnTheScreen[index], touch, false)));
         Engine.On("Quaternion::INTERNAL_CALL_AngleAxis", new Turn(TurnAbout));
@@ -180,7 +178,7 @@ class Touching
         Objects.Tell = text => { };
         Curves.Clear();
         Drawing.Clear();
-        foreach (var known in new[] { Orders, Layers }) known.Clear();
+        Orders.Clear();
         Pictures.Clear();
         Shown.Clear();
         Colors.Clear();

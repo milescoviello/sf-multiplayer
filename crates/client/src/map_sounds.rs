@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use sf_maps::draw::{OneShots, Scene, Voice};
 use sf_maps::sound::{Bus, SoundId};
 use sf_maps::{NodeId, Part};
-use sf_physics::script::lerp;
-use sf_stage::{Level, Stage};
+use sf_stage::{Level, Stage, fade_the_sound_of_lava};
 
 use crate::audio_source::{AudioSource, Played};
 use crate::chain_sounds::ChainSounds;
@@ -15,7 +14,6 @@ use crate::{laser_audio_handler, random_pitch, sound_pan};
 
 const OF_A_MAP: u64 = 1 << 61;
 const HEARD_FOR_SECONDS: f32 = 6.0;
-const LAVA_PER_SECOND: f32 = 3.0;
 
 struct OnTheMap {
     voice: Voice,
@@ -180,7 +178,7 @@ impl MapSounds {
             for lava in lava.iter() {
                 let look = self.nodes_in_the_match.get(lava).and_then(|lava| level.looks.get(lava));
                 if let Some(wanted) = look.and_then(|look| look.fades_to_volume) {
-                    source.set_volume(lerp(source.volume(), wanted, seconds * LAVA_PER_SECOND));
+                    source.set_volume(fade_the_sound_of_lava(source.volume(), wanted, seconds));
                 }
             }
             if let Some(laser) = laser {

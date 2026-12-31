@@ -2,7 +2,7 @@ use sf_physics::math::vec3;
 use sf_physics::script::turn_turn;
 use sf_physics::unity::{from_euler_degrees, stored_rotation};
 
-use crate::level::Moment;
+use crate::moment::Moment;
 
 pub struct RandomVariation;
 

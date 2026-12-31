@@ -3,7 +3,7 @@ use sf_physics::math::Vec3;
 use sf_physics::script::{angle_degrees, cross, direction, length, turn_vector};
 
 use super::{FORWARD, Script};
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct LookAtVelocity;

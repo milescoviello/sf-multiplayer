@@ -12,13 +12,15 @@ static class Screens
     static readonly HashSet<IntPtr> Playing = new HashSet<IntPtr>();
     static Answers told;
 
+    public static Action<object> Played = TellWhatPlays;
+
     delegate byte Play(IntPtr own);
     delegate byte Stop(IntPtr own, int how);
 
     public static void Record(Answers answers)
     {
         told = answers;
-        Engine.On("ParticleSystem::Internal_Play", new Play(own => { Playing.Add(own); told.Say("plays", Engine.At(own)); return 1; }));
+        Engine.On("ParticleSystem::Internal_Play", new Play(own => { Playing.Add(own); Played(Engine.At(own)); return 1; }));
         Engine.On("ParticleSystem::Internal_Stop", new Stop((own, how) => { if (Playing.Remove(own)) told.Say("stops", Engine.At(own)); return 1; }));
         Engine.On("ParticleSystem::get_isPlaying", new Play(own => (byte)(Playing.Contains(own) ? 1 : 0)));
         Engine.Instead(typeof(MatchmakingHandler), new Func<MatchmakingHandler, bool, bool>(Disconnect).Method);
@@ -28,6 +30,8 @@ static class Screens
         answers.Row("LoadingScreenManager", 60, _ => Load());
         answers.Row("WinCounterUI", 200, _ => Count());
     }
+
+    public static void TellWhatPlays(object particles) => told.Say("plays", particles);
 
     static void RestartGame(GameManager own) => told.Say("restarts");
 

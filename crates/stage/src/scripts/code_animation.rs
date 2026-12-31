@@ -4,7 +4,8 @@ use sf_physics::math::Vec3;
 use super::Script;
 use super::animation_target::{AnimationTarget, Property, animated_by, set_axes};
 use super::coroutines::{Coroutines, Yield};
-use crate::level::{Frame, Moment, State};
+use crate::level::{Frame, State};
+use crate::moment::Moment;
 
 #[derive(Clone, Debug)]
 pub struct CodeAnimation {
@@ -180,7 +181,8 @@ impl Script for CodeAnimation {
 
     fn called(&mut self, action: CallAction, moment: &mut Moment) {
         if matches!(action, CallAction::RockGo | CallAction::PlayAnimation) {
-            self.play(moment.frame(), moment, true);
+            let can_wait = moment.is_active();
+            self.play(moment.frame(), moment, can_wait);
         }
     }
 

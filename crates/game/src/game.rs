@@ -264,6 +264,7 @@ impl Game {
     }
 
     pub fn update(&mut self, &Passed { seconds, .. }: &Passed, controls: &Controls) {
+        self.brawl.levels.values_mut().for_each(|level| level.begin_a_frame(seconds));
         self.let_the_mouse_cast_its_ray();
         self.brawl.show_objects_between_steps(&mut self.stage, self.clock.share_of_a_step());
         self.listen_to_the_others();

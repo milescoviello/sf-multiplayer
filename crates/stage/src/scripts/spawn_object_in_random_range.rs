@@ -1,9 +1,10 @@
 use sf_maps::AreaSpawner;
 use sf_physics::math::{Transform, vec3};
-use sf_physics::unity::from_euler_degrees;
+use sf_physics::unity::{from_euler_degrees, stored_rotation};
 
 use super::Script;
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 use crate::vector;
 
 #[derive(Clone)]
@@ -41,9 +42,11 @@ impl Script for SpawnObjectInRandomRange {
         let is_turned = moment.is_online() || self.own.turns;
         let rotation = if is_turned { moment.draw_whole([-360, 360]) } else { 0.0 };
         let degrees = vec3(rotation, 0.0, 0.0);
+        let turned = from_euler_degrees(degrees.to_array());
+        let rotation = if moment.is_online() { turned } else { stored_rotation(turned) };
         moment.happened.push(Happening::Spawn {
             spawnable: self.own.spawnable,
-            place: Transform { position: from + vec3(x, y, z), rotation: from_euler_degrees(degrees.to_array()) },
+            place: Transform { position: from + vec3(x, y, z), rotation },
             degrees,
             is_shared: self.own.sync_position,
             removed_off_screen: self.own.removed_off_screen && !moment.is_online(),

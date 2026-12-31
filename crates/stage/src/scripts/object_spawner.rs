@@ -1,7 +1,8 @@
 use sf_physics::unity::euler_degrees;
 
 use super::Script;
-use crate::level::{Happening, Moment};
+use crate::level::Happening;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct ObjectSpawner {
@@ -29,6 +30,9 @@ impl Script for ObjectSpawner {
         }
         self.allowed_spawns -= 1;
         self.counter = -moment.draw([0.0, self.added_random]);
+        if moment.is_guest() {
+            return;
+        }
         let place = moment.object().place();
         moment.happened.push(Happening::Spawn {
             spawnable: self.object_to_spawn,

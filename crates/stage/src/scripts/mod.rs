@@ -76,6 +76,7 @@ use help_up::HelpUp;
 pub use ice_destruction_audio::IceDestructionAudio;
 use ignore_player_when_off_screen::IgnorePlayerWhenOffScreen;
 use lava_flow::LavaFlow;
+pub use lava_flow::fade_the_sound_of_lava;
 use look_at_velocity::LookAtVelocity;
 use move_along_path_using_force::MoveAlongPathUsingForce;
 use move_object::MoveObject;
@@ -101,7 +102,8 @@ use translate::Translate;
 use tread_mill::TreadMill;
 pub use weapon_pick_up::WeaponPickUp;
 
-use crate::level::{Happening, Moment, State};
+use crate::level::{Happening, State};
+use crate::moment::Moment;
 
 pub use animation_target::{AnimationTarget, Property};
 pub use code_animation::CodeAnimation;
@@ -169,6 +171,7 @@ pub trait Script: Copied + Send {
     fn network_force_destruction(&mut self, _: &mut Moment, _: Vec3, _: f32) {}
     fn set_state1(&mut self, _: bool) {}
     fn set_flag(&mut self, _: bool) {}
+    fn set_new_position_index(&mut self, _: usize) {}
     fn weapon_pick_up(&mut self) -> Option<&mut WeaponPickUp> {
         None
     }

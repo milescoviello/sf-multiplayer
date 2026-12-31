@@ -18,36 +18,34 @@ static class Fighters
     static bool isKinematic;
     static Vector3 middle;
 
-    delegate void Push(IntPtr own, IntPtr force, ForceMode mode);
     delegate void Share(IntPtr own, float value);
     delegate void Whole(IntPtr own, int value);
     delegate void Turn(IntPtr own, IntPtr turn);
     delegate float AskShare(IntPtr own);
-    delegate float AskTime();
     delegate byte Play(IntPtr own);
     delegate void Tells(NetworkPlayer own, float damage, bool killingBlow, DamageType type, bool playParticles, Vector3 at, Vector3 toward);
-    delegate void PlayOneShot(IntPtr own, IntPtr clip, float volume);
 
     public static void Record(Answers answers)
     {
         told = answers;
-        Engine.On("Rigidbody::INTERNAL_CALL_AddForce", new Push((own, force, mode) => told.Say("pushes", In(Objects.Read(force)), mode)));
         Engine.On("ParticleSystem/MainModule::SetStartSpeedMultiplier", new Share((own, speed) => told.Say("flies at", speed)));
         Engine.On("ParticleSystem::INTERNAL_CALL_Emit", new Whole((own, count) => told.Say("bleeds", count, In(((ParticleSystem)Engine.At(own)).transform.position))));
-        Engine.On("Transform::INTERNAL_set_rotation", new Turn((own, turn) => { }));
         Engine.On("Rigidbody::get_mass", new AskShare(own => mass));
         Engine.On("Rigidbody::get_isKinematic", new Play(own => (byte)(isKinematic ? 1 : 0)));
         Engine.On("Renderer::INTERNAL_get_bounds", new Turn((own, bounds) => Marshal.StructureToPtr(new Bounds(middle, Vector3.one), bounds, false)));
-        Engine.On("Time::get_unscaledTime", new AskTime(() => Objects.Time));
-        Engine.On("Time::get_timeSinceLevelLoad", new AskTime(() => Objects.Time));
-        Engine.On("ParticleSystem::Internal_Play", new Play(own => 1));
-        Engine.On("AudioSource::PlayOneShot", new PlayOneShot((own, clip, volume) => told.Say("plays", Engine.At(clip), volume)));
         Engine.Instead(typeof(Fighting), new Action<Fighting, bool>(DropWeapon).Method);
         Engine.Instead(typeof(NetworkPlayer), new Tells(UnitWasDamaged).Method);
         Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer, byte, Vector3, ForceMode>(SendAddedForce).Method);
         Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer>(FlushChannels).Method);
         Engine.Instead(typeof(GameManager), new Action<GameManager, Controller>(KillPlayer).Method);
+        Screens.Played = particles => { };
+        Achievements.SinceLevelLoad = () => Objects.Time;
+        Action<object[]> tellTheSound = Sounds.Told;
+        Sounds.Told = words => told.Say("plays", words[2], words[3]);
         answers.Row("HealthHandler", 400, _ => Fight());
+        Sounds.Told = tellTheSound;
+        Achievements.SinceLevelLoad = Achievements.OwnCount;
+        Screens.Played = Screens.TellWhatPlays;
     }
 
     static int Index(Component own) => own == null ? -1 : Array.IndexOf(All, own.gameObject);
@@ -157,6 +155,7 @@ static class Fighters
         {
             case 0: case 1: case 2:
                 Objects.Frame((1 + Dice.Roll(8)) / 60f);
+                Objects.Real = Objects.Time;
                 health.GetComponent<CharacterInformation>().headTransform.position = new Vector3(0f, Dice.Chance(12) ? -250f : 1f, 0f);
                 foreach (GameObject one in All) Answers.Call(one.GetComponent<HealthHandler>(), "Update");
                 break;

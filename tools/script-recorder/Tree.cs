@@ -17,6 +17,8 @@ static partial class Objects
         public Place Above;
         public readonly List<Place> Below = new List<Place>();
         public bool IsOn = true;
+        public int Layer;
+        public Quaternion Turned = Quaternion.identity;
         public Vector3 Local;
         public Vector3 Scale = Vector3.one;
         public Vector2 Size, Pivot = new Vector2(0.5f, 0.5f);
@@ -33,6 +35,7 @@ static partial class Objects
     }
 
     public static bool SelectablesAreAlive;
+    public static Action<GameObject> Cloned = made => { };
 
     static readonly Dictionary<IntPtr, Place> Places = new Dictionary<IntPtr, Place>();
 
@@ -67,8 +70,6 @@ static partial class Objects
         Engine.On("Transform::Find", new Named((own, name) => Engine.Address(FindBelow(Under(own), (string)Engine.At(name))?.Own)));
         Engine.On("Transform::INTERNAL_get_position", new Move((own, value) => Write(value, Under(own).At)));
         Engine.On("Transform::INTERNAL_set_position", new Move((own, value) => Under(own).At = Read(value)));
-        Engine.On("Transform::INTERNAL_get_rotation", new Move((own, value) => WriteTurn(value, new float[3], 1f)));
-        Engine.On("Transform::INTERNAL_CALL_TransformPoint", new Bring((own, at, value) => Write(value, Under(own).At + Read(at))));
         Engine.On("Quaternion::INTERNAL_CALL_Inverse", new Move((turn, value) => TurnBack(value, Numbers(turn, 4))));
         Engine.On("Transform::INTERNAL_get_localPosition", new Move((own, value) => Write(value, Under(own).Local)));
         Engine.On("Transform::INTERNAL_set_localPosition", new Move((own, value) => Under(own).Local = Read(value)));
@@ -90,7 +91,7 @@ static partial class Objects
         Engine.On("Component::GetComponentsForListInternal", new FillList((own, type, list) => Fill(PlaceOf(Holders[own]), type, list)));
         Engine.On("Object::Internal_CloneSingle", new Get(own => Engine.Address(Clone((GameObject)Engine.At(own)))));
         Engine.On("Object::Internal_CloneSingleWithParent", new CloneIn((own, parent, stays) => CloneUnder(own, parent, stays)));
-        Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new CloneAt((own, place, turn) => ClonedTo(own, Read(place))));
+        Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new CloneAt((own, place, turn) => ClonedTo(own, Read(place), ReadTurn(turn))));
     }
 
     public static void ClearTheTree()
@@ -157,7 +158,7 @@ static partial class Objects
         Enter(transform, NameOf(on));
         Holders[Engine.Address(transform)] = on;
         Parts[own].Insert(0, transform);
-        return Places[own] = new Place { Of = on, Own = transform };
+        return Places[own] = new Place { Of = on, Own = transform, Layer = 0 };
     }
 
     static Place Root(Place own) => own.Above == null ? own : Root(own.Above);
@@ -227,10 +228,13 @@ static partial class Objects
         return Engine.Address(made);
     }
 
-    static IntPtr ClonedTo(IntPtr own, Vector3 at)
+    static IntPtr ClonedTo(IntPtr own, Vector3 at, Quaternion turned)
     {
         GameObject made = Clone((GameObject)Engine.At(own));
-        PlaceOf(made).At = at;
+        Place place = PlaceOf(made);
+        place.At = at;
+        place.Turned = turned;
+        Cloned(made);
         return Engine.Address(made);
     }
 
@@ -291,7 +295,7 @@ static partial class Objects
 
     public static void Write(IntPtr to, Vector3 value) => Marshal.Copy(new[] { value.x, value.y, value.z }, 0, to, 3);
 
-    static void Write(IntPtr to, Vector2 value) => Marshal.Copy(new[] { value.x, value.y }, 0, to, 2);
+    public static void Write(IntPtr to, Vector2 value) => Marshal.Copy(new[] { value.x, value.y }, 0, to, 2);
 
     static void WriteRect(IntPtr to, Place own) =>
         Marshal.Copy(new[] { -own.Pivot.x * own.Size.x, -own.Pivot.y * own.Size.y, own.Size.x, own.Size.y }, 0, to, 4);

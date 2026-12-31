@@ -1,11 +1,11 @@
-AddForce..ctor	inline	crates/stage/src/scripts/add_force.rs::AddForce::start	the values a script starts with
-AddForce.Start	port	crates/stage/src/scripts/add_force.rs::AddForce::start	
+AddForce..ctor	inline	crates/stage/src/scripts/add_force.rs::AddForce::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.AddForce
+AddForce.Start	port	crates/stage/src/scripts/add_force.rs::AddForce::start		recorded in crates/game/tests/scripts/answers.tsv#Map.AddForce
 AddForceOverTime..ctor	inline	crates/stage/src/scripts/add_force_over_time.rs::AddForceOverTime::fixed_update	the values a script starts with	alike in scripts/AddForceOverTime
 AddForceOverTime.FixedUpdate	port	crates/stage/src/scripts/add_force_over_time.rs::AddForceOverTime::fixed_update		alike in scripts/AddForceOverTime
 AddForceOverTime.Start	inline	crates/stage/src/scripts/add_force_over_time.rs::AddForceOverTime::fixed_update	finds its own parts	alike in scripts/AddForceOverTime
-AddForceToAllRigidbodyChildren..ctor	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	the values a script starts with
-AddForceToAllRigidbodyChildren.Start	port	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	
-AddForceToAllRigidbodyChildren.Update	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	empty in the game
+AddForceToAllRigidbodyChildren..ctor	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.AddForceToAllRigidbodyChildren
+AddForceToAllRigidbodyChildren.Start	port	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start		recorded in crates/game/tests/scripts/answers.tsv#Map.AddForceToAllRigidbodyChildren
+AddForceToAllRigidbodyChildren.Update	inline	crates/stage/src/scripts/add_force_to_all_rigidbody_children.rs::AddForceToAllRigidbodyChildren::start	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.AddForceToAllRigidbodyChildren
 AudioManager..ctor	inline	crates/client/src/audio_manager.rs::AudioManager::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#AudioManager
 AudioManager.SetMixers	port	crates/client/src/audio_manager.rs::AudioManager::set_mixers		recorded in crates/game/tests/scripts/answers.tsv#AudioManager
 AudioManager.Update	port	crates/client/src/audio_manager.rs::AudioManager::update		recorded in crates/game/tests/scripts/answers.tsv#AudioManager
@@ -48,22 +48,22 @@ DestructiblePiece.ReceivedPackage	inline	crates/game/src/network_syncable_object
 DestructiblePiece.SendDestructMessage	port	crates/game/src/destructible_piece.rs#send_destruct_message		recorded in crates/game/tests/online/things.tsv#DestructiblePiece.SendDestructMessage
 DestructionGroup..ctor	inline	crates/stage/src/scripts/destruction_group.rs::DestructionGroup::awake	the values a script starts with	alike in scripts/DestructionGroup
 DestructionGroup.Awake	port	crates/stage/src/scripts/destruction_group.rs::DestructionGroup::awake		alike in scripts/DestructionGroup
-EnableAfterFrame.<DoIt>c__Iterator0.MoveNext	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
-EnableAfterFrame.DoIt	port	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame
-EnableAfterFrame.Start	port	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start
-EnableAfterFrame.<DoIt>c__Iterator0.Reset	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
-EnableAfterFrame.<DoIt>c__Iterator0.Dispose	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
-EnableAfterFrame..ctor	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start	the values a script starts with
-EnableAfterFrame.<DoIt>c__Iterator0..ctor	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start	the compiler wrote this part of the coroutine
-EnableAfterFrame.<DoIt>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
-EnableAfterFrame.<DoIt>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine
-EnableObject..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with
-EnableObject.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game
-EnableObject.Update	port	crates/stage/src/scripts/enable_object.rs::EnableObject::update
-EnableObjectsPerPlayer..ctor	inline	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start	the values a script starts with	alike in scripts/EnableObjectsPerPlayer
-EnableObjectsPerPlayer.Awake	inline	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start	the tag only marks who hears the message	alike in scripts/EnableObjectsPerPlayer
-EnableObjectsPerPlayer.RecieveMapInfo	port	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::recieve_map_info	the length of the name is compared in guest.rs
-EnableObjectsPerPlayer.Start	port	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start		alike in scripts/EnableObjectsPerPlayer
+EnableAfterFrame.<DoIt>c__Iterator0.MoveNext	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame.DoIt	port	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame.Start	port	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame.<DoIt>c__Iterator0.Reset	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame.<DoIt>c__Iterator0.Dispose	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame..ctor	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame.<DoIt>c__Iterator0..ctor	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::start	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame.<DoIt>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableAfterFrame.<DoIt>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/enable_after_frame.rs::EnableAfterFrame::end_of_frame	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableAfterFrame
+EnableObject..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObject
+EnableObject.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObject
+EnableObject.Update	port	crates/stage/src/scripts/enable_object.rs::EnableObject::update		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObject
+EnableObjectsPerPlayer..ctor	inline	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObjectsPerPlayer
+EnableObjectsPerPlayer.Awake	inline	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start	the tag only marks who hears the message	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObjectsPerPlayer
+EnableObjectsPerPlayer.RecieveMapInfo	port	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::recieve_map_info	the length of the name is compared in guest.rs	recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObjectsPerPlayer
+EnableObjectsPerPlayer.Start	port	crates/stage/src/scripts/enable_objects_per_player.rs::EnableObjectsPerPlayer::start		recorded in crates/game/tests/scripts/answers.tsv#Map.EnableObjectsPerPlayer
 FallingRock..ctor	inline	crates/stage/src/scripts/falling_rock.rs::FallingRock::fall	the values a script starts with	alike in scripts/FallingRock
 FallingRock.Fall	port	crates/stage/src/scripts/falling_rock.rs::FallingRock::fall		alike in scripts/FallingRock
 FallingRock.Go	inline	crates/stage/src/scripts/code_animation.rs::CodeAnimation::called		alike in scripts/FallingRock
@@ -72,90 +72,90 @@ FallingRock.Update	inline	crates/stage/src/scripts/falling_rock.rs::FallingRock:
 FollowTransform..ctor	inline	crates/stage/src/scripts/follow_transform.rs::FollowTransform::late_update	the values a script starts with	alike in scripts/FollowTransform
 FollowTransform.LateUpdate	port	crates/stage/src/scripts/follow_transform.rs::FollowTransform::late_update		alike in scripts/FollowTransform
 FollowTransform.Start	inline	crates/stage/src/scripts/follow_transform.rs::FollowTransform::late_update	empty in the game	alike in scripts/FollowTransform
-GhostPlatform..ctor	inline	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	the values a script starts with	alike in scripts/GhostPlatform
-GhostPlatform.Awake	inline	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	calls the base only	alike in scripts/GhostPlatform
-GhostPlatform.FadeIn	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::fade_in		alike in scripts/GhostPlatform
-GhostPlatform.FadeOut	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::fade_out		alike in scripts/GhostPlatform
-GhostPlatform.GetData	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::get_data	
-GhostPlatform.SetData	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::set_data	
-GhostPlatform.Start	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	its renderers are found in render/ghosts.rs
-GhostPlatform.TurnOff	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_off	render/ghosts.rs puts the material on and stops the particles
-GhostPlatform.TurnOn	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_on	render/ghosts.rs puts the materials back and starts the particles
-GhostPlatform.Update	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::update		alike in scripts/GhostPlatform
-GhostPlatform.<FadeIn>c__Iterator0..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeIn>c__Iterator0.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeIn>c__Iterator0.MoveNext	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	the sound event is emitted here
-GhostPlatform.<FadeIn>c__Iterator0.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	alike in scripts/GhostPlatform
-GhostPlatform.<FadeIn>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeIn>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeOut>c__Iterator1..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeOut>c__Iterator1.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeOut>c__Iterator1.MoveNext	own	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	the sound event is emitted here
-GhostPlatform.<FadeOut>c__Iterator1.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	alike in scripts/GhostPlatform
-GhostPlatform.<FadeOut>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-GhostPlatform.<FadeOut>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	alike in scripts/GhostPlatform
-HelpUp..ctor	inline	crates/stage/src/scripts/help_up.rs::HelpUp::start	the values a script starts with
-HelpUp.Start	port	crates/stage/src/scripts/help_up.rs::HelpUp::start	
-HelpUp.Update	port	crates/stage/src/scripts/help_up.rs::HelpUp::update	
-IgnorePlayerWhenOffScreen..ctor	inline	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::start	the values a script starts with
-IgnorePlayerWhenOffScreen.Start	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::start	
-IgnorePlayerWhenOffScreen.Update	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::update	
-LavaFlow..ctor	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the values a script starts with	alike in scripts/LavaFlow
-LavaFlow.Start	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the pillar audio is loaded from the scene
-LavaFlow.Sync	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	empty in the game	alike in scripts/LavaFlow
-LavaFlow.Update	own	crates/stage/src/scripts/lava_flow.rs::LavaFlow::update	the volume target is emitted as a look value
+GhostPlatform..ctor	inline	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.Awake	inline	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	calls the base only	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.FadeIn	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::fade_in		recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.FadeOut	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::fade_out		recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.GetData	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::get_data		recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.SetData	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::set_data		recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.Start	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::start	its renderers are found in render/ghosts.rs	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.TurnOff	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_off	render/ghosts.rs puts the material on and stops the particles	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.TurnOn	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::turn_on	render/ghosts.rs puts the materials back and starts the particles	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.Update	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::update		recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeIn>c__Iterator0..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeIn>c__Iterator0.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeIn>c__Iterator0.MoveNext	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	GhostPlatformSound plays the sound	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeIn>c__Iterator0.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeIn>c__Iterator0.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeIn>c__Iterator0.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeOut>c__Iterator1..ctor	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeOut>c__Iterator1.Dispose	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::stop_all	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeOut>c__Iterator1.MoveNext	port	crates/stage/src/scripts/ghost_platform.rs::GhostPlatform::after_the_updates	GhostPlatformSound plays the sound	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeOut>c__Iterator1.Reset	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine; the game never calls it	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeOut>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+GhostPlatform.<FadeOut>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/stage/src/scripts/coroutines.rs::Coroutines::wait	the compiler wrote this part of the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Map.GhostPlatform
+HelpUp..ctor	inline	crates/stage/src/scripts/help_up.rs::HelpUp::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.HelpUp
+HelpUp.Start	port	crates/stage/src/scripts/help_up.rs::HelpUp::start		recorded in crates/game/tests/scripts/answers.tsv#Map.HelpUp
+HelpUp.Update	port	crates/stage/src/scripts/help_up.rs::HelpUp::update		recorded in crates/game/tests/scripts/answers.tsv#Map.HelpUp
+IgnorePlayerWhenOffScreen..ctor	inline	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.IgnorePlayerWhenOffScreen
+IgnorePlayerWhenOffScreen.Start	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::start		recorded in crates/game/tests/scripts/answers.tsv#Map.IgnorePlayerWhenOffScreen
+IgnorePlayerWhenOffScreen.Update	port	crates/stage/src/scripts/ignore_player_when_off_screen.rs::IgnorePlayerWhenOffScreen::update		recorded in crates/game/tests/scripts/answers.tsv#Map.IgnorePlayerWhenOffScreen
+LavaFlow..ctor	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.LavaFlow
+LavaFlow.Start	port	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	map_sounds.rs finds the speaker	recorded in crates/game/tests/scripts/answers.tsv#Map.LavaFlow
+LavaFlow.Sync	inline	crates/stage/src/scripts/lava_flow.rs::LavaFlow::start	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.LavaFlow
+LavaFlow.Update	port	crates/stage/src/scripts/lava_flow.rs::LavaFlow::update	the speaker fades by fade_the_sound_of_lava	recorded in crates/game/tests/scripts/answers.tsv#Map.LavaFlow
 LookAtVelocity..ctor	inline	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update	the values a script starts with	alike in scripts/LookAtVelocity
 LookAtVelocity.Start	inline	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update	finds its own parts	alike in scripts/LookAtVelocity
 LookAtVelocity.Update	port	crates/stage/src/scripts/look_at_velocity.rs::LookAtVelocity::update		alike in scripts/LookAtVelocity
-MoveAlongPathUsingForce..ctor	inline	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::start	the values a script starts with	alike in scripts/MoveAlongPathUsingForce
-MoveAlongPathUsingForce.Awake	inline	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::start	calls the base only	alike in scripts/MoveAlongPathUsingForce
-MoveAlongPathUsingForce.GetCurrentPositionIndexWithLatency	inline	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::get_data	NetworkSyncableObject asks for it
-MoveAlongPathUsingForce.GetData	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::get_data	
-MoveAlongPathUsingForce.SetData	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::set_data	
-MoveAlongPathUsingForce.SetNewPositionIndex	inline	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::set_data	NetworkSyncableObject sets it
-MoveAlongPathUsingForce.Start	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::start		alike in scripts/MoveAlongPathUsingForce
-MoveAlongPathUsingForce.Update	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::update		alike in scripts/MoveAlongPathUsingForce
-MoveObject..ctor	inline	crates/stage/src/scripts/mod.rs#moving	the values a script starts with
-MoveObject.Start	inline	crates/stage/src/scripts/mod.rs#moving	empty in the game
-MoveObject.Update	port	crates/stage/src/scripts/move_object.rs::MoveObject::update	
-ObjectSpawner..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with
-ObjectSpawner.Awake	inline	crates/stage/src/scripts/mod.rs#making	finds its own parts
-ObjectSpawner.Start	inline	crates/stage/src/scripts/mod.rs#making	the first wait
-ObjectSpawner.Update	port	crates/stage/src/scripts/object_spawner.rs::ObjectSpawner::update	
-PillarHandler..ctor	inline	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start	the values a script starts with	alike in scripts/PillarHandler
-PillarHandler.Awake	inline	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start	calls the base only	alike in scripts/PillarHandler
+MoveAlongPathUsingForce..ctor	inline	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveAlongPathUsingForce.Awake	inline	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::start	calls the base only	recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveAlongPathUsingForce.GetCurrentPositionIndexWithLatency	inline	crates/stage/src/guest.rs::Level::current_position_index	NetworkSyncableObject asks for it	recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveAlongPathUsingForce.GetData	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::get_data		recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveAlongPathUsingForce.SetData	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::set_data		recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveAlongPathUsingForce.SetNewPositionIndex	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::set_new_position_index		recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveAlongPathUsingForce.Start	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::start		recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveAlongPathUsingForce.Update	port	crates/stage/src/scripts/move_along_path_using_force.rs::MoveAlongPathUsingForce::update		recorded in crates/game/tests/scripts/answers.tsv#Map.MoveAlongPathUsingForce
+MoveObject..ctor	inline	crates/stage/src/scripts/mod.rs#moving	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.MoveObject
+MoveObject.Start	inline	crates/stage/src/scripts/mod.rs#moving	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.MoveObject
+MoveObject.Update	port	crates/stage/src/scripts/move_object.rs::MoveObject::update		recorded in crates/game/tests/scripts/answers.tsv#Map.MoveObject
+ObjectSpawner..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.ObjectSpawner
+ObjectSpawner.Awake	inline	crates/stage/src/scripts/mod.rs#making	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Map.ObjectSpawner
+ObjectSpawner.Start	inline	crates/stage/src/scripts/mod.rs#making	the first wait	recorded in crates/game/tests/scripts/answers.tsv#Map.ObjectSpawner
+ObjectSpawner.Update	port	crates/stage/src/scripts/object_spawner.rs::ObjectSpawner::update		recorded in crates/game/tests/scripts/answers.tsv#Map.ObjectSpawner
+PillarHandler..ctor	inline	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
+PillarHandler.Awake	inline	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start	calls the base only	recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
 PillarHandler.Collide	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::collide		alike in scripts/PillarHandler
-PillarHandler.FixedUpdate	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::fixed_update		alike in scripts/PillarHandler
-PillarHandler.GetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::get_data	
-PillarHandler.MoveTowardsValue	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::move_towards_value		alike in scripts/PillarHandler
+PillarHandler.FixedUpdate	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::fixed_update		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
+PillarHandler.GetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::get_data		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
+PillarHandler.MoveTowardsValue	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::move_towards_value		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
 PillarHandler.OnCollisionEnter	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::on_collision_enter		alike in scripts/PillarHandler
 PillarHandler.OnCollisionStay	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::on_collision_stay		alike in scripts/PillarHandler
-PillarHandler.SetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::set_data	
-PillarHandler.Start	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start		alike in scripts/PillarHandler
-PillarHandler.Update	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::update		alike in scripts/PillarHandler
+PillarHandler.SetData	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::set_data		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
+PillarHandler.Start	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::start		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
+PillarHandler.Update	port	crates/stage/src/scripts/pillar_handler.rs::PillarHandler::update		recorded in crates/game/tests/scripts/answers.tsv#Map.PillarHandler
 RandomMaterial..ctor	inline	crates/stage/src/scripts/mod.rs#making	the values a script starts with
 RandomMaterial.Start	own	crates/stage/src/scripts/mod.rs#making	the material is drawn, and the client does not use it yet
 RandomMaterial.Update	inline	crates/stage/src/scripts/mod.rs#making	empty in the game
 RandomPitch..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::script_parts	the values of the files	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 RandomPitch.Awake	port	crates/client/src/random_pitch.rs#awake	drawn in awake_draws.rs	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
-RandomScale..ctor	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	the values a script starts with
-RandomScale.Awake	port	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	
-RandomScale.Update	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	empty in the game
+RandomScale..ctor	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomScale
+RandomScale.Awake	port	crates/stage/src/scripts/random_scale.rs::RandomScale::awake		recorded in crates/game/tests/scripts/answers.tsv#Map.RandomScale
+RandomScale.Update	inline	crates/stage/src/scripts/random_scale.rs::RandomScale::awake	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomScale
 RandomValue..ctor	inline	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	the values a script starts with	alike in scripts/RandomValue
 RandomValue.Awake	port	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	in the order in which the map awakes	alike in scripts/RandomValue
 RandomValue.Update	inline	crates/stage/src/awake_draws.rs::Level::draw_for_those_who_awake	empty in the game	alike in scripts/RandomValue
-RandomVariation..ctor	inline	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	the values a script starts with
-RandomVariation.Start	port	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	
-RandomVariation.Update	inline	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	empty in the game
+RandomVariation..ctor	inline	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomVariation
+RandomVariation.Start	port	crates/stage/src/scripts/random_variation.rs::RandomVariation::start		recorded in crates/game/tests/scripts/answers.tsv#Map.RandomVariation
+RandomVariation.Update	inline	crates/stage/src/scripts/random_variation.rs::RandomVariation::start	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.RandomVariation
 RayCast..ctor	inline	crates/stage/src/scripts/ray_cast.rs::RayCast::late_update	the values a script starts with	alike in scripts/RayCast
 RayCast.LateUpdate	port	crates/stage/src/scripts/ray_cast.rs::RayCast::late_update		alike in scripts/RayCast
 RayCast.Start	inline	crates/stage/src/scripts/ray_cast.rs::RayCast::late_update	empty in the game	alike in scripts/RayCast
-RemoveAfterSeconds..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with
-RemoveAfterSeconds.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game
-RemoveAfterSeconds.Update	port	crates/stage/src/scripts/remove_after_seconds.rs::RemoveAfterSeconds::update	
-RemoveOffScreen..ctor	inline	crates/stage/src/scripts/remove_off_screen.rs::RemoveOffScreen::update	the values a script starts with
-RemoveOffScreen.Start	inline	crates/stage/src/scripts/remove_off_screen.rs::RemoveOffScreen::update	empty in the game
-RemoveOffScreen.Update	port	crates/stage/src/scripts/remove_off_screen.rs::RemoveOffScreen::update	
+RemoveAfterSeconds..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.RemoveAfterSeconds
+RemoveAfterSeconds.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.RemoveAfterSeconds
+RemoveAfterSeconds.Update	port	crates/stage/src/scripts/remove_after_seconds.rs::RemoveAfterSeconds::update		recorded in crates/game/tests/scripts/answers.tsv#Map.RemoveAfterSeconds
+RemoveOffScreen..ctor	inline	crates/stage/src/scripts/remove_off_screen.rs::RemoveOffScreen::update	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.RemoveOffScreen
+RemoveOffScreen.Start	inline	crates/stage/src/scripts/remove_off_screen.rs::RemoveOffScreen::update	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.RemoveOffScreen
+RemoveOffScreen.Update	port	crates/stage/src/scripts/remove_off_screen.rs::RemoveOffScreen::update		recorded in crates/game/tests/scripts/answers.tsv#Map.RemoveOffScreen
 SetPositionByRayCast..ctor	inline	crates/stage/src/scripts/set_position_by_ray_cast.rs::SetPositionByRayCast::late_update	the values a script starts with	alike in scripts/SetPositionByRayCast
 SetPositionByRayCast.LateUpdate	port	crates/stage/src/scripts/set_position_by_ray_cast.rs::SetPositionByRayCast::late_update		alike in scripts/SetPositionByRayCast
 SetPositionByRayCast.Start	inline	crates/stage/src/scripts/set_position_by_ray_cast.rs::SetPositionByRayCast::late_update	finds its own parts	alike in scripts/SetPositionByRayCast
@@ -166,31 +166,31 @@ ShakeOnImpact..ctor	inline	crates/maps/src/extract/tree.rs::TreeReader::linked_p
 ShakeOnImpact.OnCollisionEnter	port	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::on_collision_enter		alike in matches/desert-crates-camera
 ShakeOnImpact.Start	inline	crates/maps/src/extract/tree.rs::TreeReader::has_a_speaker	it looks for a speaker on its own object
 ShakeOnImpact.Update	port	crates/stage/src/scripts/shake_on_impact.rs::ShakeOnImpact::update		alike in matches/desert-crates-camera
-ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::new	the values a script starts with
-ShrinkOverTime.Start	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::shrink	
-ShrinkOverTime.Update	port	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::update	
+ShrinkOverTime..ctor	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.ShrinkOverTime
+ShrinkOverTime.Start	inline	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::shrink		recorded in crates/game/tests/scripts/answers.tsv#Map.ShrinkOverTime
+ShrinkOverTime.Update	port	crates/stage/src/scripts/shrink_over_time.rs::ShrinkOverTime::update		recorded in crates/game/tests/scripts/answers.tsv#Map.ShrinkOverTime
 SpawnObject..ctor	inline	crates/stage/src/scripts/spawn_object.rs::SpawnObject::new	the values a script starts with
 SpawnObject.GO	port	crates/stage/src/scripts/spawn_object.rs::SpawnObject::go	characters/src/spawn_object.rs is the one of a shot; mirrorLayers is set only there; has tests
 SpawnObject.Start	inline	crates/characters/src/shots.rs::Brawl::invoke_the_hit_event	who fired the shot
 SpawnObject.Update	inline	crates/stage/src/scripts/spawn_object.rs::SpawnObject::new	empty in the game
-SpawnObjectAfterDelay..ctor	inline	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	the values a script starts with
-SpawnObjectAfterDelay.Spawn	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::spawn	
-SpawnObjectAfterDelay.Start	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	
-SpawnObjectAfterDelay.StartCounting	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start_counting	
-SpawnObjectAfterDelay.Update	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::update	
-SpawnObjectInRandomRange..ctor	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	the values a script starts with	alike in scripts/SpawnObjectInRandomRange
-SpawnObjectInRandomRange.Awake	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	finds its own parts	alike in scripts/SpawnObjectInRandomRange
-SpawnObjectInRandomRange.Start	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	empty in the game	alike in scripts/SpawnObjectInRandomRange
-SpawnObjectInRandomRange.Update	port	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::update		alike in scripts/SpawnObjectInRandomRange
-Spin..ctor	inline	crates/stage/src/scripts/spin.rs::Spin::start	the values a script starts with	alike in scripts/Spin
-Spin.Start	port	crates/stage/src/scripts/spin.rs::Spin::start		alike in scripts/Spin
+SpawnObjectAfterDelay..ctor	inline	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectAfterDelay
+SpawnObjectAfterDelay.Spawn	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::spawn	Brawl::make hands on who is to blame	recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectAfterDelay
+SpawnObjectAfterDelay.Start	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start		recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectAfterDelay
+SpawnObjectAfterDelay.StartCounting	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::start_counting		recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectAfterDelay
+SpawnObjectAfterDelay.Update	port	crates/stage/src/scripts/spawn_object_after_delay.rs::SpawnObjectAfterDelay::update		recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectAfterDelay
+SpawnObjectInRandomRange..ctor	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectInRandomRange
+SpawnObjectInRandomRange.Awake	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	finds its own parts	recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectInRandomRange
+SpawnObjectInRandomRange.Start	inline	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::new	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectInRandomRange
+SpawnObjectInRandomRange.Update	port	crates/stage/src/scripts/spawn_object_in_random_range.rs::SpawnObjectInRandomRange::update		recorded in crates/game/tests/scripts/answers.tsv#Map.SpawnObjectInRandomRange
+Spin..ctor	inline	crates/stage/src/scripts/spin.rs::Spin::start	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.Spin
+Spin.Start	port	crates/stage/src/scripts/spin.rs::Spin::start		recorded in crates/game/tests/scripts/answers.tsv#Map.Spin
 Spin.Update	port	crates/stage/src/scripts/spin.rs::Spin::update	without the part for a weapon in a hand
-TimeEvent..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with	alike in scripts/TimeEvent
-TimeEvent.Go	port	crates/stage/src/scripts/time_event.rs::TimeEvent::go		alike in scripts/TimeEvent
-TimeEvent.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game	alike in scripts/TimeEvent
-TimeEvent.Stop	port	crates/stage/src/scripts/time_event.rs::TimeEvent::stop		alike in scripts/TimeEvent
-TimeEvent.StopAndHide	port	crates/stage/src/scripts/time_event.rs::TimeEvent::stop_and_hide	
-TimeEvent.Update	port	crates/stage/src/scripts/time_event.rs::TimeEvent::update		alike in scripts/TimeEvent
+TimeEvent..ctor	inline	crates/stage/src/scripts/mod.rs#switching	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
+TimeEvent.Go	port	crates/stage/src/scripts/time_event.rs::TimeEvent::go		recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
+TimeEvent.Start	inline	crates/stage/src/scripts/mod.rs#switching	empty in the game	recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
+TimeEvent.Stop	port	crates/stage/src/scripts/time_event.rs::TimeEvent::stop		recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
+TimeEvent.StopAndHide	port	crates/stage/src/scripts/time_event.rs::TimeEvent::stop_and_hide		recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
+TimeEvent.Update	port	crates/stage/src/scripts/time_event.rs::TimeEvent::update		recorded in crates/game/tests/scripts/answers.tsv#Map.TimeEvent
 TreadMill..ctor	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	the values a script starts with	alike in scripts/TreadMill
 TreadMill.OnCollisionStay	port	crates/stage/src/scripts/tread_mill.rs::TreadMill::on_collision_stay		alike in scripts/TreadMill
 TreadMill.Start	inline	crates/stage/src/scripts/tread_mill.rs::TreadMill::update	empty in the game	alike in scripts/TreadMill

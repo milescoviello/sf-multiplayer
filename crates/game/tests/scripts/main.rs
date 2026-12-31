@@ -6,6 +6,7 @@ mod crown;
 mod dice;
 mod game_manager;
 mod level_selection;
+mod map_scripts;
 mod map_selection_handler;
 mod online_lobby;
 mod options_holder;

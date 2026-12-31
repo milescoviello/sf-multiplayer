@@ -1,7 +1,7 @@
 use sf_physics::Push;
 use sf_physics::math::vec3;
 
-use crate::level::Moment;
+use crate::moment::Moment;
 
 pub struct FallingRock;
 

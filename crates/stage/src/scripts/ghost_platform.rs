@@ -3,7 +3,8 @@ use sf_physics::math::{Vec3, vec3};
 
 use super::Script;
 use super::coroutines::{Coroutines, Yield};
-use crate::level::{Happening, MapSound, Materials, Moment, State};
+use crate::level::{Happening, MapSound, Materials, State};
+use crate::moment::Moment;
 use crate::vector;
 
 #[derive(Clone)]

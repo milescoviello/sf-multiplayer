@@ -1,5 +1,5 @@
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone, Default)]
 pub struct RemoveOffScreen {

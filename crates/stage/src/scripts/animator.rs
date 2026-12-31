@@ -4,8 +4,8 @@ use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, from_animated_degrees, stored_rotation};
 
 use super::Script;
-use crate::level::Moment;
 use crate::local;
+use crate::moment::Moment;
 
 #[derive(Clone, Copy)]
 struct Playing {

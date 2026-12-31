@@ -21,6 +21,12 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - `sf-client GAME_DATA --bots FOLDER` shows the newest bot of a training in a window, with its generation, and
   `--bots FOLDER me-think` lets it fight whoever sits at the keyboard.
 
+## 2026-12-31: the small scripts of maps to the last bit
+
+- What a timer or a touch calls also happens on an object that is switched off, as in the game. It was lost before.
+- A platform that the host lets fade begins in the same frame as in the game, not one frame early.
+- What shrinks before it goes has exactly the size it has in the game.
+
 ## 2026-12-31: hits and wounds to the last bit
 
 - Being hit takes the grip, makes weaker and draws blood exactly as in the game. Each was off in the last digit now and

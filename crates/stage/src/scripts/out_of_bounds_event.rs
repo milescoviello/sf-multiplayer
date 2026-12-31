@@ -1,7 +1,7 @@
 use sf_maps::Call;
 
 use super::Script;
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct OutOfBoundsEvent {

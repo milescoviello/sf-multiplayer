@@ -1,6 +1,6 @@
 use sf_maps::{Curve, evaluate};
 
-use crate::level::Moment;
+use crate::moment::Moment;
 
 pub struct RandomScale;
 

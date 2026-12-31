@@ -1,6 +1,6 @@
 use super::Script;
 use super::coroutines::{Coroutines, Yield};
-use crate::level::Moment;
+use crate::moment::Moment;
 
 #[derive(Clone)]
 pub struct EnableAfterFrame {
