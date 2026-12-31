@@ -36,8 +36,8 @@ parts = ["the camera on its way there", "the boxes and their signs", "the lids o
 "the camera on its way there" = "crates/client/src/window.rs#fn move_the_camera_rig"
 "the boxes and their signs" = "crates/client/src/online_room.rs#pub fn boards"
 "the lids of a box that closes" = "test:a_lid_fades_from_state_to_state_and_leaves_one_at_its_exact_exit_time"
-"the dark screen" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
-"what it says without Steam" = "test:it_says_why_after_a_second_and_starts_over_four_seconds_later"
+"the dark screen" = "test:it_loads_and_fails_as_in_the_game"
+"what it says without Steam" = "test:it_loads_and_fails_as_in_the_game"
 [section.group.compared_in]
 "the camera on its way there" = ["frames/online-room-240", "frames/online-room-245", "frames/online-room-260"]
 "the boxes and their signs" = ["frames/online-room-300", "frames/online-room-500"]

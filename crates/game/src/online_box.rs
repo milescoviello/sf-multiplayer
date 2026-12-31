@@ -3,7 +3,7 @@ use sf_maps::BoxOfTheRoom;
 
 use crate::controller_handler::MAX_PLAYERS;
 use crate::elsewhere::OnScreen;
-use crate::game::{Game, Happening};
+use crate::game::Game;
 use crate::matchmaking_handler::{create_steam_lobby, join_random_server};
 use crate::multiplayer_manager::elsewhere::{ConnectionErrorType, Elsewhere};
 
@@ -75,7 +75,6 @@ impl Game {
         }
         if closes {
             self.box_that_closes = Some(index);
-            self.happened.push(Happening::GoesOnline { hosts });
             if hosts {
                 create_steam_lobby(self, MAX_PLAYERS, true);
             } else {

@@ -173,7 +173,7 @@ impl Client {
                     self.level = level;
                     self.map_loads += 1;
                 }
-                MapTurn::Leave | MapTurn::Show | MapTurn::GoOnline | MapTurn::Fail => {}
+                MapTurn::Leave | MapTurn::Show => {}
             }
         }
         Ok(())

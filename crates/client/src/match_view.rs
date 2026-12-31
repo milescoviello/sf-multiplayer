@@ -1,6 +1,6 @@
 use glam::Vec3;
 use sf_characters::{MAP, News, START};
-use sf_game::{Game, Happening, Passed};
+use sf_game::{Game, Happening, OnScreen, Passed};
 use sf_maps::{GameMap, NodeId, Part};
 use sf_stage::{Frame, Happening as Heard};
 
@@ -18,8 +18,6 @@ pub enum MapTurn {
     Load(u32),
     Leave,
     Show,
-    GoOnline,
-    Fail,
 }
 
 enum Drawn {
@@ -51,6 +49,7 @@ pub struct MatchView {
     coming: Option<Drawn>,
     coming_map_name: Option<String>,
     lost_boss_weapons: Vec<u32>,
+    on_the_loading_screen: Vec<OnScreen>,
 }
 
 fn level_with_the_boss_weapon(maps: &[GameMap], ability: usize) -> Option<u32> {
@@ -71,6 +70,7 @@ impl MatchView {
             coming: None,
             coming_map_name: None,
             lost_boss_weapons: vec![],
+            on_the_loading_screen: vec![],
         }
     }
 
@@ -86,10 +86,10 @@ impl MatchView {
         })
     }
 
-    pub fn refresh_win_counter(&mut self, game: &Game) {
+    pub fn refresh_win_texts(&mut self, game: &Game) {
         let wins = self.win_counts(game);
         if let Some(announcer) = &mut self.show.props.announcer {
-            announcer.increment_win_counter(wins);
+            announcer.refresh_win_texts(&wins);
         }
     }
 
@@ -105,7 +105,6 @@ impl MatchView {
         for happening in std::mem::take(&mut game.happened) {
             turn = self.tell(game, &happening).or(turn);
         }
-        self.refresh_win_counter(game);
         if let Some(announcer) = &mut self.show.props.announcer {
             announcer.step(frame, realtime_seconds);
         }
@@ -124,7 +123,10 @@ impl MatchView {
                 if let Some((announcer, text)) = self.show.props.announcer.as_mut().zip(text) {
                     announcer.praise(color, text);
                 }
-                self.refresh_win_counter(game);
+                None
+            }
+            Happening::OnScreen(OnScreen::WinTextsChange) => {
+                self.refresh_win_texts(game);
                 None
             }
             Happening::MapLoads => {
@@ -161,9 +163,11 @@ impl MatchView {
                 self.show.props.announcer.iter_mut().for_each(Announcer::count_down);
                 None
             }
-            Happening::MapIsMissing => Some(MapTurn::Fail),
-            Happening::GoesOnline { .. } => Some(MapTurn::GoOnline),
-            Happening::ReadyUp | Happening::OnScreen(_) => None,
+            Happening::OnScreen(ref what) => {
+                self.on_the_loading_screen.push(what.clone());
+                None
+            }
+            Happening::ReadyUp => None,
             Happening::LeftATrail { player, moved_by } => {
                 let fight = Fight::of(game);
                 if let Some(slot) = fight.slot_of(player) {
@@ -215,6 +219,10 @@ impl MatchView {
 
     pub fn take_lost_boss_weapons(&mut self) -> Vec<u32> {
         std::mem::take(&mut self.lost_boss_weapons)
+    }
+
+    pub fn take_what_loads(&mut self) -> Vec<OnScreen> {
+        std::mem::take(&mut self.on_the_loading_screen)
     }
 
     pub fn take_noises(&mut self) -> Vec<Sounding> {

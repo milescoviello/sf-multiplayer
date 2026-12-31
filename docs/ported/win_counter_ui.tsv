@@ -1,5 +1,5 @@
-WinCounterUI..ctor	missing		constructor composition remains in Announcer::new
-WinCounterUI.IncrementWinCounter	own	crates/client/src/win_counter.rs::WinCounter::increment	local stats are authoritative; online history remains in #304
-WinCounterUI.RefreshWinTexts	port	crates/client/src/win_counter.rs::WinCounter::refresh	player slots and missing players have tests
-WinCounterUI.Start	port	crates/client/src/win_counter.rs::WinCounter::start	colors and Show Wins are initialized at startup; persisted online history remains open
-WinCounterUI.ToggleWinCounterVisibility	port	crates/client/src/win_counter.rs::WinCounter::toggle	visibility and missing-player behavior have tests
+WinCounterUI..ctor	inline	crates/client/src/win_counter_ui.rs::WinCounterUI::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#WinCounterUI
+WinCounterUI.Start	port	crates/client/src/win_counter_ui.rs::WinCounterUI::start	the preference is applied with the other options	recorded in crates/game/tests/scripts/answers.tsv#WinCounterUI
+WinCounterUI.IncrementWinCounter	inline	crates/client/src/win_counter_ui.rs::WinCounterUI::refresh_win_texts		recorded in crates/game/tests/scripts/answers.tsv#WinCounterUI
+WinCounterUI.RefreshWinTexts	port	crates/client/src/win_counter_ui.rs::WinCounterUI::refresh_win_texts		recorded in crates/game/tests/scripts/answers.tsv#WinCounterUI
+WinCounterUI.ToggleWinCounterVisibility	port	crates/client/src/win_counter_ui.rs::WinCounterUI::toggle_win_counter_visibility		recorded in crates/game/tests/scripts/answers.tsv#WinCounterUI

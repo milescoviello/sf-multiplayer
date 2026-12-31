@@ -3,14 +3,18 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using UnityEngine;
 
 /// What the engine keeps, writes and draws for the scripts.
 static class Settings
 {
     static readonly Dictionary<string, object> Preferences = new Dictionary<string, object>();
     static readonly Dictionary<string, object> Written = new Dictionary<string, object>();
-    static readonly uint[] Random = new uint[4];
+    static readonly uint[] Generator = new uint[4];
 
+    public static readonly HashSet<KeyCode> WentDown = new HashSet<KeyCode>();
+
+    delegate byte AskKey(int code);
     delegate byte Keep(IntPtr name, int value);
     delegate byte KeepText(IntPtr name, IntPtr value);
     delegate int Kept(IntPtr name, int otherwise);
@@ -27,6 +31,7 @@ static class Settings
 
     public static void Begin()
     {
+        Engine.On("Input::GetKeyDownInt", new AskKey(code => (byte)(WentDown.Contains((KeyCode)code) ? 1 : 0)));
         Engine.On("PlayerPrefs::TrySetInt", new Keep((name, value) => Set(name, value)));
         Engine.On("PlayerPrefs::TrySetSetString", new KeepText((name, value) => Set(name, Engine.At(value))));
         Engine.On("PlayerPrefs::GetInt", new Kept((name, otherwise) => Preferences.TryGetValue(Text(name), out object kept) ? (int)kept : otherwise));
@@ -44,10 +49,11 @@ static class Settings
 
     public static void Clear(int seed)
     {
+        WentDown.Clear();
         Preferences.Clear();
         Written.Clear();
-        Random[0] = (uint)seed;
-        for (int i = 1; i < 4; i++) Random[i] = unchecked(Random[i - 1] * 1812433253u + 1);
+        Generator[0] = (uint)seed;
+        for (int i = 1; i < 4; i++) Generator[i] = unchecked(Generator[i - 1] * 1812433253u + 1);
     }
 
     public static object Preference(string name) => Preferences.TryGetValue(name, out object kept) ? kept : null;
@@ -62,9 +68,9 @@ static class Settings
 
     static uint Next()
     {
-        uint t = Random[0] ^ Random[0] << 11;
-        for (int i = 0; i < 3; i++) Random[i] = Random[i + 1];
-        return Random[3] = Random[3] ^ Random[3] >> 19 ^ t ^ t >> 8;
+        uint t = Generator[0] ^ Generator[0] << 11;
+        for (int i = 0; i < 3; i++) Generator[i] = Generator[i + 1];
+        return Generator[3] = Generator[3] ^ Generator[3] >> 19 ^ t ^ t >> 8;
     }
 
     static int Draw(int from, int to)
