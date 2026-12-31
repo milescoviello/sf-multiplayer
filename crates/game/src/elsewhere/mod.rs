@@ -25,7 +25,7 @@ pub enum OnScreen {
     FellOut { player: usize },
     Bleeds { player: usize, place: Vec3, toward: Vec3 },
     Falls { player: usize, rotation: [f32; 4], place: Vec3 },
-    IsPunched { player: usize },
+    Blocks { player: usize },
     ChatIsEnabled { player: usize, is_enabled: bool },
     Talks { player: usize, text: String },
     Unlocks(Achievement),
@@ -161,6 +161,7 @@ impl Elsewhere for Game {
 
     fn do_block(&mut self, player: usize) {
         self.brawl.do_block(&mut self.stage, player);
+        self.show(OnScreen::Blocks { player });
     }
 
     fn pick_up_weapon(&mut self, player: usize, weapon_id: i32) {

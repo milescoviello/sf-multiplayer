@@ -19,7 +19,7 @@ open = ["controllers", "boss weapons"]
 "local matches" = "test:two_players_on_one_computer_fight_and_the_next_map_comes"
 "punches" = "test:a_punch_hurts"
 "lava and falling out" = "test:lava_burns_edges_kill_and_nothing_does_between_fights"
-"picking up weapons" = "test:a_dropped_weapon_is_there_until_somebody_takes_it"
+"picking up weapons" = "test:a_weapon_has_one_number_from_the_sky_through_a_hand_back_to_the_ground"
 "shooting" = "test:a_gun_is_picked_up_held_emptied_and_thrown_away"
 "swords and throwing" = "test:a_thrown_sword_hurts_and_a_swung_one_hurts_more"
 "bullet hits" = "test:a_bullet_hurts_and_a_fresh_block_sends_it_back"
@@ -40,14 +40,14 @@ parts = ["join and follow the map", "watch without a player seat", "crates from 
   "weapons from the server", "join and play", "rounds and countdown", "chat", "moves at every ping"]
 open = ["two players in sync on fast and slow connections", "replays"]
 [section.group.proofs]
-"join and follow the map" = "test:players_and_a_spectator_see_the_same_match"
+"join and follow the map" = "test:a_spectator_sees_who_plays_and_hears_what_they_say"
 "watch without a player seat" = "test:a_client_that_only_watches_leaves_the_player_seats_free"
-"crates from the server" = "test:a_spectator_sees_the_crate_of_the_map"
-"weapons from the server" = "test:a_dropped_weapon_leaps_and_then_follows_the_server_until_it_is_taken"
+"crates from the server" = "test:a_crate_lies_in_the_same_place_for_the_players_and_a_spectator"
+"weapons from the server" = "test:a_weapon_has_one_number_from_the_sky_through_a_hand_back_to_the_ground"
 "join and play" = "test:two_players_fight_until_one_is_dead_and_the_next_map_starts_the_same_for_both"
-"rounds and countdown" = "test:a_guest_waits_for_the_host_to_end_a_round_and_to_start_the_next"
+"rounds and countdown" = "test:a_death_in_the_lobby_takes_both_games_to_the_same_fight"
 "chat" = "test:what_is_typed_is_said_politely"
-"moves at every ping" = "test:a_copy_follows_its_original_at_every_ping"
+"moves at every ping" = "test:both_games_see_where_the_others_run"
 
 [[section.group]]
 name = "Sound"
@@ -59,7 +59,7 @@ open = ["lasers"]
 "reading every sound" = "crates/maps/src/sound/mod.rs#pub fn decode"
 "volume options" = "crates/client/src/options.rs#fn volumes"
 "music" = "test:every_song_plays_once_before_one_comes_again_and_the_first_opens"
-"weapons" = "crates/client/src/noises.rs#Noise::Shot"
+"weapons" = "crates/client/src/noises.rs#Clips::Shots"
 "characters" = "crates/client/src/noises.rs#Clips::Jumps"
 "explosions and devices" = "crates/client/src/devices.rs#fn hums"
 "moving chains" = "test:a_chain_is_loud_while_it_moves_and_starts_with_its_map"

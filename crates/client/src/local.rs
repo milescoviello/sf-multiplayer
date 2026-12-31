@@ -1,8 +1,8 @@
 use sf_incontrol::GamePadState;
 
 use crate::gamepad::raw_state_of;
+use crate::hands::{GamepadChoice, HandsSettings};
 use crate::keys::Bindings;
-use crate::own::{GamepadChoice, OwnSettings};
 
 pub const KEYBOARD_JOIN_KEYS: &[winit::keyboard::KeyCode] = &[
     winit::keyboard::KeyCode::KeyW,
@@ -63,16 +63,16 @@ impl Joins {
     }
 }
 
-pub fn settings_for(device: LocalDevice) -> OwnSettings {
+pub fn settings_for(device: LocalDevice) -> HandsSettings {
     match device {
         LocalDevice::Keyboard => {
-            OwnSettings { bindings: Bindings::local_first(), gamepad: GamepadChoice::None, has_mouse: true }
+            HandsSettings { bindings: Bindings::local_first(), gamepad: GamepadChoice::None, has_mouse: true }
         }
         LocalDevice::KeyboardSecond => {
-            OwnSettings { bindings: Bindings::local_second(), gamepad: GamepadChoice::None, has_mouse: false }
+            HandsSettings { bindings: Bindings::local_second(), gamepad: GamepadChoice::None, has_mouse: false }
         }
         LocalDevice::Pad(id) => {
-            OwnSettings { bindings: Bindings::none(), gamepad: GamepadChoice::Device(id), has_mouse: false }
+            HandsSettings { bindings: Bindings::none(), gamepad: GamepadChoice::Device(id), has_mouse: false }
         }
     }
 }

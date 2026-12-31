@@ -361,6 +361,10 @@ impl Fighter {
         }
     }
 
+    pub(crate) fn first_punch_force(&self) -> Option<&PunchForce> {
+        self.punch_forces.iter().flatten().next()
+    }
+
     pub(crate) fn punch_force_of(&mut self, body: BodyId) -> Option<&mut PunchForce> {
         if let Some(limb) = self.bodies.iter().position(|own| *own == body) {
             return self.punch_forces[limb].as_mut();

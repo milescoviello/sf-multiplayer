@@ -10,6 +10,7 @@ use sf_incontrol::{Input, InputManager, Platform, TwoAxisInputControl, submit_an
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Scene};
 use sf_maps::editor::CustomLevel;
+use sf_protocol::SteamId;
 use sf_stage::Frame;
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -23,12 +24,12 @@ use crate::boss_bars::BossBars;
 use crate::event_system::{InputButton, Mouse};
 use crate::fight::Fight;
 use crate::keys::Key;
+use crate::link::Role;
 use crate::loading_screen::LoadingScreen;
 use crate::loading_screen_manager::LoadingRequest;
 use crate::local::{JoinEvent, Joins, KEYBOARD_JOIN_KEYS, LocalDevice};
 use crate::local_match::LocalMatch;
 use crate::match_view::{MapTurn, MatchView};
-use crate::net::Role;
 use crate::online::Online;
 use crate::online_room::OnlineRoom;
 use crate::options::Options;
@@ -75,7 +76,6 @@ struct Viewer {
     stopwatch: Option<Stopwatch>,
     frames_drawn: usize,
     replay: Option<Replay>,
-    replay_sink: Option<std::net::UdpSocket>,
     pause_manager: Option<PauseManager>,
     input: UnityInput,
     input_manager: InputManager,
@@ -110,7 +110,6 @@ impl Viewer {
             stopwatch: None,
             frames_drawn: 0,
             replay: None,
-            replay_sink: None,
             pause_manager: None,
             input: UnityInput::default(),
             input_manager: InputManager::new(Platform::new("Windows 10", 0), &UnityInput::default()),
@@ -141,12 +140,12 @@ pub fn run(game_data: &Path, level: u32, speaker: Option<Speaker>) -> Result<(),
 pub fn go_online(
     game_data: &Path,
     lobby: (SocketAddr, &str),
-    steam_id: u64,
+    own: SteamId,
     role: Role,
     speaker: Option<Speaker>,
 ) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
-    let online = Online::open(&mut art, game_data, lobby, steam_id, role)?;
+    let online = Online::open(&mut art, game_data, lobby, own, role)?;
     let mut viewer = Viewer::new(game_data, art, 0, Some(online), speaker);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
@@ -154,13 +153,10 @@ pub fn go_online(
 
 pub fn go_replay(game_data: &Path, path: &Path, speaker: Option<Speaker>) -> Result<(), Box<dyn Error>> {
     let mut art = Art::open(game_data)?;
-    let sink = std::net::UdpSocket::bind("127.0.0.1:0")?;
-    let server = sink.local_addr()?;
-    let online = Online::open(&mut art, game_data, (server, "REPLAY"), 0, Role::OnlyWatches)?;
     let replay = Replay::open(path)?;
+    let online = Online::of_a_replay(&mut art, game_data, &replay)?;
     let mut viewer = Viewer::new(game_data, art, 0, Some(online), speaker);
     viewer.replay = Some(replay);
-    viewer.replay_sink = Some(sink);
     EventLoop::new()?.run_app(&mut viewer)?;
     viewer.error.map_or(Ok(()), Err)
 }
@@ -337,7 +333,7 @@ fn played<'a>(
     local_match: &'a mut Option<LocalMatch>,
 ) -> Option<(&'a mut MatchView, &'a Game)> {
     match (online, local_match) {
-        (Some(online), _) => Some((&mut online.view, &online.arena.game)),
+        (Some(online), _) => Some((&mut online.view, &online.game)),
         (None, Some(local_match)) => Some((&mut local_match.view, &local_match.game)),
         (None, None) => None,
     }
@@ -440,12 +436,10 @@ impl Viewer {
         let seconds = if self.album.is_some() { FRAME_OF_A_RECORDING } else { since_the_last };
         open.last_frame = Instant::now();
         self.speaker.iter().for_each(|speaker| speaker.music_state(in_menu, paused, pace));
-        if let Some(replay) = &mut self.replay {
-            for datagram in replay.step() {
-                if let Some(online) = &mut self.online {
-                    online.replay_datagram(&datagram)?;
-                }
-            }
+        if let (Some(replay), Some(online)) = (&mut self.replay, &mut self.online)
+            && online.has_a_seat()
+        {
+            replay.step().iter().for_each(|datagram| online.hear(datagram));
         }
         let under_the_mouse = open.place_under(self.cursor);
         self.look_at(under_the_mouse);
@@ -575,10 +569,8 @@ impl Viewer {
             match request {
                 LoadingRequest::RestartGame => self.restart()?,
                 LoadingRequest::ActivateGameOverlayToWebPage(page) => println!("help is at {page}"),
-                LoadingRequest::Disconnect
-                | LoadingRequest::PlayPart
-                | LoadingRequest::StopPart
-                | LoadingRequest::PlayCrossPart => {}
+                LoadingRequest::Disconnect => self.online.iter_mut().try_for_each(Online::leave)?,
+                LoadingRequest::PlayPart | LoadingRequest::StopPart | LoadingRequest::PlayCrossPart => {}
             }
         }
         Ok(())
@@ -661,7 +653,7 @@ impl Viewer {
     fn check_options(&mut self) {
         let Some(menu) = &mut self.pause_manager else { return };
         let played_with = match (&mut self.online, &mut self.local_match) {
-            (Some(online), _) => Some(&mut online.arena.game.options),
+            (Some(online), _) => Some(&mut online.game.options),
             (None, Some(local_match)) => Some(&mut local_match.game.options),
             (None, None) => None,
         };
@@ -836,8 +828,6 @@ impl ApplicationHandler for Viewer {
     }
 
     fn about_to_wait(&mut self, events: &ActiveEventLoop) {
-        let result = self.online.as_mut().map_or(Ok(()), Online::receive);
-        self.stop_on(result, events);
         let pad_events = self.joins.as_mut().map_or(Vec::new(), Joins::events);
         for event in pad_events {
             match event {

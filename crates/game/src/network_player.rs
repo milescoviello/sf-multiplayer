@@ -1,9 +1,7 @@
-use sf_characters::{HealthHandler, Limb, PushKind, Report};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::lerp;
 
 use crate::callback::Thrown;
-use crate::controller_handler::Controller;
 use crate::game::Game;
 use crate::multiplayer_manager::elsewhere::Elsewhere;
 
@@ -153,47 +151,6 @@ pub fn set_active(game: &mut impl Elsewhere, player: usize, is_active: bool) {
 }
 
 impl Game {
-    pub fn listens(&self, player: &Controller) -> bool {
-        let is_dead = self.brawl.fighters[player.fighter].info.is_dead;
-        !is_dead && self.network_players.get(&player.fighter).is_some_and(|own| own.is_active)
-    }
-
-    pub fn sync_client_state(&mut self, player_id: usize, place: Vec3, report: Report) {
-        let Some(player) = self.controller_handler.player_with_id(player_id) else { return };
-        if !self.listens(player) {
-            return;
-        }
-        let root = self.brawl.place_of_the_root(player.fighter);
-        let fighter = &mut self.brawl.fighters[player.fighter];
-        let Some(own) = self.network_players.get_mut(&player.fighter) else { return };
-        if !std::mem::replace(&mut own.has_recieved_first_package, true) {
-            fighter.hold(&self.brawl.anatomy, &mut self.stage, false);
-        }
-        own.is_lerping = true;
-        own.end_pos = root + (place - fighter.rig_average(&self.stage.scene));
-        fighter.hear(report);
-    }
-
-    pub fn sync_client_health(&mut self, player_id: usize, damage: f32, attacker: usize) {
-        let Some(player) = self.controller_handler.player_with_id(player_id) else { return };
-        if self.listens(player) {
-            let target = player.fighter;
-            let attacker = self.controller_handler.player_with_id(attacker).map(|attacker| attacker.fighter);
-            HealthHandler::take_damage_from_network(&mut self.brawl, &mut self.stage, target, damage, attacker);
-        }
-    }
-
-    pub fn sync_client_force_added(&mut self, player_id: usize, limb: Limb, force: Vec3, kind: PushKind) {
-        let Some(player) = self.controller_handler.player_with_id(player_id) else { return };
-        if !self.listens(player) {
-            return;
-        }
-        self.brawl.fighters[player.fighter].push(&mut self.stage.scene, limb, force, kind);
-        if let Some(own) = self.network_players.get_mut(&player.fighter) {
-            own.dont_sync_for_frames = 1;
-        }
-    }
-
     pub(crate) fn set_active(&mut self, fighter: usize, is_active: bool) {
         if self.network_players.contains_key(&fighter) {
             set_active(self, fighter, is_active);

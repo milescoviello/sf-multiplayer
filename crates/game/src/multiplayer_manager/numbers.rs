@@ -120,6 +120,10 @@ impl MultiplayerManager {
         self.map_data_objects.push((node, position));
     }
 
+    pub fn map_data_objects(&self) -> &[(usize, [f32; 2])] {
+        &self.map_data_objects
+    }
+
     pub(super) fn get_object_to_sync(&self, position: [f32; 2]) -> Option<usize> {
         let is_there = |own: &[f32; 2]| own.map(f32::to_bits) == position.map(f32::to_bits);
         self.map_data_objects.iter().find(|(_, own)| is_there(own)).map(|(node, _)| *node)

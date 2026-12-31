@@ -2,13 +2,29 @@ use std::io;
 use std::path::Path;
 use std::time::Instant;
 
-use sf_protocol::{MsgType, Packet};
+use sf_protocol::{MsgType, Packet, SteamId};
 
 #[derive(Debug)]
 pub struct Replay {
+    pub roster: Vec<(u8, SteamId)>,
+    pub options: [u8; 4],
     records: Vec<(f64, Vec<u8>)>,
     next: usize,
     started: Option<Instant>,
+}
+
+fn field<'a>(header: &'a str, name: &str) -> &'a str {
+    let mut fields = header.split(';').filter_map(|field| field.split_once('='));
+    fields.find(|(own, _)| *own == name).map_or("", |(_, value)| value)
+}
+
+fn roster_in(header: &str) -> Vec<(u8, SteamId)> {
+    let seats = field(header, "roster").split(',').filter_map(|seat| seat.split_once(':'));
+    seats.filter_map(|(seat, user)| Some((seat.parse().ok()?, SteamId(user.parse().ok()?)))).collect()
+}
+
+fn options_in(header: &str) -> [u8; 4] {
+    u32::from_str_radix(field(header, "options"), 16).unwrap_or_default().to_be_bytes()
 }
 
 impl Replay {
@@ -27,6 +43,7 @@ impl Replay {
             .position(|byte| *byte == b'\n')
             .map(|position| magic_end + 1 + position)
             .ok_or_else(|| io::Error::other("replay has no header"))?;
+        let header = String::from_utf8_lossy(&bytes[magic_end + 1..header_end]).into_owned();
         let mut pos = header_end + 1;
         let mut records = Vec::new();
         while pos < bytes.len() {
@@ -46,7 +63,7 @@ impl Replay {
             records.push((seconds, packet.encode(0)));
             pos += length;
         }
-        Ok(Self { records, next: 0, started: None })
+        Ok(Self { roster: roster_in(&header), options: options_in(&header), records, next: 0, started: None })
     }
 
     pub fn step(&mut self) -> Vec<Vec<u8>> {
@@ -72,14 +89,14 @@ impl Replay {
 
 #[cfg(test)]
 mod tests {
-    use sf_protocol::{MsgType, Packet};
+    use sf_protocol::{MsgType, Packet, SteamId};
 
     use super::Replay;
 
     fn replay_file() -> (std::path::PathBuf, Vec<u8>) {
         let body = [1, 2, 3];
         let packet = Packet::new(MsgType::MAP_CHANGE, &body).from_user(7).on(2);
-        let mut bytes = b"SFRP1\ntest header\n".to_vec();
+        let mut bytes = b"SFRP1\nlobby=MAIN;scene=6;options=00010203;roster=0:11,2:13\n".to_vec();
         bytes.extend_from_slice(&0_u32.to_le_bytes());
         bytes.push(MsgType::MAP_CHANGE.0);
         bytes.push(2);
@@ -96,6 +113,10 @@ mod tests {
         let (path, expected) = replay_file();
         let mut replay = Replay::open(&path).expect("replay opens");
         assert!(!replay.finished());
+        assert_eq!(
+            (replay.roster.as_slice(), replay.options),
+            (&[(0, SteamId(11)), (2, SteamId(13))][..], [0, 1, 2, 3])
+        );
         assert_eq!(replay.step(), vec![expected]);
         assert!(replay.finished());
         replay.restart();

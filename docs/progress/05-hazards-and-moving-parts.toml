@@ -103,5 +103,5 @@ scripts = ["LevelSelection", "MapInfo", "NetworkSyncableObject", "GameManager", 
 "MultiplayerManager" = "crates/lobby/src/lobby.rs#impl Lobby"
 "P2PPackageHandler" = "crates/protocol/src/msg.rs#PLAYER_UPDATE"
 "SyncableObjectManager" = "crates/lobby/src/snapshot.rs#fn "
-"NetworkPlayer" = "crates/client/src/own.rs#fn pass_on"
+"NetworkPlayer" = "test:both_games_see_where_the_others_run"
 "ConnectedClientData" = "crates/lobby/src/clients.rs#pub struct Client"

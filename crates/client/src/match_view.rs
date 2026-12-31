@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use sf_characters::{MAP, News, START};
 use sf_game::{Game, Happening, OnScreen, Passed};
 use sf_maps::{GameMap, NodeId, Part};
@@ -6,7 +6,8 @@ use sf_physics::math::vec3;
 use sf_stage::{Frame, Happening as Heard};
 
 use crate::announcer::Announcer;
-use crate::fight::{Fight, drawn, placed};
+use crate::fight::{Fight, drawn, flat, placed};
+use crate::gestures::Gesture;
 use crate::hums::MapHums;
 use crate::noises::{Hum, Noise, Sounding};
 use crate::painter::{Loose, MapNow};
@@ -168,6 +169,7 @@ impl MatchView {
                 None
             }
             Happening::OnScreen(ref what) => {
+                self.show_what_a_message_did(game, what);
                 self.on_the_loading_screen.push(what.clone());
                 None
             }
@@ -179,6 +181,29 @@ impl MatchView {
                 }
                 None
             }
+        }
+    }
+
+    fn show_what_a_message_did(&mut self, game: &Game, what: &OnScreen) {
+        let fight = Fight::of(game);
+        match what {
+            OnScreen::Bleeds { player, place, toward } => {
+                let Some(slot) = fight.slot_of(*player) else { return };
+                self.show.gesture(slot, Gesture::IsPunchedFar { at: drawn(*place), toward: flat(*toward) });
+            }
+            OnScreen::Falls { player, rotation, place } => {
+                let Some(slot) = fight.slot_of(*player) else { return };
+                let turn = Quat::from_array(*rotation);
+                self.show.gesture(slot, Gesture::FallsOut { at: drawn(*place), turn });
+            }
+            OnScreen::Blocks { player } => {
+                fight.slot_of(*player).into_iter().for_each(|slot| self.show.block(&fight, slot));
+            }
+            OnScreen::Talks { player, text } => {
+                let Some(slot) = fight.slot_of(*player) else { return };
+                self.show.talk(slot, text);
+            }
+            _ => {}
         }
     }
 

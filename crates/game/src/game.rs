@@ -274,7 +274,7 @@ impl Game {
             self.brawl.fighters[player.fighter].input = player.input;
         }
         self.tell_the_fight_what_is_on();
-        self.move_the_synced_objects(seconds);
+        self.update_the_synced_objects(seconds);
         self.update_the_online_boxes(seconds);
         self.multiplayer_manager.packet_handler.statistics.update(seconds);
         let moment = Moment { seconds, real_seconds: self.unscaled_seconds };

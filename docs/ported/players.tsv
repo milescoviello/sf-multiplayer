@@ -182,7 +182,7 @@ GrabHandler.FixedUpdate	port	crates/characters/src/grab_handler.rs::GrabHandler:
 WeaponPickUp..ctor	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the values a script starts with	alike in matches/three-maps-weapons
 WeaponPickUp.Awake	inline	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::awake	the network hears of weapons on a map from Game::note_what_the_map_shares
 WeaponPickUp.InitGroundWeapon	inline	crates/stage/src/scripts/weapon_pick_up.rs::WeaponPickUp::new	calls Awake for weapons that lie on a map
-WeaponPickUp.InitNetwork	inline	crates/client/src/weapons.rs::Weapons::add	missing: the number is kept beside the weapon
+WeaponPickUp.InitNetwork	port	crates/game/src/elsewhere/mod.rs#init_network	the number is kept beside the weapon
 WeaponPickUp.InsertIntoBlackHole	port	crates/characters/src/black_hole.rs::Brawl::insert_into_black_hole		alike in matches/black-hole-weapons
 WeaponPickUp.Throw	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::throw		alike in arms/*
 WeaponPickUp.OnDestroy	port	crates/client/src/speaker.rs::Speaker::boss_weapon_is_gone	told by News::BossWeaponIsGone, also when the map leaves with the weapon
@@ -191,15 +191,15 @@ WeaponPickUp.EnableCollidersForThrower	port	crates/characters/src/weapon_pick_up
 WeaponPickUp.Update	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::update		alike in matches/three-maps-weapons
 WeaponPickUp.DelayBy	port	crates/characters/src/weapon_pick_up.rs::WeaponPickUp::delay_by	online only
 WeaponPickUp.ChangeToPresent	own	crates/game/src/game_manager.rs::Game::spawn_random_weapon	missing: the present itself in place of the weapon
-Controller..cctor	inline	crates/client/src/own.rs::Hands::new	the mouse aims from the start
+Controller..cctor	inline	crates/client/src/hands.rs::Hands::new	the mouse aims from the start
 Controller.Start	inline	crates/characters/src/fighter/mod.rs::Fighter::new	missing: a computer player, the memory for the achievements
 Controller.UserAim	port	crates/characters/src/controller.rs::Controller::user_aim	no recording aims with a mouse
 Controller.RotateTowardsMouse	inline	crates/characters/src/controller.rs::Controller::user_aim	the client finds the place under the mouse
 Controller.SetNewLookRotation	port	crates/characters/src/controller.rs::Controller::set_new_look_rotation	what other players report
-Controller.get_LookRotation	inline	crates/characters/src/fighter/remote.rs::Fighter::tell	what the player reports to others
+Controller.get_LookRotation	inline	crates/game/src/elsewhere/body.rs#look_rotation	what the player reports to others
 Controller.SetCollision	port	crates/characters/src/fighter/remote.rs::Fighter::set_collision		alike in matches/three-maps-players
-Controller.TakeLocalControl	inline	crates/game/src/multiplayer_manager.rs::Game::on_player_spawned	missing: the actions of the device
-Controller.get_PlayerActions	inline	crates/client/src/own.rs::Hands::act	missing: keys the player chose
+Controller.TakeLocalControl	port	crates/game/src/elsewhere/mod.rs#take_local_control	
+Controller.get_PlayerActions	inline	crates/client/src/hands.rs::Hands::act	missing: keys the player chose
 Controller.LateUpdate	missing		nobody is kicked: CheckForInput always says yes
 Controller.CheckForKick	missing		nobody is kicked: CheckForInput always says yes
 Controller.CheckForInput	missing		nobody is kicked: it always says yes

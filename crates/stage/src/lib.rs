@@ -10,7 +10,7 @@ mod scripts;
 
 pub use arrival::Cue;
 pub use awake_draws::draws_of_a_copy;
-pub use guest::{Guided, map_info_of_an_animation, rounded_key, stand_up, turned_toward};
+pub use guest::{map_info_of_an_animation, rounded_key, stand_up, turned_toward};
 pub use level::{Frame, Happening, Level, Look, Luck, MapSound, Materials, State};
 pub use people::People;
 pub use picture_noise::PictureNoise;

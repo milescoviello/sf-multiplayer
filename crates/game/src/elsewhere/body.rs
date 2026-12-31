@@ -174,7 +174,7 @@ impl Body for Game {
     }
 
     fn play_punch_sound(&mut self, player: usize) {
-        self.show(OnScreen::IsPunched { player });
+        self.brawl.play_punch_sound(&mut self.stage, player);
     }
 
     fn shows_chat(&self) -> bool {
@@ -187,6 +187,8 @@ impl Body for Game {
     }
 
     fn talk(&mut self, player: usize, text: &str) {
+        const SHAKE: Vec3 = Vec3 { x: 0.0, y: 0.3, z: 0.0 };
+        self.brawl.shakes.push(SHAKE);
         self.show(OnScreen::Talks { player, text: text.into() });
     }
 
