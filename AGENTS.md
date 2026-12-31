@@ -75,8 +75,8 @@ stale is not ready to merge.
   `sf-progress todo CLASS` lists only what is really open.
 - Automatic same-name matches are candidates, not bit-for-bit proof. `Done` requires a bit-for-bit comparison; `Runs` means
   a port, inline version, or name match without that proof; `Open` means missing, own, or unmatched. Every unfinished method
-  stays open. `Uncalled` is a method without a counterpart that nothing in the game calls: it has a number of its own, and
-  counts as neither done nor open. The final goal is every game method ported one-to-one and bit for bit.
+  stays open, also one that nothing in the game calls: it is ported like any other. There is no state beside these three.
+  The final goal is every game method ported one-to-one and bit for bit.
 - The tool judges what has no code of its own without a row: a method that is empty in the game is `Done`, what the compiler
   makes around a coroutine has the state of its `MoveNext`, and a type without methods is `Done` when ours has it beside
   the same class.

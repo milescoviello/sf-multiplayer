@@ -9,12 +9,11 @@ pub const TYPE_REF: usize = 1;
 pub const TYPE_DEF: usize = 2;
 pub const FIELD: usize = 4;
 pub const METHOD_DEF: usize = 6;
-pub const MEMBER_REF: usize = 10;
-pub const CUSTOM_ATTRIBUTE: usize = 12;
+const MEMBER_REF: usize = 10;
+const CUSTOM_ATTRIBUTE: usize = 12;
 pub const TYPE_SPEC: usize = 27;
 const ASSEMBLY_REF: usize = 35;
 const NESTED_CLASS: usize = 41;
-pub const METHOD_SPEC: usize = 43;
 
 #[derive(Clone, Copy)]
 enum Column {
@@ -32,12 +31,12 @@ use Column::{Blob, Coded, Guid, Row, Text, U16, U32};
 const NONE: usize = usize::MAX;
 const TYPE_DEF_OR_REF: &[usize] = &[TYPE_DEF, TYPE_REF, TYPE_SPEC];
 const HAS_CONSTANT: &[usize] = &[FIELD, 8, 23];
-pub const HAS_ATTRIBUTE: &[usize] =
+const HAS_ATTRIBUTE: &[usize] =
     &[6, FIELD, TYPE_REF, TYPE_DEF, 8, 9, 10, 0, 14, 23, 20, 17, 26, TYPE_SPEC, 32, 35, 38, 39, 40, 42, 44, 43];
-pub const MEMBER_PARENT: &[usize] = &[TYPE_DEF, TYPE_REF, 26, 6, TYPE_SPEC];
-pub const METHOD_DEF_OR_REF: &[usize] = &[6, MEMBER_REF];
+const MEMBER_PARENT: &[usize] = &[TYPE_DEF, TYPE_REF, 26, 6, TYPE_SPEC];
+const METHOD_DEF_OR_REF: &[usize] = &[6, MEMBER_REF];
 const IMPLEMENTATION: &[usize] = &[38, ASSEMBLY_REF, 39];
-pub const ATTRIBUTE_TYPE: &[usize] = &[NONE, NONE, 6, MEMBER_REF, NONE];
+const ATTRIBUTE_TYPE: &[usize] = &[NONE, NONE, 6, MEMBER_REF, NONE];
 const RESOLUTION_SCOPE: &[usize] = &[0, 26, ASSEMBLY_REF, TYPE_REF];
 
 fn columns(table: usize) -> &'static [Column] {
@@ -81,8 +80,6 @@ fn columns(table: usize) -> &'static [Column] {
         39 => &[U32, U32, Text, Text, Coded(IMPLEMENTATION)],
         40 => &[U32, U32, Text, Coded(IMPLEMENTATION)],
         NESTED_CLASS => &[Row(TYPE_DEF), Row(TYPE_DEF)],
-        42 => &[U16, U16, Coded(&[TYPE_DEF, 6]), Text],
-        METHOD_SPEC => &[Coded(METHOD_DEF_OR_REF), Blob],
         _ => &[],
     }
 }

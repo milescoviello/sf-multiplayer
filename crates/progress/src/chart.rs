@@ -13,9 +13,7 @@ const CODE_MAP: f64 = 380.0;
 pub const BACKGROUND: &str = "#0d1117";
 pub const DONE: &str = "#2ea043";
 pub const RUNS: &str = "#d29922";
-pub const UNCALLED: &str = "#1f6feb";
 pub const OPEN: &str = "#6e7681";
-const NEVER_CALLED: &str = "never called in the game";
 const GAME_WORDS: [&str; 3] = ["the same bit for bit", "run, not bit for bit yet", "not yet"];
 const OTHER_WORDS: [&str; 3] = ["the same picture, or work by their own test", "there, not proven yet", "not yet"];
 const CODE_WORDS: [&str; 3] = ["ported and the same as in the game", "ported", "no counterpart named yet"];
@@ -26,7 +24,6 @@ pub fn color(state: State) -> &'static str {
     match state {
         State::Done => DONE,
         State::Runs => RUNS,
-        State::Uncalled => UNCALLED,
         State::Open => OPEN,
     }
 }
@@ -65,25 +62,16 @@ pub fn opened(width: f64, height: f64) -> String {
 }
 
 fn bar(svg: &mut String, y: f64, title: &str, count: Count, meanings: [&str; 3]) {
-    let Count { done, runs, uncalled, all } = count;
-    let [is_done, is_running, is_open] = meanings;
+    let Count { done, runs, all } = count;
     text(svg, GAP, y + 26.0, 18, &format!("{title}: {done} of {all}"));
     let bar = Area { x: GAP, y: y + 40.0, width: WIDTH - 2.0 * GAP, height: 16.0 };
     let share = |part: usize| bar.width * part as f64 / all.max(1) as f64;
     rectangle(svg, bar, OPEN);
-    rectangle(svg, Area { width: share(done + runs + uncalled), ..bar }, UNCALLED);
     rectangle(svg, Area { width: share(done + runs), ..bar }, RUNS);
     rectangle(svg, Area { width: share(done), ..bar }, DONE);
     let mut x = GAP;
-    let states = [
-        (State::Done, done, is_done),
-        (State::Runs, runs, is_running),
-        (State::Open, count.open(), is_open),
-        (State::Uncalled, uncalled, NEVER_CALLED),
-    ];
-    for (state, number, meaning) in
-        states.into_iter().filter(|(state, number, _)| *state != State::Uncalled || *number > 0)
-    {
+    let states = [(State::Done, done), (State::Runs, runs), (State::Open, count.open())];
+    for ((state, number), meaning) in states.into_iter().zip(meanings) {
         let words = format!("{number} {meaning}");
         rectangle(svg, Area { x, y: y + 67.0, width: 12.0, height: 12.0 }, color(state));
         text(svg, x + 18.0, y + 78.0, 13, &words);
@@ -92,11 +80,10 @@ fn bar(svg: &mut String, y: f64, title: &str, count: Count, meanings: [&str; 3])
 }
 
 fn draw_section(svg: &mut String, section: &Section, area: Area) {
-    let Count { done, runs, uncalled, all } = Count::of(&section.groups);
+    let Count { done, runs, all } = Count::of(&section.groups);
     let [is_done, is_running] = section.kind.short_words();
     let running = if runs == 0 { String::new() } else { format!(", {runs} {is_running}") };
-    let uncalled = if uncalled == 0 { String::new() } else { format!(", {uncalled} {NEVER_CALLED}") };
-    let done = format!("{}: {done} of {all} {is_done}{running}{uncalled}", section.title);
+    let done = format!("{}: {done} of {all} {is_done}{running}", section.title);
     text(svg, area.x, area.y + 20.0, 15, &done);
     let mut groups: Vec<&Group> = section.groups.iter().collect();
     groups.sort_by_key(|group| std::cmp::Reverse(group.parts.len()));

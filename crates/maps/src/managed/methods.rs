@@ -1,19 +1,13 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
-use super::calls::Calls;
 use super::metadata::{Assembly, METHOD_DEF, TYPE_DEF, Tables, metadata};
 use super::words::body;
 use crate::unity::Result;
 
 const NAMESPACES_OF_THE_GAME: [&str; 3] = ["", "LevelEditor", "Landfall.Network.Sockets"];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Method {
-    pub bytes: usize,
-    pub is_called: bool,
-}
-
-pub type Methods = BTreeMap<String, BTreeMap<String, Method>>;
+type BytesByMethod = BTreeMap<String, usize>;
+pub type Methods = BTreeMap<String, BytesByMethod>;
 
 fn nested_name(assembly: &Assembly, class: usize) -> String {
     let mut name = assembly.types[class].name.clone();
@@ -47,8 +41,7 @@ fn class_name(assembly: &Assembly, class: usize) -> String {
     }
 }
 
-pub fn methods(file: &[u8], names_elsewhere: HashSet<String>) -> Result<Methods> {
-    let calls = Calls::read(file, names_elsewhere)?;
+pub fn methods(file: &[u8]) -> Result<Methods> {
     let (assembly, tables) = (Assembly::parse(file)?, Tables::open(metadata(file)?)?);
     let mut short_names: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for class in 0..assembly.types.len() {
@@ -70,11 +63,10 @@ pub fn methods(file: &[u8], names_elsewhere: HashSet<String>) -> Result<Methods>
         for row in first..end {
             let [address, _, _, text] = tables.row(METHOD_DEF, row - 1)?;
             let method = tables.heaps.text(text)?;
-            let bytes = if address == 0 { 0 } else { body(file, address)?.len() };
-            let is_called = calls.knows(row, &method);
+            let size = if address == 0 { 0 } else { body(file, address)?.len() };
             let names = (1..).map(|number| if number == 1 { method.clone() } else { format!("{method}#{number}") });
             let free = names.into_iter().find(|name| !own.contains_key(name)).unwrap_or_default();
-            own.insert(free, Method { bytes, is_called });
+            own.insert(free, size);
         }
     }
     Ok(found)

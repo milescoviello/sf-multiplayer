@@ -28,7 +28,7 @@ AnimationInfo	.ctor:84
 AnimationInfo.AnimationType
 AnimationInfo.Direction
 AnimationSegment	.ctor:7 Start:1 Update:1
-AnimationSequence	.ctor:21 Play:16 Play#2:8 PlayAnimations:15:uncalled PlayCloseAnimations:15 PlayOpenAnimations:15 Update:71
+AnimationSequence	.ctor:21 Play:16 Play#2:8 PlayAnimations:15 PlayCloseAnimations:15 PlayOpenAnimations:15 Update:71
 AnimationSequence.<PlayAnimations>c__Iterator0	.ctor:7 Dispose:15 MoveNext:243 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 AnimationSequence.<PlayCloseAnimations>c__Iterator2	.ctor:7 Dispose:15 MoveNext:270 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 AnimationSequence.<PlayOpenAnimations>c__Iterator1	.ctor:7 Dispose:15 MoveNext:243 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
@@ -47,7 +47,7 @@ BasicExample.BasicExample	.ctor:7 Update:179
 Billboard	.ctor:7 LateUpdate:27 Start:1
 BindingsExample.BindingsExample	.ctor:7 LoadBindings:49 OnApplicationQuit:6 OnDisable:12 OnEnable:18 OnGUI:806 SaveBindings:34 Start:13 Update:193
 BindingsExample.PlayerActions	.ctor:145 <CreateWithDefaultBindings>m__0:37 <CreateWithDefaultBindings>m__1:33 <CreateWithDefaultBindings>m__2:22 CreateWithDefaultBindings:515
-BlackHole	.ctor:7 AddRunTimeWeapon:30 FixedUpdate:1059 OnDisabled:53:uncalled OnMatchEnded:172 Start:141
+BlackHole	.ctor:7 AddRunTimeWeapon:30 FixedUpdate:1059 OnDisabled:53 OnMatchEnded:172 Start:141
 Blink	.ctor:7 DoBlink:97 Go:183 LeaveTrail:223 Start:23 Update:1
 BlinkObject	.ctor:7 Start:1 Update:135
 BlockAnimation	.ctor:29 Start:45 Update:566
@@ -67,22 +67,22 @@ BossHealth.<ShowDamage>c__Iterator0	.ctor:7 Dispose:15 MoveNext:507 Reset:6 Syst
 BossTimer	.ctor:7 ConnectWeapon:98 Start:23 Update:212
 BowHandler	.ctor:18 FixedUpdate:19 Start:13 Update:426
 ByteFloat	.ctor:66 get_Value:7
-ByteVector2	.ctor:145 .ctor#2:115 .ctor#3:124 .ctor#4:32 ToVector3:48 get_UsingBigNumbers:7:uncalled get_X:7 get_Y:7
+ByteVector2	.ctor:145 .ctor#2:115 .ctor#3:124 .ctor#4:32 ToVector3:48 get_UsingBigNumbers:7 get_X:7 get_Y:7
 CameraColor	.ctor:7 Start:13 Update:61
 ChainSounds	.ctor:18 Start:41 Update:190
 CharacterActions	.cctor:374 .ctor:317 AddControllerBindings:228 CreateWithAnyBindings:469 CreateWithControllerBindings:21 CreateWithKeyBoardMouseBindings:413 GetDefaultKeybindingString:128 GetKeybinding:154 GetKeybindingString:137 IsAnyKeybindPressed:91 IsKeybindPressed:90 IsPrefAnyOfKeys:138 RebindAction:736 ResetKeybindings:53 ResetKeybindingsAndClear:379 SaveKeybinding:195 SetInputType:8 SetupBind:19 SetupBind#2:167 SetupBinds:57 UpdateKeyInPref:55 get_InputType:72 get_JumpWasPressed:54
 CharacterInformation	.ctor:40 CheckIfGrounded:173 Fall:9 FixedUpdate:377 Start:138
-CharacterStats	.ctor:7 Awake:1 GetString:300 SetRandomStats:71:uncalled
+CharacterStats	.ctor:7 Awake:1 GetString:300 SetRandomStats:71
 ChatController	.ctor:7 AddToChatOutput:199 OnDisable:29 OnEnable:29
 ChatHandler	.ctor:7 Start:1 Update:1
 ChatManager	.cctor:1 .ctor:18 Awake:18 ReplaceUnacceptableWords:15 SendChatMessage:29 Start:122 StartTyping:47 StopTyping:114 Talk:141 Update:266
 CheckDynamicCollision	.ctor:7 EnableObjectColliders:70 OnCollisionEnter:260 SearchForAllComponentsInHierarchy:84 Start:137
 CheckForGroundCollision	.ctor:7 Collide:803 FixedUpdate:31 OnCollisionEnter:8 OnCollisionStay:8 Start:198
-ClientStats	.ctor:7 .ctor#2:28 AddDeath:15:uncalled AddKill:41:uncalled Clear:22 get_Deaths:7:uncalled get_Kills:7:uncalled get_Points:7:uncalled
+ClientStats	.ctor:7 .ctor#2:28 AddDeath:15 AddKill:41 Clear:22 get_Deaths:7 get_Kills:7 get_Points:7
 CodeAnimation	.ctor:57 Animation:15 Awake:429 OnDisable:99 OnEnable:25 Play:59 RecieveMapInfo:105 get_IsPlaying:7
 CodeAnimation.<Animation>c__Iterator0	.ctor:7 Dispose:15 MoveNext:852 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 CodeAnimation.AnimationType
-CodeStateAnimation	.ctor:93 Animation1:15 Animation2:15 Start:731 Switch:16:uncalled Update:173
+CodeStateAnimation	.ctor:93 Animation1:15 Animation2:15 Start:731 Switch:16 Update:173
 CodeStateAnimation.<Animation1>c__Iterator0	.ctor:7 Dispose:15 MoveNext:925 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 CodeStateAnimation.<Animation2>c__Iterator1	.ctor:7 Dispose:15 MoveNext:925 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 CodeStateAnimation.AnimationType
@@ -90,26 +90,26 @@ CollisionDamage	.ctor:7 OnCollisionEnter:228 Start:13
 CollisionEvent	.ctor:7 OnCollisionEnter:126 Start:1 Update:19
 CollisionEvent.AcceptedCollisions
 CollisionParticle	.ctor:7 OnCollisionStay:84 Start:13 Update:19
-CombinedMesh	.ctor:43 CancelCombining:8:uncalled Combine:3351 CombiningCancelled:7:uncalled GetObjectCount:12 GetObjectInfo:13 TransformObjInfoMeshVectorsToLocal:369
+CombinedMesh	.ctor:43 CancelCombining:8 Combine:3351 CombiningCancelled:7 GetObjectCount:12 GetObjectInfo:13 TransformObjInfoMeshVectorsToLocal:369
 CombinedMesh.CombineProgressDelegate	.ctor:0 BeginInvoke:0 EndInvoke:0 Invoke:0
 CombinedMesh.EPivotMode
 CombinedMesh.MaterialMeshInfo	.ctor:28
 CombinedMesh.ObjectInfo	.ctor:374
-ConnectedClientData	.ctor:14 SetControl:8:uncalled UpdatePing:138 get_ControlledLocally:39 get_Ping:194 get_PlayerName:12 get_Spawned:13:uncalled get_Stats:24:uncalled set_Stats:8
+ConnectedClientData	.ctor:14 SetControl:8 UpdatePing:138 get_ControlledLocally:39 get_Ping:194 get_PlayerName:12 get_Spawned:13 get_Stats:24 set_Stats:8
 ConnectionErrorType
 ConnectionType
 ConstrainSelectionToChildren	.ctor:7 Awake:1 Select:15 SetSelected:15 Update:92
 ConstrainSelectionToChildren.<SetSelected>c__Iterator0	.ctor:7 Dispose:15 MoveNext:102 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
-Controller	.cctor:7 .ctor:40 ActivateEnergy:13 ApplyMovementState:105 AssignNewDevice:40 Attack:12 CheckForInput:91 CheckForKick:27 Down:1 EndBlock:28 Fly:67 GetMemoryBucket:25 HasFlag:8 IncrementKickTimer:41 Jump:296 KickMySelf:29 LateUpdate:29 Left:47 Move:55 OnDeath:29 OnDisabled:1:uncalled OnFallOut:139 OnKilledEnemy:263 OnKillingSpreeChanged:164 OnMultiKill:57 OnRoundKillCounterChanged:77 OnTakeDamage:77 OnUnloadMap:34 ResetKickTimer:12 Right:47 RotateTowardsMouse:70 SetCollision:189 SetNewLookRotation:46 SetNewMovementType:8 Start:359 StartBlock:54 TakeLocalControl:26 Throw:13 Update:704 UserAim:1020 get_HasControl:7 get_LookRotation:7 get_MovementState:16 get_PlayerActions:7
+Controller	.cctor:7 .ctor:40 ActivateEnergy:13 ApplyMovementState:105 AssignNewDevice:40 Attack:12 CheckForInput:91 CheckForKick:27 Down:1 EndBlock:28 Fly:67 GetMemoryBucket:25 HasFlag:8 IncrementKickTimer:41 Jump:296 KickMySelf:29 LateUpdate:29 Left:47 Move:55 OnDeath:29 OnDisabled:1 OnFallOut:139 OnKilledEnemy:263 OnKillingSpreeChanged:164 OnMultiKill:57 OnRoundKillCounterChanged:77 OnTakeDamage:77 OnUnloadMap:34 ResetKickTimer:12 Right:47 RotateTowardsMouse:70 SetCollision:189 SetNewLookRotation:46 SetNewMovementType:8 Start:359 StartBlock:54 TakeLocalControl:26 Throw:13 Update:704 UserAim:1020 get_HasControl:7 get_LookRotation:7 get_MovementState:16 get_PlayerActions:7
 Controller.EMemoryBucketType
 Controller.MovementStateEnum
-ControllerHandler	.ctor:30 <get_ActivePlayers>m__0:8 Awake:55 CreatePlayer:383 FindPlayerUsingDevice:64 IsPressingKeyBoardButton:99 JoinButtonWasPressedOnDevice:7 OnDeviceDetached:39 RemovePlayer:69 Start:86 ThereIsNoPlayerOnKeyBoard:84 ThereIsNoPlayerUsingDevice:14 Update:131 get_ActivePlayers:50 get_Instance:6 get_players:29 set_players:8:uncalled
+ControllerHandler	.ctor:30 <get_ActivePlayers>m__0:8 Awake:55 CreatePlayer:383 FindPlayerUsingDevice:64 IsPressingKeyBoardButton:99 JoinButtonWasPressedOnDevice:7 OnDeviceDetached:39 RemovePlayer:69 Start:86 ThereIsNoPlayerOnKeyBoard:84 ThereIsNoPlayerUsingDevice:14 Update:131 get_ActivePlayers:50 get_Instance:6 get_players:29 set_players:8
 CountDown	.ctor:18 Count:15 Countdown:14
 CountDown.<Count>c__Iterator0	.ctor:7 Dispose:15 MoveNext:339 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
-Crown	.ctor:7 BeKing:11 ChangeOwner:8:uncalled ResetKing:20 SetCrownLevel:97 SetNewKing:38 Start:1 Update:39
+Crown	.ctor:7 BeKing:11 ChangeOwner:8 ResetKing:20 SetCrownLevel:97 SetNewKing:38 Start:1 Update:39
 Crown.<ChangeOwner>c__Iterator0	.ctor:7 Dispose:15 MoveNext:91 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 CustomLevel	.ctor:19
-CustomLevelWrapper	.ctor:21 get_LevelData:7:uncalled get_PublishID:7:uncalled
+CustomLevelWrapper	.ctor:21 get_LevelData:7 get_PublishID:7
 CustomMapInfoSubscriberHandler	.ctor:19 AssignAuthorText:13 AssignMapText:13 AssignNewMap:342 AssignText:25 Awake:7 DoPunch:85 HideMapInfo:13 HideSubscribe:36 InitReferences:208 ListenForPunches:84 OnSteamUGCQueryCompleted:182 ResetAllPunches:49 ShowMapInfo:13 ShowSubscribe:83 SubscribeTo:23 Update:19 WaitingForLove:22
 CustomMapInfoSubscriberHandler.<WaitingForLove>c__Iterator0	.ctor:7 Dispose:15 MoveNext:138 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 DamageByColor	.ctor:7 Start:1 Update:1
@@ -117,19 +117,19 @@ DamageEvent	.ctor:18 GO:155 Start:13 Update:1
 DamageParticle	.ctor:7 Start:1 Update:1
 DamageType
 DamagerHolder	.ctor:7
-DebugExtensions	CastCenterOnCollision:20 DrawBox:15 DrawBox#2:241 DrawBoxCastBox:225:uncalled DrawBoxCastOnHit:22:uncalled RotatePointAroundPivot:22
+DebugExtensions	CastCenterOnCollision:20 DrawBox:15 DrawBox#2:241 DrawBoxCastBox:225 DrawBoxCastOnHit:22 RotatePointAroundPivot:22
 DebugExtensions.Box	.ctor:16 .ctor#2:144 Rotate:93 get_backBottomLeft:18 get_backBottomRight:18 get_backTopLeft:18 get_backTopRight:18 get_frontBottomLeft:18 get_frontBottomRight:18 get_frontTopLeft:18 get_frontTopRight:18 get_localBackBottomLeft:12 get_localBackBottomRight:12 get_localBackTopLeft:12 get_localBackTopRight:12 get_localFrontBottomLeft:7 get_localFrontBottomRight:7 get_localFrontTopLeft:7 get_localFrontTopRight:7 get_origin:7 set_localFrontBottomLeft:8 set_localFrontBottomRight:8 set_localFrontTopLeft:8 set_localFrontTopRight:8 set_origin:8
 DestroyObject	.ctor:7 GO:12 Start:1 Update:1
 DestructibleObject	.ctor:32
-DestructiblePiece	.ctor:7 Awake:92 Collide:806 NetworkForceDestruction:10 NetworkForceEvent:12:uncalled NetworkForceSimpleDestruction:83:uncalled OnCollisionEnter:181 ReceivedDestruction:143 ReceivedPackage:40 SendDestructMessage:164
+DestructiblePiece	.ctor:7 Awake:92 Collide:806 NetworkForceDestruction:10 NetworkForceEvent:12 NetworkForceSimpleDestruction:83 OnCollisionEnter:181 ReceivedDestruction:143 ReceivedPackage:40 SendDestructMessage:164
 DestructionGroup	.ctor:7 Awake:49
-DialougePanelUI	.ctor:7 <Prompt>m__0:1 AddListeners:85 AddOnClickAction:24 AddOnClickedNoAction:24 Awake:24 GiveChoice:26 GiveChoice#2:20:uncalled GiveChoice#3:18 GiveChoice#4:177 Hide:29 HideAllButtons:52 HideMessage:7:uncalled IsShowing:12 Message:26 OnCancelButtonClicked:50 OnNoButtonClicked:50 OnYesButtonClicked:50 Prompt:63 ResetAllActions:22 Show:29 Start:7 get_Instance:6 get_IsOpen:6 set_IsOpen:7
-DirectoryExtensions	Merge:89:uncalled
-DisableIfNetwork	.ctor:7 Check:7:uncalled OnEnable:78
+DialougePanelUI	.ctor:7 <Prompt>m__0:1 AddListeners:85 AddOnClickAction:24 AddOnClickedNoAction:24 Awake:24 GiveChoice:26 GiveChoice#2:20 GiveChoice#3:18 GiveChoice#4:177 Hide:29 HideAllButtons:52 HideMessage:7 IsShowing:12 Message:26 OnCancelButtonClicked:50 OnNoButtonClicked:50 OnYesButtonClicked:50 Prompt:63 ResetAllActions:22 Show:29 Start:7 get_Instance:6 get_IsOpen:6 set_IsOpen:7
+DirectoryExtensions	Merge:89
+DisableIfNetwork	.ctor:7 Check:7 OnEnable:78
 DisableIfPlayed	.cctor:1 .ctor:7 Start:33 Update:1
 DontBeRude	.ctor:542 CensorString:89
 DontEnableRig	.ctor:7 Start:1 Update:1
-DragHandler	.ctor:7 SetDrag:29:uncalled SetFallenDrag:8 SetFallenDragNow:33:uncalled SetStandingDrag:8 Start:13 Update:261 setDragNow:25
+DragHandler	.ctor:7 SetDrag:29 SetFallenDrag:8 SetFallenDragNow:33 SetStandingDrag:8 Start:13 Update:261 setDragNow:25
 DynamicCam	.ctor:7 FixedUpdate:262 Start:37 Update:278
 EditorCameraHandler	.ctor:7 Awake:7 BackToEditorMode:20 ChangeCameraViewPortCoroutine:22 FillScreen:19 Start:49 get_Instance:6
 EditorCameraHandler.<ChangeCameraViewPortCoroutine>c__Iterator0	.ctor:7 Dispose:15 MoveNext:124 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
@@ -152,10 +152,10 @@ EditorWeaponUI	.ctor:7 <SendGunButton>m__0:20 Awake:28 CloseGunMenu:19 OnGunSele
 EnableAfterFrame	.ctor:7 DoIt:15 Start:14
 EnableAfterFrame.<DoIt>c__Iterator0	.ctor:7 Dispose:15 MoveNext:92 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 EnableAll	.ctor:7 Awake:45 Update:1
-EnableComponent	.ctor:7 Disable:13:uncalled Enable:13:uncalled Start:1 Update:1
+EnableComponent	.ctor:7 Disable:13 Enable:13 Start:1 Update:1
 EnableIfAttacking	.ctor:7 Start:23 Update:46
 EnableObject	.ctor:7 Start:1 Update:54
-EnableObjectEvent	.ctor:7 Disable:13:uncalled Enable:13:uncalled Start:1 Update:1
+EnableObjectEvent	.ctor:7 Disable:13 Enable:13 Start:1 Update:1
 EnableObjectIfActive	.ctor:7 Start:13 Update:46
 EnableObjectsOnAwake	.ctor:7 Awake:39
 EnableObjectsPerPlayer	.ctor:7 Awake:23 RecieveMapInfo:129 Start:194
@@ -173,7 +173,7 @@ ExtendedInputModule	.ctor:7 Awake:13 GetPointerEventData:17
 FadeSprite	.ctor:7 Start:25 Update:359
 FallOutPart	.ctor:7 Start:1 Update:1
 FallingRock	.ctor:7 Fall:119 Go:31 Start:25 Update:1
-Fighting	.ctor:51 ActivateWeapon:20 AddNewProjectilePackage:137 AttachHand:157 Attack:426 Dissarm:94 DoFirstThings:1:uncalled DoPunch:44 DropWeapon:431 FirePackages:43 FixedUpdate:81 GetProjectilePackages:25 GrabWeapon:15 HoldWeaponPosition:38 HoldWeaponRotation:145 NetworkPickUpWeapon:40 NetworkThrowWeapon:715 PackageFireEnumerator:29 PickUpWeapon:170 Punch:244 SetFightState:196 SetMovementAbility:13 SetWeapon:179 Start:345 ThrowWeapon:1093 Update:521 get_CurrentWeaponIndex:7 get_FightState:50
+Fighting	.ctor:51 ActivateWeapon:20 AddNewProjectilePackage:137 AttachHand:157 Attack:426 Dissarm:94 DoFirstThings:1 DoPunch:44 DropWeapon:431 FirePackages:43 FixedUpdate:81 GetProjectilePackages:25 GrabWeapon:15 HoldWeaponPosition:38 HoldWeaponRotation:145 NetworkPickUpWeapon:40 NetworkThrowWeapon:715 PackageFireEnumerator:29 PickUpWeapon:170 Punch:244 SetFightState:196 SetMovementAbility:13 SetWeapon:179 Start:345 ThrowWeapon:1093 Update:521 get_CurrentWeaponIndex:7 get_FightState:50
 Fighting.<DoPunch>c__Iterator1	.ctor:7 Dispose:15 MoveNext:1471 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 Fighting.<GrabWeapon>c__Iterator0	.ctor:7 Dispose:15 MoveNext:458 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 Fighting.<PackageFireEnumerator>c__Iterator2	.ctor:7 Dispose:15 MoveNext:358 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
@@ -186,15 +186,15 @@ FollowTransform	.ctor:40 LateUpdate:231 Start:1
 FootDust	.ctor:7 OnCollisionEnter:141 Start:39 Update:1
 FootParticle	.ctor:7 Start:1 Update:1
 ForceEvent	.ctor:7 GO:149 Start:13 Update:1
-ForceRotation	.ctor:36 Disable:8:uncalled Enable:8:uncalled FixedUpdate:215 Start:13
-FracturedChunk	.ctor:47 Awake:120 ChunkRaycast:90 ComputeRandomConnectionBreaks:46 ComputeRandomConnectionBreaksRecursive:220 ConnectTo:61:uncalled DetachFromObject:226 DisconnectFrom:170:uncalled HandleCollision:686 Impact:267 IsConnectedTo:132 IsDestructibleChunk:71 OnCollisionEnter:70 OnCreateFromFracturedObject:104 OnTriggerEnter:92 RemoveConnectionInfo:185 ResetChunk:158 Update:122 UpdatePreviewDecompositionPosition:104:uncalled
+ForceRotation	.ctor:36 Disable:8 Enable:8 FixedUpdate:215 Start:13
+FracturedChunk	.ctor:47 Awake:120 ChunkRaycast:90 ComputeRandomConnectionBreaks:46 ComputeRandomConnectionBreaksRecursive:220 ConnectTo:61 DetachFromObject:226 DisconnectFrom:170 HandleCollision:686 Impact:267 IsConnectedTo:132 IsDestructibleChunk:71 OnCollisionEnter:70 OnCreateFromFracturedObject:104 OnTriggerEnter:92 RemoveConnectionInfo:185 ResetChunk:158 Update:122 UpdatePreviewDecompositionPosition:104
 FracturedChunk.AdjacencyInfo	.ctor:21
 FracturedChunk.CollisionInfo	.ctor:35
-FracturedObject	.cctor:61 .ctor:487 AddSupportPlane:40:uncalled AreSupportedChunksRecursive:203 Awake:1 CheckDetachNonSupportedChunks:26 CheckDetachNonSupportedChunksInternal:683 CollapseChunks:108:uncalled ComputeChunksMass:122 ComputeChunksRelativeVolume:389 ComputeSupportPlaneIntersections:156 DeleteChunks:117:uncalled Explode:441 Explode#2:411 ExplodeChunks:127:uncalled GetDestructibleChunksInRadius:144 HasDetachedChunks:7:uncalled MarkNonSupportedChunks:82:uncalled NotifyChunkDetach:171 NotifyDetachChunkCollision:82 NotifyDetachChunkCollision#2:190 NotifyFreeChunkCollision:452 NotifyImpact:178 OnCreateFracturedObject:103 OnRenderObject:1 ResetAllChunkVisitedFlags:75 ResetChunks:182:uncalled SetSingleMeshVisibility:138 Start:216 Update:236 get_GizmosMaterial:45:uncalled set_GizmosMaterial:8:uncalled
+FracturedObject	.cctor:61 .ctor:487 AddSupportPlane:40 AreSupportedChunksRecursive:203 Awake:1 CheckDetachNonSupportedChunks:26 CheckDetachNonSupportedChunksInternal:683 CollapseChunks:108 ComputeChunksMass:122 ComputeChunksRelativeVolume:389 ComputeSupportPlaneIntersections:156 DeleteChunks:117 Explode:441 Explode#2:411 ExplodeChunks:127 GetDestructibleChunksInRadius:144 HasDetachedChunks:7 MarkNonSupportedChunks:82 NotifyChunkDetach:171 NotifyDetachChunkCollision:82 NotifyDetachChunkCollision#2:190 NotifyFreeChunkCollision:452 NotifyImpact:178 OnCreateFracturedObject:103 OnRenderObject:1 ResetAllChunkVisitedFlags:75 ResetChunks:182 SetSingleMeshVisibility:138 Start:216 Update:236 get_GizmosMaterial:45 set_GizmosMaterial:8
 FracturedObject.ECCAlgorithm
 FracturedObject.EFracturePattern
 FracturedObject.PrefabInfo	.ctor:58
-GameManager	.cctor:13 .ctor:80 AllButOnePlayersDied:368 Awake:203 CountDownCoroutine:15 DisableAllPlayers:81 DissarmPlayers:137 EnableObjects:107 FindWeaponByIndex:796 FindWeaponIdByName:300 GetCurrentMap:7 GetDefaultBindings:8 GetNextSavedDeviceForNetwork:147 GetPlayersAlive:12 GetWeaponWithIndexAndOverFlow:230 InitAnalytics:44 IsInLobby:44 KillAllPlayers:130 KillAllPlayers#2:110:uncalled KillPlayer:468 LoadMap:22 LoadMapCourotine:15 MovePlayer:29 NetworkAllPlayersDiedButOne:297 OnGUI:1 OnLevelFinishedLoading:18 OnMapSizeChanged:338 PrepareMapForTravel:29 RemoveMap:22 RemovePlayer:14 RestartGame:93 ReviveAllPlayers:81 RevivePlayer:368 SaveDevicesForNextGame:115 SpawnRandomWeapon:470 Start:71 StartCountDown:26 StartCountdownAfterSeconds:22 StartMapSequence:29 StartMatch:534 Update:158 get_Instance:6 get_LastWinner:7 get_SavedDevicesForNetwork:7 get_SpawnedWeapons:7 set_LastWinner:8
+GameManager	.cctor:13 .ctor:80 AllButOnePlayersDied:368 Awake:203 CountDownCoroutine:15 DisableAllPlayers:81 DissarmPlayers:137 EnableObjects:107 FindWeaponByIndex:796 FindWeaponIdByName:300 GetCurrentMap:7 GetDefaultBindings:8 GetNextSavedDeviceForNetwork:147 GetPlayersAlive:12 GetWeaponWithIndexAndOverFlow:230 InitAnalytics:44 IsInLobby:44 KillAllPlayers:130 KillAllPlayers#2:110 KillPlayer:468 LoadMap:22 LoadMapCourotine:15 MovePlayer:29 NetworkAllPlayersDiedButOne:297 OnGUI:1 OnLevelFinishedLoading:18 OnMapSizeChanged:338 PrepareMapForTravel:29 RemoveMap:22 RemovePlayer:14 RestartGame:93 ReviveAllPlayers:81 RevivePlayer:368 SaveDevicesForNextGame:115 SpawnRandomWeapon:470 Start:71 StartCountDown:26 StartCountdownAfterSeconds:22 StartMapSequence:29 StartMatch:534 Update:158 get_Instance:6 get_LastWinner:7 get_SavedDevicesForNetwork:7 get_SpawnedWeapons:7 set_LastWinner:8
 GameManager.<CountDownCoroutine>c__Iterator5	.ctor:7 Dispose:15 MoveNext:183 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 GameManager.<LoadMap>c__Iterator1	.ctor:7 <>m__0:15 Dispose:15 MoveNext:761 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 GameManager.<MovePlayer>c__Iterator6	.ctor:7 Dispose:15 MoveNext:1034 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
@@ -208,11 +208,11 @@ GhostPlatform.<FadeIn>c__Iterator0	.ctor:7 Dispose:15 MoveNext:201 Reset:6 Syste
 GhostPlatform.<FadeOut>c__Iterator1	.ctor:7 Dispose:15 MoveNext:281 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 GhostPlatformSound	.ctor:7 Awake:19 PlaySound:51 Update:19 get_Instance:6
 Glue	.ctor:7 OnCollisionEnter:213 Start:25 Update:185
-GoOnlineWhenTouched	.ctor:7 ConnectionFailed:8:uncalled GoOnline:30 OnCollisionEnter:28
+GoOnlineWhenTouched	.ctor:7 ConnectionFailed:8 GoOnline:30 OnCollisionEnter:28
 God	.ctor:7 Burst:174 PlayDialogues:29 Spawn:150 Start:66 Update:311
 God.<PlayDialogues>c__Iterator0	.ctor:7 Dispose:15 MoveNext:494 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 GodText	.ctor:7
-GrabHandler	.ctor:29 EndGrab:182 FixedUpdate:352 Start:89 StartGrab:193 StartNewGrab:24:uncalled StopGrabbing:7:uncalled Throw:36 ThrowObject:22
+GrabHandler	.ctor:29 EndGrab:182 FixedUpdate:352 Start:89 StartGrab:193 StartNewGrab:24 StopGrabbing:7 Throw:36 ThrowObject:22
 GrabHandler.<ThrowObject>c__Iterator0	.ctor:7 Dispose:15 MoveNext:866 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 Grabber	.ctor:7 LetItGo:28 OnCollisionEnter:585 Start:35 Update:44
 Gravity	.ctor:7 Start:1 Update:74
@@ -252,7 +252,7 @@ InControl.BindingSourceType
 InControl.BuffaloClassicAmazonProfile	.ctor:352
 InControl.BuffaloClassicMacProfile	.ctor:472
 InControl.BuffaloClassicWinProfile	.ctor:472
-InControl.CustomInputDeviceProfile	.cctor:79 .ctor:98 HasJoystickName:2 HasJoystickOrRegexName:2 HasLastResortRegex:2 KeyCodeButton:7:uncalled KeyCodeComboButton:7:uncalled get_IsJoystick:2
+InControl.CustomInputDeviceProfile	.cctor:79 .ctor:98 HasJoystickName:2 HasJoystickOrRegexName:2 HasLastResortRegex:2 KeyCodeButton:7 KeyCodeComboButton:7 get_IsJoystick:2
 InControl.DeviceBindingSource	.ctor:14 .ctor#2:14 Equals:50 Equals#2:44 GetHashCode:21 GetState:26 GetValue:30 Load:13 Save:13 get_BindingSourceType:2 get_Control:7 get_DeviceClass:34 get_DeviceName:53 get_DeviceStyle:34 get_IsValid:65 get_Name:92 set_Control:8
 InControl.DeviceBindingSourceListener	.ctor:7 IsPressed:17 IsPressed#2:14 Listen:151 ListenForControl:132 Reset:15
 InControl.DragAxis
@@ -292,30 +292,30 @@ InControl.HamaBlackForceWinProfile	.ctor:743
 InControl.ICadePluginPath	.ctor:7
 InControl.IInputControl	ClearInputState:0 get_HasChanged:0 get_IsPressed:0 get_WasPressed:0 get_WasReleased:0
 InControl.InControlException	.ctor:7 .ctor#2:8 .ctor#3:9
-InControl.InControlInputModule	.ctor:91 ActivateModule:83 IsModuleSupported:37 Process:79 ProcessMove:68 ProcessTouchEvents:113 SendButtonEventToSelectedObject:122 SendVectorEventToSelectedObject:150 SetVectorRepeatTimer:30 ShouldActivateModule:108 Update:28 UpdateInputState:372 UpdateModule:24 get_CancelAction:7 get_CancelButton:18 get_CancelWasPressed:32 get_Device:19 get_MouseButtonIsPressed:7 get_MouseHasMoved:33 get_MoveAction:7 get_SubmitAction:7 get_SubmitButton:18 get_SubmitWasPressed:32 get_SubmitWasReleased:32 get_VectorHasChanged:18:uncalled get_VectorIsPressed:17 get_VectorIsReleased:17 get_VectorWasPressed:60 set_CancelAction:8:uncalled set_Device:8:uncalled set_MoveAction:8:uncalled set_SubmitAction:8:uncalled
+InControl.InControlInputModule	.ctor:91 ActivateModule:83 IsModuleSupported:37 Process:79 ProcessMove:68 ProcessTouchEvents:113 SendButtonEventToSelectedObject:122 SendVectorEventToSelectedObject:150 SetVectorRepeatTimer:30 ShouldActivateModule:108 Update:28 UpdateInputState:372 UpdateModule:24 get_CancelAction:7 get_CancelButton:18 get_CancelWasPressed:32 get_Device:19 get_MouseButtonIsPressed:7 get_MouseHasMoved:33 get_MoveAction:7 get_SubmitAction:7 get_SubmitButton:18 get_SubmitWasPressed:32 get_SubmitWasReleased:32 get_VectorHasChanged:18 get_VectorIsPressed:17 get_VectorIsReleased:17 get_VectorWasPressed:60 set_CancelAction:8 set_Device:8 set_MoveAction:8 set_SubmitAction:8
 InControl.InControlInputModule.Button
 InControl.InControlManager	.ctor:25 FixedUpdate:17 LogMessage:85 OnApplicationFocus:7 OnApplicationPause:7 OnApplicationQuit:6 OnDisable:39 OnEnable:430 OnSceneWasLoaded:6 Update:32
-InControl.InputControl	.cctor:11 .ctor:46 .ctor#2:55 .ctor#3:16 SetZeroTick:13 get_Handle:7 get_IsAnalog:7:uncalled get_IsButton:7 get_IsOnZeroTick:15 get_IsStandard:12 get_Target:7 set_Handle:8 set_IsAnalog:8 set_IsButton:8 set_Target:8
+InControl.InputControl	.cctor:11 .ctor:46 .ctor#2:55 .ctor#3:16 SetZeroTick:13 get_Handle:7 get_IsAnalog:7 get_IsButton:7 get_IsOnZeroTick:15 get_IsStandard:12 get_Target:7 set_Handle:8 set_IsAnalog:8 set_IsButton:8 set_Target:8
 InControl.InputControlMapping	.ctor:62 MapValue:118 get_Handle:45 set_Handle:8
 InControl.InputControlSource	GetState:0 GetValue:0
 InControl.InputControlState	Reset:30 Set:20 Set#2:21 Set#3:47 op_Equality:41 op_Implicit:8 op_Implicit#2:8 op_Inequality:44
 InControl.InputControlType
-InControl.InputDevice	.cctor:16 .ctor:12 .ctor#2:9 .ctor#3:128 AddAliasControls:176 AddControl:52 AddControl#2:26 AnyCommandControlIsPressed:50 ClearControls:38 ClearInputState:89 Commit:150 CommitLeftStick:45 CommitRightStick:45 ExpireControlCache:204 GetControl:23 GetControlByName:15:uncalled GetFirstPressedAnalog:255 GetFirstPressedButton:55 GetInputControlTypeByName:22 HasControl:15 LastChangedAfter:24 OnAttached:14 OnDetached:20 ProcessDPad:478 ProcessLeftStick:478 ProcessRightStick:478 ReadRawAnalogValue:6 ReadRawButtonState:2 RemoveAliasControls:117 RemoveControl:44 RequestActivation:12 SetLightColor:1 SetLightColor#2:52:uncalled SetLightFlash:1 StopLightFlash:17:uncalled StopVibration:12 TakeSnapshot:88 Update:1 UpdateLeftStickWithRawValue:205 UpdateLeftStickWithValue:205 UpdateRightStickWithRawValue:205 UpdateRightStickWithValue:205 UpdateWithState:18 UpdateWithValue:18 Vibrate:1 Vibrate#2:9 get_Action1:31 get_Action2:31 get_Action3:31 get_Action4:31 get_AnalogSnapshot:7 get_AnyButton:79 get_AnyButtonIsPressed:75 get_AnyButtonWasPressed:75:uncalled get_AnyButtonWasReleased:75:uncalled get_Command:34 get_CommandIsPressed:26:uncalled get_CommandWasPressed:26 get_CommandWasReleased:26:uncalled get_Controls:7 get_ControlsByTarget:7 get_DPad:7 get_DPadDown:31 get_DPadLeft:31 get_DPadRight:31 get_DPadUp:31 get_DPadX:34 get_DPadY:34 get_DeviceClass:7 get_DeviceStyle:7 get_Direction:45 get_GUID:7 get_IsAttached:7 get_IsKnown:2 get_IsSupportedOnThisPlatform:2 get_IsUnknown:10 get_Item:8 get_LastChangeTick:7 get_LeftBumper:31 get_LeftStick:7 get_LeftStickButton:30:uncalled get_LeftStickDown:30 get_LeftStickLeft:30 get_LeftStickRight:30 get_LeftStickUp:30 get_LeftStickX:34 get_LeftStickY:34 get_LeftTrigger:31 get_MenuIsPressed:26:uncalled get_MenuWasPressed:26:uncalled get_MenuWasReleased:26:uncalled get_Meta:7 get_Name:7 get_NumUnknownAnalogs:2 get_NumUnknownButtons:2 get_RawSticks:7 get_RightBumper:31 get_RightStick:7 get_RightStickButton:31:uncalled get_RightStickDown:30 get_RightStickLeft:30 get_RightStickRight:31 get_RightStickUp:30 get_RightStickX:34 get_RightStickY:34 get_RightTrigger:31 get_SortOrder:7 set_AnalogSnapshot:8 set_Controls:8 set_ControlsByTarget:8 set_DPad:8 set_DeviceClass:8 set_DeviceStyle:8 set_GUID:8 set_IsAttached:8 set_LastChangeTick:8 set_LeftStick:8 set_Meta:8 set_Name:8 set_RawSticks:8 set_RightStick:8 set_SortOrder:8
+InControl.InputDevice	.cctor:16 .ctor:12 .ctor#2:9 .ctor#3:128 AddAliasControls:176 AddControl:52 AddControl#2:26 AnyCommandControlIsPressed:50 ClearControls:38 ClearInputState:89 Commit:150 CommitLeftStick:45 CommitRightStick:45 ExpireControlCache:204 GetControl:23 GetControlByName:15 GetFirstPressedAnalog:255 GetFirstPressedButton:55 GetInputControlTypeByName:22 HasControl:15 LastChangedAfter:24 OnAttached:14 OnDetached:20 ProcessDPad:478 ProcessLeftStick:478 ProcessRightStick:478 ReadRawAnalogValue:6 ReadRawButtonState:2 RemoveAliasControls:117 RemoveControl:44 RequestActivation:12 SetLightColor:1 SetLightColor#2:52 SetLightFlash:1 StopLightFlash:17 StopVibration:12 TakeSnapshot:88 Update:1 UpdateLeftStickWithRawValue:205 UpdateLeftStickWithValue:205 UpdateRightStickWithRawValue:205 UpdateRightStickWithValue:205 UpdateWithState:18 UpdateWithValue:18 Vibrate:1 Vibrate#2:9 get_Action1:31 get_Action2:31 get_Action3:31 get_Action4:31 get_AnalogSnapshot:7 get_AnyButton:79 get_AnyButtonIsPressed:75 get_AnyButtonWasPressed:75 get_AnyButtonWasReleased:75 get_Command:34 get_CommandIsPressed:26 get_CommandWasPressed:26 get_CommandWasReleased:26 get_Controls:7 get_ControlsByTarget:7 get_DPad:7 get_DPadDown:31 get_DPadLeft:31 get_DPadRight:31 get_DPadUp:31 get_DPadX:34 get_DPadY:34 get_DeviceClass:7 get_DeviceStyle:7 get_Direction:45 get_GUID:7 get_IsAttached:7 get_IsKnown:2 get_IsSupportedOnThisPlatform:2 get_IsUnknown:10 get_Item:8 get_LastChangeTick:7 get_LeftBumper:31 get_LeftStick:7 get_LeftStickButton:30 get_LeftStickDown:30 get_LeftStickLeft:30 get_LeftStickRight:30 get_LeftStickUp:30 get_LeftStickX:34 get_LeftStickY:34 get_LeftTrigger:31 get_MenuIsPressed:26 get_MenuWasPressed:26 get_MenuWasReleased:26 get_Meta:7 get_Name:7 get_NumUnknownAnalogs:2 get_NumUnknownButtons:2 get_RawSticks:7 get_RightBumper:31 get_RightStick:7 get_RightStickButton:31 get_RightStickDown:30 get_RightStickLeft:30 get_RightStickRight:31 get_RightStickUp:30 get_RightStickX:34 get_RightStickY:34 get_RightTrigger:31 get_SortOrder:7 set_AnalogSnapshot:8 set_Controls:8 set_ControlsByTarget:8 set_DPad:8 set_DeviceClass:8 set_DeviceStyle:8 set_GUID:8 set_IsAttached:8 set_LastChangeTick:8 set_LeftStick:8 set_Meta:8 set_Name:8 set_RawSticks:8 set_RightStick:8 set_SortOrder:8
 InControl.InputDevice.AnalogSnapshotEntry	TrackMinMaxValue:37
 InControl.InputDeviceClass
 InControl.InputDeviceManager	.ctor:18 Destroy:1 Update:0
-InControl.InputDeviceProfile	.cctor:11 .ctor:127 Hide:13 get_AnalogCount:9 get_AnalogMappings:7 get_ButtonCount:9 get_ButtonMappings:7 get_DeviceClass:7 get_DeviceStyle:7 get_ExcludePlatforms:7 get_IncludePlatforms:7 get_IsHidden:17 get_IsSupportedOnThisPlatform:227 get_LowerDeadZone:7 get_MaxSystemBuildNumber:7 get_Meta:7 get_MinSystemBuildNumber:7 get_Name:7 get_Sensitivity:7 get_SupportedPlatforms:7:uncalled get_UpperDeadZone:7 set_AnalogMappings:8 set_ButtonMappings:8 set_DeviceClass:8 set_DeviceStyle:8 set_ExcludePlatforms:8 set_IncludePlatforms:8 set_LowerDeadZone:13 set_MaxSystemBuildNumber:8 set_Meta:8 set_MinSystemBuildNumber:8 set_Name:8 set_Sensitivity:13 set_SupportedPlatforms:8:uncalled set_UpperDeadZone:13
+InControl.InputDeviceProfile	.cctor:11 .ctor:127 Hide:13 get_AnalogCount:9 get_AnalogMappings:7 get_ButtonCount:9 get_ButtonMappings:7 get_DeviceClass:7 get_DeviceStyle:7 get_ExcludePlatforms:7 get_IncludePlatforms:7 get_IsHidden:17 get_IsSupportedOnThisPlatform:227 get_LowerDeadZone:7 get_MaxSystemBuildNumber:7 get_Meta:7 get_MinSystemBuildNumber:7 get_Name:7 get_Sensitivity:7 get_SupportedPlatforms:7 get_UpperDeadZone:7 set_AnalogMappings:8 set_ButtonMappings:8 set_DeviceClass:8 set_DeviceStyle:8 set_ExcludePlatforms:8 set_IncludePlatforms:8 set_LowerDeadZone:13 set_MaxSystemBuildNumber:8 set_Meta:8 set_MinSystemBuildNumber:8 set_Name:8 set_Sensitivity:13 set_SupportedPlatforms:8 set_UpperDeadZone:13
 InControl.InputDeviceStyle
-InControl.InputManager	.cctor:61 .ctor:7 <AttachDevice>m__0:21 AddDeviceManager:101 AddDeviceManager#2:16 AssertIsSetup:22 AttachDevice:123 AttachPlayerActionSet:28 ClearInputState:101 CommitDevices:97 DestroyDeviceManagers:66 DestroyDevices:68 DetachDevice:84 DetachPlayerActionSet:13 GetDeviceManager:46:uncalled HasDeviceManager:21:uncalled HideDevicesWithProfile:28 OnApplicationFocus:33 OnApplicationPause:1 OnApplicationQuit:6 OnLevelWasLoaded:11 Reload:12:uncalled Reset:6 ResetInternal:95 SetZeroTickOnAllControls:100 Setup:7:uncalled SetupInternal:236 Update:6 UpdateActiveDevice:106 UpdateCurrentTime:52 UpdateDeviceManagers:52 UpdateDevices:80 UpdateInternal:165 UpdatePlayerActionSets:52 add_OnActiveDeviceChanged:40 add_OnCommitDevices:40 add_OnDeviceAttached:40 add_OnDeviceDetached:40 add_OnReset:40:uncalled add_OnSetup:40 add_OnUpdate:40 add_OnUpdateDevices:40 get_ActiveDevice:26 get_AnyKeyIsPressed:18:uncalled get_CommandWasPressed:6 get_CurrentTick:6 get_EnableICade:6:uncalled get_EnableNativeInput:6 get_EnableXInput:6 get_Enabled:6 get_InvertYAxis:6 get_IsSetup:6 get_MenuWasPressed:6:uncalled get_NativeInputEnableXInput:6 get_NativeInputPreventSleep:6 get_NativeInputUpdateRate:6 get_Platform:6 get_SuspendInBackground:6 get_UnityVersion:41 get_XInputBufferSize:6 get_XInputUpdateRate:6 remove_OnActiveDeviceChanged:40:uncalled remove_OnCommitDevices:40 remove_OnDeviceAttached:40:uncalled remove_OnDeviceDetached:40 remove_OnReset:40:uncalled remove_OnSetup:40 remove_OnUpdate:40:uncalled remove_OnUpdateDevices:40 set_ActiveDevice:23 set_CommandWasPressed:7 set_EnableICade:7 set_EnableNativeInput:7 set_EnableXInput:7 set_Enabled:49 set_InvertYAxis:7 set_IsSetup:7 set_NativeInputEnableXInput:7 set_NativeInputPreventSleep:7 set_NativeInputUpdateRate:7 set_Platform:7 set_SuspendInBackground:7 set_XInputBufferSize:7 set_XInputUpdateRate:7
-InControl.InputRange	.cctor:395 .ctor:22 .ctor#2:52 Excludes:60 Includes:11:uncalled Remap:61 Remap#2:43
+InControl.InputManager	.cctor:61 .ctor:7 <AttachDevice>m__0:21 AddDeviceManager:101 AddDeviceManager#2:16 AssertIsSetup:22 AttachDevice:123 AttachPlayerActionSet:28 ClearInputState:101 CommitDevices:97 DestroyDeviceManagers:66 DestroyDevices:68 DetachDevice:84 DetachPlayerActionSet:13 GetDeviceManager:46 HasDeviceManager:21 HideDevicesWithProfile:28 OnApplicationFocus:33 OnApplicationPause:1 OnApplicationQuit:6 OnLevelWasLoaded:11 Reload:12 Reset:6 ResetInternal:95 SetZeroTickOnAllControls:100 Setup:7 SetupInternal:236 Update:6 UpdateActiveDevice:106 UpdateCurrentTime:52 UpdateDeviceManagers:52 UpdateDevices:80 UpdateInternal:165 UpdatePlayerActionSets:52 add_OnActiveDeviceChanged:40 add_OnCommitDevices:40 add_OnDeviceAttached:40 add_OnDeviceDetached:40 add_OnReset:40 add_OnSetup:40 add_OnUpdate:40 add_OnUpdateDevices:40 get_ActiveDevice:26 get_AnyKeyIsPressed:18 get_CommandWasPressed:6 get_CurrentTick:6 get_EnableICade:6 get_EnableNativeInput:6 get_EnableXInput:6 get_Enabled:6 get_InvertYAxis:6 get_IsSetup:6 get_MenuWasPressed:6 get_NativeInputEnableXInput:6 get_NativeInputPreventSleep:6 get_NativeInputUpdateRate:6 get_Platform:6 get_SuspendInBackground:6 get_UnityVersion:41 get_XInputBufferSize:6 get_XInputUpdateRate:6 remove_OnActiveDeviceChanged:40 remove_OnCommitDevices:40 remove_OnDeviceAttached:40 remove_OnDeviceDetached:40 remove_OnReset:40 remove_OnSetup:40 remove_OnUpdate:40 remove_OnUpdateDevices:40 set_ActiveDevice:23 set_CommandWasPressed:7 set_EnableICade:7 set_EnableNativeInput:7 set_EnableXInput:7 set_Enabled:49 set_InvertYAxis:7 set_IsSetup:7 set_NativeInputEnableXInput:7 set_NativeInputPreventSleep:7 set_NativeInputUpdateRate:7 set_Platform:7 set_SuspendInBackground:7 set_XInputBufferSize:7 set_XInputUpdateRate:7
+InControl.InputRange	.cctor:395 .ctor:22 .ctor#2:52 Excludes:60 Includes:11 Remap:61 Remap#2:43
 InControl.InputRangeType
-InControl.Internal.CodeWriter	.ctor:30 Append:9 Append#2:149 AppendFormat:14 AppendLine:22 AppendLine#2:16:uncalled AppendLineFormat:14:uncalled DecreaseIndent:15:uncalled IncreaseIndent:15:uncalled ToString:12
+InControl.Internal.CodeWriter	.ctor:30 Append:9 Append#2:149 AppendFormat:14 AppendLine:22 AppendLine#2:16 AppendLineFormat:14 DecreaseIndent:15 IncreaseIndent:15 ToString:12
 InControl.IpegaPG9023AndroidProfile	.ctor:662
 InControl.IpegaPG9025AndroidProfile	.ctor:743
 InControl.Key
 InControl.KeyBindingSource	.ctor:7 .ctor#2:14 .ctor#3:19 Equals:53 Equals#2:47 GetHashCode:21 GetState:15 GetValue:28 Load:25 Save:16 get_BindingSourceType:2 get_Control:7 get_DeviceClass:2 get_DeviceName:6 get_DeviceStyle:2 get_Name:21 set_Control:8
 InControl.KeyBindingSourceListener	.ctor:7 Listen:154 Reset:19
-InControl.KeyCombo	.cctor:11 .ctor:60 Add:8 AddExclude:8 AddExcludeInt:62 AddInclude:8 AddIncludeInt:62 AndNot:36:uncalled Clear:31 Detect:181 Equals:57 Get:8 GetExclude:83:uncalled GetExcludeInt:22 GetHashCode:51 GetInclude:83 GetIncludeInt:22 Load:110 Save:49 ToString:103 With:7:uncalled get_Count:7 get_ExcludeCount:7:uncalled get_IncludeCount:7 get_IsPressed:130 op_Equality:39 op_Inequality:42
+InControl.KeyCombo	.cctor:11 .ctor:60 Add:8 AddExclude:8 AddExcludeInt:62 AddInclude:8 AddIncludeInt:62 AndNot:36 Clear:31 Detect:181 Equals:57 Get:8 GetExclude:83 GetExcludeInt:22 GetHashCode:51 GetInclude:83 GetIncludeInt:22 Load:110 Save:49 ToString:103 With:7 get_Count:7 get_ExcludeCount:7 get_IncludeCount:7 get_IsPressed:130 op_Equality:39 op_Inequality:42
 InControl.KeyInfo	.cctor:4210 .ctor:29 .ctor#2:30 GetKeyCodes:7 get_IsPressed:49 get_Key:7 get_Name:46
 InControl.LevelUpBlackHawkWinProfile	.ctor:700
 InControl.LockAxis
@@ -363,11 +363,11 @@ InControl.NativeButtonSource	.ctor:14 GetState:20 GetValue:28
 InControl.NativeDeviceDriverType
 InControl.NativeDeviceInfo	HasSameLocation:37 HasSameProductID:16 HasSameSerialNumber:37 HasSameVendorID:16 HasSameVersionNumber:16
 InControl.NativeDeviceTransportType
-InControl.NativeInputDevice	.ctor:7 FloatToByte:14 HasSameLocation:16:uncalled HasSameProductID:16:uncalled HasSameSerialNumber:16:uncalled HasSameVendorID:16:uncalled HasSameVersionNumber:16:uncalled Initialize:684 Initialize#2:15:uncalled ReadRawAnalogValue:36 ReadRawButtonState:32 SetLightColor:33 SetLightFlash:26 Update:467 Vibrate:26 get_Handle:7 get_Info:7 get_IsKnown:13 get_IsSupportedOnThisPlatform:26 get_NumUnknownAnalogs:15 get_NumUnknownButtons:15 set_Handle:8 set_Info:8
-InControl.NativeInputDeviceManager	.ctor:168 AddSystemDeviceProfile:24 AddSystemDeviceProfiles:55 AttachDevice:32 CheckPlatformSupport:195 Destroy:6 DetachDevice:32 DetectDevice:190 Enable:93 FindAttachedDevice:59 FindDetachedDevice:43 NextPowerOfTwo:54:uncalled SystemFindDetachedDevice:358 Update:514
+InControl.NativeInputDevice	.ctor:7 FloatToByte:14 HasSameLocation:16 HasSameProductID:16 HasSameSerialNumber:16 HasSameVendorID:16 HasSameVersionNumber:16 Initialize:684 Initialize#2:15 ReadRawAnalogValue:36 ReadRawButtonState:32 SetLightColor:33 SetLightFlash:26 Update:467 Vibrate:26 get_Handle:7 get_Info:7 get_IsKnown:13 get_IsSupportedOnThisPlatform:26 get_NumUnknownAnalogs:15 get_NumUnknownButtons:15 set_Handle:8 set_Info:8
+InControl.NativeInputDeviceManager	.ctor:168 AddSystemDeviceProfile:24 AddSystemDeviceProfiles:55 AttachDevice:32 CheckPlatformSupport:195 Destroy:6 DetachDevice:32 DetectDevice:190 Enable:93 FindAttachedDevice:59 FindDetachedDevice:43 NextPowerOfTwo:54 SystemFindDetachedDevice:358 Update:514
 InControl.NativeInputDeviceManager.<DetectDevice>c__AnonStorey0	.ctor:7 <>m__0:13 <>m__1:13 <>m__2:13 <>m__3:13
 InControl.NativeInputDeviceMatcher	.ctor:7 Matches:413
-InControl.NativeInputDeviceProfile	.ctor:40 Analog:7 Button:7 DPadDownMapping:61:uncalled DPadDownMapping2:61:uncalled DPadLeftMapping:61:uncalled DPadRightMapping:61:uncalled DPadUpMapping:61:uncalled DPadUpMapping2:61:uncalled LastResortMatches:14 LeftStickDownMapping:60 LeftStickDownMapping2:60 LeftStickLeftMapping:60 LeftStickRightMapping:60 LeftStickUpMapping:60 LeftStickUpMapping2:60 LeftTriggerMapping:68 Matches:14 Matches#2:61 RightStickDownMapping:60 RightStickDownMapping2:60 RightStickLeftMapping:60 RightStickRightMapping:61 RightStickUpMapping:60 RightStickUpMapping2:60 RightTriggerMapping:68
+InControl.NativeInputDeviceProfile	.ctor:40 Analog:7 Button:7 DPadDownMapping:61 DPadDownMapping2:61 DPadLeftMapping:61 DPadRightMapping:61 DPadUpMapping:61 DPadUpMapping2:61 LastResortMatches:14 LeftStickDownMapping:60 LeftStickDownMapping2:60 LeftStickLeftMapping:60 LeftStickRightMapping:60 LeftStickUpMapping:60 LeftStickUpMapping2:60 LeftTriggerMapping:68 Matches:14 Matches#2:61 RightStickDownMapping:60 RightStickDownMapping2:60 RightStickLeftMapping:60 RightStickRightMapping:61 RightStickUpMapping:60 RightStickUpMapping2:60 RightTriggerMapping:68
 InControl.NativeInputDeviceProfileList	.cctor:1195 .ctor:7
 InControl.NativeInputOptions
 InControl.NativeProfile.AfterglowPrismaticXboxOneControllerMacProfile	.ctor:83
@@ -496,10 +496,10 @@ InControl.NexusPlayerProfile	.ctor:743
 InControl.NexusPlayerRemoteProfile	.ctor:232
 InControl.NexusPlayerWinProfile	.ctor:702
 InControl.NykoPlayPadProAmazonProfile	.ctor:687
-InControl.OneAxisInputControl	.ctor:58 ClearInputState:48 Commit:245 CommitWithSides:101:uncalled CommitWithState:17 CommitWithValue:17 PrepareForUpdate:119 SetValue:92 UpdateWithRawValue:88 UpdateWithState:53 UpdateWithValue:112 get_HasChanged:32 get_IsNull:12 get_IsPressed:26 get_LastState:26:uncalled get_LastValue:33 get_LowerDeadZone:7 get_NextRawValue:33 get_RawValue:33 get_Sensitivity:7:uncalled get_State:26 get_StateThreshold:7 get_UpdateTick:7 get_UpperDeadZone:7 get_Value:33 get_WasPressed:45 get_WasReleased:42 get_WasRepeated:21 op_Implicit:7 op_Implicit#2:7 set_LowerDeadZone:13 set_Sensitivity:13 set_StateThreshold:13 set_UpdateTick:8 set_UpperDeadZone:13
+InControl.OneAxisInputControl	.ctor:58 ClearInputState:48 Commit:245 CommitWithSides:101 CommitWithState:17 CommitWithValue:17 PrepareForUpdate:119 SetValue:92 UpdateWithRawValue:88 UpdateWithState:53 UpdateWithValue:112 get_HasChanged:32 get_IsNull:12 get_IsPressed:26 get_LastState:26 get_LastValue:33 get_LowerDeadZone:7 get_NextRawValue:33 get_RawValue:33 get_Sensitivity:7 get_State:26 get_StateThreshold:7 get_UpdateTick:7 get_UpperDeadZone:7 get_Value:33 get_WasPressed:45 get_WasReleased:42 get_WasRepeated:21 op_Implicit:7 op_Implicit#2:7 set_LowerDeadZone:13 set_Sensitivity:13 set_StateThreshold:13 set_UpdateTick:8 set_UpperDeadZone:13
 InControl.OuyaAmazonProfile	.ctor:679
-InControl.OuyaEverywhereDevice	.ctor:362 BeforeAttach:1 Update:1 get_DeviceIndex:7:uncalled get_IsConnected:2 set_DeviceIndex:8
-InControl.OuyaEverywhereDeviceManager	.ctor:54 Enable:1:uncalled Update:104
+InControl.OuyaEverywhereDevice	.ctor:362 BeforeAttach:1 Update:1 get_DeviceIndex:7 get_IsConnected:2 set_DeviceIndex:8
+InControl.OuyaEverywhereDeviceManager	.ctor:54 Enable:1 Update:104
 InControl.OuyaLinuxProfile	.ctor:990
 InControl.OuyaWinProfile	.ctor:1018
 InControl.PlayStation2WinProfile	.ctor:750
@@ -519,10 +519,10 @@ InControl.PlayStation4Profile	.ctor:1396
 InControl.PlayStation4SteamLinkMacProfile	.ctor:838
 InControl.PlayStation4WinProfile	.ctor:918
 InControl.PlayStationVitaPSMProfile	.ctor:611
-InControl.PlayerAction	.cctor:44 .ctor:102 AddBinding:116 AddDefaultBinding:147 AddDefaultBinding#2:13 AddDefaultBinding#3:13:uncalled AddDefaultBinding#4:13 AddDefaultBinding#5:13 ClearBindings:71 CountBindingsOfType:75 DetectBindings:429 FindAndRemoveBinding:84 FindBinding:49 HasBinding:46 IndexOfFirstInvalidBinding:56 InsertBindingAt:214:uncalled ListenForBinding:8 ListenForBindingReplacing:83 Load:157 RemoveBinding:44 RemoveBindingAt:54:uncalled RemoveFirstBindingOfType:88 RemoveOrphanedBindings:68 ReplaceBinding:159 ResetBindings:97 Save:88 StopListeningForBinding:24 Update:22 UpdateBindings:376 UpdateVisibleBindings:78 add_OnLastInputTypeChanged:42:uncalled get_ActiveDevice:28 get_Bindings:7 get_Device:41 get_IsListeningForBinding:15 get_LastInputTypeIsDevice:25 get_LowerDeadZone:6:uncalled get_Name:7 get_Owner:7 get_UnfilteredBindings:7:uncalled get_UpperDeadZone:6:uncalled get_UserData:7:uncalled remove_OnLastInputTypeChanged:42:uncalled set_Device:26 set_LowerDeadZone:3:uncalled set_Name:8 set_Owner:8 set_UpperDeadZone:3:uncalled set_UserData:8:uncalled
-InControl.PlayerActionSet	.ctor:121 AddPlayerAction:92 ClearInputState:149 CreateOneAxisPlayerAction:22:uncalled CreatePlayerAction:8 CreateTwoAxisPlayerAction:25 Destroy:14 FindActiveDevice:180 GetPlayerActionByName:23:uncalled HasBinding:71 Load:235 RemoveBinding:62 Reset:48 Save:164 Update:398 add_OnLastInputTypeChanged:42:uncalled get_Actions:7 get_ActiveDevice:28:uncalled get_Device:7 get_Enabled:7 get_ExcludeDevices:7 get_IncludeDevices:7 get_Item:43 get_ListenOptions:7 get_UpdateTick:7 get_UserData:7:uncalled remove_OnLastInputTypeChanged:42:uncalled set_Actions:8 set_Device:8 set_Enabled:8 set_ExcludeDevices:8 set_IncludeDevices:8 set_ListenOptions:20:uncalled set_UpdateTick:8 set_UserData:8:uncalled
-InControl.PlayerOneAxisAction	.ctor:28 ProcessActionUpdate:86 Update:62 add_OnLastInputTypeChanged:42:uncalled get_LowerDeadZone:6:uncalled get_UpperDeadZone:6:uncalled get_UserData:7:uncalled remove_OnLastInputTypeChanged:42:uncalled set_LowerDeadZone:3:uncalled set_UpperDeadZone:3:uncalled set_UserData:8:uncalled
-InControl.PlayerTwoAxisAction	.ctor:57 ProcessActionUpdate:86 Update:140 add_OnLastInputTypeChanged:42:uncalled get_InvertXAxis:7 get_InvertYAxis:7 get_LowerDeadZone:6:uncalled get_UpperDeadZone:6:uncalled get_UserData:7:uncalled remove_OnLastInputTypeChanged:42:uncalled set_InvertXAxis:8 set_InvertYAxis:8 set_LowerDeadZone:3:uncalled set_UpperDeadZone:3:uncalled set_UserData:8:uncalled
+InControl.PlayerAction	.cctor:44 .ctor:102 AddBinding:116 AddDefaultBinding:147 AddDefaultBinding#2:13 AddDefaultBinding#3:13 AddDefaultBinding#4:13 AddDefaultBinding#5:13 ClearBindings:71 CountBindingsOfType:75 DetectBindings:429 FindAndRemoveBinding:84 FindBinding:49 HasBinding:46 IndexOfFirstInvalidBinding:56 InsertBindingAt:214 ListenForBinding:8 ListenForBindingReplacing:83 Load:157 RemoveBinding:44 RemoveBindingAt:54 RemoveFirstBindingOfType:88 RemoveOrphanedBindings:68 ReplaceBinding:159 ResetBindings:97 Save:88 StopListeningForBinding:24 Update:22 UpdateBindings:376 UpdateVisibleBindings:78 add_OnLastInputTypeChanged:42 get_ActiveDevice:28 get_Bindings:7 get_Device:41 get_IsListeningForBinding:15 get_LastInputTypeIsDevice:25 get_LowerDeadZone:6 get_Name:7 get_Owner:7 get_UnfilteredBindings:7 get_UpperDeadZone:6 get_UserData:7 remove_OnLastInputTypeChanged:42 set_Device:26 set_LowerDeadZone:3 set_Name:8 set_Owner:8 set_UpperDeadZone:3 set_UserData:8
+InControl.PlayerActionSet	.ctor:121 AddPlayerAction:92 ClearInputState:149 CreateOneAxisPlayerAction:22 CreatePlayerAction:8 CreateTwoAxisPlayerAction:25 Destroy:14 FindActiveDevice:180 GetPlayerActionByName:23 HasBinding:71 Load:235 RemoveBinding:62 Reset:48 Save:164 Update:398 add_OnLastInputTypeChanged:42 get_Actions:7 get_ActiveDevice:28 get_Device:7 get_Enabled:7 get_ExcludeDevices:7 get_IncludeDevices:7 get_Item:43 get_ListenOptions:7 get_UpdateTick:7 get_UserData:7 remove_OnLastInputTypeChanged:42 set_Actions:8 set_Device:8 set_Enabled:8 set_ExcludeDevices:8 set_IncludeDevices:8 set_ListenOptions:20 set_UpdateTick:8 set_UserData:8
+InControl.PlayerOneAxisAction	.ctor:28 ProcessActionUpdate:86 Update:62 add_OnLastInputTypeChanged:42 get_LowerDeadZone:6 get_UpperDeadZone:6 get_UserData:7 remove_OnLastInputTypeChanged:42 set_LowerDeadZone:3 set_UpperDeadZone:3 set_UserData:8
+InControl.PlayerTwoAxisAction	.ctor:57 ProcessActionUpdate:86 Update:140 add_OnLastInputTypeChanged:42 get_InvertXAxis:7 get_InvertYAxis:7 get_LowerDeadZone:6 get_UpperDeadZone:6 get_UserData:7 remove_OnLastInputTypeChanged:42 set_InvertXAxis:8 set_InvertYAxis:8 set_LowerDeadZone:3 set_UpperDeadZone:3 set_UserData:8
 InControl.RazerServalForgeTVProfile	.ctor:907
 InControl.RazerServalMacProfile	.ctor:792
 InControl.RedSamuraiAndroidProfile	.ctor:743
@@ -539,35 +539,35 @@ InControl.SteelSeriesFreeMacProfile	.ctor:787
 InControl.SteelSeriesFreeWinProfile	.ctor:787
 InControl.SteelSeriesStratusXLAndroidProfile	.ctor:702
 InControl.SteelSeriesStratusXLWinProfile	.ctor:869
-InControl.TestInputManager	.ctor:29 <OnEnable>m__0:13 <OnEnable>m__1:22 <OnEnable>m__2:22 <OnEnable>m__3:22 CheckForPauseButton:69 DrawUnityInputDebugger:558:uncalled HandleInputUpdate:76 OnDrawGizmos:223 OnEnable:154 OnGUI:2710 SetColor:18 Start:1 Update:48
+InControl.TestInputManager	.ctor:29 <OnEnable>m__0:13 <OnEnable>m__1:22 <OnEnable>m__2:22 <OnEnable>m__3:22 CheckForPauseButton:69 DrawUnityInputDebugger:558 HandleInputUpdate:76 OnDrawGizmos:223 OnEnable:154 OnGUI:2710 SetColor:18 Start:1 Update:48
 InControl.ThreadSafeQueue`1	.ctor:29 .ctor#2:30 Dequeue:85 Dequeue#2:71 Dequeue#3:77 Enqueue:38
 InControl.Touch	.cctor:14 .ctor:25 Reset:151 SetWithMouseData:367 SetWithTouchData:262 get_normalizedPressure:29
-InControl.TouchButtonControl	.ctor:73 CommitControlState:13 ConfigureControl:54 CreateControl:28 DestroyControl:42 DrawGizmos:23 SubmitControlState:265 TouchBegan:44 TouchEnded:28 TouchMoved:56 Update:41 get_Anchor:7:uncalled get_ButtonPosition:44 get_ButtonState:7 get_Offset:7:uncalled get_OffsetUnitType:7:uncalled set_Anchor:27:uncalled set_ButtonPosition:29:uncalled set_ButtonState:32 set_Offset:32:uncalled set_OffsetUnitType:27:uncalled
+InControl.TouchButtonControl	.ctor:73 CommitControlState:13 ConfigureControl:54 CreateControl:28 DestroyControl:42 DrawGizmos:23 SubmitControlState:265 TouchBegan:44 TouchEnded:28 TouchMoved:56 Update:41 get_Anchor:7 get_ButtonPosition:44 get_ButtonState:7 get_Offset:7 get_OffsetUnitType:7 set_Anchor:27 set_ButtonPosition:29 set_ButtonState:32 set_Offset:32 set_OffsetUnitType:27
 InControl.TouchControl	.ctor:7 CommitAnalog:66 CommitButton:53 CommitControlState:0 ConfigureControl:0 CreateControl:0 DestroyControl:0 DrawGizmos:0 OffsetToWorldPosition:98 OnDisable:13 OnDrawGizmos:91 OnDrawGizmosSelected:64 OnEnable:18 Setup:25 SnapTo:30 SnapTo#2:155 SubmitAnalogValue:86 SubmitButtonState:58 SubmitButtonValue:58 SubmitControlState:0 SubmitRawAnalogValue:74 TouchBegan:0 TouchEnded:0 TouchMoved:0
 InControl.TouchControl.AnalogTarget
 InControl.TouchControl.ButtonTarget
 InControl.TouchControl.SnapAngles
 InControl.TouchControlAnchor
 InControl.TouchInputDevice	.ctor:13
-InControl.TouchManager	.ctor:28 CommitControlStates:72 CommitDevice:9 ConvertScreenToViewPoint:73 ConvertScreenToWorldPoint:73 ConvertToWorld:25 ConvertToWorld#2:25 ConvertViewToWorldPoint:73 CreateDevice:437 CreateTouches:69 GetTouch:17 GetTouchByFingerId:17:uncalled InvokeTouchEvents:176 OnDisable:68 OnEnable:133 PercentToWorldRect:102 PixelToWorldRect:106 Reset:49 ScreenToViewPoint:12 ScreenToWorldPoint:12 SendTouchBegan:71 SendTouchEnded:71 SendTouchMoved:71 Setup:62 SubmitControlStates:72 TouchCameraIsValid:164 Update:109 UpdateDevice:17 UpdateScreenSize:223 UpdateScreenSizeAtEndOfFrame:15 UpdateTouches:239 ViewToWorldPoint:12 add_OnSetup:40 get_Camera:11:uncalled get_ControlsEnabled:11:uncalled get_ControlsShowGizmos:11 get_Device:11 get_HalfPercentToWorld:11:uncalled get_HalfPixelToWorld:11:uncalled get_HalfScreenSize:11 get_PercentToWorld:11 get_PixelToWorld:11 get_ScreenSize:11:uncalled get_TouchCount:16 get_Touches:11:uncalled get_ViewSize:11 get_controlsEnabled:7 op_Implicit:8 remove_OnSetup:40:uncalled set_ControlsEnabled:12 set_controlsEnabled:61
+InControl.TouchManager	.ctor:28 CommitControlStates:72 CommitDevice:9 ConvertScreenToViewPoint:73 ConvertScreenToWorldPoint:73 ConvertToWorld:25 ConvertToWorld#2:25 ConvertViewToWorldPoint:73 CreateDevice:437 CreateTouches:69 GetTouch:17 GetTouchByFingerId:17 InvokeTouchEvents:176 OnDisable:68 OnEnable:133 PercentToWorldRect:102 PixelToWorldRect:106 Reset:49 ScreenToViewPoint:12 ScreenToWorldPoint:12 SendTouchBegan:71 SendTouchEnded:71 SendTouchMoved:71 Setup:62 SubmitControlStates:72 TouchCameraIsValid:164 Update:109 UpdateDevice:17 UpdateScreenSize:223 UpdateScreenSizeAtEndOfFrame:15 UpdateTouches:239 ViewToWorldPoint:12 add_OnSetup:40 get_Camera:11 get_ControlsEnabled:11 get_ControlsShowGizmos:11 get_Device:11 get_HalfPercentToWorld:11 get_HalfPixelToWorld:11 get_HalfScreenSize:11 get_PercentToWorld:11 get_PixelToWorld:11 get_ScreenSize:11 get_TouchCount:16 get_Touches:11 get_ViewSize:11 get_controlsEnabled:7 op_Implicit:8 remove_OnSetup:40 set_ControlsEnabled:12 set_controlsEnabled:61
 InControl.TouchManager.<UpdateScreenSizeAtEndOfFrame>c__Iterator0	.ctor:7 Dispose:15 MoveNext:134 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 InControl.TouchManager.GizmoShowOption
-InControl.TouchPool	.ctor:82 .ctor#2:9 FindOrCreateTouch:85 FindTouch:59 FreeEndedTouches:70 FreeTouch:19:uncalled NewTouch:56
-InControl.TouchSprite	.ctor:97 .ctor#2:114 Contains:208 Contains#2:23 Create:64 CreateSpriteGameObject:70 CreateSpriteRenderer:65 Delete:19 DrawGizmos:53 ScaleSpriteInPercent:319 ScaleSpriteInPixels:186 Update:8 Update#2:342 get_BusyColor:7:uncalled get_BusySprite:7:uncalled get_Dirty:7 get_IdleColor:7:uncalled get_IdleSprite:7:uncalled get_Position:43 get_Ready:7 get_Shape:7:uncalled get_Size:7 get_SizeUnitType:7 get_State:7 get_WorldSize:7 set_BusyColor:32:uncalled set_BusySprite:32:uncalled set_Dirty:8 set_IdleColor:32:uncalled set_IdleSprite:32:uncalled set_Position:34 set_Ready:8 set_Shape:27:uncalled set_Size:32:uncalled set_SizeUnitType:27:uncalled set_Sprite:63:uncalled set_State:27
+InControl.TouchPool	.ctor:82 .ctor#2:9 FindOrCreateTouch:85 FindTouch:59 FreeEndedTouches:70 FreeTouch:19 NewTouch:56
+InControl.TouchSprite	.ctor:97 .ctor#2:114 Contains:208 Contains#2:23 Create:64 CreateSpriteGameObject:70 CreateSpriteRenderer:65 Delete:19 DrawGizmos:53 ScaleSpriteInPercent:319 ScaleSpriteInPixels:186 Update:8 Update#2:342 get_BusyColor:7 get_BusySprite:7 get_Dirty:7 get_IdleColor:7 get_IdleSprite:7 get_Position:43 get_Ready:7 get_Shape:7 get_Size:7 get_SizeUnitType:7 get_State:7 get_WorldSize:7 set_BusyColor:32 set_BusySprite:32 set_Dirty:8 set_IdleColor:32 set_IdleSprite:32 set_Position:34 set_Ready:8 set_Shape:27 set_Size:32 set_SizeUnitType:27 set_Sprite:63 set_State:27
 InControl.TouchSpriteShape
-InControl.TouchStickControl	.ctor:194 CommitControlState:13 ConfigureControl:124 CreateControl:55 DestroyControl:53 DrawGizmos:88 SubmitControlState:38 TouchBegan:209 TouchEnded:185 TouchMoved:634 Update:224 get_ActiveArea:7:uncalled get_Anchor:7:uncalled get_AreaUnitType:7:uncalled get_IsActive:13 get_IsNotActive:10 get_KnobPosition:44 get_Offset:7:uncalled get_OffsetUnitType:7:uncalled get_RingPosition:44 set_ActiveArea:32:uncalled set_Anchor:27:uncalled set_AreaUnitType:27:uncalled set_KnobPosition:29 set_Offset:32:uncalled set_OffsetUnitType:27:uncalled set_RingPosition:29
-InControl.TouchSwipeControl	.ctor:49 CommitControlState:73 ConfigureControl:24 CreateControl:1 DestroyControl:31 DrawGizmos:17 GetButtonTargetForVector:117 SubmitControlState:320 TouchBegan:108 TouchEnded:128 TouchMoved:125 Update:25 get_ActiveArea:7:uncalled get_AreaUnitType:7:uncalled set_ActiveArea:32:uncalled set_AreaUnitType:27:uncalled
-InControl.TouchTrackControl	.ctor:78 CommitControlState:25 ConfigureControl:24 CreateControl:7 DestroyControl:31 DrawGizmos:17 OnValidate:28 SubmitControlState:89 TouchBegan:109 TouchEnded:129 TouchMoved:41 Update:25 get_ActiveArea:7:uncalled get_AreaUnitType:7:uncalled set_ActiveArea:32:uncalled set_AreaUnitType:27:uncalled
+InControl.TouchStickControl	.ctor:194 CommitControlState:13 ConfigureControl:124 CreateControl:55 DestroyControl:53 DrawGizmos:88 SubmitControlState:38 TouchBegan:209 TouchEnded:185 TouchMoved:634 Update:224 get_ActiveArea:7 get_Anchor:7 get_AreaUnitType:7 get_IsActive:13 get_IsNotActive:10 get_KnobPosition:44 get_Offset:7 get_OffsetUnitType:7 get_RingPosition:44 set_ActiveArea:32 set_Anchor:27 set_AreaUnitType:27 set_KnobPosition:29 set_Offset:32 set_OffsetUnitType:27 set_RingPosition:29
+InControl.TouchSwipeControl	.ctor:49 CommitControlState:73 ConfigureControl:24 CreateControl:1 DestroyControl:31 DrawGizmos:17 GetButtonTargetForVector:117 SubmitControlState:320 TouchBegan:108 TouchEnded:128 TouchMoved:125 Update:25 get_ActiveArea:7 get_AreaUnitType:7 set_ActiveArea:32 set_AreaUnitType:27
+InControl.TouchTrackControl	.ctor:78 CommitControlState:25 ConfigureControl:24 CreateControl:7 DestroyControl:31 DrawGizmos:17 OnValidate:28 SubmitControlState:89 TouchBegan:109 TouchEnded:129 TouchMoved:41 Update:25 get_ActiveArea:7 get_AreaUnitType:7 set_ActiveArea:32 set_AreaUnitType:27
 InControl.TouchType
 InControl.TouchUnitType
 InControl.TouchUtility	AnchorToViewPoint:197 RoundVector:30
-InControl.TwoAxisInputControl	.cctor:11 .ctor:73 ClearInputState:110 Filter:25 UpdateWithAxes:471 get_Angle:12 get_Down:7 get_HasChanged:7 get_IsPressed:7 get_LastState:7:uncalled get_LastValue:7:uncalled get_Left:7 get_LowerDeadZone:7 get_Right:7 get_Sensitivity:7:uncalled get_State:7 get_StateThreshold:7:uncalled get_Up:7 get_UpdateTick:7 get_UpperDeadZone:7 get_Value:7 get_Vector:7 get_WasPressed:24 get_WasReleased:21 get_X:7 get_Y:7 op_Implicit:7 op_Implicit#2:7 op_Implicit#3:12 set_Down:8 set_HasChanged:8 set_Left:8 set_LowerDeadZone:81:uncalled set_Right:8 set_Sensitivity:81:uncalled set_StateThreshold:81 set_Up:8 set_UpdateTick:8 set_UpperDeadZone:81:uncalled set_X:8 set_Y:8
+InControl.TwoAxisInputControl	.cctor:11 .ctor:73 ClearInputState:110 Filter:25 UpdateWithAxes:471 get_Angle:12 get_Down:7 get_HasChanged:7 get_IsPressed:7 get_LastState:7 get_LastValue:7 get_Left:7 get_LowerDeadZone:7 get_Right:7 get_Sensitivity:7 get_State:7 get_StateThreshold:7 get_Up:7 get_UpdateTick:7 get_UpperDeadZone:7 get_Value:7 get_Vector:7 get_WasPressed:24 get_WasReleased:21 get_X:7 get_Y:7 op_Implicit:7 op_Implicit#2:7 op_Implicit#3:12 set_Down:8 set_HasChanged:8 set_Left:8 set_LowerDeadZone:81 set_Right:8 set_Sensitivity:81 set_StateThreshold:81 set_Up:8 set_UpdateTick:8 set_UpperDeadZone:81 set_X:8 set_Y:8
 InControl.UnityAnalogSource	.ctor:14 GetState:13 GetValue:20
 InControl.UnityButtonSource	.ctor:14 GetState:20 GetValue:28
 InControl.UnityGyroAxisSource	.ctor:12 .ctor#2:19 ApplyDeadZone:29 Calibrate:16 GetAttitude:26 GetAxis:80 GetState:13 GetValue:20
 InControl.UnityGyroAxisSource.GyroAxis
-InControl.UnityInputDevice	.ctor:14 .ctor#2:10 .ctor#3:763 GetAnalogKey:15:uncalled GetButtonKey:15:uncalled ReadRawAnalogValue:41 ReadRawButtonState:37 SetupAnalogQueries:122 SetupButtonQueries:122 Update:329 get_IsKnown:13 get_IsSupportedOnThisPlatform:26 get_JoystickId:7 get_NumUnknownAnalogs:3 get_NumUnknownButtons:3 set_JoystickId:8
-InControl.UnityInputDeviceManager	.ctor:54 AddSystemDeviceProfile:24 AddSystemDeviceProfiles:55 AttachDevice:19 AttachDevices:37 AttachJoystickDevices:74 AttachKeyboardDevices:78 DetachDevices:59 DetectJoystickDevice:643 HasAttachedDeviceWithJoystickId:70 QueryJoystickInfo:96 ReloadDevices:19:uncalled Update:81 get_JoystickInfoHasChanged:38
+InControl.UnityInputDevice	.ctor:14 .ctor#2:10 .ctor#3:763 GetAnalogKey:15 GetButtonKey:15 ReadRawAnalogValue:41 ReadRawButtonState:37 SetupAnalogQueries:122 SetupButtonQueries:122 Update:329 get_IsKnown:13 get_IsSupportedOnThisPlatform:26 get_JoystickId:7 get_NumUnknownAnalogs:3 get_NumUnknownButtons:3 set_JoystickId:8
+InControl.UnityInputDeviceManager	.ctor:54 AddSystemDeviceProfile:24 AddSystemDeviceProfiles:55 AttachDevice:19 AttachDevices:37 AttachJoystickDevices:74 AttachKeyboardDevices:78 DetachDevices:59 DetectJoystickDevice:643 HasAttachedDeviceWithJoystickId:70 QueryJoystickInfo:96 ReloadDevices:19 Update:81 get_JoystickInfoHasChanged:38
 InControl.UnityInputDeviceManager.<DetectJoystickDevice>c__AnonStorey0	.ctor:7 <>m__0:13 <>m__1:13 <>m__2:13 <>m__3:13
 InControl.UnityInputDeviceProfile	.cctor:586 .ctor:71 Analog:7 Button:7 DPadDownMapping:56 DPadDownMapping2:56 DPadLeftMapping:56 DPadRightMapping:56 DPadUpMapping:56 DPadUpMapping2:56 HasJoystickName:108 HasJoystickOrRegexName:23 HasLastResortRegex:40 LeftStickDownMapping:55 LeftStickLeftMapping:55 LeftStickRightMapping:55 LeftStickUpMapping:55 LeftTriggerMapping:63 RightStickDownMapping:55 RightStickLeftMapping:55 RightStickRightMapping:56 RightStickUpMapping:55 RightTriggerMapping:63 get_IsJoystick:65 get_IsSupportedOnThisPlatform:21 get_IsSupportedOnThisVersionOfUnity:39 get_MaxUnityVersion:7 get_MinUnityVersion:7 set_MaxUnityVersion:8 set_MinUnityVersion:8
 InControl.UnityInputDeviceProfileBase	.ctor:7 HasJoystickName:0 HasJoystickOrRegexName:0 HasLastResortRegex:0 get_IsJoystick:0 get_IsNotJoystick:10
@@ -580,10 +580,10 @@ InControl.UnityMouseButtonSource	.ctor:7 .ctor#2:14 GetState:12 GetValue:28
 InControl.UnknownDeviceBindingSource	.ctor:18 .ctor#2:14 Equals:53 Equals#2:47 GetHashCode:21 GetState:21 GetValue:16 Load:24 Save:16 get_BindingSourceType:2 get_Control:7 get_DeviceClass:2 get_DeviceName:53 get_DeviceStyle:2 get_IsValid:70 get_Name:218 set_Control:8
 InControl.UnknownDeviceBindingSourceListener	.ctor:7 IsPressed:21 Listen:161 ListenForControl:57 Reset:25 TakeSnapshotOnUnknownDevices:59
 InControl.UnknownDeviceBindingSourceListener.DetectPhase
-InControl.UnknownDeviceControl	.cctor:13 .ctor:42 Equals:37 Equals#2:13 GetHashCode:36 GetValue:44 Load:57 Save:25 ToString:45 get_Index:34:uncalled op_Equality:39 op_Implicit:14 op_Inequality:11
-InControl.Utility	.cctor:704 Abs:20 AbsoluteIsOverThreshold:16 ApplyCircularDeadZone:56 ApplyCircularDeadZone#2:15 ApplyDeadZone:81 ApplySeparateDeadZone:31 ApplySmoothing:72:uncalled ApplySnapping:33 Approximately:30 Approximately#2:47 ArrayExpand:31 ArrayResize:30:uncalled DrawCircleGizmo:102 DrawCircleGizmo#2:14 DrawOvalGizmo:114 DrawOvalGizmo#2:14 DrawRectGizmo:113 DrawRectGizmo#2:13 DrawRectGizmo#3:161 DrawRectGizmo#4:14 GameObjectIsCulledOnCurrentCamera:26 GetSystemBuildNumber:16 GetWindowsVersion:151 HKLM_GetString:57 IsNotZero:23 IsZero:26 LoadScene:7 Max:15 Max#2:45 Min:15 Min#2:45 MoveColorTowards:94 NextPowerOfTwo:57 NormalizeAngle:52 PluginFileExtension:6 ReadFromFile:22:uncalled TargetIsAlias:26 TargetIsButton:45 TargetIsStandard:44 ValueFromSides:48 ValueFromSides#2:22 VectorToAngle:71 WriteToFile:27:uncalled get_Is32Bit:9 get_Is64Bit:9:uncalled
+InControl.UnknownDeviceControl	.cctor:13 .ctor:42 Equals:37 Equals#2:13 GetHashCode:36 GetValue:44 Load:57 Save:25 ToString:45 get_Index:34 op_Equality:39 op_Implicit:14 op_Inequality:11
+InControl.Utility	.cctor:704 Abs:20 AbsoluteIsOverThreshold:16 ApplyCircularDeadZone:56 ApplyCircularDeadZone#2:15 ApplyDeadZone:81 ApplySeparateDeadZone:31 ApplySmoothing:72 ApplySnapping:33 Approximately:30 Approximately#2:47 ArrayExpand:31 ArrayResize:30 DrawCircleGizmo:102 DrawCircleGizmo#2:14 DrawOvalGizmo:114 DrawOvalGizmo#2:14 DrawRectGizmo:113 DrawRectGizmo#2:13 DrawRectGizmo#3:161 DrawRectGizmo#4:14 GameObjectIsCulledOnCurrentCamera:26 GetSystemBuildNumber:16 GetWindowsVersion:151 HKLM_GetString:57 IsNotZero:23 IsZero:26 LoadScene:7 Max:15 Max#2:45 Min:15 Min#2:45 MoveColorTowards:94 NextPowerOfTwo:57 NormalizeAngle:52 PluginFileExtension:6 ReadFromFile:22 TargetIsAlias:26 TargetIsButton:45 TargetIsStandard:44 ValueFromSides:48 ValueFromSides#2:22 VectorToAngle:71 WriteToFile:27 get_Is32Bit:9 get_Is64Bit:9
 InControl.ValveStreamingWinProfile	.ctor:787
-InControl.VersionInfo	.ctor:30 CompareTo:162 Equals:31 GetHashCode:72 InControlVersion:47 ToShortString:128:uncalled ToString:128 UnityVersion:123 op_Equality:12 op_GreaterThan:12 op_GreaterThanOrEqual:15 op_Inequality:15 op_LessThan:12 op_LessThanOrEqual:15
+InControl.VersionInfo	.ctor:30 CompareTo:162 Equals:31 GetHashCode:72 InControlVersion:47 ToShortString:128 ToString:128 UnityVersion:123 op_Equality:12 op_GreaterThan:12 op_GreaterThanOrEqual:15 op_Inequality:15 op_LessThan:12 op_LessThanOrEqual:15
 InControl.XInputDevice	.ctor:537 GetState:24 Update:606 Vibrate:14 get_DeviceIndex:7 get_IsConnected:12 set_DeviceIndex:8
 InControl.XInputDeviceManager	.ctor:207 CheckPlatformSupport:76 Destroy:7 Enable:190 GetState:14 StartWorker:58 StopWorker:41 Update:115 Worker:53
 InControl.XTR55_G2_MacNativeProfile	.ctor:130
@@ -601,8 +601,8 @@ InControl.Xbox360MacProfile	.ctor:896
 InControl.Xbox360RockCandyAndroidProfile	.ctor:781
 InControl.Xbox360WinProfile	.ctor:1165
 InControl.XboxOneBluetoothAndroidProfile	.ctor:770
-InControl.XboxOneInputDevice	.ctor:536 AnalogAxisNameForId:10:uncalled CacheAnalogAxisNameForId:60 CacheAnalogAxisNames:57 Update:1 Vibrate:1 Vibrate#2:1:uncalled get_ControllerId:7:uncalled get_IsConnected:2 get_JoystickId:7 set_ControllerId:8:uncalled set_JoystickId:8
-InControl.XboxOneInputDeviceManager	.ctor:67 CheckPlatformSupport:16 Destroy:1 Enable:83:uncalled Update:98
+InControl.XboxOneInputDevice	.ctor:536 AnalogAxisNameForId:10 CacheAnalogAxisNameForId:60 CacheAnalogAxisNames:57 Update:1 Vibrate:1 Vibrate#2:1 get_ControllerId:7 get_IsConnected:2 get_JoystickId:7 set_ControllerId:8 set_JoystickId:8
+InControl.XboxOneInputDeviceManager	.ctor:67 CheckPlatformSupport:16 Destroy:1 Enable:83 Update:98
 InControl.XboxOneMacProfile	.ctor:845
 InControl.XboxOneProfile	.ctor:928
 InControl.XboxOneWin10AEProfile	.ctor:1617
@@ -612,7 +612,7 @@ InControl.XiamoiMacProfile	.ctor:750
 InControl.XiamoiWinProfile	.ctor:750
 InitWeaponPickUpOnAwake	.ctor:7 Awake:13
 InputType
-InterfaceManager	.ctor:7 Awake:28 Destruct:7 HideAllUI:13 IsOutsideOfEditorArea:57 IsOverOtherObject:1:uncalled ShowAllUI:13 get_Instance:6
+InterfaceManager	.ctor:7 Awake:28 Destruct:7 HideAllUI:13 IsOutsideOfEditorArea:57 IsOverOtherObject:1 ShowAllUI:13 get_Instance:6
 InterfaceMovement.Button	.ctor:7 Start:13 Update:114
 InterfaceMovement.ButtonFocus	.ctor:7 Update:72
 InterfaceMovement.ButtonManager	.ctor:7 Awake:28 MoveFocusTo:20 Update:212
@@ -632,21 +632,21 @@ KeyboardAndMouseExample.CubeController	.ctor:7 Start:11
 KillIfFast	.ctor:7 Start:41 Update:110
 KillingFloor	.ctor:7 Start:12 Update:181
 LandParticle	.ctor:7 Start:1 Update:1
-Landfall.Network.Sockets.ClientStats	.ctor:7 .ctor#2:28 AddDeath:15:uncalled AddKill:41:uncalled Clear:22 get_Deaths:7:uncalled get_Kills:7:uncalled get_Points:7:uncalled
-Landfall.Network.Sockets.ConnectedClientData	.ctor:14 SetControl:8:uncalled UpdatePing:138:uncalled get_ControlledLocally:7 get_Ping:70:uncalled get_PlayerName:7 get_Spawned:13:uncalled get_Stats:24:uncalled set_Stats:8
+Landfall.Network.Sockets.ClientStats	.ctor:7 .ctor#2:28 AddDeath:15 AddKill:41 Clear:22 get_Deaths:7 get_Kills:7 get_Points:7
+Landfall.Network.Sockets.ConnectedClientData	.ctor:14 SetControl:8 UpdatePing:138 get_ControlledLocally:7 get_Ping:70 get_PlayerName:7 get_Spawned:13 get_Stats:24 set_Stats:8
 Landfall.Network.Sockets.SpawnableObjectType
 LaserAudioHandler	.ctor:7 Start:25 Update:233
-LaserRaycast	.ctor:29 Fire:14 HitSomething:1:uncalled RayCast:418 RayCasts:15 Start:52 Update:60
+LaserRaycast	.ctor:29 Fire:14 HitSomething:1 RayCast:418 RayCasts:15 Start:52 Update:60
 LaserRaycast.<RayCasts>c__Iterator0	.ctor:7 Dispose:15 MoveNext:183 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 LaserSpecialBehaviour	.ctor:7 Begin:1 Exit:1 LateUpdate:221 Start:1
-LavaFlow	.ctor:7 Start:61 Sync:1:uncalled Update:1244
+LavaFlow	.ctor:7 Start:61 Sync:1 Update:1244
 LeftArm	.ctor:7 Start:1 Update:1
 LeftElbow	.ctor:7 Start:1 Update:1
 LeftHand	.ctor:7 Start:1 Update:1
 LeftKnee	.ctor:7 Start:1 Update:1
 LeftLeg	.ctor:7 Start:1 Update:1
 LevelButtonUI	.ctor:7 Awake:57 DoAction:34 DoDeleteAction:34 Init:41
-LevelCreator	.ctor:58 AddOnDragAction:24 AddOnPlaceAction:24 AddOnRemoveAction:24 AddOnToggleChangedAction:24 Awake:51 BeginDrag:487 BeginMoveTransform:44 BeginSnap:94 BeginSnap#2:129 CalculateCenter:245 CastBoxCast:85 CastRaycastFromMouse:40 CastRaycastFromScreenPos:65:uncalled CastRaycastFromScreenPos#2:56 CheckBoxRayForOverlapper:219 CheckForDragInput:69 CheckForToolSwitch:334 CheckRayForOverlapper:129 DeleteBrush:57:uncalled DeleteObject:93 Destruct:97 DidClickDelete:6:uncalled DidClickPlace:6 DidHitPlaceable:177 DidPressFlip:6 DidPressRotate:6 DidReleasedMouse:6 DidhitSpawnPoint:34 EndDrag:377 EndSnap:21 GenerateNewSeed:16 GenerateSnapCornersFaces:884 GetCornersOfBrushObject:854 GetGridVisibility:7 GetMirroredPosition:105 GetMirroredRotation:231 GetValidSnapCorners:125 GetValidSnapFaces:125 HandleFlipOrRotateDraggedObject:194 HandleSnapping:717 HasReachedSnapThreshold:24 Init:8 InitActions:139 InitEditorSettings:107 InitReferences:75 InitSpawnPoints:121 IsGameobjectOverlapping:427 IsHoldingDelete:6 IsHoldingPlace:6 IsMouseOverSpawnPoint:84 MakeNewBrush:445 OnDrawGizmos:375 OnInputStateChanged:28 OnMapGridSnapChanged:52 OnMirrorStateChanged:208 OnPlayTestEnded:121 OnPlayTestStarted:100 OnSnapStateChanged:46 OnToolChanged:75 OnWeaponBrushChanged:44 PipetteOnCursor:313 PlaceDraggedObject:420 PlaceObject:409 PlaceWeapon:227 RotateObject:13 SearchForSnappableObjects:46 SearchForSnappableObjects#2:1029 SetSelectedGameObjectFromUI:24 ShowGrid:25 Start:53 SwitchSelectedGameObject:155 Update:403 UpdateDrag:492 UpdateDragMaterial:43 UpdateMousePosition:468 UpdateTempGround:487 get_Instance:6
+LevelCreator	.ctor:58 AddOnDragAction:24 AddOnPlaceAction:24 AddOnRemoveAction:24 AddOnToggleChangedAction:24 Awake:51 BeginDrag:487 BeginMoveTransform:44 BeginSnap:94 BeginSnap#2:129 CalculateCenter:245 CastBoxCast:85 CastRaycastFromMouse:40 CastRaycastFromScreenPos:65 CastRaycastFromScreenPos#2:56 CheckBoxRayForOverlapper:219 CheckForDragInput:69 CheckForToolSwitch:334 CheckRayForOverlapper:129 DeleteBrush:57 DeleteObject:93 Destruct:97 DidClickDelete:6 DidClickPlace:6 DidHitPlaceable:177 DidPressFlip:6 DidPressRotate:6 DidReleasedMouse:6 DidhitSpawnPoint:34 EndDrag:377 EndSnap:21 GenerateNewSeed:16 GenerateSnapCornersFaces:884 GetCornersOfBrushObject:854 GetGridVisibility:7 GetMirroredPosition:105 GetMirroredRotation:231 GetValidSnapCorners:125 GetValidSnapFaces:125 HandleFlipOrRotateDraggedObject:194 HandleSnapping:717 HasReachedSnapThreshold:24 Init:8 InitActions:139 InitEditorSettings:107 InitReferences:75 InitSpawnPoints:121 IsGameobjectOverlapping:427 IsHoldingDelete:6 IsHoldingPlace:6 IsMouseOverSpawnPoint:84 MakeNewBrush:445 OnDrawGizmos:375 OnInputStateChanged:28 OnMapGridSnapChanged:52 OnMirrorStateChanged:208 OnPlayTestEnded:121 OnPlayTestStarted:100 OnSnapStateChanged:46 OnToolChanged:75 OnWeaponBrushChanged:44 PipetteOnCursor:313 PlaceDraggedObject:420 PlaceObject:409 PlaceWeapon:227 RotateObject:13 SearchForSnappableObjects:46 SearchForSnappableObjects#2:1029 SetSelectedGameObjectFromUI:24 ShowGrid:25 Start:53 SwitchSelectedGameObject:155 Update:403 UpdateDrag:492 UpdateDragMaterial:43 UpdateMousePosition:468 UpdateTempGround:487 get_Instance:6
 LevelCreator.<BeginMoveTransform>c__Iterator0	.ctor:7 Dispose:15 MoveNext:468 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 LevelCreator.SnapAxis
 LevelCreator.SnapCorner	.ctor:15 get_Mask:7 get_Point:7 get_x:15 get_y:15 set_Mask:8 set_Point:8
@@ -658,11 +658,11 @@ LevelCreator.Vector2Pair
 LevelEditorInputManager	.cctor:23 .ctor:7 AddOnInputStateChangedAction:22 Destruct:7 DidClickDelete:20 DidClickPlace:20 DidPressEscape:8 DidPressFlip:21 DidPressRotate:21 DidPressSpace:21 DidReleasedMouse:20 IsHoldingDelete:20 IsHoldingPlace:20 SetNewInputState:43 SetNewKeyboardInputState:37 SetNewMouseInputState:37 get_CanUseKeyBoard:6 get_CanUseMouse:6 get_Instance:6
 LevelEditorSoundHandler	.ctor:7 Awake:13 PlayChangeThemeSound:18 PlayChangeToggleSound:18 PlayDragSound:47 PlayNoSound:18 PlayOkSound:18 PlayPlaceSound:47 PlayRemoveSound:47 Start:145
 LevelEditorSprite	.ctor:7 Start:34 Update:1
-LevelManager	.ctor:29 AddNewPlacedLevelObject:82 AddNewPlacedLevelWeaponObject:35 AddOnClearedAction:24 AddOnObjectAddedAction:24 AddSpawnPointRefs:8 Awake:13 ClearLevel:464 ContainsObject:103 Destruct:7 GenerateNewVegetation:108 GetLevelObject:261 GetLevelObjectFromGameObject:84 GetLevelWeaponObjectFromGameObject:84 GetPlacedGameObjet:6:uncalled GetWeaponObject:83 InitMapSettings:24 PopulateLevel:14 PopulateLevelObjects:182 PopulateLoadedMap:114 PopulateSpawnPoints:73 PopulateWeapons:110 RemovePlacedLevelObject:242 SetNewMapTheme:34 StripObject:209 UpdatePlacedObject:262 get_CurrentMapSettings:7 get_GetSaveableLevelObjects:145 get_GetSaveableLevelWeaponObjects:139 get_Instance:6 get_NumberOfPlacedObjects:12 get_PlacedLevelObjects:12 get_SpawnPoints:92
-LevelObject	.cctor:1 .ctor:106 AddMirrorObject:8 AddVegetationProps:50 AddVegetationSeed:8 ClearVegetationProps:49 ForceUpdateAccordingToObject:115:uncalled GetSaveableObject:339 HasMirrorObject:13 InitGround:73 InitPosRotScale:212 UpdateGround:17 get_HasVegetation:17 get_Id:7 get_MirrorObject:7 get_NetworkID:7 get_ObjectProperties:7 get_Position:7 get_Rotation:7 get_Scale:7 get_VegetationSeed:7 get_VisibleObject:7 set_Id:8 set_MirrorObject:8 set_NetworkID:8 set_ObjectProperties:8 set_Position:8 set_Rotation:8 set_Scale:8 set_VegetationSeed:8 set_VisibleObject:8
+LevelManager	.ctor:29 AddNewPlacedLevelObject:82 AddNewPlacedLevelWeaponObject:35 AddOnClearedAction:24 AddOnObjectAddedAction:24 AddSpawnPointRefs:8 Awake:13 ClearLevel:464 ContainsObject:103 Destruct:7 GenerateNewVegetation:108 GetLevelObject:261 GetLevelObjectFromGameObject:84 GetLevelWeaponObjectFromGameObject:84 GetPlacedGameObjet:6 GetWeaponObject:83 InitMapSettings:24 PopulateLevel:14 PopulateLevelObjects:182 PopulateLoadedMap:114 PopulateSpawnPoints:73 PopulateWeapons:110 RemovePlacedLevelObject:242 SetNewMapTheme:34 StripObject:209 UpdatePlacedObject:262 get_CurrentMapSettings:7 get_GetSaveableLevelObjects:145 get_GetSaveableLevelWeaponObjects:139 get_Instance:6 get_NumberOfPlacedObjects:12 get_PlacedLevelObjects:12 get_SpawnPoints:92
+LevelObject	.cctor:1 .ctor:106 AddMirrorObject:8 AddVegetationProps:50 AddVegetationSeed:8 ClearVegetationProps:49 ForceUpdateAccordingToObject:115 GetSaveableObject:339 HasMirrorObject:13 InitGround:73 InitPosRotScale:212 UpdateGround:17 get_HasVegetation:17 get_Id:7 get_MirrorObject:7 get_NetworkID:7 get_ObjectProperties:7 get_Position:7 get_Rotation:7 get_Scale:7 get_VegetationSeed:7 get_VisibleObject:7 set_Id:8 set_MirrorObject:8 set_NetworkID:8 set_ObjectProperties:8 set_Position:8 set_Rotation:8 set_Scale:8 set_VegetationSeed:8 set_VisibleObject:8
 LevelObjectProperties	.ctor:43 .ctor#2:28 get_CanOverlap:7 get_GenerateSnapFaces:7 get_HasEditorCollider:7 set_CanOverlap:8 set_GenerateSnapFaces:8 set_HasEditorCollider:8
 LevelObjectPropertiesFactory	GetObjectPropertiesFor:95 get_DefaultProperties:9
-LevelSelection	.ctor:26 AddMapImage:135:uncalled Awake:1 Finished:1:uncalled GetAllCustomMapsActive:96 GetImageDataForMapWithIndex:129 GetLevelsWithWorld:151 GetNextLevel:328 GetOrderedLevel:711:uncalled IsDownloadingMaps:12 LastMapNeededDownloading:12 LoadCustomLevel:321 MakeMapWrapperOf:350 MakeNewWorkshopLevelCycle:1 RemoveAllLocalMapsFromWorkshopCycle:13 SetNewCustomMapCycle:11:uncalled Start:42
+LevelSelection	.ctor:26 AddMapImage:135 Awake:1 Finished:1 GetAllCustomMapsActive:96 GetImageDataForMapWithIndex:129 GetLevelsWithWorld:151 GetNextLevel:328 GetOrderedLevel:711 IsDownloadingMaps:12 LastMapNeededDownloading:12 LoadCustomLevel:321 MakeMapWrapperOf:350 MakeNewWorkshopLevelCycle:1 RemoveAllLocalMapsFromWorkshopCycle:13 SetNewCustomMapCycle:11 Start:42
 LevelSelection.<AddMapImage>c__AnonStorey0	.ctor:7 <>m__0:15
 LevelSelection.ImageData	.ctor:18
 LevelSelection.SingleImageData	.ctor:7
@@ -673,14 +673,14 @@ LoadingScreenManager.<Load>c__Iterator0	.ctor:7 Dispose:15 MoveNext:105 Reset:6 
 LoadingScreenManager.<LoadFail>c__Iterator1	.ctor:7 Dispose:15 MoveNext:596 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 LocalWorkshopWrapper	.ctor:28 get_ImageData:7 get_MapName:7 get_MapPath:7 set_ImageData:8 set_MapName:8 set_MapPath:8
 LogicArcsAndColumns	.ctor:7 OnGUI:187 Start:1 Update:1
-LogicCollidingSphere	.ctor:7 OnChunkDetach:22:uncalled OnFreeChunkCollision:22:uncalled OnGUI:253 Start:15 Update:51
+LogicCollidingSphere	.ctor:7 OnChunkDetach:22 OnFreeChunkCollision:22 OnGUI:253 Start:15 Update:51
 LogicCompoundObject	.ctor:7 OnGUI:209
 LogicExplodingFloor	.ctor:7 OnGUI:112
 LogicExplodingGoblin	.ctor:18 OnGUI:183
 LogicGlobalFracturing	.cctor:7 .ctor:7 GlobalGUI:143 Start:7 Update:71
 LookAtVelocity	.ctor:7 Start:13 Update:116
 MapCategoryTAG	.ctor:7
-MapGrid	.ctor:149 AddOnSnapChangedAction:24 Hide:53 Populate:443 Show:24 Show#2:53 get_GridPositions:7 get_SnapX:7:uncalled get_SnapY:7:uncalled get_UsingGrid:12 set_GridPositions:8 set_SnapX:8:uncalled set_SnapY:8:uncalled
+MapGrid	.ctor:149 AddOnSnapChangedAction:24 Hide:53 Populate:443 Show:24 Show#2:53 get_GridPositions:7 get_SnapX:7 get_SnapY:7 get_UsingGrid:12 set_GridPositions:8 set_SnapX:8 set_SnapY:8
 MapInfo	.ctor:25 FixedUpdate:28 Start:80
 MapInfoOnlineTag	.ctor:7
 MapInfoSyncableBase	.cctor:1 .ctor:18 Awake:117 GetData:0 GetStartPos:7 ResetCurrentSendTickTime:12 SendNewStatePackage:12 SetData:0 TickCurrentSendTime:19 TickSyncPos:36 Update:17
@@ -699,15 +699,15 @@ MapSelectionHandler.SaveableCategory	.ctor:7
 MapSelectionHandler.SavedMaps	.ctor:7
 MapSelectionPreviewUI	.ctor:7 AssignNewPreview:22 AssignText:132 AssignTexture:68 Awake:13 TextUpdated:26
 MapSettings
-MapSizeHandler	.ctor:51 Awake:7 FixedUpdate:129 GetMapScale:13:uncalled LoadSize:74 ScaleMe:40 Start:13 Update:245 get_Instance:6 set_Instance:7
+MapSizeHandler	.ctor:51 Awake:7 FixedUpdate:129 GetMapScale:13 LoadSize:74 ScaleMe:40 Start:13 Update:245 get_Instance:6 set_Instance:7
 MapSpace	.ctor:102 GetDistanceToMiddle:15 GetLengthInX:24 GetLengthInY:29 GetMirroredPosition:46 IsOnDifferentSides:36 get_BotLeft:7
 MapType
 MapWorldsEnum
 MapWrapper	.ctor:7
 Maps	.ctor:7 Start:1 Update:17
-MatchMakingHandlerSockets	.cctor:1 .ctor:7 Awake:13 CheckForConnections:1:uncalled HostServer:55 JoinServer:127 JoinServerAt:29 OnConnectedMessageRecieved:48 ReadMessage:75 SendServerDiscoveryResponse:13 SendSocketMessage:138 Start:11 Update:1 get_IsServer:6 get_Server:7:uncalled
-MatchmakingHandler	.cctor:1 .ctor:18 Awake:59 ChangeLobbyType:48 ClientInitLobbyAndOwner:8 CreateSteamLobby:158 Disconnect:99 GetValueFromLobby:13:uncalled IsUserInsideMyLobby:59 JoinDefaultSocketServer:11 JoinRandomServer:125 JoinServer:43 JoinSpecificServer:32 OnEnable:207 OnLobbyChatMsg:6 OnLobbyChatUpdate:197 OnLobbyCreated:18:uncalled OnLobbyDataUpdate:11 OnLobbyEnter:79 OnLobbyEnter#2:1:uncalled OnLobbyGameCreated:6 OnLobbyInvite:6 OnLobbyJoinRequest:66 OnRandomServerJoinFailed:98 OnRandomServerJoined:281 SetLobbyJoinable:14 SetNetworkMatch:7 SetNewLobbyType:23 TryReconnect:134 get_CurrentLobby:7 get_HasTriedJoiningOnline:6 get_Instance:6 get_IsHost:40 get_IsInsideLobby:31 get_IsNetworkMatch:6 get_LobbyOwner:12 get_LobbyType:6 get_RunningOnSockets:6 set_RunningOnSockets:7
-MemoryBucket	.ctor:18 ClearEventBindings:24 ClearMemory:12 Copy:46 Finalize:25 Log:75 OnValueChanged:91 OnValueRemoved:91:uncalled Put:121 SetupAndBindMemoryEvent:83 Take:122
+MatchMakingHandlerSockets	.cctor:1 .ctor:7 Awake:13 CheckForConnections:1 HostServer:55 JoinServer:127 JoinServerAt:29 OnConnectedMessageRecieved:48 ReadMessage:75 SendServerDiscoveryResponse:13 SendSocketMessage:138 Start:11 Update:1 get_IsServer:6 get_Server:7
+MatchmakingHandler	.cctor:1 .ctor:18 Awake:59 ChangeLobbyType:48 ClientInitLobbyAndOwner:8 CreateSteamLobby:158 Disconnect:99 GetValueFromLobby:13 IsUserInsideMyLobby:59 JoinDefaultSocketServer:11 JoinRandomServer:125 JoinServer:43 JoinSpecificServer:32 OnEnable:207 OnLobbyChatMsg:6 OnLobbyChatUpdate:197 OnLobbyCreated:18 OnLobbyDataUpdate:11 OnLobbyEnter:79 OnLobbyEnter#2:1 OnLobbyGameCreated:6 OnLobbyInvite:6 OnLobbyJoinRequest:66 OnRandomServerJoinFailed:98 OnRandomServerJoined:281 SetLobbyJoinable:14 SetNetworkMatch:7 SetNewLobbyType:23 TryReconnect:134 get_CurrentLobby:7 get_HasTriedJoiningOnline:6 get_Instance:6 get_IsHost:40 get_IsInsideLobby:31 get_IsNetworkMatch:6 get_LobbyOwner:12 get_LobbyType:6 get_RunningOnSockets:6 set_RunningOnSockets:7
+MemoryBucket	.ctor:18 ClearEventBindings:24 ClearMemory:12 Copy:46 Finalize:25 Log:75 OnValueChanged:91 OnValueRemoved:91 Put:121 SetupAndBindMemoryEvent:83 Take:122
 MemoryBucket.MemoryEvent`1	.cctor:21 RemoveEventBindings:25
 MemoryBucket.MemoryEvent`1.OnValueChangedSignature	.ctor:0 BeginInvoke:0 EndInvoke:0 Invoke:0
 MemoryBucket.MemoryEvent`1.OnValueRemovedSignature	.ctor:0 BeginInvoke:0 EndInvoke:0 Invoke:0
@@ -721,7 +721,7 @@ Movement	.ctor:29 DoJump:406 FixedUpdate:206 Fly:39 Jump:43 Move:296 MoveFly:188
 MovementAbility	.ctor:36
 MultiplayerBasicExample.Player	.ctor:7 GetColorFromInput:114 Start:13 Update:170 get_Device:7 set_Device:8
 MultiplayerBasicExample.PlayerManager	.ctor:136 CreatePlayer:90 FindPlayerUsingDevice:59 JoinButtonWasPressedOnDevice:63 OnDeviceDetached:28 OnGUI:156 RemovePlayer:55 Start:18 ThereIsNoPlayerUsingDevice:14 Update:39
-MultiplayerManager	.ctor:140 AddClientToList:424 AddDestructiblePiece:95:uncalled AddDestructiblePiece#2:74:uncalled AddMapDataObject:14 AddPreSpawnedWeapon:31 AddSyncableObject:184 AssignBox:8 Awake:127 ChangeMap:139 CheckForDisconnectedPlayers:109 CheckForGroundWeapons:320 CheckForNullSyncableObjects:1:uncalled CheckForNullWeapons:1 CheckReadyPlayers:110 CleanUpPlayers:83:uncalled ClearDestructiblePieces:61 ClearMapDataObjects:12 ClearSyncableObjects:12 ClearWeapons:23 DoBlockForPlayer:37 FindIndexOfNetworkObject:88 FlushChannel:84 GetConnectedPlayers:67 GetGUIInfo:6:uncalled GetNextRuntimeDestructiblePieceSpawnID:53:uncalled GetNextSyncableObjectSpawnID:131 GetNextWeaponSpawnID:116 GetObjectToSync:90 GetPlayersInLobby:76 GetSpawnableNetworkObjectByIndex:91 GetStatusData:792 GetSyncedObject:19 HasFlag:8 HostInit:15 InitDataFromServerRecieved:22 InitMapDataObjects:1 InitSyncedObjects:72 InvokeDestructionEvent:128:uncalled KickPlayer:53:uncalled OnClientAcceptedByServer:54 OnClientJoined:236 OnClientReadyUp:95 OnDestructibleDestroyed:15 OnDisconnected:183 OnGUI:570 OnGroundWeaponsInit:232 OnInitFromServer:25 OnKicked:56 OnMapChanged:339 OnMapDataRecieved:118 OnMapInfoRecieved:30 OnMatchStart:11 OnNewWorkshopMapsRecieved:141 OnObjectMoved:15 OnObjectSpawned:536 OnPlayerAddedForce:28 OnPlayerAddedLavaForce:28 OnPlayerBlockedAddedForce:28 OnPlayerDroppedWeapon:128 OnPlayerFallOut:51 OnPlayerJoined:42 OnPlayerKicked:22 OnPlayerLeft:289 OnPlayerMoved:51 OnPlayerRequestingIndex:341 OnPlayerRequestingToSpawn:118 OnPlayerRequestingWeaponDrop:140 OnPlayerRequestingWeaponPickUp:183 OnPlayerSpawned:614 OnPlayerTalked:34 OnPlayerThrowWeapon:119 OnPlayerTookDamage:34 OnPlayerWonWithRicochet:15 OnSceneStarted:139 OnServerCreated:285 OnServerJoined:218 OnSocketServerCreated:14 OnSocketServerJoined:25 OnWeaponDropped:362 OnWeaponSpawned:368 OnWeaponSpawned#2:201 OnWeaponWasPickedUp:332 OptionsChanged:15 PingAllUsers:92 PingUser:96 ReadyUp:207 RemoveClientFromList:324 RequestClientInit:254 RequestPlayerIndex:203 RequestSpawnPlayer:409 RequestWeaponPickUp:354 SendCustomMapsCycleToClients:165 SendMapInfo:15 SendMessageToAllClients:264 SendObjectHello:15 SpawnAllPlayersOnThisMachine:330 SpawnObject:27 SpawnObject#2:303 SpawnPlayer:262 SpawnPlayerDummy:308 SpawnWeapon:197 Start:99 SyncMapData:129 SyncObjectHello:36 TimeOutAfterSecondsIfNotAccepted:22 TimeOutAfterSecondsIfNotInitialized:22 UnReadyAllPlayers:66 Update:30 UpdateLocalClientsData:102 UpdatePingForUser:88 UpdateUI:26 get_ConnectedClients:7 get_DefaultSyncableObject:7 get_HasBeenInitializedFromServer:7 get_IsAllowedToChangeOptions:25 get_IsServer:49 get_LastTimeStamp:6 get_LocalPlayerIndex:7 get_PlayerControllers:7 get_SpawnedWeapons:208 get_k_MAX_SECONDS_UNTIL_AUTO_START:6 get_mServerID:11 set_LastTimeStamp:7
+MultiplayerManager	.ctor:140 AddClientToList:424 AddDestructiblePiece:95 AddDestructiblePiece#2:74 AddMapDataObject:14 AddPreSpawnedWeapon:31 AddSyncableObject:184 AssignBox:8 Awake:127 ChangeMap:139 CheckForDisconnectedPlayers:109 CheckForGroundWeapons:320 CheckForNullSyncableObjects:1 CheckForNullWeapons:1 CheckReadyPlayers:110 CleanUpPlayers:83 ClearDestructiblePieces:61 ClearMapDataObjects:12 ClearSyncableObjects:12 ClearWeapons:23 DoBlockForPlayer:37 FindIndexOfNetworkObject:88 FlushChannel:84 GetConnectedPlayers:67 GetGUIInfo:6 GetNextRuntimeDestructiblePieceSpawnID:53 GetNextSyncableObjectSpawnID:131 GetNextWeaponSpawnID:116 GetObjectToSync:90 GetPlayersInLobby:76 GetSpawnableNetworkObjectByIndex:91 GetStatusData:792 GetSyncedObject:19 HasFlag:8 HostInit:15 InitDataFromServerRecieved:22 InitMapDataObjects:1 InitSyncedObjects:72 InvokeDestructionEvent:128 KickPlayer:53 OnClientAcceptedByServer:54 OnClientJoined:236 OnClientReadyUp:95 OnDestructibleDestroyed:15 OnDisconnected:183 OnGUI:570 OnGroundWeaponsInit:232 OnInitFromServer:25 OnKicked:56 OnMapChanged:339 OnMapDataRecieved:118 OnMapInfoRecieved:30 OnMatchStart:11 OnNewWorkshopMapsRecieved:141 OnObjectMoved:15 OnObjectSpawned:536 OnPlayerAddedForce:28 OnPlayerAddedLavaForce:28 OnPlayerBlockedAddedForce:28 OnPlayerDroppedWeapon:128 OnPlayerFallOut:51 OnPlayerJoined:42 OnPlayerKicked:22 OnPlayerLeft:289 OnPlayerMoved:51 OnPlayerRequestingIndex:341 OnPlayerRequestingToSpawn:118 OnPlayerRequestingWeaponDrop:140 OnPlayerRequestingWeaponPickUp:183 OnPlayerSpawned:614 OnPlayerTalked:34 OnPlayerThrowWeapon:119 OnPlayerTookDamage:34 OnPlayerWonWithRicochet:15 OnSceneStarted:139 OnServerCreated:285 OnServerJoined:218 OnSocketServerCreated:14 OnSocketServerJoined:25 OnWeaponDropped:362 OnWeaponSpawned:368 OnWeaponSpawned#2:201 OnWeaponWasPickedUp:332 OptionsChanged:15 PingAllUsers:92 PingUser:96 ReadyUp:207 RemoveClientFromList:324 RequestClientInit:254 RequestPlayerIndex:203 RequestSpawnPlayer:409 RequestWeaponPickUp:354 SendCustomMapsCycleToClients:165 SendMapInfo:15 SendMessageToAllClients:264 SendObjectHello:15 SpawnAllPlayersOnThisMachine:330 SpawnObject:27 SpawnObject#2:303 SpawnPlayer:262 SpawnPlayerDummy:308 SpawnWeapon:197 Start:99 SyncMapData:129 SyncObjectHello:36 TimeOutAfterSecondsIfNotAccepted:22 TimeOutAfterSecondsIfNotInitialized:22 UnReadyAllPlayers:66 Update:30 UpdateLocalClientsData:102 UpdatePingForUser:88 UpdateUI:26 get_ConnectedClients:7 get_DefaultSyncableObject:7 get_HasBeenInitializedFromServer:7 get_IsAllowedToChangeOptions:25 get_IsServer:49 get_LastTimeStamp:6 get_LocalPlayerIndex:7 get_PlayerControllers:7 get_SpawnedWeapons:208 get_k_MAX_SECONDS_UNTIL_AUTO_START:6 get_mServerID:11 set_LastTimeStamp:7
 MultiplayerManager.<HostInit>c__Iterator2	.ctor:7 Dispose:15 MoveNext:376 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 MultiplayerManager.<InitDataFromServerRecieved>c__Iterator3	.ctor:7 <>m__0:22 Dispose:15 MoveNext:1742 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 MultiplayerManager.<InitDataFromServerRecieved>c__Iterator3.<InitDataFromServerRecieved>c__AnonStorey5	.ctor:7 <>m__0:23
@@ -730,7 +730,7 @@ MultiplayerManager.<TimeOutAfterSecondsIfNotAccepted>c__Iterator0	.ctor:7 Dispos
 MultiplayerManager.<TimeOutAfterSecondsIfNotInitialized>c__Iterator1	.ctor:7 Dispose:15 MoveNext:169 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 MultiplayerManager.KickResponse
 MultiplayerManagerAssets	.ctor:7 Awake:7 get_Colors:7 get_Instance:6 get_PlayerPrefab:7 set_Instance:7
-MultiplayerManagerSockets	.ctor:127 AddClientToList:413 AddDestructiblePiece:74:uncalled AddDestructiblePiece#2:74:uncalled AddMapDataObject:14:uncalled AddPreSpawnedWeapon:31:uncalled AddSyncableObject:172 AssignBox:8:uncalled Awake:121 ChangeMap:112:uncalled CheckForDisconnectedPlayers:1 CheckForGroundWeapons:319:uncalled CheckForNullSyncableObjects:1:uncalled CheckForNullWeapons:1 CheckReadyPlayers:98 CleanUpPlayers:83:uncalled ClearDestructiblePieces:61 ClearMapDataObjects:12 ClearSyncableObjects:12 ClearWeapons:23 DoBlockForPlayer:37:uncalled FindIndexOfNetworkObject:88 FlushChannel:84:uncalled GetConnectedPlayers:56 GetGUIInfo:6:uncalled GetNextRuntimeDestructiblePieceSpawnID:53:uncalled GetNextSyncableObjectSpawnID:131 GetNextWeaponSpawnID:116 GetObjectToSync:90 GetPlayersInLobby:60:uncalled GetSpawnableNetworkObjectByIndex:91 GetStatusData:757 HasFlag:8 HostInit:15 InitDataFromServerRecieved:22 InitMapDataObjects:1:uncalled InitSyncedObjects:72:uncalled InvokeDestructionEvent:127:uncalled KickPlayer:53:uncalled OnClientAcceptedByServer:54:uncalled OnClientJoined:242:uncalled OnClientReadyUp:95:uncalled OnDisconnected:124:uncalled OnGUI:570 OnGroundWeaponsInit:215:uncalled OnInitFromServer:25:uncalled OnKicked:56:uncalled OnMapChanged:105 OnMapDataRecieved:118:uncalled OnMapInfoRecieved:30:uncalled OnMatchStart:11:uncalled OnNewWorkshopMapsRecieved:141:uncalled OnObjectMoved:14:uncalled OnObjectSpawned:536:uncalled OnPlayerAddedForce:24:uncalled OnPlayerAddedLavaForce:24:uncalled OnPlayerBlockedAddedForce:24:uncalled OnPlayerDroppedWeapon:127:uncalled OnPlayerFallOut:24:uncalled OnPlayerJoined:42:uncalled OnPlayerKicked:22:uncalled OnPlayerLeft:1:uncalled OnPlayerMoved:24:uncalled OnPlayerRequestingIndex:212:uncalled OnPlayerRequestingToSpawn:90:uncalled OnPlayerRequestingWeaponDrop:139:uncalled OnPlayerRequestingWeaponPickUp:182:uncalled OnPlayerSpawned:614:uncalled OnPlayerTalked:28:uncalled OnPlayerThrowWeapon:118:uncalled OnPlayerTookDamage:28:uncalled OnSceneStarted:139 OnServerCreated:285:uncalled OnServerJoined:218:uncalled OnSocketServerCreated:14:uncalled OnSocketServerJoined:25:uncalled OnWeaponDropped:362:uncalled OnWeaponSpawned:370:uncalled OnWeaponSpawned#2:201 OnWeaponWasPickedUp:332:uncalled OptionsChanged:14:uncalled PingAllUsers:11 PingUser:96:uncalled ReadyUp:191:uncalled RemoveClientFromList:267:uncalled RequestClientInit:254 RequestPlayerIndex:203 RequestSpawnPlayer:409 RequestWeaponPickUp:353:uncalled SendCustomMapsCycleToClients:164:uncalled SendMapInfo:14:uncalled SendMessageToAllClients:247 SendObjectHello:14:uncalled SpawnAllPlayersOnThisMachine:329 SpawnObject:27 SpawnObject#2:302 SpawnPlayer:261 SpawnPlayerDummy:308 SpawnWeapon:176:uncalled Start:99 SyncMapData:128:uncalled SyncObjectHello:36:uncalled TimeOutAfterSecondsIfNotAccepted:22 TimeOutAfterSecondsIfNotInitialized:22 UnReadyAllPlayers:50 Update:30 UpdateLocalClientsData:102 UpdatePingForUser:11:uncalled UpdateUI:26:uncalled get_ConnectedClients:7:uncalled get_HasBeenInitializedFromServer:7:uncalled get_IsAllowedToChangeOptions:25:uncalled get_IsServer:49 get_LastTimeStamp:6:uncalled get_LocalPlayerIndex:7:uncalled get_PlayerControllers:7:uncalled get_SpawnedWeapons:208:uncalled get_k_MAX_SECONDS_UNTIL_AUTO_START:6:uncalled set_LastTimeStamp:7
+MultiplayerManagerSockets	.ctor:127 AddClientToList:413 AddDestructiblePiece:74 AddDestructiblePiece#2:74 AddMapDataObject:14 AddPreSpawnedWeapon:31 AddSyncableObject:172 AssignBox:8 Awake:121 ChangeMap:112 CheckForDisconnectedPlayers:1 CheckForGroundWeapons:319 CheckForNullSyncableObjects:1 CheckForNullWeapons:1 CheckReadyPlayers:98 CleanUpPlayers:83 ClearDestructiblePieces:61 ClearMapDataObjects:12 ClearSyncableObjects:12 ClearWeapons:23 DoBlockForPlayer:37 FindIndexOfNetworkObject:88 FlushChannel:84 GetConnectedPlayers:56 GetGUIInfo:6 GetNextRuntimeDestructiblePieceSpawnID:53 GetNextSyncableObjectSpawnID:131 GetNextWeaponSpawnID:116 GetObjectToSync:90 GetPlayersInLobby:60 GetSpawnableNetworkObjectByIndex:91 GetStatusData:757 HasFlag:8 HostInit:15 InitDataFromServerRecieved:22 InitMapDataObjects:1 InitSyncedObjects:72 InvokeDestructionEvent:127 KickPlayer:53 OnClientAcceptedByServer:54 OnClientJoined:242 OnClientReadyUp:95 OnDisconnected:124 OnGUI:570 OnGroundWeaponsInit:215 OnInitFromServer:25 OnKicked:56 OnMapChanged:105 OnMapDataRecieved:118 OnMapInfoRecieved:30 OnMatchStart:11 OnNewWorkshopMapsRecieved:141 OnObjectMoved:14 OnObjectSpawned:536 OnPlayerAddedForce:24 OnPlayerAddedLavaForce:24 OnPlayerBlockedAddedForce:24 OnPlayerDroppedWeapon:127 OnPlayerFallOut:24 OnPlayerJoined:42 OnPlayerKicked:22 OnPlayerLeft:1 OnPlayerMoved:24 OnPlayerRequestingIndex:212 OnPlayerRequestingToSpawn:90 OnPlayerRequestingWeaponDrop:139 OnPlayerRequestingWeaponPickUp:182 OnPlayerSpawned:614 OnPlayerTalked:28 OnPlayerThrowWeapon:118 OnPlayerTookDamage:28 OnSceneStarted:139 OnServerCreated:285 OnServerJoined:218 OnSocketServerCreated:14 OnSocketServerJoined:25 OnWeaponDropped:362 OnWeaponSpawned:370 OnWeaponSpawned#2:201 OnWeaponWasPickedUp:332 OptionsChanged:14 PingAllUsers:11 PingUser:96 ReadyUp:191 RemoveClientFromList:267 RequestClientInit:254 RequestPlayerIndex:203 RequestSpawnPlayer:409 RequestWeaponPickUp:353 SendCustomMapsCycleToClients:164 SendMapInfo:14 SendMessageToAllClients:247 SendObjectHello:14 SpawnAllPlayersOnThisMachine:329 SpawnObject:27 SpawnObject#2:302 SpawnPlayer:261 SpawnPlayerDummy:308 SpawnWeapon:176 Start:99 SyncMapData:128 SyncObjectHello:36 TimeOutAfterSecondsIfNotAccepted:22 TimeOutAfterSecondsIfNotInitialized:22 UnReadyAllPlayers:50 Update:30 UpdateLocalClientsData:102 UpdatePingForUser:11 UpdateUI:26 get_ConnectedClients:7 get_HasBeenInitializedFromServer:7 get_IsAllowedToChangeOptions:25 get_IsServer:49 get_LastTimeStamp:6 get_LocalPlayerIndex:7 get_PlayerControllers:7 get_SpawnedWeapons:208 get_k_MAX_SECONDS_UNTIL_AUTO_START:6 set_LastTimeStamp:7
 MultiplayerManagerSockets.<HostInit>c__Iterator2	.ctor:7 Dispose:15 MoveNext:376 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 MultiplayerManagerSockets.<InitDataFromServerRecieved>c__Iterator3	.ctor:7 <>m__0:22 Dispose:15 MoveNext:1599 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 MultiplayerManagerSockets.<InitDataFromServerRecieved>c__Iterator3.<InitDataFromServerRecieved>c__AnonStorey4	.ctor:7 <>m__0:23
@@ -744,13 +744,13 @@ MusicClip	.ctor:18
 MusicHandler	.ctor:7 Awake:73 FadeOutVolume:242 PlayNext:128 PlaySpecialSong:95 RandomizeArray:46 SpecialSongUpdate:386 Start:1 StartMusic:19 StopPlayingSpecialSong:15 Update:170 get_Instance:6
 MutlipleRaycastParticles	.ctor:18 RayCast:269 Start:37 Update:207
 NetworkComponentTAG	.ctor:7
-NetworkPlayer	.cctor:1 .ctor:128 <WonWithRicochet>m__0:13 Awake:235 CalculateDifference:8 CreateNetworkPositionPackage:250 CreateNetworkWeaponPackage:99 DelaySyncingBy:8 DropWeapon:278 FallOut:198 FixedUpdate:18 FlushChannels:23 InitNetworkSpawnID:38 InitRigidBodies:85 LerpLocalDummy:147 ListenForChatMessages:215 ListenForDeadPackages:261 ListenForEventPackages:425 ListenForPositionPackages:270 OnTalked:44 ResetCurrentSendDeathTickTime:12 ResetCurrentSendTickTime:12 SendAddedForce:123 SendAddedForceAndPlayBlock:139 SendAddedLavaForce:122:uncalled SendNewClientStatePackage:496 SetActive:43 Start:87 SyncClientBlockForceAdded:151 SyncClientChat:80 SyncClientFallOut:271 SyncClientForceAdded:133 SyncClientLavaForceAdded:133 SyncClientState:740 SyncClientWeaponThrow:288 SyncClientWonWithRicochet:123 SyncClienthealth:305 TakeLocalControl:169 ThrowWeapon:290 TickCurrentSendDeathTime:19 TickCurrentSendTime:19 TickSyncDeath:74 TickSyncPos:48 UnitWasDamaged:315 Update:121 WonWithRicochet:142 get_FallOutParticleSystem:7:uncalled get_HasLocalControl:7 get_IsServer:6 get_NetworkSpawnID:34
+NetworkPlayer	.cctor:1 .ctor:128 <WonWithRicochet>m__0:13 Awake:235 CalculateDifference:8 CreateNetworkPositionPackage:250 CreateNetworkWeaponPackage:99 DelaySyncingBy:8 DropWeapon:278 FallOut:198 FixedUpdate:18 FlushChannels:23 InitNetworkSpawnID:38 InitRigidBodies:85 LerpLocalDummy:147 ListenForChatMessages:215 ListenForDeadPackages:261 ListenForEventPackages:425 ListenForPositionPackages:270 OnTalked:44 ResetCurrentSendDeathTickTime:12 ResetCurrentSendTickTime:12 SendAddedForce:123 SendAddedForceAndPlayBlock:139 SendAddedLavaForce:122 SendNewClientStatePackage:496 SetActive:43 Start:87 SyncClientBlockForceAdded:151 SyncClientChat:80 SyncClientFallOut:271 SyncClientForceAdded:133 SyncClientLavaForceAdded:133 SyncClientState:740 SyncClientWeaponThrow:288 SyncClientWonWithRicochet:123 SyncClienthealth:305 TakeLocalControl:169 ThrowWeapon:290 TickCurrentSendDeathTime:19 TickCurrentSendTime:19 TickSyncDeath:74 TickSyncPos:48 UnitWasDamaged:315 Update:121 WonWithRicochet:142 get_FallOutParticleSystem:7 get_HasLocalControl:7 get_IsServer:6 get_NetworkSpawnID:34
 NetworkPlayer.NetworkPositionPackage	get_Size:2
 NetworkPlayer.NetworkWeaponPackage	get_Size:15
 NetworkSocketClientConnection	.ctor:7 Init:146 ValidateConnectionRequest:115
 NetworkSocketData	.ctor:7 get_APP_NAME:6
 NetworkSocketServer	.ctor:68 Init:52 OnConnectedMessageRecieved:67 SendServerDiscoveryResponse:73 get_Server:7 set_Server:8
-NetworkSyncableObject	.cctor:1 .ctor:112 Awake:165 ClampDegrees:31:uncalled CreateHelloPackage:132 CreateNetworkPositionPackage:126 DisableAllRigidBodies:96 ForceAdded:169 Init:121 InitNetworkIndex:89 InitRigidBodies:67 LateUpdate:191 LerpLocalDummy:129 ListenForEventPackages:188:uncalled ListenForPackages:205:uncalled NewSnakeTarget:199 OnDestroy:8 ReceivedPackage:127 RequestHelloPackage:94 ResetCurrentSendTickTime:12 SendHelloStatusPackageToAllUsers:53 SendNewObjectStatePackage:249 SendReturnHelloPackage:57 Start:93 SyncObjectForce:139 SyncObjectHelloPakage:138 SyncObjectState:606 TickCurrentSendTime:19 TickSyncPos:53 Update:82 UpdateHost:11 ValidatePackage:47:uncalled get_DontSyncForSeconds:7 get_Index:7 get_ListeningForPackages:7
+NetworkSyncableObject	.cctor:1 .ctor:112 Awake:165 ClampDegrees:31 CreateHelloPackage:132 CreateNetworkPositionPackage:126 DisableAllRigidBodies:96 ForceAdded:169 Init:121 InitNetworkIndex:89 InitRigidBodies:67 LateUpdate:191 LerpLocalDummy:129 ListenForEventPackages:188 ListenForPackages:205 NewSnakeTarget:199 OnDestroy:8 ReceivedPackage:127 RequestHelloPackage:94 ResetCurrentSendTickTime:12 SendHelloStatusPackageToAllUsers:53 SendNewObjectStatePackage:249 SendReturnHelloPackage:57 Start:93 SyncObjectForce:139 SyncObjectHelloPakage:138 SyncObjectState:606 TickCurrentSendTime:19 TickSyncPos:53 Update:82 UpdateHost:11 ValidatePackage:47 get_DontSyncForSeconds:7 get_Index:7 get_ListeningForPackages:7
 NetworkSyncableObject.NetworkPositionPackage	get_Size:2
 NoRotation	.ctor:7 LateUpdate:17 Start:1
 ObjectDestructionType
@@ -760,18 +760,18 @@ OnlineBox	.cctor:1 .ctor:7 Awake:17 CheckPlayers:203 Joined:7 PlayBoxAnimation:1
 OnlinePlayerUI	.ctor:7 Awake:56 Hide:43 Init:49 OnUpdated:7 Populate:190 ShowText:22 TextStay:20 Update:250
 OnlinePlayerUI.<ShowText>c__Iterator0	.ctor:7 Dispose:15 MoveNext:443 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 OnlineRoom	.ctor:18 CheckDoor:1024 CheckSides:165 GoBack:142 Start:34 Update:55
-Optional`1	.ctor:14 .ctor#2:14 GetValue:20 IsSet:7:uncalled SetValue:15
+Optional`1	.ctor:14 .ctor#2:14 GetValue:20 IsSet:7 SetValue:15
 OptionsButton	.ctor:7 FindObject:75 Init:49 LockButton:80 MoveIndexLeft:126 MoveIndexRight:124 OpenWeaponScreen:23 Start:172 UnlockButton:80 get_Locked:7
 OptionsHolder	.cctor:34 .ctor:7 <SetNonStatic>m__0:16 CheckOptions:1389 DefaultSettings:20 GetOptionsData:112 NetworkMapChanged:7 NetworkOptionsChanged:331 SendOptionsOverNetwork:46 SetNonStatic:331 Start:18
 OrigoMeBro	.ctor:7 LateUpdate:17 Start:1
 OutOfBoundsEvent	.ctor:7 Go:31 Start:1 Update:158
-P2PPackageHandler	.ctor:7 Awake:50 CheckForPackagesOnChannel:134 CheckForPackagesOnChannelInMainMenu:9 CheckMessageType:627 GetChannelForMsgType:252 Init:36 OnEnable:81 OnP2PSessionConnectFail:61 OnP2PSessionRequest:268 OnPersoneStateChanged:163:uncalled OnSocketStatusCallback:6 PauseNetworkTraffic:33 ReadMessageBuffer:177 ReadSocketMessages:393 ResumeNetworkTraffic:33 SendP2PPacketToServer:46 SendP2PPacketToUser:20 SendP2PPacketToUser#2:102 SendSocketMessage:1:uncalled SendSocketMessage#2:14 SendSocketP2PPacketToUser:97 Update:100 WriteMessageBuffer:92 get_Instance:6
+P2PPackageHandler	.ctor:7 Awake:50 CheckForPackagesOnChannel:134 CheckForPackagesOnChannelInMainMenu:9 CheckMessageType:627 GetChannelForMsgType:252 Init:36 OnEnable:81 OnP2PSessionConnectFail:61 OnP2PSessionRequest:268 OnPersoneStateChanged:163 OnSocketStatusCallback:6 PauseNetworkTraffic:33 ReadMessageBuffer:177 ReadSocketMessages:393 ResumeNetworkTraffic:33 SendP2PPacketToServer:46 SendP2PPacketToUser:20 SendP2PPacketToUser#2:102 SendSocketMessage:1 SendSocketMessage#2:14 SendSocketP2PPacketToUser:97 Update:100 WriteMessageBuffer:92 get_Instance:6
 P2PPackageHandler.MsgType
 P2PStatistics	.cctor:51 .ctor:14 Awake:93 BytesWasSent:57 PrintMessageTypes:203 PrintSentBytes:126 ResetBytes:35 StartRecording:12 StopRecording:177 TickInterval:59 Update:18
 PacketTypeStatisticsWrap	.ctor:21 AddPackage:29 Clear:15 get_AmountOfDataSent:7 get_NumberOfPackages:7
 ParryParticle	.ctor:7 Start:1 Update:1
 ParticleTrigger	.ctor:14 OnTriggerStay:335 Start:13 Update:19
-PauseManager	.cctor:1 .ctor:7 <GoToLevelEditor>m__0:11 AddOnMapSelectCloseAction:24 AddOnMapSelectOpenAction:24 BackToPause:86 CheckControllerInput:395 CheckKeyboardInput:342 CloseMapSelect:54 CloseWeaponSelect:32 EndPause:15 FixShit:59 GameSettings:128 GoToLevelEditor:92 Keybindings:128 LowerSoundThen:15 OpenMapSelect:87 OpenWeaponSelect:44 Options:128 Pause:109 Quit:102 Restart:117 Resume:124 SetButtonState:62 Start:150 StartPause:8:uncalled ToOptions:8:uncalled ToPause:8:uncalled Update:52
+PauseManager	.cctor:1 .ctor:7 <GoToLevelEditor>m__0:11 AddOnMapSelectCloseAction:24 AddOnMapSelectOpenAction:24 BackToPause:86 CheckControllerInput:395 CheckKeyboardInput:342 CloseMapSelect:54 CloseWeaponSelect:32 EndPause:15 FixShit:59 GameSettings:128 GoToLevelEditor:92 Keybindings:128 LowerSoundThen:15 OpenMapSelect:87 OpenWeaponSelect:44 Options:128 Pause:109 Quit:102 Restart:117 Resume:124 SetButtonState:62 Start:150 StartPause:8 ToOptions:8 ToPause:8 Update:52
 PauseManager.<EndPause>c__Iterator2	.ctor:7 Dispose:15 MoveNext:127 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 PauseManager.<LowerSoundThen>c__Iterator0	.ctor:7 Dispose:15 MoveNext:131 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 PauseManager.<StartPause>c__Iterator1	.ctor:7 Dispose:15 MoveNext:80 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
@@ -786,7 +786,7 @@ PingHandler.PingMessage	.ctor:22
 PlayMoveAnimations	.ctor:7 GO:14 PlayThings:15 Start:49 Stop:39 Update:1
 PlayMoveAnimations.<PlayThings>c__Iterator0	.ctor:7 Dispose:15 MoveNext:543 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 PlayParticles	.ctor:7 GO:38 MoveAndGo:19 Start:13 Update:1
-PlayParticlesFromAnimation	.ctor:7 Play1:12:uncalled Play2:12:uncalled Start:1 Update:1
+PlayParticlesFromAnimation	.ctor:7 Play1:12 Play2:12 Start:1 Update:1
 PlayRandomClip	.ctor:7 Start:45 Update:1
 PlayableWorkshopLevel
 PlayerActions
@@ -794,17 +794,17 @@ PlayingInEditorManager	.ctor:7 Start:1 Update:1
 PlaytestingUI	.ctor:7 <Start>m__0:20 OnPlayTestingButtonPressed:16 Start:29 Update:62
 Poly2Tri.AdvancingFront	.ctor:42 AddNode:1 FindSearchNode:7 LocateNode:13 LocateNode#2:115 LocatePoint:211 RemoveNode:1 ToString:95
 Poly2Tri.AdvancingFrontNode	.ctor:26 get_HasNext:13 get_HasPrev:13
-Poly2Tri.ConstrainedPointSet	.ctor:36 .ctor#2:44 .ctor#3:103 Add:16 Add#2:11 AddBoundaryConstraints:281 AddConstraint:192 AddConstraints:160 AddHole:734:uncalled AddRange:74 AddTriangle:13 GetActualHoles:79:uncalled GetConstraintEnumerator:12:uncalled GetHole:39:uncalled GetNumConstraints:12:uncalled GetNumHoles:70:uncalled Initialize:13 InitializeHoles:77 Prepare:84 TryGetConstraint:14 get_TriangulationMode:2
-Poly2Tri.Contour	.ctor:36 .ctor#2:44 Add:10 Add#2:135 AddHole:20 AddRange:293 AddRange#2:180 AddTriangle:11 AddTriangles:11 ClearTriangles:11 Contains:13 CopyTo:58 FindPointInContour:126:uncalled GetActualHoles:82 GetHole:39 GetHoleEnumerator:12:uncalled GetNumHoles:85 GetNumHoles#2:12 IndexOf:13 InitializeHoles:77 InitializeHoles#2:1288 Insert:10 IsPointInsideContour:93 Prepare:11 Remove:8 System.Collections.Generic.IEnumerable<Poly2Tri.TriangulationPoint>.GetEnumerator:12 ToString:23 get_Bounds:7 get_DisplayFlipX:12 get_DisplayFlipY:12 get_DisplayRotate:12 get_FileName:12 get_Item:18 get_MaxX:12 get_MaxY:12 get_MinX:12 get_MinY:12 get_Name:7 get_Precision:12 get_Triangles:11 get_TriangulationMode:12 set_DisplayFlipX:1 set_DisplayFlipY:1 set_DisplayRotate:1 set_FileName:1 set_Item:14 set_Name:8 set_Precision:1 set_Triangles:1:uncalled
-Poly2Tri.DTSweep	BasinAngle:76 EdgeEvent:155 EdgeEvent#2:373 Fill:136 FillAdvancingFront:215 FillBasin:515 FillBasinReq:294 FillEdgeEvent:38 FillLeftAboveEdgeEvent:117 FillLeftBelowEdgeEvent:123 FillLeftConcaveEdgeEvent:124 FillLeftConvexEdgeEvent:133 FillRightAboveEdgeEvent:118 FillRightBelowEdgeEvent:124 FillRightConcaveEdgeEvent:126 FillRightConvexEdgeEvent:135 FinalizationConstraints:80:uncalled FinalizationConvexHull:653 FinalizationPolygon:90 FixupConstrainedEdges:143 FlipEdgeEvent:372 FlipScanEdgeEvent:155 HoleAngle:126 IsEdgeSideOfTriangle:55 IsShallow:110 Legalize:300 NewFrontTriangle:144 NextFlipPoint:73 NextFlipTriangle:97 PointEvent:105 RotateTrianglePair:274 Sweep:162 Triangulate:83 TurnAdvancingFrontConvex:174
+Poly2Tri.ConstrainedPointSet	.ctor:36 .ctor#2:44 .ctor#3:103 Add:16 Add#2:11 AddBoundaryConstraints:281 AddConstraint:192 AddConstraints:160 AddHole:734 AddRange:74 AddTriangle:13 GetActualHoles:79 GetConstraintEnumerator:12 GetHole:39 GetNumConstraints:12 GetNumHoles:70 Initialize:13 InitializeHoles:77 Prepare:84 TryGetConstraint:14 get_TriangulationMode:2
+Poly2Tri.Contour	.ctor:36 .ctor#2:44 Add:10 Add#2:135 AddHole:20 AddRange:293 AddRange#2:180 AddTriangle:11 AddTriangles:11 ClearTriangles:11 Contains:13 CopyTo:58 FindPointInContour:126 GetActualHoles:82 GetHole:39 GetHoleEnumerator:12 GetNumHoles:85 GetNumHoles#2:12 IndexOf:13 InitializeHoles:77 InitializeHoles#2:1288 Insert:10 IsPointInsideContour:93 Prepare:11 Remove:8 System.Collections.Generic.IEnumerable<Poly2Tri.TriangulationPoint>.GetEnumerator:12 ToString:23 get_Bounds:7 get_DisplayFlipX:12 get_DisplayFlipY:12 get_DisplayRotate:12 get_FileName:12 get_Item:18 get_MaxX:12 get_MaxY:12 get_MinX:12 get_MinY:12 get_Name:7 get_Precision:12 get_Triangles:11 get_TriangulationMode:12 set_DisplayFlipX:1 set_DisplayFlipY:1 set_DisplayRotate:1 set_FileName:1 set_Item:14 set_Name:8 set_Precision:1 set_Triangles:1
+Poly2Tri.DTSweep	BasinAngle:76 EdgeEvent:155 EdgeEvent#2:373 Fill:136 FillAdvancingFront:215 FillBasin:515 FillBasinReq:294 FillEdgeEvent:38 FillLeftAboveEdgeEvent:117 FillLeftBelowEdgeEvent:123 FillLeftConcaveEdgeEvent:124 FillLeftConvexEdgeEvent:133 FillRightAboveEdgeEvent:118 FillRightBelowEdgeEvent:124 FillRightConcaveEdgeEvent:126 FillRightConvexEdgeEvent:135 FinalizationConstraints:80 FinalizationConvexHull:653 FinalizationPolygon:90 FixupConstrainedEdges:143 FlipEdgeEvent:372 FlipScanEdgeEvent:155 HoleAngle:126 IsEdgeSideOfTriangle:55 IsShallow:110 Legalize:300 NewFrontTriangle:144 NextFlipPoint:73 NextFlipTriangle:97 PointEvent:105 RotateTrianglePair:274 Sweep:162 Triangulate:83 TurnAdvancingFrontConvex:174
 Poly2Tri.DTSweepBasin	.ctor:7
 Poly2Tri.DTSweepConstraint	.ctor:21
 Poly2Tri.DTSweepContext	.ctor:57 AddNode:13 Clear:18 CreateAdvancingFront:204 FinalizeTriangulation:29 LocateNode:13 MapTriangleToNodes:79 MeshClean:8 MeshCleanReq:93 NewConstraint:8 PrepareTriangulation:279 RemoveFromList:14 RemoveNode:13 get_Algorithm:2 get_Head:7 get_IsDebugEnabled:7 get_Tail:7 set_Head:8 set_IsDebugEnabled:37 set_Tail:8
-Poly2Tri.DTSweepDebugContext	.ctor:8 Clear:36 get_ActiveConstraint:7:uncalled get_ActiveNode:7:uncalled get_ActivePoint:7:uncalled get_IsDebugContext:2:uncalled get_PrimaryTriangle:7:uncalled get_SecondaryTriangle:7:uncalled set_ActiveConstraint:24 set_ActiveNode:24 set_ActivePoint:24 set_PrimaryTriangle:24 set_SecondaryTriangle:24
+Poly2Tri.DTSweepDebugContext	.ctor:8 Clear:36 get_ActiveConstraint:7 get_ActiveNode:7 get_ActivePoint:7 get_IsDebugContext:2 get_PrimaryTriangle:7 get_SecondaryTriangle:7 set_ActiveConstraint:24 set_ActiveNode:24 set_ActivePoint:24 set_PrimaryTriangle:24 set_SecondaryTriangle:24
 Poly2Tri.DTSweepEdgeEvent	.ctor:7
 Poly2Tri.DTSweepPointComparator	.ctor:7 Compare:78
-Poly2Tri.DelaunayTriangle	.ctor:46 Area:91:uncalled Centroid:136:uncalled Clear:94 ClearNeighbor:104 ClearNeighbors:44 Contains:13 EdgeIndex:117 GetConstrainedEdgeAcross:22:uncalled GetConstrainedEdgeCCW:26 GetConstrainedEdgeCW:26 GetDelaunayEdgeAcross:19:uncalled GetDelaunayEdgeCCW:23 GetDelaunayEdgeCW:23 GetEdge:85 GetEdgeAcross:19:uncalled GetEdgeCCW:23 GetEdgeCW:23:uncalled IndexCCWFrom:12 IndexCWFrom:12:uncalled IndexOf:33 Legalize:26 MarkConstrainedEdge:14 MarkConstrainedEdge#2:19:uncalled MarkConstrainedEdge#3:30 MarkEdge:77:uncalled MarkEdge#2:128:uncalled MarkNeighbor:41 MarkNeighbor#2:252 MarkNeighborEdges:105:uncalled NeighborAcrossFrom:24 NeighborCCWFrom:28 NeighborCWFrom:28 OppositePoint:14 PointCCWFrom:23 PointCWFrom:23 RotateCW:75 SetConstrainedEdge:14 SetConstrainedEdgeAcross:17 SetConstrainedEdgeCCW:21 SetConstrainedEdgeCW:21 SetDelaunayEdgeAcross:20:uncalled SetDelaunayEdgeCCW:24 SetDelaunayEdgeCW:24 ToString:73 get_EdgeIsConstrained:7 get_IsInterior:7 set_IsInterior:8
-Poly2Tri.Edge	.ctor:21 .ctor#2:21 get_EdgeEnd:7 get_EdgeStart:7 set_EdgeEnd:8:uncalled set_EdgeStart:8
+Poly2Tri.DelaunayTriangle	.ctor:46 Area:91 Centroid:136 Clear:94 ClearNeighbor:104 ClearNeighbors:44 Contains:13 EdgeIndex:117 GetConstrainedEdgeAcross:22 GetConstrainedEdgeCCW:26 GetConstrainedEdgeCW:26 GetDelaunayEdgeAcross:19 GetDelaunayEdgeCCW:23 GetDelaunayEdgeCW:23 GetEdge:85 GetEdgeAcross:19 GetEdgeCCW:23 GetEdgeCW:23 IndexCCWFrom:12 IndexCWFrom:12 IndexOf:33 Legalize:26 MarkConstrainedEdge:14 MarkConstrainedEdge#2:19 MarkConstrainedEdge#3:30 MarkEdge:77 MarkEdge#2:128 MarkNeighbor:41 MarkNeighbor#2:252 MarkNeighborEdges:105 NeighborAcrossFrom:24 NeighborCCWFrom:28 NeighborCWFrom:28 OppositePoint:14 PointCCWFrom:23 PointCWFrom:23 RotateCW:75 SetConstrainedEdge:14 SetConstrainedEdgeAcross:17 SetConstrainedEdgeCCW:21 SetConstrainedEdgeCW:21 SetDelaunayEdgeAcross:20 SetDelaunayEdgeCCW:24 SetDelaunayEdgeCW:24 ToString:73 get_EdgeIsConstrained:7 get_IsInterior:7 set_IsInterior:8
+Poly2Tri.Edge	.ctor:21 .ctor#2:21 get_EdgeEnd:7 get_EdgeStart:7 set_EdgeEnd:8 set_EdgeStart:8
 Poly2Tri.EdgeIntersectInfo	.ctor:28 get_EdgeOne:7 get_EdgeTwo:7 get_IntersectionPoint:7 set_EdgeOne:8 set_EdgeTwo:8 set_IntersectionPoint:8
 Poly2Tri.FixedArray3`1	Clear:31 Clear#2:81 Contains:71 Enumerate:28 GetEnumerator:12 IndexOf:71 System.Collections.IEnumerable.GetEnumerator:7 get_Item:50 set_Item:66
 Poly2Tri.FixedArray3`1.<Enumerate>c__Iterator0	.ctor:7 Dispose:15 MoveNext:125 Reset:6 System.Collections.Generic.IEnumerable<T>.GetEnumerator:40 System.Collections.Generic.IEnumerator<T>.get_Current:7 System.Collections.IEnumerable.GetEnumerator:7 System.Collections.IEnumerator.get_Current:12
@@ -813,34 +813,34 @@ Poly2Tri.FixedBitArray3.<Enumerate>c__Iterator0	.ctor:7 Dispose:15 MoveNext:125 
 Poly2Tri.ITriangulatable	AddTriangle:0 AddTriangles:0 ClearTriangles:0 Prepare:0 get_Bounds:0 get_DisplayFlipX:0 get_DisplayFlipY:0 get_DisplayRotate:0 get_FileName:0 get_MaxX:0 get_MaxY:0 get_MinX:0 get_MinY:0 get_Precision:0 get_Triangles:0 get_TriangulationMode:0 set_DisplayFlipX:0 set_DisplayFlipY:0 set_DisplayRotate:0 set_FileName:0 set_Precision:0
 Poly2Tri.MathUtil	.cctor:15 .ctor:7 AreValuesEqual:13 AreValuesEqual#2:22 Clamp:14 IsValueBetween:37 Jenkins32Hash:71 RoundWithPrecision:46 Swap:27
 Poly2Tri.Orientation
-Poly2Tri.P2T	.cctor:1 CreateContext:17 Triangulate:60 Triangulate#2:12 Triangulate#3:12 Triangulate#4:12 Triangulate#5:21 Triangulate#6:35 Warmup:1:uncalled
-Poly2Tri.Point2D	.ctor:37 .ctor#2:21 .ctor#3:31 Abs:35 Abs#2:30 Add:39 Add#2:29 Clamp:69 Clamp#2:17 CompareTo:78 Cross:28 Cross#2:28 Divide:39 Divide#2:29 Dot:28 Dot#2:28 Equals:29 Equals#2:17 Equals#3:56 GetHashCode:7 Magnitude:33 MagnitudeReciprocal:17 MagnitudeSquared:28 Max:54 Min:54 Multiply:39 Multiply#2:29 Negate:27 Normalize:13 Perpendicular:25 Perpendicular#2:25:uncalled Reciprocal:85:uncalled Reciprocal#2:40:uncalled Rotate:55 RotateDegrees:30:uncalled Scale:8 Scale#2:8 Scale#3:29 Set:15 Set#2:25 Subtract:39 Subtract#2:29 ToString:82 Translate:8 Translate#2:29 get_X:7 get_Xf:8 get_Y:7 get_Yf:8 op_Addition:16 op_Addition#2:16 op_Division:16 op_Division#2:16 op_GreaterThan:21 op_GreaterThanOrEqual:21 op_LessThan:21 op_LessThanOrEqual:21 op_Multiply:16 op_Multiply#2:16 op_Multiply#3:16 op_Subtraction:16 op_Subtraction#2:16 op_UnaryNegation:15 set_X:8 set_Y:8
+Poly2Tri.P2T	.cctor:1 CreateContext:17 Triangulate:60 Triangulate#2:12 Triangulate#3:12 Triangulate#4:12 Triangulate#5:21 Triangulate#6:35 Warmup:1
+Poly2Tri.Point2D	.ctor:37 .ctor#2:21 .ctor#3:31 Abs:35 Abs#2:30 Add:39 Add#2:29 Clamp:69 Clamp#2:17 CompareTo:78 Cross:28 Cross#2:28 Divide:39 Divide#2:29 Dot:28 Dot#2:28 Equals:29 Equals#2:17 Equals#3:56 GetHashCode:7 Magnitude:33 MagnitudeReciprocal:17 MagnitudeSquared:28 Max:54 Min:54 Multiply:39 Multiply#2:29 Negate:27 Normalize:13 Perpendicular:25 Perpendicular#2:25 Reciprocal:85 Reciprocal#2:40 Rotate:55 RotateDegrees:30 Scale:8 Scale#2:8 Scale#3:29 Set:15 Set#2:25 Subtract:39 Subtract#2:29 ToString:82 Translate:8 Translate#2:29 get_X:7 get_Xf:8 get_Y:7 get_Yf:8 op_Addition:16 op_Addition#2:16 op_Division:16 op_Division#2:16 op_GreaterThan:21 op_GreaterThanOrEqual:21 op_LessThan:21 op_LessThanOrEqual:21 op_Multiply:16 op_Multiply#2:16 op_Multiply#3:16 op_Subtraction:16 op_Subtraction#2:16 op_UnaryNegation:15 set_X:8 set_Y:8
 Poly2Tri.Point2DEnumerator	.ctor:21 MoveNext:34 Reset:8 System.Collections.IEnumerator.get_Current:7 System.IDisposable.Dispose:1 get_Current:54
-Poly2Tri.Point2DList	.cctor:39 .ctor:47 .ctor#2:59 .ctor#3:60 .ctor#4:131 Add:10 Add#2:92 AddRange:29 AddRange#2:245 CalculateBounds:80 CalculateEpsilon:48 CalculateWindingOrder:43 CheckPolygon:454 Clear:41 Contains:13 CopyTo:53 GetArea:136 GetCentroid:206 GetErrorString:281:uncalled GetSignedArea:114 IndexOf:13 Insert:10 IsConvex:249:uncalled IsDegenerate:162 IsSimple:137 MergeParallelEdges:647:uncalled NextIndex:20 PreviousIndex:19 ProjectToAxis:85:uncalled Remove:39 RemoveAt:51 RemoveDuplicateNeighborPoints:119 RemoveRange:59 Rotate:117 Scale:48 Simplify:16 Simplify#2:168 System.Collections.Generic.IEnumerable<Poly2Tri.Point2D>.GetEnumerator:12 System.Collections.IEnumerable.GetEnumerator:17 ToString:81 Translate:48 get_BoundingBox:7 get_Count:12 get_Epsilon:7 get_IsReadOnly:2 get_Item:13 get_WindingOrder:7 set_Item:14 set_WindingOrder:55
+Poly2Tri.Point2DList	.cctor:39 .ctor:47 .ctor#2:59 .ctor#3:60 .ctor#4:131 Add:10 Add#2:92 AddRange:29 AddRange#2:245 CalculateBounds:80 CalculateEpsilon:48 CalculateWindingOrder:43 CheckPolygon:454 Clear:41 Contains:13 CopyTo:53 GetArea:136 GetCentroid:206 GetErrorString:281 GetSignedArea:114 IndexOf:13 Insert:10 IsConvex:249 IsDegenerate:162 IsSimple:137 MergeParallelEdges:647 NextIndex:20 PreviousIndex:19 ProjectToAxis:85 Remove:39 RemoveAt:51 RemoveDuplicateNeighborPoints:119 RemoveRange:59 Rotate:117 Scale:48 Simplify:16 Simplify#2:168 System.Collections.Generic.IEnumerable<Poly2Tri.Point2D>.GetEnumerator:12 System.Collections.IEnumerable.GetEnumerator:17 ToString:81 Translate:48 get_BoundingBox:7 get_Count:12 get_Epsilon:7 get_IsReadOnly:2 get_Item:13 get_WindingOrder:7 set_Item:14 set_WindingOrder:55
 Poly2Tri.Point2DList.PolygonError
 Poly2Tri.Point2DList.WindingOrderType
-Poly2Tri.PointGenerator	.cctor:11 .ctor:7 UniformDistribution:81:uncalled UniformGrid:110:uncalled
+Poly2Tri.PointGenerator	.cctor:11 .ctor:7 UniformDistribution:81 UniformGrid:110
 Poly2Tri.PointOnEdgeException	.ctor:30
-Poly2Tri.PointSet	.ctor:121 Add:16 Add#2:11 Add#3:16 Add#4:103 AddRange:42 AddRange#2:74 AddTriangle:13 AddTriangles:56 ClearTriangles:12 ConstrainPointToBounds:134:uncalled ConstrainPointToBounds#2:134 Contains:13 CopyTo:58 IndexOf:13 Initialize:2 Insert:14 Prepare:67 Remove:13 Remove#2:13 RemoveAt:33 System.Collections.Generic.IEnumerable<Poly2Tri.TriangulationPoint>.GetEnumerator:12 TryGetPoint:36 get_Bounds:7 get_DisplayFlipX:7 get_DisplayFlipY:7 get_DisplayRotate:7 get_FileName:7 get_Item:18 get_MaxX:12 get_MaxY:12 get_MinX:12 get_MinY:12 get_Points:2 get_Precision:7 get_Triangles:7 get_TriangulationMode:2 set_DisplayFlipX:8 set_DisplayFlipY:8 set_DisplayRotate:8 set_FileName:8 set_Item:14 set_Points:1:uncalled set_Precision:8 set_Triangles:8
-Poly2Tri.Polygon	.ctor:65 .ctor#2:26 .ctor#3:8 Add:10 Add#2:10 Add#3:10 Add#4:137 AddHole:35 AddRange:180 AddRange#2:180 AddSteinerPoint:35:uncalled AddSteinerPoints:35:uncalled AddTriangle:13 AddTriangles:13 ClearSteinerPoints:23:uncalled ClearTriangles:23 Contains:13 CopyTo:58 IndexOf:13 Insert:10 IsPointInside:8:uncalled Prepare:331 Remove:8 RemovePoint:126:uncalled System.Collections.Generic.IEnumerable<Poly2Tri.TriangulationPoint>.GetEnumerator:12 get_Bounds:7 get_DisplayFlipX:7 get_DisplayFlipY:7 get_DisplayRotate:7 get_FileName:7 get_Holes:7:uncalled get_Item:18 get_MaxX:12 get_MaxY:12 get_MinX:12 get_MinY:12 get_Points:2:uncalled get_Precision:7 get_Triangles:7 get_TriangulationMode:2 set_DisplayFlipX:8 set_DisplayFlipY:8 set_DisplayRotate:8 set_FileName:8 set_Item:14 set_Precision:8
-Poly2Tri.PolygonGenerator	.cctor:25 .ctor:7 RandomCircleSweep:333:uncalled RandomCircleSweep2:229:uncalled
+Poly2Tri.PointSet	.ctor:121 Add:16 Add#2:11 Add#3:16 Add#4:103 AddRange:42 AddRange#2:74 AddTriangle:13 AddTriangles:56 ClearTriangles:12 ConstrainPointToBounds:134 ConstrainPointToBounds#2:134 Contains:13 CopyTo:58 IndexOf:13 Initialize:2 Insert:14 Prepare:67 Remove:13 Remove#2:13 RemoveAt:33 System.Collections.Generic.IEnumerable<Poly2Tri.TriangulationPoint>.GetEnumerator:12 TryGetPoint:36 get_Bounds:7 get_DisplayFlipX:7 get_DisplayFlipY:7 get_DisplayRotate:7 get_FileName:7 get_Item:18 get_MaxX:12 get_MaxY:12 get_MinX:12 get_MinY:12 get_Points:2 get_Precision:7 get_Triangles:7 get_TriangulationMode:2 set_DisplayFlipX:8 set_DisplayFlipY:8 set_DisplayRotate:8 set_FileName:8 set_Item:14 set_Points:1 set_Precision:8 set_Triangles:8
+Poly2Tri.Polygon	.ctor:65 .ctor#2:26 .ctor#3:8 Add:10 Add#2:10 Add#3:10 Add#4:137 AddHole:35 AddRange:180 AddRange#2:180 AddSteinerPoint:35 AddSteinerPoints:35 AddTriangle:13 AddTriangles:13 ClearSteinerPoints:23 ClearTriangles:23 Contains:13 CopyTo:58 IndexOf:13 Insert:10 IsPointInside:8 Prepare:331 Remove:8 RemovePoint:126 System.Collections.Generic.IEnumerable<Poly2Tri.TriangulationPoint>.GetEnumerator:12 get_Bounds:7 get_DisplayFlipX:7 get_DisplayFlipY:7 get_DisplayRotate:7 get_FileName:7 get_Holes:7 get_Item:18 get_MaxX:12 get_MaxY:12 get_MinX:12 get_MinY:12 get_Points:2 get_Precision:7 get_Triangles:7 get_TriangulationMode:2 set_DisplayFlipX:8 set_DisplayFlipY:8 set_DisplayRotate:8 set_FileName:8 set_Item:14 set_Precision:8
+Poly2Tri.PolygonGenerator	.cctor:25 .ctor:7 RandomCircleSweep:333 RandomCircleSweep2:229
 Poly2Tri.PolygonOperationContext	.ctor:18 Clear:82 Init:872 PointInPolygonAngle:102 VectorAngle:106 VerticesIntersect:190 get_Intersect:42 get_Subtract:42 get_Union:42
-Poly2Tri.PolygonPoint	.ctor:9 ToBasePoint:2:uncalled ToTriangulationPoint:2:uncalled get_Next:7 get_Previous:7 set_Next:8 set_Previous:8
+Poly2Tri.PolygonPoint	.ctor:9 ToBasePoint:2 ToTriangulationPoint:2 get_Next:7 get_Previous:7 set_Next:8 set_Previous:8
 Poly2Tri.PolygonSet	.ctor:18 .ctor#2:30 Add:13 get_Polygons:7
-Poly2Tri.PolygonUtil	.ctor:7 CalculateWindingOrder:148:uncalled ClipPolygonToEdge2D:491 ClipPolygonToPolygon:128:uncalled PointInPolygon2D:213 PolygonContainsPolygon:12:uncalled PolygonContainsPolygon#2:116 PolygonIntersect:37:uncalled PolygonIntersectInternal:632 PolygonOperation:31:uncalled PolygonOperation#2:67 PolygonSubtract:37:uncalled PolygonSubtractInternal:734 PolygonUnion:37:uncalled PolygonUnionInternal:584 PolygonsAreSame2D:261 PolygonsIntersect2D:240 SplitComplexPolygon:1689 SplitComplexPolygonCleanup:270
+Poly2Tri.PolygonUtil	.ctor:7 CalculateWindingOrder:148 ClipPolygonToEdge2D:491 ClipPolygonToPolygon:128 PointInPolygon2D:213 PolygonContainsPolygon:12 PolygonContainsPolygon#2:116 PolygonIntersect:37 PolygonIntersectInternal:632 PolygonOperation:31 PolygonOperation#2:67 PolygonSubtract:37 PolygonSubtractInternal:734 PolygonUnion:37 PolygonUnionInternal:584 PolygonsAreSame2D:261 PolygonsIntersect2D:240 SplitComplexPolygon:1689 SplitComplexPolygonCleanup:270
 Poly2Tri.PolygonUtil.PolyOperation
 Poly2Tri.PolygonUtil.PolyUnionError
-Poly2Tri.Rect2D	.ctor:13 AddPoint:93 Clear:61 Contains:49 Contains#2:19 Contains#3:69 ContainsInclusive:52 ContainsInclusive#2:60 ContainsInclusive#3:19:uncalled ContainsInclusive#4:20:uncalled ContainsInclusive#5:72:uncalled ContainsInclusive#6:80:uncalled Equals:29 Equals#2:13 Equals#3:101 GetCenter:54:uncalled GetHashCode:7 Inflate:57:uncalled Inflate#2:58:uncalled Intersection:218:uncalled Intersects:69 IsNormalized:38:uncalled Normalize:69 Offset:57 Set:36 Set#2:49 SetPosition:61 SetSize:29:uncalled Union:253 get_Bottom:7 get_Empty:35:uncalled get_Height:14 get_Left:7 get_MaxX:7 get_MaxY:7 get_MinX:7 get_MinY:7 get_Right:7 get_Top:7 get_Width:14 set_Bottom:8 set_Left:8 set_MaxX:8 set_MaxY:8 set_MinX:8 set_MinY:8 set_Right:8 set_Top:8
-Poly2Tri.SplitComplexPolygonNode	.ctor:18 .ctor#2:25 AddConnection:42 ClearConnections:12 Equals:35 Equals#2:50 GetHashCode:7 GetRightestConnection:347 GetRightestConnection#2:30 IsConnectedTo:13:uncalled IsRighter:69 RemoveConnection:14 RemoveConnectionByIndex:38:uncalled ToString:118 get_Item:13 get_NumConnected:12 get_Position:7 op_Equality:24 op_Inequality:27 remainder:22:uncalled set_Position:8:uncalled
+Poly2Tri.Rect2D	.ctor:13 AddPoint:93 Clear:61 Contains:49 Contains#2:19 Contains#3:69 ContainsInclusive:52 ContainsInclusive#2:60 ContainsInclusive#3:19 ContainsInclusive#4:20 ContainsInclusive#5:72 ContainsInclusive#6:80 Equals:29 Equals#2:13 Equals#3:101 GetCenter:54 GetHashCode:7 Inflate:57 Inflate#2:58 Intersection:218 Intersects:69 IsNormalized:38 Normalize:69 Offset:57 Set:36 Set#2:49 SetPosition:61 SetSize:29 Union:253 get_Bottom:7 get_Empty:35 get_Height:14 get_Left:7 get_MaxX:7 get_MaxY:7 get_MinX:7 get_MinY:7 get_Right:7 get_Top:7 get_Width:14 set_Bottom:8 set_Left:8 set_MaxX:8 set_MaxY:8 set_MinX:8 set_MinY:8 set_Right:8 set_Top:8
+Poly2Tri.SplitComplexPolygonNode	.ctor:18 .ctor#2:25 AddConnection:42 ClearConnections:12 Equals:35 Equals#2:50 GetHashCode:7 GetRightestConnection:347 GetRightestConnection#2:30 IsConnectedTo:13 IsRighter:69 RemoveConnection:14 RemoveConnectionByIndex:38 ToString:118 get_Item:13 get_NumConnected:12 get_Position:7 op_Equality:24 op_Inequality:27 remainder:22 set_Position:8
 Poly2Tri.TriangulationAlgorithm
 Poly2Tri.TriangulationConstraint	.ctor:133 CalculateContraintCode:24 CalculateContraintCode#2:56 ToString:92 get_ConstraintCode:7 get_P:12 get_Q:12 set_P:32 set_Q:32
 Poly2Tri.TriangulationContext	.ctor:34 Clear:41 Done:15 NewConstraint:0 PrepareTriangulation:27 Update:1 get_Algorithm:0 get_DTDebugContext:12 get_DebugContext:7 get_IsDebugEnabled:7 get_StepCount:7 get_Triangulatable:7 get_TriangulationMode:7 set_DebugContext:8 set_IsDebugEnabled:8 set_StepCount:8 set_Triangulatable:8 set_TriangulationMode:8
 Poly2Tri.TriangulationDebugContext	.ctor:14 Clear:0
 Poly2Tri.TriangulationMode
-Poly2Tri.TriangulationPoint	.cctor:15 .ctor:14 .ctor#2:23 AddEdge:35 CreateVertexCode:46 Equals:36 GetEdge:189 GetHashCode:7 HasEdge:12:uncalled Set:67 ToPoint2D:2:uncalled ToString:39 get_Edges:7 get_HasEdges:13 get_VertexCode:7 get_X:7 get_Y:7 set_Edges:8 set_X:48 set_Y:48
+Poly2Tri.TriangulationPoint	.cctor:15 .ctor:14 .ctor#2:23 AddEdge:35 CreateVertexCode:46 Equals:36 GetEdge:189 GetHashCode:7 HasEdge:12 Set:67 ToPoint2D:2 ToString:39 get_Edges:7 get_HasEdges:13 get_VertexCode:7 get_X:7 get_Y:7 set_Edges:8 set_X:48 set_Y:48
 Poly2Tri.TriangulationPointEnumerator	.ctor:21 MoveNext:34 Reset:8 System.Collections.IEnumerator.get_Current:7 System.IDisposable.Dispose:1 get_Current:59
 Poly2Tri.TriangulationPointList	.ctor:7
-Poly2Tri.TriangulationUtil	.ctor:7 InScanArea:148 LI2DDotProduct:28 LinesIntersect2D:410 LinesIntersect2D#2:17 Orient2d:104 PointInBoundingBox:53:uncalled PointOnLineSegment2D:43:uncalled PointOnLineSegment2D#2:103 RaysIntersect2D:216 RectsIntersect:69 SmartIncircle:231
+Poly2Tri.TriangulationUtil	.ctor:7 InScanArea:148 LI2DDotProduct:28 LinesIntersect2D:410 LinesIntersect2D#2:17 Orient2d:104 PointInBoundingBox:53 PointOnLineSegment2D:43 PointOnLineSegment2D#2:103 RaysIntersect2D:216 RectsIntersect:69 SmartIncircle:231
 PopulateToolButtons	.ctor:7 GetToolButtonFromName:88 Populate:126 Start:7
 ProjectileBounce	.ctor:21 Bounce:211 Start:25 Update:1
 ProjectileCollision	.ctor:29 AddForce:600 DestroyAfterDelay:22 HitObject:2626 PlayParticles:201 SendNetworkForceToObject:188 Start:95 Update:193
@@ -849,7 +849,7 @@ ProjectilePackageStruct
 Prop	.ctor:7 Awake:1 Destroy:66
 PropSpecialBehaviourBase	.ctor:7 Begin:0 Exit:0
 ProprFlipAroundYIndeadOfX	.ctor:7 Begin:1 Exit:1
-PunchForce	.ctor:29 HitStop:15:uncalled OnCollisionEnter:2488 PlayPunchSound:89 SetPunch:121 Start:181 Update:169
+PunchForce	.ctor:29 HitStop:15 OnCollisionEnter:2488 PlayPunchSound:89 SetPunch:121 Start:181 Update:169
 PunchForce.<HitStop>c__Iterator0	.ctor:7 Dispose:15 MoveNext:101 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 PunchParticle	.ctor:7 Start:1 Update:1
 RandomMaterial	.ctor:18 Start:40 Update:1
@@ -887,11 +887,11 @@ SaveableWeaponObject	.ctor:14
 ScaleRandomGameObjects	.ctor:7 Start:12 Update:202
 Scaler	.ctor:7 Start:1 Update:98
 ScreenshakeHandler	.ctor:7 AddShake:191 Awake:35 FixedUpdate:153 Start:29 Update:1 get_Instance:6
-ScreenshotHandler	.cctor:11 .ctor:7 CaptureScreenshot:200 GetCamera:16 RenderFrameAndCaptureScreenshot:22:uncalled ScaleTexture:152 TakeScreenshot:8 get_Instance:6
+ScreenshotHandler	.cctor:11 .ctor:7 CaptureScreenshot:200 GetCamera:16 RenderFrameAndCaptureScreenshot:22 ScaleTexture:152 TakeScreenshot:8 get_Instance:6
 ScreenshotHandler.<RenderFrameAndCaptureScreenshot>c__Iterator0	.ctor:7 Dispose:15 MoveNext:93 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 SelectMe	.ctor:7 Awake:23 CheckUsable:168 Select:30 SetSelected:15 Start:23 Update:205
 SelectMe.<SetSelected>c__Iterator0	.ctor:7 Dispose:15 MoveNext:107 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
-SelectableGunUI	.ctor:7 Start:1 get_CurrentIndex:7:uncalled set_CurrentIndex:8:uncalled
+SelectableGunUI	.ctor:7 Start:1 get_CurrentIndex:7 set_CurrentIndex:8
 SelectableWeapon	.ctor:28 get_Index:7 get_WeaponName:7 get_WeaponObject:7 set_Index:8 set_WeaponName:8 set_WeaponObject:8
 SerializableVector2	op_Implicit:38
 ServerLobbyTextUI	.ctor:7 Awake:13 OnEnable:51
@@ -908,7 +908,7 @@ SetRandomEnabledObjects	.ctor:18 ChangeMode:226 Start:1 Update:41
 SetRigidbodySettings	.ctor:7 Start:32
 SetScaleByRayCast	.ctor:7 LateUpdate:66 Start:13
 SetTargetFrameRate	.ctor:7 Start:45 Update:1
-SetTextColorOnSelected	.ctor:7 OnPointerEnter:1 OnPointerExit:1:uncalled OnSelect:1 Start:30 Update:1
+SetTextColorOnSelected	.ctor:7 OnPointerEnter:1 OnPointerExit:1 OnSelect:1 Start:30 Update:1
 SetValueAnimationByValocity	.ctor:7 Start:13 Update:105
 SetWorldPosition	.ctor:7 Awake:18 LateUpdate:18
 ShakeOnImpact	.ctor:14 OnCollisionEnter:318 Start:40 Update:19
@@ -921,7 +921,7 @@ SingleWeaponCellUI.<WaitingForLove>c__Iterator0	.ctor:7 Dispose:15 MoveNext:147 
 SnakeAI	.ctor:73 Awake:56 NetworkForceNewTarget:51 OnDisable:52 OnMatchEnded:86 SetStats:65 Start:64 Update:1829
 SnakeSpawner	.ctor:7 Start:229
 SnakeSpawner.Spawn
-SocketPlayerLoginInformation	.ctor:14 get_PlayerName:7:uncalled set_PlayerName:8
+SocketPlayerLoginInformation	.ctor:14 get_PlayerName:7 set_PlayerName:8
 SoundPan	.ctor:7 Start:13 Update:37
 SpawnEnemy	.ctor:7 Start:1 Update:1
 SpawnObject	.ctor:7 GO:201 Start:46 Update:1
@@ -932,17 +932,17 @@ SpawnableObjectType
 SpikeRotateFromNormal	.ctor:18 Begin:8 DoRayCasts:798 Exit:7 GetRotationForDirection:122 RotateTowards:26 Update:18
 SpikeRotateFromNormal.Direction
 Spin	.ctor:29 Start:74 Update:330
-Standing	.ctor:36 ApplyGravity:112 FixedUpdate:512 SetNewLeftStickYValue:8 Stand:349 Start:138 StartGravity:8:uncalled StopGravity:8:uncalled TakeLocalControl:8 get_LeftStickYValue:7
-StatLevel	.ctor:18 CheckForBestKiller:506 CheckForBlocks:267 CheckForBulletFired:267 CheckForBulletHits:350 CheckForBulletMissed:267 CheckForCrownSteals:350 CheckForFallOut:496 CheckForPickups:277 CheckForPunches:277 CheckForThrows:267:uncalled CheckForWorstKiller:497 PlayStats:15 PlayText:22 PlayerIDToColor:44 Start:30 StartStatLevel:95 Update:19
+Standing	.ctor:36 ApplyGravity:112 FixedUpdate:512 SetNewLeftStickYValue:8 Stand:349 Start:138 StartGravity:8 StopGravity:8 TakeLocalControl:8 get_LeftStickYValue:7
+StatLevel	.ctor:18 CheckForBestKiller:506 CheckForBlocks:267 CheckForBulletFired:267 CheckForBulletHits:350 CheckForBulletMissed:267 CheckForCrownSteals:350 CheckForFallOut:496 CheckForPickups:277 CheckForPunches:277 CheckForThrows:267 CheckForWorstKiller:497 PlayStats:15 PlayText:22 PlayerIDToColor:44 Start:30 StartStatLevel:95 Update:19
 StatLevel.<PlayStats>c__Iterator0	.ctor:7 Dispose:15 MoveNext:802 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 StatLevel.<PlayText>c__Iterator1	.ctor:7 Dispose:15 MoveNext:451 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 StayInDimension	.ctor:7 LateUpdate:181 Start:1
 StayInDimension.Type
-SteamDataSuite.SteamDataAttribution	.ctor:32 AddKnownMilestone:71 Awake:91 ClearAllPlayerprefs:6 GetBackendUrl:23 GetKnownMilestones:52 HandleFormPost:29 PostMilestone:81:uncalled PostPendingMilestones:15 ResetMilestones:43 SendMilestoneForm:42
+SteamDataSuite.SteamDataAttribution	.ctor:32 AddKnownMilestone:71 Awake:91 ClearAllPlayerprefs:6 GetBackendUrl:23 GetKnownMilestones:52 HandleFormPost:29 PostMilestone:81 PostPendingMilestones:15 ResetMilestones:43 SendMilestoneForm:42
 SteamDataSuite.SteamDataAttribution.<HandleFormPost>c__Iterator1	.ctor:7 Dispose:15 MoveNext:351 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 SteamDataSuite.SteamDataAttribution.<PostPendingMilestones>c__Iterator0	.ctor:7 Dispose:15 MoveNext:242 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 SteamManager	.ctor:7 Awake:207 OnDestroy:41 OnEnable:75 SteamAPIDebugTextHook:7 Update:18 get_Initialized:11 get_Instance:38
-SteamStatsAndAchievements	.cctor:11 .ctor:29 Awake:30 CleanUpAndStoreStats:19 CountNumberOfSetBitsInInteger:53 GetLevelFlagCount:70 OnAchievementStored:156 OnDisabled:39:uncalled OnEnable:165 OnKillsChanged:17 OnMatchEnded:217 OnSniperKillsChanged:17 OnUserStatsReceived:477 OnUserStatsStored:148 SetLevelFlag:60 Start:39 UnlockAchievement:362 Update:283 get_Instance:6
+SteamStatsAndAchievements	.cctor:11 .ctor:29 Awake:30 CleanUpAndStoreStats:19 CountNumberOfSetBitsInInteger:53 GetLevelFlagCount:70 OnAchievementStored:156 OnDisabled:39 OnEnable:165 OnKillsChanged:17 OnMatchEnded:217 OnSniperKillsChanged:17 OnUserStatsReceived:477 OnUserStatsStored:148 SetLevelFlag:60 Start:39 UnlockAchievement:362 Update:283 get_Instance:6
 SteamStatsAndAchievements.AchievementCheck	.ctor:0 BeginInvoke:0 EndInvoke:0 Invoke:0
 SteamStatsAndAchievements.AchievementData	.ctor:22
 SteamStatsAndAchievements.EAchievement
@@ -984,7 +984,7 @@ TMPro.Examples.TMPro_InstructionOverlay	.ctor:14 Awake:237 Set_FrameCounter_Posi
 TMPro.Examples.TMPro_InstructionOverlay.FpsCounterAnchorPositions
 TMPro.Examples.TeleType	.ctor:29 Awake:58 Start:15
 TMPro.Examples.TeleType.<Start>c__Iterator0	.ctor:7 Dispose:15 MoveNext:390 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
-TMPro.Examples.TextConsoleSimulator	.ctor:7 Awake:18 ON_TEXT_CHANGED:8 OnDisable:23 OnEnable:23 RevealCharacters:22 RevealWords:15:uncalled Start:20
+TMPro.Examples.TextConsoleSimulator	.ctor:7 Awake:18 ON_TEXT_CHANGED:8 OnDisable:23 OnEnable:23 RevealCharacters:22 RevealWords:15 Start:20
 TMPro.Examples.TextConsoleSimulator.<RevealCharacters>c__Iterator0	.ctor:7 Dispose:15 MoveNext:277 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 TMPro.Examples.TextConsoleSimulator.<RevealWords>c__Iterator1	.ctor:7 Dispose:15 MoveNext:386 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 TMPro.Examples.TextMeshProFloatingText	.ctor:29 Awake:56 DisplayTextMeshFloatingText:15 DisplayTextMeshProFloatingText:15 Start:530
@@ -1006,7 +1006,7 @@ TMPro.Examples.VertexZoom.<AnimateVertexColors>c__Iterator0.<AnimateVertexColors
 TMPro.Examples.WarpTextExample	.ctor:192 Awake:18 CopyAnimationCurve:20 Start:14 WarpText:15
 TMPro.Examples.WarpTextExample.<WarpText>c__Iterator0	.ctor:7 Dispose:15 MoveNext:1544 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 TMPro.TMP_DigitValidator	.ctor:7 Validate:26
-TMPro.TMP_TextEventHandler	.ctor:79 Awake:139 LateUpdate:543 OnPointerEnter:1 OnPointerExit:1 SendOnCharacterSelection:25 SendOnLineSelection:26 SendOnLinkSelection:26 SendOnWordSelection:26 get_onCharacterSelection:7 get_onLineSelection:7 get_onLinkSelection:7 get_onWordSelection:7 set_onCharacterSelection:8:uncalled set_onLineSelection:8:uncalled set_onLinkSelection:8:uncalled set_onWordSelection:8:uncalled
+TMPro.TMP_TextEventHandler	.ctor:79 Awake:139 LateUpdate:543 OnPointerEnter:1 OnPointerExit:1 SendOnCharacterSelection:25 SendOnLineSelection:26 SendOnLinkSelection:26 SendOnWordSelection:26 get_onCharacterSelection:7 get_onLineSelection:7 get_onLinkSelection:7 get_onWordSelection:7 set_onCharacterSelection:8 set_onLineSelection:8 set_onLinkSelection:8 set_onWordSelection:8
 TMPro.TMP_TextEventHandler.CharacterSelectionEvent	.ctor:7
 TMPro.TMP_TextEventHandler.LineSelectionEvent	.ctor:7
 TMPro.TMP_TextEventHandler.LinkSelectionEvent	.ctor:7
@@ -1016,7 +1016,7 @@ TeamHolder	.ctor:15
 TestChamberSyncHandler	.ctor:14 LateUpdate:27 ResetCurrentSendTimer:12 SendNewPositionPackage:49 SendPackageWithMS:36 Start:66 TickCurrentSendTimer:48
 TestChamberSyncHandler.<SendPackageWithMS>c__Iterator0	.ctor:7 Dispose:15 MoveNext:145 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 TestChamberSyncObjectReciever	.ctor:7 AssignNewPoint:138 FixedUpdate:1 LerpLocalObject:139 Update:7
-TestChamberSyncObjectSender	.ctor:7 AssignNewDestination:113:uncalled FakeRandomMovement:45:uncalled GetNewPositionPackage:12 Start:27 Update:1
+TestChamberSyncObjectSender	.ctor:7 AssignNewDestination:113 FakeRandomMovement:45 GetNewPositionPackage:12 Start:27 Update:1
 ThemeButtonsUI	.ctor:7 <InitListeners>m__0:20 <InitListeners>m__1:20 <InitListeners>m__2:20 AddOnThemeChangedAction:24 AddPointerEventTrigger:69 Awake:13 DecrementIndex:44 IncrementIndex:33 InitListeners:88 InitThemes:59 OnLeftButtonClicked:19 OnRightButtonClicked:19 OnThemeButtonClicked:12 SetNewTheme:31 SetNewTheme#2:40 Start:24 UpdateThemeText:32 get_Instance:6
 ThemeButtonsUI.<AddPointerEventTrigger>c__AnonStorey0	.ctor:7 <>m__0:12
 ThemeHandler	.ctor:7 Awake:7 ChangeBackground:28 GenerateNewThemeProps:11 InitBackground:114 InitReferences:21 SetNewBackground:18 Start:34 get_Instance:6
@@ -1033,10 +1033,10 @@ TreadmillPerson	.ctor:7
 TriggerDamage	.ctor:7 Awake:24 OnTriggerStay:455
 TriggerDamageOnce	.ctor:29 Awake:24 OnTriggerStay:512
 UdpConnectedClient	.ctor:79 Close:12 OnReceive:109 Send:30
-UdpSockets	.ctor:18 AddClient:54 Awake:7 BroadcastChatMessage:78 OnApplicationQuit:12 RemoveClient:18:uncalled Send:18 StartClient:60:uncalled StartServer:20:uncalled
+UdpSockets	.ctor:18 AddClient:54 Awake:7 BroadcastChatMessage:78 OnApplicationQuit:12 RemoveClient:18 Send:18 StartClient:60 StartServer:20
 UltimateFracturing.CapEdge	.ctor:38 SharesVertex1Of:42 SharesVertex2Of:42
 UltimateFracturing.ClippedEdge	.ctor:38 GetFirstIndex:26 GetSecondIndex:26
-UltimateFracturing.ConcaveColliderInterface	CancelConvexDecomposition:0:uncalled ComputeHull:160 ComputeHull#2:713 DllClose:0 DllInit:0 DoConvexDecomposition:0 FillHullMeshData:0 GetHullInfo:0 Log:7 SetLogFunctionPointer:0 SetProgressFunctionPointer:0:uncalled
+UltimateFracturing.ConcaveColliderInterface	CancelConvexDecomposition:0 ComputeHull:160 ComputeHull#2:713 DllClose:0 DllInit:0 DoConvexDecomposition:0 FillHullMeshData:0 GetHullInfo:0 Log:7 SetLogFunctionPointer:0 SetProgressFunctionPointer:0
 UltimateFracturing.ConcaveColliderInterface.LogDelegate	.ctor:0 BeginInvoke:0 EndInvoke:0 Invoke:0
 UltimateFracturing.ConcaveColliderInterface.SConvexDecompositionHullInfo
 UltimateFracturing.ConcaveColliderInterface.SConvexDecompositionInfoInOut
@@ -1045,7 +1045,7 @@ UltimateFracturing.EdgeKeyByHash	.ctor:15 CompareTo:54 Set:15
 UltimateFracturing.EdgeKeyByHash.EqualityComparer	.ctor:7 Equals:22 GetHashCode:38
 UltimateFracturing.EdgeKeyByIndex	.ctor:15 CompareTo:54 Set:15
 UltimateFracturing.EdgeKeyByIndex.EqualityComparer	.ctor:7 Equals:22 GetHashCode:38
-UltimateFracturing.Fracturer	.cctor:21 AddCapEdge:50 CancelFracturing:36:uncalled ComputeChunkColliders:737 ComputeChunkConnections:248 ComputeIslandsMeshDataConnectivity:1840 ComputeMeshDataIslands:568 ComputeVertexHash:136 CopyMesh:501 CreateIndexedMesh:329 CreateMeshConnectivityVoronoiHash:35 CreateNewSplitGameObject:350 CrossProduct2D:32 DeleteChunkColliders:157:uncalled FractureToChunks:532:uncalled FractureToChunksBSP:1999 FractureToChunksVoronoi:3872 GetRandomPlaneSplitMatrix:1170 IntersectEdges2D:168 IsFracturingCancelled:39 RemoveEmptySubmeshes:258 ResolveCap:883 SplitMeshUsingPlane:696:uncalled SplitMeshUsingPlane#2:12113 ThreadVoronoiComputeCells:924 ThreadVoronoiComputePlaneDependencies:1145 Triangulate:1172 TriangulateConstrainedDelaunay:1864
+UltimateFracturing.Fracturer	.cctor:21 AddCapEdge:50 CancelFracturing:36 ComputeChunkColliders:737 ComputeChunkConnections:248 ComputeIslandsMeshDataConnectivity:1840 ComputeMeshDataIslands:568 ComputeVertexHash:136 CopyMesh:501 CreateIndexedMesh:329 CreateMeshConnectivityVoronoiHash:35 CreateNewSplitGameObject:350 CrossProduct2D:32 DeleteChunkColliders:157 FractureToChunks:532 FractureToChunksBSP:1999 FractureToChunksVoronoi:3872 GetRandomPlaneSplitMatrix:1170 IntersectEdges2D:168 IsFracturingCancelled:39 RemoveEmptySubmeshes:258 ResolveCap:883 SplitMeshUsingPlane:696 SplitMeshUsingPlane#2:12113 ThreadVoronoiComputeCells:924 ThreadVoronoiComputePlaneDependencies:1145 Triangulate:1172 TriangulateConstrainedDelaunay:1864
 UltimateFracturing.Fracturer.FracturingStats	.ctor:35
 UltimateFracturing.Fracturer.ProgressDelegate	.ctor:0 BeginInvoke:0 EndInvoke:0 Invoke:0
 UltimateFracturing.Fracturer.SpaceTreeNode	.ctor:60 BuildSpaceTree:1022 ContainsCompletely:175 GetSmallestPossibleMeshData:121
@@ -1063,8 +1063,8 @@ UltimateFracturing.MeshData.IncreasingSizeComparer	.ctor:14 Compare:359
 UltimateFracturing.MeshDataConnectivity	.cctor:1 .ctor:50 GetDeepCopy:417 GetNewHash:51 NotifyNewCapFace:114 NotifyNewClippedFace:262 NotifyRemappedFace:269
 UltimateFracturing.MeshDataConnectivity.Face	.ctor:15
 UltimateFracturing.MeshDataConnectivity.Face.EqualityComparer	.ctor:7 Equals:39 GetHashCode:38
-UltimateFracturing.MeshFaceConnectivity	.ctor:74 AddEdge:1011 Clear:63 ResetVisited:47:uncalled
-UltimateFracturing.MeshFaceConnectivity.EdgeData	.ctor:77 AddSideData:48 Compare:54 HasMoreThanOneSide:28:uncalled
+UltimateFracturing.MeshFaceConnectivity	.ctor:74 AddEdge:1011 Clear:63 ResetVisited:47
+UltimateFracturing.MeshFaceConnectivity.EdgeData	.ctor:77 AddSideData:48 Compare:54 HasMoreThanOneSide:28
 UltimateFracturing.MeshFaceConnectivity.EdgeData.SideData	.ctor:46
 UltimateFracturing.MeshFaceConnectivity.TriangleData	.ctor:117
 UltimateFracturing.Parameters	.cctor:58
@@ -1075,10 +1075,10 @@ UltimateFracturingFPS.Mode
 UnityEngine.PostProcessing.AmbientOcclusionComponent	.ctor:56 GetCameraEvent:48 GetCameraFlags:35 GetName:6 PopulateCommandBuffer:849 get_active:63 get_ambientOnlySupported:82 get_occlusionSource:110
 UnityEngine.PostProcessing.AmbientOcclusionComponent.OcclusionSource
 UnityEngine.PostProcessing.AmbientOcclusionComponent.Uniforms	.cctor:151
-UnityEngine.PostProcessing.AmbientOcclusionModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.AmbientOcclusionModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.AmbientOcclusionModel.SampleCount
 UnityEngine.PostProcessing.AmbientOcclusionModel.Settings	get_defaultSettings:75
-UnityEngine.PostProcessing.AntialiasingModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.AntialiasingModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.AntialiasingModel.FxaaConsoleSettings	.cctor:358
 UnityEngine.PostProcessing.AntialiasingModel.FxaaPreset
 UnityEngine.PostProcessing.AntialiasingModel.FxaaQualitySettings	.cctor:298
@@ -1088,8 +1088,8 @@ UnityEngine.PostProcessing.AntialiasingModel.Settings	get_defaultSettings:42
 UnityEngine.PostProcessing.AntialiasingModel.TaaSettings	get_defaultSettings:58
 UnityEngine.PostProcessing.BloomComponent	.ctor:33 Prepare:983 get_active:68
 UnityEngine.PostProcessing.BloomComponent.Uniforms	.cctor:151
-UnityEngine.PostProcessing.BloomModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
-UnityEngine.PostProcessing.BloomModel.BloomSettings	get_defaultSettings:66 get_thresholdLinear:12 set_thresholdLinear:13:uncalled
+UnityEngine.PostProcessing.BloomModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
+UnityEngine.PostProcessing.BloomModel.BloomSettings	get_defaultSettings:66 get_thresholdLinear:12 set_thresholdLinear:13
 UnityEngine.PostProcessing.BloomModel.LensDirtSettings	get_defaultSettings:30
 UnityEngine.PostProcessing.BloomModel.Settings	get_defaultSettings:34
 UnityEngine.PostProcessing.BuiltinDebugViewsComponent	.ctor:7 DepthNormalsPass:38 DepthPass:82 GetCameraEvent:35 GetCameraFlags:77 GetName:6 MotionVectorsPass:506 OnDisable:30 PopulateCommandBuffer:150 PrepareArrows:120 get_active:50
@@ -1103,12 +1103,12 @@ UnityEngine.PostProcessing.BuiltinDebugViewsModel.MotionVectorsSettings	get_defa
 UnityEngine.PostProcessing.BuiltinDebugViewsModel.Settings	get_defaultSettings:42
 UnityEngine.PostProcessing.ChromaticAberrationComponent	.ctor:7 OnDisable:19 Prepare:287 get_active:63
 UnityEngine.PostProcessing.ChromaticAberrationComponent.Uniforms	.cctor:31
-UnityEngine.PostProcessing.ChromaticAberrationModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.ChromaticAberrationModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.ChromaticAberrationModel.Settings	get_defaultSettings:30
 UnityEngine.PostProcessing.ColorGradingComponent	.ctor:23 CIExyToLMS:111 CalculateColorBalance:150 CalculateLiftGammaGain:39 CalculateSlopePowerOffset:39 ClampVector:48 GenerateLut:968 GetCurveTexture:387 GetGainValue:211 GetGammaValue:271 GetLiftValue:135 GetOffsetValue:154 GetPowerValue:232 GetSlopeValue:172 IsLogLutValid:37 NormalizeColor:146 OnDisable:47 OnGUI:78 Prepare:237 StandardIlluminantY:24 get_active:34
 UnityEngine.PostProcessing.ColorGradingComponent.Uniforms	.cctor:301
 UnityEngine.PostProcessing.ColorGradingCurve	.ctor:41 Cache:171 Evaluate:77
-UnityEngine.PostProcessing.ColorGradingModel	.ctor:18 OnValidate:8 Reset:18 get_bakedLut:7 get_isDirty:7 get_settings:7 set_bakedLut:8 set_isDirty:8 set_settings:14:uncalled
+UnityEngine.PostProcessing.ColorGradingModel	.ctor:18 OnValidate:8 Reset:18 get_bakedLut:7 get_isDirty:7 get_settings:7 set_bakedLut:8 set_isDirty:8 set_settings:14
 UnityEngine.PostProcessing.ColorGradingModel.BasicSettings	get_defaultSettings:82
 UnityEngine.PostProcessing.ColorGradingModel.ChannelMixerSettings	get_defaultSettings:99
 UnityEngine.PostProcessing.ColorGradingModel.ColorWheelMode
@@ -1121,30 +1121,30 @@ UnityEngine.PostProcessing.ColorGradingModel.Tonemapper
 UnityEngine.PostProcessing.ColorGradingModel.TonemappingSettings	get_defaultSettings:90
 UnityEngine.PostProcessing.DepthOfFieldComponent	.ctor:7 CalculateFocalLength:80 CalculateMaxCoCRadius:48 CheckHistory:68 GetCameraFlags:2 OnDisable:36 Prepare:785 SelectFormat:28 get_active:45
 UnityEngine.PostProcessing.DepthOfFieldComponent.Uniforms	.cctor:166
-UnityEngine.PostProcessing.DepthOfFieldModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.DepthOfFieldModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.DepthOfFieldModel.KernelSize
 UnityEngine.PostProcessing.DepthOfFieldModel.Settings	get_defaultSettings:62
 UnityEngine.PostProcessing.DitheringComponent	.ctor:7 LoadNoiseTextures:62 OnDisable:8 Prepare:156 get_active:34
 UnityEngine.PostProcessing.DitheringComponent.Uniforms	.cctor:31
-UnityEngine.PostProcessing.DitheringModel	.ctor:18 Reset:12 get_settings:7:uncalled set_settings:8:uncalled
+UnityEngine.PostProcessing.DitheringModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.DitheringModel.Settings	get_defaultSettings:10
 UnityEngine.PostProcessing.EyeAdaptationComponent	.ctor:26 GetHistogramScaleOffsetRes:103 OnDisable:102 OnEnable:8 OnGUI:115 Prepare:1016 ResetHistory:8 get_active:44
 UnityEngine.PostProcessing.EyeAdaptationComponent.Uniforms	.cctor:91
-UnityEngine.PostProcessing.EyeAdaptationModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.EyeAdaptationModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.EyeAdaptationModel.EyeAdaptationType
 UnityEngine.PostProcessing.EyeAdaptationModel.Settings	get_defaultSettings:127
 UnityEngine.PostProcessing.FogComponent	.ctor:7 GetCameraEvent:3 GetCameraFlags:2 GetName:6 PopulateCommandBuffer:359 get_active:60
 UnityEngine.PostProcessing.FogComponent.Uniforms	.cctor:76
-UnityEngine.PostProcessing.FogModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.FogModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.FogModel.Settings	get_defaultSettings:18
 UnityEngine.PostProcessing.FxaaComponent	.ctor:7 Render:185 get_active:58
 UnityEngine.PostProcessing.FxaaComponent.Uniforms	.cctor:31
 UnityEngine.PostProcessing.GetSetAttribute	.ctor:14
 UnityEngine.PostProcessing.GrainComponent	.ctor:7 OnDisable:19 Prepare:378 get_active:74
 UnityEngine.PostProcessing.GrainComponent.Uniforms	.cctor:61
-UnityEngine.PostProcessing.GrainModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.GrainModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.GrainModel.Settings	get_defaultSettings:54
-UnityEngine.PostProcessing.GraphicsUtils	Blit:175 ClearAndBlit:218:uncalled Destroy:19 Dispose:11 get_isLinearColorSpace:9 get_quad:349 get_supportsDX11:21:uncalled get_whiteTexture:89
+UnityEngine.PostProcessing.GraphicsUtils	Blit:175 ClearAndBlit:218 Destroy:19 Dispose:11 get_isLinearColorSpace:9 get_quad:349 get_supportsDX11:21 get_whiteTexture:89
 UnityEngine.PostProcessing.MaterialFactory	.ctor:18 Dispose:63 Get:122
 UnityEngine.PostProcessing.MinAttribute	.ctor:14
 UnityEngine.PostProcessing.MotionBlurComponent	.ctor:14 GetCameraEvent:3 GetCameraFlags:2 GetName:6 OnDisable:23 OnEnable:8 PopulateCommandBuffer:521 ResetHistory:30 get_active:107 get_frameBlendingFilter:29 get_reconstructionFilter:29
@@ -1153,9 +1153,9 @@ UnityEngine.PostProcessing.MotionBlurComponent.FrameBlendingFilter.Frame	Calcula
 UnityEngine.PostProcessing.MotionBlurComponent.Pass
 UnityEngine.PostProcessing.MotionBlurComponent.ReconstructionFilter	.ctor:28 CheckTextureFormatSupport:24 IsSupported:6 ProcessImage:726
 UnityEngine.PostProcessing.MotionBlurComponent.Uniforms	.cctor:391
-UnityEngine.PostProcessing.MotionBlurModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.MotionBlurModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.MotionBlurModel.Settings	get_defaultSettings:43
-UnityEngine.PostProcessing.PostProcessingBehaviour	.ctor:29 AddCommandBuffer:73 AddComponent:19 CheckObservers:283 DisableComponents:87 GetCommandBuffer:85 OnDisable:200 OnEnable:415 OnGUI:211 OnPostRender:100 OnPreCull:677 OnPreRender:90 OnRenderImage:648 RemoveCommandBuffer:82 ResetTemporalEffects:34:uncalled TryExecuteCommandBuffer:55 TryPrepareUberImageEffect:22
+UnityEngine.PostProcessing.PostProcessingBehaviour	.ctor:29 AddCommandBuffer:73 AddComponent:19 CheckObservers:283 DisableComponents:87 GetCommandBuffer:85 OnDisable:200 OnEnable:415 OnGUI:211 OnPostRender:100 OnPreCull:677 OnPreRender:90 OnRenderImage:648 RemoveCommandBuffer:82 ResetTemporalEffects:34 TryExecuteCommandBuffer:55 TryPrepareUberImageEffect:22
 UnityEngine.PostProcessing.PostProcessingComponentBase	.ctor:7 GetCameraFlags:2 GetModel:0 OnDisable:1 OnEnable:1 get_active:0
 UnityEngine.PostProcessing.PostProcessingComponentCommandBuffer`1	.ctor:7 GetCameraEvent:0 GetName:0 PopulateCommandBuffer:0
 UnityEngine.PostProcessing.PostProcessingComponentRenderTexture`1	.ctor:7 Prepare:1
@@ -1167,7 +1167,7 @@ UnityEngine.PostProcessing.RenderTextureFactory	.ctor:18 Dispose:7 Get:66 Get#2:
 UnityEngine.PostProcessing.ScreenSpaceReflectionComponent	.ctor:33 GetCameraEvent:3 GetCameraFlags:2 GetName:6 OnEnable:91 PopulateCommandBuffer:1803 get_active:50
 UnityEngine.PostProcessing.ScreenSpaceReflectionComponent.PassIndex
 UnityEngine.PostProcessing.ScreenSpaceReflectionComponent.Uniforms	.cctor:526
-UnityEngine.PostProcessing.ScreenSpaceReflectionModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.ScreenSpaceReflectionModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.ScreenSpaceReflectionModel.IntensitySettings
 UnityEngine.PostProcessing.ScreenSpaceReflectionModel.ReflectionSettings
 UnityEngine.PostProcessing.ScreenSpaceReflectionModel.SSRReflectionBlendType
@@ -1180,11 +1180,11 @@ UnityEngine.PostProcessing.TrackballAttribute	.ctor:14
 UnityEngine.PostProcessing.TrackballGroupAttribute	.ctor:7
 UnityEngine.PostProcessing.UserLutComponent	.ctor:7 OnGUI:96 Prepare:122 get_active:117
 UnityEngine.PostProcessing.UserLutComponent.Uniforms	.cctor:31
-UnityEngine.PostProcessing.UserLutModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.UserLutModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.UserLutModel.Settings	get_defaultSettings:30
 UnityEngine.PostProcessing.VignetteComponent	.ctor:7 Prepare:275 get_active:34
 UnityEngine.PostProcessing.VignetteComponent.Uniforms	.cctor:76
-UnityEngine.PostProcessing.VignetteModel	.ctor:18 Reset:12 get_settings:7 set_settings:8:uncalled
+UnityEngine.PostProcessing.VignetteModel	.ctor:18 Reset:12 get_settings:7 set_settings:8
 UnityEngine.PostProcessing.VignetteModel.Mode
 UnityEngine.PostProcessing.VignetteModel.Settings	get_defaultSettings:136
 UpdateDestructibles	.ctor:7
@@ -1199,8 +1199,8 @@ Walkable	.ctor:7 Start:1 Update:1
 Weapon	.ctor:171 ActuallyShoot:1394 Awake:280 CallSwingEvent:12 Disarm:87 OnDisable:134 OnEnable:263 PlaySound:167 Shoot:73 ShootAfterDelay:52 Update:461 get_Rarity:7
 Weapon.<ShootAfterDelay>c__Iterator0	.ctor:7 Dispose:15 MoveNext:127 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 WeaponCategoryTAG	.ctor:7 Start:1 Update:1
-WeaponObject	.ctor:69 AddMirrorObject:8 GetSaveableObject:91 HasMirrorObject:13 InitPos:38 get_Index:7 get_MirrorObject:7 get_ObjectProperties:7:uncalled get_Position:7 get_VisibleObject:7 get_WeaponName:7:uncalled set_Index:8 set_MirrorObject:8 set_ObjectProperties:8 set_Position:8 set_VisibleObject:8 set_WeaponName:8:uncalled
-WeaponPickUp	.ctor:47 Awake:188 ChangeToPresent:144 DelayBy:14 EnableCollidersForThrower:45 InitGroundWeapon:7 InitNetwork:8 InsertIntoBlackHole:50 OnCollisionEnter:585 OnDestroy:89 Start:19 Throw:40 Update:531 get_CurrentDeadTime:7 get_IsGroundWeapon:17 get_NetworkSpawnIndex:7 get_StartPos:7:uncalled
+WeaponObject	.ctor:69 AddMirrorObject:8 GetSaveableObject:91 HasMirrorObject:13 InitPos:38 get_Index:7 get_MirrorObject:7 get_ObjectProperties:7 get_Position:7 get_VisibleObject:7 get_WeaponName:7 set_Index:8 set_MirrorObject:8 set_ObjectProperties:8 set_Position:8 set_VisibleObject:8 set_WeaponName:8
+WeaponPickUp	.ctor:47 Awake:188 ChangeToPresent:144 DelayBy:14 EnableCollidersForThrower:45 InitGroundWeapon:7 InitNetwork:8 InsertIntoBlackHole:50 OnCollisionEnter:585 OnDestroy:89 Start:19 Throw:40 Update:531 get_CurrentDeadTime:7 get_IsGroundWeapon:17 get_NetworkSpawnIndex:7 get_StartPos:7
 WeaponSelectionHandler	.ctor:40 <GenerateWeaponRarityArray>m__0:8 AddNewCategory:44 AddNewWeapon:55 FillSelectableWeapons:115 FindCategoryByName:115 FindWeaponByName:115 GenerateWeaponRarityArray:148 GetActiveStateForWeapon:34 GetRandomWeaponIndex:100 GetSavedData:91 GetSelectableWeaponByIndex:98 GetWeaponByIndex:9 GetWeaponObjectFromPlayer:216 InitWeaponList:845 OnDeselect:65 OnSelect:128 OnSingleWeaponToggle:52 OnWeaponCategoryToggle:59 Start:47 ToggleCategoryActive:53 ToggleWeaponActive:53 UpdateCategoryColor:62 UpdateSavedData:280 get_SelectableWeapons:6 set_SelectableWeapons:7
 WeaponSelectionHandler.<InitWeaponList>c__AnonStorey0	.ctor:7 <>m__0:18
 WeaponSelectionHandler.<InitWeaponList>c__AnonStorey1	.ctor:7 <>m__0:23
@@ -1208,34 +1208,34 @@ WeaponSelectionHandler.SavedWeapons	.ctor:7
 WeaponSelectionHandler.SingleWeaponUI	.ctor:43
 WeaponSelectionHandler.WeaponCategoryUI	.ctor:28
 Weapons	.ctor:7 Start:1 Update:1
-WelcomeHandler	.ctor:7 AssignListener:32:uncalled Awake:7 Close:34
-WhiteTextOnHover	.ctor:7 BeginHover:17 BeginSelect:17:uncalled EndHover:17 EndSelect:17:uncalled OnDestroy:1 OnPointerDown:1 OnPointerEnter:7 OnPointerExit:29 OnPointerUp:1 Start:13 Update:128
+WelcomeHandler	.ctor:7 AssignListener:32 Awake:7 Close:34
+WhiteTextOnHover	.ctor:7 BeginHover:17 BeginSelect:17 EndHover:17 EndSelect:17 OnDestroy:1 OnPointerDown:1 OnPointerEnter:7 OnPointerExit:29 OnPointerUp:1 Start:13 Update:128
 WinCounterUI	.ctor:7 IncrementWinCounter:7 RefreshWinTexts:195 Start:77 ToggleWinCounterVisibility:69
 WinText	.ctor:7 Start:1 Update:1
 Wobble	.ctor:29 FixedUpdate:141 Start:1
 WobbleRotation	.ctor:18 Start:83 Update:125
 WobbleTrigger	.ctor:7 OnTriggerStay:58 Start:13 Update:1
-WorkshopContentHandler	.cctor:11 .ctor:18 CreateNewItem:19 SetOnCreateItemAction:17:uncalled SetOnItemUpdatedAction:17 UpdateExistingItem:20 get_Instance:6
+WorkshopContentHandler	.cctor:11 .ctor:18 CreateNewItem:19 SetOnCreateItemAction:17 SetOnItemUpdatedAction:17 UpdateExistingItem:20 get_Instance:6
 WorkshopDataHolder	.cctor:11 .ctor:18 get_Instance:6
 WorkshopDataHolder.WorkshopData	.ctor:14
 WorkshopItemCreator	.cctor:16 .ctor:76 <UpdateItem>m__0:139 <UpdateItem>m__1:1 CreateNewItem:47 GetPublishFileID:7 OnItemCreated:148 OnItemCreatedAction:24 OnItemDownloaded:84 OnItemUpdatedAction:24 OnSubmitItemUpdateResult:123 Reset:37 SubscribeToItem:77 UpdateItem:207 Upload:126
 WorkshopItemCreator.<UpdateItem>c__AnonStorey1	.ctor:7 <>m__0:12
 WorkshopItemCreator.<Upload>c__AnonStorey0	.ctor:7 <>m__0:41
 WorkshopLevelManager	.cctor:1 .ctor:7 GetMapData:93 InitCurrentLoadedLevel:219 SetNewLoadedLevel:42 SetNewLoadedLevel#2:13 SpawnLevelObjects:521 SpawnSpawnPoints:438 SpawnWeaponObjects:215 get_LastLoadedLevel:6 set_LastLoadedLevel:7
-WorkshopMapWrapper	.ctor:146 OnPreviewImageDownloaded:154 get_AuthorID:7 get_DateTime:7 get_Description:7:uncalled get_LevelName:7 get_PreviewFileData:7 get_PublishID:7 get_Visibility:7 set_AuthorID:8 set_DateTime:8 set_Description:8 set_LevelName:8 set_PreviewFileData:8 set_PublishID:8 set_Visibility:8
-WorkshopMapsLoader	.ctor:18 Awake:19 CheckDownloadedItems:183 CheckLocalWorkshopFolder:29 CheckMap:252 CheckNewWorkshopMaps:19 CheckSubscribedItems:219 DeleteWorkshopMap:49 FindWrapperWithID:125 GetAllWorkshopMaps:336:uncalled GetItemState:7 GetWorkshopMapOnDisk:163 GetWorkshopMapOnDisk#2:315 InitStuff:219 IsSubbedToItem:58 LoadAllLocalCustomLevels:269 LoadAllLocalMaps:87 LoadAllWorkshopMaps:311 NewMapCycleLoaded:393 OnItemDownloaded:140 OnSteamUGCQueryCompleted:341 OnSubscribdedAction:24:uncalled OnSubscribed:92 OnUnSubscribed:92 RegisterMap:101 Start:13 SubscribeToItem:21:uncalled UnSubscribeToItem:21 ValidateStuff:55 WaitThenPerformAction:22:uncalled get_AllLocalLevels:7 get_Instance:6 get_IsDownloading:7 get_LoadedCustomLevels:7 get_WorkshopPath:7
+WorkshopMapWrapper	.ctor:146 OnPreviewImageDownloaded:154 get_AuthorID:7 get_DateTime:7 get_Description:7 get_LevelName:7 get_PreviewFileData:7 get_PublishID:7 get_Visibility:7 set_AuthorID:8 set_DateTime:8 set_Description:8 set_LevelName:8 set_PreviewFileData:8 set_PublishID:8 set_Visibility:8
+WorkshopMapsLoader	.ctor:18 Awake:19 CheckDownloadedItems:183 CheckLocalWorkshopFolder:29 CheckMap:252 CheckNewWorkshopMaps:19 CheckSubscribedItems:219 DeleteWorkshopMap:49 FindWrapperWithID:125 GetAllWorkshopMaps:336 GetItemState:7 GetWorkshopMapOnDisk:163 GetWorkshopMapOnDisk#2:315 InitStuff:219 IsSubbedToItem:58 LoadAllLocalCustomLevels:269 LoadAllLocalMaps:87 LoadAllWorkshopMaps:311 NewMapCycleLoaded:393 OnItemDownloaded:140 OnSteamUGCQueryCompleted:341 OnSubscribdedAction:24 OnSubscribed:92 OnUnSubscribed:92 RegisterMap:101 Start:13 SubscribeToItem:21 UnSubscribeToItem:21 ValidateStuff:55 WaitThenPerformAction:22 get_AllLocalLevels:7 get_Instance:6 get_IsDownloading:7 get_LoadedCustomLevels:7 get_WorkshopPath:7
 WorkshopMapsLoader.<WaitThenPerformAction>c__Iterator0	.ctor:7 Dispose:15 MoveNext:201 Reset:6 System.Collections.Generic.IEnumerator<object>.get_Current:7 System.Collections.IEnumerator.get_Current:7
 WorkshopStateHandler	.cctor:1 .ctor:7 ExitPlayMode:138 StartPlayMode:136 get_IsPlayTestingMode:6
 XInputDotNetPure.ButtonState
 XInputDotNetPure.GamePad	.ctor:7 GetState:62 SetVibration:9
 XInputDotNetPure.GamePadButtons	.ctor:78 get_A:7 get_B:7 get_Back:7 get_LeftShoulder:7 get_LeftStick:7 get_RightShoulder:7 get_RightStick:7 get_Start:7 get_X:7 get_Y:7
 XInputDotNetPure.GamePadDPad	.ctor:30 get_Down:7 get_Left:7 get_Right:7 get_Up:7
-XInputDotNetPure.GamePadState	.ctor:689 get_Buttons:7 get_DPad:7 get_IsConnected:7 get_PacketNumber:7:uncalled get_ThumbSticks:7 get_Triggers:7
+XInputDotNetPure.GamePadState	.ctor:689 get_Buttons:7 get_DPad:7 get_IsConnected:7 get_PacketNumber:7 get_ThumbSticks:7 get_Triggers:7
 XInputDotNetPure.GamePadState.ButtonsConstants
 XInputDotNetPure.GamePadState.RawState
 XInputDotNetPure.GamePadState.RawState.GamePad
 XInputDotNetPure.GamePadThumbSticks	.ctor:15 get_Left:7 get_Right:7
-XInputDotNetPure.GamePadThumbSticks.StickValue	.ctor:14 get_Vector:7 get_X:12:uncalled get_Y:12:uncalled
+XInputDotNetPure.GamePadThumbSticks.StickValue	.ctor:14 get_Vector:7 get_X:12 get_Y:12
 XInputDotNetPure.GamePadTriggers	.ctor:15 get_Left:7 get_Right:7
 XInputDotNetPure.Imports	.ctor:7 XInputGamePadGetState:27 XInputGamePadGetState32:0 XInputGamePadGetState64:0 XInputGamePadSetState:33 XInputGamePadSetState32:0 XInputGamePadSetState64:0
 XInputDotNetPure.PlayerIndex
