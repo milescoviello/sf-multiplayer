@@ -49,7 +49,8 @@ impl Kind {
     fn placed(&self, emitter: &Emitter, particle: &Particle) -> Affine3A {
         let frame = emitter.placed();
         let at = frame.transform_point3(particle.position);
-        let size = (emitter.size(particle) * emitter.scale()).min(Vec3::splat(self.largest));
+        let whole = emitter.size(particle) * emitter.scale();
+        let size = whole.min(Vec3::splat(self.largest));
         match self.shape {
             ParticleShape::Billboard => {
                 let flat = Vec3::new(size.x, size.y, 1.0);
@@ -64,9 +65,8 @@ impl Kind {
                 Affine3A { matrix3, translation: (at - along * reach / 2.0).into() }
             }
             ParticleShape::Mesh => {
-                let [x, y, z] = particle.rotation.to_array();
-                let tumbling = facing(0.0) * Quat::from_euler(glam::EulerRot::YXZ, y, x, z);
-                Affine3A::from_scale_rotation_translation(size, tumbling, at)
+                let size = if frame == Affine3A::IDENTITY { whole } else { emitter.size(particle) };
+                frame * Affine3A::from_scale_rotation_translation(size, emitter.turned(particle), particle.position)
             }
         }
     }

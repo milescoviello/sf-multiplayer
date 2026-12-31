@@ -1,5 +1,5 @@
 use fastrand::Rng;
-use glam::{Affine3A, Quat, Vec3};
+use glam::{Affine3A, EulerRot, Quat, Vec3};
 use sf_maps::draw::{Amount, Gradient, Limit, Offspring, ParticleSystem, PerAxis, Shape, ShapeKind, Tint};
 use sf_maps::evaluate;
 use sf_physics::unity::reciprocal;
@@ -40,6 +40,7 @@ pub struct Particle {
     start_size: Vec3,
     start_color: [f32; 4],
     pub rotation: Vec3,
+    spins_around: Vec3,
     shares: Shares,
     way: f32,
     before: Reached,
@@ -107,6 +108,11 @@ fn per_axis(value: &PerAxis, time: f32, share: f32) -> Vec3 {
     }
 }
 
+fn turns(value: &PerAxis, time: f32, share: f32) -> Vec3 {
+    let [_, _, only] = &value.axes;
+    if value.separate { per_axis(value, time, share) } else { Vec3::Z * amount(only, time, share) }
+}
+
 fn along<T: Copy>(keys: &[(f32, T)], time: f32, steps: bool, blend: impl Fn(T, T, f32) -> T, none: T) -> T {
     let (Some(first), Some(last)) = (keys.first(), keys.last()) else { return none };
     let next = keys.partition_point(|key| key.0 <= time);
@@ -168,6 +174,12 @@ fn birth(shape: Option<&Shape>, random: &mut Rng) -> (Vec3, Vec3) {
     };
     let direction = direction.lerp(on_sphere(random), shape.random_direction);
     (place, direction.lerp(place.normalize_or(direction), shape.outward_direction).normalize_or(Vec3::Z))
+}
+
+fn across(ways: [Vec3; 2]) -> Vec3 {
+    const HARDLY_LONG: f32 = 0.01;
+    let mut found = ways.into_iter().map(|way| Vec3::Z.cross(way));
+    found.find(|axis| axis.length_squared() > HARDLY_LONG).map_or(Vec3::Y, Vec3::normalize)
 }
 
 impl Emitter {
@@ -342,6 +354,16 @@ impl Emitter {
         let life = particle.age / particle.lifetime;
         let over_life = self.system.size_over_life.as_ref();
         particle.start_size * over_life.map_or(Vec3::ONE, |size| per_axis(size, life, particle.shares.size))
+    }
+
+    pub fn turned(&self, particle: &Particle) -> Quat {
+        let [x, y, z] = particle.rotation.to_array();
+        let over_life = self.system.rotation_over_life.as_ref();
+        if self.system.start_rotation.separate || over_life.is_some_and(|turning| turning.separate) {
+            Quat::from_euler(EulerRot::YXZ, y, x, z)
+        } else {
+            Quat::from_axis_angle(particle.spins_around, z)
+        }
     }
 
     pub fn color(&self, particle: &Particle) -> [f32; 4] {
@@ -522,6 +544,7 @@ impl Emitter {
         let random = &mut self.random;
         let (place, direction) = birth(self.system.shape.as_ref(), random);
         let place = place * self.shape_scale;
+        let spins_around = self.system.shape.as_ref().map_or(Vec3::Z, |_| across([direction, place]));
         let mut velocity = direction * amount(&self.system.start_speed, time, random.f32());
         let mut position = place;
         if self.system.in_world {
@@ -537,7 +560,8 @@ impl Emitter {
             lifetime: amount(&self.system.start_lifetime, time, random.f32()).max(f32::EPSILON),
             start_size: per_axis(&self.system.start_size, time, random.f32()),
             start_color: tint(&self.system.start_color, time, random.f32()),
-            rotation: per_axis(&self.system.start_rotation, time, random.f32()),
+            rotation: turns(&self.system.start_rotation, time, random.f32()),
+            spins_around,
             shares: Shares {
                 size: random.f32(),
                 rotation: random.f32(),
@@ -599,7 +623,7 @@ impl Emitter {
         particle.way += particle.moving.length() * step;
         particle.age += step;
         if let Some(turning) = &system.rotation_over_life {
-            particle.rotation += per_axis(turning, life, shares.rotation) * step;
+            particle.rotation += turns(turning, life, shares.rotation) * step;
         }
     }
 }
