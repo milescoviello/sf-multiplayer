@@ -5,7 +5,7 @@ use sf_characters::{Brawl, BulletState, BurstKind, Moment, Report, Shot, Source}
 use sf_maps::draw::{Flight, Gravity, ProjectileBounce};
 use sf_maps::{Body, Call, CallAction, Faces, Impact, Makes, Node, Part, PhysicsSettings, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
-use sf_stage::Stage;
+use sf_stage::{Side, Stage};
 
 const ALONG: Vec3 = vec3(0.0, 0.0, 1.0);
 const PER_STEP: f32 = 0.0166 * 80.0;
@@ -250,9 +250,10 @@ fn a_bullet_with_sparks_goes_in_the_frame_it_hits() {
 }
 
 #[test]
-fn a_shot_pushes_a_crate_only_where_its_shooter_plays() {
+fn online_a_shot_pushes_a_crate_only_where_its_shooter_plays() {
     let shot_by = |is_elsewhere: bool| {
         let mut range = Range::new(|_| (), &[]);
+        range.stage.side = Side::Guest;
         let crate_ = range.stage.add(&loose_crate(vec3(0.0, 0.0, 4.0)), None)[0].expect("a body");
         if is_elsewhere {
             range.brawl.fighters[0].hear(Report::default());

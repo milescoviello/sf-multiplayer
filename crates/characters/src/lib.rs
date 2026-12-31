@@ -26,6 +26,8 @@ mod body_part;
 mod boss_health;
 mod boss_timer;
 mod bow_handler;
+#[cfg(test)]
+mod bullets_hit;
 mod character_information;
 mod character_stats;
 mod check_for_ground_collision;

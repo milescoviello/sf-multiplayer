@@ -32,6 +32,16 @@ impl ProjectileCollision {
         Self { own, done: false, damage_scale: 1.0, life_counter: 0.0, heard: [None; 2], ricochet_causer: None }
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_young(&self) -> bool {
+        self.life_counter < 0.1
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_done(&self) -> bool {
+        self.done
+    }
+
     pub(crate) fn update(&mut self, seconds: f32) {
         let full_after = self.own.seconds_to_reach_full_damage;
         if full_after != 0.0 {
@@ -84,12 +94,12 @@ impl ProjectileCollision {
         let damager_has_control = volley.shooter.is_some_and(|damager| !brawl.fighters[damager].is_moved_elsewhere());
         let mut force_added = None;
         if let Some(rigidbody) = rigidbody {
+            if volley.shooter.is_some() {
+                brawl.note_who_struck(rigidbody, volley.shooter);
+            }
             if damager_has_control {
                 let twice_when_weak = if own.damage < 15.0 { 2.0 } else { 1.0 };
                 brawl.dent(stage, rigidbody, bullet.toward() * own.damage * twice_when_weak);
-            }
-            if volley.shooter.is_some() {
-                brawl.note_who_struck(rigidbody, volley.shooter);
             }
             if stage.scene.bodies[rigidbody].is_kinematic {
                 if let Some(bounce) = bullet.bounce {
@@ -105,7 +115,7 @@ impl ProjectileCollision {
                     && brawl.blocks(target, normalized)
                 {
                     let blocker = &mut brawl.fighters[target];
-                    bullet.turn_to(look_along(blocker.aim.forward), &holder);
+                    bullet.turn_to(look_along(blocker.block_handler.block_angle), &holder);
                     bullet.forward.mask = !(1 << (blocker.layer % 32));
                     let noted_by = volley.shooter.unwrap_or(target);
                     brawl.fighters[noted_by].events.push(Event::Deflected { target });
@@ -141,10 +151,8 @@ impl ProjectileCollision {
         bullet.collision.done = true;
         bullet.play_particles(&mut stage.random, hit.at.normal);
         bullet.remove_particles(flight);
-        if bullet.state != BulletState::Flies {
-            brawl.invoke_the_hit_event(stage, volley, bullet, &flight.on_hit);
-            brawl.leave_what_a_hit_makes(stage, rigidbody, (volley.shooter, bullet), &flight.on_hit);
-        }
+        brawl.invoke_the_hit_event(stage, volley, bullet, &flight.on_hit);
+        brawl.leave_what_a_hit_makes(stage, rigidbody, (volley.shooter, bullet), &flight.on_hit);
         brawl.note_the_burst(volley, bullet, hit, force_added, BurstKind::Hit);
         false
     }
@@ -171,11 +179,12 @@ impl ProjectileCollision {
             vector *= share;
         }
         let damager = volley.shooter;
-        if damager.is_some_and(|damager| brawl.fighters[damager].is_moved_elsewhere()) {
+        let is_by_another = damager.is_some_and(|damager| brawl.fighters[damager].is_moved_elsewhere());
+        if stage.side.is_online() && is_by_another {
             return None;
         }
         push(&mut stage.scene, rig, vector * share * damage_scale);
-        let Some((target, piece)) = body_part else { return damager.map(|_| vector) };
+        let Some((target, piece)) = body_part else { return Some(vector) };
         if own.torso_force != 0.0 {
             let torso = brawl.fighters[target].bodies[Limb::Torso as usize];
             push(&mut stage.scene, torso, bullet.toward() * own.torso_force * damage_scale);
@@ -185,16 +194,9 @@ impl ProjectileCollision {
             Piece::Weapon => None,
         };
         for limb in told.into_iter().chain((own.torso_force != 0.0).then_some(Limb::Torso)) {
-            if let Some(damager) = damager {
-                let kind = PushKind::Impulse;
-                brawl.fighters[damager].events.push(Event::Pushed {
-                    fighter: target,
-                    limb,
-                    force: vector,
-                    kind,
-                    delays_syncing: false,
-                });
-            }
+            let kind = PushKind::Impulse;
+            let told = Event::Pushed { fighter: target, limb, force: vector, kind, delays_syncing: false };
+            brawl.fighters[damager.unwrap_or(target)].events.push(told);
         }
         None
     }

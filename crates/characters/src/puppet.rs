@@ -55,7 +55,7 @@ fn node(name: &str, parent: Option<u32>, position: [f32; 3], scale: [f32; 3], pa
     }
 }
 
-fn cube(file_order: i64) -> Part {
+pub fn cube(file_order: i64) -> Part {
     let shape = Shape::Box { center: [0.0; 3], size: [1.0; 3] };
     Part::Collider(Collider {
         file_order,

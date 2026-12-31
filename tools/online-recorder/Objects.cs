@@ -59,7 +59,7 @@ static partial class Objects
         Engine.On("Object::FindObjectsOfType", new Get(FindAll));
         Engine.On("Object::Destroy", new Destroy((own, seconds) => Remove((UnityEngine.Object)Engine.At(own))));
         Engine.On("Object::get_name", new Get(own => Engine.Address(NameOf(Engine.At(own)))));
-        Engine.On("Component::SendMessage", new Message((own, name, value, options) => Tell(Engine.At(name) + " " + InWords(Engine.At(value)))));
+        Engine.On("Component::SendMessage", new Message((own, name, value, options) => Sends((string)Engine.At(name), Engine.At(value))));
         Engine.On("Component::get_gameObject", new Get(own => Engine.Address(Holders[own])));
         Engine.On("Component::GetComponentFastPath", new Find((own, type, result) => FindPart(Holders[own], type, result)));
         Engine.On("GameObject::GetComponentFastPath", new Find((own, type, result) => FindPart((GameObject)Engine.At(own), type, result)));
@@ -92,6 +92,7 @@ static partial class Objects
 
     public static float Step { get; set; }
     public static bool Logs, IsEditor;
+    public static Action<string, object> Sends = (name, value) => Tell(name + " " + InWords(value));
     public static Action<object, float> LetsSpin = (own, most) => Tell("lets " + NameOf(own) + " spin " + most);
 
     public static Action<IntPtr, IntPtr, IntPtr> LooksAlong = (forward, up, rotation) => WriteTurn(rotation, Numbers(forward, 3), 2f);

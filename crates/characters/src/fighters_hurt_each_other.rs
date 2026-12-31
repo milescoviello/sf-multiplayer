@@ -73,9 +73,11 @@ fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, round: &mut Ro
             round.characters_alive.retain(|alive| *alive != index);
             round.removed[index] += 1;
         }
-        Event::Pushed { fighter, limb, force, .. } => {
-            let limb = LIMBS.iter().position(|own| own == limb).expect("a limb with a number");
-            told.say(format_args!("tells of a push {fighter} {limb} {} VelocityChange", words(*force)));
+        Event::Pushed { fighter, limb, force, kind, .. } => {
+            if round.is_online {
+                let limb = LIMBS.iter().position(|own| own == limb).unwrap_or(LIMBS.len());
+                told.say(format_args!("tells of a push {fighter} {limb} {} {kind:?}", words(*force)));
+            }
         }
         Event::TookDamage { damage } => brawl.fighters[index].controller.on_take_damage(*damage, 0.0),
         Event::Burned { force } => {

@@ -55,6 +55,7 @@ static partial class Fighters
         RecordWhatLies(answers);
         RecordTheNetwork(answers);
         RecordTheShots(answers);
+        RecordTheHits(answers);
         foreach (Action one in undo) one();
         Answers.Set(typeof(SteamStatsAndAchievements), "_instance", null);
         Answers.Set(typeof(WorkshopStateHandler), "mIsPlaytestMode", false);
