@@ -5,8 +5,10 @@ use std::sync::Arc;
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::UnityRandom;
 use sf_maps::draw::{Art, Pictures, Scene, Shot};
+use sf_physics::math::vec3;
 use sf_stage::{Look, PictureNoise};
 
+use crate::back_ground::BackGround;
 use crate::board::{Board, Sheet, middle_of};
 use crate::devices::{self, things};
 use crate::figure::{Outline, in_hand};
@@ -71,8 +73,7 @@ struct Map {
     swarm: Swarm,
     particles: Vec<usize>,
     slid: Vec3,
-    background: f32,
-    leaves: bool,
+    background: BackGround,
 }
 
 pub struct Weaponry {
@@ -171,21 +172,24 @@ impl Painter {
         let mut seeds = 0..;
         let swarm = Swarm::new(scene, &shown, &placed.world, gravity, || seeds.next().unwrap_or_default());
         let particles = shown.iter().map(|particles| particles.node).collect();
-        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, background: 1.0, leaves: false }
+        let (sprites, unit) = (stage.sprites_of_the_background(), vec3(1.0, 1.0, 1.0));
+        let background = BackGround::start(vec3(0.0, 0.0, 0.0), unit, sprites, 1.0);
+        Map { stage, sparks, swarm, particles, slid: Vec3::ZERO, background }
     }
 
     pub fn show(&mut self, art: &Art, scene: &Scene, gravity: f32) {
-        self.map = Some(self.map(art, scene, gravity));
+        let mut map = self.map(art, scene, gravity);
+        map.background.come_at_once();
+        self.map = Some(map);
         self.next_map = None;
     }
 
     pub fn prepare(&mut self, art: &Art, scene: &Scene, gravity: f32) {
-        let next = self.map(art, scene, gravity);
-        self.next_map = Some(Map { background: 0.0, ..next });
+        self.next_map = Some(self.map(art, scene, gravity));
     }
 
     pub fn let_the_map_leave(&mut self) {
-        self.map.iter_mut().for_each(|map| map.leaves = true);
+        self.map.iter_mut().for_each(|map| map.background.fade_out());
     }
 
     pub fn change_maps(&mut self) {
@@ -275,13 +279,10 @@ impl Painter {
     }
 
     pub fn step(&mut self, seconds: f32) {
-        const FADES_PER_SECOND: f32 = 3.0;
-        const LONGEST_STEP: f32 = 0.02;
         let Some(map) = &mut self.map else { return };
         map.swarm.step(seconds);
-        let wanted = if map.leaves { 0.0 } else { 1.0 };
-        map.background += (wanted - map.background) * seconds.min(LONGEST_STEP) * FADES_PER_SECOND;
-        map.stage.slide(map.slid, map.background);
+        map.background.late_update(false, seconds);
+        map.stage.slide(map.slid, &map.background.sprites);
     }
 
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: Loose<'_>) -> Recording {

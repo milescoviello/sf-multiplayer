@@ -37,5 +37,5 @@ LaserAudioHandler.Update	port	crates/client/src/laser_audio_handler.rs#update		r
 SoundPan..ctor	inline	crates/client/src/sound_pan.rs#update	nothing to set	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 SoundPan.Start	inline	crates/client/src/map_sounds.rs#source_of	finds its source	recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
 SoundPan.Update	port	crates/client/src/sound_pan.rs#update		recorded in crates/game/tests/scripts/answers.tsv#SoundsOfTheMap
-MapInfo.Start	own	crates/client/src/map_info.rs#start	missing: whether bots may come, which only the horde mode asks
+MapInfo.Start	own	crates/client/src/map_info.rs#start	missing: whether bots may come in this map	recorded in crates/game/tests/scripts/answers.tsv#MusicHandler
 DisableIfPlayed.Start	own	crates/client/src/soundtrack.rs::Soundtrack::new	the music starts with the client; the title it hides is not there yet

@@ -6,12 +6,12 @@ mod answers;
 pub mod arrow_handler;
 pub mod audio_manager;
 pub mod audio_source;
+pub mod back_ground;
 pub mod board;
 pub mod boss_bars;
 pub mod bots;
 pub mod chain_sounds;
 pub mod controller_handler;
-pub mod count_down;
 pub mod custom_map_info_subscriber_handler;
 pub mod devices;
 #[cfg(test)]

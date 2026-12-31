@@ -20,7 +20,7 @@ PauseManager.<EndPause>c__Iterator2.MoveNext	port	crates/client/src/pause_manage
 PauseManager.AddOnMapSelectOpenAction	inline	crates/client/src/pause_manager.rs::PauseManager::open_map_select	Request::OpenMapSelect	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 PauseManager.AddOnMapSelectCloseAction	inline	crates/client/src/pause_manager.rs::PauseManager::close_map_select	Request::CloseMapSelect	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 PauseManager.SetButtonState	inline	crates/client/src/pause_manager.rs::PauseManager::new	the game only calls it with false, which does nothing	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
-PauseManager.GoToLevelEditor	own	crates/client/src/pause_manager.rs::PauseManager::go_to_level_editor	missing: the editor is not opened yet
+PauseManager.GoToLevelEditor	port	crates/client/src/pause_manager.rs::PauseManager::go_to_level_editor	whoever hears it leaves the network match	recorded in crates/game/tests/scripts/answers.tsv#PauseManager.GoToLevelEditor
 SelectMe.Awake	inline	crates/client/src/pause_manager.rs::PauseManager::new	every script knows the menu it is in	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 SelectMe.Start	inline	crates/client/src/pause_manager.rs::PauseManager::new	every script knows the menu it is in	recorded in crates/game/tests/scripts/answers.tsv#PauseManager
 SelectMe.Update	port	crates/client/src/select_me.rs::PauseManager::update_select_me		recorded in crates/game/tests/scripts/answers.tsv#PauseManager

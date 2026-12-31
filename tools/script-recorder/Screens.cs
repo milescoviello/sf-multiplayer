@@ -31,6 +31,8 @@ static class Screens
         answers.Row("WinCounterUI", 200, _ => Count());
     }
 
+    public static void ForgetWhatPlays() => Playing.Clear();
+
     public static void TellWhatPlays(object particles) => told.Say("plays", particles);
 
     static void RestartGame(GameManager own) => told.Say("restarts");

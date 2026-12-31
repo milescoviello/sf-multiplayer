@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
 use glam::{Affine3A, Mat4, Vec3};
@@ -10,6 +10,7 @@ use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
 use super::{Drawing, Gpu, Recording, Target};
+use crate::back_ground::Color;
 use crate::place::Placed;
 
 pub struct Frame<'a> {
@@ -29,8 +30,8 @@ struct Kept {
     flip: Vec3,
     instance: Instance,
     is_background: bool,
-    fades: bool,
-    alpha: f32,
+    fades: Option<usize>,
+    material_alpha: f32,
 }
 
 pub struct ParticleSwitch {
@@ -51,7 +52,7 @@ pub struct Stage {
     placed: Placed,
     lives_at: HashMap<usize, Affine3A>,
     slid: Vec3,
-    background: f32,
+    background: BTreeMap<usize, Color>,
     batches: Vec<Batch>,
     pub not_drawn: BTreeSet<String>,
 }
@@ -69,6 +70,8 @@ impl Stage {
             }
         }
         let Builder { shapes, items, not_drawn, .. } = builder;
+        let sprites = items.iter().filter(|item| placed.is_background(item.node));
+        let background = sprites.filter_map(|item| Some((item.node, item.sprite_color?))).collect();
         let mut made = Self {
             vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)),
             indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)),
@@ -81,7 +84,7 @@ impl Stage {
             kept: vec![],
             lives_at: HashMap::new(),
             slid: Vec3::ZERO,
-            background: 1.0,
+            background,
             placed,
             batches: vec![],
             not_drawn,
@@ -106,8 +109,12 @@ impl Stage {
                 flip: item.flip,
                 instance: item.instance,
                 is_background,
-                fades: is_background && item.is_a_sprite(),
-                alpha: item.instance.color[3],
+                fades: self
+                    .background
+                    .keys()
+                    .position(|node| *node == item.node)
+                    .filter(|_| item.sprite_color.is_some()),
+                material_alpha: item.material_alpha,
             }
         });
         self.kept = kept.collect();
@@ -142,15 +149,21 @@ impl Stage {
         world
     }
 
-    pub fn slide(&mut self, by: Vec3, background: f32) {
-        if (self.slid, self.background) != (by, background) {
-            (self.slid, self.background) = (by, background);
+    pub fn sprites_of_the_background(&self) -> Vec<Color> {
+        self.background.values().copied().collect()
+    }
+
+    pub fn slide(&mut self, by: Vec3, background: &[Color]) {
+        if self.slid != by || !self.background.values().eq(background) {
+            self.slid = by;
+            self.background.values_mut().zip(background).for_each(|(own, color)| *own = *color);
             let world = self.placed.with(&self.lives_at);
             self.place(&world);
         }
     }
 
     fn place(&mut self, world: &[Affine3A]) {
+        let background = self.sprites_of_the_background();
         for kept in &mut self.kept {
             let slid = if kept.is_background { Vec3::ZERO } else { self.slid };
             let place = Affine3A::from_translation(slid) * world[kept.node] * Affine3A::from_scale(kept.flip);
@@ -158,8 +171,8 @@ impl Stage {
             if let Some(offset) = self.texture_offsets.get(&kept.node) {
                 kept.instance.uv_scale_offset[2..].copy_from_slice(&[*offset, 0.0]);
             }
-            if kept.fades {
-                kept.instance.color[3] = in_a_byte(kept.alpha * self.background);
+            if let Some(sprite) = kept.fades {
+                kept.instance.color[3] = kept.material_alpha * in_a_byte(background[sprite][3]);
             }
         }
         self.instances.clear();

@@ -108,7 +108,7 @@ impl MatchView {
     }
 
     pub fn show_the_frame(&mut self, game: &mut Game, passed: &Passed) -> Option<MapTurn> {
-        let Passed { seconds, unscaled_seconds, realtime_seconds, pause_time } = *passed;
+        let Passed { seconds, unscaled_seconds, pause_time, .. } = *passed;
         let frame = Frame { seconds, unscaled_seconds, pause_time };
         self.tell_the_events(game);
         let fight = Fight::of(game);
@@ -129,10 +129,10 @@ impl MatchView {
                 let fight = Fight::of(game);
                 announcer.follow_the_names_all_the_time(|slot| fight.torso(slot));
             }
-            announcer.step(frame, realtime_seconds);
+            announcer.step(frame);
         }
         if let Some(bars) = &mut self.show.props.boss_bars {
-            bars.follow(&Fight::of(game), frame, realtime_seconds);
+            bars.follow(&Fight::of(game), frame);
         }
         self.show.hold_the_shields(&Fight::of(game), frame);
         turn
@@ -186,8 +186,8 @@ impl MatchView {
                 self.show.props.announcer.iter_mut().for_each(Announcer::hide_map_info);
                 None
             }
-            Happening::CountsDown => {
-                self.show.props.announcer.iter_mut().for_each(Announcer::count_down);
+            Happening::Counts { digit } => {
+                self.show.props.announcer.iter_mut().for_each(|own| own.count(digit));
                 None
             }
             Happening::OnScreen(ref what) => {

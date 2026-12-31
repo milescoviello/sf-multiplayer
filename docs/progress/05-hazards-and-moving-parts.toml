@@ -77,7 +77,7 @@ scripts = ["TimeEvent", "RandomValue", "RandomVariation", "DontEnableRig", "Enab
 compared_as = "scripts/"
 [section.group.proofs]
 "TimeHandler" = "crates/game/src/time_handler.rs#fn update"
-"CountDown" = "crates/client/src/count_down.rs#fn count_down"
+"CountDown" = "test:digits_are_shown_as_in_the_game"
 "RemoveOnLevelChange" = "crates/characters/src/scenes.rs#fn shrink_what_goes_with_the_level"
 [section.group.compared_in]
 EnableAfterFrame = ["arms/*"]

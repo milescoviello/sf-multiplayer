@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use sf_game::{MapType, MapWrapper, WorkshopMapsLoader};
 use sf_level_editor::aspect_fix::{AspectFix, EditorsMapSize};
+use sf_level_editor::custom_level_wrapper::CustomLevelWrapper;
 use sf_level_editor::level_editor_sprite;
 use sf_level_editor::level_manager::LevelManager;
 use sf_level_editor::resources_manager::ResourcesManager;
@@ -194,4 +195,16 @@ fn a_level_is_photographed_as_in_the_game() {
         answers.say(format_args!("{:016x}", fingerprint(&words.join(" "))));
     });
     fs::remove_file(path).expect("the picture is ours");
+}
+
+#[test]
+fn a_level_keeps_its_number_as_in_the_game() {
+    compare("CustomLevelWrapper", |dice, answers| {
+        let publish_id = u64::from(dice.roll(1_000_000));
+        let map_size = dice.roll(20) as f32;
+        let (spawn_points, objects, weapons) = (vec![], vec![], vec![]);
+        let level = CustomLevel { spawn_points, objects, weapons, map_size, theme: 0, version: None };
+        let own = CustomLevelWrapper::new(level, publish_id);
+        answers.say(format_args!("{} {:08x}", own.publish_id, own.level_data.map_size.to_bits()));
+    });
 }

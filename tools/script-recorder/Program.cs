@@ -28,6 +28,7 @@ static class Program
         Workshop.Begin();
         Steam.Begin();
         MainScene.Begin();
+        Rooms.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         using (var answers = new Answers(arguments[0]))
         {
@@ -63,6 +64,7 @@ static class Program
             MainScene.Record(answers);
             Players.Record(answers);
             Steering.Record(answers);
+            Rooms.Record(answers);
         }
         Environment.Exit(0);
         return 0;

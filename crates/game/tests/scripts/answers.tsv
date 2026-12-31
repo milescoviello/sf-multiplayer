@@ -187,3 +187,9 @@ Controller.Start	40	7f785a3ec8b50747
 Movement	100	82000e42965f1bef
 Controller.MovementState	60	19a66b99e6e175e8
 Controller.Move	20	26f6214f2c64d0e6
+CountDown	60	6fb1e58dfe371848
+BackGround	80	82a761abd82fc643
+OnlineBox	100	a54f2f299939ccdf
+PauseManager.GoToLevelEditor	40	821f4e6ed493c4c0
+StickFightConstants	1	f6e031d8cdaacf96
+CustomLevelWrapper	20	a3d515f6ab1c30cd

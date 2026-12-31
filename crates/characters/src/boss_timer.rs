@@ -20,6 +20,8 @@ pub struct BossTimer {
     #[serde(skip)]
     starts_to_count: bool,
     #[serde(skip)]
+    realtime_since_startup: f64,
+    #[serde(skip)]
     count: CountDown,
 }
 
@@ -31,7 +33,7 @@ impl BossTimer {
         }
     }
 
-    pub(crate) fn update(&mut self, weapon: &Weapon, held: &Held, counter: f32) -> bool {
+    pub(crate) fn update(&mut self, weapon: &Weapon, held: &Held, counter: f32) {
         let passed = held.lose_weapon_current_time;
         self.phase_ring = if weapon.is_lost_on_reload {
             0.0
@@ -43,14 +45,15 @@ impl BossTimer {
         self.has_switched |= ends;
         self.starts_to_count |= ends;
         self.text = Some(if counter < 0.0 { PhaseText::Wait } else { PhaseText::Name { weapon: held.weapon } });
-        ends
     }
 
-    pub(crate) fn count_down(&mut self, random: &mut UnityRandom, realtime_seconds: f32) {
-        self.count.count(random, realtime_seconds);
+    pub(crate) fn count_down(&mut self, random: &mut UnityRandom, realtime_seconds: f32) -> Vec<usize> {
+        self.realtime_since_startup += f64::from(realtime_seconds);
+        let shown = self.count.count(self.realtime_since_startup, random);
         if std::mem::take(&mut self.starts_to_count) {
             self.count.countdown();
         }
+        shown
     }
 }
 
@@ -68,10 +71,14 @@ mod tests {
         let mut timer = BossTimer::default();
         timer.connect_weapon(Some(&weapon));
         held.lose_weapon_current_time = 2.0;
-        assert!(!timer.update(&weapon, &held, -0.5));
+        timer.update(&weapon, &held, -0.5);
+        assert!(!timer.starts_to_count);
         assert_eq!((timer.phase_ring, timer.text), (0.25, Some(PhaseText::Wait)));
         held.lose_weapon_current_time = 3.5;
-        assert!(timer.update(&weapon, &held, 0.5) && !timer.update(&weapon, &held, 0.5));
+        timer.update(&weapon, &held, 0.5);
+        assert!(std::mem::take(&mut timer.starts_to_count));
+        timer.update(&weapon, &held, 0.5);
+        assert!(!timer.starts_to_count);
         assert_eq!(timer.text, Some(PhaseText::Name { weapon: GUN }));
         timer.connect_weapon(None);
         assert!(!timer.is_active);
