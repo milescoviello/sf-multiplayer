@@ -230,10 +230,6 @@ impl Input for Desk {
     fn axis_raw(&self, name: &str) -> f32 {
         self.axis.filter(|(own, _)| *own == name).map_or(0.0, |(_, value)| value)
     }
-    fn game_pad_state(&self, _: usize) -> GamePadState {
-        GamePadState::default()
-    }
-    fn set_vibration(&self, _: usize, _: f32, _: f32) {}
     fn gyro(&self) -> UnityGyroAxisSource {
         self.gyro
     }

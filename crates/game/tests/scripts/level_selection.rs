@@ -117,3 +117,21 @@ fn the_next_level_is_the_one_the_game_takes() {
         maps::tell(answers, &handler, None);
     });
 }
+
+#[test]
+fn the_scenes_are_counted_as_in_the_game() {
+    compare("LevelSelection.Start", |dice, answers| {
+        start(dice);
+        let level_count = dice.roll(200) as i32;
+        let is_editor = dice.chance();
+        let has_a_loader = dice.chance();
+        let mut own = some(dice, 0, 0);
+        let is_started = dice.chance();
+        if is_started {
+            own.start(level_count, is_editor);
+        }
+        own.set_new_custom_map_cycle(&[], |text| answers.say(format_args!("logs {text}")));
+        let knows_the_loader = yes(has_a_loader && is_started);
+        answers.say(format_args!("{} {} {knows_the_loader}", own.number_of_maps, own.force_id));
+    });
+}

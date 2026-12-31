@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use sf_poly2tri::{
     Edge, EdgeIntersectInfo, Exception, FixedArray3, FixedBitArray3, LineRules, MathUtil, Point2D, Point2DList,
-    PointList, PointOnEdgeException, PolygonError, PolygonPoint, Rect2D, Result, TriangulationConstraint,
-    TriangulationPoint, TriangulationUtil, WindingOrderType,
+    PointList, PointOnEdgeException, PolygonError, PolygonPoint, Rect2D, Result, SplitComplexPolygonNode,
+    TriangulationConstraint, TriangulationPoint, TriangulationUtil, WindingOrderType,
 };
 use sf_runtime::{Random, math};
 
@@ -419,5 +419,25 @@ fn point2d_list() {
         say!(told, errors.get_error_string());
         own.clear();
         say!(told, l(&own));
+    });
+}
+
+#[test]
+fn the_code_of_an_object_is_its_place() {
+    compare("Poly2Tri.GetHashCode", |dice, answers| {
+        let [across, up] = std::array::from_fn(|_| f64::from(dice.roll(9)));
+        let points = [Point2D::new(across, up), Point2D::new(across, up)];
+        let areas = [Rect2D::default(), Rect2D::default()];
+        let nodes = [SplitComplexPolygonNode::default(), SplitComplexPolygonNode::default()];
+        let mut tell = |[own, again, other]: [i32; 3], place: usize| {
+            let is_its_place = own == (place as u32).wrapping_shl(3).wrapping_mul(2_654_435_761) as i32;
+            say!(answers, y(is_its_place), y(own == again), y(own == other));
+        };
+        let [own, other] = &points;
+        tell([own.get_hash_code(), own.get_hash_code(), other.get_hash_code()], std::ptr::from_ref(own).addr());
+        let [own, other] = &areas;
+        tell([own.get_hash_code(), own.get_hash_code(), other.get_hash_code()], std::ptr::from_ref(own).addr());
+        let [own, other] = &nodes;
+        tell([own.get_hash_code(), own.get_hash_code(), other.get_hash_code()], std::ptr::from_ref(own).addr());
     });
 }

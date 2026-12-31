@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/characters", "crates/client", "crates/game", "crates/incontrol", "crates/level-editor", "crates/lobby", "crates/maps", "crates/physics", "crates/poly2tri", "crates/progress", "crates/protocol", "crates/router", "crates/runtime", "crates/server", "crates/stage", "crates/trainer", "crates/unused-scripts", "crates/world"]
+members = ["crates/characters", "crates/client", "crates/game", "crates/incontrol", "crates/level-editor", "crates/lobby", "crates/maps", "crates/physics", "crates/poly2tri", "crates/progress", "crates/protocol", "crates/router", "crates/runtime", "crates/server", "crates/stage", "crates/trainer", "crates/unused-scripts", "crates/world", "crates/xinputdotnetpure"]
 
 [workspace.package]
 version = "1.0.0"
@@ -27,6 +27,7 @@ sf-runtime = { path = "crates/runtime" }
 sf-stage = { path = "crates/stage" }
 sf-trainer = { path = "crates/trainer" }
 sf-world = { path = "crates/world" }
+sf-xinputdotnetpure = { path = "crates/xinputdotnetpure" }
 signal-hook = "0.4"
 toml = "1"
 

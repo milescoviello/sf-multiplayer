@@ -2,6 +2,8 @@ use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
+use sf_runtime::identity_hash;
+
 use super::exception::{Exception, Result, says};
 use super::math_util::EPSILON;
 use super::{Point2D, PointRef};
@@ -26,6 +28,10 @@ fn is_righter(sin_a: f64, cos_a: f64, sin_b: f64, cos_b: f64) -> bool {
 }
 
 impl SplitComplexPolygonNode {
+    pub fn get_hash_code(&self) -> i32 {
+        identity_hash(self)
+    }
+
     pub fn new(position: PointRef) -> NodeRef {
         Rc::new(Self { connected: RefCell::default(), position: RefCell::new(Some(position)) })
     }

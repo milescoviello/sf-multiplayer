@@ -8,8 +8,7 @@ use super::*;
 use crate::answers::{Answers, compare, list, yes};
 use crate::dice::Dice;
 use crate::{
-    DeviceChange, DrivenDevice, GamePadState, Input, InputManager, KeyCode, LogMessageType, Platform, Tick,
-    TouchManager, Vector2,
+    DeviceChange, DrivenDevice, Input, InputManager, KeyCode, LogMessageType, Platform, Tick, TouchManager, Vector2,
 };
 
 const KEYS: [KeyCode; 10] = [
@@ -108,10 +107,6 @@ impl Input for Desk {
             _ => 0.0,
         }
     }
-    fn game_pad_state(&self, _: usize) -> GamePadState {
-        GamePadState::default()
-    }
-    fn set_vibration(&self, _: usize, _: f32, _: f32) {}
 }
 
 fn bits(numbers: impl IntoIterator<Item = f32>) -> String {

@@ -1,4 +1,4 @@
-use sf_incontrol::GamePadState;
+use sf_xinputdotnetpure::RawState;
 
 use crate::gamepad::raw_state_of;
 use crate::hands::{GamepadChoice, HandsSettings};
@@ -59,8 +59,8 @@ impl Joins {
         self.gilrs.gamepads().count()
     }
 
-    pub fn pads(&self) -> Vec<GamePadState> {
-        self.gilrs.gamepads().map(|(_, pad)| GamePadState::new(Some(raw_state_of(&pad)))).collect()
+    pub fn pads(&self) -> Vec<RawState> {
+        self.gilrs.gamepads().map(|(_, pad)| raw_state_of(&pad)).collect()
     }
 }
 

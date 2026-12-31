@@ -52,3 +52,8 @@ EXPORTS
     ISteamUGC_SubmitItemUpdate = runner.exe.ISteamUGC_SubmitItemUpdate
     ISteamRemoteStorage_UGCDownload = runner.exe.ISteamRemoteStorage_UGCDownload
     ISteamRemoteStorage_UGCRead = runner.exe.ISteamRemoteStorage_UGCRead
+    Init = runner.exe.Init
+    Shutdown = runner.exe.Shutdown
+    RestartAppIfNecessary = runner.exe.RestartAppIfNecessary
+    RunCallbacks = runner.exe.RunCallbacks
+    ISteamClient_SetWarningMessageHook = runner.exe.ISteamClient_SetWarningMessageHook

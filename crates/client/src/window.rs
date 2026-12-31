@@ -106,6 +106,7 @@ struct Viewer {
 
 impl Viewer {
     fn new(game_data: &Path, art: Art, level: u32, online: Option<Online>, speaker: Option<Speaker>) -> Self {
+        let input = UnityInput::default();
         Self {
             art,
             level,
@@ -120,8 +121,8 @@ impl Viewer {
             frames_drawn: 0,
             replay: None,
             pause_manager: None,
-            input: UnityInput::default(),
-            input_manager: InputManager::new(Platform::new("Windows 10", 0), &UnityInput::default()),
+            input_manager: InputManager::new(Platform::new("Windows 10", 0), &input),
+            input,
             mouse: Mouse::default(),
             modifiers: ModifiersState::empty(),
             escape_was_pressed: false,

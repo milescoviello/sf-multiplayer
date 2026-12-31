@@ -131,3 +131,4 @@ HostLeverHandler.Update	port	crates/game/src/host_lever_handler.rs::HostLeverHan
 HostLeverHandler.SetLeverActive	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::set_lever_active		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
 HostLeverHandler.EnableLever	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::enable_lever		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
 HostLeverHandler.DisableLever	port	crates/game/src/host_lever_handler.rs::HostLeverHandler::disable_lever		recorded in crates/game/tests/scripts/answers.tsv#HostLeverHandler
+TimeHandler..cctor	inline	crates/game/src/time_handler.rs::TimeHandler::default		recorded in crates/game/tests/scripts/answers.tsv#TimeHandler

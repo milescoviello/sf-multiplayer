@@ -1827,6 +1827,7 @@ dependencies = [
  "sf-stage",
  "sf-trainer",
  "sf-world",
+ "sf-xinputdotnetpure",
  "toml",
  "wgpu",
  "winit",
@@ -1858,6 +1859,7 @@ dependencies = [
  "sf-maps",
  "sf-physics",
  "sf-runtime",
+ "sf-xinputdotnetpure",
 ]
 
 [[package]]
@@ -1997,6 +1999,10 @@ dependencies = [
  "sf-protocol",
  "sf-stage",
 ]
+
+[[package]]
+name = "sf-xinputdotnetpure"
+version = "1.0.0"
 
 [[package]]
 name = "shlex"

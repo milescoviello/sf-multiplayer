@@ -37,6 +37,7 @@ mod single_map_ui;
 mod single_weapon_cell_ui;
 mod stat_level;
 mod steam;
+pub mod steam_manager;
 pub mod syncable_object_manager;
 mod time_handler;
 mod time_manager;

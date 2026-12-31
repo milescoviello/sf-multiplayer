@@ -1,6 +1,8 @@
 use std::collections::HashSet;
+use std::sync::Arc;
 
-use sf_incontrol::{GamePadState, Input, KeyCode};
+use sf_incontrol::{Input, KeyCode};
+use sf_xinputdotnetpure::{Imports, PluggedIn, RawState};
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode as Pressed;
 
@@ -12,14 +14,14 @@ pub struct UnityInput {
     went_down: HashSet<KeyCode>,
     mouse_buttons: HashSet<usize>,
     any_key_went_down: bool,
-    pads: Vec<GamePadState>,
+    pads: Arc<PluggedIn>,
     realtime_since_startup: f32,
 }
 
 impl UnityInput {
-    pub fn begin_a_frame(&mut self, seconds: f32, pads: Vec<GamePadState>) {
+    pub fn begin_a_frame(&mut self, seconds: f32, pads: Vec<RawState>) {
         self.realtime_since_startup += seconds;
-        self.pads = pads;
+        self.pads.set_all(pads);
     }
 
     pub fn change(&mut self, key: Key, is_down: bool) {
@@ -100,11 +102,13 @@ impl Input for UnityInput {
         0.0
     }
 
-    fn game_pad_state(&self, player_index: usize) -> GamePadState {
-        self.pads.get(player_index).copied().unwrap_or_default()
+    fn fixed_delta_time(&self) -> f32 {
+        0.01666
     }
 
-    fn set_vibration(&self, _: usize, _: f32, _: f32) {}
+    fn x_input(&self) -> Option<Arc<dyn Imports>> {
+        Some(Arc::clone(&self.pads) as Arc<dyn Imports>)
+    }
 }
 
 fn number_of(button: MouseButton) -> usize {

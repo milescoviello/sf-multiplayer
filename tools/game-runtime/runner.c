@@ -124,10 +124,11 @@ struct pad {
 };
 static struct pad pads[4];
 static int is_connected[4];
+static float motors[4][2];
 
 static void set_pad(int index, int connected, int buttons, int triggers, int left, int right) {
     is_connected[index] = connected;
-    pads[index] = (struct pad){0, buttons, triggers & 255, triggers >> 8 & 255, left & 0xffff, left >> 16, right & 0xffff, right >> 16};
+    pads[index] = (struct pad){pads[index].packet + 1, buttons, triggers & 255, triggers >> 8 & 255, left & 0xffff, left >> 16, right & 0xffff, right >> 16};
 }
 
 __declspec(dllexport) uint32_t XInputGamePadGetState(uint32_t index, struct pad *state) {
@@ -135,7 +136,12 @@ __declspec(dllexport) uint32_t XInputGamePadGetState(uint32_t index, struct pad 
     return is_connected[index] ? 0 : ERROR_DEVICE_NOT_CONNECTED;
 }
 
-__declspec(dllexport) void XInputGamePadSetState(uint32_t index, float left, float right) {}
+__declspec(dllexport) void XInputGamePadSetState(uint32_t index, float left, float right) {
+    motors[index][0] = left;
+    motors[index][1] = right;
+}
+
+static float motor(int index, int side) { return motors[index][side]; }
 
 static void answer(Mono *name, const void *call) {
     char *text = mono_string_to_utf8(name);
@@ -196,6 +202,11 @@ static void *same(void *own) { return own; }
     CALL(ISteamUGC_SetItemContent) \
     CALL(ISteamUGC_SetItemPreview) \
     CALL(ISteamUGC_SubmitItemUpdate) \
+    CALL(Init) \
+    CALL(Shutdown) \
+    CALL(RestartAppIfNecessary) \
+    CALL(RunCallbacks) \
+    CALL(ISteamClient_SetWarningMessageHook) \
     CALL(ISteamRemoteStorage_UGCDownload) \
     CALL(ISteamRemoteStorage_UGCRead)
 
@@ -226,6 +237,7 @@ static const struct { const char *name; const void *call; } calls[] = {
     {"Engine::SetNumber", set_number},
     {"Engine::SetText", set_text},
     {"Engine::SetPad", set_pad},
+    {"Engine::Motor", motor},
     {"UnityEngine.Time::get_realtimeSinceStartup", realtime_since_startup},
     {"UnityEngine.Time::get_fixedDeltaTime", fixed_delta_time},
     {"UnityEngine.Time::get_timeScale", time_scale},

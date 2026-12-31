@@ -27,6 +27,7 @@ static class Program
         Editor.Begin();
         Workshop.Begin();
         Steam.Begin();
+        MainScene.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         using (var answers = new Answers(arguments[0]))
         {
@@ -50,6 +51,7 @@ static class Program
             Achievements.Record(answers);
             Fighters.Record(answers);
             Natives.Record(answers);
+            Pads.Record(answers);
             Library.Record(answers);
             MapScripts.Record(answers);
             FighterScripts.Record(answers);
@@ -58,6 +60,7 @@ static class Program
             Leftovers.Record(answers);
             Editor.Record(answers);
             Workshop.Record(answers);
+            MainScene.Record(answers);
         }
         Environment.Exit(0);
         return 0;

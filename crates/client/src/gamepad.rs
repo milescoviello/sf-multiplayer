@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use gilrs::{Axis, Button, Gamepad as GilrsGamepad, Gilrs, GilrsBuilder};
-use sf_incontrol::{GamePadButton, RawState};
+use sf_xinputdotnetpure::{ButtonsConstants, GamePad, RawState};
 
 const LOWER_DEAD_ZONE: f32 = 0.2;
 const UPPER_DEAD_ZONE: f32 = 0.9;
@@ -80,31 +80,35 @@ fn button_value(gamepad: &GilrsGamepad, button: Button) -> f32 {
 
 pub(crate) fn raw_state_of(gamepad: &GilrsGamepad) -> RawState {
     const PRESSED: f32 = 0.5;
-    const BUTTONS: [(Button, GamePadButton); 14] = [
-        (Button::DPadUp, GamePadButton::DPadUp),
-        (Button::DPadDown, GamePadButton::DPadDown),
-        (Button::DPadLeft, GamePadButton::DPadLeft),
-        (Button::DPadRight, GamePadButton::DPadRight),
-        (Button::Start, GamePadButton::Start),
-        (Button::Select, GamePadButton::Back),
-        (Button::LeftThumb, GamePadButton::LeftStick),
-        (Button::RightThumb, GamePadButton::RightStick),
-        (Button::LeftTrigger, GamePadButton::LeftShoulder),
-        (Button::RightTrigger, GamePadButton::RightShoulder),
-        (ACTION1, GamePadButton::A),
-        (Button::East, GamePadButton::B),
-        (ACTION3, GamePadButton::X),
-        (ACTION4, GamePadButton::Y),
+    const BUTTONS: [(Button, ButtonsConstants); 14] = [
+        (Button::DPadUp, ButtonsConstants::DPadUp),
+        (Button::DPadDown, ButtonsConstants::DPadDown),
+        (Button::DPadLeft, ButtonsConstants::DPadLeft),
+        (Button::DPadRight, ButtonsConstants::DPadRight),
+        (Button::Start, ButtonsConstants::Start),
+        (Button::Select, ButtonsConstants::Back),
+        (Button::LeftThumb, ButtonsConstants::LeftThumb),
+        (Button::RightThumb, ButtonsConstants::RightThumb),
+        (Button::LeftTrigger, ButtonsConstants::LeftShoulder),
+        (Button::RightTrigger, ButtonsConstants::RightShoulder),
+        (ACTION1, ButtonsConstants::A),
+        (Button::East, ButtonsConstants::B),
+        (ACTION3, ButtonsConstants::X),
+        (ACTION4, ButtonsConstants::Y),
     ];
     let pressed = BUTTONS.iter().filter(|(button, _)| button_value(gamepad, *button) > PRESSED);
-    let thumb = |axes: [Axis; 2]| axes.map(|axis| (axis_value(gamepad, axis) * f32::from(i16::MAX)) as i16);
-    RawState {
+    let trigger = |button: Button| (button_value(gamepad, button) * f32::from(u8::MAX)) as u8;
+    let thumb = |axis: Axis| (axis_value(gamepad, axis) * f32::from(i16::MAX)) as i16;
+    let gamepad = GamePad {
         buttons: pressed.fold(0, |all, (_, button)| all | *button as u16),
-        triggers: [Button::LeftTrigger2, Button::RightTrigger2]
-            .map(|button| (button_value(gamepad, button) * f32::from(u8::MAX)) as u8),
-        left_thumb: thumb([Axis::LeftStickX, Axis::LeftStickY]),
-        right_thumb: thumb([Axis::RightStickX, Axis::RightStickY]),
-    }
+        left_trigger: trigger(Button::LeftTrigger2),
+        right_trigger: trigger(Button::RightTrigger2),
+        thumb_lx: thumb(Axis::LeftStickX),
+        thumb_ly: thumb(Axis::LeftStickY),
+        thumb_rx: thumb(Axis::RightStickX),
+        thumb_ry: thumb(Axis::RightStickY),
+    };
+    RawState { packet_number: 0, gamepad }
 }
 
 fn open() -> Result<Gilrs, Box<gilrs::Error>> {

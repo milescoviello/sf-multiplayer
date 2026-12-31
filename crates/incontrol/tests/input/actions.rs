@@ -8,7 +8,7 @@ use sf_incontrol::{
     is_keybind_pressed, save_keybinding,
 };
 
-use crate::desk::{Desk, Dice, bits, record, windows, yes};
+use crate::desk::{Desk, Dice, ask_the_pads, bits, record, windows, yes};
 
 const FRAMES_BETWEEN_CHANGES: usize = 7;
 const FRAMES_BETWEEN_LISTENING: usize = 15;
@@ -345,6 +345,7 @@ fn the_actions_of_a_player_are_the_ones_of_the_game() {
         if is_calm && frame.is_multiple_of(FRAMES_BETWEEN_LISTENING) {
             table.listen(&mut desk, text)?;
         }
+        ask_the_pads(&mut table.manager);
         table.manager.update_internal(&desk).expect("no device fails");
         table.note_binding_changes(text)?;
         table.note(frame, &desk, text)

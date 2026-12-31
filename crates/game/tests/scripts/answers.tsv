@@ -173,3 +173,10 @@ LevelEditor.Editor	300	60d3d3dd02f0f64d
 LevelEditor.WorkshopLevelManager	150	0667946411e93ada
 LevelEditor.AspectFix	60	5722876b1fe605fc
 LevelEditor.ScreenshotHandler	3	fa9a7d3a98f2679c
+DynamicCam	100	8c2f0c4b237c25ec
+TestChamberSyncHandler	60	4c9ee652c3fa9949
+SteamManager	80	ed2eb188665cda98
+LevelSelection.Start	20	81a955661b32236b
+TimeHandler	10	34f656937b15f39c
+Poly2Tri.GetHashCode	20	30621c193748e275
+InControl.XInputDeviceManager	40	1eecc63557facb4a

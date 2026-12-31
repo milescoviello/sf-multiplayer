@@ -4,7 +4,7 @@ use std::fmt;
 use std::ops::{Add, Div, Mul, Neg, Sub};
 use std::rc::Rc;
 
-use sf_runtime::{double_to_string, math};
+use sf_runtime::{double_to_string, identity_hash, math};
 
 use super::TriangulationPoint;
 use super::math_util::MathUtil;
@@ -19,6 +19,10 @@ pub struct Point2D {
 }
 
 impl Point2D {
+    pub fn get_hash_code(&self) -> i32 {
+        identity_hash(self)
+    }
+
     pub fn new(x: f64, y: f64) -> Self {
         Self { mx: Cell::new(x), my: Cell::new(y), triangulation: None }
     }
