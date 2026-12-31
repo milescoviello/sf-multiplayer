@@ -12,5 +12,6 @@ workspace = true
 [dependencies]
 sf-maps.workspace = true
 sf-physics.workspace = true
+sf-poly2tri.workspace = true
 sf-runtime.workspace = true
 sf-stage.workspace = true

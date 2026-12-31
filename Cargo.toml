@@ -21,6 +21,7 @@ sf-incontrol = { path = "crates/incontrol" }
 sf-lobby = { path = "crates/lobby" }
 sf-maps = { path = "crates/maps" }
 sf-physics = { path = "crates/physics" }
+sf-poly2tri = { path = "crates/poly2tri" }
 sf-protocol = { path = "crates/protocol" }
 sf-router = { path = "crates/router" }
 sf-runtime = { path = "crates/runtime" }

@@ -82,6 +82,7 @@ static class Program
             Touches.Record(answers);
             Followers.Record(answers);
             Rest.Record(answers);
+            Fractures.Record(answers);
         }
         Environment.Exit(0);
         return 0;

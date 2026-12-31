@@ -103,6 +103,8 @@ static class Drawing
 
     static string Name(int id) => Properties[id];
 
+    public static Func<float[], float[]> Inverted = own => own.Reverse().ToArray();
+
     static string NameOf(IntPtr texture) => texture == IntPtr.Zero ? "nothing" : "#" + Textures[texture].Number;
 
     static string Target(object own)
@@ -350,7 +352,7 @@ static class Drawing
         Engine.On("Screen::get_height", new Number(() => ScreenHeight));
         Engine.On("Mathf::GammaToLinearSpace", new Curve(value => value * value));
         Engine.On("Mathf::LinearToGammaSpace", new Curve(value => value * 0.5f));
-        Engine.On("Matrix4x4::INTERNAL_CALL_Inverse", new Turn((from, to) => Marshal.Copy(Numbers(from, 16).Reverse().ToArray(), 0, to, 16)));
+        Engine.On("Matrix4x4::INTERNAL_CALL_Inverse", new Turn((from, to) => Marshal.Copy(Inverted(Numbers(from, 16)), 0, to, 16)));
         Engine.On("Matrix4x4::INTERNAL_CALL_Ortho", new Flatten((left, right, bottom, top, near, far, to) =>
             Marshal.Copy(new[] { left, right, bottom, top, near, far, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f }, 0, to, 16)));
         Engine.On("Event::get_type", new Size(own => (int)(IsRepainted ? EventType.Repaint : EventType.Layout)));

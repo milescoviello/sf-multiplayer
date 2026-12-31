@@ -232,7 +232,7 @@ static partial class MapScripts
 
     public static string In(Vector3 value) => string.Join(",", new[] { value.x, value.y, value.z }.Select(Word).ToArray());
 
-    static string In(Quaternion value) => string.Join(",", new[] { value.x, value.y, value.z, value.w }.Select(Word).ToArray());
+    public static string In(Quaternion value) => string.Join(",", new[] { value.x, value.y, value.z, value.w }.Select(Word).ToArray());
 
     static string Word(float value) => BitConverter.ToUInt32(BitConverter.GetBytes(value + 0f), 0).ToString("x8");
 
