@@ -1,11 +1,15 @@
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Mesh, Scene};
 
+use super::pieces::{Part, paint};
+use super::ribbons::flat;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex, in_a_byte};
-use super::{Drawing, Gpu};
+use super::uploads::Uploaded;
+use super::{Draw, Drawing, Gpu, RuntimeNumbers, sprite_properties_hash};
 use crate::fight::Limbs;
 use crate::figure::Figure;
 
+const SPRITE_QUEUE: u32 = 3000;
 const FLAT: Surface = Surface { shading: Shading::Sprite, mirrored: false };
 
 #[derive(Clone, Debug)]
@@ -13,27 +17,32 @@ pub struct Player {
     pub limbs: Limbs,
     pub head: Vec3,
     pub color: [f32; 4],
+    pub material: usize,
     pub is_hurt: bool,
     pub opacity: f32,
 }
 
-pub struct Posed {
-    pose: Vec<Affine3A>,
-    head: Vec3,
-    line_color: [f32; 4],
-    head_color: [f32; 4],
+struct Ink {
+    material: usize,
+    queue: u32,
+    shading: Shading,
 }
 
 struct HeadShape {
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
-    index_count: u32,
+    vertices: Uploaded,
+    indices: Uploaded,
+    part: Part,
     image: wgpu::BindGroup,
+    material: usize,
+    properties: u32,
+    middle: Vec3,
+    layer: (i16, i16),
 }
 
 pub struct Figures {
     figure: Figure,
-    hurt_line_color: Option<[f32; 4]>,
+    numbers: RuntimeNumbers,
+    hurt: Option<(Ink, [f32; 4])>,
     head: Option<HeadShape>,
     plain: wgpu::BindGroup,
 }
@@ -64,65 +73,84 @@ fn corners(mesh: &Mesh) -> Vec<Vertex> {
 impl Figures {
     pub fn new(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, character: &Scene) -> Self {
         surfaces.prepare(gpu, FLAT);
-        surfaces.prepare(gpu, Surface { mirrored: true, ..FLAT });
         let figure = Figure::new(character);
-        let head = figure.head_sprite().map(|sprite| {
-            let data = &art.sprites()[sprite];
+        let numbers = RuntimeNumbers::in_our_order(art);
+        let hurt = figure.hurt_material().and_then(|material| {
+            let own = paint(&art.materials()[material]).ok()?;
+            surfaces.prepare(gpu, Surface { shading: own.shading, mirrored: false });
+            Some((Ink { material, queue: own.queue, shading: own.shading }, own.color))
+        });
+        let head = figure.head.as_ref().map(|head| {
+            let data = &art.sprites()[head.sprite];
+            let image = data.image.map(|image| (image, &art.images()[image]));
             let indices: Vec<u32> = data.mesh.parts.iter().flatten().flatten().copied().collect();
             HeadShape {
-                vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&corners(&data.mesh))),
-                indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&indices)),
-                index_count: indices.len() as u32,
-                image: surfaces.images.group(gpu, data.image.map(|image| &art.images()[image])),
+                vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&corners(&data.mesh))).into(),
+                indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&indices)).into(),
+                part: Part { indices: 0..indices.len() as u32, base_vertex: 0 },
+                image: surfaces.images.group(gpu, image.map(|(_, image)| image)),
+                material: head.material,
+                properties: image.map_or(0, |(index, image)| {
+                    sprite_properties_hash(numbers.texture(index), [image.width, image.height])
+                }),
+                middle: Vec3::new(data.center[0], data.center[1], 0.0),
+                layer: head.layer,
             }
         });
-        let hurt_line_color = figure.hurt_material().and_then(|material| art.materials()[material].color("_Color"));
-        Self { figure, hurt_line_color, head, plain: surfaces.images.group(gpu, None) }
+        Self { figure, numbers, hurt, head, plain: surfaces.images.group(gpu, None) }
     }
 
-    pub fn pose(&self, player: &Player) -> Posed {
+    pub fn draws(&self, drawing: &mut Drawing<'_>, players: &[Player]) -> Vec<Draw> {
+        let mut draws = Vec::new();
+        for player in players {
+            let pose = self.figure.posed(&player.limbs);
+            self.add_lines(drawing, player, &pose, &mut draws);
+            draws.extend(self.head(drawing, player, &pose));
+        }
+        draws
+    }
+
+    fn add_lines(&self, drawing: &mut Drawing<'_>, player: &Player, pose: &[Affine3A], draws: &mut Vec<Draw>) {
+        let [red, green, blue, alpha] = player.color;
+        let own = Ink { material: player.material, queue: SPRITE_QUEUE, shading: FLAT.shading };
+        let faded = [red, green, blue, alpha * player.opacity];
+        let (ink, color) = match &self.hurt {
+            Some((ink, color)) if player.is_hurt => (ink, *color),
+            _ => (&own, faded),
+        };
+        let places = drawing.upload(&[instance(Affine3A::IDENTITY, color)]);
+        for (layer, outline) in self.figure.lines(pose) {
+            let middle = Vec3::new(0.0, outline.middle.y, outline.middle.x);
+            draws.push(Draw {
+                data: self.numbers.data((ink.material, ink.queue), layer, middle),
+                surface: Surface { shading: ink.shading, mirrored: false },
+                image: self.plain.clone(),
+                vertices: drawing.upload(&flat(&outline)),
+                indices: drawing.upload(&outline.triangles),
+                part: Part { indices: 0..outline.triangles.len() as u32 * 3, base_vertex: 0 },
+                places: places.clone(),
+                instances: 0..1,
+            });
+        }
+    }
+
+    fn head(&self, drawing: &mut Drawing<'_>, player: &Player, pose: &[Affine3A]) -> Option<Draw> {
         const HURT_HEAD_COLOR: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-        let Player { limbs, head, color, is_hurt, opacity } = player;
-        let faded = |[red, green, blue, alpha]: [f32; 4]| [red, green, blue, alpha * opacity];
-        Posed {
-            pose: self.figure.posed(limbs),
-            head: *head,
-            line_color: faded(self.hurt_line_color.filter(|_| *is_hurt).unwrap_or(*color)),
-            head_color: faded(if *is_hurt { HURT_HEAD_COLOR } else { *color }).map(in_a_byte),
-        }
-    }
-
-    pub fn draw(&self, drawing: &mut Drawing<'_>, players: &[Posed]) {
-        for Posed { pose, head, line_color, head_color } in players {
-            let outline = self.figure.outline(pose);
-            let vertices: Vec<Vertex> = outline
-                .corners
-                .iter()
-                .map(|corner| Vertex {
-                    position: [0.0, corner.y, corner.x],
-                    normal: [-1.0, 0.0, 0.0],
-                    color: [255; 4],
-                    uv: [0.0; 2],
-                })
-                .collect();
-            let (vertices, indices) = (drawing.upload(&vertices), drawing.upload(&outline.triangles));
-            let place = drawing.upload(&[instance(Affine3A::IDENTITY, *line_color)]);
-            let (pass, surfaces) = (&mut drawing.pass, drawing.surfaces);
-            pass.set_pipeline(surfaces.of(FLAT));
-            pass.set_bind_group(1, &self.plain, &[]);
-            pass.set_vertex_buffer(0, vertices.slice());
-            pass.set_vertex_buffer(1, place.slice());
-            pass.set_index_buffer(indices.slice(), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..outline.triangles.len() as u32 * 3, 0, 0..1);
-            if let Some((shape, world)) = self.head.as_ref().zip(self.figure.head(pose, *head)) {
-                let place = drawing.upload(&[instance(world, *head_color)]);
-                let pass = &mut drawing.pass;
-                pass.set_bind_group(1, &shape.image, &[]);
-                pass.set_vertex_buffer(0, shape.vertices.slice(..));
-                pass.set_vertex_buffer(1, place.slice());
-                pass.set_index_buffer(shape.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..shape.index_count, 0, 0..1);
-            }
-        }
+        let (shape, world) = self.head.as_ref().zip(self.figure.head_at(pose, player.head))?;
+        let [red, green, blue, alpha] = if player.is_hurt { HURT_HEAD_COLOR } else { player.color };
+        let color = [red, green, blue, alpha * player.opacity].map(in_a_byte);
+        let mut data =
+            self.numbers.data((shape.material, SPRITE_QUEUE), shape.layer, world.transform_point3(shape.middle));
+        data.material |= shape.properties & 0xf_ffff;
+        Some(Draw {
+            data,
+            surface: FLAT,
+            image: shape.image.clone(),
+            vertices: shape.vertices.clone(),
+            indices: shape.indices.clone(),
+            part: shape.part.clone(),
+            places: drawing.upload(&[instance(world, color)]),
+            instances: 0..1,
+        })
     }
 }

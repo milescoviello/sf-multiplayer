@@ -98,10 +98,11 @@ impl Writing<'_> {
     }
 
     fn corners(&self, letter: &Letter, glyph: &Glyph, start: Vec2) -> [Corner; 4] {
-        let Font { image_size, spread, bold_padding, italic_slant, baseline, .. } = *self.font;
+        let Font { image_size, spread, bold_padding, normal_padding, italic_slant, baseline, .. } = *self.font;
         let scale = self.scale * glyph.scale;
-        let wider = if self.label.is_bold { bold_padding } else { 0.0 };
-        let padding = self.font.padding.min(spread - wider);
+        let wider = if self.label.is_bold { bold_padding } else { normal_padding };
+        let padding = if self.label.has_extra_padding { self.font.extra_padding } else { self.font.padding };
+        let padding = padding.min(spread - wider);
         let [size, offset, place] =
             [Vec2::from(glyph.size), Vec2::from(glyph.offset), Vec2::from(glyph.from_the_top_left)];
         let left = letter.from + (offset.x - padding - wider) * scale;
@@ -226,6 +227,7 @@ mod tests {
             line_spacing: 0.0,
             fits_between: None,
             color: [1.0; 4],
+            has_extra_padding: false,
             is_bold: false,
             is_italic: false,
             along: Along::Left,

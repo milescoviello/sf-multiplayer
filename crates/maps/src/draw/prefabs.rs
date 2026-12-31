@@ -102,19 +102,20 @@ impl Art {
         Ok(switched_on)
     }
 
-    pub fn player_colors(&mut self) -> Result<Vec<[f32; 4]>> {
+    pub fn player_materials(&mut self) -> Result<Vec<usize>> {
         let main = Hierarchy::scene(&self.files, MAIN_SCENE)?;
         let (_, handler) = main.find_script("ControllerHandler")?;
         let settings = self.settings.read(&self.files, &handler.at)?.values;
         let Value::List(materials) = settings.get("colors")? else { return fail("no list of player colours") };
-        let mut colors = Vec::new();
-        for material in materials {
+        let own = materials.iter().map(|material| {
             let Value::Reference(material) = material else { return fail("a player colour that is not a material") };
-            let Some(material) = self.material(&handler.at, *material)? else {
-                return fail("a player without a colour");
-            };
-            colors.push(self.materials.items[material].color("_Color").unwrap_or([1.0; 4]));
-        }
-        Ok(colors)
+            self.material(&handler.at, *material)?.map_or_else(|| fail("a player without a colour"), Ok)
+        });
+        own.collect()
+    }
+
+    pub fn player_colors(&mut self) -> Result<Vec<[f32; 4]>> {
+        let own = self.player_materials()?.into_iter();
+        Ok(own.map(|own| self.materials.items[own].color("_Color").unwrap_or([1.0; 4])).collect())
     }
 }

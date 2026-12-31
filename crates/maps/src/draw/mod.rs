@@ -4,6 +4,7 @@ mod image;
 mod made;
 mod material;
 mod mesh;
+mod numbers;
 mod particles;
 mod post_processing_profile;
 mod prefabs;
@@ -12,6 +13,7 @@ mod screen;
 mod scripts;
 mod selectable;
 mod shader;
+mod shader_utilities;
 mod shots;
 mod sprite;
 mod voice;
@@ -522,6 +524,8 @@ impl Art {
         let material = Material {
             name: raw.name,
             shader: self.shaders.items[shader].clone(),
+            at: at.key(),
+            shader_at: shader_at.key(),
             keywords: raw.keywords,
             queue: raw.queue,
             images,

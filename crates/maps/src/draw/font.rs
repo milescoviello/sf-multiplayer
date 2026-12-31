@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use super::Art;
+use super::shader_utilities::{get_padding, scale_ratio_a};
 use crate::managed::{Record, Value};
 use crate::unity::{LocalPointer, Pointer, Result, fail};
 
@@ -25,10 +26,12 @@ pub struct Font {
     pub ascender: f32,
     pub descender: f32,
     pub padding: f32,
+    pub extra_padding: f32,
     pub glyphs: HashMap<char, Glyph>,
     pub kerning: HashMap<(char, char), f32>,
     pub bold_weight: f32,
     pub bold_padding: f32,
+    pub normal_padding: f32,
     pub bold_advance: f32,
     pub italic_slant: f32,
     pub spread: f32,
@@ -105,7 +108,8 @@ impl Art {
         let glyphs: Result<Vec<_>> = records(&settings, "m_glyphInfoList")?.into_iter().map(glyph).collect();
         let mut glyphs = glyphs?.into_iter().flatten().collect();
         add_the_spaces(&mut glyphs);
-        let (spread, weight_ratio) = (of_material("_GradientScale")?, of_material("_ScaleRatioA")?);
+        let (spread, weight_ratio) = (of_material("_GradientScale")?, scale_ratio_a(material).unwrap_or_default());
+        let of_the_style = |name: &str| -> Result<f32> { Ok(settings.number(name)? / 4.0 * spread * weight_ratio) };
         let dilate = of_material("_FaceDilate")?;
         let found = Font {
             name: material.name.clone(),
@@ -117,11 +121,13 @@ impl Art {
             line_height: face.number("LineHeight")?,
             ascender: face.number("Ascender")?,
             descender: face.number("Descender")?,
-            padding: face.number("Padding")?,
+            padding: get_padding(material, false),
+            extra_padding: get_padding(material, true),
             glyphs,
             kerning,
             bold_weight: of_material("_WeightBold")? / 4.0 + dilate,
-            bold_padding: settings.number("boldStyle")? / 4.0 * spread * weight_ratio,
+            bold_padding: of_the_style("boldStyle")?,
+            normal_padding: of_the_style("normalStyle")?,
             bold_advance: 1.0 + settings.number("boldSpacing")? * 0.01,
             italic_slant: settings.integer("italicStyle")? as f32 * 0.01,
             spread,

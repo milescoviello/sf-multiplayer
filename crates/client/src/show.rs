@@ -27,6 +27,7 @@ use crate::weapons::Model;
 
 pub struct Props {
     pub colors: Vec<[f32; 4]>,
+    pub materials: Vec<usize>,
     pub shots: Shots,
     pub devices: Devices,
     pub gestures: Gestures,
@@ -76,6 +77,7 @@ impl Props {
         let devices = Devices::new(things(&shots, &pictures, &held, &wings), drawn.sparks, gravity);
         Ok(Self {
             colors: art.player_colors()?,
+            materials: art.player_materials()?,
             gestures: Gestures::new(&character, devices.sparks, gravity),
             devices,
             shots: drawn,
@@ -282,6 +284,7 @@ impl Show {
             limbs: fight.limbs(slot)?,
             head: fight.head(slot)?,
             color: self.color(slot),
+            material: self.props.materials[usize::from(slot) % self.props.materials.len()],
             is_hurt: fight.is_hurt(slot),
             opacity: 1.0,
         })

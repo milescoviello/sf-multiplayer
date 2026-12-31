@@ -326,10 +326,10 @@ OrigoMeBro.Start	inline	crates/client/src/board.rs::Board::lay_out	empty in the 
 OrigoMeBro.LateUpdate	inline	crates/client/src/board.rs::Board::lay_out	what stays at the origin is laid out there
 SetColorWhenDamaged..ctor	inline	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	has no values
 SetColorWhenDamaged.Start	inline	crates/client/src/render/figures.rs::Figures::new	finds the colors
-SetColorWhenDamaged.Update	port	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	Figures::pose takes the color
+SetColorWhenDamaged.Update	port	crates/characters/src/set_color_when_damaged.rs::SetColorWhenDamaged::update	Figures::add_lines and Figures::head take the color
 SetLinePositions..ctor	inline	crates/client/src/figure.rs::Figure::new	has no values
 SetLinePositions.Start	inline	crates/client/src/figure.rs::Figure::new	finds the line and its material
-SetLinePositions.Update	inline	crates/client/src/figure.rs::Figure::outline	with Figures::pose for the material
+SetLinePositions.Update	inline	crates/client/src/figure.rs::Figure::lines	with Figures::add_lines for the material
 FollowRotation..ctor	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	has no values
 FollowRotation.Start	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	empty in the game
 FollowRotation.Update	inline	crates/client/src/fight.rs::Fight::in_the_hand_of	the parts of a weapon that turn with the aim

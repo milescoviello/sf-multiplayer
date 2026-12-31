@@ -63,6 +63,11 @@ fn level_with_the_boss_weapon(maps: &[GameMap], ability: usize) -> Option<u32> {
     maps.iter().find(|map| map.tree.nodes.iter().flat_map(|node| &node.parts).any(gives_it)).map(|map| map.scene)
 }
 
+// A coroutine goes on after every `Update`, so what it switches starts to move in the next frame.
+fn is_told_by_a_coroutine(happening: &Happening) -> bool {
+    matches!(happening, Happening::MapInfoChanges { .. } | Happening::MapInfoHides)
+}
+
 impl MatchView {
     pub fn new(props: Props, game: &Game) -> Self {
         let places = game.start_scene().map_or_else(Vec::new, |start| start.places_in_the_room.clone());
@@ -117,7 +122,9 @@ impl MatchView {
         game.crown.update(|_| head.map(|Vec3 { x, y, z }| vec3(x, y, z)));
         self.show.crown(&Fight::of(game), game.crown.position.map(drawn));
         let mut turn = None;
-        for happening in std::mem::take(&mut game.happened) {
+        let happened = std::mem::take(&mut game.happened).into_iter();
+        let (from_coroutines, happened): (Vec<_>, Vec<_>) = happened.partition(is_told_by_a_coroutine);
+        for happening in happened {
             turn = self.tell(game, &happening).or(turn);
         }
         let level = if self.coming.is_some() { game.map_that_leaves() } else { Some(MAP) };
@@ -129,6 +136,9 @@ impl MatchView {
                 announcer.follow_the_names_all_the_time(|slot| fight.torso(slot));
             }
             announcer.step(frame);
+        }
+        for happening in from_coroutines {
+            self.tell(game, &happening);
         }
         if let Some(bars) = &mut self.show.props.boss_bars {
             bars.follow(&Fight::of(game), frame);
@@ -324,5 +334,19 @@ impl MatchView {
             }
         }
         players
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sf_game::{Happening, OnScreen};
+
+    use super::is_told_by_a_coroutine;
+
+    #[test]
+    fn the_name_of_a_map_starts_to_leave_a_frame_after_it_is_told_to() {
+        assert!(is_told_by_a_coroutine(&Happening::MapInfoHides));
+        assert!(!is_told_by_a_coroutine(&Happening::MapComes));
+        assert!(!is_told_by_a_coroutine(&Happening::OnScreen(OnScreen::WinTextsChange)));
     }
 }

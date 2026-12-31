@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::ops::Range;
 
 use glam::{Affine3A, Mat4, Vec3};
 use sf_maps::draw::{Art, Scene};
@@ -9,6 +8,7 @@ use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers};
 use super::ghosts::Ghosts;
 use super::pieces::{Batch, Builder, ImageGroups, Item, rows, sort};
 use super::surfaces::{Instance, Surfaces, in_a_byte};
+use super::uploads::Uploaded;
 use super::{Drawing, Gpu, Recording, Target};
 use crate::back_ground::{BackGround, Color};
 use crate::place::{BACKGROUND_AT, Placed};
@@ -34,14 +34,19 @@ struct Kept {
     material_alpha: f32,
 }
 
+pub struct DrawnSoFar {
+    instances: Uploaded,
+    next: u32,
+}
+
 pub struct ParticleSwitch {
     pub node: usize,
     pub emits: bool,
 }
 
 pub struct Stage {
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
+    vertices: Uploaded,
+    indices: Uploaded,
     instances: Vec<Instance>,
     items: Vec<Item>,
     images: ImageGroups,
@@ -74,8 +79,8 @@ impl Stage {
         let sprites = items.iter().filter(|item| placed.is_background(item.node));
         let background = sprites.filter_map(|item| Some((item.node, item.sprite_color?))).collect();
         let mut made = Self {
-            vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)),
-            indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)),
+            vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&shapes.vertices)).into(),
+            indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&shapes.indices)).into(),
             instances: vec![],
             images: ImageGroups::of(gpu, surfaces, art, &items),
             items,
@@ -202,21 +207,31 @@ impl Stage {
         self.instances.extend(self.kept.iter().map(|kept| kept.instance));
     }
 
-    pub fn first_drawn_after_a_canvas(&self, distance: f32) -> u32 {
-        self.kept.partition_point(|kept| !kept.data.is_drawn_after_a_canvas(distance)) as u32
+    pub fn begin(&self, drawing: &mut Drawing<'_>) -> DrawnSoFar {
+        DrawnSoFar { instances: drawing.upload(&self.instances), next: 0 }
     }
 
-    pub fn draw(&self, drawing: &mut Drawing<'_>, meant: Range<u32>) {
-        let instances = drawing.upload(&self.instances);
+    pub fn draw_what_comes_before(&self, other: &RenderObjectData, drawing: &mut Drawing<'_>, so_far: &mut DrawnSoFar) {
+        let end = self.kept.partition_point(|kept| kept.data.in_the_order_of_drawing(other).is_le()) as u32;
+        self.draw_until(end, drawing, so_far);
+    }
+
+    pub fn draw_the_rest(&self, drawing: &mut Drawing<'_>, so_far: &mut DrawnSoFar) {
+        self.draw_until(self.kept.len() as u32, drawing, so_far);
+    }
+
+    fn draw_until(&self, end: u32, drawing: &mut Drawing<'_>, DrawnSoFar { instances: places, next }: &mut DrawnSoFar) {
+        if end <= *next {
+            return;
+        }
+        let meant = std::mem::replace(next, end)..end;
         let Drawing { surfaces, pass, .. } = drawing;
-        pass.set_vertex_buffer(0, self.vertices.slice(..));
-        pass.set_vertex_buffer(1, instances.slice());
-        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for batch in &self.batches {
+        pass.set_vertex_buffer(0, self.vertices.slice());
+        pass.set_vertex_buffer(1, places.slice());
+        pass.set_index_buffer(self.indices.slice(), wgpu::IndexFormat::Uint32);
+        let first = self.batches.partition_point(|batch| batch.instances.end <= meant.start);
+        for batch in self.batches[first..].iter().take_while(|batch| batch.instances.start < meant.end) {
             let instances = batch.instances.start.max(meant.start)..batch.instances.end.min(meant.end);
-            if instances.is_empty() {
-                continue;
-            }
             pass.set_pipeline(surfaces.of(batch.surface));
             pass.set_bind_group(1, &batch.image, &[]);
             pass.draw_indexed(batch.part.indices.clone(), batch.part.base_vertex, instances);

@@ -221,7 +221,8 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   between the cameras, and what waits for the end of the frame has moved on. Client and recorder start the noise
   again with seed 1234 for each picture and leave particles out, which are random. The recorder also writes
   `LEVEL-numbers.tsv` with the numbers the engine hands out while it runs: at equal depth it draws by them, so the same
-  level looks different after other levels. Copy these files into the folder of `--pictures` and the client draws by them.
+  level looks different after other levels. Copy these files into the folder of `--pictures` and the client draws by the
+  numbers of meshes and images in them. The order of materials follows from their places in the game's files.
   `cargo run --release -p sf-client --example compare_pictures -- GAME_DATA REFERENCE_FOLDER CLIENT_FOLDER
   [LEVEL...]` compares both pictures of each level, without levels all of the reference folder. Only identical pixels
   count. It prints one `pictures/MAP EXACT ALL` line per map for `cargo run -p sf-progress -- note pictures`, names the

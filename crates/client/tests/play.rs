@@ -80,6 +80,7 @@ impl Client {
 fn props() -> Props {
     Props {
         colors: vec![[1.0; 4]],
+        materials: vec![0],
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(std::iter::empty(), 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),
