@@ -29,6 +29,7 @@ static class Rounds
             Engine.Instead(typeof(MultiplayerManager), new Action<MultiplayerManager, MapWrapper, byte>(ChangeMap).Method),
             Engine.Instead(typeof(MultiplayerManager), new Func<MultiplayerManager, bool, int>(GetPlayersInLobby).Method),
             Engine.Instead(typeof(WinCounterUI), new Action<WinCounterUI>(RefreshWinTexts).Method),
+            Engine.Instead(typeof(Analytics), new Func<string, AnalyticsResult>(SetUserId).Method),
             Engine.Instead(typeof(AnalyticsTracker), new Action<AnalyticsTracker>(TriggerEvent).Method),
             Engine.Instead(typeof(CustomMapInfoSubscriberHandler), new Action<CustomMapInfoSubscriberHandler>(ShowSubscribe).Method),
             Engine.Instead(typeof(SteamStatsAndAchievements), new Action<SteamStatsAndAchievements, SteamStatsAndAchievements.EAchievement>(UnlockAchievement).Method),
@@ -69,6 +70,8 @@ static class Rounds
     static int GetPlayersInLobby(MultiplayerManager manager, bool excludeSelf) => inLobby;
 
     static void RefreshWinTexts(WinCounterUI wins) => told.Say("refreshes the wins");
+
+    static AnalyticsResult SetUserId(string user) => AnalyticsResult.Ok;
 
     static void TriggerEvent(AnalyticsTracker tracker)
     {
@@ -136,7 +139,7 @@ static class Rounds
         var trigger = Objects.New<AnalytcisTrigger>("analytics");
         Answers.Set(typeof(AnalytcisTrigger), "_instance", trigger);
         Answers.Set(trigger, "m_MatchEndTracker", Objects.New<AnalyticsTracker>("tracker"));
-        Answers.Set(typeof(GameManager), "m_AnalyticsTrigger", trigger);
+        Answers.Call(own, "InitAnalytics");
         Answers.Set(typeof(SteamStatsAndAchievements), "_instance", Objects.New<SteamStatsAndAchievements>("stats"));
         players = Enumerable.Range(0, 2 + Dice.Roll(3)).Select(Player).ToList();
         own.playersAlive = players.ToList();

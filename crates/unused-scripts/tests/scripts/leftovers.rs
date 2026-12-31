@@ -2,6 +2,7 @@ use sf_physics::math::{Quat, Vec3, vec3};
 use sf_unused_scripts::debug_extensions::{Box, draw_box, draw_box_cast_box, draw_box_cast_on_hit};
 use sf_unused_scripts::digit_validator::validate;
 use sf_unused_scripts::example_wheel_controller::{Arrows, ExampleWheelController};
+use sf_unused_scripts::selectable_gun_ui::SelectableGunUI;
 use sf_unused_scripts::steam_data_attribution::{
     Answer, Attribution, Kept, Pending, PlayerPrefs, Posted, Request, Singleton, clear_all_playerprefs,
     reset_milestones,
@@ -33,6 +34,16 @@ fn boxes_are_drawn_as_in_the_game() {
             let [from, to] = [line.from, line.to].map(|end| bare(end.to_array()));
             answers.say(format_args!("{from} {to} {}", bare(line.color)));
         }
+    });
+}
+
+#[test]
+fn a_gun_to_choose_knows_its_number_as_in_the_game() {
+    compare("SelectableGunUI", |dice, answers| {
+        let mut own = SelectableGunUI::default();
+        answers.say(own.current_index());
+        own.set_current_index(dice.roll(90) as i32);
+        answers.say(own.current_index());
     });
 }
 

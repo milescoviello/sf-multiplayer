@@ -72,7 +72,7 @@ pub struct Fighting {
     #[serde(skip)]
     pub(crate) grabs: Vec<GrabWeapon>,
     #[serde(skip)]
-    pub(crate) has_requested_throw: bool,
+    pub has_requested_throw: bool,
     #[serde(skip)]
     pub(crate) package_fires: Vec<PackageFire>,
 }

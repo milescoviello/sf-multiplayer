@@ -2,7 +2,8 @@ use sf_characters::PushKind;
 use sf_game::destructible_piece::send_destruct_message;
 use sf_game::map_info_syncable_base;
 use sf_game::network_syncable_object::{
-    awake, force_added, init, late_update, new_snake_target, send_new_object_state_package, start, update, update_host,
+    awake, clamp_degrees, force_added, init, late_update, listen_for_event_packages, listen_for_packages,
+    new_snake_target, send_new_object_state_package, start, update, update_host, validate_package,
 };
 use sf_game::{NetworkSyncableObject, Shared, Things, syncable_object_manager};
 use sf_maps::{Destructible, Part};
@@ -85,6 +86,7 @@ impl Match {
                 let turn: Vec<f32> = turn.split(',').map(number).collect();
                 self.piece(name).rotation = Quat { x: turn[0], y: turn[1], z: turn[2], w: turn[3] };
             }
+            ["body-of-thing", _, at, speed] => self.body_of_a_thing = [vector(at), vector(speed)],
             ["hold-thing", name] => self.piece(name).is_held = true,
             ["off-thing", name] => self.piece(name).is_off = true,
             ["match", time] => self.fight_seconds = number(time),
@@ -144,6 +146,7 @@ impl Match {
             "m_SyncRotation" => yes(synced.sync_rotation).into(),
             "mUpdateIndex" => synced.update_index.max(0).to_string(),
             "m_EndPos" => bits(synced.end_pos.to_array()),
+            "m_DistanceToTravel" => bits(synced.distance_to_travel.to_array()),
             "m_TargetAngle" => bits(synced.target_angle.to_array()),
             "m_TimeBetweenPackages" => number_in_words(synced.time_between_packages),
             "m_PositionSpeed" => number_in_words(synced.position_speed),
@@ -214,6 +217,20 @@ impl Match {
             ("get_DontSyncForSeconds", []) => {
                 let own = self.syncable(object).dont_sync_for_seconds;
                 self.gives(own);
+            }
+            ("ListenForPackages", [channel]) => {
+                let heard = listen_for_packages(self, object, number(channel), self.now);
+                self.throws(heard);
+            }
+            ("ListenForEventPackages", [channel]) => {
+                let heard = listen_for_event_packages(self, object, number(channel), self.now);
+                self.throws(heard);
+            }
+            ("ClampDegrees", [degrees]) => self.gives(clamp_degrees(number(degrees)) + 0.0),
+            ("ValidatePackage", [position]) => {
+                let [body_position, velocity] = self.body_of_a_thing;
+                let is_valid = yes(validate_package(vector(position), body_position, velocity));
+                self.gives(is_valid);
             }
             _ => return false,
         }

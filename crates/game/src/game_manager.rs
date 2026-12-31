@@ -295,7 +295,7 @@ impl Game {
 
     pub fn disable_all_players(&mut self) {
         for player in self.manager.players_alive.clone() {
-            self.set_active(player, false);
+            self.brawl.switch_off(&mut self.stage, player);
         }
     }
 

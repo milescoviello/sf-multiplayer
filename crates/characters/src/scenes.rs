@@ -75,7 +75,7 @@ impl Brawl {
     }
 
     fn is_decided(&self) -> bool {
-        let present = || self.fighters.iter().filter(|fighter| !fighter.bodies.is_empty());
+        let present = || self.fighters.iter().filter(|fighter| fighter.is_here());
         present().any(|fighter| fighter.info.is_dead) && present().filter(|fighter| !fighter.info.is_dead).count() <= 1
     }
 

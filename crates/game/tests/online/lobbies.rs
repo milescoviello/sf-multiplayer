@@ -108,7 +108,14 @@ impl Match {
             ["set", "manager.mHasBeenInitializedFromServer", "true"] => manager.has_been_initialized_from_server = true,
             ["set", "packets.mHasHandler", "false"] => manager.packet_handler.has_handler = false,
             ["set", "OptionsHolder.HP", hp] => self.options.hp = number(hp),
-            ["set", "MatchmakingHandler._instance" | "P2PPackageHandler._instance", "null"] => {}
+            [
+                "set",
+                "MatchmakingHandler._instance"
+                | "P2PPackageHandler._instance"
+                | "manager.m_PlayerPrefab"
+                | "manager.m_Colors",
+                "null",
+            ] => {}
             ["set", "lobby.mCurrentDistanceFilter", _] => {
                 manager.matchmaking_handler.current_distance_filter = sf_game::LobbyDistanceFilter::Far;
             }

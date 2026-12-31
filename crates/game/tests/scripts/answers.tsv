@@ -254,4 +254,5 @@ SetTargetFrameRate	20	ffa71be79985d09c
 CameraColor	60	e4989c93fce4849d
 GameManager.KillPlayer	400	729ff2e14d481995
 GameManager.NetworkAllPlayersDiedButOne	100	3fcdeb27d2fe9c6c
-GameManager.StartMapSequence	8	f5d9dd4695b40b60
+GameManager.StartMapSequence	8	1d9fb7b685a78bcc
+SelectableGunUI	5	1976368c3f351de4

@@ -1,3 +1,11 @@
-pub const NEVER_GOT_TO_PLAY_ONLINE: &str = "NeverGotToPlayOnline";
-pub const CONNECTION_ERROR_EVENT: &str = "ConnectionError";
-pub const CONNECTION_SUCCESSFUL_EVENT: &str = "ConnectionSuccessful";
+pub fn never_got_to_play_online() -> &'static str {
+    "NeverGotToPlayOnline"
+}
+
+pub fn connection_error_event() -> &'static str {
+    "ConnectionError"
+}
+
+pub fn connection_successful_event() -> &'static str {
+    "ConnectionSuccessful"
+}

@@ -161,7 +161,7 @@ fn half_turn(from: Vec3) -> Mat33 {
     Mat33 { columns: [0, 1, 2].map(|column| vec3(part(column, 0), part(column, 1), part(column, 2))) }
 }
 
-fn look_with_up(toward: Vec3, up: Vec3) -> Quat {
+pub fn look_with_up(toward: Vec3, up: Vec3) -> Quat {
     if let Some(matrix) = looking(toward, up) {
         return of_matrix(&matrix);
     }

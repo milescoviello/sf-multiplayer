@@ -7,6 +7,10 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In the client without Unity a snake is one smooth line with round ends, as in the game. Every second triangle of its
   body was missing.
+## 2026-12-31: players leave the room with the box
+
+- In the client without Unity the players in a box for online play vanish when it closes, as in the game. They stayed in
+  sight and kept moving until the lobby had loaded.
 
 ## 2026-12-31: the end of a round, one to one
 

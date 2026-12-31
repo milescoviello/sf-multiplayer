@@ -41,7 +41,6 @@ static class Journeys
             Engine.Instead(typeof(LoadingScreenManager), new Action<LoadingScreenManager, ConnectionErrorType, string>(LoadThenFail).Method),
             Engine.Instead(typeof(Controller), new Action<Controller, bool>(SetCollision).Method),
             Engine.Instead(typeof(Controller), new Action<Controller>(OnUnloadMap).Method),
-            Engine.Instead(typeof(Fighting), new Action<Fighting>(Dissarm).Method),
             Engine.Instead(typeof(NetworkPlayer), new Action<NetworkPlayer, bool>(SetActive).Method),
             Engine.Instead(typeof(MultiplayerManager), new Action<MultiplayerManager>(CheckForGroundWeapons).Method),
             Engine.Instead(typeof(MultiplayerManager), new Action<MultiplayerManager>(UpdateUI).Method),
@@ -93,8 +92,6 @@ static class Journeys
 
     static void OnUnloadMap(Controller player) { }
 
-    static void Dissarm(Fighting fighter) { }
-
     static void SetActive(NetworkPlayer player, bool on) { }
 
     static void CheckForGroundWeapons(MultiplayerManager manager) { }
@@ -129,7 +126,7 @@ static class Journeys
         GameObject body = Objects.New("p" + index);
         foreach (Type part in new[] { typeof(CharacterInformation), typeof(Controller), typeof(HealthHandler), typeof(GrabHandler), typeof(Fighting), typeof(NetworkPlayer), typeof(SetMovementAbility) }) Objects.Part(body, part);
         GameObject hip = Objects.In(body, "hip");
-        foreach (Type part in new[] { typeof(Rigidbody), typeof(Hip) }) Objects.Part(hip, part);
+        foreach (Type part in new[] { typeof(Rigidbody), typeof(Hip), typeof(DragHandler) }) Objects.Part(hip, part);
         var ability = body.GetComponent<SetMovementAbility>();
         ability.abilities = new MovementAbility[0];
         Answers.Set(ability, "health", body.GetComponent<HealthHandler>());
@@ -237,6 +234,7 @@ static class Journeys
                 float seconds = Dice.Of(1, 1, 2) / 64f;
                 Objects.EndAFrame();
                 Objects.BeginAFrame(seconds * Time.timeScale, seconds);
+                foreach (Controller player in players) HoldSomething(player);
                 ComesInTheNextFrame();
                 Objects.Send(holder.GetComponent<CodeStateAnimation>(), "Update");
                 Time.timeScale = TimeHandler.managerTime;
@@ -244,9 +242,21 @@ static class Journeys
                 Objects.EndTheFrame();
                 Tell();
             }
-            if (next.MapData[0] == Unknown) return;
+            if (next.MapData[0] == Unknown) break;
         }
+        if (own.playersAlive.Count > 0 && Dice.Chance()) own.playersAlive.RemoveAt(0);
+        own.DisableAllPlayers();
+        told.Say(players.Select(player => player.gameObject.activeSelf));
     }
+
+    static void HoldSomething(Controller player)
+    {
+        player.GetComponentInChildren<DragHandler>().extraDrag = 1f;
+        Answers.Set(player.GetComponent<Fighting>(), "mRequestedThrow", true);
+    }
+
+    static bool HoldsNothing(Controller player) =>
+        player.GetComponentInChildren<DragHandler>().extraDrag == 0f && !Answers.Get<bool>(player.GetComponent<Fighting>(), "mRequestedThrow");
 
     static void DieAtTheChangeOfMaps(HealthHandler health)
     {
@@ -258,6 +268,7 @@ static class Journeys
     {
         if (nameOfTheMap.state1) told.Say("hides the name of the map");
         nameOfTheMap.state1 = false;
+        if (players.All(HoldsNothing)) told.Say("disarms the players");
         MapInfo map = own.currentMapInfo;
         told.Say(TimeHandler.managerTime, own.isLoading, GameManager.inFight, GameManager.stillInMenu, own.lastMapNumber, own.playersAlive.Count, players.Select(player => player.GetComponent<CharacterInformation>().isDead), players.Select(player => player.GetComponent<HealthHandler>().FirstDeathFlag));
         told.Say(holder.transform.localPosition.z, own.mapAnimation.state1, own.mapAnimation.isAnimating, map != null && map.gameObject.activeSelf, Objects.Every<MapInfo>().Count());

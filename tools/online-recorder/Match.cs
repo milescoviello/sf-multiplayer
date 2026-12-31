@@ -79,7 +79,10 @@ class Match
         Set(typeof(MatchmakingHandler), "mLobbyType", ELobbyType.k_ELobbyTypePrivate);
         Set(typeof(OnlineBox), "mJoined", false);
         Set(typeof(OptionsHolder), "maps", 0);
-        Set(typeof(MultiplayerManagerAssets), "<Instance>k__BackingField", Objects.New<MultiplayerManagerAssets>("assets"));
+        var assets = Objects.New<MultiplayerManagerAssets>("assets");
+        Set(assets, "m_PlayerPrefab", Objects.New("player"));
+        Set(assets, "m_Colors", Enumerable.Range(0, 4).Select(Objects.Paint).ToArray());
+        typeof(MultiplayerManagerAssets).GetMethod("Awake", Any).Invoke(assets, null);
         Set(typeof(LevelEditor.ResourcesManager), "_instance", Objects.New<LevelEditor.ResourcesManager>("resources"));
         Set(typeof(P2PPackageHandler), "_instance", packets);
         Network.Clear();
@@ -92,8 +95,8 @@ class Match
         var choice = Objects.New<WeaponSelectionHandler>("choice");
         Set(choice, "m_WeaponObjects", Enumerable.Range(0, 8).Select(own => Others.Weapon("choice" + own)).ToArray());
         SetOnBoth("mWeaponSelectionHandler", choice);
-        Set(manager, "m_PlayerPrefab", Objects.New("player"));
-        Set(manager, "m_Colors", Enumerable.Range(0, 4).Select(Objects.Paint).ToArray());
+        Set(manager, "m_PlayerPrefab", assets.PlayerPrefab);
+        Set(manager, "m_Colors", assets.Colors);
         Set(typeof(WorkshopMapsLoader), "_instance", Objects.New<WorkshopMapsLoader>("workshop"));
         Set(manager, "mDefaultWeaponPickUp", Objects.New<WeaponPickUp>("default weapon"));
         Set(manager, "mDefaultSyncableObject", Objects.New<NetworkSyncableObject>("default object"));
@@ -162,6 +165,7 @@ class Match
             case "thing": Objects.Synced(with[0], ushort.Parse(with[1]), int.Parse(with[2]), with.Skip(3).ToArray()); return true;
             case "at-thing": Objects.Put(SyncedCalled(with[0]).gameObject, Place(with[1])); return true;
             case "turn-thing": Objects.TurnTo(SyncedCalled(with[0]).gameObject, with[1].Split(',').Select(Share).ToArray()); return true;
+            case "body-of-thing": MoveTheBodyOf(SyncedCalled(with[0]), Place(with[1]), Place(with[2])); return true;
             case "hold-thing": Objects.Hold(SyncedCalled(with[0]).gameObject); return true;
             case "off-thing": Objects.SwitchOff(SyncedCalled(with[0]).gameObject); return true;
             case "match": game.matchTime = Share(with[0]); return true;
@@ -218,6 +222,13 @@ class Match
             Steam.Found.Add(ulong.Parse(own[0]));
             Steam.LobbyData[own[0] + " Version"] = own[1];
         }
+    }
+
+    static void MoveTheBodyOf(NetworkSyncableObject own, Vector3 at, Vector3 speed)
+    {
+        GameObject body = own.GetComponentInChildren<Rigidbody>().gameObject;
+        Objects.Put(body, at);
+        Objects.Speed(body, speed);
     }
 
     static NetworkSyncableObject SyncedCalled(string name) => Objects.Every<NetworkSyncableObject>().First(own => own.name == name);

@@ -78,6 +78,7 @@ pub struct Match {
     pub facts: BTreeMap<usize, WeaponFacts>,
     pub numbered: BTreeMap<usize, u16>,
     pub pieces: BTreeMap<Shared, Piece>,
+    pub body_of_a_thing: [Vec3; 2],
     pub fight_seconds: f32,
     pub parts: Vec<String>,
     pub states: Vec<Vec<u8>>,

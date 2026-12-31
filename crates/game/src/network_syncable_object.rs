@@ -1,8 +1,8 @@
 use sf_characters::PushKind;
 use sf_maps::Part;
 use sf_physics::math::{Vec3, vec3};
-use sf_physics::script::{angle_degrees, direction, length, product};
-use sf_protocol::p2p::Message;
+use sf_physics::script::{angle_degrees, direction, distance, length, product};
+use sf_protocol::p2p::{Message, read_message};
 use sf_protocol::wire::Writer;
 use sf_protocol::{MsgType, SteamId};
 
@@ -47,7 +47,7 @@ pub struct NetworkSyncableObject {
     pub position_speed: f32,
     pub angle_to_travel: f32,
     pub rotation_speed: f32,
-    distance_to_travel: Vec3,
+    pub distance_to_travel: Vec3,
     time_of_last_package: f32,
     last_snake_send_time: f32,
 }
@@ -196,6 +196,52 @@ fn create_hello_package(game: &mut impl Elsewhere, object: Shared) -> Option<Vec
     let mut hello = Writer::default();
     hello.u16(game.syncable(object).index).u8(position_index);
     Some(hello.finish())
+}
+
+pub fn listen_for_packages(game: &mut impl Elsewhere, object: Shared, channel: u8, time: f32) -> Result<(), Thrown> {
+    while let Some((remote, raw_data)) = game.manager().packet_handler.read_p2p_packet(channel) {
+        if game.syncable(object).dont_sync_for_seconds > 0.0 {
+            break;
+        }
+        hear_a_package(game, object, &raw_data, remote, time)?;
+    }
+    Ok(())
+}
+
+pub fn listen_for_event_packages(
+    game: &mut impl Elsewhere,
+    object: Shared,
+    channel: u8,
+    time: f32,
+) -> Result<(), Thrown> {
+    while let Some((remote, raw_data)) = game.manager().packet_handler.read_p2p_packet(channel) {
+        hear_a_package(game, object, &raw_data, remote, time)?;
+    }
+    Ok(())
+}
+
+fn hear_a_package(
+    game: &mut impl Elsewhere,
+    object: Shared,
+    raw_data: &[u8],
+    remote: SteamId,
+    time: f32,
+) -> Result<(), Thrown> {
+    let message = read_message(raw_data).ok_or(Thrown::EndOfTheMessage)?;
+    if message.timestamp < game.manager().last_time_stamp {
+        return Ok(());
+    }
+    received_package(game, object, &message, remote, time)
+}
+
+pub fn validate_package(position: Vec3, body_position: Vec3, velocity: Vec3) -> bool {
+    distance(position, body_position - velocity) >= 1.0
+}
+
+pub fn clamp_degrees(degrees: f32) -> f32 {
+    const ALL_AROUND: f32 = 360.0;
+    let degrees = degrees % ALL_AROUND;
+    if degrees < 0.0 { degrees + ALL_AROUND } else { degrees }
 }
 
 pub fn update(game: &mut impl Elsewhere, object: Shared, delta_time: f32) {
