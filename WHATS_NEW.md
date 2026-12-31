@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: moving platforms are there to be seen
+
+- In the client without Unity everything a map brings in while it is played is drawn: the blocks that slide through the
+  factory and the ice, crates on a belt, rolling rocks, barrels and balls. They were solid but invisible.
+
 ## 2026-12-31: bots climb twice as high
 
 - A bot that wants to go up punches upward as it jumps, which carries it 4.9 high instead of 2.2, at every frame rate. It

@@ -656,7 +656,7 @@ mod tests {
         let mut brawl = Brawl::new(anatomy);
         let root = Transform { position: vec3(0.0, 4.0, 6.0), rotation: MathQuat::IDENTITY };
         brawl.make(&mut stage, Source::Effect(0), root, None);
-        let mut shots = Shots::new(&[], &Pictures { effects: vec![shot], spawnables: vec![] }, 0.0);
+        let mut shots = Shots::new(&[], &Pictures { effects: vec![shot], ..Pictures::default() }, 0.0);
         let heights = |shots: &Shots| shots.models().map(|(_, at)| at.translation.y).collect::<Vec<_>>();
         let is_near = |found: Vec<f32>, wanted: &[f32]| {
             found.len() == wanted.len() && found.iter().zip(wanted).all(|(found, wanted)| (found - wanted).abs() < 1e-4)

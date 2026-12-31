@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_characters::saw::{Saw as SawData, object_for};
-use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece, SetMovementAbility};
+use sf_characters::{Anatomy, Brawl, Event, Fighter, Limb, Mind, Piece, SetMovementAbility, Source};
 use sf_game::{Controller, Game};
 use sf_maps::{Node, Part};
 use sf_physics::BodyId;
@@ -10,7 +10,7 @@ use sf_physics::math::{self, Transform, vec3};
 use sf_physics::unity::{Local, Object};
 use sf_stage::{Look, Stage};
 
-use crate::devices::{Lit, Made, Saw};
+use crate::devices::{LevelNow, Lit, Made, Saw};
 use crate::gestures::Gesture;
 use crate::place::{facing, matrix_of};
 use crate::weapons::{Model, Thing};
@@ -168,10 +168,6 @@ impl<'a> Fight<'a> {
             let has_body = |node: &Node| node.parts.iter().any(|part| matches!(part, Part::Body(_)));
             let bodies = nodes.iter().zip(device.bodies()).filter(|(node, _)| has_body(node));
             Made {
-                id: device.id,
-                saw: None,
-                thing: Thing::Made(device.source),
-                root: placed(device.root()),
                 bodies: bodies.map(|(_, body)| (*body).map(|body| self.place_of(body))).collect(),
                 is_hurting: device.snake.as_ref().is_some_and(Mind::is_hurting),
                 size: device.size(),
@@ -179,12 +175,19 @@ impl<'a> Fight<'a> {
                 beams: device.sight_lengths().collect(),
                 moved_parts: device.moved_parts().iter().map(matrix_of).collect(),
                 switched_parts: device.switched_parts(),
-                on_the_root: vec![],
-                switched_on: vec![],
-                switched_off: vec![],
-                flashes: 0,
-                glows: false,
+                ..Made::new(device.id, Thing::Made(device.source), placed(device.root()))
             }
+        })
+    }
+
+    pub fn spawned(&self) -> impl Iterator<Item = Made> {
+        const NOT_A_DEVICE: u64 = 1 << 61;
+        let spawnables = &self.brawl.anatomy.makes.spawnables;
+        self.brawl.levels.iter().filter_map(|(id, level)| {
+            let own = spawnables.iter().position(|own| own.name == level.tree.name)?;
+            let now = LevelNow { places: self.places_on(*id, Some), switched: self.switched_on(*id, Some) };
+            let made = Made::new(NOT_A_DEVICE | id, Thing::Made(Source::Spawned(own)), *now.places.get(&0)?);
+            Some(Made { level: Some(now), ..made })
         })
     }
 
@@ -227,18 +230,10 @@ impl<'a> Fight<'a> {
         };
         let zone = armament.zone.as_ref().zip(held.reach);
         let reached = zone.as_ref().map(|(zone, reach)| (below(zone.part), scaled(reach.now)));
+        let id = NOT_A_DEVICE | u64::from(slot) << 32 | held.weapon as u64;
         Some(Made {
-            id: NOT_A_DEVICE | u64::from(slot) << 32 | held.weapon as u64,
             saw: self.saw_of(slot, fighter, hits),
-            thing: Thing::InHand(held.weapon as u8),
-            root: self.place_of(held.body()),
             bodies: held.bodies.iter().map(|own| Some(self.place_of(*own))).collect(),
-            is_hurting: false,
-            size: 1.0,
-            hole: None,
-            beams: vec![],
-            moved_parts: vec![],
-            switched_parts: vec![],
             on_the_root: spun.into_iter().chain(reached).chain(aimed).collect(),
             switched_on: zone
                 .filter(|(_, reach)| reach.is_on)
@@ -249,6 +244,7 @@ impl<'a> Fight<'a> {
             switched_off: shown(false).collect(),
             flashes: held.shots_fired,
             glows: held.is_active,
+            ..Made::new(id, Thing::InHand(held.weapon as u8), self.place_of(held.body()))
         })
     }
 
@@ -277,23 +273,10 @@ impl<'a> Fight<'a> {
             mask.translation = (head - torso).into();
             (part - wings.root, mask)
         });
+        let id = WINGS | u64::from(slot) << 32 | ability as u64;
         Some(Made {
-            id: WINGS | u64::from(slot) << 32 | ability as u64,
-            saw: None,
-            thing: Thing::Wings(ability as u8),
-            root: Affine3A::from_translation(torso),
-            bodies: vec![],
-            is_hurting: false,
-            size: 1.0,
-            hole: None,
-            beams: vec![],
-            moved_parts: vec![],
-            switched_parts: vec![],
             on_the_root: feathers.chain(mask).collect(),
-            switched_on: vec![],
-            switched_off: vec![],
-            flashes: 0,
-            glows: false,
+            ..Made::new(id, Thing::Wings(ability as u8), Affine3A::from_translation(torso))
         })
     }
 

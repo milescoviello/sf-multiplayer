@@ -76,7 +76,8 @@ impl Props {
         let drawn = Shots::new(&shots, &pictures, gravity);
         let character = art.character()?;
         let (held, wings) = (in_hand(&character), art.wings()?);
-        let devices = Devices::new(things(&shots, &pictures, &held, &wings), drawn.sparks, gravity);
+        let devices = Devices::new(things(&shots, &pictures, &held, &wings), drawn.sparks, gravity)
+            .with_the_places_in_spawnables(&pictures.places_in_spawnables);
         Ok(Self {
             colors: art.player_colors()?,
             materials: art.player_materials()?,
@@ -188,7 +189,8 @@ impl Show {
         self.fade_the_copies(seconds);
         self.props.shots.follow(&fight.brawl.volleys, bursts, seconds);
         let hits = std::mem::take(&mut self.saw_hits);
-        let things: Vec<_> = fight.made().chain(fight.in_hands(&hits)).chain(fight.wings()).collect();
+        let things: Vec<_> =
+            fight.made().chain(fight.spawned()).chain(fight.in_hands(&hits)).chain(fight.wings()).collect();
         self.props.devices.follow(&things, lit, seconds);
         let is_new = self.props.devices.take_new_fire();
         if let Some(Fire { handler, .. }) = &mut self.props.fire {
