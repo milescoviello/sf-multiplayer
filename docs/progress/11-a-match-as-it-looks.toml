@@ -74,6 +74,14 @@ parts = ["a shield as it grows", "a shield in white and in the color of the play
 "two shields" = ["frames/shield-212", "frames/shield-218", "frames/shield-230"]
 
 [[section.group]]
+name = "Frames of snakes"
+parts = ["snakes that were just fired"]
+[section.group.proofs]
+"snakes that were just fired" = "crates/client/src/line.rs#pub fn outline"
+[section.group.compared_in]
+"snakes that were just fired" = ["frames/snakes-150", "frames/snakes-180"]
+
+[[section.group]]
 name = "Frames of bushes that sway"
 parts = ["the bushes come in with the map", "bushes that somebody runs through", "bushes that swing back"]
 [section.group.proofs]

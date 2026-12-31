@@ -325,6 +325,9 @@ impl Painter {
         let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         {
             let drawing = &mut self.camera.begin((gpu, surfaces), frame, &mut recording);
+            if let Some(ribbons) = ribbons {
+                ribbons.draw(drawing, &loose.ribbons, false);
+            }
             let mut drawn = 0;
             for (middle, canvas) in behind {
                 if let Some(map) = &self.map {
@@ -343,7 +346,7 @@ impl Painter {
                 props.draw(drawing, &loose.models, |order| order <= ORDER_OF_THE_PLAYERS);
             }
             if let Some(ribbons) = ribbons {
-                ribbons.draw(drawing, loose.ribbons);
+                ribbons.draw(drawing, &loose.ribbons, true);
             }
             let draws_particles = self.random_seed.is_none();
             if let Some(Map { sparks, swarm, .. }) = self.map.as_ref().filter(|_| draws_particles) {
