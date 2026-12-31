@@ -170,6 +170,11 @@ pub struct Builder<'a> {
     pub not_drawn: BTreeSet<String>,
 }
 
+/// A mirrored sprite shows its other side in recordings of the game: the engine turns only meshes over.
+fn is_turned_over(world: Affine3A, is_a_sprite: bool) -> bool {
+    !is_a_sprite && world.matrix3.determinant() < 0.0
+}
+
 impl<'a> Builder<'a> {
     pub fn new(art: &'a Art, numbers: &'a RuntimeNumbers) -> Self {
         Self {
@@ -271,7 +276,7 @@ impl<'a> Builder<'a> {
             shown_with: None,
             flip: shape.flip,
             middle,
-            surface: Surface { shading: paint.shading, mirrored: world.matrix3.determinant() < 0.0 },
+            surface: Surface { shading: paint.shading, mirrored: is_turned_over(world, shape.sprite.is_some()) },
             image: shape.image.or(paint.image),
             part: shape.part,
             instance: Instance {
@@ -352,5 +357,19 @@ mod tint_tests {
         let steps = [69.375_f32, 88.125, 206.25, 255.0].map(|part| in_eight_bits(part / 255.0) * 255.0);
         assert_eq!(steps.map(|part| part.round() as u8), [69, 88, 206, 255]);
         assert!(steps.iter().all(|part| (part - part.round()).abs() < 1e-4), "{steps:?}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::{Affine3A, Vec3};
+
+    use super::is_turned_over;
+
+    #[test]
+    fn a_mirrored_mesh_is_turned_over_and_a_mirrored_sprite_is_not() {
+        let mirrored = Affine3A::from_scale(Vec3::new(-7.36, 0.78, 1.04));
+        assert_eq!([false, true].map(|is_a_sprite| is_turned_over(mirrored, is_a_sprite)), [true, false]);
+        assert!(!is_turned_over(Affine3A::from_scale(Vec3::new(-1.0, 1.0, -1.0)), false));
     }
 }

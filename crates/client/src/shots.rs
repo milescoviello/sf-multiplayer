@@ -12,7 +12,7 @@ use sf_stage::{AnimationTarget, CodeAnimation, Frame, Property};
 
 use crate::figure::Outline;
 use crate::noises::{Hum, Noise, Sounding};
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
 use crate::weapons::{Model, Thing};
@@ -33,9 +33,11 @@ struct Kind {
     particles: Vec<usize>,
     particles_enabled: Vec<bool>,
     locals: Vec<Affine3A>,
+    stays_without_bullets: f32,
 }
 
 struct Flying {
+    age: f32,
     volley: u64,
     source: Source,
     root: Affine3A,
@@ -211,6 +213,7 @@ impl Kind {
                     Affine3A::from_scale_rotation_translation(node.scale.into(), turn, Vec3::from(node.position))
                 })
                 .collect(),
+            stays_without_bullets: if shot.flights.iter().any(|flight| flight.node == 0) { 0.0 } else { shot.seconds },
             sight: Sight::new(&shot.scene, first_spark),
         }
     }
@@ -249,6 +252,10 @@ impl Kind {
 }
 
 impl Shots {
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        self.flying.iter_mut().for_each(|flying| flying.seen.collide(obstacles));
+    }
+
     pub fn new(shots: &[Option<Shot>], pictures: &Pictures, gravity: f32) -> Self {
         let mut sparks = 0;
         let kinds = volleys(shots, pictures).map(|(source, shot)| {
@@ -276,6 +283,7 @@ impl Shots {
         let (id, source, bullets) = (volley.id, volley.source, volley.bullets.clone());
         let (drawable_enabled, particles_enabled) = (kind.drawable_enabled.clone(), kind.particles_enabled.clone());
         let mut flying = Flying {
+            age: 0.0,
             volley: id,
             source,
             root,
@@ -311,11 +319,13 @@ impl Shots {
 
     pub fn follow(&mut self, volleys: &[Volley], bursts: &[Burst], seconds: f32) {
         self.flying.retain_mut(|flying| {
-            let own = volleys.iter().find(|volley| volley.id == flying.volley);
-            own.is_some_and(|own| {
+            flying.age += seconds;
+            if let Some(own) = volleys.iter().find(|volley| volley.id == flying.volley) {
                 flying.bullets.clone_from(&own.bullets);
-                true
-            })
+                return true;
+            }
+            flying.bullets.iter_mut().for_each(|bullet| bullet.state = BulletState::Gone);
+            self.kinds.get(&flying.source).is_some_and(|kind| flying.age < kind.stays_without_bullets)
         });
         let last = self.last_seen;
         for volley in volleys.iter().filter(|volley| volley.id > last) {

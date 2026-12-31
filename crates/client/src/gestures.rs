@@ -4,7 +4,7 @@ use fastrand::Rng;
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use sf_maps::draw::Scene;
 
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 use crate::place::facing;
 use crate::sight::{Seen, Sight};
 
@@ -114,6 +114,10 @@ impl Gestures {
             let world = self.sight.placed.changed(|node, placed| shown.places.get(&node).copied().unwrap_or(placed));
             shown.seen.step(&self.sight, &world, seconds);
         }
+    }
+
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        self.shown.values_mut().for_each(|shown| shown.seen.collide(obstacles));
     }
 
     pub fn emitters(&self) -> impl Iterator<Item = (usize, &Emitter)> {

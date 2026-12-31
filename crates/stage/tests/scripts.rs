@@ -224,6 +224,26 @@ fn still(position: [f32; 3], parts: Vec<Part>) -> Node {
     found
 }
 
+#[test]
+fn a_bridge_that_is_stepped_on_lets_its_dust_fall() {
+    let calls = [CallAction::PlayParticles, CallAction::StopParticles].map(|action| Call { node: 1, action }).into();
+    let event = Part::TimeEvent {
+        seconds: 0.05,
+        calls,
+        repeat: false,
+        disable_after: f32::INFINITY,
+        once: false,
+        enabled: true,
+    };
+    let dust = Node { parent: Some(0), ..still([0.0; 3], vec![]) };
+    let (mut stage, mut level) = level(vec![still([0.0; 3], vec![event]), dust]);
+    play(&mut stage, &mut level, 10);
+    let told: Vec<_> = level.happened.iter().filter(|what| !matches!(what, Happening::Shake(_))).collect();
+    let [Happening::PlayedParticles { node: 1 }, Happening::StoppedParticles { node: 1 }] = told[..] else {
+        panic!("{told:?}");
+    };
+}
+
 /// The recorded cubes of a desert map wait two seconds and move for the first time in the 122nd frame.
 #[test]
 fn a_delayed_animation_counts_down_first_and_then_moves_twice_in_one_frame() {

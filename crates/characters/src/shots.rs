@@ -162,7 +162,7 @@ impl Shot {
             spawns_after: None,
         });
         let shells = shot.scene.particles.iter().map(|particles| &particles.system);
-        let shells = shells.filter(|shells| shells.collides && shells.plays_on_awake);
+        let shells = shells.filter(|shells| shells.collision.is_some() && shells.plays_on_awake);
         let shells_fly_for = shells.map(|shells| shells.start_lifetime.least()).fold(0.0, f32::max);
         let (flights, seconds) = (flights.collect(), shot.seconds);
         Self { flights, seconds, shakes_at_start: vec![], draws_when_awake: vec![], turns, shells_fly_for, solid: None }

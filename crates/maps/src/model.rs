@@ -656,6 +656,8 @@ pub enum CallAction {
     Shake { which: Option<usize> },
     KillAllOutOfRange,
     PlayDestruction,
+    PlayParticles,
+    StopParticles,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use glam::{Affine3A, Quat, Vec3};
-use sf_maps::draw::{Moment, Offspring, Particles, Scene};
+use sf_maps::draw::{Moment, Offspring, Particles, Scene, WindZone};
 
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 
 struct Link {
     from: usize,
@@ -17,15 +17,28 @@ pub struct Swarm {
     turned: HashMap<usize, Quat>,
     links: Vec<Link>,
     places: Vec<Affine3A>,
+    winds: Vec<(Vec3, WindZone)>,
     slid: Vec3,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sprinkle {
-    pub node: usize,
     pub turned: Option<Quat>,
     pub start_speed: f32,
     pub count: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cue {
+    Sprinkle(Sprinkle),
+    Play,
+    Stop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cued {
+    pub node: usize,
+    pub cue: Cue,
 }
 
 fn turned(place: Affine3A, turn: Quat) -> Affine3A {
@@ -56,12 +69,15 @@ impl Swarm {
         for link in &links {
             emitters[link.to].leave_births_to_another();
         }
+        let blows = |node: usize| world[node].transform_vector3(Vec3::Z);
+        let winds = scene.wind_zones.iter().map(|(node, wind)| (blows(*node), *wind)).collect();
         Self {
             emitters,
             turned: HashMap::new(),
             links,
             places: particles.iter().map(|own| world[own.node]).collect(),
             slid: Vec3::ZERO,
+            winds,
         }
     }
 
@@ -87,7 +103,7 @@ impl Swarm {
         self.emitters[emitter].follow(Affine3A::from_translation(self.slid) * place);
     }
 
-    pub fn sprinkle(&mut self, emitter: usize, Sprinkle { turned: turn, start_speed, count, .. }: &Sprinkle) {
+    pub fn sprinkle(&mut self, emitter: usize, Sprinkle { turned: turn, start_speed, count }: &Sprinkle) {
         self.turned.extend(turn.map(|turn| (emitter, turn)));
         self.put(emitter);
         let own = &mut self.emitters[emitter];
@@ -95,9 +111,14 @@ impl Swarm {
         own.spray(*count);
     }
 
-    pub fn step(&mut self, seconds: f32) {
+    pub fn collide(&mut self, obstacles: &Obstacles) {
+        self.emitters.iter_mut().for_each(|emitter| emitter.collide(obstacles));
+    }
+
+    pub fn step(&mut self, seconds: f32, time: f32) {
+        let wind = self.winds.iter().map(|(toward, wind)| *toward * wind.strength(time)).sum();
         for emitter in &mut self.emitters {
-            emitter.step(seconds);
+            emitter.step(seconds, wind);
         }
         for Link { from, to, how } in self.links.iter().filter(|link| link.how.at == Moment::Birth) {
             if let Ok([parent, child]) = self.emitters.get_disjoint_mut([*from, *to]) {

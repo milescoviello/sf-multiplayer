@@ -2,6 +2,7 @@ use glam::{Affine3A, Mat3A, Mat4, Quat, Vec3};
 use sf_maps::draw::{Art, ParticleLook, ParticleShape};
 
 use super::pieces::{Paint, Part, paint};
+use super::ribbons::Ribbon;
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use super::uploads::Uploaded;
 use super::{Draw, Drawing, Gpu, RuntimeNumbers};
@@ -21,6 +22,7 @@ struct Kind {
     stretch_by_speed: f32,
     part: Part,
     image: wgpu::BindGroup,
+    strip: Option<Ribbon>,
 }
 
 pub struct Sparks {
@@ -49,7 +51,8 @@ impl Kind {
     fn placed(&self, emitter: &Emitter, particle: &Particle) -> Affine3A {
         let frame = emitter.placed();
         let at = frame.transform_point3(particle.position);
-        let size = (emitter.size(particle) * emitter.scale()).min(Vec3::splat(self.largest));
+        let whole = emitter.size(particle) * emitter.scale();
+        let size = whole.min(Vec3::splat(self.largest));
         match self.shape {
             ParticleShape::Billboard => {
                 let flat = Vec3::new(size.x, size.y, 1.0);
@@ -64,9 +67,8 @@ impl Kind {
                 Affine3A { matrix3, translation: (at - along * reach / 2.0).into() }
             }
             ParticleShape::Mesh => {
-                let [x, y, z] = particle.rotation.to_array();
-                let tumbling = facing(0.0) * Quat::from_euler(glam::EulerRot::YXZ, y, x, z);
-                Affine3A::from_scale_rotation_translation(size, tumbling, at)
+                let size = if frame == Affine3A::IDENTITY { whole } else { emitter.size(particle) };
+                frame * Affine3A::from_scale_rotation_translation(size, emitter.turned(particle), particle.position)
             }
         }
     }
@@ -130,6 +132,7 @@ impl Sparks {
                 part: Part { indices: indices_of_the_shape, base_vertex },
                 image: surfaces.images.group(gpu, paint.image.map(|image| &art.images()[image])),
                 paint,
+                strip: look.material_of_strips.and_then(|material| Ribbon::new(gpu, surfaces, art, material)),
             }));
         }
         Self {
@@ -146,8 +149,13 @@ impl Sparks {
         emitters: impl IntoIterator<Item = (usize, &'a Emitter)>,
     ) -> Vec<Draw> {
         let emitters = emitters.into_iter().filter(|(_, emitter)| !emitter.particles.is_empty());
+        let mut strips = Vec::new();
         let of_an_emitter = |(kind, emitter): (usize, &Emitter)| {
             let kind = self.kinds[kind].as_ref()?;
+            strips.extend(kind.strip.iter().flat_map(|strip| {
+                let own = emitter.strips(kind.shape);
+                own.filter_map(|own| strip.draw(drawing, &self.numbers, &own.outline, own.color)).collect::<Vec<_>>()
+            }));
             let instances = kind.instances(emitter);
             let places = || instances.iter().map(|own| Vec3::from(own.rows.map(|row| row[3])));
             let low = places().fold(Vec3::INFINITY, Vec3::min);
@@ -163,6 +171,8 @@ impl Sparks {
                 instances: 0..instances.len() as u32,
             })
         };
-        emitters.filter_map(of_an_emitter).collect()
+        let mut draws: Vec<Draw> = emitters.filter_map(of_an_emitter).collect();
+        draws.extend(strips);
+        draws
     }
 }

@@ -1,6 +1,8 @@
 use crate::bounds::around_hull;
 use crate::capsule::Capsule;
+use crate::contacts;
 use crate::hull::Solid;
+use crate::manifold::Manifold;
 use crate::math::{Mat33, Quat, Transform, Vec3, vec3};
 use crate::scene::Form;
 use crate::simplex::{self, Corner};
@@ -301,6 +303,15 @@ pub fn thick_ray(form: &Form, place: &Transform, from: Vec3, along: Vec3, reach:
         }
     };
     (hit.distance > 0.0).then(|| Hit { distance: hit.distance + clip.skipped, point: hit.point + shift, ..hit })
+}
+
+pub fn overlap(form: &Form, place: &Transform, center: Vec3, radius: f32) -> Option<Hit> {
+    let ball = Form::Sphere { radius };
+    let own_place = Transform { rotation: Quat::IDENTITY, position: center };
+    let touches = contacts::between(&mut Manifold::default(), [&ball, form], [&own_place, place], 0.0);
+    let deepest = touches.into_iter().min_by(|one, other| one.separation.total_cmp(&other.separation))?;
+    let point = center - deepest.normal * (deepest.separation + radius);
+    Some(Hit { distance: deepest.separation, point, normal: deepest.normal })
 }
 
 struct Clip {

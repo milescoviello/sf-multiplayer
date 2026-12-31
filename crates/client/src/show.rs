@@ -20,6 +20,7 @@ use crate::map_sounds::{hum_of, source_of, taken_from};
 use crate::mixer::Origin;
 use crate::noises::{Hum, Noise, SoundOfAThing, Sounding};
 use crate::painter::Loose;
+use crate::particles::Obstacles;
 use crate::render::Player;
 use crate::shields::Shields;
 use crate::shots::Shots;
@@ -207,6 +208,10 @@ impl Show {
             self.props.gestures.melt(seat.slot, color, fight.beam_end(seat.slot));
         }
         self.props.gestures.step(seconds);
+        let obstacles = Obstacles::of(&fight.stage.scene);
+        self.props.shots.collide(&obstacles);
+        self.props.devices.collide(&obstacles);
+        self.props.gestures.collide(&obstacles);
         self.noises.extend(self.props.shots.take_noises());
     }
 

@@ -46,7 +46,6 @@ pub mod match_view;
 pub mod mimic_rotation_particle;
 pub mod mixer;
 pub mod music_handler;
-pub mod noise;
 pub mod noises;
 pub mod online;
 pub mod online_player_ui;

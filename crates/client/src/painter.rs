@@ -13,7 +13,7 @@ use crate::board::{Board, Sheet, middle_of};
 use crate::devices::{self, things};
 use crate::figure::{Outline, in_hand};
 use crate::gestures::effects;
-use crate::particles::Emitter;
+use crate::particles::{Emitter, Obstacles};
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
 use crate::render::{
@@ -21,7 +21,7 @@ use crate::render::{
     Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
 };
 use crate::shots::{shot_part_models, volleys};
-use crate::swarm::{Sprinkle, Swarm};
+use crate::swarm::{Cue, Cued, Swarm};
 use crate::view::View;
 use crate::weapons::Model;
 
@@ -59,7 +59,7 @@ pub struct MapNow {
     pub switched: HashMap<usize, bool>,
     pub looks: HashMap<usize, Look>,
     pub playing_particles: Vec<usize>,
-    pub sprinkles: Vec<Sprinkle>,
+    pub cues: Vec<Cued>,
 }
 
 impl MapNow {
@@ -108,6 +108,7 @@ pub struct Painter {
     menu_effects: ScreenEffects,
     random: UnityRandom,
     random_seed: Option<i32>,
+    time: f32,
     pub draws_particles: bool,
     camera: Camera,
     menu_camera: Camera,
@@ -148,6 +149,7 @@ impl Painter {
             menu_effects: ScreenEffects::new(&gpu, output, &menu, &noise, art.images()),
             random: UnityRandom::new(random_seed.unwrap_or_else(|| fastrand::i32(..))),
             random_seed,
+            time: 0.0,
             draws_particles: random_seed.is_none(),
             output,
             map: None,
@@ -282,7 +284,7 @@ impl Painter {
     }
 
     fn move_objects(&mut self, mut map: Map, now: &MapNow) -> Map {
-        let MapNow { places, switched, looks, playing_particles, sprinkles } = now;
+        let MapNow { places, switched, looks, playing_particles, cues } = now;
         for particle in map.stage.switch_materials(&self.gpu, &mut self.surfaces, looks) {
             if let Some(emitter) = map.particles.iter().position(|node| *node == particle.node) {
                 map.swarm.emitters[emitter].let_emit(particle.emits);
@@ -297,19 +299,30 @@ impl Painter {
                 emitter.keep_playing();
             }
         }
-        for sprinkle in sprinkles {
-            if let Some(emitter) = map.particles.iter().position(|node| *node == sprinkle.node) {
-                map.swarm.sprinkle(emitter, sprinkle);
+        for Cued { node, cue } in cues {
+            for (index, own) in map.particles.iter().enumerate() {
+                let emitter = &mut map.swarm.emitters[index];
+                match cue {
+                    Cue::Sprinkle(sprinkle) if own == node => map.swarm.sprinkle(index, sprinkle),
+                    Cue::Play if map.stage.is_under(*own, *node) && map.stage.shown()[*own] => emitter.play(),
+                    Cue::Stop if map.stage.is_under(*own, *node) => emitter.stop_emitting(),
+                    _ => {}
+                }
             }
         }
         map
     }
 
     pub fn step(&mut self, seconds: f32) {
+        self.time += seconds;
         let Some(map) = &mut self.map else { return };
-        map.swarm.step(seconds);
+        map.swarm.step(seconds, self.time);
         map.background.late_update(false, seconds);
         map.stage.slide(map.slid, &map.background);
+    }
+
+    pub fn let_the_particles_meet(&mut self, obstacles: &Obstacles) {
+        self.map.iter_mut().for_each(|map| map.swarm.collide(obstacles));
     }
 
     pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: &Loose<'_>) -> Recording {
