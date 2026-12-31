@@ -22,11 +22,26 @@ pub struct LevelSelection {
     current_map: usize,
     current_world: usize,
     completed_levels_since_last_stats: u32,
+    pub number_of_maps: i32,
+    pub force_id: i32,
 }
 
 impl LevelSelection {
     pub fn new(levels: Levels) -> Self {
-        Self { levels, ..Self::default() }
+        const FORCED_BEFORE_THE_START: i32 = 89;
+        Self { levels, force_id: FORCED_BEFORE_THE_START, ..Self::default() }
+    }
+
+    pub fn start(&mut self, level_count: i32, is_editor: bool) {
+        const SCENES_WITHOUT_A_MAP: i32 = 2;
+        self.number_of_maps = level_count - SCENES_WITHOUT_A_MAP;
+        if !is_editor {
+            self.force_id = 0;
+        }
+    }
+
+    pub fn set_new_custom_map_cycle(&self, _: &[u64], log_error: impl FnOnce(&str)) {
+        log_error("Nothing here");
     }
 
     pub fn get_image_data_for_map_with_index(&self, index: u32) -> Vec<u8> {

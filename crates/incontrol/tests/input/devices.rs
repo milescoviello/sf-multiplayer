@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use sf_incontrol::{DeviceChange, InputControl, InputControlType, InputManager, TwoAxisInputControl};
+use sf_incontrol::{DeviceChange, InputControl, InputControlType, InputManager, Platform, TwoAxisInputControl};
 
-use crate::desk::{Desk, bits, record, windows, yes};
+use crate::desk::{Desk, ask_the_pads, bits, record, windows, yes};
 
 fn adjust(manager: &mut InputManager, value: f32) {
     for device in manager.devices_mut().filter(|device| device.is_known) {
@@ -78,11 +78,13 @@ fn controllers_give_the_input_that_they_give_in_the_game() {
     let mut metas = HashMap::new();
     let found = record("devices", |frame, text| {
         desk.change(frame);
+        ask_the_pads(&mut manager);
         manager.options.invert_y_axis = frame >= 5000;
         manager.options.suspend_in_background = frame >= 4000;
         if frame == 3000 {
             desk.unplug_pads();
             manager.reload(&desk).expect("no device fails");
+            ask_the_pads(&mut manager);
             manager.take_device_changes();
         }
         if frame % 173 == 70 {
@@ -110,6 +112,8 @@ fn controllers_give_the_input_that_they_give_in_the_game() {
         }
         note(&manager, frame, text)
     });
-    let wanted: Vec<&str> = include_str!("../devices.tsv").lines().skip(1).collect();
-    assert_eq!(found, wanted);
+    let Platform { name, system_build_number } = windows();
+    let mut wanted = include_str!("../devices.tsv").lines();
+    assert_eq!(wanted.next(), Some(format!("platform\t{name}\t{system_build_number}").as_str()));
+    assert_eq!(found, wanted.collect::<Vec<_>>());
 }

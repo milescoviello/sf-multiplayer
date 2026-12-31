@@ -35,3 +35,11 @@ MatchmakingHandler.OnLobbyChatMsg	inline	crates/game/src/callback.rs::Callback::
 MatchmakingHandler.OnLobbyGameCreated	inline	crates/game/src/callback.rs::Callback::run	Thrown::NotImplemented	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnEnable
 MatchmakingHandler.OnLobbyDataUpdate	inline	crates/game/src/callback.rs::Callback::run	only writes to the log in the game	recorded in crates/game/tests/online/lobbies.tsv#MatchmakingHandler.OnEnable
 MatchmakingHandler.JoinDefaultSocketServer	missing		the sockets of a LAN match are not ported yet
+SteamManager.Awake	port	crates/game/src/steam_manager.rs::SteamManagers::awake		recorded in crates/game/tests/scripts/answers.tsv#SteamManager
+SteamManager.OnEnable	port	crates/game/src/steam_manager.rs::SteamManagers::on_enable		recorded in crates/game/tests/scripts/answers.tsv#SteamManager
+SteamManager.OnDestroy	port	crates/game/src/steam_manager.rs::SteamManagers::on_destroy		recorded in crates/game/tests/scripts/answers.tsv#SteamManager
+SteamManager.get_Initialized	port	crates/game/src/steam_manager.rs::SteamManagers::get_initialized		recorded in crates/game/tests/scripts/answers.tsv#SteamManager
+SteamManager.get_Instance	port	crates/game/src/steam_manager.rs::SteamManagers::get_instance		recorded in crates/game/tests/scripts/answers.tsv#SteamManager
+SteamManager..ctor	inline	crates/game/src/steam_manager.rs::SteamManagers::add	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#SteamManager
+SteamManager.Update	port	crates/game/src/steam_manager.rs::SteamManager::update		recorded in crates/game/tests/scripts/answers.tsv#SteamManager
+SteamManager.SteamAPIDebugTextHook	port	crates/game/src/steam_manager.rs#steam_api_debug_text_hook		recorded in crates/game/tests/scripts/answers.tsv#SteamManager

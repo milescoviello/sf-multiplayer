@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 use glam::Vec2;
 use sf_game::{OptionsHolder, Preferences, Resolution};
-use sf_incontrol::{GamePadState, Input, KeyCode, Tick, TwoAxisInputControl};
+use sf_incontrol::{Input, KeyCode, Tick, TwoAxisInputControl};
 use sf_maps::draw::{Arrow, Keybindings, MenuScript, OptionButton, Panel, PauseMenu, Screen};
 use sf_maps::{Animated, CodeAnimation, Curve, StateAnimation, StateCurve};
 use sf_stage::Frame;
@@ -68,12 +68,6 @@ impl Input for Hands {
     fn axis_raw(&self, _: &str) -> f32 {
         0.0
     }
-
-    fn game_pad_state(&self, _: usize) -> GamePadState {
-        GamePadState::default()
-    }
-
-    fn set_vibration(&self, _: usize, _: f32, _: f32) {}
 }
 
 fn idle(devices: &[Pad]) -> Presses<'_> {

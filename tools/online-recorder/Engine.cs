@@ -24,6 +24,12 @@ static class Engine
     [MethodImpl(MethodImplOptions.InternalCall)]
     public static extern void SetNumber(string name, float value);
 
+    [MethodImpl(MethodImplOptions.InternalCall)]
+    public static extern void SetPad(int index, int connected, int buttons, int triggers, int left, int right);
+
+    [MethodImpl(MethodImplOptions.InternalCall)]
+    public static extern float Motor(int index, int side);
+
     public static void On(string name, Delegate call) => Answer("UnityEngine." + name, Pointer(call));
 
     public static void OnSteam(string name, Delegate call) => AnswerSteam(name, Pointer(call));

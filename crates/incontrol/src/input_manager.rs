@@ -171,12 +171,7 @@ impl InputManager {
         if is_native {
             self.update_native_devices(input)?;
         }
-        let has_x_input = self.options.enable_x_input && !is_native && self.platform.is("Windows");
-        if has_x_input {
-            let mut manager = XInputDeviceManager::new();
-            manager.update(input, &mut self.attached);
-            self.x_input_device_manager = Some(manager);
-        }
+        let has_x_input = self.options.enable_x_input && !is_native && self.enable_x_input(input);
         self.call_on_setup();
         if !is_native {
             let mut manager = UnityInputDeviceManager::new(&self.platform);
@@ -187,6 +182,21 @@ impl InputManager {
             self.unity_input_device_manager = Some(manager);
         }
         Ok(true)
+    }
+
+    fn enable_x_input(&mut self, input: &impl Input) -> bool {
+        let mut errors = vec![];
+        let imports = input.x_input();
+        let is_supported = XInputDeviceManager::check_platform_support(&self.platform, imports.as_deref(), &mut errors);
+        if let Some(imports) = imports.filter(|_| is_supported) {
+            let mut manager = XInputDeviceManager::new(&self.options, input.fixed_delta_time(), imports);
+            manager.update(&mut self.attached);
+            self.x_input_device_manager = Some(manager);
+        }
+        for error in errors {
+            self.logs.logger.log_error(error);
+        }
+        is_supported
     }
 
     fn enable_native_input(&mut self, input: &impl Input) -> bool {
@@ -261,8 +271,8 @@ impl InputManager {
         self.unity_input_device_manager.as_mut()
     }
 
-    pub fn x_input_device_manager(&self) -> Option<&XInputDeviceManager> {
-        self.x_input_device_manager.as_ref()
+    pub fn x_input_device_manager(&mut self) -> Option<&mut XInputDeviceManager> {
+        self.x_input_device_manager.as_mut()
     }
 
     pub fn unity_input_device_manager(&self) -> Option<&UnityInputDeviceManager> {
@@ -282,7 +292,9 @@ impl InputManager {
         }
         self.attached.by_sort_order.iter().for_each(|(_, id)| self.stop_vibration(*id, input));
         self.native_input_device_manager = None;
-        self.x_input_device_manager = None;
+        if let Some(mut own) = self.x_input_device_manager.take() {
+            own.destroy();
+        }
         self.unity_input_device_manager = None;
         self.custom_devices.clear();
         self.driven_devices.clear();
@@ -451,7 +463,7 @@ impl InputManager {
     fn update_device_managers(&mut self, input: &impl Input, delta_time: f32) -> Result<(), InputError> {
         self.update_native_devices(input)?;
         if let Some(own) = &mut self.x_input_device_manager {
-            own.update(input, &mut self.attached);
+            own.update(&mut self.attached);
         }
         if let Some(own) = &mut self.unity_input_device_manager {
             own.update(input, delta_time, &mut self.attached, &mut self.logs);
@@ -467,7 +479,7 @@ impl InputManager {
         }
         let x_input = self.x_input_device_manager.iter_mut().flat_map(|own| &mut own.devices);
         for own in x_input.filter(|own| own.device.is_attached()) {
-            own.update(input, tick);
+            own.update(tick);
         }
         let unity = self.unity_input_device_manager.iter_mut().flat_map(|own| &mut own.devices);
         for own in unity.chain(&mut self.custom_devices) {
@@ -589,7 +601,7 @@ impl InputManager {
     pub fn vibrate(&self, id: DeviceId, left_motor: f32, right_motor: f32, input: &impl Input) {
         let x_input = self.x_input_device_manager.iter().flat_map(|own| &own.devices);
         if let Some(own) = x_input.into_iter().find(|own| own.device.id == id) {
-            own.vibrate(left_motor, right_motor, input);
+            own.vibrate(left_motor, right_motor);
         } else if let Some((own, native)) = self.native_device(id, input) {
             own.vibrate(left_motor, right_motor, native);
         }

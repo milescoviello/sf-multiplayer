@@ -1,6 +1,9 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+use std::sync::Arc;
+
+use sf_xinputdotnetpure::{Imports, PluggedIn};
 
 use crate::answers::{Answers, compare, list, yes};
 use crate::dice::Dice;
@@ -151,12 +154,11 @@ impl Input for Desk {
     fn axis_raw(&self, _: &str) -> f32 {
         0.0
     }
-    fn game_pad_state(&self, _: usize) -> GamePadState {
-        GamePadState::default()
-    }
-    fn set_vibration(&self, _: usize, _: f32, _: f32) {}
     fn key_went_down(&self, key: KeyCode) -> bool {
         self.went_down.contains(&key)
+    }
+    fn x_input(&self) -> Option<Arc<dyn Imports>> {
+        Some(Arc::new(PluggedIn::default()))
     }
     fn native(&self) -> Option<&dyn Native> {
         self.is_there.then_some(self as &dyn Native)

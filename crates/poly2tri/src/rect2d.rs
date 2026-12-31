@@ -1,3 +1,5 @@
+use sf_runtime::identity_hash;
+
 use super::math_util::{EPSILON, MathUtil};
 use super::{Point2D, TriangulationUtil};
 
@@ -18,6 +20,10 @@ impl Default for Rect2D {
 /// `Normalize` puts the top below the bottom, and `ContainsInclusive` and `RectsIntersect` count on that, while `Contains`
 /// and `Intersects` count on the opposite. The original is like that.
 impl Rect2D {
+    pub fn get_hash_code(&self) -> i32 {
+        identity_hash(self)
+    }
+
     pub fn min_x(&self) -> f64 {
         self.min_x
     }

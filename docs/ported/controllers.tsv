@@ -933,9 +933,9 @@ InControl.PlayerTwoAxisAction.set_UserData	inline	crates/incontrol/src/player_tw
 InControl.RazerServalForgeTVProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#razer_serval_forge_tv_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.RazerServalForgeTVProfile
 InControl.RazerServalMacProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#razer_serval_mac_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.RazerServalMacProfile
 InControl.RedSamuraiAndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#red_samurai_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.RedSamuraiAndroidProfile
-InControl.RingBuffer`1..ctor	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	holds one state, so the newest one comes out	recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.RingBuffer`1.Dequeue	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	holds one state, so the newest one comes out	recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.RingBuffer`1.Enqueue	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	holds one state, so the newest one comes out	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.RingBuffer`1..ctor	port	crates/incontrol/src/ring_buffer.rs::RingBuffer::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+InControl.RingBuffer`1.Dequeue	port	crates/incontrol/src/ring_buffer.rs::RingBuffer::dequeue		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+InControl.RingBuffer`1.Enqueue	port	crates/incontrol/src/ring_buffer.rs::RingBuffer::enqueue		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
 InControl.SaitekAviatorWinProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#saitek_aviator_win_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SaitekAviatorWinProfile
 InControl.SamsungGP20AndroidProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#samsung_gp20_android_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.SamsungGP20AndroidProfile
 InControl.SingletonMonoBehavior`2..cctor	inline	crates/incontrol/src/singleton_mono_behavior.rs::SingletonMonoBehavior::new	no other thread asks	recorded in crates/game/tests/scripts/answers.tsv#InControl.Singletons
@@ -1377,7 +1377,7 @@ InControl.Utility.DrawRectGizmo#2	inline	crates/incontrol/src/touch_controls/tou
 InControl.Utility.DrawRectGizmo#3	port	crates/incontrol/src/touch_controls/gizmos.rs::Gizmos::draw_rect_gizmo_around		recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.DrawRectGizmo#4	inline	crates/incontrol/src/touch_controls/touch_sprite.rs::TouchSprite::draw_gizmos	the color before it	recorded in crates/game/tests/scripts/answers.tsv#TouchControls
 InControl.Utility.GameObjectIsCulledOnCurrentCamera	port	crates/incontrol/src/utility.rs#game_object_is_culled_on_current_camera		recorded in crates/game/tests/scripts/answers.tsv#TouchUtility
-InControl.Utility.GetSystemBuildNumber	inline	crates/incontrol/src/platform.rs::Platform::new	the caller knows the system
+InControl.Utility.GetSystemBuildNumber	inline	crates/incontrol/src/platform.rs::Platform::new	whoever sets the library up knows the system	recorded in crates/incontrol/tests/devices.tsv#platform
 InControl.Utility.GetWindowsVersion	port	crates/incontrol/src/windows_version.rs#get_windows_version		recorded in crates/game/tests/scripts/answers.tsv#InControl.WindowsVersion
 InControl.Utility.HKLM_GetString	port	crates/incontrol/src/windows_version.rs#hklm_get_string		recorded in crates/game/tests/scripts/answers.tsv#InControl.Files
 InControl.Utility.IsNotZero	port	crates/incontrol/src/utility.rs#is_not_zero		recorded in crates/incontrol/tests/devices.tsv#6000
@@ -1419,19 +1419,19 @@ InControl.VersionInfo.op_LessThanOrEqual	inline	crates/incontrol/src/version_inf
 InControl.XInputDevice..ctor	port	crates/incontrol/src/x_input_device.rs::XInputDevice::new		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.GetState	port	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.Update	port	crates/incontrol/src/x_input_device.rs::XInputDevice::update		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDevice.Vibrate	port	crates/incontrol/src/x_input_device.rs::XInputDevice::vibrate	
+InControl.XInputDevice.Vibrate	port	crates/incontrol/src/x_input_device.rs::XInputDevice::vibrate		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
 InControl.XInputDevice.get_DeviceIndex	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.get_IsConnected	port	crates/incontrol/src/x_input_device.rs::XInputDevice::is_connected		recorded in crates/incontrol/tests/devices.tsv#6000
 InControl.XInputDevice.set_DeviceIndex	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDeviceManager..ctor	port	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::new		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDeviceManager.CheckPlatformSupport	inline	crates/incontrol/src/input_manager.rs::InputManager::new	asks for Windows	recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDeviceManager.Destroy	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	the newest state is asked for in every frame, not every 20 ms by a thread
-InControl.XInputDeviceManager.Enable	inline	crates/incontrol/src/input_manager.rs::InputManager::setup_internal	hides the profiles of the same controllers	recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDeviceManager.GetState	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	the newest state is asked for in every frame, not every 20 ms by a thread	recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDeviceManager.StartWorker	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	the newest state is asked for in every frame, not every 20 ms by a thread
-InControl.XInputDeviceManager.StopWorker	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	the newest state is asked for in every frame, not every 20 ms by a thread
+InControl.XInputDeviceManager..ctor	port	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+InControl.XInputDeviceManager.CheckPlatformSupport	port	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::check_platform_support		recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.XInputDeviceManager.Destroy	port	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::destroy		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+InControl.XInputDeviceManager.Enable	port	crates/incontrol/src/input_manager.rs::InputManager::enable_x_input	with HIDDEN_PROFILES	recorded in crates/incontrol/tests/devices.tsv#6000
+InControl.XInputDeviceManager.GetState	port	crates/incontrol/src/x_input_device_manager.rs::GamePads::get_state		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+InControl.XInputDeviceManager.StartWorker	port	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::start_worker		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+InControl.XInputDeviceManager.StopWorker	port	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::stop_worker		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
 InControl.XInputDeviceManager.Update	port	crates/incontrol/src/x_input_device_manager.rs::XInputDeviceManager::update		recorded in crates/incontrol/tests/devices.tsv#6000
-InControl.XInputDeviceManager.Worker	inline	crates/incontrol/src/x_input_device.rs::XInputDevice::get_state	the newest state is asked for in every frame, not every 20 ms by a thread
+InControl.XInputDeviceManager.Worker	port	crates/incontrol/src/x_input_device_manager.rs#work	with GamePads::ask, one round of it	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
 InControl.XTR55_G2_MacNativeProfile..ctor	port	crates/incontrol/src/profiles/native_mac.rs#xtr55_g2_mac_native_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XTR55_G2_MacNativeProfile
 InControl.XTR55_G2_MacUnityProfile..ctor	port	crates/incontrol/src/profiles/brands_p_to_z.rs#xtr55_g2_mac_unity_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XTR55_G2_MacUnityProfile
 InControl.XTR55_G2_WindowsNativeProfile..ctor	port	crates/incontrol/src/profiles/native_windows.rs#xtr55_g2_windows_native_profile		recorded in crates/incontrol/tests/profiles.tsv#InControl.XTR55_G2_WindowsNativeProfile
@@ -1534,35 +1534,40 @@ VirtualDeviceExample.VirtualDeviceExample.<OnEnable>m__0	port	crates/incontrol/s
 VirtualDeviceExample.VirtualDeviceExample.OnDisable	port	crates/incontrol/src/example_scripts/virtual_device.rs::VirtualDeviceExample::on_disable		recorded in crates/game/tests/scripts/answers.tsv#InControl.Examples
 VirtualDeviceExample.VirtualDeviceExample.OnEnable	port	crates/incontrol/src/example_scripts/virtual_device.rs::VirtualDeviceExample::on_enable		recorded in crates/game/tests/scripts/answers.tsv#InControl.Examples
 VirtualDeviceExample.VirtualDeviceExample.Update	port	crates/incontrol/src/example_scripts/virtual_device.rs::VirtualDeviceExample::update		recorded in crates/game/tests/scripts/answers.tsv#InControl.Examples
-XInputDotNetPure.GamePadButtons..ctor	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	the bits	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_A	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_B	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_Back	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_LeftShoulder	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_LeftStick	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_RightShoulder	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_RightStick	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_Start	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_X	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadButtons.get_Y	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadDPad..ctor	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	the bits	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadDPad.get_Down	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadDPad.get_Left	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadDPad.get_Right	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadDPad.get_Up	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadState..ctor	port	crates/incontrol/src/game_pad_state.rs::GamePadState::new		recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadState.get_Buttons	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadState.get_DPad	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::is_pressed	asked by name	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadState.get_IsConnected	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadState.get_ThumbSticks	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadState.get_Triggers	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadThumbSticks..ctor	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadThumbSticks.StickValue..ctor	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadThumbSticks.StickValue.get_Vector	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadThumbSticks.StickValue.get_X	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadThumbSticks.StickValue.get_Y	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadThumbSticks.get_Left	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadThumbSticks.get_Right	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadTriggers..ctor	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadTriggers.get_Left	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
-XInputDotNetPure.GamePadTriggers.get_Right	inline	crates/incontrol/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/incontrol/tests/devices.tsv#6000
+XInputDotNetPure.GamePadButtons..ctor	port	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_A	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_B	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_Back	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_LeftShoulder	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_LeftStick	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_RightShoulder	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_RightStick	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_Start	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_X	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadButtons.get_Y	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadButtons::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadDPad..ctor	port	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadDPad::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadDPad.get_Down	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadDPad::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadDPad.get_Left	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadDPad::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadDPad.get_Right	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadDPad::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadDPad.get_Up	inline	crates/xinputdotnetpure/src/game_pad_buttons.rs::GamePadDPad::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadState..ctor	port	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadState.get_Buttons	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadState.get_DPad	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadState.get_IsConnected	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadState.get_ThumbSticks	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadState.get_Triggers	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadThumbSticks..ctor	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadThumbSticks.StickValue..ctor	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadThumbSticks.StickValue.get_Vector	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadThumbSticks.StickValue.get_X	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadThumbSticks.StickValue.get_Y	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadThumbSticks.get_Left	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadThumbSticks.get_Right	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadTriggers..ctor	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadTriggers.get_Left	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadTriggers.get_Right	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePad.GetState	port	crates/xinputdotnetpure/src/game_pad.rs#get_state		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePad.SetVibration	port	crates/xinputdotnetpure/src/game_pad.rs#set_vibration		recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.Imports.XInputGamePadGetState	inline	crates/xinputdotnetpure/src/game_pad.rs#get_state	the library to ask comes with the call	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.Imports.XInputGamePadSetState	inline	crates/xinputdotnetpure/src/game_pad.rs#set_vibration	the library to ask comes with the call	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager
+XInputDotNetPure.GamePadState.get_PacketNumber	inline	crates/xinputdotnetpure/src/game_pad_state.rs::GamePadState::new	a field	recorded in crates/game/tests/scripts/answers.tsv#InControl.XInputDeviceManager

@@ -67,7 +67,7 @@ static partial class Objects
         Engine.On("GameObject::Internal_CreateGameObject", new Make((own, name) => Enter((GameObject)Engine.At(own), (string)Engine.At(name) ?? "New Game Object")));
         Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new Copy((own, position, rotation) => Engine.Address(Instantiate((UnityEngine.Object)Engine.At(own), position, rotation))));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_FromEulerRad", new Turn((angles, rotation) => WriteTurn(rotation, Numbers(angles, 3), 0f)));
-        Engine.On("Quaternion::INTERNAL_CALL_LookRotation", new Look((forward, up, rotation) => WriteTurn(rotation, Numbers(forward, 3), 2f)));
+        Engine.On("Quaternion::INTERNAL_CALL_LookRotation", new Look((forward, up, rotation) => LooksAlong(forward, up, rotation)));
         Engine.On("GameObject::GetComponentInChildren", new Seek((own, type, inactive) => Engine.Address(Parts[own].FirstOrDefault(part => ((Type)Engine.At(type)).IsInstanceOfType(part)))));
         Engine.On("GameObject::GetComponentsInternal", new Collect((own, type, asArray, recursive, inactive, reverse, list) => Engine.Address(AllParts((GameObject)Engine.At(own), (Type)Engine.At(type)))));
         Engine.On("Component::get_transform", new Get(own => own));
@@ -86,12 +86,13 @@ static partial class Objects
         Engine.On("Time::get_time", new GetShare(() => Time));
         Engine.On("Time::get_unscaledTime", new GetShare(() => Time));
         Engine.On("Time::get_deltaTime", new GetShare(() => Step));
-        Engine.On("Application::get_isEditor", new GetFlag(() => 0));
+        Engine.On("Application::get_isEditor", new GetFlag(() => (byte)(IsEditor ? 1 : 0)));
         Engine.On("DebugLogHandler::Internal_Log", new Note((level, text, about) => { if (Logs) Tell("logs " + Engine.At(text)); }));
     }
 
     public static float Step { get; set; }
-    public static bool Logs;
+    public static bool Logs, IsEditor;
+    public static Action<IntPtr, IntPtr, IntPtr> LooksAlong = (forward, up, rotation) => WriteTurn(rotation, Numbers(forward, 3), 2f);
 
     public static void Clear()
     {
@@ -152,6 +153,8 @@ static partial class Objects
         Tell("destroys " + NameOf(own) + (own is GameObject ? "" : "." + own.GetType().Name));
         Doomed.Add(own);
     }
+
+    public static bool IsDoomed(UnityEngine.Object own) => Doomed.Contains(own);
 
     public static void EndTheFrame()
     {

@@ -19,6 +19,8 @@ static class Achievements
 
     static Answers told;
     static bool isInitialized, takesRequests, hearsLogs, isHost;
+
+    public static Action AskSteamItself;
     static float sinceLevelLoad;
 
     public static Func<float> SinceLevelLoad = OwnCount;
@@ -58,7 +60,7 @@ static class Achievements
     {
         told = answers;
         foreach (MethodInfo own in typeof(OfSteam).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)) Engine.Instead(typeof(SteamUserStats), own);
-        Engine.Instead(typeof(SteamManager), new Func<bool>(get_Initialized).Method);
+        AskSteamItself = Engine.Instead(typeof(SteamManager), new Func<bool>(get_Initialized).Method);
         Engine.Instead(typeof(SteamUtils), new Func<AppId_t>(GetAppID).Method);
         Action undo = Engine.Instead(typeof(Debug), new Action<object>(Log).Method);
         Engine.On("Time::get_timeSinceLevelLoad", new AskTime(() => SinceLevelLoad()));

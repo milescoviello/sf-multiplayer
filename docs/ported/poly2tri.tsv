@@ -259,7 +259,7 @@ Poly2Tri.Point2D.Dot#2	port	crates/poly2tri/src/point2d.rs::Point2D::dot		record
 Poly2Tri.Point2D.Equals	port	crates/poly2tri/src/point2d.rs::Point2D::equals_object		recorded in crates/game/tests/scripts/answers.tsv#Point2D
 Poly2Tri.Point2D.Equals#2	port	crates/poly2tri/src/point2d.rs::Point2D::equals		recorded in crates/game/tests/scripts/answers.tsv#Point2D
 Poly2Tri.Point2D.Equals#3	port	crates/poly2tri/src/point2d.rs::Point2D::equals_within		recorded in crates/game/tests/scripts/answers.tsv#Point2D
-Poly2Tri.Point2D.GetHashCode	inline	crates/poly2tri/src/point2d.rs::Point2D::equals_object	nothing is hashed
+Poly2Tri.Point2D.GetHashCode	port	crates/poly2tri/src/point2d.rs::Point2D::get_hash_code		recorded in crates/game/tests/scripts/answers.tsv#Poly2Tri.GetHashCode
 Poly2Tri.Point2D.Magnitude	port	crates/poly2tri/src/point2d.rs::Point2D::magnitude		recorded in crates/game/tests/scripts/answers.tsv#Point2D
 Poly2Tri.Point2D.MagnitudeReciprocal	port	crates/poly2tri/src/point2d.rs::Point2D::magnitude_reciprocal		recorded in crates/game/tests/scripts/answers.tsv#Point2D
 Poly2Tri.Point2D.MagnitudeSquared	port	crates/poly2tri/src/point2d.rs::Point2D::magnitude_squared		recorded in crates/game/tests/scripts/answers.tsv#Point2D
@@ -513,7 +513,7 @@ Poly2Tri.Rect2D.Equals	port	crates/poly2tri/src/rect2d.rs::Rect2D::equals		recor
 Poly2Tri.Rect2D.Equals#2	port	crates/poly2tri/src/rect2d.rs::Rect2D::equals		recorded in crates/game/tests/scripts/answers.tsv#Rect2D
 Poly2Tri.Rect2D.Equals#3	port	crates/poly2tri/src/rect2d.rs::Rect2D::equals_within		recorded in crates/game/tests/scripts/answers.tsv#Rect2D
 Poly2Tri.Rect2D.GetCenter	port	crates/poly2tri/src/rect2d.rs::Rect2D::get_center		recorded in crates/game/tests/scripts/answers.tsv#Rect2D
-Poly2Tri.Rect2D.GetHashCode	inline	crates/poly2tri/src/rect2d.rs::Rect2D::equals	nothing is hashed
+Poly2Tri.Rect2D.GetHashCode	port	crates/poly2tri/src/rect2d.rs::Rect2D::get_hash_code		recorded in crates/game/tests/scripts/answers.tsv#Poly2Tri.GetHashCode
 Poly2Tri.Rect2D.Inflate	port	crates/poly2tri/src/rect2d.rs::Rect2D::inflate		recorded in crates/game/tests/scripts/answers.tsv#Rect2D
 Poly2Tri.Rect2D.Inflate#2	port	crates/poly2tri/src/rect2d.rs::Rect2D::inflate_sides		recorded in crates/game/tests/scripts/answers.tsv#Rect2D
 Poly2Tri.Rect2D.Intersection	port	crates/poly2tri/src/rect2d.rs::Rect2D::intersection		recorded in crates/game/tests/scripts/answers.tsv#Rect2D
@@ -551,7 +551,7 @@ Poly2Tri.SplitComplexPolygonNode.AddConnection	port	crates/poly2tri/src/split_co
 Poly2Tri.SplitComplexPolygonNode.ClearConnections	port	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::clear_connections		recorded in crates/game/tests/scripts/answers.tsv#SplitComplexPolygonNode
 Poly2Tri.SplitComplexPolygonNode.Equals	port	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::eq		recorded in crates/game/tests/scripts/answers.tsv#SplitComplexPolygonNode
 Poly2Tri.SplitComplexPolygonNode.Equals#2	port	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::eq		recorded in crates/game/tests/scripts/answers.tsv#SplitComplexPolygonNode
-Poly2Tri.SplitComplexPolygonNode.GetHashCode	inline	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::eq	nothing is hashed
+Poly2Tri.SplitComplexPolygonNode.GetHashCode	port	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::get_hash_code		recorded in crates/game/tests/scripts/answers.tsv#Poly2Tri.GetHashCode
 Poly2Tri.SplitComplexPolygonNode.GetRightestConnection	port	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::get_rightest_connection		recorded in crates/game/tests/scripts/answers.tsv#SplitComplexPolygonNode
 Poly2Tri.SplitComplexPolygonNode.GetRightestConnection#2	port	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::get_rightest_connection_from		recorded in crates/game/tests/scripts/answers.tsv#SplitComplexPolygonNode
 Poly2Tri.SplitComplexPolygonNode.IsConnectedTo	port	crates/poly2tri/src/split_complex_polygon_node.rs::SplitComplexPolygonNode::is_connected_to		recorded in crates/game/tests/scripts/answers.tsv#SplitComplexPolygonNode

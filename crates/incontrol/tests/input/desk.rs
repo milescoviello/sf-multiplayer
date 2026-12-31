@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 
-use sf_incontrol::{GamePadState, Input, KEY_LIST, KeyCode, Platform, RawState};
+use sf_incontrol::{Input, InputManager, KEY_LIST, KeyCode, Platform};
+use sf_xinputdotnetpure::{Imports, PluggedIn, RawState};
 
 const ATTACHED: [&[&str]; 5] = [
     &["Controller (XBOX 360 For Windows)", "Wireless Controller", "", "Some Pad of 2031"],
@@ -41,6 +43,7 @@ pub struct Desk {
     realtime_since_startup: f32,
     joystick_names: &'static [&'static str],
     pads: [Pad; 4],
+    plugged_in: Arc<PluggedIn>,
     buttons: [[bool; 20]; 4],
     analogs: [[f32; 20]; 4],
     keys: BTreeMap<KeyCode, bool>,
@@ -81,12 +84,9 @@ impl Input for Desk {
             .map_or(0.0, |own| own.1)
     }
 
-    fn game_pad_state(&self, player_index: usize) -> GamePadState {
-        let pad = &self.pads[player_index];
-        GamePadState::new(pad.connected.then_some(pad.state))
+    fn x_input(&self) -> Option<Arc<dyn Imports>> {
+        Some(Arc::clone(&self.plugged_in) as Arc<dyn Imports>)
     }
-
-    fn set_vibration(&self, _: usize, _: f32, _: f32) {}
 }
 
 impl Desk {
@@ -96,6 +96,7 @@ impl Desk {
             realtime_since_startup: 0.0,
             joystick_names: &[],
             pads: Default::default(),
+            plugged_in: Arc::default(),
             buttons: [[false; 20]; 4],
             analogs: [[0.0; 20]; 4],
             keys: BTreeMap::new(),
@@ -106,6 +107,13 @@ impl Desk {
 
     pub fn unplug_pads(&mut self) {
         self.pads.iter_mut().for_each(|pad| pad.connected = false);
+        self.plug_in();
+    }
+
+    fn plug_in(&self) {
+        for (number, pad) in self.pads.iter().enumerate() {
+            self.plugged_in.set(number, pad.connected.then_some(pad.state));
+        }
     }
 
     pub fn change_keys(&mut self) {
@@ -157,12 +165,13 @@ impl Desk {
                 self.keys.insert(key_codes[side % key_codes.len()], true);
             }
             1 => self.mouse_buttons[index % 9] = true,
-            2 => self.pads[side % 4].state.buttons |= 1 << (which % 16),
-            3 => self.pads[side % 4].state.left_thumb = thumb(which),
+            2 => self.pads[side % 4].state.gamepad.buttons |= 1 << (which % 16),
+            3 => self.pads[side % 4].left_thumb(which),
             4 => self.buttons[side % 4][index % 20] = true,
             5 => self.analogs[side % 4][index % 20] = if (which >> 8).is_multiple_of(2) { 1.0 } else { -1.0 },
             _ => {}
         }
+        self.plug_in();
     }
 
     pub fn change(&mut self, frame: usize) {
@@ -189,33 +198,46 @@ impl Desk {
         if (other >> 16).is_multiple_of(5) {
             self.mouse[0] = self.dice.speed();
         }
+        self.plug_in();
     }
 }
 
+pub fn ask_the_pads(manager: &mut InputManager) {
+    let pads = manager.x_input_device_manager().expect("Windows has the library");
+    pads.stop_worker();
+    pads.ask();
+}
+
 impl Pad {
+    fn left_thumb(&mut self, value: u32) {
+        (self.state.gamepad.thumb_lx, self.state.gamepad.thumb_ly) = (value as i16, (value >> 16) as i16);
+    }
+
+    fn right_thumb(&mut self, value: u32) {
+        (self.state.gamepad.thumb_rx, self.state.gamepad.thumb_ry) = (value as i16, (value >> 16) as i16);
+    }
+
     fn change(&mut self, dice: &mut Dice) {
         let what = dice.next();
         self.connected ^= what.is_multiple_of(89);
         if (what >> 8).is_multiple_of(4) {
-            self.state.buttons ^= 1 << (dice.next() % 16);
+            self.state.gamepad.buttons ^= 1 << (dice.next() % 16);
         }
         if (what >> 12).is_multiple_of(6) {
-            self.state.triggers = (dice.next() as u16).to_le_bytes();
+            let triggers = dice.next();
+            (self.state.gamepad.left_trigger, self.state.gamepad.right_trigger) =
+                (triggers as u8, (triggers >> 8) as u8);
         }
         if (what >> 16).is_multiple_of(3) {
-            self.state.left_thumb = thumb(dice.next());
+            self.left_thumb(dice.next());
         }
         if (what >> 20).is_multiple_of(3) {
-            self.state.right_thumb = thumb(dice.next());
+            self.right_thumb(dice.next());
         }
         if (what >> 24).is_multiple_of(40) {
             self.state = RawState::default();
         }
     }
-}
-
-fn thumb(value: u32) -> [i16; 2] {
-    [value as i16, (value >> 16) as i16]
 }
 
 pub fn yes(value: bool) -> &'static str {

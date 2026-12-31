@@ -49,10 +49,6 @@ impl Input for Clock {
     fn axis_raw(&self, _: &str) -> f32 {
         0.0
     }
-    fn game_pad_state(&self, _: usize) -> GamePadState {
-        GamePadState::default()
-    }
-    fn set_vibration(&self, _: usize, _: f32, _: f32) {}
 }
 
 fn bits(numbers: impl IntoIterator<Item = f32>) -> String {

@@ -1,4 +1,8 @@
-use crate::{GamePadState, KeyCode, Native, UnityGyroAxisSource};
+use std::sync::Arc;
+
+use sf_xinputdotnetpure::Imports;
+
+use crate::{KeyCode, Native, UnityGyroAxisSource};
 
 pub trait Input {
     fn realtime_since_startup(&self) -> f32;
@@ -8,8 +12,6 @@ pub trait Input {
     fn key(&self, key: KeyCode) -> bool;
     fn mouse_button(&self, button: usize) -> bool;
     fn axis_raw(&self, axis_name: &str) -> f32;
-    fn game_pad_state(&self, player_index: usize) -> GamePadState;
-    fn set_vibration(&self, player_index: usize, left_motor: f32, right_motor: f32);
 
     fn key_went_down(&self, _: KeyCode) -> bool {
         false
@@ -17,6 +19,10 @@ pub trait Input {
 
     fn gyro(&self) -> UnityGyroAxisSource {
         UnityGyroAxisSource::default()
+    }
+
+    fn x_input(&self) -> Option<Arc<dyn Imports>> {
+        None
     }
 
     fn native(&self) -> Option<&dyn Native> {

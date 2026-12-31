@@ -4,8 +4,10 @@ mod answers;
 mod dice;
 
 mod camera;
+mod dynamic_cam;
 mod leftovers;
 mod letters;
 mod library;
 mod pointer;
+mod test_chamber;
 mod texts;
