@@ -150,7 +150,11 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   - A quarter of the matches (`[league] share_against_older_bots`) is against older bots, most often those that are still
     hard to beat. `rating` goes up as long as these lose; the bot that has learned nothing starts at 1000.
   - `sf-train compare "<game folder>/StickFight_Data" ONE.bot OTHER.bot [FIGHTS]` lets two bots fight, 1,000 times
-    unless told otherwise, and prints who won how often. This and not the reward says whether a training helped.
+    unless told otherwise, and prints who won how often. This and not the reward says whether a training helped. Below each
+    bot stands how it fights: kills, falls, weapons, shots, punches, blocks, damage with and without a weapon, the share
+    of the time it holds one, and how far the aim is off when it shoots. A bot that wins without ever holding a weapon has
+    not learned the game. `sparring` in place of a file is a fighter written by hand that never learns, so bots of
+    different trainings can be measured against the same opponent.
   - The learning is PPO with a network of two hidden layers, written for this and without a library. The same seed, settings
     and number of threads give the same bot, unless the training was stopped in between.
 - **Two players on a slow line:** `cargo run --release -p sf-client --example ping_sync -- GAME_DATA [SECONDS] [DELAY_MS]

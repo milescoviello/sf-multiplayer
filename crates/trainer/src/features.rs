@@ -10,7 +10,7 @@ const LOOSE_WEAPONS_IT_SEES: usize = 4;
 const HEADER: usize = 4;
 const FLOATS_PER_PROJECTILE: usize = 8;
 const FLOATS_PER_LOOSE_WEAPON: usize = 7;
-const FLOATS_PER_RAY: usize = 6;
+pub(crate) const FLOATS_PER_RAY: usize = 6;
 const FEATURES_OF_A_BODY: usize = 1 + 2 + 2 * LIMBS + 2 + 7 + 1 + WEAPONS + 1;
 const FEATURES_OF_THE_GROUND: usize = 3 * OBSERVATION_GROUND_RAYS;
 const FEATURES_OF_AN_ENEMY: usize = 3 + FEATURES_OF_A_BODY;
@@ -32,21 +32,21 @@ const LONGEST_COUNTER: f32 = 2.0;
 const MAGAZINE: f32 = 30.0;
 
 #[derive(Clone, Copy)]
-struct Player<'a> {
+pub(crate) struct Player<'a> {
     floats: &'a [f32],
 }
 
 impl<'a> Player<'a> {
-    fn of(observation: &'a [f32], index: usize) -> Option<Self> {
+    pub(crate) fn of(observation: &'a [f32], index: usize) -> Option<Self> {
         let floats = &observation[HEADER + index * OBSERVATION_FLOATS_PER_PLAYER..][..OBSERVATION_FLOATS_PER_PLAYER];
         (floats[0] >= 0.0).then_some(Self { floats })
     }
 
-    fn away(self) -> [f32; 2] {
+    pub(crate) fn away(self) -> [f32; 2] {
         [self.floats[3], self.floats[4]]
     }
 
-    fn is_dead(self) -> bool {
+    pub(crate) fn is_dead(self) -> bool {
         self.state()[0] > 0.0
     }
 
@@ -54,11 +54,11 @@ impl<'a> Player<'a> {
         &self.floats[8 + 3 * LIMBS + 3..][..8]
     }
 
-    fn held(self) -> &'a [f32] {
+    pub(crate) fn held(self) -> &'a [f32] {
         &self.floats[8 + 3 * LIMBS + 3 + 8..][..3]
     }
 
-    fn rays(self) -> &'a [f32] {
+    pub(crate) fn rays(self) -> &'a [f32] {
         &self.floats[8 + 3 * LIMBS + 3 + 8 + 3..][..FLOATS_PER_RAY * OBSERVATION_GROUND_RAYS]
     }
 }
@@ -117,14 +117,43 @@ impl Writer<'_> {
     }
 }
 
-fn length([one, other]: [f32; 2]) -> f32 {
+pub(crate) fn length([one, other]: [f32; 2]) -> f32 {
     one.hypot(other)
 }
 
-fn nearest<'a>(things: &'a [f32], floats: usize, count: usize) -> Vec<&'a [f32]> {
+pub(crate) fn nearest<'a>(things: &'a [f32], floats: usize, count: usize) -> Vec<&'a [f32]> {
     let mut found: Vec<&'a [f32]> = things.chunks_exact(floats).take(count).collect();
     found.sort_by(|one, other| length([one[1], one[2]]).total_cmp(&length([other[1], other[2]])));
     found
+}
+
+pub(crate) fn living_enemies(observation: &[f32], own: usize) -> Vec<Player<'_>> {
+    let mut enemies = enemies(observation, own);
+    enemies.retain(|enemy| !enemy.is_dead());
+    enemies
+}
+
+fn enemies(observation: &[f32], own: usize) -> Vec<Player<'_>> {
+    let others = (0..OBSERVATION_PLAYERS).filter(|index| *index != own);
+    let mut enemies: Vec<Player> = others.filter_map(|index| Player::of(observation, index)).collect();
+    enemies.sort_by(|one, other| {
+        (one.is_dead(), length(one.away())).partial_cmp(&(other.is_dead(), length(other.away()))).expect("numbers")
+    });
+    enemies
+}
+
+pub(crate) fn loose_weapons(observation: &[f32]) -> Vec<&[f32]> {
+    let lying = (observation[3] as usize).min(OBSERVATION_LOOSE_WEAPONS);
+    nearest(
+        &observation[OBSERVATION_FLOATS - OBSERVATION_LOOSE_WEAPONS * FLOATS_PER_LOOSE_WEAPON..],
+        FLOATS_PER_LOOSE_WEAPON,
+        lying,
+    )
+}
+
+pub(crate) fn bullets(observation: &[f32]) -> Vec<&[f32]> {
+    let there = (observation[2] as usize).min(OBSERVATION_PROJECTILES);
+    nearest(&observation[HEADER + OBSERVATION_PLAYERS * OBSERVATION_FLOATS_PER_PLAYER..], FLOATS_PER_PROJECTILE, there)
 }
 
 pub fn write(observation: &[f32], own: usize, out: &mut [f32]) -> [f32; 2] {
@@ -134,11 +163,7 @@ pub fn write(observation: &[f32], own: usize, out: &mut [f32]) -> [f32; 2] {
     let me = Player::of(observation, own).expect("whoever looks plays");
     writer.put_body(me);
     writer.put_ground(me);
-    let others = (0..OBSERVATION_PLAYERS).filter(|index| *index != own);
-    let mut enemies: Vec<Player> = others.filter_map(|index| Player::of(observation, index)).collect();
-    enemies.sort_by(|one, other| {
-        (one.is_dead(), length(one.away())).partial_cmp(&(other.is_dead(), length(other.away()))).expect("numbers")
-    });
+    let enemies = enemies(observation, own);
     let mut after = writer.at;
     for enemy in &enemies {
         writer.at = after;
@@ -147,12 +172,9 @@ pub fn write(observation: &[f32], own: usize, out: &mut [f32]) -> [f32; 2] {
         writer.put_body(*enemy);
         after += FEATURES_OF_AN_ENEMY;
     }
-    let players = &observation[HEADER + OBSERVATION_PLAYERS * OBSERVATION_FLOATS_PER_PLAYER..];
-    let (projectiles, loose) = players.split_at(OBSERVATION_PROJECTILES * FLOATS_PER_PROJECTILE);
     writer.at = FEATURES_OF_A_BODY + FEATURES_OF_THE_GROUND + (OBSERVATION_PLAYERS - 1) * FEATURES_OF_AN_ENEMY;
-    let there = (observation[2] as usize).min(OBSERVATION_PROJECTILES);
     let mut after = writer.at;
-    for bullet in nearest(projectiles, FLOATS_PER_PROJECTILE, there).into_iter().take(BULLETS_IT_SEES) {
+    for bullet in bullets(observation).into_iter().take(BULLETS_IT_SEES) {
         writer.at = after;
         writer.put(1.0);
         writer.put_all([bullet[1], bullet[2]], LENGTH_OF_A_MAP);
@@ -160,9 +182,8 @@ pub fn write(observation: &[f32], own: usize, out: &mut [f32]) -> [f32; 2] {
         writer.put(f32::from(u8::from(bullet[6] > 0.0 && bullet[7] as usize == own)));
         after += FEATURES_OF_A_BULLET;
     }
-    let lying = (observation[3] as usize).min(OBSERVATION_LOOSE_WEAPONS);
     let mut after = FEATURES - LOOSE_WEAPONS_IT_SEES * FEATURES_OF_A_LOOSE_WEAPON;
-    for weapon in nearest(loose, FLOATS_PER_LOOSE_WEAPON, lying).into_iter().take(LOOSE_WEAPONS_IT_SEES) {
+    for weapon in loose_weapons(observation).into_iter().take(LOOSE_WEAPONS_IT_SEES) {
         writer.at = after;
         writer.put_all([weapon[1], weapon[2]], LENGTH_OF_A_MAP);
         writer.put_all([weapon[4], weapon[5]], SPEED);
@@ -172,7 +193,7 @@ pub fn write(observation: &[f32], own: usize, out: &mut [f32]) -> [f32; 2] {
     enemies.first().map_or([1.0, 0.0], |enemy| toward(enemy.away()))
 }
 
-fn toward([up, leftwards]: [f32; 2]) -> [f32; 2] {
+pub(crate) fn toward([up, leftwards]: [f32; 2]) -> [f32; 2] {
     let away = length([up, leftwards]);
     if away > 0.0 { [-leftwards / away, up / away] } else { [1.0, 0.0] }
 }

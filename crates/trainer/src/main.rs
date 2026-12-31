@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use sf_trainer::bot::Bot;
-use sf_trainer::compare::{Score, compare};
+use sf_trainer::compare::{Fighter, Score, compare};
 use sf_trainer::settings::Settings;
 use sf_trainer::training::Training;
 use sf_world::GameFiles;
@@ -13,6 +13,7 @@ use signal_hook::flag;
 
 const USAGE: &str = "sf-train GAME_DATA FOLDER [SETTINGS.toml]\nsf-train compare GAME_DATA ONE.bot OTHER.bot [FIGHTS]";
 const FIGHTS: usize = 1000;
+const SPARRING: &str = "sparring";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -63,12 +64,16 @@ fn train(data: &str, folder: &str, settings: Option<&str>) -> Result<(), String>
     Ok(())
 }
 
-fn compare_bots(data: &str, paths: [&str; 2], fights: usize) -> Result<(), String> {
-    let [one, other] = paths.map(|path| Bot::load(Path::new(path)));
-    let Score { wins, undecided } = compare(&read(data)?, [&one?, &other?], fights)?;
+fn fighter(name: &str) -> Result<Fighter, String> {
+    if name == SPARRING { Ok(Fighter::Sparring) } else { Ok(Fighter::Bot(Box::new(Bot::load(Path::new(name))?))) }
+}
+
+fn compare_bots(data: &str, names: [&str; 2], fights: usize) -> Result<(), String> {
+    let [one, other] = names.map(fighter);
+    let Score { wins, undecided, habits } = compare(&read(data)?, [&one?, &other?], fights)?;
     let share = |count: usize| 100.0 * count as f64 / fights as f64;
-    for (path, wins) in paths.iter().zip(wins) {
-        println!("{path}: {wins} wins, {:.1} %", share(wins));
+    for ((name, wins), habits) in names.iter().zip(wins).zip(habits) {
+        println!("{name}: {wins} wins, {:.1} %\n{habits}", share(wins));
     }
     println!("undecided: {undecided}, {:.1} %", share(undecided));
     Ok(())

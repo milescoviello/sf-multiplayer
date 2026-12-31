@@ -6,6 +6,7 @@ use sf_world::GameFiles;
 
 use crate::actions::Choice;
 use crate::features::{self, FEATURES};
+use crate::habits::Habits;
 use crate::settings::{RewardSettings, Settings};
 
 const FRAMES_A_SECOND: f32 = 60.0;
@@ -28,6 +29,7 @@ pub struct Arena {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Turn {
     pub rewards: Vec<f32>,
+    pub habits: Vec<Habits>,
     pub ending: Option<Ending>,
 }
 
@@ -105,15 +107,22 @@ impl Arena {
         Ok(features::write(&self.observation, seat, out))
     }
 
+    pub fn observe(&mut self, seat: usize) -> Result<&[f32], String> {
+        self.played.write_observation(seat, &mut self.observation)?;
+        Ok(&self.observation)
+    }
+
     pub fn step(&mut self, choices: &[Choice], toward_the_enemy: &[[f32; 2]]) -> Result<Turn, String> {
-        let mut turn = Turn { rewards: vec![0.0; self.settings.players], ..Turn::default() };
+        let players = self.settings.players;
+        let mut turn = Turn { rewards: vec![0.0; players], habits: vec![Habits::default(); players], ending: None };
         for frame in 0..self.settings.frames_per_decision {
             for ((action, choice), toward) in self.actions.iter_mut().zip(choices).zip(toward_the_enemy) {
                 action.input = choice.input(*toward, frame == 0);
             }
             let reward = self.frame()?;
-            for (sum, own) in turn.rewards.iter_mut().zip(&reward.players) {
-                *sum += worth(own, &self.settings.reward);
+            for (seat, own) in reward.players.iter().enumerate() {
+                turn.rewards[seat] += worth(own, &self.settings.reward);
+                turn.habits[seat].note(self.played.game(), seat, own);
             }
             turn.ending = self.ending();
             if turn.ending.is_some() {

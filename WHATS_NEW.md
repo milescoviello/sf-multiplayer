@@ -8,6 +8,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - `sf-train` lets bots learn Stick Fight from nothing: many matches at once on the game's own maps, against themselves and
   against older bots. A training can be stopped and goes on later, and two bots can be compared over many fights. No bot
   plays in a lobby yet. [How to start it](docs/DEVELOPMENT.md#working-on-it).
+- `sf-train compare` also says how each bot fights, and lets a bot fight a fixed opponent written by hand (`sparring`).
 
 ## 2026-12-30: weapons that are taken on the way to the next map
 
