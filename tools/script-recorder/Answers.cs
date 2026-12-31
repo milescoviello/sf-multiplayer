@@ -72,7 +72,7 @@ class Answers : IDisposable
 
     public static void Set(object own, string field, object value) => Field(own, field).SetValue(own is Type ? null : own, value);
 
-    static string Text(object value)
+    public static string Text(object value)
     {
         if (value == null) return "nothing";
         if (value is float number) return BitConverter.ToUInt32(BitConverter.GetBytes(number), 0).ToString("x8");

@@ -28,7 +28,6 @@ pub struct TriangulationConstraint {
     constraint_code: Cell<u32>,
 }
 
-/// The original has a class of its own for a constraint that its upper point keeps.
 pub type DTSweepConstraint = TriangulationConstraint;
 
 fn in_order<'a>(p1: &'a PointRef, p2: &'a PointRef) -> [&'a PointRef; 2] {
@@ -41,7 +40,6 @@ impl TriangulationConstraint {
         Self::between(p, End::Held(q.clone()))
     }
 
-    /// `DTSweepConstraint`
     pub fn new_for_the_sweep(p1: &PointRef, p2: &PointRef) -> Result<Rc<Self>> {
         let [p, q] = in_order(p1, p2);
         let own = Rc::new(Self::between(p, End::HoldsUs(Rc::downgrade(q)))?);
@@ -71,11 +69,7 @@ impl TriangulationConstraint {
 
     pub fn set_q(&self, value: Option<&PointRef>) -> Result<()> {
         let Some(value) = value.filter(|value| !Rc::ptr_eq(value, &self.q())) else { return Ok(()) };
-        let end = match &*self.q.borrow() {
-            End::Held(_) => End::Held(value.clone()),
-            End::HoldsUs(_) => End::HoldsUs(Rc::downgrade(value)),
-        };
-        self.q.replace(end);
+        self.q.replace(End::Held(value.clone()));
         self.calculate_constraint_code()
     }
 

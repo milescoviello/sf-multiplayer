@@ -23,7 +23,7 @@ fn tangent(dice: &mut Dice) -> Vec4 {
     [x, y, z, dice.of(&[1.0, -1.0])]
 }
 
-fn maybe<T>(dice: &mut Dice, count: usize, make: impl Fn(&mut Dice) -> T) -> Vec<T> {
+pub fn maybe<T>(dice: &mut Dice, count: usize, make: impl Fn(&mut Dice) -> T) -> Vec<T> {
     let count = if dice.one_in(3) { 0 } else { count };
     (0..count).map(|_| make(dice)).collect()
 }

@@ -66,6 +66,7 @@ static partial class Fractures
         answers.Row("UltimateFracturing.Fracturer.ComputeMeshDataIslands", 300, _ => Separate());
         answers.Row("UltimateFracturing.Fracturer.GetRandomPlaneSplitMatrix", 300, _ => Choose());
         answers.Row("UltimateFracturing.Fracturer.RemoveEmptySubmeshes", 200, _ => Tidy());
+        RecordChunks(answers);
         Objects.LooksAlong = looks;
         Drawing.Inverted = inverted;
         Objects.TurnsAreReal = false;
@@ -97,12 +98,19 @@ static partial class Fractures
     static void set_sharedMaterials(Renderer own, Material[] all) => Painted[own] = all;
     static void SetTriangles(Mesh own, int[] all, int subMesh) => Of(own).Triangles[subMesh] = all;
     static void set_triangles(Mesh own, int[] all) => Of(own).Triangles = new[] { all };
-    static void RecalculateBounds(Mesh own) { }
+    static void RecalculateBounds(Mesh own)
+    {
+        Vector3[] all = Of(own).Vertices;
+        if (all.Length == 0) return;
+        Vector3 low = all.Aggregate(Vector3.Min), high = all.Aggregate(Vector3.Max);
+        Of(own).Bounds = new Bounds { center = (high + low) * 0.5f, extents = (high - low) * 0.5f };
+    }
+
     static Bounds get_bounds(Mesh own) => Of(own).Bounds;
     static Bounds get_bounds(Renderer own) => drawn;
     static Mesh get_sharedMesh(MeshFilter own) => Filled[own];
     static void set_sharedMesh(MeshFilter own, Mesh mesh) => Filled[own] = mesh;
-    static Matrix4x4 get_localToWorldMatrix(Transform own) => Matrix4x4.TRS(own.position, own.rotation, own.localScale);
+    static Matrix4x4 get_localToWorldMatrix(Transform own) => Objects.MatrixOf(own);
     static Matrix4x4 get_worldToLocalMatrix(Transform own) => get_localToWorldMatrix(own).inverse;
 
     static T On<T>(GameObject on) where T : Component => (T)Objects.Part(on, typeof(T));

@@ -1,7 +1,8 @@
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, stored_rotation};
 use sf_unused_scripts::text_examples::matrix::Matrix;
-use sf_unused_scripts::ultimate_fracturing::support_plane::{Bounds, SupportPlane};
+use sf_unused_scripts::ultimate_fracturing::engine::Bounds;
+use sf_unused_scripts::ultimate_fracturing::support_plane::SupportPlane;
 
 use super::mesh_data::{corner, in_words};
 use super::{listed, spot};

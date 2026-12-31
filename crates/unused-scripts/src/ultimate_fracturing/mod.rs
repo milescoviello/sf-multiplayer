@@ -1,4 +1,5 @@
 pub mod cap;
+pub mod chunks;
 pub mod dictionary;
 pub mod die_timer;
 pub mod edges;
@@ -11,6 +12,8 @@ pub mod mesh_data_connectivity;
 pub mod mesh_face_connectivity;
 pub mod parameters;
 pub mod planes;
+pub mod space_tree;
 pub mod split;
 pub mod support_plane;
 pub mod vertex_data;
+pub mod voronoi;

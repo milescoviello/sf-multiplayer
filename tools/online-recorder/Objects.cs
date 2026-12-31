@@ -173,6 +173,7 @@ static partial class Objects
                 Forget(gone);
             }
             Forget(own);
+            if (own is Component && Holders.TryGetValue(Engine.Address(own), out GameObject holder)) Parts[Engine.Address(holder)].RemoveAll(part => ReferenceEquals(part, own));
         }
         Doomed.Clear();
     }

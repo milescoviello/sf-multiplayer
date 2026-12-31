@@ -1,4 +1,4 @@
-use sf_physics::math::Vec3;
+use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::{cross, direction, dot};
 
 pub type Vec2 = [f32; 2];
@@ -51,5 +51,35 @@ impl Plane {
         let missing = (-f64::from(dot(ray.origin, self.normal)) - f64::from(self.distance)) as f32;
         let enter = missing / along;
         if enter > 0.0 { Ok(enter) } else { Err(enter) }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bounds {
+    pub center: Vec3,
+    pub extents: Vec3,
+}
+
+impl Bounds {
+    pub fn of(vertices: &[Vec3]) -> Self {
+        let Some(first) = vertices.first() else { return Self::default() };
+        let both = |one: Vec3, other: Vec3, choose: fn(f32, f32) -> f32| {
+            vec3(choose(one.x, other.x), choose(one.y, other.y), choose(one.z, other.z))
+        };
+        let low = vertices.iter().fold(*first, |low, own| both(low, *own, f32::min));
+        let high = vertices.iter().fold(*first, |high, own| both(high, *own, f32::max));
+        Self { center: (high + low) * 0.5, extents: (high - low) * 0.5 }
+    }
+
+    pub fn min(&self) -> Vec3 {
+        self.center - self.extents
+    }
+
+    pub fn max(&self) -> Vec3 {
+        self.center + self.extents
+    }
+
+    pub fn size(&self) -> Vec3 {
+        self.extents * 2.0
     }
 }
