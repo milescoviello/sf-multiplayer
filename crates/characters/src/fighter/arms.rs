@@ -2,7 +2,7 @@ use sf_maps::{Node, Part, Tree};
 use sf_physics::math::{Quat, Transform, Vec3, vec3};
 use sf_physics::unity::{Local, Object, from_euler_degrees, look_along, pose_rotation, stored_rotation};
 use sf_physics::{Body, BodyId, Scene, Shown, script};
-use sf_stage::{Added, Stage};
+use sf_stage::{Added, Coroutines, Stage};
 
 use super::Fighter;
 use super::rig::{FORWARD, accelerate_spin, change_velocity, direction};
@@ -12,7 +12,7 @@ use crate::body_part::BodyPart;
 use crate::loose::{Toss, lay};
 use crate::punch_force::PunchForce;
 use crate::saw::SawState;
-use crate::weapon::NetworkShot;
+use crate::weapon::ShotBy;
 use crate::weapon_events::WeaponPart;
 use crate::zones::{Reach, Trigger};
 
@@ -35,7 +35,8 @@ pub struct Held {
     pub(crate) is_spamming: bool,
     pub(crate) seconds_of_use_left: f32,
     pub lose_weapon_current_time: f32,
-    pub(crate) shoots_after: Vec<(f32, Option<NetworkShot>)>,
+    pub(crate) shoots_after: Coroutines<ShotBy>,
+    pub(crate) shots_of_the_step: Vec<ShotBy>,
     pub reach: Option<Reach>,
     pub shots_fired: u32,
     pub parts: Vec<WeaponPart>,
@@ -85,7 +86,8 @@ impl Held {
             is_spamming: false,
             seconds_of_use_left: 0.0,
             lose_weapon_current_time: 0.0,
-            shoots_after: vec![],
+            shoots_after: Coroutines::default(),
+            shots_of_the_step: vec![],
             reach: None,
             shots_fired: 0,
             parts: armament.events.parts(),

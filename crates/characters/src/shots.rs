@@ -332,9 +332,10 @@ impl Brawl {
         };
         let Some(mut bullets) = bullets else { return false };
         for bullet in &mut bullets {
-            bullet.forward.speed *= charge;
-            bullet.collision.own.damage *= charge;
-            bullet.collision.own.force *= charge;
+            let own = &mut bullet.collision.own;
+            for charged in [&mut bullet.forward.speed, &mut own.damage, &mut own.force] {
+                *charged = (f64::from(*charged) * charge) as f32;
+            }
         }
         let shot = self.shot_of(source);
         let seconds_left = shot.map_or(0.0, |shot| shot.seconds);

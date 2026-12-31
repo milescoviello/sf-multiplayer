@@ -3,6 +3,11 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: a burst reaches the others once
+
+- In the client without Unity the later shots of a burst and those of the golden sword are no longer sent to the other
+  players, whose games make them by themselves. A charged shot does the damage of the game to the last digit.
+
 ## 2026-12-31: a boss weapon can be taken with full hands
 
 - Who holds a weapon already now takes the weapon of a boss that lies on the map, as in the game. Before, they had to drop

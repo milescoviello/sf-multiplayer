@@ -1,3 +1,4 @@
+use sf_physics::math::Vec3;
 use sf_protocol::wire::Writer;
 
 use crate::binary_reader::BinaryReader;
@@ -19,6 +20,22 @@ pub struct ProjectilePackage {
     pub shoot_position: ShortVector2,
     pub shoot_vector: ByteVector2,
     pub sync_index: u16,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ProjectilePackages(Vec<ProjectilePackage>);
+
+impl ProjectilePackages {
+    pub fn add_new(&mut self, has_control: bool, [position, rotation]: [Vec3; 2], sync_index: u16) {
+        if has_control {
+            let (shoot_position, shoot_vector) = (ShortVector2::of(position), ByteVector2::of(rotation));
+            self.0.push(ProjectilePackage { shoot_position, shoot_vector, sync_index });
+        }
+    }
+
+    pub fn get(&mut self) -> Vec<ProjectilePackage> {
+        std::mem::take(&mut self.0)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

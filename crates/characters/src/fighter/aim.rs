@@ -43,6 +43,12 @@ impl Aim {
         aim
     }
 
+    #[cfg(test)]
+    pub(crate) fn turned(mut self, rotation: Quat) -> Self {
+        self.set(rotation);
+        self
+    }
+
     pub fn rotation(&self) -> Quat {
         self.rotation
     }

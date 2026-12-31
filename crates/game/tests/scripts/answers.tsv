@@ -200,3 +200,6 @@ WeaponPickUp	300	b52da2a63b4ca56c
 BodyPart.OnCollisionEnter	1500	e8ca2c2f0b2251b9
 ThrownWeapon	600	02bab4fe864230d1
 GrabHandler	400	f6b359f52ed8722d
+Fighting.Network	400	a9167d3973cf0044
+Fighting.ProjectilePackages	100	ea883840f0bbe855
+Weapon.Shoot	400	ad7470fcfc33ee7d

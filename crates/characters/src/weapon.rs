@@ -3,7 +3,7 @@ use sf_maps::managed::Record;
 use sf_maps::{Curve, Result, UnityRandom};
 use sf_physics::math::{Vec3, vec3};
 use sf_physics::script::turn_vector;
-use sf_stage::{Frame, Stage};
+use sf_stage::{Coroutines, Frame, Stage, Yield};
 
 use super::anatomy::Anatomy;
 use super::armory::{Armament, Leftover};
@@ -18,7 +18,7 @@ use crate::inside_unit_sphere::inside_unit_sphere;
 pub struct Weapon {
     pub is_gun: bool,
     pub shoots_when_swung: bool,
-    pub charge: f32,
+    pub charge: f64,
     pub is_energy_based: bool,
     pub full_auto: bool,
     pub cooldown: f32,
@@ -67,7 +67,7 @@ impl FromScript for Weapon {
             is_gun: values.flag("isGun")?,
             shoots_when_swung: values.flag("shootAnyway")?,
             charge: if values.flag("isCharged")? {
-                values.number("currentCharge")? / values.number("maxChargeTime")?
+                f64::from(values.number("currentCharge")?) / f64::from(values.number("maxChargeTime")?)
             } else {
                 1.0
             },
@@ -120,6 +120,13 @@ pub struct NetworkShot {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub(crate) enum ShotBy {
+    Attack,
+    Message(NetworkShot),
+    Weapon,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Fired {
     pub weapon: usize,
     pub from: Vec3,
@@ -156,7 +163,8 @@ impl Weapon {
             turn: None,
             seconds_of_use_left: armament.settings.seconds_of_use,
             lose_weapon_current_time: 0.0,
-            shoots_after: vec![],
+            shoots_after: Coroutines::default(),
+            shots_of_the_step: vec![],
             reach: None,
             shots_fired: 0,
             ..held
@@ -202,7 +210,7 @@ impl Weapon {
         if fighter.own_weapon(weapon).is_some_and(|own| own.is_spamming) && fighter.fighting.counter > settings.cooldown
         {
             fighter.fighting.counter = 0.0;
-            Self::actually_shoot(fighter, anatomy, stage, weapon, None);
+            Self::actually_shoot(fighter, anatomy, stage, weapon, ShotBy::Weapon);
         }
         let frame = fighter.frame;
         if let Some(own) = fighter.own_weapon(weapon) {
@@ -224,36 +232,38 @@ impl Weapon {
         }
     }
 
-    pub(crate) fn shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, told: Option<NetworkShot>) {
+    pub(crate) fn shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, by: ShotBy) {
         let Some(held) = &mut fighter.held else { return };
         let (weapon, settings) = (held.weapon, &anatomy.armory[held.weapon].settings);
         if settings.shoots_all_bullets {
             held.is_spamming = true;
         }
         if settings.shoot_delay == 0.0 {
-            Self::actually_shoot(fighter, anatomy, stage, weapon, told);
+            Self::actually_shoot(fighter, anatomy, stage, weapon, by);
+        } else if matches!(by, ShotBy::Weapon) {
+            held.shots_of_the_step.push(by);
         } else {
-            held.shoots_after.push((settings.shoot_delay, told));
+            held.shoots_after.wait(Yield::WaitForSeconds(settings.shoot_delay), by);
         }
     }
 
-    pub(crate) fn shoot_after_delay(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, seconds: f32) {
+    pub(crate) fn begin_a_frame(held: &mut Held, anatomy: &Anatomy, seconds: f32) {
+        held.shoots_after.begin_a_frame(seconds);
+        for by in std::mem::take(&mut held.shots_of_the_step) {
+            let delay = anatomy.armory[held.weapon].settings.shoot_delay;
+            held.shoots_after.wait(Yield::WaitForSeconds(delay), by);
+        }
+    }
+
+    pub(crate) fn shoot_after_delay(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage) {
         let Some(held) = &mut fighter.held else { return };
         let weapon = held.weapon;
-        held.shoots_after.iter_mut().for_each(|(left, _)| *left -= seconds);
-        let due: Vec<_> = held.shoots_after.extract_if(.., |(left, _)| *left <= 0.0).collect();
-        for (_, told) in due {
-            Self::actually_shoot(fighter, anatomy, stage, weapon, told);
+        for by in held.shoots_after.due_after_the_updates() {
+            Self::actually_shoot(fighter, anatomy, stage, weapon, by);
         }
     }
 
-    fn actually_shoot(
-        fighter: &mut Fighter,
-        anatomy: &Anatomy,
-        stage: &mut Stage,
-        weapon: usize,
-        told: Option<NetworkShot>,
-    ) {
+    fn actually_shoot(fighter: &mut Fighter, anatomy: &Anatomy, stage: &mut Stage, weapon: usize, by: ShotBy) {
         let armament = &anatomy.armory[weapon];
         let settings = &armament.settings;
         let Some(own) = fighter.own_weapon(weapon) else { return };
@@ -275,7 +285,7 @@ impl Weapon {
         own.can_shoot = false;
         let place = own.object(&holder, armament.node);
         let muzzle = armament.muzzle.iter().rev().fold(place.clone(), |above, own| above.holding(*own));
-        let (from, mut toward) = if let Some(told) = told {
+        let (from, mut toward) = if let ShotBy::Message(told) = by {
             (told.from, told.toward)
         } else {
             let forward = turn_vector(place.place().rotation, FORWARD);
@@ -287,10 +297,10 @@ impl Weapon {
         }
         toward.x = 0.0;
         fighter.recoil_of(anatomy, &mut stage.scene, weapon, toward);
-        let sync_index = told.and_then(|told| told.sync_index);
+        let sync_index = if let ShotBy::Message(told) = by { told.sync_index } else { None };
         fighter.fired.push(Fired { weapon, from, toward, sync_index });
         fighter.play_a_shot(&mut stage.random, weapon, settings);
-        if told.is_none() {
+        if matches!(by, ShotBy::Attack) {
             fighter.events.push(Event::Shot { weapon, from: vec3(0.0, from.y, from.z), toward });
         }
     }

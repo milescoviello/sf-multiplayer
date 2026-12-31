@@ -54,7 +54,7 @@ impl Fighter {
             Tone { pitch: 1.0, volume: 1.0 }
         } else {
             let pitch = varied();
-            Tone { pitch, volume: varied() }
+            Tone { pitch, volume: varied().clamp(0.0, 1.0) }
         };
         let shot = OneShot::drawn(random, Clips::Shots { weapon }, settings.clips, settings.volume_fix);
         self.events.extend(shot.map(|shot| Event::PlayedOneShot(OneShot { tone: Some(tone), ..shot })));

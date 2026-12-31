@@ -252,7 +252,10 @@ impl Fighter {
     ) {
         let Frame { seconds, .. } = frame;
         self.frame = frame;
-        self.held.iter_mut().for_each(|held| held.has_just_come_on = false);
+        if let Some(held) = &mut self.held {
+            held.has_just_come_on = false;
+            Weapon::begin_a_frame(held, anatomy, seconds);
+        }
         if self.is_disarmed {
             Fighting::drop_weapon(self, anatomy, stage);
         }
@@ -290,13 +293,8 @@ impl Fighter {
         }
     }
 
-    pub(super) fn resume_coroutines(
-        &mut self,
-        anatomy: &Anatomy,
-        stage: &mut Stage,
-        (seconds, realtime_seconds): (f32, f32),
-    ) {
-        Weapon::shoot_after_delay(self, anatomy, stage, seconds);
+    pub(super) fn resume_coroutines(&mut self, anatomy: &Anatomy, stage: &mut Stage, realtime_seconds: f32) {
+        Weapon::shoot_after_delay(self, anatomy, stage);
         StepController::play_step_sound(self, &mut stage.random);
         HealthHandler::wait_then_exit_play_mode(self);
         let shown = self.movement_ability.boss_timer.count_down(&mut stage.random, realtime_seconds);

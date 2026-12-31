@@ -91,8 +91,6 @@ Fighting.<DoPunch>c__Iterator1.Dispose	inline	crates/characters/src/fighting.rs:
 Fighting.<DoPunch>c__Iterator1.Reset	inline	crates/characters/src/fighting.rs::Fighting::start_do_punch	the compiler wrote this part of the coroutine; the game never calls it	alike in moves/*
 Fighting.<DoPunch>c__Iterator1.System.Collections.Generic.IEnumerator<object>.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_with_the_first_punch	the compiler wrote this part of the coroutine	alike in moves/*
 Fighting.<DoPunch>c__Iterator1.System.Collections.IEnumerator.get_Current	inline	crates/characters/src/fighting.rs::Fighting::go_on_with_the_first_punch	the compiler wrote this part of the coroutine	alike in moves/*
-Fighting.SetFightState	port	crates/characters/src/fighting.rs::Fighting::set_fight_state	players elsewhere are not in the recorded fights
-Fighting.get_FightState	port	crates/characters/src/fighting.rs::Fighting::fight_state
 Fighting.DoFirstThings	inline	crates/characters/src/fighter/mod.rs::Fighter::new	empty in the game	alike in moves/*
 Fighting.MoveTheseAsWell..ctor	inline	crates/characters/src/fighting.rs::MoveTheseAsWell::from_values	the values a script starts with	alike in moves/*
 Fighting.DropWeapon	port	crates/characters/src/fighting.rs::Fighting::drop_weapon	the client sends the message	alike in arms/*
@@ -140,10 +138,10 @@ Weapon.OnDisable	port	crates/characters/src/fighting.rs::Fighting::dissarm		alik
 Weapon.CallSwingEvent	port	crates/characters/src/weapon.rs::Weapon::call_swing_event	the calls are read in weapon_events.rs; the one of the dagger blinks	alike in matches/boss-weapons-42-to-46-guns
 Weapon.Disarm	port	crates/characters/src/weapon.rs::Weapon::disarm	the next weapon is taken at the end of the same frame	alike in arms/*
 Weapon.Update	port	crates/characters/src/weapon.rs::Weapon::update	the client plays the loops	alike in matches/boss-weapons-42-to-46-guns
-Weapon.PlaySound	port	crates/characters/src/one_shot.rs::Fighter::play_a_shot	the client plays the clip that is drawn here; has tests
+Weapon.PlaySound	port	crates/characters/src/one_shot.rs::Fighter::play_a_shot	the client plays the clip that is drawn here	recorded in crates/game/tests/scripts/answers.tsv#Weapon.Shoot
 Weapon.Shoot	port	crates/characters/src/weapon.rs::Weapon::shoot		alike in arms/*
 Weapon.ShootAfterDelay	inline	crates/characters/src/weapon.rs::Weapon::shoot	starts the coroutine	alike in arms/*
-Weapon.ActuallyShoot	port	crates/characters/src/weapon.rs::Weapon::actually_shoot	the shot itself is made in fighter/brawl.rs and shots.rs; shots that only hit a boss are alike in boss/ability-bullets
+Weapon.ActuallyShoot	port	crates/characters/src/weapon.rs::Weapon::actually_shoot	what it makes comes from Brawl::fire	recorded in crates/game/tests/scripts/answers.tsv#Weapon.Shoot
 Weapon.get_Rarity	inline	crates/game/src/weapon_selection_handler.rs::WeaponSelectionHandler::init_weapon_list	a getter	recorded in crates/game/tests/scripts/answers.tsv#WeaponSelectionHandler
 HealthHandler..ctor	inline	crates/characters/src/health_handler.rs::HealthHandler::start	the values a script starts with	alike in hits/*
 HealthHandler.Awake	inline	crates/characters/src/fighter/mod.rs::Fighter::new	finds its own parts	alike in hits/*
@@ -435,3 +433,14 @@ Grabber.Start	inline	crates/characters/src/grabber.rs::Grabber::start	its parts 
 Grabber.Update	port	crates/characters/src/grabber.rs::Grabber::update		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
 Grabber.OnCollisionEnter	port	crates/characters/src/grabber.rs::Grabber::on_collision_enter		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
 Grabber.LetItGo	port	crates/characters/src/grabber.rs::Grabber::let_it_go		recorded in crates/game/tests/scripts/answers.tsv#GrabHandler
+Fighting.SetFightState	port	crates/characters/src/fighting.rs::Fighting::set_fight_state		recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.get_FightState	port	crates/characters/src/fighting.rs::Fighting::fight_state		recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.NetworkPickUpWeapon	port	crates/characters/src/network.rs::Brawl::network_pick_up_weapon		recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.NetworkThrowWeapon	port	crates/characters/src/network.rs::Brawl::network_throw_weapon	with network_throw_an_empty_weapon and Fighting::follow_through_a_throw	recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.FirePackages	port	crates/characters/src/network.rs::Brawl::fire_packages		recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.PackageFireEnumerator	inline	crates/characters/src/network.rs::Brawl::fire_packages	starts the coroutine	recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.<PackageFireEnumerator>c__Iterator2.MoveNext	port	crates/characters/src/network.rs::Brawl::go_on_firing		recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.SetMovementAbility	inline	crates/characters/src/set_movement_ability.rs::SetMovementAbility::set_ability	hands it on	recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.get_CurrentWeaponIndex	inline	crates/game/src/elsewhere/body.rs::Game::current_weapon_index	one more than the weapon in the hand	recorded in crates/game/tests/scripts/answers.tsv#Fighting.Network
+Fighting.AddNewProjectilePackage	port	crates/game/src/network_player/packages.rs::ProjectilePackages::add_new		recorded in crates/game/tests/scripts/answers.tsv#Fighting.ProjectilePackages
+Fighting.GetProjectilePackages	port	crates/game/src/network_player/packages.rs::ProjectilePackages::get		recorded in crates/game/tests/scripts/answers.tsv#Fighting.ProjectilePackages

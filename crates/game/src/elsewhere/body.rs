@@ -113,7 +113,7 @@ impl Body for Game {
     }
 
     fn get_projectile_packages(&mut self, player: usize) -> Vec<ProjectilePackage> {
-        self.projectile_packages.remove(&player).unwrap_or_default()
+        self.projectile_packages.entry(player).or_default().get()
     }
 
     fn set_fight_state(&mut self, player: usize, state: u8) {

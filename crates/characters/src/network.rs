@@ -3,7 +3,7 @@ use sf_physics::unity::look_along;
 use sf_physics::{BodyId, Push};
 use sf_stage::Stage;
 
-use crate::weapon::NetworkShot;
+use crate::weapon::{NetworkShot, ShotBy};
 use crate::{BlockHandler, Brawl, Clips, Controller, Fighting, HealthHandler, Stance, Toss, Weapon};
 
 #[derive(Clone, Debug)]
@@ -89,7 +89,7 @@ impl Brawl {
     fn go_on_firing(&mut self, stage: &mut Stage, player: usize, mut fire: PackageFire) {
         let own = &mut self.fighters[player];
         if let Some(shot) = fire.shots.next() {
-            Weapon::shoot(own, &self.anatomy, stage, Some(shot));
+            Weapon::shoot(own, &self.anatomy, stage, ShotBy::Message(shot));
             own.fighting.package_fires.push(fire);
         } else {
             self.network_pick_up_weapon(stage, player, fire.weapon_after);
