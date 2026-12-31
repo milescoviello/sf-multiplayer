@@ -1,11 +1,10 @@
-use std::ops::Range;
-
 use glam::{Affine3A, Mat3A, Mat4, Quat, Vec3};
 use sf_maps::draw::{Art, ParticleLook, ParticleShape};
 
-use super::pieces::{Paint, paint};
+use super::pieces::{Paint, Part, paint};
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
-use super::{Drawing, Gpu};
+use super::uploads::Uploaded;
+use super::{Draw, Drawing, Gpu, RuntimeNumbers};
 use crate::particles::{Emitter, Particle};
 
 const TOWARDS_VIEWER: Vec3 = Vec3::NEG_X;
@@ -14,19 +13,21 @@ const SCREEN_HEIGHT: f32 = 20.0;
 
 struct Kind {
     paint: Paint,
+    material: usize,
+    layer: (i16, i16),
     shape: ParticleShape,
     largest: f32,
     stretch: f32,
     stretch_by_speed: f32,
-    indices: Range<u32>,
-    base_vertex: i32,
+    part: Part,
     image: wgpu::BindGroup,
 }
 
 pub struct Sparks {
     kinds: Vec<Option<Kind>>,
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
+    numbers: RuntimeNumbers,
+    vertices: Uploaded,
+    indices: Uploaded,
 }
 
 fn square() -> ([Vertex; 4], [u32; 6]) {
@@ -99,14 +100,14 @@ impl Sparks {
         let (mut vertices, mut indices) = (corners.to_vec(), order.to_vec());
         let mut kinds = Vec::new();
         for look in looks {
-            let paint =
-                look.material.filter(|_| look.enabled).and_then(|material| paint(&art.materials()[material]).ok());
+            let material = look.material.filter(|_| look.enabled);
+            let paint = material.and_then(|material| Some((material, paint(&art.materials()[material]).ok()?)));
             let mesh = look.mesh.filter(|_| look.shape == ParticleShape::Mesh);
-            let Some(paint) = paint.filter(|_| look.shape != ParticleShape::Mesh || mesh.is_some()) else {
+            let Some((material, paint)) = paint.filter(|_| look.shape != ParticleShape::Mesh || mesh.is_some()) else {
                 kinds.push(None);
                 continue;
             };
-            let (part, base_vertex) = mesh.map_or((0..order.len() as u32, 0), |mesh| {
+            let (indices_of_the_shape, base_vertex) = mesh.map_or((0..order.len() as u32, 0), |mesh| {
                 let (first, base) = (indices.len() as u32, vertices.len() as i32);
                 let mesh = &art.meshes()[mesh];
                 vertices.extend(mesh.vertices.iter().map(|vertex| Vertex {
@@ -120,40 +121,48 @@ impl Sparks {
             });
             surfaces.prepare(gpu, Surface { shading: paint.shading, mirrored: false });
             kinds.push(Some(Kind {
+                material,
+                layer: (look.layer, look.order),
                 shape: look.shape,
                 largest: look.largest_share_of_screen * SCREEN_HEIGHT,
                 stretch: look.stretch,
                 stretch_by_speed: look.stretch_by_speed,
-                indices: part,
-                base_vertex,
+                part: Part { indices: indices_of_the_shape, base_vertex },
                 image: surfaces.images.group(gpu, paint.image.map(|image| &art.images()[image])),
                 paint,
             }));
         }
         Self {
             kinds,
-            vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices)),
-            indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&indices)),
+            numbers: RuntimeNumbers::in_our_order(art),
+            vertices: gpu.buffer(wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(&vertices)).into(),
+            indices: gpu.buffer(wgpu::BufferUsages::INDEX, bytemuck::cast_slice(&indices)).into(),
         }
     }
 
-    pub fn draw<'a>(&self, drawing: &mut Drawing<'_>, emitters: impl IntoIterator<Item = (usize, &'a Emitter)>) {
-        let mut shown: Vec<(&Kind, &Emitter)> = emitters
-            .into_iter()
-            .filter(|(_, emitter)| !emitter.particles.is_empty())
-            .filter_map(|(kind, emitter)| Some((self.kinds[kind].as_ref()?, emitter)))
-            .collect();
-        shown.sort_by_key(|(kind, _)| (kind.paint.shading.is_see_through(), kind.paint.queue));
-        drawing.pass.set_vertex_buffer(0, self.vertices.slice(..));
-        drawing.pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for (kind, emitter) in shown {
+    pub fn draws<'a>(
+        &self,
+        drawing: &mut Drawing<'_>,
+        emitters: impl IntoIterator<Item = (usize, &'a Emitter)>,
+    ) -> Vec<Draw> {
+        let emitters = emitters.into_iter().filter(|(_, emitter)| !emitter.particles.is_empty());
+        let of_an_emitter = |(kind, emitter): (usize, &Emitter)| {
+            let kind = self.kinds[kind].as_ref()?;
             let instances = kind.instances(emitter);
-            let buffer = drawing.upload(&instances);
-            let pass = &mut drawing.pass;
-            pass.set_pipeline(drawing.surfaces.of(Surface { shading: kind.paint.shading, mirrored: false }));
-            pass.set_bind_group(1, &kind.image, &[]);
-            pass.set_vertex_buffer(1, buffer.slice());
-            pass.draw_indexed(kind.indices.clone(), kind.base_vertex, 0..instances.len() as u32);
-        }
+            let places = || instances.iter().map(|own| Vec3::from(own.rows.map(|row| row[3])));
+            let low = places().fold(Vec3::INFINITY, Vec3::min);
+            let high = places().fold(Vec3::NEG_INFINITY, Vec3::max);
+            Some(Draw {
+                data: self.numbers.data((kind.material, kind.paint.queue), kind.layer, (low + high) / 2.0),
+                surface: Surface { shading: kind.paint.shading, mirrored: false },
+                image: kind.image.clone(),
+                vertices: self.vertices.clone(),
+                indices: self.indices.clone(),
+                part: kind.part.clone(),
+                places: drawing.upload(&instances),
+                instances: 0..instances.len() as u32,
+            })
+        };
+        emitters.filter_map(of_an_emitter).collect()
     }
 }

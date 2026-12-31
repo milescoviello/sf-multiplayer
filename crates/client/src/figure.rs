@@ -8,6 +8,7 @@ use crate::line::Line;
 use crate::place::Placed;
 
 struct Limb {
+    layer: (i16, i16),
     through: Vec<usize>,
     width: f32,
     width_along: Curve,
@@ -15,16 +16,18 @@ struct Limb {
     cap_vertices: i32,
 }
 
-struct Head {
+pub struct Head {
     node: usize,
-    sprite: usize,
+    pub sprite: usize,
+    pub material: usize,
+    pub layer: (i16, i16),
 }
 
 pub struct Figure {
     placed: Placed,
     limbs: Vec<Limb>,
     hurt_material: Option<usize>,
-    head: Option<Head>,
+    pub head: Option<Head>,
     bodies: Vec<Option<usize>>,
 }
 
@@ -32,14 +35,7 @@ pub struct Figure {
 pub struct Outline {
     pub corners: Vec<Vec2>,
     pub triangles: Vec<[u32; 3]>,
-}
-
-impl Outline {
-    pub fn add(&mut self, other: Self) {
-        let first = self.corners.len() as u32;
-        self.corners.extend(other.corners);
-        self.triangles.extend(other.triangles.into_iter().map(|corner| corner.map(|index| index + first)));
-    }
+    pub middle: Vec2,
 }
 
 fn named(scene: &Scene, name: &str) -> Option<usize> {
@@ -56,6 +52,7 @@ impl Figure {
         let nodes = placed.with_what_is_above(needed);
         let place_of = |node: usize| nodes.binary_search(&node).ok();
         let limbs = lines.iter().map(|(_, look)| Limb {
+            layer: (look.layer, look.order),
             through: look.through.iter().filter_map(|node| place_of(*node)).collect(),
             width: look.width,
             width_along: look.width_along.clone(),
@@ -65,7 +62,9 @@ impl Figure {
         let head = head_node.and_then(|node| {
             let drawable = scene.drawables.iter().find(|drawable| drawable.node == node)?;
             let Look::Sprite(look) = &drawable.look else { return None };
-            Some(Head { node: place_of(node)?, sprite: look.sprite? })
+            let material = drawable.materials.first().copied().flatten()?;
+            let layer = (drawable.layer, drawable.order);
+            Some(Head { node: place_of(node)?, sprite: look.sprite?, material, layer })
         });
         let bodies = named(scene, "Rigidbodies").map_or_else(Vec::new, |parent| {
             let bodies = (0..scene.nodes.len()).filter(|node| scene.nodes[*node].parent == Some(parent));
@@ -87,9 +86,8 @@ impl Figure {
         })
     }
 
-    pub fn outline(&self, pose: &[Affine3A]) -> Outline {
-        let mut outline = Outline::default();
-        for limb in &self.limbs {
+    pub fn lines(&self, pose: &[Affine3A]) -> impl Iterator<Item = ((i16, i16), Outline)> {
+        self.limbs.iter().map(|limb| {
             let points: Vec<Vec2> = limb
                 .through
                 .iter()
@@ -97,20 +95,15 @@ impl Figure {
                 .collect();
             let Limb { corner_vertices, cap_vertices, .. } = *limb;
             let line = Line { points: &points, corner_vertices, cap_vertices };
-            outline.add(line.outline(|way| limb.width * evaluate(&limb.width_along, way) / 2.0));
-        }
-        outline
-    }
-
-    pub fn head_sprite(&self) -> Option<usize> {
-        self.head.as_ref().map(|head| head.sprite)
+            (limb.layer, line.outline(|way| limb.width * evaluate(&limb.width_along, way) / 2.0))
+        })
     }
 
     pub fn hurt_material(&self) -> Option<usize> {
         self.hurt_material
     }
 
-    pub fn head(&self, pose: &[Affine3A], at: Vec3) -> Option<Affine3A> {
+    pub fn head_at(&self, pose: &[Affine3A], at: Vec3) -> Option<Affine3A> {
         let mut placed = pose[self.head.as_ref()?.node];
         placed.translation = at.into();
         Some(placed)

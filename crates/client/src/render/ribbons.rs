@@ -1,13 +1,24 @@
-use glam::Mat4;
+use glam::{Mat4, Vec2, Vec3};
 use sf_maps::draw::Art;
 
-use super::pieces::{Paint, paint};
+use super::pieces::{Paint, Part, paint};
 use super::surfaces::{Instance, Surface, Surfaces, Vertex};
-use super::{Drawing, Gpu};
+use super::{Draw, Drawing, Gpu, RuntimeNumbers};
 use crate::figure::Outline;
 
 pub struct Ribbons {
     materials: Vec<Option<(Paint, wgpu::BindGroup)>>,
+    numbers: RuntimeNumbers,
+}
+
+pub fn flat(outline: &Outline) -> Vec<Vertex> {
+    let corner = |corner: &Vec2| Vertex {
+        position: [0.0, corner.y, corner.x],
+        normal: [-1.0, 0.0, 0.0],
+        color: [255; 4],
+        uv: [0.0; 2],
+    };
+    outline.corners.iter().map(corner).collect()
 }
 
 impl Ribbons {
@@ -19,25 +30,17 @@ impl Ribbons {
             let image = surfaces.images.group(gpu, paint.image.map(|image| &art.images()[image]));
             materials[*material] = Some((paint, image));
         }
-        Self { materials }
+        Self { materials, numbers: RuntimeNumbers::in_our_order(art) }
     }
 
-    pub fn draw(&self, drawing: &mut Drawing<'_>, ribbons: &[(usize, Outline)], are_see_through: bool) {
+    pub fn draws(&self, drawing: &mut Drawing<'_>, ribbons: &[(usize, Outline)]) -> Vec<Draw> {
         let rows = Mat4::IDENTITY.transpose().to_cols_array_2d();
-        for (material, outline) in ribbons {
-            let Some((paint, image)) = self.materials.get(*material).and_then(Option::as_ref) else { continue };
-            if outline.triangles.is_empty() || paint.shading.is_see_through() != are_see_through {
-                continue;
+        let of_a_ribbon = |(material, outline): &(usize, Outline)| {
+            let (paint, image) = self.materials.get(*material)?.as_ref()?;
+            if outline.triangles.is_empty() {
+                return None;
             }
-            let corner = |corner: &glam::Vec2| Vertex {
-                position: [0.0, corner.y, corner.x],
-                normal: [-1.0, 0.0, 0.0],
-                color: [255; 4],
-                uv: [0.0; 2],
-            };
-            let vertices: Vec<Vertex> = outline.corners.iter().map(corner).collect();
-            let (vertices, indices) = (drawing.upload(&vertices), drawing.upload(&outline.triangles));
-            let Paint { color, emission, uv_scale_offset, metallic_cutoff, .. } = *paint;
+            let Paint { shading, queue, color, emission, uv_scale_offset, metallic_cutoff, .. } = *paint;
             let place = Instance {
                 rows: [rows[0], rows[1], rows[2]],
                 color,
@@ -46,14 +49,17 @@ impl Ribbons {
                 metallic_cutoff,
                 is_batched: 0,
             };
-            let place = drawing.upload(&[place]);
-            let pass = &mut drawing.pass;
-            pass.set_pipeline(drawing.surfaces.of(Surface { shading: paint.shading, mirrored: false }));
-            pass.set_bind_group(1, image, &[]);
-            pass.set_vertex_buffer(0, vertices.slice());
-            pass.set_vertex_buffer(1, place.slice());
-            pass.set_index_buffer(indices.slice(), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..outline.triangles.len() as u32 * 3, 0, 0..1);
-        }
+            Some(Draw {
+                data: self.numbers.data((*material, queue), (0, 0), Vec3::new(0.0, outline.middle.y, outline.middle.x)),
+                surface: Surface { shading, mirrored: false },
+                image: image.clone(),
+                vertices: drawing.upload(&flat(outline)),
+                indices: drawing.upload(&outline.triangles),
+                part: Part { indices: 0..outline.triangles.len() as u32 * 3, base_vertex: 0 },
+                places: drawing.upload(&[place]),
+                instances: 0..1,
+            })
+        };
+        ribbons.iter().filter_map(of_a_ribbon).collect()
     }
 }

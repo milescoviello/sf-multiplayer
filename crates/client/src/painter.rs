@@ -17,15 +17,14 @@ use crate::particles::Emitter;
 use crate::place::Placed;
 use crate::post_processing::ScreenEffects;
 use crate::render::{
-    Camera, DEPTH_FORMAT, Figures, Finisher, Frame, Gpu, Player, Props, Recording, Ribbons, RuntimeNumbers,
-    SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
+    Camera, DEPTH_FORMAT, Draw, Drawing, Figures, Finisher, Frame, Gpu, Player, Props, Recording, RenderObjectData,
+    Ribbons, RuntimeNumbers, SCENE_FORMAT, Sheets, Sparks, Stage, Surfaces, Target, view_of,
 };
 use crate::shots::{shot_part_models, volleys};
 use crate::swarm::Swarm;
-use crate::view::{self, View};
+use crate::view::View;
 use crate::weapons::Model;
 
-const ORDER_OF_THE_PLAYERS: i16 = 0;
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 0.184_313_73, g: 0.184_313_73, b: 0.184_313_73, a: 0.0 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +84,11 @@ pub struct Weaponry {
     pub pictures: Pictures,
     pub wings: Vec<Scene>,
     pub camera_rig: Scene,
+}
+
+enum Thing<'a> {
+    Draw(Draw),
+    Canvas(&'a [Sheet]),
 }
 
 struct Targets {
@@ -302,7 +306,7 @@ impl Painter {
         map.stage.slide(map.slid, &map.background);
     }
 
-    pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: Loose<'_>) -> Recording {
+    pub fn paint(&mut self, size: [u32; 2], players: &[Player], loose: &Loose<'_>) -> Recording {
         let mut recording = self.finisher.begin(&self.gpu);
         if self.targets.as_ref().is_none_or(|held| held.scene.size() != size) {
             self.targets = Some(Targets {
@@ -323,61 +327,16 @@ impl Painter {
         let noise = loose.noise.unwrap_or_else(|| PictureNoise::drawn(&mut self.random));
         let aspect = size[0] as f32 / size[1] as f32;
         let clip_from_world = turned_over(self.view.clip_from_world(aspect));
-        let (gpu, surfaces, figures) = (&self.gpu, &self.surfaces, &self.figures);
+        let (gpu, surfaces) = (&self.gpu, &self.surfaces);
         let frame = Frame { clip_from_world, background: wgpu::LoadOp::Clear(BACKGROUND), targets: [scene, depth] };
-        let (props, shot_sparks, ribbons, sheets) = (&self.props, &self.shot_sparks, &self.ribbons, &self.sheets);
-        let canvases = loose.sheets.iter().filter(|canvas| !canvas.is_empty());
-        let (mut behind, in_front): (Vec<_>, Vec<_>) =
-            canvases.map(|canvas| (middle_of(canvas), canvas)).partition(|(middle, _)| middle.x > 0.0);
-        behind.sort_by(|(a, _), (b, _)| view::depth(*b).total_cmp(&view::depth(*a)));
-        let players: Vec<_> = figures.iter().flat_map(|figures| players.iter().map(|one| figures.pose(one))).collect();
         {
             let drawing = &mut self.camera.begin((gpu, surfaces), frame, &mut recording);
-            if let Some(ribbons) = ribbons {
-                ribbons.draw(drawing, &loose.ribbons, false);
-            }
-            let mut drawn = 0;
-            for (middle, canvas) in behind {
-                if let Some(map) = &self.map {
-                    let next = map.stage.first_drawn_after_a_canvas(-view::depth(middle));
-                    map.stage.draw(drawing, drawn..next);
-                    drawn = next;
-                }
-                if let Some(sheets) = sheets {
-                    sheets.draw(drawing, canvas, (clip_from_world, size));
-                }
-            }
-            if let Some(map) = &self.map {
-                map.stage.draw(drawing, drawn..u32::MAX);
-            }
-            if let Some(props) = props {
-                props.draw(drawing, &loose.models, |order| order <= ORDER_OF_THE_PLAYERS);
-            }
-            if let Some(ribbons) = ribbons {
-                ribbons.draw(drawing, &loose.ribbons, true);
-            }
-            if let Some(Map { sparks, swarm, .. }) = self.map.as_ref().filter(|_| self.draws_particles) {
-                sparks.draw(drawing, swarm.emitters.iter().enumerate());
-            }
-            if let Some(sparks) = shot_sparks.as_ref().filter(|_| self.draws_particles) {
-                sparks.draw(drawing, loose.emitters);
-            }
-            if let Some(figures) = figures {
-                figures.draw(drawing, &players);
-            }
-            if let Some(props) = props {
-                props.draw(drawing, &loose.models, |order| order > ORDER_OF_THE_PLAYERS);
-            }
-            if let Some(sheets) = sheets {
-                for (_, canvas) in in_front {
-                    sheets.draw(drawing, canvas, (clip_from_world, size));
-                }
-            }
+            self.draw_the_scene(drawing, players, loose, (clip_from_world, size));
         }
         if self.shown == Shown::Screen {
             let effects = if self.is_blurred { &mut self.blurred_effects } else { &mut self.main_effects };
             effects.on_render_image(gpu, &mut recording, scene, screen, noise.main_camera);
-            if let Some(sheets) = sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
+            if let Some(sheets) = self.sheets.as_ref().filter(|_| !loose.menu.is_empty()) {
                 let clip_from_menu = turned_over(View::clip_from_menu(aspect));
                 let frame =
                     Frame { clip_from_world: clip_from_menu, background: wgpu::LoadOp::Load, targets: [screen, depth] };
@@ -387,6 +346,42 @@ impl Painter {
             self.menu_effects.on_render_image(gpu, &mut recording, screen, finished, noise.camera_pause);
         }
         recording
+    }
+
+    fn draw_the_scene(
+        &self,
+        drawing: &mut Drawing<'_>,
+        players: &[Player],
+        loose: &Loose<'_>,
+        seen_by: (Mat4, [u32; 2]),
+    ) {
+        let mut draws = self.ribbons.as_ref().map_or_else(Vec::new, |own| own.draws(drawing, &loose.ribbons));
+        draws.extend(self.props.iter().flat_map(|own| own.draws(drawing, &loose.models)));
+        draws.extend(self.figures.iter().flat_map(|own| own.draws(drawing, players)));
+        if self.draws_particles {
+            let map = self.map.iter();
+            draws.extend(map.flat_map(|map| map.sparks.draws(drawing, map.swarm.emitters.iter().enumerate())));
+            let shots = self.shot_sparks.iter();
+            draws.extend(shots.flat_map(|own| own.draws(drawing, loose.emitters.iter().copied())));
+        }
+        let mut things: Vec<_> = draws.into_iter().map(|draw| (draw.data, Thing::Draw(draw))).collect();
+        let canvases = loose.sheets.iter().filter(|canvas| !canvas.is_empty());
+        things.extend(canvases.map(|canvas| (RenderObjectData::of_a_canvas(middle_of(canvas)), Thing::Canvas(canvas))));
+        things.sort_by(|(a, _), (b, _)| a.in_the_order_of_drawing(b));
+        let mut stage = self.map.as_ref().map(|map| (&map.stage, map.stage.begin(drawing)));
+        for (data, thing) in &things {
+            if let Some((stage, so_far)) = &mut stage {
+                stage.draw_what_comes_before(data, drawing, so_far);
+            }
+            match (thing, &self.sheets) {
+                (Thing::Draw(draw), _) => drawing.draw(draw),
+                (Thing::Canvas(canvas), Some(sheets)) => sheets.draw(drawing, canvas, seen_by),
+                (Thing::Canvas(_), None) => {}
+            }
+        }
+        if let Some((stage, so_far)) = &mut stage {
+            stage.draw_the_rest(drawing, so_far);
+        }
     }
 
     pub fn wait(&mut self) {

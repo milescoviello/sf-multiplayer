@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use crate::unity::{LocalPointer, Reader, Result};
 
 pub struct Texturing {
@@ -9,6 +11,8 @@ pub struct Texturing {
 pub struct Material {
     pub name: String,
     pub shader: String,
+    pub(super) at: (Rc<str>, i64),
+    pub(super) shader_at: (Rc<str>, i64),
     pub keywords: Vec<String>,
     pub queue: Option<u32>,
     pub images: Vec<(String, Texturing)>,

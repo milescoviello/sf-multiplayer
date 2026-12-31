@@ -52,6 +52,7 @@ pub fn label() -> Label {
         line_spacing: 0.0,
         fits_between: None,
         color: [1.0; 4],
+        has_extra_padding: false,
         is_bold: false,
         is_italic: false,
         along: Along::Left,

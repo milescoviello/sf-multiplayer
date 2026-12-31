@@ -302,7 +302,7 @@ impl Open {
         self.window.request_redraw();
     }
 
-    fn save(&mut self, path: &Path, players: &[Player], loose: Loose<'_>) -> Result<(), Box<dyn Error>> {
+    fn save(&mut self, path: &Path, players: &[Player], loose: &Loose<'_>) -> Result<(), Box<dyn Error>> {
         let size = [self.config.width, self.config.height];
         let target = self.painter.gpu.target(size, self.config.format);
         let recording = self.painter.paint(size, players, loose);
@@ -311,7 +311,7 @@ impl Open {
         Ok(())
     }
 
-    fn paint(&mut self, players: &[Player], loose: Loose<'_>) {
+    fn paint(&mut self, players: &[Player], loose: &Loose<'_>) {
         let recording = self.painter.paint([self.config.width, self.config.height], players, loose);
         self.painter.wait();
         let frame = match self.surface.get_current_texture() {
@@ -501,7 +501,7 @@ impl Viewer {
         }
         let (Some(open), Some((view, game))) = (&mut self.open, played(&mut self.online, &mut self.local_match)) else {
             if let Some(open) = &mut self.open {
-                open.paint(&[], Loose { menu, sheets: room, ..Loose::default() });
+                open.paint(&[], &Loose { menu, sheets: room, ..Loose::default() });
             }
             self.end_of_frame();
             return Ok(());
@@ -531,9 +531,9 @@ impl Viewer {
         self.frames_drawn += 1;
         if let Some(album) = self.album.as_ref().filter(|album| album.frames.contains(&self.frames_drawn)) {
             let picture = album.folder.join(format!("{}.png", self.frames_drawn));
-            open.save(&picture, &view.players_shown(game), loose())?;
+            open.save(&picture, &view.players_shown(game), &loose())?;
         }
-        open.paint(&view.players_shown(game), loose());
+        open.paint(&view.players_shown(game), &loose());
         self.end_of_frame();
         self.do_what_the_loading_screen_asks(&asked)
     }

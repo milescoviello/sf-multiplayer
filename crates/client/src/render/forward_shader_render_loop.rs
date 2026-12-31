@@ -1,8 +1,11 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
+use glam::Vec3;
 use sf_maps::draw::Art;
 use xxhash_rust::xxh32::xxh32;
+
+use crate::view::depth;
 
 const HASH_SEED: u32 = 0x8f37_154b;
 const MAIN_TEX: u32 = 0x7d;
@@ -27,15 +30,27 @@ pub struct RenderObjectData {
 }
 
 impl RenderObjectData {
-    pub fn is_drawn_after_a_canvas(&self, distance: f32) -> bool {
-        const LAYER: (i16, i16) = (0, 0);
-        const QUEUE: u32 = 3000;
-        let place = (self.layer, self.queue).cmp(&(LAYER, QUEUE)).then(self.distance.total_cmp(&distance));
-        self.queue > LAST_OPAQUE_QUEUE && place.is_gt()
+    pub fn of_a_canvas(middle: Vec3) -> Self {
+        Self {
+            node: usize::MAX,
+            material_index: 0,
+            layer: (0, 0),
+            queue: 3000,
+            distance: -depth(middle),
+            shader: i32::MAX,
+            material: 0,
+            mesh: 0,
+        }
+    }
+
+    pub fn in_the_order_of_drawing(&self, other: &Self) -> Ordering {
+        let is_see_through = |own: &Self| own.queue > LAST_OPAQUE_QUEUE;
+        let compare = if is_see_through(self) { back_to_front } else { front_to_back };
+        is_see_through(self).cmp(&is_see_through(other)).then_with(|| compare(self, other))
     }
 }
 
-// The engine hands these out as it loads things and draws by them at equal depth, so what lies on top there depends on
+// The engine hands these out as it loads things and draws by them at equal depth. Those of a map's own files depend on
 // which levels the game loaded before.
 #[derive(Default)]
 pub struct RuntimeNumbers {
@@ -46,20 +61,20 @@ pub struct RuntimeNumbers {
 
 impl RuntimeNumbers {
     pub fn in_our_order(art: &Art) -> Self {
-        let mut shaders: Vec<&str> = Vec::new();
-        let materials = art.materials().iter().enumerate().map(|(index, material)| {
-            let shader = shaders.iter().position(|shader| *shader == material.shader).unwrap_or_else(|| {
-                shaders.push(&material.shader);
-                shaders.len() - 1
-            });
-            (index, (shader as i32 + 1, index as u32 + 1))
-        });
+        let materials = art.shaders_and_materials_as_the_game_numbers_them().into_iter().enumerate();
         let count = |things: usize| (0..things).map(|index| (index, index as u32 + 1)).collect();
         Self { materials: materials.collect(), meshes: count(art.meshes().len()), textures: count(art.images().len()) }
     }
 
     pub fn material(&self, index: usize) -> (i32, u32) {
         self.materials.get(&index).copied().unwrap_or_default()
+    }
+
+    pub fn data(&self, (material, queue): (usize, u32), layer: (i16, i16), middle: Vec3) -> RenderObjectData {
+        let (shader, number) = self.material(material);
+        let (node, material_index, mesh) = (usize::MAX, 0, 0);
+        let distance = -depth(middle);
+        RenderObjectData { node, material_index, layer, queue, distance, shader, material: number << 20, mesh }
     }
 
     pub fn mesh(&self, index: usize) -> u32 {
@@ -100,7 +115,9 @@ pub fn back_to_front(a: &RenderObjectData, b: &RenderObjectData) -> Ordering {
 mod tests {
     use std::cmp::Ordering;
 
-    use super::{RenderObjectData, back_to_front, front_to_back, sprite_properties_hash};
+    use glam::Vec3;
+
+    use super::{RenderObjectData, RuntimeNumbers, back_to_front, front_to_back, sprite_properties_hash};
 
     const SPRITE: RenderObjectData = RenderObjectData {
         node: 0,
@@ -117,9 +134,25 @@ mod tests {
     fn a_canvas_is_drawn_after_what_is_behind_its_middle_and_before_what_is_nearer() {
         let mud = RenderObjectData { queue: 2000, ..SPRITE };
         let bush_in_front = RenderObjectData { layer: (0, 1), distance: -20.0, ..SPRITE };
-        let after = |data: RenderObjectData, canvas: f32| data.is_drawn_after_a_canvas(canvas);
-        assert_eq!([after(SPRITE, -12.6), after(SPRITE, -9.0), after(mud, -12.6)], [true, false, false]);
-        assert!(after(bush_in_front, -12.6), "a higher order counts more than the distance");
+        let after = |data: RenderObjectData, canvas: f32| {
+            let canvas = RenderObjectData::of_a_canvas(Vec3::X * canvas);
+            data.in_the_order_of_drawing(&canvas).is_gt()
+        };
+        assert_eq!([after(SPRITE, 2.6), after(SPRITE, -1.0), after(mud, 2.6)], [true, false, false]);
+        assert!(after(bush_in_front, 2.6), "a higher order counts more than the distance");
+    }
+
+    #[test]
+    fn stones_cover_the_feet_behind_them_and_a_line_covers_the_head_of_another() {
+        let [head, blue, red, hurt] = [0, 1, 2, 3];
+        let materials = [(head, (1, 1)), (blue, (1, 5)), (red, (1, 6)), (hurt, (2, 4))].into();
+        let numbers = RuntimeNumbers { materials, ..RuntimeNumbers::default() };
+        let at = |material, queue, x| numbers.data((material, queue), (0, 0), Vec3::X * x);
+        let stone = at(head, 3000, -0.68);
+        let in_order = [at(hurt, 2000, 0.0), at(head, 3000, 0.0), at(blue, 3000, 0.0), at(red, 3000, 0.0), stone];
+        for pair in in_order.windows(2) {
+            assert_eq!(pair[0].in_the_order_of_drawing(&pair[1]), Ordering::Less, "{pair:?}");
+        }
     }
 
     #[test]

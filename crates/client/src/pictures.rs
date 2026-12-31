@@ -41,22 +41,17 @@ pub fn save(art: Art, folder: PathBuf, levels: Vec<u32>) -> Result<(), Box<dyn E
 }
 
 pub fn recorded_numbers(table: &str, art: &Art, scene: &Scene) -> Result<RuntimeNumbers, Box<dyn Error>> {
-    let mut numbers = RuntimeNumbers::default();
+    let mut numbers = RuntimeNumbers::in_our_order(art);
     let lines: Vec<Vec<&str>> = table.lines().map(|line| line.split('\t').collect()).collect();
     if lines.len() != scene.drawables.len() {
         return Err(format!("{} objects in the recording, {} in the level", lines.len(), scene.drawables.len()).into());
     }
     for (line, drawable) in lines.iter().zip(&scene.drawables) {
-        let [name, materials, mesh, texture, hash] = line[..] else {
+        let [name, _, mesh, texture, hash] = line[..] else {
             return Err("a line without its five parts".into());
         };
         if name != scene.nodes[drawable.node].name {
             return Err(format!("{name} in the recording, {} in the level", scene.nodes[drawable.node].name).into());
-        }
-        for (own, recorded) in drawable.materials.iter().zip(materials.split(',')) {
-            if let (Some(own), Some((shader, material))) = (own, recorded.split_once(' ')) {
-                numbers.materials.insert(*own, (shader.parse()?, material.parse::<i32>()? as u32));
-            }
         }
         match &drawable.look {
             Look::Mesh(Some(own)) if mesh != "-" => {
@@ -116,7 +111,7 @@ impl Pictures {
         open.painter.step(0.0);
         for (name, shown) in STAGES {
             open.painter.shown = shown;
-            let recording = open.painter.paint(SIZE, &[], Loose::default());
+            let recording = open.painter.paint(SIZE, &[], &Loose::default());
             open.painter.keep_in(&open.target, recording);
             let pixels = picture::pixels(&open.painter.gpu, &open.target)?;
             picture::save(&self.folder.join(format!("{level}-{name}.png")), SIZE, &pixels)?;

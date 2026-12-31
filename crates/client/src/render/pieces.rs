@@ -6,9 +6,7 @@ use sf_maps::draw::{Art, Drawable, Look, Material, Mesh};
 use sf_stage::Materials;
 
 use super::Gpu;
-use super::forward_shader_render_loop::{
-    LAST_OPAQUE_QUEUE, RenderObjectData, RuntimeNumbers, back_to_front, front_to_back, sprite_properties_hash,
-};
+use super::forward_shader_render_loop::{RenderObjectData, RuntimeNumbers, sprite_properties_hash};
 use super::surfaces::{Instance, Shading, Surface, Surfaces, Vertex};
 use crate::back_ground::Color;
 use crate::view::depth;
@@ -39,6 +37,7 @@ pub struct Item {
     pub node: usize,
     pub shown_with: Option<Switched>,
     pub flip: Vec3,
+    pub middle: Vec3,
     pub surface: Surface,
     pub image: Option<usize>,
     pub part: Part,
@@ -263,6 +262,7 @@ impl<'a> Builder<'a> {
                 return;
             }
         };
+        let middle = world.transform_point3(shape.center);
         let world = world * Affine3A::from_scale(shape.flip);
         let tinted = paint.shading == Shading::Sprite;
         let color = std::array::from_fn(|part| paint.color[part] * if tinted { shape.tint[part] } else { 1.0 });
@@ -270,6 +270,7 @@ impl<'a> Builder<'a> {
             node: drawable.node,
             shown_with: None,
             flip: shape.flip,
+            middle,
             surface: Surface { shading: paint.shading, mirrored: world.matrix3.determinant() < 0.0 },
             image: shape.image.or(paint.image),
             part: shape.part,
@@ -286,7 +287,7 @@ impl<'a> Builder<'a> {
                 material_index: shape.material_index,
                 layer: (drawable.layer, drawable.order),
                 queue: paint.queue,
-                distance: -depth(world.transform_point3(shape.center)),
+                distance: -depth(middle),
                 shader,
                 material: material_number << 20 | shape.sprite.map_or(0, |sprite| sprite.properties & 0xf_ffff),
                 mesh: shape.mesh,
@@ -299,13 +300,7 @@ impl<'a> Builder<'a> {
 }
 
 pub fn sort(items: &mut [Item]) {
-    items.sort_by(|a, b| {
-        let see_through = |item: &Item| item.data.queue > LAST_OPAQUE_QUEUE;
-        see_through(a).cmp(&see_through(b)).then_with(|| {
-            let compare = if see_through(a) { back_to_front } else { front_to_back };
-            compare(&a.data, &b.data)
-        })
-    });
+    items.sort_by(|a, b| a.data.in_the_order_of_drawing(&b.data));
     let kind = |item: &Item| item.sprite.map(|sprite| (item.surface, item.data.material, sprite.properties));
     for together in items.chunk_by_mut(|a, b| a.sprite.is_some() && kind(a) == kind(b)) {
         let first =
@@ -317,7 +312,7 @@ pub fn sort(items: &mut [Item]) {
 }
 
 #[derive(Default)]
-pub struct ImageGroups(HashMap<Option<usize>, wgpu::BindGroup>);
+pub struct ImageGroups(pub HashMap<Option<usize>, wgpu::BindGroup>);
 
 impl ImageGroups {
     pub fn of(gpu: &Gpu, surfaces: &mut Surfaces, art: &Art, items: &[Item]) -> Self {

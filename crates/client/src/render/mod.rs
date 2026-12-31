@@ -1,3 +1,4 @@
+mod draw;
 mod figures;
 mod finisher;
 mod forward_shader_render_loop;
@@ -14,15 +15,16 @@ mod uploads;
 
 use std::error::Error;
 
+pub use draw::Draw;
 pub use figures::{Figures, Player};
 pub use finisher::Finisher;
-pub use forward_shader_render_loop::{RuntimeNumbers, sprite_properties_hash};
+pub use forward_shader_render_loop::{RenderObjectData, RuntimeNumbers, sprite_properties_hash};
 pub use images::upload;
 pub use props::Props;
 pub use ribbons::Ribbons;
 pub use sheets::Sheets;
 pub use sparks::Sparks;
-pub use stage::{Camera, Frame, Stage};
+pub use stage::{Camera, DrawnSoFar, Frame, Stage};
 pub use surfaces::Surfaces;
 pub use uploads::{Drawing, Recording, Uploads};
 

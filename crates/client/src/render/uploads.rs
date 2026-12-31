@@ -25,6 +25,7 @@ pub struct Recording {
     pub uploads: Uploads,
 }
 
+#[derive(Clone)]
 pub struct Uploaded {
     buffer: wgpu::Buffer,
     range: Range<u64>,
@@ -35,6 +36,12 @@ pub struct Drawing<'a> {
     pub surfaces: &'a Surfaces,
     pub uploads: &'a mut Uploads,
     pub pass: wgpu::RenderPass<'a>,
+}
+
+impl From<wgpu::Buffer> for Uploaded {
+    fn from(buffer: wgpu::Buffer) -> Self {
+        Self { range: 0..buffer.size(), buffer }
+    }
 }
 
 impl Uploaded {

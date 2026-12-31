@@ -73,6 +73,7 @@ impl Playing {
 fn local_match() -> Playing {
     let props = Props {
         colors: vec![[1.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0]],
+        materials: vec![0],
         shots: Shots::new(&[], &Pictures::default(), GRAVITY),
         devices: Devices::new(std::iter::empty(), 0, GRAVITY),
         gestures: Gestures::new(&Scene::default(), 0, GRAVITY),

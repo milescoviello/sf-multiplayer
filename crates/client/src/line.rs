@@ -131,7 +131,9 @@ impl Line<'_> {
         let facing_one_way =
             |last: u32| if last.is_multiple_of(2) { [last - 1, last - 2, last] } else { [last - 2, last - 1, last] };
         let triangles = (2..corners.len() as u32).map(facing_one_way).collect();
-        Outline { corners, triangles }
+        let low = self.points.iter().copied().fold(Vec2::INFINITY, Vec2::min);
+        let high = self.points.iter().copied().fold(Vec2::NEG_INFINITY, Vec2::max);
+        Outline { corners, triangles, middle: (low + high) / 2.0 }
     }
 }
 

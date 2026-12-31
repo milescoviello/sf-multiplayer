@@ -3,6 +3,14 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: the right thing in front
+
+- In the client without Unity players, weapons, trails, sparks, texts and the map are drawn in one order, that of the
+  game: grass and stones cover the feet that stand behind them, and where two fighters overlap the same one is in front.
+- The lines of a fighter who was just hit are solid, as in the game.
+- Letters no longer have a faint edge at the left of some of their stems.
+- The name of a map comes and goes in the same frames as in the game. It was one frame early.
+
 ## 2026-12-31: bots that play as well in the window as in training
 
 - A bot that thinks ahead moved the other fighter in its thoughts when it played in a window, and lost every round. It now
@@ -13,6 +21,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 - Trainings meet rivals that each have their own style, among them one that shoots from afar. They save the mean of the last
   rounds, which is much stronger than the newest one, and make 2.5 times as many decisions a second.
 - `sf-client GAME_DATA --bots FOLDER me-think` writes the rounds down, to see how a player wins.
+
 ## 2026-12-31: presents are wrapped
 
 - In the client without Unity a weapon that falls on a Christmas map is a box in one of several papers that tips over and
