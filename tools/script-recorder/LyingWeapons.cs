@@ -26,7 +26,7 @@ static partial class Fighters
         Func<Vector3> sphere = Chat.InsideTheSphere;
         Chat.InsideTheSphere = Objects.InsideTheSphere;
         Engine.On("Rigidbody::INTERNAL_CALL_MovePosition", new Move((own, to) => ((Rigidbody)Engine.At(own)).transform.position = Objects.Read(to)));
-        Engine.On("Rigidbody::set_isKinematic", new Switch((own, on) => told.Say("stands still", on != 0)));
+        Objects.StandsStill = (own, on) => told.Say("stands still", on);
         Texts.Meets = (from, along, into) => MeetTheGround(Objects.Read(from), into);
         Moving.Pushed = Gather;
         Action[] undo =

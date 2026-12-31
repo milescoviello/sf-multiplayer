@@ -16,7 +16,12 @@ static partial class MapScripts
     delegate void Switch(IntPtr own, byte on);
     delegate void AskOffset(IntPtr own, int name, IntPtr offset);
 
-    public static void Begin() => Engine.On("Collider::set_enabled", new Switch((own, on) => Switched[Engine.At(own)] = on != 0));
+    public static void Begin()
+    {
+        Engine.On("Collider::set_enabled", new Switch((own, on) => Switched[Engine.At(own)] = on != 0));
+        Engine.On("ConstantForce::INTERNAL_get_force", new Give((own, value) => Objects.Write(value, constantForce)));
+        Engine.On("ConstantForce::INTERNAL_set_force", new Give((own, value) => constantForce = Objects.Read(value)));
+    }
 
     static void RecordPlatforms()
     {

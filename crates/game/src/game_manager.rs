@@ -9,9 +9,12 @@ use sf_physics::script::clamp;
 use crate::controller_handler::Device;
 use crate::elsewhere::OnScreen;
 use crate::game::{Game, Happening};
-use crate::map_wrapper::MapWrapper;
+use crate::map_wrapper::{MapType, MapWrapper};
 use crate::options_holder::WeaponsSpawn;
 use crate::travel::{Maps, Moving, Routine};
+
+#[cfg(test)]
+mod end_of_a_round;
 
 const FIRST_SCENE: u32 = 0;
 
@@ -39,7 +42,7 @@ pub struct GameManager {
     has_shown_the_win_text: bool,
     count_down: CountDown,
     pub is_wait_text_shown: bool,
-    playing_countdown: bool,
+    pub(crate) playing_countdown: bool,
 }
 
 impl GameManager {
@@ -228,7 +231,10 @@ impl Game {
 
     fn count_the_kill(&mut self, player: usize) {
         let damager = self.brawl.fighters[player].controller.damager;
-        let Some(damager) = damager.filter(|damager| self.controller_handler.player(*damager).is_some()) else {
+        let is_a_player = |damager: &usize| {
+            self.controller_handler.player(*damager).is_some() && !self.brawl.fighters[*damager].controller.is_ai
+        };
+        let Some(damager) = damager.filter(is_a_player) else {
             self.brawl.fighters[player].stats.suicides += 1;
             return;
         };
@@ -256,6 +262,8 @@ impl Game {
         let index_of_winner = winner.map_or(NOBODY_WINS, |winner| winner.player_id as u8);
         self.manager.last_winner = controller;
         self.multiplayer_manager.change_map(&next_level, index_of_winner);
+        let is_custom_match = self.manager.last_map_number.map_type == MapType::CustomOnline as u8;
+        self.happened.push(Happening::MatchEnds { is_network_match: true, is_custom_match });
         Some(())
     }
 
@@ -332,6 +340,10 @@ impl Game {
         if let Some(winner) = winner {
             self.crown.set_new_king(Some(winner));
         }
+        let is_custom_match = self.manager.last_map_number.map_type;
+        let is_custom_match =
+            [MapType::CustomLocal, MapType::CustomOnline].iter().any(|own| *own as u8 == is_custom_match);
+        self.happened.push(Happening::MatchEnds { is_network_match: false, is_custom_match });
     }
 
     pub(crate) fn network_all_players_died_but_one(&mut self, next: MapWrapper, winner: Option<usize>) {
@@ -388,6 +400,9 @@ impl Game {
         self.manager.random_weapon_counter += self.manager.extra_spawn_weapon_time;
         self.manager.seconds_before_suddendeath = SECONDS_BEFORE_SUDDENDEATH;
         self.start_map_sequence(next, move_players);
+        if self.is_network_match() {
+            self.happened.push(Happening::OffersToSubscribe);
+        }
     }
 
     fn on_match_ended(&mut self) {

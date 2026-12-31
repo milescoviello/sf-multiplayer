@@ -252,3 +252,6 @@ ScaleRandomGameObjects	60	4894a813ebac5a0b
 DisableIfPlayed	10	f0b34531191795e9
 SetTargetFrameRate	20	ffa71be79985d09c
 CameraColor	60	e4989c93fce4849d
+GameManager.KillPlayer	400	729ff2e14d481995
+GameManager.NetworkAllPlayersDiedButOne	100	3fcdeb27d2fe9c6c
+GameManager.StartMapSequence	8	f5d9dd4695b40b60

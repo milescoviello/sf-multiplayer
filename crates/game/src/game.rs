@@ -20,6 +20,7 @@ use crate::host_lever_handler::{HostLeverHandler, host_lever_in};
 use crate::level_selection::LevelSelection;
 use crate::map_info_syncable_base::MapInfoSyncableBase;
 use crate::map_selection_handler::MapSelectionHandler;
+use crate::map_wrapper::MapWrapper;
 use crate::matchmaking_handler;
 use crate::multiplayer_manager::elsewhere::ConnectionErrorType;
 use crate::multiplayer_manager::{MultiplayerManager, Shared, joining};
@@ -59,6 +60,9 @@ pub enum Happening {
     MapComes,
     MapInfoHides,
     ReadyUp,
+    MatchEnds { is_network_match: bool, is_custom_match: bool },
+    OffersToSubscribe,
+    MapInfoChanges { map: MapWrapper },
     Counts { digit: usize },
     LeftATrail { player: usize, moved_by: Vec3 },
     OnScreen(OnScreen),

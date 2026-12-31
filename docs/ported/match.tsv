@@ -1,28 +1,28 @@
 GameManager..ctor	inline	crates/game/src/game_manager.rs::GameManager::new	the values a script starts with	alike in matches/three-maps-manager
-GameManager.Awake	inline	crates/game/src/game.rs::Game::new	finds the other parts of the game
-GameManager.Start	inline	crates/game/src/game.rs::Game::new	finds the other parts of the game
+GameManager.Awake	inline	crates/game/src/game.rs::Game::new	finds the other parts of the game	alike in matches/three-maps-manager
+GameManager.Start	inline	crates/game/src/game.rs::Game::new	finds the other parts of the game	alike in matches/three-maps-manager
 GameManager.Update	port	crates/game/src/game_manager.rs::Game::update_the_manager		recorded in crates/game/tests/scripts/answers.tsv#GameManager.Update
 GameManager.AllButOnePlayersDied	port	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 GameManager.EnableObjects	port	crates/game/src/game_manager.rs::Game::enable_objects		alike in matches/three-maps-manager
 GameManager.DissarmPlayers	port	crates/game/src/travel.rs::Game::disarm_players
-GameManager.KillPlayer	own	crates/game/src/game_manager.rs::Game::kill_player	missing: what the host sends to Unity Analytics
-GameManager.LoadMap	own	crates/game/src/travel.rs::Game::load_map_courotine	missing: a proof for maps from the level editor
-GameManager.<LoadMap>c__Iterator1.MoveNext	own	crates/game/src/travel.rs::Game::load_map	missing: a proof for maps from the level editor
+GameManager.KillPlayer	port	crates/game/src/game_manager.rs::Game::kill_player	with count_the_kill and change_the_map_for_everyone	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
+GameManager.LoadMap	port	crates/game/src/travel.rs::Game::load_map_courotine	a map from the level editor is there one frame later than in the game, before anything can meet it	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.<LoadMap>c__Iterator1.MoveNext	port	crates/game/src/travel.rs::Game::load_map		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.LoadMapCourotine	port	crates/game/src/travel.rs::Game::load_map_courotine		alike in matches/three-maps-manager
 GameManager.OnLevelFinishedLoading	inline	crates/game/src/travel.rs::Game::load_the_scene_asked_for		alike in matches/three-maps-manager
-GameManager.MovePlayer	port	crates/game/src/travel.rs::Game::go_on_moving	the part for a network match has tests
-GameManager.<MovePlayer>c__Iterator6.MoveNext	port	crates/game/src/travel.rs::Game::go_on_moving	the part for a network match has tests
-GameManager.PrepareMapForTravel	port	crates/game/src/travel.rs::Game::let_the_map_go	the part for a network match has tests
-GameManager.<PrepareMapForTravel>c__Iterator3.MoveNext	port	crates/game/src/travel.rs::Game::let_the_map_go	with hide_the_map_info and let_the_players_go; the part for a network match has tests
+GameManager.MovePlayer	port	crates/game/src/travel.rs::Game::go_on_moving	where the players fly: alike in matches/three-maps-manager	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.<MovePlayer>c__Iterator6.MoveNext	port	crates/game/src/travel.rs::Game::go_on_moving	where the players fly: alike in matches/three-maps-manager	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.PrepareMapForTravel	port	crates/game/src/travel.rs::Game::let_the_map_go		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.<PrepareMapForTravel>c__Iterator3.MoveNext	port	crates/game/src/travel.rs::Game::let_the_map_go	with hide_the_map_info and let_the_players_go	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.RemoveMap	port	crates/game/src/travel.rs::Game::remove_map		alike in matches/three-maps-manager
 GameManager.<RemoveMap>c__Iterator2.MoveNext	port	crates/game/src/travel.rs::Game::remove_map	a coroutine	alike in matches/three-maps-manager
-GameManager.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player	
+GameManager.RemovePlayer	inline	crates/game/src/controller_handler.rs::Game::remove_player		recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 GameManager.ReviveAllPlayers	port	crates/game/src/game_manager.rs::Game::revive_all_players		alike in matches/three-maps-manager
-GameManager.RevivePlayer	port	crates/game/src/game_manager.rs::Game::revive_player	who died just before a network match goes on has a test
+GameManager.RevivePlayer	port	crates/game/src/game_manager.rs::Game::revive_player		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.SpawnRandomWeapon	port	crates/game/src/game_manager.rs::Game::spawn_random_weapon	the host side calls MultiplayerManager.SpawnWeapon	alike in matches/three-maps-manager
 GameManager.StartMapSequence	inline	crates/game/src/travel.rs::Game::start_map_sequence	starts the coroutine	alike in matches/three-maps-manager
-GameManager.<StartMapSequence>c__Iterator0.MoveNext	own	crates/game/src/travel.rs::Game::go_on_with_the_sequence	missing: the players' names over the map
-GameManager.StartMatch	own	crates/game/src/game_manager.rs::Game::start_match	missing: the offer to subscribe to a map of the workshop
+GameManager.<StartMapSequence>c__Iterator0.MoveNext	port	crates/game/src/travel.rs::Game::go_on_with_the_sequence		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.StartMatch	port	crates/game/src/game_manager.rs::Game::start_match		recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
 ControllerHandler..ctor	inline	crates/client/src/controller_handler.rs#is_pressing_key_board_button	the keys that do not count; the players are a field	recorded in crates/game/tests/scripts/answers.tsv#ControllerHandler
 ControllerHandler.CreatePlayer	port	crates/game/src/controller_handler.rs::Game::create_player		alike in matches/three-maps-manager
 ControllerHandler.FindPlayerUsingDevice	port	crates/game/src/controller_handler.rs::ControllerHandler::player_using_device		alike in matches/three-maps-manager
@@ -34,18 +34,18 @@ ControllerHandler.Update	port	crates/game/src/controller_handler.rs::Game::let_p
 TimeHandler.Update	port	crates/game/src/time_handler.rs::TimeHandler::update		alike in matches/three-maps-manager
 Vicotory.GetRandomWinText	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died		alike in matches/three-maps-manager
 Maps.Update	inline	crates/game/src/travel.rs::Game::update_the_maps		alike in matches/three-maps-manager
-MapInfo.FixedUpdate	inline	crates/game/src/travel.rs::Game::move_the_maps
+MapInfo.FixedUpdate	inline	crates/game/src/travel.rs::Game::move_the_maps		alike in matches/three-maps-manager
 OnlineRoom.Start	port	crates/game/src/online_room.rs::OnlineRoom::new		alike in matches/online-room-players
 OnlineRoom.Update	port	crates/game/src/online_room.rs::Game::update_the_online_room	the camera follows OnlineRoom::shows_the_local_side	alike in matches/online-room-players
 OnlineRoom.CheckSides	inline	crates/game/src/online_room.rs::Game::update_the_online_room		alike in matches/online-room-players
 OnlineRoom.CheckDoor	port	crates/game/src/online_room.rs::Game::check_door	with switch_the_room; the client shows both counters	alike in matches/online-room-players
 RemoveOnLevelChange..ctor	inline	crates/characters/src/scenes.rs::Brawl::shrink_what_goes_with_the_level	a mark, here everything that lies around and what a map marks
-GameManager.NetworkAllPlayersDiedButOne	port	crates/game/src/game_manager.rs::Game::network_all_players_died_but_one	has tests
-GameManager.StartCountdownAfterSeconds	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds	has tests
-GameManager.<StartCountdownAfterSeconds>c__Iterator4.MoveNext	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds	has tests
-GameManager.StartCountDown	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
-GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start_count_down	has tests
-GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down; has tests
+GameManager.NetworkAllPlayersDiedButOne	port	crates/game/src/game_manager.rs::Game::network_all_players_died_but_one		recorded in crates/game/tests/scripts/answers.tsv#GameManager.NetworkAllPlayersDiedButOne
+GameManager.StartCountdownAfterSeconds	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.<StartCountdownAfterSeconds>c__Iterator4.MoveNext	port	crates/game/src/game_manager.rs::Game::start_countdown_after_seconds		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.StartCountDown	port	crates/game/src/game_manager.rs::Game::start_count_down		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.CountDownCoroutine	port	crates/game/src/game_manager.rs::Game::start_count_down		recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+GameManager.<CountDownCoroutine>c__Iterator5.MoveNext	port	crates/game/src/game_manager.rs::Game::count_down	with start_count_down	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
 GameManager.IsInLobby	port	crates/game/src/game_manager.rs::Game::is_in_lobby		recorded in crates/game/tests/scripts/answers.tsv#GameManager.IsInLobby
 OnlineRoom.GoBack	port	crates/game/src/online_room.rs::OnlineRoom::go_back		recorded in crates/game/tests/scripts/answers.tsv#OnlineRoom.GoBack
 OnlineBox..ctor	inline	crates/game/src/online_box.rs::OnlineBox::new	the values a script starts with	recorded in crates/game/tests/scripts/answers.tsv#OnlineBox
@@ -154,3 +154,7 @@ StickFightConstants.get_VERSION_VALUE	inline	crates/game/src/matchmaking_handler
 CustomLevelWrapper..ctor	port	crates/level-editor/src/custom_level_wrapper.rs::CustomLevelWrapper::new		recorded in crates/game/tests/scripts/answers.tsv#CustomLevelWrapper
 CustomLevelWrapper.get_LevelData	inline	crates/level-editor/src/custom_level_wrapper.rs::CustomLevelWrapper::new	a field	recorded in crates/game/tests/scripts/answers.tsv#CustomLevelWrapper
 CustomLevelWrapper.get_PublishID	inline	crates/level-editor/src/custom_level_wrapper.rs::CustomLevelWrapper::new	a field	recorded in crates/game/tests/scripts/answers.tsv#CustomLevelWrapper
+GameManager.<LoadMap>c__Iterator1.<>m__0	inline	crates/game/src/travel.rs::Game::load_the_scene_asked_for	asked_for	recorded in crates/game/tests/scripts/answers.tsv#GameManager.StartMapSequence
+AnalytcisTrigger.OnMatchEnd	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died	Happening::MatchEnds, which nobody sends anywhere	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
+AnalytcisTrigger.Awake	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died	the match has one	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer
+AnalytcisTrigger.get_Instance	inline	crates/game/src/game_manager.rs::Game::all_but_one_players_died	the match has one	recorded in crates/game/tests/scripts/answers.tsv#GameManager.KillPlayer

@@ -35,12 +35,16 @@ static class Program
         Bosses.Begin();
         Touches.Begin();
         Rest.Begin();
+        Achievements.Begin();
+        Journeys.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
         using (var answers = new Answers(arguments[0]))
         {
             Levels.Record(answers);
             MapChoice.Record(answers);
             Managers.Record(answers);
+            Rounds.Record(answers);
+            Journeys.Record(answers);
             WeaponChoice.Record(answers);
             Options.Record(answers);
             Statistics.Record(answers);
