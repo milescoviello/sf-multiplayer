@@ -249,12 +249,9 @@ impl Devices {
             shown.saw.clone_from(&made.saw);
             shown.switched_on.clone_from(&made.switched_on);
             shown.switched_off.clone_from(&made.switched_off);
-            let before = std::mem::replace(&mut shown.switched_parts, made.switched_parts.clone());
-            for (index, part) in kind.switched_parts.iter().enumerate() {
-                if made.switched_parts[index] && !before.get(index).is_some_and(|was_on| *was_on) {
-                    shown.seen.play(&kind.sight, |node| kind.sight.is_under(node, *part));
-                }
-            }
+            shown.switched_parts.clone_from(&made.switched_parts);
+            let is_on: Vec<bool> = (0..world.len()).map(|node| kind.is_shown(node, shown)).collect();
+            shown.seen.switch(&kind.sight, &world, &is_on);
             if made.flashes > shown.flashes {
                 let is_flash = |node: usize| kind.flash.is_some_and(|flash| kind.sight.is_under(node, flash));
                 shown.seen.play(&kind.sight, is_flash);

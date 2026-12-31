@@ -3,6 +3,13 @@
 Newest first, a few lines per change. How a change was made and measured is in its pull request. Entries from before the
 Rust server are shortened; the full text is in the [history of this file](https://github.com/milescoviello/sf-multiplayer/commits/main/WHATS_NEW.md).
 
+## 2026-12-31: blinking lasers, spikes and lava as in the game
+
+- In the client without Unity a part that a map switches on while it is played is drawn: blinking lasers, spikes, lava
+  pillars, chains. What was off when the map loaded stayed invisible.
+- Sparks and smoke of a part that goes off vanish with it and start afresh when it comes back, and its sound plays only
+  while it is on.
+
 ## 2026-12-31: the old map slides away
 
 - In the client without Unity the old map slides out of the picture when the next one comes, as in the game. It vanished
@@ -12,6 +19,7 @@ Rust server are shortened; the full text is in the [history of this file](https:
 
 - In the client without Unity a snake is one smooth line with round ends, as in the game. Every second triangle of its
   body was missing.
+
 ## 2026-12-31: players leave the room with the box
 
 - In the client without Unity the players in a box for online play vanish when it closes, as in the game. They stayed in

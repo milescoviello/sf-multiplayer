@@ -147,6 +147,13 @@ impl Seen {
         }
     }
 
+    pub fn switch(&mut self, sight: &Sight, world: &[Affine3A], is_on: &[bool]) {
+        for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
+            emitter.follow(world[own.node]);
+            emitter.switch(is_on[own.node]);
+        }
+    }
+
     pub fn step(&mut self, sight: &Sight, world: &[Affine3A], seconds: f32) {
         for (own, emitter) in sight.scene.particles.iter().zip(&mut self.swarm.emitters) {
             emitter.follow(world[own.node]);

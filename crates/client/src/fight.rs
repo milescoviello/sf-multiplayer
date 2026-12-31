@@ -341,11 +341,15 @@ impl<'a> Fight<'a> {
         let place = |node: usize| {
             let nodes = level.nodes_that_show(node);
             let above = || std::iter::successors(Some(node), |node| nodes[*node].parent.map(|parent| parent as usize));
-            let shown = if above().all(|node| nodes[node].active) { Vec3::ONE } else { Vec3::ZERO };
-            let object = Object::new(local(&nodes[node]), above().skip(1).map(|node| local(&nodes[node])));
-            matrix_of(&object) * Affine3A::from_scale(shown)
+            matrix_of(&Object::new(local(&nodes[node]), above().skip(1).map(|node| local(&nodes[node]))))
         };
         (0..level.tree.nodes.len()).filter_map(|node| Some((place_in_file(node)?, place(node)))).collect()
+    }
+
+    pub fn switched_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, bool> {
+        let level = self.brawl.levels.get(&level).into_iter();
+        let nodes = level.flat_map(|level| (0..level.tree.nodes.len()).map(|node| (node, level.nodes_that_show(node))));
+        nodes.filter_map(|(node, nodes)| Some((place_in_file(node)?, nodes[node].active))).collect()
     }
 
     pub fn looks_on(&self, level: u64, place_in_file: impl Fn(usize) -> Option<usize>) -> HashMap<usize, Look> {

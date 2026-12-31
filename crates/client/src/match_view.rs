@@ -38,6 +38,7 @@ impl Drawn {
     fn places(&self, fight: &Fight, level: u64) -> MapNow {
         MapNow {
             places: fight.places_on(level, |node| self.place_of(node)),
+            switched: fight.switched_on(level, |node| self.place_of(node)),
             looks: fight.looks_on(level, |node| self.place_of(node)),
             playing_particles: vec![],
         }
