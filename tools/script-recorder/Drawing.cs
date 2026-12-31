@@ -390,6 +390,7 @@ static class Drawing
         {
             Say("loads", Engine.At(path));
             var kind = (Type)Engine.At(type);
+            if (Texts.AreUsed) return Engine.Address(Texts.Load((string)Engine.At(path), kind));
             if (kind == typeof(GameObject)) return Engine.Address(Library.Prefab());
             if (kind == typeof(Texture2D)) return Engine.Address(Picture<Texture2D>(64, 64));
             var other = (UnityEngine.Object)FormatterServices.GetUninitializedObject(kind);

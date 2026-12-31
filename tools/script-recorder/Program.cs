@@ -20,6 +20,8 @@ static class Program
         Touching.Begin();
         Natives.Begin();
         Library.Begin();
+        Texts.Begin();
+        ControllerExamples.Begin();
         Settings.Begin();
         Steam.Begin();
         UnityEngine.Debug.logger.logEnabled = Environment.GetEnvironmentVariable("SF_WHY") == "all";
@@ -48,6 +50,8 @@ static class Program
             Library.Record(answers);
             MapScripts.Record(answers);
             FighterScripts.Record(answers);
+            TextExamples.Record(answers);
+            ControllerExamples.Record(answers);
         }
         Environment.Exit(0);
         return 0;

@@ -28,7 +28,8 @@ class Touching
     readonly GameObject root;
     readonly TouchManager manager;
     readonly Sprite[] sprites;
-    bool isManagerOn, isMouseUsed, isMouseDown;
+    ControllerExamples.Cube cube;
+    bool isManagerOn, isMouseUsed, isMouseDown, hasACube;
 
     delegate void Give(IntPtr own, IntPtr value);
     delegate IntPtr Get(IntPtr own);
@@ -74,6 +75,14 @@ class Touching
         PauseMenu.Keys.Clear();
     }
 
+    public static void RecordTheCube(Answers answers)
+    {
+        told = answers;
+        answers.Row("TouchExample", 80, _ => new Touching { hasACube = true }.Use());
+        OnTheScreen = new UnityEngine.Touch[0];
+        Pointing.Down[0] = Pointing.Up[0] = false;
+    }
+
     static float[] Numbers(IntPtr at, int count)
     {
         var numbers = new float[count];
@@ -94,6 +103,12 @@ class Touching
     {
         at = new Vector3(at.x * reach, at.y * reach, at.z);
         return new Vector3(at.x - 7.3f, at.y - 4.1f, at.z + eyeDepth);
+    }
+
+    public static void LookFrom(float depth, float width)
+    {
+        eyeDepth = depth;
+        across = width;
     }
 
     static Vector3 FromTheView(Vector3 at) => new Vector3(at.x * across, at.y * 9.7f, at.z + eyeDepth);
@@ -368,16 +383,19 @@ class Touching
 
     void Use()
     {
+        if (hasACube) cube = new ControllerExamples.Cube();
         for (int i = 0; i < 40; i++)
         {
             Objects.BeginAFrame(Dice.Of(0.01f, 0.0166f, 0.05f), Dice.Of(0.01f, 0.0166f, 0.3f));
             Act();
             PutFingers();
+            cube?.Press();
             Answers.Call(typeof(InputManager), "UpdateInternal");
             if (isManagerOn) Objects.Send(manager, "Update");
             foreach (TouchControl own in controls.Where(own => own.enabled && own.gameObject.activeInHierarchy)) Objects.Send(own, "Update");
             Objects.EndAFrame();
             TellAll();
+            if (isManagerOn) cube?.Tell();
         }
     }
 

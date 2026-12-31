@@ -20,10 +20,10 @@ pub struct LastInput {
     pub device_style: InputDeviceStyle,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Bound {
-    source: BindingSource,
-    to_this_action: bool,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bound {
+    pub source: BindingSource,
+    pub to_this_action: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -36,7 +36,8 @@ pub struct PlayerAction {
     pub listen_options: Option<BindingListenOptions>,
     default_bindings: Vec<BindingSource>,
     regular_bindings: Vec<Bound>,
-    visible_bindings: Vec<BindingSource>,
+    visible_bindings: Vec<Bound>,
+    unbound_sources_asked: usize,
     device: Option<DeviceId>,
     controls_of_the_device: Option<Vec<InputControlType>>,
     active_device: Option<DeviceId>,
@@ -45,6 +46,10 @@ pub struct PlayerAction {
 impl Bound {
     fn is_of_type(&self, source_type: BindingSourceType) -> bool {
         self.to_this_action && self.source.binding_source_type() == source_type
+    }
+
+    pub fn lacks_an_action(&self) -> bool {
+        !self.to_this_action && matches!(self.source, BindingSource::Device(_) | BindingSource::UnknownDevice(_))
     }
 }
 
@@ -68,6 +73,7 @@ impl PlayerAction {
             default_bindings: vec![],
             regular_bindings: vec![],
             visible_bindings: vec![],
+            unbound_sources_asked: 0,
             device: None,
             controls_of_the_device: None,
             active_device: None,
@@ -93,9 +99,14 @@ impl PlayerAction {
         }
     }
 
+    pub(crate) fn take_the_unbound_sources_asked(&mut self) -> usize {
+        std::mem::take(&mut self.unbound_sources_asked)
+    }
+
     pub(crate) fn update_visible_bindings(&mut self) {
+        self.unbound_sources_asked += self.regular_bindings.iter().filter(|binding| binding.lacks_an_action()).count();
         let visible = self.regular_bindings.iter().filter(|binding| self.is_valid(binding));
-        self.visible_bindings = visible.map(|binding| binding.source).collect();
+        self.visible_bindings = visible.copied().collect();
     }
 
     pub fn device(&self) -> Option<DeviceId> {
@@ -106,7 +117,7 @@ impl PlayerAction {
         self.active_device
     }
 
-    pub fn bindings(&self) -> &[BindingSource] {
+    pub fn bindings(&self) -> &[Bound] {
         &self.visible_bindings
     }
 
@@ -136,7 +147,7 @@ impl PlayerAction {
             let binding = Bound { source, to_this_action: true };
             self.regular_bindings.insert(index, binding);
             if self.is_valid(&binding) {
-                self.visible_bindings.insert(visible_index, source);
+                self.visible_bindings.insert(visible_index, binding);
             }
         }
         is_new
@@ -145,15 +156,16 @@ impl PlayerAction {
     pub fn insert_binding_at(&mut self, index: usize, source: BindingSource) -> bool {
         assert!(index <= self.visible_bindings.len(), "index {index} is out of range for the bindings of this action");
         let Some(before) = self.visible_bindings.get(index) else { return self.add_binding(source) };
-        let place = if index == 0 { Some(0) } else { self.index_of(before) };
+        let place = if index == 0 { Some(0) } else { self.index_of(&before.source) };
         self.insert(source, place.unwrap_or(self.regular_bindings.len()), index)
     }
 
     pub fn replace_binding(&mut self, find_binding: &BindingSource, with_binding: BindingSource) -> bool {
         let Some(index) = self.index_of(find_binding) else { return false };
-        self.regular_bindings[index] = Bound { source: with_binding, to_this_action: true };
-        if let Some(visible) = self.visible_bindings.iter_mut().find(|own| *own == find_binding) {
-            *visible = with_binding;
+        let binding = Bound { source: with_binding, to_this_action: true };
+        self.regular_bindings[index] = binding;
+        if let Some(visible) = self.visible_bindings.iter_mut().find(|own| own.source == *find_binding) {
+            *visible = binding;
         }
         true
     }
@@ -181,7 +193,8 @@ impl PlayerAction {
 
     pub(crate) fn remove_the_first_invalid_binding_or_the_first(&mut self) {
         let invalid = self.regular_bindings.iter().position(|binding| !self.is_valid(binding));
-        self.regular_bindings.remove(invalid.unwrap_or(0));
+        let removed = self.regular_bindings.remove(invalid.unwrap_or(0));
+        self.unbound_sources_asked += usize::from(removed.lacks_an_action());
     }
 
     pub fn remove_binding(&mut self, source: &BindingSource) {
@@ -191,7 +204,12 @@ impl PlayerAction {
     }
 
     pub fn remove_binding_at(&mut self, index: usize) {
-        self.regular_bindings[index].to_this_action = false;
+        let binding = &mut self.regular_bindings[index];
+        let mut visible = self.visible_bindings.iter_mut();
+        if let Some(visible) = visible.find(|own| **own == *binding) {
+            visible.to_this_action = false;
+        }
+        binding.to_this_action = false;
     }
 
     pub fn clear_bindings(&mut self) {
@@ -255,7 +273,9 @@ impl PlayerAction {
     pub(crate) fn remove_orphaned_bindings(&mut self) {
         let Self { regular_bindings, visible_bindings, .. } = self;
         regular_bindings.retain(|Bound { source, to_this_action }| {
-            if let Some(index) = visible_bindings.iter().position(|own| own == source).filter(|_| !to_this_action) {
+            if let Some(index) =
+                visible_bindings.iter().position(|own| own.source == *source).filter(|_| !to_this_action)
+            {
                 visible_bindings.remove(index);
             }
             *to_this_action
@@ -285,7 +305,7 @@ impl PlayerAction {
     }
 
     pub(crate) fn save(&mut self, writer: &mut BindingWriter) {
-        self.remove_orphaned_bindings();
+        self.regular_bindings.retain(|binding| binding.to_this_action);
         writer.write_text(&self.name);
         writer.write_number(self.regular_bindings.len() as i32);
         self.unfiltered_bindings().for_each(|source| source.save(writer));

@@ -21,6 +21,7 @@ static partial class Objects
     static Func<GameObject, GameObject[]> TakeOut = own => new[] { own };
 
     public static Action<string> Tell = text => { };
+    public static Func<Component, Component> Added = own => own;
     public static Func<object, string> InWords = Convert.ToString;
     public static float Time;
     public static int NextRoll;
@@ -62,8 +63,8 @@ static partial class Objects
         Engine.On("Component::get_gameObject", new Get(own => Engine.Address(Holders[own])));
         Engine.On("Component::GetComponentFastPath", new Find((own, type, result) => FindPart(Holders[own], type, result)));
         Engine.On("GameObject::GetComponentFastPath", new Find((own, type, result) => FindPart((GameObject)Engine.At(own), type, result)));
-        Engine.On("GameObject::Internal_AddComponentWithType", new Add((own, type) => Engine.Address(Part((GameObject)Engine.At(own), (Type)Engine.At(type)))));
-        Engine.On("GameObject::Internal_CreateGameObject", new Make((own, name) => Enter((GameObject)Engine.At(own), (string)Engine.At(name))));
+        Engine.On("GameObject::Internal_AddComponentWithType", new Add((own, type) => Engine.Address(Added(Part((GameObject)Engine.At(own), (Type)Engine.At(type))))));
+        Engine.On("GameObject::Internal_CreateGameObject", new Make((own, name) => Enter((GameObject)Engine.At(own), (string)Engine.At(name) ?? "New Game Object")));
         Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new Copy((own, position, rotation) => Engine.Address(Instantiate((UnityEngine.Object)Engine.At(own), position, rotation))));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_FromEulerRad", new Turn((angles, rotation) => WriteTurn(rotation, Numbers(angles, 3), 0f)));
         Engine.On("Quaternion::INTERNAL_CALL_LookRotation", new Look((forward, up, rotation) => WriteTurn(rotation, Numbers(forward, 3), 2f)));

@@ -1,17 +1,19 @@
 use sf_runtime::sort;
 
 use crate::binding_source_listener::BindingSourceListeners;
+use crate::driven_device::Driven;
 use crate::profiles::UNITY_PROFILES;
 use crate::utility::mathf_max;
 use crate::x_input_device_manager::HIDDEN_PROFILES;
 use crate::{
-    ActionIndex, BindingListenOptions, BindingSource, Color, DeviceId, Input, InputDevice, InputError, KeyCombo,
-    LogMessageType, Logs, Native, NativeInputDevice, NativeInputDeviceManager, Platform, PlayerActionSet, Tick,
-    TouchManager, UnityInputDevice, UnityInputDeviceManager, UnityInputDeviceProfile, UnknownDeviceControl,
+    ActionIndex, BindingListenOptions, BindingSource, Color, DeviceId, DrivenDevice, Input, InputDevice, InputError,
+    KeyCombo, LogMessageType, Logs, Native, NativeInputDevice, NativeInputDeviceManager, Platform, PlayerActionSet,
+    Tick, TouchManager, UnityInputDevice, UnityInputDeviceManager, UnityInputDeviceProfile, UnknownDeviceControl,
     XInputDeviceManager,
 };
 
 const FIRST_ID_OF_CUSTOM_DEVICES: u32 = 1 << 31;
+const FIRST_ID_OF_DRIVEN_DEVICES: u32 = 3 << 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PlayerActionSetId(u32);
@@ -86,6 +88,9 @@ pub struct InputManager {
     x_input_device_manager: Option<XInputDeviceManager>,
     unity_input_device_manager: Option<UnityInputDeviceManager>,
     custom_devices: Vec<UnityInputDevice>,
+    driven_devices: Vec<Driven>,
+    driven_devices_at_the_setup: Vec<Driven>,
+    next_driven_device: u32,
     touch_manager: Option<TouchManager>,
     touch_devices: Vec<InputDevice>,
     touch_manager_is_told: bool,
@@ -120,6 +125,9 @@ impl InputManager {
             x_input_device_manager: None,
             unity_input_device_manager: None,
             custom_devices: vec![],
+            driven_devices: vec![],
+            driven_devices_at_the_setup: vec![],
+            next_driven_device: FIRST_ID_OF_DRIVEN_DEVICES,
             touch_manager: None,
             touch_devices: vec![],
             touch_manager_is_told: false,
@@ -214,6 +222,22 @@ impl InputManager {
         self.custom_devices.push(own);
     }
 
+    pub fn attach_at_the_setup(&mut self, by: Box<dyn DrivenDevice>) -> DeviceId {
+        let id = DeviceId(self.next_driven_device);
+        self.next_driven_device += 1;
+        let mut device = InputDevice::new(id, by.name());
+        by.add_the_controls(&mut device);
+        self.driven_devices_at_the_setup.push(Driven { device, by });
+        id
+    }
+
+    pub fn detach_driven_device(&mut self, id: DeviceId) {
+        for own in self.driven_devices.iter_mut().filter(|own| own.device.id == id && own.device.is_attached()) {
+            self.attached.detach_device(&mut own.device);
+        }
+        self.driven_devices_at_the_setup.retain(|own| own.device.id != id);
+    }
+
     pub(crate) fn attach_devices_with_profiles(&mut self, custom_profiles: &[String]) {
         for name in custom_profiles {
             if let Some((_, make)) = UNITY_PROFILES.iter().find(|(own, _)| own == name) {
@@ -261,6 +285,8 @@ impl InputManager {
         self.x_input_device_manager = None;
         self.unity_input_device_manager = None;
         self.custom_devices.clear();
+        self.driven_devices.clear();
+        self.driven_devices_at_the_setup.clear();
         self.attached = AttachedDevices::default();
         self.touch_devices.clear();
         self.touch_manager_is_told = false;
@@ -303,6 +329,10 @@ impl InputManager {
     }
 
     fn call_on_setup(&mut self) {
+        for mut own in std::mem::take(&mut self.driven_devices_at_the_setup) {
+            self.attached.attach_device(&mut own.device);
+            self.driven_devices.push(own);
+        }
         if !std::mem::take(&mut self.touch_manager_waits_for_setup) {
             return;
         }
@@ -332,7 +362,8 @@ impl InputManager {
         let unity = self.unity_input_device_manager.iter();
         let unity = unity.flat_map(|own| own.devices.iter().chain(&own.detached_devices)).chain(&self.custom_devices);
         let all = native.map(|own| &own.device).chain(x_input).chain(unity.map(|own| &own.device));
-        all.chain(&self.touch_devices).find(|device| device.id == id)
+        let driven = self.driven_devices.iter().map(|own| &own.device);
+        all.chain(driven).chain(&self.touch_devices).find(|device| device.id == id)
     }
 
     pub fn devices_mut(&mut self) -> impl Iterator<Item = &mut InputDevice> {
@@ -341,7 +372,8 @@ impl InputManager {
         let x_input = x_input.map(|own| &mut own.device).filter(|device| device.is_attached());
         let unity = self.unity_input_device_manager.iter_mut().flat_map(|own| &mut own.devices);
         let unity = unity.chain(&mut self.custom_devices).map(|own| &mut own.device);
-        native.map(|own| &mut own.device).chain(x_input).chain(unity).chain(&mut self.touch_devices)
+        let driven = self.driven_devices.iter_mut().map(|own| &mut own.device).filter(|device| device.is_attached());
+        native.map(|own| &mut own.device).chain(x_input).chain(unity).chain(driven).chain(&mut self.touch_devices)
     }
 
     pub fn active_device(&self) -> Option<&InputDevice> {
@@ -440,6 +472,9 @@ impl InputManager {
         let unity = self.unity_input_device_manager.iter_mut().flat_map(|own| &mut own.devices);
         for own in unity.chain(&mut self.custom_devices) {
             own.update(input, tick)?;
+        }
+        for own in self.driven_devices.iter_mut().filter(|own| own.device.is_attached()) {
+            own.by.update(&mut own.device, input, tick, delta_time);
         }
         if let Some((touch_manager, device)) = self.touch_manager_and_device() {
             touch_manager.update_device(device, tick, delta_time);

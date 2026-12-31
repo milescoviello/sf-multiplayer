@@ -79,6 +79,7 @@ static partial class Objects
         Engine.On("RectTransform::INTERNAL_get_sizeDelta", new Move((own, value) => Write(value, Under(own).Size)));
         Engine.On("RectTransform::INTERNAL_set_sizeDelta", new Move((own, value) => Under(own).Size = Read(value, 2)));
         Engine.On("RectTransform::INTERNAL_get_pivot", new Move((own, value) => Write(value, Under(own).Pivot)));
+        Engine.On("RectTransform::INTERNAL_set_pivot", new Move((own, value) => Under(own).Pivot = Read(value, 2)));
         Engine.On("RectTransform::INTERNAL_get_anchoredPosition", new Move((own, value) => Write(value, Under(own).At)));
         Engine.On("RectTransform::INTERNAL_set_anchoredPosition", new Move((own, value) => Under(own).At = Read(value, 2) + Vector3.forward * Under(own).At.z));
         Engine.On("GameObject::SetActive", new Switch((own, on) => PlaceOf(own).IsOn = on != 0));
@@ -89,7 +90,7 @@ static partial class Objects
         Engine.On("GameObject::GetComponentInParent", new FindAbove((own, type) => Engine.Address(OverIt(PlaceOf(own), type))));
         Engine.On("GameObject::GetComponentsInternal", new FindMany(FindParts));
         Engine.On("Component::GetComponentsForListInternal", new FillList((own, type, list) => Fill(PlaceOf(Holders[own]), type, list)));
-        Engine.On("Object::Internal_CloneSingle", new Get(own => Engine.Address(Clone((GameObject)Engine.At(own)))));
+        Engine.On("Object::Internal_CloneSingle", new Get(own => Engine.Address(CloneOf(Engine.At(own)))));
         Engine.On("Object::Internal_CloneSingleWithParent", new CloneIn((own, parent, stays) => CloneUnder(own, parent, stays)));
         Engine.On("Object::INTERNAL_CALL_Internal_InstantiateSingle", new CloneAt((own, place, turn) => ClonedTo(own, Read(place), ReadTurn(turn))));
     }
@@ -236,6 +237,22 @@ static partial class Objects
         place.Turned = turned;
         Cloned(made);
         return Engine.Address(made);
+    }
+
+    static object CloneOf(object own)
+    {
+        if (own is GameObject alone) return Clone(alone);
+        var part = (Component)own;
+        GameObject made = Clone(part.gameObject);
+        return part is Transform ? PlaceOf(made).Own : Here(Engine.Address(made), part.GetType()).First();
+    }
+
+    /// An object has one transform, also when a script adds another kind of it.
+    public static Component InsteadOf(Component transform)
+    {
+        Parts[Engine.Address(Holders[Engine.Address(transform)])].Remove(transform);
+        All.Remove(transform);
+        return PlaceOf(Holders[Engine.Address(transform)]).Own;
     }
 
     static GameObject Clone(GameObject own)
