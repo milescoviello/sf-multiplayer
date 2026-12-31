@@ -61,6 +61,13 @@ static partial class Objects
 
     public static void TurnTo(GameObject own, Quaternion to) => PlaceOf(own).Turned = to;
 
+    public static Vector3 InsideTheSphere()
+    {
+        float z = UnityEngine.Random.Range(-1f, 1f), turn = UnityEngine.Random.Range(0f, 2f * Mathf.PI);
+        float across = (float)Math.Sqrt(Minus(1f, Times(z, z))), far = (float)Math.Pow(UnityEngine.Random.value, 1f / 3f);
+        return new Vector3(Times(Times(Cosine(turn), across), far), Times(Times(Sine(turn), across), far), Times(z, far));
+    }
+
     static Quaternion TurnedInTheWorld(Place own) => own.Above == null ? own.Turned : Product(TurnedInTheWorld(own.Above), own.Turned);
 
     static Vector3 Turned(Quaternion q, Vector3 v)

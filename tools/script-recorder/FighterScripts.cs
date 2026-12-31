@@ -31,7 +31,8 @@ static class FighterScripts
         told = answers;
         Objects.Spun = (own, turn, mode) => told.Say("turns", turn.x + 0f, turn.y + 0f, turn.z + 0f, (int)mode);
         Objects.TurnsAreReal = true;
-        Moving.Pushed = (force, mode) => Moving.TellAPush(force + Vector3.zero, mode);
+        Action<Rigidbody, Vector3, ForceMode> pushed = Moving.Pushed;
+        Moving.Pushed = (own, force, mode) => Moving.TellAPush(force + Vector3.zero, mode);
         answers.Row("Fighter.BlockAnimation", 100, _ => Shield());
         answers.Row("Fighter.KeepUpUsingDot", 400, _ => KeepUp());
         answers.Row("Fighter.Wobble", 100, _ => Wobble());
@@ -44,7 +45,7 @@ static class FighterScripts
         answers.Row("Fighter.Standing", 20, _ => StandUp());
         Objects.TurnsAreReal = false;
         Objects.Spun = Objects.TellASpin;
-        Moving.Pushed = Moving.TellAPush;
+        Moving.Pushed = pushed;
     }
 
     static float[] DragsOf(IntPtr own)

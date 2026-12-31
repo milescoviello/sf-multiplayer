@@ -85,8 +85,10 @@ static class Texts
         Engine.On("QualitySettings::get_vSyncCount", new Nothing(() => 0));
         Engine.On("AnimationCurve::set_preWrapMode", new SetNumber((own, mode) => { }));
         Engine.On("AnimationCurve::set_postWrapMode", new SetNumber((own, mode) => { }));
-        Engine.On("Collider::get_attachedRigidbody", new Get(own => IntPtr.Zero));
+        Engine.On("Collider::get_attachedRigidbody", new Get(own => Engine.Address(BodyOf((Collider)Engine.At(own)))));
     }
+
+    public static Func<Collider, Rigidbody> BodyOf = own => null;
 
     public static Func<Vector3, Vector3> ToTheScreen = at => at;
     public static Func<Vector3, float[]> RayThrough = at => new float[6];

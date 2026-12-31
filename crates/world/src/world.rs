@@ -103,7 +103,7 @@ impl World {
                     Part::Destructible(piece) if piece.index != NO_INDEX => {
                         self.follow(piece.index, Thing::Node { level: MAP, node });
                     }
-                    Part::WeaponPickup { fly_up_after, unending, .. } if *fly_up_after >= f32::MAX => {
+                    Part::WeaponPickup { unending, .. } if part.is_ground_weapon() => {
                         weapons.push((node, *unending));
                     }
                     _ => {}

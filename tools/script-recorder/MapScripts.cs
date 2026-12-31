@@ -31,7 +31,8 @@ static partial class MapScripts
         Engine.Instead(typeof(MultiplayerManager), new Func<bool>(get_IsServer).Method);
         Objects.Cloned = Made.Add;
         Objects.TurnsAreReal = true;
-        Moving.Pushed = (force, mode) => { if (force.x != 0f || force.y != 0f || force.z != 0f) Moving.TellAPush(force + Vector3.zero, mode); };
+        Action<Rigidbody, Vector3, ForceMode> pushed = Moving.Pushed;
+        Moving.Pushed = (own, force, mode) => { if (force.x != 0f || force.y != 0f || force.z != 0f) Moving.TellAPush(force + Vector3.zero, mode); };
         Row<MoveObject>(100, script => script.speed = Share(7f) - 3f);
         Row<RandomVariation>(200, script =>
         {
@@ -138,7 +139,7 @@ static partial class MapScripts
             }
         });
         RecordPlatforms();
-        Moving.Pushed = Moving.TellAPush;
+        Moving.Pushed = pushed;
         Objects.TurnsAreReal = false;
         Objects.Cloned = made => { };
     }

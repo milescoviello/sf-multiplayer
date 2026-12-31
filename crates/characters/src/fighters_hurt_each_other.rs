@@ -15,12 +15,13 @@ use crate::puppet::{SWORD, heavy_piece, two_players};
 use crate::{AI, EMemoryBucketType, EResult, MAP, OneShot};
 
 const FLESH_AND_GUN: [Limb; 2] = [Limb::LeftArm, Limb::RightArm];
+pub(crate) const LIMBS: [Limb; 3] = [Limb::LeftArm, Limb::RightArm, Limb::Torso];
 
-fn bits(value: f32) -> String {
+pub(crate) fn bits(value: f32) -> String {
     format!("{:08x}", value.to_bits())
 }
 
-fn words(value: Vec3) -> String {
+pub(crate) fn words(value: Vec3) -> String {
     [value.x, value.y, value.z].map(bits).join(",")
 }
 
@@ -49,8 +50,8 @@ fn name(dmg_type: DamageType) -> &'static str {
 }
 
 #[derive(Default)]
-struct Round {
-    is_online: bool,
+pub(crate) struct Round {
+    pub(crate) is_online: bool,
     characters_alive: Vec<usize>,
     removed: [usize; 2],
 }
@@ -66,10 +67,15 @@ fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, round: &mut Ro
             told.say(format_args!("plays clip{chosen} {}", bits(*volume)));
         }
         Event::Died => told.say(format_args!("dies {index}")),
+        Event::LeftATrail => told.say(format_args!("leaves a trail {index}")),
         Event::ExitedPlayMode => told.say("leaves the play mode"),
         Event::LeftTheHoard => {
             round.characters_alive.retain(|alive| *alive != index);
             round.removed[index] += 1;
+        }
+        Event::Pushed { fighter, limb, force, .. } => {
+            let limb = LIMBS.iter().position(|own| own == limb).expect("a limb with a number");
+            told.say(format_args!("tells of a push {fighter} {limb} {} VelocityChange", words(*force)));
         }
         Event::TookDamage { damage } => brawl.fighters[index].controller.on_take_damage(*damage, 0.0),
         Event::Burned { force } => {
@@ -86,7 +92,7 @@ fn tell_the_event(brawl: &mut Brawl, index: usize, event: &Event, round: &mut Ro
     }
 }
 
-fn tell_what_happened(brawl: &mut Brawl, index: usize, round: &mut Round, told: &mut Answers) {
+pub(crate) fn tell_what_happened(brawl: &mut Brawl, index: usize, round: &mut Round, told: &mut Answers) {
     for event in std::mem::take(&mut brawl.fighters[index].events) {
         tell_the_event(brawl, index, &event, round, told);
     }
@@ -261,7 +267,7 @@ fn tell(brawl: &mut Brawl, index: usize, round: &Round, told: &mut Answers) {
     told.say(format_args!("{weakness} {gun_hp} {}", list(unlocked.map(|(achievement, _)| achievement.name()))));
 }
 
-fn fight(dice: &mut Dice, told: &mut Answers) {
+pub(crate) fn begin(dice: &mut Dice) -> (Stage, Brawl, Round) {
     let random = UnityRandom::new(dice.roll(1_000_000) as i32);
     let is_online = dice.chance();
     let (mut stage, mut brawl) = two_players(is_online);
@@ -289,9 +295,14 @@ fn fight(dice: &mut Dice, told: &mut Answers) {
             part.is_gun = limb == FLESH_AND_GUN[1];
         }
     }
+    choose(&mut brawl, dice);
+    (stage, brawl, round)
+}
+
+fn fight(dice: &mut Dice, told: &mut Answers) {
+    let (mut stage, mut brawl, mut round) = begin(dice);
     let level = Level::new(&mut stage, &heavy_piece([0.0; 3]), Luck::of(|_, [least, _]| least));
     brawl.levels.insert(MAP, level);
-    choose(&mut brawl, dice);
     for _ in 0..25 {
         let (index, what) = (dice.roll(2) as usize, dice.roll(21));
         told.say(format_args!("{what} {index}"));

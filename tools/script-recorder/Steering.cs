@@ -20,8 +20,8 @@ static class Steering
         Objects.ChildrenTurnAlong = false;
         Objects.LooksAlong = looks;
         answers.Row("Controller.Start", 40, _ => Begin());
-        Action<Vector3, ForceMode> pushed = Moving.Pushed;
-        Moving.Pushed = (force, mode) => told.Say("pushes", Touching.Text(force), mode);
+        Action<Rigidbody, Vector3, ForceMode> pushed = Moving.Pushed;
+        Moving.Pushed = (own, force, mode) => told.Say("pushes", Touching.Text(force), mode);
         answers.Row("Movement", 100, _ => Move());
         Moving.Pushed = pushed;
         Action[] undo =

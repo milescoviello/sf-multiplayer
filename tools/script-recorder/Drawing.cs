@@ -384,10 +384,13 @@ static class Drawing
 
     static void SetIndices(Mesh own, int[] indices, MeshTopology topology, int part) => Say("shape: indices", indices.Length, indices.LastOrDefault(), (int)topology, part);
 
+    public static Func<string, GameObject> Finds = path => null;
+
     static void BeginTheComputing()
     {
         Engine.On("Resources::Load", new Load((path, type) =>
         {
+            if (Finds((string)Engine.At(path)) is GameObject found) return Engine.Address(found);
             Say("loads", Engine.At(path));
             var kind = (Type)Engine.At(type);
             if (Texts.AreUsed) return Engine.Address(Texts.Load((string)Engine.At(path), kind));

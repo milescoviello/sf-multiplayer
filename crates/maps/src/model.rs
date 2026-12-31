@@ -428,6 +428,12 @@ pub enum Part {
     },
 }
 
+impl Part {
+    pub fn is_ground_weapon(&self) -> bool {
+        matches!(self, Self::WeaponPickup { fly_up_after, .. } if *fly_up_after >= f32::MAX)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Body {
     #[serde(default)]

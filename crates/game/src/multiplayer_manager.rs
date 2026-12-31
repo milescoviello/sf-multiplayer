@@ -80,10 +80,8 @@ impl Game {
 
     pub(crate) fn note_what_the_map_shares(&mut self) {
         let Some(map) = self.brawl.levels.get(&MAP).filter(|_| self.is_network_match()) else { return };
-        let is_ground_weapon =
-            |part: &Part| matches!(part, Part::WeaponPickup { fly_up_after, .. } if *fly_up_after >= f32::MAX);
         let nodes = map.tree.nodes.iter().enumerate();
-        let lying = nodes.filter(|(_, node)| node.parts.iter().any(is_ground_weapon)).map(|(node, _)| {
+        let lying = nodes.filter(|(_, node)| node.parts.iter().any(Part::is_ground_weapon)).map(|(node, _)| {
             let Vec3 { y, z, .. } = map.place_of(node).position;
             (node, [y, z])
         });
