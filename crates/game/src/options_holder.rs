@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
 use sf_characters::HealthOptions;
+use sf_runtime::sort;
 
 use crate::multiplayer_manager::MultiplayerManager;
-use crate::sort::sort;
 
 pub const AVAILABLE_FRAMERATES: [u32; 6] = [60, 75, 120, 144, 240, 0];
 const HEALTH_CHOICES: [i32; 7] = [100, 200, 300, 1, 25, 50, 75];

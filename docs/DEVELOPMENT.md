@@ -85,7 +85,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   objects inside each other, copies of them, and what is destroyed at the end of a frame, and `Drawing.cs` for the graphics
   card: it writes down each call that the effects on the finished picture make. Each row is a script, its steps
   and a fingerprint of all it answered. `crates/game/tests/scripts` takes the same steps with the same dice in Rust, and so
-  do the tests of the menus in `sf-client`.
+  do the tests of the menus in `sf-client` and those of `crates/poly2tri`.
   `SF_TEXTS=FOLDER` keeps the answers of either side to lay them beside each other, `SF_WHY=1` prints why a step failed, `SF_ONLY=NAME`
   records only the scripts whose name begins so.
 - **Characters:** `tools/character-recorder/record.sh GAME_DIR PLAYS_DIR OUT_DIR` plays the `*.play` files with real
@@ -114,7 +114,7 @@ How the parts work together: [ARCHITECTURE.md](ARCHITECTURE.md).
   and what their scripts know, the bars and the guns of their bosses, every bullet, the weapons that lie around, the
   parts of its maps, the camera and the state of the random numbers. With
   `| cargo run -p sf-progress -- note matches` the result goes to
-  `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics` or `stage`.
+  `docs/compared/matches.toml`. Run it before a merge that touches `characters`, `game`, `physics`, `runtime` or `stage`.
   `cargo run --release -p sf-game --example two_games -- "<game folder>/StickFight_Data" [PING_MS] [ROUNDS] [SEED]` lets a
   host and a guest play against each other at random, each in a `Game` of its own and joined by nothing but their messages.
   It prints after each round how far apart the two saw a player and whether both count the same wins, kills and guns, and

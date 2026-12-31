@@ -12,6 +12,7 @@ sf-incontrol.workspace = true
 sf-maps.workspace = true
 sf-physics.workspace = true
 sf-protocol.workspace = true
+sf-runtime.workspace = true
 sf-stage.workspace = true
 sf-world.workspace = true
 serde.workspace = true

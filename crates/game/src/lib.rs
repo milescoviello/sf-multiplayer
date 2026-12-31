@@ -35,7 +35,6 @@ mod rounded_vectors;
 mod script;
 mod single_map_ui;
 mod single_weapon_cell_ui;
-mod sort;
 mod stat_level;
 mod steam;
 pub mod syncable_object_manager;
