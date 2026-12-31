@@ -1,4 +1,3 @@
-use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use sf_maps::{Call, CallAction, Node, NodeId, Part, Tree};
@@ -8,6 +7,7 @@ use sf_physics::unity::{Local, Object};
 
 use crate::level::{Frame, Happening, Look, Luck};
 use crate::people::People;
+use crate::scripts::{RemoveAfterSeconds, Script};
 use crate::{Added, Side, Stage, is_active, local, object};
 
 pub struct Moment<'a> {
@@ -27,6 +27,7 @@ pub struct Moment<'a> {
     pub(crate) wobbles: &'a mut BTreeMap<usize, f32>,
     pub(crate) looks: &'a mut BTreeMap<usize, Look>,
     pub(crate) state1: Option<bool>,
+    pub(crate) joining: Vec<(usize, Box<dyn Script>)>,
     pub(crate) drawn_when_awake: &'a BTreeMap<(usize, usize), f32>,
     pub(crate) place: usize,
     pub(crate) luck: &'a mut Luck,
@@ -108,6 +109,14 @@ impl Moment<'_> {
         self.added.bodies[node]
     }
 
+    pub fn remove_after(&mut self, node: usize, seconds: f32) {
+        self.joining.push((node, Box::new(RemoveAfterSeconds { time: seconds })));
+    }
+
+    pub fn play_particles(&mut self, node: usize) {
+        self.happened.push(Happening::PlayedParticles { node });
+    }
+
     pub fn set_kinematic(&mut self, node: usize, on: bool) {
         self.stage.set_kinematic(self.tree, None, self.added, (node, on));
     }
@@ -136,23 +145,43 @@ impl Moment<'_> {
         let mut open = vec![top];
         while let Some(node) = open.pop() {
             found.push(node);
-            let is_child = |child: &usize| self.tree.nodes[*child].parent == Some(node as NodeId);
-            let mut children: Vec<usize> =
-                (0..self.tree.nodes.len()).filter(is_child).filter(|child| self.tree.nodes[*child].active).collect();
-            children.sort_by_key(|child| Reverse(self.added.ranks[*child]));
-            open.extend(children);
+            open.extend(self.children_of(node).into_iter().rev().filter(|child| self.tree.nodes[*child].active));
         }
         found
     }
 
+    pub fn children_of(&self, node: usize) -> Vec<usize> {
+        let is_child = |child: &usize| self.tree.nodes[*child].parent == Some(node as NodeId);
+        let mut children: Vec<usize> = (0..self.tree.nodes.len()).filter(is_child).collect();
+        children.sort_by_key(|child| self.added.ranks[*child]);
+        children
+    }
+
+    pub fn all_below(&self, top: usize) -> Vec<usize> {
+        let below = self.children_of(top).into_iter().flat_map(|child| self.all_below(child));
+        std::iter::once(top).chain(below).collect()
+    }
+
+    pub fn free(&mut self, node: usize) {
+        let there = Object::world().local(&self.object_of(node).place(), local(&self.tree.nodes[node]).scale);
+        self.hang(node, None, there);
+    }
+
     pub fn give_to(&mut self, node: usize, parent: usize, there: Local) {
+        self.hang(node, Some(parent), there);
+    }
+
+    fn hang(&mut self, node: usize, parent: Option<usize>, there: Local) {
         self.added.ranks[node] = self.added.ranks.iter().max().map_or(0, |last| last + 1);
         let own = &mut self.tree.nodes[node];
         let Quat { x, y, z, w } = there.rotation;
-        own.parent = Some(parent as NodeId);
+        own.parent = parent.map(|parent| parent as NodeId);
         (own.position, own.rotation, own.scale) = (there.position.to_array(), [x, y, z, w], there.scale.to_array());
         if let Some(body) = self.added.bodies[node] {
-            self.stage.scene.parents.insert(body, object(&self.tree.nodes, None, parent));
+            match parent {
+                Some(parent) => self.stage.scene.parents.insert(body, object(&self.tree.nodes, None, parent)),
+                None => self.stage.scene.parents.remove(&body),
+            };
         }
     }
 

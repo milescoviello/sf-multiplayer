@@ -93,6 +93,7 @@ pub enum Happening {
     Carry { body: BodyId, by: Vec3 },
     Called { node: usize, action: CallAction },
     Heard(MapSound),
+    PlayedParticles { node: usize },
     PlayedOneShot { node: usize, clip: usize, volume: f32, pitch: Option<f32> },
 }
 
@@ -714,6 +715,7 @@ impl Level {
             whole_frame: self.frame,
             asked: vec![],
             state1: None,
+            joining: vec![],
             distances_to_hit: &mut self.distances_to_hit,
             wobbles: &mut self.wobbles,
             looks: &mut self.looks,
@@ -768,13 +770,26 @@ impl Level {
         let Some(mut script) = self.scripts[index].1.take() else { return };
         let mut moment = self.moment(stage, node, seconds);
         act(&mut *script, &mut moment);
-        let (asked, state1) = (moment.asked, moment.state1);
+        let (asked, state1, joining) = (moment.asked, moment.state1, moment.joining);
         self.scripts[index].1 = Some(script);
         self.note_if_it_waits(index);
         if let Some(on) = state1 {
             for index in &self.scripts_at[node] {
                 self.scripts[*index].1.iter_mut().for_each(|script| script.set_state1(on));
             }
+        }
+        for (node, script) in joining {
+            self.add_script(node, script);
+        }
+        self.act(stage, seconds, asked);
+    }
+
+    pub fn act_at(&mut self, stage: &mut Stage, node: usize, seconds: f32, act: impl FnOnce(&mut Moment)) {
+        let mut moment = self.moment(stage, node, seconds);
+        act(&mut moment);
+        let (asked, joining) = (moment.asked, moment.joining);
+        for (node, script) in joining {
+            self.add_script(node, script);
         }
         self.act(stage, seconds, asked);
     }

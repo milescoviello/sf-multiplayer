@@ -14,7 +14,7 @@ static partial class MapScripts
     static GameObject map, own, other, clock;
     static Vector3 constantForce;
     static bool isHost, areSnakes;
-    static Action before, after;
+    static Action before, after, whenGone;
     static float framesPerSecond;
 
     delegate void Give(IntPtr own, IntPtr value);
@@ -139,6 +139,7 @@ static partial class MapScripts
             }
         });
         RecordPlatforms();
+        RecordSmallScripts();
         Moving.Pushed = pushed;
         Objects.TurnsAreReal = false;
         Objects.Cloned = made => { };
@@ -153,7 +154,7 @@ static partial class MapScripts
         Scripts.Clear();
         constantForce = Vector3.zero;
         areSnakes = typeof(T) == typeof(SnakeSpawner);
-        before = after = () => { };
+        before = after = whenGone = () => { };
         framesPerSecond = 60f;
         map = Objects.New("map");
         Objects.Stand(map, At(), 0f, Vector3.one);
@@ -171,7 +172,11 @@ static partial class MapScripts
         bool isOnline = Dice.Chance(3);
         isHost = Dice.Chance();
         Options.Network(isOnline, isHost, isPublic: false);
-        foreach (MonoBehaviour one in Scripts) Objects.Send(one, "Awake");
+        foreach (MonoBehaviour one in Scripts)
+        {
+            Objects.Send(one, "Awake");
+            Objects.Send(one, "OnEnable");
+        }
         foreach (MonoBehaviour one in Scripts) Objects.Send(one, "Start");
         Tell();
         for (int i = 0; i < 40; i++)
@@ -183,6 +188,7 @@ static partial class MapScripts
             SendToAll("FixedUpdate");
             SendToAll("Update");
             Objects.GoOnWithTheRoutines();
+            SendToAll("LateUpdate");
             Objects.EndAFrame();
             Tell();
         }
@@ -247,7 +253,12 @@ static partial class MapScripts
             told.Say("makes", made, In(made.transform.position), In(made.transform.rotation));
         }
         Made.Clear();
-        if (own == null) { told.Say("gone", other.activeSelf); return; }
+        if (own == null)
+        {
+            told.Say("gone", other.activeSelf);
+            whenGone();
+            return;
+        }
         Transform at = own.transform;
         told.Say(In(at.position), In(at.localRotation), In(at.localScale), own.activeSelf, own.layer, other.activeSelf, constantForce.y);
         after();

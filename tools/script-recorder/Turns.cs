@@ -32,6 +32,8 @@ static partial class Objects
         }));
         Engine.On("Quaternion::INTERNAL_CALL_Internal_ToEulerRad", new Around((rotation, angles) => Write(angles, ToRadians(ReadTurn(rotation)))));
         Engine.On("Transform::INTERNAL_CALL_InverseTransformPoint", new Bring((own, at, value) => Write(value, PointInside(Under(own), Read(at)))));
+        Engine.On("Transform::INTERNAL_CALL_InverseTransformDirection", new Bring((own, way, value) =>
+            Write(value, Turned(TurnedBack(TurnedInTheWorld(Under(own))), Read(way)))));
         Engine.On("Rigidbody::INTERNAL_CALL_AddTorque", new Push((own, turn, mode) => Spun(Engine.At(own), Read(turn), (ForceMode)mode)));
         Engine.On("GameObject::get_layer", new Count(own => PlaceOf(own).Layer));
         Engine.On("GameObject::set_layer", new GiveLayer((own, layer) => PlaceOf(own).Layer = layer));

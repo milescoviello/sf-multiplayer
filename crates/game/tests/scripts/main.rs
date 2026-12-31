@@ -20,6 +20,7 @@ mod stat_level;
 mod steam_manager;
 mod strongly_typed_binder;
 mod tmp_input_field;
+mod unused_scripts;
 mod weapon_selection_handler;
 mod workshop_maps_loader;
 
